@@ -1,5 +1,5 @@
-// Across repositories: een kaart per repository, met de lokale stand, de CI van de hoofdbranch en drie lijsten. Een mislukte run valt
-// op met het teken én het woord, niet met kleur alleen (docs/ONTWERPTAAL.md).
+// Across repositories (canvas D26): de totalen bovenaan, dan één regel per repository in kolommen. Een regel met iets voor jou valt
+// op met een lichte achtergrond, en klapt open met de requests en issues zelf.
 @use '../groups/chrome';
 
 :host {
@@ -10,49 +10,119 @@
   overflow-y: auto;
 }
 
-.picker {
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px var(--space-4) 0;
+}
+
+.stat {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 
-  &__label {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
+  &__number {
+    color: var(--color-text);
+    font-size: 20px;
+    font-weight: 600;
 
-  &__select {
-    min-width: 160px;
+    &--zero {
+      color: var(--color-text-muted);
+    }
+
+    &--warn {
+      color: var(--color-warning);
+    }
   }
 }
 
-.repos {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
+.table {
+  margin: 14px var(--space-4) var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+
+  &__head,
+  .repo__row {
+    display: grid;
+    grid-template-columns: minmax(200px, 1.4fr) minmax(160px, 1fr) minmax(120px, 0.8fr) 70px 70px 70px 28px;
+    gap: var(--space-3);
+    align-items: center;
+    padding: 0 14px;
+  }
+
+  &__head {
+    height: 34px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
 }
 
 .repo {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-bg);
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
 
-  &__head {
+  &--wants {
+    background: color-mix(in srgb, var(--color-warning) 5%, transparent);
+  }
+
+  &__row {
+    min-height: 52px;
+    font-size: var(--font-size-sm);
+  }
+
+  &__who {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  &__tile {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+
+    @each $tone, $color in (0: var(--graph-7, #bc4c00), 1: var(--graph-0, #2f6fde), 2: var(--graph-2, #1a7f37), 3: var(--graph-4, #8250df), 4: var(--graph-6, #0e7c86)) {
+      &--#{$tone} {
+        background: color-mix(in srgb, #{$color} 14%, transparent);
+        color: $color;
+      }
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
   }
 
   &__name {
     padding: 0;
-    border: 0;
+    border: none;
     background: none;
     color: var(--color-text);
     font: inherit;
-    font-weight: 600;
+    font-size: 13.5px;
+    font-weight: 500;
     cursor: pointer;
 
     &:hover {
@@ -61,145 +131,137 @@
     }
   }
 
-  &__path,
   &__host,
   &__loading {
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+    font-size: 11.5px;
   }
 
-  &__path {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  &__here {
+    min-width: 0;
   }
-}
 
-.local {
-  display: block;
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  &__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
 
-  &:hover {
-    background: var(--color-bg-subtle);
+    &[aria-expanded='true'] app-icon {
+      transform: rotate(180deg);
+    }
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
   }
 }
 
 .line {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
+  max-width: 100%;
+  overflow: hidden;
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
   &--warning {
     color: var(--color-warning);
   }
 }
 
+.local,
 .ci {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: none;
   background: none;
+  color: var(--color-text);
   font: inherit;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.local,
+button.ci {
   cursor: pointer;
 
   &:hover {
-    background: var(--color-bg-subtle);
+    text-decoration: underline;
+  }
+}
+
+.ci {
+  &__mark {
+    display: inline-block;
+    width: 14px;
+    font-weight: 700;
   }
 
-  &__text {
-    font-weight: 600;
-  }
-
-  &__title {
-    overflow: hidden;
-    color: var(--color-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &--passed &__mark,
-  &--passed &__text {
+  &--passed &__mark {
     color: var(--color-success);
   }
 
-  &--failed &__mark,
-  &--failed &__text {
+  &--failed &__mark {
     color: var(--color-danger);
   }
 
-  &--running &__mark,
-  &--running &__text {
+  &--running &__mark {
     color: var(--color-accent);
   }
-}
 
-.lists {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-3);
-  padding: var(--space-3);
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-
-  &__title {
-    margin: 0;
+  &--none {
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    text-transform: uppercase;
-  }
-
-  &__none {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
   }
 }
 
 .count {
-  padding: 0 var(--space-2);
-  border-radius: 999px;
-  background: var(--color-bg-sunken);
-  font-weight: 400;
+  color: var(--color-text-muted);
+  opacity: 0.6;
+
+  &--some {
+    color: var(--color-text);
+    font-weight: 600;
+    opacity: 1;
+  }
+}
+
+.lists {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 14px 10px 52px;
 }
 
 .item {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid transparent;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px var(--space-2);
+  border: none;
   border-radius: 6px;
   background: none;
+  color: var(--color-text);
   font: inherit;
+  font-size: var(--font-size-sm);
   text-align: left;
   cursor: pointer;
 
   &:hover {
-    border-color: var(--color-border);
-    background: var(--color-bg-subtle);
+    background: var(--color-bg-hover);
   }
 
-  &__number {
+  &__kind,
+  &__meta {
     color: var(--color-text-muted);
   }
 
@@ -207,11 +269,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  &__meta {
-    grid-column: 2;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
   }
 }

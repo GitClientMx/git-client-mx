@@ -82,10 +82,34 @@ describe('GroupsPage', () => {
     await vi.waitFor(() => expect(root.querySelector('.empty__title')?.textContent).toBe('No groups yet'));
   });
 
+  /** Een keuze in het menu ⋯ van de gekozen groep. */
+  async function fromMore(root: HTMLElement, label: string): Promise<HTMLButtonElement> {
+
+    root.querySelector<HTMLButtonElement>('[aria-label="More for Work"]')?.click();
+
+    return vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find((item) => item.textContent?.trim() === label);
+
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+  }
+
+  it('toont per repository zijn stand, en per groep één regel en één zin', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect([...root.querySelectorAll('.folder .chip')].map((chip) => chip.textContent?.trim())).toEqual(['main', 'clean', 'in sync']));
+    expect(backend.acrossLocal).toHaveBeenCalledWith('Work', REPOSITORY.root);
+    expect(backend.acrossRepository).not.toHaveBeenCalled();
+    expect(root.querySelector('.pick__line')?.textContent?.trim()).toBe('1 folder is gone');
+    expect(root.querySelector('.group__sentence')?.textContent?.trim()).toBe('2 repositories. 1 folder is gone.');
+  });
+
   it('maakt een groep met een naam uit de dialoog', async () => {
     const root = await render();
 
-    button(root, 'New group…')?.click();
+    button(root, 'New group')?.click();
     await confirmPrompt('Create', 'Home');
 
     await vi.waitFor(() => expect(backend.createGroup).toHaveBeenCalledWith('Home'));
@@ -94,7 +118,7 @@ describe('GroupsPage', () => {
   it('hernoemt een groep', async () => {
     const root = await render();
 
-    button(root, 'Rename…')?.click();
+    (await fromMore(root, 'Rename…')).click();
     await confirmPrompt('Rename', 'Office');
 
     await vi.waitFor(() => expect(backend.renameGroup).toHaveBeenCalledWith('Work', 'Office'));
@@ -103,7 +127,7 @@ describe('GroupsPage', () => {
   it('verwijdert een groep pas na bevestiging', async () => {
     const root = await render();
 
-    button(root, 'Delete…')?.click();
+    (await fromMore(root, 'Delete…')).click();
     await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Delete Work?'));
     expect(backend.deleteGroup).not.toHaveBeenCalled();
 
@@ -115,7 +139,7 @@ describe('GroupsPage', () => {
   it('annuleert het verwijderen van een groep zonder iets te doen', async () => {
     const root = await render();
 
-    button(root, 'Delete…')?.click();
+    (await fromMore(root, 'Delete…')).click();
     await vi.waitFor(() => expect(document.querySelector('#confirm-title')).not.toBeNull());
     [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((candidate) => candidate.textContent?.trim() === 'Cancel')?.click();
 
@@ -128,7 +152,7 @@ describe('GroupsPage', () => {
 
     const root = await render();
 
-    button(root, 'Add repository…')?.click();
+    button(root, 'Add repository')?.click();
     await vi.waitFor(() => expect(backend.addGroupFolder).toHaveBeenCalledWith('Work', 'C:\\projects\\other'));
 
     root.querySelector<HTMLButtonElement>('[aria-label="Remove gone from Work"]')?.click();

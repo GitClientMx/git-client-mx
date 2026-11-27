@@ -21,9 +21,17 @@ A folder in a group is a repository you can still open as an ordinary tab. A gro
 ## How to use it
 
 1. Open **Repository groups…** on the start screen, or press `Ctrl+K` and choose **Repository groups…**.
-2. Press **New group…** and type a name. Names are not case-sensitive: *Work* and *work* are the same group.
-3. Press **Add repository…** and choose a folder. A folder inside a repository is added as that repository.
-4. Use **Rename…** and **Delete…** per group. Deleting asks first, and says that the repositories stay where they are and that open tabs stay open.
+2. Press **New group** and type a name. Names are not case-sensitive: *Work* and *work* are the same group.
+3. The groups are on the left, each with one line on how its repositories stand: *all clean · 1 to push*, *2 with changes*,
+   *1 folder is gone*. Click one to see it on the right.
+4. The chosen group starts with one sentence (*3 repositories, all clean. favorites has 1 commit to push.*) and the actions
+   **Open as tabs**, **Fetch all** and **Across repositories**. **Rename…** and **Delete…** are in the **⋯** menu. Deleting asks
+   first, and says that the repositories stay where they are and that open tabs stay open.
+5. Each repository shows its state as small labels: the branch, *clean* or how many changes, and *to push*, *to pull* or *in sync*.
+   Click a repository to open it as a tab. **Add repository** at the bottom of the list adds a folder; a folder inside a
+   repository is added as that repository. The **×** that shows when you point at a repository removes it from the group.
+
+The state comes from git on your computer only; this page asks no forge anything.
 
 ![The page Repository groups with the group Harbour, four repositories, and one folder that no longer exists](../../assets/screenshots/groups.png)
 
@@ -46,7 +54,7 @@ what has not started yet.
 
 When a folder no longer exists, or is no longer a git repository, the page says so under its name. The app **never removes it by itself**:
 a drive that is not connected, or a VPN that is down, would otherwise empty your group. **Open as tabs** skips such a folder and
-lists it. Press **Remove** next to it when you do not want it any more.
+lists it. Press the **×** next to it when you do not want it any more.
 
 ## What it does not do
 

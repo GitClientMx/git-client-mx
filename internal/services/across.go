@@ -86,20 +86,56 @@ func (s *AcrossService) Members(name string) ([]string, error) {
 // frontend vraagt ze allemaal tegelijk; de service laat er een paar tegelijk lopen. Met refresh vraagt hij de forge opnieuw in
 // plaats van de cache te gebruiken.
 func (s *AcrossService) Repository(ctx context.Context, group, path string, refresh bool) (AcrossRepository, error) {
-	// Alleen mappen van de groep of open repositories: de frontend kan hier geen willekeurige map laten lezen.
-	members, err := s.Members(group)
+	release, err := s.slot(ctx)
 	if err != nil {
 		return AcrossRepository{}, err
 	}
-	if !containsPath(members, path) {
-		return AcrossRepository{}, &Error{Code: CodeNotFound, Detail: "not in this group"}
+	defer release()
+
+	result, root, err := s.local(ctx, group, path)
+	if err != nil || root == "" {
+		return result, err
 	}
 
+	result.Forge = s.forges.acrossForge(ctx, root, mainBranch(ctx, s.workspace.git, root), refresh)
+
+	return result, nil
+}
+
+// Local geeft alleen de lokale stand van één map van de groep: de branch, de wijzigingen en hoe hij tot zijn upstream staat, of
+// wat er mis is met de map. Er gaat niets naar de forge; de pagina Repository groups laat er per groep mee zien hoe zijn
+// repositories erbij staan.
+func (s *AcrossService) Local(ctx context.Context, group, path string) (AcrossRepository, error) {
+	release, err := s.slot(ctx)
+	if err != nil {
+		return AcrossRepository{}, err
+	}
+	defer release()
+
+	result, _, err := s.local(ctx, group, path)
+
+	return result, err
+}
+
+// slot wacht op een plek: er lopen er maar een paar tegelijk.
+func (s *AcrossService) slot(ctx context.Context) (func(), error) {
 	select {
 	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
+		return func() { <-s.slots }, nil
 	case <-ctx.Done():
-		return AcrossRepository{}, toError(ctx.Err())
+		return nil, toError(ctx.Err())
+	}
+}
+
+// local leest de lokale stand van path, als dat een map van de groep is (de frontend kan hier geen willekeurige map laten
+// lezen). Met een lege root is de map er niet of is het geen repository: Problem zegt dan wat.
+func (s *AcrossService) local(ctx context.Context, group, path string) (AcrossRepository, string, error) {
+	members, err := s.Members(group)
+	if err != nil {
+		return AcrossRepository{}, "", err
+	}
+	if !containsPath(members, path) {
+		return AcrossRepository{}, "", &Error{Code: CodeNotFound, Detail: "not in this group"}
 	}
 
 	result := AcrossRepository{Path: path, Name: filepath.Base(path), Forge: AcrossForge{Review: []RequestItem{}, Mine: []RequestItem{}, Issues: []IssueItem{}}}
@@ -110,18 +146,18 @@ func (s *AcrossService) Repository(ctx context.Context, group, path string, refr
 	case errors.Is(err, fs.ErrNotExist):
 		result.Problem = ProblemMissing
 
-		return result, nil
+		return result, "", nil
 	case errors.Is(err, git.ErrNotRepository):
 		result.Problem = ProblemNotRepository
 
-		return result, nil
+		return result, "", nil
 	case err != nil:
-		return result, toError(err)
+		return result, "", toError(err)
 	}
 
 	status, err := runner.Status(ctx, root)
 	if err != nil {
-		return result, toError(err)
+		return result, "", toError(err)
 	}
 	result.Local = &AcrossLocal{
 		Branch:   status.Head.Branch,
@@ -132,9 +168,7 @@ func (s *AcrossService) Repository(ctx context.Context, group, path string, refr
 		Behind:   status.Behind,
 	}
 
-	result.Forge = s.forges.acrossForge(ctx, root, mainBranch(ctx, runner, root), refresh)
-
-	return result, nil
+	return result, root, nil
 }
 
 // mainBranch is de hoofdbranch: waar origin/HEAD naar wijst, anders main of master als die lokaal bestaat; leeg als geen van die.

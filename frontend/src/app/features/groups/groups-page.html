@@ -5,8 +5,8 @@
     <span class="head__summary">Open, fetch and follow several repositories together</span>
   </span>
   <span class="head__spacer"></span>
-  <button type="button" class="button" (click)="acrossTabs()">Across open tabs</button>
-  <button type="button" class="button button--primary" [disabled]="store.busy()" (click)="create()"><app-icon name="plus" [size]="12" /> New group…</button>
+  <button type="button" class="quiet" (click)="acrossTabs()">Across open tabs</button>
+  <button type="button" class="button button--primary" [disabled]="store.busy()" (click)="create()"><app-icon name="plus" [size]="12" /> New group</button>
 </header>
 
 @if (errorMessage(); as message) {
@@ -32,26 +32,53 @@
   <div class="empty">
     <p class="empty__title">No groups yet</p>
     <p>A group is a name and a list of repositories. Open it as tabs in one go, and fetch all of it at once.</p>
-    <button type="button" class="button button--primary" (click)="create()">New group…</button>
+    <button type="button" class="button button--primary" (click)="create()">New group</button>
   </div>
 } @else {
-  <div class="groups">
-    @for (group of store.groups(); track group.name) {
+  <div class="split">
+    <nav class="side" aria-label="Groups">
+      <span class="caps">Groups</span>
+      @for (group of store.groups(); track group.name) {
+        <button type="button" class="pick" [class.pick--on]="chosen() === group" [attr.aria-current]="chosen() === group" (click)="choose(group)">
+          <span class="pick__name">{{ group.name }}</span>
+          <span class="pick__count">{{ group.folders.length }}</span>
+          <span class="pick__line">{{ lineOf(group) }}</span>
+        </button>
+      }
+    </nav>
+
+    @if (chosen(); as group) {
       <section class="group" [attr.aria-label]="group.name">
-        <div class="group__head">
-          <h2 class="group__name">{{ group.name }}</h2>
-          <span class="group__count">{{ group.folders.length | plural: 'repository' : 'repositories' }}</span>
-          <span class="head__spacer"></span>
-          <button type="button" class="button button--small" [disabled]="group.folders.length === 0 || store.busy()" (click)="openAll(group)">Open as tabs</button>
+        <div class="group__top">
+          <span class="group__text">
+            <h2 class="group__name">{{ group.name }}</h2>
+            <span class="group__sentence">{{ sentence() }}</span>
+          </span>
+          <button
+            type="button"
+            class="button button--small group__more"
+            [attr.aria-label]="'More for ' + group.name"
+            title="Rename or delete the group"
+            [disabled]="store.busy()"
+            [cdkMenuTriggerFor]="more"
+            [cdkMenuTriggerData]="{ $implicit: group }"
+          >
+            <app-icon name="more" [size]="14" />
+          </button>
+        </div>
+
+        <div class="group__actions">
+          <button type="button" class="button button--small button--primary" [disabled]="group.folders.length === 0 || store.busy()" (click)="openAll(group)">
+            Open as tabs
+          </button>
           @if (fetchOf(group)?.running) {
             <button type="button" class="button button--small" (click)="store.cancelFetch()">Stop fetching</button>
           } @else {
-            <button type="button" class="button button--small" [disabled]="group.folders.length === 0 || store.busy()" (click)="fetch(group)">Fetch all</button>
+            <button type="button" class="button button--small" [disabled]="group.folders.length === 0 || store.busy()" (click)="fetch(group)">
+              <app-icon name="refresh" [size]="12" /> Fetch all
+            </button>
           }
           <button type="button" class="button button--small" [disabled]="group.folders.length === 0" (click)="across(group)">Across repositories</button>
-          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="addFolder(group)"><app-icon name="plus" [size]="12" /> Add repository…</button>
-          <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Rename ' + group.name" (click)="rename(group)">Rename…</button>
-          <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Delete ' + group.name" (click)="remove(group)">Delete…</button>
         </div>
 
         @if (fetchOf(group); as view) {
@@ -68,30 +95,53 @@
           </p>
         }
 
-        @if (group.folders.length === 0) {
-          <p class="group__empty">No repositories in this group yet. Add one with "Add repository…".</p>
-        } @else {
-          <ul class="folders">
-            @for (folder of group.folders; track folder.path) {
-              <li class="folder" [class.folder--problem]="folder.status !== 'ok'">
+        <ul class="folders">
+          @for (folder of group.folders; track folder.path) {
+            @let state = stateOf(folder);
+            <li class="folder" [class.folder--problem]="folder.status !== 'ok'">
+              <button type="button" class="folder__open" [disabled]="folder.status !== 'ok'" [title]="'Open ' + folder.name + ' as a tab'" (click)="openFolder(folder)">
+                <span class="folder__tile" [class]="'folder__tile folder__tile--' + toneOf(folder.name)" aria-hidden="true">{{ letterOf(folder.name) }}</span>
                 <span class="folder__text">
                   <span class="folder__name">{{ folder.name }}</span>
                   <span class="folder__path mono">{{ folder.path }}</span>
                   @if (folderProblem(folder); as problem) {
                     <span class="folder__problem">{{ problem }}</span>
                   }
+                </span>
+                <span class="folder__state">
                   @if (fetchOf(group)?.rows?.[folder.path]; as progress) {
-                    <span class="folder__fetch folder__fetch--{{ progress.state }}">{{ fetchLabel(progress) }}</span>
+                    <span class="chip folder__fetch folder__fetch--{{ progress.state }}">{{ fetchLabel(progress) }}</span>
+                  } @else if (state !== null) {
+                    @for (chip of stateChips(state); track chip.text) {
+                      <span class="chip" [class]="'chip chip--' + chip.tone">{{ chip.text }}</span>
+                    }
                   }
                 </span>
-                <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Remove ' + folder.name + ' from ' + group.name" (click)="removeFolder(group, folder)">
-                  Remove
-                </button>
-              </li>
-            }
-          </ul>
-        }
+              </button>
+              <button
+                type="button"
+                class="folder__remove"
+                title="Remove from the group; the folder stays"
+                [disabled]="store.busy()"
+                [attr.aria-label]="'Remove ' + folder.name + ' from ' + group.name"
+                (click)="removeFolder($event, group, folder)"
+              >
+                <app-icon name="close" [size]="12" />
+              </button>
+            </li>
+          }
+          <li class="folder folder--add">
+            <button type="button" class="folder__add" [disabled]="store.busy()" (click)="addFolder(group)"><app-icon name="plus" [size]="12" /> Add repository</button>
+          </li>
+        </ul>
       </section>
     }
   </div>
 }
+
+<ng-template #more let-group>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem [attr.aria-label]="'Rename ' + group.name" (cdkMenuItemTriggered)="rename(group)"><span>Rename…</span></button>
+    <button type="button" class="menu__item" cdkMenuItem [attr.aria-label]="'Delete ' + group.name" (cdkMenuItemTriggered)="remove(group)"><span>Delete…</span></button>
+  </div>
+</ng-template>

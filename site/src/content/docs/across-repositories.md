@@ -26,8 +26,13 @@ not use the search API of any of them.
 
 1. Open the page with **Across repositories** next to a group on the page **Repository groups**, or press `Ctrl+K` and choose
    **Across repositories…**.
-2. Pick what to show in **Show**: a group, or **Open tabs**.
-3. Click what you want to act on:
+2. Pick what to show with the switch at the top: **Open tabs**, or a group.
+3. The four boxes at the top count over all repositories: what waits for your review, your own pull requests, the issues
+   assigned to you, and the repositories with commits to push.
+4. Below them is one line per repository, in columns: **Here** (the local state), **CI on main**, **Review**, **Yours** and
+   **Assigned**. A dash means none, a question mark that the forge could not say. A line with something for you has a light
+   background and is open, with the pull requests and issues themselves; the arrow on the right closes it.
+5. Click what you want to act on:
    - a pull request, an issue or the CI line opens that repository in the tab **Repository**, on the right list, with that item selected;
    - the local state opens **Changes** of that repository;
    - the name of the repository opens it on its usual first view.
@@ -45,7 +50,7 @@ The forges have rate limits, so the page is careful:
 
 ## When there is no forge part
 
-A repository always shows its local state. Under it, the page says why the forge part is missing:
+A repository always shows its local state. Under its name, the page says in one short line why the forge part is missing:
 
 - **No forge behind the remote**: the remote is not on a forge the app knows, or there is no remote.
 - **No token for this host**: without a token the app does not know who you are there. Add one under

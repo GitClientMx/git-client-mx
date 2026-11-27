@@ -84,15 +84,17 @@ describe('AcrossPage', () => {
     const demo = card(root, 'demo');
 
     expect(demo.querySelector('.local')?.textContent).toContain('feature/x · 3 changed files · 2 ahead · 1 behind');
-    expect(demo.querySelector('.ci')?.textContent).toContain('CI: main failed');
+    expect(demo.querySelector('.ci')?.textContent).toContain('main failed');
     expect(demo.querySelector('.ci__mark')?.textContent).toBe('✕');
-    expect(demo.querySelector('.repo__host')?.textContent).toContain('on forge.example as sam');
-    expect([...demo.querySelectorAll('.list__title')].map((title) => title.textContent?.trim())).toEqual([
-      'Waiting for your review 1',
-      'Your pull requests 1',
-      'Assigned to you 1',
-    ]);
-    expect(demo.querySelector('.item__title')?.textContent).toBe('Please review');
+    expect(demo.querySelector('.repo__host')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('forge.example · sam');
+    // Een regel met iets voor jou staat open, met de requests en issues zelf.
+    expect(demo.classList).toContain('repo--wants');
+    expect([...demo.querySelectorAll('.count')].map((count) => count.textContent?.trim())).toEqual(['1', '1', '1']);
+    expect([...demo.querySelectorAll('.item__kind')].map((kind) => kind.textContent?.trim())).toEqual(['Review', 'Yours', 'Assigned']);
+    expect(demo.querySelector('.item__title')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('#12 Please review');
+
+    // Bovenaan de totalen: één review, één eigen request, één issue, en één repository met commits om te pushen.
+    expect([...root.querySelectorAll('.stat__number')].map((number) => number.textContent?.trim())).toEqual(['1', '1', '1', '1']);
   });
 
   it('vraagt de forges bij het openen en niet nog eens uit zichzelf', async () => {
@@ -131,7 +133,9 @@ describe('AcrossPage', () => {
     const three = card(root, 'three');
 
     expect(three.querySelector('.line--warning')?.textContent).toContain('rate limited');
-    expect(three.querySelector('.lists')).not.toBeNull();
+    // De lijsten die er zijn tellen mee: hier leeg, dus een streepje, niet een vraagteken.
+    expect([...three.querySelectorAll('.count')].map((count) => count.textContent?.trim())).toEqual(['–', '–', '–']);
+    expect([...card(root, 'two').querySelectorAll('.count')].map((count) => count.textContent?.trim())).toEqual(['?', '?', '?']);
   });
 
   it('meldt een map die niet bestaat met één duidelijke regel', async () => {
@@ -172,16 +176,12 @@ describe('AcrossPage', () => {
     await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/changes'));
   });
 
-  it('wisselt van groep met de keuzelijst', async () => {
+  it('wisselt van groep met de schakelaar', async () => {
     const root = await render();
-    const select = root.querySelector<HTMLSelectElement>('.picker__select');
+    const work = (): HTMLButtonElement | undefined => [...root.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((option) => option.textContent?.trim() === 'Work');
 
-    expect(select).not.toBeNull();
-
-    if (select !== null) {
-      select.value = 'Work';
-      select.dispatchEvent(new Event('change'));
-    }
+    await vi.waitFor(() => expect(work()).toBeDefined());
+    work()?.click();
 
     await vi.waitFor(() => expect(backend.acrossMembers).toHaveBeenLastCalledWith('Work'));
     expect(navigate).toHaveBeenCalledWith([], { queryParams: { group: 'Work' }, replaceUrl: true });

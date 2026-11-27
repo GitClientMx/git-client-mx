@@ -3233,6 +3233,12 @@ export class Backend {
     return call(() => AcrossService.Repository(group, path, refresh));
   }
 
+  /** Alleen de lokale stand van één repository van de groep, zonder iets aan de forge te vragen: voor Repository groups. */
+  acrossLocal(group: string, path: string): Promise<AcrossRepository> {
+
+    return call(() => AcrossService.Local(group, path));
+  }
+
   /** De groepen repositories, met per map of hij nog een repository is. Een map die verdwenen is, blijft staan met status `missing`. */
   groups(): Promise<Group[]> {
 

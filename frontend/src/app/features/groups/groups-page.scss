@@ -1,4 +1,5 @@
-// Repository groups: een kaart per groep met zijn mappen. Een map die verdwenen is, valt op met een regel tekst, niet met kleur alleen.
+// Repository groups (canvas D26): links de groepen, rechts de gekozen groep als dossier. Een map die verdwenen is, valt op met een
+// regel tekst, niet met kleur alleen.
 @use 'chrome';
 
 :host {
@@ -6,74 +7,94 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  overflow-y: auto;
 }
 
-.groups {
+.split {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.side {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  gap: 2px;
+  min-height: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
 }
 
-.group {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-bg);
+.caps {
+  padding: 6px 10px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 
-  &__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
+.pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px var(--space-2);
+  align-items: center;
+  padding: var(--space-2) 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &--on,
+  &--on:hover {
+    background: var(--color-bg-selected);
   }
 
   &__name {
-    margin: 0;
-    font-size: var(--font-size-md);
+    overflow: hidden;
     font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 9px;
+    background: var(--color-bg-sunken);
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  &__line {
+    grid-column: 1 / -1;
+    overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-  }
-
-  &__empty {
-    margin: 0;
-    padding: var(--space-3);
-    color: var(--color-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
-.head__spacer {
-  flex: 1 1 12px;
-}
+.group {
+  min-width: 0;
+  padding: 18px 22px;
+  overflow-y: auto;
 
-.fetch {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-subtle);
-  font-size: var(--font-size-sm);
-}
-
-.folders {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.folder {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-
-  & + & {
-    border-top: 1px solid var(--color-border);
+  &__top {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
   }
 
   &__text {
@@ -84,13 +105,119 @@
   }
 
   &__name {
+    margin: 0;
+    font-size: 16px;
     font-weight: 600;
+  }
+
+  &__sentence {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__more {
+    padding-inline: 6px;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 14px 0 var(--space-3);
+  }
+}
+
+.fetch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.folders {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  &--add {
+    border-top-style: dashed !important;
+  }
+
+  &__open {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+    min-width: 0;
+    padding: 10px var(--space-1) 10px var(--space-3);
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--color-bg-hover);
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  &__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+
+    @each $tone, $color in (0: var(--graph-7, #bc4c00), 1: var(--graph-0, #2f6fde), 2: var(--graph-2, #1a7f37), 3: var(--graph-4, #8250df), 4: var(--graph-6, #0e7c86)) {
+      &--#{$tone} {
+        background: color-mix(in srgb, #{$color} 14%, transparent);
+        color: $color;
+      }
+    }
+  }
+
+  &--problem &__tile {
+    opacity: 0.5;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__name {
+    font-size: 13.5px;
+    font-weight: 500;
   }
 
   &__path {
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+    font-size: 11.5px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -100,24 +227,94 @@
     font-size: var(--font-size-sm);
   }
 
+  &__state {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
   &__fetch {
-    font-size: var(--font-size-sm);
-
-    &--done {
-      color: var(--color-success);
-    }
-
-    &--failed {
-      color: var(--color-danger);
-    }
-
-    &--fetching {
+    &--fetching,
+    &--waiting {
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
       color: var(--color-accent);
     }
 
-    &--waiting,
-    &--skipped {
-      color: var(--color-text-muted);
+    &--failed {
+      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+      color: var(--color-danger);
     }
+  }
+
+  // Weghalen uit de groep: pas zichtbaar als de muis op de regel staat, of met de toetsen.
+  &__remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-right: 6px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    opacity: 0;
+
+    &:hover {
+      background: var(--color-bg-hover);
+      color: var(--color-text);
+    }
+  }
+
+  &:hover &__remove,
+  &__remove:focus-visible {
+    opacity: 1;
+  }
+
+  &__add {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 10px var(--space-3);
+    border: none;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--color-bg-hover);
+    }
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &--branch {
+    font-family: var(--font-mono);
+  }
+
+  &--ok {
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+  }
+
+  &--warn {
+    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+    color: var(--color-warning);
   }
 }

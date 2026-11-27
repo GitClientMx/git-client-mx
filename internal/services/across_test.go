@@ -247,6 +247,31 @@ func TestAcrossWithoutATokenShowsTheLocalStateAndSaysWhy(t *testing.T) {
 	}
 }
 
+func TestAcrossLocalReadsOnlyTheLocalStateAndAsksTheForgeNothing(t *testing.T) {
+	t.Parallel()
+
+	f := newAcrossForgejo(t, "me")
+	e, _ := forgeRepo(t, f.server.URL+"/team/app.git")
+	e.write("a.txt", "changed")
+	forges := acrossService(e, f.server.Client(), "secret")
+	across := acrossSetup(t, e, forges, e.root)
+
+	got, err := across.Local(context.Background(), "Work", e.root)
+	if err != nil || got.Local == nil || got.Local.Branch != "main" || got.Local.Changes != 1 {
+		t.Fatalf("Local = %+v, %v; want main with one change", got, err)
+	}
+	if got.Forge.CI != nil || len(got.Forge.Mine) != 0 || got.Forge.Host != "" {
+		t.Errorf("forge = %+v, want nothing from the forge", got.Forge)
+	}
+	if n := f.count("/api/v1/user") + f.count("/api/v1/repos/team/app/pulls") + f.count("/api/v1/repos/team/app/issues"); n != 0 {
+		t.Errorf("Local vroeg de forge %d keer", n)
+	}
+
+	if _, err := across.Local(context.Background(), "Work", t.TempDir()); err == nil {
+		t.Error("Local las een map buiten de groep")
+	}
+}
+
 func TestAcrossWithATokenTheForgeRefusesIsNoAccess(t *testing.T) {
 	t.Parallel()
 

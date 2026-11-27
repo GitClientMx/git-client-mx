@@ -343,6 +343,18 @@ Canvas D25, `features/start/start-page` en `start-recent.ts`. Eén kolom van 600
 - **Git** als statusregel onderaan; ontbreekt hij, dan bovenaan als waarschuwing met *Search again*, en de kaarten
   wachten.
 
+### Groepen en Across
+
+Canvas D26, `features/groups` (`group-view.ts`) en `features/across` (`across-view.ts`).
+
+- **Repository groups:** links de groepen met elk één regel hoe ze erbij staan (`groupLine`), rechts de gekozen groep als
+  dossier: één zin (`groupSentence`), de acties op één rij, *Rename…* en *Delete…* in ⋯. Elke repository met een lettertegel en
+  labels voor zijn stand (`stateChips`); de stand komt van `AcrossService.Local`, alleen git, geen forge. Weghalen met een × bij
+  aanwijzen, *Add repository* als laatste regel.
+- **Across repositories:** een schakelaar voor wat je ziet (Open tabs, dan de groepen), vier vakken met de totalen, en één regel
+  per repository in kolommen. Een nul is een streepje, onbekend een vraagteken; een regel met iets voor jou valt op en staat open
+  met de requests en issues zelf.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

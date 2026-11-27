@@ -1096,6 +1096,7 @@ export function createFakeBackend(): FakeBackend {
     }),
     acrossMembers: vi.fn<Backend['acrossMembers']>().mockResolvedValue([]),
     acrossRepository: vi.fn<Backend['acrossRepository']>((_group, path) => Promise.resolve(acrossRepository(path))),
+    acrossLocal: vi.fn<Backend['acrossLocal']>((_group, path) => Promise.resolve(acrossRepository(path))),
     groups: vi.fn<Backend['groups']>().mockResolvedValue([]),
     createGroup: vi.fn<Backend['createGroup']>().mockResolvedValue(undefined),
     renameGroup: vi.fn<Backend['renameGroup']>().mockResolvedValue(undefined),

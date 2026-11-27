@@ -15,6 +15,17 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Local geeft alleen de lokale stand van één map van de groep: de branch, de wijzigingen en hoe hij tot zijn upstream staat, of
+ * wat er mis is met de map. Er gaat niets naar de forge; de pagina Repository groups laat er per groep mee zien hoe zijn
+ * repositories erbij staan.
+ */
+export function Local(group: string, path: string): $CancellablePromise<$models.AcrossRepository> {
+    return $Call.ByID(1566797239, group, path).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Members geeft de mappen van de groep, of met een lege naam de open tabs, in de volgorde van de groep. Een map die niet meer bestaat,
  * staat er nog in: Repository zegt dan wat er mis is.
  */

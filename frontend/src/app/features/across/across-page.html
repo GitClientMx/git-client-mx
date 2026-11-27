@@ -5,20 +5,27 @@
     <span class="head__summary" aria-live="polite">
       @if (store.loading()) {
         Asking {{ store.rows().length }} repositories…
-      } @else if (store.loaded()) {
+      } @else {
         CI of the main branch, what waits for you, and where each repository stands
       }
     </span>
   </span>
-  <label class="picker">
-    <span class="picker__label">Show</span>
-    <select class="picker__select" [value]="store.group()" (change)="choose($event)">
-      <option value="">Open tabs</option>
-      @for (group of groups.groups(); track group.name) {
-        <option [value]="group.name" [selected]="group.name === store.group()">{{ group.name }}</option>
-      }
-    </select>
-  </label>
+  <span class="view-switch" role="radiogroup" aria-label="Show">
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="store.group() === ''" (click)="choose('')">
+      Open tabs
+    </button>
+    @for (group of groups.groups(); track group.name) {
+      <button
+        type="button"
+        role="radio"
+        class="view-switch__option view-switch__option--text"
+        [attr.aria-checked]="group.name === store.group()"
+        (click)="choose(group.name)"
+      >
+        {{ group.name }}
+      </button>
+    }
+  </span>
   <span class="head__spacer"></span>
   <button type="button" class="quiet" [disabled]="store.loading()" (click)="refresh()"><app-icon name="refresh" [size]="13" /> Refresh</button>
 </header>
@@ -41,89 +48,111 @@
     </p>
   </div>
 } @else {
-  <div class="repos">
+  @let total = totals();
+  <div class="totals" aria-label="Over all repositories">
+    <div class="stat"><b class="stat__number" [class.stat__number--zero]="total.review === 0">{{ total.review }}</b>waiting for your review</div>
+    <div class="stat"><b class="stat__number" [class.stat__number--zero]="total.mine === 0">{{ total.mine }}</b>{{ total.mine === 1 ? total.name + ' of yours' : total.name + 's of yours' }} open</div>
+    <div class="stat"><b class="stat__number" [class.stat__number--zero]="total.issues === 0">{{ total.issues }}</b>{{ total.issues === 1 ? 'issue' : 'issues' }} assigned to you</div>
+    <div class="stat">
+      <b class="stat__number" [class.stat__number--zero]="total.toPush === 0" [class.stat__number--warn]="total.toPush > 0">{{ total.toPush }}</b>
+      {{ total.toPush === 1 ? 'repository' : 'repositories' }} with commits to push
+    </div>
+  </div>
+
+  <div class="table" role="table" aria-label="Repositories">
+    <div class="table__head" role="row">
+      <span role="columnheader">Repository</span>
+      <span role="columnheader">Here</span>
+      <span role="columnheader">CI on main</span>
+      <span role="columnheader">Review</span>
+      <span role="columnheader">Yours</span>
+      <span role="columnheader">Assigned</span>
+      <span></span>
+    </div>
+
     @for (row of store.rows(); track row.path) {
       @let repo = row.repository;
-      <section class="repo" [attr.aria-label]="row.name">
-        <div class="repo__head">
-          <button type="button" class="repo__name" title="Open this repository" (click)="open(row)">{{ row.name }}</button>
-          <span class="repo__path mono">{{ row.path }}</span>
-          @if (repo !== null && repo.forge.host !== '') {
-            <span class="repo__host">on {{ repo.forge.host }}@if (repo.forge.user !== '') { as {{ repo.forge.user }} }</span>
-          }
-          @if (row.loading) {
-            <span class="repo__loading">Loading…</span>
-          }
-        </div>
+      @let expanded = isOpen(row);
+      <section class="repo" role="rowgroup" [class.repo--wants]="wantsYou(row)" [attr.aria-label]="row.name">
+        <div class="repo__row" role="row">
+          <span class="repo__who" role="cell">
+            <span class="repo__tile" [class]="'repo__tile repo__tile--' + toneOf(row.name)" aria-hidden="true">{{ letterOf(row.name) }}</span>
+            <span class="repo__text">
+              <button type="button" class="repo__name" [title]="'Open ' + row.path" (click)="open(row)">{{ row.name }}</button>
+              @if (row.loading) {
+                <span class="repo__loading">Loading…</span>
+              } @else if (row.error) {
+                <span class="line line--warning">Could not be read: {{ row.error.detail || row.error.code }}</span>
+              } @else if (repo !== null && problemText(repo)) {
+                <span class="line line--warning">{{ problemText(repo) }}</span>
+              } @else if (repo !== null && reasonText(repo.forge)) {
+                <span
+                  class="line"
+                  [class.line--warning]="repo.forge.reason !== 'no-forge'"
+                  [title]="reasonText(repo.forge)"
+                >{{ reasonText(repo.forge) }}</span>
+              } @else if (repo !== null && repo.forge.host !== '') {
+                <span class="repo__host">{{ repo.forge.host }}@if (repo.forge.user !== '') { · {{ repo.forge.user }} }</span>
+              }
+            </span>
+          </span>
 
-        @if (row.error) {
-          <p class="line line--warning">This repository could not be read: {{ row.error.detail || row.error.code }}</p>
-        } @else if (repo !== null) {
-          @if (problemText(repo); as problem) {
-            <p class="line line--warning">{{ problem }} It stays in the group until you remove it.</p>
-          } @else {
-            @if (repo.local; as local) {
+          <span role="cell" class="repo__here">
+            @if (repo?.local; as local) {
               <button type="button" class="local" title="Open the changes of this repository" (click)="openChanges(row)">{{ localText(local) }}</button>
             }
+          </span>
 
-            @if (reasonText(repo.forge); as reason) {
-              <p class="line" [class.line--warning]="repo.forge.reason === 'rate-limited' || repo.forge.reason === 'unreachable' || repo.forge.reason === 'no-access'">
-                {{ reason }}
-              </p>
-            }
-
-            @if (hasForgePart(repo.forge)) {
-              @let forge = repo.forge;
-              @if (forge.ci; as ci) {
-                <button type="button" class="ci ci--{{ ci.state || 'none' }}" (click)="openAt(row, 'runs', 'run:' + ci.sha)">
+          <span role="cell">
+            @if (repo !== null && countsOf(row) !== null) {
+              @if (repo.forge.ci; as ci) {
+                <button type="button" class="ci ci--{{ ciTone(row) }}" [title]="ci.title" (click)="openAt(row, 'runs', 'run:' + ci.sha)">
                   <span class="ci__mark" aria-hidden="true">{{ ci.state === 'passed' ? '✓' : ci.state === 'failed' ? '✕' : ci.state === 'running' ? '●' : '–' }}</span>
-                  <span class="ci__text">CI: {{ ciText(forge) }}</span>
-                  <span class="ci__title">{{ ci.title }}</span>
+                  {{ ciText(repo.forge) }}
                 </button>
               } @else {
-                <p class="line">CI: {{ ciText(forge) }}</p>
+                <span class="ci ci--none"><span class="ci__mark" aria-hidden="true">–</span>{{ ciText(repo.forge) }}</span>
               }
-
-              <div class="lists">
-                <div class="list">
-                  <h3 class="list__title">Waiting for your review <span class="count">{{ forge.review.length }}</span></h3>
-                  @for (item of forge.review; track item.number) {
-                    <button type="button" class="item" (click)="openAt(row, 'requests', 'request:' + item.number)">
-                      <span class="item__number">#{{ item.number }}</span>
-                      <span class="item__title">{{ item.title }}</span>
-                      <span class="item__meta">by {{ item.author }}@if (item.draft) { · draft }</span>
-                    </button>
-                  } @empty {
-                    <p class="list__none">Nothing waits for your review.</p>
-                  }
-                </div>
-                <div class="list">
-                  <h3 class="list__title">Your {{ forge.name }}s <span class="count">{{ forge.mine.length }}</span></h3>
-                  @for (item of forge.mine; track item.number) {
-                    <button type="button" class="item" (click)="openAt(row, 'requests', 'request:' + item.number)">
-                      <span class="item__number">#{{ item.number }}</span>
-                      <span class="item__title">{{ item.title }}</span>
-                      <span class="item__meta">{{ item.head }} → {{ item.base }}@if (item.draft) { · draft }</span>
-                    </button>
-                  } @empty {
-                    <p class="list__none">You have no open {{ forge.name }}s.</p>
-                  }
-                </div>
-                <div class="list">
-                  <h3 class="list__title">Assigned to you <span class="count">{{ forge.issues.length }}</span></h3>
-                  @for (item of forge.issues; track item.number) {
-                    <button type="button" class="item" (click)="openAt(row, 'issues', 'issue:' + item.number)">
-                      <span class="item__number">#{{ item.number }}</span>
-                      <span class="item__title">{{ item.title }}</span>
-                      <span class="item__meta">by {{ item.author }}</span>
-                    </button>
-                  } @empty {
-                    <p class="list__none">No issue is assigned to you.</p>
-                  }
-                </div>
-              </div>
             }
-          }
+          </span>
+
+          <span role="cell" class="count" [class.count--some]="(countsOf(row)?.review ?? 0) > 0">{{ countText(row, 'review') }}</span>
+          <span role="cell" class="count" [class.count--some]="(countsOf(row)?.mine ?? 0) > 0">{{ countText(row, 'mine') }}</span>
+          <span role="cell" class="count" [class.count--some]="(countsOf(row)?.issues ?? 0) > 0">{{ countText(row, 'issues') }}</span>
+          <span role="cell">
+            @if (hasItems(row)) {
+              <button type="button" class="repo__toggle" [attr.aria-expanded]="expanded" [attr.aria-label]="(expanded ? 'Hide' : 'Show') + ' what waits in ' + row.name" (click)="toggle(row)">
+                <app-icon name="chevron" [size]="12" />
+              </button>
+            }
+          </span>
+        </div>
+
+        @if (expanded && repo !== null) {
+          @let forge = repo.forge;
+          <div class="lists">
+            @for (item of forge.review; track item.number) {
+              <button type="button" class="item" (click)="openAt(row, 'requests', 'request:' + item.number)">
+                <span class="item__kind">Review</span>
+                <span class="item__title"><b>#{{ item.number }}</b> {{ item.title }}</span>
+                <span class="item__meta">by {{ item.author }}@if (item.draft) { · draft }</span>
+              </button>
+            }
+            @for (item of forge.mine; track item.number) {
+              <button type="button" class="item" (click)="openAt(row, 'requests', 'request:' + item.number)">
+                <span class="item__kind">Yours</span>
+                <span class="item__title"><b>#{{ item.number }}</b> {{ item.title }}</span>
+                <span class="item__meta">{{ item.head }} → {{ item.base }}@if (item.draft) { · draft }</span>
+              </button>
+            }
+            @for (item of forge.issues; track item.number) {
+              <button type="button" class="item" (click)="openAt(row, 'issues', 'issue:' + item.number)">
+                <span class="item__kind">Assigned</span>
+                <span class="item__title"><b>#{{ item.number }}</b> {{ item.title }}</span>
+                <span class="item__meta">by {{ item.author }}</span>
+              </button>
+            }
+          </div>
         }
       </section>
     }
