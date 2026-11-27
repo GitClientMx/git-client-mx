@@ -199,7 +199,7 @@ runs its new tests twice: on the branch and on the base the branch started from.
 - **Found a test that breaks this branch**: the test fails on the branch, not because of a compile error, and passes on the base.
   The test is shown, and you can copy it.
 - **Nothing found**: its tests pass on the branch.
-- **Unverified**: anything else: a language the app cannot run, dependencies that are missing, or tests that do not start.
+- **Unverified**: anything else: a language the app cannot run, a Go module that is missing, dependencies that are missing, or tests that do not start.
 
 The app runs the new tests for **Go** (`go test`, only the new tests), for **JavaScript and TypeScript** (the `test` script of the `package.json`
 above them, when it uses `ng test`, Vitest or Jest, like [Run these](#run-the-tests-that-matter-first)) and for **PHP** (PHPUnit, when the

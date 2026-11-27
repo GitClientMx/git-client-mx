@@ -939,7 +939,7 @@ func TestAdversaryMixedLanguagesRunTogetherAndNameWhatWasSkipped(t *testing.T) {
 	if !strings.HasPrefix(result.Check.Command, "go test -count=1 ") || !strings.HasSuffix(result.Check.Command, " && npm test -- run lib.test.ts") {
 		t.Errorf("commando = %q", result.Check.Command)
 	}
-	if !strings.Contains(result.Note, "1 added test file(s) in a language the app cannot run were not checked") {
+	if !strings.Contains(result.Note, "1 added test file(s) could not be run here and were not checked") {
 		t.Errorf("Note = %q", result.Note)
 	}
 }
@@ -996,5 +996,36 @@ func TestLinkDependenciesAndUnlinkLeaveTheTargetAlone(t *testing.T) {
 	}
 	if !fileExists(filepath.Join(dir, "node_modules", "own.js")) {
 		t.Error("een bestaande map is vervangen")
+	}
+}
+
+func TestRemoveNewCachesLeavesWhatWasThereAlone(t *testing.T) {
+	t.Parallel()
+
+	from, dir := t.TempDir(), t.TempDir()
+	writeIn(t, from, "node_modules/.cache/old.txt", "keep\n")
+	writeIn(t, from, "node_modules/pkg/index.js", "keep\n")
+
+	made, err := linkDependencies(from, dir, []string{"node_modules"})
+	if err != nil || len(made) != 1 {
+		t.Fatalf("linkDependencies = %v, %v", made, err)
+	}
+	before := entriesOf(made)
+
+	// De run maakt een cache en een eigen map aan.
+	writeIn(t, dir, "node_modules/.vite/results.json", "{}\n")
+	writeIn(t, dir, "node_modules/other/x.js", "x\n")
+	removeNewCaches(made, before)
+
+	if fileExists(filepath.Join(from, "node_modules", ".vite")) {
+		t.Error(".vite van de run staat er nog")
+	}
+	for _, kept := range []string{"node_modules/.cache/old.txt", "node_modules/pkg/index.js", "node_modules/other/x.js"} {
+		if !fileExists(filepath.Join(from, filepath.FromSlash(kept))) {
+			t.Errorf("%s is weg", kept)
+		}
+	}
+	if !unlinkAll(made) {
+		t.Error("unlinkAll hoort te slagen")
 	}
 }

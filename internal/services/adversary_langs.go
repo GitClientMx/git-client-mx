@@ -242,6 +242,45 @@ func linkDependencies(from, dir string, links []string) (made []string, err erro
 	return made, nil
 }
 
+// cacheDirs zijn mappen die testrunners in node_modules aanmaken. Alleen die, en alleen als ze er voor de run nog niet waren, worden
+// na afloop weggehaald.
+var cacheDirs = []string{".vite", ".vite-temp", ".vitest", ".cache"}
+
+// entriesOf geeft per koppeling de namen die er nu bovenin staan.
+func entriesOf(links []string) map[string][]string {
+	out := make(map[string][]string, len(links))
+	for _, link := range links {
+		entries, err := os.ReadDir(link)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			out[link] = append(out[link], entry.Name())
+		}
+	}
+
+	return out
+}
+
+// removeNewCaches haalt uit de gekoppelde mappen de cachemappen weg die tijdens de run zijn ontstaan, zodat de map van de agent
+// onveranderd blijft. Het raakt niets wat er al was en niets buiten cacheDirs, en volgt geen koppeling: een cachemap die zelf een
+// koppeling is, blijft staan.
+func removeNewCaches(links []string, before map[string][]string) {
+	for _, link := range links {
+		for _, name := range cacheDirs {
+			if slices.Contains(before[link], name) {
+				continue
+			}
+			target := filepath.Join(link, name)
+			if info, err := os.Lstat(target); err == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
+				if err := os.RemoveAll(target); err != nil {
+					slog.Warn("tegenspeler: cache niet weggehaald", "path", target, "error", err)
+				}
+			}
+		}
+	}
+}
+
 // unlinkAll haalt de koppelingen weg, met os.Remove en nooit os.RemoveAll: dat verwijdert de koppeling zelf en laat de map van de agent
 // met rust. Het zegt of ze allemaal weg zijn; zo niet, dan mag de worktree niet verwijderd worden.
 func unlinkAll(links []string) bool {
