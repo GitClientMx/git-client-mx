@@ -21,6 +21,8 @@ The connection is optional and read-only. Without it, nothing changes: the key s
 
 The key you type goes to the encrypted vault of the app, under the host of the tracker (for Linear, `api.linear.app`). It never comes back into the dialog: afterwards the field says **Saved: type to replace**. Leave it empty to keep the key you have. The key goes only to that tracker, is never written to a log, and is also listed (as a host, never the key itself) under Forge tokens in Settings, where you can remove it.
 
+There is one key per server. Two trackers that use the same server, such as two prefixes on one Jira site, share its key: type it once, and the app refuses to save two different keys for the same server instead of letting one replace the other.
+
 The app asks for `https` addresses only.
 
 ## What you get

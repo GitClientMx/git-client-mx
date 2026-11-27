@@ -253,3 +253,29 @@ func TestTrackerDetailsWithoutAKeyOrAConnection(t *testing.T) {
 		t.Errorf("the server was asked without a key: %v", te.logged)
 	}
 }
+
+func TestSavingTwoTrackersOnOneHostWithDifferentKeysIsRefused(t *testing.T) {
+	t.Parallel()
+
+	te := newTrackerEnv(t, func(http.ResponseWriter, *http.Request) {})
+	first, second := jiraDC(te.base, "eerste-sleutel", true), jiraDC(te.base, "tweede-sleutel", true)
+	second.Prefix = "DEV"
+
+	var got *Error
+	if _, err := te.save(t, first, second); !errors.As(err, &got) || got.Code != CodeInvalidArgument || !strings.Contains(got.Detail, "one key per server") {
+		t.Fatalf("err = %v, want invalid_argument about one key per server", err)
+	}
+	if te.vault.Get(te.host) != "" {
+		t.Error("a refused save changed the vault")
+	}
+
+	// Dezelfde sleutel twee keer, of een regel zonder nieuwe sleutel, mag wel.
+	second.Key = "eerste-sleutel"
+	if _, err := te.save(t, first, second); err != nil || te.vault.Get(te.host) != "eerste-sleutel" {
+		t.Errorf("the same key twice: %v, vault %q", err, te.vault.Get(te.host))
+	}
+	second.Key = ""
+	if _, err := te.save(t, first, second); err != nil {
+		t.Errorf("a row without a new key: %v", err)
+	}
+}
