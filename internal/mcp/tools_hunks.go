@@ -81,52 +81,65 @@ func (t *Tools) getHunks(ctx context.Context, c call) (any, error) {
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
 	}
-	if in.Path == "" {
-		return nil, toolError("path must not be empty; see get_status for the changed files.")
-	}
 
-	file, changed, err := t.fileStatus(ctx, c.root, in.Path)
+	diff, area, origPath, err := t.hunkSource(ctx, c.root, in.Path, in.Staged)
 	if err != nil {
 		return nil, err
 	}
 
-	area, origPath := services.AreaUnstaged, ""
+	return hunksOf(diff, in.Path, string(area), origPath), nil
+}
+
+// hunkSource leest de diff waaruit get_hunks, stage_lines en unstage_lines hun regels kiezen, en weigert wat niet in regels te splitsen valt
+// met een tekst die zegt wat het model dan doet. Zo hebben de leestool en de acties dezelfde weigeringen: een tool die nummers geeft waar de
+// actie daarna op afhaakt, stuurt het model de verkeerde kant op. origPath is het oude pad van een hernoemd bestand (alleen bij staged).
+func (t *Tools) hunkSource(ctx context.Context, root, path string, staged bool) (diff services.FileDiff, area services.DiffArea, origPath string, err error) {
+	if path == "" {
+		return services.FileDiff{}, "", "", toolError("path must not be empty; see get_status for the changed files.")
+	}
+
+	file, changed, err := t.fileStatus(ctx, root, path)
+	if err != nil {
+		return services.FileDiff{}, "", "", err
+	}
+
+	area = services.AreaUnstaged
 	switch {
 	case !changed:
-		return nil, toolError(in.Path + " has no changes; see get_status for the changed files.")
+		return services.FileDiff{}, "", "", toolError(path + " has no changes; see get_status for the changed files.")
 	case file.Conflict != services.ConflictNone:
-		return nil, toolError(in.Path + " has a merge conflict; use get_conflict.")
+		return services.FileDiff{}, "", "", toolError(path + " has a merge conflict; use get_conflict.")
 	case file.Submodule:
-		return nil, toolError(in.Path + " is a submodule: it can only be staged as a whole with stage_files.")
-	case in.Staged && file.Staged == services.ChangeNone:
-		return nil, toolError(in.Path + " has no staged changes.")
-	case in.Staged:
+		return services.FileDiff{}, "", "", toolError(path + " is a submodule: it can only be staged as a whole with stage_files.")
+	case staged && file.Staged == services.ChangeNone:
+		return services.FileDiff{}, "", "", toolError(path + " has no staged changes.")
+	case staged:
 		area, origPath = services.AreaStaged, file.OrigPath
 	case file.Unstaged == services.ChangeNone:
-		return nil, toolError(in.Path + " has no unstaged changes; use staged: true.")
+		return services.FileDiff{}, "", "", toolError(path + " has no unstaged changes; use staged: true.")
 	case file.Unstaged == services.ChangeUntracked:
-		return nil, toolError(in.Path + " is a new file that git does not track yet: take it whole with stage_files, or ask the user to stage part of it in the app.")
+		return services.FileDiff{}, "", "", toolError(path + " is a new file that git does not track yet: take it whole with stage_files, or ask the user to stage part of it in the app.")
 	}
 
-	diff, err := t.services.Changes.Diff(ctx, c.root, in.Path, origPath, area, false)
+	diff, err = t.services.Changes.Diff(ctx, root, path, origPath, area, false)
 	if err != nil {
-		return nil, err
+		return services.FileDiff{}, "", "", err
 	}
 
 	switch {
 	case diff.Binary:
-		return nil, toolError(in.Path + " is a binary file: it has no lines to choose from; use stage_files.")
+		return services.FileDiff{}, "", "", toolError(path + " is a binary file: it has no lines to choose from; use stage_files.")
 	case diff.TooLarge:
-		return nil, toolError(in.Path + " has a diff larger than 4 MB: stage it whole with stage_files, or ask the user to do it in the app.")
+		return services.FileDiff{}, "", "", toolError(path + " has a diff larger than 4 MB: stage it whole with stage_files, or ask the user to do it in the app.")
 	case diff.Submodule != nil:
-		return nil, toolError(in.Path + " is a submodule: it can only be staged as a whole with stage_files.")
+		return services.FileDiff{}, "", "", toolError(path + " is a submodule: it can only be staged as a whole with stage_files.")
 	case diff.LFS != nil:
-		return nil, toolError(in.Path + " is stored in Git LFS: it can only be staged as a whole with stage_files.")
+		return services.FileDiff{}, "", "", toolError(path + " is stored in Git LFS: it can only be staged as a whole with stage_files.")
 	case len(diff.Hunks) == 0:
-		return nil, toolError(in.Path + " has no changes in its content (only its mode or name changed): use stage_files or unstage_files.")
+		return services.FileDiff{}, "", "", toolError(path + " has no changes in its content (only its mode or name changed): use stage_files or unstage_files.")
 	}
 
-	return hunksOf(diff, in.Path, string(area), origPath), nil
+	return diff, area, origPath, nil
 }
 
 // hunksOf zet een diff om in wat get_hunks geeft: genummerd, hele hunks tot maxHunkLines regels.

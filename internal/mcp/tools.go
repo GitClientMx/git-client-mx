@@ -120,6 +120,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.readTools(), t.hunksTool())
 	t.tools = append(t.tools, t.inspectTools()...)
 	t.tools = append(t.tools, t.actionTools()...)
+	t.tools = append(t.tools, t.stageLineTools()...)
 	t.tools = append(t.tools, t.stashActionTools()...)
 	t.tools = append(t.tools, t.historyActionTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
@@ -272,6 +273,8 @@ var explanations = map[string]string{
 	services.CodeForgeUnsupported:    "the remote is not a forge Git Client MX can talk to, or that forge cannot do this from the app",
 	services.CodeForgeNoToken:        "Git Client MX has no token for this forge; only the user can sign in to it, in the app",
 	services.CodeInvalidRegex:        "the regular expression is not valid",
+	services.CodeStaleDiff:           "the diff of this file changed since you looked at it; call get_hunks again and choose again",
+	services.CodePartial:             "this change cannot be split into lines; take the whole file with stage_files or unstage_files",
 	services.CodeNoCIFailure:         "no job failed in the CI of the commit this worktree is on",
 	services.CodeForgeNoAccess:       "the forge refused the token, or the token may not do this; the user can sign in again in the app",
 }

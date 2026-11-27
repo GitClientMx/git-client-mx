@@ -29,12 +29,13 @@ const (
 // errStaleSelection: de keuze hoort niet bij de diff zoals hij nu is.
 var errStaleSelection = toolError("The changes of this file are not what get_hunks showed (a hunk is missing or its header differs); call get_hunks again and choose again.")
 
-// hunkChoice is wat het model koos in één hunk: de regels (de i van get_hunks), of alle wijzigingen ervan.
+// hunkChoice is wat het model koos in één hunk: de regels (de i van get_hunks), of alle wijzigingen ervan. De tags zijn die van de argumenten
+// van stage_lines en unstage_lines, die deze vorm rechtstreeks inlezen.
 type hunkChoice struct {
-	Hunk   int
-	Header string
-	Lines  []int
-	All    bool
+	Hunk   int    `json:"hunk"`
+	Header string `json:"header"`
+	Lines  []int  `json:"lines"`
+	All    bool   `json:"all"`
 }
 
 // stagePreview is de bevestiging en de gecontroleerde keuze.

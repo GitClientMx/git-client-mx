@@ -108,7 +108,7 @@ Under **Actions**, tick the groups Claude Code may ask for. A group that is off 
 
 | Group | What it allows |
 |---|---|
-| **Stage and unstage** | Whole files into or out of the index (`stage_files`, `unstage_files`). |
+| **Stage and unstage** | Whole files into or out of the index (`stage_files`, `unstage_files`), or single lines of one file (`stage_lines`, `unstage_lines`, chosen with the numbers from `get_hunks`). For lines, the confirmation shows the chosen lines themselves, with the lines around them and how many changes stay behind, and nothing is staged if the file changed while you were deciding. Tricky characters such as a right-to-left override show as `⟦U+202E⟧`. A new file that git does not track yet, a binary file and a renamed file are refused; the agent is told to take those whole. |
 | **Commit** | A commit of what is staged, with the message the client suggests (`commit`). |
 | **Switch and create branches** | Switch to an existing branch, or create a new one (`switch_branch`, `create_branch`). |
 | **Fetch, pull and push** | Sync with the remote (`fetch`, `pull`, `push`). Push publishes your commits and never forces. |

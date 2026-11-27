@@ -266,8 +266,19 @@ In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
    (`⟦U+202E⟧`, `⟦0xFF⟧`, `` als `␍`). Dat zijn alle tekens van categorie Cf, dus ook de ZWJ in een emoji-reeks: zichtbaar maar
    niet fraai, en het gaat om wat verbergen kan. Een test bewijst dat de uitkomst van `buildStagePreview` door
    `ChangesService.StageLines` wordt geaccepteerd en de goede regel in de index zet.
-4. **`stage_lines` en `unstage_lines`**, met de bewaking, de weigeringen en de contracttests.
-5. Daarna pas de prompt `commit_in_parts` (zie vraag 5) en de README.
+4. **`stage_lines` en `unstage_lines` (klaar, 28 nov. 2026)**, `internal/mcp/tools_stage_lines.go`, tests in `stage_lines_test.go`.
+   De volgorde is wat het veilig maakt: (1) de diff lezen met `hunkSource` (dezelfde weigeringen als `get_hunks`) en de keuze
+   eraan toetsen, zonder iets te vragen; (2) de tekst voor de gebruiker uit díe diff bouwen en een vingerafdruk nemen van de
+   gekozen regels (`selectionFingerprint`: SHA-256 over pad, gebied, kop van elke gekozen hunk en per gekozen regel nummer,
+   soort, regelnummers, ruwe inhoud en `NoNewline`); (3) pas na het antwoord `StageLinesVerified` of `UnstageLinesVerified`
+   aanroepen, met een `verify` die de diff waaruit de patch gebouwd wordt aan die vingerafdruk houdt (stap 0). Er is dus geen
+   aparte `guard` van `actGuarded` nodig: de controle zit in dezelfde handeling als het bouwen van de patch. Een regel waar de
+   gebruiker niet naar keek, mag veranderen zonder dat wat er gestaged wordt verandert (een test bewijst beide kanten).
+   Afwijkingen van het ontwerp van hierboven: `hunkChoice` is zowel de invoer van de tool als van `buildStagePreview` (geen
+   tweede type); de foutcodes `stale_diff` en `partial_not_supported` hebben nu een uitleg die naar `get_hunks` of `stage_files`
+   wijst; een hernoemd bestand bij `unstage_lines` wordt vóór de vraag geweigerd, zoals het ontwerp zegt.
+5. Daarna pas de prompt `commit_in_parts` (zie vraag 5) en de README. Nog niet gedaan: `instructions` en de handleidingpagina
+   noemen de tools al (de contracttest dwingt dat af), maar er is geen aparte alinea of voorbeeld in de handleiding.
 
 Stap 0 tot en met 3 zijn samen ongeveer een dag werk, stap 4 ongeveer even veel.
 

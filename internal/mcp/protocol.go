@@ -300,7 +300,7 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	"the snapshots of uncommitted work (list_snapshots, get_snapshot) and list_undo. From the forge behind the remote: get_issue and list_issues, " +
 	"list_pull_requests, get_pull_request, get_review_threads and get_ci_failure. show_file and show_commit make the app show a file or a commit. " +
 	"Actions only work if the user turned their group on in the app's settings, and each one waits until the user approves it in the app; a refusal is final, do not retry it: " +
-	"stage_files and unstage_files, commit, switch_branch and create_branch, fetch, pull and push, stash_push, stash_apply and stash_drop, " +
+	"stage_files and unstage_files, stage_lines and unstage_lines (single lines of one file, chosen with the numbers from get_hunks; the user sees the lines), commit, switch_branch and create_branch, fetch, pull and push, stash_push, stash_apply and stash_drop, " +
 	"cherry_pick (cherry-pick one commit) and revert, undo_action, restore_snapshot, create_issue and close_issue (they use the token the app holds), and remember (writes in the shared notebook). " +
 	"An agent that works in a worktree can tell the user what it is doing with report_status (optionally with the steps of its plan and the step it is on), " +
 	"and should call who_edits before it changes files, to see whether another agent already works in them; if who_edits says a file is inside a boundary the " +
