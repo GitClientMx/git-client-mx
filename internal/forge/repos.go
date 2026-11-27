@@ -25,6 +25,8 @@ type Repository struct {
 	// CloneURL is het https-adres, SSHURL het ssh-adres.
 	CloneURL string
 	SSHURL   string
+	// WebURL is de pagina in de browser; leeg als de forge hem niet gaf.
+	WebURL string
 	// Updated is de laatste activiteit; nul als de forge het niet zegt.
 	Updated time.Time
 }

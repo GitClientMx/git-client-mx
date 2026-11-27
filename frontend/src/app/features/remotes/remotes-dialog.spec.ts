@@ -116,4 +116,31 @@ describe('RemotesDialog', () => {
     await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('must not contain a password'));
     expect(dialog.querySelector<HTMLInputElement>('input[aria-label="Address of the new remote"]')?.value).toBe('https://me:secret@example.com/x.git');
   });
+
+  it('biedt Publish to… aan zolang er geen remote is, en opent die dialoog', async () => {
+    backend.remotes.mockResolvedValue([]);
+    backend.publishHosts.mockResolvedValue([]);
+    void editRemotes(TestBed.inject(Dialog));
+
+    const publish = await vi.waitFor(async () => {
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      const found = button(document, 'Publish to…');
+
+      expect(found).toBeDefined();
+
+      return found;
+    });
+
+    publish.click();
+
+    await vi.waitFor(() => expect(document.querySelector('.publish')).not.toBeNull());
+    expect(backend.publishHosts).toHaveBeenCalled();
+  });
+
+  it('biedt Publish to… niet aan als er al een remote is', async () => {
+    const dialog = await open();
+
+    expect(button(dialog, 'Publish to…')).toBeUndefined();
+  });
 });

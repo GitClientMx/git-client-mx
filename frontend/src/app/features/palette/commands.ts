@@ -10,6 +10,7 @@ import { FileSearchStore } from '../../core/state/file-search-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { LfsLockStore } from '../../core/state/lfs-lock-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
+import { RemoteUrlStore } from '../../core/state/remote-url-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
 import { SubmoduleStore } from '../../core/state/submodule-store';
@@ -30,6 +31,7 @@ import { showConfig } from '../settings/config-dialog';
 import { showDiagnostics } from '../diagnostics/diagnostics-dialog';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { editIssueTrackers } from '../issues/issue-trackers-dialog';
+import { publishRepository } from '../publish/publish-dialog';
 import { editRemotes } from '../remotes/remotes-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
@@ -132,6 +134,7 @@ export class Commands {
   private readonly menus = inject(TopBarMenus);
   private readonly fileSearch = inject(FileSearchStore);
   private readonly history = inject(HistoryStore);
+  private readonly remoteUrl = inject(RemoteUrlStore);
   private readonly shortcuts = inject(Shortcuts);
   private readonly recentIds = signal<string[]>(readRecent());
 
@@ -162,6 +165,7 @@ export class Commands {
         this.command('help.diagnostics', 'Copy diagnostics…', 'Help', () => showDiagnostics(this.dialog)),
         this.command('issues.trackers', 'Issue trackers…', 'Repository', () => editIssueTrackers(this.dialog)),
         this.command('repository.remotes', 'Remotes…', 'Repository', () => editRemotes(this.dialog)),
+        ...this.publishCommands(onBranch, branch),
         {
           ...this.command('view.compare', 'Compare branches, tags or commits…', 'View', () => openCompare(this.router, onBranch ? head.branch : 'HEAD')),
           detail: `Starts from ${onBranch ? head.branch : 'HEAD'}; pick what to compare it with`,
@@ -487,6 +491,25 @@ export class Commands {
       detail: behind > 0 ? `Brings ${plural(behind, 'commit')} from ${upstream} into ${branch}` : `${branch} has everything from ${upstream} (as of the last fetch)`,
       reason: busy ? 'Wait for the running fetch, pull or push' : !onBranch ? 'Not on a branch' : `${branch} has no upstream to pull from; publish it first`,
     };
+  }
+
+  /** Publish to… staat er alleen bij een repository zonder remote, op een branch met een commit. */
+  private publishCommands(onBranch: boolean, branch: string): Command[] {
+
+    const repository = this.repositories.repository();
+
+    if (repository === null || this.remoteUrl.url() !== '') {
+      return [];
+    }
+
+    return [
+      {
+        ...this.command('repository.publish', 'Publish to…', 'Repository', () => publishRepository(this.dialog, { root: repository.root, name: repository.name, branch })),
+        disabled: !onBranch || repository.head.unborn,
+        detail: 'Creates the repository on a forge, sets origin and pushes the current branch',
+        reason: onBranch ? 'Make a commit first' : 'Not on a branch',
+      },
+    ];
   }
 
   private pushCommand(busy: boolean, onBranch: boolean, branch: string, upstream: string, ahead: number): Command {

@@ -37,6 +37,7 @@ const bisecting = join(root, 'bisect', 'tidewatch');
 const lost = join(root, 'lost', 'tidewatch');
 const unhealthy = join(root, 'health', 'tidewatch');
 const home = join(root, 'home');
+const unpublished = join(root, 'publish', 'tidewatch');
 
 if (!existsSync(serverBinary)) {
   console.error(`${serverBinary} bestaat niet; bouw de server eerst met \`npm run e2e:build\`.`);
@@ -423,6 +424,56 @@ function buildUnhealthy() {
   git(unhealthy, ['commit', '--quiet', '-m', 'Add generated tables and docs'], { who: 'jo', daysAgo: 0, hour: 12 });
 }
 
+/** Een repository met één commit en zonder remote, om te publiceren. */
+function buildUnpublished() {
+
+  mkdirSync(unpublished, { recursive: true });
+  git(unpublished, ['init', '--quiet', '--initial-branch=main']);
+  commit(unpublished, 'Start the tide tables', { 'README.md': readme(''), 'src/tides.ts': tides() }, { who: 'sam', daysAgo: 1, hour: 9 });
+}
+
+/**
+ * Laat de app denken dat er een token is voor twee hosts en antwoordt zelf op Publish to…: de screenshots mogen niets naar een
+ * echte forge sturen. De nummers zijn de methode-ID's uit frontend/bindings (PublishHosts, PublishOwners, PublishRepository).
+ */
+async function fakePublishForge(page, { pushed }) {
+
+  const answers = {
+    36504628: [
+      { host: 'codeberg.org', kind: 'forgejo', supported: true, ownerName: 'organization', note: '' },
+      { host: 'github.com', kind: 'github', supported: true, ownerName: 'organization', note: '' },
+    ],
+    1520921221: [
+      { path: 'sam', group: false },
+      { path: 'tidewatch', group: true },
+    ],
+    1339614773: {
+      name: 'sam/tidewatch',
+      url: 'https://codeberg.org/sam/tidewatch',
+      remoteUrl: 'https://codeberg.org/sam/tidewatch.git',
+      private: true,
+      branch: 'main',
+      created: true,
+      pushed,
+      pushError: pushed ? '' : 'The forge did not accept your login. Sign in again, perhaps with another account or a new token.',
+    },
+  };
+
+  await page.route('**/wails/runtime', async (route) => {
+
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    const answer = body.object === 0 ? answers[body.args?.methodID] : undefined;
+
+    if (answer === undefined) {
+      await route.continue();
+
+      return;
+    }
+
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) });
+  });
+}
+
 /** Een thuismap met een SSH-sleutel, zodat Settings niets uit de echte ~/.ssh toont. */
 function buildHome() {
 
@@ -443,6 +494,7 @@ if (guide) {
   buildLost();
   buildUnhealthy();
   buildHome();
+  buildUnpublished();
 }
 
 const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port), ...(guide ? { HOME: home, USERPROFILE: home } : {}) };
@@ -940,6 +992,24 @@ async function readmeShots() {
   page = await open(conflict);
   await page.getByRole('link', { name: 'Changes' }).click();
   await shot(page, 'merge-editor');
+  await page.context().close();
+
+  // Publish to… bij een repository zonder remote: het formulier, de bevestiging en een push die niet lukte.
+  page = await open(unpublished);
+  await fakePublishForge(page, { pushed: false });
+  await page.keyboard.press('Control+k');
+  await page.getByPlaceholder(/Type a command/).fill('publish to');
+  await page.getByText('Publish to…').first().click();
+  await page.locator('.publish select').nth(1).waitFor();
+  await page.locator('.publish textarea').fill('Tide tables for the Dutch coast.');
+  await shot(page, 'publish-form');
+  await page.locator('.publish input[type="checkbox"]').uncheck();
+  await page.getByRole('button', { name: 'Publish…' }).click();
+  await page.locator('app-confirm-dialog').waitFor();
+  await shot(page, 'publish-confirm');
+  await page.getByRole('button', { name: 'Create public repository' }).click();
+  await page.getByText('was created, but main was not pushed').waitFor();
+  await shot(page, 'publish-push-failed');
   await page.context().close();
 }
 

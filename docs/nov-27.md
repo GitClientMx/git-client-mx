@@ -348,7 +348,7 @@ Voorstel, per regel twee punten die elkaar niet raken:
   `localStorage` (per machine, niet per repository); er gaat nergens sjabloontekst naar Claude, dus
   `internal/redact` is niet nodig geweest; geen screenshot in de handleiding.
 
-### H9. Een lokale repository publiceren op de forge (M)
+### H9. Een lokale repository publiceren op de forge (M) — klaar met nagebootste antwoorden (27 nov. 2026); echte forge nog niet bewezen
 
 - **Waarom:** GitHub Desktop en GitKraken hebben **Publish repository**: van een map zonder remote
   maak je in één stap een repository op de forge. Wij kunnen alleen clonen uit een lijst.
@@ -367,6 +367,25 @@ Voorstel, per regel twee punten die elkaar niet raken:
   een handleidingpagina.
 - **Raakt:** `internal/forge/repos.go` (of een nieuw bestand), `remotes.go`,
   `features/start/new-repository-dialog.ts`.
+- **Gedaan (27 nov. 2026):**
+  - `internal/forge/publish.go`: `RepositoryCreator` (`RepositoryOwners`, `CreateRepository`) voor GitHub, GitLab
+    (groep bij nummer, `namespace_id`) en Forgejo/Gitea/Codeberg. Een weigering komt terug als `RejectedError` met de
+    reden van de forge; een bestaande naam krijgt een eigen melding; bij 401, 403 en 404 staat per forge welk recht
+    het token mist.
+  - `internal/services/forge_publish.go`: `PublishHosts`, `PublishOwners` en `PublishRepository` op `ForgeService`.
+    Vaste volgorde: controleren (geen remote, een branch met een commit, de eigenaar staat in de lijst van de forge),
+    aanmaken, `origin` zetten, pushen met upstream. Lukt de push niet, dan is dat geen fout maar `Pushed` onwaar met
+    `PushError`; `origin` en de lege repository blijven staan en de app verwijdert niets.
+  - `features/publish/publish-dialog.ts` (host, eigenaar, naam, beschrijving, privé standaard aan, bevestiging die
+    zegt wat, waar en of het publiek wordt), de knop **Publish to…** in **Remotes…** zolang er geen remote is, en het
+    palette-commando (alleen zonder remote). Handleiding: `publish-to-a-forge`.
+  - Bewezen met nagebootste antwoorden: aanmaken, naam bestaat al, geen recht (per forge, 401 en 403), ongeldige naam,
+    privé of publiek, organisatie of groep als eigenaar, de volgorde (origin pas na de forge), een mislukte push,
+    en weigeringen vóór er iets naar de forge gaat. Niet bewezen: een echte forge (GitHub, GitLab, Forgejo), de echte
+    rechten die een token nodig heeft, en de push met de login van git naar een echte forge.
+  - Niet gedaan: een README, licentie of .gitignore op de forge meegeven (de repository is leeg; zie New repository),
+    GitLab `internal` als zichtbaarheid, meer dan 100 organisaties of groepen, en een SSH-adres als `origin` (het is het
+    https-adres, want het token en de login van git gaan over https).
 
 ### H10. Overzicht over al je repositories (L, eerst vragen)
 

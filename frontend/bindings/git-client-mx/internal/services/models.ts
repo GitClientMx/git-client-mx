@@ -10121,6 +10121,205 @@ export class PromptSuggestion {
 }
 
 /**
+ * PublishHost is een host waarvoor een token in de kluis staat, met wat Publish to… er mee kan.
+ */
+export class PublishHost {
+    "host": string;
+
+    /**
+     * Kind is "github", "gitlab" of "forgejo"; leeg als de app de forge niet kent.
+     */
+    "kind": string;
+
+    /**
+     * Supported: de app kan hier een repository aanmaken. Anders zegt Note waarom niet.
+     */
+    "supported": boolean;
+
+    /**
+     * OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization" of "group".
+     */
+    "ownerName": string;
+    "note": string;
+
+    /** Creates a new PublishHost instance. */
+    constructor($$source: Partial<PublishHost> = {}) {
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("ownerName" in $$source)) {
+            this["ownerName"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PublishHost instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PublishHost {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PublishHost($$parsedSource as Partial<PublishHost>);
+    }
+}
+
+/**
+ * PublishInput is wat de gebruiker invult.
+ */
+export class PublishInput {
+    "host": string;
+    "owner": string;
+    "name": string;
+    "description": string;
+
+    /**
+     * Private: niet voor iedereen te lezen.
+     */
+    "private": boolean;
+
+    /** Creates a new PublishInput instance. */
+    constructor($$source: Partial<PublishInput> = {}) {
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("owner" in $$source)) {
+            this["owner"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
+        if (!("private" in $$source)) {
+            this["private"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PublishInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PublishInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PublishInput($$parsedSource as Partial<PublishInput>);
+    }
+}
+
+/**
+ * PublishOwner is een plek waar de gebruiker een repository mag aanmaken.
+ */
+export class PublishOwner {
+    /**
+     * Path is de gebruikersnaam, de organisatie of het groepspad.
+     */
+    "path": string;
+
+    /**
+     * Group: een organisatie of groep, niet de gebruiker zelf.
+     */
+    "group": boolean;
+
+    /** Creates a new PublishOwner instance. */
+    constructor($$source: Partial<PublishOwner> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("group" in $$source)) {
+            this["group"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PublishOwner instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PublishOwner {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PublishOwner($$parsedSource as Partial<PublishOwner>);
+    }
+}
+
+/**
+ * PublishResult zegt wat er gebeurde. Een repository die wel is aangemaakt maar niet gepusht, is geen fout: Created is waar,
+ * Pushed onwaar en PushError zegt waarom.
+ */
+export class PublishResult {
+    /**
+     * Name is eigenaar/naam zoals de forge hem noemt.
+     */
+    "name": string;
+
+    /**
+     * URL is de pagina van de repository op de forge.
+     */
+    "url": string;
+
+    /**
+     * RemoteURL is het adres dat origin kreeg.
+     */
+    "remoteUrl": string;
+    "private": boolean;
+    "branch": string;
+    "created": boolean;
+    "pushed": boolean;
+
+    /**
+     * PushError is de melding van de push als die mislukte.
+     */
+    "pushError": string;
+
+    /** Creates a new PublishResult instance. */
+    constructor($$source: Partial<PublishResult> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("remoteUrl" in $$source)) {
+            this["remoteUrl"] = "";
+        }
+        if (!("private" in $$source)) {
+            this["private"] = false;
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = false;
+        }
+        if (!("pushed" in $$source)) {
+            this["pushed"] = false;
+        }
+        if (!("pushError" in $$source)) {
+            this["pushError"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PublishResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PublishResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PublishResult($$parsedSource as Partial<PublishResult>);
+    }
+}
+
+/**
  * PullOutcome is wat een pull deed.
  */
 export enum PullOutcome {
