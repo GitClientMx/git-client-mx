@@ -69,6 +69,7 @@ export default defineConfig({
           items: [
             { slug: 'agent-cockpit' },
             { slug: 'merge-queue' },
+            { slug: 'stacked-pull-requests' },
             { slug: 'tests-in-wsl' },
             { slug: 'review-agent-work' },
             { slug: 'learn-from-agents' },

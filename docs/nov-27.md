@@ -253,7 +253,7 @@ Voorstel, per regel twee punten die elkaar niet raken:
     (de Branches-pagina); een vastgepinde branch die geen tip is, maar al door een andere baan loopt, krijgt zijn baan niet links;
     slepen (H4) volgt.
 
-### H6. Gestapelde pull requests (M tot L)
+### H6. Gestapelde pull requests (M tot L) — klaar voor ketens van agents met nagebootste antwoorden (27 nov. 2026); echte forge nog niet bewezen
 
 - **Waarom:** GitButler (0.22, met de gestapelde pull requests van GitHub) en Tower (via Graphite)
   maken van een keten branches een stapel pull requests, elk tegen de branch eronder. Wij hebben
@@ -275,6 +275,39 @@ Voorstel, per regel twee punten die elkaar niet raken:
 - **Hangt af van:** H1 (dezelfde bestanden in `internal/forge`).
 - **Klaar als:** er zijn Go-tests voor de volgorde van aanmaken, de beschrijving en het omzetten van
   de basis, per forge.
+- **Status: af voor ketens van agents (27 nov. 2026); een keten van eigen branches is niet gebouwd.**
+  - **Af:**
+    - `forge.RequestRetargeter` (`RetargetPullRequest`) en `forge.RequestDescriber` (`SetPullRequestBody`) in
+      `internal/forge/request_retarget.go`, voor GitHub, GitLab en Forgejo (Gitea, Codeberg).
+    - `StackService` (`internal/services/forge_stack.go`): `StackPlan` leest en zegt per branch van de keten wat er gebeurt
+      (`create`, `retarget`, `keep`, `landed`, `manual`), `ApplyStack` voert het uit van onder naar boven.
+    - Het plan heeft een sleutel; is de stapel intussen veranderd, dan weigert `ApplyStack`.
+    - De beschrijving van elk nieuw request noemt de hele stapel met links; die wordt na het aanmaken bijgewerkt, want de
+      adressen van de requests erboven bestaan dan pas.
+    - Een bestaand request houdt zijn eigen beschrijving.
+    - Een mislukking stopt de stapel: wat er stond blijft, de rest wordt niet begonnen, en de melding noemt de namen. De app
+      haalt niets weg.
+    - Frontend: **Open stacked pull requests…** in het menu ⋯ van een agent die op een andere voortbouwt, en in het
+      contextmenu; de dialoog (`stack-dialog.ts`) toont plan, voortgang en uitkomst. Handleiding: `stacked-pull-requests.md`.
+  - **Keuze voor GitHub:** gewone pull requests met de ouder-branch als basis, net als bij de andere forges. GitHub heeft een
+    eigen gestapelde variant, maar ik kon geen API vinden die de app kan aanroepen en nagaan (en er is geen echte
+    GitHub-forge om het te proberen). De dialoog en de handleiding zeggen dit.
+  - **Bewezen met nagebootste antwoorden** (`forge_stack_test.go`, `request_retarget_test.go`, `stack.spec.ts`, per forge):
+    de volgorde van aanmaken (onder naar boven, ouder als basis), de beschrijving met de stapel, het omzetten van de basis na het
+    landen (en alleen dat verzoek), een mislukking midden in de stapel, een verouderd plan, geen token, een bestaand request.
+  - **Nog niet:**
+    - Een keten van eigen branches, zonder agents. **Eerst vragen** (zie het ontwerp hieronder).
+    - Het omzetten gebeurt op een klik in dezelfde dialoog, niet vanzelf op de achtergrond zodra de forge meldt dat de ouder
+      landde: er is geen poll van de forge voor.
+    - Landt de ouder als squash- of rebase-merge, dan bevat de bovenste branch nog commits van de ouder: **Rebase onto…** en een
+      push zijn nog handwerk.
+    - De echte forges: alleen een echte GitHub, GitLab en Forgejo kunnen bewijzen dat `PATCH`/`PUT` met `base` of
+      `target_branch` daar zo wordt aangenomen, en hoe elke forge een basis weigert die niet bestaat.
+  - **Ontwerp voor een keten van eigen branches (wacht op een ja):** de koppeling branch-naar-ouder staat nu alleen voor agents
+    (`AgentParents`, in de instellingen). Voor eigen branches zou de gebruiker een ouder kiezen bij **Create pull request…**
+    (een lijst met zijn lokale branches), de app bewaart die keuze op dezelfde plek, en `StackService.chain` loopt dezelfde
+    ketting af. De rest (plan, volgorde, beschrijving, omzetten) blijft gelijk. Risico: een koppeling die de gebruiker met git
+    zelf verbreekt (rebase, branch hernoemen) wijst dan een verkeerde ouder aan; het plan toont de ouder altijd.
 
 ### H7. Bitbucket en Azure DevOps (twee opdrachten, elk L)
 

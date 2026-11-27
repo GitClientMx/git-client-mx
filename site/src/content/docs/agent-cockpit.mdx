@@ -69,7 +69,7 @@ The agent then appears in the list. Select it, and the bar at the bottom of its 
 |---|---|
 | **Merge into main…** | The main button. Merges the agent's commits into your branch, with a merge commit. It changes with the state: **Pick this one…** for one of several attempts, **Land in main…** once the merge queue has tested it, **Send back to &lt;agent&gt;** when the queue found a problem |
 | **Continue in Claude Code** | Menu: **Start Claude Code** (terminal), **Start in app**, or **Open in Claude Desktop** |
-| **⋯** (More actions) | **Add to merge queue** (tests and reviews its work before it lands; see [the merge queue](../merge-queue/)), **Create pull request…** (see [below](#review-on-the-forge-instead-of-merging-here)), **Fix CI failure**, **New agent on top…**, **Hand over…** (a note from what the app knows about this agent, for a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent)), **Open as tab** (the worktree as its own tab, with Changes, History and the rest), **Copy path** and **Remove…** |
+| **⋯** (More actions) | **Add to merge queue** (tests and reviews its work before it lands; see [the merge queue](../merge-queue/)), **Create pull request…** (see [below](#review-on-the-forge-instead-of-merging-here)), **Open stacked pull requests…** (for an agent that builds on another; see [Stacked pull requests](../stacked-pull-requests/)), **Fix CI failure**, **New agent on top…**, **Hand over…** (a note from what the app knows about this agent, for a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent)), **Open as tab** (the worktree as its own tab, with Changes, History and the rest), **Copy path** and **Remove…** |
 
 ## Build on another agent
 
@@ -82,7 +82,8 @@ merge is also refused behind the scenes (`parent_not_merged`), because B contain
 bring A in without anyone looking at it. Merge A first. After that the note changes to *already merged* and B can
 follow. If A's branch is gone by then, nothing holds B back.
 
-- Creating a pull or merge request for B is still possible, so a reviewer can see the stack.
+- Creating a pull or merge request for B is still possible, so a reviewer can see the stack. **Open stacked pull requests…** in the
+  **⋯** menu does it for the whole chain at once, each request on top of the one below: see [Stacked pull requests](../stacked-pull-requests/).
 - The chain is kept in the app's settings, per repository, and is not in git.
 
 ### When A landed as a squash or rebase merge

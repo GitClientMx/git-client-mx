@@ -15524,6 +15524,281 @@ export class SplitUnit {
 }
 
 /**
+ * StackOutcome is wat ApplyStack deed.
+ */
+export class StackOutcome {
+    "name": string;
+    "where": string;
+    "steps": StackStepResult[];
+
+    /**
+     * Failed: een stap faalde en de rest is niet gedaan. Message zegt wat er nu op de forge staat; de app haalt niets weg.
+     */
+    "failed": boolean;
+    "message": string;
+
+    /**
+     * Warnings zijn de beschrijvingen die niet bijgewerkt konden worden; de requests zelf staan er wel.
+     */
+    "warnings": string[];
+
+    /** Creates a new StackOutcome instance. */
+    constructor($$source: Partial<StackOutcome> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("where" in $$source)) {
+            this["where"] = "";
+        }
+        if (!("steps" in $$source)) {
+            this["steps"] = [];
+        }
+        if (!("failed" in $$source)) {
+            this["failed"] = false;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+        if (!("warnings" in $$source)) {
+            this["warnings"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StackOutcome instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StackOutcome {
+        const $$createField2_0 = $$createType235;
+        const $$createField5_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("steps" in $$parsedSource) {
+            $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
+        }
+        if ("warnings" in $$parsedSource) {
+            $$parsedSource["warnings"] = $$createField5_0($$parsedSource["warnings"]);
+        }
+        return new StackOutcome($$parsedSource as Partial<StackOutcome>);
+    }
+}
+
+/**
+ * StackPlan is wat Open stacked pull requests voor een keten zal doen. Alleen lezen.
+ */
+export class StackPlan {
+    /**
+     * Supported: de forge kan de app requests laten maken en lezen. Onwaar is geen fout.
+     */
+    "supported": boolean;
+    "hasToken": boolean;
+
+    /**
+     * Name is "pull request" of "merge request", Where de repository op de forge, Main de basis van de repository.
+     */
+    "name": string;
+    "where": string;
+    "main": string;
+
+    /**
+     * Mode zegt hoe de stapel gemaakt wordt en waarom, voor de gebruiker.
+     */
+    "mode": string;
+
+    /**
+     * Steps zijn de branches van onder naar boven.
+     */
+    "steps": StackStep[];
+
+    /**
+     * Blockers zijn de redenen waarom het nu niet kan; leeg betekent dat het kan.
+     */
+    "blockers": string[];
+
+    /**
+     * Key hoort terug te komen in ApplyStack: is de stapel intussen veranderd, dan weigert de app.
+     */
+    "key": string;
+
+    /** Creates a new StackPlan instance. */
+    constructor($$source: Partial<StackPlan> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("hasToken" in $$source)) {
+            this["hasToken"] = false;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("where" in $$source)) {
+            this["where"] = "";
+        }
+        if (!("main" in $$source)) {
+            this["main"] = "";
+        }
+        if (!("mode" in $$source)) {
+            this["mode"] = "";
+        }
+        if (!("steps" in $$source)) {
+            this["steps"] = [];
+        }
+        if (!("blockers" in $$source)) {
+            this["blockers"] = [];
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StackPlan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StackPlan {
+        const $$createField6_0 = $$createType237;
+        const $$createField7_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("steps" in $$parsedSource) {
+            $$parsedSource["steps"] = $$createField6_0($$parsedSource["steps"]);
+        }
+        if ("blockers" in $$parsedSource) {
+            $$parsedSource["blockers"] = $$createField7_0($$parsedSource["blockers"]);
+        }
+        return new StackPlan($$parsedSource as Partial<StackPlan>);
+    }
+}
+
+/**
+ * StackStep is een branch van de stapel, onderaan begonnen.
+ */
+export class StackStep {
+    "branch": string;
+
+    /**
+     * Base is de basis die het request hoort te hebben; CurrentBase is de basis die het nu heeft (leeg als er nog geen is).
+     */
+    "base": string;
+    "currentBase": string;
+
+    /**
+     * Action is "create", "retarget", "keep", "landed" of "manual".
+     */
+    "action": string;
+
+    /**
+     * Title is de kop van het nieuwe request (de laatste commit van de branch), of van het bestaande.
+     */
+    "title": string;
+
+    /**
+     * Number en URL zijn van het bestaande request; 0 en leeg zolang er geen is.
+     */
+    "number": number;
+    "url": string;
+
+    /**
+     * Note zegt waarom een stap niets doet of niet kan, voor de gebruiker.
+     */
+    "note": string;
+
+    /** Creates a new StackStep instance. */
+    constructor($$source: Partial<StackStep> = {}) {
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("currentBase" in $$source)) {
+            this["currentBase"] = "";
+        }
+        if (!("action" in $$source)) {
+            this["action"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("number" in $$source)) {
+            this["number"] = 0;
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StackStep instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StackStep {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StackStep($$parsedSource as Partial<StackStep>);
+    }
+}
+
+/**
+ * StackStepResult is wat er met een stap gebeurde.
+ */
+export class StackStepResult {
+    "branch": string;
+    "action": string;
+
+    /**
+     * Status is "done", "failed" of "skipped" (niet begonnen omdat een stap eronder faalde).
+     */
+    "status": string;
+    "number": number;
+    "url": string;
+    "base": string;
+
+    /**
+     * Detail is de reden van een mislukking, zoals de forge hem gaf.
+     */
+    "detail": string;
+
+    /** Creates a new StackStepResult instance. */
+    constructor($$source: Partial<StackStepResult> = {}) {
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("action" in $$source)) {
+            this["action"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("number" in $$source)) {
+            this["number"] = 0;
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("detail" in $$source)) {
+            this["detail"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StackStepResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StackStepResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new StackStepResult($$parsedSource as Partial<StackStepResult>);
+    }
+}
+
+/**
  * StartedTask is wat Start deed: de worktrees die voor de taak kwamen, en de taak zelf, zodat de
  * frontend er Claude Code mee kan starten.
  */
@@ -15670,8 +15945,8 @@ export class StarterTemplates {
      * Creates a new StarterTemplates instance from a string or object.
      */
     static createFrom($$source: any = {}): StarterTemplates {
-        const $$createField0_0 = $$createType235;
-        const $$createField1_0 = $$createType235;
+        const $$createField0_0 = $$createType239;
+        const $$createField1_0 = $$createType239;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("gitignores" in $$parsedSource) {
             $$parsedSource["gitignores"] = $$createField0_0($$parsedSource["gitignores"]);
@@ -15847,8 +16122,8 @@ export class Status {
      */
     static createFrom($$source: any = {}): Status {
         const $$createField0_0 = $$createType183;
-        const $$createField4_0 = $$createType237;
-        const $$createField5_0 = $$createType238;
+        const $$createField4_0 = $$createType241;
+        const $$createField5_0 = $$createType242;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("head" in $$parsedSource) {
             $$parsedSource["head"] = $$createField0_0($$parsedSource["head"]);
@@ -15933,11 +16208,11 @@ export class Structure {
      * Creates a new Structure instance from a string or object.
      */
     static createFrom($$source: any = {}): Structure {
-        const $$createField0_0 = $$createType240;
+        const $$createField0_0 = $$createType244;
         const $$createField1_0 = $$createType6;
-        const $$createField2_0 = $$createType242;
-        const $$createField3_0 = $$createType244;
-        const $$createField5_0 = $$createType246;
+        const $$createField2_0 = $$createType246;
+        const $$createField3_0 = $$createType248;
+        const $$createField5_0 = $$createType250;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("moved" in $$parsedSource) {
             $$parsedSource["moved"] = $$createField0_0($$parsedSource["moved"]);
@@ -16068,8 +16343,8 @@ export class StructureLines {
      * Creates a new StructureLines instance from a string or object.
      */
     static createFrom($$source: any = {}): StructureLines {
-        const $$createField1_0 = $$createType248;
-        const $$createField2_0 = $$createType248;
+        const $$createField1_0 = $$createType252;
+        const $$createField2_0 = $$createType252;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("old" in $$parsedSource) {
             $$parsedSource["old"] = $$createField1_0($$parsedSource["old"]);
@@ -16978,8 +17253,8 @@ export class Tour {
      * Creates a new Tour instance from a string or object.
      */
     static createFrom($$source: any = {}): Tour {
-        const $$createField0_0 = $$createType250;
-        const $$createField1_0 = $$createType252;
+        const $$createField0_0 = $$createType254;
+        const $$createField1_0 = $$createType256;
         const $$createField9_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("dirs" in $$parsedSource) {
@@ -17097,8 +17372,8 @@ export class TourDir {
      * Creates a new TourDir instance from a string or object.
      */
     static createFrom($$source: any = {}): TourDir {
-        const $$createField5_0 = $$createType253;
-        const $$createField6_0 = $$createType253;
+        const $$createField5_0 = $$createType257;
+        const $$createField6_0 = $$createType257;
         const $$createField7_0 = $Create.DateFromTime;
         const $$createField8_0 = $$createType63;
         const $$createField9_0 = $$createType6;
@@ -17298,7 +17573,7 @@ export class TourProposal {
      * Creates a new TourProposal instance from a string or object.
      */
     static createFrom($$source: any = {}): TourProposal {
-        const $$createField3_0 = $$createType254;
+        const $$createField3_0 = $$createType258;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("status" in $$parsedSource) {
             $$parsedSource["status"] = $$createField3_0($$parsedSource["status"]);
@@ -17417,7 +17692,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType256;
+        const $$createField2_0 = $$createType260;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -17908,12 +18183,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType258;
+        const $$createField19_0 = $$createType262;
         const $$createField20_0 = $$createType6;
-        const $$createField21_0 = $$createType260;
-        const $$createField22_0 = $$createType260;
+        const $$createField21_0 = $$createType264;
+        const $$createField22_0 = $$createType264;
         const $$createField23_0 = $$createType10;
-        const $$createField24_0 = $$createType262;
+        const $$createField24_0 = $$createType266;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -17982,8 +18257,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType264;
-        const $$createField3_0 = $$createType266;
+        const $$createField2_0 = $$createType268;
+        const $$createField3_0 = $$createType270;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -18312,36 +18587,40 @@ const $$createType230 = SplitFile.createFrom;
 const $$createType231 = $Create.Array($$createType230);
 const $$createType232 = SplitCommit.createFrom;
 const $$createType233 = $Create.Array($$createType232);
-const $$createType234 = StarterTemplate.createFrom;
+const $$createType234 = StackStepResult.createFrom;
 const $$createType235 = $Create.Array($$createType234);
-const $$createType236 = FileStatus.createFrom;
+const $$createType236 = StackStep.createFrom;
 const $$createType237 = $Create.Array($$createType236);
-const $$createType238 = OperationState.createFrom;
-const $$createType239 = StructureMove.createFrom;
-const $$createType240 = $Create.Array($$createType239);
-const $$createType241 = StructureBlock.createFrom;
-const $$createType242 = $Create.Array($$createType241);
-const $$createType243 = StructureLines.createFrom;
+const $$createType238 = StarterTemplate.createFrom;
+const $$createType239 = $Create.Array($$createType238);
+const $$createType240 = FileStatus.createFrom;
+const $$createType241 = $Create.Array($$createType240);
+const $$createType242 = OperationState.createFrom;
+const $$createType243 = StructureMove.createFrom;
 const $$createType244 = $Create.Array($$createType243);
-const $$createType245 = StructureFunction.createFrom;
+const $$createType245 = StructureBlock.createFrom;
 const $$createType246 = $Create.Array($$createType245);
-const $$createType247 = StructureSpan.createFrom;
+const $$createType247 = StructureLines.createFrom;
 const $$createType248 = $Create.Array($$createType247);
-const $$createType249 = TourDir.createFrom;
+const $$createType249 = StructureFunction.createFrom;
 const $$createType250 = $Create.Array($$createType249);
-const $$createType251 = TourPair.createFrom;
+const $$createType251 = StructureSpan.createFrom;
 const $$createType252 = $Create.Array($$createType251);
-const $$createType253 = TourPerson.createFrom;
-const $$createType254 = TourMapStatus.createFrom;
-const $$createType255 = TreeItem.createFrom;
+const $$createType253 = TourDir.createFrom;
+const $$createType254 = $Create.Array($$createType253);
+const $$createType255 = TourPair.createFrom;
 const $$createType256 = $Create.Array($$createType255);
-const $$createType257 = DiffStat.createFrom;
-const $$createType258 = $Create.Nullable($$createType257);
-const $$createType259 = WorktreeOverlap.createFrom;
+const $$createType257 = TourPerson.createFrom;
+const $$createType258 = TourMapStatus.createFrom;
+const $$createType259 = TreeItem.createFrom;
 const $$createType260 = $Create.Array($$createType259);
-const $$createType261 = BoundaryFile.createFrom;
-const $$createType262 = $Create.Array($$createType261);
-const $$createType263 = WorktreeInfo.createFrom;
+const $$createType261 = DiffStat.createFrom;
+const $$createType262 = $Create.Nullable($$createType261);
+const $$createType263 = WorktreeOverlap.createFrom;
 const $$createType264 = $Create.Array($$createType263);
-const $$createType265 = WorktreeGroup.createFrom;
+const $$createType265 = BoundaryFile.createFrom;
 const $$createType266 = $Create.Array($$createType265);
+const $$createType267 = WorktreeInfo.createFrom;
+const $$createType268 = $Create.Array($$createType267);
+const $$createType269 = WorktreeGroup.createFrom;
+const $$createType270 = $Create.Array($$createType269);

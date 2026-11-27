@@ -54,6 +54,7 @@ import * as SecretService from "./secretservice.js";
 import * as SemanticService from "./semanticservice.js";
 import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
+import * as StackService from "./stackservice.js";
 import * as StashService from "./stashservice.js";
 import * as StructureService from "./structureservice.js";
 import * as SubmoduleService from "./submoduleservice.js";
@@ -120,6 +121,7 @@ export {
     SemanticService,
     SigningService,
     SnapshotService,
+    StackService,
     StashService,
     StructureService,
     SubmoduleService,
@@ -438,6 +440,10 @@ export {
     SplitPlan,
     SplitRequest,
     SplitUnit,
+    StackOutcome,
+    StackPlan,
+    StackStep,
+    StackStepResult,
     StartedTask,
     StarterFiles,
     StarterTemplate,
