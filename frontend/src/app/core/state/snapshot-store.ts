@@ -27,6 +27,7 @@ const REASONS: Record<SnapshotReason, string> = {
   [SnapshotReason.SnapshotBisectRepro]: 'Before a bisect with a script',
   [SnapshotReason.SnapshotApply]: 'Before applying a patch',
   [SnapshotReason.SnapshotHandover]: 'Before a handover to another agent',
+  [SnapshotReason.SnapshotMergeTool]: 'Before a merge tool',
 };
 
 /** Waarom de app de snapshot maakte, voor de gebruiker. */

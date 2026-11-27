@@ -85,6 +85,9 @@ import {
   ConflictIntents,
   ConflictResolution,
   ConflictService,
+  DiffSide,
+  DiffToolService,
+  MergeToolResult,
   CIFeedbackService,
   ReviewFeedbackService,
   LocalReviewService,
@@ -321,6 +324,8 @@ export type {
   CompareSide,
   Comparison,
   ConflictFile,
+  DiffSide,
+  MergeToolResult,
   ConflictIntent,
   ConflictIntents,
   ConflictVersion,
@@ -1442,6 +1447,25 @@ export class Backend {
   openWorkingFile(root: string, path: string, editor: string): Promise<void> {
 
     return call(() => BrowseService.OpenWorkingFile(root, path, editor));
+  }
+
+  /**
+   * Opent beide kanten van een bestand als alleen-lezen kopie in de diff-tool. `tool` is de commandoregel uit de instellingen, met
+   * de plaatshouders {local} (oud) en {remote} (nieuw). Een kant met een leeg `path` is een leeg bestand; `rev` ':' is de index en
+   * leeg de werkmap.
+   */
+  openDiffTool(root: string, tool: string, old: DiffSide, updated: DiffSide): Promise<void> {
+
+    return call(() => DiffToolService.OpenDiff(root, tool, old, updated));
+  }
+
+  /**
+   * Lost een conflict op in de merge-tool uit de instellingen (met {base}, {local}, {remote} en {merged}) en wacht tot de tool
+   * sluit. Het bestand verandert niet: bewaar het resultaat met `saveConflict` als de gebruiker het wil gebruiken.
+   */
+  openMergeTool(root: string, tool: string, path: string): Promise<MergeToolResult> {
+
+    return call(() => DiffToolService.OpenMerge(root, tool, path));
   }
 
   /** Waar commit `hash` staat ten opzichte van HEAD, en de laatste commits van `item` (een bestand of map; `''` is alles). */

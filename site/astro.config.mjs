@@ -53,6 +53,7 @@ export default defineConfig({
           label: 'Fix mistakes',
           items: [
             { slug: 'merge-conflicts' },
+            { slug: 'diff-and-merge-tool' },
             { slug: 'lost-and-found' },
             { slug: 'command-log' },
             { slug: 'history-actions' },

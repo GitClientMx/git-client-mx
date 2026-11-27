@@ -57,6 +57,8 @@ const (
 	SnapshotApply SnapshotReason = "applyPatch"
 	// SnapshotHandover: vlak voordat een nieuwe agent het werk van een andere overneemt (zie HandoverService.Snapshot).
 	SnapshotHandover SnapshotReason = "handover"
+	// SnapshotMergeTool: vlak voordat een conflict naar een externe merge-tool gaat (zie DiffToolService.OpenMerge).
+	SnapshotMergeTool SnapshotReason = "mergeTool"
 )
 
 // Hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd bestand mag zijn om mee te

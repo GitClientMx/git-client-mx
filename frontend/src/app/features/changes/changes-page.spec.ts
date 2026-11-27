@@ -211,6 +211,7 @@ describe('ChangesPage', () => {
         'History of a function…',
         'History',
         'Blame',
+        'Open in diff tool',
         'Copy path',
         'Ignore whitespace',
         'Color the code',

@@ -110,6 +110,10 @@ const (
 	CodeClaudeScript = "claude_script"
 	// CodeEditorNotFound: de editor uit de instellingen staat er niet (niet op het PATH, of een pad dat niet bestaat).
 	CodeEditorNotFound = "editor_not_found"
+	// CodeToolNotFound: de diff- of merge-tool uit de instellingen staat er niet (niet op het PATH, of een pad dat niet bestaat).
+	CodeToolNotFound = "tool_not_found"
+	// CodeToolFailed: de merge-tool sloot met een foutcode; er is niets veranderd. Detail is de melding van het systeem.
+	CodeToolFailed = "tool_failed"
 	// CodeNothingToMerge: de branch heeft geen eigen commits die nog niet in de basis zitten.
 	CodeNothingToMerge = "nothing_to_merge"
 	// CodeQueueNotReady: de branch staat in de merge-wachtrij, maar is nog niet klaar om te mergen.

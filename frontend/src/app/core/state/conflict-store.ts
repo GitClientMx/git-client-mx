@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, BlockResolution, ConflictFile, ConflictIntents, ConflictResolution } from '../wails/backend';
+import { Backend, BlockResolution, ConflictFile, ConflictIntents, ConflictResolution, MergeToolResult } from '../wails/backend';
 import { SentGate, sendGated } from './prompt-gate';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
@@ -223,6 +223,24 @@ export class ConflictStore {
   save(text: string): Promise<boolean> {
 
     return this.act((root, path) => this.backend.saveConflict(root, path, text));
+  }
+
+  /**
+   * Laat de merge-tool het conflict oplossen en wacht tot hij sluit. Het bestand verandert niet: de aanroeper vraagt of het
+   * resultaat blijft en bewaart het dan met `save`. `null` als het niet lukte (de fout staat in `actionError`).
+   */
+  async runMergeTool(command: string): Promise<MergeToolResult | null> {
+
+    const root = this.root();
+    const file = this.fileState();
+
+    if (root === null || file === null || this.action.busy()) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.openMergeTool(root, command, file.path));
+
+    return result.ok ? result.value : null;
   }
 
   /** Markeert het bestand als opgelost zoals het in de werkmap staat. */

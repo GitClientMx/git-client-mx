@@ -67,6 +67,8 @@ export type ErrorCode =
   | 'claude_not_found'
   | 'claude_desktop_not_found'
   | 'editor_not_found'
+  | 'tool_not_found'
+  | 'tool_failed'
   | 'claude_script'
   | 'nothing_to_merge'
   | 'queue_not_ready'
@@ -186,6 +188,8 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'claude_not_found',
   'claude_desktop_not_found',
   'editor_not_found',
+  'tool_not_found',
+  'tool_failed',
   'claude_script',
   'nothing_to_merge',
   'queue_not_ready',

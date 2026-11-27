@@ -12,6 +12,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind, CommitFile, CompareMode, Comparison, MergeOutlookKind, PatchSource } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffToolActions, diffSide } from '../../shared/diff/diff-tool-actions';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
 import { StructureScope } from '../../shared/diff/structure';
@@ -98,6 +99,7 @@ export class ComparePage {
   protected readonly store = inject(CompareStore);
   protected readonly branches = inject(BranchStore);
   protected readonly navigation = inject(FileNavigation);
+  private readonly diffTool = inject(DiffToolActions);
   protected readonly clipboard = inject(Clipboard);
   protected readonly patches = inject(PatchActions);
   protected readonly reviews = inject(ReviewComments);
@@ -297,6 +299,8 @@ export class ComparePage {
     const file = this.store.selectedFile();
     const comparison = this.comparison();
     const rev = this.newRev();
+    const commit = this.store.commit();
+    const oldRev = (commit === null ? comparison?.from : commit.parent) ?? '';
 
     if (file === null || comparison === null) {
       return [];
@@ -307,6 +311,7 @@ export class ComparePage {
         { label: 'History', icon: 'history', run: () => void this.navigation.showHistory(file.path) },
         { label: 'Blame', icon: 'blame', disabled: !this.canBlameFile(), run: () => void this.navigation.showBlame(file.path, rev) },
       ],
+      this.diffTool.action({ old: diffSide(oldRev, oldRev === '' ? '' : file.origPath || file.path), new: diffSide(rev, file.path) }),
     ];
   });
 

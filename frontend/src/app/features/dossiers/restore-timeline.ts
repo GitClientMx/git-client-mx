@@ -37,6 +37,7 @@ const SNAPSHOT_TITLES: Partial<Record<SnapshotReason, string>> = {
   [SnapshotReason.SnapshotRemoveWorktree]: 'Before removing a worktree',
   [SnapshotReason.SnapshotApply]: 'Before you applied a patch',
   [SnapshotReason.SnapshotHandover]: 'Before a handover to another agent',
+  [SnapshotReason.SnapshotMergeTool]: 'Before a merge tool',
 };
 
 /**
