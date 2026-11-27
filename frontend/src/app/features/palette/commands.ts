@@ -6,6 +6,7 @@ import { AssistantStore } from '../../core/state/assistant-store';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { HistoryStore } from '../../core/state/history-store';
+import { GitFlowStore } from '../../core/state/gitflow-store';
 import { FileSearchStore } from '../../core/state/file-search-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { LfsLockStore } from '../../core/state/lfs-lock-store';
@@ -34,6 +35,8 @@ import { editIssueTrackers } from '../issues/issue-trackers-dialog';
 import { publishRepository } from '../publish/publish-dialog';
 import { editRemotes } from '../remotes/remotes-dialog';
 import { cloneAndOpen } from '../start/clone-dialog';
+import { GitFlowActions } from '../branches/gitflow-actions';
+import { flowBranchOf } from '../branches/gitflow-text';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
@@ -136,6 +139,8 @@ export class Commands {
   private readonly history = inject(HistoryStore);
   private readonly remoteUrl = inject(RemoteUrlStore);
   private readonly shortcuts = inject(Shortcuts);
+  private readonly gitFlow = inject(GitFlowStore);
+  private readonly gitFlowActions = inject(GitFlowActions);
   private readonly recentIds = signal<string[]>(readRecent());
 
   /** Wordt gezet door de App: opent de command palette. */
@@ -197,6 +202,7 @@ export class Commands {
           reason: 'There are no commits yet',
         },
         this.command('branch.create', 'New branch…', 'Branches', () => this.createBranch()),
+        ...this.gitFlowCommands(head?.unborn !== false, branch),
         // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
         this.command('worktree.new', 'New agent worktree…', 'Worktrees', async () => {
           await this.router.navigateByUrl('/worktrees');
@@ -423,6 +429,7 @@ export class Commands {
   prepare(): void {
 
     this.branches.activate();
+    void this.gitFlow.load();
     void this.repositories.loadRecent();
   }
 
@@ -491,6 +498,47 @@ export class Commands {
       detail: behind > 0 ? `Brings ${plural(behind, 'commit')} from ${upstream} into ${branch}` : `${branch} has everything from ${upstream} (as of the last fetch)`,
       reason: busy ? 'Wait for the running fetch, pull or push' : !onBranch ? 'Not on a branch' : `${branch} has no upstream to pull from; publish it first`,
     };
+  }
+
+  /** Git flow: starten en afronden volgens de gitflow.*-config, of eerst opzetten als die er niet is. */
+  private gitFlowCommands(unborn: boolean, branch: string): Command[] {
+
+    const settings = this.gitFlow.settings();
+    const busy = this.gitFlow.busy();
+    const reason = unborn ? 'There are no commits yet' : 'Wait for the running git flow action';
+
+    if (settings === null || !settings.configured) {
+      return [
+        {
+          ...this.command('gitflow.init', 'Git flow: set up…', 'Branches', () => this.gitFlowActions.initialize()),
+          disabled: unborn || busy || settings === null,
+          detail: 'Shows the gitflow.* keys it writes to the config, and asks first',
+          reason: settings === null ? 'Git flow could not be read; see Branches' : reason,
+        },
+      ];
+    }
+
+    const start = (id: 'feature' | 'release' | 'hotfix', base: string): Command => ({
+      ...this.command(`gitflow.${id}`, `Git flow: start ${id}…`, 'Branches', () => this.gitFlowActions.start(id)),
+      disabled: unborn || busy,
+      detail: `Makes a branch from ${base} and switches to it`,
+      reason,
+    });
+    const flow = flowBranchOf(branch, settings);
+    const commands = [start('feature', settings.develop), start('release', settings.develop), start('hotfix', settings.master)];
+
+    if (flow !== null) {
+      const merges = flow.kind === 'feature' || flow.kind === 'bugfix';
+
+      commands.push({
+        ...this.command('gitflow.finish', `Git flow: finish ${flow.kind} ${flow.name}…`, 'Branches', () => this.gitFlowActions.finish(branch)),
+        disabled: unborn || busy,
+        detail: merges ? `Merges ${branch} into ${settings.develop}` : `Merges ${branch} into ${settings.master}, tags it and merges it back into ${settings.develop}`,
+        reason,
+      });
+    }
+
+    return commands;
   }
 
   /** Publish to… staat er alleen bij een repository zonder remote, op een branch met een commit. */

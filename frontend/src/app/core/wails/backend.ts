@@ -106,6 +106,9 @@ import {
   Handover,
   DiagnosticsService,
   ForgeService,
+  GitFlowFinish,
+  GitFlowService,
+  GitFlowSettings,
   FileDiff,
   FileSearch,
   BrowseInfo,
@@ -461,6 +464,8 @@ export type {
   NewAgents,
   OperationState,
   FailedPick,
+  GitFlowFinish,
+  GitFlowSettings,
   QueueFinding,
   QueueItem,
   QueueReview,
@@ -2068,6 +2073,30 @@ export class Backend {
   retryFailedPick(root: string): Promise<void> {
 
     return call(() => OperationService.RetryFailedPick(root));
+  }
+
+  /** De git-flow-configuratie van de repository, of het voorstel voor Init als die er niet is. */
+  gitFlowConfig(root: string): Promise<GitFlowSettings> {
+
+    return call(() => GitFlowService.Config(root));
+  }
+
+  /** Schrijft de gitflow.*-sleutels en maakt zo nodig de ontwikkelbranch. */
+  gitFlowInit(root: string, settings: GitFlowSettings): Promise<void> {
+
+    return call(() => GitFlowService.Init(root, settings));
+  }
+
+  /** Maakt een feature-, bugfix-, release- of hotfix-branch met een naam en wisselt ernaartoe; geeft de branchnaam. */
+  gitFlowStart(root: string, kind: string, name: string): Promise<string> {
+
+    return call(() => GitFlowService.Start(root, kind, name));
+  }
+
+  /** Rondt een git-flow-branch af; bij een conflict staat `conflict` aan en loopt de merge nog. */
+  gitFlowFinish(root: string, branch: string, deleteBranch: boolean): Promise<GitFlowFinish> {
+
+    return call(() => GitFlowService.Finish(root, branch, deleteBranch));
   }
 
   /** Bouwt de huidige branch opnieuw op bovenop een branch, remote branch of tag. */

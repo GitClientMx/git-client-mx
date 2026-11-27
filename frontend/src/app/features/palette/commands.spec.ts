@@ -6,7 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind } from '../../core/wails/backend';
-import { branchList, createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
+import { branchList, createFakeBackend, FakeBackend, file, gitFlowSettings, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { submodule } from '../../testing/fake-submodules';
 import { TopBarMenus } from '../shell/top-bar-menus';
@@ -24,6 +24,8 @@ describe('Commands', () => {
     backend = createFakeBackend();
     backend.status.mockResolvedValue({ ...status([file('a.txt', { unstaged: ChangeKind.ChangeModified })]), upstream: 'origin/main' });
     backend.branches.mockResolvedValue(branchList());
+    // Zonder git flow: de commando's ervan matchen anders op zoektermen als "feat" die deze tests voor branches gebruiken.
+    backend.gitFlowConfig.mockResolvedValue(gitFlowSettings({ configured: false }));
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), provideFakeBackend(backend)] });
     commands = TestBed.inject(Commands);
     router = TestBed.inject(Router);
@@ -48,6 +50,28 @@ describe('Commands', () => {
 
     expect(publish?.label).toBe('Publish to…');
     expect(publish?.disabled).toBeFalsy();
+  });
+
+  it('biedt zonder git-flow-configuratie alleen aan om het op te zetten', async () => {
+    commands.prepare();
+    await vi.waitFor(() => expect(commands.list().some((c) => c.id === 'gitflow.init')).toBe(true));
+
+    expect(commands.list().filter((c) => c.id.startsWith('gitflow.')).map((c) => c.label)).toEqual(['Git flow: set up…']);
+  });
+
+  it('biedt met git-flow-configuratie het starten van feature, release en hotfix aan, en Finish alleen op een git-flow-branch', async () => {
+    backend.gitFlowConfig.mockResolvedValue(gitFlowSettings());
+    commands.prepare();
+    await vi.waitFor(() => expect(commands.list().some((c) => c.id === 'gitflow.feature')).toBe(true));
+
+    const flow = commands.list().filter((c) => c.id.startsWith('gitflow.'));
+
+    expect(flow.map((c) => c.label)).toEqual(['Git flow: start feature…', 'Git flow: start release…', 'Git flow: start hotfix…']);
+    expect(flow.map((c) => c.detail)).toEqual([
+      'Makes a branch from develop and switches to it',
+      'Makes a branch from develop and switches to it',
+      'Makes a branch from main and switches to it',
+    ]);
   });
 
   it('zoekt op woorden in naam en groep, wat ermee begint eerst', () => {

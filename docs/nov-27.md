@@ -514,12 +514,19 @@ Voorstel, per regel twee punten die elkaar niet raken:
 
 ## Laag
 
-### H13. git-flow (S, eerst vragen)
+### H13. git-flow (S, eerst vragen) — gedaan (27 nov. 2026)
 
-- **Waarom:** SourceTree, GitKraken, Fork en Tower hebben knoppen voor git-flow (feature, release,
-  hotfix). Het wordt minder gebruikt, maar teams die het doen, zoeken het.
-- **Opdracht:** schrijf eerst op of de app `git flow` (als het geïnstalleerd is) aanroept, of zelf
-  branches maakt en mergt volgens de `gitflow.*`-config. Bouw pas na een keuze.
+- **Keuze van de gebruiker:** de app maakt en merget zelf branches volgens de `gitflow.*`-config en roept `git flow` niet aan.
+- **Gedaan:** `internal/git/gitflow.go` leest en valideert de sleutels (`Runner.GitFlow`, `SetGitFlow`, `ValidateGitFlow`: geen
+  optie, geen glob-teken, geen `..`, alleen letters, cijfers en `. _ - /`; een ongeldige waarde is `ErrInvalidGitFlowConfig`).
+  `internal/services/gitflow.go` (`GitFlowService`: `Config`, `Init`, `Start`, `Finish`) gebruikt de bestaande acties
+  (`BranchService.Create/Switch/Delete/CreateTag`, `OperationService.Merge`), dus snapshot en Ongedaan maken blijven gelden.
+  Finish controleert vooraf: schone werkmap, geen lopende bewerking, doelbranches en tagnaam. Een conflict is een uitkomst
+  (`GitFlowFinish.Conflict` met wat klaar is en wat nog moet), geen fout; Finish opnieuw aanroepen slaat klare stappen over en gaat
+  verder. Frontend: `GitFlowStore`, `GitFlowActions`, `features/branches/gitflow-text.ts`, items in het menu van een branch en
+  commando's in de palette; `confirm` heeft een optioneel vinkje gekregen. Handleiding: `git-flow.md`.
+- **Niet gedaan:** support-branches (alleen het voorvoegsel wordt gelezen), bugfix heeft wel Finish maar geen eigen Start, pushen,
+  en een Finish vanuit de palette terwijl je niet op de git-flow-branch staat (gebruik het menu van de branch).
 
 ### H14. Sneltoetsen zelf instellen (S) — gedaan (26 nov. 2026)
 

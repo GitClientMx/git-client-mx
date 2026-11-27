@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
+import { GitFlowStore } from '../../core/state/gitflow-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { Latest } from '../../core/state/latest';
 import { SyncStore } from '../../core/state/sync-store';
@@ -18,6 +19,8 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { askCleanup } from './cleanup-dialog';
+import { GitFlowActions } from './gitflow-actions';
+import { FlowBranch, flowBranchOf } from './gitflow-text';
 import { IntegrateActions } from './integrate-actions';
 import { askRelease } from './release-dialog';
 import { showTagDetails } from './tag-details-dialog';
@@ -74,6 +77,8 @@ export class BranchesPage {
   private readonly router = inject(Router);
   private readonly backend = inject(Backend);
   private readonly integrate = inject(IntegrateActions);
+  protected readonly gitFlow = inject(GitFlowStore);
+  private readonly gitFlowActions = inject(GitFlowActions);
   protected readonly sync = inject(SyncStore);
   protected readonly navigation = inject(FileNavigation);
 
@@ -126,6 +131,8 @@ export class BranchesPage {
   });
 
   protected readonly errorMessage = errorText(this.store.error);
+  protected readonly gitFlowErrorMessage = errorText(this.gitFlow.error, true);
+  protected readonly gitFlowLoadMessage = errorText(this.gitFlow.loadError, true);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
   protected readonly operationErrorMessage = errorText(this.operations.error);
   protected readonly releaseErrorMessage = errorText(this.releases.actionError);
@@ -143,6 +150,12 @@ export class BranchesPage {
   constructor() {
 
     this.store.activate();
+
+    // De configuratie van git flow kan met elke lijst veranderd zijn (een ander voorvoegsel, een nieuwe branch).
+    effect(() => {
+      this.store.local();
+      untracked(() => void this.gitFlow.load());
+    });
 
     effect(() => {
       const root = this.repositories.repository()?.root;
@@ -401,6 +414,30 @@ export class BranchesPage {
   protected checkout(branch: BranchInfo): void {
 
     void this.store.checkoutRemote(branch.name);
+  }
+
+  /** Of een branch een git-flow-branch is (op het voorvoegsel uit de configuratie), en welke soort. */
+  protected flowOf(branch: BranchInfo): FlowBranch | null {
+
+    return flowBranchOf(branch.name, this.gitFlow.settings());
+  }
+
+  /** Start een feature, release of hotfix; zonder configuratie vraagt het eerst om git flow op te zetten. */
+  protected startFlow(kind: 'feature' | 'release' | 'hotfix'): Promise<void> {
+
+    return this.gitFlowActions.start(kind);
+  }
+
+  /** Rondt een git-flow-branch af. */
+  protected finishFlow(branch: BranchInfo): Promise<void> {
+
+    return this.gitFlowActions.finish(branch.name);
+  }
+
+  /** Zet git flow op in deze repository, na een bevestiging met de sleutels. */
+  protected setUpFlow(): Promise<void> {
+
+    return this.gitFlowActions.initialize();
   }
 
   /** Een nieuwe branch vanaf HEAD, of vanaf een branch of tag als die is meegegeven. */

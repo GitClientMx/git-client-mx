@@ -415,6 +415,7 @@ func main() {
 			application.NewService(toolServices.Branches),
 			application.NewService(toolServices.Sync),
 			application.NewService(toolServices.Operations),
+			application.NewService(services.NewGitFlowService(workspace, toolServices.Branches, toolServices.Operations)),
 			application.NewService(toolServices.Stashes),
 			application.NewService(toolServices.Undo),
 			application.NewService(services.NewSnapshotService(workspace, store)),

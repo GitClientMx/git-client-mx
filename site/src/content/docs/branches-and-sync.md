@@ -335,6 +335,7 @@ stays.
 
 ## Related
 
+- [Git flow](../git-flow/)
 - [Read your history](../history/)
 - [Merge conflicts](../merge-conflicts/)
 - [Lost & found](../lost-and-found/)

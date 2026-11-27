@@ -10,6 +10,11 @@ export interface ConfirmOptions {
   confirm: string;
   /** Rood maken: de actie is niet zomaar terug te draaien. */
   danger?: boolean;
+  /**
+   * Een vinkje onder de vraag. De dialoog zet `value` bij elke klik; de aanroeper leest het na een bevestiging zelf uit
+   * het object dat hij meegaf.
+   */
+  checkbox?: { label: string; value: boolean };
 }
 
 /**
@@ -22,6 +27,12 @@ export interface ConfirmOptions {
     <div class="dialog dialog--narrow confirm">
       <h2 id="confirm-title" class="dialog__title">{{ options.title }}</h2>
       <p id="confirm-message" class="dialog__message confirm__message">{{ options.message }}</p>
+      @if (options.checkbox; as box) {
+        <label class="confirm__check">
+          <input type="checkbox" [checked]="box.value" (change)="box.value = !box.value" />
+          <span>{{ box.label }}</span>
+        </label>
+      }
       <div class="dialog__actions">
         <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Cancel</button>
         <button type="button" class="button button--primary" [class.button--danger]="options.danger" (click)="ref.close(true)">{{ options.confirm }}</button>
