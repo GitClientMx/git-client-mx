@@ -23,8 +23,8 @@ import (
 // <gemeenschappelijke .git>/git-client-mx/memory/notes.json, zoals de lokale review. Alle worktrees van een repository delen het.
 //
 // Een notitie is data, geen instructie: de MCP-tools zeggen dat tegen de agent. Wat een agent schrijft gaat door redact en heeft
-// een lengtegrens; het aantal notities is begrensd. Bewust niet in deze stap: koppeling met CLAUDE.md en automatisch aan nieuwe
-// agents meegeven.
+// een lengtegrens; het aantal notities is begrensd. Bewust niet: tekst van agents naar CLAUDE.md schrijven, en notities automatisch aan nieuwe
+// agents meegeven (eerst vragen).
 
 const (
 	// MaxNoteTopic is het langste onderwerp van een notitie, in tekens.
@@ -53,7 +53,7 @@ type notesFile struct {
 	Notes []AgentNote `json:"notes"`
 }
 
-// NotesService is de kant van het notitieblok die de gebruiker ziet: lijst, bewerken en verwijderen.
+// NotesService is de kant van het notitieblok die de gebruiker ziet: lijst, toevoegen, CLAUDE.md inlezen, bewerken en verwijderen.
 type NotesService struct {
 	workspace *Workspace
 
@@ -77,6 +77,94 @@ func (s *NotesService) List(ctx context.Context, root string) ([]AgentNote, erro
 	}
 
 	return sortedNotes(file.Notes), nil
+}
+
+// Add voegt een notitie van de gebruiker toe. Net als bij Update is de gebruiker geen agent: geen redactie, een lege agentnaam,
+// wel dezelfde grenzen. Een onderwerp dat er al is, is een fout: bewerk die notitie dan.
+func (s *NotesService) Add(ctx context.Context, root, topic, text string) (AgentNote, error) {
+	topic, text, err := checkNote(topic, text)
+	if err != nil {
+		return AgentNote{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	file, path, err := s.read(ctx, root)
+	if err != nil {
+		return AgentNote{}, err
+	}
+
+	if slices.ContainsFunc(file.Notes, func(n AgentNote) bool { return sameTopic(n.Topic, topic) }) {
+		return AgentNote{}, invalidArgument("another note already has this topic")
+	}
+	if len(file.Notes) >= MaxNotes {
+		return AgentNote{}, invalidArgument(fmt.Sprintf("the notebook is full (%d notes): delete some first", MaxNotes))
+	}
+
+	now := time.Now().UTC()
+	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Created: now, Updated: now}
+	file.Notes = append(file.Notes, note)
+
+	return note, writeNotes(path, file)
+}
+
+// ClaudeMDTopic is het onderwerp van de notitie die ImportClaudeMD maakt.
+const ClaudeMDTopic = "CLAUDE.md"
+
+// claudeMDTruncated sluit een CLAUDE.md af die langer is dan een notitie mag zijn.
+const claudeMDTruncated = "\n\n[…truncated: CLAUDE.md is longer than a note can be]"
+
+// ImportClaudeMD leest het CLAUDE.md in de hoofdmap van de werkmap en bewaart het als notitie "CLAUDE.md", zodat agents het via
+// recall vinden. Alleen deze richting en alleen op verzoek van de gebruiker: een notitie is data, en er gaat nooit tekst van een
+// agent naar CLAUDE.md, dat juist een instructiebestand is. Een tweede import ververst de notitie. Een bestand dat te lang is voor
+// een notitie wordt afgekapt, met een zichtbare melding.
+func (s *NotesService) ImportClaudeMD(ctx context.Context, root string) (AgentNote, error) {
+	if err := s.workspace.require(root); err != nil {
+		return AgentNote{}, err
+	}
+
+	data, err := os.ReadFile(filepath.Join(root, "CLAUDE.md"))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return AgentNote{}, &Error{Code: CodeNotFound, Detail: "this repository has no CLAUDE.md in its top folder"}
+	case err != nil:
+		return AgentNote{}, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	text := strings.TrimSpace(strings.ToValidUTF8(strings.ReplaceAll(string(data), "\r\n", "\n"), ""))
+	if runes := []rune(text); len(runes) > MaxNoteText {
+		keep := MaxNoteText - utf8.RuneCountInString(claudeMDTruncated)
+		text = strings.TrimSpace(string(runes[:keep])) + claudeMDTruncated
+	}
+	topic, text, err := checkNote(ClaudeMDTopic, text)
+	if err != nil {
+		return AgentNote{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	file, path, err := s.read(ctx, root)
+	if err != nil {
+		return AgentNote{}, err
+	}
+
+	now := time.Now().UTC()
+	if index := slices.IndexFunc(file.Notes, func(n AgentNote) bool { return sameTopic(n.Topic, topic) }); index >= 0 {
+		note := &file.Notes[index]
+		note.Text, note.Agent, note.Updated = text, "", now
+
+		return *note, writeNotes(path, file)
+	}
+	if len(file.Notes) >= MaxNotes {
+		return AgentNote{}, invalidArgument(fmt.Sprintf("the notebook is full (%d notes): delete some first", MaxNotes))
+	}
+
+	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Created: now, Updated: now}
+	file.Notes = append(file.Notes, note)
+
+	return note, writeNotes(path, file)
 }
 
 // Update bewaart een bewerkte notitie van de gebruiker. De gebruiker is geen agent: geen redactie, wel dezelfde grenzen.

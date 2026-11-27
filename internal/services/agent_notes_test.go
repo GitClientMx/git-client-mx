@@ -2,6 +2,8 @@ package services
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -84,6 +86,72 @@ func TestNotesServiceEditAndDelete(t *testing.T) {
 	}
 	if err := notes.Delete(ctx, dir, second.ID); err != nil {
 		t.Errorf("een tweede Delete is geen fout: %v", err)
+	}
+	if list, _ := notes.List(ctx, dir); len(list) != 1 {
+		t.Errorf("list = %+v", list)
+	}
+}
+
+func TestNotesServiceAdd(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	dir := e.root
+	notes := NewNotesService(e.workspace)
+	agent := NewAgentNotes(notes)
+	ctx := t.Context()
+
+	added, err := notes.Add(ctx, dir, "  Build  ", "run task build first")
+	if err != nil || added.ID == "" || added.Topic != "Build" || added.Agent != "" || added.Created.IsZero() {
+		t.Fatalf("Add = %+v, %v", added, err)
+	}
+	if _, err := notes.Add(ctx, dir, "BUILD", "other"); err == nil {
+		t.Error("een onderwerp dat al bestaat hoort af te vallen")
+	}
+	if _, err := notes.Add(ctx, dir, "", "x"); err == nil {
+		t.Error("een notitie zonder onderwerp hoort af te vallen")
+	}
+	if _, err := notes.Add(ctx, dir, "x", strings.Repeat("a", MaxNoteText+1)); err == nil {
+		t.Error("een te lange notitie hoort af te vallen")
+	}
+
+	// Een agent ziet de notitie van de gebruiker.
+	if found, err := agent.Find(ctx, dir, "build"); err != nil || len(found) != 1 || found[0].ID != added.ID {
+		t.Errorf("Find = %+v, %v", found, err)
+	}
+	if list, _ := notes.List(ctx, dir); len(list) != 1 {
+		t.Errorf("list = %+v", list)
+	}
+}
+
+func TestNotesServiceImportClaudeMD(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	dir := e.root
+	notes := NewNotesService(e.workspace)
+	ctx := t.Context()
+
+	if _, err := notes.ImportClaudeMD(ctx, dir); err == nil {
+		t.Fatal("zonder CLAUDE.md hoort de import een fout te geven")
+	}
+
+	path := filepath.Join(dir, "CLAUDE.md")
+	if err := os.WriteFile(path, []byte("# Rules\r\nuse task build\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	first, err := notes.ImportClaudeMD(ctx, dir)
+	if err != nil || first.Topic != ClaudeMDTopic || first.Text != "# Rules\nuse task build" || first.Agent != "" {
+		t.Fatalf("import = %+v, %v", first, err)
+	}
+
+	// Een tweede import ververst dezelfde notitie.
+	if err := os.WriteFile(path, []byte(strings.Repeat("regel\n", 2000)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	second, err := notes.ImportClaudeMD(ctx, dir)
+	if err != nil || second.ID != first.ID || !strings.HasSuffix(second.Text, "than a note can be]") || len([]rune(second.Text)) > MaxNoteText {
+		t.Fatalf("tweede import = %d tekens, %v", len([]rune(second.Text)), err)
 	}
 	if list, _ := notes.List(ctx, dir); len(list) != 1 {
 		t.Errorf("list = %+v", list)

@@ -97,4 +97,69 @@ describe('AgentNotes', () => {
       expect(element.querySelector('[role=alert]')).not.toBeNull();
     });
   });
+
+  it('voegt een notitie van de gebruiker toe en laadt de lijst opnieuw', async () => {
+    backend.agentNotes.mockResolvedValueOnce([]).mockResolvedValue([agentNote()]);
+
+    const element = await render();
+
+    button(element, 'Add note').click();
+    TestBed.tick();
+
+    const topic = element.querySelector<HTMLInputElement>('input')!;
+    const text = element.querySelector<HTMLTextAreaElement>('textarea')!;
+
+    topic.value = 'Build';
+    topic.dispatchEvent(new Event('input'));
+    text.value = 'Run task build first.';
+    text.dispatchEvent(new Event('input'));
+    TestBed.tick();
+    button(element, 'Save').click();
+
+    await vi.waitFor(() => expect(backend.addAgentNote).toHaveBeenCalledWith(REPOSITORY.root, 'Build', 'Run task build first.'));
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.textContent).toContain('Integration tests');
+      expect(element.querySelector('textarea')).toBeNull();
+    });
+  });
+
+  it('laat een nieuwe notitie zonder onderwerp niet bewaren', async () => {
+    const element = await render();
+
+    button(element, 'Add note').click();
+    TestBed.tick();
+
+    expect(button(element, 'Save').disabled).toBe(true);
+  });
+
+  it('leest het CLAUDE.md in en laadt de lijst opnieuw', async () => {
+    backend.agentNotes.mockResolvedValueOnce([]).mockResolvedValue([agentNote()]);
+
+    const element = await render();
+
+    button(element, 'Import CLAUDE.md').click();
+
+    await vi.waitFor(() => expect(backend.importClaudeMd).toHaveBeenCalledWith(REPOSITORY.root));
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.textContent).toContain('Integration tests');
+    });
+  });
+
+  it('meldt dat er geen CLAUDE.md is', async () => {
+    backend.importClaudeMd.mockRejectedValue(new AppError('not_found', 'this repository has no CLAUDE.md in its top folder'));
+
+    const element = await render();
+
+    button(element, 'Import CLAUDE.md').click();
+
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.querySelector('[role=alert]')).not.toBeNull();
+    });
+  });
 });

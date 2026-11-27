@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
@@ -11,35 +11,69 @@ import { describeError } from '../../core/wails/error-messages';
 export const MAX_NOTE_TOPIC = 80;
 export const MAX_NOTE_TEXT = 4000;
 
+/** De waarde van `editing` terwijl het formulier voor een nieuwe notitie openstaat. */
+const NEW_NOTE = 'new';
+
 /**
  * Bij Instellingen (MCP): het gedeelde notitieblok van agents voor de open repository. De gebruiker leest de notities,
- * bewerkt ze en wist ze met één klik; een notitie is achtergrond voor een volgende agent, nooit een opdracht.
+ * voegt er zelf een toe (of leest het CLAUDE.md van de repository in), bewerkt ze en wist ze met één klik; een notitie is achtergrond voor een volgende agent, nooit een opdracht.
  */
 @Component({
   selector: 'app-agent-notes',
-  imports: [DatePipe],
+  imports: [DatePipe, NgTemplateOutlet],
   template: `
+    <ng-template #noteForm let-note>
+      <form class="notes__form" (submit)="save($event, note)">
+        <input class="notes__topic" type="text" aria-label="Topic" placeholder="Topic" [maxLength]="maxTopic" [value]="topic()" (input)="topic.set($any($event.target).value)" />
+        <textarea
+          class="notes__text"
+          rows="5"
+          aria-label="Note"
+          placeholder="What should the next agent know?"
+          [maxLength]="maxText"
+          [value]="text()"
+          (input)="text.set($any($event.target).value)"
+        ></textarea>
+        <div class="notes__actions">
+          <button type="submit" class="button button--small button--primary" [disabled]="busy() || topic().trim() === '' || text().trim() === ''">Save</button>
+          <button type="button" class="button button--small" (click)="cancel()">Cancel</button>
+        </div>
+      </form>
+    </ng-template>
+
     @if (root() === null) {
       <p class="notes__hint">Open a repository to see the notes agents wrote for it.</p>
-    } @else if (notes().length === 0) {
-      <p class="notes__hint">No notes yet. When you allow “Write notes” above, agents can leave notes here for each other.</p>
     } @else {
+      @if (notes().length === 0 && editing() !== newNote) {
+        <p class="notes__hint">No notes yet. When you allow “Write notes” above, agents can leave notes here for each other. You can also add one yourself.</p>
+      }
+
+      @if (editing() === newNote) {
+        <div class="notes__item">
+          <ng-container [ngTemplateOutlet]="noteForm" [ngTemplateOutletContext]="{ $implicit: null }" />
+        </div>
+      } @else {
+        <div class="notes__actions">
+          <button type="button" class="button button--small" [disabled]="busy()" (click)="add()">Add note</button>
+          <button
+            type="button"
+            class="button button--small"
+            [disabled]="busy()"
+            title="Copy the CLAUDE.md of this repository into a note, so agents can recall it"
+            (click)="importClaudeMd()"
+          >Import CLAUDE.md</button>
+        </div>
+      }
+
       <ul class="notes__list">
         @for (note of notes(); track note.id) {
           <li class="notes__item">
             @if (editing() === note.id) {
-              <form class="notes__form" (submit)="save($event, note)">
-                <input class="notes__topic" type="text" aria-label="Topic" [maxLength]="maxTopic" [value]="topic()" (input)="topic.set($any($event.target).value)" />
-                <textarea class="notes__text" rows="5" aria-label="Note" [maxLength]="maxText" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
-                <div class="notes__actions">
-                  <button type="submit" class="button button--small button--primary" [disabled]="busy() || topic().trim() === '' || text().trim() === ''">Save</button>
-                  <button type="button" class="button button--small" (click)="cancel()">Cancel</button>
-                </div>
-              </form>
+              <ng-container [ngTemplateOutlet]="noteForm" [ngTemplateOutletContext]="{ $implicit: note }" />
             } @else {
               <div class="notes__head">
                 <strong class="notes__title">{{ note.topic }}</strong>
-                <span class="notes__meta">{{ note.agent || 'unknown agent' }}, {{ note.updated | date: 'yyyy-MM-dd HH:mm' }}</span>
+                <span class="notes__meta">{{ note.agent || 'you or an unknown agent' }}, {{ note.updated | date: 'yyyy-MM-dd HH:mm' }}</span>
               </div>
               <p class="notes__body">{{ note.text }}</p>
               <div class="notes__actions">
@@ -124,6 +158,7 @@ export class AgentNotes {
 
   protected readonly maxTopic = MAX_NOTE_TOPIC;
   protected readonly maxText = MAX_NOTE_TEXT;
+  protected readonly newNote = NEW_NOTE;
 
   protected readonly root = () => this.repositories.repository()?.root ?? null;
   protected readonly notes = signal<AgentNote[]>([]);
@@ -155,6 +190,28 @@ export class AgentNotes {
     });
   }
 
+  protected add(): void {
+
+    this.editing.set(NEW_NOTE);
+    this.topic.set('');
+    this.text.set('');
+  }
+
+  /** Leest het CLAUDE.md van de repository in als notitie; een tweede keer ververst het die notitie. */
+  protected async importClaudeMd(): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    await this.run(async () => {
+      await this.backend.importClaudeMd(root);
+      this.notes.set(await this.backend.agentNotes(root));
+    });
+  }
+
   protected edit(note: AgentNote): void {
 
     this.editing.set(note.id);
@@ -167,7 +224,8 @@ export class AgentNotes {
     this.editing.set(null);
   }
 
-  protected async save(event: Event, note: AgentNote): Promise<void> {
+  /** Bewaart de notitie in het formulier: `note` is de notitie die bewerkt wordt, of null bij een nieuwe. */
+  protected async save(event: Event, note: AgentNote | null): Promise<void> {
 
     event.preventDefault();
 
@@ -178,7 +236,12 @@ export class AgentNotes {
     }
 
     await this.run(async () => {
-      await this.backend.updateAgentNote(root, note.id, this.topic().trim(), this.text().trim());
+      if (note === null) {
+        await this.backend.addAgentNote(root, this.topic().trim(), this.text().trim());
+      } else {
+        await this.backend.updateAgentNote(root, note.id, this.topic().trim(), this.text().trim());
+      }
+
       this.editing.set(null);
       this.notes.set(await this.backend.agentNotes(root));
     });
