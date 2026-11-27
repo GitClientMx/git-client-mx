@@ -465,6 +465,10 @@ const (
 	RoundFromReview RoundSource = "review"
 	// RoundFromReflog is de stand van de branch vóór zijn laatste beweging, volgens zijn reflog.
 	RoundFromReflog RoundSource = "reflog"
+	// RoundFromQueue is een ronde die de wachtrij van de branch bewaarde, door de gebruiker gekozen.
+	RoundFromQueue RoundSource = "queue"
+	// RoundFromTips zijn twee tips die de gebruiker koos, bijvoorbeeld twee pogingen van best-of-N.
+	RoundFromTips RoundSource = "tips"
 	// maxRoundDiff is hoeveel tekens van de uitvoer van range-diff we tonen.
 	maxRoundDiff = 200_000
 )
@@ -517,11 +521,63 @@ func (s *LocalReviewService) RoundDiff(ctx context.Context, root, path string) (
 		return RoundDiffResult{}, err
 	}
 
-	oldBase, err := runner.MergeBase(ctx, root, head.Commit, previous)
+	return s.rangeDiff(ctx, root, head.Commit, previous, tip, source)
+}
+
+// RoundDiffAgainst is RoundDiff met een ronde die de gebruiker koos: de tip old, bijvoorbeeld een eerdere testronde van de
+// wachtrij, tegenover de branch van de worktree op path zoals hij nu is. Een tip die niet (meer) bestaat, is een fout; dezelfde tip
+// als nu is niets om te vergelijken (Found onwaar).
+func (s *LocalReviewService) RoundDiffAgainst(ctx context.Context, root, path, old string) (RoundDiffResult, error) {
+	_, branch, err := s.workspace.branchWorktree(ctx, root, path)
+	if err != nil {
+		return RoundDiffResult{}, err
+	}
+
+	tip, err := s.workspace.git.ResolveCommit(ctx, root, "refs/heads/"+branch)
 	if err != nil {
 		return RoundDiffResult{}, toError(err)
 	}
-	newBase, err := runner.MergeBase(ctx, root, head.Commit, tip)
+
+	return s.compareTips(ctx, root, old, tip, RoundFromQueue)
+}
+
+// CompareTips vergelijkt twee tips met `git range-diff`, elk met zijn eigen afsplitspunt van de basis: wat twee pogingen van
+// dezelfde opdracht (best-of-N) of twee versies van een branch van elkaar verschilt.
+func (s *LocalReviewService) CompareTips(ctx context.Context, root, old, tip string) (RoundDiffResult, error) {
+	return s.compareTips(ctx, root, old, tip, RoundFromTips)
+}
+
+func (s *LocalReviewService) compareTips(ctx context.Context, root, old, tip string, source RoundSource) (RoundDiffResult, error) {
+	runner := s.workspace.git
+	for _, hash := range []string{old, tip} {
+		if !git.ValidHash(hash) {
+			return RoundDiffResult{}, invalidArgument("not a commit hash: " + hash)
+		}
+	}
+
+	head, err := runner.Head(ctx, root)
+	if err != nil {
+		return RoundDiffResult{}, toError(err)
+	}
+	if head.Commit == "" {
+		return RoundDiffResult{}, invalidArgument("no commits to compare")
+	}
+	if old == tip {
+		return RoundDiffResult{}, nil
+	}
+
+	return s.rangeDiff(ctx, root, head.Commit, old, tip, source)
+}
+
+// rangeDiff draait range-diff voor de tips previous en tip, elk vanaf zijn afsplitspunt van base.
+func (s *LocalReviewService) rangeDiff(ctx context.Context, root, base, previous, tip string, source RoundSource) (RoundDiffResult, error) {
+	runner := s.workspace.git
+
+	oldBase, err := runner.MergeBase(ctx, root, base, previous)
+	if err != nil {
+		return RoundDiffResult{}, toError(err)
+	}
+	newBase, err := runner.MergeBase(ctx, root, base, tip)
 	if err != nil {
 		return RoundDiffResult{}, toError(err)
 	}

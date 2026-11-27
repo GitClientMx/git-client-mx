@@ -95,6 +95,9 @@ type QueueItem struct {
 	// Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
 	// testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
 	Rounds int `json:"rounds"`
+	// RoundTips zijn de tips van de branch per testronde, de oudste eerst, elke tip één keer en hoogstens maxRoundTips. Voor de
+	// vergelijking van een ronde met een eerdere (range-diff, nice 66).
+	RoundTips []string `json:"roundTips"`
 	// Feedback is de opdracht voor de agent om te herstellen wat de wachtrij vond (zie
 	// queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
 	Feedback string `json:"feedback"`
@@ -424,6 +427,7 @@ func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
 			State:     QueueWaiting,
 			Conflicts: []string{},
 			Smells:    []QueueSmell{},
+			RoundTips: []string{},
 			QueuedAt:  time.Now(),
 		}})
 	}
@@ -816,6 +820,7 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 		return fail(err)
 	}
 	item.Base, item.Head = head.Commit, wt.Head
+	item.RoundTips = withRoundTip(item.RoundTips, wt.Head)
 
 	merge, conflicts, err := q.trialMerge(ctx, root, &item)
 	switch {
@@ -1199,4 +1204,22 @@ func (w *tailWriter) String() string {
 	}
 
 	return string(text)
+}
+
+// maxRoundTips is hoeveel rondes de wachtrij per item onthoudt.
+const maxRoundTips = 20
+
+// withRoundTip voegt tip als nieuwste ronde toe, tenzij de laatste ronde dezelfde tip had (een Retry zonder nieuwe commit is geen
+// nieuwe ronde om mee te vergelijken). Het geeft een nieuw slice, zodat een kopie van het item niet meeverandert.
+func withRoundTip(tips []string, tip string) []string {
+	if len(tips) > 0 && tips[len(tips)-1] == tip {
+		return tips
+	}
+
+	out := append(slices.Clone(tips), tip)
+	if len(out) > maxRoundTips {
+		out = out[len(out)-maxRoundTips:]
+	}
+
+	return out
 }

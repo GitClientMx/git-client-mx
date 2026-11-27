@@ -4,13 +4,14 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { AppError } from '../../core/wails/app-error';
-import { QueueState, SmellKind, WorktreeInfo, WorktreeList } from '../../core/wails/backend';
+import { QueueState, RoundSource, SmellKind, WorktreeInfo, WorktreeList } from '../../core/wails/backend';
 import {
   agentWorktree,
   attemptGroup,
   createFakeBackend,
   FakeBackend,
   mergeQueueList,
+  noRound,
   promptLibrary,
   provideFakeBackend,
   queueItem,
@@ -48,6 +49,16 @@ describe('Best-of-N in de cockpit', () => {
   function button(scope: ParentNode, label: string): HTMLButtonElement | undefined {
 
     return [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.replace(/\s+/g, ' ').trim() === label);
+  }
+
+  function choose(select: HTMLSelectElement | undefined, value: string): void {
+
+    if (select === undefined) {
+      throw new Error('select ontbreekt');
+    }
+
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
   }
 
   function texts(scope: ParentNode, selector: string): string[] {
@@ -308,6 +319,44 @@ describe('Best-of-N in de cockpit', () => {
       expect(root.querySelectorAll('.pick--child')).toHaveLength(3);
       expect(texts(root, '.group .chip')).toEqual(['3 attempts']);
       expect(texts(root, '.group .worktree__line')).toEqual(['Do fix']);
+    });
+
+    it('zet twee pogingen naast elkaar met git range-diff', async () => {
+      const { group, worktrees } = attemptGroup('fix', 3, [{ ahead: 1 }, { ahead: 1 }, { ahead: 0 }]);
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+      backend.compareTips.mockResolvedValue(noRound({
+        found: true,
+        old: 'a'.repeat(40),
+        new: 'b'.repeat(40),
+        output: '1:  aaaaaaa ! 1:  bbbbbbb one\n    @@ Metadata\n    +new\n',
+        changed: 1,
+        matched: true,
+        source: RoundSource.RoundFromTips,
+      }));
+
+      const root = await render();
+
+      groupButton(root).click();
+      await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(3));
+
+      const compare = button(root, 'Compare');
+      const [left, right] = [...root.querySelectorAll<HTMLSelectElement>('.range__select')];
+
+      // Zonder twee verschillende pogingen is er niets te vergelijken.
+      expect(compare?.disabled).toBe(true);
+      choose(left, worktrees[0]?.path ?? '');
+      choose(right, worktrees[0]?.path ?? '');
+      await vi.waitFor(() => expect(compare?.disabled).toBe(true));
+      choose(right, worktrees[1]?.path ?? '');
+      await vi.waitFor(() => expect(compare?.disabled).toBe(false));
+
+      compare?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('.round__output')).not.toBeNull());
+      expect(backend.compareTips).toHaveBeenCalledWith(REPOSITORY.root, worktrees[0]?.head, worktrees[1]?.head);
+      expect(root.textContent).toContain('1 changed. fix-1 against fix-2.');
+      expect(root.querySelectorAll('.round__plus')).toHaveLength(1);
     });
 
     it('vergelijkt de pogingen: commits, diffstat, looptijd, wachtrij, tests, rondes, review en smells', async () => {

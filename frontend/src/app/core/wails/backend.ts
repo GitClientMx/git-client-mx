@@ -2530,6 +2530,18 @@ export class Backend {
     return call(() => LocalReviewService.RoundDiff(root, path));
   }
 
+  /** De branch van de worktree op `path` tegenover een gekozen eerdere ronde `old`, bijvoorbeeld uit de merge-wachtrij (nice 66). */
+  roundDiffAgainst(root: string, path: string, old: string): Promise<RoundDiffResult> {
+
+    return call(() => LocalReviewService.RoundDiffAgainst(root, path, old));
+  }
+
+  /** `git range-diff` tussen twee tips, elk vanaf zijn afsplitspunt: twee pogingen van best-of-N (nice 66). */
+  compareTips(root: string, old: string, tip: string): Promise<RoundDiffResult> {
+
+    return call(() => LocalReviewService.CompareTips(root, old, tip));
+  }
+
   /** De bestanden van wat `head` veranderde sinds het afsplitspunt met `base`, in leesvolgorde, met de vinkjes van `branch` (nice 70). */
   readOrderOfRange(root: string, branch: string, base: string, head: string): Promise<ReadOrder> {
 

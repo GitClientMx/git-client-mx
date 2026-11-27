@@ -291,3 +291,42 @@ func TestRoundCounterReadsTheHeaders(t *testing.T) {
 		t.Errorf("count = %+v", result)
 	}
 }
+
+func TestRoundDiffAgainstAChosenRoundAndCompareTips(t *testing.T) {
+	t.Parallel()
+
+	e, worktree := localReviewRepo(t)
+	service := NewLocalReviewService(e.workspace, nil)
+	ctx := context.Background()
+	runner := git.NewRunner()
+
+	first, err := runner.ResolveCommit(ctx, worktree, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reviewCommit(t, worktree, "c.txt", "nieuw\n", "commit c.txt")
+
+	// De gekozen ronde is de eerste tip, tegenover de branch van nu.
+	diff, err := service.RoundDiffAgainst(ctx, e.root, worktree, first)
+	if err != nil || !diff.Found || diff.Source != RoundFromQueue || diff.Old != first || diff.Added != 1 || diff.Same != 1 {
+		t.Fatalf("RoundDiffAgainst = %+v, %v", diff, err)
+	}
+
+	// Dezelfde tip is niets om te vergelijken.
+	now := diff.New
+	if same, err := service.RoundDiffAgainst(ctx, e.root, worktree, now); err != nil || same.Found {
+		t.Errorf("dezelfde tip = %+v, %v", same, err)
+	}
+	// Geen hash is een fout, en een hash die niet bestaat ook.
+	if _, err := service.CompareTips(ctx, e.root, "--output=x", now); err == nil {
+		t.Error("een argument als tip hoort een fout te zijn")
+	}
+	if _, err := service.CompareTips(ctx, e.root, strings.Repeat("a", 40), now); err == nil {
+		t.Error("een tip die niet bestaat hoort een fout te zijn")
+	}
+
+	both, err := service.CompareTips(ctx, e.root, first, now)
+	if err != nil || both.Source != RoundFromTips || both.Added != 1 {
+		t.Errorf("CompareTips = %+v, %v", both, err)
+	}
+}
