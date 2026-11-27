@@ -232,14 +232,15 @@ func TestLogOnlyBranchesInRepositoryWithManyBranches(t *testing.T) {
 		t.Error("600 verborgen refs zijn niet geweigerd")
 	}
 
-	// OnlyRefs past wel: alleen side (met HEAD, dus main); many en alle bulk-branches vallen weg.
+	// OnlyRefs past wel: alleen side. HEAD (main) gaat sinds "Show only this laat HEAD weg" niet meer als startpunt mee,
+	// dus de commit van main (c.txt) blijft weg; many en alle bulk-branches vallen ook weg.
 	page, err := history.Log(ctx, e.root, HistoryQuery{All: true, OnlyRefs: []string{"refs/heads/side"}}, 0, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	got := viewSubjects(page)
-	want := []string{"commit c.txt", "commit t.txt", "commit s.txt", "commit b.txt", "commit a.txt"}
+	want := []string{"commit t.txt", "commit s.txt", "commit b.txt", "commit a.txt"}
 
 	slices.Sort(got)
 	slices.Sort(want)

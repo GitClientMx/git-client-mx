@@ -60,9 +60,15 @@ func TestGetReflogRejectsBadArguments(t *testing.T) {
 
 	r := newRepo(t)
 
-	for _, args := range []string{`{"limit":-1}`, `{"limit":501}`, `{"nope":1}`} {
-		if text, failed := r.call("get_reflog", args); !failed || !strings.Contains(text, "limit") && !strings.Contains(text, "Invalid arguments") {
-			t.Errorf("get_reflog(%s) = %q, failed=%v", args, text, failed)
+	cases := []struct{ args, want string }{
+		{`{"limit":-1}`, "limit must be between"},
+		{`{"limit":501}`, "limit must be between"},
+		{`{"nope":1}`, "Invalid arguments"},
+	}
+
+	for _, item := range cases {
+		if text, failed := r.call("get_reflog", item.args); !failed || !strings.Contains(text, item.want) {
+			t.Errorf("get_reflog(%s) = %q, failed=%v, want an error with %q", item.args, text, failed, item.want)
 		}
 	}
 }
