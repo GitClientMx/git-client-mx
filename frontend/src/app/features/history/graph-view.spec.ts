@@ -231,6 +231,30 @@ describe('HistoryPage, branches in the graph', () => {
     await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [FEATURE], pinned: ['refs/heads/main'], only: [] }));
   });
 
+  it('toont een vastgepinde branch met een icoon op zijn label en een chip met Unpin all', async () => {
+    backend.graphView.mockResolvedValue({ hidden: [], pinned: ['refs/heads/main'], only: [] });
+
+    const root = await render();
+    const view = (): HTMLElement | null => root.querySelector<HTMLElement>('[aria-label="Graph view"]');
+
+    await vi.waitFor(() => expect(view()?.textContent).toContain('Pinned main'));
+    expect(root.querySelector('[data-ref="main"] .ref__pin')).not.toBeNull();
+    expect(root.querySelector('[data-ref="feature"] .ref__pin')).toBeNull();
+
+    [...(view()?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === 'Unpin all')?.click();
+
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [] }));
+    await vi.waitFor(() => expect(view()).toBeNull());
+  });
+
+  it('zegt na Show only this welke branches nog zichtbaar zijn', async () => {
+    backend.graphView.mockResolvedValue({ hidden: [], pinned: [], only: [FEATURE, 'refs/heads/main'] });
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('[aria-label="Graph view"]')?.textContent).toContain('Only feature, main shown'));
+  });
+
   it('geeft een rechtsklik op een commit nog steeds het menu van de commit', async () => {
     const root = await render();
 

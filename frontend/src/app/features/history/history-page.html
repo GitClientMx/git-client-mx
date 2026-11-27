@@ -142,6 +142,22 @@
     </div>
   }
 
+  @if (view() === 'commits' && (graphView.onlyNames().length > 0 || graphView.pinnedNames().length > 0)) {
+    <div class="chips" aria-label="Graph view">
+      @if (store.query().all && graphView.onlyNames().length > 0) {
+        <span class="chip" title="Show only this: every other branch is left out of the graph">
+          Only <strong>{{ graphView.onlyNames().join(', ') }}</strong> shown
+        </span>
+      }
+      @if (graphView.pinnedNames().length > 0) {
+        <span class="chip" title="These branches keep their lane on the far left of the graph">
+          <span aria-hidden="true">⇤</span> Pinned <strong>{{ graphView.pinnedNames().join(', ') }}</strong>
+          <button type="button" class="chip__action" title="Release every pinned branch" (click)="graphView.unpinAll()">Unpin all</button>
+        </span>
+      }
+    </div>
+  }
+
   @if (view() === 'commits' && chips().length > 0) {
     <div class="chips" aria-label="Active filters">
       @for (chip of chips(); track chip.key) {
@@ -277,7 +293,7 @@
       <div class="menu__heading" aria-hidden="true">Branch {{ ref.name }}</div>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="ref.current" (cdkMenuItemTriggered)="hideBranch(ref.full)">
         <span>Hide</span>
-        <span class="menu__hint">{{ ref.current ? 'The checked-out branch always stays in the graph' : 'Leave this branch out of the graph; commits on other branches stay' }}</span>
+        <span class="menu__hint">{{ ref.current ? 'The checked-out branch always stays in the graph' : 'Leave this branch out of the graph. Commits that are also on another branch stay, so the graph may look the same' }}</span>
       </button>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showOnlyBranch(ref.full)">
         <span>Show only this</span>
@@ -285,7 +301,7 @@
       </button>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pinBranch(ref.full)">
         <span>{{ ref.pinned ? 'Unpin from the left' : 'Pin to the left' }}</span>
-        <span class="menu__hint">Keep this branch in the leftmost lane of the graph</span>
+        <span class="menu__hint">{{ ref.pinned ? 'Let this branch take any lane again' : 'Reserve the leftmost lane for this branch; you only see a change if it would otherwise sit further right' }}</span>
       </button>
     </div>
   } @else if (menuCommit(); as c) {

@@ -18,6 +18,12 @@ export function branchRef(name: string, kind: RefKind): string | null {
   }
 }
 
+/** De korte naam van een volledige ref: `refs/heads/x` wordt `x`, `refs/remotes/origin/x` wordt `origin/x`. */
+export function shortName(ref: string): string {
+
+  return ref.replace(/^refs\/(heads|remotes)\//, '');
+}
+
 /**
  * Welke branches de graph in Historie verbergt en welke hij links vastpint, per repository bewaard in de instellingen.
  * Verbergen betekent dat de branch geen startpunt van git log is: een commit die ook op een zichtbare branch zit, blijft
@@ -64,6 +70,17 @@ export class GraphViewStore {
     return hidden.filter((ref) => !followed.has(ref)).length;
   });
 
+  /** De namen van de branches die na Show only this zichtbaar zijn, zonder de remote branch van een lokale die er al bij staat. */
+  readonly onlyNames = computed(() => {
+    const only = this.only();
+    const followed = new Set(only.flatMap((ref) => this.upstreamOf(ref) ?? []));
+
+    return only.filter((ref) => !followed.has(ref)).map(shortName);
+  });
+
+  /** De namen van de vastgepinde branches, de eerste het meest links. */
+  readonly pinnedNames = computed(() => this.pinned().map(shortName));
+
   /** Of een branch links vastgepind is. */
   isPinned(ref: string): boolean {
 
@@ -107,6 +124,12 @@ export class GraphViewStore {
   showAll(): void {
 
     this.apply([], this.pinned(), []);
+  }
+
+  /** Maakt alle branches los; wat verborgen is of alleen getoond wordt, blijft. */
+  unpinAll(): void {
+
+    this.apply(this.hidden(), [], this.only());
   }
 
   /** De refs met, per lokale branch, de remote branch die hij volgt; zonder dubbelen. */

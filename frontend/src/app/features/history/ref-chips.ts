@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
 import { Ref, RefKind } from '../../core/wails/backend';
+import { GraphViewStore, branchRef } from './graph-view-store';
 
 const TITLES: Record<RefKind, string> = {
   [RefKind.$zero]: '',
@@ -29,6 +30,9 @@ const TITLES: Record<RefKind, string> = {
       >
         @if (ref.kind === kinds.RefTag) {
           <span aria-hidden="true">◆ </span>
+        }
+        @if (pinned(ref)) {
+          <span class="ref__pin" aria-label="Pinned to the left" role="img">⇤ </span>
         }
         {{ ref.name }}
       </span>
@@ -85,8 +89,20 @@ export class RefChips {
 
   protected readonly kinds = RefKind;
 
+  private readonly graphView = inject(GraphViewStore);
+
   protected title(ref: Ref): string {
 
-    return ref.current ? `${TITLES[ref.kind]} (HEAD)` : TITLES[ref.kind];
+    const title = ref.current ? `${TITLES[ref.kind]} (HEAD)` : TITLES[ref.kind];
+
+    return this.pinned(ref) ? `${title}, pinned to the left` : title;
+  }
+
+  /** Of dit label een vastgepinde branch is. */
+  protected pinned(ref: Ref): boolean {
+
+    const full = branchRef(ref.name, ref.kind);
+
+    return full !== null && this.graphView.isPinned(full);
   }
 }
