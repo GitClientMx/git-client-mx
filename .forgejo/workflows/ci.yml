@@ -9,6 +9,8 @@
 # Dit bestand komt via de push mirror ook op Codeberg. Daar slaan de jobs zich over (`if`): er is daar geen
 # runner met `knorretje`, en anders draaide alles twee keer.
 #
+# De job `bench` meet de prestaties en draait alleen op main of met de hand.
+#
 # Een push die alleen de documentatie of de handleiding (site/) raakt, draait niets; met "Run workflow" kan het
 # altijd met de hand. Een tag ook niet: die zet je op een commit die op main al getest is, en zo heeft de
 # release (release.yml) de runner meteen voor zich. De thuisserver gaat om 21.00 uur uit; dan wacht een push tot
@@ -88,6 +90,44 @@ jobs:
           GOOS: windows
           GOARCH: amd64
           CGO_ENABLED: '0'
+
+  # Prestatiemeting (issue 52): Log, Status en de graph op een repository van 100.000 commits. Alleen op main
+  # en met de hand, niet bij elke push: de runner is de thuisserver. De basislijn staat in
+  # scripts/bench-baseline.json; de job faalt als een benchmark meer dan 3x zo traag is geworden.
+  # De testrepository wordt in de job gegenereerd (een paar seconden) en komt niet in de repo.
+  bench:
+    name: Prestaties — Log, Status en graph
+    if: github.server_url != 'https://codeberg.org' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: knorretje
+    container:
+      image: node:24-trixie
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: https://code.forgejo.org/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27'
+          cache: false
+
+      # De benchmarks gebruiken alleen internal/git, maar main.go bedt frontend/dist in en go vet kijkt naar alles.
+      - name: Lege frontend/dist
+        run: mkdir -p frontend/dist && touch frontend/dist/index.html
+
+      # Een git-identiteit is niet nodig (fast-import schrijft de commits zelf), wel een lege globale config.
+      - name: Benchmarks
+        run: scripts/bench.sh
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_NOSYSTEM: '1'
+
+      - name: Cijfers bewaren
+        if: always()
+        continue-on-error: true
+        uses: https://code.forgejo.org/actions/upload-artifact@c6a366c94c3e0affe28c06c8df20a878f24da3cf # v3.2.2
+        with:
+          name: bench
+          path: bin/bench.txt
+          retention-days: 30
 
   frontend:
     name: Frontend — lint, tests en build

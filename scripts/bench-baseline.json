@@ -1,0 +1,12 @@
+{
+  "factor": 3,
+  "commits": 100000,
+  "nsPerOp": {
+    "BenchmarkLog/pagina-eerste": 349960260,
+    "BenchmarkLog/pagina-diep": 365113514,
+    "BenchmarkLog/alles": 700870675,
+    "BenchmarkStatus/schoon": 9882759,
+    "BenchmarkStatus/wijzigingen": 9679440,
+    "BenchmarkGraph": 14684583
+  }
+}
