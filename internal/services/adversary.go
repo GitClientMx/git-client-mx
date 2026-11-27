@@ -31,8 +31,9 @@ import (
 // "unverified". Daarna ruimt de app de worktree en zijn branch op. Er landt nooit iets: de uitkomst
 // is een tekst in het dossier, met de inhoud van de toegevoegde tests, zodat ze niet verloren zijn.
 //
-// De uitkomst staat alleen in het geheugen: na een herstart van de app is hij weg. Bewust niet in
-// deze stap: de test als commit op een voorstel-branch, en als extra poort in de wachtrij.
+// De uitkomst wordt bewaard (adversary_saved.go) en overleeft een herstart; de gevonden test kan op verzoek als commit op een
+// voorstel-branch (Propose), nooit op de branch van de agent. Of de uitkomst een poort in de wachtrij is, staat in
+// queue_adversary_gate.go.
 
 // De uitkomsten van een tegenspeler-ronde.
 const (
@@ -142,6 +143,14 @@ type AdversaryState struct {
 	Status *AgentStatus `json:"status"`
 	// Result staat er bij AdversaryFinished.
 	Result *AdversaryResult `json:"result"`
+	// Restored zegt dat de uitkomst uit een eerdere sessie komt: de ronde zelf loopt niet meer.
+	Restored bool `json:"restored"`
+	// Head is de tip van de agent-branch toen de ronde begon; Current zegt dat de branch er nog op staat. Anders gaat de uitkomst
+	// over een eerdere stand. Alleen bij AdversaryFinished.
+	Head    string `json:"head"`
+	Current bool   `json:"current"`
+	// Proposal is de voorstel-branch die de gebruiker van de gevonden test maakte; leeg als er geen is.
+	Proposal string `json:"proposal"`
 }
 
 // adversaryRun is een ronde in het geheugen.
@@ -152,6 +161,8 @@ type adversaryRun struct {
 	branch  string
 	phase   string
 	started time.Time
+	// targetBranch is de agent-branch die aangevallen wordt; proposal de voorstel-branch als de gebruiker er een maakte.
+	targetBranch, proposal string
 	// head en base zijn de commits waartussen de tegenspeler werkt: de branch zoals hij was, en
 	// waar hij van de basis afsplitste.
 	head, base string
@@ -285,7 +296,7 @@ func (s *AdversaryService) Start(ctx context.Context, root, path string) (Starte
 	}
 
 	run := &adversaryRun{
-		root: root, target: wt.Path, path: paths[0], branch: agentBranchPrefix + name,
+		root: root, target: wt.Path, path: paths[0], branch: agentBranchPrefix + name, targetBranch: wt.Branch,
 		phase: AdversaryRunning, started: s.now().UTC(), head: wt.Head, base: base,
 	}
 	if old := s.byTarget[pathKey(wt.Path)]; old != nil {
@@ -351,19 +362,26 @@ func (s *AdversaryService) prompt(main, branch, base string, files []git.CommitF
 }
 
 // State geeft waar de tegenspeler van de branch van de worktree op path nu staat.
-func (s *AdversaryService) State(_ context.Context, _, path string) (AdversaryState, error) {
+func (s *AdversaryService) State(ctx context.Context, root, path string) (AdversaryState, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	run := s.byTarget[pathKey(path)]
 	if run == nil {
-		return AdversaryState{Phase: AdversaryIdle}, nil
+		s.mu.Unlock()
+
+		// Geen ronde in het geheugen: misschien een uitkomst uit een eerdere sessie.
+		return s.restored(ctx, root, path), nil
 	}
 
-	state := AdversaryState{Phase: run.phase, Started: run.started, Result: run.result}
+	state := AdversaryState{Phase: run.phase, Started: run.started, Result: run.result, Head: run.head, Proposal: run.proposal}
 	if run.phase == AdversaryRunning && run.report != nil {
 		report := *run.report
 		state.Status = &report
+	}
+	s.mu.Unlock()
+
+	// Alleen bij een klare uitkomst: tijdens het werk wordt dit vaak gevraagd, en het kost een git-aanroep.
+	if state.Phase == AdversaryFinished {
+		state.Current = s.currentOf(ctx, root, path, state.Head)
 	}
 
 	return state, nil
@@ -397,6 +415,7 @@ func (s *AdversaryService) Finish(ctx context.Context, root, path string) (Adver
 	run.phase = AdversaryFinished
 	delete(s.byPath, pathKey(run.path))
 	s.mu.Unlock()
+	s.saveRun(ctx, run)
 	s.statuses.changed(run.path)
 
 	return s.State(ctx, root, path)
@@ -409,6 +428,9 @@ func (s *AdversaryService) Discard(ctx context.Context, root, path string) error
 	if run == nil {
 		s.mu.Unlock()
 
+		// Ook een uitkomst uit een eerdere sessie gaat weg: anders komt hij bij de volgende State terug.
+		s.forgetSaved(ctx, root, path)
+
 		return nil
 	}
 	if run.phase == AdversaryChecking {
@@ -420,6 +442,8 @@ func (s *AdversaryService) Discard(ctx context.Context, root, path string) error
 	delete(s.byTarget, pathKey(path))
 	delete(s.byPath, pathKey(run.path))
 	s.mu.Unlock()
+
+	s.forgetSaved(ctx, root, path)
 
 	if wasRunning {
 		s.cleanup(run)

@@ -99,6 +99,27 @@ func saveResult(path, key string, value any) error {
 	return nil
 }
 
+// deleteResult haalt het resultaat onder key weg; een resultaat dat er niet is, is geen fout.
+func deleteResult(path, key string) {
+	resultsMu.Lock()
+	defer resultsMu.Unlock()
+
+	results := readResults(path)
+	kept := slices.DeleteFunc(slices.Clone(results), func(r savedResult) bool { return r.Key == key })
+	if len(kept) == len(results) {
+		return
+	}
+
+	data, err := json.MarshalIndent(kept, "", "  ")
+	if err != nil {
+		return
+	}
+	temp := path + ".tmp"
+	if os.WriteFile(temp, data, 0o600) == nil {
+		_ = os.Rename(temp, path)
+	}
+}
+
 // loadResult leest het resultaat onder key in into en zegt wanneer het bewaard is. found is onwaar als er niets is of het niet
 // te lezen is.
 func loadResult(path, key string, into any) (at time.Time, found bool) {
