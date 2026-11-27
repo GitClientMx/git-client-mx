@@ -1,0 +1,205 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+
+import { Group } from '../../core/wails/backend';
+import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { GroupsPage } from './groups-page';
+
+const WORK: Group = {
+  name: 'Work',
+  folders: [
+    { path: REPOSITORY.root, name: 'demo', status: 'ok' },
+    { path: 'C:\\projects\\gone', name: 'gone', status: 'missing' },
+  ],
+};
+
+describe('GroupsPage', () => {
+  let backend: FakeBackend;
+  let navigate: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    backend = createFakeBackend();
+    backend.groups.mockResolvedValue([WORK]);
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  async function render(): Promise<HTMLElement> {
+
+    const fixture = TestBed.createComponent(GroupsPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.autoDetectChanges();
+    await vi.waitFor(() => expect(root.querySelector('.group')).not.toBeNull());
+
+    return root;
+  }
+
+  function button(root: ParentNode, label: string): HTMLButtonElement | undefined {
+
+    return [...root.querySelectorAll<HTMLButtonElement>('button')].find((candidate) => candidate.textContent?.trim() === label);
+  }
+
+  async function confirmPrompt(label: string, value: string): Promise<void> {
+
+    await vi.waitFor(() => expect(document.querySelector('#prompt-input')).not.toBeNull());
+
+    const input = document.querySelector<HTMLInputElement>('#prompt-input');
+
+    if (input !== null) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    const submit = (): HTMLButtonElement | undefined => button(document.querySelector('.dialog') ?? document, label);
+
+    await vi.waitFor(() => expect(submit()?.disabled).toBe(false));
+    submit()?.click();
+  }
+
+  it('toont de groepen met hun mappen, en meldt een map die niet meer bestaat zonder hem weg te halen', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.group__name')?.textContent).toBe('Work');
+    expect([...root.querySelectorAll('.folder__name')].map((name) => name.textContent)).toEqual(['demo', 'gone']);
+    expect(root.querySelectorAll('.folder--problem')).toHaveLength(1);
+    expect(root.querySelector('.folder__problem')?.textContent).toContain('no longer exists');
+    expect(backend.removeGroupFolder).not.toHaveBeenCalled();
+  });
+
+  it('zegt dat er nog geen groepen zijn, met een knop om er een te maken', async () => {
+    backend.groups.mockResolvedValue([]);
+
+    const fixture = TestBed.createComponent(GroupsPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.autoDetectChanges();
+    await vi.waitFor(() => expect(root.querySelector('.empty__title')?.textContent).toBe('No groups yet'));
+  });
+
+  it('maakt een groep met een naam uit de dialoog', async () => {
+    const root = await render();
+
+    button(root, 'New group…')?.click();
+    await confirmPrompt('Create', 'Home');
+
+    await vi.waitFor(() => expect(backend.createGroup).toHaveBeenCalledWith('Home'));
+  });
+
+  it('hernoemt een groep', async () => {
+    const root = await render();
+
+    button(root, 'Rename…')?.click();
+    await confirmPrompt('Rename', 'Office');
+
+    await vi.waitFor(() => expect(backend.renameGroup).toHaveBeenCalledWith('Work', 'Office'));
+  });
+
+  it('verwijdert een groep pas na bevestiging', async () => {
+    const root = await render();
+
+    button(root, 'Delete…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Delete Work?'));
+    expect(backend.deleteGroup).not.toHaveBeenCalled();
+
+    [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((candidate) => candidate.textContent?.trim() === 'Delete group')?.click();
+
+    await vi.waitFor(() => expect(backend.deleteGroup).toHaveBeenCalledWith('Work'));
+  });
+
+  it('annuleert het verwijderen van een groep zonder iets te doen', async () => {
+    const root = await render();
+
+    button(root, 'Delete…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')).not.toBeNull());
+    [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((candidate) => candidate.textContent?.trim() === 'Cancel')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')).toBeNull());
+    expect(backend.deleteGroup).not.toHaveBeenCalled();
+  });
+
+  it('voegt een repository toe en haalt er een weg', async () => {
+    backend.chooseDirectory.mockResolvedValue('C:\\projects\\other');
+
+    const root = await render();
+
+    button(root, 'Add repository…')?.click();
+    await vi.waitFor(() => expect(backend.addGroupFolder).toHaveBeenCalledWith('Work', 'C:\\projects\\other'));
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Remove gone from Work"]')?.click();
+    await vi.waitFor(() => expect(backend.removeGroupFolder).toHaveBeenCalledWith('Work', 'C:\\projects\\gone'));
+  });
+
+  it('opent de groep als tabs en zegt welke map niet openging', async () => {
+    const root = await render();
+
+    button(root, 'Open as tabs')?.click();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(backend.openRepository).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('.note')?.textContent).toContain('gone');
+  });
+
+  it('haalt de groep op met voortgang en een samenvatting per repository', async () => {
+    const root = await render();
+    let finish: () => void = () => undefined;
+
+    backend.fetchGroup.mockReturnValue({
+      result: new Promise((resolve) => {
+        finish = () => resolve({
+          group: 'Work',
+          results: [
+            { path: REPOSITORY.root, name: 'demo', state: 'done', detail: '', offline: [] },
+            { path: 'C:\\projects\\gone', name: 'gone', state: 'skipped', detail: 'the folder is gone', offline: [] },
+          ],
+          fetched: 1,
+          failed: 0,
+          skipped: 1,
+        });
+      }),
+      cancel: vi.fn(),
+    });
+
+    button(root, 'Fetch all')?.click();
+    await vi.waitFor(() => expect(button(root, 'Stop fetching')).toBeDefined());
+
+    backend.emitGroupFetch({ group: 'Work', path: REPOSITORY.root, name: 'demo', state: 'done', detail: '', done: 1, total: 2 });
+    await vi.waitFor(() => expect(root.querySelector('.fetch')?.textContent).toContain('1 of 2 done'));
+    await vi.waitFor(() => expect(root.querySelector('.folder__fetch--done')?.textContent).toBe('Fetched'));
+
+    backend.emitGroupFetch({ group: 'Work', path: 'C:\\projects\\gone', name: 'gone', state: 'skipped', detail: 'the folder is gone', done: 2, total: 2 });
+    finish();
+
+    await vi.waitFor(() => expect(root.querySelector('.fetch')?.textContent).toContain('1 fetched · 1 skipped'));
+    expect(root.querySelector('.folder__fetch--skipped')?.textContent).toBe('Skipped: the folder is gone');
+  });
+
+  it('toont een mislukking in één repository naast de rest', async () => {
+    const root = await render();
+
+    backend.fetchGroup.mockReturnValue({
+      result: Promise.resolve({
+        group: 'Work',
+        results: [
+          { path: REPOSITORY.root, name: 'demo', state: 'failed', detail: 'the server did not answer', offline: [] },
+          { path: 'C:\\projects\\gone', name: 'gone', state: 'done', detail: '', offline: [] },
+        ],
+        fetched: 1,
+        failed: 1,
+        skipped: 0,
+      }),
+      cancel: vi.fn(),
+    });
+
+    button(root, 'Fetch all')?.click();
+    backend.emitGroupFetch({ group: 'Work', path: REPOSITORY.root, name: 'demo', state: 'failed', detail: 'the server did not answer', done: 1, total: 2 });
+
+    await vi.waitFor(() => expect(root.querySelector('.fetch')?.textContent).toContain('1 fetched · 1 failed'));
+    expect(root.querySelector('.folder__fetch--failed')?.textContent).toBe('Failed: the server did not answer');
+  });
+});

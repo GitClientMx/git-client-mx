@@ -160,13 +160,19 @@ type BackgroundFetch struct {
 // in de repository, dan is de fout busy; vraagt een remote om een wachtwoord, dan mislukt hij
 // (auth_failed of git_failed) in plaats van een dialoog te tonen.
 func (s *SyncService) FetchInBackground(ctx context.Context, root string) (BackgroundFetch, error) {
-	result := BackgroundFetch{Offline: []string{}}
-
 	release, err := s.acquire(root)
 	if err != nil {
-		return result, err
+		return BackgroundFetch{Offline: []string{}}, err
 	}
 	defer release()
+
+	return s.fetchQuietly(ctx, root)
+}
+
+// fetchQuietly is FetchInBackground zonder de claim op de repository: de aanroeper zorgt ervoor dat er niets anders in loopt
+// (of dat de repository niet open is, zoals bij het ophalen van een hele groep).
+func (s *SyncService) fetchQuietly(ctx context.Context, root string) (BackgroundFetch, error) {
+	result := BackgroundFetch{Offline: []string{}}
 
 	// Vanzelf ophalen start git zonder dat de gebruiker iets doet: met een niet-vertrouwde sshCommand of
 	// credential.helper in de config zou dat een programma uit de repository starten.

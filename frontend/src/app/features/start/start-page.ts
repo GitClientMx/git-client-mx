@@ -78,6 +78,11 @@ export class StartPage {
     }
   }
 
+  protected groups(): void {
+
+    void this.router.navigateByUrl('/groups');
+  }
+
   protected async openRecent(recent: RecentRepository): Promise<void> {
 
     if (await this.repository.open(recent.path)) {

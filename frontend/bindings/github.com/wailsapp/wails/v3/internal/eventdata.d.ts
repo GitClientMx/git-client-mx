@@ -23,6 +23,7 @@ declare module "@wailsio/runtime" {
             "attention:open": string;
             "bisect:run": services$0.BisectRunEvent;
             "forge:changed": services$0.ForgeChanged;
+            "group:fetch": services$0.GroupFetchProgress;
             "launch:open": string;
             "mcp:activity": mcp$0.LastCall;
             "mcp:confirm": mcp$0.ConfirmRequest;

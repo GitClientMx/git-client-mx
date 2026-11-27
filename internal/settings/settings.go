@@ -165,6 +165,8 @@ type data struct {
 	ShareNotes map[string]bool `json:"shareNotes,omitempty"`
 	// GraphViews is per repository (zie repositoryKey) welke branches de graph van Historie verbergt en vastpint (zie graphview.go).
 	GraphViews map[string]GraphView `json:"graphViews,omitempty"`
+	// RepositoryGroups zijn de groepen repositories: een naam en een lijst mappen (zie groups.go).
+	RepositoryGroups []RepositoryGroup `json:"repositoryGroups,omitempty"`
 	// ConfirmSend is per repository (zie repositoryKey) of de app eerst laat zien en bevestigen wat er naar Claude gaat.
 	ConfirmSend map[string]bool `json:"confirmSend,omitempty"`
 	// SecretDismissals is per repository (zie repositoryKey) de sleutels van regels waarvan de gebruiker zei dat het geen

@@ -22,13 +22,14 @@ function configure() {
         "assistant:event": $$createType1,
         "bisect:run": $$createType2,
         "forge:changed": $$createType3,
-        "mcp:activity": $$createType4,
-        "mcp:confirm": $$createType5,
-        "mcp:show": $$createType6,
-        "sync:progress": $$createType7,
-        "terminal:exited": $$createType8,
-        "terminal:output": $$createType9,
-        "terminal:prompt": $$createType10,
+        "group:fetch": $$createType4,
+        "mcp:activity": $$createType5,
+        "mcp:confirm": $$createType6,
+        "mcp:show": $$createType7,
+        "sync:progress": $$createType8,
+        "terminal:exited": $$createType9,
+        "terminal:output": $$createType10,
+        "terminal:prompt": $$createType11,
     }));
 }
 
@@ -37,12 +38,13 @@ const $$createType0 = services$0.AskpassRequest.createFrom;
 const $$createType1 = assistant$0.Event.createFrom;
 const $$createType2 = services$0.BisectRunEvent.createFrom;
 const $$createType3 = services$0.ForgeChanged.createFrom;
-const $$createType4 = mcp$0.LastCall.createFrom;
-const $$createType5 = mcp$0.ConfirmRequest.createFrom;
-const $$createType6 = mcp$0.ShowRequest.createFrom;
-const $$createType7 = services$0.SyncProgress.createFrom;
-const $$createType8 = services$0.TerminalExit.createFrom;
-const $$createType9 = services$0.TerminalOutput.createFrom;
-const $$createType10 = services$0.TerminalPrompt.createFrom;
+const $$createType4 = services$0.GroupFetchProgress.createFrom;
+const $$createType5 = mcp$0.LastCall.createFrom;
+const $$createType6 = mcp$0.ConfirmRequest.createFrom;
+const $$createType7 = mcp$0.ShowRequest.createFrom;
+const $$createType8 = services$0.SyncProgress.createFrom;
+const $$createType9 = services$0.TerminalExit.createFrom;
+const $$createType10 = services$0.TerminalOutput.createFrom;
+const $$createType11 = services$0.TerminalPrompt.createFrom;
 
 configure();

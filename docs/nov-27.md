@@ -448,6 +448,18 @@ Voorstel, per regel twee punten die elkaar niet raken:
   - Wie "jij" bent, verschilt per host: haal dat op met het token van die host.
   - Gebruik de zoek-API van GitHub niet als enige route, want dat is niet forge-neutraal.
 - **Eerst vragen:** wat precies op de pagina komt, en of groepen ook een eigen venster krijgen.
+- **Besluiten van de gebruiker (27 nov.):** de pagina toont per repository de CI van de hoofdbranch, de open pull requests
+  waar om jouw review gevraagd wordt of die van jou zijn, de aan jou toegewezen issues en de lokale stand (branch,
+  onopgeslagen wijzigingen, voor/achter). Een groep krijgt later ook een eigen venster (deel 3, niet gebouwd).
+- **Af, deel 1 (27 nov.):** groepen van repositories.
+  - `internal/settings/groups.go` (de lijst `repositoryGroups`, één additief veld in `settings.go`) en
+    `internal/services/groups.go` (`GroupService`): aanmaken, hernoemen, verwijderen, mappen toevoegen en weghalen, en
+    `Fetch` voor de hele groep (drie tegelijk, voortgang via `group:fetch`, een samenvatting per repository; een
+    mislukking stopt de rest niet, en het vraagt nooit om een wachtwoord). `SyncService.fetchQuietly` is de gedeelde kern met
+    het vanzelf ophalen.
+  - Een map die niet meer bestaat of geen repository meer is, wordt gemeld (`missing`, `not-repository`) en blijft staan
+    tot de gebruiker hem weghaalt.
+  - Pagina `/groups` (startscherm en palette: Repository groups…), handleiding `repository-groups`.
 
 ### H11. Een build voor Windows op ARM (S tot M)
 

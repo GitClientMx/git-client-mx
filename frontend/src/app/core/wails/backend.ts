@@ -6,6 +6,7 @@ import {
   AssistantEvent,
   BisectRun as BisectRunEvent,
   ForgeChanged as ForgeChangedEvent,
+  GroupFetch as GroupFetchEvent,
   McpActivity,
   McpConfirm,
   McpConfirmClosed,
@@ -106,6 +107,10 @@ import {
   Handover,
   DiagnosticsService,
   ForgeService,
+  Group,
+  GroupFetch,
+  GroupFetchProgress,
+  GroupService,
   GitFlowFinish,
   GitFlowService,
   GitFlowSettings,
@@ -542,6 +547,11 @@ export type {
   RunInfo,
   IssueItem,
   RequestItem,
+  Group,
+  GroupFolder,
+  GroupFetch,
+  GroupFetchProgress,
+  GroupFetchResult,
   ReviewThread,
   ReviewThreads,
   LocalThread,
@@ -3197,6 +3207,61 @@ export class Backend {
   removeSshKey(name: string): Promise<void> {
 
     return call(() => SSHKeyService.Remove(name));
+  }
+
+  /** De groepen repositories, met per map of hij nog een repository is. Een map die verdwenen is, blijft staan met status `missing`. */
+  groups(): Promise<Group[]> {
+
+    return call(() => GroupService.Groups());
+  }
+
+  /** Maakt een lege groep. */
+  createGroup(name: string): Promise<void> {
+
+    return call(() => GroupService.CreateGroup(name));
+  }
+
+  /** Geeft een groep een andere naam. */
+  renameGroup(name: string, to: string): Promise<void> {
+
+    return call(() => GroupService.RenameGroup(name, to));
+  }
+
+  /** Haalt een groep weg; de repositories zelf blijven staan. */
+  deleteGroup(name: string): Promise<void> {
+
+    return call(() => GroupService.DeleteGroup(name));
+  }
+
+  /** Zet de repository waar `path` in ligt in de groep. */
+  addGroupFolder(name: string, path: string): Promise<void> {
+
+    return call(() => GroupService.AddFolder(name, path));
+  }
+
+  /** Haalt een map uit de groep, ook als hij niet meer bestaat. */
+  removeGroupFolder(name: string, path: string): Promise<void> {
+
+    return call(() => GroupService.RemoveFolder(name, path));
+  }
+
+  /**
+   * Haalt alle remotes van alle repositories in de groep op en geeft per repository de uitkomst. Een repository die mislukt stopt de rest
+   * niet. De voortgang komt via `onGroupFetch`.
+   */
+  fetchGroup(name: string): Operation<GroupFetch> {
+
+    return operation(() => GroupService.Fetch(name));
+  }
+
+  /**
+   * Roept `handler` aan bij elke voortgangsmelding van het ophalen van een groep.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onGroupFetch(handler: (progress: GroupFetchProgress) => void): () => void {
+
+    return Events.On(GroupFetchEvent, (event) => handler(event.data));
   }
 
   /**

@@ -29,6 +29,7 @@ import {
   FileDiff,
   FileStatus,
   GitInfo,
+  GroupFetchProgress,
   Head,
   IdentityInfo,
   LastCall,
@@ -97,6 +98,8 @@ export type FakeBackend = Mocked & {
   emitRepositoryChanged(root: string): void;
   /** Doet alsof de Go-kant `forge:changed` meldt. */
   emitForgeChanged(root: string): void;
+  /** Doet alsof de Go-kant `group:fetch` meldt. */
+  emitGroupFetch(progress: GroupFetchProgress): void;
   /** Doet alsof de Go-kant `sync:progress` meldt. */
   emitSyncProgress(progress: SyncProgress): void;
   /** Doet alsof git via askpass iets vraagt. */
@@ -828,6 +831,7 @@ export function createFakeBackend(): FakeBackend {
   const listeners = new Set<(root: string) => void>();
   const progressListeners = new Set<(progress: SyncProgress) => void>();
   const forgeListeners = new Set<(root: string) => void>();
+  const groupFetchListeners = new Set<(progress: GroupFetchProgress) => void>();
   const askpassListeners = new Set<(request: AskpassRequest) => void>();
   const confirmListeners = new Set<(request: ConfirmRequest) => void>();
   const closedListeners = new Set<(id: string) => void>();
@@ -1076,6 +1080,22 @@ export function createFakeBackend(): FakeBackend {
 
       return () => forgeListeners.delete(handler);
     }),
+    groups: vi.fn<Backend['groups']>().mockResolvedValue([]),
+    createGroup: vi.fn<Backend['createGroup']>().mockResolvedValue(undefined),
+    renameGroup: vi.fn<Backend['renameGroup']>().mockResolvedValue(undefined),
+    deleteGroup: vi.fn<Backend['deleteGroup']>().mockResolvedValue(undefined),
+    addGroupFolder: vi.fn<Backend['addGroupFolder']>().mockResolvedValue(undefined),
+    removeGroupFolder: vi.fn<Backend['removeGroupFolder']>().mockResolvedValue(undefined),
+    fetchGroup: vi.fn<Backend['fetchGroup']>((name) => operation({ group: name, results: [], fetched: 0, failed: 0, skipped: 0 })),
+    onGroupFetch: vi.fn<Backend['onGroupFetch']>((handler) => {
+      groupFetchListeners.add(handler);
+
+      return () => groupFetchListeners.delete(handler);
+    }),
+    emitGroupFetch(progress: GroupFetchProgress): void {
+
+      groupFetchListeners.forEach((listener) => listener(progress));
+    },
     emitForgeChanged(root: string): void {
 
       forgeListeners.forEach((listener) => listener(root));

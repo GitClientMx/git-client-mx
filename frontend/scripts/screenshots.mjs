@@ -39,6 +39,9 @@ const unhealthy = join(root, 'health', 'tidewatch');
 const home = join(root, 'home');
 const unpublished = join(root, 'publish', 'tidewatch');
 const flow = join(root, 'flow', 'tidewatch');
+// De groep Harbour (Repository groups): een repository waarvan de remote niet bestaat, en een map die verdwenen is.
+const unreachable = join(root, 'group', 'harbour-lights');
+const vanished = join(root, 'group', 'old-charts');
 
 if (!existsSync(serverBinary)) {
   console.error(`${serverBinary} bestaat niet; bouw de server eerst met \`npm run e2e:build\`.`);
@@ -512,6 +515,15 @@ async function fakePublishForge(page, { pushed }) {
   });
 }
 
+/** Een repository waarvan de remote niet te bereiken is: Fetch van de groep Harbour mislukt hier, en gaat bij de andere door. */
+function buildGroup() {
+
+  mkdirSync(unreachable, { recursive: true });
+  git(unreachable, ['init', '--quiet', '--initial-branch=main']);
+  commit(unreachable, 'Chart the harbour lights', { 'lights.txt': 'Hoek van Holland: 2 flashes every 10 s' + String.fromCharCode(10) }, { who: 'priya', daysAgo: 3, hour: 11 });
+  git(unreachable, ['remote', 'add', 'origin', join(root, 'group', 'no-such-remote.git')]);
+}
+
 /** Een thuismap met een SSH-sleutel, zodat Settings niets uit de echte ~/.ssh toont. */
 function buildHome() {
 
@@ -662,13 +674,24 @@ if (guide) {
   buildLost();
   buildUnhealthy();
   buildHome();
+  buildGroup();
   buildUnpublished();
   buildFlow();
 }
 
 const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port), ...(guide ? { HOME: home, USERPROFILE: home } : {}) };
 
-writeFileSync(join(root, 'settings.json'), JSON.stringify({ recent: [{ path: demo, name: 'tidewatch', openedAt: new Date().toISOString() }] }, null, 2));
+writeFileSync(
+  join(root, 'settings.json'),
+  JSON.stringify(
+    {
+      recent: [{ path: demo, name: 'tidewatch', openedAt: new Date().toISOString() }],
+      ...(guide ? { repositoryGroups: [{ name: 'Harbour', paths: [demo, conflict, unreachable, vanished] }, { name: 'Coast', paths: [] }] } : {}),
+    },
+    null,
+    2,
+  ),
+);
 
 const app = spawn(serverBinary, [], { env, stdio: 'ignore' });
 const browser = await chromium.launch({ channel: process.env.GCMX_E2E_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : undefined) });
@@ -777,6 +800,14 @@ async function guideShots() {
   let page = await openStart();
 
   await shot(page, 'start-screen');
+  await page.getByRole('button', { name: 'Repository groups…' }).click();
+  await page.locator('.group').first().waitFor();
+  await shot(page, 'groups');
+
+  // Fetch all: de repository zonder bereikbare remote mislukt, de rest gaat door; de map die verdwenen is wordt overgeslagen.
+  await page.getByRole('button', { name: 'Fetch all' }).first().click();
+  await page.locator('.fetch', { hasText: 'Fetch finished' }).waitFor();
+  await shot(page, 'groups-fetch');
   await page.context().close();
 
   // De gewone weergaven.
