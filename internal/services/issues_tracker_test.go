@@ -270,12 +270,35 @@ func TestSavingTwoTrackersOnOneHostWithDifferentKeysIsRefused(t *testing.T) {
 	}
 
 	// Dezelfde sleutel twee keer, of een regel zonder nieuwe sleutel, mag wel.
-	second.Key = "eerste-sleutel"
-	if _, err := te.save(t, first, second); err != nil || te.vault.Get(te.host) != "eerste-sleutel" {
-		t.Errorf("the same key twice: %v, vault %q", err, te.vault.Get(te.host))
+	prefixes := func(list []IssueTracker) string {
+		var out []string
+		for _, tracker := range list {
+			out = append(out, tracker.Prefix)
+		}
+
+		return strings.Join(out, ",")
 	}
+
+	// Dezelfde sleutel twee keer: beide regels worden bewaard.
+	second.Key = "eerste-sleutel"
+	saved, err := te.save(t, first, second)
+	if err != nil || prefixes(saved) != "OPS,DEV" || te.vault.Get(te.host) != "eerste-sleutel" {
+		t.Fatalf("the same key twice: %q, %v, vault %q", prefixes(saved), err, te.vault.Get(te.host))
+	}
+	links, err := te.service.Links(context.Background(), te.e.root)
+	if err != nil || prefixes(links.Trackers) != "OPS,DEV" || !links.Trackers[1].HasKey {
+		t.Errorf("stored trackers = %q, %v (both rows must stay)", prefixes(links.Trackers), err)
+	}
+
+	// Dezelfde host zonder nieuwe sleutel, en een bestaande regel die ongewijzigd blijft.
 	second.Key = ""
-	if _, err := te.save(t, first, second); err != nil {
-		t.Errorf("a row without a new key: %v", err)
+	saved, err = te.save(t, first, second)
+	if err != nil || prefixes(saved) != "OPS,DEV" || te.vault.Get(te.host) != "eerste-sleutel" {
+		t.Errorf("a row without a new key: %q, %v, vault %q", prefixes(saved), err, te.vault.Get(te.host))
+	}
+	first.Key = ""
+	saved, err = te.save(t, first, second)
+	if err != nil || prefixes(saved) != "OPS,DEV" || !saved[0].HasKey || te.vault.Get(te.host) != "eerste-sleutel" {
+		t.Errorf("unchanged rows: %q, %v, vault %q", prefixes(saved), err, te.vault.Get(te.host))
 	}
 }

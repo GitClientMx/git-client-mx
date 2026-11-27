@@ -137,14 +137,15 @@ func (s *IssueService) SaveTrackers(ctx context.Context, root string, trackers [
 			if typed := strings.TrimSpace(tracker.Key); typed != "" {
 				// De sleutel staat per host in de kluis: twee regels met dezelfde host en een andere sleutel zouden elkaar
 				// stil overschrijven.
-				if i := slices.IndexFunc(pending, func(p pendingToken) bool { return p.host == host }); i >= 0 {
-					if pending[i].token != typed {
-						return nil, invalidArgument("there is one key per server: " + host + " has two different keys")
-					}
+				i := slices.IndexFunc(pending, func(p pendingToken) bool { return p.host == host })
 
-					continue
+				switch {
+				case i < 0:
+					pending = append(pending, pendingToken{host: host, token: typed})
+				case pending[i].token != typed:
+					return nil, invalidArgument("there is one key per server: " + host + " has two different keys")
 				}
-				pending = append(pending, pendingToken{host: host, token: typed})
+				// Dezelfde sleutel nog eens: alleen het zetten in de kluis is dubbel, de regel zelf blijft.
 			}
 		}
 
