@@ -66,8 +66,8 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   actie `stage_lines` (met `all: true` per hunk, dus geen aparte `stage_hunks`) en `unstage_lines`, plus een leestool
   `get_hunks` die elke regel een nummer geeft. De bevestiging toont de gekozen regels als gewone tekst en een
   vingerafdruk van die regels bewaakt dat het goedgekeurde ook het uitgevoerde is. Gebouwd: stap 0 (de `verify`-haak
-  in `git` en `services`) en `get_hunks` (28 nov. 2026). Nog open: de dialoogtekst, `stage_lines` en `unstage_lines`;
-  zes open vragen in het ontwerp.
+  in `git` en `services`), `get_hunks` en de dialoogtekst `buildStagePreview` (28 nov. 2026). Nog open: de
+  vingerafdruk-bewaking, `stage_lines` en `unstage_lines`; zes open vragen in het ontwerp.
 - [ ] Groep `rebase`: `fixup`/`absorb` en `chain_rebase`. Conflicten blijven bij de gebruiker.
 - [ ] `merge` in de huidige branch, met `predict_merge` als vaste voorstap.
 - [ ] Forge-acties (`comment`, `request_create`) in een eigen groep.

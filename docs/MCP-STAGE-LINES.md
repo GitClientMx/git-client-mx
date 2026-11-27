@@ -129,7 +129,7 @@ nodig voor `unstage_lines`. Geeft de structuur die `ChangesService.Diff` al heef
 versie gebruiken we dat zoals het is: **geen nieuw veld, geen wijziging in de bindings of de frontend**.
 
 ```
-Stage 3 changed lines in internal/a.go
+Stage 4 changed lines in internal/a.go
 
 @@ -10,3 +10,4 @@ func Read() {
   10  	value := load()
@@ -141,12 +141,16 @@ Stage 3 changed lines in internal/a.go
 - 80  old := 1
 + 81  old := 2
 
-Not staged: 5 other changed lines in 2 hunks of this file.
+Not staged: 2 other changed lines in 1 hunk of this file stay unstaged.
 ```
 
-- Een gekozen regel krijgt `+` of `-` met zijn regelnummer, de context eromheen (één regel aan elke kant, zoals de
-  hunk hem geeft) krijgt twee spaties. Wat in dezelfde hunk niet gekozen is, staat er niet; de slotregel zegt hoeveel
-  wijzigingsregels er ongestaged blijven, zodat de gebruiker ziet dat het een deel is.
+- Een gekozen regel krijgt `+` of `-` met zijn regelnummer (het nieuwe nummer bij een toegevoegde en een contextregel, het
+  oude bij een verwijderde). Een **contextregel** staat er alleen als hij direct naast een gekozen regel staat. Wat in
+  een hunk daartussen is overgeslagen, staat als een regel met `⋯`, zodat de gebruiker ziet dat er meer in die hunk
+  zit; een niet gekozen *wijzigingsregel* wordt nooit getoond, ook niet naast een gekozen regel, en telt mee in de
+  slotregel. Die zegt hoeveel wijzigingsregels in hoeveel hunks ongestaged blijven ("Not staged: 2 other changed
+  lines in 1 hunk of this file stay unstaged."), of dat dit het hele bestand is. Bij `unstage_lines` zijn de woorden
+  "Not unstaged: … stay staged." Een regel zonder eind-regeleinde krijgt `⟦no newline at end of file⟧`.
 - **Tekens die verbergen wat er staat, worden zichtbaar gemaakt.** De regels komen uit bestanden die anderen
   schreven. Stuurtekens (behalve de tab), DEL, de C1-tekens en de richtingstekens van Unicode (U+202A tot en met U+202E,
   U+2066 tot en met U+2069, de zero-width tekens) staan in de dialoog als `⟦U+202E⟧`. Een `\r` aan het eind van een
@@ -254,8 +258,14 @@ In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
 2. **`get_hunks` (klaar, 28 nov. 2026)**, `internal/mcp/tools_hunks.go`, tests in `hunks_test.go`, met de regel in `instructions`
    en op de pagina. Afwijkingen van het ontwerp van hierboven staan bij "Eisen": geen `redact.Secrets`, een niet-gevolgd
    bestand wordt ook hier geweigerd, en `cr`, `noNewline`, `moreHunks` en `renamedFrom`.
-3. **De dialoogtekst** als losse, zuivere functie (diff + selectie → regels), met de golden-tests. Daar zit de meeste
-   zorg; zonder tool is hij goed te testen.
+3. **De dialoogtekst (klaar, 28 nov. 2026)** als losse, zuivere functie: `buildStagePreview(unstage, path, diff, choices)` in
+   `internal/mcp/stage_preview.go`, tests in `stage_preview_test.go`. Ze controleert de keuze tegen de diff (zelfde
+   weigeringen als `validate`, maar met een tekst voor het model), geeft de gecontroleerde `Selection` voor de service,
+   en de `Title` en `Details` voor `ConfirmRequest`. De golden-test is het voorbeeld hierboven. `safeText` maakt
+   stuurtekens, de richtingstekens en de zero-width tekens van Unicode, regelscheiders en bytes die geen UTF-8 zijn zichtbaar
+   (`⟦U+202E⟧`, `⟦0xFF⟧`, `` als `␍`). Dat zijn alle tekens van categorie Cf, dus ook de ZWJ in een emoji-reeks: zichtbaar maar
+   niet fraai, en het gaat om wat verbergen kan. Een test bewijst dat de uitkomst van `buildStagePreview` door
+   `ChangesService.StageLines` wordt geaccepteerd en de goede regel in de index zet.
 4. **`stage_lines` en `unstage_lines`**, met de bewaking, de weigeringen en de contracttests.
 5. Daarna pas de prompt `commit_in_parts` (zie vraag 5) en de README.
 
