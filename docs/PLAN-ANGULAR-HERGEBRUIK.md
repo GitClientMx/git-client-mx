@@ -217,11 +217,64 @@ Alles in aparte commits; na elke stap lint, de Vitest-tests (316) en de producti
 | 7 | `styles/_master-detail.scss` (`.master-detail`, `.pick-list`, `.pick`) voor Stashes en Worktrees | Branches en History zijn niet omgezet: hun lijsten zijn geen knoppen met titel en meta. |
 | 5.1 | `core/state/latest.ts` (`Latest`) in zeven stores, met spec | — |
 | 5.2 | `core/state/action-state.ts` (`ActionState`) in de changes-, stash-, worktree-, branch- en conflict-store en in de identiteit- en SSH-sleuteldialoog, met spec | `operation-store` (een conflict is daar een uitkomst, geen fout) en `login-dialog` (annuleren heeft eigen afhandeling) zijn niet omgezet. |
-| 5.3 | `FileDiffSelection` | **Niet gedaan**, zoals het plan al zei: eerst zien of 5.1 en 5.2 genoeg opleveren. De substate van stash, worktree en history verschilt in net genoeg dingen om een eigen ontwerpronde te verdienen. |
+| 5.3 | `FileDiffSelection` | **Vergeleken, niet gebouwd** (27 nov. 2026, #46): zie [5.3 vergeleken](#53-filediffselection-vergeleken) hieronder. Advies: een kleine gedeelde klasse voor alleen het gedeelde deel, en wat verschilt blijft in de store. |
+
+### 5.3 FileDiffSelection vergeleken
+
+Stash (`stash-store.ts`), worktree (`worktree-store.ts`) en history (`history-store.ts`) bewaren elk "het gekozen
+bestand plus zijn diff". Dit is wat ze gemeen hebben en wat niet.
+
+**Gelijk in alle drie**
+
+- Vier signals met dezelfde vorm: het gekozen bestand (`selectedFileState`), de diff (`diffState`), `diffLoadingState` en
+  `diffErrorState`, met een read-only weergave eronder (`selectedFile`, `diff`, `diffLoading`, `diffError`).
+- Een `effect` op `DiffPreferences.ignoreWhitespace()` die, als er een bestand gekozen is, de diff opnieuw laadt. In stash
+  en worktree staat die in de constructor en roept `selectFile(file)` aan; in history roept hij `loadDiff()` aan.
+- Het leegmaken van bestand, diff en fout bij het kiezen van een andere stash, worktree of commit.
+- Een bescherming tegen een trage oude aanvraag: een nieuw antwoord mag een nieuwere keuze niet overschrijven.
+- De vorm van het laden: loading aan, fout leeg, backend vragen, bij succes de diff zetten, bij een fout de diff leeg en
+  `toAppError(error)` zetten, loading uit.
+
+**Verschillend**
+
+| | stash | worktree | history |
+|---|---|---|---|
+| Soort bestand | `StashFile` (met `untracked`) | `CommitFile` | `CommitFile` |
+| Backend-aanroep | `stashDiff(root, hash, path, origPath, untracked, ws)` | `worktreeDiff(root, path, file, origPath, ws)` | `commitDiff(root, hash, file, origPath, ws)` |
+| Bescherming tegen een oud antwoord | `isCurrent()` van een `Latest` plus `selectedFileState() === file` | hetzelfde | alleen `diffRequest = new Latest()`, in `async`/`await` |
+| Na een verversing hetzelfde bestand houden | nee | ja (`select(path, keepFile)`) | nee |
+| Afbeeldingen bij binair of LFS | nee | nee | ja (`commitImages`, naast de diff) |
+
+De verschillen zitten in drie dingen: welke backend-aanroep, wat er naast de diff meegeladen wordt (alleen history:
+afbeeldingen) en wanneer het bestand blijft staan (alleen worktree). De rest is gelijk.
+
+**Advies: wel doen, maar klein, en pas als iemand aan deze drie stores toch moet werken.**
+
+Eén klasse `FileDiffSelection<F>` in `core/state/file-diff-selection.ts` met precies het gedeelde deel:
+
+- de vier signals en hun read-only weergave,
+- een `Latest` voor de aanvraag,
+- `select(file: F | null)` dat de aanvraag start via een door de store meegegeven functie `load: (file: F) => Promise<FileDiff>`
+  en loading en fout bijhoudt,
+- `reset()` voor het leegmaken bij het kiezen van een andere stash, worktree of commit,
+- de `effect` voor `ignoreWhitespace`, in de constructor van de klasse.
+
+Wat blijft in de store: de backend-aanroep (de `load`-functie), de afbeeldingen van history (die staan naast de diff, dus
+history houdt een eigen signal voor de beelden en laadt ze in zijn `load` mee) en `keepFile` van worktree.
+
+Waarom niet groter: een gedeelde basisklasse of een store die alle drie vervangt zou de verschillen in de aanroep, de
+afbeeldingen en `keepFile` als opties moeten dragen, en dan is de klasse moeilijker te lezen dan de drie plekken nu zijn.
+Het besparen is bescheiden: naar schatting 35 regels per store (4 signals, 4 read-only regels, het effect, de load-methode
+met zijn bescherming), samen naar schatting 100 regels, in drie centrale stores met grote specs. Het levert vooral één plek op voor
+de bescherming tegen een oud antwoord, waar nu twee varianten bestaan (stash en worktree vergelijken ook het bestand,
+history alleen het aanvraagnummer).
+
+Volgorde als het gebouwd wordt: eerst history als voorbeeld (het gebruikt al alleen `Latest`), dan stash, dan worktree
+(de moeilijkste door `keepFile`). Na elke stap draaien de specs van die store. Niet in één keer.
 
 ### Wat nog openstaat
 
-- 5.3 hierboven, en de settings-componenten (`identity-settings`, `login-settings`, `ssh-key-settings`, `settings-page`, `autostart-settings`): die hebben dezelfde `busy`/`try/finally` en kunnen met `ActionState` korter.
+- 5.3 is vergeleken en heeft een advies (zie hierboven); bouwen is nog niet gebeurd. Verder de settings-componenten (`identity-settings`, `login-settings`, `ssh-key-settings`, `settings-page`, `autostart-settings`): die hebben dezelfde `busy`/`try/finally` en kunnen met `ActionState` korter.
 - De Playwright-tests en de screenshots zijn sindsdien bijgewerkt en opnieuw gedraaid (22 en 23 nov. 2026).
 
 ### Elke dialoog bekeken (26 nov. 2026)
