@@ -191,7 +191,7 @@ Voorstel, per regel twee punten die elkaar niet raken:
   - Nog niet: de commandoregels van WinMerge en Beyond Compare zijn niet met de echte programma's geprobeerd; screenshots
     voor de handleidingpagina; "Open in diff tool" in het review-dossier van een agent.
 
-### H4. Slepen in de graph (M)
+### H4. Slepen in de graph (M) — gedaan (27 nov. 2026)
 
 - **Waarom:** in GitKraken, Tower en Fork sleep je een branch op een branch (merge of rebase) of een
   commit op een branch (cherry-pick). Dat is de snelste manier om te doen wat je ziet.
@@ -211,6 +211,17 @@ Voorstel, per regel twee punten die elkaar niet raken:
 - **Klaar als:** er is Vitest voor slepen en loslaten, het menu en annuleren, en een e2e-test voor
   één merge.
 - **Raakt:** `features/history/*`.
+- **Gedaan:** het label van een branch en een commit (elders in de rij) zijn sleepbaar in `CommitList` (eigen pointer-gebeurtenissen, drempel
+  6 px, Escape breekt af; de CDK-sleep past niet bij virtual scroll). Loslaten op het label van een lokale branch meldt `dropped`; de
+  geschiedenispagina toont dan `GraphDropMenu` (Merge A into B, Rebase A onto B, Cherry-pick X onto B; keuzes in `graph-drop.ts`). Loslaten
+  elders, op dezelfde of een remote branch, of Escape doet niets. De acties staan nu in `IntegrateActions` (`features/branches/`), dat ook de
+  weergave Branches en het commitmenu gebruiken: dezelfde bevestiging, snapshot en Ongedaan maken. `GraphDropActions` zet het wisselen
+  ervoor: eerst vragen, dan `switchTo`, en alleen bij succes de actie; een mislukte wissel (lokale wijzigingen) stopt alles.
+  Vitest in `graph-drag.spec.ts`, e2e in `e2e/graph-drag.e2e.ts` (een merge), handleiding in `history.md` met `history-drag` en `history-drag-menu`.
+  - Een rebase van A op B gebeurt op A, dus daar wisselt de app naar A (niet naar B); merge en cherry-pick wisselen naar B.
+  - Nog niet: automatisch scrollen van de lijst bij slepen naar de rand; slepen met het toetsenbord of aanraking (de menu's blijven daarvoor);
+    een remote branch als doel; een commit loslaten op een tag. Als je na het wisselen de bevestiging van de actie annuleert, blijft de
+    doelbranch uitgecheckt (de eerste vraag zegt dat).
 
 ### H5. Branches in de graph verbergen, alleen één tonen, en vastpinnen (S tot M) — gedaan (27 nov. 2026)
 

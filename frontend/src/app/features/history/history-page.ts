@@ -5,6 +5,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { Router } from '@angular/router';
 
 import { BisectStore } from '../../core/state/bisect-store';
+import { IntegrateActions } from '../branches/integrate-actions';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CiStore } from '../../core/state/ci-store';
@@ -32,6 +33,9 @@ import { olderFirst, openCompare } from '../compare/compare-link';
 import { FailedPickActions } from '../operation/failed-pick-actions';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
+import { GraphDropMenu } from './graph-drop-menu';
+import { GraphDropActions } from './graph-drop-actions';
+import { DropAction, GraphDrop } from './graph-drop';
 import { CommitList } from './commit-list';
 import { HotspotsTab } from './hotspots-tab';
 import { confirmMergeDossier } from '../worktrees/merge-dossier-dialog';
@@ -94,7 +98,10 @@ interface MenuCommit {
  */
 @Component({
   selector: 'app-history-page',
-  imports: [AgentLaneToggles, ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry, FailedPickActions],
+  imports: [
+    AgentLaneToggles, GraphDropMenu, ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry,
+    FailedPickActions,
+  ],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,6 +131,8 @@ export class HistoryPage {
   private readonly clipboard = inject(Clipboard);
   protected readonly navigation = inject(FileNavigation);
   private readonly diffTool = inject(DiffToolActions);
+  private readonly dropActions = inject(GraphDropActions);
+  private readonly integrate = inject(IntegrateActions);
 
   /** De hoogte van de lijst die de gebruiker koos; past die niet, dan geldt shownListHeight. */
   protected readonly listHeight = signal(Number(read(LIST_HEIGHT_KEY)) || 360);
@@ -218,6 +227,9 @@ export class HistoryPage {
 
     return ref === null || full === null ? null : { ...ref, full, pinned: this.graphView.isPinned(full) };
   });
+
+  /** Een sleep die op een branch is losgelaten, in afwachting van een keuze in het menu; `null`: geen menu. */
+  protected readonly dropped = signal<GraphDrop | null>(null);
 
   /** De gekozen commit, voor het menu. */
   protected readonly menuCommit = computed<MenuCommit | null>(() => {
@@ -360,6 +372,13 @@ export class HistoryPage {
     observer.observe(list);
     observer.observe(details);
     this.destroyRef.onDestroy(() => observer.disconnect());
+  }
+
+  /** Kiest een regel van het menu na het loslaten: het menu sluit en de actie loopt via de bestaande bevestiging. */
+  protected chooseDrop(drop: GraphDrop, action: DropAction): void {
+
+    this.dropped.set(null);
+    void this.dropActions.run(drop, action);
   }
 
   /** Hide, Show only this en Pin to the left uit het menu van een branch. */
@@ -540,9 +559,7 @@ export class HistoryPage {
 
   protected async cherryPick(commit: MenuCommit): Promise<void> {
 
-    if ((await this.operations.cherryPick(commit.hash)) === 'conflict') {
-      await this.router.navigateByUrl('/changes');
-    }
+    await this.integrate.cherryPick(commit.hash);
   }
 
   protected async backport(commit: MenuCommit): Promise<void> {
