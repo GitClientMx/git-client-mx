@@ -246,6 +246,18 @@ export function RequestAbilities(root: string): $CancellablePromise<$models.Requ
 }
 
 /**
+ * ReviewRequest geeft het oordeel verdict ("approve" of "changes") over request number op de forge achter de remote van root.
+ * body is de toelichting: verplicht bij "changes". expectedSHA is de tip die de gebruiker zag. Een forge die het oordeel niet
+ * kent (GitLab kent geen "changes" in zijn API) geeft een melding die dat zegt; een weigering van de forge komt met zijn reden
+ * terug, en een token zonder recht met het recht dat mist.
+ */
+export function ReviewRequest(root: string, $number: number, verdict: string, body: string, expectedSHA: string): $CancellablePromise<$models.ReviewOutcome> {
+    return $Call.ByID(1962367699, root, $number, verdict, body, expectedSHA).then(($result: any) => {
+        return $$createType16($result);
+    });
+}
+
+/**
  * SetForgeToken bewaart het token voor host, of haalt het weg als token leeg is. Het token wordt
  * nooit teruggegeven. Zonder versleutelde kluis (buiten Windows) weigert het.
  */
@@ -259,7 +271,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -296,4 +308,5 @@ const $$createType12 = $models.ForgeRepository.createFrom;
 const $$createType13 = $Create.Array($$createType12);
 const $$createType14 = $models.RepositoryActivity.createFrom;
 const $$createType15 = $models.RequestAbilities.createFrom;
-const $$createType16 = $models.SigningKeySupport.createFrom;
+const $$createType16 = $models.ReviewOutcome.createFrom;
+const $$createType17 = $models.SigningKeySupport.createFrom;

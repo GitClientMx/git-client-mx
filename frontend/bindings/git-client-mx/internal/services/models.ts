@@ -12269,10 +12269,12 @@ export class RequestAbilities {
     "where": string;
 
     /**
-     * Merge en Comment zijn de handelingen die de forge via de app toelaat; de rest volgt in latere delen van H1.
+     * Merge, Comment, Approve en RequestChanges zijn de handelingen die de forge via de app toelaat.
      */
     "merge": boolean;
     "comment": boolean;
+    "approve": boolean;
+    "requestChanges": boolean;
 
     /**
      * Limits zegt in woorden wat deze forge niet kan, voor in de interface; leeg als alles kan.
@@ -12299,6 +12301,12 @@ export class RequestAbilities {
         if (!("comment" in $$source)) {
             this["comment"] = false;
         }
+        if (!("approve" in $$source)) {
+            this["approve"] = false;
+        }
+        if (!("requestChanges" in $$source)) {
+            this["requestChanges"] = false;
+        }
         if (!("limits" in $$source)) {
             this["limits"] = [];
         }
@@ -12310,10 +12318,10 @@ export class RequestAbilities {
      * Creates a new RequestAbilities instance from a string or object.
      */
     static createFrom($$source: any = {}): RequestAbilities {
-        const $$createField6_0 = $$createType6;
+        const $$createField8_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("limits" in $$parsedSource) {
-            $$parsedSource["limits"] = $$createField6_0($$parsedSource["limits"]);
+            $$parsedSource["limits"] = $$createField8_0($$parsedSource["limits"]);
         }
         return new RequestAbilities($$parsedSource as Partial<RequestAbilities>);
     }
@@ -12689,6 +12697,45 @@ export class ReviewComment {
             $$parsedSource["created"] = $$createField3_0($$parsedSource["created"]);
         }
         return new ReviewComment($$parsedSource as Partial<ReviewComment>);
+    }
+}
+
+/**
+ * ReviewOutcome zegt wat de forge nu van het oordeel weet.
+ */
+export class ReviewOutcome {
+    /**
+     * Verdict is "approve" of "changes"; Name is "pull request" of "merge request".
+     */
+    "verdict": string;
+    "name": string;
+
+    /**
+     * Note is iets dat de gebruiker moet weten, zoals dat een toelichting bij GitLab als aparte opmerking is geplaatst.
+     */
+    "note": string;
+
+    /** Creates a new ReviewOutcome instance. */
+    constructor($$source: Partial<ReviewOutcome> = {}) {
+        if (!("verdict" in $$source)) {
+            this["verdict"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReviewOutcome instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReviewOutcome {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReviewOutcome($$parsedSource as Partial<ReviewOutcome>);
     }
 }
 

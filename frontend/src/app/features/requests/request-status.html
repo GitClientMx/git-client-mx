@@ -33,6 +33,28 @@
                 Comment…
               </button>
             }
+            @if (shown.state === 'open' && abilities()?.approve) {
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="acting()"
+                [title]="'Approve this ' + shown.name + ' on the forge, after a confirmation'"
+                (click)="approve(shown)"
+              >
+                Approve…
+              </button>
+            }
+            @if (shown.state === 'open' && abilities()?.requestChanges) {
+              <button
+                type="button"
+                class="button button--small"
+                [disabled]="acting()"
+                [title]="'Ask for changes on this ' + shown.name + ' on the forge, after a confirmation'"
+                (click)="requestChanges(shown)"
+              >
+                Request changes…
+              </button>
+            }
             @if (shown.state === 'open' && abilities()?.merge) {
               <button
                 type="button"
@@ -48,6 +70,11 @@
           </span>
         </div>
         <p class="request__line">{{ facts().join(' · ') }}</p>
+        @if (shown.state === 'open') {
+          @for (limit of abilities()?.limits ?? []; track limit) {
+            <p class="request__line">{{ limit }}</p>
+          }
+        }
         @if (notice(); as text) {
           <p class="request__line" [class.request__line--error]="noticeFailed()" [attr.role]="noticeFailed() ? 'alert' : 'status'">{{ text }}</p>
         }

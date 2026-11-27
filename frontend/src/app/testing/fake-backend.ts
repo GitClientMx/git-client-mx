@@ -477,7 +477,7 @@ export function page(entries: LogEntry[], hasMore = false): LogPage {
 /** Wat de forge via de app toelaat: standaard niets. */
 export function requestAbilities(overrides: Partial<RequestAbilities> = {}): RequestAbilities {
 
-  return { supported: false, hasToken: false, name: 'pull request', where: '', merge: false, comment: false, limits: [], ...overrides };
+  return { supported: false, hasToken: false, name: 'pull request', where: '', merge: false, comment: false, approve: false, requestChanges: false, limits: [], ...overrides };
 }
 
 /** De stand van een pull request: standaard geen forge en geen request. */
@@ -1397,6 +1397,7 @@ export function createFakeBackend(): FakeBackend {
     requestAbilities: vi.fn<Backend['requestAbilities']>().mockResolvedValue(requestAbilities()),
     commentOnRequest: vi.fn<Backend['commentOnRequest']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
     replyToThread: vi.fn<Backend['replyToThread']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
+    reviewRequest: vi.fn<Backend['reviewRequest']>().mockResolvedValue({ verdict: 'approve', name: 'pull request', note: '' }),
     deleteRequestBranch: vi.fn<Backend['deleteRequestBranch']>().mockResolvedValue(undefined),
     repositoryActivity: vi.fn<Backend['repositoryActivity']>().mockResolvedValue({
       supported: false, name: 'pull request', runs: [], issues: [], requests: [], reason: 'no-forge', running: false, host: '', hasToken: false,

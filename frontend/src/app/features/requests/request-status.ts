@@ -143,6 +143,18 @@ export class RequestStatus {
     }
   }
 
+  /** Keurt de request goed na een bevestiging. */
+  protected async approve(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.approve(info));
+  }
+
+  /** Vraagt om wijzigingen na een bevestiging, met een toelichting. */
+  protected async requestChanges(info: RequestInfo): Promise<void> {
+
+    await this.act(() => this.actions.requestChanges(info));
+  }
+
   /** Zet een algemene reactie onder de request na een bevestiging. */
   protected async comment(info: RequestInfo): Promise<void> {
 

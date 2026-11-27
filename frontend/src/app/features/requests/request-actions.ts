@@ -155,6 +155,52 @@ export class RequestActions {
     }
   }
 
+  /** Keurt de request goed, na een bevestiging die zegt wat er gebeurt en waar. */
+  async approve(info: RequestInfo): Promise<ActionOutcome | null> {
+
+    return this.review(info, 'approve');
+  }
+
+  /** Vraagt om wijzigingen, met een toelichting die verplicht is, na een bevestiging. */
+  async requestChanges(info: RequestInfo): Promise<ActionOutcome | null> {
+
+    return this.review(info, 'changes');
+  }
+
+  private async review(info: RequestInfo, verdict: 'approve' | 'changes'): Promise<ActionOutcome | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return null;
+    }
+
+    const approve = verdict === 'approve';
+    const picked = await confirmForgeAction(this.dialog, {
+      title: approve ? `Approve ${info.name}` : 'Request changes',
+      summary: approve
+        ? `Approve ${requestLabel(info)} on ${place(info)} as the account of your token.
+Your approval counts for the version you see now (${info.headSha.slice(0, 7) || 'the latest'}) and is visible to everyone.`
+        : `Ask for changes on ${requestLabel(info)} on ${place(info)} as the account of your token.
+The author sees your explanation, and the forge may block the merge until you approve.`,
+      text: { label: approve ? 'Comment (optional)' : 'What should change?', required: !approve },
+      confirm: approve ? 'Approve' : 'Request changes',
+    });
+
+    if (picked === null) {
+      return null;
+    }
+
+    try {
+      const outcome = await this.backend.reviewRequest(root, info.number, verdict, picked.text, info.headSha);
+      const text = approve ? `Approved ${requestLabel(info)} on ${place(info)}.` : `Asked for changes on ${requestLabel(info)} on ${place(info)}.`;
+
+      return { message: outcome.note === '' ? text : `${text} ${outcome.note}`, changed: true, failed: false };
+    } catch (error) {
+      return { message: describeForgeAction(toAppError(error)), changed: false, failed: true };
+    }
+  }
+
   /** Biedt aan de branch van een gemergede request op te ruimen, op de forge en hier; geeft een zin voor wat er gebeurde. */
   private async offerCleanup(root: string, info: RequestInfo): Promise<string> {
 

@@ -254,6 +254,14 @@ Forgejo and Codeberg have no replies: the app adds a comment on the same line in
 A conversation under the request itself gets a new comment under the request, because GitHub and Forgejo do not thread those.
 The app looks the conversation up on the forge again before it replies, so a reply never lands on a line it did not read.
 
+**Approve…** and **Request changes…** (on an open request) give your verdict as a reviewer. The confirmation says which request and
+repository, and that the verdict is given as the account of your token. The verdict is tied to the tip of the branch you saw, so it
+never counts for code you did not look at. **Request changes** needs an explanation and stays off until you wrote one; **Approve** takes
+an optional comment. A forge may refuse, for example because you cannot approve your own request; the app shows what the forge said.
+
+GitLab has no *Request changes* in its API (only on its website), so the button is missing there and the box says so; **Approve…**
+works, and a comment you add is placed under the request as a separate comment. GitHub and Forgejo or Codeberg offer both.
+
 ### The comments of the reviewers
 
 Press **Comments** in that box to read the conversations on the request: the comments on a line of the diff, with the file

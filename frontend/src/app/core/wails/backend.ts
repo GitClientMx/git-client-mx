@@ -252,6 +252,7 @@ import {
   PostedComment,
   PullRequestResult,
   RequestAbilities,
+  ReviewOutcome,
   PullRequestSupport,
   StarterFiles,
   StarterTemplates,
@@ -514,6 +515,7 @@ export type {
   PostedComment,
   PullRequestResult,
   RequestAbilities,
+  ReviewOutcome,
   PullRequestSupport,
   StarterFiles,
   StarterTemplates,
@@ -1766,6 +1768,15 @@ export class Backend {
   replyToThread(root: string, number: number, threadId: string, body: string): Promise<PostedComment> {
 
     return call(() => ForgeService.ReplyToThread(root, number, threadId, body));
+  }
+
+  /**
+   * Geeft een oordeel over request `number` op de forge: `approve` of `changes` (met een toelichting). `expectedSha` is de tip die de
+   * gebruiker zag. Vraag eerst om een bevestiging. GitLab kent `changes` niet: dan komt `forge_rejected` met uitleg.
+   */
+  reviewRequest(root: string, number: number, verdict: string, body: string, expectedSha: string): Promise<ReviewOutcome> {
+
+    return call(() => ForgeService.ReviewRequest(root, number, verdict, body, expectedSha));
   }
 
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */

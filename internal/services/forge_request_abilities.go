@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 
 	"git-client-mx/internal/forge"
 )
@@ -16,9 +17,11 @@ type RequestAbilities struct {
 	// Name is "pull request" of "merge request"; Where de repository op de forge, voor de bevestigingen.
 	Name  string `json:"name"`
 	Where string `json:"where"`
-	// Merge en Comment zijn de handelingen die de forge via de app toelaat; de rest volgt in latere delen van H1.
-	Merge   bool `json:"merge"`
-	Comment bool `json:"comment"`
+	// Merge, Comment, Approve en RequestChanges zijn de handelingen die de forge via de app toelaat.
+	Merge          bool `json:"merge"`
+	Comment        bool `json:"comment"`
+	Approve        bool `json:"approve"`
+	RequestChanges bool `json:"requestChanges"`
 	// Limits zegt in woorden wat deze forge niet kan, voor in de interface; leeg als alles kan.
 	Limits []string `json:"limits"`
 }
@@ -42,6 +45,14 @@ func (s *ForgeService) RequestAbilities(ctx context.Context, root string) (Reque
 	abilities.Name, abilities.Where = forge.RequestName(target.kind), requestWhere(target)
 	_, abilities.Merge = target.adapter.(forge.RequestMerger)
 	_, abilities.Comment = target.adapter.(forge.RequestCommenter)
+
+	if approver, ok := target.adapter.(forge.RequestApprover); ok {
+		abilities.Approve = slices.Contains(approver.ReviewVerdicts(), forge.ReviewApprove)
+		abilities.RequestChanges = slices.Contains(approver.ReviewVerdicts(), forge.ReviewRequestChanges)
+		if abilities.Approve && !abilities.RequestChanges {
+			abilities.Limits = append(abilities.Limits, unsupportedVerdict(target.kind))
+		}
+	}
 
 	return abilities, nil
 }
