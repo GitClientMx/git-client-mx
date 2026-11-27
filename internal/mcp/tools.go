@@ -79,6 +79,9 @@ type Services struct {
 	// Hotspots en Health geven get_hotspots en get_health; zonder ontbreekt de bijbehorende tool.
 	Hotspots HotspotReader
 	Health   HealthChecker
+	// IssueLookup en OpenWork lezen de issues en requests van de forge (get_issue, list_issues, list_pull_requests); zonder ontbreken die tools.
+	IssueLookup IssueLookup
+	OpenWork    OpenWorkLister
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -142,6 +145,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.listTools()...)
 	t.tools = append(t.tools, t.searchTools()...)
 	t.tools = append(t.tools, t.insightTools()...)
+	t.tools = append(t.tools, t.openWorkTools()...)
 
 	return t
 }

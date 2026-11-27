@@ -36,6 +36,8 @@ type requestForge struct {
 	issues, tasks string
 	// listed telt de vragen om de lijsten van de tab Repository.
 	listed int
+	// queries zijn de queryregels van de vragen om de lijst met issues en met open requests, in volgorde.
+	queries []string
 	// failIssues laat de lijst met issues met een serverfout antwoorden.
 	failIssues bool
 	// repos is wat de forge antwoordt op de lijst met repositories van de gebruiker.
@@ -104,6 +106,9 @@ func newRequestForge(t *testing.T) *requestForge {
 		case r.Method == http.MethodGet && (r.URL.Path == "/api/v1/repos/team/app/issues" || r.URL.Path == "/api/v1/repos/team/app/actions/tasks"):
 			f.mu.Lock()
 			f.listed++
+			if strings.HasSuffix(r.URL.Path, "/issues") {
+				f.queries = append(f.queries, r.URL.RawQuery)
+			}
 			if f.failIssues && strings.HasSuffix(r.URL.Path, "/issues") {
 				f.mu.Unlock()
 				http.Error(w, "boom", http.StatusInternalServerError)
@@ -125,6 +130,7 @@ func newRequestForge(t *testing.T) *requestForge {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/pulls":
 			f.mu.Lock()
 			open := f.open
+			f.queries = append(f.queries, r.URL.RawQuery)
 			f.mu.Unlock()
 
 			_, _ = w.Write([]byte(open))

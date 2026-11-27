@@ -47,6 +47,7 @@ func fullTools(t *testing.T) *Tools {
 	svc.Search = services.NewSearchService(r.workspace, nil)
 	svc.Hotspots = services.NewHotspotService(r.workspace)
 	svc.Health = services.NewHealthService(r.workspace)
+	svc.IssueLookup, svc.OpenWork = &fakeWork{}, &fakeWork{}
 
 	return NewTools(r.app, svc)
 }

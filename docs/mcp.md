@@ -23,10 +23,19 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   `get_ci_failure` (`CIFeedbackService.Failure`; de opdracht van de app heet hier `details`, want het zijn
   gegevens). Branch of worktree mag ontbreken: dan de open repository. In `main.go` aan dezelfde `forges`
   gehangen als `create_issue`.
-- [ ] Forge lezen, de rest: **issues lezen en lijsten**. Daar bestaat geen service voor
-  (`forge_issue.go` kent alleen `CreateIssue` en `CloseIssue`); eerst een lees-methode op de
-  `forge`-adapters, voor alle forges (GitHub, GitLab, Forgejo/Gitea/Codeberg). Daarna `list_issues` en
-  `get_issue`. Ook een lijst van alle open requests (nu alleen per branch).
+- [x] Forge lezen, de rest (28 nov. 2026): `get_issue`, `list_issues` en `list_pull_requests`
+  (`tools_open_work.go`, tests in `open_work_test.go`). **Correctie op de eerdere aanname:** er hoefden geen
+  forge-adapters bij. `forge.IssueReader.ReadIssue` en `IssueLister.ListIssues` / `RequestLister.ListPullRequests`
+  bestonden al voor GitHub, GitLab en Forgejo/Gitea/Codeberg (`forge/issue.go`, `forge/listings.go`), en
+  `IssueService.Details` leest één issue. Wat ontbrak was een lijst met een eigen aantal in de service:
+  `ForgeService.OpenIssues` en `OpenRequests` (`forge_open.go`, tests in `forge_open_test.go`), standaard
+  30 en hoogstens 50 per lijst (één pagina, geen bladeren). Ze gaan langs dezelfde `target`,
+  rate-limit-bescherming (`blocked`, `activityReason`) en tijdgrens als de tab Repository, zodat een agent die in een
+  lus vraagt de forge niet overspoelt: na een weigering of rate limit staat er `reason` en wordt de forge niet
+  gevraagd. De filters (`assignee`, `author`, `reviewer`, `base`) werken op wat de forge gaf; `fetched`
+  zegt hoeveel dat er waren. Titels en teksten gaan door `redact.Secrets`.
+  Niet gedaan: issues van een tracker buiten de forge (Jira, Linear, `IssueService.TrackerDetails`): dat is
+  een ander token en een andere dienst; en CI-runs als lijst (`get_ci_failure` en `get_pull_request` dekken wat een agent nodig heeft).
 - [x] `search_files` (27 nov. 2026, `tools_search.go`, tests in `search_test.go`): `SearchService.Files` met
   `query`, `regex`, `caseSensitive`, `wholeWord`, `paths` (ook met `!` om uit te sluiten) en `limit`. Bewust
   anders dan de zoekpagina: nooit in andere repositories (`All` bestaat niet als argument, geweigerd door

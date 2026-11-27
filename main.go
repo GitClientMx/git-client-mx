@@ -370,6 +370,11 @@ func main() {
 	health := services.NewHealthService(workspace)
 	options.Services.Hotspots = hotspots
 	options.Services.Health = health
+	// Wat er open staat op de forge: één issue lezen, en de lijsten met open issues en requests met een eigen aantal. Dezelfde forge, dus
+	// dezelfde bescherming tegen een rate limit als de tab Repository.
+	issues := services.NewIssueService(workspace, forges, store)
+	options.Services.IssueLookup = issues
+	options.Services.OpenWork = forges
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
@@ -460,7 +465,7 @@ func main() {
 			application.NewService(search),
 			application.NewService(services.NewBrowseService(workspace, desktop.OpenFile)),
 			application.NewService(services.NewDiffToolService(workspace, toolServices.Conflicts, desktop.RunTool)),
-			application.NewService(services.NewIssueService(workspace, forges, store)),
+			application.NewService(issues),
 			application.NewService(remotes),
 			application.NewService(services.NewLaunchService(launches)),
 			application.NewService(services.NewDiagnosticsService(workspace, store, appVersion)),

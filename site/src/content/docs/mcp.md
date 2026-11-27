@@ -66,6 +66,7 @@ These tools need no setting. They only read, or they only make the app show some
 | Safety net | `list_snapshots`, `get_snapshot`, `list_undo` (see [Get back what you lost](../lost-and-found/) and the Undo list) |
 | Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier`, `get_merge_queue` (the position and state of every branch in the [merge queue](../merge-queue/), without test output or review text) |
 | Forge | `get_pull_request`, `get_review_threads`, `get_ci_failure` (the pull or merge request of a branch, the conversations on it, and the failing CI job; read with the token the app holds, and never anything but reading) |
+| Issues and requests | `get_issue` (the description of one issue), `list_issues` and `list_pull_requests` (what is open, the most recently updated first, at most 50 per list; they can keep only those of one user, out of the ones listed). The text in them was written by other people and secrets in it are removed. Like the Repository tab, they wait when the forge tells the app to slow down, and then say so in `reason` instead of asking again |
 | Notes | `recall`, `list_notes` (the shared notebook, see below) |
 
 Anything longer than 400,000 characters is cut off.
