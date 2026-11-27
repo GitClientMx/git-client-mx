@@ -471,11 +471,13 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F68. Een tegenspeler-reviewer ([review](nice/review.md))
 
-- **Nu:** `adversary.go`, `adversary_saved.go`, `queue_adversary_gate.go`, `features/worktrees/adversary.*`. Alleen Go.
+- **Nu:** `adversary.go`, `adversary_saved.go`, `queue_adversary_gate.go`, `adversary_langs.go`, `features/worktrees/adversary.*`. Go, JS/TS en PHP.
 - **Gebouwd 27 nov. 2026, na de vraag:** de uitkomst bewaren over een herstart, de gevonden test als commit op een voorstel-branch
   (`adversary/<naam>`) en een extra poort in de wachtrij (`Land` weigert, `LandAnyway` is de keuze van de gebruiker).
-- **Open (eerst vragen):**
-  - Andere talen dan Go (niet gekozen).
+- **Gebouwd 27 nov. 2026:** andere talen dan Go. JS/TS (het `test`-script van het package.json: `ng test`, Vitest, Jest) en PHP
+  (PHPUnit, composer.json in de root). De wegwerp-worktrees lenen `node_modules` of `vendor` van de worktree van de agent
+  (symlink, op Windows een junction); ontbreken die, dan is de uitkomst "unverified". Python niet.
+- **Open:** niets meer uit het issue.
 
 ### F69. Mutatiecheck op nieuwe tests ([review](nice/review.md))
 

@@ -24,16 +24,29 @@ type adversaryRunner struct {
 	mu       sync.Mutex
 	dirs     []string
 	commands []string
+	// borrowed zegt per run welke van node_modules en vendor in de map stonden toen het commando draaide.
+	borrowed []string
 }
 
 func (r *adversaryRunner) run(_ context.Context, dir, command string, out io.Writer) (int, error) {
 	r.mu.Lock()
 	r.dirs = append(r.dirs, dir)
 	r.commands = append(r.commands, command)
+	var present []string
+	for _, name := range []string{"node_modules", "vendor"} {
+		if fileExists(filepath.Join(dir, name)) {
+			present = append(present, name)
+		}
+	}
+	r.borrowed = append(r.borrowed, strings.Join(present, ","))
 	r.mu.Unlock()
 
 	data, _ := os.ReadFile(filepath.Join(dir, "lib.go")) //nolint:errcheck // Geen bestand is geen BROKEN.
 	switch {
+	case bytes.Contains(data, []byte("SYNTAX")):
+		fmt.Fprint(out, "SyntaxError: Unexpected token\n")
+
+		return 1, nil
 	case bytes.Contains(data, []byte("NOBUILD")):
 		fmt.Fprint(out, "FAIL\texample.com/x [build failed]\n")
 
@@ -68,6 +81,13 @@ type adversaryEnv struct {
 func newAdversaryEnv(t *testing.T, branchContent string) *adversaryEnv {
 	t.Helper()
 
+	return newAdversaryEnvWith(t, branchContent, nil)
+}
+
+// newAdversaryEnvWith is newAdversaryEnv met meer bestanden op main, zoals een package.json of composer.json.
+func newAdversaryEnvWith(t *testing.T, branchContent string, mainFiles map[string]string) *adversaryEnv {
+	t.Helper()
+
 	runner := &adversaryRunner{}
 	q := newQueueEnv(t, runner.run)
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
@@ -76,6 +96,9 @@ func newAdversaryEnv(t *testing.T, branchContent string) *adversaryEnv {
 
 	q.commit("go.mod", "module example.com/x\n\ngo 1.21\n")
 	q.commit("lib.go", "package x\n")
+	if len(mainFiles) > 0 {
+		commitFiles(t, q.root, mainFiles)
+	}
 	a.target = q.create("one")
 	q.commitIn(a.target, "lib.go", branchContent)
 
@@ -791,5 +814,187 @@ func TestAdversaryGateWithoutAnyRoundDoesNothing(t *testing.T) {
 	}
 	if err := a.queue.Land(context.Background(), a.root, a.target); err != nil {
 		t.Fatalf("Land = %v", err)
+	}
+}
+
+const jsManifest = `{"scripts": {"test": "vitest"}}`
+
+func TestAdversaryChecksJavaScriptTestsWithTheDependenciesOfTheAgent(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnvWith(t, "package x\n// BROKEN\n", map[string]string{"package.json": jsManifest})
+	// De dependencies staan in de worktree van de agent, niet in de repository.
+	writeIn(t, a.target, "node_modules/pkg/index.js", "module.exports = 1\n")
+	breaker := a.start().Paths[0]
+	writeIn(t, breaker, "lib.test.ts", "it('breaks', () => { expect(1).toBe(2); });\n")
+
+	result := a.finish()
+
+	if result.Verdict != VerdictFound || result.Check == nil || result.Check.Command != "npm test -- run lib.test.ts" {
+		t.Fatalf("uitkomst = %+v, controle = %+v", result, result.Check)
+	}
+	if a.runner.count() != 2 || strings.Join(a.runner.borrowed, "|") != "node_modules|node_modules" {
+		t.Fatalf("draaiden = %v, geleend = %v", a.runner.dirs, a.runner.borrowed)
+	}
+
+	// De map van de agent is heel gebleven, en de wegwerp-worktrees zijn weg.
+	data, err := os.ReadFile(filepath.Join(a.target, "node_modules", "pkg", "index.js"))
+	if err != nil || string(data) != "module.exports = 1\n" {
+		t.Fatalf("node_modules van de agent = %q, %v", data, err)
+	}
+	for _, dir := range a.runner.dirs {
+		if fileExists(dir) {
+			t.Errorf("wegwerp-worktree staat er nog: %s", dir)
+		}
+	}
+}
+
+func TestAdversaryJavaScriptNeedsNodeModulesInTheAgentsWorktree(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnvWith(t, "package x\n// BROKEN\n", map[string]string{"package.json": jsManifest})
+	breaker := a.start().Paths[0]
+	writeIn(t, breaker, "lib.test.ts", "it('breaks', () => {});\n")
+
+	result := a.finish()
+
+	if result.Verdict != VerdictUnverified || result.Check != nil || a.runner.count() != 0 {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+	if !strings.Contains(result.Note, "no node_modules") || !strings.Contains(result.Note, "Install the dependencies") {
+		t.Errorf("Note = %q", result.Note)
+	}
+}
+
+func TestAdversaryJavaScriptThatDoesNotStartShowsNothing(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnvWith(t, "package x\n// SYNTAX\n", map[string]string{"package.json": jsManifest})
+	writeIn(t, a.target, "node_modules/pkg/index.js", "x\n")
+	writeIn(t, a.start().Paths[0], "lib.test.ts", "it('x', () => {});\n")
+
+	result := a.finish()
+
+	if result.Verdict != VerdictUnverified || result.Check == nil || !result.Check.Branch.BuildFailed || result.Check.Base != nil {
+		t.Fatalf("uitkomst = %+v, controle = %+v", result, result.Check)
+	}
+	if !strings.Contains(result.Note, "do not compile or start") {
+		t.Errorf("Note = %q", result.Note)
+	}
+}
+
+func TestAdversaryJavaScriptNeedsAKnownTestScript(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnvWith(t, "package x\n// BROKEN\n", map[string]string{"package.json": `{"scripts": {"test": "echo no tests"}}`})
+	writeIn(t, a.target, "node_modules/pkg/index.js", "x\n")
+	writeIn(t, a.start().Paths[0], "lib.test.ts", "it('x', () => {});\n")
+
+	result := a.finish()
+
+	if result.Verdict != VerdictUnverified || a.runner.count() != 0 || !strings.Contains(result.Note, "not checked") {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+}
+
+func TestAdversaryChecksPHPTestsWithPHPUnit(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnvWith(t, "package x\n// BROKEN\n", map[string]string{"composer.json": `{"require-dev": {"phpunit/phpunit": "^11"}}`})
+	writeIn(t, a.target, "vendor/autoload.php", "<?php\n")
+	writeIn(t, a.start().Paths[0], "tests/LibTest.php", "<?php\n")
+
+	result := a.finish()
+
+	if result.Verdict != VerdictFound || result.Check == nil || result.Check.Command != "php vendor/bin/phpunit tests/LibTest.php" {
+		t.Fatalf("uitkomst = %+v, controle = %+v", result, result.Check)
+	}
+	if strings.Join(a.runner.borrowed, "|") != "vendor|vendor" {
+		t.Errorf("geleend = %v", a.runner.borrowed)
+	}
+
+	// Zonder vendor in de worktree van de agent kan het niet.
+	b := newAdversaryEnvWith(t, "package x\n// BROKEN\n", map[string]string{"composer.json": `{"require-dev": {"phpunit/phpunit": "^11"}}`})
+	writeIn(t, b.start().Paths[0], "tests/LibTest.php", "<?php\n")
+	if without := b.finish(); without.Verdict != VerdictUnverified || !strings.Contains(without.Note, "no vendor folder") || b.runner.count() != 0 {
+		t.Errorf("zonder vendor: %+v", without)
+	}
+}
+
+func TestAdversaryMixedLanguagesRunTogetherAndNameWhatWasSkipped(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnvWith(t, "package x\n// BROKEN\n", map[string]string{"package.json": jsManifest})
+	writeIn(t, a.target, "node_modules/pkg/index.js", "x\n")
+	breaker := a.start().Paths[0]
+	writeIn(t, breaker, "lib_test.go", breakTest)
+	writeIn(t, breaker, "lib.test.ts", "it('x', () => {});\n")
+	writeIn(t, breaker, "tests/test_lib.py", "def test_x(): pass\n")
+
+	result := a.finish()
+
+	if result.Verdict != VerdictFound || result.Check == nil {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+	if !strings.HasPrefix(result.Check.Command, "go test -count=1 ") || !strings.HasSuffix(result.Check.Command, " && npm test -- run lib.test.ts") {
+		t.Errorf("commando = %q", result.Check.Command)
+	}
+	if !strings.Contains(result.Note, "1 added test file(s) in a language the app cannot run were not checked") {
+		t.Errorf("Note = %q", result.Note)
+	}
+}
+
+func TestAdversaryPythonAloneStaysUnverified(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	writeIn(t, a.start().Paths[0], "tests/test_lib.py", "def test_x(): pass\n")
+
+	result := a.finish()
+
+	if result.Verdict != VerdictUnverified || a.runner.count() != 0 || !strings.Contains(result.Note, "not checked") {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+}
+
+func TestLinkDependenciesAndUnlinkLeaveTheTargetAlone(t *testing.T) {
+	t.Parallel()
+
+	from, dir := t.TempDir(), t.TempDir()
+	writeIn(t, from, "node_modules/pkg/index.js", "keep me\n")
+	writeIn(t, from, "web/node_modules/x/y.js", "keep me too\n")
+
+	made, err := linkDependencies(from, dir, []string{"node_modules", "web/node_modules"})
+	if err != nil || len(made) != 2 {
+		t.Fatalf("linkDependencies = %v, %v", made, err)
+	}
+	// Door de koppeling is de inhoud van de agent te lezen.
+	if data, err := os.ReadFile(filepath.Join(dir, "web", "node_modules", "x", "y.js")); err != nil || string(data) != "keep me too\n" {
+		t.Fatalf("door de koppeling = %q, %v", data, err)
+	}
+
+	if !unlinkAll(made) {
+		t.Fatal("unlinkAll hoort te slagen")
+	}
+	if fileExists(filepath.Join(dir, "node_modules")) || fileExists(filepath.Join(dir, "web", "node_modules")) {
+		t.Error("de koppelingen staan er nog")
+	}
+	for _, kept := range []string{"node_modules/pkg/index.js", "web/node_modules/x/y.js"} {
+		if !fileExists(filepath.Join(from, filepath.FromSlash(kept))) {
+			t.Errorf("%s van de agent is weg", kept)
+		}
+	}
+	// Een koppeling die er niet meer is, is geen fout.
+	if !unlinkAll(made) {
+		t.Error("een tweede unlinkAll hoort niet te falen")
+	}
+
+	// Een pad dat de checkout zelf al heeft, wordt niet vervangen.
+	writeIn(t, dir, "node_modules/own.js", "tracked\n")
+	if made, err := linkDependencies(from, dir, []string{"node_modules"}); err != nil || len(made) != 0 {
+		t.Errorf("bestaand pad: %v, %v", made, err)
+	}
+	if !fileExists(filepath.Join(dir, "node_modules", "own.js")) {
+		t.Error("een bestaande map is vervangen")
 	}
 }

@@ -26,7 +26,7 @@ import (
 // De start loopt via dezelfde route als een routine (80) en de taakrij: CreateAgents maakt de
 // worktree (op een eigen branch vanaf de agent-branch), de frontend start Claude Code erin. Meldt
 // de tegenspeler done, of drukt de gebruiker op "Check now", dan controleert de app zelf wat hij
-// bracht: de nieuwe Go-tests draaien op de branch (moeten falen) en op de basis (moeten slagen), in
+// bracht: de nieuwe tests draaien op de branch (moeten falen) en op de basis (moeten slagen), in
 // wegwerp-worktrees. Alleen zo'n test telt als "found"; elk ander geval is "nothing found" of
 // "unverified". Daarna ruimt de app de worktree en zijn branch op. Er landt nooit iets: de uitkomst
 // is een tekst in het dossier, met de inhoud van de toegevoegde tests, zodat ze niet verloren zijn.
@@ -592,28 +592,31 @@ func readRegular(dir, file string) ([]byte, bool) {
 	return data, true
 }
 
-// verify draait de nieuwe Go-tests op de branch en op de basis en vult de uitkomst. Voor andere
-// talen kan het niet: dan blijft het "unverified".
+// verify draait de nieuwe tests op de branch en op de basis en vult de uitkomst: Go, en JavaScript, TypeScript en PHP als het project
+// een testscript of PHPUnit heeft (adversary_langs.go). Voor andere talen, of als de afhankelijkheden ontbreken, blijft het "unverified".
 func (s *AdversaryService) verify(ctx context.Context, run *adversaryRun, added []addedFile, result *AdversaryResult) {
 	result.Verdict = VerdictUnverified
 
-	names, dirs := goTestsOf(ctx, s.workspace.git, run, added)
-	if len(added) > 0 && len(names) == 0 {
-		result.Note = "Only new Go tests can be checked automatically here, so this was not checked. Run the added tests yourself: they should fail on the branch and pass on the base."
+	plan, note := s.plan(ctx, run, added)
+	if plan.command != "" && s.run == nil {
+		plan.command, note = "", "The tests could not be run from here, so this was not checked."
+	}
+	if plan.command == "" {
+		result.Note = note
 
 		return
 	}
-	if s.run == nil || len(dirs) == 0 {
-		result.Note = "The tests could not be run from here (no Go module in the root), so this was not checked."
+	// Testbestanden in een taal die de app niet kan draaien, zeggen niets mee; de gebruiker leest dat erbij.
+	defer func() {
+		if plan.skipped > 0 {
+			result.Note += fmt.Sprintf(" %d added test file(s) in a language the app cannot run were not checked.", plan.skipped)
+		}
+	}()
 
-		return
-	}
-
-	command := "go test -count=1 -run \"^(" + strings.Join(names, "|") + ")$\" " + strings.Join(dirs, " ")
-	check := &AdversaryCheck{Command: command}
+	check := &AdversaryCheck{Command: plan.command}
 	result.Check = check
 
-	check.Branch = s.runOn(ctx, run, run.head, added, command)
+	check.Branch = s.runOn(ctx, run, run.head, added, plan)
 	switch {
 	case check.Branch.BuildFailed:
 		result.Note = "The new tests do not compile or start on the branch, so they show nothing."
@@ -630,7 +633,7 @@ func (s *AdversaryService) verify(ctx context.Context, run *adversaryRun, added 
 		return
 	}
 
-	base := s.runOn(ctx, run, run.base, added, command)
+	base := s.runOn(ctx, run, run.base, added, plan)
 	check.Base = &base
 	switch {
 	case base.Passed:
@@ -677,8 +680,10 @@ func goTestsOf(ctx context.Context, runner *git.Runner, run *adversaryRun, added
 	return names, dirs
 }
 
-// runOn zet de testbestanden in een wegwerp-worktree van commit en draait command erin.
-func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit string, added []addedFile, command string) AdversaryRunResult {
+// runOn zet de testbestanden in een wegwerp-worktree van commit en draait het commando van plan erin, met de mappen van plan.links
+// geleend van de worktree van de agent. De koppelingen gaan er altijd eerst weer uit, en pas dan de worktree; lukt dat niet, dan blijft de
+// worktree staan.
+func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit string, added []addedFile, plan adversaryPlan) AdversaryRunResult {
 	out := &tailWriter{limit: maxAdversaryOutput}
 	res := AdversaryRunResult{ExitCode: -1}
 	fail := func(text string) AdversaryRunResult {
@@ -694,7 +699,12 @@ func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit 
 	if err != nil {
 		return fail("Could not check out " + shortHash(commit) + ": " + err.Error())
 	}
-	defer removeTrialWorktree(s.workspace.git, run.root, dir)
+	var links []string
+	defer func() {
+		if unlinkAll(links) {
+			removeTrialWorktree(s.workspace.git, run.root, dir)
+		}
+	}()
 
 	for _, file := range added {
 		target := filepath.Join(dir, filepath.FromSlash(file.path))
@@ -706,10 +716,15 @@ func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit 
 		}
 	}
 
+	links, err = linkDependencies(run.target, dir, plan.links)
+	if err != nil {
+		return fail("Could not lend the dependencies of the agent's worktree: " + err.Error())
+	}
+
 	runCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 
-	code, err := s.run(runCtx, dir, command, out)
+	code, err := s.run(runCtx, dir, plan.command, out)
 	res.ExitCode = code
 	res.TimedOut = errors.Is(runCtx.Err(), context.DeadlineExceeded)
 	res.Passed = err == nil && code == 0
@@ -717,7 +732,7 @@ func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit 
 		fmt.Fprintf(out, "\n%s\n", err)
 	}
 	res.Output = redact.Secrets(out.String())
-	res.BuildFailed = !res.Passed && goBuildFailed.MatchString(res.Output)
+	res.BuildFailed = !res.Passed && plan.buildFailed.MatchString(res.Output)
 
 	return res
 }
