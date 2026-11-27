@@ -81,7 +81,7 @@ type LogOptions struct {
 	// startpunt meegaan, alleen bij All. Een commit die ook vanaf een andere ref bereikbaar is, staat er wel.
 	Hidden []string
 	// Only zijn volledige namen van branches die als enige als startpunt dienen, in plaats van alle branches en remotes
-	// (alleen bij All; tags blijven). Voor "alleen deze branch" in een repository met zoveel branches dat Hidden niet past.
+	// (alleen bij All; geen tags en ook niet HEAD, dus de huidige branch telt alleen mee als hij erbij staat). Voor "alleen deze branch" in een repository met zoveel branches dat Hidden niet past.
 	Only []string
 }
 
@@ -142,6 +142,7 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 	if err != nil {
 		return nil, err
 	}
+	only := false
 	if opt.All {
 		// Niet --all: dat neemt ook refs/stash en refs/notes mee, met hun vreemde commits.
 		if len(opt.Only) > 0 {
@@ -149,8 +150,13 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 			if err != nil {
 				return nil, err
 			}
+			// Alleen deze branches: geen tags en ook niet HEAD, want die trekken de commits van de huidige branch erbij.
+			// Bestaat geen van de branches meer, dan blijft HEAD het enige startpunt.
 			args = append(args, tips...)
-			args = append(args, "--tags")
+			only = len(tips) > 0
+			if !only {
+				args = append(args, "--tags")
+			}
 		} else {
 			args = append(args, excludeArgs(opt.Hidden, "refs/heads/")...)
 			args = append(args, "--branches")
@@ -164,7 +170,10 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 	if born {
 		// Tijdens een bisect staat HEAD ergens midden in de geschiedenis: de commits van de bisect
 		// (de foute erboven) horen er dan bij. Zonder bisect zijn er geen refs/bisect/.
-		args = append(args, "HEAD", "--glob=refs/bisect/*")
+		if !only {
+			args = append(args, "HEAD")
+		}
+		args = append(args, "--glob=refs/bisect/*")
 	}
 
 	// De historie van één bestand loopt door over hernoemingen heen; --follow kan alleen bij

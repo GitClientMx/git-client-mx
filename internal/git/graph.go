@@ -72,6 +72,10 @@ func (g *Graph) Next(hash string, parents []string) GraphRow {
 	if column == -1 {
 		// Niemand verwachtte deze commit: het begin (de tip) van een branch.
 		column = g.allocate(hash)
+	} else {
+		// De tip van een vastgepinde branch die een kind in een andere baan al verwachtte (hij is een voorouder van
+		// een andere branch): vanaf hier loopt de lijn in zijn eigen baan links.
+		column = g.moveToPinned(hash, column)
 	}
 	color := g.colors[column]
 
@@ -117,6 +121,29 @@ func (g *Graph) Next(hash string, parents []string) GraphRow {
 	g.trim()
 
 	return row
+}
+
+// moveToPinned verplaatst hash van baan column naar de baan die voor hem is vrijgehouden, als hij vastgepind is en die baan vrij
+// is. De commit komt dan in die baan, en de lijn die hem verwachtte buigt er in dezelfde rij naartoe.
+func (g *Graph) moveToPinned(hash string, column int) int {
+	slot, ok := g.pinned[hash]
+	if !ok || slot == column {
+		return column
+	}
+
+	// De vrijgehouden banen bestaan ook als er nog niets in staat.
+	for len(g.lanes) < g.reserved {
+		g.lanes = append(g.lanes, "")
+		g.colors = append(g.colors, 0)
+	}
+	if g.lanes[slot] != "" {
+		return column
+	}
+
+	g.lanes[slot] = hash
+	g.colors[slot] = g.colors[column]
+
+	return slot
 }
 
 // allocate zet hash in de eerste vrije baan, met een nieuwe kleur. Een vastgepinde tip krijgt de

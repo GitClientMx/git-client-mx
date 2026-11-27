@@ -70,3 +70,26 @@ func TestLogOnlyTips(t *testing.T) {
 		t.Errorf("log met alleen een glob = %+v, %v", commits, err)
 	}
 }
+
+func TestLogOnlyLeavesOutHeadAndItsNewerCommits(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	runner := NewRunner()
+	ctx := context.Background()
+	base := commit(t, dir, "a.txt", "a\n")
+
+	git(t, dir, "switch", "--quiet", "--create", "side")
+	side := commit(t, dir, "s.txt", "s\n")
+	git(t, dir, "switch", "--quiet", "main")
+	newer := commit(t, dir, "m.txt", "m\n")
+
+	// HEAD staat op main, dat een nieuwere commit heeft: bij Only telt die niet mee.
+	commits, err := runner.Log(ctx, dir, LogOptions{All: true, Only: []string{"refs/heads/side"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 2 || commits[0].Hash != side || commits[1].Hash != base {
+		t.Errorf("log met Only = %+v, wil [%s %s] zonder %s", commits, side, base, newer)
+	}
+}

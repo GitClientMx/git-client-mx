@@ -297,7 +297,7 @@
       </button>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showOnlyBranch(ref.full)">
         <span>Show only this</span>
-        <span class="menu__hint">Hide every other branch; the checked-out branch stays</span>
+        <span class="menu__hint">Show only the history of this branch; every other branch, also the checked-out one, is left out</span>
       </button>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pinBranch(ref.full)">
         <span>{{ ref.pinned ? 'Unpin from the left' : 'Pin to the left' }}</span>

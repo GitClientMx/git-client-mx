@@ -2,6 +2,7 @@ package git
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -87,13 +88,28 @@ func TestGraphPinTakenSlotFallsBackToOrdinaryLane(t *testing.T) {
 		t.Errorf("y op gereserveerde baan %d terwijl die bezet is", row.Column)
 	}
 
-	// Een gepinde tip die een kind in een gewone baan al verwachtte, blijft in die baan.
-	var g3 Graph
-	g3.Pin([]string{"q"})
-	g3.Next("m", []string{"q", "r"})
+}
 
-	if row := g3.Next("q", nil); row.Column != 1 {
-		t.Errorf("q op baan %d, wil 1: de eerste ouder blijft in de baan van zijn kind", row.Column)
+func TestGraphPinMovesAncestorTipToItsOwnLane(t *testing.T) {
+	t.Parallel()
+
+	// m (main) heeft q, de tip van de vastgepinde branch, als eerste ouder: q is een voorouder van main en wordt dus
+	// verwacht in de baan van main, die door de pin rechts van baan 0 begint. Op q buigt die lijn naar baan 0.
+	var g Graph
+	g.Pin([]string{"q"})
+
+	m := g.Next("m", []string{"q"})
+	q := g.Next("q", []string{"a"})
+	a := g.Next("a", nil)
+
+	if m.Column != 1 || q.Column != 0 || a.Column != 0 {
+		t.Fatalf("banen m=%d q=%d a=%d, wil 1, 0, 0", m.Column, q.Column, a.Column)
+	}
+	if !slices.Contains(q.Edges, GraphEdge{From: 1, To: 0, Kind: EdgeTop, Color: m.Color}) {
+		t.Errorf("q mist de lijn van baan 1 naar baan 0: %+v", q.Edges)
+	}
+	if a.Width != 1 {
+		t.Errorf("a heeft breedte %d, wil 1: de oude baan is vrij", a.Width)
 	}
 }
 

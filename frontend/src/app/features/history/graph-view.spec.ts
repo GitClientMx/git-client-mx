@@ -134,7 +134,7 @@ describe('HistoryPage, branches in the graph', () => {
     expect(menuItem('Show only this')?.disabled).toBe(false);
   });
 
-  it('Show only this verbergt elke andere branch, maar niet de huidige en wat zij volgt', async () => {
+  it('Show only this verbergt elke andere branch, ook de huidige', async () => {
     backend.branches.mockResolvedValue({ ...branchList(), branches: [...branchList().branches, { ...branchList().branches[1], name: 'release', current: false }] });
 
     const root = await render();
@@ -142,8 +142,8 @@ describe('HistoryPage, branches in the graph', () => {
     await openBranchMenu(root, 'feature');
     menuItem('Show only this')?.click();
 
-    // main is de huidige branch en blijft, met origin/main die hij volgt; release gaat weg.
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [FEATURE, 'refs/heads/main', ORIGIN_MAIN] }));
+    // Ook main, de huidige branch, en release gaan weg: alleen de gekozen branch blijft.
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [FEATURE] }));
   });
 
   it('bewaart Show only this als lijst van zichtbare branches, ook bij meer dan 500 branches', async () => {
@@ -160,18 +160,18 @@ describe('HistoryPage, branches in the graph', () => {
     menuItem('Show only this')?.click();
 
     // Een korte lijst die blijft staan, geen lijst van 600 verborgen branches die de backend zou weigeren.
-    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [FEATURE, 'refs/heads/main', ORIGIN_MAIN] }));
+    await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [FEATURE] }));
     await vi.waitFor(() =>
       expect(backend.log).toHaveBeenLastCalledWith(
         REPOSITORY.root,
-        expect.objectContaining({ hiddenRefs: [], onlyRefs: [FEATURE, 'refs/heads/main', ORIGIN_MAIN] }),
+        expect.objectContaining({ hiddenRefs: [], onlyRefs: [FEATURE] }),
         0,
         PAGE_SIZE,
         expect.any(AbortSignal),
       ),
     );
     // De chip telt wat er verborgen is: de 600 bulk-branches.
-    await vi.waitFor(() => expect(chip(root)?.textContent).toContain('600 branches'));
+    await vi.waitFor(() => expect(chip(root)?.textContent).toContain('601 branches'));
 
     chip(root)?.querySelector('button')?.click();
     await vi.waitFor(() => expect(backend.setGraphView).toHaveBeenLastCalledWith(REPOSITORY.root, { hidden: [], pinned: [], only: [] }));
@@ -248,11 +248,11 @@ describe('HistoryPage, branches in the graph', () => {
   });
 
   it('zegt na Show only this welke branches nog zichtbaar zijn', async () => {
-    backend.graphView.mockResolvedValue({ hidden: [], pinned: [], only: [FEATURE, 'refs/heads/main'] });
+    backend.graphView.mockResolvedValue({ hidden: [], pinned: [], only: [FEATURE, 'refs/heads/release'] });
 
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelector('[aria-label="Graph view"]')?.textContent).toContain('Only feature, main shown'));
+    await vi.waitFor(() => expect(root.querySelector('[aria-label="Graph view"]')?.textContent).toContain('Only feature, release shown'));
   });
 
   it('geeft een rechtsklik op een commit nog steeds het menu van de commit', async () => {

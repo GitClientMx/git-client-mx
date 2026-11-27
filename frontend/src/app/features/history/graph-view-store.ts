@@ -101,11 +101,10 @@ export class GraphViewStore {
     this.apply(hidden, this.pinned().filter((pinned) => pinned !== ref), only.filter((shown) => !gone.includes(shown)));
   }
 
-  /** Toont alleen deze branch, met de remote branch die hij volgt, en de huidige branch; alle andere zijn verborgen. */
+  /** Toont alleen deze branch, met de remote branch die hij volgt; alle andere zijn verborgen, ook de huidige. */
   showOnly(ref: string): void {
 
-    const current = this.branches.local().find((branch) => branch.current);
-    const only = this.withUpstream([ref, ...(current === undefined ? [] : [`refs/heads/${current.name}`])]);
+    const only = this.withUpstream([ref]);
 
     this.apply([], this.pinned().filter((pinned) => only.includes(pinned)), only);
   }
