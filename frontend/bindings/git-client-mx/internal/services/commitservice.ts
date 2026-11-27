@@ -15,12 +15,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * CoAuthorSuggestions geeft de auteurs uit de recente geschiedenis (git shortlog -sne), de meeste
+ * commits eerst, zonder de gebruiker zelf.
+ */
+export function CoAuthorSuggestions(root: string): $CancellablePromise<$models.CoAuthor[]> {
+    return $Call.ByID(254888166, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Commit maakt een commit van wat gestaged is, of past met amend de laatste commit aan. Het
  * resultaat is de nieuwe HEAD.
  */
 export function Commit(root: string, message: string, amend: boolean): $CancellablePromise<$models.Head> {
     return $Call.ByID(3948428489, root, message, amend).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
@@ -30,7 +40,17 @@ export function Commit(root: string, message: string, amend: boolean): $Cancella
  */
 export function CommitSkippingHooks(root: string, message: string, amend: boolean): $CancellablePromise<$models.Head> {
     return $Call.ByID(4066393070, root, message, amend).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
+    });
+}
+
+/**
+ * CommitWithCoAuthors is Commit (met skipHooks: zonder hooks) waarbij elke mede-auteur als trailer
+ * "Co-authored-by: Naam <e-mail>" onder het bericht komt.
+ */
+export function CommitWithCoAuthors(root: string, message: string, amend: boolean, skipHooks: boolean, coAuthors: $models.CoAuthor[]): $CancellablePromise<$models.Head> {
+    return $Call.ByID(158936489, root, message, amend, skipHooks, coAuthors).then(($result: any) => {
+        return $$createType2($result);
     });
 }
 
@@ -42,5 +62,16 @@ export function LastMessage(root: string): $CancellablePromise<string> {
     return $Call.ByID(4217832331, root);
 }
 
+/**
+ * Template geeft het commitsjabloon (commit.template) om een leeg bericht mee te vullen; leeg als er
+ * geen is of het bestand niet bruikbaar is (geen gewoon bestand, of groter dan 64 KiB). De regels met
+ * het commentteken blijven staan: ze gaan er bij het committen af, zoals git dat doet.
+ */
+export function Template(root: string): $CancellablePromise<string> {
+    return $Call.ByID(2451387046, root);
+}
+
 // Private type creation functions
-const $$createType0 = $models.Head.createFrom;
+const $$createType0 = $models.CoAuthor.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.Head.createFrom;

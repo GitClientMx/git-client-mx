@@ -8,6 +8,7 @@ import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, CommitMessage, Finding, OperationKind, Review, Severity } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
+import { CoAuthorEntry, formatCoAuthor, mergeCoAuthors, parseCoAuthor } from '../../shared/co-authors';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { DossierTone } from '../../shared/dossier/dossier-kind';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
@@ -26,6 +27,36 @@ export type CommitInto = 'new' | 'last' | 'earlier';
 
 /** Hoe ze bij Earlier… naar eerdere commits gaan: elke regel naar zijn eigen commit, of alles naar één. */
 export type EarlierHow = 'absorb' | 'fixup';
+
+const RECENT_CO_AUTHORS_KEY = 'commit.recentCoAuthors';
+const RECENT_CO_AUTHORS_LIMIT = 20;
+
+/** Eerder gekozen mede-auteurs, nieuwste eerst; leeg als de browseropslag niet werkt. */
+function loadRecentCoAuthors(): CoAuthorEntry[] {
+
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_CO_AUTHORS_KEY) ?? '[]') as Partial<CoAuthorEntry>[] | null;
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed
+      .filter((item): item is CoAuthorEntry => typeof item?.name === 'string' && typeof item?.email === 'string')
+      .map((item) => ({ name: item.name, email: item.email, commits: 0 }));
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentCoAuthors(authors: readonly CoAuthorEntry[]): void {
+
+  try {
+    localStorage.setItem(RECENT_CO_AUTHORS_KEY, JSON.stringify(authors.slice(0, RECENT_CO_AUTHORS_LIMIT)));
+  } catch {
+    // Zonder opslag blijft de lijst alleen voor deze sessie.
+  }
+}
 
 /** Een bevinding van Claude als bewijskaart. */
 interface FindingCard {
@@ -81,6 +112,19 @@ export class CommitPanel {
 
   protected readonly summary = signal('');
   protected readonly description = signal('');
+  /** De mede-auteurs van de commit die je maakt; ze komen als trailer Co-authored-by onder het bericht. */
+  protected readonly coAuthors = signal<CoAuthorEntry[]>([]);
+  protected readonly coAuthorInput = signal('');
+  protected readonly coAuthorProblem = signal('');
+  private readonly recentCoAuthors = signal<CoAuthorEntry[]>(loadRecentCoAuthors());
+  private readonly historyAuthors = signal<CoAuthorEntry[]>([]);
+  /** Keuzes voor het veld: eerder gekozen eerst, dan wie recent committe; zonder wie al in de lijst staat. */
+  protected readonly coAuthorOptions = computed(() => {
+    const chosen = new Set(this.coAuthors().map((author) => author.email.toLowerCase()));
+
+    return mergeCoAuthors(this.recentCoAuthors(), this.historyAuthors()).filter((author) => !chosen.has(author.email.toLowerCase()));
+  });
+  protected readonly formatCoAuthor = formatCoAuthor;
   protected readonly into = signal<CommitInto>('new');
   protected readonly earlierHow = signal<EarlierHow>('absorb');
   /** Of het plan voor Earlier… of de controle bij Last commit loopt: blame over de recente commits duurt even. */
@@ -324,6 +368,8 @@ export class CommitPanel {
    * invullen zou getypte tekst overschrijven.
    */
   private prefilled: { merge: string; message: string } | null = null;
+  /** Het bericht dat uit commit.template kwam en nog onveranderd in de velden staat; een merge mag het vervangen. */
+  private fromTemplate: string | null = null;
   /** De repository waar de velden bij horen; wisselt die, dan worden ze geleegd. */
   private currentRoot: string | null = null;
 
@@ -340,7 +386,9 @@ export class CommitPanel {
           this.prefilled = null;
           this.lastSubject.set('');
           this.lastOnRemote.set(null);
+          this.historyAuthors.set([]);
           this.reset();
+          void this.loadHistoryAuthors();
         }
       });
     });
@@ -370,7 +418,8 @@ export class CommitPanel {
       return;
     }
 
-    const untouched = this.prefilled !== null && composeMessage(this.summary(), this.description()) === this.prefilled.message;
+    const current = composeMessage(this.summary(), this.description());
+    const untouched = (this.prefilled !== null && current === this.prefilled.message) || (this.fromTemplate !== null && current === this.fromTemplate);
 
     if (merge === null) {
       if (untouched) {
@@ -386,12 +435,110 @@ export class CommitPanel {
     if (untouched || (this.summary().trim() === '' && this.description().trim() === '')) {
       const { summary, description } = splitMessage(message);
 
+      this.fromTemplate = null;
+
       this.summary.set(summary);
       this.description.set(description);
       this.into.set('new');
     }
 
     this.prefilled = { merge, message: composeMessage(this.summary(), this.description()) };
+  }
+
+  /**
+   * Vult een leeg bericht met commit.template. Een concept (iets getypt, een voorstel van Claude, het
+   * bericht van een merge) gaat altijd voor: dan blijft het veld zoals het is.
+   */
+  private async applyTemplate(): Promise<void> {
+
+    const root = this.currentRoot;
+    const template = await this.commits.template();
+
+    if (template.trim() === '' || root !== this.currentRoot) {
+      return;
+    }
+
+    if (this.summary().trim() !== '' || this.description().trim() !== '' || this.operations.operation() !== null) {
+      return;
+    }
+
+    const { summary, description } = splitMessage(template);
+
+    this.summary.set(summary);
+    this.description.set(description);
+    this.fromTemplate = composeMessage(summary, description);
+  }
+
+  /** Of de velden nog precies het sjabloon bevatten: dan is er geen concept en mag een ander bericht het vervangen. */
+  private isTemplate(): boolean {
+
+    return this.fromTemplate !== null && composeMessage(this.summary(), this.description()) === this.fromTemplate;
+  }
+
+  /** Haalt de auteurs van de recente commits op voor de keuzelijst; een fout laat alleen de eerder gekozen over. */
+  private async loadHistoryAuthors(): Promise<void> {
+
+    const root = this.currentRoot;
+    const authors = await this.commits.coAuthorSuggestions();
+
+    if (root === this.currentRoot) {
+      this.historyAuthors.set(authors);
+    }
+  }
+
+  /** Zet wat in het veld staat in de lijst met mede-auteurs. */
+  protected addCoAuthor(): void {
+
+    const text = this.coAuthorInput().trim();
+
+    if (text === '') {
+      return;
+    }
+
+    const author = parseCoAuthor(text, this.coAuthorOptions());
+
+    if (author === null) {
+      this.coAuthorProblem.set('Use the form Name <email@example.org>, or pick someone from the list.');
+
+      return;
+    }
+
+    this.coAuthorProblem.set('');
+    this.coAuthorInput.set('');
+
+    if (!this.coAuthors().some((existing) => existing.email.toLowerCase() === author.email.toLowerCase())) {
+      this.coAuthors.update((list) => [...list, author]);
+    }
+  }
+
+  protected removeCoAuthor(author: CoAuthorEntry): void {
+
+    this.coAuthors.update((list) => list.filter((existing) => existing !== author));
+  }
+
+  protected onCoAuthorInput(event: Event): void {
+
+    this.coAuthorInput.set((event.target as HTMLInputElement).value);
+    this.coAuthorProblem.set('');
+  }
+
+  protected onCoAuthorKeydown(event: KeyboardEvent): void {
+
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      this.addCoAuthor();
+    }
+  }
+
+  /** Onthoudt de mede-auteurs van een geslaagde commit voor de keuzelijst van de volgende. */
+  private rememberCoAuthors(): void {
+
+    const used = this.coAuthors();
+
+    if (used.length > 0) {
+      this.recentCoAuthors.set(mergeCoAuthors(used, this.recentCoAuthors()).slice(0, RECENT_CO_AUTHORS_LIMIT));
+      saveRecentCoAuthors(this.recentCoAuthors());
+    }
   }
 
   /** Kiest waar de wijzigingen heen gaan. Bij Last commit begint het bericht met dat van die commit, tenzij er al iets getypt is. */
@@ -415,7 +562,7 @@ export class CommitPanel {
 
     this.lastSubject.set(message.summary);
 
-    if (this.into() === 'last' && this.summary().trim() === '' && this.description().trim() === '') {
+    if (this.into() === 'last' && ((this.summary().trim() === '' && this.description().trim() === '') || this.isTemplate())) {
       this.summary.set(message.summary);
       this.description.set(message.description);
     }
@@ -575,7 +722,8 @@ export class CommitPanel {
       danger: true,
     });
 
-    if (ok && (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend(), true))) {
+    if (ok && (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend(), true, this.coAuthors()))) {
+      this.rememberCoAuthors();
       this.reset();
     }
   }
@@ -621,7 +769,8 @@ export class CommitPanel {
       return;
     }
 
-    if (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend())) {
+    if (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend(), false, this.coAuthors())) {
+      this.rememberCoAuthors();
       this.reset();
     }
   }
@@ -633,5 +782,10 @@ export class CommitPanel {
     this.into.set('new');
     this.suggestedBy.set(null);
     this.checked.set(null);
+    this.fromTemplate = null;
+    this.coAuthors.set([]);
+    this.coAuthorInput.set('');
+    this.coAuthorProblem.set('');
+    void this.applyTemplate();
   }
 }

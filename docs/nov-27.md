@@ -275,6 +275,13 @@ Voorstel, per regel twee punten die elkaar niet raken:
 - **Klaar als:** er zijn Go-tests voor sjabloon, commentregels en trailers, plus Vitest voor het
   veld.
 - **Raakt:** `commit.go`, `commit-panel.ts`, `internal/git` (config lezen).
+- **Status:** af. Sjabloon (`CommitService.Template`, bestand van hoogstens 64 KiB, gewoon bestand),
+  commentregels weg bij het committen (`core.commentString` of `core.commentChar`, `auto` geldt als
+  `#`) en mede-auteurs als `--trailer` (`CommitWithCoAuthors`, `CoAuthorSuggestions`) hebben Go-tests;
+  het veld heeft Vitest. Een concept gaat voor: het sjabloon vult alleen een leeg bericht en wijkt voor
+  een merge-bericht of een voorstel. Niet gedaan: de eerder gekozen mede-auteurs staan in
+  `localStorage` (per machine, niet per repository); er gaat nergens sjabloontekst naar Claude, dus
+  `internal/redact` is niet nodig geweest; geen screenshot in de handleiding.
 
 ### H9. Een lokale repository publiceren op de forge (M)
 

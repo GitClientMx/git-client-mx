@@ -75,6 +75,7 @@ import {
   BrowseService,
   ChangesService,
   CloneService,
+  CoAuthor,
   CommitDetails,
   CommitFile,
   CommitService,
@@ -314,6 +315,7 @@ export type {
   CleanupPlan,
   CleanupResult,
   CloneOptions,
+  CoAuthor,
   CommitDetails,
   CommitFile,
   CompareSide,
@@ -1310,6 +1312,24 @@ export class Backend {
   commit(root: string, message: string, amend: boolean): Promise<Head> {
 
     return call(() => CommitService.Commit(root, message, amend));
+  }
+
+  /** Als commit, met voor elke mede-auteur een trailer Co-authored-by; `skipHooks` slaat de hooks over. */
+  commitWithCoAuthors(root: string, message: string, amend: boolean, skipHooks: boolean, coAuthors: CoAuthor[]): Promise<Head> {
+
+    return call(() => CommitService.CommitWithCoAuthors(root, message, amend, skipHooks, coAuthors));
+  }
+
+  /** De auteurs uit de recente geschiedenis (git shortlog -sne), zonder de gebruiker zelf, als suggestie voor mede-auteurs. */
+  coAuthorSuggestions(root: string): Promise<CoAuthor[]> {
+
+    return call(() => CommitService.CoAuthorSuggestions(root));
+  }
+
+  /** Het commitsjabloon (commit.template); leeg als er geen is. */
+  commitTemplate(root: string): Promise<string> {
+
+    return call(() => CommitService.Template(root));
   }
 
   /** Het bericht van de laatste commit; leeg zonder commits. */

@@ -105,6 +105,21 @@ a merge, rebase, cherry-pick, revert or bisect.
 
 Hooks run as they do on the command line. If git needs your name and email, the error has a fix for it next to it.
 
+### A commit template
+
+If the repository has a `commit.template` in its git config, the panel starts with that file whenever the
+message is empty. Anything you already typed, a message Claude wrote or the message of a merge goes first:
+the template never overwrites it. Lines that start with `#` (or whatever `core.commentChar` is) are left
+out of the commit, just as git does on the command line, so a template can hold instructions. The app only
+reads a plain file of at most 64 KiB.
+
+### Co-authors
+
+The **Co-authors** field adds a `Co-authored-by: Name <email>` line to the commit for each person you add.
+Type `Name <email@example.org>` or pick someone from the list and press **Add**. The list holds the people
+you chose before, then the authors of the last 500 commits (the same list as `git shortlog -sne`), without
+yourself. The field is empty again after the commit.
+
 ### Fix up an earlier commit
 
 You see a typo in a commit from three steps back. The tidy way is a `fixup!` commit and an autosquash
