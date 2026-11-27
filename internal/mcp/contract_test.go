@@ -217,12 +217,11 @@ func TestPromptsOnlyNameExistingTools(t *testing.T) {
 func TestGuidePageMatchesTheEndpoint(t *testing.T) {
 	t.Parallel()
 
+	// Geen t.Skip als de pagina er niet is: dan werd de controle stil uitgeschakeld zodra het pad verandert of de pagina verhuist, en
+	// bleef de test groen zonder iets te controleren. Een checkout van deze repository heeft site/ altijd.
 	data, err := os.ReadFile(guidePage)
 	if err != nil {
-		if os.IsNotExist(err) {
-			t.Skip("de handleidingpagina is er niet in deze checkout")
-		}
-		t.Fatal(err)
+		t.Fatalf("de handleidingpagina %s is niet te lezen: %v. Is ze verplaatst? Pas guidePage aan; de test mag niet stil overslaan.", guidePage, err)
 	}
 	page := string(data)
 
