@@ -62,7 +62,10 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
 
 ## 2. Ontbrekende acties (nieuwe groepen, standaard uit, met bevestiging)
 
-- [ ] `stage_lines`/`stage_hunks`: eerst een ontwerp van de bevestiging, die moet de regels zelf tonen.
+- [ ] `stage_lines`/`stage_hunks`: **ontwerp klaar** (28 nov. 2026): [MCP-STAGE-LINES.md](MCP-STAGE-LINES.md). Eén
+  actie `stage_lines` (met `all: true` per hunk, dus geen aparte `stage_hunks`) en `unstage_lines`, plus een leestool
+  `get_hunks` die elke regel een nummer geeft. De bevestiging toont de gekozen regels als gewone tekst en een
+  vingerafdruk van die regels bewaakt dat het goedgekeurde ook het uitgevoerde is. Nog niet gebouwd; zes open vragen.
 - [ ] Groep `rebase`: `fixup`/`absorb` en `chain_rebase`. Conflicten blijven bij de gebruiker.
 - [ ] `merge` in de huidige branch, met `predict_merge` als vaste voorstap.
 - [ ] Forge-acties (`comment`, `request_create`) in een eigen groep.
