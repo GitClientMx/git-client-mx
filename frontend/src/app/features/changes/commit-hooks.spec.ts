@@ -76,6 +76,33 @@ describe('Commit die een hook tegenhoudt', () => {
     await vi.waitFor(() => expect(backend.commitSkippingHooks).toHaveBeenCalledWith(REPOSITORY.root, 'Pas a aan', false));
   });
 
+  it('geeft de mede-auteurs ook mee bij commit toch zonder hooks', async () => {
+    backend.commitWithCoAuthors.mockRejectedValueOnce(new AppError('commit_hook_failed', 'lint failed', { remote: 'pre-commit' }));
+    const root = await render();
+
+    await typeSummary(root, 'Pas a aan');
+
+    const input = root.querySelector<HTMLInputElement>('input.coauthors__input') as HTMLInputElement;
+
+    input.value = 'Ada Lovelace <ada@example.org>';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(root.querySelectorAll('.coauthors__item').length).toBe(1));
+
+    button(root, 'Commit to')?.click();
+    await vi.waitFor(() => expect(button(root, 'Commit anyway')).toBeDefined());
+    expect(backend.commitWithCoAuthors).toHaveBeenCalledWith(REPOSITORY.root, 'Pas a aan', false, false, [{ name: 'Ada Lovelace', email: 'ada@example.org', commits: 0 }]);
+
+    button(root, 'Commit anyway')?.click();
+    await vi.waitFor(() => expect([...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].some((b) => b.textContent?.trim() === 'Commit anyway')).toBe(true));
+    [...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].find((b) => b.textContent?.trim() === 'Commit anyway')?.click();
+
+    await vi.waitFor(() =>
+      expect(backend.commitWithCoAuthors).toHaveBeenLastCalledWith(REPOSITORY.root, 'Pas a aan', false, true, [{ name: 'Ada Lovelace', email: 'ada@example.org', commits: 0 }]),
+    );
+    expect(backend.commitSkippingHooks).not.toHaveBeenCalled();
+  });
+
   it('biedt de keuze niet aan bij een andere fout', async () => {
     backend.commit.mockRejectedValue(new AppError('git_failed', 'iets anders'));
     const root = await render();

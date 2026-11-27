@@ -97,8 +97,12 @@ func (s *CommitService) commit(ctx context.Context, root, message string, amend,
 		return Head{}, err
 	}
 
-	// Regels met het commentteken (core.commentChar) horen niet in de commit, zoals bij git zelf.
-	message = git.StripComments(message, s.workspace.git.CommentPrefix(ctx, root))
+	// Regels met het commentteken (core.commentChar) horen niet in een nieuwe commit of merge, zoals bij git
+	// zelf (cleanup=strip). Bij een amend niet: dat bericht is al eerder gecommit en staat zo in het veld; een
+	// regel die met # begint (een kop, een issuenummer) is daar bedoelde tekst en zou stil verdwijnen.
+	if !amend {
+		message = git.StripComments(message, s.workspace.git.CommentPrefix(ctx, root))
+	}
 	if strings.TrimSpace(message) == "" {
 		return Head{}, invalidArgument("empty commit message")
 	}

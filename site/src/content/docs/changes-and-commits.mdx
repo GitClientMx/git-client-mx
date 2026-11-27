@@ -111,7 +111,9 @@ If the repository has a `commit.template` in its git config, the panel starts wi
 message is empty. Anything you already typed, a message Claude wrote or the message of a merge goes first:
 the template never overwrites it. Lines that start with `#` (or whatever `core.commentChar` is) are left
 out of the commit, just as git does on the command line, so a template can hold instructions. The app only
-reads a plain file of at most 64 KiB.
+reads a plain file of at most 64 KiB. This applies to every new commit and merge commit, also to text you
+typed yourself: a line that starts with `#` is dropped, so write `Fix #12`, not `#12 fix`. An amend keeps
+the message exactly as it is.
 
 ### Co-authors
 

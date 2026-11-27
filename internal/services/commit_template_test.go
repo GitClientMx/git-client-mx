@@ -28,6 +28,26 @@ func TestCommitStripsCommentLinesAndAddsTrailers(t *testing.T) {
 	}
 }
 
+func TestAmendKeepsLinesThatStartWithTheCommentChar(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	const message = "Onderwerp\n\n# Kop in de toelichting"
+
+	e.write("a.txt", "a\n")
+	e.git("add", "a.txt")
+	e.git("commit", "--quiet", "--no-gpg-sign", "-m", "Onderwerp", "-m", "# Kop in de toelichting")
+
+	if _, err := e.commits.Commit(context.Background(), e.root, message, true); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := e.commits.LastMessage(context.Background(), e.root)
+	if got != message {
+		t.Fatalf("bericht = %q", got)
+	}
+}
+
 func TestCommitWithOnlyCommentLinesIsEmpty(t *testing.T) {
 	t.Parallel()
 
