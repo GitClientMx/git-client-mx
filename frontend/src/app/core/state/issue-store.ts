@@ -22,6 +22,7 @@ export class IssueStore {
   private readonly busyState = signal(false);
   private readonly request = new Latest();
   private readonly cache = new Map<number, Promise<IssueDetails | null>>();
+  private readonly trackerCache = new Map<string, Promise<IssueDetails | null>>();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
   /** De ingestelde trackers, in de volgorde van de gebruiker. */
@@ -42,6 +43,7 @@ export class IssueStore {
         untracked(() => {
           this.request.invalidate();
           this.cache.clear();
+          this.trackerCache.clear();
           this.forgeUrlState.set('');
           this.trackersState.set([]);
           void this.load();
@@ -111,6 +113,43 @@ export class IssueStore {
     return found;
   }
 
+  /**
+   * De issue met deze sleutel (`PROJ-45`) bij de tracker met een API-koppeling, één keer per repository opgehaald. `null`
+   * als de tracker geen koppeling heeft, er geen sleutel in de kluis staat, de issue er niet is of het mislukte.
+   */
+  trackerDetails(key: string): Promise<IssueDetails | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return Promise.resolve(null);
+    }
+
+    let found = this.trackerCache.get(key);
+
+    if (found === undefined) {
+      found = this.backend
+        .trackerDetails(root, key)
+        .then((details) => (details.supported && details.found ? details : null))
+        .catch(() => {
+          this.trackerCache.delete(key);
+
+          return null;
+        });
+      this.trackerCache.set(key, found);
+    }
+
+    return found;
+  }
+
+  /** Of de sleutel (`PROJ-45`) bij een tracker hoort waarvan de app de issue kan lezen. */
+  readsTracker(key: string): boolean {
+
+    const prefix = key.split('-')[0].toUpperCase();
+
+    return this.trackersState().some((tracker) => tracker.prefix.toUpperCase() === prefix && tracker.kind !== '');
+  }
+
   /** Vergeet wat de app van issue `number` wist, bijvoorbeeld nadat hij gesloten is: de volgende vraag gaat naar de forge. */
   forget(number: number): void {
 
@@ -131,6 +170,8 @@ export class IssueStore {
 
     try {
       this.trackersState.set(await this.backend.saveIssueTrackers(root, trackers));
+      // Een andere sleutel of koppeling geeft andere antwoorden.
+      this.trackerCache.clear();
     } catch (error) {
       return toAppError(error);
     } finally {

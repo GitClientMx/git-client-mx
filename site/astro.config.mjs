@@ -34,6 +34,7 @@ export default defineConfig({
             { slug: 'history' },
             { slug: 'branches-and-sync' },
             { slug: 'repository-tab' },
+            { slug: 'jira-and-linear' },
             { slug: 'submodules-and-lfs' },
             { slug: 'signed-commits' },
             { slug: 'apply-a-patch' },

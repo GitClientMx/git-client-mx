@@ -19,6 +19,20 @@ export function parseIssueNumber(text: string): number | null {
   return number >= 1 ? number : null;
 }
 
+/** De sleutel uit wat de gebruiker typte (`PROJ-45`, of het adres `https://…/browse/PROJ-45`); `null` als er geen aan het eind staat. */
+export function parseIssueKey(text: string): string | null {
+
+  const found = /(?:^|[/\s])([A-Za-z][A-Za-z0-9]{1,9}-\d{1,9})\s*$/.exec(text.trim());
+
+  return found === null ? null : found[1].toUpperCase();
+}
+
+/** Hoe de issue heet in een opdracht: `PROJ-45` bij een tracker, `#12` bij de forge. */
+export function issueLabel(issue: IssueDetails): string {
+
+  return issue.key === '' ? `#${issue.number}` : issue.key;
+}
+
 /**
  * De opdracht voor een agent uit een issue: de titel, de beschrijving en de verwijzing. Is het meer dan een opdracht mag
  * zijn (`MAX_TASK`), dan wordt de beschrijving afgekapt en zegt de tekst waar de rest staat. De gebruiker leest en
@@ -26,7 +40,7 @@ export function parseIssueNumber(text: string): number | null {
  */
 export function issueTask(issue: IssueDetails): string {
 
-  const head = `Work on issue #${issue.number}: ${issue.title}\n\n`;
+  const head = `Work on issue ${issueLabel(issue)}: ${issue.title}\n\n`;
   const tail = issue.url === '' ? '' : `\n\nIssue: ${issue.url}`;
   const body = issue.body.trim();
   const note = '\n\n[The description was cut here.]';
@@ -42,8 +56,8 @@ export function issueTask(issue: IssueDetails): string {
 export function issueInitial(issue: IssueDetails): NewAgentInitial {
 
   return {
-    name: issueAgentName(issue.number),
+    name: issue.key === '' ? issueAgentName(issue.number) : `issue-${issue.key.toLowerCase()}`,
     task: issueTask(issue),
-    issue: { number: issue.number, title: issue.title, url: issue.url, state: issue.state },
+    issue: { number: issue.number, ...(issue.key === '' ? {} : { key: issue.key }), title: issue.title, url: issue.url, state: issue.state },
   };
 }

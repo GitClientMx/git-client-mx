@@ -1621,6 +1621,12 @@ export class Backend {
     return call(() => IssueService.Details(root, number));
   }
 
+  /** Leest een issue bij een tracker buiten de forge (Jira of Linear, met de sleutel uit de kluis): titel, stand en beschrijving. */
+  trackerDetails(root: string, key: string): Promise<IssueDetails> {
+
+    return call(() => IssueService.TrackerDetails(root, key));
+  }
+
   /** De remotes van de repository met hun adressen (zonder wachtwoord of token), op naam. */
   remotes(root: string): Promise<Remote[]> {
 
