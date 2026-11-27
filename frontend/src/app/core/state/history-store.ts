@@ -62,6 +62,8 @@ export class HistoryStore {
   /** Een verversing die tijdens het laden binnenkwam; die doen we na afloop alsnog. */
   private refreshPending = false;
   private activated = false;
+  /** De repository waarvan de bewaarde verborgen en vastgepinde branches al in de query staan; `null`: nog niet geladen. */
+  private viewRoot: string | null = null;
   /** De klok die de voortgang van het zoeken ophaalt; `null` als er niet gezocht wordt. */
   private progressTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -154,6 +156,11 @@ export class HistoryStore {
     this.queryState.set(next);
     writeAll(next.all);
 
+    // Een keuze van de gebruiker geldt, ook als de bewaarde nog niet geladen was.
+    if (change.hiddenRefs !== undefined || change.pinnedRefs !== undefined) {
+      this.viewRoot = this.root();
+    }
+
     // Alleen tekst of regex gekozen, zonder zoekterm: de lijst blijft dezelfde.
     if (next.content === '' && sameQuery({ ...next, contentRegex: current.contentRegex }, current)) {
       return;
@@ -199,6 +206,16 @@ export class HistoryStore {
       return;
     }
 
+    // Eerst weten welke branches verborgen zijn, anders laadt de lijst eerst alles en dan pas de rest.
+    if (this.viewRoot !== root) {
+      this.loadingState.set(true);
+      await this.loadView(root);
+
+      if (generation !== this.generation) {
+        return;
+      }
+    }
+
     const page = await this.fetch(root, 0, generation);
 
     if (page !== null) {
@@ -224,6 +241,25 @@ export class HistoryStore {
     }
 
     this.flushRefresh();
+  }
+
+  /** Haalt de bewaarde verborgen en vastgepinde branches van de repository op en zet ze in de query, zonder te laden. */
+  private async loadView(root: string): Promise<void> {
+
+    try {
+      const view = await this.backend.graphView(root);
+
+      // Intussen al gekozen: die keuze gaat voor.
+      if (this.viewRoot === root) {
+        return;
+      }
+
+      this.queryState.update((query) => ({ ...query, hiddenRefs: view.hidden, pinnedRefs: view.pinned }));
+    } catch {
+      // Zonder bewaarde keuze toont de graph alles.
+    }
+
+    this.viewRoot = root;
   }
 
   /** Kiest een commit en laadt zijn details. */
@@ -459,6 +495,7 @@ export class HistoryStore {
 
     // De verborgen en vastgepinde branches horen bij een repository (zie GraphViewStore).
     this.queryState.update((query) => ({ ...query, hiddenRefs: [], pinnedRefs: [] }));
+    this.viewRoot = null;
 
     if (root === null) {
       this.queryState.update((query) => ({ ...query, text: '', author: '', path: '', content: '' }));

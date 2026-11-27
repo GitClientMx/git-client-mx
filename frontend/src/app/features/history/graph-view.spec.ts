@@ -74,6 +74,18 @@ describe('HistoryPage, branches in the graph', () => {
     );
   });
 
+  it('laadt bij het openen met verborgen branches de log één keer, al gefilterd', async () => {
+    backend.graphView.mockResolvedValue({ hidden: [FEATURE, ORIGIN_MAIN], pinned: ['refs/heads/main'] });
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(chip(root)?.textContent).toContain('2 branches'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(backend.log).toHaveBeenCalledTimes(1);
+    expect(backend.log).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ hiddenRefs: [FEATURE, ORIGIN_MAIN], pinnedRefs: ['refs/heads/main'] }), 0, PAGE_SIZE, expect.any(AbortSignal));
+  });
+
   it('zegt "1 branch" bij één verborgen branch, en toont geen chip zonder', async () => {
     backend.graphView.mockResolvedValue({ hidden: [FEATURE], pinned: [] });
 

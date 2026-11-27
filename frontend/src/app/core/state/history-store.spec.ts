@@ -7,6 +7,8 @@ import { HistoryStore, PAGE_SIZE } from './history-store';
 import { RepositoryStore } from './repository-store';
 
 const ROOT = REPOSITORY.root;
+/** De zoekopdracht van een repository zonder filters, met alle branches. */
+const QUERY = { all: true, text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] };
 
 describe('HistoryStore', () => {
   let backend: FakeBackend;
@@ -48,7 +50,7 @@ describe('HistoryStore', () => {
     backend.log.mockResolvedValue(page([entry('a'), entry('b')]));
     await activate();
 
-    expect(backend.log).toHaveBeenCalledWith(ROOT, { all: true, text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] }, 0, PAGE_SIZE, expect.any(AbortSignal));
+    expect(backend.log).toHaveBeenCalledWith(ROOT, QUERY, 0, PAGE_SIZE, expect.any(AbortSignal));
     expect(store.entries().map((e) => e.hash)).toEqual(['a', 'b']);
   });
 
@@ -71,7 +73,7 @@ describe('HistoryStore', () => {
 
     store.setQuery({ text: 'fix' });
     await vi.waitFor(() =>
-      expect(backend.log).toHaveBeenLastCalledWith(ROOT, { all: true, text: 'fix', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] }, 0, PAGE_SIZE, expect.any(AbortSignal)),
+      expect(backend.log).toHaveBeenLastCalledWith(ROOT, { ...QUERY, text: 'fix' }, 0, PAGE_SIZE, expect.any(AbortSignal)),
     );
     expect(store.filtered()).toBe(true);
 
