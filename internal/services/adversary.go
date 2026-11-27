@@ -609,7 +609,7 @@ func (s *AdversaryService) verify(ctx context.Context, run *adversaryRun, added 
 	// Testbestanden in een taal die de app niet kan draaien, zeggen niets mee; de gebruiker leest dat erbij.
 	defer func() {
 		if plan.skipped > 0 {
-			result.Note += fmt.Sprintf(" %d added test file(s) in a language the app cannot run were not checked.", plan.skipped)
+			result.Note += fmt.Sprintf(" %d added test file(s) could not be run here and were not checked.", plan.skipped)
 		}
 	}()
 
@@ -720,11 +720,15 @@ func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit 
 	if err != nil {
 		return fail("Could not lend the dependencies of the agent's worktree: " + err.Error())
 	}
+	before := entriesOf(links)
 
 	runCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 
 	code, err := s.run(runCtx, dir, plan.command, out)
+	// Vite en Vitest schrijven een cache in node_modules; die hoort niet in de map van de agent terecht te komen.
+	defer removeNewCaches(links, before)
+
 	res.ExitCode = code
 	res.TimedOut = errors.Is(runCtx.Err(), context.DeadlineExceeded)
 	res.Passed = err == nil && code == 0

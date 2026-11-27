@@ -10042,6 +10042,12 @@ export class QueueItem {
     "rounds": number;
 
     /**
+     * RoundTips zijn de tips van de branch per testronde, de oudste eerst, elke tip één keer en hoogstens maxRoundTips. Voor de
+     * vergelijking van een ronde met een eerdere (range-diff, nice 66).
+     */
+    "roundTips": string[];
+
+    /**
      * Feedback is de opdracht voor de agent om te herstellen wat de wachtrij vond (zie
      * queue_feedback.go); leeg als er niets te herstellen is. List vult hem.
      */
@@ -10119,6 +10125,9 @@ export class QueueItem {
         if (!("rounds" in $$source)) {
             this["rounds"] = 0;
         }
+        if (!("roundTips" in $$source)) {
+            this["roundTips"] = [];
+        }
         if (!("feedback" in $$source)) {
             this["feedback"] = "";
         }
@@ -10143,6 +10152,7 @@ export class QueueItem {
         const $$createField14_0 = $$createType160;
         const $$createField15_0 = $$createType162;
         const $$createField17_0 = $Create.DateFromTime;
+        const $$createField19_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
             $$parsedSource["conflicts"] = $$createField8_0($$parsedSource["conflicts"]);
@@ -10164,6 +10174,9 @@ export class QueueItem {
         }
         if ("queuedAt" in $$parsedSource) {
             $$parsedSource["queuedAt"] = $$createField17_0($$parsedSource["queuedAt"]);
+        }
+        if ("roundTips" in $$parsedSource) {
+            $$parsedSource["roundTips"] = $$createField19_0($$parsedSource["roundTips"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }
@@ -12586,6 +12599,16 @@ export enum RoundSource {
      * RoundFromReflog is de stand van de branch vóór zijn laatste beweging, volgens zijn reflog.
      */
     RoundFromReflog = "reflog",
+
+    /**
+     * RoundFromQueue is een ronde die de wachtrij van de branch bewaarde, door de gebruiker gekozen.
+     */
+    RoundFromQueue = "queue",
+
+    /**
+     * RoundFromTips zijn twee tips die de gebruiker koos, bijvoorbeeld twee pogingen van best-of-N.
+     */
+    RoundFromTips = "tips",
 };
 
 /**

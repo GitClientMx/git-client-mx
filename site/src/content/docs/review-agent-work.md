@@ -138,8 +138,19 @@ as it was before it last moved, read from the reflog.
 
 - If the agent squashed or rewrote the commits, no commit of the old round matches one of now. The app says so and
   names the two tips, so you can [compare](../compare/) them yourself.
-- It does not yet use the rounds of the merge queue as a source (the queue only keeps a count), and you cannot pick two
-  attempts of a best-of-N run.
+
+### Against an earlier round of the merge queue
+
+The merge queue remembers the tip of the branch for each of its test rounds (the last 20, and a retry without a new commit
+is not a new round). When it has two or more, the merge dossier gets an **Against** list next to the button: pick
+**Merge queue round 2** to see what changed since the queue's second round, instead of since the previous one.
+
+### Two attempts of a best-of-N run
+
+Above the attempts of a task, **Compare … with …** takes two attempts and runs `git range-diff` between them: which
+commits they have in common, which differ and what differs inside them. Each attempt is compared from where it split off
+from your branch, so attempts that started at different moments still line up. Two attempts rarely share commits, since
+each made its own; then the app says nothing matched and you read them side by side in the attempt columns instead.
 
 ## Run the tests that matter first
 
@@ -199,7 +210,7 @@ runs its new tests twice: on the branch and on the base the branch started from.
 - **Found a test that breaks this branch**: the test fails on the branch, not because of a compile error, and passes on the base.
   The test is shown, and you can copy it.
 - **Nothing found**: its tests pass on the branch.
-- **Unverified**: anything else: a language the app cannot run, dependencies that are missing, or tests that do not start.
+- **Unverified**: anything else: a language the app cannot run, a Go module that is missing, dependencies that are missing, or tests that do not start.
 
 The app runs the new tests for **Go** (`go test`, only the new tests), for **JavaScript and TypeScript** (the `test` script of the `package.json`
 above them, when it uses `ng test`, Vitest or Jest, like [Run these](#run-the-tests-that-matter-first)) and for **PHP** (PHPUnit, when the

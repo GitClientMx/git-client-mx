@@ -36,6 +36,45 @@
   <p class="task task--empty">No task was given: each attempt got its instructions in its own session.</p>
 }
 
+@if (attempts().length > 1) {
+  <section class="range" aria-label="Compare two attempts">
+    <div class="range__choose">
+      <label for="range-left">Compare</label>
+      <select id="range-left" class="range__select" [value]="left()" (change)="left.set($any($event.target).value)">
+        <option value="">an attempt</option>
+        @for (w of attempts(); track w.path) {
+          <option [value]="w.path">{{ w.name }}</option>
+        }
+      </select>
+      <label for="range-right">with</label>
+      <select id="range-right" class="range__select" [value]="right()" (change)="right.set($any($event.target).value)">
+        <option value="">another attempt</option>
+        @for (w of attempts(); track w.path) {
+          <option [value]="w.path">{{ w.name }}</option>
+        }
+      </select>
+      <button
+        type="button"
+        class="button button--small"
+        [disabled]="!canCompare()"
+        title="Run git range-diff between the two attempts: which commits are the same, which changed, and what changed in them. Nothing is changed."
+        (click)="compare()"
+      >
+        Compare
+      </button>
+    </div>
+    @if (compareError(); as failure) {
+      <p class="range__line range__line--error" role="alert">Could not compare: {{ failure }}</p>
+    } @else if (comparison(); as found) {
+      @if (!found.found) {
+        <p class="range__line" role="status">These two attempts are at the same commit.</p>
+      } @else {
+        <app-round-output [result]="found" [note]="compareNote()" [oldLabel]="compared()[0]" [newLabel]="compared()[1]" />
+      }
+    }
+  </section>
+}
+
 <div class="compare">
   @for (w of attempts(); track w.path) {
     @let item = queue.itemOf(w);

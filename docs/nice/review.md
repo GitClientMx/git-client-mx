@@ -76,6 +76,10 @@ de tip van de branch bij de laatste Send to agent (65), of anders de stand vóó
 kopregels en kleurt de uitvoer; bij "geen overeenkomst" noemt hij de twee tips voor Compare. Nog niet: de rondes van de
 wachtrij als bron (die bewaart alleen een teller), twee pogingen van best-of-N kiezen.
 
+**Status (27 nov. 2026): ook die twee.** De wachtrij bewaart per item de tip van elke testronde (`QueueItem.RoundTips`, hoogstens 20), en het
+merge-dossier laat naast de knop een ronde kiezen (**Against**). Boven de pogingen van een opdracht staat **Compare … with …**: twee
+pogingen via `git range-diff`, elk vanaf zijn eigen afsplitspunt. Dezelfde uitvoerweergave (`RoundOutput`) voor alle bronnen.
+
 ## 67. Intentie tegenover diff (scope drift)
 
 **Probleem.** Je vraagt "los de bug in de parser op". De agent doet dat, en herformatteert drie

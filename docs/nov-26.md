@@ -456,11 +456,12 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 
 ### F66. Range-diff tussen pogingen ([review](nice/review.md))
 
-- **Nu:** Compare with previous round (`features/review/round-diff.ts`).
-- **Open:**
-  - De rondes van de wachtrij als bron. De wachtrij bewaart nu alleen een teller; de tip per ronde
-    moet in `merge_queue.go` bewaard worden.
-  - Twee pogingen van best-of-N kiezen en vergelijken (`attempt-group.ts`).
+- **Nu:** Compare with previous round (`features/review/round-diff.ts`), met een lijst **Against** voor een eerdere ronde van de
+  wachtrij (`QueueItem.RoundTips`, `LocalReviewService.RoundDiffAgainst`), en **Compare … with …** voor twee pogingen van best-of-N
+  (`attempt-group.ts`, `LocalReviewService.CompareTips`).
+- **Gebouwd 27 nov. 2026, #60:** beide open punten. De wachtrij bewaart per item de tip per testronde (hoogstens 20, een Retry zonder
+  nieuwe commit telt niet); `RoundOutput` toont de uitkomst voor alle drie de bronnen.
+- **Open:** niets meer uit het issue. Niet gedaan: tips van de wachtrij bewaren over een herstart van de app (de wachtrij zelf is ook in het geheugen).
 
 ### F67. Intentie tegenover diff ([review](nice/review.md))
 

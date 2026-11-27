@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { RoundSource } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, localStatus, localThread, noRound, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { LocalReview, describeStatus, localPlace, matchesFilter } from './local-review';
 import { ReviewComments } from './review-comments';
@@ -9,6 +10,12 @@ import { RoundDiff, roundLines, roundSummary } from './round-diff';
 
 @Component({ selector: 'app-host', imports: [LocalReview, RoundDiff], template: '<app-local-review branch="agent/one" path="/work/one" /><app-round-diff path="/work/one" />' })
 class Host {}
+
+@Component({ selector: 'app-round-host', imports: [RoundDiff], template: '<app-round-diff path="/work/one" [rounds]="rounds()" />' })
+class RoundHost {
+
+  readonly rounds = signal<string[]>([]);
+}
 
 const SENT = new Date('2026-11-21T10:00:00Z');
 
@@ -180,6 +187,63 @@ describe('RoundDiff', () => {
   it('vat samen wat er veranderde', () => {
     expect(roundSummary(noRound({ found: true, same: 2, changed: 1, added: 1 }))).toBe('2 commits unchanged, 1 changed, 1 added.');
     expect(roundSummary(noRound({ found: true }))).toBe('Nothing to compare.');
+  });
+
+  it('vergelijkt met een gekozen ronde van de wachtrij', async () => {
+    const backend = createFakeBackend();
+    const tips = ['a'.repeat(40), 'b'.repeat(40), 'c'.repeat(40)];
+
+    backend.roundDiffAgainst.mockResolvedValue(noRound({
+      found: true,
+      source: RoundSource.RoundFromQueue,
+      old: tips[1] ?? '',
+      new: tips[2] ?? '',
+      output: '1:  bbbbbbb = 1:  ccccccc one\n',
+      same: 1,
+      matched: true,
+    }));
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(RoundHost);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.componentInstance.rounds.set(tips);
+    await fixture.whenStable();
+
+    const select = root.querySelector<HTMLSelectElement>('#round-against');
+
+    expect([...(select?.options ?? [])].map((option) => option.textContent?.trim())).toEqual([
+      'The previous round',
+      'Merge queue round 1 (aaaaaaa)',
+      'Merge queue round 2 (bbbbbbb)',
+      'Merge queue round 3 (ccccccc)',
+    ]);
+
+    if (select === null) {
+      throw new Error('select ontbreekt');
+    }
+
+    select.value = tips[1] ?? '';
+    select.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(backend.roundDiffAgainst).toHaveBeenCalledWith(REPOSITORY.root, '/work/one', tips[1]));
+    await vi.waitFor(() => expect(root.textContent).toContain('Against round 2 of the merge queue.'));
+    expect(backend.roundDiff).not.toHaveBeenCalled();
+  });
+
+  it('toont de keuze van rondes pas bij twee of meer rondes', async () => {
+    const backend = createFakeBackend();
+
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(RoundHost);
+
+    fixture.componentInstance.rounds.set(['a'.repeat(40)]);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('#round-against')).toBeNull();
   });
 
   it('toont de uitvoer en waarschuwt zonder overeenkomst', async () => {

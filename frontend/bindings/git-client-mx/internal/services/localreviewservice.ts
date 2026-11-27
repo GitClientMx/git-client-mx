@@ -25,6 +25,16 @@ export function Add(root: string, branch: string, path: string, line: number, en
 }
 
 /**
+ * CompareTips vergelijkt twee tips met `git range-diff`, elk met zijn eigen afsplitspunt van de basis: wat twee pogingen van
+ * dezelfde opdracht (best-of-N) of twee versies van een branch van elkaar verschilt.
+ */
+export function CompareTips(root: string, old: string, tip: string): $CancellablePromise<$models.RoundDiffResult> {
+    return $Call.ByID(4211856707, root, old, tip).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Delete haalt het gesprek met id bij branch weg. Een gesprek dat er niet (meer) is, is geen fout.
  */
 export function Delete(root: string, branch: string, id: string): $CancellablePromise<void> {
@@ -58,6 +68,17 @@ export function Reply(path: string, id: string, body: string): $CancellablePromi
  */
 export function RoundDiff(root: string, path: string): $CancellablePromise<$models.RoundDiffResult> {
     return $Call.ByID(3405305965, root, path).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * RoundDiffAgainst is RoundDiff met een ronde die de gebruiker koos: de tip old, bijvoorbeeld een eerdere testronde van de
+ * wachtrij, tegenover de branch van de worktree op path zoals hij nu is. Een tip die niet (meer) bestaat, is een fout; dezelfde tip
+ * als nu is niets om te vergelijken (Found onwaar).
+ */
+export function RoundDiffAgainst(root: string, path: string, old: string): $CancellablePromise<$models.RoundDiffResult> {
+    return $Call.ByID(2597315320, root, path, old).then(($result: any) => {
         return $$createType1($result);
     });
 }

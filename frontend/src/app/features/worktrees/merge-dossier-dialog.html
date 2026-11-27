@@ -289,7 +289,7 @@
               <li class="dossier__muted">… and {{ d.more }} more</li>
             }
           </ul>
-          <app-round-diff [path]="context.path" />
+          <app-round-diff [path]="context.path" [rounds]="d.queue?.roundTips ?? []" />
           @if (canTellStory()) {
             <button type="button" class="button button--small" title="Claude tells how this branch came to be, from its commits. What is sent goes to Anthropic." (click)="tellStory()">
               <app-icon name="sparkles" [size]="12" />
