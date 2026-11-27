@@ -76,12 +76,26 @@ type LogOptions struct {
 	// en telt elke commit met een toegevoegde of verwijderde regel die erop past (-G).
 	Content      string
 	ContentRegex bool
+	// Hidden zijn volledige namen van refs ("refs/heads/x", "refs/remotes/origin/x") die niet als
+	// startpunt meegaan, alleen bij All. Een commit die ook vanaf een andere ref bereikbaar is, staat er wel.
+	Hidden []string
 }
 
 // Filtered zegt of er gefilterd wordt. Een gefilterde log heeft gaten, en dan is een graph
 // misleidend.
 func (o LogOptions) Filtered() bool {
 	return o.Grep != "" || o.Author != "" || o.Path != "" || o.Content != ""
+}
+
+// ValidBranchRef zegt of name de volledige naam is van een lokale of remote branch ("refs/heads/x",
+// "refs/remotes/origin/x"), veilig om aan git door te geven.
+func ValidBranchRef(name string) bool {
+	rest, ok := strings.CutPrefix(name, "refs/heads/")
+	if !ok {
+		rest, ok = strings.CutPrefix(name, "refs/remotes/")
+	}
+
+	return ok && safeRefName(rest)
 }
 
 // Velden gescheiden door NUL, commits door RS (0x1e): een bericht kan elk ander teken bevatten.
@@ -126,7 +140,10 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 	}
 	if opt.All {
 		// Niet --all: dat neemt ook refs/stash en refs/notes mee, met hun vreemde commits.
-		args = append(args, "--branches", "--remotes", "--tags")
+		args = append(args, excludeArgs(opt.Hidden, "refs/heads/")...)
+		args = append(args, "--branches")
+		args = append(args, excludeArgs(opt.Hidden, "refs/remotes/")...)
+		args = append(args, "--remotes", "--tags")
 	} else if !born {
 		// Een branch zonder commits heeft geen geschiedenis.
 		return nil, nil
@@ -294,4 +311,17 @@ func ParseRefs(decoration string) []Ref {
 	}
 
 	return refs
+}
+
+// excludeArgs zijn de --exclude-opties voor de refs in hidden onder prefix. Git past ze toe op de eerstvolgende
+// --branches of --remotes, en daarbij zonder het voorvoegsel van de soort ref.
+func excludeArgs(hidden []string, prefix string) []string {
+	var args []string
+	for _, ref := range hidden {
+		if name, ok := strings.CutPrefix(ref, prefix); ok && name != "" {
+			args = append(args, "--exclude="+name)
+		}
+	}
+
+	return args
 }

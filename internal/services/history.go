@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,11 +28,27 @@ type HistoryQuery struct {
 	// en telt elke commit die een regel toevoegde of weghaalde die erop past (git log -G).
 	Content      string `json:"content"`
 	ContentRegex bool   `json:"contentRegex"`
+	// HiddenRefs zijn volledige namen van branches ("refs/heads/x" of "refs/remotes/origin/x") die niet als
+	// startpunt van git log meegaan, bij All. Een commit die ook op een zichtbare branch zit, blijft staan. De
+	// branch waar HEAD op staat gaat altijd mee.
+	HiddenRefs []string `json:"hiddenRefs"`
+	// PinnedRefs zijn volledige namen van branches die hun baan links in de graph houden, de eerste het meest links.
+	PinnedRefs []string `json:"pinnedRefs"`
 }
+
+// maxViewRefs is hoeveel verborgen of vastgepinde refs een zoekopdracht hoogstens heeft.
+const maxViewRefs = 500
 
 // options zijn de opties voor git log bij deze zoekopdracht.
 func (q HistoryQuery) options() git.LogOptions {
-	return git.LogOptions{All: q.All, Grep: q.Text, Author: q.Author, Path: q.Path, Content: q.Content, ContentRegex: q.ContentRegex}
+	return git.LogOptions{All: q.All, Grep: q.Text, Author: q.Author, Path: q.Path, Content: q.Content, ContentRegex: q.ContentRegex, Hidden: q.HiddenRefs}
+}
+
+// same zegt of q en other dezelfde commits en dezelfde graph geven. Een struct met lijsten is niet met == te vergelijken.
+func (q HistoryQuery) same(other HistoryQuery) bool {
+	return q.All == other.All && q.Text == other.Text && q.Author == other.Author && q.Path == other.Path &&
+		q.Content == other.Content && q.ContentRegex == other.ContentRegex &&
+		slices.Equal(q.HiddenRefs, other.HiddenRefs) && slices.Equal(q.PinnedRefs, other.PinnedRefs)
 }
 
 // RefKind is het soort ref dat naar een commit wijst.
@@ -174,6 +191,10 @@ type HistoryService struct {
 	lineFound map[string]*atomic.Int64
 	// scanChunk is het aantal commits per stap; alleen de tests kiezen een ander getal.
 	scanChunk int
+
+	// views bewaart de verborgen en vastgepinde branches (zie KeepGraphViewIn); viewMu houdt de keuze ervan bij elkaar.
+	views  GraphViews
+	viewMu sync.Mutex
 }
 
 // logSession onthoudt waar de vorige pagina ophield, met de graph-toestand van dat moment.
@@ -185,7 +206,7 @@ type logSession struct {
 
 // NewHistoryService maakt een HistoryService.
 func NewHistoryService(workspace *Workspace) *HistoryService {
-	return &HistoryService{workspace: workspace, sessions: map[string]*logSession{}, searches: map[string]*searchSession{}, lineFound: map[string]*atomic.Int64{}, scanChunk: defaultScanChunk}
+	return &HistoryService{workspace: workspace, sessions: map[string]*logSession{}, searches: map[string]*searchSession{}, lineFound: map[string]*atomic.Int64{}, scanChunk: defaultScanChunk, views: &memoryGraphViews{}}
 }
 
 // Log geeft limit commits vanaf offset. Pagina's na elkaar opvragen (offset 0, dan waar de vorige
@@ -223,8 +244,9 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 	defer s.mu.Unlock()
 
 	session := s.sessions[root]
-	if session == nil || session.query != query || session.next != offset {
+	if session == nil || !session.query.same(query) || session.next != offset {
 		session = &logSession{query: query}
+		session.graph.Pin(s.pinnedTips(ctx, root, query))
 		s.sessions[root] = session
 
 		// Midden in de historie beginnen: de graph moet eerst door alles ervoor.
@@ -258,6 +280,23 @@ func (s *HistoryService) Log(ctx context.Context, root string, query HistoryQuer
 	s.workspace.tagOrigins(ctx, root, &page)
 
 	return page, nil
+}
+
+// pinnedTips zijn de commits waar de vastgepinde branches van query nu op staan, in dezelfde volgorde. Een branch die
+// niet meer bestaat, slaat hij over.
+func (s *HistoryService) pinnedTips(ctx context.Context, root string, query HistoryQuery) []string {
+	tips := make([]string, 0, len(query.PinnedRefs))
+	for _, ref := range query.PinnedRefs {
+		// Een verborgen branch hoeft geen baan vrij te houden.
+		if slices.Contains(query.HiddenRefs, ref) {
+			continue
+		}
+		if hash, err := s.workspace.git.ResolveCommit(ctx, root, ref); err == nil {
+			tips = append(tips, hash)
+		}
+	}
+
+	return tips
 }
 
 // Commits geeft limit commits vanaf offset, zonder graph. Voor de MCP-server: anders dan Log raakt
@@ -434,6 +473,16 @@ func validQuery(q HistoryQuery) error {
 	for _, text := range []string{q.Text, q.Author, q.Content} {
 		if err := validSearchText(text); err != nil {
 			return err
+		}
+	}
+	for _, refs := range [][]string{q.HiddenRefs, q.PinnedRefs} {
+		if len(refs) > maxViewRefs {
+			return invalidArgument("too many hidden or pinned branches")
+		}
+		for _, ref := range refs {
+			if !git.ValidBranchRef(ref) {
+				return invalidArgument("invalid branch name")
+			}
 		}
 	}
 	if q.Path != "" {

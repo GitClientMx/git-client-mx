@@ -5,6 +5,37 @@ import (
 	"testing"
 )
 
+func TestGraphPinKeepsLaneLeft(t *testing.T) {
+	t.Parallel()
+
+	// Twee branches uit a: x (begint eerst) en p (vastgepind). Zonder pin kreeg x baan 0.
+	var g Graph
+	g.Pin([]string{"p"})
+
+	x := g.Next("x", []string{"a"})
+	p := g.Next("p", []string{"a"})
+	a := g.Next("a", nil)
+
+	if x.Column != 1 || p.Column != 0 || a.Column != 0 {
+		t.Errorf("banen x=%d p=%d a=%d, wil 1, 0, 0", x.Column, p.Column, a.Column)
+	}
+	if x.Width != 2 {
+		t.Errorf("breedte van x = %d, wil 2", x.Width)
+	}
+}
+
+func TestGraphPinReservesLaneEvenWhenUnused(t *testing.T) {
+	t.Parallel()
+
+	// De baan van een vastgepinde tip blijft vrij, ook als die tip nog niet in beeld is.
+	var g Graph
+	g.Pin([]string{"zz"})
+
+	if row := g.Next("c", []string{"b"}); row.Column != 1 {
+		t.Errorf("c op baan %d, wil 1: baan 0 is gereserveerd", row.Column)
+	}
+}
+
 func TestGraphLinear(t *testing.T) {
 	t.Parallel()
 
