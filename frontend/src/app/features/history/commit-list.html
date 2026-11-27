@@ -6,7 +6,7 @@
     [id]="'commit-' + entry.hash"
     [attr.data-hash]="entry.hash"
     [attr.aria-selected]="entry.hash === selected() || entry.hash === second()"
-    (contextmenu)="onContextMenu(entry.hash)"
+    (contextmenu)="onContextMenu(entry.hash, $event)"
   >
     @if (graph()) {
       <app-graph-cell class="commit__graph" [row]="rowOf(entry)" [lanes]="visibleLanes()" [merge]="entry.parents.length > 1" />

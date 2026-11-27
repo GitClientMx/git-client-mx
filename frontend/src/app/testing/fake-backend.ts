@@ -1427,6 +1427,8 @@ export function createFakeBackend(): FakeBackend {
     coAuthorSuggestions: vi.fn<Backend['coAuthorSuggestions']>().mockResolvedValue([]),
     commitTemplate: vi.fn<Backend['commitTemplate']>().mockResolvedValue(''),
     lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
+    graphView: vi.fn<Backend['graphView']>().mockResolvedValue({ hidden: [], pinned: [] }),
+    setGraphView: vi.fn<Backend['setGraphView']>().mockResolvedValue(undefined),
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
     contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),

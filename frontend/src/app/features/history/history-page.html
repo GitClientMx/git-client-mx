@@ -133,6 +133,15 @@
     </button>
   </div>
 
+  @if (view() === 'commits' && store.query().all && graphView.hiddenCount() > 0) {
+    <div class="chips" aria-label="Hidden branches">
+      <span class="chip chip--hidden">
+        <strong>{{ graphView.hiddenCount() }} {{ graphView.hiddenCount() === 1 ? 'branch' : 'branches' }}</strong> hidden
+        <button type="button" class="chip__action" title="Show every branch in the graph again" (click)="graphView.showAll()">Show all</button>
+      </span>
+    </div>
+  }
+
   @if (view() === 'commits' && chips().length > 0) {
     <div class="chips" aria-label="Active filters">
       @for (chip of chips(); track chip.key) {
@@ -205,6 +214,7 @@
       (visible)="ci.show($event); signatures.show($event)"
       (openCi)="ci.open($event)"
       (openAgent)="openAgentDossier($event)"
+      (refMenu)="menuRef.set($event)"
     />
   }
 </section>
@@ -257,7 +267,23 @@
 </div>
 
 <ng-template #commitMenu>
-  @if (menuCommit(); as c) {
+  @if (menuRefState(); as ref) {
+    <div class="menu" cdkMenu (closed)="menuRef.set(null)">
+      <div class="menu__heading" aria-hidden="true">Branch {{ ref.name }}</div>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="ref.current" (cdkMenuItemTriggered)="hideBranch(ref.full)">
+        <span>Hide</span>
+        <span class="menu__hint">{{ ref.current ? 'The checked-out branch always stays in the graph' : 'Leave this branch out of the graph; commits on other branches stay' }}</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showOnlyBranch(ref.full)">
+        <span>Show only this</span>
+        <span class="menu__hint">Hide every other branch; the checked-out branch stays</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pinBranch(ref.full)">
+        <span>{{ ref.pinned ? 'Unpin from the left' : 'Pin to the left' }}</span>
+        <span class="menu__hint">Keep this branch in the leftmost lane of the graph</span>
+      </button>
+    </div>
+  } @else if (menuCommit(); as c) {
     <div class="menu" cdkMenu>
       <div class="menu__heading" aria-hidden="true">Commit {{ c.hash.slice(0, 7) }}</div>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="comparePair() === null && isHead(c)" (cdkMenuItemTriggered)="compare(c)">

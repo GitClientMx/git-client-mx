@@ -128,6 +128,15 @@ export function ContentMatches(root: string, hash: string, content: string, rege
 }
 
 /**
+ * GraphView geeft de branches die Historie in deze repository verbergt en vastpint.
+ */
+export function GraphView(root: string): $CancellablePromise<$models.GraphView> {
+    return $Call.ByID(3111456762, root).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * IndexLinesAtHead rekent regels start tot en met end van path zoals ze in de index staan om naar
  * de regels in HEAD waar ze vandaan komen. Dat is nodig voor een verwijderde regel in een ongestagede
  * diff van een bestand met ook gestagede wijzigingen: haar oude kant is de index, en alleen HEAD heeft
@@ -135,7 +144,7 @@ export function ContentMatches(root: string, hash: string, content: string, rege
  */
 export function IndexLinesAtHead(root: string, path: string, start: number, end: number): $CancellablePromise<$models.LineSpan> {
     return $Call.ByID(427373249, root, path, start, end).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -149,7 +158,7 @@ export function IndexLinesAtHead(root: string, path: string, start: number, end:
  */
 export function LineHistory(root: string, query: $models.LineHistoryQuery): $CancellablePromise<$models.LineHistory> {
     return $Call.ByID(345994209, root, query).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -159,7 +168,7 @@ export function LineHistory(root: string, query: $models.LineHistoryQuery): $Can
  */
 export function LineHistoryProgress(root: string): $CancellablePromise<$models.LineProgress> {
     return $Call.ByID(3942686314, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -184,7 +193,7 @@ export function Log(root: string, query: $models.HistoryQuery, offset: number, l
  */
 export function PredictMergeOf(root: string, into: string, ref: string): $CancellablePromise<$models.MergeTrial> {
     return $Call.ByID(2104847659, root, into, ref).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -195,7 +204,7 @@ export function PredictMergeOf(root: string, into: string, ref: string): $Cancel
  */
 export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
     return $Call.ByID(2414097840, root).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -205,8 +214,16 @@ export function Reflog(root: string): $CancellablePromise<$models.Reflog> {
  */
 export function SearchProgress(root: string): $CancellablePromise<$models.SearchProgress> {
     return $Call.ByID(1693537866, root).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
+}
+
+/**
+ * SetGraphView bewaart de branches die Historie verbergt en vastpint. Namen die geen volledige branch-ref zijn,
+ * weigert hij; dubbele namen laat hij weg.
+ */
+export function SetGraphView(root: string, view: $models.GraphView): $CancellablePromise<void> {
+    return $Call.ByID(472479252, root, view);
 }
 
 // Private type creation functions
@@ -217,9 +234,10 @@ const $$createType3 = $models.ImagePair.createFrom;
 const $$createType4 = $models.LogPage.createFrom;
 const $$createType5 = $models.Comparison.createFrom;
 const $$createType6 = $Create.Array($Create.Any);
-const $$createType7 = $models.LineSpan.createFrom;
-const $$createType8 = $models.LineHistory.createFrom;
-const $$createType9 = $models.LineProgress.createFrom;
-const $$createType10 = $models.MergeTrial.createFrom;
-const $$createType11 = $models.Reflog.createFrom;
-const $$createType12 = $models.SearchProgress.createFrom;
+const $$createType7 = $models.GraphView.createFrom;
+const $$createType8 = $models.LineSpan.createFrom;
+const $$createType9 = $models.LineHistory.createFrom;
+const $$createType10 = $models.LineProgress.createFrom;
+const $$createType11 = $models.MergeTrial.createFrom;
+const $$createType12 = $models.Reflog.createFrom;
+const $$createType13 = $models.SearchProgress.createFrom;

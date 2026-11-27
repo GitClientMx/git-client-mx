@@ -158,7 +158,7 @@ export class RepositoryAside {
 
     const [details, log] = await Promise.all([
       this.issues.details(number, true).catch(() => null),
-      this.backend.log(root, { all: true, text: `#${number}`, author: '', path: '', content: '', contentRegex: false }, 0, 20).catch(() => null),
+      this.backend.log(root, { all: true, text: `#${number}`, author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] }, 0, 20).catch(() => null),
     ]);
 
     if (!isCurrent()) {

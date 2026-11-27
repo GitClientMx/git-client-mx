@@ -48,7 +48,7 @@ describe('HistoryStore', () => {
     backend.log.mockResolvedValue(page([entry('a'), entry('b')]));
     await activate();
 
-    expect(backend.log).toHaveBeenCalledWith(ROOT, { all: true, text: '', author: '', path: '', content: '', contentRegex: false }, 0, PAGE_SIZE, expect.any(AbortSignal));
+    expect(backend.log).toHaveBeenCalledWith(ROOT, { all: true, text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] }, 0, PAGE_SIZE, expect.any(AbortSignal));
     expect(store.entries().map((e) => e.hash)).toEqual(['a', 'b']);
   });
 
@@ -71,7 +71,7 @@ describe('HistoryStore', () => {
 
     store.setQuery({ text: 'fix' });
     await vi.waitFor(() =>
-      expect(backend.log).toHaveBeenLastCalledWith(ROOT, { all: true, text: 'fix', author: '', path: '', content: '', contentRegex: false }, 0, PAGE_SIZE, expect.any(AbortSignal)),
+      expect(backend.log).toHaveBeenLastCalledWith(ROOT, { all: true, text: 'fix', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] }, 0, PAGE_SIZE, expect.any(AbortSignal)),
     );
     expect(store.filtered()).toBe(true);
 

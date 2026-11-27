@@ -4,7 +4,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { BisectMark } from '../../core/state/bisect-store';
-import { CiStatuses, GraphRow, LogEntry, Signature } from '../../core/wails/backend';
+import { CiStatuses, GraphRow, LogEntry, RefKind, Signature } from '../../core/wails/backend';
 import { ViewportSize } from '../../shared/ui/viewport-size';
 import { BisectMarkLabel } from '../bisect/bisect-mark';
 import { AgentLabel } from './agent-label';
@@ -88,6 +88,11 @@ export class CommitList {
   readonly openCi = output<string>();
   /** Klik op het label van een agent-branch: de worktree, voor zijn dossier. */
   readonly openAgent = output<string>();
+  /**
+   * Een rechtsklik op het label van een branch (`kind` branch of remote) of op iets anders (`null`): het menu van `menu` weet dan
+   * of het dat van een branch of van een commit toont.
+   */
+  readonly refMenu = output<{ name: string; kind: RefKind; current: boolean } | null>();
 
   protected readonly rowHeight = computed(() => (this.compact() ? COMPACT_ROW_HEIGHT : ROW_HEIGHT));
   protected readonly visibleLanes = computed(() => Math.min(this.lanes(), MAX_LANES));
@@ -194,7 +199,21 @@ export class CommitList {
   }
 
   /** Een rechtsklik kiest de commit eerst, tenzij hij al gekozen is: dan blijft een paar (Ctrl+klik) staan. */
-  protected onContextMenu(hash: string): void {
+  protected onContextMenu(hash: string, event: MouseEvent): void {
+
+    const chip = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ref]') : null;
+
+    if (chip !== null) {
+      const kind = chip.dataset['refKind'] === RefKind.RefRemote ? RefKind.RefRemote : RefKind.RefBranch;
+      const entry = this.entries().find((candidate) => candidate.hash === hash);
+      const name = chip.dataset['ref'] ?? '';
+
+      this.refMenu.emit({ name, kind, current: entry?.refs.some((ref) => ref.name === name && ref.kind === kind && ref.current) ?? false });
+
+      return;
+    }
+
+    this.refMenu.emit(null);
 
     if (hash !== this.selected() && hash !== this.second()) {
       this.selectCommit.emit(hash);

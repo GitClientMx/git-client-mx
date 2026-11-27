@@ -30,7 +30,7 @@ export class HistoryStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly queryState = signal<HistoryQuery>({ all: readAll(), text: '', author: '', path: '', content: '', contentRegex: false });
+  private readonly queryState = signal<HistoryQuery>({ all: readAll(), text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [] });
   private readonly entriesState = signal<LogEntry[]>([]);
   private readonly hasMoreState = signal(false);
   private readonly graphState = signal(true);
@@ -457,6 +457,9 @@ export class HistoryStore {
     this.cancelledState.set(false);
     void this.select(null);
 
+    // De verborgen en vastgepinde branches horen bij een repository (zie GraphViewStore).
+    this.queryState.update((query) => ({ ...query, hiddenRefs: [], pinnedRefs: [] }));
+
     if (root === null) {
       this.queryState.update((query) => ({ ...query, text: '', author: '', path: '', content: '' }));
     }
@@ -504,7 +507,13 @@ export class HistoryStore {
 
 function sameQuery(a: HistoryQuery, b: HistoryQuery): boolean {
 
-  return a.all === b.all && a.text === b.text && a.author === b.author && a.path === b.path && a.content === b.content && a.contentRegex === b.contentRegex;
+  return a.all === b.all && a.text === b.text && a.author === b.author && a.path === b.path && a.content === b.content && a.contentRegex === b.contentRegex &&
+    sameList(a.hiddenRefs, b.hiddenRefs) && sameList(a.pinnedRefs, b.pinnedRefs);
+}
+
+function sameList(a: string[], b: string[]): boolean {
+
+  return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
 /** Gelijk genoeg om te laten staan: dezelfde commit met dezelfde refs. */
