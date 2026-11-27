@@ -199,7 +199,17 @@ runs its new tests twice: on the branch and on the base the branch started from.
 - **Found a test that breaks this branch**: the test fails on the branch, not because of a compile error, and passes on the base.
   The test is shown, and you can copy it.
 - **Nothing found**: its tests pass on the branch.
-- **Unverified**: anything else, including every language other than Go.
+- **Unverified**: anything else: a language the app cannot run, dependencies that are missing, or tests that do not start.
+
+The app runs the new tests for **Go** (`go test`, only the new tests), for **JavaScript and TypeScript** (the `test` script of the `package.json`
+above them, when it uses `ng test`, Vitest or Jest, like [Run these](#run-the-tests-that-matter-first)) and for **PHP** (PHPUnit, when the
+`composer.json` in the root asks for it). Python and anything else it does not know is not run. When a round adds tests in more than one language,
+they run together, and the result says how many it could not run.
+
+JavaScript and PHP tests need their dependencies, and a clean checkout has none. The two checkouts therefore **borrow `node_modules` or `vendor` from the
+worktree of the agent** (a link, a junction on Windows) and give them back when they are done; the folder of the agent itself is never touched. If
+the agent's worktree has no `node_modules` (or `vendor`), the result is **Unverified**, with the request to install them there and try again.
+Tests that fail because of a syntax error, a module that cannot be found or a runner that is missing also count as not started, never as found.
 
 The result is kept on this computer, in the `.git` folder of the repository (so it never ends up in a commit), and is still
 there after you restart the app. It belongs to the commit the branch was on when the round started: when the agent has gone
@@ -234,8 +244,9 @@ part of the cockpit and described under [the merge queue](../merge-queue/#two-ag
   The heading says how many of the listed tests can. The dependencies (`node_modules`, `vendor`) have to be installed in
   the agent's worktree: a new worktree has none, and the round then fails with the error of `npm` or `php`.
 - **Check the tests finds nothing to mutate.** The branch changed no Go comparison, `&&` or `||`, number or return. The result says *Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change*, and lists what was left out.
-- **Try to break it says Unverified.** Only Go can be verified, and only when the adversary added a new test file that
-  can be run.
+- **Try to break it says Unverified.** Go, JavaScript, TypeScript and PHP can be verified. JavaScript needs a `test` script that uses `ng test`,
+  Vitest or Jest in the `package.json` above the test, and `node_modules` in the worktree of the agent; PHP needs `phpunit/phpunit` in the `composer.json`
+  in the root and a `vendor` folder there. Python cannot be verified.
 
 ## Related
 

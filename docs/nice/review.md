@@ -156,6 +156,15 @@ faalt op de branch en slaagt op de basis: de app draait hem op beide.
   wachtrij zou landen; `LandAnyway` is de keuze van de gebruiker in het dossier (geen MCP-tool). Een uitkomst over een eerdere stand
   houdt niets tegen.
 
+**Status (27 nov. 2026, andere talen).** `adversary_langs.go`: de controle draait ook JS/TS en PHP. Per ronde bepaalt `plan` een commando
+per taal: Go (`go test -run` met de namen), JS/TS (het `test`-script van het package.json erboven, via dezelfde `scriptTest` als "Run these") en
+PHP (PHPUnit). Meerdere talen in één ronde lopen samen (`&&`), en de uitkomst zegt hoeveel testbestanden niet te draaien waren (Python, of een
+project zonder testscript). Een verse checkout heeft geen `node_modules` of `vendor`; de twee wegwerp-worktrees lenen ze daarom van de
+worktree van de agent (`linkDirectory`: symlink, op Windows een junction via `mklink /J`). Ontbreken ze daar, dan is het "unverified" met de
+vraag ze te installeren. De koppelingen gaan er altijd eerst uit met `os.Remove` en nooit `os.RemoveAll`, en pas dan de worktree: lukt dat niet,
+dan blijft de worktree staan. Of de tests niet eens startten (syntaxfout, module niet gevonden, runner ontbreekt) herkent een regex per taal; zo'n
+mislukking telt nooit als "found".
+
 ## 69. Mutatiecheck op nieuwe tests
 
 **Probleem.** Agents schrijven tests die altijd slagen. De smells (21) vangen overgeslagen tests en
