@@ -168,10 +168,19 @@ Er blijft een venster van milliseconden tussen stap 2 en het toepassen van de pa
 **opnieuw** om hem te bouwen. Verandert het bestand precies dan, met dezelfde kop, dan wordt een andere regel gestaged
 dan getoond. Dat sluiten we alleen helemaal als de controle in dezelfde handeling zit als het bouwen:
 
-- **Stap 0 (klein, in `git` en `services`):** `git.Runner.StageLines` en `UnstageLines` krijgen een optionele
-  `verify func(FileDiff) error` die met **precies de diff** wordt aangeroepen waarmee de patch gebouwd wordt, vóór
-  het toepassen. De GUI geeft `nil`. De tool geeft de vingerafdrukcontrole. Het raakt geen gedrag van de GUI.
+- **Stap 0 (klein, in `git` en `services`) — gebouwd, 28 nov. 2026:** `git.Runner.StageLinesVerified` en
+  `UnstageLinesVerified` (en `ChangesService.StageLinesVerified` en `UnstageLinesVerified`) krijgen een optionele
+  `verify` (`git.DiffVerifier`, `services.DiffVerifier`) die met **precies de diff** wordt aangeroepen waarmee de patch
+  gebouwd wordt, vóór het toepassen. `StageLines` en `UnstageLines` zijn ongewijzigd en roepen ze met `nil` aan; de
+  GUI en de 14 bestaande tests merken er niets van. De fout van `verify` komt ongewijzigd terug, met zijn eigen type
+  (de service zet fouten van git wel om in een `*Error`, die van `verify` niet), zodat de tool hem kan herkennen.
   `git apply --cached` zelf is atomair (index.lock), dus daarna kan er niets meer tussen komen.
+  **Eén uitzondering die ik pas bij het bouwen zag:** een selectie die *alle* wijzigingen omvat, stagen we met `git add`
+  van het hele bestand (`CoversAll`), en dat leest het bestand zelf nog eens. Na een geslaagde `verify` blijft dan het
+  korte stuk tussen het lezen van de diff en dat commando over. Dat is hetzelfde als bij `stage_files`, waar de
+  gebruiker alleen het pad ziet, dus het is geen achteruitgang, maar het ontwerp mag het niet verzwijgen. Bij een niet-gevolgd
+  bestand krijgt `verify` twee diffs: eerst die van het nieuwe bestand (vóór `--intent-to-add`, zodat een weigering niets
+  achterlaat), daarna die waarmee de patch gebouwd wordt.
 
 ## Wat er niet in zit
 
@@ -221,7 +230,10 @@ In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
 
 ## Volgorde
 
-1. **Stap 0:** de `verify`-haak in `git.Runner.StageLines` en `UnstageLines`, met tests. Klein, los te committen.
+1. **Stap 0 (klaar, 28 nov. 2026):** de `verify`-haak in `git.Runner` en `ChangesService`, met tests in
+   `internal/git/lines_verify_test.go` en `internal/services/lines_verify_test.go`. De test
+   `TestStageLinesVerifiedRefusesAFileThatChangedWithTheSameHeader` draait hetzelfde geval met en zonder `verify`: zonder
+   staat er een regel in de index die niemand goedkeurde, met wordt het geweigerd.
 2. **`get_hunks`**, met tests en de regel in `instructions` en op de pagina.
 3. **De dialoogtekst** als losse, zuivere functie (diff + selectie → regels), met de golden-tests. Daar zit de meeste
    zorg; zonder tool is hij goed te testen.
