@@ -47,14 +47,24 @@ export function RelatedTests(root: string, worktree: string): $CancellablePromis
 }
 
 /**
- * RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: nu de Go-tests,
- * met `go test` over hun pakketten, in de worktree zelf. Dat is de snelle ronde. Het draait niet
+ * RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: de Go-tests met `go test`
+ * over hun pakketten, de JavaScript-tests met `npm test` en de PHP-tests met PHPUnit, in de worktree zelf. Dat is de snelle ronde. Het draait niet
  * via de wachtrij en op de proef-merge, en komt niet in de uitslag van de wachtrij: de volledige
  * ronde van de wachtrij blijft de laatste poort.
  */
 export function RunRelatedTests(root: string, worktree: string): $CancellablePromise<$models.RelatedTestRun> {
     return $Call.ByID(3908998949, root, worktree).then(($result: any) => {
         return $$createType3($result);
+    });
+}
+
+/**
+ * SavedScopeCheck geeft het laatste oordeel van Claude over de worktree op worktree dat de app bewaarde, of nil als er geen is.
+ * Het zegt of het oordeel nog bij de huidige stand van de branch hoort. Het vraagt Claude niets.
+ */
+export function SavedScopeCheck(root: string, worktree: string): $CancellablePromise<$models.SavedScopeCheck | null> {
+    return $Call.ByID(361002491, root, worktree).then(($result: any) => {
+        return $$createType5($result);
     });
 }
 
@@ -83,3 +93,5 @@ const $$createType0 = $models.ScopeCheck.createFrom;
 const $$createType1 = $models.MergeDossier.createFrom;
 const $$createType2 = $models.RelatedTests.createFrom;
 const $$createType3 = $models.RelatedTestRun.createFrom;
+const $$createType4 = $models.SavedScopeCheck.createFrom;
+const $$createType5 = $Create.Nullable($$createType4);

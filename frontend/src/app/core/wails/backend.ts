@@ -45,6 +45,7 @@ import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, 
 import {
   AskpassRequest,
   AdversaryService,
+  AdversaryProposal,
   AdversaryState,
   AskpassService,
   AutostartService,
@@ -170,6 +171,7 @@ import {
   MutationRun,
   RelatedTestRun,
   RelatedTests,
+  SavedScopeCheck,
   ScopeCheck,
   MergeQueue as MergeQueueService,
   AbsorbPlan,
@@ -286,6 +288,7 @@ export type {
   AdversaryFile,
   AdversaryResult,
   AdversaryRunResult,
+  AdversaryProposal,
   AdversaryState,
   AgentShare,
   AgentStatus,
@@ -440,6 +443,7 @@ export type {
   RelatedTest,
   RelatedTestRun,
   RelatedTests,
+  SavedScopeCheck,
   ScopeCheck,
   ScopeFile,
   ScopeItem,
@@ -772,6 +776,12 @@ export class Backend {
   discardAdversary(root: string, path: string): Promise<void> {
 
     return call(() => AdversaryService.Discard(root, path));
+  }
+
+  /** Zet de test die de tegenspeler vond als commit op een nieuwe voorstel-branch (adversary/<naam>); de branch van de agent verandert niet. */
+  proposeAdversaryTest(root: string, path: string): Promise<AdversaryProposal> {
+
+    return call(() => AdversaryService.Propose(root, path));
   }
 
   /** De routines van de repository (80), de ingebouwde erbij, met of ze nu kunnen starten. */
@@ -2460,6 +2470,18 @@ export class Backend {
     return call(() => NotesService.List(root));
   }
 
+  /** Of een nieuwe agent de onderwerpen van het notitieblok in zijn eerste prompt krijgt; standaard niet. */
+  agentNotesShared(root: string): Promise<boolean> {
+
+    return call(() => NotesService.ShareWithAgents(root));
+  }
+
+  /** Zet aan of uit dat een nieuwe agent de onderwerpen van het notitieblok krijgt. Geldt voor agents die daarna starten. */
+  setAgentNotesShared(root: string, on: boolean): Promise<void> {
+
+    return call(() => NotesService.SetShareWithAgents(root, on));
+  }
+
   /** Voegt een notitie van de gebruiker toe. */
   addAgentNote(root: string, topic: string, text: string): Promise<AgentNote> {
 
@@ -2598,6 +2620,12 @@ export class Backend {
     return call(() => MergeQueueService.Land(root, path));
   }
 
+  /** Zoals `landMerge`, ook als een tegenspeler een test vond die op deze branch faalt: de keuze van de gebruiker, na het dossier. */
+  landMergeAnyway(root: string, path: string): Promise<void> {
+
+    return call(() => MergeQueueService.LandAnyway(root, path));
+  }
+
   /**
    * Kiest het merge-commitbericht van de worktree op `path` in de wachtrij; leeg laat de app het
    * voorstellen. Een ander bericht is een andere proef-merge: de tests draaien dan opnieuw.
@@ -2635,6 +2663,18 @@ export class Backend {
   checkDossierScope(root: string, path: string): Promise<ScopeCheck> {
 
     return call(() => DossierService.CheckScope(root, path));
+  }
+
+  /** Het laatste oordeel van Claude over de worktree op `path` dat de app bewaarde, of null als er geen is (67). Vraagt Claude niets. */
+  savedDossierScope(root: string, path: string): Promise<SavedScopeCheck | null> {
+
+    return call(() => DossierService.SavedScopeCheck(root, path));
+  }
+
+  /** Noteert bestanden die buiten de opdracht van `branch` vielen als afwijzing in de leerlus (62); `note` mag leeg zijn. */
+  noteScopeRejection(root: string, branch: string, files: string[], note: string): Promise<void> {
+
+    return call(() => LessonService.NoteScopeRejection(root, branch, files, note));
   }
 
   /** De tests die bij de diff van de worktree op `path` horen, met per test de reden (76). */

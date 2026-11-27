@@ -83,6 +83,9 @@ type QueueItem struct {
 	// Smells zijn de tekenen in de proef-merge dat de agent de lat lager legde (queue_smells.go):
 	// vaste patronen, geen oordeel. Leeg zolang er geen proef-merge is.
 	Smells []QueueSmell `json:"smells"`
+	// Adversary is wat een tegenspeler van deze branch vond, als dat bij precies deze commit hoort (queue_adversary_gate.go); nil als er
+	// niets te melden valt. List vult het alleen bij een klaar item.
+	Adversary *QueueAdversary `json:"adversary"`
 	// Error is wat er buiten de tests om misging, zoals een git-fout.
 	Error    string    `json:"error"`
 	QueuedAt time.Time `json:"queuedAt"`
@@ -238,6 +241,8 @@ type MergeQueue struct {
 	// skip zegt van welke worktrees een done-melding niet in de rij komt (de tegenspeler, 68); nil
 	// zet ze allemaal in de rij.
 	skip func(path string) bool
+	// adversary geeft wat een tegenspeler van een branch vond, als poort voor Land; nil zonder tegenspeler.
+	adversary AdversaryGate
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
@@ -352,6 +357,9 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 			list.Items[i].Smells = withoutSecretSmells(list.Items[i].Smells)
 		}
 		list.Items[i].Feedback = feedbackPrompt(list.Items[i], list.Base, "")
+		if q.adversary != nil && list.Items[i].State == QueueReady {
+			list.Items[i].Adversary = q.adversary(ctx, root, list.Items[i].Path, list.Items[i].Head)
+		}
 	}
 
 	if changed {
@@ -467,8 +475,14 @@ func (q *MergeQueue) Retry(ctx context.Context, root, path string) error {
 // Land zet de geteste proef-merge van de worktree op path in de basis: een fast-forward naar
 // precies die commit, zodat in de basis komt wat getest is. Dat kan alleen als het item klaar is
 // en de basis en de branch sindsdien niet verschoven; anders begint het opnieuw. Undo kan het
-// terugdraaien, zoals elke merge.
+// terugdraaien, zoals elke merge. Vond een tegenspeler een test die op deze branch faalt, dan weigert Land met CodeQueueAdversary;
+// LandAnyway is de keuze van de gebruiker om het toch te doen.
 func (q *MergeQueue) Land(ctx context.Context, root, path string) error {
+	return q.land(ctx, root, path, false)
+}
+
+// land is Land, met of zonder de poort van de tegenspeler.
+func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) error {
 	rq, _, err := q.queueOf(ctx, root)
 	if err != nil {
 		return err
@@ -487,6 +501,11 @@ func (q *MergeQueue) Land(ctx context.Context, root, path string) error {
 		return &Error{Code: CodeNotFound, Detail: path}
 	case item.State != QueueReady:
 		return &Error{Code: CodeQueueNotReady, Detail: string(item.State)}
+	}
+	if !anyway && q.adversary != nil {
+		if found := q.adversary(ctx, root, path, item.Head); found != nil && found.Blocking {
+			return &Error{Code: CodeQueueAdversary, Detail: item.Branch}
+		}
 	}
 
 	release, err := q.workspace.acquire(root)

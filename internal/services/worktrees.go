@@ -227,6 +227,9 @@ type WorktreeService struct {
 	trials string
 	// prompts bewaart de opdracht van elke nieuwe agent (zie NewPromptService); nil bewaart niets.
 	prompts *PromptService
+	// notes geeft de onderwerpen van het notitieblok aan een nieuwe agent, als de gebruiker dat aanzette (zie
+	// GiveNotesTopicsTo); nil geeft niets.
+	notes *NotesService
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
@@ -987,13 +990,43 @@ func (s *WorktreeService) startAgent(ctx context.Context, root, path, task strin
 		return err
 	}
 
-	agent, err := s.launch.Launch(wt.Path, task)
+	agent, err := s.launch.Launch(wt.Path, s.withNotes(ctx, root, task))
 	if err != nil {
 		return launchError(err, CodeClaudeNotFound)
 	}
 	s.lockWhileRunning(ctx, root, wt.Path, agent)
 
 	return nil
+}
+
+// GiveNotesTopicsTo laat worktrees de onderwerpen van het notitieblok in notes achter de opdracht van een nieuwe agent zetten,
+// als de gebruiker dat aanzette. Een functie en geen methode: Wails maakt van elke methode van een service een binding.
+func GiveNotesTopicsTo(worktrees *WorktreeService, notes *NotesService) {
+	worktrees.mu.Lock()
+	defer worktrees.mu.Unlock()
+
+	worktrees.notes = notes
+}
+
+// withNotes zet de onderwerpen van het notitieblok achter task. Zonder opdracht blijft het leeg: een agent die zonder prompt
+// start, krijgt er ook geen, want alleen een lijst onderwerpen is geen werk.
+func (s *WorktreeService) withNotes(ctx context.Context, root, task string) string {
+	if task == "" {
+		return task
+	}
+
+	s.mu.Lock()
+	notes := s.notes
+	s.mu.Unlock()
+	if notes == nil {
+		return task
+	}
+	preamble := notes.notesPreamble(ctx, root)
+	if preamble == "" {
+		return task
+	}
+
+	return task + "\n\n" + preamble
 }
 
 // StartAgentInApp start Claude Code in de worktree op path, in een terminal in de app zelf (zie
@@ -1022,7 +1055,7 @@ func (s *WorktreeService) startAgentInApp(ctx context.Context, root, path, task 
 		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
-	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path), task)
+	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path), s.withNotes(ctx, root, task))
 	if err != nil {
 		return Terminal{}, launchError(err, CodeClaudeNotFound)
 	}

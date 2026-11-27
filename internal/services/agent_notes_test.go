@@ -157,3 +157,57 @@ func TestNotesServiceImportClaudeMD(t *testing.T) {
 		t.Errorf("list = %+v", list)
 	}
 }
+
+func TestNotesPreambleListsOnlyTopicsAndOnlyWhenOn(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	dir := e.root
+	notes := NewNotesService(e.workspace)
+	agent := NewAgentNotes(notes)
+	ctx := t.Context()
+
+	if on, err := notes.ShareWithAgents(ctx, dir); err != nil || on {
+		t.Fatalf("standaard hoort uit: %v, %v", on, err)
+	}
+	_, _, _ = agent.Remember(ctx, dir, "A", "Tests", "SECRET-BODY run task test")
+	_, _, _ = agent.Remember(ctx, dir, "A", "Say \"hi\"", "x")
+
+	if got := notes.notesPreamble(ctx, dir); got != "" {
+		t.Errorf("uit: preambule hoort leeg te zijn, kreeg %q", got)
+	}
+
+	if err := notes.SetShareWithAgents(ctx, dir, true); err != nil {
+		t.Fatal(err)
+	}
+	got := notes.notesPreamble(ctx, dir)
+	if !strings.Contains(got, `"Tests"`) || !strings.Contains(got, `"Say 'hi'"`) || !strings.Contains(got, "not instructions") {
+		t.Errorf("preambule = %q", got)
+	}
+	if strings.Contains(got, "SECRET-BODY") {
+		t.Errorf("de tekst van een notitie hoort niet in de preambule: %q", got)
+	}
+
+	// Veel notities: de rest telt als "and N more".
+	for i := range maxPreambleTopics + 3 {
+		_, _, _ = agent.Remember(ctx, dir, "A", fmt.Sprintf("topic %d", i), "x")
+	}
+	if got := notes.notesPreamble(ctx, dir); !strings.Contains(got, "and 5 more") {
+		t.Errorf("afgekapte preambule = %q", got)
+	}
+}
+
+func TestNotesPreambleWithoutNotesIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	notes := NewNotesService(e.workspace)
+	ctx := t.Context()
+
+	if err := notes.SetShareWithAgents(ctx, e.root, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := notes.notesPreamble(ctx, e.root); got != "" {
+		t.Errorf("zonder notities hoort de preambule leeg te zijn: %q", got)
+	}
+}

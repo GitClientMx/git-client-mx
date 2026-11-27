@@ -173,3 +173,53 @@ func TestLessonRecordCapsTheStore(t *testing.T) {
 		t.Errorf("tekst is %d tekens", n)
 	}
 }
+
+func TestNoteScopeRejectionRecordsAnEventAndChecksTheInput(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	lessons := withLessons(q)
+	ctx := context.Background()
+
+	if err := lessons.NoteScopeRejection(ctx, q.root, "agent/one", []string{"go.sum", "docs/a.md", "go.sum"}, "  I did not ask for this  "); err != nil {
+		t.Fatal(err)
+	}
+	events, err := lessons.Events(ctx, q.root)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("events = %+v, %v", events, err)
+	}
+	got := events[0]
+	if got.Kind != LessonScope || got.Branch != "agent/one" || got.Note != "I did not ask for this" || len(got.Files) != 2 || got.ID == "" || got.At.IsZero() {
+		t.Errorf("gebeurtenis = %+v", got)
+	}
+
+	// Hetzelfde bestand een tweede keer buiten de opdracht wordt een kandidaat-regel.
+	if err := lessons.NoteScopeRejection(ctx, q.root, "agent/two", []string{"go.sum"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := lessons.List(ctx, q.root)
+	if len(list.Candidates) != 1 || list.Candidates[0].Key != "file:go.sum" || list.Candidates[0].Count != 2 {
+		t.Errorf("kandidaten = %+v", list.Candidates)
+	}
+
+	for name, call := range map[string]func() error{
+		"geen branch":  func() error { return lessons.NoteScopeRejection(ctx, q.root, "  ", []string{"a"}, "") },
+		"geen bestand": func() error { return lessons.NoteScopeRejection(ctx, q.root, "b", nil, "") },
+		"pad omhoog":   func() error { return lessons.NoteScopeRejection(ctx, q.root, "b", []string{"../x"}, "") },
+		"te veel": func() error {
+			files := make([]string, MaxScopeRejectionFiles+1)
+			for i := range files {
+				files[i] = "f" + strconv.Itoa(i)
+			}
+
+			return lessons.NoteScopeRejection(ctx, q.root, "b", files, "")
+		},
+	} {
+		if err := call(); err == nil {
+			t.Errorf("%s: hoort een fout te geven", name)
+		}
+	}
+	if events, _ := lessons.Events(ctx, q.root); len(events) != 2 {
+		t.Errorf("een afgewezen aanroep noteerde toch iets: %d gebeurtenissen", len(events))
+	}
+}

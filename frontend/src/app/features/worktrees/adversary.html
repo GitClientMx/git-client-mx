@@ -45,9 +45,26 @@
           @if (untouched(result); as text) {
             <p class="adversary__line adversary__muted">{{ text }}</p>
           }
-          <p class="adversary__line adversary__muted">
-            Only the text is kept: nothing was committed, and the throwaway worktree is gone. Copy a test you want to keep.
-          </p>
+          @if (current.restored) {
+            <p class="adversary__line adversary__muted">This result was kept from an earlier session.</p>
+          }
+          @if (!current.current) {
+            <p class="adversary__line adversary__problem">
+              The branch has moved since this round, so this is about an earlier state of it. It does not hold up a merge. Try again to check the new state.
+            </p>
+          }
+          @if (result.verdict === 'found') {
+            @if (proposed(current); as branch) {
+              <p class="adversary__line">The test is saved on the branch <span class="mono selectable">{{ branch }}</span>. Nothing was changed on the agent's branch.</p>
+            } @else {
+              <p class="adversary__line">
+                <button type="button" class="button" [disabled]="busy()" (click)="propose()">Save the test as a branch</button>
+                <span class="adversary__muted">Commits it on a new branch from the commit it was tested on. The agent's branch is not touched and nothing is merged.</span>
+              </p>
+            }
+          } @else {
+            <p class="adversary__line adversary__muted">Nothing was committed, and the throwaway worktree is gone.</p>
+          }
         }
         <p class="adversary__line adversary__muted">Starts a second Claude Code agent in a throwaway worktree that looks for a test this branch fails.</p>
       }

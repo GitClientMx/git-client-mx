@@ -44,10 +44,19 @@ export function Enqueue(root: string, path: string): $CancellablePromise<void> {
  * Land zet de geteste proef-merge van de worktree op path in de basis: een fast-forward naar
  * precies die commit, zodat in de basis komt wat getest is. Dat kan alleen als het item klaar is
  * en de basis en de branch sindsdien niet verschoven; anders begint het opnieuw. Undo kan het
- * terugdraaien, zoals elke merge.
+ * terugdraaien, zoals elke merge. Vond een tegenspeler een test die op deze branch faalt, dan weigert Land met CodeQueueAdversary;
+ * LandAnyway is de keuze van de gebruiker om het toch te doen.
  */
 export function Land(root: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(3812533936, root, path);
+}
+
+/**
+ * LandAnyway doet wat Land doet, ook als een tegenspeler een test vond die op deze branch faalt. De gebruiker koos dat, na het dossier
+ * met de bevinding. Alles anders blijft: het item moet klaar zijn en de basis en de branch mogen niet verschoven zijn.
+ */
+export function LandAnyway(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(3137369009, root, path);
 }
 
 /**

@@ -106,7 +106,7 @@ describe('AgentNotes', () => {
     button(element, 'Add note').click();
     TestBed.tick();
 
-    const topic = element.querySelector<HTMLInputElement>('input')!;
+    const topic = element.querySelector<HTMLInputElement>('.notes__topic')!;
     const text = element.querySelector<HTMLTextAreaElement>('textarea')!;
 
     topic.value = 'Build';
@@ -161,5 +161,30 @@ describe('AgentNotes', () => {
 
       expect(element.querySelector('[role=alert]')).not.toBeNull();
     });
+  });
+
+  it('toont dat de onderwerpen niet aan nieuwe agents gaan, tot de gebruiker het aanzet', async () => {
+    const element = await render();
+    const box = element.querySelector<HTMLInputElement>('.notes__share input')!;
+
+    expect(box.checked).toBe(false);
+
+    backend.agentNotesShared.mockResolvedValue(true);
+    box.click();
+
+    await vi.waitFor(() => expect(backend.setAgentNotesShared).toHaveBeenCalledWith(REPOSITORY.root, true));
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.querySelector<HTMLInputElement>('.notes__share input')!.checked).toBe(true);
+    });
+  });
+
+  it('laat de bewaarde keuze zien bij het openen', async () => {
+    backend.agentNotesShared.mockResolvedValue(true);
+
+    const element = await render();
+
+    expect(element.querySelector<HTMLInputElement>('.notes__share input')!.checked).toBe(true);
   });
 });

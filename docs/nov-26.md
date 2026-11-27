@@ -465,18 +465,17 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 ### F67. Intentie tegenover diff ([review](nice/review.md))
 
 - **Nu:** `dossier_scope.go`, `internal/assistant/scope_check.go`.
-- **Open (eerst vragen):**
-  - Het oordeel van Claude bewaren.
-  - Een bestand buiten de opdracht vanuit het dossier noteren als afwijzing van 62.
+- **Gebouwd 27 nov. 2026, na de vraag:** het oordeel van Claude wordt bewaard (`results_store.go`, in `.git/git-client-mx/results/`,
+  met de commit erbij zodat het dossier zegt of het nog klopt: `DossierService.SavedScopeCheck`), en bestanden buiten de
+  opdracht kunnen vanuit het dossier als afwijzing van 62 genoteerd worden (`LessonService.NoteScopeRejection`, soort `scope`).
 
 ### F68. Een tegenspeler-reviewer ([review](nice/review.md))
 
-- **Nu:** `adversary.go`, `features/worktrees/adversary.*`. Alleen Go.
+- **Nu:** `adversary.go`, `adversary_saved.go`, `queue_adversary_gate.go`, `features/worktrees/adversary.*`. Alleen Go.
+- **Gebouwd 27 nov. 2026, na de vraag:** de uitkomst bewaren over een herstart, de gevonden test als commit op een voorstel-branch
+  (`adversary/<naam>`) en een extra poort in de wachtrij (`Land` weigert, `LandAnyway` is de keuze van de gebruiker).
 - **Open (eerst vragen):**
-  - De gevonden test als commit op een voorstel-branch.
-  - Een extra poort in de wachtrij.
-  - De uitkomst bewaren over een herstart.
-  - Andere talen dan Go.
+  - Andere talen dan Go (niet gekozen).
 
 ### F69. Mutatiecheck op nieuwe tests ([review](nice/review.md))
 
@@ -597,7 +596,9 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 - **Nu:** `agent_notes.go`, `internal/mcp/tools_notes.go`, `features/settings/agent-notes.ts`. De
   gebruiker kan notities lezen, toevoegen, bewerken, wissen en het CLAUDE.md inlezen (alleen die richting).
 - **Open:**
-  - Eerst vragen: notities automatisch meegeven aan nieuwe agents.
+  - Gebouwd 27 nov. 2026: notities automatisch meegeven aan nieuwe agents, na de vraag: alleen de onderwerpen (hoogstens 25,
+    nooit de tekst), per repository, standaard uit (`NotesService.ShareWithAgents`, `WorktreeService.withNotes`, schakelaar bij
+    Agent notes).
   - De resource `gitmx://notes` hangt af van MCP-resources (zie G).
 
 ### F83. Een overdracht tussen agents ([agents slimmer](nice/agents-slimmer.md))

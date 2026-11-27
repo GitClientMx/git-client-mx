@@ -196,3 +196,41 @@ func TestCheckScope(t *testing.T) {
 		t.Error("CheckScope zonder checker gaf geen fout")
 	}
 }
+
+func TestCheckScopeIsSavedAndKnowsWhetherItIsStillCurrent(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, countingRunner(new(atomic.Int32)), nil)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "b\n")
+	checker := &fakeScopeChecker{check: ScopeCheck{Summary: "ok", Belongs: []ScopeItem{{File: "b.txt", Why: "asked"}}, Outside: []ScopeItem{}}}
+	dossiers.SetScopeChecker(checker)
+	reporter := NewAgentReporter(q.workspace, q.statuses)
+	if _, err := reporter.RecordIntent(ctx, one, "", "Add b.txt", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// Nog niets bewaard.
+	if saved, err := dossiers.SavedScopeCheck(ctx, q.root, one); err != nil || saved != nil {
+		t.Fatalf("zonder oordeel: %+v, %v", saved, err)
+	}
+
+	if _, err := dossiers.CheckScope(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := dossiers.SavedScopeCheck(ctx, q.root, one)
+	if err != nil || saved == nil || !saved.Current || saved.Check.Summary != "ok" || saved.At.IsZero() || saved.Head == "" {
+		t.Fatalf("bewaard oordeel = %+v, %v", saved, err)
+	}
+	if len(checker.dossiers) != 1 {
+		t.Errorf("het oordeel lezen hoort Claude niets te vragen: %d aanroepen", len(checker.dossiers))
+	}
+
+	// Een nieuwe commit: het oordeel blijft, maar hoort niet meer bij de huidige stand.
+	q.commitIn(one, "c.txt", "c\n")
+	stale, err := dossiers.SavedScopeCheck(ctx, q.root, one)
+	if err != nil || stale == nil || stale.Current || stale.Head != saved.Head {
+		t.Errorf("na een commit: %+v, %v", stale, err)
+	}
+}

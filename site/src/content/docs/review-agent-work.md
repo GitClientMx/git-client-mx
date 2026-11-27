@@ -46,8 +46,14 @@ no *other folder* label, but lockfiles and reformatting are still flagged.
 **Compare with Claude** goes one step further, if you have an [API key](../claude-in-the-app/). It sends the
 request and the diff to Anthropic (without secrets, see [What is sent to Claude](../what-claude-sees/)) and
 gets two lists back: **Part of the request** and **Not part of the request**, with one sentence per file. Only files
-that are really in the diff are shown. The answer is not kept: press **Compare again** when the branch moved. Only the diff per file goes along,
-not a summary of file names. This check has no preview window: if the repository is set to
+that are really in the diff are shown. The answer is kept on this computer, in the `.git` folder of the repository (so it never
+ends up in a commit), and shown again the next time you open the dossier, without asking Claude again. It says when it was made, and
+when the branch has moved since then it says that the answer is about an earlier state: press **Compare again**. Only the diff per file goes along,
+not a summary of file names.
+
+When files fall outside the request, a button **Note N outside files as a rejection** (the files from the fixed patterns and from
+Claude, at most 20) records them in [Lessons](../learn-from-agents/). A file that falls outside the request more than once becomes a
+candidate rule for your CLAUDE.md, in the same way as a rejected branch. Nothing is sent anywhere by this. This check has no preview window: if the repository is set to
 [always show what is sent](../what-claude-sees/#what-always-show-this-covers), it refuses instead.
 
 ### Reading order
@@ -192,9 +198,22 @@ runs its new tests twice: on the branch and on the base the branch started from.
 - **Nothing found**: its tests pass on the branch.
 - **Unverified**: anything else, including every language other than Go.
 
-Only the text is kept, in memory: nothing is committed, the worktree is removed afterwards, and the result is gone
-when you restart the app. **Stop and discard** ends it early. It is a second agent and uses your Claude Code, like any
-other agent.
+The result is kept on this computer, in the `.git` folder of the repository (so it never ends up in a commit), and is still
+there after you restart the app. It belongs to the commit the branch was on when the round started: when the agent has gone
+on since, the panel says that the result is about an earlier state of the branch, and it no longer holds up a merge.
+The worktree of the adversary is removed afterwards, and **Stop and discard** ends it early (and removes a kept result). It
+is a second agent and uses your Claude Code, like any other agent.
+
+**Save the test as a branch** puts a found test in a commit on a new branch `adversary/<name>`, made from the commit the
+test was shown to fail on. The branch of the agent is not touched, nothing is merged, and the commit does not need your
+working folder or your index. You review that branch and do with it what you want. It is only offered for a found test
+whose files were kept in full.
+
+**It holds up the merge queue.** When a round found a test for exactly the state of the branch that the queue would merge, the
+merge is refused until you look at it: **Merge into main** shows a line about the test in the merge dossier, and confirming there
+merges the branch anyway. That is your choice, not a judgement of the app: it only knows that the test fails on the branch and passes on
+the base. Agents cannot do this, and when there was never a round, or it found nothing, or the branch has moved on, nothing
+changes.
 
 ## Two agents that cannot build together
 

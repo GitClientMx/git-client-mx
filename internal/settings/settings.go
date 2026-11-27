@@ -137,6 +137,9 @@ type data struct {
 	// SecretSmellOff is per repository (zie repositoryKey) of de merge-wachtrij de smell "possible secret"
 	// niet meldt. Alleen de repositories die hem uitzetten staan erin: standaard staat hij aan.
 	SecretSmellOff map[string]bool `json:"secretSmellOff,omitempty"`
+	// NotesToAgents is per repository (zie repositoryKey) of een nieuwe agent de onderwerpen van het gedeelde
+	// notitieblok in zijn eerste prompt krijgt. Alleen de repositories die het aanzetten staan erin: standaard uit.
+	NotesToAgents map[string]bool `json:"notesToAgents,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
@@ -611,6 +614,42 @@ func (s *Store) SetSecretSmell(repository string, on bool) error {
 			d.SecretSmellOff = map[string]bool{}
 		}
 		d.SecretSmellOff[key] = true
+	}
+
+	return s.save(d)
+}
+
+// NotesToAgents is of een nieuwe agent in de repository met gemeenschappelijke git-map repository de onderwerpen van het
+// gedeelde notitieblok in zijn eerste prompt krijgt (nice 82); standaard niet.
+func (s *Store) NotesToAgents(repository string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return false, err
+	}
+
+	return d.NotesToAgents[repositoryKey(repository)], nil
+}
+
+// SetNotesToAgents bewaart die keuze; uit haalt hem weg, want dat is de standaard.
+func (s *Store) SetNotesToAgents(repository string, on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if on {
+		if d.NotesToAgents == nil {
+			d.NotesToAgents = map[string]bool{}
+		}
+		d.NotesToAgents[key] = true
+	} else {
+		delete(d.NotesToAgents, key)
 	}
 
 	return s.save(d)

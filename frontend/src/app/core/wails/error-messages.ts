@@ -75,6 +75,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   nothing_to_merge: 'This branch has no commits that are not in the base branch yet: there is nothing to merge.',
   queue_not_ready: 'This branch is not ready to merge yet: wait until its trial merge is tested, or try again.',
   queue_stale: 'The base branch or this branch moved since the test. The merge queue tests it again; merge it once it is ready.',
+  queue_adversary:
+    'An adversary found a test that fails on this branch. Look at it under Try to break it in the merge dossier; merging from the dossier is your choice.',
   forge_unsupported: 'The forge behind this remote cannot make pull requests, merge requests or issues from the app (yet). GitHub, GitLab, Forgejo and Gitea can.',
   forge_no_token:
     'The app has no login for this forge, so it cannot make this. Add a token for the forge under Settings → Forge tokens; with an https remote, the login git has stored works too.',

@@ -503,3 +503,293 @@ func outputOf(result *AdversaryResult) string {
 
 	return result.Check.Branch.Output
 }
+
+// restart doet alsof de app opnieuw start: een nieuwe AdversaryService op dezelfde repository, zonder ronden in het geheugen.
+func (a *adversaryEnv) restart() *AdversaryService {
+	a.t.Helper()
+
+	return NewAdversaryService(a.workspace, a.queueEnv.service, a.statuses, a.store, a.queue, a.runner.run, a.notifier)
+}
+
+// gitOut geeft de uitvoer van een git-commando in de hoofdwerkmap.
+func (a *adversaryEnv) gitOut(args ...string) string {
+	a.t.Helper()
+
+	out, err := a.workspace.git.Read(context.Background(), a.root, args...)
+	if err != nil {
+		a.t.Fatalf("git %v: %v", args, err)
+	}
+
+	return strings.TrimSpace(string(out))
+}
+
+// found laat een ronde eindigen met een test die op de branch faalt en op de basis slaagt.
+func (a *adversaryEnv) found() AdversaryResult {
+	a.t.Helper()
+
+	writeIn(a.t, a.start().Paths[0], "lib_test.go", breakTest)
+
+	return a.finish()
+}
+
+func TestAdversaryOutcomeSurvivesARestartAndKnowsWhetherTheBranchMoved(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	ctx := context.Background()
+	head := a.gitOut("rev-parse", "agent/one")
+	if result := a.found(); result.Verdict != VerdictFound {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+
+	// Na een herstart staat de uitkomst er nog, als bewaard en nog actueel.
+	again := a.restart()
+	state, err := again.State(ctx, a.root, a.target)
+	if err != nil || state.Phase != AdversaryFinished || !state.Restored || !state.Current || state.Head != head {
+		t.Fatalf("State na herstart = %+v, %v", state, err)
+	}
+	if state.Result == nil || state.Result.Verdict != VerdictFound || len(state.Result.Files) != 1 || state.Result.Files[0].Content != breakTest {
+		t.Fatalf("uitkomst na herstart = %+v", state.Result)
+	}
+
+	// De agent werkt verder: de uitkomst blijft, maar hoort niet meer bij de stand van de branch.
+	a.commitIn(a.target, "other.go", "package x\n")
+	state, _ = again.State(ctx, a.root, a.target)
+	if state.Current || state.Result == nil {
+		t.Errorf("na een commit: %+v", state)
+	}
+
+	// Weggooien haalt ook de bewaarde uitkomst weg.
+	if err := again.Discard(ctx, a.root, a.target); err != nil {
+		t.Fatal(err)
+	}
+	if state, _ := a.restart().State(ctx, a.root, a.target); state.Phase != AdversaryIdle {
+		t.Errorf("na Discard: %+v", state)
+	}
+}
+
+func TestAdversaryStateIsIdleWithoutARoundOrASavedOutcome(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+
+	if state, err := a.service.State(context.Background(), a.root, a.target); err != nil || state.Phase != AdversaryIdle || state.Restored {
+		t.Errorf("State = %+v, %v", state, err)
+	}
+}
+
+func TestAdversaryProposeCommitsTheFoundTestOnANewBranch(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	ctx := context.Background()
+	head := a.gitOut("rev-parse", "agent/one")
+	a.found()
+
+	proposal, err := a.service.Propose(ctx, a.root, a.target)
+	if err != nil || proposal.Branch != "adversary/one" || proposal.Commit == "" {
+		t.Fatalf("Propose = %+v, %v", proposal, err)
+	}
+
+	// De voorstel-branch is de agent-branch zoals hij was, met de test erbij; de agent-branch zelf is niet veranderd.
+	if got := a.gitOut("rev-parse", "adversary/one"); got != proposal.Commit {
+		t.Errorf("branch staat op %s, verwacht %s", got, proposal.Commit)
+	}
+	if got := a.gitOut("rev-parse", "adversary/one^"); got != head {
+		t.Errorf("ouder = %s, verwacht %s", got, head)
+	}
+	if got := a.gitOut("show", "adversary/one:lib_test.go"); got+"\n" != breakTest {
+		t.Errorf("lib_test.go = %q", got)
+	}
+	if got := a.gitOut("show", "adversary/one:lib.go"); got != "package x\n// BROKEN" {
+		t.Errorf("lib.go op de voorstel-branch = %q", got)
+	}
+	if got := a.gitOut("rev-parse", "agent/one"); got != head {
+		t.Errorf("de agent-branch verschoof naar %s", got)
+	}
+	if got := a.gitOut("log", "-1", "--format=%s", "adversary/one"); !strings.HasPrefix(got, "test: proposal by the adversary reviewer for agent/one") {
+		t.Errorf("bericht = %q", got)
+	}
+
+	// De naam van de voorstel-branch staat in de stand, ook na een herstart; een tweede voorstel mag niet.
+	if state, _ := a.service.State(ctx, a.root, a.target); state.Proposal != "adversary/one" {
+		t.Errorf("State.Proposal = %q", state.Proposal)
+	}
+	again := a.restart()
+	if state, _ := again.State(ctx, a.root, a.target); state.Proposal != "adversary/one" {
+		t.Errorf("State.Proposal na herstart = %q", state.Proposal)
+	}
+	if _, err := again.Propose(ctx, a.root, a.target); err == nil {
+		t.Error("een tweede voorstel voor dezelfde uitkomst hoort te falen")
+	}
+}
+
+func TestAdversaryProposeNeedsAFoundVerifiedTest(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	// Zonder ronde.
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	if _, err := a.service.Propose(ctx, a.root, a.target); err == nil {
+		t.Error("zonder ronde hoort Propose te falen")
+	}
+
+	// Een ronde zonder test is geen voorstel.
+	a.start()
+	if result := a.finish(); result.Verdict != VerdictNothing {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+	if _, err := a.service.Propose(ctx, a.root, a.target); err == nil {
+		t.Error("bij nothing_found hoort Propose te falen")
+	}
+	if got := a.gitOut("branch", "--list", "adversary/*"); got != "" {
+		t.Errorf("er is toch een branch gemaakt: %q", got)
+	}
+}
+
+func TestAdversaryProposeRefusesATruncatedTest(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	big := breakTest + strings.Repeat("// padding to make the file longer than the stored limit\n", maxAdversaryFile/50+10)
+	writeIn(t, a.start().Paths[0], "lib_test.go", big)
+	result := a.finish()
+	if result.Verdict != VerdictFound || len(result.Files) != 1 || !result.Files[0].Truncated {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+
+	if _, err := a.service.Propose(context.Background(), a.root, a.target); err == nil {
+		t.Error("een afgekapt bestand hoort niet op een branch te komen")
+	}
+	if got := a.gitOut("branch", "--list", "adversary/*"); got != "" {
+		t.Errorf("er is toch een branch gemaakt: %q", got)
+	}
+}
+
+func TestAdversaryProposalBranchNamesDoNotCollide(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	ctx := context.Background()
+	a.gitOut("branch", "adversary/one")
+	a.found()
+
+	proposal, err := a.service.Propose(ctx, a.root, a.target)
+	if err != nil || proposal.Branch != "adversary/one-2" {
+		t.Fatalf("Propose = %+v, %v", proposal, err)
+	}
+}
+
+// ready zet de agent-branch in de wachtrij en wacht tot hij klaar staat.
+func (a *adversaryEnv) ready() QueueItem {
+	a.t.Helper()
+
+	if err := a.queue.Enqueue(context.Background(), a.root, a.target); err != nil {
+		a.t.Fatal(err)
+	}
+	list := a.waitFor("klaar", itemState("one", QueueReady))
+	for _, item := range list.Items {
+		if item.Name == "one" {
+			return item
+		}
+	}
+	a.t.Fatal("het item staat niet in de wachtrij")
+
+	return QueueItem{}
+}
+
+func TestAdversaryGateBlocksLandUntilTheUserLandsAnyway(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	ctx := context.Background()
+	before := a.gitOut("rev-parse", "HEAD")
+	a.found()
+
+	item := a.ready()
+	if item.Adversary == nil || !item.Adversary.Blocking || len(item.Adversary.Files) != 1 || item.Adversary.Files[0] != "lib_test.go" || item.Adversary.Proposal != "" {
+		t.Fatalf("item.Adversary = %+v", item.Adversary)
+	}
+
+	// Land weigert, en er landt niets.
+	assertCode(t, a.queue.Land(ctx, a.root, a.target), CodeQueueAdversary)
+	if got := a.gitOut("rev-parse", "HEAD"); got != before {
+		t.Fatalf("de basis verschoof naar %s ondanks de poort", got)
+	}
+	if list, _ := a.queue.List(ctx, a.root); len(list.Items) != 1 || list.Items[0].State != QueueReady {
+		t.Errorf("het item hoort klaar te blijven staan: %+v", list.Items)
+	}
+
+	// Een voorstel-branch maken haalt de poort niet weg, maar komt wel op de kaart.
+	proposal, err := a.service.Propose(ctx, a.root, a.target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := a.waitFor("met voorstel", func(list MergeQueueList) bool {
+		return len(list.Items) == 1 && list.Items[0].Adversary != nil && list.Items[0].Adversary.Proposal == proposal.Branch
+	}); len(got.Items) != 1 {
+		t.Fatalf("items = %+v", got.Items)
+	}
+	assertCode(t, a.queue.Land(ctx, a.root, a.target), CodeQueueAdversary)
+
+	// De gebruiker kiest het toch: dan landt het, zoals elke merge.
+	if err := a.queue.LandAnyway(ctx, a.root, a.target); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.gitOut("rev-parse", "HEAD"); got == before {
+		t.Error("na LandAnyway is er niets geland")
+	}
+	if got := a.gitOut("show", "HEAD:lib.go"); got != "package x\n// BROKEN" {
+		t.Errorf("lib.go in de basis = %q", got)
+	}
+}
+
+func TestAdversaryGateIgnoresAnOutcomeAboutAnEarlierStateOfTheBranch(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	ctx := context.Background()
+	a.found()
+
+	// De agent ging na de ronde verder: wat de wachtrij nu landt, is niet wat de tegenspeler aanviel.
+	a.commitIn(a.target, "other.go", "package x\n")
+	item := a.ready()
+	if item.Adversary != nil {
+		t.Fatalf("een uitkomst over een eerdere stand hoort de poort niet te zijn: %+v", item.Adversary)
+	}
+	if err := a.queue.Land(ctx, a.root, a.target); err != nil {
+		t.Fatalf("Land = %v", err)
+	}
+}
+
+func TestAdversaryGateOnlyFollowsAFoundTest(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+	ctx := context.Background()
+	a.start()
+	if result := a.finish(); result.Verdict != VerdictNothing {
+		t.Fatalf("uitkomst = %+v", result)
+	}
+
+	if item := a.ready(); item.Adversary != nil {
+		t.Fatalf("bij nothing_found hoort er geen poort te zijn: %+v", item.Adversary)
+	}
+	if err := a.queue.Land(ctx, a.root, a.target); err != nil {
+		t.Fatalf("Land = %v", err)
+	}
+}
+
+func TestAdversaryGateWithoutAnyRoundDoesNothing(t *testing.T) {
+	t.Parallel()
+
+	a := newAdversaryEnv(t, "package x\n// BROKEN\n")
+
+	if item := a.ready(); item.Adversary != nil {
+		t.Fatalf("zonder ronde hoort er geen poort te zijn: %+v", item.Adversary)
+	}
+	if err := a.queue.Land(context.Background(), a.root, a.target); err != nil {
+		t.Fatalf("Land = %v", err)
+	}
+}

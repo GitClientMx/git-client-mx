@@ -44,6 +44,15 @@ const NEW_NOTE = 'new';
     @if (root() === null) {
       <p class="notes__hint">Open a repository to see the notes agents wrote for it.</p>
     } @else {
+      <label class="notes__share">
+        <input type="checkbox" [checked]="shared()" [disabled]="busy()" (change)="setShared($event)" />
+        Give new agents the topics of these notes in their first prompt
+      </label>
+      <p class="notes__hint">
+        Only the topics go along, never the text; an agent reads a note itself with <span class="mono">recall</span>. Off by default. It applies to agents you start
+        after this, and only when they start with a task.
+      </p>
+
       @if (notes().length === 0 && editing() !== newNote) {
         <p class="notes__hint">No notes yet. When you allow “Write notes” above, agents can leave notes here for each other. You can also add one yourself.</p>
       }
@@ -145,6 +154,12 @@ const NEW_NOTE = 'new';
       gap: var(--space-2);
     }
 
+    .notes__share {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
     .notes__error {
       color: var(--color-danger);
     }
@@ -159,6 +174,7 @@ export class AgentNotes {
   protected readonly maxTopic = MAX_NOTE_TOPIC;
   protected readonly maxText = MAX_NOTE_TEXT;
   protected readonly newNote = NEW_NOTE;
+  protected readonly shared = signal(false);
 
   protected readonly root = () => this.repositories.repository()?.root ?? null;
   protected readonly notes = signal<AgentNote[]>([]);
@@ -195,6 +211,21 @@ export class AgentNotes {
     this.editing.set(NEW_NOTE);
     this.topic.set('');
     this.text.set('');
+  }
+
+  protected async setShared(event: Event): Promise<void> {
+
+    const root = this.root();
+    const on = (event.target as HTMLInputElement).checked;
+
+    if (root === null) {
+      return;
+    }
+
+    await this.run(async () => {
+      await this.backend.setAgentNotesShared(root, on);
+      this.shared.set(await this.backend.agentNotesShared(root));
+    });
   }
 
   /** Leest het CLAUDE.md van de repository in als notitie; een tweede keer ververst het die notitie. */
@@ -268,11 +299,13 @@ export class AgentNotes {
 
     if (root === null) {
       this.notes.set([]);
+      this.shared.set(false);
 
       return;
     }
 
     try {
+      this.shared.set(await this.backend.agentNotesShared(root));
       this.notes.set(await this.backend.agentNotes(root));
     } catch (error) {
       this.loadError.set(toAppError(error));

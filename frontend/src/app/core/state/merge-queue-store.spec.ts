@@ -58,6 +58,18 @@ describe('MergeQueueStore', () => {
     expect(store.actionError()).toBeNull();
   });
 
+  it('weigert Land als een tegenspeler een test vond, en landt wel met landAnyway', async () => {
+    await open();
+    backend.landMerge.mockRejectedValueOnce(new AppError('queue_adversary', 'agent/one'));
+
+    expect(await store.land(queueItem('one'))).toBe(false);
+    expect(store.actionError()?.code).toBe('queue_adversary');
+    expect(backend.landMergeAnyway).not.toHaveBeenCalled();
+
+    expect(await store.landAnyway(queueItem('one'))).toBe(true);
+    expect(backend.landMergeAnyway).toHaveBeenCalledWith(REPOSITORY.root, queueItem('one').path);
+  });
+
   it('onthoudt of een klaar item na Land niet opnieuw getest wordt, en bewaart de keuze via Go', async () => {
     backend.mergeQueue.mockResolvedValue(mergeQueueList([], '', 0, { skipRetest: true }));
     await open();

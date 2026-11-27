@@ -33,25 +33,39 @@ export function Finish(root: string, path: string): $CancellablePromise<$models.
 }
 
 /**
+ * Propose zet de test die de tegenspeler vond als commit op een nieuwe voorstel-branch (adversary/<naam>): de tip van de agent-branch
+ * zoals hij was toen de ronde begon, met de nieuwe testbestanden erbij. De branch van de agent verandert niet, en er wordt niets
+ * gemerged; de gebruiker bekijkt de voorstel-branch en doet ermee wat hij wil.
+ * 
+ * Alleen bij de uitkomst "found", met volledige bestanden: een afgekapt bestand zou een kapotte test op een branch zetten.
+ */
+export function Propose(root: string, path: string): $CancellablePromise<$models.AdversaryProposal> {
+    return $Call.ByID(780998252, root, path).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Start maakt de wegwerp-worktree van de tegenspeler voor de branch van de worktree op path, en
  * geeft de opdracht terug, zodat de frontend Claude Code erin start (zoals bij een routine). Het
  * weigert als er voor deze branch al een tegenspeler werkt.
  */
 export function Start(root: string, path: string): $CancellablePromise<$models.StartedTask> {
     return $Call.ByID(3937331574, root, path).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
 /**
  * State geeft waar de tegenspeler van de branch van de worktree op path nu staat.
  */
-export function State($0: string, path: string): $CancellablePromise<$models.AdversaryState> {
-    return $Call.ByID(3887292907, $0, path).then(($result: any) => {
+export function State(root: string, path: string): $CancellablePromise<$models.AdversaryState> {
+    return $Call.ByID(3887292907, root, path).then(($result: any) => {
         return $$createType0($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = $models.AdversaryState.createFrom;
-const $$createType1 = $models.StartedTask.createFrom;
+const $$createType1 = $models.AdversaryProposal.createFrom;
+const $$createType2 = $models.StartedTask.createFrom;

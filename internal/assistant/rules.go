@@ -229,6 +229,8 @@ func eventWhat(kind string) string {
 		return "the branch landed although the queue found shortcuts in it, and the developer did not dismiss them"
 	case services.LessonComment:
 		return "the developer sent this comment to the agent"
+	case services.LessonScope:
+		return "the developer noted that this file was outside what was asked"
 	default:
 		return "the branch was rejected"
 	}

@@ -116,6 +116,8 @@ const (
 	CodeQueueNotReady = "queue_not_ready"
 	// CodeQueueStale: de basis of de branch verschoof sinds de test; de wachtrij test opnieuw.
 	CodeQueueStale = "queue_stale"
+	// CodeQueueAdversary: een tegenspeler vond een test die op deze branch faalt; Land weigert, LandAnyway niet (queue_adversary_gate.go).
+	CodeQueueAdversary = "queue_adversary"
 	// CodeNoQueueFeedback: de wachtrij vond (niet meer) iets dat de agent moet herstellen.
 	CodeNoQueueFeedback = "no_queue_feedback"
 	// CodeNoCIFailure: de forge meldt voor de commit van de agent geen falende CI-job.

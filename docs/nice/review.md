@@ -143,8 +143,18 @@ faalt op de branch en slaagt op de basis: de app draait hem op beide.
   Slaagt hij op de branch: "nothing found". Alle andere gevallen, ook andere talen, zijn "unverified".
 - Daarna gaan de worktree, zijn branch en zijn terminal weg. De uitkomst (alleen in het geheugen) staat in
   het dossier onder "Try to break it", met de tests ter inzage.
-- Bewust niet: de test als commit op een voorstel-branch, een extra poort in de wachtrij, bewaren over een
-  herstart, en controle van andere talen dan Go.
+- Bewust niet: controle van andere talen dan Go.
+
+**Status (27 nov. 2026).** Na de vraag aan de gebruiker drie stappen gebouwd:
+
+- De uitkomst wordt bewaard (`adversary_saved.go`, `results_store.go`: `.git/git-client-mx/results/adversary.json`) en overleeft
+  een herstart. Hij hoort bij de tip van de agent-branch toen de ronde begon (`AdversaryState.Head`); `Current` zegt of de branch er nog
+  op staat.
+- `AdversaryService.Propose` zet de gevonden test als commit op `adversary/<naam>` (`git.Runner.CommitWithFiles`: een tijdelijke index,
+  geen werkmap en geen echte index), vanaf die tip. Alleen bij "found" en bij bestanden die in hun geheel bewaard zijn.
+- De poort (`queue_adversary_gate.go`): `Land` weigert met `queue_adversary` als de uitkomst "found" is voor precies de commit die de
+  wachtrij zou landen; `LandAnyway` is de keuze van de gebruiker in het dossier (geen MCP-tool). Een uitkomst over een eerdere stand
+  houdt niets tegen.
 
 ## 69. Mutatiecheck op nieuwe tests
 

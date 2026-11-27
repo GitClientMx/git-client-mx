@@ -53,6 +53,21 @@ export function List(root: string): $CancellablePromise<$models.AgentNote[]> {
 }
 
 /**
+ * SetShareWithAgents bewaart die keuze. Het geldt voor agents die daarna starten; een agent die al loopt, krijgt niets.
+ */
+export function SetShareWithAgents(root: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(389394037, root, on);
+}
+
+/**
+ * ShareWithAgents zegt of een nieuwe agent in de repository van root de onderwerpen van het notitieblok in zijn eerste prompt
+ * krijgt; standaard niet.
+ */
+export function ShareWithAgents(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3676133725, root);
+}
+
+/**
  * Update bewaart een bewerkte notitie van de gebruiker. De gebruiker is geen agent: geen redactie, wel dezelfde grenzen.
  */
 export function Update(root: string, id: string, topic: string, text: string): $CancellablePromise<$models.AgentNote> {
