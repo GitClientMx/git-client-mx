@@ -314,11 +314,12 @@ func ParseRefs(decoration string) []Ref {
 }
 
 // excludeArgs zijn de --exclude-opties voor de refs in hidden onder prefix. Git past ze toe op de eerstvolgende
-// --branches of --remotes, en daarbij zonder het voorvoegsel van de soort ref.
+// --branches of --remotes, en daarbij zonder het voorvoegsel van de soort ref. De naam is voor git een glob-patroon:
+// alleen een geldige branchnaam gaat mee, zodat een teken als * of [ nooit een patroon wordt.
 func excludeArgs(hidden []string, prefix string) []string {
 	var args []string
 	for _, ref := range hidden {
-		if name, ok := strings.CutPrefix(ref, prefix); ok && name != "" {
+		if name, ok := strings.CutPrefix(ref, prefix); ok && ValidBranchRef(ref) {
 			args = append(args, "--exclude="+name)
 		}
 	}
