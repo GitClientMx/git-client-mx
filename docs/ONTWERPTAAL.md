@@ -329,6 +329,20 @@ de dossiers:
   terminalvenster).
 - **De voet:** links welke branch en map er komen, rechts *Cancel* en *Create agent* of *Create 3 agents*.
 
+### Het startscherm
+
+Canvas D25, `features/start/start-page` en `start-recent.ts`. Eén kolom van 600 px:
+
+- **Bovenaan** een tegel, de naam en één zin; daaronder één veld zoals in het Repository-menu: het filtert de recente
+  lijst, en een geplakt adres wordt *Clone …*.
+- **Drie wegen naar binnen** als kaarten met één regel uitleg, zonder puntjes: *Open folder*, *Clone*, *New*.
+  *Repository groups…* is een link bij *Recent*.
+- **Recent:** een lettertegel per repository, de map en de tijd (*today 20:25*, *yesterday*, *24 Nov*); worktrees
+  (`.claude\worktrees`, `.task`) onder hun repository; verdwenen mappen samen op één regel met *Forget them*; het
+  kruisje pas bij aanwijzen.
+- **Git** als statusregel onderaan; ontbreekt hij, dan bovenaan als waarschuwing met *Search again*, en de kaarten
+  wachten.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

@@ -8,10 +8,10 @@ description: What you need to run Git Client MX, how to open, clone or create a 
 - **Windows.** The installer builds from the releases on Codeberg are for Windows, and only those builds check for updates.
 - **Git, version 2.40 or newer.** The app runs the `git` it finds on your `PATH`. It does not bundle its own copy.
 
-The start screen has a **Git** line at the bottom. It shows the version and the full path of the
-`git` the app found. If git is missing or older than 2.40, the line says so and **Open repository…**,
-**Clone repository…** and **New repository…** stay disabled. Install or update git, then press **Search
-again**; you don't need to restart the app.
+The start screen has a **Git** line at the bottom, with a green dot. It shows the version and the full path of the
+`git` the app found. If git is missing or older than 2.40, a warning at the top says so, and **Open folder**,
+**Clone** and **New** stay disabled. Install or update git, then press **Search again**; you don't need to restart
+the app.
 
 ### Updates
 
@@ -25,16 +25,20 @@ You can switch the automatic check off, or check by hand with **Check now**, und
 
 ## The start screen
 
-![The start screen with the three buttons, the recent list and the git version](../../assets/screenshots/start-screen.png)
+![The start screen with the field, the three ways in, the recent list and the git version](../../assets/screenshots/start-screen.png)
 
-With no repository open you see three buttons and a list.
+With no repository open you see a field, three ways in and a list.
 
-- **Open repository…** opens a folder picker. Pick the folder of a git working tree, or a folder inside one.
-- **Clone repository…** copies a repository from a server to your disk.
-- **New repository…** starts an empty repository.
-- **Recent** lists the repositories you opened before, newest first, up to 12. A repository whose
-  folder is gone is greyed out and says "no longer exists". The **×** next to an entry, or a right-click and
-  **Remove from list**, takes it off the list. A right-click also offers **Open** and **Copy path**.
+- **The field** at the top narrows the recent list as you type; `Enter` opens the first match. Paste an address
+  (`https://…`, `ssh://…` or `git@host:owner/repo`) and it offers **Clone** with that address filled in.
+- **Open folder** opens a folder picker. Pick the folder of a git working tree, or a folder inside one.
+- **Clone** copies a repository from a server to your disk.
+- **New** starts an empty repository.
+- **Recent** lists the repositories you opened before, newest first, up to 12, each with when you opened it
+  (*today 20:25*, *yesterday*, *24 Nov*). A worktree (in `.claude\worktrees` or `.task`) stands under its
+  repository. Folders that are gone share one line at the bottom, with **Forget them** to clear them all. The **×**
+  on an entry (it shows when you point at it), or a right-click and **Remove from list**, takes one off the list.
+  A right-click also offers **Open** and **Copy path**. **Repository groups…** is next to the heading.
 
 ### Open a folder from the command line
 
@@ -51,7 +55,7 @@ nothing else happens. Links such as `gcmx://open?repo=…`, which could come fro
 
 ### Clone
 
-**Clone repository…** asks for:
+**Clone** asks for:
 
 - **Address**: an HTTPS address, an `ssh://` address, `git@host:owner/repo.git`, or a local path. Any forge works.
   **Pick from a forge…** lists your repositories on GitHub, GitLab, Forgejo or Gitea instead: type the host (it starts with
@@ -80,7 +84,7 @@ done, the repository opens on **Changes**.
 
 ### New repository
 
-**New repository…** asks for a **Location**, a **Name** (the folder) and a **First branch**. The
+**New** asks for a **Location**, a **Name** (the folder) and a **First branch**. The
 first branch starts as the `init.defaultBranch` from your git config, or `main` if you have none.
 **Create** runs `git init --initial-branch=<name>` in that folder, and creates the folder if it
 doesn't exist. Files already in the folder stay where they are, and nothing is committed. The

@@ -822,7 +822,7 @@ async function openStart({ width = 1400, height = 860 } = {}) {
     }
   }
 
-  await page.getByRole('button', { name: 'Open repository…' }).waitFor();
+  await page.getByRole('button', { name: /^Open folder/ }).waitFor();
 
   return page;
 }

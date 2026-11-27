@@ -11,7 +11,7 @@ test('kloont een repository en opent hem als tab', async ({ page }) => {
   const parent = dirname(source.path);
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Clone repository…' }).click();
+  await page.getByRole('button', { name: /^Clone\b/ }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Clone repository' });
 
@@ -36,7 +36,7 @@ test('weigert te klonen in een map die niet leeg is', async ({ page }) => {
   writeFileSync(join(busy, 'eigen.txt'), 'van mij\n');
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Clone repository…' }).click();
+  await page.getByRole('button', { name: /^Clone\b/ }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Clone repository' });
 
@@ -53,7 +53,7 @@ test('maakt een nieuwe repository met een eigen eerste branch', async ({ page })
   const parent = dirname(createRepository('buur').path);
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'New repository…' }).click();
+  await page.getByRole('button', { name: /^New\b/ }).click();
 
   const dialog = page.getByRole('dialog', { name: 'New repository' });
 

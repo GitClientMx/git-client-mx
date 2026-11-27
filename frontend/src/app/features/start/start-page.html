@@ -1,77 +1,154 @@
 <section class="start">
-  <h1 class="start__title">Git Client MX</h1>
-  <p class="start__lead">Open a git working tree, clone one, or start a new repository.</p>
+  <header class="hero">
+    <span class="hero__logo" aria-hidden="true">M</span>
+    <h1 class="hero__title">Git Client MX</h1>
+    <p class="hero__lead">Pick up where you left off, or bring in a repository.</p>
+  </header>
 
-  <div class="start__actions">
-    <button
-      type="button"
-      class="button button--primary button--large"
-      [disabled]="!system.gitUsable() || repository.opening()"
-      (click)="open()"
-    >
-      {{ repository.opening() ? 'Opening…' : 'Open repository…' }}
+  @if (gitProblem(); as problem) {
+    <div class="warning" role="alert">
+      <span class="warning__tile" aria-hidden="true">!</span>
+      <span class="warning__text">
+        <b>Git was not found or cannot be used</b>
+        <span>{{ problem }}</span>
+      </span>
+      <button type="button" class="button button--small" (click)="system.load()">Search again</button>
+    </div>
+  } @else {
+    <label class="finder">
+      <app-icon class="finder__icon" name="search" [size]="15" />
+      <input
+        class="finder__input"
+        type="text"
+        placeholder="Find a recent repository, or paste an address to clone"
+        aria-label="Find a recent repository, or paste an address to clone"
+        autocomplete="off"
+        spellcheck="false"
+        [disabled]="!ready()"
+        [value]="filter()"
+        (input)="onInput($event)"
+        (keydown)="onKeydown($event)"
+      />
+    </label>
+  }
+
+  <div class="ways" role="group" aria-label="Start">
+    <button type="button" class="way way--primary" [disabled]="!ready()" (click)="open()">
+      <span class="way__icon way__icon--open" aria-hidden="true"><app-icon name="folder" [size]="15" /></span>
+      <b class="way__title">{{ repository.opening() ? 'Opening…' : 'Open folder' }}</b>
+      <span class="way__text">A working tree on this computer</span>
     </button>
-    <button type="button" class="button button--large" [disabled]="!system.gitUsable() || repository.opening()" (click)="clone()">Clone repository…</button>
-    <button type="button" class="button button--large" [disabled]="!system.gitUsable() || repository.opening()" (click)="create()">New repository…</button>
-    <button type="button" class="button button--large" [disabled]="!system.gitUsable()" (click)="groups()">Repository groups…</button>
+    <button type="button" class="way" [disabled]="!ready()" (click)="cloneFrom()">
+      <span class="way__icon way__icon--clone" aria-hidden="true"><app-icon name="pull" [size]="15" /></span>
+      <b class="way__title">Clone</b>
+      <span class="way__text">From Codeberg, GitHub, Forgejo or any address</span>
+    </button>
+    <button type="button" class="way" [disabled]="!ready()" (click)="create()">
+      <span class="way__icon" aria-hidden="true"><app-icon name="plus" [size]="15" /></span>
+      <b class="way__title">New</b>
+      <span class="way__text">An empty repository in a new folder</span>
+    </button>
   </div>
 
   @if (openProblem(); as problem) {
-    <div class="start__message start__message--error" role="alert">
+    <div class="problem" role="alert">
       <p>{{ problem }}</p>
       @if (repository.error()?.detail; as detail) {
-        <p class="start__detail mono selectable">{{ detail }}</p>
+        <p class="problem__detail mono selectable">{{ detail }}</p>
       }
     </div>
   }
 
-  @if (repository.recent().length > 0) {
-    <div class="recent">
-      <h2 class="recent__title">Recent</h2>
-      <ul class="recent__list">
-        @for (recent of repository.recent(); track recent.path) {
-          <li class="recent__item" [cdkContextMenuTriggerFor]="recentMenu" [cdkContextMenuTriggerData]="{ $implicit: recent }">
-            <button
-              type="button"
-              class="recent__open"
-              [disabled]="!recent.exists || !system.gitUsable() || repository.opening()"
-              [title]="recent.exists ? recent.path : recent.path + ' no longer exists'"
-              (click)="openRecent(recent)"
-            >
-              <span class="recent__name">{{ recent.name }}</span>
-              <span class="recent__path mono">{{ recent.path }}</span>
-              @if (!recent.exists) {
-                <span class="recent__missing">no longer exists</span>
-              } @else {
-                <span class="recent__date">{{ recent.openedAt | date: 'd MMM, HH:mm' }}</span>
-              }
+  <div class="recent">
+    <div class="recent__head">
+      <h2 class="recent__title">Recent <span class="recent__hint">· last opened first</span></h2>
+      <button type="button" class="link" [disabled]="!system.gitUsable()" (click)="groups()">Repository groups…</button>
+    </div>
+
+    @if (clone(); as source) {
+      <button type="button" class="clone" [disabled]="!ready()" (click)="cloneFrom(source.url)">
+        <span class="tile tile--clone" aria-hidden="true"><app-icon name="pull" [size]="14" /></span>
+        <span class="row__text">
+          <span class="row__name">Clone {{ source.name }}</span>
+          <span class="row__path">from {{ source.from }} · opens the clone dialog with this address filled in</span>
+        </span>
+        <span class="row__when">Enter</span>
+      </button>
+    }
+
+    @if (list().groups.length > 0 || list().missing.length > 0) {
+      <ul class="recent__list" aria-label="Recent repositories">
+        @for (group of list().groups; track group.repository.path) {
+          <li class="row" [cdkContextMenuTriggerFor]="recentMenu" [cdkContextMenuTriggerData]="{ $implicit: group.repository }">
+            <button type="button" class="row__open" [disabled]="!ready()" [title]="group.repository.path" (click)="openRecent(group.repository)">
+              <span class="tile" [class]="'tile tile--' + toneOf(group.repository.name)" aria-hidden="true">{{ letterOf(group.repository.name) }}</span>
+              <span class="row__text">
+                <span class="row__name">
+                  {{ group.repository.name }}
+                  @if (group.kind) {
+                    <span class="kind">{{ group.kind }}</span>
+                  }
+                </span>
+                <span class="row__path mono">{{ group.repository.path }}</span>
+              </span>
+              <span class="row__when">{{ when(group.repository) }}</span>
             </button>
-            <button type="button" class="recent__forget" title="Remove from list" [attr.aria-label]="'Remove ' + recent.name + ' from list'" (click)="forget($event, recent)">×</button>
+            <button type="button" class="row__forget" title="Remove from list" [attr.aria-label]="'Remove ' + group.repository.name + ' from list'" (click)="forget($event, group.repository)">
+              <app-icon name="close" [size]="12" />
+            </button>
+          </li>
+          @for (worktree of group.worktrees; track worktree.repository.path) {
+            <li class="row row--worktree" [cdkContextMenuTriggerFor]="recentMenu" [cdkContextMenuTriggerData]="{ $implicit: worktree.repository }">
+              <button type="button" class="row__open" [disabled]="!ready()" [title]="worktree.repository.path" (click)="openRecent(worktree.repository)">
+                <span aria-hidden="true"></span>
+                <span class="row__text">
+                  <span class="row__name">{{ worktree.repository.name }} <span class="kind">{{ worktree.kind }}</span></span>
+                  <span class="row__path mono">{{ worktree.relative }}</span>
+                </span>
+                <span class="row__when">{{ when(worktree.repository) }}</span>
+              </button>
+              <button
+                type="button"
+                class="row__forget"
+                title="Remove from list"
+                [attr.aria-label]="'Remove ' + worktree.repository.name + ' from list'"
+                (click)="forget($event, worktree.repository)"
+              >
+                <app-icon name="close" [size]="12" />
+              </button>
+            </li>
+          }
+        }
+        @if (list().missing.length > 0) {
+          <li class="fold">
+            <span [title]="missingTitle()">{{ missingText() }}</span>
+            <button type="button" class="link" (click)="forgetMissing()">Forget them</button>
           </li>
         }
       </ul>
-    </div>
-  }
+    } @else if (filter() !== '' && clone() === null) {
+      <p class="empty">No recent repository matches. Paste an address to clone it.</p>
+    } @else if (clone() === null) {
+      <p class="empty">Nothing opened yet. A repository you open comes here, with its worktrees under it.</p>
+    }
+  </div>
 
-  <dl class="start__facts">
-    <dt>Git</dt>
-    <dd>
-      @if (gitProblem(); as problem) {
-        <span class="start__warning">{{ problem }}</span>
-        <button type="button" class="button" (click)="system.load()">Search again</button>
-      } @else if (system.gitInfo(); as info) {
-        <span class="mono selectable">{{ info.version }}</span>
-        <span class="start__path mono selectable" [title]="info.path">{{ info.path }}</span>
+  @if (gitProblem() === null) {
+    <p class="git">
+      @if (system.gitInfo(); as info) {
+        <span class="git__dot" aria-hidden="true"></span>
+        Git <span class="mono selectable">{{ info.version }}</span>
+        <span class="git__path mono selectable" [title]="info.path">{{ info.path }}</span>
       } @else {
-        <span class="start__muted">Searching…</span>
+        Looking for git…
       }
-    </dd>
-  </dl>
+    </p>
+  }
 </section>
 
 <ng-template #recentMenu let-recent>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!recent.exists || !system.gitUsable() || repository.opening()" (cdkMenuItemTriggered)="openRecent(recent)">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!recent.exists || !ready()" (cdkMenuItemTriggered)="openRecent(recent)">
       <app-icon name="repository" [size]="14" />
       <span>Open</span>
     </button>
