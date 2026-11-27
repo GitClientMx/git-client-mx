@@ -73,7 +73,8 @@ describe('App', () => {
       expect(await router.navigateByUrl(url)).toBe(true);
       await vi.waitFor(() => expect(root.querySelector(selector)).not.toBeNull());
     }
-  });
+  // Vijf lazy chunks laden in één test; onder de belasting van de volledige suite haalt dat de standaard 5 s niet.
+  }, 20_000);
 
   it('toont de git-versie en nog geen repository, zonder tabs', async () => {
     const root = await render();
