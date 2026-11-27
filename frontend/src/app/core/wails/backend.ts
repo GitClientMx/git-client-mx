@@ -89,6 +89,7 @@ import {
   DiffToolService,
   MergeToolResult,
   CIFeedbackService,
+  StackService,
   ReviewFeedbackService,
   LocalReviewService,
   NotesService,
@@ -181,6 +182,8 @@ import {
   MergeQueue as MergeQueueService,
   AbsorbPlan,
   ChainRebasePlan,
+  StackOutcome,
+  StackPlan,
   FixupPlan,
   MergeOptionsInfo,
   MergeOutcome,
@@ -430,6 +433,10 @@ export type {
   AbsorbHunk,
   AbsorbPlan,
   ChainRebasePlan,
+  StackOutcome,
+  StackPlan,
+  StackStep,
+  StackStepResult,
   FixupPlan,
   MergeOptionsInfo,
   MergeOutcome,
@@ -2482,6 +2489,21 @@ export class Backend {
   chainRebase(root: string, path: string, head: string, allowPushed: boolean): Promise<void> {
 
     return call(() => WorktreeService.ChainRebase(root, path, head, allowPushed));
+  }
+
+  /**
+   * Wat Open stacked pull requests voor de keten van de agent-worktree op `path` zou doen: welke requests, met welke basis,
+   * welke van een geland request naar de basis omgezet worden. Leest alleen.
+   */
+  stackPlan(root: string, path: string): Promise<StackPlan> {
+
+    return call(() => StackService.StackPlan(root, path));
+  }
+
+  /** Voert het plan uit van onder naar boven; `key` is de sleutel uit het plan. Stopt bij de eerste mislukking. */
+  applyStack(root: string, path: string, key: string): Promise<StackOutcome> {
+
+    return call(() => StackService.ApplyStack(root, path, key));
   }
 
   /** Opent een terminal met Claude Code in de worktree op `path`. */

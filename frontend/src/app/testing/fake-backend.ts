@@ -1302,6 +1302,10 @@ export function createFakeBackend(): FakeBackend {
       branch: 'agent/b', parent: 'agent/a', base: 'main', head: 'h'.repeat(40), commits: [], blockers: [],
     }),
     chainRebase: vi.fn<Backend['chainRebase']>().mockResolvedValue(undefined),
+    stackPlan: vi.fn<Backend['stackPlan']>().mockResolvedValue({
+      supported: true, hasToken: true, name: 'pull request', where: 'codeberg.org/team/app', main: 'main', mode: 'Ordinary pull requests.', steps: [], blockers: [], key: '',
+    }),
+    applyStack: vi.fn<Backend['applyStack']>().mockResolvedValue({ name: 'pull request', where: 'codeberg.org/team/app', steps: [], failed: false, message: '', warnings: [] }),
     predictMerge: vi.fn<Backend['predictMerge']>().mockResolvedValue({ kind: MergeOutlookKind.MergeClean, files: [] }),
     mergeWithMessage: vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
     rebase: vi.fn<Backend['rebase']>().mockResolvedValue(undefined),

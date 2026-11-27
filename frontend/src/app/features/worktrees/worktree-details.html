@@ -264,6 +264,13 @@
         <span class="menu__hint">Push the branch and ask the forge for review</span>
       </button>
     }
+    @if (actions.canStack(m)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.openStack(m)">
+        <app-icon name="merge" [size]="14" />
+        <span>Open stacked {{ actions.requestName() }}s…</span>
+        <span class="menu__hint">One per branch of the chain, each on top of its parent</span>
+      </button>
+    }
     @if (actions.canFixCi(m)) {
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.fixCi(m)">
         <app-icon name="sparkles" [size]="14" />

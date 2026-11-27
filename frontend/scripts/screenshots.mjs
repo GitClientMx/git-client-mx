@@ -481,6 +481,136 @@ function buildHome() {
   execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'sam@tidewatch.example', '-f', join(home, '.ssh', 'id_ed25519')], { env: baseEnv });
 }
 
+/**
+ * Een forge voor de gestapelde pull requests: de app kent de keten van de agents zelf niet in de demo, dus de lijst met
+ * worktrees krijgt een ouder voor api-docs (agent/rate-limit), en het plan en de uitkomst komen uit een nagebootste forge.
+ */
+async function fakeStackForge(page, { plan, outcome }) {
+
+  const answers = {
+    306517841: { supported: true, name: 'pull request', host: 'codeberg.org', hasToken: true },
+    2789316320: plan,
+    2582863013: outcome,
+  };
+
+  await page.route('**/wails/runtime', async (route) => {
+
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    const methodID = body.object === 0 ? body.args?.methodID : undefined;
+
+    if (methodID === 2382043776) {
+      try {
+        const response = await route.fetch();
+        const list = await response.json();
+
+        for (const worktree of list.worktrees ?? []) {
+          if (worktree.branch === 'agent/api-docs') {
+            Object.assign(worktree, { parent: 'agent/rate-limit', parentName: 'rate-limit', parentPending: true });
+          }
+        }
+
+        await route.fulfill({ response, json: list });
+      } catch {
+        // De pagina sloot terwijl de lijst nog onderweg was: er is niemand meer die antwoord wil.
+      }
+
+      return;
+    }
+
+    if (answers[methodID] === undefined) {
+      await route.continue();
+
+      return;
+    }
+
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers[methodID]) });
+  });
+
+  // De pagina vroeg de lijst en de steun van de forge al voordat de route er was: opnieuw laden.
+  await page.reload();
+}
+
+const stackWhere = 'codeberg.org/sam/tidewatch';
+
+/** Het plan voor rate-limit en api-docs, onderaan begonnen. */
+function stackPlan(steps) {
+
+  return {
+    supported: true,
+    hasToken: true,
+    name: 'pull request',
+    where: stackWhere,
+    main: 'main',
+    mode: 'Ordinary pull requests, each with its parent branch as its base. GitHub\'s own stacked pull requests are not used: there is no API for them that this app can rely on, so every forge gets the same.',
+    steps,
+    blockers: [],
+    key: 'demo',
+  };
+}
+
+/** Open de dialoog Open stacked pull requests voor api-docs. */
+async function openStackDialog(page) {
+
+  await page.getByRole('link', { name: 'Worktrees' }).click();
+  await page.locator('.worktree__name', { hasText: 'api-docs' }).click();
+  await page.locator('app-worktree-details button[aria-label="More actions"]').click();
+  await page.getByRole('menuitem', { name: /Open stacked pull requests/ }).click();
+  await page.locator('app-stack-dialog').waitFor();
+}
+
+/** Een repository met de keten rate-limit en api-docs, en wat de app daarmee doet op de forge. */
+async function stackShots() {
+
+  const create = [
+    { branch: 'agent/rate-limit', base: 'main', currentBase: '', action: 'create', title: 'Reject clients over the limit with a 429', number: 0, url: '', note: '' },
+    { branch: 'agent/api-docs', base: 'agent/rate-limit', currentBase: '', action: 'create', title: 'Describe the response format and the error codes', number: 0, url: '', note: '' },
+  ];
+  const done = [
+    { branch: 'agent/rate-limit', action: 'create', status: 'done', number: 41, url: '', base: 'main', detail: '' },
+    { branch: 'agent/api-docs', action: 'create', status: 'done', number: 42, url: '', base: 'agent/rate-limit', detail: '' },
+  ];
+
+  let page = await open(demo);
+  await fakeStackForge(page, { plan: stackPlan(create), outcome: { name: 'pull request', where: stackWhere, steps: done, failed: false, message: '', warnings: [] } });
+  await openStackDialog(page);
+  await shot(page, 'stack-confirm');
+  await page.getByRole('button', { name: 'Create 2 pull requests' }).click();
+  await page.getByText('The stack is open on').waitFor();
+  await shot(page, 'stack-done');
+  await page.context().close();
+
+  const failed = {
+    name: 'pull request',
+    where: stackWhere,
+    steps: [
+      { ...done[0] },
+      { branch: 'agent/api-docs', action: 'create', status: 'failed', number: 0, url: '', base: 'agent/rate-limit', detail: 'The forge says: Base branch does not exist' },
+    ],
+    failed: true,
+    message: `Already on ${stackWhere} and still open: agent/rate-limit (#41). Stopped at agent/api-docs. The app removes nothing: fix the reason and open the stack again, or close the pull requests on the forge.`,
+    warnings: [],
+  };
+
+  page = await open(demo);
+  await fakeStackForge(page, { plan: stackPlan(create), outcome: failed });
+  await openStackDialog(page);
+  await page.getByRole('button', { name: 'Create 2 pull requests' }).click();
+  await page.getByText('Stopped at agent/api-docs').first().waitFor();
+  await shot(page, 'stack-failed');
+  await page.context().close();
+
+  const landed = [
+    { branch: 'agent/rate-limit', base: 'main', currentBase: 'main', action: 'landed', title: 'Reject clients over the limit with a 429', number: 41, url: '', note: 'Already merged.' },
+    { branch: 'agent/api-docs', base: 'main', currentBase: 'agent/rate-limit', action: 'retarget', title: 'Describe the response format and the error codes', number: 42, url: '', note: '' },
+  ];
+
+  page = await open(demo);
+  await fakeStackForge(page, { plan: stackPlan(landed), outcome: failed });
+  await openStackDialog(page);
+  await shot(page, 'stack-landed');
+  await page.context().close();
+}
+
 buildHistory();
 buildAgents();
 mkdirSync(origin, { recursive: true });
@@ -1011,10 +1141,16 @@ async function readmeShots() {
   await page.getByText('was created, but main was not pushed').waitFor();
   await shot(page, 'publish-push-failed');
   await page.context().close();
+
+  // Gestapelde pull requests bij een keten van agents: de bevestiging, de uitkomst, een mislukking en het omzetten na het landen.
+  await stackShots();
 }
 
 try {
-  await (guide ? guideShots() : readmeShots());
+  // De plaatjes van de gestapelde pull requests hebben de rest van de handleiding niet nodig.
+  const stackOnly = guide && only.length > 0 && only.every((name) => name.startsWith('stack-'));
+
+  await (stackOnly ? stackShots() : guide ? guideShots() : readmeShots());
 } finally {
   await browser.close();
   app.kill();

@@ -22,6 +22,7 @@ import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, 
 import { toAppError } from '../../core/wails/app-error';
 import { describeError } from '../../core/wails/error-messages';
 import { confirmChainRebase } from './chain-rebase-dialog';
+import { openStack } from './stack-dialog';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { mergedBoundaryFiles } from './boundaries';
@@ -242,6 +243,12 @@ export class WorktreeActions {
 
     return this.forge.canRequest() && !this.forge.busy() && !worktree.main && !worktree.current && !worktree.prunable
       && worktree.branch !== '' && worktree.ahead > 0;
+  }
+
+  /** Of de keten van deze agent als stapel pull requests te openen is: hij bouwt op een andere agent voort, en de forge kan requests. */
+  canStack(worktree: WorktreeInfo): boolean {
+
+    return worktree.parent !== '' && this.canPullRequest(worktree);
   }
 
   /** Of de CI van de branch van de agent in de worktree op de forge te herstellen is: een eigen branch, geen hoofdwerkmap. */
@@ -503,6 +510,38 @@ export class WorktreeActions {
 
     this.store.announce([`${verb} ${result.name} #${result.number} for ${worktree.branch}.`, ...result.warnings].join(' '));
     await this.backend.openUrl(result.url).catch(() => undefined);
+  }
+
+  /**
+   * Open stacked pull requests: een request per branch van de keten, elk met de ouder-branch als basis, en na het landen van
+   * een ouder de basis van het volgende omzetten naar de basis. Toont eerst het plan en wat er waar gebeurt; de dialoog
+   * voert het uit en laat de voortgang en de uitkomst zien.
+   */
+  async openStack(worktree: WorktreeInfo): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    let plan;
+
+    try {
+      plan = await this.backend.stackPlan(root, worktree.path);
+    } catch (error) {
+      this.store.announce(describeError(toAppError(error)));
+
+      return;
+    }
+
+    const outcome = await openStack(this.dialog, { plan, run: () => this.backend.applyStack(root, worktree.path, plan.key) });
+
+    if (outcome === null) {
+      return;
+    }
+
+    this.store.announce(outcome.failed ? outcome.message : `Opened the stack of ${worktree.branch} on ${outcome.where}.`);
   }
 
   /** Zet de worktree achteraan in de merge-wachtrij. */
