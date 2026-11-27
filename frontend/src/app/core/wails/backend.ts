@@ -170,6 +170,7 @@ import {
   MutationRun,
   RelatedTestRun,
   RelatedTests,
+  SavedScopeCheck,
   ScopeCheck,
   MergeQueue as MergeQueueService,
   AbsorbPlan,
@@ -440,6 +441,7 @@ export type {
   RelatedTest,
   RelatedTestRun,
   RelatedTests,
+  SavedScopeCheck,
   ScopeCheck,
   ScopeFile,
   ScopeItem,
@@ -2647,6 +2649,18 @@ export class Backend {
   checkDossierScope(root: string, path: string): Promise<ScopeCheck> {
 
     return call(() => DossierService.CheckScope(root, path));
+  }
+
+  /** Het laatste oordeel van Claude over de worktree op `path` dat de app bewaarde, of null als er geen is (67). Vraagt Claude niets. */
+  savedDossierScope(root: string, path: string): Promise<SavedScopeCheck | null> {
+
+    return call(() => DossierService.SavedScopeCheck(root, path));
+  }
+
+  /** Noteert bestanden die buiten de opdracht van `branch` vielen als afwijzing in de leerlus (62); `note` mag leeg zijn. */
+  noteScopeRejection(root: string, branch: string, files: string[], note: string): Promise<void> {
+
+    return call(() => LessonService.NoteScopeRejection(root, branch, files, note));
   }
 
   /** De tests die bij de diff van de worktree op `path` horen, met per test de reden (76). */

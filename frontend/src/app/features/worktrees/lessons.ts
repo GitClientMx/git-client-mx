@@ -70,7 +70,14 @@ export class Lessons {
 
   protected kindText(event: LessonEvent): string {
 
-    return event.kind === 'rejected' ? 'Rejected' : 'Correction';
+    switch (event.kind) {
+      case 'rejected':
+        return 'Rejected';
+      case 'scope':
+        return 'Outside the request';
+      default:
+        return 'Correction';
+    }
   }
 
   protected async suggest(): Promise<void> {

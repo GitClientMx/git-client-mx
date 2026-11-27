@@ -46,8 +46,14 @@ no *other folder* label, but lockfiles and reformatting are still flagged.
 **Compare with Claude** goes one step further, if you have an [API key](../claude-in-the-app/). It sends the
 request and the diff to Anthropic (without secrets, see [What is sent to Claude](../what-claude-sees/)) and
 gets two lists back: **Part of the request** and **Not part of the request**, with one sentence per file. Only files
-that are really in the diff are shown. The answer is not kept: press **Compare again** when the branch moved. Only the diff per file goes along,
-not a summary of file names. This check has no preview window: if the repository is set to
+that are really in the diff are shown. The answer is kept on this computer, in the `.git` folder of the repository (so it never
+ends up in a commit), and shown again the next time you open the dossier, without asking Claude again. It says when it was made, and
+when the branch has moved since then it says that the answer is about an earlier state: press **Compare again**. Only the diff per file goes along,
+not a summary of file names.
+
+When files fall outside the request, a button **Note N outside files as a rejection** (the files from the fixed patterns and from
+Claude, at most 20) records them in [Lessons](../learn-from-agents/). A file that falls outside the request more than once becomes a
+candidate rule for your CLAUDE.md, in the same way as a rejected branch. Nothing is sent anywhere by this. This check has no preview window: if the repository is set to
 [always show what is sent](../what-claude-sees/#what-always-show-this-covers), it refuses instead.
 
 ### Reading order

@@ -381,6 +381,7 @@ export {
     RoutineList,
     RunInfo,
     SSHKeys,
+    SavedScopeCheck,
     ScopeCheck,
     ScopeFile,
     ScopeItem,

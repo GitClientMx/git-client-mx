@@ -838,6 +838,8 @@ export function createFakeBackend(): FakeBackend {
     handoverNote: vi.fn<Backend['handoverNote']>((_root, path) => Promise.resolve(handover(path))),
     handoverSnapshot: vi.fn<Backend['handoverSnapshot']>().mockResolvedValue(true),
     suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
+    savedDossierScope: vi.fn<Backend['savedDossierScope']>().mockResolvedValue(null),
+    noteScopeRejection: vi.fn<Backend['noteScopeRejection']>().mockResolvedValue(undefined),
     checkDossierScope: vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
     testsForFile: vi.fn<Backend['testsForFile']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
     relatedTests: vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),

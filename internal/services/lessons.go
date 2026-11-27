@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,10 @@ const (
 	LessonSmell = "smell"
 	// LessonComment is een opmerking van de gebruiker die met Send to agent naar de agent ging.
 	LessonComment = "comment"
+	// LessonScope is een bestand dat buiten de opdracht viel, en dat de gebruiker in het dossier als afwijzing noteerde
+	// (NoteScopeRejection). Het telt mee zoals elke gebeurtenis: hetzelfde bestand een paar keer buiten de opdracht wordt
+	// een kandidaat-regel.
+	LessonScope = "scope"
 
 	// MinLessonEvents is hoeveel gebeurtenissen een kandidaat-regel minstens heeft om aan Claude te
 	// mogen: een regel die uit één of twee gevallen komt, is te specifiek en vervuilt CLAUDE.md.
@@ -175,6 +180,42 @@ func (s *LessonService) record(main string, event settings.LessonEvent) error {
 	}
 
 	return nil
+}
+
+// MaxScopeRejectionFiles is hoeveel bestanden één afwijzing uit het dossier noemt.
+const MaxScopeRejectionFiles = 20
+
+// NoteScopeRejection noteert vanuit het merge-dossier dat de gebruiker de bestanden in files buiten de opdracht van de branch
+// vond vallen, als afwijzing (nice 62). note is zijn toelichting en mag leeg zijn. De bestanden komen uit de wijzigingen van de
+// branch: het dossier toont ze, de gebruiker kiest. Dit is de enige route waarlangs een bestand uit de diff in de leerlus
+// komt zonder dat de gebruiker de branch afwees; het ververst de kandidaat-regels vanzelf.
+func (s *LessonService) NoteScopeRejection(ctx context.Context, root, branch string, files []string, note string) error {
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return err
+	}
+
+	branch = strings.TrimSpace(literalLine(branch, 200))
+	if branch == "" {
+		return invalidArgument("a branch is needed to note a rejection")
+	}
+	clean := make([]string, 0, len(files))
+	for _, file := range files {
+		if err := validPath(file); err != nil {
+			return err
+		}
+		if !slices.Contains(clean, file) {
+			clean = append(clean, file)
+		}
+	}
+	switch {
+	case len(clean) == 0:
+		return invalidArgument("choose at least one file")
+	case len(clean) > MaxScopeRejectionFiles:
+		return invalidArgument("choose at most " + strconv.Itoa(MaxScopeRejectionFiles) + " files")
+	}
+
+	return s.record(main, settings.LessonEvent{Kind: LessonScope, Branch: branch, Note: note, Files: clean})
 }
 
 // mainOf is de hoofdwerkmap van de repository waartoe root hoort; de sleutel van de store.

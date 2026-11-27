@@ -117,6 +117,9 @@
                   <app-icon name="sparkles" [size]="12" />
                   Claude: {{ check.summary }}
                 </p>
+                @if (scopeSaved(); as saved) {
+                  <p class="dossier__muted">{{ savedScopeText(saved) }}</p>
+                }
                 @if (check.outside.length > 0) {
                   <p class="dossier__line dossier__line--warning">Not part of the request ({{ check.outside.length }})</p>
                   @for (item of check.outside; track item.file) {
@@ -134,6 +137,25 @@
                       <span class="selectable">{{ item.why }}</span>
                     </p>
                   }
+                }
+              }
+              @if (outsideFiles(d); as outside) {
+                @if (outside.length > 0) {
+                  <p class="dossier__line">
+                    @if (rejectionNoted()) {
+                      Noted: these files count in Lessons.
+                    } @else {
+                      <button
+                        type="button"
+                        class="button button--small"
+                        title="Counts in Lessons: a file that falls outside the request more than once becomes a candidate rule for CLAUDE.md."
+                        [disabled]="notingRejection()"
+                        (click)="noteRejection(d)"
+                      >
+                        Note {{ outside.length }} outside {{ outside.length === 1 ? 'file' : 'files' }} as a rejection
+                      </button>
+                    }
+                  </p>
                 }
               }
               @if (scopeError(); as problem) {

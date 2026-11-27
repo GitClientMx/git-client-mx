@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"git-client-mx/internal/git"
 )
@@ -233,6 +234,57 @@ func (s *DossierService) CheckScope(ctx context.Context, root, worktree string) 
 	if err != nil {
 		return ScopeCheck{}, toError(err)
 	}
+	// Het oordeel blijft bewaard, ook na een herstart: opnieuw vragen kost een aanroep naar Anthropic. Dat het bewaren niet lukt,
+	// hoort het oordeel zelf niet te verliezen.
+	s.saveScopeCheck(ctx, root, dossier, check)
 
 	return check, nil
+}
+
+// SavedScopeCheck is een oordeel van Claude dat de app bewaarde, met de commit waarvoor het gold.
+type SavedScopeCheck struct {
+	Check ScopeCheck `json:"check"`
+	// Head is de tip van de branch toen Claude oordeelde.
+	Head string    `json:"head"`
+	At   time.Time `json:"at"`
+	// Current zegt dat Head nog de tip van het dossier is: de diff is sindsdien niet veranderd. Anders is het oordeel over
+	// een eerdere stand, en dat zegt het paneel erbij.
+	Current bool `json:"current"`
+}
+
+// scopeValue is wat er bewaard wordt: het oordeel en de commit waarvoor het gold.
+type scopeValue struct {
+	Check ScopeCheck `json:"check"`
+	Head  string     `json:"head"`
+}
+
+func scopeKey(branch string) string { return "scope:" + branch }
+
+func (s *DossierService) saveScopeCheck(ctx context.Context, root string, dossier MergeDossier, check ScopeCheck) {
+	path, err := resultsPath(ctx, s.workspace, root, "scope")
+	if err != nil {
+		return
+	}
+	_ = saveResult(path, scopeKey(dossier.Branch), scopeValue{Check: check, Head: dossier.Head})
+}
+
+// SavedScopeCheck geeft het laatste oordeel van Claude over de worktree op worktree dat de app bewaarde, of nil als er geen is.
+// Het zegt of het oordeel nog bij de huidige stand van de branch hoort. Het vraagt Claude niets.
+func (s *DossierService) SavedScopeCheck(ctx context.Context, root, worktree string) (*SavedScopeCheck, error) {
+	dossier, err := s.Dossier(ctx, root, worktree)
+	if err != nil {
+		return nil, err
+	}
+	path, err := resultsPath(ctx, s.workspace, root, "scope")
+	if err != nil {
+		return nil, err
+	}
+
+	var value scopeValue
+	at, found := loadResult(path, scopeKey(dossier.Branch), &value)
+	if !found {
+		return nil, nil //nolint:nilnil // Geen oordeel bewaard is geen fout.
+	}
+
+	return &SavedScopeCheck{Check: value.Check, Head: value.Head, At: at, Current: value.Head == dossier.Head}, nil
 }

@@ -37,6 +37,16 @@ export function List(root: string): $CancellablePromise<$models.LessonList> {
 }
 
 /**
+ * NoteScopeRejection noteert vanuit het merge-dossier dat de gebruiker de bestanden in files buiten de opdracht van de branch
+ * vond vallen, als afwijzing (nice 62). note is zijn toelichting en mag leeg zijn. De bestanden komen uit de wijzigingen van de
+ * branch: het dossier toont ze, de gebruiker kiest. Dit is de enige route waarlangs een bestand uit de diff in de leerlus
+ * komt zonder dat de gebruiker de branch afwees; het ververst de kandidaat-regels vanzelf.
+ */
+export function NoteScopeRejection(root: string, branch: string, files: string[], note: string): $CancellablePromise<void> {
+    return $Call.ByID(1873748354, root, branch, files, note);
+}
+
+/**
  * Remove haalt de gebeurtenis met id weg, bijvoorbeeld omdat hij niet meer klopt.
  */
 export function Remove(root: string, id: string): $CancellablePromise<void> {

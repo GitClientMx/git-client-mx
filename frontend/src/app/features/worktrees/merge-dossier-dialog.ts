@@ -25,6 +25,9 @@ import { retestText } from './queue-card';
 import { StateDot } from './state-dot';
 import { agentState, timeAgo } from './worktree-text';
 
+/** Hoeveel bestanden één afwijzing uit het dossier hoogstens noemt; zoals `MaxScopeRejectionFiles` in Go. */
+const MAX_SCOPE_REJECTION = 20;
+
 /** Wat het paneel nodig heeft: welke worktree, waarin, en hoe er gemerged wordt. */
 export interface MergeDossierContext {
   root: string;
@@ -134,6 +137,10 @@ export class MergeDossierDialog {
   protected readonly scopeCheck = signal<ScopeCheck | null>(null);
   protected readonly checkingScope = signal(false);
   protected readonly scopeError = signal<string | null>(null);
+  /** Wanneer het getoonde oordeel bewaard is, en of het nog bij de huidige stand van de branch hoort; null als het net gevraagd is. */
+  protected readonly scopeSaved = signal<{ at: string; current: boolean } | null>(null);
+  protected readonly notingRejection = signal(false);
+  protected readonly rejectionNoted = signal(false);
 
   protected readonly dossier = signal<MergeDossier | null>(null);
   protected readonly loading = signal(true);
@@ -308,6 +315,42 @@ export class MergeDossierDialog {
     }
   }
 
+  /** De zin bij een bewaard oordeel: wanneer het is, en dat het over een eerdere stand gaat als de branch sindsdien veranderde. */
+  protected savedScopeText(saved: { at: string; current: boolean }): string {
+
+    const when = new Date(saved.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+    return saved.current ? `Saved judgement from ${when}.` : `Saved judgement from ${when}, for an earlier state of this branch: compare again.`;
+  }
+
+  /** De bestanden die buiten de opdracht vallen volgens de vaste patronen of Claude, hoogstens zoveel als de leerlus per afwijzing aanneemt. */
+  protected outsideFiles(dossier: MergeDossier): string[] {
+
+    const files = new Set(dossier.scope.outside.map((file) => file.path));
+
+    for (const item of this.scopeCheck()?.outside ?? []) {
+      files.add(item.file);
+    }
+
+    return [...files].slice(0, MAX_SCOPE_REJECTION);
+  }
+
+  /** Noteert die bestanden als afwijzing in de leerlus: een bestand dat vaker buiten de opdracht valt, wordt een kandidaat-regel. */
+  protected async noteRejection(dossier: MergeDossier): Promise<void> {
+
+    this.notingRejection.set(true);
+    this.scopeError.set(null);
+
+    try {
+      await this.backend.noteScopeRejection(this.context.root, this.context.branch, this.outsideFiles(dossier), '');
+      this.rejectionNoted.set(true);
+    } catch (error) {
+      this.scopeError.set(describeError(toAppError(error)));
+    } finally {
+      this.notingRejection.set(false);
+    }
+  }
+
   /** Laat Claude de opdracht naast de diff leggen: de opdracht en de diff gaan daarvoor naar Anthropic. */
   protected async checkScope(): Promise<void> {
 
@@ -316,6 +359,8 @@ export class MergeDossierDialog {
 
     try {
       this.scopeCheck.set(await this.backend.checkDossierScope(this.context.root, this.context.path));
+      this.scopeSaved.set(null);
+      this.rejectionNoted.set(false);
     } catch (error) {
       this.scopeError.set(describeError(toAppError(error)));
     } finally {
@@ -344,6 +389,7 @@ export class MergeDossierDialog {
 
       this.dossier.set(dossier);
       this.propose(dossier.message, trial ? (dossier.customMessage ? 'custom' : 'trial') : 'template');
+      await this.loadSavedScope(dossier);
     } catch (error) {
       this.loadError.set(describeError(toAppError(error)));
 
@@ -357,6 +403,25 @@ export class MergeDossierDialog {
 
     if (this.canSuggest()) {
       await this.suggest(false);
+    }
+  }
+
+  /** Een oordeel van Claude uit een eerdere sessie. Dat het niet te lezen is, hoort het dossier niet te breken. */
+  private async loadSavedScope(dossier: MergeDossier): Promise<void> {
+
+    if (dossier.requests.length === 0) {
+      return;
+    }
+
+    try {
+      const saved = await this.backend.savedDossierScope(this.context.root, this.context.path);
+
+      if (saved !== null) {
+        this.scopeCheck.set(saved.check);
+        this.scopeSaved.set({ at: saved.at, current: saved.current });
+      }
+    } catch {
+      // Zonder bewaard oordeel is de knop er nog.
     }
   }
 

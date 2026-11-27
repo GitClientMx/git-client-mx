@@ -12692,6 +12692,55 @@ export class SSHKeys {
 }
 
 /**
+ * SavedScopeCheck is een oordeel van Claude dat de app bewaarde, met de commit waarvoor het gold.
+ */
+export class SavedScopeCheck {
+    "check": ScopeCheck;
+
+    /**
+     * Head is de tip van de branch toen Claude oordeelde.
+     */
+    "head": string;
+    "at": string;
+
+    /**
+     * Current zegt dat Head nog de tip van het dossier is: de diff is sindsdien niet veranderd. Anders is het oordeel over
+     * een eerdere stand, en dat zegt het paneel erbij.
+     */
+    "current": boolean;
+
+    /** Creates a new SavedScopeCheck instance. */
+    constructor($$source: Partial<SavedScopeCheck> = {}) {
+        if (!("check" in $$source)) {
+            this["check"] = (new ScopeCheck());
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("current" in $$source)) {
+            this["current"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SavedScopeCheck instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SavedScopeCheck {
+        const $$createField0_0 = ScopeCheck.createFrom;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("check" in $$parsedSource) {
+            $$parsedSource["check"] = $$createField0_0($$parsedSource["check"]);
+        }
+        return new SavedScopeCheck($$parsedSource as Partial<SavedScopeCheck>);
+    }
+}
+
+/**
  * ScopeCheck is het oordeel van Claude over de diff tegenover de opdracht: een zin, en twee
  * lijsten.
  */

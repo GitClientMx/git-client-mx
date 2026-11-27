@@ -264,6 +264,74 @@ describe('MergeDossierDialog', () => {
     expect(button('Compare again')).toBeDefined();
   });
 
+  it('toont een bewaard oordeel van Claude zonder hem opnieuw te vragen, en zegt dat het over een eerdere stand gaat', async () => {
+    backend.savedDossierScope.mockResolvedValue({
+      check: { summary: 'Old judgement.', belongs: [], outside: [{ file: 'src/b.go', why: 'Unrelated.' }] },
+      head: 'abc123',
+      at: '2026-11-27T10:00:00Z',
+      current: false,
+    });
+
+    await open({}, true);
+
+    expect(panel()?.textContent).toContain('Claude: Old judgement.');
+    expect(panel()?.textContent).toContain('Saved judgement from');
+    expect(panel()?.textContent).toContain('for an earlier state of this branch');
+    expect(backend.checkDossierScope).not.toHaveBeenCalled();
+    expect(button('Compare again')).toBeDefined();
+  });
+
+  it('zegt bij een bewaard oordeel dat nog klopt niet dat het verouderd is', async () => {
+    backend.savedDossierScope.mockResolvedValue({
+      check: { summary: 'Fine.', belongs: [], outside: [] },
+      head: 'abc123',
+      at: '2026-11-27T10:00:00Z',
+      current: true,
+    });
+
+    await open({}, true);
+
+    expect(panel()?.textContent).toContain('Saved judgement from');
+    expect(panel()?.textContent).not.toContain('earlier state');
+  });
+
+  it('haalt het bewaarde oordeel niet op als er geen opdracht is', async () => {
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { requests: [] }));
+
+    await open({}, true);
+
+    expect(backend.savedDossierScope).not.toHaveBeenCalled();
+  });
+
+  it('breekt het dossier niet als het bewaarde oordeel niet te lezen is', async () => {
+    backend.savedDossierScope.mockRejectedValue(new AppError('internal', 'disk'));
+
+    await open({}, true);
+
+    expect(button('Compare with Claude')).toBeDefined();
+    expect(panel()?.textContent).not.toContain('Saved judgement');
+  });
+
+  it('noteert de bestanden buiten de opdracht als afwijzing in de leerlus', async () => {
+    backend.checkDossierScope.mockResolvedValue({
+      summary: 'One file is unrelated.',
+      belongs: [],
+      outside: [{ file: 'src/b.go', why: 'Unrelated refactor.' }],
+    });
+
+    await open({}, true);
+
+    expect(panel()?.textContent).not.toContain('as a rejection');
+    button('Compare with Claude')?.click();
+    await vi.waitFor(() => expect(button('Note 1 outside file as a rejection')).toBeDefined());
+
+    button('Note 1 outside file as a rejection')?.click();
+
+    await vi.waitFor(() => expect(backend.noteScopeRejection).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', ['src/b.go'], ''));
+    await vi.waitFor(() => expect(panel()?.textContent).toContain('Noted: these files count in Lessons.'));
+    expect(button('Note 1 outside file as a rejection')).toBeUndefined();
+  });
+
   it('heeft geen knop zonder opdracht: dan valt er niets te vergelijken', async () => {
     backend.mergeDossier.mockResolvedValue(mergeDossier('one', { requests: [] }));
 

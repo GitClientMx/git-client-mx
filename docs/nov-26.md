@@ -465,9 +465,9 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 ### F67. Intentie tegenover diff ([review](nice/review.md))
 
 - **Nu:** `dossier_scope.go`, `internal/assistant/scope_check.go`.
-- **Open (eerst vragen):**
-  - Het oordeel van Claude bewaren.
-  - Een bestand buiten de opdracht vanuit het dossier noteren als afwijzing van 62.
+- **Gebouwd 27 nov. 2026, na de vraag:** het oordeel van Claude wordt bewaard (`results_store.go`, in `.git/git-client-mx/results/`,
+  met de commit erbij zodat het dossier zegt of het nog klopt: `DossierService.SavedScopeCheck`), en bestanden buiten de
+  opdracht kunnen vanuit het dossier als afwijzing van 62 genoteerd worden (`LessonService.NoteScopeRejection`, soort `scope`).
 
 ### F68. Een tegenspeler-reviewer ([review](nice/review.md))
 
