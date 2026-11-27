@@ -595,9 +595,8 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 ### F82. Een gedeeld geheugen voor agents ([agents slimmer](nice/agents-slimmer.md))
 
 - **Nu:** `agent_notes.go`, `internal/mcp/tools_notes.go`, `features/settings/agent-notes.ts`. De
-  gebruiker kan notities lezen, toevoegen, bewerken en wissen.
+  gebruiker kan notities lezen, toevoegen, bewerken, wissen en het CLAUDE.md inlezen (alleen die richting).
 - **Open:**
-  - Een koppeling met CLAUDE.md.
   - Eerst vragen: notities automatisch meegeven aan nieuwe agents.
   - De resource `gitmx://notes` hangt af van MCP-resources (zie G).
 

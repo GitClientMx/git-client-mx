@@ -2466,6 +2466,12 @@ export class Backend {
     return call(() => NotesService.Add(root, topic, text));
   }
 
+  /** Leest het CLAUDE.md van de repository in als notitie "CLAUDE.md" (een tweede keer ververst het die notitie). */
+  importClaudeMd(root: string): Promise<AgentNote> {
+
+    return call(() => NotesService.ImportClaudeMD(root));
+  }
+
   /** Bewaart een bewerkte notitie. */
   updateAgentNote(root: string, id: string, topic: string, text: string): Promise<AgentNote> {
 

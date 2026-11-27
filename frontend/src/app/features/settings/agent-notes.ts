@@ -16,7 +16,7 @@ const NEW_NOTE = 'new';
 
 /**
  * Bij Instellingen (MCP): het gedeelde notitieblok van agents voor de open repository. De gebruiker leest de notities,
- * voegt er zelf een toe, bewerkt ze en wist ze met één klik; een notitie is achtergrond voor een volgende agent, nooit een opdracht.
+ * voegt er zelf een toe (of leest het CLAUDE.md van de repository in), bewerkt ze en wist ze met één klik; een notitie is achtergrond voor een volgende agent, nooit een opdracht.
  */
 @Component({
   selector: 'app-agent-notes',
@@ -55,6 +55,13 @@ const NEW_NOTE = 'new';
       } @else {
         <div class="notes__actions">
           <button type="button" class="button button--small" [disabled]="busy()" (click)="add()">Add note</button>
+          <button
+            type="button"
+            class="button button--small"
+            [disabled]="busy()"
+            title="Copy the CLAUDE.md of this repository into a note, so agents can recall it"
+            (click)="importClaudeMd()"
+          >Import CLAUDE.md</button>
         </div>
       }
 
@@ -188,6 +195,21 @@ export class AgentNotes {
     this.editing.set(NEW_NOTE);
     this.topic.set('');
     this.text.set('');
+  }
+
+  /** Leest het CLAUDE.md van de repository in als notitie; een tweede keer ververst het die notitie. */
+  protected async importClaudeMd(): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    await this.run(async () => {
+      await this.backend.importClaudeMd(root);
+      this.notes.set(await this.backend.agentNotes(root));
+    });
   }
 
   protected edit(note: AgentNote): void {

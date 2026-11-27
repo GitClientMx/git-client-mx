@@ -133,4 +133,33 @@ describe('AgentNotes', () => {
 
     expect(button(element, 'Save').disabled).toBe(true);
   });
+
+  it('leest het CLAUDE.md in en laadt de lijst opnieuw', async () => {
+    backend.agentNotes.mockResolvedValueOnce([]).mockResolvedValue([agentNote()]);
+
+    const element = await render();
+
+    button(element, 'Import CLAUDE.md').click();
+
+    await vi.waitFor(() => expect(backend.importClaudeMd).toHaveBeenCalledWith(REPOSITORY.root));
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.textContent).toContain('Integration tests');
+    });
+  });
+
+  it('meldt dat er geen CLAUDE.md is', async () => {
+    backend.importClaudeMd.mockRejectedValue(new AppError('not_found', 'this repository has no CLAUDE.md in its top folder'));
+
+    const element = await render();
+
+    button(element, 'Import CLAUDE.md').click();
+
+    await vi.waitFor(() => {
+      TestBed.tick();
+
+      expect(element.querySelector('[role=alert]')).not.toBeNull();
+    });
+  });
 });
