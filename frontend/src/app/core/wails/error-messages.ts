@@ -70,6 +70,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   claude_not_found: 'Claude Code was not found. Install it and make sure "claude" is on the PATH.',
   claude_desktop_not_found: 'Claude Desktop was not found. Install it, and open it once so that Windows knows it opens claude:// links.',
   editor_not_found: 'The editor was not found. Check the command under Settings, or clear it to use the program Windows knows for this file type.',
+  tool_not_found: 'The diff or merge tool was not found. Check its command under Settings.',
+  tool_failed: 'The merge tool ended with an error, so nothing was changed.',
   claude_script:
     'Claude Code is installed as a script (claude.cmd) that the app cannot pass a task to safely. Install Claude Code with the native installer, or start it without a task.',
   nothing_to_merge: 'This branch has no commits that are not in the base branch yet: there is nothing to merge.',

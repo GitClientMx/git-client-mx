@@ -3999,6 +3999,42 @@ export class DiffLine {
 }
 
 /**
+ * DiffSide is één kant van een diff: een bestand in een revisie, in de index of in de werkmap.
+ */
+export class DiffSide {
+    /**
+     * Rev is de revisie waarin het bestand staat; ":" is de index en leeg is de werkmap.
+     */
+    "rev": string;
+
+    /**
+     * Path is het pad in de repository. Leeg is: deze kant heeft het bestand niet (nieuw of verwijderd); de tool krijgt een
+     * leeg bestand.
+     */
+    "path": string;
+
+    /** Creates a new DiffSide instance. */
+    constructor($$source: Partial<DiffSide> = {}) {
+        if (!("rev" in $$source)) {
+            this["rev"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DiffSide instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DiffSide {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DiffSide($$parsedSource as Partial<DiffSide>);
+    }
+}
+
+/**
  * DiffStat telt wat een branch veranderde sinds hij van de basis afsplitste.
  */
 export class DiffStat {
@@ -8284,6 +8320,50 @@ export class MergeQueueList {
             $$parsedSource["items"] = $$createField8_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
+    }
+}
+
+/**
+ * MergeToolResult is wat een merge-tool opleverde. Het bestand in de repository is nog niet veranderd: de gebruiker beslist
+ * eerst of het resultaat blijft.
+ */
+export class MergeToolResult {
+    /**
+     * Changed zegt of de tool het resultaat veranderde ten opzichte van de samenvoeging van git.
+     */
+    "changed": boolean;
+
+    /**
+     * Text is het resultaat, met "\n" als regeleinde.
+     */
+    "text": string;
+
+    /**
+     * MarkersLeft zegt dat er nog conflictmarkeringen in Text staan.
+     */
+    "markersLeft": boolean;
+
+    /** Creates a new MergeToolResult instance. */
+    constructor($$source: Partial<MergeToolResult> = {}) {
+        if (!("changed" in $$source)) {
+            this["changed"] = false;
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("markersLeft" in $$source)) {
+            this["markersLeft"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MergeToolResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MergeToolResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MergeToolResult($$parsedSource as Partial<MergeToolResult>);
     }
 }
 
@@ -14358,6 +14438,11 @@ export enum SnapshotReason {
      * SnapshotHandover: vlak voordat een nieuwe agent het werk van een andere overneemt (zie HandoverService.Snapshot).
      */
     SnapshotHandover = "handover",
+
+    /**
+     * SnapshotMergeTool: vlak voordat een conflict naar een externe merge-tool gaat (zie DiffToolService.OpenMerge).
+     */
+    SnapshotMergeTool = "mergeTool",
 };
 
 /**

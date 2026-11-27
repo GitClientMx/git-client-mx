@@ -9,6 +9,7 @@ import { SubmoduleStore } from '../../core/state/submodule-store';
 import { ChangeKind, SubmoduleState } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffToolActions, diffSide } from '../../shared/diff/diff-tool-actions';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { HunkAction, LineToggle } from '../../shared/diff/diff-viewer';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
@@ -66,6 +67,7 @@ export class ChangesPage {
   protected readonly store = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
   protected readonly navigation = inject(FileNavigation);
+  private readonly diffTool = inject(DiffToolActions);
   protected readonly submodules = inject(SubmoduleStore);
   protected readonly lfsLocks = inject(LfsLockStore);
   private readonly repositories = inject(RepositoryStore);
@@ -149,7 +151,15 @@ export class ChangesPage {
       { label: 'Blame', icon: 'blame', run: () => void this.navigation.showBlame(path) },
     ];
 
-    return [lines, file];
+    // Gestaged: HEAD tegen de index. Ongestaged: de index tegen de werkmap.
+    const selected = this.store.selectedFile();
+    const sides = selected === null
+      ? null
+      : this.stagedArea()
+        ? { old: diffSide('HEAD', selected.origPath || selected.path), new: diffSide(':', selected.path) }
+        : { old: diffSide(':', selected.path), new: diffSide('', selected.path) };
+
+    return [lines, file, this.diffTool.action(sides)];
   });
 
   /**

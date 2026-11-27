@@ -17,6 +17,7 @@ import { SigningSettings } from '../credentials/signing-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
 import { NoticeSettings } from '../notices/notice-settings';
+import { DiffToolSettings } from './diff-tool-settings';
 import { EditorSettings } from './editor-settings';
 import { AgentNotes } from './agent-notes';
 import { ShortcutSettings } from './shortcut-settings';
@@ -93,7 +94,8 @@ const PROBLEMS: Record<string, string> = {
 @Component({
   selector: 'app-settings-page',
   imports: [
-    AgentNotes, DatePipe, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, ShortcutSettings, SigningSettings, SmallThingsSettings, SshKeySettings, SnapshotSettings,
+    AgentNotes, DatePipe, DiffToolSettings, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, ShortcutSettings, SigningSettings, SmallThingsSettings, SshKeySettings,
+    SnapshotSettings,
     UpdateSettings, AutostartSettings, NoticeSettings,
   ],
   templateUrl: './settings-page.html',

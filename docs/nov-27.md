@@ -159,6 +159,19 @@ Voorstel, per regel twee punten die elkaar niet raken:
   met en zonder wijziging, en voor een tool die faalt, plus Vitest en een handleidingpagina.
 - **Raakt:** `browse_editor.go` (of een nieuwe `diff_tool.go`), de instellingen, `shared/diff/*`, de
   merge-editor.
+- **Status: af (27 nov. 2026), op twee dingen na.**
+  - Af: `DiffToolService` in `internal/services/diff_tool.go` (`OpenDiff`, `OpenMerge`) met `desktop.RunTool` (losse
+    argumenten, geen shell, wacht tot de tool sluit). Het programma komt uit de instellingen van de app
+    (`DiffToolPreference`, localStorage zoals de editor), nooit uit `diff.tool`, `merge.tool` of `mergetool.*.cmd`.
+    Voorinstellingen: Beyond Compare, KDiff3, Meld, WinMerge, VS Code, of een eigen programma met `{base}`, `{local}`,
+    `{remote}` en `{merged}`. **Open in diff tool** zit in het menu van de diff bij Changes, History en Compare
+    (`shared/diff/diff-tool-actions.ts`); **Open in merge tool** staat in het conflictpaneel. De merge maakt eerst een
+    snapshot (`SnapshotMergeTool`), geeft het resultaat terug zonder het bestand te wijzigen, en de frontend vraagt
+    "Use the result?" voor `saveConflict` het bewaart en stagt. Go-tests met een nep-tool (het testprogramma zelf) voor
+    diff, merge met en zonder wijziging, een falende en een ontbrekende tool; Vitest voor instellingen, menu en
+    conflictpaneel; handleidingpagina `diff-and-merge-tool.md`.
+  - Nog niet: de commandoregels van WinMerge en Beyond Compare zijn niet met de echte programma's geprobeerd; screenshots
+    voor de handleidingpagina; "Open in diff tool" in het review-dossier van een agent.
 
 ### H4. Slepen in de graph (M)
 

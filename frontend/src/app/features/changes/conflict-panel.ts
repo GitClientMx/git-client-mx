@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, v
 
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { ConflictStore } from '../../core/state/conflict-store';
+import { DiffToolPreference } from '../../core/state/diff-tool-preference';
 import { ConflictFile, ConflictKind, ConflictResolution } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -33,6 +34,9 @@ export class ConflictPanel {
   protected readonly store = inject(ConflictStore);
   protected readonly assistant = inject(AssistantStore);
   private readonly dialog = inject(Dialog);
+  private readonly preference = inject(DiffToolPreference);
+  /** Een korte melding bij "Open in merge tool": geen tool gekozen, of de tool veranderde niets. */
+  protected readonly mergeNotice = signal<string | null>(null);
   private readonly editor = viewChild(MergeEditor);
 
   /** De uitleg bij het laatste voorstel van Claude, per conflict. */
@@ -135,6 +139,49 @@ export class ConflictPanel {
 
     if (ok) {
       await this.store.resolve(choice.resolution);
+    }
+  }
+
+  /** Opent het conflict in de merge-tool uit de instellingen; daarna beslist de gebruiker of het resultaat het bestand wordt. */
+  protected async openMergeTool(): Promise<void> {
+
+    const command = this.preference.mergeCommand();
+
+    this.mergeNotice.set(null);
+
+    if (command === '') {
+      this.mergeNotice.set('Choose a merge tool under Settings first.');
+
+      return;
+    }
+
+    this.mergeNotice.set('Waiting for the merge tool to close…');
+
+    const result = await this.store.runMergeTool(command);
+
+    this.mergeNotice.set(null);
+
+    if (result === null) {
+      return;
+    }
+
+    if (!result.changed) {
+      this.mergeNotice.set('The merge tool made no changes, so the file stays as it was.');
+
+      return;
+    }
+
+    const ok = await confirm(this.dialog, {
+      title: 'Use the result?',
+      message: result.markersLeft
+        ? 'The result still contains conflict markers. Use it anyway? The file in the working tree is copied to the trash first, and the result is staged.'
+        : 'The file in the working tree is replaced by the result of the merge tool, after a copy goes to the trash. The result is staged.',
+      confirm: 'Use the result',
+      danger: result.markersLeft,
+    });
+
+    if (ok) {
+      await this.store.save(result.text);
     }
   }
 

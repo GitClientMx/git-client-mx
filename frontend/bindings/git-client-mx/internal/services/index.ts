@@ -19,6 +19,7 @@ import * as ConflictHandBackService from "./conflicthandbackservice.js";
 import * as ConflictService from "./conflictservice.js";
 import * as CredentialService from "./credentialservice.js";
 import * as DiagnosticsService from "./diagnosticsservice.js";
+import * as DiffToolService from "./difftoolservice.js";
 import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
 import * as HandoverService from "./handoverservice.js";
@@ -84,6 +85,7 @@ export {
     ConflictService,
     CredentialService,
     DiagnosticsService,
+    DiffToolService,
     DossierService,
     ForgeService,
     HandoverService,
@@ -211,6 +213,7 @@ export {
     DiffArea,
     DiffHotspots,
     DiffLine,
+    DiffSide,
     DiffStat,
     DossierCommit,
     DossierRequest,
@@ -296,6 +299,7 @@ export {
     MergeOutlook,
     MergeOutlookKind,
     MergeQueueList,
+    MergeToolResult,
     MergeTrial,
     MutationResult,
     MutationRun,
