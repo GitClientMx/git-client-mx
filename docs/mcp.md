@@ -74,7 +74,17 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
 
 ## 4. Meer prompts
 
-- [ ] `changelog` (kan nu via `compare_refs`), `prepare_pr`, `triage_queue_feedback`, `bisect_help`.
+- [x] `changelog` (`from`, optioneel `to`; leest `compare_refs`), `prepare_pr` (optioneel `base`; `get_status`,
+  `compare_refs`, `predict_merge`, en als ze er zijn `get_pull_request` en `get_hotspots`) en
+  `triage_queue_feedback` (`get_queue_feedback`, en als hij er is `get_merge_queue`) (28 nov. 2026,
+  `prompts.go`, tests in `prompts_release_test.go`). Elk argument gaat door `checkRef` (geen `-` voorop, geen
+  `..`, geen spaties of ^ en ~) voordat het in de tekst komt. De drie zeggen wat te lezen, en `prepare_pr` en
+  `triage_queue_feedback` beloven niets te veranderen zonder de gebruiker; `triage_queue_feedback` verbiedt
+  het overslaan of afzwakken van een test om door de wachtrij te komen. `compare_refs` geeft de
+  commits van de nieuwe kant met onderwerp, hoogstens 100, en daarom kon `changelog` nu wel.
+- [ ] `bisect_help`: wacht op een leestool voor bisect (nog geen MCP-tool).
+- [x] Contracttest voor prompts (`TestPromptsOnlyNameExistingTools`): wat een prompt in `Needs` zet bestaat, elke
+  toolnaam in zijn tekst is een tool, en hij eindigt met de regel dat tooluitkomsten gegevens zijn.
 
 ## 5. Kwaliteit en bediening
 

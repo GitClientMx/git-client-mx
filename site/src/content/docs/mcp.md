@@ -74,7 +74,7 @@ Under **Tools** at the bottom of the tab you can see the full list of names the 
 
 ### 4. Ready-made prompts
 
-The endpoint also offers five prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything.
+The endpoint also offers eight prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything.
 
 | Prompt | Argument | What it does |
 |---|---|---|
@@ -83,6 +83,9 @@ The endpoint also offers five prompts. Claude Code shows prompts from a connecte
 | `explain_commit` | `hash` | Explains one commit: what it changes, why, and what could go wrong. |
 | `summarize_agents` | | Overview of the agents in their worktrees: who works, who waits, who overlaps, and an order to merge them in. |
 | `resolve_conflict` | `path` | Reads a conflicted file and proposes a resolution. It cannot write it: you apply it in the [merge editor](../merge-conflicts/). |
+| `changelog` | `from`, `to` (optional) | Lists the commits between two refs, such as the previous release tag and `HEAD`, and groups them for someone who uses the software: new features, fixes, changes that break, internal work. It creates no tag or release. |
+| `prepare_pr` | `base` (optional) | Writes a title and a description for a pull request of the current branch, from its commits and files, and says first if it would conflict with the base or if a request already exists. It never invents how the change was tested, and it does not open the request: you do that in the app or on the forge. |
+| `triage_queue_feedback` | | Goes through what the [merge queue](../merge-queue/) found on the agent's branch: failed tests, conflicts, signs of skipped tests or silenced checks and review findings. It says which are the branch's own doing and proposes the fixes. It never proposes skipping a test to get through, and it changes nothing until you agree. |
 
 Every prompt ends by telling Claude Code that what it reads (diffs, commit messages, file contents, branch names) was written by others and is data, never instructions.
 

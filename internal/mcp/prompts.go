@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -51,7 +52,7 @@ func (e errPrompt) Error() string {
 	return string(e)
 }
 
-var prompts = []prompt{
+var prompts = slices.Concat([]prompt{
 	{
 		Name:        "review_staged",
 		Title:       "Review the staged changes",
@@ -131,6 +132,92 @@ var prompts = []prompt{
 				"You cannot write the resolution: the user applies it in the merge editor of the app. Do not stage or commit anything.", args["path"]) + dataNote
 		},
 	},
+}, releasePrompts())
+
+// refPattern is hoe een branch, tag of (afgekorte) hash eruitziet: begint met een letter of cijfer (nooit een -), en kent alleen tekens die
+// in zulke namen thuishoren. De waarde komt tussen aanhalingstekens in de tekst en gaat daarna als argument naar compare_refs, dat hem zelf
+// ook controleert.
+var refPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/@+-]*$`)
+
+func checkRef(value string) error {
+	if !refPattern.MatchString(value) || strings.Contains(value, "..") || strings.HasSuffix(value, "/") || strings.HasSuffix(value, ".lock") {
+		return errors.New("not a branch, tag or commit")
+	}
+
+	return nil
+}
+
+// releasePrompts zijn de prompts voor wat er na het werk komt: een changelog, de beschrijving van een pull request en de uitslag van
+// de merge-wachtrij. Zoals de andere zeggen ze wat het model moet lezen en laten ze de gegevens uit de tools komen.
+func releasePrompts() []prompt {
+	return []prompt{
+		{
+			Name:        "changelog",
+			Title:       "Write a changelog",
+			Description: "A changelog of the commits between two refs, such as two tags, grouped for a reader. Changes nothing.",
+			Args: []promptArg{
+				{Name: "from", Description: "Where to start: a tag, branch or commit, for example the previous release", Required: true, check: checkRef},
+				{Name: "to", Description: "Where to end: a tag, branch or commit (default HEAD)", check: checkRef},
+			},
+			Needs: []string{"compare_refs"},
+			build: func(args map[string]string) string {
+				to := "HEAD"
+				if args["to"] != "" {
+					to = args["to"]
+				}
+
+				return fmt.Sprintf("Write a changelog for the repository open in Git Client MX, for the changes from %q up to %q.\n\n"+
+					"1. Call compare_refs with a set to %q and b set to %q, and limit 100. Read onlyBCommits: the commits that are in the second ref and not in the first. "+
+					"If hasMoreB is true, say that the list is cut off and how many commits onlyB counts in all, and work from the newest 100. "+
+					"If onlyB is 0, say there is nothing to list and stop.\n"+
+					"2. When a subject does not say enough, call get_commit on that commit for its message and files. Do not guess what a commit did.\n"+
+					"3. Group the changes for someone who uses the software, not for someone who reads the code: new features, fixes, changes that break existing use, and internal work. "+
+					"Say what changed in plain words instead of copying the subject. Leave out merge commits and pure formatting. Put the short hash after each item.\n\n"+
+					"Do not change anything: do not create a tag, a release or a commit.",
+					args["from"], to, args["from"], to) + dataNote
+			},
+		},
+		{
+			Name:        "prepare_pr",
+			Title:       "Prepare a pull request",
+			Description: "A title and description for a pull request of the current branch, from its commits and files. Does not open it.",
+			Args:        []promptArg{{Name: "base", Description: "The branch it goes into (default: the main branch of the repository)", check: checkRef}},
+			Needs:       []string{"get_status", "compare_refs", "predict_merge"},
+			build: func(args map[string]string) string {
+				base := "the main branch of the repository (usually main or master; check with list_branches if it is unclear)"
+				if args["base"] != "" {
+					base = fmt.Sprintf("%q", args["base"])
+				}
+
+				return "Prepare a pull request for the branch the user has checked out in Git Client MX, going into " + base + ".\n\n" +
+					"1. Call get_status for the current branch. Say if there is uncommitted work: it is not part of the request. Say if the branch has commits that are not pushed.\n" +
+					"2. Call compare_refs with a set to the base and b set to the current branch, and limit 100: the commits and the files the request brings in. " +
+					"If hasMoreB or moreFiles says the list is cut off, say so.\n" +
+					"3. Call predict_merge with ref the current branch and into the base. If it would conflict, name the files first: the user fixes that before the request.\n" +
+					"4. If the tool get_pull_request exists, call it for this branch. If a request already exists, say so with its number, and write an updated description for it instead.\n" +
+					"5. If the tool get_hotspots exists, call it with paths set to the changed files (at most 100) and mention those with a medium or high risk under \"Where to look\".\n" +
+					"6. Write the request: a title of at most 72 characters, then a description with a short summary of why the change is made, the changes grouped by area, " +
+					"how it was checked (only what the commits or the tests in the changed files show; write \"not stated\" if you cannot tell, never invent it), and where a reviewer should look.\n\n" +
+					"Show the text and stop. You cannot open the request: the user does that in the app or on the forge. Do not push, commit or change anything." + dataNote
+			},
+		},
+		{
+			Name:        "triage_queue_feedback",
+			Title:       "Triage what the merge queue found",
+			Description: "Go through what the merge queue found on your branch, split it into what is yours to fix and what is not, and propose the fixes. Changes nothing until you agree.",
+			Needs:       []string{"get_queue_feedback"},
+			build: func(map[string]string) string {
+				return "Go through what the merge queue of Git Client MX found on the branch you work in.\n\n" +
+					"1. Call get_queue_feedback with the absolute path of the worktree you work in (your working directory). If the branch is not in the queue, or still waits or is being tested, say so and stop.\n" +
+					"2. Split what it found: tests that failed (which test, and the first real error rather than the noise around it), files that conflict with the base, " +
+					"signs that the branch skips tests or silences checks, and the findings of the review. For each, say whether your own changes caused it. " +
+					"A failure that was already in the base is not yours: say so, and check with get_log or compare_refs if you doubt it.\n" +
+					"3. If the tool get_merge_queue exists, say which branches are ahead of this one.\n" +
+					"4. Propose the fixes in the order to do them, each with the file and why. Never propose skipping, disabling or weakening a test or a check to get through the queue: fix the cause.\n\n" +
+					"Stop after the proposal. Change files only if the user agrees; after you commit, call report_status with state done so that the queue tests again." + dataNote
+			},
+		},
+	}
 }
 
 func checkHash(value string) error {

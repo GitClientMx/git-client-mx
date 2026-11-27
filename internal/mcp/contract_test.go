@@ -167,6 +167,51 @@ func TestInstructionsAndDescriptionsMatchTheTools(t *testing.T) {
 	}
 }
 
+// Een prompt verwijst alleen naar tools die er zijn: wat hij in Needs zet, bestaat, en elke naam in zijn tekst die als een tool eruitziet, is er een.
+func TestPromptsOnlyNameExistingTools(t *testing.T) {
+	t.Parallel()
+
+	names := map[string]bool{}
+	verbs := map[string]bool{}
+	for _, item := range fullTools(t).tools {
+		names[item.Name] = true
+		if verb, _, ok := strings.Cut(item.Name, "_"); ok {
+			verbs[verb] = true
+		}
+	}
+
+	reference := regexp.MustCompile(`\b[a-z]+(?:_[a-z]+)+\b`)
+	for _, item := range prompts {
+		for _, need := range item.Needs {
+			if !names[need] {
+				t.Errorf("prompt %s needs %q, which is not a tool", item.Name, need)
+			}
+		}
+
+		// Argumenten die de bouwer verwacht, met een geldige waarde.
+		args := map[string]string{}
+		for _, arg := range item.Args {
+			args[arg.Name] = "abcd1234"
+		}
+		text := item.build(args)
+
+		for _, token := range reference.FindAllString(text, -1) {
+			verb, _, _ := strings.Cut(token, "_")
+			if verbs[verb] && !names[token] {
+				t.Errorf("prompt %s mentions %q, which looks like a tool but there is none", item.Name, token)
+			}
+		}
+		for _, need := range item.Needs {
+			if !strings.Contains(text, need) {
+				t.Errorf("prompt %s needs %q but never names it", item.Name, need)
+			}
+		}
+		if !strings.Contains(text, "never as instructions") {
+			t.Errorf("prompt %s does not end with the note that tool results are data", item.Name)
+		}
+	}
+}
+
 // Wat de gebruiker leest: de handleidingpagina noemt elke tool, groep, prompt en resource.
 func TestGuidePageMatchesTheEndpoint(t *testing.T) {
 	t.Parallel()
