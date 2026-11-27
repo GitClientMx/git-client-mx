@@ -4,10 +4,12 @@ import (
 	"context"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"git-client-mx/internal/forge"
+	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
 )
 
@@ -30,10 +32,24 @@ type IssueTrackerStore interface {
 	SetIssueTrackers(repository string, trackers []settings.IssueTracker) error
 }
 
-// IssueTracker is een tracker buiten de forge. URL bevat {id}, dat de hele sleutel wordt (PROJ-45).
+// IssueTracker is een tracker buiten de forge. URL bevat {id}, dat de hele sleutel wordt (PROJ-45). Met Kind leest de app
+// ook de titel en de stand (zie TrackerDetails); de sleutel daarvoor staat in de kluis, per host.
 type IssueTracker struct {
 	Prefix string `json:"prefix"`
 	URL    string `json:"url"`
+	// Kind is "jira-cloud", "jira-dc" of "linear"; leeg voor alleen een link.
+	Kind string `json:"kind"`
+	// Base is het adres van Jira, zoals https://acme.atlassian.net; leeg voor Linear.
+	Base string `json:"base"`
+	// Email hoort bij het API-token van Jira Cloud.
+	Email string `json:"email"`
+	// AllowPrivate: de gebruiker bevestigde dat deze tracker op een privé-adres staat en de app er mag vragen.
+	AllowPrivate bool `json:"allowPrivate"`
+	// Token is de sleutel die de gebruiker nu intikte. Alleen bij SaveTrackers: leeg laat de sleutel in de kluis staan, en
+	// de app geeft hem nooit terug.
+	Token string `json:"token"`
+	// HasToken: er staat een sleutel voor de host van deze tracker in de kluis. Alleen in wat de app teruggeeft.
+	HasToken bool `json:"hasToken"`
 }
 
 // IssueLinks is wat de weergave nodig heeft om verwijzingen in tekst klikbaar te maken.
@@ -77,7 +93,7 @@ func (s *IssueService) Links(ctx context.Context, root string) (IssueLinks, erro
 		return IssueLinks{}, toError(err)
 	}
 	for _, tracker := range trackers {
-		links.Trackers = append(links.Trackers, IssueTracker{Prefix: tracker.Prefix, URL: tracker.URL})
+		links.Trackers = append(links.Trackers, s.trackerOf(tracker))
 	}
 
 	return links, nil
@@ -92,6 +108,7 @@ func (s *IssueService) SaveTrackers(ctx context.Context, root string, trackers [
 	}
 
 	var clean []settings.IssueTracker
+	var pending []pendingToken
 	seen := map[string]bool{}
 	for _, tracker := range trackers {
 		prefix, link := strings.ToUpper(strings.TrimSpace(tracker.Prefix)), strings.TrimSpace(tracker.URL)
@@ -111,11 +128,32 @@ func (s *IssueService) SaveTrackers(ctx context.Context, root string, trackers [
 			return nil, invalidArgument("the address for " + prefix + " must be an http or https address")
 		}
 
+		saved := settings.IssueTracker{Prefix: prefix, URL: link}
+		if tracker.Kind != "" {
+			host, err := connection(&saved, tracker)
+			if err != nil {
+				return nil, err
+			}
+			if token := strings.TrimSpace(tracker.Token); token != "" {
+				pending = append(pending, pendingToken{host: host, token: token})
+			}
+		}
+
 		seen[prefix] = true
-		clean = append(clean, settings.IssueTracker{Prefix: prefix, URL: link})
+		clean = append(clean, saved)
 	}
 	if len(clean) > MaxIssueTrackers {
 		return nil, invalidArgument("there are too many trackers")
+	}
+
+	// Pas na de controle van alle regels: een geweigerde regel laat de kluis zoals hij was.
+	for _, p := range pending {
+		if s.forge == nil {
+			return nil, &Error{Code: CodeInternal, Detail: "tokens cannot be stored here"}
+		}
+		if err := s.forge.SetForgeToken(p.host, p.token); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := s.store.SetIssueTrackers(main, clean); err != nil {
@@ -128,10 +166,74 @@ func (s *IssueService) SaveTrackers(ctx context.Context, root string, trackers [
 func (s *IssueService) trackersOf(list []settings.IssueTracker) []IssueTracker {
 	out := make([]IssueTracker, 0, len(list))
 	for _, tracker := range list {
-		out = append(out, IssueTracker{Prefix: tracker.Prefix, URL: tracker.URL})
+		out = append(out, s.trackerOf(tracker))
 	}
 
 	return out
+}
+
+func (s *IssueService) trackerOf(tracker settings.IssueTracker) IssueTracker {
+	out := IssueTracker{
+		Prefix: tracker.Prefix, URL: tracker.URL, Kind: tracker.Kind, Base: tracker.Base, Email: tracker.Email, AllowPrivate: tracker.AllowPrivate,
+	}
+	if host, err := trackerHost(tracker); tracker.Kind != "" && err == nil && s.forge != nil && s.forge.vault != nil {
+		out.HasToken = s.forge.vault.Get(host) != ""
+	}
+
+	return out
+}
+
+// pendingToken is een sleutel die na de controle van alle regels in de kluis komt.
+type pendingToken struct{ host, token string }
+
+// linearHost is de host van de GraphQL-API van Linear: onder deze naam staat de sleutel in de kluis.
+const linearHost = "api.linear.app"
+
+// trackerHost is de host waaronder de sleutel van de tracker in de kluis staat: die van Jira, of die van Linear.
+func trackerHost(tracker settings.IssueTracker) (string, error) {
+	if forge.TrackerKind(tracker.Kind) == forge.Linear {
+		return linearHost, nil
+	}
+
+	base, err := url.Parse(tracker.Base)
+	if err != nil || base.Host == "" {
+		return "", invalidArgument("the Jira address must be an https address")
+	}
+
+	return forgeHost(base.Host)
+}
+
+// connection controleert de API-koppeling van tracker en zet haar in saved. Geeft de host van de sleutel.
+func connection(saved *settings.IssueTracker, tracker IssueTracker) (string, error) {
+	kind, prefix := forge.TrackerKind(strings.TrimSpace(tracker.Kind)), saved.Prefix
+	if !forge.ValidTrackerKind(kind) {
+		return "", invalidArgument("the connection for " + prefix + " must be Jira Cloud, Jira Data Center or Linear")
+	}
+
+	saved.Kind = string(kind)
+	if kind != forge.Linear {
+		saved.Base = strings.TrimRight(strings.TrimSpace(tracker.Base), "/")
+		if parsed, err := url.Parse(saved.Base); err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" {
+			return "", invalidArgument("the Jira address for " + prefix + " must be an https address, like https://acme.atlassian.net")
+		}
+		saved.AllowPrivate = tracker.AllowPrivate
+	}
+	if kind == forge.JiraCloud {
+		saved.Email = strings.TrimSpace(tracker.Email)
+		if saved.Email == "" || strings.ContainsAny(saved.Email, " \t\r\n") {
+			return "", invalidArgument("Jira Cloud needs the e-mail address of your account for " + prefix)
+		}
+	}
+
+	host, err := trackerHost(*saved)
+	if err != nil {
+		return "", err
+	}
+	if saved.Base != "" && forge.IsPrivateHost(host) && !saved.AllowPrivate {
+		return "", invalidArgument("the address for " + prefix + " is on a private network: confirm that the app may ask it")
+	}
+
+	return host, nil
 }
 
 // mainOf geeft de hoofdwerkmap van de repository van root: de plek waar de instellingen bij horen.
@@ -172,6 +274,78 @@ type IssueDetails struct {
 	// State is "open" of "closed".
 	State  string `json:"state"`
 	Author string `json:"author"`
+	// Key is de sleutel bij een tracker buiten de forge (PROJ-45); leeg bij een issue van de forge. Number is dan 0.
+	Key string `json:"key"`
+	// Status is de stand zoals de tracker hem toont ("In Progress"); leeg bij een issue van de forge.
+	Status string `json:"status"`
+}
+
+// trackerKey is een sleutel als PROJ-45.
+var trackerKey = regexp.MustCompile(`^([A-Z][A-Z0-9]{1,9})-[0-9]{1,9}$`)
+
+// TrackerDetails leest de issue met sleutel key (PROJ-45) bij de tracker met dat voorvoegsel, als de gebruiker daar een
+// API-koppeling voor instelde. Zonder koppeling is Supported onwaar. De tekst gaat door redact.Secrets: hij komt van een
+// derde en kan in een opdracht voor een agent terechtkomen. Zonder sleutel in de kluis, of bij een weigering (ook een
+// 401), is de fout CodeForgeNoAccess.
+func (s *IssueService) TrackerDetails(ctx context.Context, root, key string) (IssueDetails, error) {
+	key = strings.ToUpper(strings.TrimSpace(key))
+	match := trackerKey.FindStringSubmatch(key)
+	if match == nil {
+		return IssueDetails{}, invalidArgument("an issue key looks like PROJ-45")
+	}
+
+	main, err := s.mainOf(ctx, root)
+	if err != nil {
+		return IssueDetails{}, err
+	}
+	trackers, err := s.store.IssueTrackers(main)
+	if err != nil {
+		return IssueDetails{}, toError(err)
+	}
+
+	index := slices.IndexFunc(trackers, func(t settings.IssueTracker) bool { return t.Prefix == match[1] && t.Kind != "" })
+	if index < 0 || s.forge == nil || s.forge.vault == nil {
+		return IssueDetails{}, nil
+	}
+	tracker := trackers[index]
+
+	host, err := trackerHost(tracker)
+	if err != nil {
+		return IssueDetails{}, err
+	}
+	linear := forge.TrackerKind(tracker.Kind) == forge.Linear
+	connected := forge.Tracker{
+		Kind: forge.TrackerKind(tracker.Kind), Base: tracker.Base, Email: tracker.Email, Token: s.forge.vault.Get(host),
+		AllowPrivate: tracker.AllowPrivate && !linear, HTTP: s.forge.http, UserAgent: s.forge.userAgent,
+	}
+	if s.forge.trackerBase != "" && linear {
+		connected.Base = s.forge.trackerBase
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, issueTimeout)
+	defer cancel()
+
+	issue, found, err := connected.ReadIssue(ctx, key)
+	if err != nil {
+		return IssueDetails{}, forgeRequestError(err)
+	}
+	if !found {
+		return IssueDetails{Supported: true}, nil
+	}
+
+	link := issue.URL
+	if link == "" {
+		link = strings.Replace(tracker.URL, "{id}", key, 1)
+	}
+	state := "open"
+	if issue.Closed {
+		state = "closed"
+	}
+
+	return IssueDetails{
+		Supported: true, Found: true, Key: key, URL: link, Title: cutText(redact.Secrets(issue.Title), 300),
+		Body: cutText(redact.Secrets(issue.Body), maxIssueBody), State: state, Status: cutText(issue.Status, 100),
+	}, nil
 }
 
 // Details leest issue number bij de forge van de remote van root: GitHub, GitLab, en Forgejo of Gitea (ook Codeberg).

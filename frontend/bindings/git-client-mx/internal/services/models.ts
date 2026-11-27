@@ -6242,6 +6242,16 @@ export class IssueDetails {
     "state": string;
     "author": string;
 
+    /**
+     * Key is de sleutel bij een tracker buiten de forge (PROJ-45); leeg bij een issue van de forge. Number is dan 0.
+     */
+    "key": string;
+
+    /**
+     * Status is de stand zoals de tracker hem toont ("In Progress"); leeg bij een issue van de forge.
+     */
+    "status": string;
+
     /** Creates a new IssueDetails instance. */
     constructor($$source: Partial<IssueDetails> = {}) {
         if (!("supported" in $$source)) {
@@ -6267,6 +6277,12 @@ export class IssueDetails {
         }
         if (!("author" in $$source)) {
             this["author"] = "";
+        }
+        if (!("key" in $$source)) {
+            this["key"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
         }
 
         Object.assign(this, $$source);
@@ -6425,11 +6441,43 @@ export class IssueResult {
 }
 
 /**
- * IssueTracker is een tracker buiten de forge. URL bevat {id}, dat de hele sleutel wordt (PROJ-45).
+ * IssueTracker is een tracker buiten de forge. URL bevat {id}, dat de hele sleutel wordt (PROJ-45). Met Kind leest de app
+ * ook de titel en de stand (zie TrackerDetails); de sleutel daarvoor staat in de kluis, per host.
  */
 export class IssueTracker {
     "prefix": string;
     "url": string;
+
+    /**
+     * Kind is "jira-cloud", "jira-dc" of "linear"; leeg voor alleen een link.
+     */
+    "kind": string;
+
+    /**
+     * Base is het adres van Jira, zoals https://acme.atlassian.net; leeg voor Linear.
+     */
+    "base": string;
+
+    /**
+     * Email hoort bij het API-token van Jira Cloud.
+     */
+    "email": string;
+
+    /**
+     * AllowPrivate: de gebruiker bevestigde dat deze tracker op een privé-adres staat en de app er mag vragen.
+     */
+    "allowPrivate": boolean;
+
+    /**
+     * Token is de sleutel die de gebruiker nu intikte. Alleen bij SaveTrackers: leeg laat de sleutel in de kluis staan, en
+     * de app geeft hem nooit terug.
+     */
+    "token": string;
+
+    /**
+     * HasToken: er staat een sleutel voor de host van deze tracker in de kluis. Alleen in wat de app teruggeeft.
+     */
+    "hasToken": boolean;
 
     /** Creates a new IssueTracker instance. */
     constructor($$source: Partial<IssueTracker> = {}) {
@@ -6438,6 +6486,24 @@ export class IssueTracker {
         }
         if (!("url" in $$source)) {
             this["url"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+        if (!("allowPrivate" in $$source)) {
+            this["allowPrivate"] = false;
+        }
+        if (!("token" in $$source)) {
+            this["token"] = "";
+        }
+        if (!("hasToken" in $$source)) {
+            this["hasToken"] = false;
         }
 
         Object.assign(this, $$source);
