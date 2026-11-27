@@ -7,7 +7,7 @@ function baseName(file: string): string {
   return file.split('/').pop() ?? file;
 }
 
-/** Eén reden in een paar woorden: "name matches parser.go", "changed with parser.go in 12 commits". */
+/** Eén reden in een paar woorden: "name matches parser.go", "changed with parser.go in 12 commits" of, per regel, "changed with the same lines of parser.go in 3 commits". */
 export function reasonText(reason: TestReason): string {
 
   switch (reason.kind) {
@@ -15,6 +15,8 @@ export function reasonText(reason: TestReason): string {
       return 'changed in this branch';
     case 'name':
       return `name matches ${baseName(reason.source)}`;
+    case 'line-change':
+      return `changed with the same lines of ${baseName(reason.source)} in ${plural(reason.commits, 'commit')}`;
     default:
       return `changed with ${baseName(reason.source)} in ${plural(reason.commits, 'commit')}`;
   }
