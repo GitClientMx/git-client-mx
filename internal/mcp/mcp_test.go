@@ -887,6 +887,19 @@ func TestEndpointOverHTTP(t *testing.T) {
 		t.Errorf("prompts/get = %s", body)
 	}
 
+	_, body = post(`{"jsonrpc":"2.0","id":6,"method":"resources/list"}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"uri":"gitmx://status"`) || !strings.Contains(body, `"mimeType":"application/json"`) {
+		t.Errorf("resources/list = %s", body)
+	}
+	_, body = post(`{"jsonrpc":"2.0","id":7,"method":"resources/templates/list"}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"uriTemplate":"gitmx://commit/{hash}"`) {
+		t.Errorf("resources/templates/list = %s", body)
+	}
+	_, body = post(`{"jsonrpc":"2.0","id":8,"method":"resources/read","params":{"uri":"gitmx://status"}}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"contents"`) || !strings.Contains(body, `\"branch\":\"main\"`) {
+		t.Errorf("resources/read = %s", body)
+	}
+
 	for name, header := range map[string]map[string]string{
 		"no token":    {"Authorization": ""},
 		"wrong token": {"Authorization": "Bearer " + NewToken()},
@@ -894,7 +907,7 @@ func TestEndpointOverHTTP(t *testing.T) {
 		"other host":  {"Host": "evil.example:" + strconv.Itoa(port)},
 		"text":        {"Content-Type": "text/plain"},
 	} {
-		request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, listener.URL+Path, strings.NewReader(`{}`))
+		request, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, listener.URL+Path, strings.NewReader(`{"jsonrpc":"2.0","id":9,"method":"resources/read","params":{"uri":"gitmx://status"}}`))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Authorization", "Bearer "+token)
 		for key, value := range header {

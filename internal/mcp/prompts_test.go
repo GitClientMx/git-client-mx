@@ -179,8 +179,13 @@ func TestInitializeAnnouncesPromptsAndGroups(t *testing.T) {
 
 	result, _ := handle(t, protocol, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`)["result"].(map[string]any)
 	capabilities, _ := result["capabilities"].(map[string]any)
-	if capabilities["tools"] == nil || capabilities["prompts"] == nil || capabilities["resources"] != nil {
+	if capabilities["tools"] == nil || capabilities["prompts"] == nil {
 		t.Errorf("capabilities = %v", capabilities)
+	}
+	// Resources zonder abonnementen en zonder meldingen: het endpoint beantwoordt een GET met 405.
+	resources, _ := capabilities["resources"].(map[string]any)
+	if resources["subscribe"] != false || resources["listChanged"] != false {
+		t.Errorf("capabilities.resources = %v", capabilities["resources"])
 	}
 
 	// De tekst die het model bij het begin leest, noemt elke groep acties en de leestools.

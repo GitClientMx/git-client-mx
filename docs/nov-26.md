@@ -601,7 +601,8 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
   - Gebouwd 27 nov. 2026: notities automatisch meegeven aan nieuwe agents, na de vraag: alleen de onderwerpen (hoogstens 25,
     nooit de tekst), per repository, standaard uit (`NotesService.ShareWithAgents`, `WorktreeService.withNotes`, schakelaar bij
     Agent notes).
-  - De resource `gitmx://notes` hangt af van MCP-resources (zie G).
+  - Gebouwd 27 nov. 2026: de resource `gitmx://notes` en het template `gitmx://notes/{topic}`, met de rest van MCP-resources stap B
+    (`internal/mcp/resources.go`).
 
 ### F83. Een overdracht tussen agents ([agents slimmer](nice/agents-slimmer.md))
 
@@ -650,8 +651,6 @@ item heeft een eerste stap; hieronder staan de delen die nog open zijn.
 ## G. Wacht op de gebruiker (geen opdracht voor een agent)
 
 - **Code-signing-certificaat en MSIX** ([PLAN.md](PLAN.md), "Nog open"). Dat kost geld.
-- **MCP-resources, stap B** ([MCP-RESOURCES-PROMPTS.md](MCP-RESOURCES-PROMPTS.md)). Het ontwerp raadt
-  het af tenzij er vraag naar komt. De resource `gitmx://notes` van F82 hangt ervan af.
 - **`stage_lines` via MCP** (ROADMAP 17). Dat vraagt eerst een ontwerp van de bevestiging.
 - **`gcmx://`-links** (59). Alleen bouwen als een agent of CI-bericht echt naar de app moet
   verwijzen.
