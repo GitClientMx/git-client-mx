@@ -1,4 +1,4 @@
-# Een release bij elke tag v*: de Windows-installer en SHA256SUMS, op de eigen Forgejo
+# Een release bij elke tag v*: de Windows-installers (amd64 en arm64) en SHA256SUMS, op de eigen Forgejo
 # (forgejo.thuisserver.local) en dezelfde bestanden en notes op Codeberg. De app zoekt op Codeberg naar updates
 # (internal/update), want de eigen Forgejo is van buitenaf niet te bereiken, en controleert de installer met
 # SHA256SUMS.
@@ -136,20 +136,27 @@ jobs:
             info.info["0409"].FileVersion = info.info["0409"].ProductVersion = v;
             fs.writeFileSync(process.env.RUNNER_TEMP + "/info.json", JSON.stringify(info));
           '
-          wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest \
-            -info "$RUNNER_TEMP/info.json" -out wails_windows_amd64.syso
+          # Een .syso per architectuur: Go neemt op de bestandsnaam (_windows_<arch>) alleen de passende mee.
+          for arch in amd64 arm64; do
+            wails3 generate syso -arch "$arch" -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest \
+              -info "$RUNNER_TEMP/info.json" -out "wails_windows_${arch}.syso"
+          done
 
+      # Windows op ARM (Snapdragon) draait de amd64-build alleen via emulatie. Cross-compileren naar arm64 werkt
+      # zonder cgo; er is geen ARM-machine, dus de PE-kop controleert of het echt een arm64-exe is.
       - name: App
         env:
           # Variabele van de repository: de publieke sleutel waarmee de app SHA256SUMS controleert.
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
           GOOS: windows
-          GOARCH: amd64
           CGO_ENABLED: '0'
-        run: >-
-          go build -tags production -trimpath -buildvcs=false
-          -ldflags "-w -s -H windowsgui -X main.appVersion=${VERSION} -X main.updateSource=${UPDATE_SOURCE} -X main.updateKey=${UPDATE_PUBLIC_KEY}"
-          -o bin/git-client-mx.exe .
+        run: |
+          for arch in amd64 arm64; do
+            GOARCH="$arch" go build -tags production -trimpath -buildvcs=false \
+              -ldflags "-w -s -H windowsgui -X main.appVersion=${VERSION} -X main.updateSource=${UPDATE_SOURCE} -X main.updateKey=${UPDATE_PUBLIC_KEY}" \
+              -o "bin/git-client-mx-${arch}.exe" .
+            build/release/check-pe.sh "bin/git-client-mx-${arch}.exe" "$arch"
+          done
 
       - name: Installer
         env:
@@ -157,21 +164,26 @@ jobs:
           SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
           UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
         run: |
-          build/windows/sign.sh bin/git-client-mx.exe
           wails3 generate webview2bootstrapper -dir build/windows/nsis
-          # Per gebruiker, zonder UAC: dan kan een update vanuit de app zonder beheerder.
-          makensis -V2 \
-            -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user \
-            -DINFO_PRODUCTVERSION="${VERSION}" \
-            -DARG_WAILS_AMD64_BINARY="${PWD}/bin/git-client-mx.exe" \
-            -DSIGN_COMMAND="${PWD}/build/windows/sign.sh" \
-            build/windows/nsis/project.nsi
           mkdir -p dist/release
-          mv bin/git-client-mx-amd64-installer.exe dist/release/
+          # Een eigen installer per architectuur, -<arch>-installer.exe: de updater (internal/update) kiest op
+          # die naam, zodat een ARM-installatie alleen de ARM-installer pakt.
+          for arch in amd64 arm64; do
+            build/windows/sign.sh "bin/git-client-mx-${arch}.exe"
+            # Per gebruiker, zonder UAC: dan kan een update vanuit de app zonder beheerder.
+            makensis -V2 \
+              -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user \
+              -DINFO_PRODUCTVERSION="${VERSION}" \
+              "-DARG_WAILS_${arch^^}_BINARY=${PWD}/bin/git-client-mx-${arch}.exe" \
+              -DSIGN_COMMAND="${PWD}/build/windows/sign.sh" \
+              build/windows/nsis/project.nsi
+            mv "bin/git-client-mx-${arch}-installer.exe" dist/release/
+          done
           # De versie gaat mee in de ondertekende data: de app weigert een release waarvan de tag niet
           # gelijk is aan deze regel (downgrade met een oude handtekening). sha256sum slaat #-regels over.
-          (cd dist/release && { echo "# version ${VERSION}"; sha256sum git-client-mx-amd64-installer.exe; } > SHA256SUMS)
+          (cd dist/release && { echo "# version ${VERSION}"; sha256sum git-client-mx-amd64-installer.exe git-client-mx-arm64-installer.exe; } > SHA256SUMS)
           cat dist/release/SHA256SUMS
+          (cd dist/release && sha256sum -c SHA256SUMS)
           # SHA256SUMS.sig: zonder deze handtekening installeert de app de release niet.
           if [ -n "${UPDATE_SIGN_KEY:-}" ]; then
             go run ./build/release/sumsign dist/release/SHA256SUMS

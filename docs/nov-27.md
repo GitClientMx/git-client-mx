@@ -364,6 +364,13 @@ Voorstel, per regel twee punten die elkaar niet raken:
   geldige `SHA256SUMS`, en er is een Go-test dat de updater de juiste installer kiest.
 - **Raakt:** `release.yml`, `publish.sh`, `internal/update/*`.
 
+- **Af (27 nov.):** de release-workflow bouwt `amd64` en `arm64` (`CGO_ENABLED=0`), met een eigen `.syso`
+  en een eigen NSIS-installer per architectuur; beide staan in `SHA256SUMS` (ondertekend) en `publish.sh`
+  uploadt alles in `dist/release`. `build/release/check-pe.sh` controleert in CI het machinetype in de
+  PE-kop (0x8664 of 0xAA64). `TestLatestKiestInstallerPerArchitectuur` toont dat de updater per
+  architectuur de juiste installer kiest. **Nog niet bewezen:** een echte workflow-run (met `makensis`) en
+  een installatie op een ARM-apparaat.
+
 ### H12. Jira en Linear met API (M)
 
 - **Waarom:** GitKraken haalt titel en stand op uit Jira, Linear en Trello. Wij maken `PROJ-45` alleen
