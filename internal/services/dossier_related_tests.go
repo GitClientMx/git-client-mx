@@ -33,6 +33,9 @@ const (
 	TestReasonName = "name"
 	// TestReasonCoChange is: de test veranderde in veel commits samen met een gewijzigd bestand.
 	TestReasonCoChange = "co-change"
+	// TestReasonLineChange is: de test veranderde in commits die dezelfde regels raakten als de branch, niet alleen hetzelfde bestand.
+	// Dat is sterker bewijs dan TestReasonCoChange, en staat in de lijst erboven.
+	TestReasonLineChange = "line-change"
 )
 
 const (
@@ -60,7 +63,7 @@ type TestReason struct {
 	Kind string `json:"kind"`
 	// Source is het gewijzigde bestand waar de reden naar wijst; leeg bij TestReasonChanged.
 	Source string `json:"source"`
-	// Commits is bij co-change het aantal commits waarin test en Source samen veranderden.
+	// Commits is bij co-change en line-change het aantal commits waarin test en Source (die regels) samen veranderden.
 	Commits int `json:"commits"`
 }
 
@@ -83,6 +86,9 @@ type RelatedTests struct {
 	Command string `json:"command"`
 	// Unrunnable is hoeveel tests niet in Command zitten.
 	Unrunnable int `json:"unrunnable"`
+	// goCommand is het deel van Command met alleen de Go-tests: wat de snelle ronde van de wachtrij draait (queue_quick_round.go).
+	// Niet voor de frontend.
+	goCommand string
 }
 
 // RelatedTestRun is de uitslag van "Run these".
@@ -197,12 +203,37 @@ func (s *DossierService) relatedTests(ctx context.Context, root string, dossier 
 	// De geschiedenis loopt vanaf de basis: de commits van de branch zelf zeggen niets over wat
 	// bij elkaar hoort.
 	for _, source := range sources[:min(len(sources), coChangeFiles)] {
+		// Eerst per regel: de commits die dezelfde regels raakten als de branch. Wat daar al uitkomt, hoeft niet nog eens als
+		// co-change van het hele bestand.
+		byLines := map[string]bool{}
+		for _, hit := range s.lineCoChange(ctx, root, dossier.BaseCommit, dossier.Head, source, found.exists) {
+			byLines[hit.test] = true
+			found.add(hit.test, TestReason{Kind: TestReasonLineChange, Source: source, Commits: hit.commits})
+		}
 		for _, hit := range s.coChange(ctx, root, dossier.BaseCommit, source, found.exists) {
-			found.add(hit.test, TestReason{Kind: TestReasonCoChange, Source: source, Commits: hit.commits})
+			if !byLines[hit.test] {
+				found.add(hit.test, TestReason{Kind: TestReasonCoChange, Source: source, Commits: hit.commits})
+			}
 		}
 	}
 
 	return found.result(), nil
+}
+
+// quickCommand is de opdracht voor de snelle ronde van de wachtrij: de Go-tests die bij de wijziging van head tegenover base horen,
+// zoals RelatedTests ze kiest. Leeg als er geen zijn, of als er iets niet te lezen was: dan draait de wachtrij alleen de volledige
+// ronde.
+func (s *DossierService) quickCommand(ctx context.Context, root, base, head string) string {
+	mergeBase, err := s.workspace.git.MergeBase(ctx, root, base, head)
+	if err != nil {
+		return ""
+	}
+	related, err := s.relatedTests(ctx, root, MergeDossier{BaseCommit: mergeBase, Head: head})
+	if err != nil {
+		return ""
+	}
+
+	return related.goCommand
 }
 
 // hasTestLanguage zegt of we de tests van dit bestand kunnen vinden: de talen van isTestFile.
@@ -266,6 +297,9 @@ func strength(test *RelatedTest) int {
 			best = max(best, 1<<20)
 		case TestReasonName:
 			best = max(best, 1<<10)
+		case TestReasonLineChange:
+			// Boven elke co-change (hoogstens coChangeCommits), onder een naam.
+			best = max(best, 1<<9+reason.Commits)
 		default:
 			best = max(best, reason.Commits)
 		}
@@ -311,6 +345,7 @@ func (f *testFinder) result() RelatedTests {
 	commands := []string{}
 	if command := goTestCommand(packages); command != "" {
 		commands = append(commands, command)
+		result.goCommand = command
 	}
 	dirs := make([]string, 0, len(scripts))
 	for dir := range scripts {
@@ -628,6 +663,32 @@ func (s *DossierService) coChange(ctx context.Context, root, rev, source string,
 	if err != nil || len(bytes.TrimSpace(hashes)) == 0 {
 		return nil
 	}
+
+	return s.coChangeTests(ctx, root, hashes, source, exists)
+}
+
+// lineCoChange zoekt de tests die veranderden in commits die dezelfde regels van source raakten als de branch (base tot head), in
+// minstens coChangeMin commits, en nu nog bestaan; de meeste commits eerst. Dat is `git log -L` over de regels van base die de
+// branch veranderde of verving. Is source nieuw, hernoemd of alleen uitgebreid, dan zijn er geen oude regels en is de uitkomst leeg;
+// coChange doet dan nog zijn werk. Een fout laat het resultaat leeg.
+func (s *DossierService) lineCoChange(ctx context.Context, root, base, head, source string, exists func(string) bool) []coChangeHit {
+	runner := s.workspace.git
+
+	ranges, err := runner.ChangedRanges(ctx, root, base, head, source)
+	if err != nil || len(ranges) == 0 {
+		return nil
+	}
+	hashes, err := runner.LineLogHashes(ctx, root, source, base, ranges, coChangeCommits)
+	if err != nil || len(hashes) == 0 {
+		return nil
+	}
+
+	return s.coChangeTests(ctx, root, []byte(strings.Join(hashes, "\n")+"\n"), source, exists)
+}
+
+// coChangeTests telt de testbestanden in de commits van hashes (één hash per regel): wat in minstens coChangeMin commits samen met
+// source veranderde en nog bestaat. Een commit met meer dan coChangeBulk bestanden is een opruiming en telt niet mee.
+func (s *DossierService) coChangeTests(ctx context.Context, root string, hashes []byte, source string, exists func(string) bool) []coChangeHit {
 	out, err := s.workspace.git.RunInput(ctx, root, hashes, "log", "--no-walk=unsorted", "--stdin", "--name-only", "-z", "--format=%x01")
 	if err != nil {
 		return nil

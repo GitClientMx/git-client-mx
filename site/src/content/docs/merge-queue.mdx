@@ -80,6 +80,19 @@ say which branch landed and that the tests ran before it. A clash between the tw
 branch renames a function and the other calls it, without either touching the other's files. Branches that
 share a file, or that now conflict, are tested again as usual. The setting is per repository.
 
+#### A quick round first
+
+A full test command can take minutes, and a branch that breaks the tests it touches does not need all of them to find out.
+In **Checks**, choose **Quick round first** to switch it **On** for this repository (it is off by default). The queue then runs, on the
+trial merge, the **Go tests that belong to the change** first, the same ones the dossier lists under *Tests that touch this
+diff*, and only then your full test command. If the quick round fails, the card says **Quick round** and that the full tests did not run,
+and the failure goes back to the agent like any other failing test. If it passes, the full command runs as usual, and it stays the last gate:
+a list of tests is a speed-up and not a replacement. The card shows how long the quick round took.
+
+Only Go tests are in the quick round. It runs in a fresh checkout of the trial merge, which has no `node_modules` or `vendor`, so a JavaScript
+or PHP test would fail there for a reason that has nothing to do with the branch. Those tests are in the dossier list (**Run these**, in the agent's own
+worktree) and in the full test command. Without a full test command there is no quick round either.
+
 #### Sending automatically
 
 Tired of pressing that button? Choose **Auto-send** in the toolbar of the Worktrees page and set a number of

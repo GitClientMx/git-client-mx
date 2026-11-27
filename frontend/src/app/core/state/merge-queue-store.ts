@@ -45,6 +45,8 @@ export class MergeQueueStore {
   readonly skipRetest = computed(() => this.listState()?.skipRetest ?? false);
   /** Of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt; standaard aan. */
   readonly secretSmell = computed(() => this.listState()?.secretSmell ?? true);
+  /** Of de wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het volledige testcommando. Standaard uit. */
+  readonly quickRound = computed(() => this.listState()?.quickRound ?? false);
   /** De branch waarin gemerged wordt. */
   readonly base = computed(() => this.listState()?.base ?? '');
   /** Waarom de rij niet te laden was. */
@@ -266,6 +268,12 @@ export class MergeQueueStore {
   setSecretSmell(on: boolean): Promise<boolean> {
 
     return this.act((root) => this.backend.setSecretSmell(root, on));
+  }
+
+  /** Bewaart of de wachtrij eerst een snelle ronde draait. Het geldt vanaf de volgende proef-merge. */
+  setQuickRound(on: boolean): Promise<boolean> {
+
+    return this.act((root) => this.backend.setQuickRound(root, on));
   }
 
   /** Een voorstel uit de projectbestanden, voor als er nog geen testcommando is; null als dat niet lukte. */

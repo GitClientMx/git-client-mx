@@ -162,3 +162,11 @@ bestandsniveau; mappen in de root hebben geen History-knop (alleen de commits er
   `GIT_LITERAL_PATHSPECS=0` voor dat ene commando).
 - Nog niet: de voorstellen schrijven niet naar CLAUDE.md voor agents (alleen ARCHITECTURE.md); de samenvatting komt niet in het
   voorstel en niet in "Copy as Markdown"; co-change telt niet mee in de tekst van de kaart.
+
+**Status (27 nov. 2026).** Alle open punten van 76 zijn gebouwd. "Run these" draait ook JS/TS (via het `test`-script van het
+package.json erboven: `ng test`, Vitest of Jest, met `npm --prefix`) en PHP (PHPUnit, composer.json in de root). Co-change per regel
+gebruikt `git log -L` over de oude regels die de branch veranderde (`Runner.ChangedRanges`, `Runner.LineLogHashes`) en geeft de reden
+`line-change`, die boven co-change van het hele bestand staat; een branch die alleen regels toevoegt, valt terug op het bestand. De
+snelle ronde in de wachtrij (`queue_quick_round.go`) is een instelling per repository, standaard uit: eerst de Go-tests uit de lijst,
+daarna het volledige commando. Alleen Go, omdat een verse uitcheck van de proef-merge geen `node_modules` of `vendor` heeft; een JS- of
+PHP-test zou daar om iets buiten de branch falen.

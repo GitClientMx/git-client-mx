@@ -210,6 +210,11 @@
       <span class="checks__row"><span>Flag possible secrets</span><span class="checks__value">{{ queue.secretSmell() ? 'On' : 'Off' }}</span></span>
       <span class="menu__hint">Warn on a card when a branch adds what looks like a key or token</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.toggleQuickRound()">
+      <app-icon [name]="queue.quickRound() ? 'check' : 'minus'" [size]="14" />
+      <span class="checks__row"><span>Quick round first</span><span class="checks__value">{{ queue.quickRound() ? 'On' : 'Off' }}</span></span>
+      <span class="menu__hint">Run the Go tests that belong to the change before the full test command; a failure stops early</span>
+    </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="semantic.busy()" (cdkMenuItemTriggered)="actions.editBuildCommand()">
       <app-icon [name]="semantic.command() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Build together</span><span class="checks__value mono">{{ semantic.command() || 'Off' }}</span></span>

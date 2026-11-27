@@ -74,6 +74,10 @@ export function durationText(ms: number): string {
 /** De uitslag van het testcommando in één zin. */
 export function testText(test: QueueTest): string {
 
+  if (test.quick && !test.passed) {
+    return test.timedOut ? 'Quick round stopped; the full tests did not run' : 'Quick round failed; the full tests did not run';
+  }
+
   if (test.passed) {
     return `Tests passed in ${durationText(test.durationMs)}`;
   }

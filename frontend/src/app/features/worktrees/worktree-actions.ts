@@ -760,6 +760,15 @@ export class WorktreeActions {
   }
 
   /**
+   * Zet de snelle ronde van de wachtrij aan of uit: eerst de Go-tests die bij de wijziging horen, en pas daarna het volledige
+   * testcommando. Faalt de snelle ronde, dan loopt de volledige niet; slaagt hij, dan blijft de volledige ronde de laatste poort.
+   */
+  async toggleQuickRound(): Promise<void> {
+
+    await this.queue.setQuickRound(!this.queue.quickRound());
+  }
+
+  /**
    * Vraagt hoe vaak de wachtrij een fout (een falende test of een conflict) vanzelf aan de agent
    * doorgeeft, voordat de gebruiker het zelf overneemt. 0 zet het uit.
    */

@@ -8,6 +8,8 @@ describe('related-tests-text', () => {
     expect(reasonText({ kind: 'name', source: 'pkg/parser.go', commits: 0 })).toBe('name matches parser.go');
     expect(reasonText({ kind: 'co-change', source: 'pkg/parser.go', commits: 1 })).toBe('changed with parser.go in 1 commit');
     expect(reasonText({ kind: 'co-change', source: 'pkg/parser.go', commits: 40 })).toBe('changed with parser.go in 40 commits');
+    expect(reasonText({ kind: 'line-change', source: 'pkg/parser.go', commits: 3 })).toBe('changed with the same lines of parser.go in 3 commits');
+    expect(reasonText({ kind: 'line-change', source: 'pkg/parser.go', commits: 1 })).toBe('changed with the same lines of parser.go in 1 commit');
   });
 
   it('zet de redenen van een test achter elkaar', () => {

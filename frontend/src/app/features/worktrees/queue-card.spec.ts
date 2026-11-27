@@ -1,14 +1,14 @@
 import { QueueState, QueueTest, ReviewState, SmellKind } from '../../core/wails/backend';
 import { queueItem } from '../../testing/fake-backend';
 import { checksOf, failureLines, lookText, testSteps, verdictOf } from './queue-card';
-import { queueState, reviewRunning, timingsText } from './merge-queue-text';
+import { queueState, reviewRunning, testText, timingsText } from './merge-queue-text';
 
 const COMMAND = 'CGO_ENABLED=0 go test -tags purego ./internal/... && cd frontend && npm ci --no-audit --no-fund && npm run lint '
   + '&& npx ng test --watch=false && npx ng build && cd .. && CGO_ENABLED=0 golangci-lint run --build-tags purego . ./internal/...';
 
 function test(overrides: Partial<QueueTest> = {}): QueueTest {
 
-  return { command: COMMAND, passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 3_000, durationMs: 187_000, wsl: true, distro: 'Ubuntu-24.04', ...overrides };
+  return { command: COMMAND, passed: true, exitCode: 0, timedOut: false, output: 'ok', checkoutMs: 3_000, durationMs: 187_000, wsl: true, distro: 'Ubuntu-24.04', quick: false, ...overrides };
 }
 
 describe('testSteps', () => {
@@ -164,5 +164,38 @@ describe('niet opnieuw getest na Land', () => {
 
     expect(verdictOf(normal, 'main', [normal]).title).toBe('Ready to merge');
     expect(queueState(normal).label).toBe('Ready to merge');
+  });
+});
+
+describe('de snelle ronde op de kaart', () => {
+  const quick = (
+    overrides: Partial<QueueTest> = {},
+  ): QueueTest => test({ command: 'go test ./pkg', quick: true, wsl: false, distro: '', checkoutMs: 1_000, durationMs: 4_000, ...overrides });
+
+  it('noemt een gelukte snelle ronde naast de volledige tests', () => {
+    const item = queueItem('one', { test: test({ command: 'task test', wsl: false, distro: '' }), quickTest: quick() });
+    const tests = checksOf(item, 'main').find((check) => check.id === 'tests');
+
+    expect(tests).toEqual(expect.objectContaining({ mark: 'ok', name: 'Tests', aside: 'task test · quick round 4 s' }));
+  });
+
+  it('zegt bij een gefaalde snelle ronde dat de volledige tests niet liepen', () => {
+    const failed = quick({ passed: false, exitCode: 1 });
+    const item = queueItem('one', { state: QueueState.QueueFailed, test: failed, quickTest: failed });
+    const tests = checksOf(item, 'main').find((check) => check.id === 'tests');
+
+    expect(tests).toEqual(expect.objectContaining({ mark: 'bad', name: 'Quick round', outcome: 'Failed after 4 s (exit code 1); the full tests did not run' }));
+  });
+
+  it('laat de gewone tests zoals ze waren als de snelle ronde niet draaide', () => {
+    const tests = checksOf(queueItem('one', { test: test({ command: 'task test', wsl: false, distro: '' }) }), 'main').find((check) => check.id === 'tests');
+
+    expect(tests).toEqual(expect.objectContaining({ name: 'Tests', aside: 'task test' }));
+  });
+
+  it('zegt het ook in de korte tekst', () => {
+    expect(testText(quick({ passed: false, exitCode: 1 }))).toBe('Quick round failed; the full tests did not run');
+    expect(testText(quick({ passed: false, timedOut: true }))).toBe('Quick round stopped; the full tests did not run');
+    expect(testText(quick())).toBe('Tests passed in 4 s');
   });
 });

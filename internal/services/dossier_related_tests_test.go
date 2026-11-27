@@ -56,7 +56,8 @@ func TestRelatedTestsFromNamesAndCoChange(t *testing.T) {
 	ctx := context.Background()
 
 	// De geschiedenis op main: parser.go en zijn integratietest veranderden drie keer samen, en
-	// één keer in een grote opruiming die niet telt.
+	// één keer in een grote opruiming die niet telt. De commits "1" en "2" raakten regel 2 van parser.go, en dat is precies de regel die
+	// de branch vervangt: dat is bewijs per regel (line-change) en geen co-change van het hele bestand.
 	commitFiles(t, q.root, map[string]string{"go.mod": "module x\n", "pkg/parser.go": "package pkg\n", "pkg/parser_test.go": "package pkg\n", "pkg/parser_extra_test.go": "package pkg\n"})
 	for _, n := range []string{"1", "2"} {
 		commitFiles(t, q.root, map[string]string{"pkg/parser.go": "package pkg\n// " + n + "\n", "pkg/parser_extra_test.go": "package pkg\n// " + n + "\n"})
@@ -78,7 +79,7 @@ func TestRelatedTestsFromNamesAndCoChange(t *testing.T) {
 
 	cases := map[string][]TestReason{
 		"pkg/parser_test.go":       {{Kind: TestReasonName, Source: "pkg/parser.go"}},
-		"pkg/parser_extra_test.go": {{Kind: TestReasonCoChange, Source: "pkg/parser.go", Commits: 3}},
+		"pkg/parser_extra_test.go": {{Kind: TestReasonLineChange, Source: "pkg/parser.go", Commits: 2}},
 		"web/app.spec.ts":          {{Kind: TestReasonName, Source: "web/app.ts"}},
 		"web/new.spec.ts":          {{Kind: TestReasonChanged}},
 	}
@@ -364,5 +365,68 @@ func TestRelatedTestsNeedPHPUnitInComposer(t *testing.T) {
 	}
 	if got.Command != "" || got.Unrunnable != 1 || len(got.Tests) != 1 {
 		t.Fatalf("zonder phpunit/phpunit hoort de test niet te draaien: %+v", got)
+	}
+}
+
+func TestRelatedTestsSeparateTheSameLinesFromTheSameFile(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, nil, nil)
+	ctx := context.Background()
+
+	calc := func(a, c string) string { return "package pkg\n// " + a + "\n// b\n// " + c + "\n" }
+	commitFiles(t, q.root, map[string]string{"go.mod": "module x\n", "pkg/calc.go": calc("a0", "c0"), "pkg/zone_test.go": "package pkg\n// 0\n", "pkg/other_test.go": "package pkg\n// 0\n"})
+	// Regel 2 van calc.go veranderde drie keer samen met zone_test.go, regel 4 drie keer samen met other_test.go.
+	for _, n := range []string{"1", "2", "3"} {
+		commitFiles(t, q.root, map[string]string{"pkg/calc.go": calc("a"+n, "c0"), "pkg/zone_test.go": "package pkg\n// " + n + "\n"})
+	}
+	for _, n := range []string{"1", "2", "3"} {
+		commitFiles(t, q.root, map[string]string{"pkg/calc.go": calc("a3", "c"+n), "pkg/other_test.go": "package pkg\n// " + n + "\n"})
+	}
+
+	// De branch verandert regel 2.
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{"pkg/calc.go": calc("branch", "c3")})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// zone_test.go veranderde in de commits die regel 2 raakten (de eerste en drie veranderingen): bewijs per regel, en dan niet nog eens
+	// als bewijs van het hele bestand. other_test.go raakte de regel van de branch niet, alleen hetzelfde bestand: dat blijft co-change.
+	if reasons := reasonsOf(got.Tests, "pkg/zone_test.go"); !reflect.DeepEqual(reasons, []TestReason{{Kind: TestReasonLineChange, Source: "pkg/calc.go", Commits: 4}}) {
+		t.Errorf("zone_test.go: %+v", reasons)
+	}
+	if reasons := reasonsOf(got.Tests, "pkg/other_test.go"); !reflect.DeepEqual(reasons, []TestReason{{Kind: TestReasonCoChange, Source: "pkg/calc.go", Commits: 4}}) {
+		t.Errorf("other_test.go: %+v", reasons)
+	}
+	// Bewijs per regel staat boven bewijs per bestand, ook bij evenveel commits.
+	if len(got.Tests) != 2 || got.Tests[0].Path != "pkg/zone_test.go" {
+		t.Errorf("volgorde = %+v", got.Tests)
+	}
+}
+
+func TestRelatedTestsFallBackToTheFileWhenTheBranchOnlyAddsLines(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, nil, nil)
+	ctx := context.Background()
+
+	commitFiles(t, q.root, map[string]string{"go.mod": "module x\n", "pkg/calc.go": "package pkg\n", "pkg/zone_test.go": "package pkg\n"})
+	for _, n := range []string{"1", "2"} {
+		commitFiles(t, q.root, map[string]string{"pkg/calc.go": "package pkg\n// " + n + "\n", "pkg/zone_test.go": "package pkg\n// " + n + "\n"})
+	}
+
+	// De branch voegt alleen een regel toe: er zijn geen oude regels om te volgen, dus het hele bestand telt.
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{"pkg/calc.go": "package pkg\n// 2\n// extra\n"})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reasons := reasonsOf(got.Tests, "pkg/zone_test.go"); len(reasons) != 1 || reasons[0].Kind != TestReasonCoChange {
+		t.Errorf("zone_test.go: %+v", reasons)
 	}
 }

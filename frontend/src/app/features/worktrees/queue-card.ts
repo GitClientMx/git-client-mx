@@ -133,7 +133,7 @@ export function checksOf(item: QueueItem, base: string): QueueCheck[] {
     merged
       ? { id: 'merge', mark: 'ok', name: 'Trial merge', outcome: `Merges cleanly into ${base}`, aside: '' }
       : { id: 'merge', mark: 'bad', name: 'Trial merge', outcome: item.error || 'Could not be made', aside: '' },
-    testCheck(item.test, merged),
+    testCheck(item.test, merged, item.quickTest),
     item.smells.length > 0
       ? { id: 'smells', mark: 'warn', name: 'Lowered the bar?', outcome: smellsOutcome(item), aside: '' }
       : { id: 'smells', mark: 'idle', name: 'Lowered the bar?', outcome: 'Nothing found', aside: '' },
@@ -156,13 +156,22 @@ export function checksOf(item: QueueItem, base: string): QueueCheck[] {
   return checks;
 }
 
-function testCheck(test: QueueTest | null, merged: boolean): QueueCheck {
+function testCheck(test: QueueTest | null, merged: boolean, quickTest: QueueTest | null = null): QueueCheck {
 
   if (test === null) {
     return { id: 'tests', mark: 'idle', name: 'Tests', outcome: merged ? 'No test command; only the trial merge is checked' : 'Not run', aside: '' };
   }
 
-  const aside = [testSteps(test.command).join(', '), wslLabel(test)].filter((part) => part !== '').join(' · ');
+  // De snelle ronde die slaagde, staat naast de volledige; faalde hij, dan is hij zelf de uitslag en liep de volledige niet.
+  const quick = quickTest !== null && quickTest.passed && !test.quick ? `quick round ${durationText(quickTest.durationMs)}` : '';
+  const aside = [testSteps(test.command).join(', '), wslLabel(test), quick].filter((part) => part !== '').join(' · ');
+
+  if (test.quick && !test.passed) {
+    const failed = test.exitCode < 0 ? 'Could not run' : `Failed after ${durationText(test.durationMs)} (exit code ${test.exitCode})`;
+    const reason = test.timedOut ? `Stopped after ${durationText(test.durationMs)}` : failed;
+
+    return { id: 'tests', mark: 'bad', name: 'Quick round', outcome: `${reason}; the full tests did not run`, aside };
+  }
 
   if (test.passed) {
     return { id: 'tests', mark: 'ok', name: 'Tests', outcome: `Passed in ${durationText(test.durationMs)}`, aside };

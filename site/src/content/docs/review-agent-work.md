@@ -147,7 +147,10 @@ as it was before it last moved, read from the reflog.
 
 - **changed in this branch**: the test file is itself in the diff;
 - **name matches** a changed file, as `parser_test.go` does for `parser.go`;
-- **changed with** a changed file **in N commits**: in the history the two changed together at least twice.
+- **changed with the same lines** of a changed file **in N commits**: in the history the test changed at least twice in commits that
+  touched the same lines you changed (`git log -L`), not only the same file. This is the stronger evidence and is listed first.
+- **changed with** a changed file **in N commits**: in the history the two changed together at least twice. If you only added lines
+  (there are no old lines to follow), or a test is already listed by the lines, this is what you get.
 
 The detection of test files covers Go, JavaScript and TypeScript, PHP and Python. **Run these** runs `go test` for the
 packages of the Go tests in the list, in the agent's worktree. A Go module in a subfolder works too: its tests run with

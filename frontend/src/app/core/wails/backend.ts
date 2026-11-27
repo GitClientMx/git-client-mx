@@ -2752,6 +2752,12 @@ export class Backend {
     return call(() => MergeQueueService.SetSecretSmell(root, on));
   }
 
+  /** Of de wachtrij op een proef-merge eerst de Go-tests draait die bij de wijziging horen, vóór het volledige testcommando (76). */
+  setQuickRound(root: string, on: boolean): Promise<void> {
+
+    return call(() => MergeQueueService.SetQuickRound(root, on));
+  }
+
   /** Een testcommando afgeleid uit composer.json, package.json en go.mod; alleen een voorstel. */
   suggestTestCommand(root: string): Promise<TestSuggestion> {
 
