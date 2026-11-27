@@ -202,4 +202,15 @@ describe('GroupsPage', () => {
     await vi.waitFor(() => expect(root.querySelector('.fetch')?.textContent).toContain('1 fetched · 1 failed'));
     expect(root.querySelector('.folder__fetch--failed')?.textContent).toBe('Failed: the server did not answer');
   });
+
+  it('opent Across repositories voor de groep en voor de open tabs', async () => {
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const root = await render();
+
+    button(root, 'Across repositories')?.click();
+    button(root, 'Across open tabs')?.click();
+
+    expect(go).toHaveBeenNthCalledWith(1, ['/across'], { queryParams: { group: 'Work' } });
+    expect(go).toHaveBeenNthCalledWith(2, ['/across']);
+  });
 });

@@ -5,6 +5,7 @@
     <span class="head__summary">Open, fetch and follow several repositories together</span>
   </span>
   <span class="head__spacer"></span>
+  <button type="button" class="button" (click)="acrossTabs()">Across open tabs</button>
   <button type="button" class="button button--primary" [disabled]="store.busy()" (click)="create()"><app-icon name="plus" [size]="12" /> New group…</button>
 </header>
 
@@ -47,6 +48,7 @@
           } @else {
             <button type="button" class="button button--small" [disabled]="group.folders.length === 0 || store.busy()" (click)="fetch(group)">Fetch all</button>
           }
+          <button type="button" class="button button--small" [disabled]="group.folders.length === 0" (click)="across(group)">Across repositories</button>
           <button type="button" class="button button--small" [disabled]="store.busy()" (click)="addFolder(group)"><app-icon name="plus" [size]="12" /> Add repository…</button>
           <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Rename ' + group.name" (click)="rename(group)">Rename…</button>
           <button type="button" class="quiet" [disabled]="store.busy()" [attr.aria-label]="'Delete ' + group.name" (click)="remove(group)">Delete…</button>

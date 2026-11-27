@@ -50,6 +50,8 @@ type IssueSummary struct {
 	Comments int
 	// Updated is wanneer er voor het laatst iets mee gebeurde.
 	Updated time.Time
+	// Assignees zijn de gebruikersnamen aan wie het issue is toegewezen; leeg als niemand.
+	Assignees []string
 }
 
 // IssueLister is een Adapter die de open issues kan geven.
@@ -73,10 +75,19 @@ type RequestSummary struct {
 	Base string
 	// Updated is wanneer er voor het laatst iets mee gebeurde.
 	Updated time.Time
+	// Reviewers zijn de gebruikersnamen van wie om een review gevraagd is; leeg als van niemand.
+	Reviewers []string
 }
 
 // RequestLister is een Adapter die de open pull of merge requests kan geven.
 type RequestLister interface {
 	// ListPullRequests geeft hoogstens limit open requests, de laatst bijgewerkte eerst.
 	ListPullRequests(ctx context.Context, limit int) ([]RequestSummary, error)
+}
+
+// UserLooker is een Adapter die kan zeggen wie de gebruiker van het token is. "Jij" verschilt per host: een lijst als "aan mij
+// toegewezen" filtert op deze naam, en de naam komt alleen van het token van die host.
+type UserLooker interface {
+	// CurrentUser geeft de gebruikersnaam (login) bij het token van de adapter. Zonder geldig token is het een fout.
+	CurrentUser(ctx context.Context) (string, error)
 }

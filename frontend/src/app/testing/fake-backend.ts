@@ -2,6 +2,7 @@ import { Provider } from '@angular/core';
 import { Mock } from 'vitest';
 
 import {
+  AcrossRepository,
   AgentState,
   AskpassRequest,
   AssistantEventData,
@@ -314,6 +315,19 @@ export function promptLibrary(records: PromptRecord[] = [], extra: Partial<Promp
 export function terminal(overrides: Partial<Terminal> = {}): Terminal {
 
   return { id: 'terminal-1', title: 'one', path: `${REPOSITORY.root}\\.claude\\worktrees\\one`, running: true, exitCode: 0, prompt: PromptState.PromptUnknown, ...overrides };
+}
+
+/** Een repository op de pagina Across repositories: schoon, met een forge zonder meldingen en niets dat aandacht vraagt. */
+export function acrossRepository(path: string, overrides: Partial<AcrossRepository> = {}): AcrossRepository {
+
+  return {
+    path,
+    name: path.split(/[\\/]/).pop() ?? path,
+    problem: '',
+    local: { branch: 'main', detached: false, changes: 0, upstream: 'origin/main', ahead: 0, behind: 0 },
+    forge: { reason: '', host: 'forge.example', name: 'pull request', user: 'sam', base: 'main', ci: null, review: [], mine: [], issues: [] },
+    ...overrides,
+  };
 }
 
 /** Een operatie die direct afloopt met `value`, of afwijst met `error`. */
@@ -1080,6 +1094,8 @@ export function createFakeBackend(): FakeBackend {
 
       return () => forgeListeners.delete(handler);
     }),
+    acrossMembers: vi.fn<Backend['acrossMembers']>().mockResolvedValue([]),
+    acrossRepository: vi.fn<Backend['acrossRepository']>((_group, path) => Promise.resolve(acrossRepository(path))),
     groups: vi.fn<Backend['groups']>().mockResolvedValue([]),
     createGroup: vi.fn<Backend['createGroup']>().mockResolvedValue(undefined),
     renameGroup: vi.fn<Backend['renameGroup']>().mockResolvedValue(undefined),

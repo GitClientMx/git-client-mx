@@ -15,7 +15,7 @@ import { fetchLabel, fetchSummary, folderProblem } from './groups-text';
 
 /**
  * Groepen van repositories: een naam en een lijst mappen. Een groep open je in één keer als tabs, Fetch haalt alle repositories van
- * de groep op (met voortgang en een samenvatting per repository).
+ * de groep op (met voortgang en een samenvatting per repository), en Across repositories toont wat er per repository speelt.
  * Een map die niet meer bestaat, wordt gemeld en blijft staan tot de gebruiker hem zelf haalt.
  */
 @Component({
@@ -103,6 +103,16 @@ export class GroupsPage {
   protected async fetch(group: Group): Promise<void> {
 
     await this.store.fetchGroup(group.name);
+  }
+
+  protected across(group: Group): void {
+
+    void this.router.navigate(['/across'], { queryParams: { group: group.name } });
+  }
+
+  protected acrossTabs(): void {
+
+    void this.router.navigate(['/across']);
   }
 
   /** Of de voortgang van het ophalen bij deze groep hoort. */

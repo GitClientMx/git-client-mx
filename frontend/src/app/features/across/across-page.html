@@ -1,0 +1,131 @@
+<header class="head">
+  <span class="tile" aria-hidden="true"><app-icon name="repository" [size]="15" /></span>
+  <span class="head__text">
+    <h1 class="head__title">Across repositories</h1>
+    <span class="head__summary" aria-live="polite">
+      @if (store.loading()) {
+        Asking {{ store.rows().length }} repositories…
+      } @else if (store.loaded()) {
+        CI of the main branch, what waits for you, and where each repository stands
+      }
+    </span>
+  </span>
+  <label class="picker">
+    <span class="picker__label">Show</span>
+    <select class="picker__select" [value]="store.group()" (change)="choose($event)">
+      <option value="">Open tabs</option>
+      @for (group of groups.groups(); track group.name) {
+        <option [value]="group.name" [selected]="group.name === store.group()">{{ group.name }}</option>
+      }
+    </select>
+  </label>
+  <span class="head__spacer"></span>
+  <button type="button" class="quiet" [disabled]="store.loading()" (click)="refresh()"><app-icon name="refresh" [size]="13" /> Refresh</button>
+</header>
+
+@if (errorMessage(); as message) {
+  <app-error-banner [message]="message" [closable]="false" />
+}
+
+@if (!store.loaded()) {
+  <p class="message">Loading…</p>
+} @else if (store.rows().length === 0 && !errorMessage()) {
+  <div class="empty">
+    <p class="empty__title">{{ store.group() === '' ? 'No open repositories' : 'This group has no repositories' }}</p>
+    <p>
+      @if (store.group() === '') {
+        Open a repository, or pick a group above.
+      } @else {
+        Add repositories to the group under Repository groups.
+      }
+    </p>
+  </div>
+} @else {
+  <div class="repos">
+    @for (row of store.rows(); track row.path) {
+      @let repo = row.repository;
+      <section class="repo" [attr.aria-label]="row.name">
+        <div class="repo__head">
+          <button type="button" class="repo__name" title="Open this repository" (click)="open(row)">{{ row.name }}</button>
+          <span class="repo__path mono">{{ row.path }}</span>
+          @if (repo !== null && repo.forge.host !== '') {
+            <span class="repo__host">on {{ repo.forge.host }}@if (repo.forge.user !== '') { as {{ repo.forge.user }} }</span>
+          }
+          @if (row.loading) {
+            <span class="repo__loading">Loading…</span>
+          }
+        </div>
+
+        @if (row.error) {
+          <p class="line line--warning">This repository could not be read: {{ row.error.detail || row.error.code }}</p>
+        } @else if (repo !== null) {
+          @if (problemText(repo); as problem) {
+            <p class="line line--warning">{{ problem }} It stays in the group until you remove it.</p>
+          } @else {
+            @if (repo.local; as local) {
+              <button type="button" class="local" title="Open the changes of this repository" (click)="openChanges(row)">{{ localText(local) }}</button>
+            }
+
+            @if (reasonText(repo.forge); as reason) {
+              <p class="line" [class.line--warning]="repo.forge.reason === 'rate-limited' || repo.forge.reason === 'unreachable' || repo.forge.reason === 'no-access'">
+                {{ reason }}
+              </p>
+            }
+
+            @if (hasForgePart(repo.forge)) {
+              @let forge = repo.forge;
+              @if (forge.ci; as ci) {
+                <button type="button" class="ci ci--{{ ci.state || 'none' }}" (click)="openAt(row, 'runs', 'run:' + ci.sha)">
+                  <span class="ci__mark" aria-hidden="true">{{ ci.state === 'passed' ? '✓' : ci.state === 'failed' ? '✕' : ci.state === 'running' ? '●' : '–' }}</span>
+                  <span class="ci__text">CI: {{ ciText(forge) }}</span>
+                  <span class="ci__title">{{ ci.title }}</span>
+                </button>
+              } @else {
+                <p class="line">CI: {{ ciText(forge) }}</p>
+              }
+
+              <div class="lists">
+                <div class="list">
+                  <h3 class="list__title">Waiting for your review <span class="count">{{ forge.review.length }}</span></h3>
+                  @for (item of forge.review; track item.number) {
+                    <button type="button" class="item" (click)="openAt(row, 'requests', 'request:' + item.number)">
+                      <span class="item__number">#{{ item.number }}</span>
+                      <span class="item__title">{{ item.title }}</span>
+                      <span class="item__meta">by {{ item.author }}@if (item.draft) { · draft }</span>
+                    </button>
+                  } @empty {
+                    <p class="list__none">Nothing waits for your review.</p>
+                  }
+                </div>
+                <div class="list">
+                  <h3 class="list__title">Your {{ forge.name }}s <span class="count">{{ forge.mine.length }}</span></h3>
+                  @for (item of forge.mine; track item.number) {
+                    <button type="button" class="item" (click)="openAt(row, 'requests', 'request:' + item.number)">
+                      <span class="item__number">#{{ item.number }}</span>
+                      <span class="item__title">{{ item.title }}</span>
+                      <span class="item__meta">{{ item.head }} → {{ item.base }}@if (item.draft) { · draft }</span>
+                    </button>
+                  } @empty {
+                    <p class="list__none">You have no open {{ forge.name }}s.</p>
+                  }
+                </div>
+                <div class="list">
+                  <h3 class="list__title">Assigned to you <span class="count">{{ forge.issues.length }}</span></h3>
+                  @for (item of forge.issues; track item.number) {
+                    <button type="button" class="item" (click)="openAt(row, 'issues', 'issue:' + item.number)">
+                      <span class="item__number">#{{ item.number }}</span>
+                      <span class="item__title">{{ item.title }}</span>
+                      <span class="item__meta">by {{ item.author }}</span>
+                    </button>
+                  } @empty {
+                    <p class="list__none">No issue is assigned to you.</p>
+                  }
+                </div>
+              </div>
+            }
+          }
+        }
+      </section>
+    }
+  </div>
+}

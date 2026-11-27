@@ -41,6 +41,7 @@ export default defineConfig({
             { slug: 'apply-a-patch' },
             { slug: 'publish-to-a-forge' },
             { slug: 'repository-groups' },
+            { slug: 'across-repositories' },
             { slug: 'search-in-files' },
           ],
         },

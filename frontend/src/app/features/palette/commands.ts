@@ -286,6 +286,10 @@ export class Commands {
         ...this.command('repository.groups', 'Repository groups…', 'Repository', () => this.router.navigateByUrl('/groups')),
         detail: 'Open several repositories as tabs, fetch them together',
       },
+      {
+        ...this.command('repository.across', 'Across repositories…', 'Repository', () => this.router.navigateByUrl('/across')),
+        detail: 'CI, reviews and issues of a group or of the open tabs',
+      },
     );
 
     for (const recent of this.repositories.recent()) {

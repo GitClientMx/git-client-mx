@@ -1,7 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
@@ -466,5 +466,16 @@ describe('RepositoryPage', () => {
 
     fixture.destroy();
     expect(backend.unwatchActivity).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
+  it('opent bij de lijst en het ding uit een link van Across repositories', async () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { queryParamMap: convertToParamMap({ view: 'requests', choose: 'request:12' }) } } });
+
+    const root = await render();
+
+    expect(root.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain('Pull requests');
+    await vi.waitFor(() => expect(aside(root).textContent).toContain('Add tab'));
+    expect(root.querySelector('.row--chosen')?.textContent).toContain('Add tab');
+    expect(texts(root, '#issues-heading')).toEqual([]);
   });
 });

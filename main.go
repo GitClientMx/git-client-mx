@@ -463,6 +463,7 @@ func main() {
 			application.NewService(handovers),
 			application.NewService(forges),
 			application.NewService(services.NewGroupService(workspace, store, toolServices.Sync, notifier)),
+			application.NewService(services.NewAcrossService(workspace, forges, store)),
 			application.NewService(releases),
 			application.NewService(services.NewCIFeedbackService(workspace, forges, worktrees)),
 			application.NewService(services.NewStackService(workspace, forges, worktrees)),

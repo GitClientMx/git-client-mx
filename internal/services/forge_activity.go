@@ -57,6 +57,8 @@ type IssueItem struct {
 	Comments int    `json:"comments"`
 	// Updated is RFC 3339, of leeg.
 	Updated string `json:"updated"`
+	// Assignees zijn de gebruikersnamen aan wie het issue is toegewezen (voor Across repositories).
+	Assignees []string `json:"assignees,omitempty"`
 }
 
 // RequestItem is een open pull of merge request in de lijst.
@@ -70,6 +72,8 @@ type RequestItem struct {
 	Base   string `json:"base"`
 	// Updated is RFC 3339, of leeg.
 	Updated string `json:"updated"`
+	// Reviewers zijn de gebruikersnamen van wie om een review gevraagd is (voor Across repositories).
+	Reviewers []string `json:"reviewers,omitempty"`
 }
 
 // RepositoryActivity is wat de forge achter de remote laat zien. Een lijst kan leeg zijn omdat er niets is, of omdat de app
@@ -300,11 +304,11 @@ func runInfo(run forge.Run) RunInfo {
 }
 
 func issueItem(issue forge.IssueSummary) IssueItem {
-	return IssueItem{Number: issue.Number, URL: issue.URL, Title: cutText(issue.Title, 300), Author: issue.Author, Comments: issue.Comments, Updated: timeText(issue.Updated)}
+	return IssueItem{Number: issue.Number, URL: issue.URL, Title: cutText(issue.Title, 300), Author: issue.Author, Comments: issue.Comments, Updated: timeText(issue.Updated), Assignees: issue.Assignees}
 }
 
 func requestItem(request forge.RequestSummary) RequestItem {
-	return RequestItem{Number: request.Number, URL: request.URL, Title: cutText(request.Title, 300), Author: request.Author, Draft: request.Draft, Head: request.Head, Base: request.Base, Updated: timeText(request.Updated)}
+	return RequestItem{Number: request.Number, URL: request.URL, Title: cutText(request.Title, 300), Author: request.Author, Draft: request.Draft, Head: request.Head, Base: request.Base, Updated: timeText(request.Updated), Reviewers: request.Reviewers}
 }
 
 // timeText is de tijd als RFC 3339; leeg voor de nulwaarde.

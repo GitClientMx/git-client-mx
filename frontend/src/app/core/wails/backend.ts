@@ -44,6 +44,8 @@ import { CommandEntry } from '@bindings/git-client-mx/internal/git';
 import { CIState } from '@bindings/git-client-mx/internal/forge';
 import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 import {
+  AcrossRepository,
+  AcrossService,
   AskpassRequest,
   AdversaryService,
   AdversaryProposal,
@@ -309,6 +311,7 @@ import { toAppError } from './app-error';
 import { checkedWebUrl } from './web-url';
 
 export type {
+  AcrossRepository,
   AdversaryCheck,
   AdversaryFile,
   AdversaryResult,
@@ -676,6 +679,12 @@ export {
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
+
+/** Het forge-deel van een repository op de pagina Across repositories. */
+export type AcrossForge = AcrossRepository['forge'];
+
+/** De lokale stand van een repository op de pagina Across repositories. */
+export type AcrossLocal = NonNullable<AcrossRepository['local']>;
 
 /** Een lopende aanroep die te annuleren is, zoals een fetch. Annuleren stopt ook git. */
 export interface Operation<T> {
@@ -3207,6 +3216,21 @@ export class Backend {
   removeSshKey(name: string): Promise<void> {
 
     return call(() => SSHKeyService.Remove(name));
+  }
+
+  /** De mappen van de groep, of met een lege naam de open tabs: de repositories die Across repositories toont. */
+  acrossMembers(group: string): Promise<string[]> {
+
+    return call(() => AcrossService.Members(group));
+  }
+
+  /**
+   * De lokale stand en wat de forge zegt over jou voor één repository van de groep (of van de open tabs, bij een lege naam). Er lopen er
+   * hoogstens een paar tegelijk. Met `refresh` vraagt de backend de forge opnieuw in plaats van de cache te gebruiken.
+   */
+  acrossRepository(group: string, path: string, refresh: boolean): Promise<AcrossRepository> {
+
+    return call(() => AcrossService.Repository(group, path, refresh));
   }
 
   /** De groepen repositories, met per map of hij nog een repository is. Een map die verdwenen is, blijft staan met status `missing`. */

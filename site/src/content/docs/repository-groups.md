@@ -1,6 +1,6 @@
 ---
 title: Repository groups
-description: A group is a name and a list of repositories. Open it as tabs in one go, fetch all of it at once with a summary per repository.
+description: A group is a name and a list of repositories. Open it as tabs in one go, fetch all of it at once with a summary per repository, and see what is going on across it.
 ---
 
 ## The problem
@@ -10,10 +10,11 @@ You work on a handful of repositories that belong together: the app, the API, th
 
 ## The idea
 
-A **group** is a name and a list of folders. The app keeps the groups in its settings. A group does two things:
+A **group** is a name and a list of folders. The app keeps the groups in its settings. A group does three things:
 
 - **Open as tabs** opens every repository of the group, each in its own tab.
 - **Fetch all** fetches every remote of every repository in the group, a few at a time, and shows a summary per repository.
+- **Across repositories** shows CI, reviews and issues for the whole group on one page. See [Across repositories](../across-repositories/).
 
 A folder in a group is a repository you can still open as an ordinary tab. A group never copies or moves anything.
 

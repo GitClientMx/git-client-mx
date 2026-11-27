@@ -1,0 +1,66 @@
+---
+title: Across repositories
+description: One page for a group of repositories, or for your open tabs - CI of the main branch, pull requests that wait for your review or are yours, issues assigned to you, and where each repository stands locally.
+---
+
+## The problem
+
+You have a handful of repositories. To know what waits for you, you open each forge in the browser: is `main` red, did someone ask for
+your review, which issues are yours. That is a round every morning, and you miss things.
+
+## The idea
+
+**Across repositories** shows, for every repository of a [group](../repository-groups/) or of your open tabs:
+
+- **CI of the main branch**: the newest run on `main` (or whatever `origin/HEAD` points to), with a mark and a word, so you see red without colour.
+- **Waiting for your review**: open pull or merge requests where you are asked to review.
+- **Your pull requests**: open pull or merge requests you opened.
+- **Assigned to you**: open issues assigned to you.
+- **The local state**: the current branch, how many files have changes, and how far the branch is ahead or behind its upstream.
+
+Who *you* are differs per forge: you may be `sam` on one host and `sam-v` on another. The app asks each host who the token of that host
+belongs to, so every repository is filtered for the right person. It works the same on GitHub, GitLab, Forgejo, Gitea and Codeberg, and it does
+not use the search API of any of them.
+
+## How to use it
+
+1. Open the page with **Across repositories** next to a group on the page **Repository groups**, or press `Ctrl+K` and choose
+   **Across repositories…**.
+2. Pick what to show in **Show**: a group, or **Open tabs**.
+3. Click what you want to act on:
+   - a pull request, an issue or the CI line opens that repository in the tab **Repository**, on the right list, with that item selected;
+   - the local state opens **Changes** of that repository;
+   - the name of the repository opens it on its usual first view.
+
+![Across repositories for the group Harbour: the CI of main, the pull requests that wait for review, your own, and the issues assigned to you, per repository](../../assets/screenshots/across.png)
+
+## When it asks the forges
+
+The forges have rate limits, so the page is careful:
+
+- It asks **only when you open the page or press Refresh**. Nothing polls in the background.
+- It asks three repositories at a time, and uses the cache of the app: a second visit within a minute (15 seconds while a run is going) shows the same answer without
+  new requests. **Refresh** skips the cache.
+- Per list it reads the 15 most recently updated items, like the tab Repository.
+
+## When there is no forge part
+
+A repository always shows its local state. Under it, the page says why the forge part is missing:
+
+- **No forge behind the remote**: the remote is not on a forge the app knows, or there is no remote.
+- **No token for this host**: without a token the app does not know who you are there. Add one under
+  **Settings → Credentials → Forge tokens**.
+- **The host did not accept the token**: the token is wrong or expired.
+- **Rate limited**: the host asked the app to slow down. The lists that did arrive stay, and the page says that they may be out of date.
+  The app leaves that host alone until the time the host gave, so pressing Refresh again does not make it worse.
+- **The host did not answer in time**: try again with Refresh.
+
+A folder that no longer exists, or that is no longer a repository, gets one clear line instead of an error. It stays in the group
+until you remove it on the page **Repository groups**.
+
+## What it does not do
+
+- It does not show the whole of GitKraken's Launchpad: no pull requests of other people that do not involve you, and no issues you are only mentioned in.
+- The lists hold the 15 most recently updated items, so an old issue assigned to you in a busy repository may not show; the tab
+  **Repository** of that repository has the same limit.
+- A group does not have its own window yet.

@@ -29,16 +29,32 @@ type githubStyleListed struct {
 	Base struct {
 		Ref string `json:"ref"`
 	} `json:"base"`
+	Assignees []struct {
+		Login string `json:"login"`
+	} `json:"assignees"`
+	RequestedReviewers []struct {
+		Login string `json:"login"`
+	} `json:"requested_reviewers"`
 	// PullRequest staat alleen bij een pull request in een lijst van issues: GitHub en Gitea tellen die er ook bij.
 	PullRequest *struct{} `json:"pull_request"`
 }
 
 func (l githubStyleListed) issue() IssueSummary {
-	return IssueSummary{Number: l.Number, URL: l.URL, Title: l.Title, Author: l.User.Login, Comments: l.Comments, Updated: l.UpdatedAt}
+	summary := IssueSummary{Number: l.Number, URL: l.URL, Title: l.Title, Author: l.User.Login, Comments: l.Comments, Updated: l.UpdatedAt}
+	for _, user := range l.Assignees {
+		summary.Assignees = append(summary.Assignees, user.Login)
+	}
+
+	return summary
 }
 
 func (l githubStyleListed) request() RequestSummary {
-	return RequestSummary{Number: l.Number, URL: l.URL, Title: l.Title, Author: l.User.Login, Draft: l.Draft, Head: l.Head.Ref, Base: l.Base.Ref, Updated: l.UpdatedAt}
+	summary := RequestSummary{Number: l.Number, URL: l.URL, Title: l.Title, Author: l.User.Login, Draft: l.Draft, Head: l.Head.Ref, Base: l.Base.Ref, Updated: l.UpdatedAt}
+	for _, user := range l.RequestedReviewers {
+		summary.Reviewers = append(summary.Reviewers, user.Login)
+	}
+
+	return summary
 }
 
 // listLimit maakt van limit een bruikbaar aantal.
@@ -153,6 +169,12 @@ type gitlabListed struct {
 	Author    struct {
 		Username string `json:"username"`
 	} `json:"author"`
+	Assignees []struct {
+		Username string `json:"username"`
+	} `json:"assignees"`
+	Reviewers []struct {
+		Username string `json:"username"`
+	} `json:"reviewers"`
 }
 
 // ListIssues geeft de open issues van GitLab.
@@ -167,7 +189,12 @@ func (g *GitLabAdapter) ListIssues(ctx context.Context, limit int) ([]IssueSumma
 
 	issues := make([]IssueSummary, 0, len(items))
 	for _, item := range items {
-		issues = append(issues, IssueSummary{Number: item.IID, URL: item.URL, Title: item.Title, Author: item.Author.Username, Comments: item.Notes, Updated: item.UpdatedAt})
+		summary := IssueSummary{Number: item.IID, URL: item.URL, Title: item.Title, Author: item.Author.Username, Comments: item.Notes, Updated: item.UpdatedAt}
+		for _, user := range item.Assignees {
+			summary.Assignees = append(summary.Assignees, user.Username)
+		}
+
+		issues = append(issues, summary)
 	}
 
 	return issues[:min(len(issues), limit)], nil
@@ -185,7 +212,12 @@ func (g *GitLabAdapter) ListPullRequests(ctx context.Context, limit int) ([]Requ
 
 	requests := make([]RequestSummary, 0, len(items))
 	for _, item := range items {
-		requests = append(requests, RequestSummary{Number: item.IID, URL: item.URL, Title: item.Title, Author: item.Author.Username, Draft: item.Draft, Head: item.Source, Base: item.Target, Updated: item.UpdatedAt})
+		summary := RequestSummary{Number: item.IID, URL: item.URL, Title: item.Title, Author: item.Author.Username, Draft: item.Draft, Head: item.Source, Base: item.Target, Updated: item.UpdatedAt}
+		for _, user := range item.Reviewers {
+			summary.Reviewers = append(summary.Reviewers, user.Username)
+		}
+
+		requests = append(requests, summary)
 	}
 
 	return requests[:min(len(requests), limit)], nil

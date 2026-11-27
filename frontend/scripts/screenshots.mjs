@@ -524,6 +524,74 @@ function buildGroup() {
   git(unreachable, ['remote', 'add', 'origin', join(root, 'group', 'no-such-remote.git')]);
 }
 
+/**
+ * Across repositories met een verzonnen antwoord van de forge: de demo-repositories hebben geen forge. De nummers zijn de methode-ID's
+ * uit frontend/bindings (AcrossService.Members en AcrossService.Repository).
+ */
+async function fakeAcross(page) {
+
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const request = (
+    number,
+    title,
+    author,
+    head,
+    draft = false,
+  ) => ({ number, url: `https://codeberg.org/sam/tidewatch/pulls/${number}`, title, author, draft, head, base: 'main', updated: ago(90) });
+  const forge = (
+    extra,
+  ) => ({ reason: '', host: 'codeberg.org', name: 'pull request', user: 'sam', base: 'main', ci: null, review: [], mine: [], issues: [], ...extra });
+  const run = (state, title) => ({ name: 'ci', title, branch: 'main', sha: 'c0ffee1234567890', event: 'push', state, url: 'https://codeberg.org/sam/tidewatch/actions/runs/7', started: ago(40) });
+  const local = (extra) => ({ branch: 'main', detached: false, changes: 0, upstream: 'origin/main', ahead: 0, behind: 0, ...extra });
+  const answers = new Map([
+    [
+      demo,
+      {
+        path: demo,
+        name: 'tidewatch',
+        problem: '',
+        local: local({ branch: 'feature/next-tide', changes: 2, upstream: 'origin/feature/next-tide', ahead: 1 }),
+        forge: forge({
+          ci: run('failed', 'Round tide heights to centimetres'),
+          review: [request(34, 'Show the next high tide on the start page', 'priya', 'feature/next-tide')],
+          mine: [request(36, 'Cache station data between runs', 'sam', 'feature/cache', true)],
+          issues: [{ number: 31, url: 'https://codeberg.org/sam/tidewatch/issues/31', title: 'Tide table is one hour off after the clocks change', author: 'jo', comments: 4, updated: ago(300) }],
+        }),
+      },
+    ],
+    [
+      conflict,
+      {
+        path: conflict,
+        name: 'tidewatch',
+        problem: '',
+        local: local({ behind: 3 }),
+        forge: forge({ host: 'github.com', reason: 'rate-limited', ci: run('passed', 'Say which stations exist when one is unknown') }),
+      },
+    ],
+    [unreachable, { path: unreachable, name: 'harbour-lights', problem: '', local: local({ upstream: '' }), forge: forge({ reason: 'no-token', user: '', base: 'main' }) }],
+    [vanished, { path: vanished, name: 'old-charts', problem: 'missing', local: null, forge: forge({ host: '', name: '', user: '', base: '' }) }],
+  ]);
+
+  await page.route('**/wails/runtime', async (route) => {
+    let call;
+
+    try {
+      call = JSON.parse(route.request().postData() ?? '{}').args;
+    } catch {
+      call = undefined;
+    }
+
+    if (call?.methodID === 1730017751) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...answers.keys()]) });
+    } else if (call?.methodID === 959917904) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers.get(call.args?.[1])) });
+    } else {
+      await route.continue();
+    }
+  });
+}
+
 /** Een thuismap met een SSH-sleutel, zodat Settings niets uit de echte ~/.ssh toont. */
 function buildHome() {
 
@@ -808,6 +876,13 @@ async function guideShots() {
   await page.getByRole('button', { name: 'Fetch all' }).first().click();
   await page.locator('.fetch', { hasText: 'Fetch finished' }).waitFor();
   await shot(page, 'groups-fetch');
+
+  // Across repositories: de CI van main, wat op jou wacht en de stand van elke repository, per host met een eigen "jij".
+  await fakeAcross(page);
+  await page.getByRole('button', { name: 'Across repositories' }).first().click();
+  await page.locator('.repo').nth(3).waitFor();
+  await page.locator('.repo__loading').first().waitFor({ state: 'detached' });
+  await shot(page, 'across');
   await page.context().close();
 
   // De gewone weergaven.
