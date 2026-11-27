@@ -263,7 +263,7 @@ In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
    weigeringen als `validate`, maar met een tekst voor het model), geeft de gecontroleerde `Selection` voor de service,
    en de `Title` en `Details` voor `ConfirmRequest`. De golden-test is het voorbeeld hierboven. `safeText` maakt
    stuurtekens, de richtingstekens en de zero-width tekens van Unicode, regelscheiders en bytes die geen UTF-8 zijn zichtbaar
-   (`⟦U+202E⟧`, `⟦0xFF⟧`, `` als `␍`). Dat zijn alle tekens van categorie Cf, dus ook de ZWJ in een emoji-reeks: zichtbaar maar
+   (`⟦U+202E⟧`, `⟦0xFF⟧`, `\r` als `␍`). Dat zijn alle tekens van categorie Cf, dus ook de ZWJ in een emoji-reeks: zichtbaar maar
    niet fraai, en het gaat om wat verbergen kan. Een test bewijst dat de uitkomst van `buildStagePreview` door
    `ChangesService.StageLines` wordt geaccepteerd en de goede regel in de index zet.
 4. **`stage_lines` en `unstage_lines` (klaar, 28 nov. 2026)**, `internal/mcp/tools_stage_lines.go`, tests in `stage_lines_test.go`.
@@ -277,24 +277,27 @@ In `internal/mcp`, naast `mcp_test.go`, op dezelfde `newRepo`:
    Afwijkingen van het ontwerp van hierboven: `hunkChoice` is zowel de invoer van de tool als van `buildStagePreview` (geen
    tweede type); de foutcodes `stale_diff` en `partial_not_supported` hebben nu een uitleg die naar `get_hunks` of `stage_files`
    wijst; een hernoemd bestand bij `unstage_lines` wordt vóór de vraag geweigerd, zoals het ontwerp zegt.
-5. Daarna pas de prompt `commit_in_parts` (zie vraag 5) en de README. Nog niet gedaan: `instructions` en de handleidingpagina
+5. De prompt `commit_in_parts` (**klaar**, 28 nov. 2026, zie vraag 5) en de README. Nog niet gedaan: `instructions` en de handleidingpagina
    noemen de tools al (de contracttest dwingt dat af), maar er is geen aparte alinea of voorbeeld in de handleiding.
 
 Stap 0 tot en met 3 zijn samen ongeveer een dag werk, stap 4 ongeveer even veel.
 
-## Open vragen
+## Besluiten over de open vragen (28 nov. 2026)
 
-1. **Gewone tekst of een gekleurde diff in de dialoog?** Ik adviseer gewone tekst (geen wijziging in bindings en
-   frontend). Wil je kleur, dan komt er een veld bij `ConfirmRequest` en een stap in de frontend.
-2. **Dezelfde groep of een eigen schakelaar?** Ik adviseer dezelfde (**Stage and unstage**). Een eigen schakelaar
-   ("Stage lines") past als je regels pas wilt toestaan na hele bestanden; dan hoort er een veld in
-   `settings.MCPActions` bij, in `groupLabels`, in `allowed()` en op de pagina Instellingen, en de contracttest dwingt dat af.
-3. **De grenzen** (40 hunks, 200 regels, 20 000 tekens). Ze zijn een eerste voorstel. Te ruim betekent een
-   dialoog die niemand leest; te krap dwingt een agent tot veel losse vragen.
-4. **`unstage_lines` in dezelfde stap?** Ik adviseer ja: het is hetzelfde stuk code met `staged: true`, en zonder
-   kan een agent een fout niet herstellen.
-5. **Een prompt `commit_in_parts`**: lees `get_status` en `get_hunks`, stel een indeling in logische commits voor,
-   toon die, en voer pas iets uit als de gebruiker ja zegt. Past bij `docs/mcp.md` onder "Meer prompts"; pas zinvol
-   als de tools er zijn.
-6. **Niet-gevolgde bestanden** later toelaten? Alleen met een rollback van de intent-to-add-regel in `git` als het
-   toepassen faalt. Tot dan: `stage_files`.
+De gebruiker was moe en liet de keuzes aan mij ("maak je beslissingen en sla op"). Ik koos telkens mijn eigen advies. Het zijn
+voorlopige besluiten: de gebruiker kan ze nog omgooien, en bij elk staat wat dat kost.
+
+1. **Gewone tekst in de dialoog**, geen kleur. Gebouwd zo. Omgooien kost: een veld bij `ConfirmRequest` (`state.go`), in
+   `core/wails/backend.ts`, in de gegenereerde bindings en in `mcp-confirm.ts` met een eigen test.
+2. **Dezelfde groep** (**Stage and unstage**), geen eigen schakelaar. Gebouwd zo. Omgooien kost: een veld in `settings.MCPActions`,
+   `groupLabels`, `allowed()` en de pagina Instellingen; `TestEveryActionGroupCanBeSwitchedOn` dwingt dat dan af.
+3. **De grenzen** blijven 40 hunks, 200 wijzigingsregels en 20 000 tekens (`maxStageHunks`, `maxStageLines`, `maxPreviewChars`).
+   Het zijn gokken, geen metingen. Merkt de gebruiker dat een agent te vaak "choose fewer lines" krijgt, dan is dat het
+   signaal om ze te verruimen; het zijn constanten in `stage_preview.go`.
+4. **`unstage_lines` in dezelfde stap**: ja, gebouwd.
+5. **`commit_in_parts`**: gebouwd (zie boven).
+6. **Niet-gevolgde bestanden**: blijven geweigerd ("use stage_files"). Pas toelaten als `git.StageLinesVerified` bij een mislukte
+   patch de `--intent-to-add`-regel weer weghaalt, met een test die dat bewijst.
+
+Wat dit ontwerp **niet** oplost en wat later kan: een gekleurde diff (vraag 1), `discard_lines` (nooit, uitgangspunt 4), en het korte
+venster bij een selectie die alle wijzigingen omvat (zie stap 0).

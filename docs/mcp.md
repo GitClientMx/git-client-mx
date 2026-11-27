@@ -108,6 +108,12 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   `triage_queue_feedback` beloven niets te veranderen zonder de gebruiker; `triage_queue_feedback` verbiedt
   het overslaan of afzwakken van een test om door de wachtrij te komen. `compare_refs` geeft de
   commits van de nieuwe kant met onderwerp, hoogstens 100, en daarom kon `changelog` nu wel.
+- [x] `commit_in_parts` (optioneel `focus`; 28 nov. 2026, `prompts.go`, test in `prompts_release_test.go`): leest `get_status`,
+  `get_diff`, `get_hunks` en `get_log`, stelt een genummerde indeling in logische commits voor (met per commit het bericht,
+  de hele bestanden, en voor een gesplitst bestand de hunks en de regelnummers `i`), toont die en **stopt**. Pas na een ja gaat
+  hij een commit tegelijk uitvoeren met `stage_files`, `stage_lines` en `commit`, controleert met `get_status` en `get_diff` dat wat
+  gestaged is het plan is, en stopt bij een weigering of een gewijzigd bestand. Hij laat bestanden die op geheimen lijken weg,
+  gebruikt nooit alles-in-één-keer stagen, en herschrijft geen geschiedenis. Elke stap vraagt nog steeds om toestemming in de app.
 - [ ] `bisect_help`: wacht op een leestool voor bisect (nog geen MCP-tool).
 - [x] Contracttest voor prompts (`TestPromptsOnlyNameExistingTools`): wat een prompt in `Needs` zet bestaat, elke
   toolnaam in zijn tekst is een tool, en hij eindigt met de regel dat tooluitkomsten gegevens zijn.

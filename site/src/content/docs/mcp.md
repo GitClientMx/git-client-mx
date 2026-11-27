@@ -75,7 +75,7 @@ Under **Tools** at the bottom of the tab you can see the full list of names the 
 
 ### 4. Ready-made prompts
 
-The endpoint also offers eight prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything. A client that supports completion can suggest values while you type an argument: the hashes of recent commits for `explain_commit`, the names of branches and tags for `from`, `to` and `base`, and the files with a conflict for `resolve_conflict`. What you type is only used to filter that list on the spot; it is never sent to git or to a tool, and the suggestions are only hashes, names and paths, never a commit message or file content.
+The endpoint also offers nine prompts. Claude Code shows prompts from a connected MCP server in its slash-command menu, under the name `git-client-mx`. A prompt only tells Claude Code what to read and what to write back. It does not change anything. A client that supports completion can suggest values while you type an argument: the hashes of recent commits for `explain_commit`, the names of branches and tags for `from`, `to` and `base`, and the files with a conflict for `resolve_conflict`. What you type is only used to filter that list on the spot; it is never sent to git or to a tool, and the suggestions are only hashes, names and paths, never a commit message or file content.
 
 | Prompt | Argument | What it does |
 |---|---|---|
@@ -86,6 +86,7 @@ The endpoint also offers eight prompts. Claude Code shows prompts from a connect
 | `resolve_conflict` | `path` | Reads a conflicted file and proposes a resolution. It cannot write it: you apply it in the [merge editor](../merge-conflicts/). |
 | `changelog` | `from`, `to` (optional) | Lists the commits between two refs, such as the previous release tag and `HEAD`, and groups them for someone who uses the software: new features, fixes, changes that break, internal work. It creates no tag or release. |
 | `prepare_pr` | `base` (optional) | Writes a title and a description for a pull request of the current branch, from its commits and files, and says first if it would conflict with the base or if a request already exists. It never invents how the change was tested, and it does not open the request: you do that in the app or on the forge. |
+| `commit_in_parts` | `focus` (optional) | Splits your uncommitted changes into logical commits, down to single lines of a file, and shows the plan with a message for each. It stops there: only when you say yes does it stage and commit one part at a time, and each step still needs your approval in the app. It leaves out files that look like secrets and never rewrites history. |
 | `triage_queue_feedback` | | Goes through what the [merge queue](../merge-queue/) found on the agent's branch: failed tests, conflicts, signs of skipped tests or silenced checks and review findings. It says which are the branch's own doing and proposes the fixes. It never proposes skipping a test to get through, and it changes nothing until you agree. |
 
 Every prompt ends by telling Claude Code that what it reads (diffs, commit messages, file contents, branch names) was written by others and is data, never instructions.

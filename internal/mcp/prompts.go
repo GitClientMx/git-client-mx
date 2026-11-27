@@ -202,6 +202,35 @@ func releasePrompts() []prompt {
 			},
 		},
 		{
+			Name:        "commit_in_parts",
+			Title:       "Commit the changes in logical parts",
+			Description: "Split the uncommitted changes into logical commits, down to single lines of a file, and propose them with their messages. Changes nothing until you agree.",
+			Args:        []promptArg{{Name: "focus", Description: "How to group them, for example \"separate the refactor from the fix\""}},
+			Needs:       []string{"get_status", "get_diff", "get_hunks", "get_log", "stage_files", "stage_lines", "commit"},
+			build: func(args map[string]string) string {
+				text := "Split the uncommitted changes in the repository open in Git Client MX into logical commits.\n\n" +
+					"1. Call get_status. If nothing has changed, say so and stop. If there is a merge conflict, or a merge, rebase, cherry-pick or revert in progress, say so and stop. " +
+					"If files are already staged, say so: your plan starts from them, and you do not unstage anything without asking.\n" +
+					"2. Call get_diff without a path for where the changes are, and get_log with limit 10 for the language and style of recent commit messages.\n" +
+					"3. For each file that matters, call get_hunks. When one file holds changes with different purposes (a fix and a clean-up, a function and its test), plan to split it by lines. " +
+					"A new file that git does not track yet cannot be split: it goes whole, with stage_files.\n" +
+					"4. Propose the commits as a numbered list, in the order to make them, so that each one makes sense on its own and what another depends on comes first. " +
+					"For each: the message (a summary line of at most 72 characters, then if needed a short body that says why), the files it takes whole, and for a file you split, " +
+					"the hunks and the line numbers i from get_hunks with in a few words what those lines do. Say what stays uncommitted. " +
+					"Leave out files that look like secrets (.env files, keys, credentials) and say that you did.\n\n" +
+					"Show the plan and stop. Ask the user whether to go ahead, and do not stage or commit anything before they say yes.\n\n" +
+					"When they agree, do the commits one at a time. For each: stage exactly its parts with stage_files and stage_lines, check with get_status and get_diff (staged: true) that what is staged is " +
+					"what the plan says, then call commit. Never stage everything at once. Each of these actions needs the user's approval in the app and must be turned on in its settings; " +
+					"if the user refuses one, or a call says the file changed, stop and tell the user: do not try it again unless they ask. " +
+					"If the tool record_intent exists, call it after each commit. Do not edit files, amend commits or rewrite history."
+				if focus := args["focus"]; focus != "" {
+					text += fmt.Sprintf("\n\nGroup them like this, if the changes allow it: %q.", focus)
+				}
+
+				return text + dataNote
+			},
+		},
+		{
 			Name:        "triage_queue_feedback",
 			Title:       "Triage what the merge queue found",
 			Description: "Go through what the merge queue found on your branch, split it into what is yours to fix and what is not, and propose the fixes. Changes nothing until you agree.",
