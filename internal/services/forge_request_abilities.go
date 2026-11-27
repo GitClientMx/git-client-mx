@@ -22,6 +22,8 @@ type RequestAbilities struct {
 	Comment        bool `json:"comment"`
 	Approve        bool `json:"approve"`
 	RequestChanges bool `json:"requestChanges"`
+	// LineComment: een reactie bij een regel van de diff (vanuit Compare of een lokaal gesprek).
+	LineComment bool `json:"lineComment"`
 	// Limits zegt in woorden wat deze forge niet kan, voor in de interface; leeg als alles kan.
 	Limits []string `json:"limits"`
 }
@@ -45,6 +47,7 @@ func (s *ForgeService) RequestAbilities(ctx context.Context, root string) (Reque
 	abilities.Name, abilities.Where = forge.RequestName(target.kind), requestWhere(target)
 	_, abilities.Merge = target.adapter.(forge.RequestMerger)
 	_, abilities.Comment = target.adapter.(forge.RequestCommenter)
+	_, abilities.LineComment = target.adapter.(forge.LineCommenter)
 
 	if approver, ok := target.adapter.(forge.RequestApprover); ok {
 		abilities.Approve = slices.Contains(approver.ReviewVerdicts(), forge.ReviewApprove)

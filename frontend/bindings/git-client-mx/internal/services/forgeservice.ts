@@ -70,6 +70,18 @@ export function CloseIssue(root: string, $number: number, comment: string): $Can
 }
 
 /**
+ * CommentOnLine zet een reactie bij de regels line tot en met endLine (0 voor één regel) van path in de diff van request number, aan
+ * de kant side ("new" of "old"). expectedSHA is de tip van de bronbranch waar de gebruiker naar keek; de forge hangt de reactie
+ * daaraan. Staat de regel niet in de diff van de forge (de branch is lokaal verder of anders), dan weigert de forge en komt zijn
+ * reden terug.
+ */
+export function CommentOnLine(root: string, $number: number, path: string, line: number, endLine: number, side: string, body: string, expectedSHA: string): $CancellablePromise<$models.PostedComment> {
+    return $Call.ByID(1393584220, root, $number, path, line, endLine, side, body, expectedSHA).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * CommentOnRequest zet een algemene reactie onder request number op de forge achter de remote van root. Zonder token is de fout
  * CodeForgeNoToken, voor er iets gevraagd wordt. De frontend vraagt eerst om een bevestiging.
  */

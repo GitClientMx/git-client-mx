@@ -72,9 +72,9 @@ place for it, so tokens work only there.
 
 | Forge | Where | Rights |
 | --- | --- | --- |
-| Codeberg, Forgejo, Gitea | **Settings → Applications → Generate New Token** | `repository`: read to see CI and releases, **read and write** to create pull requests and reviewers. `issue`: read and write for **labels**, **New issue…** and **Close issue…**. `user`: read for **Load my repositories**, write for **Add <key> to <host>** (the signing key) |
-| GitHub | **Settings → Developer settings → Personal access tokens** | Fine-grained: *Pull requests* read and write, *Issues* read and write for **New issue…** and **Close issue…**, *Checks*, *Commit statuses* and *Contents* read. Classic: `repo`. For the signing key `write:ssh_signing_key` |
-| GitLab | **Preferences → Access tokens** | `read_api` for CI and the list of repositories, `api` to create merge requests, to create and close issues, and to add a signing key |
+| Codeberg, Forgejo, Gitea | **Settings → Applications → Generate New Token** | `repository`: read to see CI and releases, **read and write** to create pull requests and reviewers, and for **Merge…**, **Approve…**, **Request changes…** and comments on a line. `issue`: read and write for **labels**, **New issue…**, **Close issue…** and **Comment…** and **Reply…** under a request. `user`: read for **Load my repositories**, write for **Add <key> to <host>** (the signing key) |
+| GitHub | **Settings → Developer settings → Personal access tokens** | Fine-grained: *Pull requests* read and write (also for **Merge…**, reviews and comments), *Contents* read and write to remove a branch after a merge, *Issues* read and write for **New issue…** and **Close issue…**, *Checks*, *Commit statuses* and *Contents* read. Classic: `repo`. For the signing key `write:ssh_signing_key` |
+| GitLab | **Preferences → Access tokens** | `read_api` for CI and the list of repositories, `api` to create, merge, approve and comment on merge requests, to create and close issues, and to add a signing key. Merging also needs the Developer role in the project |
 
 What fails without the right: a missing token stops **Create pull request…** before it pushes anything. A token
 without write rights makes the forge refuse the request (*The forge refused the login or does not allow this*), and
@@ -173,6 +173,16 @@ the dialog of [the cockpit](../agent-cockpit/#review-on-the-forge-instead-of-mer
 
 Without a token (git's login for an HTTPS remote, or one under [Forge tokens](#forge-tokens-for-ssh-remotes-and-your-own-server)), nothing happens at all: not even the push. Afterwards the app opens the new page in
 your browser.
+
+### Merging, commenting and reviewing a request
+
+These are the other places where the app **writes** to a forge, and each one only after you confirm a dialog that says what happens
+and on which repository. The app sends what you see in that dialog: the merge method you picked and the tip of the branch you
+looked at (so the forge refuses if it moved), the text of a comment or reply, the verdict of an approval or a request for changes,
+or the file, line and text of a comment on a line. Removing the branch after a merge sends the branch name. The token is sent in
+the same way as above, only to the forge of the repository. When the forge refuses, the app shows the reason the forge gave. When the
+token lacks a right, the message names the right (for example `write:repository` on Forgejo, or *Pull requests: Read and write* on
+GitHub).
 
 ## The automatic update
 

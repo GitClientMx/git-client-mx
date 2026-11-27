@@ -7,6 +7,7 @@ import { toAppError } from '../../core/wails/app-error';
 import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
+import { RequestActions } from '../requests/request-actions';
 import { MAX_SEND } from '../requests/request-comments';
 import { ReviewComments } from './review-comments';
 
@@ -135,6 +136,14 @@ export function wasSent(thread: LocalThread): boolean {
                 } @else {
                   <button type="button" class="button button--small" title="Mark this comment as dealt with" (click)="mark(thread.id, 'addressed')">Mark addressed</button>
                 }
+                <button
+                  type="button"
+                  class="button button--small"
+                  title="Put this comment on the pull request on the forge, after a confirmation"
+                  (click)="postToForge(thread)"
+                >
+                  Post to forge…
+                </button>
                 <button type="button" class="button button--small local__delete" title="Delete this comment" (click)="remove(thread.id)">Delete</button>
               </div>
               @if (thread.code) {
@@ -275,6 +284,7 @@ export class LocalReview {
   private readonly clipboard = inject(Clipboard);
   private readonly terminals = inject(TerminalStore);
   private readonly reviews = inject(ReviewComments);
+  private readonly requests = inject(RequestActions);
 
   /** De branch waarvan de gesprekken getoond worden. */
   readonly branch = input.required<string>();
@@ -322,6 +332,22 @@ export class LocalReview {
     const stop = this.backend.onWorktreeStatus(() => void this.read(this.repositories.repository()?.root, this.branch(), false));
 
     inject(DestroyRef).onDestroy(stop);
+  }
+
+  /** Zet een lokaal gesprek als reactie bij de regel op de forge, na een bevestiging die bestand, regel en request noemt. */
+  protected async postToForge(thread: LocalThread): Promise<void> {
+
+    const outcome = await this.requests.commentOnLine(this.branch(), {
+      path: thread.path,
+      line: thread.line,
+      endLine: thread.endLine,
+      side: thread.side,
+      text: thread.body,
+    });
+
+    if (outcome !== null) {
+      this.notice.set(outcome.message);
+    }
   }
 
   protected state(thread: LocalThread): string {

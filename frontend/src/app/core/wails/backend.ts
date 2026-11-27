@@ -1779,6 +1779,25 @@ export class Backend {
     return call(() => ForgeService.ReviewRequest(root, number, verdict, body, expectedSha));
   }
 
+  /**
+   * Zet een reactie bij de regels `line` tot en met `endLine` (0: één regel) van `path` in de diff van request `number`, aan de kant `side`
+   * (`new` of `old`). `expectedSha` is de tip die de gebruiker zag. Vraag eerst om een bevestiging. Staat de regel niet in de diff van de
+   * forge, dan komt `forge_rejected` met zijn reden.
+   */
+  commentOnLine(
+    root: string,
+    number: number,
+    path: string,
+    line: number,
+    endLine: number,
+    side: string,
+    body: string,
+    expectedSha: string,
+  ): Promise<PostedComment> {
+
+    return call(() => ForgeService.CommentOnLine(root, number, path, line, endLine, side, body, expectedSha));
+  }
+
   /** Pusht de branch en maakt er bij de forge een pull of merge request van. */
   createPullRequest(root: string, input: PullRequestInput): Promise<PullRequestResult> {
 

@@ -63,7 +63,7 @@ Voorstel, per regel twee punten die elkaar niet raken:
 
 ## Hoog: merk je dagelijks
 
-### H1. Pull requests afhandelen op de forge (L)
+### H1. Pull requests afhandelen op de forge (L) — klaar met nagebootste antwoorden (27 nov. 2026); echte forge nog niet bewezen
 
 - **Waarom:** GitKraken en Tower laten je een pull request mergen, goedkeuren en erop reageren
   zonder de browser. Wij lezen de status en de gesprekken, maar de gebruiker moet voor elke handeling
@@ -95,6 +95,24 @@ Voorstel, per regel twee punten die elkaar niet raken:
   nov-26.md) die de gebruiker met een token draait.
 - **Raakt:** `internal/forge/request*.go`, `services/forge_request*.go`, `features/requests/*`,
   de bindings.
+
+- **Nu (27 nov. 2026):** alle vier de delen staan, elk als eigen commit en als capability-interface in `internal/forge`
+  (`RequestMerger` en `BranchRemover` in `request_merge.go`, `RequestCommenter` in `request_comment.go`, `RequestApprover` in
+  `request_review.go`, `LineCommenter` in `request_line.go`) voor GitHub, GitLab en Forgejo. De services staan in
+  `services/forge_request_actions.go`, `_comment.go`, `_review.go`, `_line.go` en `_abilities.go`; de knoppen in
+  `features/requests/request-status.*` met de bevestigingen in `forge-action-dialog.ts` en `request-actions.ts`.
+  - Mergen kiest alleen uit wat de forge toestaat. GitLab laat de projectinstelling de manier bepalen: daar is alleen squash te
+    kiezen en geen rebase. Daarna volgt het aanbod de branch op te ruimen, op de forge en lokaal.
+  - GitLab kent geen Request changes in zijn API: de knop ontbreekt en het vak zegt waarom (`RequestAbilities.Limits`).
+  - Forgejo kent geen antwoorden op een regel: een antwoord is een opmerking op dezelfde plek in een review.
+  - Een weigering komt met de reden (`explainRefusal`) plus de melding van de forge; een 403 noemt het recht dat het token mist
+    (`neededRight`). Dat tweede is een schatting per forge, geen gegarandeerde naam van het recht.
+  - Bewezen met nagebootste antwoorden: Go-tests per adapter (merge-manieren, weigeringen 403/405/409/422, zonder token) en per
+    service, Vitest voor de knoppen en bevestigingen. Nog niet bewezen op een echte forge: `TestLiveForgeRequestActions`
+    (`services/forge_live_actions_test.go`) leest standaard alleen; met `GCMX_LIVE_FORGE_WRITE=1` en `GCMX_LIVE_FORGE_REVIEW=1`
+    schrijft hij. Mergen test hij nooit; dat doet de gebruiker met de hand op een wegwerprequest.
+  - Open: GitLab-positie bij een hernoemd bestand (oud en nieuw pad zijn gelijk gezet), een reactie over meer regels op Forgejo
+    en GitLab is één regel met het bereik in de tekst, en de uitkomst van de livetest staat nog niet in `toekomst/README.md`.
 
 ### H2. Kleur voor code in de diff en in Blame (M)
 

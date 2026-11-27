@@ -262,6 +262,17 @@ an optional comment. A forge may refuse, for example because you cannot approve 
 GitLab has no *Request changes* in its API (only on its website), so the button is missing there and the box says so; **Approve…**
 works, and a comment you add is placed under the request as a separate comment. GitHub and Forgejo or Codeberg offer both.
 
+**Comment on a line.** Two places put a comment on a line of the diff on the forge:
+
+- In **Compare**, select lines of the branch's diff and open the context menu: **Comment on the pull request…** sits next to
+  **Comment on this line…** (which only saves a note for the agent).
+- In the dossier under **Your review**, every comment you saved has **Post to forge…**. The text you wrote is already in the box.
+
+The confirmation names the file, the line and the request. The comment goes on the version the forge has, which is the pushed tip of
+the branch, so push first if the branch is ahead. When the line is not in the diff of the forge, the forge refuses and the app shows its
+reason. Forgejo and Codeberg only know one line per comment: for several lines the comment is placed on the last one and starts with
+*Lines 10 to 14:*. If the branch has no pull request yet, the app says so instead of asking anything.
+
 ### The comments of the reviewers
 
 Press **Comments** in that box to read the conversations on the request: the comments on a line of the diff, with the file

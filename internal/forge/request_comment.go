@@ -92,12 +92,12 @@ func (f *ForgejoAdapter) ReplyToThread(ctx context.Context, number int, thread R
 		return f.CommentOnRequest(ctx, number, body)
 	}
 
-	return f.reviewComment(ctx, number, thread.Path, thread.Line, thread.Side, body)
+	return f.reviewComment(ctx, number, thread.Path, thread.Line, thread.Side, body, "")
 }
 
 // reviewComment zet een opmerking op een regel, als een review van het soort "alleen opmerkingen". Een negatieve plek is de oude
 // kant van de diff; zo schrijft Forgejo het zelf ook (zie forgejoThreads).
-func (f *ForgejoAdapter) reviewComment(ctx context.Context, number int, path string, line int, side ThreadSide, body string) (RequestComment, error) {
+func (f *ForgejoAdapter) reviewComment(ctx context.Context, number int, path string, line int, side ThreadSide, body, headSHA string) (RequestComment, error) {
 	target := fmt.Sprintf("%s/repos/%s/%s/pulls/%d/reviews", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo), number)
 
 	comment := map[string]any{"path": path, "body": body}
@@ -105,6 +105,11 @@ func (f *ForgejoAdapter) reviewComment(ctx context.Context, number int, path str
 		comment["old_position"] = line
 	} else {
 		comment["new_position"] = line
+	}
+
+	payload := map[string]any{"event": "COMMENT", "comments": []any{comment}}
+	if headSHA != "" {
+		payload["commit_id"] = headSHA
 	}
 
 	var reply struct {
@@ -115,7 +120,7 @@ func (f *ForgejoAdapter) reviewComment(ctx context.Context, number int, path str
 			Login string `json:"login"`
 		} `json:"user"`
 	}
-	if err := f.Client.sendAction(ctx, http.MethodPost, target, nil, map[string]any{"event": "COMMENT", "comments": []any{comment}}, &reply); err != nil {
+	if err := f.Client.sendAction(ctx, http.MethodPost, target, nil, payload, &reply); err != nil {
 		return RequestComment{}, err
 	}
 

@@ -12277,6 +12277,11 @@ export class RequestAbilities {
     "requestChanges": boolean;
 
     /**
+     * LineComment: een reactie bij een regel van de diff (vanuit Compare of een lokaal gesprek).
+     */
+    "lineComment": boolean;
+
+    /**
      * Limits zegt in woorden wat deze forge niet kan, voor in de interface; leeg als alles kan.
      */
     "limits": string[];
@@ -12307,6 +12312,9 @@ export class RequestAbilities {
         if (!("requestChanges" in $$source)) {
             this["requestChanges"] = false;
         }
+        if (!("lineComment" in $$source)) {
+            this["lineComment"] = false;
+        }
         if (!("limits" in $$source)) {
             this["limits"] = [];
         }
@@ -12318,10 +12326,10 @@ export class RequestAbilities {
      * Creates a new RequestAbilities instance from a string or object.
      */
     static createFrom($$source: any = {}): RequestAbilities {
-        const $$createField8_0 = $$createType6;
+        const $$createField9_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("limits" in $$parsedSource) {
-            $$parsedSource["limits"] = $$createField8_0($$parsedSource["limits"]);
+            $$parsedSource["limits"] = $$createField9_0($$parsedSource["limits"]);
         }
         return new RequestAbilities($$parsedSource as Partial<RequestAbilities>);
     }

@@ -15,6 +15,18 @@ export interface ActionOutcome {
   failed: boolean;
 }
 
+/** De regels waar een reactie op de forge bij hoort: dezelfde als bij een lokaal gesprek. */
+export interface LineSpot {
+  path: string;
+  line: number;
+  /** De laatste regel van een bereik; 0 voor één regel. */
+  endLine: number;
+  /** `new` of `old`. */
+  side: string;
+  /** Wat al in het veld staat, zoals de tekst van een lokaal gesprek. */
+  text: string;
+}
+
 /** De request en de plek ("codeberg.org/team/app") in woorden, voor de bevestigingen. */
 function requestLabel(info: RequestInfo): string {
 
@@ -150,6 +162,56 @@ export class RequestActions {
       await this.backend.replyToThread(root, info.number, thread.id, picked.text);
 
       return { message: `Posted your reply at ${thread.where} on ${place(info)}.`, changed: true, failed: false };
+    } catch (error) {
+      return { message: describeForgeAction(toAppError(error)), changed: false, failed: true };
+    }
+  }
+
+  /**
+   * Zet een reactie bij een regel op de pull of merge request van `branch`, vanuit Compare of vanuit een lokaal gesprek. Zoekt de
+   * request eerst op de forge; is er geen, of kan de forge het niet, dan zegt de uitkomst dat. De bevestiging noemt bestand, regel en request.
+   */
+  async commentOnLine(branch: string, spot: LineSpot): Promise<ActionOutcome | null> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return null;
+    }
+
+    try {
+      const [info, abilities] = await Promise.all([this.backend.pullRequestStatus(root, branch), this.backend.requestAbilities(root)]);
+
+      if (!info.supported || !abilities.lineComment) {
+        return { message: 'This forge cannot take a comment on a line from the app. Comment on it on the forge.', changed: false, failed: true };
+      }
+
+      if (!info.found) {
+        return { message: `There is no ${info.name} for ${branch} yet, so there is nothing to comment on. Create it first.`, changed: false, failed: true };
+      }
+
+      if (!abilities.hasToken) {
+        return { message: 'The app has no token for this forge. Add one under Settings → Forge tokens to comment from here.', changed: false, failed: true };
+      }
+
+      const where = spot.endLine > spot.line ? `lines ${spot.line} to ${spot.endLine}` : `line ${spot.line}`;
+      const picked = await confirmForgeAction(this.dialog, {
+        title: 'Comment on the forge',
+        summary:
+          `Post a comment on ${spot.path}, ${where}${spot.side === 'old' ? ' (old version)' : ''} of ${requestLabel(info)} on ${place(info)}.
+` +
+          `It goes on the version the forge has (${info.headSha.slice(0, 7) || 'the pushed tip'}), under your name. Push first if this branch is ahead.`,
+        text: { label: 'Your comment', value: spot.text, required: true },
+        confirm: 'Post comment',
+      });
+
+      if (picked === null) {
+        return null;
+      }
+
+      await this.backend.commentOnLine(root, info.number, spot.path, spot.line, spot.endLine, spot.side, picked.text, info.headSha);
+
+      return { message: `Posted your comment on ${spot.path}, ${where} of ${info.name} #${info.number} on ${place(info)}.`, changed: true, failed: false };
     } catch (error) {
       return { message: describeForgeAction(toAppError(error)), changed: false, failed: true };
     }
