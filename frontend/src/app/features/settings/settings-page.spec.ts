@@ -15,15 +15,36 @@ describe('SettingsPage', () => {
 
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
 
-  async function render(): Promise<HTMLElement> {
+  async function render(section?: string): Promise<HTMLElement> {
 
     const fixture = TestBed.createComponent(SettingsPage);
+
+    if (section !== undefined) {
+      fixture.componentRef.setInput('section', section);
+    }
+
     const root = fixture.nativeElement as HTMLElement;
 
     await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).not.toBe('Loading…'));
     await fixture.whenStable();
 
     return root;
+  }
+
+  function tab(root: ParentNode, name: string): HTMLButtonElement {
+
+    return [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((item) => item.textContent?.trim() === name) as HTMLButtonElement;
+  }
+
+  async function press(item: HTMLElement, key: string): Promise<void> {
+
+    item.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  function selected(root: ParentNode): string | undefined {
+
+    return root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim();
   }
 
   function button(root: ParentNode, label: string): HTMLButtonElement | undefined {
@@ -38,6 +59,58 @@ describe('SettingsPage', () => {
       input.dispatchEvent(new Event('input'));
     }
   }
+
+  it('toont de tabbladen in twee groepen, met General open', async () => {
+    const root = await render();
+
+    expect([...root.querySelectorAll('.nav__label')].map((item) => item.textContent?.trim())).toEqual(['App', 'Connections']);
+    expect([...root.querySelectorAll('[role="tab"]')].map((item) => item.textContent?.trim())).toEqual([
+      'General', 'Editor and tools', 'Sync and snapshots', 'Keyboard shortcuts', 'Credentials', 'Claude', 'MCP endpoint',
+    ]);
+    expect(selected(root)).toBe('General');
+    expect(root.querySelector('.header__title')?.textContent).toBe('General');
+  });
+
+  it('wisselt van tabblad met de pijltjes omhoog en omlaag, ook over de groepen heen', async () => {
+    const root = await render();
+
+    // De focus werkt alleen op een element dat in het document hangt.
+    document.body.appendChild(root);
+
+    try {
+      await press(tab(root, 'General'), 'ArrowDown');
+      expect(selected(root)).toBe('Editor and tools');
+      expect(document.activeElement).toBe(tab(root, 'Editor and tools'));
+
+      await press(tab(root, 'Editor and tools'), 'ArrowUp');
+      expect(selected(root)).toBe('General');
+
+      await press(tab(root, 'General'), 'ArrowUp');
+      expect(selected(root)).toBe('MCP endpoint');
+
+      await press(tab(root, 'MCP endpoint'), 'ArrowDown');
+      expect(selected(root)).toBe('General');
+
+      await press(tab(root, 'General'), 'End');
+      expect(selected(root)).toBe('MCP endpoint');
+    } finally {
+      root.remove();
+    }
+  });
+
+  it('opent met ?section=shortcuts het tabblad Keyboard shortcuts', async () => {
+    const root = await render('shortcuts');
+
+    expect(selected(root)).toBe('Keyboard shortcuts');
+    expect(root.querySelector<HTMLElement>('#panel-shortcuts')?.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>('#panel-general')?.hidden).toBe(true);
+    expect(root.querySelector('#panel-shortcuts .shortcuts__input')).not.toBeNull();
+  });
+
+  it('opent met ?section=snapshots en ?section=editor het tabblad waar dat deel staat', async () => {
+    expect(selected(await render('snapshots'))).toBe('Sync and snapshots');
+    expect(selected(await render('editor'))).toBe('Editor and tools');
+  });
 
   it('zet het endpoint aan op een andere poort', async () => {
     const root = await render();
@@ -136,6 +209,7 @@ describe('SettingsPage', () => {
 
     await vi.waitFor(() => expect(root.querySelector('.settings__error')?.textContent).toContain('schijf vol'));
   });
+
   it('controleert en bewaart de sleutel van Claude', async () => {
     backend.assistantStatus.mockResolvedValue(assistantStatus({ hasKey: false }));
 
