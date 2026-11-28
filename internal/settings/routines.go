@@ -32,7 +32,7 @@ type Routine struct {
 	Title string `json:"title"`
 	// Task is de opdracht voor Claude Code, door de gebruiker te bewerken.
 	Task string `json:"task"`
-	// Builtin is true voor de ingebouwde routine: die is aan te passen, niet te schrappen. Eigen routines zijn toe te voegen en te schrappen.
+	// Builtin is true voor een ingebouwde routine. Ook die is te schrappen (RoutineSet.Removed) en terug te zetten.
 	Builtin bool `json:"builtin"`
 	// Paused: de routine start niet meer, tot de gebruiker hem hervat. PausedReason zegt waarom.
 	Paused       bool      `json:"paused"`
@@ -57,6 +57,9 @@ type RoutineSet struct {
 	// MaxOpen is hoeveel open routine-branches de repository hoogstens heeft; 0 is de standaard.
 	MaxOpen  int       `json:"maxOpen"`
 	Routines []Routine `json:"routines"`
+	// Removed zijn de ID's van ingebouwde routines die de gebruiker schrapte: de lijst zet ze er niet
+	// meer bij, tot hij ze terugzet.
+	Removed []string `json:"removed,omitempty"`
 }
 
 // Routines geeft de routines van de repository met hoofdwerkmap repository.
@@ -71,6 +74,7 @@ func (s *Store) Routines(repository string) (RoutineSet, error) {
 
 	set := d.Routines[repositoryKey(repository)]
 	set.Routines = cloneRoutines(set.Routines)
+	set.Removed = slices.Clone(set.Removed)
 
 	return set, nil
 }
@@ -85,13 +89,14 @@ func (s *Store) SetRoutines(repository string, set RoutineSet) error {
 		return err
 	}
 	key := repositoryKey(repository)
-	if set.MaxOpen == 0 && len(set.Routines) == 0 {
+	if set.MaxOpen == 0 && len(set.Routines) == 0 && len(set.Removed) == 0 {
 		delete(d.Routines, key)
 	} else {
 		if d.Routines == nil {
 			d.Routines = map[string]RoutineSet{}
 		}
 		set.Routines = cloneRoutines(set.Routines)
+		set.Removed = slices.Clone(set.Removed)
 		d.Routines[key] = set
 	}
 

@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
+import { Backend, RemovedRoutine, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 
@@ -114,10 +114,16 @@ export class RoutineStore {
     });
   }
 
-  /** Schrapt een eigen routine. */
+  /** Schrapt een routine; een ingebouwde is terug te zetten. */
   remove(routine: RoutineInfo): Promise<boolean> {
 
     return this.change((root) => this.backend.removeRoutine(root, routine.id));
+  }
+
+  /** Zet een geschrapte ingebouwde routine terug. */
+  restore(routine: RemovedRoutine): Promise<boolean> {
+
+    return this.change((root) => this.backend.restoreRoutine(root, routine.id));
   }
 
   /** Stelt het ritme van een routine in. */

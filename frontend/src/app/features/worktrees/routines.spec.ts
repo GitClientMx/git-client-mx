@@ -3,11 +3,11 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { RoutineInfo, RoutineList } from '../../core/wails/backend';
+import { RemovedRoutine, RoutineInfo, RoutineList } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { RoutinePlanner } from './routine-planner';
-import { routineStatus } from './routines-text';
+import { removedText, routineLastRun, routineRhythm, routineStand, routineStatus, standText, whyNotRemove } from './routines-text';
 import { openBoard } from '../../testing/worktrees-page';
 import { WorktreesPage } from './worktrees-page';
 
@@ -33,9 +33,9 @@ function routine(overrides: Partial<RoutineInfo> = {}): RoutineInfo {
   };
 }
 
-function list(routines: RoutineInfo[], open = 0): RoutineList {
+function list(routines: RoutineInfo[], open = 0, removed: RemovedRoutine[] = []): RoutineList {
 
-  return { routines, maxOpen: 3, open };
+  return { routines, maxOpen: 3, open, removed };
 }
 
 describe('Routines op de worktrees-pagina', () => {
@@ -89,15 +89,40 @@ describe('Routines op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, created.path, expect.stringContaining('You only propose.')));
   });
 
-  it('zet Run now uit en zegt waarom als de vorige branch nog open staat', async () => {
-    const open = routine({ canRun: false, whyNot: 'its previous branch is still open: agent/routine-tests-1', openBranch: 'agent/routine-tests-1', openState: 'proposed' });
+  it('zegt dat een routine draait en zet Run now uit zolang zijn branch nog geen voorstel heeft', async () => {
+    const running = routine({ canRun: false, whyNot: 'its previous branch is still open: agent/routine-tests-1', openBranch: 'agent/routine-tests-1', openState: 'waiting' });
 
-    backend.routines.mockResolvedValue(list([open], 1));
+    backend.routines.mockResolvedValue(list([running], 1));
     const root = await render();
 
     expect(button(root, 'Run now')?.disabled).toBe(true);
-    expect(root.querySelector('.routine__reason')?.textContent).toContain('previous branch is still open');
-    expect(root.querySelector('.routine__status')?.textContent).toContain('proposal waiting: agent/routine-tests-1');
+    expect(root.querySelector('.routine__stand-text')?.textContent).toBe('running');
+    expect(root.querySelector('.routine__branch')?.textContent).toBe('agent/routine-tests-1');
+  });
+
+  it('toont een voorstel met de branch en Review in the queue in plaats van Run now', async () => {
+    const proposed = routine({ canRun: false, whyNot: 'its previous branch is still open: agent/routine-tests-1', openBranch: 'agent/routine-tests-1', openState: 'proposed' });
+
+    backend.routines.mockResolvedValue(list([proposed], 1));
+    const root = await render();
+
+    expect(root.querySelector('.routine__stand-text')?.textContent).toBe('proposal waiting');
+    expect(root.querySelector('.routine__branch')?.textContent).toBe('agent/routine-tests-1');
+    expect(button(root, 'Run now')).toBeUndefined();
+    expect(root.querySelector('.routine__reason')).toBeNull();
+
+    button(root, 'Review in the queue')?.click();
+
+    await vi.waitFor(() => expect(root.querySelector('.routine')).toBeNull());
+  });
+
+  it('zegt waarom een routine niet kan starten als het maximum bereikt is', async () => {
+    backend.routines.mockResolvedValue(list([routine({ canRun: false, whyNot: 'the repository already has 3 open routine branches (the limit is 3)' })], 3));
+    const root = await render();
+
+    expect(button(root, 'Run now')?.disabled).toBe(true);
+    expect(root.querySelector('.routine__reason')?.textContent).toContain('already has 3 open routine branches');
+    expect(root.querySelector('.routine__stand-text')?.textContent).toBe('idle');
   });
 
   it('toont een gepauzeerde routine met de reden en hervat hem', async () => {
@@ -105,7 +130,10 @@ describe('Routines op de worktrees-pagina', () => {
     const root = await render();
 
     expect(root.querySelector('.routine__reason')?.textContent).toContain('Paused: Its last 3 branches were all rejected');
+    expect(root.querySelector('.routine__stand-text')?.textContent).toBe('paused');
+    expect(root.querySelector('.routine--paused')).not.toBeNull();
     expect(button(root, 'Run now')?.disabled).toBe(true);
+    expect(button(root, 'Resume')?.disabled).toBe(false);
 
     button(root, 'Resume')?.click();
 
@@ -121,28 +149,85 @@ describe('Routines op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('This routine cannot start right now.'));
   });
 
-  it('schrapt een eigen routine na een vraag, maar de ingebouwde niet', async () => {
+  function trash(row: ParentNode): HTMLButtonElement {
+
+    return row.querySelector<HTMLButtonElement>('button[aria-label="Remove routine"]')!;
+  }
+
+  async function confirmRemoval(): Promise<string> {
+
+    await vi.waitFor(() => expect(document.querySelector('.confirm')).not.toBeNull());
+    const confirmButton = (): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.trim() === 'Remove');
+
+    await vi.waitFor(() => expect(confirmButton() !== undefined).toBe(true));
+    const message = document.querySelector('.confirm')?.textContent ?? '';
+
+    confirmButton()?.click();
+
+    return message;
+  }
+
+  it('schrapt een eigen routine na een vraag', async () => {
     backend.routines.mockResolvedValue(list([routine(), routine({ id: 'r1', title: 'Update deps', builtin: false })]));
     const root = await render();
     const rows = root.querySelectorAll<HTMLElement>('.routine');
 
     expect(rows.length).toBe(2);
-    expect(button(rows[0], 'Remove')).toBeUndefined();
 
-    button(rows[1], 'Remove')?.click();
-    await vi.waitFor(() => expect(document.querySelector('.confirm')).not.toBeNull());
-    const confirmButton = (): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.trim() === 'Remove');
+    trash(rows[1]).click();
+    const message = await confirmRemoval();
 
-    await vi.waitFor(() => expect(confirmButton() !== undefined).toBe(true));
-    confirmButton()?.click();
-
+    expect(message).not.toContain('add it back');
     await vi.waitFor(() => expect(backend.removeRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'r1'));
+  });
+
+  it('schrapt een ingebouwde routine na een vraag die zegt dat hij terug te zetten is', async () => {
+    const root = await render();
+
+    trash(root).click();
+    const message = await confirmRemoval();
+
+    expect(message).toContain('You can add it back later.');
+    await vi.waitFor(() => expect(backend.removeRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
+  });
+
+  it('zet de prullenbak uit bij een open branch en zegt waarom', async () => {
+    backend.routines.mockResolvedValue(list([routine({ canRun: false, openBranch: 'agent/routine-tests-1', openState: 'proposed' })], 1));
+    const root = await render();
+
+    expect(trash(root).disabled).toBe(true);
+    expect(root.querySelector('.routine__remove')?.getAttribute('title')).toBe('Its branch agent/routine-tests-1 is still open: merge or reject it first.');
+  });
+
+  it('zegt onderaan hoeveel ingebouwde routines weg zijn en zet ze terug', async () => {
+    backend.routines.mockResolvedValue(list([routine()], 0, [{ id: 'release', title: 'Prepare a release' }]));
+    const root = await render();
+
+    expect(root.querySelector('.routines__removed')?.textContent).toContain('1 built-in routine removed');
+
+    button(root, 'Add it back')?.click();
+
+    await vi.waitFor(() => expect(backend.restoreRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'release'));
+  });
+
+  it('noemt de routines bij naam als er meer dan één weg is', async () => {
+    backend.routines.mockResolvedValue(list([routine()], 0, [{ id: 'tests', title: 'Fix newly failing tests' }, { id: 'release', title: 'Prepare a release' }]));
+    const root = await render();
+
+    expect(root.querySelector('.routines__removed')?.textContent).toContain('2 built-in routines removed');
+    expect(button(root, 'Add back "Prepare a release"')).toBeDefined();
+  });
+
+  it('toont geen regel over geschrapte routines als er geen zijn', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.routines__removed')).toBeNull();
   });
 
   it('voegt een routine toe met een ritme', async () => {
     const root = await render();
 
-    button(root, 'Add routine…')?.click();
+    button(root, '+ Add routine')?.click();
     await vi.waitFor(() => expect(document.querySelector('form.routine-dialog')).not.toBeNull());
 
     const dialog = document.querySelector<HTMLElement>('form.routine-dialog')!;
@@ -168,16 +253,23 @@ describe('Routines op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(backend.addRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'Update deps', 'Update one dependency', 'daily@06:30'));
   });
 
-  it('stelt het maximum aan open branches in', async () => {
+  it('stelt het maximum aan open branches in met − en +', async () => {
     const root = await render();
-    const select = root.querySelector<HTMLSelectElement>('.routines__limit select');
 
-    expect(select?.value).toBe('3');
+    expect(root.querySelector('.routines__count')?.textContent).toBe('3');
 
-    select!.value = '5';
-    select!.dispatchEvent(new Event('change'));
+    root.querySelector<HTMLButtonElement>('button[aria-label="One more"]')?.click();
+    await vi.waitFor(() => expect(backend.setRoutineLimit).toHaveBeenCalledWith(REPOSITORY.root, 4));
 
-    await vi.waitFor(() => expect(backend.setRoutineLimit).toHaveBeenCalledWith(REPOSITORY.root, 5));
+    root.querySelector<HTMLButtonElement>('button[aria-label="One fewer"]')?.click();
+    await vi.waitFor(() => expect(backend.setRoutineLimit).toHaveBeenCalledWith(REPOSITORY.root, 2));
+  });
+
+  it('laat het maximum niet onder 1 komen', async () => {
+    backend.routines.mockResolvedValue({ routines: [routine()], maxOpen: 1, open: 0, removed: [] });
+    const root = await render();
+
+    expect(root.querySelector<HTMLButtonElement>('button[aria-label="One fewer"]')?.disabled).toBe(true);
   });
 });
 
@@ -215,25 +307,41 @@ describe('RoutinePlanner', () => {
   });
 });
 
-describe('routineStatus', () => {
-  it('noemt de laatste run, de open branch en de afwijzingen', () => {
-    expect(routineStatus(routine())).toBe('never ran');
-    expect(routineStatus(routine({ rejected: 2, openBranch: 'agent/x', openState: 'waiting', lastRun: new Date('2026-11-21T03:00:00Z') }))).toContain(
-      'branch agent/x has no proposal yet · 2 rejections in a row',
-    );
+describe('routines-text', () => {
+  const now = new Date('2026-11-28T20:00:00');
+
+  it('zegt het ritme als label', () => {
+    expect(routineRhythm(routine())).toBe('only when you run it');
+    expect(routineRhythm(routine({ schedule: 'daily' }))).toBe('every day');
+    expect(routineRhythm(routine({ schedule: 'daily@07:00' }))).toBe('every day at 07:00');
+    expect(routineRhythm(routine({ schedule: 'after_merge' }))).toBe('after every merge');
   });
 
-  it('noemt het ritme', () => {
-    expect(routineStatus(routine({ schedule: 'daily' }))).toBe('runs every day · never ran');
-    expect(routineStatus(routine({ schedule: 'daily@06:30' }))).toBe('runs every day at 06:30 · never ran');
-    expect(routineStatus(routine({ schedule: 'after_merge' }))).toBe('runs after every merge · never ran');
+  it('zegt de laatste run zoals het startscherm', () => {
+    expect(routineLastRun(routine(), now)).toBe('never ran');
+    expect(routineLastRun(routine({ lastRun: new Date('2026-11-28T18:58:00') }), now)).toBe('last run today 18:58');
+    expect(routineLastRun(routine({ lastRun: new Date('2026-11-22T03:00:00') }), now)).toBe('last run 22 Nov');
   });
 
-  it('zegt dat de laatste run niets vond, en dat de routine weer kan', () => {
-    const found = routine({ lastRun: new Date('2026-11-21T03:00:00Z'), lastResult: 'nothing' });
+  it('noemt de afwijzingen en dat de laatste run niets vond', () => {
+    expect(routineStatus(routine(), now)).toBe('never ran');
+    expect(routineStatus(routine({ rejected: 2, lastRun: new Date('2026-11-28T18:58:00') }), now)).toBe('last run today 18:58 · 2 rejections in a row');
+    expect(routineStatus(routine({ lastRun: new Date('2026-11-28T18:58:00'), lastResult: 'nothing' }), now)).toBe('last run today 18:58 · nothing found');
+  });
 
-    expect(routineStatus(found)).toContain('last run: nothing found');
-    expect(routineStatus(found)).not.toContain('branch');
-    expect(routineStatus(routine({ lastRun: new Date('2026-11-21T03:00:00Z'), lastResult: 'proposed' }))).not.toContain('nothing found');
+  it('kiest de stand: paused gaat voor, dan een voorstel, dan running, anders idle', () => {
+    expect(routineStand(routine())).toBe('idle');
+    expect(routineStand(routine({ openBranch: 'agent/x', openState: 'waiting' }))).toBe('running');
+    expect(routineStand(routine({ openBranch: 'agent/x', openState: 'proposed' }))).toBe('proposal');
+    expect(routineStand(routine({ paused: true, openBranch: 'agent/x', openState: 'proposed' }))).toBe('paused');
+    expect(standText('proposal')).toBe('proposal waiting');
+    expect(standText('idle')).toBe('idle');
+  });
+
+  it('zegt waarom schrappen niet kan, en telt de geschrapte routines', () => {
+    expect(whyNotRemove(routine())).toBe('');
+    expect(whyNotRemove(routine({ openBranch: 'agent/x' }))).toContain('agent/x is still open');
+    expect(removedText(1)).toBe('1 built-in routine removed');
+    expect(removedText(2)).toBe('2 built-in routines removed');
   });
 });

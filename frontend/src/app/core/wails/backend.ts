@@ -495,6 +495,7 @@ export type {
   SplitRequest,
   ReproWriterResult,
   ReproWriterState,
+  RemovedRoutine,
   RoutineInfo,
   RoutineList,
   RoutineService,
@@ -878,10 +879,16 @@ export class Backend {
     return call(() => RoutineService.Add(root, title, task, schedule));
   }
 
-  /** Schrapt een eigen routine; de ingebouwde en een routine met een open branch weigeren. */
+  /** Schrapt een routine, ook een ingebouwde (die komt terug met `restoreRoutine`); een routine met een open branch weigert. */
   removeRoutine(root: string, id: string): Promise<void> {
 
     return call(() => RoutineService.Remove(root, id));
+  }
+
+  /** Zet een geschrapte ingebouwde routine terug. */
+  restoreRoutine(root: string, id: string): Promise<void> {
+
+    return call(() => RoutineService.Restore(root, id));
   }
 
   /** Stelt het ritme van een routine in: op verzoek, dagelijks of na een merge. */

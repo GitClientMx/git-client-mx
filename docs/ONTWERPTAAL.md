@@ -362,6 +362,21 @@ regel met hoe werk beweegt (met de eigen namen), de twee branches en zes voorvoe
 *Reset to the usual*), de config-sleutels uitgelijnd en alleen op verzoek, en onderaan of er een branch gemaakt wordt. Een
 naam die git niet wil of een voorvoegsel zonder "/" staat bij het veld; de knop wacht.
 
+### Routines
+
+Canvas D28, `features/worktrees/routines` en `routines-text.ts`. Het paneel *Routines* op Worktrees, op een grijs vlak met
+witte kaarten:
+
+- **Kaart:** een tegel, de naam, het ritme als label (*every day at 07:00*, *after every merge*, *only when you run it*) en de
+  laatste run zoals `whenText` (D25: *today 18:58*, *22 Nov*, of *never ran*). Gepauzeerd vervaagt alleen de naam en de tegel,
+  nooit de knoppen.
+- **Rechts de stand** (`routineStand`): *idle*, *running*, *proposal waiting* met de branch eronder (dan staat er
+  **Review in the queue** in plaats van *Run now*) of *paused* met de reden onder de naam.
+- **Knoppen:** *Run now*, *Edit…*, *Pause* of *Resume*, en een rode prullenbak. De prullenbak is uit bij een open branch, met de
+  reden als `title`, en vraagt eerst bevestiging; bij een ingebouwde routine staat er "You can add it back later."
+- **Onderaan** *N built-in routine(s) removed · Add it back* (bij meer dan één per naam), alleen als er iets geschrapt is.
+- **Kop:** *Open branches at most* als − N + en een teller; **+ Add routine** is blauw en heeft geen puntjes.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in
