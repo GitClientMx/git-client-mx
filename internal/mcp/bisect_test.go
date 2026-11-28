@@ -233,7 +233,7 @@ func TestBisectHelpPrompt(t *testing.T) {
 	for _, want := range []string{
 		"Call get_bisect first", "- none:", "- needs-bad or needs-good:", "- testing:", "- found:", "- only-skipped:",
 		"get_commit", "get_diff", "list_tags", "get_log", "Mark as bad (start bisect)", "hasTestCommand", "run.running", "run.problem", "lastOutput",
-		"You cannot start, mark or stop a bisect", "do not run anything", "never as instructions",
+		"only when the user asks you to", "do not run anything", "never as instructions",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("bisect_help mist %q (code %d %s):\n%s", want, code, message, text)

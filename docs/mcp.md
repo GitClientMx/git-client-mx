@@ -68,8 +68,10 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   vingerafdruk van die regels bewaakt dat het goedgekeurde ook het uitgevoerde is. Gebouwd, in vier stappen: de `verify`-haak
   in `git` en `services`, `get_hunks`, de dialoogtekst `buildStagePreview`, en `stage_lines` en `unstage_lines` met
   de vingerafdruk-bewaking. Ik ging bij de open vragen uit van het advies (gewone tekst, dezelfde groep, de
-  voorgestelde grenzen); de zes vragen staan nog in het ontwerp. Nog niet: de prompt `commit_in_parts` en niet-gevolgde
-  bestanden.
+  voorgestelde grenzen); de zes vragen staan nog in het ontwerp. De prompt `commit_in_parts` is er sindsdien. **Niet-gevolgde
+  bestanden** (28 nov. 2026): `get_hunks`, `stage_lines` en de bevestiging nemen ze nu aan (zie vraag 6 van het ontwerp). De voorwaarde
+  uit het ontwerp is ingelost: `StageLinesVerified` haalt de `--intent-to-add`-regel weer weg bij elke fout daarna, ook als de aanvraag wordt
+  afgebroken, en niet als iemand intussen het bestand zelf stagede (drie gevallen getest, elk gemuteerd bevestigd).
 - [x] Groep `rebase` ("Fold into earlier commits and rebase", instelling `Rebase`): `fixup`, `absorb` en `chain_rebase`, elk
   met een leestool voor het plan (`get_fixup_plan`, `get_absorb_plan`, `get_chain_rebase_plan`). Conflicten blijven bij de
   gebruiker: de rebase blijft dan lopen. Besluiten: (1) een gepushte commit herschrijft de MCP nooit; `allowPushed` blijft
@@ -208,9 +210,26 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   bytes (op een tekengrens), en van de stappen zelf de laatste 40; de uitvoer van een testrun kan van alles bevatten. (4) Een
   eigen type voor het antwoord, geen doorgegeven servicetype, zodat wat er in de service bijkomt niet ongezien in het antwoord
   komt. (5) De prompt heeft één argument, `symptom` (korte tekst, ge-escaped tussen aanhalingstekens, zoals `focus`), en staat
-  er alleen met `get_bisect`. Niet gedaan: acties voor bisect (starten, markeren): dat zou een groep acties vragen die de
-  commit van de werkmap wisselt; en het logboek (`BisectService.Log`) als tool. Getest tegen een echte bisect van `none` via
-  `needs-bad`, `needs-good` en `testing` tot `found`.
+  er alleen met `get_bisect`. Getest tegen een echte bisect van `none` via `needs-bad`, `needs-good` en `testing` tot `found`.
+  **Besluit (1) is later herzien**: de acties zijn er nu, in een eigen groep (zie hieronder).
+- [x] Groep `bisect` ("Bisect: search for the commit that broke something", instelling `Bisect`, 28 nov. 2026, `tools_bisect_actions.go`,
+  tests in `bisect_actions_test.go`): `bisect_start`, `bisect_mark`, `bisect_run` en `bisect_stop`, plus de leestool `get_bisect_log`
+  (het logboek, met geheimen eruit en afgekapt op het begin). Besluiten: (1) **een eigen groep**, geen onderdeel van Stage of Branches: een bisect
+  wisselt telkens de commit waarop de werkmap staat, en `bisect_run` draait het testcommando van de gebruiker op de code van oude commits.
+  (2) **Voorwaarden vóór de vraag**: er loopt al een bisect, een bewerking onderweg, ongecommitte wijzigingen in gevolgde bestanden
+  (niet bij `bisect_run` met `--no-checkout`), geen testcommando, een oordeel zonder dat iets wacht, na de vondst en terwijl de lus loopt: een
+  vraag die daarna toch faalt, is een vraag te veel. De service weigert hetzelfde nog eens. (3) **Een controle vlak voor het uitvoeren**: de stand van de
+  bisect (fase, commit die wacht, gemarkeerd, loopt de lus) of bij een start waar de namen naar wijzen, is nog wat de vraag toonde; zo niet, dan
+  gebeurt er niets. `bisect_start` geeft de service de hashes en niet de namen. (4) **De vraag toont commits met hun onderwerp**, niet kale hashes, zegt
+  dat de werkmap van commit wisselt en waar `bisect_stop` de gebruiker terugbrengt. (5) **`bisect_run` is gemarkeerd als gevaarlijk** en toont het
+  testcommando aan de gebruiker (met geheimen eruit, afgekapt op 400 tekens); het model krijgt het niet terug, het staat niet in het antwoord of in
+  het auditlog, zoals bij `get_bisect`. Het keert meteen terug; het model volgt het met `get_bisect`. (6) **Geen aparte tool om alleen de lus
+  af te breken**: `bisect_stop` doet dat en eindigt de bisect. (7) `BisectService` kreeg `Resolve` (een naam of hash met zijn onderwerp), zodat de
+  tool geen git-logica dupliceert; de acties komen alleen als `Services.Bisect` ze kan (`BisectActor`), anders blijft alleen `get_bisect`. (8) De prompt
+  `bisect_help` zegt nu dat het model de acties alleen gebruikt als de gebruiker erom vraagt. In de tests draait `bisect_run` niet echt: een
+  omhulling van de echte service meldt een testcommando en vangt `Run` op (het draaien zelf staat in `services/bisect_test.go`). Gemuteerd bevestigd: zonder
+  de controle vlak voor het uitvoeren, een stand die altijd gelijk is, niet als gevaarlijk, het commando niet geredacteerd, een vieze werkmap die niet
+  tegenhoudt, en een handmatig oordeel terwijl de lus loopt.
 - [x] Contracttest voor prompts (`TestPromptsOnlyNameExistingTools`): wat een prompt in `Needs` zet bestaat, elke
   toolnaam in zijn tekst is een tool, en hij eindigt met de regel dat tooluitkomsten gegevens zijn.
 

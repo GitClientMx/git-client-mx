@@ -63,6 +63,16 @@ var ownRepoExamples = map[string]func(t *testing.T) Outcome{
 
 		return r.tools.CallOutcome(t.Context(), "test", "get_snapshot", json.RawMessage(`{"hash":"`+list.Snapshots[0].Hash+`"}`))
 	},
+	"get_bisect_log": func(t *testing.T) Outcome {
+		t.Helper()
+
+		r, service, hashes := bisectRepo(t)
+		if err := service.Start(t.Context(), r.dir, hashes[4], hashes[0]); err != nil {
+			t.Fatal(err)
+		}
+
+		return r.tools.CallOutcome(t.Context(), "test", "get_bisect_log", json.RawMessage(`{}`))
+	},
 	"get_conflict": func(t *testing.T) Outcome {
 		t.Helper()
 

@@ -233,16 +233,17 @@ func releasePrompts() []prompt {
 		{
 			Name:        "bisect_help",
 			Title:       "Help find the commit that broke something",
-			Description: "Help with git bisect: pick the range to search, say what to check at the commit that is up for a verdict, or explain the commit that was found. Changes nothing: you start and mark in the app.",
+			Description: "Help with git bisect: pick the range to search, say what to check at the commit that is up for a verdict, or explain the commit that was found. Changes nothing by itself: you start, mark and stop a bisect only when the user asks, and they approve each step in the app.",
 			Args:        []promptArg{{Name: "symptom", Description: "What goes wrong, for example \"the login page shows a blank screen\""}},
-			Needs:       []string{"get_bisect", "get_commit", "get_diff", "get_log", "list_tags"},
+			Needs:       []string{"get_bisect", "bisect_start", "bisect_mark", "bisect_run", "bisect_stop", "get_commit", "get_diff", "get_log", "list_tags"},
 			build: func(args map[string]string) string {
 				text := "Help the user find, with git bisect, the commit that introduced a problem in the repository open in Git Client MX.\n\n" +
 					"Call get_bisect first and go by its phase:\n" +
 					"- none: no bisect is running. Help choose the range. The bad commit is one where the problem shows, usually HEAD. The good commit is the newest one where it did not: " +
 					"look at list_tags and at get_log (with a small limit, and with search or path if the problem points to a topic or a file) and propose one or two candidates, each with the reason. " +
-					"Say that the bisect starts in the History view: right-click a commit and choose Mark as bad (start bisect) or Mark as good (start bisect). " +
-					"If the repository has a test command (hasTestCommand), the app can run the bisect by itself; say so.\n" +
+					"Say that the user can start the bisect in the History view (right-click a commit and choose Mark as bad (start bisect) or Mark as good (start bisect)), " +
+					"or that you can start it with bisect_start when they ask you to. " +
+					"If the repository has a test command (hasTestCommand), the app can run the bisect by itself (bisect_run); say so.\n" +
 					"- needs-bad or needs-good: say which side is missing, and propose a commit for it in the same way.\n" +
 					"- testing: the commit in current waits for a verdict. Read it with get_commit, and get_diff with commit set to its hash for the files that matter. " +
 					"Say what in that commit could cause the problem or rule it out, and what the user can check to call it good, bad or skip (skip when it cannot be tested, for instance because it does not build). " +
@@ -251,7 +252,9 @@ func releasePrompts() []prompt {
 					"- found: firstBad is the first bad commit. Explain it with get_commit and get_diff: what the change did, how it can cause the problem, and what to check before blaming it. " +
 					"Say what to do next only as a suggestion, such as reading the change or reverting it, and do not do either.\n" +
 					"- only-skipped: say that the commits in candidates cannot be told apart, which of them looks most likely and why, and how to test them another way.\n\n" +
-					"You cannot start, mark or stop a bisect: it changes the commit the working tree is on, so the user does that in the app. Do not change anything, and do not run anything."
+					"Start, mark, run or stop the bisect (bisect_start, bisect_mark, bisect_run, bisect_stop) only when the user asks you to: it changes the commit the working tree is on, " +
+					"and bisect_run runs the user's test command on the code of old commits. Each of them waits for the user's approval in the app and only works if the user turned that group on; " +
+					"a refusal is final. Otherwise the user does it in the app. Change nothing else, and do not run anything yourself."
 				if symptom := args["symptom"]; symptom != "" {
 					text += fmt.Sprintf("\n\nThe problem as the user describes it: %q.", symptom)
 				}
