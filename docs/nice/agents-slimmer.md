@@ -54,6 +54,8 @@ branches blijft gelden).
 
 **Status (28 nov. 2026, release-routine).** Tweede ingebouwde routine: "Prepare a release" (`BuiltinRoutineRelease`, ritme alleen op verzoek). De agent zoekt de laatste tag, toont de commits en de release-notes (`build/release/notes.sh`), leest de CI-status van de main-commit, stelt de volgende versie voor en geeft de exacte tag- en pushcommando's. Hij tagt en pusht nooit en maakt geen commit: dat blijft aan de gebruiker (zie de aantekening over releases). Een run zonder commit telt als "nothing" en geeft zijn slot dus meteen terug.
 
+**Status (28 nov. 2026, prune-routine).** Derde ingebouwde routine: "Prune old releases" (`BuiltinRoutinePrune`, alleen op verzoek). De agent kiest de Forgejo-compatibele remotes (eigen server, Codeberg), draait per remote de proefrun van `build/release/prune.sh` (zonder `--delete`, token uit `RELEASE_TOKEN`) en meldt wat er zou blijven en verdwijnen, met de exacte commando's. Hij verwijdert nooit zelf, pusht niet en maakt geen commit: het weghalen van releases blijft aan de gebruiker. Het script staat op main; de routine werkt dus pas in een worktree die main bevat.
+
 **Status (22 nov. 2026, reparatie van het slot).** Een routine die niets vond houdt zijn slot niet meer
 vast. Meldt de agent van een routine-run done (`AgentStatuses`) terwijl de branch nog op zijn beginpunt
 staat (geen eigen commits), dan telt de run als `nothing found`: hij is niet meer open, de routine
