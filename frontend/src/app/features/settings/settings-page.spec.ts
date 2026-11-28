@@ -90,6 +90,7 @@ describe('SettingsPage', () => {
       notes: false,
       issues: false,
       rebase: false,
+      merge: false,
     }));
   });
 

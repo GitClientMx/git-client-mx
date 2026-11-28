@@ -1,0 +1,142 @@
+package mcp
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git-client-mx/internal/services"
+)
+
+// merge: een branch, remote branch of tag in de huidige branch mergen. Elke merge begint met een proefmerge (de voorstap van predict_merge),
+// waarvan de uitkomst in de bevestiging staat; vlak voor het uitvoeren wordt die proef herhaald, en is de uitkomst veranderd (een branch
+// verschoof, of de conflicten zijn anders), dan gebeurt er niets.
+//
+// Besluiten:
+//   - Een merge met conflicten mag, net als cherry_pick: de bevestiging noemt de bestanden en markeert de vraag als gevaarlijk. De
+//     conflicten lost de gebruiker op in de app; de merge blijft dan lopen.
+//   - Niets te mergen (up_to_date) is een fout vóór de vraag: de gebruiker hoeft niets goed te keuren dat niets doet.
+//   - Er is geen vlag om de merge-guard van de app te omzeilen: die weigert zelf wat nog niet mag.
+
+const groupMerge = "merge"
+
+// mergeTools zijn er alleen met een OperationService en een HistoryService.
+func (t *Tools) mergeTools() []tool {
+	if t.services.Operations == nil || t.services.History == nil {
+		return nil
+	}
+
+	return []tool{{
+		Tool: Tool{
+			Name: "merge",
+			Description: "Merge a branch, remote branch or tag into the current branch. It starts with a trial merge, like predict_merge, and the user sees the outcome " +
+				"(fast-forward, clean, or the files that would conflict) in the question; if the outcome changes before they answer, nothing is done. " +
+				"Nothing to merge is an error. With conflicts the merge stays in progress and the user resolves them in the app. " +
+				"Needs the user's approval in the app, and must be turned on in its settings.",
+			InputSchema: schema(map[string]any{
+				"ref":   stringProperty("The branch, remote branch or tag to merge into the current branch"),
+				"no_ff": map[string]any{"type": "boolean", "description": "Always make a merge commit, even when a fast-forward is possible"},
+			}, "ref"),
+			Destructive: true,
+		},
+		group: groupMerge,
+		run:   t.merge,
+	}}
+}
+
+func (t *Tools) merge(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Ref  string `json:"ref"`
+		NoFF bool   `json:"no_ff"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	ref := strings.TrimSpace(in.Ref)
+	if ref == "" {
+		return nil, toolError("Give ref: the branch, remote branch or tag to merge.")
+	}
+
+	status, err := t.services.Changes.Status(ctx, c.root)
+	if err != nil {
+		return nil, err
+	}
+	if status.Operation.Kind != services.OperationNone {
+		return nil, toolError(fmt.Sprintf("A %s is in progress; the user continues it in the app.", status.Operation.Kind))
+	}
+	into := status.Head.Branch
+	if into == "" {
+		return nil, &services.Error{Code: services.CodeDetached}
+	}
+
+	// De voorstap. De service valideert de naam: geen opties, geen bereiken, en de ref moet bestaan.
+	trial, err := t.services.History.PredictMergeOf(ctx, c.root, "HEAD", ref)
+	if err != nil {
+		return nil, err
+	}
+	kind := trial.Outlook.Kind
+	if kind == services.MergeUpToDate {
+		return nil, toolError(fmt.Sprintf("Nothing to merge: %s already holds everything of %s.", into, ref))
+	}
+
+	request := ConfirmRequest{
+		Title:   fmt.Sprintf("Merge %s into %s", safeText(ref), into),
+		Details: mergeDetails(trial, in.NoFF),
+		Danger:  kind == services.MergeConflicts,
+	}
+
+	// Dezelfde proef nog eens, vlak voor het uitvoeren.
+	guard := func(ctx context.Context) error {
+		again, err := t.services.History.PredictMergeOf(ctx, c.root, "HEAD", ref)
+		if err != nil {
+			return err
+		}
+		if !sameOutlook(trial, again) {
+			return errChangedDuringConfirm
+		}
+
+		return nil
+	}
+
+	return t.actGuarded(ctx, c, groupMerge, "merge", request, guard, func() (any, error) {
+		if err := t.services.Operations.Merge(ctx, c.root, ref, in.NoFF); err != nil {
+			return nil, err
+		}
+
+		how := "a merge commit"
+		if kind == services.MergeFastForward && !in.NoFF {
+			how = "a fast-forward"
+		}
+
+		return fmt.Sprintf("Done: merged %s into %s with %s. The user can undo it with undo_action.", safeText(ref), into, how), nil
+	})
+}
+
+// mergeDetails is wat de proefmerge opleverde, in woorden voor de gebruiker.
+func mergeDetails(trial services.MergeTrial, noFF bool) []string {
+	var details []string
+
+	switch trial.Outlook.Kind {
+	case services.MergeFastForward:
+		if noFF {
+			details = append(details, "The branch is behind, so git could simply move it; a merge commit is made anyway.")
+		} else {
+			details = append(details, "A fast-forward: the branch only moves up, no merge commit.")
+		}
+	case services.MergeClean:
+		details = append(details, "Both sides have new commits, and they merge without conflicts.")
+	case services.MergeConflicts:
+		details = append(details, fmt.Sprintf("The merge would conflict in %s. It stays in progress and you resolve it in the app:", countFiles(len(trial.Outlook.Files))))
+		details = append(details, listPaths(trial.Outlook.Files)...)
+	}
+
+	return append(details, "", "Merges "+shortHash(trial.Ref.Hash)+" into "+shortHash(trial.Into.Hash)+".")
+}
+
+// sameOutlook: dezelfde twee commits en dezelfde uitkomst, met dezelfde botsende bestanden.
+func sameOutlook(a, b services.MergeTrial) bool {
+	return a.Into.Hash == b.Into.Hash && a.Ref.Hash == b.Ref.Hash && a.Outlook.Kind == b.Outlook.Kind &&
+		slices.Equal(a.Outlook.Files, b.Outlook.Files)
+}
