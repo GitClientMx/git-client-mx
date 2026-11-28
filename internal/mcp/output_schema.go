@@ -4,6 +4,7 @@ import (
 	"encoding"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 )
@@ -105,7 +106,7 @@ func structSchema(kind reflect.Type, visiting map[reflect.Type]bool) map[string]
 
 	properties := map[string]any{}
 	var required []string
-	addFields(kind, true, properties, &required, visiting)
+	addFields(kind, true, 0, properties, &required, map[string]int{}, visiting)
 
 	schema := map[string]any{"type": "object", "properties": properties}
 	if len(required) > 0 {
@@ -117,7 +118,11 @@ func structSchema(kind reflect.Type, visiting map[reflect.Type]bool) map[string]
 
 // addFields zet de velden van een struct in properties, zoals encoding/json ze ziet: de naam uit de tag, zonder `-`, en de velden van een
 // ingebed type als die van de struct zelf. always is onwaar binnen een ingebedde verwijzing, die nil kan zijn: daar is niets verplicht.
-func addFields(kind reflect.Type, always bool, properties map[string]any, required *[]string, visiting map[reflect.Type]bool) {
+// Heten twee velden hetzelfde, dan wint het veld op de laagste diepte (het eigen veld boven dat van een ingebed type), zoals bij encoding/json,
+// en komt de naam hooguit één keer in required: een lijst met dubbele namen is geen geldig schema.
+func addFields(
+	kind reflect.Type, always bool, depth int, properties map[string]any, required *[]string, depths map[string]int, visiting map[reflect.Type]bool,
+) {
 	for i := range kind.NumField() {
 		field := kind.Field(i)
 
@@ -134,7 +139,7 @@ func addFields(kind reflect.Type, always bool, properties map[string]any, requir
 				embedded, pointer = embedded.Elem(), true
 			}
 			if embedded.Kind() == reflect.Struct {
-				addFields(embedded, always && !pointer, properties, required, visiting)
+				addFields(embedded, always && !pointer, depth+1, properties, required, depths, visiting)
 
 				continue
 			}
@@ -146,6 +151,11 @@ func addFields(kind reflect.Type, always bool, properties map[string]any, requir
 		if name == "" {
 			name = field.Name
 		}
+		if shallower, taken := depths[name]; taken && shallower < depth {
+			continue
+		}
+		depths[name] = depth
+		*required = slices.DeleteFunc(*required, func(other string) bool { return other == name })
 		properties[name] = typeSchema(field.Type, visiting)
 
 		optional := false

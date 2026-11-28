@@ -350,6 +350,66 @@ func TestOutputSchemaAcceptsRealOutputAndRefusesWrongOutput(t *testing.T) {
 	}
 }
 
+// Een ingebed type en de struct eromheen kunnen hetzelfde veld hebben (get_snapshot): encoding/json neemt het veld dat het minst diep zit. Het schema
+// doet dat ook, noemt de naam hooguit één keer in required (een lijst met dubbele namen is geen geldig schema) en laat het buitenste veld bepalen of
+// hij verplicht is.
+type shadowInner struct {
+	Files     []string `json:"files"`
+	FileCount int      `json:"fileCount"`
+	Name      string   `json:"name"`
+}
+
+type shadowBefore struct {
+	shadowInner
+	Files     []int `json:"files"`
+	FileCount int   `json:"fileCount,omitempty"`
+}
+
+// Het ingebedde type staat na het eigen veld: de volgorde mag niets uitmaken.
+type shadowAfter struct {
+	Files     []int `json:"files"`
+	FileCount int   `json:"fileCount,omitempty"`
+	shadowInner
+}
+
+func TestOutputSchemaLetsTheOuterFieldWinOverAnEmbeddedOne(t *testing.T) {
+	t.Parallel()
+
+	for name, example := range map[string]any{"ingebed vóór": shadowBefore{}, "ingebed erna": shadowAfter{}} {
+		schema := outputSchemaOf(example)
+		properties := schema["properties"].(map[string]any)
+
+		if items := properties["files"].(map[string]any)["items"].(map[string]any)["type"]; items != "integer" {
+			t.Errorf("%s: files is een lijst van %v; het buitenste veld (integer) hoort te winnen", name, items)
+		}
+
+		seen := map[string]int{}
+		for _, field := range schema["required"].([]string) {
+			seen[field]++
+		}
+		for field, count := range seen {
+			if count > 1 {
+				t.Errorf("%s: %s staat %d keer in required", name, field, count)
+			}
+		}
+		if seen["fileCount"] != 0 {
+			t.Errorf("%s: fileCount is omitempty in het buitenste veld en hoort dus niet verplicht te zijn: %v", name, schema["required"])
+		}
+		if seen["files"] != 1 || seen["name"] != 1 {
+			t.Errorf("%s: files en name horen één keer verplicht te zijn: %v", name, schema["required"])
+		}
+
+		// En het schema past bij wat encoding/json echt maakt.
+		raw, err := json.Marshal(example)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if problems := validate(schema, asAny(t, string(raw)), "$"); len(problems) != 0 {
+			t.Errorf("%s: het antwoord voldoet niet aan zijn schema: %v\n%s", name, problems, raw)
+		}
+	}
+}
+
 // --- Het protocol.
 
 type bigResult struct {

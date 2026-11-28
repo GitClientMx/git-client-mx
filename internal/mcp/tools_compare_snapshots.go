@@ -101,7 +101,8 @@ func (t *Tools) compareSnapshotTools() []tool {
 				InputSchema: schema(map[string]any{"hash": stringProperty("The hash of the snapshot, from list_snapshots (at least 4 characters)")}, "hash"),
 				ReadOnly:    true,
 			},
-			run: t.getSnapshot,
+			output: snapshotDetail{},
+			run:    t.getSnapshot,
 		},
 		tool{
 			Tool: Tool{
@@ -322,6 +323,15 @@ func (t *Tools) listSnapshots(ctx context.Context, c call) (any, error) {
 	return snapshotsResult{Snapshots: page, HasMore: next != 0, NextOffset: next}, nil
 }
 
+// snapshotDetail is het antwoord van get_snapshot: de snapshot uit de lijst, met de bestanden die hij wijzigt.
+type snapshotDetail struct {
+	services.Snapshot
+	// Files en FileCount hier zijn die van de commit: alle bestanden, niet de eerste twintig van de lijst. Ze gaan voor die van de snapshot.
+	Files     []compareFile `json:"files"`
+	FileCount int           `json:"fileCount"`
+	MoreFiles int           `json:"moreFiles"`
+}
+
 func (t *Tools) getSnapshot(ctx context.Context, c call) (any, error) {
 	var in struct {
 		Hash string `json:"hash"`
@@ -342,13 +352,9 @@ func (t *Tools) getSnapshot(ctx context.Context, c call) (any, error) {
 	}
 
 	shown := details.Files[:min(len(details.Files), maxSnapshotShownFiles)]
-	result := struct {
-		services.Snapshot
-		// Files en FileCount hier zijn die van de commit: alle bestanden, niet de eerste twintig van de lijst.
-		Files     []compareFile `json:"files"`
-		FileCount int           `json:"fileCount"`
-		MoreFiles int           `json:"moreFiles"`
-	}{Snapshot: snapshot, Files: make([]compareFile, 0, len(shown)), FileCount: len(details.Files), MoreFiles: len(details.Files) - len(shown)}
+	result := snapshotDetail{
+		Snapshot: snapshot, Files: make([]compareFile, 0, len(shown)), FileCount: len(details.Files), MoreFiles: len(details.Files) - len(shown),
+	}
 	for _, f := range shown {
 		result.Files = append(result.Files, compareFile{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change)})
 	}

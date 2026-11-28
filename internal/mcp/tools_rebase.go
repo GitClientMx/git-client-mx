@@ -111,7 +111,8 @@ func (t *Tools) chainRebaseTools() []tool {
 				InputSchema: schema(map[string]any{"path": path}, "path"),
 				ReadOnly:    true,
 			},
-			run: t.getChainRebasePlan,
+			output: services.ChainRebasePlan{},
+			run:    t.getChainRebasePlan,
 		},
 		{
 			Tool: Tool{
