@@ -70,7 +70,14 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   de vingerafdruk-bewaking. Ik ging bij de open vragen uit van het advies (gewone tekst, dezelfde groep, de
   voorgestelde grenzen); de zes vragen staan nog in het ontwerp. Nog niet: de prompt `commit_in_parts` en niet-gevolgde
   bestanden.
-- [ ] Groep `rebase`: `fixup`/`absorb` en `chain_rebase`. Conflicten blijven bij de gebruiker.
+- [x] Groep `rebase` ("Fold into earlier commits and rebase", instelling `Rebase`): `fixup`, `absorb` en `chain_rebase`, elk
+  met een leestool voor het plan (`get_fixup_plan`, `get_absorb_plan`, `get_chain_rebase_plan`). Conflicten blijven bij de
+  gebruiker: de rebase blijft dan lopen. Besluiten: (1) een gepushte commit herschrijft de MCP nooit; `allowPushed` blijft
+  een keuze van de gebruiker in de app, de tool heeft er geen argument voor. (2) Elke actie neemt de `head` van het plan mee
+  en vergelijkt hem met het plan van nú, vóór de gebruiker de vraag ziet; een verouderd plan wordt dus nooit voorgelegd.
+  (3) Eén groep voor alle drie: ze herschrijven allemaal commits. Getest: fixup en absorb tegen echte repositories;
+  `chain_rebase` alleen op de weigerpaden, omdat de agent-keten (`parents`) niet van buiten `services` is op te zetten;
+  de rebase zelf staat in de servicetests.
 - [ ] `merge` in de huidige branch, met `predict_merge` als vaste voorstap.
 - [ ] Forge-acties (`comment`, `request_create`) in een eigen groep.
 - Bewust niet: `reset` en `discard`. Onomkeerbaar werk hoort bij de gebruiker.

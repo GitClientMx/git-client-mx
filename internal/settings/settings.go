@@ -935,6 +935,9 @@ type MCPActions struct {
 	Notes bool `json:"notes"`
 	// Issues: een issue aanmaken of sluiten op de forge achter de remote (create_issue, close_issue), met het token uit de kluis van de app.
 	Issues bool `json:"issues"`
+	// Rebase: wijzigingen in een eerdere commit opnemen (fixup, absorb) en een agent-branch opnieuw afspelen (chain_rebase). Dit herschrijft
+	// commits; wat al op een remote branch staat, blijft voor agents buiten bereik.
+	Rebase bool `json:"rebase"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.

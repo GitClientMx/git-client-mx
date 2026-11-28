@@ -66,6 +66,7 @@ These tools need no setting. They only read, or they only make the app show some
 | Safety net | `list_snapshots`, `get_snapshot`, `list_undo` (see [Get back what you lost](../lost-and-found/) and the Undo list) |
 | Agents | `list_worktrees`, `who_edits`, `get_queue_feedback`, `get_merge_dossier`, `get_merge_queue` (the position and state of every branch in the [merge queue](../merge-queue/), without test output or review text) |
 | Forge | `get_pull_request`, `get_review_threads`, `get_ci_failure` (the pull or merge request of a branch, the conversations on it, and the failing CI job; read with the token the app holds, and never anything but reading) |
+| Rewriting history | `get_fixup_plan` (the commits the staged changes could be folded into, with the one blame suggests), `get_absorb_plan` (per staged hunk the commit it belongs to, or why it does not belong to one), `get_chain_rebase_plan` (what replaying an agent branch onto the main branch would do, and what blocks it) |
 | Issues and requests | `get_issue` (the description of one issue), `list_issues` and `list_pull_requests` (what is open, the most recently updated first, at most 50 per list; they can keep only those of one user, out of the ones listed). The text in them was written by other people and secrets in it are removed. Like the Repository tab, they wait when the forge tells the app to slow down, and then say so in `reason` instead of asking again |
 | Notes | `recall`, `list_notes` (the shared notebook, see below) |
 
@@ -115,6 +116,7 @@ Under **Actions**, tick the groups Claude Code may ask for. A group that is off 
 | **Fetch, pull and push** | Sync with the remote (`fetch`, `pull`, `push`). Push publishes your commits and never forces. |
 | **Stash** | Put changes in a stash, apply a stash, drop one (`stash_push`, `stash_apply`, `stash_drop`). |
 | **Cherry-pick and revert** | Apply or undo one commit on the current branch (`cherry_pick`, `revert`). Conflicts are left for you. |
+| **Fold into earlier commits and rebase** | Fold the staged changes into one earlier commit (`fixup`), fold each staged hunk into the commit it belongs to (`absorb`), or replay an agent branch onto the main branch after the branch it built on landed in another way (`chain_rebase`). Each starts from a plan and fails when the branch moved since. A commit that is already on a remote branch is never rewritten: that choice stays in the app. Conflicts are left for you; the rebase then stays in progress. |
 | **Undo** | Undo an action from the Undo list, such as a commit, a merge or a dropped stash (`undo_action`; `list_undo` reads the list). |
 | **Restore snapshots** | Put a snapshot of uncommitted work back in the working tree (`restore_snapshot`). It never overwrites newer changes. |
 | **Write notes** | Let agents write notes in the shared notebook of the repository (`remember`). |

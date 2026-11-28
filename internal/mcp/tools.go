@@ -123,6 +123,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.stageLineTools()...)
 	t.tools = append(t.tools, t.stashActionTools()...)
 	t.tools = append(t.tools, t.historyActionTools()...)
+	t.tools = append(t.tools, t.rebaseTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
 	t.tools = append(t.tools, t.compareSnapshotTools()...)
 	if svc.Agents != nil {
@@ -276,6 +277,8 @@ var explanations = map[string]string{
 	services.CodeStaleDiff:           "the diff of this file changed since you looked at it; call get_hunks again and choose again",
 	services.CodePartial:             "this change cannot be split into lines; take the whole file with stage_files or unstage_files",
 	services.CodeNoCIFailure:         "no job failed in the CI of the commit this worktree is on",
+	services.CodeRebaseStale:         "the branch moved since the plan; ask for the plan again",
+	services.CodePushedCommits:       "a commit in the way is already on a remote branch; only the user rewrites those, from the app",
 	services.CodeForgeNoAccess:       "the forge refused the token, or the token may not do this; the user can sign in again in the app",
 }
 
@@ -1204,6 +1207,7 @@ func (t *Tools) audit(entry AuditEntry, outcome, detail string) {
 var groupLabels = map[string]string{
 	groupStash:     "Stash",
 	groupHistory:   "Cherry-pick and revert",
+	groupRebase:    "Fold into earlier commits and rebase",
 	groupUndo:      "Undo",
 	groupSnapshots: "Restore snapshots",
 	groupNotes:     "Write notes",
@@ -1228,6 +1232,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Stash
 	case groupHistory:
 		return actions.History
+	case groupRebase:
+		return actions.Rebase
 	case groupUndo:
 		return actions.Undo
 	case groupSnapshots:
