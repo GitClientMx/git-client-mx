@@ -52,7 +52,7 @@ Overige vondsten:
 - [x] **Vitest met twee workers** (28 nov. 2026, `frontend/vitest-base.config.mts`): drie workers lieten het geheugen van de VM opraken; zie "Metingen en maatregelen van 28 nov. 2026".
 - [x] **Lint overslaan als de invoer gelijk is** (28 nov. 2026, `frontend/scripts/lint.mjs`): 66 tot 78 s naar 0,4 s bij een run zonder wijzigingen in de frontend.
 - [x] **Ruimere grenzen voor de tien zwaarste specs** (28 nov. 2026, `allowHeavySpec` in `frontend/src/app/testing/heavy-spec.ts`).
-- [ ] **De frontendfasen overslaan voor een branch zonder frontendwijzigingen** (−175 s voor een Go-only branch). Een beleidskeuze: het verandert wat de poort controleert. Niet gebouwd.
+- [~] **De frontendfasen overslaan als de frontend onveranderd is** (−175 s van ~324 s): proef van een week, 28 nov. tot 5 dec. 2026, `scripts/queue-test.sh`. Zie "Proef: frontendfasen overslaan" hieronder; de gebruiker zet het testcommando om.
 
 ## Voorstel voor volgorde
 
@@ -162,8 +162,8 @@ In de vaste proefmap zijn de Angular-caches warm; daar is `ng test` eerder 125 s
 
 ### Maatregelen
 
-1. **`maxWorkers: 2`** in `frontend/vitest-base.config.mts`, met de metingen in het bestand. Meer geheugen voor de VM (`memory=8GB` in `.wslconfig`) laat dit
-   weer omhoog kunnen; meet dat dan eerst.
+1. **`maxWorkers: 2`** in `frontend/vitest-base.config.mts`, met de metingen in het bestand. Een derde worker wint ongeveer 13 s per run, en kost ~1,5 à 2 GB
+   extra in de VM. Dat is het niet waard op deze laptop (zie "Geheugen van de laptop" hieronder).
 2. **`allowHeavySpec()`**: de tien zwaarste specs per test (niet per bestandstotaal) kregen een testgrens van 20 s en een hookgrens van 30 s (standaard 5 s en
    10 s). Op de lijst staan `changes-submodules`, `ask-dialog`, `request-status`, `history-store`, `shortcut-settings`, `stash-store`, `across-store`,
    `release-store`, `mcp` en `history-search`. Het maakt niets sneller, het maakt de poort tolerant voor een trage VM, en een echte hang faalt nog steeds (na
@@ -179,10 +179,59 @@ In de vaste proefmap zijn de Angular-caches warm; daar is `ng test` eerder 125 s
    `npm run lint:force` slaan nooit over. Gemeten: een tweede run 0,4 s (hashen), na een wijziging weer volledig. Het helpt voor een branch die de frontend niet
    aanraakt en voor elke nieuwe poging van de queue; verandert er iets in de frontend, dan draait lint zoals voorheen.
 
+### Proef: frontendfasen overslaan (28 nov. tot 5 dec. 2026)
+
+Een Go-only branch, zoals de hele MCP-reeks, draait nu ook `npm ci`, ESLint, Vitest en `ng build` over een frontend die niet veranderde: ~175 s van ~324 s.
+`scripts/queue-test.sh` slaat die fasen over als de frontend precies zo is als bij de laatste **groene** run in dezelfde proefmap. Het draait altijd de
+Go-tests en `golangci-lint`.
+
+**Aanzetten:** zet het testcommando van de merge-wachtrij van deze repository (in de app) op
+
+    bash scripts/queue-test.sh
+
+**Terug naar hoe het was:** zet het commando terug op de oorspronkelijke tekst (237 tekens), onveranderd:
+
+    CGO_ENABLED=0 go test -tags purego ./internal/... && cd frontend && npm ci --no-audit --no-fund && npm run lint && npx ng test --watch=false && npx ng build && cd .. && CGO_ENABLED=0 golangci-lint run --build-tags purego . ./internal/...
+
+Eén keer alles draaien zonder terug te gaan: `QUEUE_FULL=1 bash scripts/queue-test.sh` als commando.
+
+**Hoe het besluit valt.** Een hash over alle bestanden van de frontend (`frontend/scripts/inputs-hash.mjs`: de bindings erbij, want via die komt een wijziging aan de
+Go-kant in de frontend; de versie van Node; `package-lock.json`; niet `node_modules`, `dist` en `.angular`). Een marker met die hash staat in
+`frontend/.angular/queue-pass` en wordt alleen geschreven nadat **alle** frontendfasen slaagden. Dus: een wijziging in `frontend/`, hoe klein ook, geeft een
+andere hash en een volledige run; een rode frontend krijgt geen marker en de volgende poging draait weer alles; een nieuwe of leeggemaakte proefmap
+heeft geen marker en draait alles (de veilige uitkomst). `.angular` blijft staan tussen rondes (`trialKeep`), en een andere `package-lock.json` gooit het weg.
+De root van de repository embedt `frontend/dist` en `golangci-lint` laadt dat pakket mee, dus bij overslaan komt er een lege `index.html` te staan.
+
+**Wat het niet dekt, en het vangnet.** De CI (`.forgejo/workflows/ci.yml`) draait bij elke push de volledige frontend, dus wat de wachtrij hier overslaat, vangt
+die nog. Het risico is dus een rode frontend die in `main` komt voordat de CI het zegt, niet een die blijft. Alleen de Go-kant kan de frontend raken via de
+bindings, en die staan in de hash. De end-to-end-tests draaien niet in de wachtrij en veranderen niet. Het script is voor WSL/Linux; in de Windows-shell
+werkt het niet.
+
+**Bewezen.** `internal/queuetest` draait het echte script met nepversies van `go`, `npm`, `npx` en `golangci-lint`: de eerste run is volledig en de tweede
+slaat over; Go-bestanden, documentatie, `node_modules`, de cache van Angular en een bestaande build raken de frontend niet; elk frontendbestand, de bindings en
+`package-lock.json` geven wel een volledige run; een rode stap laat geen marker achter; `QUEUE_FULL=1` forceert alles; een log dat niet te schrijven is, laat
+een run niet falen. De tests zijn gemuteerd bevestigd (marker te vroeg, bindings uit de hash, vaste markernaam, geen plaatshouder voor `dist`, `QUEUE_FULL` genegeerd,
+verkeerde map gehasht): elke mutatie laat een test falen.
+
+**Evaluatie op 5 dec. 2026.** Elke run schrijft een regel in `~/.cache/git-client-mx/queue-test.log` in de VM
+(`2026-11-28T12:00:00+01:00 mode=skip key=81c8ad63b30c seconds=75 exit=0`). Telling:
+
+    wsl -d Ubuntu-24.04 -- awk '{split($2,m,"="); split($4,s,"="); split($5,e,"="); n[m[2]]++; t[m[2]]+=s[2]; if (e[2]!=0) f[m[2]]++} END {for (k in n) printf "%-5s %2d runs, gemiddeld %3d s, %d mislukt\n", k, n[k], t[k]/n[k], f[k]}' ~/.cache/git-client-mx/queue-test.log
+
+Wat je wilt weten: (1) hoeveel runs sloegen over en hoeveel tijd dat opleverde (verwacht ~75 s tegen ~320 s); (2) of er in de week een frontendfout in `main`
+kwam die de CI later pas ving, op een commit die de wachtrij met `mode=skip` liet door (de enige echte schade; zo ja, dan is de aanname dat alleen
+`frontend/` de frontend raakt, niet waar); (3) of de eerste run na een frontendwijziging steeds volledig was. Dan: houden, bijstellen of terugdraaien.
+
+### Geheugen van de laptop (28 nov. 2026)
+
+De laptop heeft 15,3 GB. Gemeten terwijl WSL maar 0,4 GB gebruikte: 1,1 GB beschikbaar, en 3,4 GB van de pagefile in gebruik. Windows zit dus al krap, ook
+zonder testrun. `memory=` in `.wslconfig` is een plafond en geen reservering (`autoMemoryReclaim=gradual` geeft ongebruikt geheugen terug), maar tijdens een
+testrun gebruikt de VM wat hij mag: een plafond van 8 GB laat Windows op zo'n moment swappen en de laptop merkbaar trager worden. Daarom staat `memory=6GB` en
+`maxWorkers: 2`: één suite past erin (piek ~4,5 GB). **Niet verhogen**, tenzij de laptop meer geheugen krijgt; en nooit twee suites tegelijk (zie de eerste alinea).
+
 ### Nog open
 
-- **De frontendfasen overslaan** voor een branch zonder wijzigingen in `frontend/` (`npm ci`, lint, `ng test` en `ng build`: ~175 s). Beleid, dus aan de gebruiker.
-- **Meer geheugen voor de VM** (`memory=8GB`), waarna `maxWorkers` weer 3 kan zijn: dan eerst meten zoals hierboven.
+- **De frontendfasen overslaan**: loopt als proef tot 5 dec. 2026 (zie hieronder); daarna beslissen.
 - **De zware specs goedkoper maken** (hoe `@defer` en grote lijsten in tests renderen): de enige echte oplossing voor de traagheid zelf.
 
 ## Speculatief testen (A5, 27 nov. 2026, #37) — ONTWERP, wacht op akkoord
