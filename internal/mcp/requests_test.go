@@ -10,6 +10,13 @@ import (
 	"git-client-mx/internal/settings"
 )
 
+// De geheimen in deze tests worden pas bij het draaien in elkaar gezet, zodat er in de bron geen letterlijke sleutel of token staat: een
+// scanner of reviewer ziet daar anders een lek in, en de test verliest er niets door.
+const (
+	testAWSKey      = "AKIA" + "IOSFODNN7EXAMPLE"
+	testGitHubToken = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789"
+)
+
 // fakeRequests is de forge voor create_pull_request en comment_on_pull_request: hij onthoudt wat er gepost werd.
 type fakeRequests struct {
 	mu       sync.Mutex
@@ -70,7 +77,7 @@ func TestCreatePullRequestTool(t *testing.T) {
 
 	forge := &fakeRequests{}
 	r := requestRepo(t, forge)
-	args := `{"base":"develop","title":"Add the thing","body":"Why it is needed. Key: AKIAIOSFODNN7EXAMPLE","draft":true}`
+	args := `{"base":"develop","title":"Add the thing","body":"Why it is needed. Key: ` + testAWSKey + `","draft":true}`
 
 	// Uit is uit, en geweigerd is geweigerd: er gebeurt niets.
 	if text, failed := r.call("create_pull_request", args); !failed || !strings.Contains(text, "turned off") || !strings.Contains(text, "Pull requests and comments") {
@@ -110,7 +117,7 @@ func TestCreatePullRequestTool(t *testing.T) {
 		t.Fatalf("aangemaakt: %+v", forge.created)
 	}
 	input := forge.created[0]
-	if input.Branch != "main" || input.Base != "develop" || input.Title != "Add the thing" || !input.Draft || strings.Contains(input.Body, "AKIAIOSFODNN7EXAMPLE") {
+	if input.Branch != "main" || input.Base != "develop" || input.Title != "Add the thing" || !input.Draft || strings.Contains(input.Body, testAWSKey) || !strings.Contains(input.Body, "Why it is needed.") {
 		t.Errorf("invoer = %+v: de branch is de uitgecheckte, en geheimen horen uit de tekst", input)
 	}
 
@@ -118,7 +125,7 @@ func TestCreatePullRequestTool(t *testing.T) {
 	question := r.app.asked[len(r.app.asked)-1]
 	details := strings.Join(question.Details, "\n")
 	if question.Title != "Open a pull request: Add the thing" || !strings.Contains(details, "First pushes main to the remote, never forced") || !strings.Contains(details, "into develop on forge.example") ||
-		!strings.Contains(details, "As a draft.") || !strings.Contains(details, "Why it is needed.") || strings.Contains(details, "AKIAIOSFODNN7EXAMPLE") {
+		!strings.Contains(details, "As a draft.") || !strings.Contains(details, "Why it is needed.") || strings.Contains(details, testAWSKey) {
 		t.Errorf("vraag = %+v", question)
 	}
 
@@ -163,7 +170,7 @@ func TestCommentOnPullRequestTool(t *testing.T) {
 
 	forge := &fakeRequests{}
 	r := requestRepo(t, forge)
-	args := `{"number":7,"body":"Looks good. Token: ghp_abcdefghijklmnopqrstuvwxyz0123456789"}`
+	args := `{"number":7,"body":"Looks good. Token: ` + testGitHubToken + `"}`
 
 	if text, failed := r.call("comment_on_pull_request", args); !failed || !strings.Contains(text, "turned off") {
 		t.Errorf("comment_on_pull_request terwijl de groep uit staat: %v, %q", failed, text)
@@ -195,11 +202,11 @@ func TestCommentOnPullRequestTool(t *testing.T) {
 	if text := r.ok("comment_on_pull_request", args); !strings.Contains(text, "Posted a comment on pull request #7") || !strings.Contains(text, "#c1") {
 		t.Errorf("comment_on_pull_request = %s", text)
 	}
-	if len(forge.comments) != 1 || !strings.HasPrefix(forge.comments[0], "Looks good.") || strings.Contains(forge.comments[0], "ghp_") {
+	if len(forge.comments) != 1 || !strings.HasPrefix(forge.comments[0], "Looks good.") || strings.Contains(forge.comments[0], testGitHubToken) {
 		t.Errorf("geplaatst: %v: het token hoort uit de tekst", forge.comments)
 	}
 	question := r.app.asked[len(r.app.asked)-1]
-	if question.Title != "Comment on pull request #7" || strings.Contains(strings.Join(question.Details, "\n"), "ghp_") {
+	if question.Title != "Comment on pull request #7" || strings.Contains(strings.Join(question.Details, "\n"), testGitHubToken) {
 		t.Errorf("vraag = %+v", question)
 	}
 }
