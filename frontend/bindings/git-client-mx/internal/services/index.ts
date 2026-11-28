@@ -329,6 +329,8 @@ export {
     NormalizationCheck,
     NormalizationCollision,
     ObjectCounts,
+    OpenIssues,
+    OpenRequests,
     OperationKind,
     OperationState,
     Origin,
@@ -508,4 +510,8 @@ export {
     WorktreeList,
     WorktreeOverlap,
     WorktreeRemoval
+} from "./models.js";
+
+export type {
+    DiffVerifier
 } from "./models.js";

@@ -4279,6 +4279,13 @@ export class DiffStat {
 }
 
 /**
+ * DiffVerifier controleert de diff waarmee StageLinesVerified of UnstageLinesVerified een patch bouwt, vlak voor er iets
+ * verandert; zie git.DiffVerifier. Een fout stopt de handeling en komt ongewijzigd terug, met zijn eigen type: dat is
+ * anders dan bij de fouten van git, die in een *Error veranderen.
+ */
+export type DiffVerifier = any;
+
+/**
  * DossierCommit is één commit van de branch.
  */
 export class DossierCommit {
@@ -9660,6 +9667,114 @@ export class ObjectCounts {
     static createFrom($$source: any = {}): ObjectCounts {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new ObjectCounts($$parsedSource as Partial<ObjectCounts>);
+    }
+}
+
+/**
+ * OpenIssues zijn de open issues van de forge achter de remote.
+ */
+export class OpenIssues {
+    /**
+     * Supported: er is een forge die de app kent en die een lijst met issues kan geven. Onwaar is geen fout.
+     */
+    "supported": boolean;
+
+    /**
+     * Reason is leeg, "no-forge", "no-access", "rate-limited" of "unreachable", zoals bij RepositoryActivity: een lege lijst kan
+     * betekenen dat er niets is, of dat de app er niet bij kon.
+     */
+    "reason": string;
+
+    /**
+     * Issues zijn de laatst bijgewerkte eerst, hoogstens het gevraagde aantal, na de eerste offset. Pull requests horen er niet bij.
+     */
+    "issues": IssueItem[];
+
+    /**
+     * More zegt dat de forge nog meer issues heeft na deze.
+     */
+    "more": boolean;
+
+    /** Creates a new OpenIssues instance. */
+    constructor($$source: Partial<OpenIssues> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+        if (!("issues" in $$source)) {
+            this["issues"] = [];
+        }
+        if (!("more" in $$source)) {
+            this["more"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new OpenIssues instance from a string or object.
+     */
+    static createFrom($$source: any = {}): OpenIssues {
+        const $$createField2_0 = $$createType7;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("issues" in $$parsedSource) {
+            $$parsedSource["issues"] = $$createField2_0($$parsedSource["issues"]);
+        }
+        return new OpenIssues($$parsedSource as Partial<OpenIssues>);
+    }
+}
+
+/**
+ * OpenRequests zijn de open pull of merge requests van de forge achter de remote.
+ */
+export class OpenRequests {
+    "supported": boolean;
+
+    /**
+     * Name is "pull request" of "merge request".
+     */
+    "name": string;
+    "reason": string;
+    "requests": RequestItem[];
+
+    /**
+     * More zegt dat de forge nog meer requests heeft na deze.
+     */
+    "more": boolean;
+
+    /** Creates a new OpenRequests instance. */
+    constructor($$source: Partial<OpenRequests> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+        if (!("requests" in $$source)) {
+            this["requests"] = [];
+        }
+        if (!("more" in $$source)) {
+            this["more"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new OpenRequests instance from a string or object.
+     */
+    static createFrom($$source: any = {}): OpenRequests {
+        const $$createField3_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("requests" in $$parsedSource) {
+            $$parsedSource["requests"] = $$createField3_0($$parsedSource["requests"]);
+        }
+        return new OpenRequests($$parsedSource as Partial<OpenRequests>);
     }
 }
 

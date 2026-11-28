@@ -87,6 +87,15 @@ export function StageLines(root: string, path: string, selection: $models.LineSe
 }
 
 /**
+ * StageLinesVerified is StageLines met een controle van de diff vóór er iets verandert (verify mag nil zijn). Voor een
+ * aanroeper die moet aantonen dat de regels die iemand goedkeurde, nog precies zo in de diff staan. De GUI gebruikt
+ * StageLines.
+ */
+export function StageLinesVerified(root: string, path: string, selection: $models.LineSelection[], verify: $models.DiffVerifier): $CancellablePromise<void> {
+    return $Call.ByID(2883729497, root, path, selection, verify);
+}
+
+/**
  * Status geeft de status van de werkmap in root.
  */
 export function Status(root: string): $CancellablePromise<$models.Status> {
@@ -117,6 +126,14 @@ export function Unstage(root: string, paths: string[]): $CancellablePromise<void
  */
 export function UnstageLines(root: string, path: string, selection: $models.LineSelection[]): $CancellablePromise<void> {
     return $Call.ByID(339588390, root, path, selection);
+}
+
+/**
+ * UnstageLinesVerified is UnstageLines met een controle van de diff vóór er iets verandert (verify mag nil zijn); zie
+ * StageLinesVerified. verify krijgt de diff van de index tegen HEAD.
+ */
+export function UnstageLinesVerified(root: string, path: string, selection: $models.LineSelection[], verify: $models.DiffVerifier): $CancellablePromise<void> {
+    return $Call.ByID(3999637782, root, path, selection, verify);
 }
 
 /**

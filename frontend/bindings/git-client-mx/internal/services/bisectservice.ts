@@ -56,6 +56,16 @@ export function Replay(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * Resolve geeft de commit die rev aanduidt, met zijn onderwerp: een (verkorte) hash, of de naam van een branch, remote branch of tag. Voor wie laat zien
+ * wat een bisect gaat doen voordat hij begint. Een naam die niet bestaat of geen gewone naam is, geeft unknown_revision.
+ */
+export function Resolve(root: string, rev: string): $CancellablePromise<$models.BisectCommit> {
+    return $Call.ByID(3150853681, root, rev).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Run start de automatische bisect: het testcommando op de commit die getest wordt, het oordeel
  * uit de exitcode, en zo verder tot de eerste foute commit gevonden is. Run keert meteen terug;
  * de voortgang komt als EventBisectRun, en State geeft hem ook. Zolang de lus loopt, is de
@@ -83,7 +93,7 @@ export function Start(root: string, bad: string, good: string): $CancellableProm
  */
 export function State(root: string): $CancellablePromise<$models.BisectState> {
     return $Call.ByID(613762984, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -98,4 +108,5 @@ export function Stop(root: string): $CancellablePromise<void> {
 }
 
 // Private type creation functions
-const $$createType0 = $models.BisectState.createFrom;
+const $$createType0 = $models.BisectCommit.createFrom;
+const $$createType1 = $models.BisectState.createFrom;
