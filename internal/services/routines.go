@@ -34,6 +34,8 @@ const (
 	BuiltinRoutineTests = "tests"
 	// BuiltinRoutineRelease is het ID van de ingebouwde routine die een release voorbereidt.
 	BuiltinRoutineRelease = "release"
+	// BuiltinRoutinePrune is het ID van de ingebouwde routine die oude releases op de forge wil opruimen.
+	BuiltinRoutinePrune = "prune-releases"
 	// MaxRoutineOpen is de bovengrens die de gebruiker voor open routine-branches kan instellen.
 	MaxRoutineOpen = 20
 	// routineRejectLimit is hoeveel afwijzingen achter elkaar een routine laten pauzeren.
@@ -73,6 +75,14 @@ const builtinReleaseTask = `Prepare a release of this repository, but do not pub
 4. Propose the next version: a minor bump for new features, a patch for fixes only.
 5. Report the proposed version, the commit to tag, the notes and the CI status, and the exact commands the user would run (git tag -a vX.Y.Z -m "Versie X.Y.Z", then push main and the tag to origin and to codeberg).
 Never create or push a tag, never push, never merge, and make no commit; the user publishes the release after reading your report.`
+
+// builtinPruneTask is de opdracht van de routine die oude releases op de forge wil opruimen. Die verwijdert nooit zelf
+// iets: het is naar buiten gericht en niet terug te draaien, dus doet de agent alleen de proefrun.
+const builtinPruneTask = `Find out which old releases on the forge could be removed, but do not remove any.
+1. Read the remotes of this repository and pick the Forgejo-compatible ones (the own server and Codeberg). Say which remotes you skip, for instance GitHub or GitLab.
+2. For each of them run the dry run of build/release/prune.sh: "build/release/prune.sh <server-url> <owner/repo>" without --delete. It needs RELEASE_TOKEN in the environment; if that is missing, say so and stop for that remote.
+3. Report per remote which releases it would keep and which it would remove, and the exact commands the user would run with --delete (and KEEP=<n> if the user wants another number than 2). The tags stay; only the releases and their files go.
+Never pass --delete, never call a delete request yourself, never push, never merge, and make no commit; the user removes the releases after reading your report.`
 
 // RoutineStore is waar de routines staan: de instellingen van de app.
 type RoutineStore interface {
@@ -537,6 +547,7 @@ func builtinRoutines() []settings.Routine {
 	return []settings.Routine{
 		{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}},
 		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutinePrune, Title: "Prune old releases", Task: builtinPruneTask, Builtin: true, Runs: []settings.RoutineRun{}},
 	}
 }
 
