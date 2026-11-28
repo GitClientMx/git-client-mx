@@ -32,6 +32,7 @@ yarn-error.log
 # Miscellaneous
 /.angular/cache
 /.angular/eslint-pass
+/.angular/queue-pass
 .sass-cache/
 /connect.lock
 /coverage
