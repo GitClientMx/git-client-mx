@@ -140,8 +140,24 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   beschrijvingen per veld in het schema (die staan niet in de Go-types), `get_conflict`, `get_ci_failure` en
   `get_chain_rebase_plan` (niet zonder conflict, CI-storing of agent-keten na te bootsen in de test), en `get_snapshot`
   (anoniem type).
-- [ ] `resources/subscribe` voor `gitmx://status` en `gitmx://worktrees`. Vraagt SSE (het endpoint geeft
-  een GET nu 405): eerst beslissen of het de moeite waard is.
+- [x] `resources/subscribe` en `resources/unsubscribe` voor `gitmx://status` en `gitmx://worktrees` (28 nov. 2026,
+  `subscriptions.go`, tests in `subscriptions_test.go`), met de stroom van een GET (`Accept: text/event-stream`). Het eerdere
+  "nee" in `docs/MCP-RESOURCES-PROMPTS.md` was een kostenafweging (SSE), geen principe. Besluiten: (1) **een melding zegt
+  alleen DAT iets veranderde** (`notifications/resources/updated` met de uri), nooit wat: de client leest opnieuw, met
+  dezelfde controles en afkap; er zit dus niets in de stroom wat niet ook in een tool zit. (2) **Alleen status en
+  worktrees**: de rest verandert niet vanzelf, of zo vaak (`gitmx://state` bij elke klik) dat een melding niets waard is.
+  (3) **Bron:** `repo:changed` van de watcher en `worktrees:status` van agents, via één afluisterpunt (`tap`) in de
+  `eventNotifier` van `main.go`; `repo:changed` geldt voor elke repository, niet alleen de open (een pad dat op Windows
+  op hoofdletters of schuine strepen verschilt, zou een echte verandering missen; een overbodige melding kost niets).
+  (4) **Eén stroom per sessie** (tweede GET: 409), **hooguit 8 samen** (503), een sessie die wegvalt neemt haar stroom en
+  abonnementen mee. (5) **Dezelfde controles als de POST** (host, origin, token); de stroom stopt zodra het token
+  vernieuwd is (vergelijking bij elke ping, elke 20 s). (6) Meldingen binnen 400 ms worden één bericht per uri; elk
+  bericht heeft een schrijflimiet van 10 s en vervangt de WriteTimeout van 15 minuten van de server. (7) **Geen
+  herhaling** na een verbroken verbinding (geen event-id's): een melding is "kijk opnieuw", en een melding zonder stroom
+  gaat nergens heen. (8) Een abonnement vraagt een bekende sessie; zonder is het een fout in gewone taal. De
+  tests zijn gemuteerd bevestigd: zonder tokencontrole, zonder opruimen van een vergeten sessie en met elke resource
+  volgbaar falen ze. **Nog niet getest tegen een echte client:** of Claude Code de stroom opent en abonneert, is niet bekend; dat
+  hoort bij het punt over een andere client dan Claude Code.
 
 ## 4. Meer prompts
 

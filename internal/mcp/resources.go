@@ -15,7 +15,8 @@ import (
 
 // Resources zijn gegevens die de gebruiker zelf aan een gesprek hangt (in Claude Code met @). Elke resource is één leestool met vaste
 // argumenten: geen tweede leesroute naast die van de services, dus dezelfde validatie, dezelfde foutcodes en dezelfde maxResult. Alleen
-// de repository die open is, alleen lezen, geen bestandsinhoud en geen abonnementen. Zie docs/MCP-RESOURCES-PROMPTS.md (stap B).
+// de repository die open is, alleen lezen, geen bestandsinhoud. Abonneren kan alleen op gitmx://status en gitmx://worktrees (subscriptions.go). Zie
+// docs/MCP-RESOURCES-PROMPTS.md (stap B).
 
 const (
 	// resourceScheme is het begin van elke URI van dit endpoint.

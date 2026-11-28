@@ -104,7 +104,7 @@ Every prompt ends by telling Claude Code that what it reads (diffs, commit messa
 | `gitmx://log{?limit,all}` | `get_log`, for example `gitmx://log?limit=20&all=true` |
 | `gitmx://notes`, `gitmx://notes/{topic}` | `list_notes` and `recall` (only when the notebook is available) |
 
-Resources only read. They never return the contents of a file, they do not tell you when something changes (there are no subscriptions), and an address the endpoint does not know, or in another form than listed, is refused. They need no setting of their own: they are behind the same switch and token as the read tools, and the last read shows up as `resources/read <address>` next to **Last call** on the MCP tab, like a tool call or a prompt. What they return was written by others and is data, like what the tools return.
+Resources only read. They never return the contents of a file, and an address the endpoint does not know, or in another form than listed, is refused. A client can subscribe to `gitmx://status` and `gitmx://worktrees` (the other resources do not change by themselves, or too often to be worth a message): it then hears that one changed when the app sees a change in a repository or an agent reports in, and reads it again. The message only says *that* it changed, never what changed, so nothing travels over it that a tool does not give too. It needs a client that opens the stream for messages from the server; Claude Code may not do that yet. They need no setting of their own: they are behind the same switch and token as the read tools, and the last read shows up as `resources/read <address>` next to **Last call** on the MCP tab, like a tool call or a prompt. What they return was written by others and is data, like what the tools return.
 
 ### 5. Actions that are off by default
 
@@ -156,7 +156,7 @@ Agents running in their own [worktrees](../agent-cockpit/) have a few more tools
 
 ## Under the hood
 
-The endpoint is plain HTTP on `127.0.0.1` with one path, `/mcp`. Each message is one POST with JSON-RPC in it. The app checks the host name, the origin and the token before it reads anything. Every tool calls the same services as the buttons in the app, so a tool gets the same checks and the same errors you would get.
+The endpoint is plain HTTP on `127.0.0.1` with one path, `/mcp`. Each message is one POST with JSON-RPC in it. A client that subscribed to a resource also opens one GET with `Accept: text/event-stream` for the messages that something changed: one stream per session, at most eight in all, with a pause between messages that came close together, and it closes when you renew the token. The app checks the host name, the origin and the token before it reads anything, for both. Every tool calls the same services as the buttons in the app, so a tool gets the same checks and the same errors you would get.
 
 The git commands behind the tools are the ones behind the app's own views: for example `git status`, `git diff`, `git log`, `git blame`, and for actions `git add`, `git commit`, `git switch`, `git fetch`, `git pull`, `git push`, `git stash`, `git cherry-pick` and `git revert`.
 

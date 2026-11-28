@@ -1,0 +1,402 @@
+package mcp
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Abonneren op resources: een client die `gitmx://status` of `gitmx://worktrees` volgt, hoort het als die veranderen, in plaats van
+// `get_status` te blijven aanroepen. Dat is het enige waar dit endpoint een lange verbinding voor opent: een GET met
+// `Accept: text/event-stream`, de stroom voor meldingen van de server (Streamable HTTP, 2025-06-18).
+//
+// Besluiten:
+//   - Een melding zegt alleen DAT iets veranderde (`notifications/resources/updated` met de uri), nooit wat: de client leest de resource
+//     opnieuw, met dezelfde controles en dezelfde afkap als altijd. Er zit dus geen gegeven in de stroom dat niet ook in een tool zit.
+//   - Alleen `gitmx://status` en `gitmx://worktrees`. Die veranderen door de watcher van de app en de meldingen van agents; de andere
+//     resources (een commit, het log) veranderen niet vanzelf, of zo vaak dat een melding niets waard is (`gitmx://state` wisselt met elke klik).
+//   - Een stroom per sessie, en hooguit maxStreams tegelijk. Een tweede GET voor dezelfde sessie is een 409, geen tweede stroom: het
+//     protocol wil elk bericht op één stroom.
+//   - Geen herhaling na een verbroken verbinding (geen event-id's, geen Last-Event-ID): een melding is "kijk opnieuw", en de client weet
+//     dat hij na het heropenen van de stroom opnieuw moet lezen. Wat gemist is tijdens de onderbreking, haalt die ene read in.
+//   - Meldingen worden samengevoegd: wat binnen streamCoalesce komt, is één bericht per uri. Een watcher die tien keer afgaat, geeft één
+//     melding, geen tien.
+//   - Dezelfde controles als de POST (host, origin, token), en de stroom stopt als het token vernieuwd wordt: een stroom die met het
+//     oude token geopend is, mag niet blijven leven.
+//   - Lukt een schrijfactie niet binnen streamWriteTimeout, dan gaat de stroom dicht: een client die niet meer leest, houdt niets vast.
+
+const (
+	// maxStreams: zoveel stromen tegelijk, voor alle clients samen. Er zijn hooguit maxSessions clients, en een mens heeft er een paar.
+	maxStreams = 8
+	// streamPingEvery: zo vaak een commentaarregel, zodat een tussenliggende proxy of de client de verbinding niet als dood ziet; en zo vaak
+	// wordt gekeken of het token nog hetzelfde is.
+	streamPingEvery = 20 * time.Second
+	// streamCoalesce: meldingen die binnen deze tijd na de eerste komen, gaan samen in één bericht.
+	streamCoalesce = 400 * time.Millisecond
+	// streamWriteTimeout: zo lang mag één schrijfactie op de stroom duren. De WriteTimeout van de server (15 minuten) geldt voor het hele
+	// antwoord en is voor een stroom te kort; dit is per bericht.
+	streamWriteTimeout = 10 * time.Second
+)
+
+// subscribable zijn de resources waar je op kunt abonneren.
+var subscribable = []string{"gitmx://status", "gitmx://worktrees"}
+
+var (
+	errStreamOpen      = errors.New("a stream is already open for this session")
+	errTooManyStreams  = errors.New("too many open streams")
+	errNoSession       = errors.New("subscribing needs a session: send initialize first, and the Mcp-Session-Id it returned with this request")
+	errNotSubscribable = errors.New("that resource cannot be subscribed to: subscribe to gitmx://status or gitmx://worktrees")
+)
+
+// subscriber is wat het endpoint van één sessie onthoudt: waarop hij abonneerde, wat er nog te melden is, en of er een stroom is.
+type subscriber struct {
+	subscribed map[string]bool
+	pending    map[string]bool
+	// wake maakt de stroom wakker; een melding bij een volle wake is al onderweg.
+	wake chan struct{}
+	// done gaat dicht als de sessie weggaat (een nieuwe sessie schoof haar weg).
+	done chan struct{}
+	open bool
+}
+
+// hub houdt de abonnementen van alle sessies bij en geeft meldingen door aan wie een stroom heeft.
+type hub struct {
+	mu          sync.Mutex
+	subscribers map[string]*subscriber
+}
+
+func newHub() *hub {
+	return &hub{subscribers: map[string]*subscriber{}}
+}
+
+// entry geeft het register van een sessie, of maakt het. h.mu moet vastgehouden worden.
+func (h *hub) entry(session string) *subscriber {
+	sub, ok := h.subscribers[session]
+	if !ok {
+		sub = &subscriber{subscribed: map[string]bool{}, pending: map[string]bool{}, wake: make(chan struct{}, 1), done: make(chan struct{})}
+		h.subscribers[session] = sub
+	}
+
+	return sub
+}
+
+// subscribe voegt uri toe aan de abonnementen van de sessie; vaker abonneren op dezelfde uri doet niets.
+func (h *hub) subscribe(session, uri string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.entry(session).subscribed[uri] = true
+}
+
+// unsubscribe haalt uri weg; een uri waar de sessie niet op abonneerde, is geen fout.
+func (h *hub) unsubscribe(session, uri string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	sub, ok := h.subscribers[session]
+	if !ok {
+		return
+	}
+	delete(sub.subscribed, uri)
+	delete(sub.pending, uri)
+	h.forgetIfEmpty(session, sub)
+}
+
+// forgetIfEmpty ruimt de sessie op als er niets aan hangt. h.mu moet vastgehouden worden.
+func (h *hub) forgetIfEmpty(session string, sub *subscriber) {
+	if !sub.open && len(sub.subscribed) == 0 {
+		delete(h.subscribers, session)
+	}
+}
+
+// notify zegt tegen elke sessie met een stroom en een abonnement op uri dat die veranderd is.
+func (h *hub) notify(uri string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for _, sub := range h.subscribers {
+		if !sub.open || !sub.subscribed[uri] {
+			continue
+		}
+
+		sub.pending[uri] = true
+		select {
+		case sub.wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// attach koppelt een stroom aan de sessie. Er is er hooguit een per sessie en hooguit maxStreams in totaal.
+func (h *hub) attach(session string) (*subscriber, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	open := 0
+	for _, sub := range h.subscribers {
+		if sub.open {
+			open++
+		}
+	}
+	if sub, ok := h.subscribers[session]; ok && sub.open {
+		return nil, errStreamOpen
+	}
+	if open >= maxStreams {
+		return nil, errTooManyStreams
+	}
+
+	sub := h.entry(session)
+	sub.open = true
+
+	return sub, nil
+}
+
+// detach laat de stroom los; de abonnementen blijven, zodat de client een nieuwe stroom kan openen zonder opnieuw te abonneren.
+func (h *hub) detach(session string, sub *subscriber) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	sub.open = false
+	sub.pending = map[string]bool{}
+	h.forgetIfEmpty(session, sub)
+}
+
+// take geeft wat er te melden is, op volgorde van de uri's, en wist het.
+func (h *hub) take(sub *subscriber) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	uris := make([]string, 0, len(sub.pending))
+	for uri := range sub.pending {
+		uris = append(uris, uri)
+	}
+	slices.Sort(uris)
+	sub.pending = map[string]bool{}
+
+	return uris
+}
+
+// drop beëindigt de sessie: de stroom gaat dicht en de abonnementen verdwijnen.
+func (h *hub) drop(session string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if sub, ok := h.subscribers[session]; ok {
+		close(sub.done)
+		delete(h.subscribers, session)
+	}
+}
+
+// streams is het aantal open stromen.
+func (h *hub) streams() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	open := 0
+	for _, sub := range h.subscribers {
+		if sub.open {
+			open++
+		}
+	}
+
+	return open
+}
+
+// subscribedTo zegt of de sessie op uri abonneerde.
+func (h *hub) subscribedTo(session, uri string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	sub, ok := h.subscribers[session]
+
+	return ok && sub.subscribed[uri]
+}
+
+// --- resources/subscribe en resources/unsubscribe ---
+
+// subscription beantwoordt resources/subscribe (subscribe waar) en resources/unsubscribe. Het komt in de activiteit als
+// "resources/subscribe <uri>", zoals resources/read.
+func (p *Protocol) subscription(id, params json.RawMessage, sessionID, client string, subscribe bool) []byte {
+	started := p.now()
+
+	var given struct {
+		URI string `json:"uri"`
+	}
+	if err := json.Unmarshal(params, &given); err != nil || given.URI == "" || len(given.URI) > maxResourceURI {
+		return errorBody(id, codeInvalidParams, "Invalid params: expected a uri.")
+	}
+
+	method := "resources/unsubscribe "
+	if subscribe {
+		method = "resources/subscribe "
+	}
+
+	switch {
+	case !p.Known(sessionID):
+		return errorBody(id, codeInvalidParams, errNoSession.Error())
+	case !slices.Contains(subscribable, given.URI) || !p.resourceAvailable(given.URI):
+		return errorBody(id, codeInvalidParams, errNotSubscribable.Error())
+	}
+
+	if subscribe {
+		p.hub.subscribe(sessionID, given.URI)
+	} else {
+		p.hub.unsubscribe(sessionID, given.URI)
+	}
+	if p.onCall != nil {
+		p.onCall(CallInfo{Tool: method + given.URI, Client: client, Took: p.now().Sub(started)})
+	}
+
+	return resultBody(id, map[string]any{})
+}
+
+// resourceAvailable zegt of de resource met deze uri er is: de tool waar hij op leunt bestaat.
+func (p *Protocol) resourceAvailable(uri string) bool {
+	for _, item := range resources {
+		if item.URI == uri {
+			return item.available(p.tools)
+		}
+	}
+
+	return false
+}
+
+// Known zegt of dit een sessie is die dit endpoint uitgaf en nog kent.
+func (p *Protocol) Known(id string) bool {
+	if id == "" {
+		return false
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	_, ok := p.sessions[id]
+
+	return ok
+}
+
+// Notify meldt aan elke client met een stroom en een abonnement dat uri veranderd is.
+func (p *Protocol) Notify(uri string) {
+	p.hub.notify(uri)
+}
+
+// --- De stroom ---
+
+// Notify meldt dat uri veranderd is; zie Protocol.Notify.
+func (s *Server) Notify(uri string) {
+	s.protocol.Notify(uri)
+}
+
+// acceptsEventStream zegt of de client een stroom van gebeurtenissen wil: Accept noemt text/event-stream.
+func acceptsEventStream(accept string) bool {
+	for _, part := range strings.Split(accept, ",") {
+		if media, _, err := mime.ParseMediaType(strings.TrimSpace(part)); err == nil && media == "text/event-stream" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// serveStream is de GET: de stroom voor meldingen van de server. De controles van Check zijn al gedaan.
+func (s *Server) serveStream(w http.ResponseWriter, r *http.Request) {
+	session := r.Header.Get("Mcp-Session-Id")
+
+	switch {
+	case !acceptsEventStream(r.Header.Get("Accept")):
+		w.WriteHeader(http.StatusNotAcceptable)
+
+		return
+	case session == "":
+		w.WriteHeader(http.StatusBadRequest)
+
+		return
+	case !s.protocol.Known(session):
+		// Een sessie die dit endpoint niet (meer) kent, zoals na een herstart van de app: 404, en de client begint opnieuw met initialize.
+		w.WriteHeader(http.StatusNotFound)
+
+		return
+	}
+
+	sub, err := s.protocol.hub.attach(session)
+	switch {
+	case errors.Is(err, errStreamOpen):
+		w.WriteHeader(http.StatusConflict)
+
+		return
+	case err != nil:
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusServiceUnavailable)
+
+		return
+	}
+	defer s.protocol.hub.detach(session, sub)
+
+	controller := http.NewResponseController(w)
+	write := func(text string) bool {
+		// De WriteTimeout van de server geldt voor het hele antwoord; per bericht een eigen limiet vervangt hem.
+		_ = controller.SetWriteDeadline(time.Now().Add(streamWriteTimeout))
+		if _, err := io.WriteString(w, text); err != nil {
+			return false
+		}
+
+		return controller.Flush() == nil
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	if !write(": connected\n\n") {
+		return
+	}
+
+	// Het token waarmee de stroom geopend is: wordt het vernieuwd, dan gaat de stroom dicht.
+	secret := s.currentSecret()
+
+	ping := time.NewTicker(s.pingEvery)
+	defer ping.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-sub.done:
+			return
+		case <-ping.C:
+			if s.currentSecret() != secret || !write(": ping\n\n") {
+				return
+			}
+		case <-sub.wake:
+			// Even wachten, zodat een reeks meldingen één bericht wordt.
+			wait := time.NewTimer(s.coalesce)
+			select {
+			case <-wait.C:
+			case <-r.Context().Done():
+				wait.Stop()
+
+				return
+			case <-sub.done:
+				wait.Stop()
+
+				return
+			}
+
+			for _, uri := range s.protocol.hub.take(sub) {
+				if !write("event: message\ndata: " + string(updated(uri)) + "\n\n") {
+					return
+				}
+			}
+		}
+	}
+}
+
+// updated is het bericht dat een resource veranderd is.
+func updated(uri string) []byte {
+	return encode(map[string]any{"jsonrpc": "2.0", "method": "notifications/resources/updated", "params": map[string]any{"uri": uri}})
+}
