@@ -85,6 +85,13 @@ type Outcome struct {
 	IsError    bool
 }
 
+// OfferingToolset is een Toolset waarvan tools/list niet alles toont: Offered zijn de tools die nu te gebruiken zijn, en dat verandert in de loop van de
+// sessie (de gebruiker zet een groep acties aan of uit). Alleen zo'n set meldt listChanged, en ToolsChanged zegt dan dat het zover is.
+type OfferingToolset interface {
+	Toolset
+	Offered() []Tool
+}
+
 // StructuredToolset is een Toolset die ook structuredContent geeft; zonder valt het protocol terug op Call.
 type StructuredToolset interface {
 	Toolset
@@ -303,7 +310,8 @@ func (p *Protocol) initialize(params json.RawMessage) map[string]any {
 	return map[string]any{
 		"protocolVersion": version,
 		"capabilities": map[string]any{
-			"tools":   map[string]any{"listChanged": false},
+			// De lijst met tools verandert als de gebruiker een groep acties aan- of uitzet (OfferingToolset); een andere Toolset heeft een vaste lijst.
+			"tools":   map[string]any{"listChanged": p.offersChangingTools()},
 			"prompts": map[string]any{"listChanged": false},
 			// Abonneren op gitmx://status en gitmx://worktrees, met meldingen op de stroom van een GET (subscriptions.go). Geen listChanged: de lijst
 			// met resources is vast.
@@ -325,7 +333,9 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	"compare_refs (two refs against each other), predict_merge (would they conflict, and in which files), get_reflog (commits that are on no branch any more), get_bisect (the state of a bisect) and get_bisect_log (its log; one of the prompts helps with a bisect), " +
 	"the snapshots of uncommitted work (list_snapshots, get_snapshot) and list_undo. From the forge behind the remote: get_issue and list_issues, " +
 	"list_pull_requests, get_pull_request, get_review_threads and get_ci_failure. show_file and show_commit make the app show a file or a commit. " +
-	"Actions only work if the user turned their group on in the app's settings, and each one waits until the user approves it in the app; a refusal is final, do not retry it: " +
+	"Actions only work if the user turned their group on in the app's settings, and each one waits until the user approves it in the app; a refusal is final, do not retry it. " +
+	"The tools of a group that is off are not in your tool list, and the list changes when the user turns a group on or off (the server sends a tools list-changed notification): " +
+	"if you need an action that is missing, say what you want to do and that it needs its group turned on under Settings > MCP, and wait for the user; do not work around it. The actions are: " +
 	"stage_files and unstage_files, stage_lines and unstage_lines (single lines of one file, chosen with the numbers from get_hunks; the user sees the lines), commit, switch_branch and create_branch, fetch, pull and push, stash_push, stash_apply and stash_drop, " +
 	"cherry_pick (cherry-pick one commit) and revert, merge (merge a branch or tag into the current branch, after a trial merge the user sees), fixup (fold the staged changes into one earlier commit) and absorb (fold each staged hunk into the commit it belongs to), both after get_fixup_plan or get_absorb_plan, " +
 	"chain_rebase (replay an agent branch onto the main branch, after get_chain_rebase_plan; these three never rewrite a commit that is on a remote branch), " +
@@ -354,9 +364,21 @@ func titleOf(tool Tool) string {
 	return strings.ToUpper(words[:1]) + words[1:]
 }
 
+// offersChangingTools zegt of tools/list kan veranderen terwijl een sessie loopt.
+func (p *Protocol) offersChangingTools() bool {
+	_, ok := p.tools.(OfferingToolset)
+
+	return ok
+}
+
 func (p *Protocol) list() []map[string]any {
 	tools := []map[string]any{}
-	for _, tool := range p.tools.List() {
+	listed := p.tools.List()
+	if offering, ok := p.tools.(OfferingToolset); ok {
+		listed = offering.Offered()
+	}
+
+	for _, tool := range listed {
 		entry := map[string]any{
 			"name":        tool.Name,
 			"title":       titleOf(tool),

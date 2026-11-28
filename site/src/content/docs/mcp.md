@@ -127,7 +127,7 @@ Resources only read. They never return the contents of a file, and an address th
 
 ### 5. Actions that are off by default
 
-Under **Actions**, tick the groups Claude Code may ask for. A group that is off is refused, and the refusal is written to the audit log.
+Under **Actions**, tick the groups Claude Code may ask for. The tools of a group that is off are not even in the list Claude Code sees, so it does not spend context on them or try them. When you tick or untick a group, the app tells every connected client, which reads the list again: the tools appear or disappear without reconnecting. If a client asks for such a tool anyway, for instance from an older list, it is refused and the refusal is written to the audit log.
 
 | Group | What it allows |
 |---|---|
@@ -185,7 +185,7 @@ The git commands behind the tools are the ones behind the app's own views: for e
 ## When it goes wrong
 
 - **`On, but not listening`.** The port is taken, or Windows has reserved it. Choose another port and press **Save**. If the text says the token cannot be stored, the token file belongs to another Windows account.
-- **Claude Code says the action is turned off.** Tick the group under **Actions**. Only you can do that; Claude Code cannot.
+- **Claude Code says the action is turned off, or does not have the tool.** Tick the group under **Actions**. Only you can do that; Claude Code cannot. Right after ticking, a client that does not read the list again keeps the old one: reconnect the server (in Claude Code, `/mcp`) and the tools are there.
 - **You pressed Deny by mistake.** Ask Claude Code to try again. It will not do so on its own.
 - **An action went through and you did not want it.** Many can be undone with Undo (`Ctrl+Shift+Z`). A push cannot: that is why it has the red button.
 - **Claude Code can no longer connect.** If you pressed **Renew token**, the old token no longer works. Copy the command again and run it.

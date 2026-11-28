@@ -30,6 +30,10 @@ import (
 //   - Dezelfde controles als de POST (host, origin, token), en de stroom stopt als het token vernieuwd wordt: een stroom die met het
 //     oude token geopend is, mag niet blijven leven.
 //   - Lukt een schrijfactie niet binnen streamWriteTimeout, dan gaat de stroom dicht: een client die niet meer leest, houdt niets vast.
+//   - Over dezelfde stroom gaat ook `notifications/tools/list_changed`: de lijst met tools verandert als de gebruiker een groep acties aan- of
+//     uitzet (tools/list laat alleen de acties zien van groepen die aan staan). Die melding is voor elke sessie met een stroom, ook zonder
+//     abonnement: er valt niets op te abonneren, en een client die de lijst niet opnieuw leest, werkt met een verouderde. Ze wordt net zo
+//     samengevoegd als de rest.
 
 const (
 	// maxStreams: zoveel stromen tegelijk, voor alle clients samen. Er zijn hooguit maxSessions clients, en een mens heeft er een paar.
@@ -58,6 +62,8 @@ var (
 type subscriber struct {
 	subscribed map[string]bool
 	pending    map[string]bool
+	// toolsChanged: de lijst met tools is veranderd sinds de laatste melding.
+	toolsChanged bool
 	// wake maakt de stroom wakker; een melding bij een volle wake is al onderweg.
 	wake chan struct{}
 	// done gaat dicht als de sessie weggaat (een nieuwe sessie schoof haar weg).
@@ -133,6 +139,35 @@ func (h *hub) notify(uri string) {
 	}
 }
 
+// notifyToolsChanged zegt tegen elke sessie met een stroom dat de lijst met tools veranderd is.
+func (h *hub) notifyToolsChanged() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for _, sub := range h.subscribers {
+		if !sub.open {
+			continue
+		}
+
+		sub.toolsChanged = true
+		select {
+		case sub.wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// takeToolsChanged zegt of de lijst met tools veranderde sinds de vorige keer, en wist dat.
+func (h *hub) takeToolsChanged(sub *subscriber) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	changed := sub.toolsChanged
+	sub.toolsChanged = false
+
+	return changed
+}
+
 // attach koppelt een stroom aan de sessie. Er is er hooguit een per sessie en hooguit maxStreams in totaal.
 func (h *hub) attach(session string) (*subscriber, error) {
 	h.mu.Lock()
@@ -164,6 +199,7 @@ func (h *hub) detach(session string, sub *subscriber) {
 
 	sub.open = false
 	sub.pending = map[string]bool{}
+	sub.toolsChanged = false
 	h.forgetIfEmpty(session, sub)
 }
 
@@ -387,6 +423,9 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
+			if s.protocol.hub.takeToolsChanged(sub) && !write("event: message\ndata: "+string(toolsChanged)+"\n\n") {
+				return
+			}
 			for _, uri := range s.protocol.hub.take(sub) {
 				if !write("event: message\ndata: " + string(updated(uri)) + "\n\n") {
 					return
@@ -394,6 +433,19 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// toolsChanged is het bericht dat de lijst met tools veranderd is: de client leest tools/list opnieuw.
+var toolsChanged = encode(map[string]any{"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+
+// ToolsChanged meldt aan elke client met een stroom dat de lijst met tools veranderd is.
+func (p *Protocol) ToolsChanged() {
+	p.hub.notifyToolsChanged()
+}
+
+// ToolsChanged meldt dat de lijst met tools veranderd is; zie Protocol.ToolsChanged.
+func (s *Server) ToolsChanged() {
+	s.protocol.ToolsChanged()
 }
 
 // updated is het bericht dat een resource veranderd is.
