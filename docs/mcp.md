@@ -270,7 +270,8 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   Niet gedaan: een groter log of een ander formaat (de 200 regels blijven), een MCP-tool om het log te lezen (het
   is het log van de gebruiker; een agent hoort een weigering al in het antwoord van de tool), en filteren op datum.
 - [ ] Handleidingpagina over MCP met een voorbeeld per prompt.
-- [ ] Testen tegen een andere client dan Claude Code (capabilities en sessiekop).
+- [~] Testen tegen een andere client dan Claude Code (capabilities en sessiekop): **bewust niet, voorlopig** (28 nov. 2026, besluit van de gebruiker). Alles is getest tegen de
+  eigen MCP-laag en gemuteerd bevestigd, niet tegen een echte client; dat geldt ook voor `resources/subscribe` met de stroom en voor `list_changed` (zie daar).
 
 ## Voortgang
 
