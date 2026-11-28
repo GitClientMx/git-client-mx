@@ -103,16 +103,31 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   uitgezette groep uit de lijst willen halen; dat is een keuze, geen gat. De vlaggen blijven `false`.
 - [x] Paginering (28 nov. 2026, `pagination.go`, tests in `pagination_test.go`): `offset` in de vraag en `nextOffset` in het
   antwoord zolang er meer is, voor `get_log` (had `offset`, miste `nextOffset`), `list_tags`, `get_reflog`,
-  `list_snapshots` en `get_hotspots`. Besluiten: (1) **geen `cursor`/`nextCursor` van het protocol**: `tools/list`,
+  `list_snapshots` en `get_hotspots`; later ook `search_files`, `list_issues` en `list_pull_requests` (zie hieronder). Besluiten: (1) **geen `cursor`/`nextCursor` van het protocol**: `tools/list`,
   `prompts/list` en `resources/list` zijn klein en vast, en een client die `nextCursor` negeert zou er tools door
   missen; een tool die zijn eigen lijst afkapt heeft aan een offset genoeg, en die is stateloos (geen cursor die
-  verloopt). (2) Alleen lijsten die de tool zelf in het geheugen afkapt. `search_files` kapt af in de service,
-  `list_issues` en `list_pull_requests` bij de forge (de adapters nemen alleen een aantal): daar komt bladeren met een
-  wijziging in die laag, niet hier. `compare_refs` heeft in de service al `CompareCommits` voor volgende pagina's;
+  verloopt). (2) Alleen lijsten die de tool zelf in het geheugen afkapt; de forge-lijsten kregen het later
+  met een wijziging in de forge-laag (zie "Bladeren door search_files en de forge-lijsten"). `compare_refs` heeft in de service al `CompareCommits` voor volgende pagina's;
   niet uit de tool beschikbaar gemaakt. (3) Een offset voorbij het einde is een lege pagina, geen fout (de lijst kan
   intussen korter zijn geworden); een negatieve of absurde offset (> 100000) wordt geweigerd. (4) `get_hotspots` met
   `paths` kent geen offset: dat is een andere vraag dan het rapport. De test bewijst per tool dat de pagina's samen
   exact de lijst in één keer zijn, en `nextOffset` precies klopt.
+- [x] Bladeren door `search_files` en de forge-lijsten (28 nov. 2026, `forge/paging.go`, `pagination.go`, tests in `forge/paging_test.go`,
+  `search_test.go`, `open_work_test.go` en `services/forge_open_test.go`). **`search_files`** had geen wijziging in de service nodig: die geeft al
+  tot 1000 treffers per repository, en de tool kapte ze zelf af op `limit`; nu is een pagina een stuk van die lijst (`window`). `truncated` blijft
+  waar bij meer treffers dan getoond, en ook als de service zelf afkapte (dan is er geen `nextOffset` meer, want verder reikt de lijst niet). De lijst
+  `files` staat op elke pagina, zodat elk antwoord op zichzelf staat. **`list_issues` en `list_pull_requests`** hadden wel een wijziging in de
+  forge-laag nodig. Besluiten: (1) elke adapter kreeg `ListIssuesAt` en `ListPullRequestsAt` (`forge.IssuePager` en `RequestPager`); de oude
+  `ListIssues` en `ListPullRequests` van de tab Repository zijn de eerste pagina daarvan. (2) `pagedList` vraagt pagina's van 50 (de grens die Gitea
+  standaard stelt; meer wordt stilzwijgend afgekapt) tot er `offset+limit+1` bruikbare items zijn: dat ene extra item is hoe `more` bekend wordt,
+  zonder een Link-header die elke forge anders geeft. (3) **Een offset telt bruikbare items, niet wat de forge gaf**: de issuelijst van GitHub en Gitea
+  bevat pull requests, en die zaten eerder als `2×limit` in het verzoek; nu loopt de lijst door tot er genoeg echte issues zijn, ook over pagina's. (4)
+  **Een diepe offset kost de forge verzoeken**: hoogstens `MaxListPages` (5), dus tot `MaxListDepth` (249) items diep; een offset daarboven is een fout
+  voordat de forge iets hoort. De bestaande bescherming tegen een rate limit (`blocked`) geldt ook hier. (5) `nextOffset` telt wat de forge gaf, vóór de
+  filters `assignee`, `author`, `reviewer` en `base`, en ontbreekt bij een lege pagina (dezelfde offset zou terugkomen). (6) Een fout bij een pagina is een
+  fout voor de hele vraag, geen halve pagina. (7) Een forge die zo is ingesteld dat hij minder dan 50 items per pagina geeft, ziet eruit als het einde
+  van de lijst: dat is niet te zien zonder Link-header, en niet eerder anders geweest (het oude `limit` werd er ook afgekapt). Gemuteerd bevestigd:
+  zonder `+1`, met pull requests erbij, zonder doorlopen na pagina 1, `nextOffset` zonder meer, `search_files` zonder offset en zonder de offsetgrens.
 - [x] `completion/complete` (28 nov. 2026, `completion.go`, tests in `completion_test.go`): `initialize` meldt
   `completions`. Aangevuld worden `hash` van `explain_commit` en van het template `gitmx://commit/{hash}` (de
   12 eerste tekens van de 100 recente commits van HEAD), `path` van `resolve_conflict` (paden met een conflict) en

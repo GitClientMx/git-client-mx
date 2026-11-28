@@ -60,6 +60,12 @@ type IssueLister interface {
 	ListIssues(ctx context.Context, limit int) ([]IssueSummary, error)
 }
 
+// IssuePager is een IssueLister die ook vanaf een plek in de lijst kan geven. ListIssuesAt geeft hoogstens limit issues na de eerste offset, en of er
+// meer volgen. Een offset boven MaxListDepth is niet te bereiken: de lijst is dan leeg.
+type IssuePager interface {
+	ListIssuesAt(ctx context.Context, offset, limit int) ([]IssueSummary, bool, error)
+}
+
 // RequestSummary is een open pull of merge request in een lijst. De stand van één request (reviewers, mergeability, CI)
 // geeft ReadPullRequest; dat is per request een extra vraag en hoort niet in een lijst.
 type RequestSummary struct {
@@ -83,6 +89,11 @@ type RequestSummary struct {
 type RequestLister interface {
 	// ListPullRequests geeft hoogstens limit open requests, de laatst bijgewerkte eerst.
 	ListPullRequests(ctx context.Context, limit int) ([]RequestSummary, error)
+}
+
+// RequestPager is een RequestLister die ook vanaf een plek in de lijst kan geven, zoals IssuePager.
+type RequestPager interface {
+	ListPullRequestsAt(ctx context.Context, offset, limit int) ([]RequestSummary, bool, error)
 }
 
 // UserLooker is een Adapter die kan zeggen wie de gebruiker van het token is. "Jij" verschilt per host: een lijst als "aan mij
