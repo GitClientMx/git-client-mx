@@ -175,7 +175,19 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   hij een commit tegelijk uitvoeren met `stage_files`, `stage_lines` en `commit`, controleert met `get_status` en `get_diff` dat wat
   gestaged is het plan is, en stopt bij een weigering of een gewijzigd bestand. Hij laat bestanden die op geheimen lijken weg,
   gebruikt nooit alles-in-één-keer stagen, en herschrijft geen geschiedenis. Elke stap vraagt nog steeds om toestemming in de app.
-- [ ] `bisect_help`: wacht op een leestool voor bisect (nog geen MCP-tool).
+- [x] `get_bisect` en de prompt `bisect_help` (28 nov. 2026, `tools_bisect.go`, tests in `bisect_test.go`). `get_bisect` is een
+  leestool met een `outputSchema` (de stand van `BisectService.State`: fase, de commit die op een oordeel wacht, de gevonden
+  commit, de gemarkeerde commits, hoeveel er nog zijn, en van de automatische bisect per stap wat er gebeurde); de prompt
+  helpt per fase. Besluiten: (1) **alleen lezen**: een bisect starten, markeren of stoppen verandert de commit waarop de
+  werkmap staat, dus dat doet de gebruiker in de app (de prompt noemt het contextmenu in Historie). (2) **Het testcommando
+  zelf staat er niet in**, alleen `hasTestCommand`: het is een shell-opdracht van de gebruiker, en `get_merge_queue` laat
+  het om dezelfde reden weg. (3) **Uitvoer alleen van de laatste stap**, met geheimen eruit en afgekapt op de laatste 4000
+  bytes (op een tekengrens), en van de stappen zelf de laatste 40; de uitvoer van een testrun kan van alles bevatten. (4) Een
+  eigen type voor het antwoord, geen doorgegeven servicetype, zodat wat er in de service bijkomt niet ongezien in het antwoord
+  komt. (5) De prompt heeft één argument, `symptom` (korte tekst, ge-escaped tussen aanhalingstekens, zoals `focus`), en staat
+  er alleen met `get_bisect`. Niet gedaan: acties voor bisect (starten, markeren): dat zou een groep acties vragen die de
+  commit van de werkmap wisselt; en het logboek (`BisectService.Log`) als tool. Getest tegen een echte bisect van `none` via
+  `needs-bad`, `needs-good` en `testing` tot `found`.
 - [x] Contracttest voor prompts (`TestPromptsOnlyNameExistingTools`): wat een prompt in `Needs` zet bestaat, elke
   toolnaam in zijn tekst is een tool, en hij eindigt met de regel dat tooluitkomsten gegevens zijn.
 
