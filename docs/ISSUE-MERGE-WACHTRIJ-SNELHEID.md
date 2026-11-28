@@ -222,6 +222,32 @@ Wat je wilt weten: (1) hoeveel runs sloegen over en hoeveel tijd dat opleverde (
 kwam die de CI later pas ving, op een commit die de wachtrij met `mode=skip` liet door (de enige echte schade; zo ja, dan is de aanname dat alleen
 `frontend/` de frontend raakt, niet waar); (3) of de eerste run na een frontendwijziging steeds volledig was. Dan: houden, bijstellen of terugdraaien.
 
+### Idee: de tests op de thuisserver draaien (28 nov. 2026, niet gebouwd)
+
+De thuisserver is een echte Ubuntu 26.04-machine met 12 kernen en 16 GB, die ook Forgejo, MongoDB, een andere dienst en de CI-runner `knorretje` (drie jobs
+tegelijk) draait. De CI draait er al dezelfde tests. Gemeten uit de database van Forgejo (laatste runs, per stap, met drie jobs tegelijk en zonder cache, want
+de CI heeft geen `actions/cache`):
+
+| Stap | Thuisserver (CI) | WSL op de laptop (koud, alleen) |
+|---|---|---|
+| ESLint | 65 tot 71 s | 66 tot 78 s |
+| Vitest | 69 tot 73 s (standaard aantal workers; run 168 met `maxWorkers: 2`: 128 s) | 122 s (2 workers) |
+| `ng build` | 24 tot 33 s | 32 s |
+| `go test` | 74 tot 77 s (koud, zonder buildcache) | 36 s (met een warme buildcache) |
+
+Het bruikbare uit die vergelijking: de server is niet sneller voor ESLint en build, ongeveer 40% sneller voor Vitest (die profiteert van meer kernen en geheugen), en
+voor Go niet te vergelijken, omdat de CI daar zonder cache begint en de queue een blijvende map met warme caches heeft. De echte winst is dus **niet de snelheid maar
+de rust**: de laptop heeft 15,3 GB en zat al krap, de VM deelt zijn kernen met Windows, en de willekeurige timeouts kwamen door die krapte. Op een eigen machine
+met 16 GB die niet ook je werkomgeving is, valt dat weg. Bijvangst: `maxWorkers: 2` is afgestemd op de laptop-VM en kost de CI op de server ongeveer 55 s.
+
+Zonder wijziging in de app kan het: het testcommando is gewoon een shellopdracht in de proefmap in WSL. Een script (`scripts/queue-remote.sh`) kan die map met rsync
+naar een vaste map op de server zetten, daar `scripts/queue-test.sh` draaien (de caches en de marker blijven daar staan) en de uitvoer en de exitcode teruggeven. Wat
+eerst moet worden uitgezocht: (1) kan WSL zonder wachtwoord met ssh bij een shell op de server (nu is er een Docker-context `thuisserver`, en Forgejo's ssh op
+poort 2222 is geen shell); (2) welke Go-, Node- en golangci-lint-versies er staan, of dat de tests in dezelfde `node:24-trixie`-container als de CI draaien;
+(3) **de server gaat om 21.00 uur uit**: 's avonds moet het script terugvallen op lokaal draaien, anders staat de queue stil; (4) een queue-run en de CI op
+dezelfde machine delen kernen en geheugen, dus nooit allebei zwaar tegelijk, zoals we bij twee suites in de VM zagen; (5) de bron gaat naar de server, die de
+repository al host.
+
 ### Geheugen van de laptop (28 nov. 2026)
 
 De laptop heeft 15,3 GB. Gemeten terwijl WSL maar 0,4 GB gebruikte: 1,1 GB beschikbaar, en 3,4 GB van de pagefile in gebruik. Windows zit dus al krap, ook

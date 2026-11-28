@@ -807,24 +807,38 @@ func TestAuditLogSurvivesParallelCalls(t *testing.T) {
 
 	const calls = 40
 
-	dir := t.TempDir()
-	options := Options{Settings: settings.NewStore(filepath.Join(dir, "s.json")), Dir: dir, Token: NewToken()}
-	endpoint := NewEndpoint(options)
+	// Verschillende aanvragen blijven elk een eigen regel; identieke aanvragen die niet doorgingen worden één regel met een teller (audit.go). In beide
+	// gevallen moet wat op schijf staat de volledige stand zijn, niet een oudere, en mag er onder gelijktijdig schrijven niets verloren gaan.
+	for name, test := range map[string]struct {
+		title     func(i int) string
+		wantLines int
+		wantCount int
+	}{
+		"verschillende aanvragen": {title: func(i int) string { return "Push " + strconv.Itoa(i) }, wantLines: calls, wantCount: 1},
+		"identieke aanvragen":     {title: func(int) string { return "Push" }, wantLines: 1, wantCount: calls},
+	} {
+		dir := t.TempDir()
+		options := Options{Settings: settings.NewStore(filepath.Join(dir, "s.json")), Dir: dir, Token: NewToken()}
+		endpoint := NewEndpoint(options)
 
-	var wg sync.WaitGroup
-	for range calls {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			endpoint.Audit(AuditEntry{Tool: "push", Outcome: OutcomeRefused})
-		}()
-	}
-	wg.Wait()
+		var wg sync.WaitGroup
+		for i := range calls {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				endpoint.Audit(AuditEntry{Tool: "push", Title: test.title(i), Outcome: OutcomeRefused})
+			}()
+		}
+		wg.Wait()
 
-	// Wat op schijf staat moet de volledige lijst zijn, niet een oudere stand.
-	again := NewEndpointService(NewEndpoint(options))
-	if log := again.AuditLog(context.Background()); len(log) != calls {
-		t.Errorf("AuditLog on disk has %d entries, want %d", len(log), calls)
+		log := NewEndpointService(NewEndpoint(options)).AuditLog(context.Background())
+		total := 0
+		for _, entry := range log {
+			total += max(entry.Count, 1)
+		}
+		if len(log) != test.wantLines || total != calls || (test.wantCount > 1 && log[0].Count != test.wantCount) {
+			t.Errorf("%s: AuditLog on disk has %d entries with %d calls in total, want %d entries and %d calls", name, len(log), total, test.wantLines, calls)
+		}
 	}
 }
 

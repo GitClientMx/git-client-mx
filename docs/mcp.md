@@ -201,7 +201,21 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   50 afwijkingen (26 tools en een groep ontbraken op de pagina, 23 tools stonden alleen in lopende tekst
   in `instructions`); die zijn rechtgezet. Een nieuwe tool is dus pas af als hij daar staat.
   Niet afgedwongen: de pagina Instellingen in de frontend (Angular), die los getest wordt.
-- [ ] Auditlog doorzoekbaar (per tool en client) en een telling van geweigerde aanroepen.
+- [x] Auditlog doorzoekbaar en een telling van geweigerde aanroepen (28 nov. 2026; Go in `audit.go`, frontend in
+  `features/settings/audit-log.ts`, tests in `audit_test.go` en `audit-log.spec.ts`). Besluiten: (1) **filteren in de
+  frontend** over de 200 regels die er al zijn, niet in een nieuwe Go-API: de gegevens zijn er al, er komt geen tweede
+  zoekroute naast het log, en de bindings veranderen alleen met het veld `count`. (2) **Een teller in plaats van een
+  telling over een groter log**: dezelfde aanvraag die niet doorging (uit, geweigerd, geen antwoord, mislukt), achter
+  elkaar, is één regel met `count` en de tijd van de laatste. Reden: een client die tegen een uitgezette groep aanloopt,
+  vulde anders de 200 regels en veegde de echte geschiedenis weg (getest: 600 aanvragen laten de 5 uitgevoerde acties
+  staan). "Dezelfde" is client, tool, repository, titel, uitkomst en fout; een andere aanvraag ertussen breekt de reeks;
+  een reeks loopt door zolang elke herhaling binnen 10 minuten van de vorige komt. Een uitgevoerde actie voegt nooit samen.
+  (3) **De samenvatting telt in aanvragen** (de som van de tellers), over het hele log, en verandert niet met de filters;
+  een klik op een uitkomst filtert erop. (4) **Een hint over wat tegen een uitgezette groep aanloopt** (de drie
+  tools met de meeste aanvragen): de gebruiker ziet wat agents proberen en kan besluiten de groep aan te zetten.
+  (5) Een log van vóór de teller (`count` 0) telt als 1; een uitkomst die de frontend nog niet kent, staat bij zijn sleutel.
+  Niet gedaan: een groter log of een ander formaat (de 200 regels blijven), een MCP-tool om het log te lezen (het
+  is het log van de gebruiker; een agent hoort een weigering al in het antwoord van de tool), en filteren op datum.
 - [ ] Handleidingpagina over MCP met een voorbeeld per prompt.
 - [ ] Testen tegen een andere client dan Claude Code (capabilities en sessiekop).
 

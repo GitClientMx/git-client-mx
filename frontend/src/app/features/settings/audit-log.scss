@@ -1,0 +1,117 @@
+:host {
+  display: block;
+}
+
+.audit-log {
+  &__hint,
+  &__count {
+    margin: var(--space-2) 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__summary,
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) 0;
+  }
+
+  &__chip {
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--color-accent);
+    }
+
+    &--on {
+      border-color: var(--color-accent);
+      background: var(--color-bg-hover);
+    }
+  }
+
+  &__search,
+  &__select {
+    height: 30px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+  }
+
+  &__search {
+    flex: 0 1 240px;
+    user-select: text;
+
+    &:focus {
+      border-color: var(--color-accent);
+      outline: none;
+    }
+  }
+}
+
+// De tabel scrolt zelf opzij als het venster smal is, niet de hele pagina.
+.audit-scroll {
+  overflow-x: auto;
+}
+
+.audit {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  &__time {
+    white-space: nowrap;
+  }
+
+  &__action {
+    overflow-wrap: break-word;
+  }
+
+  &__times {
+    margin-left: var(--space-1);
+    color: var(--color-text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &__outcome--done {
+    color: var(--color-success);
+  }
+
+  &__outcome--failed,
+  &__outcome--refused {
+    color: var(--color-danger);
+  }
+
+  &__outcome--noAnswer,
+  &__outcome--disabled {
+    color: var(--color-text-muted);
+  }
+}

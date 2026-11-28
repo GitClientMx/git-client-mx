@@ -270,34 +270,7 @@
 
     <section class="section section--full" aria-labelledby="audit-title">
       <h2 id="audit-title" class="section__title">Audit log</h2>
-      @if (audit().length === 0) {
-        <p class="section__hint">No actions requested yet.</p>
-      } @else {
-        <div class="audit-scroll">
-          <table class="audit">
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Client</th>
-                <th scope="col">Action</th>
-                <th scope="col">Repository</th>
-                <th scope="col">Outcome</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (entry of audit(); track $index) {
-                <tr>
-                  <td class="audit__time">{{ entry.at | date: 'd MMM HH:mm:ss' }}</td>
-                  <td>{{ entry.client || '—' }}</td>
-                  <td class="audit__action" [title]="entry.tool">{{ entry.title }}</td>
-                  <td>{{ entry.repository }}</td>
-                  <td [class]="'audit__outcome audit__outcome--' + entry.outcome" [title]="entry.detail">{{ outcomes[entry.outcome] ?? entry.outcome }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
+      <app-audit-log [entries]="audit()" />
 
       @if (status(); as current) {
         <details class="tools">

@@ -1,0 +1,87 @@
+@if (entries().length === 0) {
+  <p class="audit-log__hint">No actions requested yet.</p>
+} @else {
+  <div class="audit-log__summary" role="group" aria-label="Filter by outcome">
+    @for (item of summary(); track item.key) {
+      <button
+        type="button"
+        class="audit-log__chip"
+        [class.audit-log__chip--on]="outcome() === item.key"
+        [attr.aria-pressed]="outcome() === item.key"
+        [title]="'Show only: ' + item.label.toLowerCase()"
+        (click)="toggleOutcome(item.key)"
+      >
+        {{ item.label }} <strong>{{ item.count }}</strong>
+      </button>
+    }
+  </div>
+
+  @if (mostDisabled().length > 0) {
+    <p class="audit-log__hint">
+      Asked while turned off, most often:
+      @for (item of mostDisabled(); track item.tool; let last = $last) {
+        <span class="mono">{{ item.tool }} ×{{ item.times }}</span>{{ last ? '.' : ',' }}
+      }
+      Turn on the group of that action above if you want agents to be able to do it.
+    </p>
+  }
+
+  <div class="audit-log__filters">
+    <input
+      type="search"
+      class="audit-log__search"
+      placeholder="Search the log"
+      aria-label="Search the audit log"
+      [value]="text()"
+      (input)="text.set($any($event.target).value)"
+    />
+    <select class="audit-log__select" aria-label="Tool" [value]="tool()" (change)="tool.set($any($event.target).value)">
+      <option value="">All tools</option>
+      @for (name of tools(); track name) {
+        <option [value]="name" [selected]="tool() === name">{{ name }}</option>
+      }
+    </select>
+    <select class="audit-log__select" aria-label="Client" [value]="client()" (change)="client.set($any($event.target).value)">
+      <option value="">All clients</option>
+      @for (name of clients(); track name) {
+        <option [value]="name" [selected]="client() === name">{{ name || 'unknown' }}</option>
+      }
+    </select>
+    @if (filtering()) {
+      <button type="button" class="button button--small" (click)="clear()">Clear filters</button>
+    }
+  </div>
+
+  <p class="audit-log__count" aria-live="polite">Showing {{ visible().length }} of {{ entries().length }} {{ entries().length === 1 ? 'entry' : 'entries' }}</p>
+
+  @if (visible().length === 0) {
+    <p class="audit-log__hint">Nothing in the log matches.</p>
+  } @else {
+    <div class="audit-scroll">
+      <table class="audit">
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Client</th>
+            <th scope="col">Action</th>
+            <th scope="col">Repository</th>
+            <th scope="col">Outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of visible(); track $index) {
+            <tr>
+              <td class="audit__time">{{ entry.at | date: 'd MMM HH:mm:ss' }}</td>
+              <td>{{ entry.client || '—' }}</td>
+              <td class="audit__action" [title]="entry.tool">{{ entry.title }}@if (times(entry) > 1) {&ngsp;
+                <span class="audit__times" [title]="'Asked ' + times(entry) + ' times in a row; the time is that of the last'">×{{ times(entry) }}</span>
+              }</td>
+              <td>{{ entry.repository }}</td>
+              <td [class]="'audit__outcome audit__outcome--' + entry.outcome" [title]="entry.detail">{{ labelOf(entry.outcome) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

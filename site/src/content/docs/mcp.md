@@ -155,7 +155,9 @@ Even with a group on, nothing happens until you say so. The app brings its windo
 
 Under **Audit log** on the same tab you see every action a client asked for, newest first: time, client, action, repository and outcome. The outcome is **Done**, **Failed**, **Denied**, **No answer** or **Disabled** (the group was off). Hover an outcome to see the error of a failed action.
 
-The log keeps the last 200 actions. It is stored as `mcp-audit.json` next to `settings.json`, so it survives a restart. Reads are not in it. For those, the tab shows only the **Last call**: the tool, the client and the time.
+Above the table is a summary with one button per outcome and how often it happened, counted in requests. Click one to show only those lines, and click it again to show all. Below it you can search the log (client, tool, action, repository and error, in any case) and pick a tool or a client from a list. A line with **×7** after the action is the same request that did not go through seven times in a row (the group was off, you denied it, nobody answered, or it failed). The time is that of the last one. Without this, a client that keeps trying against a group that is off would fill the 200 lines and push your history out. An action that was carried out is always a line of its own. If a client asked while a group was off, the tab says which actions it asked for most often, so you can see what your agents try and decide whether to turn that group on.
+
+The log keeps the last 200 lines. It is stored as `mcp-audit.json` next to `settings.json`, so it survives a restart. Reads are not in it. For those, the tab shows only the **Last call**: the tool, the client and the time.
 
 ## The shared notebook
 

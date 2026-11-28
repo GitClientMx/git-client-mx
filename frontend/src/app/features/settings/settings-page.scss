@@ -219,53 +219,6 @@
   }
 }
 
-// De tabel scrolt zelf opzij als het venster smal is, niet de hele pagina.
-.audit-scroll {
-  overflow-x: auto;
-}
-
-.audit {
-  width: 100%;
-  min-width: 560px;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-
-  th,
-  td {
-    padding: var(--space-1) var(--space-2);
-    border-bottom: 1px solid var(--color-border);
-    text-align: left;
-    vertical-align: top;
-  }
-
-  th {
-    color: var(--color-text-muted);
-    font-weight: 600;
-  }
-
-  &__time {
-    white-space: nowrap;
-  }
-
-  &__action {
-    overflow-wrap: break-word;
-  }
-
-  &__outcome--done {
-    color: var(--color-success);
-  }
-
-  &__outcome--failed,
-  &__outcome--refused {
-    color: var(--color-danger);
-  }
-
-  &__outcome--noAnswer,
-  &__outcome--disabled {
-    color: var(--color-text-muted);
-  }
-}
-
 .tools {
   margin-top: var(--space-4);
   color: var(--color-text-muted);
