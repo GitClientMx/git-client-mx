@@ -8,24 +8,36 @@ import "fmt"
 // Besluiten:
 //   - Geen `cursor` zoals bij de lijsten van het protocol zelf (tools/list, prompts/list, resources/list). Die lijsten zijn klein en vast,
 //     en een client die nextCursor negeert zou er tools door missen; een tool die zijn eigen lijst afkapt, heeft aan een offset genoeg.
-//   - Alleen lijsten die de tool zelf in het geheugen heeft en afkapt. search_files, list_issues en list_pull_requests kappen af in de
-//     service of bij de forge; daar komt bladeren met een wijziging in die laag, niet hier.
+//   - Lijsten die de tool zelf in het geheugen heeft (get_log, de snapshots, de tags, de reflog, de gezondheidslijst, de treffers van
+//     search_files) bladeren met window. list_issues en list_pull_requests komen van de forge: daar vraagt de forge-laag pagina's tot er genoeg
+//     zijn (zie forge.pagedList), en een offset telt de items zoals de forge ze geeft, vóór de filters assignee, author, reviewer en base. Ze
+//     reiken maar tot services.MaxOpenOffset: dieper bladeren kost de forge meer verzoeken.
 
 // maxOffset is hoe ver een offset mag wijzen; alle lijsten hier zijn korter, en een absurde waarde is een fout van het model.
 const maxOffset = 100000
 
 // offsetProperty is het schema van het argument offset voor een lijst van what.
 func offsetProperty(what string) map[string]any {
+	return offsetUpTo(what, maxOffset)
+}
+
+// offsetUpTo is offsetProperty voor een lijst die minder ver reikt.
+func offsetUpTo(what string, most int) map[string]any {
 	return map[string]any{
-		"type": "integer", "minimum": 0, "maximum": maxOffset,
+		"type": "integer", "minimum": 0, "maximum": most,
 		"description": fmt.Sprintf("Skip this many %s first: pass nextOffset from the previous answer to get the next page", what),
 	}
 }
 
 // checkOffset weigert een offset die niet kan.
 func checkOffset(offset int) error {
-	if offset < 0 || offset > maxOffset {
-		return toolError(fmt.Sprintf("offset must be between 0 and %d.", maxOffset))
+	return checkOffsetUpTo(offset, maxOffset)
+}
+
+// checkOffsetUpTo weigert een offset boven most.
+func checkOffsetUpTo(offset, most int) error {
+	if offset < 0 || offset > most {
+		return toolError(fmt.Sprintf("offset must be between 0 and %d.", most))
 	}
 
 	return nil
