@@ -188,6 +188,20 @@ func (e *Endpoint) Audit(entry AuditEntry) {
 	}
 }
 
+// RepositoryChanged is de melding van de watcher van de app dat er in een repository iets veranderde (bestanden, de index, branches).
+// Voor abonnees verandert dan de status en de lijst met worktrees. Voor elke repository, ook een die niet de open is: een client die
+// `gitmx://status` leest krijgt er dan soms een melding bij die niets blijkt te veranderen, wat goedkoper is dan een pad dat bij Windows
+// op hoofdletters of schuine strepen kan verschillen en dan een echte verandering mist.
+func (e *Endpoint) RepositoryChanged() {
+	e.server.Notify("gitmx://status")
+	e.server.Notify("gitmx://worktrees")
+}
+
+// WorktreesChanged is de melding dat een agent iets over zichzelf meldde (report_status): voor abonnees verandert dan de lijst met worktrees.
+func (e *Endpoint) WorktreesChanged() {
+	e.server.Notify("gitmx://worktrees")
+}
+
 func (e *Endpoint) emit(name string, data any) {
 	if e.options.Notifier != nil {
 		e.options.Notifier.Emit(name, data)

@@ -182,9 +182,9 @@ func TestInitializeAnnouncesPromptsAndGroups(t *testing.T) {
 	if capabilities["tools"] == nil || capabilities["prompts"] == nil {
 		t.Errorf("capabilities = %v", capabilities)
 	}
-	// Resources zonder abonnementen en zonder meldingen: het endpoint beantwoordt een GET met 405.
+	// Resources met abonnementen op status en worktrees (de stroom van een GET), maar zonder listChanged: de lijst is vast.
 	resources, _ := capabilities["resources"].(map[string]any)
-	if resources["subscribe"] != false || resources["listChanged"] != false {
+	if resources["subscribe"] != true || resources["listChanged"] != false {
 		t.Errorf("capabilities.resources = %v", capabilities["resources"])
 	}
 

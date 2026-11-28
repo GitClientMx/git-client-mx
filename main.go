@@ -75,9 +75,15 @@ func init() {
 // eventNotifier stuurt events van de services via Wails naar de frontend.
 type eventNotifier struct {
 	app *application.App
+	// tap hoort elk event dat de services versturen, naast de frontend: het MCP-endpoint maakt er meldingen voor zijn abonnees van. Hij wordt gezet
+	// in main, vóór er events zijn; nil daarvoor.
+	tap func(name string)
 }
 
 func (n *eventNotifier) Emit(name string, data any) {
+	if n.tap != nil {
+		n.tap(name)
+	}
 	if n.app != nil {
 		n.app.Event.Emit(name, data)
 	}
@@ -379,6 +385,15 @@ func main() {
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
+	// Wat de watcher en de agents melden, hoort ook een MCP-client die op gitmx://status of gitmx://worktrees abonneerde.
+	notifier.tap = func(name string) {
+		switch name {
+		case EventRepositoryChanged:
+			endpoint.RepositoryChanged()
+		case services.EventWorktreeStatus:
+			endpoint.WorktreesChanged()
+		}
+	}
 
 	releases := services.NewReleaseService(workspace, forges, store)
 

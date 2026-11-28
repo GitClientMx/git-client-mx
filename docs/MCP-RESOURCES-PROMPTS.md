@@ -34,8 +34,9 @@ van de client. Controleer dat tegen de huidige versie voordat de teksten in de R
    loopt via de tools, met hun groepen, bevestiging en auditlog.
 4. **Geen bestandsinhoud.** Geen resource die willekeurige bestanden uit de werkmap leest: dat zou
    een nieuwe mogelijkheid zijn boven op wat de tools bieden. Claude Code leest bestanden zelf.
-5. **Geen abonnementen.** Dat vraagt een stroom van meldingen (SSE), en het endpoint beantwoordt een
-   GET met 405. `resources.subscribe` en `listChanged` blijven `false`.
+5. **Abonnementen alleen op `gitmx://status` en `gitmx://worktrees`** (sinds 28 nov. 2026; zie
+   `docs/mcp.md` en `internal/mcp/subscriptions.go`). Dat vraagt de stroom van een GET (SSE), die eerst
+   een 405 was. `resources.subscribe` is nu `true`; `listChanged` blijft `false`: de lijst is vast.
 
 ## Stap A: prompts
 
@@ -71,8 +72,9 @@ vervolgstap; die tool vraagt nog steeds om toestemming.
 
 ## Stap B: resources
 
-`initialize` meldt `"resources": {"subscribe": false, "listChanged": false}`. Nieuwe berichten:
-`resources/list`, `resources/templates/list` en `resources/read`.
+`initialize` meldt `"resources": {"subscribe": true, "listChanged": false}` (sinds de abonnementen;
+eerst `false`). Nieuwe berichten: `resources/list`, `resources/templates/list` en `resources/read`,
+later `resources/subscribe` en `resources/unsubscribe`.
 
 Vaste resources, elk één leestool met vaste argumenten:
 

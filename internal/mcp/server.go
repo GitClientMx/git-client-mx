@@ -78,8 +78,8 @@ type Status struct {
 	LastCall *LastCall
 }
 
-// Server is het endpoint: HTTP op 127.0.0.1, één pad (Path), alleen POST met één JSON-RPC-bericht.
-// Alleen zolang de app draait, en uit tot de gebruiker hem aanzet.
+// Server is het endpoint: HTTP op 127.0.0.1, één pad (Path): POST met één JSON-RPC-bericht, en GET voor de stroom met meldingen
+// (subscriptions.go). Alleen zolang de app draait, en uit tot de gebruiker hem aanzet.
 //
 //   - Alleen deze computer: de server luistert op 127.0.0.1, en de kop Host moet 127.0.0.1 of
 //     localhost met de eigen poort zijn, tegen DNS-rebinding (een website laat een eigen naam naar
@@ -87,7 +87,7 @@ type Status struct {
 //   - Geen browser: een verzoek met een kop Origin wordt geweigerd. Een MCP-client stuurt die niet,
 //     een webpagina altijd.
 //   - Een token: Authorization: Bearer …, in vaste tijd vergeleken.
-//   - Hooguit 1 MB per verzoek, en alleen application/json.
+//   - Hooguit 1 MB per verzoek, en voor een POST alleen application/json.
 //
 // Gaat de client weg of het endpoint uit, dan breekt een lopende tool af (de context van het
 // verzoek), ook een die op bevestiging wacht.
@@ -98,6 +98,9 @@ type Server struct {
 	token    func() (string, error)
 	onRecord func(LastCall)
 	now      func() time.Time
+	// pingEvery en coalesce zijn de tijden van een stroom (zie subscriptions.go); in de tests korter.
+	pingEvery time.Duration
+	coalesce  time.Duration
 
 	// lifecycle houdt aan, uit en een andere poort na elkaar; mu beschermt de velden eronder.
 	lifecycle sync.Mutex
@@ -116,7 +119,7 @@ type Server struct {
 
 // NewServer maakt het endpoint, nog uit. onRecord hoort elke aanroep van een tool (mag nil zijn).
 func NewServer(tools Toolset, version string, token func() (string, error), onRecord func(LastCall)) *Server {
-	server := &Server{token: token, onRecord: onRecord, now: time.Now}
+	server := &Server{token: token, onRecord: onRecord, now: time.Now, pingEvery: streamPingEvery, coalesce: streamCoalesce}
 	server.protocol = NewProtocol(tools, version, server.record)
 
 	return server
@@ -300,12 +303,18 @@ func (s *Server) Handler(port int) http.Handler {
 
 			return
 		case http.StatusMethodNotAllowed:
-			w.Header().Set("Allow", http.MethodPost)
+			w.Header().Set("Allow", http.MethodGet+", "+http.MethodPost)
 			w.WriteHeader(status)
 
 			return
 		default:
 			w.WriteHeader(status)
+
+			return
+		}
+
+		if r.Method == http.MethodGet {
+			s.serveStream(w, r)
 
 			return
 		}
@@ -351,9 +360,9 @@ func Check(r *http.Request, port int, token string) int {
 		return http.StatusNotFound
 	}
 
-	// Geen GET voor een stroom van de server en geen DELETE van een sessie: dit endpoint heeft geen
-	// van beide.
-	if r.Method != http.MethodPost {
+	// POST voor een bericht en GET voor de stroom met meldingen. Geen DELETE van een sessie: een sessie
+	// verloopt vanzelf, en de client hoeft haar niet te beëindigen.
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
 		return http.StatusMethodNotAllowed
 	}
 
@@ -366,8 +375,10 @@ func Check(r *http.Request, port int, token string) int {
 	if !Matches(r.Header.Get("Authorization"), token) {
 		return http.StatusUnauthorized
 	}
-	if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != "application/json" {
-		return http.StatusUnsupportedMediaType
+	if r.Method == http.MethodPost {
+		if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || media != "application/json" {
+			return http.StatusUnsupportedMediaType
+		}
 	}
 	if version := r.Header.Get("Mcp-Protocol-Version"); version != "" && !slices.Contains(Versions, version) {
 		return http.StatusBadRequest
