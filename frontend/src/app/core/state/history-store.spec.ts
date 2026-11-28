@@ -5,10 +5,14 @@ import { AppError } from '../wails/app-error';
 import { ChangeKind, RefKind } from '../wails/backend';
 import { HistoryStore, PAGE_SIZE } from './history-store';
 import { RepositoryStore } from './repository-store';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 
 const ROOT = REPOSITORY.root;
 /** De zoekopdracht van een repository zonder filters, met alle branches. */
 const QUERY = { all: true, text: '', author: '', path: '', content: '', contentRegex: false, hiddenRefs: [], pinnedRefs: [], onlyRefs: [] };
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('HistoryStore', () => {
   let backend: FakeBackend;

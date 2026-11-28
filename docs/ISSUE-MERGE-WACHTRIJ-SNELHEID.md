@@ -49,6 +49,10 @@ Overige vondsten:
 - [x] **Niet opnieuw testen na `Land`** (26 nov. 2026, #36: instelling per repository, standaard uit; `merge_queue_skip.go`) als de nieuwe basis schoon onder de proef-merge past en de bestandssets niet overlappen (`predict_merge`/`compare_refs`); status "ready, niet opnieuw getest". Door de gebruiker te kiezen: snelheid tegen zekerheid.
 - [ ] **Speculatief testen**: item 2 testen op `base + item 1` (zoals GitHub's merge queue), zodat de rij pijplijnt.  Ontworpen (#37), bewust niet gebouwd: winst klein op 4 cores/4 GB.
 - [x] **Review niet blokkerend** (26 nov. 2026, #38): `ready` zodra de tests slagen, review loopt na met een eigen status.
+- [x] **Vitest met twee workers** (28 nov. 2026, `frontend/vitest-base.config.mts`): drie workers lieten het geheugen van de VM opraken; zie "Metingen en maatregelen van 28 nov. 2026".
+- [x] **Lint overslaan als de invoer gelijk is** (28 nov. 2026, `frontend/scripts/lint.mjs`): 66 tot 78 s naar 0,4 s bij een run zonder wijzigingen in de frontend.
+- [x] **Ruimere grenzen voor de tien zwaarste specs** (28 nov. 2026, `allowHeavySpec` in `frontend/src/app/testing/heavy-spec.ts`).
+- [ ] **De frontendfasen overslaan voor een branch zonder frontendwijzigingen** (−175 s voor een Go-only branch). Een beleidskeuze: het verandert wat de poort controleert. Niet gebouwd.
 
 ## Voorstel voor volgorde
 
@@ -122,6 +126,64 @@ zelf wint niets: het wist `node_modules` en gebruikt de npm-cache in `~/.npm`, d
 warm bleef. De winst van de blijvende map zit dus vooral in de kopie, en in commando's die `node_modules` of
 `.angular` hergebruiken (`ng build` na `ng test`). Een repository met grotere bronnen wint meer: de kopie
 schaalt met het aantal bestanden, rsync met het aantal wijzigingen.
+
+## Metingen en maatregelen van 28 nov. 2026
+
+Aanleiding: de queue liet bijna elke run een andere frontendspec op een timeout falen. Gemeten in dezelfde VM als de queue (WSL
+Ubuntu-24.04, nu 8 processors en 6 GB), een verse checkout op ext4 met koude caches, **zonder dat de queue of iets anders tegelijk draaide**.
+(Een eerdere meting die dat wel deed, gaf waardeloze cijfers en een queue-run van 865 s met 28 falende tests: twee suites tegelijk is 4,9 GB aan
+node-processen in een VM van 6 GB. Een commit op de agent-branch start de queue zelf; niet meten terwijl je commit.)
+
+| Fase | Koud | Aandeel |
+|---|---|---|
+| `go test` (met compileren) | 36 s (de tests zelf ~27 s) | 11% |
+| `npm ci` | 14 s | 4% |
+| `npm run lint` | 66 tot 78 s (op 25 nov.: 35 s; de stap is gegroeid) | 20% |
+| `ng test` | 163 s (Vitest 122 s, de rest is bouwen) | 50% |
+| `ng build` | 32 s | 10% |
+| `golangci-lint` | 13 s | 4% |
+| **Samen** | **~324 s** | |
+
+In de vaste proefmap zijn de Angular-caches warm; daar is `ng test` eerder 125 s.
+
+### Wat de cijfers zeggen
+
+- **Het aantal tests is niet het probleem.** Go: 1726 tests in 57 s aan pakkettijd (parallel), 15 duren 1 s of meer. Frontend: 1768 `it`-blokken in 228
+  bestanden; 59 bestanden duren langer dan 1 s en 73 blijven onder 100 ms. De tijd zit in een kleine groep zware bestanden, en in het opzetten van de
+  jsdom-omgeving per bestand (som 437 s tegen 214 s voor de tests zelf).
+- **Geheugen, niet processor, was de oorzaak van de willekeurige timeouts.** Een Vitest-worker met jsdom piekt op Linux tot 0,95 à 1,9 GB. Drie workers:
+  laagste beschikbaar geheugen 156 MB, 471 MB naar swap, 4,7 s volledig gestald, 2 timeouts. Twee workers: 522 tot 720 MB beschikbaar, 0 MB swap,
+  alles groen, 13 s trager. Een meting op Windows (piek 2,1 GB) zei hier niets over Linux: meet in de VM zelf.
+- **De timeouts zijn structureel, niet willekeurig.** Op een stille machine, zonder geheugendruk, faalde `shortcut-settings.spec.ts` alsnog (6 tests in 6,1 s).
+  De eerste test van een zwaar bestand laadt lazy chunks (`@defer`) en rendert veel in jsdom, en de VM rekent ongeveer twee keer zo traag als een
+  ontwikkelmachine (274 s tegen 143 s rekentijd voor dezelfde tests). In `changes-submodules.spec.ts` stond al een commentaar over dit symptoom.
+- **Verworpen na meting:** happy-dom in plaats van jsdom (omgeving 2,7 keer goedkoper, maar de tests zelf trager en brozer: +41 s en 4 falende tests in
+  plaats van 1); `createFakeBackend()` (3,6 ms per aanroep, 6 tot 12 s in totaal); minder tests schrappen (geen aanwijzing dat dat iets wint).
+
+### Maatregelen
+
+1. **`maxWorkers: 2`** in `frontend/vitest-base.config.mts`, met de metingen in het bestand. Meer geheugen voor de VM (`memory=8GB` in `.wslconfig`) laat dit
+   weer omhoog kunnen; meet dat dan eerst.
+2. **`allowHeavySpec()`**: de tien zwaarste specs per test (niet per bestandstotaal) kregen een testgrens van 20 s en een hookgrens van 30 s (standaard 5 s en
+   10 s). Op de lijst staan `changes-submodules`, `ask-dialog`, `request-status`, `history-store`, `shortcut-settings`, `stash-store`, `across-store`,
+   `release-store`, `mcp` en `history-search`. Het maakt niets sneller, het maakt de poort tolerant voor een trage VM, en een echte hang faalt nog steeds (na
+   20 s). Een spec die snel is gemaakt, haalt zijn aanroep weg. Een test bewijst dat de grens echt ruimer wordt (`task.timeout`); de hookgrens volgt
+   hetzelfde mechanisme maar wordt niet apart bewezen.
+3. **`npm run lint` slaat over als er niets veranderd is** (`frontend/scripts/lint.mjs`). Niet `eslint --cache`: de configuratie is typegestuurd
+   (`recommendedTypeChecked`), dus een wijziging in een bestand kan de uitkomst voor een ander, onveranderd bestand veranderen, en de cache per bestand ziet
+   dat niet. De sleutel is één hash over alle bestanden van de frontend (ook de bindings, die ESLint negeert maar die typen leveren), de versie van Node en
+   `package-lock.json`. Is die gelijk aan die van een eerdere geslaagde run, dan is de uitkomst dezelfde. De marker staat in `.angular/eslint-pass`:
+   niet in `node_modules` (`npm ci` wist dat) en niet in `.angular/cache` (`ng test` ruimt daar alles op wat niet van Angular is; gemeten: een bestand daar was
+   na een `ng test` weg, een in `.angular` ernaast niet). `.angular` staat in `trialKeep`, en de marker staat in `.gitignore`, zodat de controle
+   `git status --porcelain` na het resetten leeg blijft. Alleen een geslaagde volledige run schrijft een marker; `npm run lint -- <bestand>` en
+   `npm run lint:force` slaan nooit over. Gemeten: een tweede run 0,4 s (hashen), na een wijziging weer volledig. Het helpt voor een branch die de frontend niet
+   aanraakt en voor elke nieuwe poging van de queue; verandert er iets in de frontend, dan draait lint zoals voorheen.
+
+### Nog open
+
+- **De frontendfasen overslaan** voor een branch zonder wijzigingen in `frontend/` (`npm ci`, lint, `ng test` en `ng build`: ~175 s). Beleid, dus aan de gebruiker.
+- **Meer geheugen voor de VM** (`memory=8GB`), waarna `maxWorkers` weer 3 kan zijn: dan eerst meten zoals hierboven.
+- **De zware specs goedkoper maken** (hoe `@defer` en grote lijsten in tests renderen): de enige echte oplossing voor de traagheid zelf.
 
 ## Speculatief testen (A5, 27 nov. 2026, #37) — ONTWERP, wacht op akkoord
 

@@ -5,8 +5,12 @@ import { CIState, ReleasePageInfo } from '../wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { RELEASE_POLL_MS, ReleaseStore } from './release-store';
 import { RepositoryStore } from './repository-store';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 
 const COMMIT = 'a'.repeat(40);
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('ReleaseStore', () => {
   let backend: FakeBackend;

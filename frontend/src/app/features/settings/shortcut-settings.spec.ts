@@ -4,6 +4,10 @@ import { provideRouter } from '@angular/router';
 import { createFakeBackend, provideFakeBackend } from '../../testing/fake-backend';
 import { Shortcuts } from '../palette/shortcuts';
 import { ShortcutSettings } from './shortcut-settings';
+import { allowHeavySpec } from '../../testing/heavy-spec';
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('ShortcutSettings', () => {
   let fixture: ComponentFixture<ShortcutSettings>;

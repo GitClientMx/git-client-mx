@@ -7,6 +7,10 @@ import { AppError } from '../../core/wails/app-error';
 import { ChangeKind, LogPage } from '../../core/wails/backend';
 import { createFakeBackend, details, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { HistoryPage } from './history-page';
+import { allowHeavySpec } from '../../testing/heavy-spec';
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 /** Het vierde zoekveld in Historie: zoeken in de wijzigingen zelf, met tekst (-S) of regex (-G). */
 describe('HistoryPage, Search changes', () => {

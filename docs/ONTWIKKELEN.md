@@ -24,6 +24,7 @@ feel) en [ONTWERP-DOSSIERS.md](ONTWERP-DOSSIERS.md) (de dossiers in detail).
 | `wails3 task test:windows` | Alle Go-tests (`internal/...`) native op Windows; traag (14 minuten of meer), voor als je iets Windows-specifieks raakte |
 | `wails3 task test:changed` | Alleen de tests die door je wijzigingen geraakt kunnen zijn |
 | `wails3 task lint` | `golangci-lint` en ESLint |
+| `npm run lint` (in `frontend`) | ESLint, maar overgeslagen als niets in de frontend veranderd is sinds de laatste geslaagde run (de sleutel is een hash over alle bestanden; zie [de metingen van de wachtrij](ISSUE-MERGE-WACHTRIJ-SNELHEID.md)). `npm run lint:force` draait altijd, `npm run lint -- <bestand>` draait ESLint op dat bestand |
 | `npm run screenshots` (in `frontend`) | Maakt de screenshots in `docs/screenshots` opnieuw, van een verzonnen demo-repository (na `npm run e2e:build`) |
 | `npm run screenshots:guide` (in `frontend`) | Maakt de screenshots voor de handleiding in `site/src/assets/screenshots`: dezelfde demo, plus een repository midden in een bisect en een met verloren commits. Raakt de README-screenshots niet aan |
 | `wails3 task run:server` | De app als gewone webserver op http://localhost:8080, met werkende bindings; bedoeld voor E2E-tests |
