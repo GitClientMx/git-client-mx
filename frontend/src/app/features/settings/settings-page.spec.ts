@@ -116,7 +116,7 @@ describe('SettingsPage', () => {
     expect(root.textContent).toContain('No actions requested yet.');
 
     backend.mcpAuditLog.mockResolvedValue([
-      { at: new Date('2026-11-13T21:00:00Z'), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push van main', outcome: 'refused', detail: '' },
+      { at: new Date('2026-11-13T21:00:00Z'), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push van main', outcome: 'refused', detail: '', count: 1 },
     ]);
     backend.emitMcpActivity({ at: new Date('2026-11-13T21:00:00Z'), tool: 'push', client: 'claude-code', failed: true });
 

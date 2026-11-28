@@ -174,7 +174,7 @@ func (e *Endpoint) Audit(entry AuditEntry) {
 	defer e.saveMu.Unlock()
 
 	e.mu.Lock()
-	e.audit = append([]AuditEntry{entry}, e.audit...)
+	e.audit = recorded(e.audit, entry)
 	if len(e.audit) > maxAudit {
 		e.audit = e.audit[:maxAudit]
 	}

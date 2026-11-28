@@ -20,6 +20,7 @@ import { NoticeSettings } from '../notices/notice-settings';
 import { DiffToolSettings } from './diff-tool-settings';
 import { EditorSettings } from './editor-settings';
 import { AgentNotes } from './agent-notes';
+import { AuditLog } from './audit-log';
 import { ShortcutSettings } from './shortcut-settings';
 import { SmallThingsSettings } from './small-things-settings';
 import { SnapshotSettings } from './snapshot-settings';
@@ -75,14 +76,6 @@ function tabFor(section: string | undefined): TabId {
   }
 }
 
-const OUTCOMES: Record<string, string> = {
-  done: 'Done',
-  failed: 'Failed',
-  refused: 'Denied',
-  noAnswer: 'No answer',
-  disabled: 'Disabled',
-};
-
 const PROBLEMS: Record<string, string> = {
   portInUse: 'The port is in use or reserved by Windows. Choose another one.',
   token: 'The token cannot be stored on this Windows account.',
@@ -97,7 +90,7 @@ const PROBLEMS: Record<string, string> = {
 @Component({
   selector: 'app-settings-page',
   imports: [
-    AgentNotes, DatePipe, DiffToolSettings, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, ShortcutSettings, SigningSettings, SmallThingsSettings, SshKeySettings,
+    AgentNotes, AuditLog, DatePipe, DiffToolSettings, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, ShortcutSettings, SigningSettings, SmallThingsSettings, SshKeySettings,
     SnapshotSettings,
     UpdateSettings, AutostartSettings, NoticeSettings,
   ],
@@ -119,7 +112,6 @@ export class SettingsPage {
   protected readonly tabs = TABS;
   protected readonly tab = linkedSignal<TabId>(() => tabFor(this.section()));
   protected readonly actions = ACTIONS;
-  protected readonly outcomes = OUTCOMES;
 
   protected readonly status = signal<EndpointStatus | null>(null);
   protected readonly audit = signal<AuditEntry[]>([]);

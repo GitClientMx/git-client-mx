@@ -89,6 +89,9 @@ type AuditEntry struct {
 	Outcome    string    `json:"outcome"`
 	// Detail is bij een mislukte actie de fout.
 	Detail string `json:"detail"`
+	// Count is hoe vaak dit dezelfde aanvraag was: dezelfde aanvragen die niet doorgingen (uit, geweigerd, geen antwoord, mislukt), achter elkaar, zijn één
+	// regel met een teller (zie audit.go); At is dan de tijd van de laatste. In een log van vóór de teller is het 0, en dat telt als 1.
+	Count int `json:"count"`
 }
 
 // ErrNoAnswer betekent dat de gebruiker een actie niet op tijd goed- of afkeurde.

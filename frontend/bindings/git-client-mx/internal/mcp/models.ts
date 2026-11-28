@@ -25,6 +25,12 @@ export class AuditEntry {
      */
     "detail": string;
 
+    /**
+     * Count is hoe vaak dit dezelfde aanvraag was: dezelfde aanvragen die niet doorgingen (uit, geweigerd, geen antwoord, mislukt), achter elkaar, zijn één
+     * regel met een teller (zie audit.go); At is dan de tijd van de laatste. In een log van vóór de teller is het 0, en dat telt als 1.
+     */
+    "count": number;
+
     /** Creates a new AuditEntry instance. */
     constructor($$source: Partial<AuditEntry> = {}) {
         if (!("at" in $$source)) {
@@ -47,6 +53,9 @@ export class AuditEntry {
         }
         if (!("detail" in $$source)) {
             this["detail"] = "";
+        }
+        if (!("count" in $$source)) {
+            this["count"] = 0;
         }
 
         Object.assign(this, $$source);

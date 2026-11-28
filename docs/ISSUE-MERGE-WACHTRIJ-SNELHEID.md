@@ -222,6 +222,44 @@ Wat je wilt weten: (1) hoeveel runs sloegen over en hoeveel tijd dat opleverde (
 kwam die de CI later pas ving, op een commit die de wachtrij met `mode=skip` liet door (de enige echte schade; zo ja, dan is de aanname dat alleen
 `frontend/` de frontend raakt, niet waar); (3) of de eerste run na een frontendwijziging steeds volledig was. Dan: houden, bijstellen of terugdraaien.
 
+### De tests op de thuisserver draaien (28 nov. 2026, gebouwd)
+
+De thuisserver is een echte Ubuntu 26.04-machine met 12 kernen en 16 GB, die ook Forgejo, MongoDB, een andere dienst en de CI-runner `knorretje` (drie jobs
+tegelijk) draait. De CI draait er al dezelfde tests. Gemeten uit de database van Forgejo (laatste runs, per stap, met drie jobs tegelijk en zonder cache, want
+de CI heeft geen `actions/cache`):
+
+| Stap | Thuisserver (CI) | WSL op de laptop (koud, alleen) |
+|---|---|---|
+| ESLint | 65 tot 71 s | 66 tot 78 s |
+| Vitest | 69 tot 73 s (standaard aantal workers; run 168 met `maxWorkers: 2`: 128 s) | 122 s (2 workers) |
+| `ng build` | 24 tot 33 s | 32 s |
+| `go test` | 74 tot 77 s (koud, zonder buildcache) | 36 s (met een warme buildcache) |
+
+Het bruikbare uit die vergelijking: de server is niet sneller voor ESLint en build, ongeveer 40% sneller voor Vitest (die profiteert van meer kernen en geheugen), en
+voor Go niet te vergelijken, omdat de CI daar zonder cache begint en de queue een blijvende map met warme caches heeft. De echte winst is dus **niet de snelheid maar
+de rust**: de laptop heeft 15,3 GB en zat al krap, de VM deelt zijn kernen met Windows, en de willekeurige timeouts kwamen door die krapte. Op een eigen machine
+met 16 GB die niet ook je werkomgeving is, valt dat weg. Bijvangst: `maxWorkers: 2` is afgestemd op de laptop-VM en kost de CI op de server ongeveer 55 s.
+
+Gebouwd (28 nov. 2026): `scripts/queue-remote.sh` met `scripts/queue-remote/Dockerfile`. Zonder wijziging in de app: zet het testcommando van de repository in de
+instellingen op `bash scripts/queue-remote.sh` (terugzetten: `bash scripts/queue-test.sh`, of de oorspronkelijke opdracht uit dit document).
+
+- **Hoe:** de proefmap gaat als tar via stdin naar een container op de server, bereikt met `docker.exe --context thuisserver` (de bestaande SSH-sleutel; geen
+  nieuwe rechten). De image (`node:24-trixie` + Go 1.27 + golangci-lint v2.15.0, zoals de CI) wordt eenmalig gebouwd en getagd met een hash van het Dockerfile.
+  In de container draait `scripts/queue-test.sh`, met node_modules, `.angular` en de Go-caches in twee eigen volumes (`git-client-mx-queue-work` en `-cache`),
+  zodat een volgende run warm begint en de overslaan-marker van de frontend ook daar werkt. De uitvoer komt live terug, de exitcode is die van de tests.
+- **De server beschermen** (Forgejo, MongoDB en `knorretje` draaien er ook): 8 van 12 kernen (`QUEUE_CPUS`), 10 GB zonder swap (`QUEUE_MEMORY`), `--oom-score-adj 500`
+  zodat bij geheugennood deze container sterft en niet de database, pids-limiet, alleen die twee volumes (geen bindmounts, niet privileged, niet de Docker-socket),
+  één run tegelijk (vaste containernaam, een achtergebleven container wordt eerst verwijderd), een tijdgrens van 1500 s, en eerst wachten tot de belasting onder 6 is
+  (hooguit 300 s; daarna gaat hij toch door, de queue mag niet blijven hangen).
+- **Terugval op lokaal** (met de reden in de uitvoer en in het log, `where=local:<reden>`): `QUEUE_LOCAL=1`, geen `docker.exe`, de server niet bereikbaar (hij gaat
+  om 21.00 uur uit), de image niet te bouwen, of de verbinding viel weg zonder eindregel. Een test die op de server **faalt**, valt nooit terug: dat is een echte
+  fout, en lokaal herhalen zou een rode run groen kunnen maken.
+- **Log:** dezelfde regel als bij een lokale run, met `where=thuisserver`, zodat de telling bij de go-only-proef ook dit meetelt.
+- **Getest** in `internal/queuetest/remote_test.go` met een nepversie van docker: elke terugvalroute, doorgifte van de exitcode, geen lokale herhaling, wat er naar
+  de server gaat (zonder `.git`, node_modules, `.angular`, dist), de resourcegrenzen en de afwezigheid van extra toegang, het wachten op een rustige server. Zes
+  mutaties van het script worden door deze tests gevangen.
+- **Let op:** `maxWorkers: 2` in `frontend/vitest-base.config.mts` geldt ook op de server en kost daar ruimte die er is; verruimen kan pas met akkoord.
+
 ### Geheugen van de laptop (28 nov. 2026)
 
 De laptop heeft 15,3 GB. Gemeten terwijl WSL maar 0,4 GB gebruikte: 1,1 GB beschikbaar, en 3,4 GB van de pagefile in gebruik. Windows zit dus al krap, ook

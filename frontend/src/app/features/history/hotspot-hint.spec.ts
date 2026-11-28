@@ -5,6 +5,10 @@ import { RiskLevel } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { diffHotspots, hotspot } from '../../testing/fake-hotspots';
 import { HotspotHint } from './hotspot-hint';
+import { allowHeavySpec } from '../../testing/heavy-spec';
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('HotspotHint', () => {
   let backend: FakeBackend;
