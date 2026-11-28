@@ -1,30 +1,84 @@
 import { RoutineInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
+import { whenText } from '../start/start-recent';
 
-/**
- * Wat de lijst met routines over een routine zegt: wanneer hij laatst draaide, welke branch er open
- * staat en hoeveel afwijzingen achter elkaar hij al heeft.
- */
-export function routineStatus(routine: RoutineInfo): string {
+/** De stand van een routine, rechts op zijn kaart (canvas D28). */
+export type RoutineStand = 'idle' | 'proposal' | 'running' | 'paused';
 
-  const parts: string[] = [];
+/** Het ritme als label: "every day at 07:00", "after every merge" of "only when you run it". */
+export function routineRhythm(routine: RoutineInfo): string {
 
   if (routine.schedule.startsWith('daily@')) {
-    parts.push(`runs every day at ${routine.schedule.slice('daily@'.length)}`);
-  } else if (routine.schedule === 'daily') {
-    parts.push('runs every day');
-  } else if (routine.schedule === 'after_merge') {
-    parts.push('runs after every merge');
+    return `every day at ${routine.schedule.slice('daily@'.length)}`;
   }
 
-  parts.push(routine.lastRun === null ? 'never ran' : `last ran ${routine.lastRun.toLocaleString()}`);
+  if (routine.schedule === 'daily') {
+    return 'every day';
+  }
+
+  if (routine.schedule === 'after_merge') {
+    return 'after every merge';
+  }
+
+  return 'only when you run it';
+}
+
+/** Wanneer hij laatst draaide, zoals het startscherm de tijd zegt ("today 18:58", "22 Nov"), of "never ran". */
+export function routineLastRun(routine: RoutineInfo, now = new Date()): string {
+
+  return routine.lastRun === null ? 'never ran' : `last run ${whenText(routine.lastRun, now)}`;
+}
+
+/**
+ * Welke stand de kaart toont: gepauzeerd gaat voor; een open branch met eigen commits is een voorstel dat wacht;
+ * een open branch zonder commits is een agent die nog bezig is (running).
+ */
+export function routineStand(routine: RoutineInfo): RoutineStand {
+
+  if (routine.paused) {
+    return 'paused';
+  }
+
+  if (routine.openBranch === '') {
+    return 'idle';
+  }
+
+  return routine.openState === 'proposed' ? 'proposal' : 'running';
+}
+
+/** De stand in woorden: "idle", "proposal waiting", "running" of "paused". */
+export function standText(stand: RoutineStand): string {
+
+  switch (stand) {
+    case 'proposal':
+      return 'proposal waiting';
+    default:
+      return stand;
+  }
+}
+
+/** Waarom de prullenbak uit staat: de branch van de vorige run is nog open. Leeg als schrappen kan. */
+export function whyNotRemove(routine: RoutineInfo): string {
+
+  return routine.openBranch === '' ? '' : `Its branch ${routine.openBranch} is still open: merge or reject it first.`;
+}
+
+/** "1 built-in routine removed" of "2 built-in routines removed". */
+export function removedText(count: number): string {
+
+  return `${plural(count, 'built-in routine')} removed`;
+}
+
+/**
+ * Wat de kaart naast het ritme zegt: de laatste run, dat de laatste run niets vond, en hoeveel afwijzingen
+ * achter elkaar hij al heeft.
+ */
+export function routineStatus(routine: RoutineInfo, now = new Date()): string {
+
+  const parts: string[] = [routineLastRun(routine, now)];
 
   if (routine.lastResult === 'nothing') {
-    parts.push('last run: nothing found');
-  }
-
-  if (routine.openBranch !== '') {
-    parts.push(routine.openState === 'proposed' ? `proposal waiting: ${routine.openBranch}` : `branch ${routine.openBranch} has no proposal yet`);
+    parts.push('nothing found');
   }
 
   if (routine.rejected > 0) {

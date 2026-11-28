@@ -416,12 +416,12 @@ export class WorktreeActions {
     }
   }
 
-  /** Schrapt een eigen routine, na een vraag. */
+  /** Schrapt een routine, na een vraag; een ingebouwde is later terug te zetten. */
   async removeRoutine(routine: RoutineInfo): Promise<void> {
 
     const ok = await confirm(this.dialog, {
       title: 'Remove routine',
-      message: `Remove "${routine.title}"? Its earlier branches stay as they are.`,
+      message: `Remove "${routine.title}"? Its earlier branches stay as they are.${routine.builtin ? ' You can add it back later.' : ''}`,
       confirm: 'Remove',
       danger: true,
     });

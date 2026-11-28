@@ -115,6 +115,14 @@ type RoutineList struct {
 	// MaxOpen is hoeveel open routine-branches de repository hoogstens heeft; Open hoeveel er nu zijn.
 	MaxOpen int `json:"maxOpen"`
 	Open    int `json:"open"`
+	// Removed zijn de ingebouwde routines die de gebruiker schrapte en die Restore terugzet.
+	Removed []RemovedRoutine `json:"removed"`
+}
+
+// RemovedRoutine is een geschrapte ingebouwde routine.
+type RemovedRoutine struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
 }
 
 // RoutineService beheert de routines per repository en start ze.
@@ -196,7 +204,7 @@ type routineView struct {
 	now  time.Time
 }
 
-// List geeft de routines van de repository in root. De ingebouwde staat er altijd bij. Heeft een
+// List geeft de routines van de repository in root. De ingebouwde staan erbij, behalve die de gebruiker schrapte (die staan in Removed). Heeft een
 // routine drie afwijzingen achter elkaar, dan pauzeert List hem (en onthoudt dat).
 func (s *RoutineService) List(ctx context.Context, root string) (RoutineList, error) {
 	main, err := s.mainOf(ctx, root)
@@ -320,8 +328,8 @@ func (s *RoutineService) Add(ctx context.Context, root, title, task, schedule st
 	return id, err
 }
 
-// Remove schrapt een eigen routine. De ingebouwde is niet te schrappen (pauzeer hem), en een routine
-// met een open branch ook niet: eerst de branch mergen of afwijzen.
+// Remove schrapt een routine. Een ingebouwde komt niet meer terug in de lijst tot Restore hem terugzet.
+// Een routine met een open branch is niet te schrappen: eerst de branch mergen of afwijzen.
 func (s *RoutineService) Remove(ctx context.Context, root, id string) error {
 	main, err := s.mainOf(ctx, root)
 	if err != nil {
@@ -340,17 +348,32 @@ func (s *RoutineService) Remove(ctx context.Context, root, id string) error {
 		return &Error{Code: CodeNotFound, Detail: id}
 	}
 	routine := view.set.Routines[i]
-	if routine.Builtin {
-		return invalidArgument("a built-in routine cannot be removed; pause it instead")
-	}
 	for j, state := range view.states[id] {
 		if state.open() {
 			return invalidArgument("its branch " + routine.Runs[j].Branch + " is still open: merge or reject it first")
 		}
 	}
 	view.set.Routines = slices.Delete(view.set.Routines, i, i+1)
+	if routine.Builtin && !slices.Contains(view.set.Removed, id) {
+		view.set.Removed = append(view.set.Removed, id)
+	}
 
 	return toError(s.store.SetRoutines(main, view.set))
+}
+
+// Restore zet een ingebouwde routine terug die de gebruiker schrapte, met de opdracht en het ritme
+// van het begin.
+func (s *RoutineService) Restore(ctx context.Context, root, id string) error {
+
+	return s.update(ctx, root, func(set *settings.RoutineSet) error {
+		i := slices.Index(set.Removed, id)
+		if i < 0 {
+			return &Error{Code: CodeNotFound, Detail: id}
+		}
+		set.Removed = slices.Delete(set.Removed, i, i+1)
+
+		return nil
+	})
 }
 
 // SetSchedule stelt het ritme van de routine met dit ID in.
@@ -508,22 +531,44 @@ func (s *RoutineService) update(ctx context.Context, root string, edit func(*set
 	return toError(s.store.SetRoutines(main, set))
 }
 
+// builtinRoutines zijn de ingebouwde routines in hun eigen volgorde.
+func builtinRoutines() []settings.Routine {
+
+	return []settings.Routine{
+		{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
+	}
+}
+
 // load leest de set van main en zet de ingebouwde routine erbij als die nog ontbreekt.
 func (s *RoutineService) load(main string) (settings.RoutineSet, error) {
 	set, err := s.store.Routines(main)
 	if err != nil {
 		return settings.RoutineSet{}, toError(err)
 	}
-	builtins := []settings.Routine{
-		{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}},
-		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
-	}
-	// Van achter naar voren, zodat de ingebouwde routines in hun eigen volgorde vooraan staan.
-	for _, builtin := range slices.Backward(builtins) {
-		if !slices.ContainsFunc(set.Routines, func(r settings.Routine) bool { return r.ID == builtin.ID }) {
-			set.Routines = append([]settings.Routine{builtin}, set.Routines...)
+	for _, builtin := range builtinRoutines() {
+		if !slices.Contains(set.Removed, builtin.ID) && !slices.ContainsFunc(set.Routines, func(r settings.Routine) bool { return r.ID == builtin.ID }) {
+			set.Routines = append(set.Routines, builtin)
 		}
 	}
+	// De ingebouwde routines staan in hun eigen volgorde vooraan, ook een die net is teruggezet; de eigen
+	// routines houden hun volgorde erachter.
+	order := func(r settings.Routine) int {
+		return slices.IndexFunc(builtinRoutines(), func(b settings.Routine) bool { return b.ID == r.ID })
+	}
+	slices.SortStableFunc(set.Routines, func(a, b settings.Routine) int {
+		ia, ib := order(a), order(b)
+		switch {
+		case ia >= 0 && ib >= 0:
+			return ia - ib
+		case ia >= 0:
+			return -1
+		case ib >= 0:
+			return 1
+		}
+
+		return 0
+	})
 
 	return set, nil
 }
@@ -745,7 +790,12 @@ func (v routineView) scheduleDue(routine settings.Routine) bool {
 
 // list maakt de lijst voor de gebruiker.
 func (s *RoutineService) list(v routineView) RoutineList {
-	out := RoutineList{Routines: make([]RoutineInfo, 0, len(v.set.Routines)), MaxOpen: v.max, Open: v.open}
+	out := RoutineList{Routines: make([]RoutineInfo, 0, len(v.set.Routines)), MaxOpen: v.max, Open: v.open, Removed: []RemovedRoutine{}}
+	for _, builtin := range builtinRoutines() {
+		if slices.Contains(v.set.Removed, builtin.ID) {
+			out.Removed = append(out.Removed, RemovedRoutine{ID: builtin.ID, Title: builtin.Title})
+		}
+	}
 	for i, routine := range v.set.Routines {
 		info := RoutineInfo{
 			ID: routine.ID, Title: routine.Title, Task: routine.Task, Builtin: routine.Builtin,

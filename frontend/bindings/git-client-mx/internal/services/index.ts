@@ -391,6 +391,7 @@ export {
     ReleaseRequest,
     ReleaseResult,
     Remote,
+    RemovedRoutine,
     Repository,
     RepositoryActivity,
     ReproCulprit,

@@ -29,7 +29,7 @@ export function Edit(root: string, id: string, title: string, task: string): $Ca
 }
 
 /**
- * List geeft de routines van de repository in root. De ingebouwde staat er altijd bij. Heeft een
+ * List geeft de routines van de repository in root. De ingebouwde staan erbij, behalve die de gebruiker schrapte (die staan in Removed). Heeft een
  * routine drie afwijzingen achter elkaar, dan pauzeert List hem (en onthoudt dat).
  */
 export function List(root: string): $CancellablePromise<$models.RoutineList> {
@@ -46,11 +46,19 @@ export function Pause(root: string, id: string): $CancellablePromise<void> {
 }
 
 /**
- * Remove schrapt een eigen routine. De ingebouwde is niet te schrappen (pauzeer hem), en een routine
- * met een open branch ook niet: eerst de branch mergen of afwijzen.
+ * Remove schrapt een routine. Een ingebouwde komt niet meer terug in de lijst tot Restore hem terugzet.
+ * Een routine met een open branch is niet te schrappen: eerst de branch mergen of afwijzen.
  */
 export function Remove(root: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(3630537277, root, id);
+}
+
+/**
+ * Restore zet een ingebouwde routine terug die de gebruiker schrapte, met de opdracht en het ritme
+ * van het begin.
+ */
+export function Restore(root: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2647499281, root, id);
 }
 
 /**

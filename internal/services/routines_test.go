@@ -107,7 +107,6 @@ func TestRoutinesListHasTheReleaseRoutine(t *testing.T) {
 	if !strings.Contains(release.Task, "Never create or push a tag") {
 		t.Errorf("de opdracht mag nooit taggen of pushen: %q", release.Task)
 	}
-	assertCode(t, r.service.Remove(context.Background(), r.root, BuiltinRoutineRelease), CodeInvalidArgument)
 }
 
 func TestRoutinesListHasTheBuiltinRoutine(t *testing.T) {
@@ -441,9 +440,6 @@ func TestRoutineAddAndRemoveCustomRoutines(t *testing.T) {
 	if _, err := r.service.Add(ctx, r.root, "x", "y", "weekly"); err == nil {
 		t.Error("Add met een onbekend ritme gaf geen fout")
 	}
-	if err := r.service.Remove(ctx, r.root, BuiltinRoutineTests); err == nil {
-		t.Error("de ingebouwde routine is geschrapt")
-	}
 
 	r.run(id)
 	if err := r.service.Remove(ctx, r.root, id); err == nil {
@@ -467,6 +463,57 @@ func TestRoutineRemoveDeletesWithoutOpenBranch(t *testing.T) {
 		t.Errorf("routines = %d, wil 2", got)
 	}
 	assertCode(t, r.service.Remove(ctx, r.root, id), CodeNotFound)
+}
+
+func TestRoutineRemoveABuiltinAndRestoreIt(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+
+	if err := r.service.Remove(ctx, r.root, BuiltinRoutineRelease); err != nil {
+		t.Fatal(err)
+	}
+	list := r.list()
+	if len(list.Routines) != 1 || list.Routines[0].ID != BuiltinRoutineTests {
+		t.Fatalf("na Remove: %+v", list.Routines)
+	}
+	if len(list.Removed) != 1 || list.Removed[0].ID != BuiltinRoutineRelease || list.Removed[0].Title != "Prepare a release" {
+		t.Errorf("Removed = %+v", list.Removed)
+	}
+	// Ook na een tweede List en na het wijzigen van iets anders blijft hij weg: load zet hem niet terug.
+	if err := r.service.Pause(ctx, r.root, BuiltinRoutineTests); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(r.list().Routines); got != 1 {
+		t.Errorf("routines = %d, wil 1", got)
+	}
+	assertCode(t, r.service.Remove(ctx, r.root, BuiltinRoutineRelease), CodeNotFound)
+
+	if err := r.service.Restore(ctx, r.root, BuiltinRoutineRelease); err != nil {
+		t.Fatal(err)
+	}
+	list = r.list()
+	if len(list.Routines) != 2 || len(list.Removed) != 0 || list.Routines[1].ID != BuiltinRoutineRelease || !list.Routines[1].CanRun {
+		t.Errorf("na Restore: %+v", list)
+	}
+	assertCode(t, r.service.Restore(ctx, r.root, BuiltinRoutineRelease), CodeNotFound)
+	assertCode(t, r.service.Restore(ctx, r.root, "r42"), CodeNotFound)
+}
+
+func TestRoutineRemoveABuiltinWithAnOpenBranchIsRefused(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+
+	r.run(BuiltinRoutineTests)
+	assertCode(t, r.service.Remove(ctx, r.root, BuiltinRoutineTests), CodeInvalidArgument)
+
+	list := r.list()
+	if len(list.Routines) != 2 || len(list.Removed) != 0 {
+		t.Errorf("na de geweigerde Remove: %+v", list)
+	}
 }
 
 func TestDailyRoutineIsDueAfterADay(t *testing.T) {

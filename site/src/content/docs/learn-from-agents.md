@@ -90,13 +90,18 @@ cannot be changed.
 ## Routines: an agent that only proposes
 
 A **routine** is a ready-made task for a background agent that only **proposes**. The list **Routines** is above the worktrees. It
-starts with one routine, **Fix newly failing tests**, and a line such as *0 of 3 open routine branches; nothing is merged without you*.
+starts with two routines, **Fix newly failing tests** and **Prepare a release**, and a line such as *0 of 3 open routine branches; nothing is merged without you*.
 
 - **Run now** makes a worktree `routine-<id>-<time>`, starts Claude Code in it with the task, and tells it to stay within the
   [boundaries](../agent-cockpit/#boundaries-places-agents-should-not-touch-alone) and only propose. When the agent reports done, its branch
   appears in the merge queue like any other. Nothing lands without you.
+- Each routine is a card with its schedule as a label (*every day at 07:00*, *after every merge*, *only when you run it*), the time of its
+  last run (*today 18:58*, *22 Nov*) and, on the right, where it stands: *idle*, *running*, *proposal waiting* with its branch (the
+  button then reads **Review in the queue** instead of **Run now**) or *paused* with the reason.
 - **Edit…** changes the title and the task. **Pause** and **Resume** turn it off and on.
-- **Open branches at most** limits how many unfinished routine branches there can be (3 by default). A routine that still has an open
+- **The red bin** removes a routine, after a question. That works for the built-in routines too: *You can add it back later*, with
+  **Add it back** at the bottom of the list. The bin is off while the routine's branch is still open: merge or reject the branch first.
+- **Open branches at most** (with **−** and **+**) limits how many unfinished routine branches there can be (3 by default). A routine that still has an open
   branch does not start: the list says *Cannot run now* and why. A branch is open until it is merged or rejected.
 - **Three rejections in a row pause the routine**, with the reason and a notification, until you resume it. Resuming starts with a clean slate.
 
@@ -105,8 +110,7 @@ because no test was failing), the run counts as *nothing found*: the list says *
 again, and the empty branch and worktree are cleaned up so they do not pile up. The app only does this after checking that there are
 no commits, no uncommitted changes and no ignored files in the worktree. If there is anything, nothing is removed and the run stays as it was.
 
-There is no timer: a routine only runs when you press **Run now**. You cannot add or delete routines yet, and there is no
-"after every merge".
+**+ Add routine** makes your own, with a schedule: only when you press **Run now**, every day, or after every merge. A schedule only works while the app is open.
 
 ## Hand over to a new agent
 

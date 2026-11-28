@@ -126,7 +126,7 @@
       }
       @case ('routines') {
         @if (routines.list() !== null) {
-          <app-routines />
+          <app-routines (review)="board.set('queue')" />
         } @else {
           <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Routines', icon: 'refresh', text: 'No routines in this repository.' }" />
         }
