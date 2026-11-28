@@ -329,7 +329,7 @@ func (t *Tools) readTools() []tool {
 				Description: "Commits of the open repository, newest first: from HEAD, or from all branches and tags (all: true). Filter on message text, author or path, or search the changes themselves with content: commits where that text was added or removed (git log -S), or with contentRegex: true commits that added or removed lines matching the regular expression (git log -G). Searching changes is slow on a large repository; combine it with path.",
 				InputSchema: schema(map[string]any{
 					"limit":        map[string]any{"type": "integer", "minimum": 1, "maximum": maxLog, "description": fmt.Sprintf("Number of commits (default %d)", defaultLog)},
-					"offset":       map[string]any{"type": "integer", "minimum": 0, "description": "Skip this many commits first"},
+					"offset":       map[string]any{"type": "integer", "minimum": 0, "description": "Skip this many commits first: pass nextOffset from the previous answer to get the next page"},
 					"all":          map[string]any{"type": "boolean", "description": "All branches, remote branches and tags instead of HEAD"},
 					"search":       stringProperty("Only commits whose message contains this text"),
 					"author":       stringProperty("Only commits whose author name or e-mail contains this text"),
@@ -784,6 +784,8 @@ func (t *Tools) getDiff(ctx context.Context, c call) (any, error) {
 type logResult struct {
 	Commits []logCommit `json:"commits"`
 	HasMore bool        `json:"hasMore"`
+	// NextOffset is de offset voor de volgende pagina; ontbreekt als er geen volgt.
+	NextOffset int `json:"nextOffset,omitempty"`
 }
 
 type logCommit struct {
@@ -830,6 +832,9 @@ func (t *Tools) getLog(ctx context.Context, c call) (any, error) {
 	}
 
 	result := logResult{Commits: make([]logCommit, 0, len(page.Entries)), HasMore: page.HasMore}
+	if page.HasMore {
+		result.NextOffset = in.Offset + len(page.Entries)
+	}
 	for _, e := range page.Entries {
 		result.Commits = append(result.Commits, logCommit{
 			Hash: e.Hash, Parents: e.Parents, Author: e.AuthorName, Date: e.AuthorTime, Subject: e.Subject, Refs: refNames(e.Refs),

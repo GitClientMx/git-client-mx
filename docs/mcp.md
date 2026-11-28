@@ -101,7 +101,18 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
 - [ ] `notifications/tools/list_changed`: nu niet nodig, want `tools/list` toont alle tools en een
   uitgeschakelde groep wordt pas bij de aanroep geweigerd (`allowed()`). Pas nodig als we tools van een
   uitgezette groep uit de lijst willen halen; dat is een keuze, geen gat. De vlaggen blijven `false`.
-- [ ] Paginering (`cursor`/`nextCursor`) op `resources/list` en tools met `limit`.
+- [x] Paginering (28 nov. 2026, `pagination.go`, tests in `pagination_test.go`): `offset` in de vraag en `nextOffset` in het
+  antwoord zolang er meer is, voor `get_log` (had `offset`, miste `nextOffset`), `list_tags`, `get_reflog`,
+  `list_snapshots` en `get_hotspots`. Besluiten: (1) **geen `cursor`/`nextCursor` van het protocol**: `tools/list`,
+  `prompts/list` en `resources/list` zijn klein en vast, en een client die `nextCursor` negeert zou er tools door
+  missen; een tool die zijn eigen lijst afkapt heeft aan een offset genoeg, en die is stateloos (geen cursor die
+  verloopt). (2) Alleen lijsten die de tool zelf in het geheugen afkapt. `search_files` kapt af in de service,
+  `list_issues` en `list_pull_requests` bij de forge (de adapters nemen alleen een aantal): daar komt bladeren met een
+  wijziging in die laag, niet hier. `compare_refs` heeft in de service al `CompareCommits` voor volgende pagina's;
+  niet uit de tool beschikbaar gemaakt. (3) Een offset voorbij het einde is een lege pagina, geen fout (de lijst kan
+  intussen korter zijn geworden); een negatieve of absurde offset (> 100000) wordt geweigerd. (4) `get_hotspots` met
+  `paths` kent geen offset: dat is een andere vraag dan het rapport. De test bewijst per tool dat de pagina's samen
+  exact de lijst in één keer zijn, en `nextOffset` precies klopt.
 - [x] `completion/complete` (28 nov. 2026, `completion.go`, tests in `completion_test.go`): `initialize` meldt
   `completions`. Aangevuld worden `hash` van `explain_commit` en van het template `gitmx://commit/{hash}` (de
   12 eerste tekens van de 100 recente commits van HEAD), `path` van `resolve_conflict` (paden met een conflict) en
