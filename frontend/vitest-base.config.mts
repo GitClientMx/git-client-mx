@@ -2,12 +2,21 @@ import { defineConfig } from 'vitest/config';
 
 // De Angular-builder (`ng test`) laadt dit bestand door `runnerConfig` in angular.json.
 //
-// Vitest start standaard een worker per beschikbare kern. De merge queue draait de suite in een WSL-VM met 4 vCPU's die zijn kernen deelt
-// met Windows en de app; daar liepen 4 workers (jsdom) af en toe over de timeouts van 5 en 10 s heen, telkens in een andere spec die
-// alleen gedraaid 0,1 s duurt. Drie workers laten één kern vrij. Meer is geen winst: de suite is CPU-gebonden, en een trage run is
-// goedkoper dan een willekeurig falende.
+// Vitest start standaard een worker per beschikbare kern; hier twee. De merge queue draait de suite in een WSL-VM met 6 GB geheugen, en
+// elke worker (jsdom) kost er tot ongeveer 1,9 GB. Gemeten op 28 nov. 2026, dezelfde commit, in die VM, zonder iets anders erop:
+//
+//                          3 workers         2 workers
+//   uitslag                2 specs time-out  1782 van 1782 geslaagd
+//   laagste MemAvailable   156 MB            522 MB
+//   naar swap geschreven   471 MB            0 MB
+//   geheugen gestald       4,7 s             0,5 s
+//   duur                   107 s             120 s
+//
+// Met meer workers loopt de VM vol, gaat hij swappen, en duurt een `beforeEach` die alleen gedraaid 0,1 s kost opeens 10 s: de willekeurige
+// timeouts in steeds een andere spec. Meer processors voor de VM helpt daar niet tegen; meer geheugen wel (`memory` in .wslconfig). Wie dat
+// verhoogt, kan dit getal weer omhoog zetten, en moet het meten zoals hierboven.
 export default defineConfig({
   test: {
-    maxWorkers: 3,
+    maxWorkers: 2,
   },
 });
