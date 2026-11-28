@@ -52,6 +52,8 @@ en de laatste run ervoor lag, dus na een gemist tijdstip start hij bij het opene
 een routine startte. Routines die tegelijk aan de beurt zijn, starten na elkaar, niet naast elkaar (de grens voor open
 branches blijft gelden).
 
+**Status (28 nov. 2026, release-routine).** Tweede ingebouwde routine: "Prepare a release" (`BuiltinRoutineRelease`, ritme alleen op verzoek). De agent zoekt de laatste tag, toont de commits en de release-notes (`build/release/notes.sh`), leest de CI-status van de main-commit, stelt de volgende versie voor en geeft de exacte tag- en pushcommando's. Hij tagt en pusht nooit en maakt geen commit: dat blijft aan de gebruiker (zie de aantekening over releases). Een run zonder commit telt als "nothing" en geeft zijn slot dus meteen terug.
+
 **Status (22 nov. 2026, reparatie van het slot).** Een routine die niets vond houdt zijn slot niet meer
 vast. Meldt de agent van een routine-run done (`AgentStatuses`) terwijl de branch nog op zijn beginpunt
 staat (geen eigen commits), dan telt de run als `nothing found`: hij is niet meer open, de routine

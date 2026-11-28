@@ -32,6 +32,8 @@ import (
 const (
 	// BuiltinRoutineTests is het ID van de ingebouwde routine.
 	BuiltinRoutineTests = "tests"
+	// BuiltinRoutineRelease is het ID van de ingebouwde routine die een release voorbereidt.
+	BuiltinRoutineRelease = "release"
 	// MaxRoutineOpen is de bovengrens die de gebruiker voor open routine-branches kan instellen.
 	MaxRoutineOpen = 20
 	// routineRejectLimit is hoeveel afwijzingen achter elkaar een routine laten pauzeren.
@@ -61,6 +63,16 @@ const builtinRoutineTask = `Run this repository's test suite. Compare the result
 If you find one, work out the cause and fix it with the smallest change that makes sense, and commit that on this branch.
 If no test that passed before now fails, make no commit and say so.
 Never change a test only to make it pass, never push, and never merge.`
+
+// builtinReleaseTask is de opdracht van de routine die een release voorbereidt. Die tagt en pusht nooit zelf:
+// dat blijft aan de gebruiker, want het is naar buiten gericht en moeilijk terug te draaien.
+const builtinReleaseTask = `Prepare a release of this repository, but do not publish it.
+1. Find the latest version tag and list the commits on main since it. If there are none, make no commit and say so.
+2. Run the release notes tool for that range (build/release/notes.sh, or "go run ./cmd/release-notes -previous <last tag> -ref main") and check that the notes read well.
+3. Check the CI status of the main commit with the forge's commit-status API, and say whether it is green, pending or failing.
+4. Propose the next version: a minor bump for new features, a patch for fixes only.
+5. Report the proposed version, the commit to tag, the notes and the CI status, and the exact commands the user would run (git tag -a vX.Y.Z -m "Versie X.Y.Z", then push main and the tag to origin and to codeberg).
+Never create or push a tag, never push, never merge, and make no commit; the user publishes the release after reading your report.`
 
 // RoutineStore is waar de routines staan: de instellingen van de app.
 type RoutineStore interface {
@@ -329,7 +341,7 @@ func (s *RoutineService) Remove(ctx context.Context, root, id string) error {
 	}
 	routine := view.set.Routines[i]
 	if routine.Builtin {
-		return invalidArgument("the built-in routine cannot be removed; pause it instead")
+		return invalidArgument("a built-in routine cannot be removed; pause it instead")
 	}
 	for j, state := range view.states[id] {
 		if state.open() {
@@ -502,9 +514,15 @@ func (s *RoutineService) load(main string) (settings.RoutineSet, error) {
 	if err != nil {
 		return settings.RoutineSet{}, toError(err)
 	}
-	if !slices.ContainsFunc(set.Routines, func(r settings.Routine) bool { return r.ID == BuiltinRoutineTests }) {
-		builtin := settings.Routine{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}}
-		set.Routines = append([]settings.Routine{builtin}, set.Routines...)
+	builtins := []settings.Routine{
+		{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
+	}
+	// Van achter naar voren, zodat de ingebouwde routines in hun eigen volgorde vooraan staan.
+	for _, builtin := range slices.Backward(builtins) {
+		if !slices.ContainsFunc(set.Routines, func(r settings.Routine) bool { return r.ID == builtin.ID }) {
+			set.Routines = append([]settings.Routine{builtin}, set.Routines...)
+		}
 	}
 
 	return set, nil

@@ -95,13 +95,28 @@ func (r *routineEnv) info(id string) RoutineInfo {
 	return RoutineInfo{}
 }
 
+func TestRoutinesListHasTheReleaseRoutine(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	release := r.info(BuiltinRoutineRelease)
+
+	if release.ID != BuiltinRoutineRelease || !release.Builtin || !release.CanRun || release.Schedule != ScheduleManual {
+		t.Fatalf("release-routine = %+v", release)
+	}
+	if !strings.Contains(release.Task, "Never create or push a tag") {
+		t.Errorf("de opdracht mag nooit taggen of pushen: %q", release.Task)
+	}
+	assertCode(t, r.service.Remove(context.Background(), r.root, BuiltinRoutineRelease), CodeInvalidArgument)
+}
+
 func TestRoutinesListHasTheBuiltinRoutine(t *testing.T) {
 	t.Parallel()
 
 	r := newRoutineEnv(t)
 	list := r.list()
 
-	if len(list.Routines) != 1 || list.MaxOpen != settings.DefaultRoutineLimit || list.Open != 0 {
+	if len(list.Routines) != 2 || list.MaxOpen != settings.DefaultRoutineLimit || list.Open != 0 {
 		t.Fatalf("lijst = %+v", list)
 	}
 	builtin := list.Routines[0]
@@ -448,8 +463,8 @@ func TestRoutineRemoveDeletesWithoutOpenBranch(t *testing.T) {
 	if err := r.service.Remove(ctx, r.root, id); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(r.list().Routines); got != 1 {
-		t.Errorf("routines = %d, wil 1", got)
+	if got := len(r.list().Routines); got != 2 {
+		t.Errorf("routines = %d, wil 2", got)
 	}
 	assertCode(t, r.service.Remove(ctx, r.root, id), CodeNotFound)
 }
