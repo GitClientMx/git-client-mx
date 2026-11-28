@@ -1,27 +1,39 @@
 <div class="settings">
-  <h1 class="settings__title">Settings</h1>
+  <nav class="settings__nav" aria-label="Settings">
+    <h1 class="settings__title">Settings</h1>
 
-  <div class="tabs" role="tablist" aria-label="Settings">
-    @for (item of tabs; track item.id) {
-      <button
-        type="button"
-        role="tab"
-        class="tabs__tab"
-        [id]="'tab-' + item.id"
-        [attr.aria-selected]="tab() === item.id"
-        [attr.aria-controls]="'panel-' + item.id"
-        [attr.tabindex]="tab() === item.id ? 0 : -1"
-        (click)="tab.set(item.id)"
-        (keydown)="onTabKey($event)"
-      >
-        <app-icon [name]="item.icon" />
-        {{ item.label }}
-      </button>
-    }
-  </div>
+    <div class="nav" role="tablist" aria-label="Settings" aria-orientation="vertical">
+      @for (group of groups; track group.label) {
+        <div class="nav__group" role="none">
+          <span class="nav__label" aria-hidden="true">{{ group.label }}</span>
+          @for (item of group.tabs; track item.id) {
+            <button
+              type="button"
+              role="tab"
+              class="nav__tab"
+              [id]="'tab-' + item.id"
+              [attr.aria-selected]="tab() === item.id"
+              [attr.aria-controls]="'panel-' + item.id"
+              [attr.tabindex]="tab() === item.id ? 0 : -1"
+              (click)="tab.set(item.id)"
+              (keydown)="onTabKey($event)"
+            >
+              <app-icon [name]="item.icon" />
+              <span class="nav__text">{{ item.label }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </nav>
 
-  <div id="panel-general" class="panel" role="tabpanel" aria-labelledby="tab-general" [hidden]="tab() !== 'general'">
-    <div class="panel__column">
+  <div class="settings__content">
+    <header class="header">
+      <p class="header__title">{{ current().label }}</p>
+      <p class="header__description">{{ current().description }}</p>
+    </header>
+
+    <div id="panel-general" class="panel" role="tabpanel" aria-labelledby="tab-general" [hidden]="tab() !== 'general'">
       <section id="identity" class="section" aria-labelledby="identity-title">
         <h2 id="identity-title" class="section__title">Identity</h2>
         <app-identity-settings />
@@ -30,21 +42,6 @@
       <section class="section" aria-labelledby="startup-title">
         <h2 id="startup-title" class="section__title">Startup</h2>
         <app-autostart-settings />
-      </section>
-
-      <section class="section" aria-labelledby="editor-title">
-        <h2 id="editor-title" class="section__title">Editor</h2>
-        <app-editor-settings />
-      </section>
-
-      <section class="section" aria-labelledby="diff-tool-title">
-        <h2 id="diff-tool-title" class="section__title">Diff and merge tool</h2>
-        <app-diff-tool-settings />
-      </section>
-
-      <section id="shortcuts" class="section" aria-labelledby="shortcuts-title">
-        <h2 id="shortcuts-title" class="section__title">Keyboard shortcuts</h2>
-        <app-shortcut-settings />
       </section>
 
       <section class="section" aria-labelledby="notices-title">
@@ -58,8 +55,20 @@
       </section>
     </div>
 
-    <div class="panel__column">
-      <section class="section" aria-labelledby="sync-title">
+    <div id="panel-tools" class="panel" role="tabpanel" aria-labelledby="tab-tools" [hidden]="tab() !== 'tools'">
+      <section id="editor" class="section" aria-labelledby="editor-title">
+        <h2 id="editor-title" class="section__title">Editor</h2>
+        <app-editor-settings />
+      </section>
+
+      <section id="diff-tool" class="section" aria-labelledby="diff-tool-title">
+        <h2 id="diff-tool-title" class="section__title">Diff and merge tool</h2>
+        <app-diff-tool-settings />
+      </section>
+    </div>
+
+    <div id="panel-sync" class="panel" role="tabpanel" aria-labelledby="tab-sync" [hidden]="tab() !== 'sync'">
+      <section id="sync" class="section" aria-labelledby="sync-title">
         <h2 id="sync-title" class="section__title">Sync</h2>
         <label class="key__label key__model">
           Fetch automatically
@@ -75,15 +84,19 @@
         </p>
       </section>
 
-      <section class="section" aria-labelledby="snapshots-title">
+      <section id="snapshots" class="section" aria-labelledby="snapshots-title">
         <h2 id="snapshots-title" class="section__title">Snapshots</h2>
         <app-snapshot-settings />
       </section>
     </div>
-  </div>
 
-  <div id="panel-credentials" class="panel" role="tabpanel" aria-labelledby="tab-credentials" [hidden]="tab() !== 'credentials'">
-    <div class="panel__column">
+    <div id="panel-shortcuts" class="panel panel--wide" role="tabpanel" aria-labelledby="tab-shortcuts" [hidden]="tab() !== 'shortcuts'">
+      <section id="shortcuts" class="section" aria-label="Keyboard shortcuts">
+        <app-shortcut-settings />
+      </section>
+    </div>
+
+    <div id="panel-credentials" class="panel" role="tabpanel" aria-labelledby="tab-credentials" [hidden]="tab() !== 'credentials'">
       <section id="credentials" class="section" aria-labelledby="credentials-title">
         <h2 id="credentials-title" class="section__title">HTTPS logins</h2>
         <app-login-settings />
@@ -93,9 +106,7 @@
         <h2 id="ssh-keys-title" class="section__title">SSH keys</h2>
         <app-ssh-key-settings />
       </section>
-    </div>
 
-    <div class="panel__column">
       <section id="forges" class="section" aria-labelledby="forges-title">
         <h2 id="forges-title" class="section__title">Forge tokens</h2>
         <app-forge-settings />
@@ -106,178 +117,183 @@
         <app-signing-settings />
       </section>
     </div>
-  </div>
 
-  <div id="panel-claude" class="panel" role="tabpanel" aria-labelledby="tab-claude" [hidden]="tab() !== 'claude'">
-    <section class="section" aria-labelledby="assistant-title">
-      <h2 id="assistant-title" class="section__title">Claude</h2>
-      <p class="section__intro">
-        If you get stuck, Claude finds out what is going on in the repository that is open. It looks around with read-only git commands,
-        proposes a plan and only carries it out once you approve it. Just before that, the app creates a restore point. Pushing, discarding
-        untracked files and deleting a branch with its own commits ask for confirmation every time.
-      </p>
-
-      @if (assistant.status(); as status) {
-        <p class="state" [class]="status.hasKey ? 'state--ok' : 'state--muted'" aria-live="polite">
-          @if (keySaved()) {
-            Key checked and saved.
-          } @else if (status.hasKey) {
-            A key is connected.
-          } @else {
-            No key yet.
-          }
+    <div id="panel-claude" class="panel" role="tabpanel" aria-labelledby="tab-claude" [hidden]="tab() !== 'claude'">
+      <section class="section" aria-labelledby="assistant-title">
+        <h2 id="assistant-title" class="section__title">API key and model</h2>
+        <p class="section__intro">
+          If you get stuck, Claude finds out what is going on in the repository that is open. It looks around with read-only git commands,
+          proposes a plan and only carries it out once you approve it. Just before that, the app creates a restore point. Pushing, discarding
+          untracked files and deleting a branch with its own commits ask for confirmation every time.
         </p>
 
-        <form class="key" (submit)="saveKey($event)">
-          <label class="key__label">
-            {{ status.hasKey ? 'New API key' : 'Anthropic API key' }}
+        @if (assistant.status(); as status) {
+          <p class="state" [class]="status.hasKey ? 'state--ok' : 'state--muted'" aria-live="polite">
+            @if (keySaved()) {
+              Key checked and saved.
+            } @else if (status.hasKey) {
+              A key is connected.
+            } @else {
+              No key yet.
+            }
+          </p>
+
+          <form class="key" (submit)="saveKey($event)">
+            <label class="key__label">
+              {{ status.hasKey ? 'New API key' : 'Anthropic API key' }}
+              <input
+                class="key__input mono"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="sk-ant-…"
+                [value]="key()"
+                [disabled]="keyBusy()"
+                (input)="onKey($event)"
+              />
+            </label>
+            <button type="submit" class="button button--primary" [disabled]="keyBusy() || key().trim() === ''">
+              {{ keyBusy() ? 'Checking…' : 'Save' }}
+            </button>
+            @if (status.hasKey) {
+              <button type="button" class="button" [disabled]="keyBusy()" (click)="removeKey()">Delete key</button>
+            }
+          </form>
+
+          <label class="key__label key__model">
+            Model
+            <select class="key__select" [disabled]="keyBusy()" (change)="onModel($event)">
+              @for (model of status.models; track model.id) {
+                <option [value]="model.id" [selected]="model.id === status.model">{{ model.name }}</option>
+              }
+            </select>
+          </label>
+
+          @if (keyErrorMessage(); as message) {
+            <p class="settings__error" role="alert">{{ message }}</p>
+          }
+
+          <p class="section__hint">
+            The key is stored encrypted on this computer and only goes to api.anthropic.com, together with what Claude reads about the repository.
+            Conversations cost tokens on your own Anthropic account. You can create a key at console.anthropic.com.
+          </p>
+
+        } @else {
+          <p class="state state--muted">Loading…</p>
+        }
+      </section>
+
+      @if (assistant.status()) {
+        <section class="section" aria-label="Small things">
+          <app-small-things-settings />
+        </section>
+      }
+    </div>
+
+    <div id="panel-mcp" class="panel panel--wide" role="tabpanel" aria-labelledby="tab-mcp" [hidden]="tab() !== 'mcp'">
+      <section class="section" aria-labelledby="mcp-title">
+        <h2 id="mcp-title" class="section__title">Endpoint</h2>
+        <p class="section__intro">
+          With the MCP endpoint, Claude Code (or another MCP client on this computer) reads the repository that is open here: status, diffs,
+          history, branches and conflicts. It can also make the app show a file or commit. The endpoint only listens on 127.0.0.1 and requires
+          a token.
+        </p>
+
+        <p class="state" [class]="'state--' + state().tone" aria-live="polite">{{ state().text }}</p>
+        @if (status()?.lastCall; as last) {
+          <p class="section__hint">
+            Last call: <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
+            {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
+          </p>
+        }
+
+        <form class="endpoint" (submit)="save($event)">
+          <label class="endpoint__toggle">
+            <input type="checkbox" [checked]="enabled()" [disabled]="busy()" (change)="onEnabled($event)" />
+            Enable endpoint
+          </label>
+          <label class="endpoint__port">
+            Port
             <input
-              class="key__input mono"
-              type="password"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="sk-ant-…"
-              [value]="key()"
-              [disabled]="keyBusy()"
-              (input)="onKey($event)"
+              class="endpoint__input mono"
+              type="text"
+              inputmode="numeric"
+              [value]="port()"
+              [attr.aria-invalid]="!portValid()"
+              [disabled]="busy()"
+              (input)="onPort($event)"
             />
           </label>
-          <button type="submit" class="button button--primary" [disabled]="keyBusy() || key().trim() === ''">
-            {{ keyBusy() ? 'Checking…' : 'Save' }}
-          </button>
-          @if (status.hasKey) {
-            <button type="button" class="button" [disabled]="keyBusy()" (click)="removeKey()">Delete key</button>
+          <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Save</button>
+          @if (!portValid()) {
+            <span class="endpoint__invalid">Choose a port from 1024 to 65535.</span>
           }
         </form>
 
-        <label class="key__label key__model">
-          Model
-          <select class="key__select" [disabled]="keyBusy()" (change)="onModel($event)">
-            @for (model of status.models; track model.id) {
-              <option [value]="model.id" [selected]="model.id === status.model">{{ model.name }}</option>
+        <h3 class="section__subtitle">Set up a client</h3>
+        @if (status()?.canCopy) {
+          <div class="buttons">
+            <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Copy command for Claude Code</button>
+            <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Copy configuration for Claude Desktop</button>
+            <button type="button" class="button" [disabled]="busy()" (click)="renew()">Renew token</button>
+          </div>
+          <p class="section__hint" aria-live="polite">
+            @if (copied(); as what) {
+              {{ what }} is on the clipboard, with the token. After a minute, the app removes it again.
+            } @else {
+              The token only goes through the clipboard, not into the clipboard history or to the cloud.
             }
-          </select>
-        </label>
+          </p>
+        } @else {
+          <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
+        }
 
-        @if (keyErrorMessage(); as message) {
+        @if (errorMessage(); as message) {
           <p class="settings__error" role="alert">{{ message }}</p>
         }
+      </section>
 
+      <section class="section" aria-labelledby="actions-title">
+        <h2 id="actions-title" class="section__title">Actions</h2>
         <p class="section__hint">
-          The key is stored encrypted on this computer and only goes to api.anthropic.com, together with what Claude reads about the repository.
-          Conversations cost tokens on your own Anthropic account. You can create a key at console.anthropic.com.
+          By default, a client can only read. Turn on here what it may ask for. Each action then still waits for your confirmation in the app, and
+          is recorded in the audit log.
         </p>
-
-        <app-small-things-settings />
-      } @else {
-        <p class="state state--muted">Loading…</p>
-      }
-    </section>
-  </div>
-
-  <div id="panel-mcp" class="panel" role="tabpanel" aria-labelledby="tab-mcp" [hidden]="tab() !== 'mcp'">
-    <section class="section" aria-labelledby="mcp-title">
-      <h2 id="mcp-title" class="section__title">MCP endpoint for Claude Code</h2>
-      <p class="section__intro">
-        With the MCP endpoint, Claude Code (or another MCP client on this computer) reads the repository that is open here: status, diffs,
-        history, branches and conflicts. It can also make the app show a file or commit. The endpoint only listens on 127.0.0.1 and requires
-        a token.
-      </p>
-
-      <p class="state" [class]="'state--' + state().tone" aria-live="polite">{{ state().text }}</p>
-      @if (status()?.lastCall; as last) {
-        <p class="section__hint">
-          Last call: <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
-          {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
-        </p>
-      }
-
-      <form class="endpoint" (submit)="save($event)">
-        <label class="endpoint__toggle">
-          <input type="checkbox" [checked]="enabled()" [disabled]="busy()" (change)="onEnabled($event)" />
-          Enable endpoint
-        </label>
-        <label class="endpoint__port">
-          Port
-          <input
-            class="endpoint__input mono"
-            type="text"
-            inputmode="numeric"
-            [value]="port()"
-            [attr.aria-invalid]="!portValid()"
-            [disabled]="busy()"
-            (input)="onPort($event)"
-          />
-        </label>
-        <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Save</button>
-        @if (!portValid()) {
-          <span class="endpoint__invalid">Choose a port from 1024 to 65535.</span>
-        }
-      </form>
-
-      <h3 class="section__subtitle">Set up a client</h3>
-      @if (status()?.canCopy) {
-        <div class="buttons">
-          <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Copy command for Claude Code</button>
-          <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Copy configuration for Claude Desktop</button>
-          <button type="button" class="button" [disabled]="busy()" (click)="renew()">Renew token</button>
-        </div>
-        <p class="section__hint" aria-live="polite">
-          @if (copied(); as what) {
-            {{ what }} is on the clipboard, with the token. After a minute, the app removes it again.
-          } @else {
-            The token only goes through the clipboard, not into the clipboard history or to the cloud.
+        <ul class="actions">
+          @for (action of actions; track action.key) {
+            <li>
+              <label class="actions__option">
+                <input type="checkbox" [checked]="status()?.actions?.[action.key] ?? false" [disabled]="busy() || status() === null" (change)="toggleAction(action.key, $event)" />
+                <span>
+                  {{ action.label }}
+                  <span class="actions__hint">{{ action.hint }}</span>
+                </span>
+              </label>
+            </li>
           }
+        </ul>
+      </section>
+
+      <section class="section" aria-labelledby="notes-title">
+        <h2 id="notes-title" class="section__title">Agent notes</h2>
+        <p class="section__hint">
+          A notebook that agents of this repository share (the tools remember, recall and list_notes). It stays on this computer, inside the .git folder, so it
+          never ends up in a commit. Notes are background for the next agent, not instructions; remove what is outdated or wrong.
         </p>
-      } @else {
-        <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
-      }
+        <app-agent-notes />
+      </section>
 
-      @if (errorMessage(); as message) {
-        <p class="settings__error" role="alert">{{ message }}</p>
-      }
-    </section>
+      <section class="section" aria-labelledby="audit-title">
+        <h2 id="audit-title" class="section__title">Audit log</h2>
+        <app-audit-log [entries]="audit()" />
 
-    <section class="section" aria-labelledby="actions-title">
-      <h2 id="actions-title" class="section__title">Actions</h2>
-      <p class="section__hint">
-        By default, a client can only read. Turn on here what it may ask for. Each action then still waits for your confirmation in the app, and
-        is recorded in the audit log.
-      </p>
-      <ul class="actions">
-        @for (action of actions; track action.key) {
-          <li>
-            <label class="actions__option">
-              <input type="checkbox" [checked]="status()?.actions?.[action.key] ?? false" [disabled]="busy() || status() === null" (change)="toggleAction(action.key, $event)" />
-              <span>
-                {{ action.label }}
-                <span class="actions__hint">{{ action.hint }}</span>
-              </span>
-            </label>
-          </li>
+        @if (status(); as endpoint) {
+          <details class="tools">
+            <summary>Tools ({{ endpoint.tools.length }})</summary>
+            <p class="tools__list mono">{{ endpoint.tools.join(', ') }}</p>
+          </details>
         }
-      </ul>
-    </section>
-
-    <section class="section section--full" aria-labelledby="notes-title">
-      <h2 id="notes-title" class="section__title">Agent notes</h2>
-      <p class="section__hint">
-        A notebook that agents of this repository share (the tools remember, recall and list_notes). It stays on this computer, inside the .git folder, so it
-        never ends up in a commit. Notes are background for the next agent, not instructions; remove what is outdated or wrong.
-      </p>
-      <app-agent-notes />
-    </section>
-
-    <section class="section section--full" aria-labelledby="audit-title">
-      <h2 id="audit-title" class="section__title">Audit log</h2>
-      <app-audit-log [entries]="audit()" />
-
-      @if (status(); as current) {
-        <details class="tools">
-          <summary>Tools ({{ current.tools.length }})</summary>
-          <p class="tools__list mono">{{ current.tools.join(', ') }}</p>
-        </details>
-      }
-    </section>
+      </section>
+    </div>
   </div>
 </div>

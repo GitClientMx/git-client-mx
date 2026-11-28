@@ -50,14 +50,38 @@ const ACTIONS: ActionOption[] = [
   { key: 'bisect', label: 'Bisect: search for the commit that broke something', hint: 'Let agents start, mark, run and stop a bisect. It checks out other commits and runs your tests on old code.' },
 ];
 
-type TabId = 'general' | 'credentials' | 'claude' | 'mcp';
+type TabId = 'general' | 'tools' | 'sync' | 'shortcuts' | 'credentials' | 'claude' | 'mcp';
 
-const TABS: { id: TabId; label: string; icon: IconName }[] = [
-  { id: 'general', label: 'General', icon: 'settings' },
-  { id: 'credentials', label: 'Credentials', icon: 'key' },
-  { id: 'claude', label: 'Claude', icon: 'sparkles' },
-  { id: 'mcp', label: 'MCP endpoint', icon: 'terminal' },
+/** Een tabblad in de zijbalk, met de zin die bovenaan het tabblad staat. */
+interface Tab {
+  id: TabId;
+  label: string;
+  icon: IconName;
+  description: string;
+}
+
+/** De zijbalk: eerst wat de app zelf doet, dan de verbindingen naar buiten. */
+const GROUPS: { label: string; tabs: Tab[] }[] = [
+  {
+    label: 'App',
+    tabs: [
+      { id: 'general', label: 'General', icon: 'settings', description: 'Who you commit as, how the app starts, notifications and updates.' },
+      { id: 'tools', label: 'Editor and tools', icon: 'file', description: 'The programs the app opens files and diffs in.' },
+      { id: 'sync', label: 'Sync and snapshots', icon: 'refresh', description: 'What the app does in the background: fetching from remotes and saving your uncommitted work.' },
+      { id: 'shortcuts', label: 'Keyboard shortcuts', icon: 'command', description: 'A shortcut for each command. The command palette (Ctrl+K) finds the rest.' },
+    ],
+  },
+  {
+    label: 'Connections',
+    tabs: [
+      { id: 'credentials', label: 'Credentials', icon: 'key', description: 'Logins, SSH keys and tokens that git and the forges use, and how commits are signed.' },
+      { id: 'claude', label: 'Claude', icon: 'sparkles', description: 'Claude in the app: your API key and the model.' },
+      { id: 'mcp', label: 'MCP endpoint', icon: 'terminal', description: 'Let Claude Code or another MCP client read the open repository, and choose what it may change.' },
+    ],
+  },
 ];
+
+const TABS: Tab[] = GROUPS.flatMap((group) => group.tabs);
 
 /** In welk tabblad een `?section=` uit de route staat. */
 function tabFor(section: string | undefined): TabId {
@@ -68,6 +92,15 @@ function tabFor(section: string | undefined): TabId {
     case 'forges':
     case 'signing':
       return 'credentials';
+    case 'editor':
+    case 'diff-tool':
+    case 'tools':
+      return 'tools';
+    case 'sync':
+    case 'snapshots':
+      return 'sync';
+    case 'shortcuts':
+      return 'shortcuts';
     case 'claude':
       return 'claude';
     case 'mcp':
@@ -83,10 +116,10 @@ const PROBLEMS: Record<string, string> = {
 };
 
 /**
- * Instellingen, in vier tabbladen. Algemeen: naam en e-mailadres voor commits, vanzelf ophalen, opstarten en updates. Credentials: de logins en
- * SSH-sleutels van git. Claude: de sleutel en het model. MCP: het endpoint voor Claude Code (aan of
- * uit, poort, configuratie kopiëren, token), welke acties een client mag vragen, en het auditlog
- * van die acties.
+ * Instellingen, met links een zijbalk van tabbladen in twee groepen en rechts één kolom. App: algemeen (naam en e-mailadres voor
+ * commits, opstarten, meldingen, updates), editor en diff-tool, vanzelf ophalen en snapshots, en de sneltoetsen. Verbindingen: de
+ * logins en SSH-sleutels van git, Claude (de sleutel en het model), en het MCP-endpoint (aan of uit, poort, configuratie kopiëren,
+ * token), welke acties een client mag vragen, en het auditlog van die acties.
  */
 @Component({
   selector: 'app-settings-page',
@@ -110,8 +143,10 @@ export class SettingsPage {
   /** Naar welk deel te scrollen, uit `?section=` in de route: identity, credentials of ssh-keys. */
   readonly section = input<string>();
 
-  protected readonly tabs = TABS;
+  protected readonly groups = GROUPS;
   protected readonly tab = linkedSignal<TabId>(() => tabFor(this.section()));
+  /** Het open tabblad, voor de kop boven het tabblad. */
+  protected readonly current = computed(() => TABS.find((item) => item.id === this.tab()) ?? TABS[0]);
   protected readonly actions = ACTIONS;
 
   protected readonly status = signal<EndpointStatus | null>(null);
@@ -193,11 +228,11 @@ export class SettingsPage {
     inject(DestroyRef).onDestroy(stop);
   }
 
-  /** Pijltjestoetsen, Home en End wisselen van tabblad en zetten de focus mee. */
+  /** Pijltjestoetsen, Home en End wisselen van tabblad en zetten de focus mee. De zijbalk staat verticaal, maar in een smal venster horizontaal: beide richtingen werken. */
   protected onTabKey(event: KeyboardEvent): void {
 
     const index = TABS.findIndex((item) => item.id === this.tab());
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    const target = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
 
     if (target === undefined) {
       return;
@@ -208,7 +243,7 @@ export class SettingsPage {
     const next = TABS[(target + TABS.length) % TABS.length];
 
     this.tab.set(next.id);
-    (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#tab-${next.id}`)?.focus();
+    (event.currentTarget as HTMLElement).closest('[role="tablist"]')?.querySelector<HTMLElement>(`#tab-${next.id}`)?.focus();
   }
 
   protected onEnabled(event: Event): void {
