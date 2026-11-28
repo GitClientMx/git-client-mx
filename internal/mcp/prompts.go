@@ -198,7 +198,7 @@ func releasePrompts() []prompt {
 					"5. If the tool get_hotspots exists, call it with paths set to the changed files (at most 100) and mention those with a medium or high risk under \"Where to look\".\n" +
 					"6. Write the request: a title of at most 72 characters, then a description with a short summary of why the change is made, the changes grouped by area, " +
 					"how it was checked (only what the commits or the tests in the changed files show; write \"not stated\" if you cannot tell, never invent it), and where a reviewer should look.\n\n" +
-					"Show the text and stop. You cannot open the request: the user does that in the app or on the forge. Do not push, commit or change anything." + dataNote
+					"Show the text and stop. Do not open the request, push, commit or change anything unless the user asks you to afterwards. If the tool create_pull_request exists it opens the request, after the user approves it in the app; otherwise the user does that in the app or on the forge." + dataNote
 			},
 		},
 		{

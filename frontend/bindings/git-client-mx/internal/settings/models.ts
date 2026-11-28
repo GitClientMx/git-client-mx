@@ -176,6 +176,12 @@ export class MCPActions {
      */
     "merge": boolean;
 
+    /**
+     * Forge: een pull of merge request openen en erop reageren (create_pull_request, comment_on_pull_request), met het token uit de kluis van de app.
+     * Mergen, goedkeuren, labels en reviewers blijven bij de gebruiker.
+     */
+    "forge": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -213,6 +219,9 @@ export class MCPActions {
         }
         if (!("merge" in $$source)) {
             this["merge"] = false;
+        }
+        if (!("forge" in $$source)) {
+            this["forge"] = false;
         }
 
         Object.assign(this, $$source);

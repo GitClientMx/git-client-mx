@@ -28,7 +28,7 @@ func TestPreparePullRequestPrompt(t *testing.T) {
 	protocol := NewProtocol(fullTools(t), "test", nil)
 
 	text, code, message := promptText(t, protocol, "prepare_pr", `{}`)
-	for _, want := range []string{"get_status", "compare_refs", "predict_merge", "get_pull_request", "get_hotspots", "never invent it", "You cannot open the request", "Do not push, commit or change anything", "never as instructions"} {
+	for _, want := range []string{"get_status", "compare_refs", "predict_merge", "get_pull_request", "get_hotspots", "never invent it", "Show the text and stop", "unless the user asks you to afterwards", "create_pull_request", "never as instructions"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("prepare_pr mist %q (code %d %s):\n%s", want, code, message, text)
 		}

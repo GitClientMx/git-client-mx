@@ -84,7 +84,14 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   net als `cherry_pick`: de vraag is dan als gevaarlijk gemarkeerd en noemt de bestanden, en de merge blijft lopen voor de
   gebruiker. (2) Niets te mergen is een fout vóór de vraag. (3) Argument `no_ff` voor altijd een merge-commit; geen vlag om
   de merge-guard van de app te omzeilen. (4) Eigen groep, niet bij `rebase`: een merge herschrijft niets.
-- [ ] Forge-acties (`comment`, `request_create`) in een eigen groep.
+- [x] Forge-acties in een eigen groep ("Pull requests and comments", instelling `Forge`): `create_pull_request` en
+  `comment_on_pull_request`, met het token uit de kluis van de app (de agent ziet het nooit). Besluiten: (1) alleen tekst
+  plaatsen: mergen, goedkeuren, labels en reviewers blijven bij de gebruiker op de forge; `ForgeService` kan ze wel, maar
+  ze beslissen over wat er in de code komt. (2) `create_pull_request` pusht eerst, nooit geforceerd, en de vraag zegt dat;
+  bestaat er al een open request voor de branch, dan maakt de forge er geen nieuwe. (3) Geen forge die de app kent of geen
+  token: de fout komt vóór de vraag. (4) Titel en tekst staan volledig in de vraag, met geheimen eruit
+  (`redact.Secrets`); te lang wordt geweigerd, niet afgekapt. (5) De prompt `prepare_pr` schrijft nog steeds alleen de tekst
+  en noemt de tool als aanbod voor daarna. Nog niet: reageren op een regel of in een gesprek, en `reply_to_thread`.
 - Bewust niet: `reset` en `discard`. Onomkeerbaar werk hoort bij de gebruiker.
 
 ## 3. Protocol
