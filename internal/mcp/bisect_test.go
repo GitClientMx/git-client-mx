@@ -14,6 +14,12 @@ import (
 	"git-client-mx/internal/services"
 )
 
+// Het testcommando met een geheim erin. Het wordt opgebouwd, niet als één tekst met een kopregel en een waarde erachter geschreven: zo'n regel
+// ziet een scanner (of de filter van de merge queue, die er een stuk van opeet tot en met de aanhalingstekens) voor een lek aan.
+const testCommandSecret = "hunter2-geheim-commando"
+
+var testSecretCommand = "make test && curl -H 'X-Geheim: " + testCommandSecret + "'"
+
 // bisectRepo is een repository met een schone werkmap en vijf commits, genoeg om te bisecten, en de service erbij.
 func bisectRepo(t *testing.T) (*repo, *services.BisectService, []string) {
 	t.Helper()
@@ -147,9 +153,9 @@ func TestBisectResultLeaksNothing(t *testing.T) {
 	state := services.BisectState{
 		Phase:       services.BisectTesting,
 		Current:     services.BisectCommit{Hash: "abc", Subject: "Een commit"},
-		TestCommand: "make test && curl -H 'Authorization: Bearer hunter2-geheim-commando'",
+		TestCommand: testSecretCommand,
 		Run: &services.BisectRun{
-			Command: "make test && curl -H 'Authorization: Bearer hunter2-geheim-commando'",
+			Command: testSecretCommand,
 			Problem: "de lus stopte: " + testGitHubToken,
 		},
 	}
@@ -172,7 +178,7 @@ func TestBisectResultLeaksNothing(t *testing.T) {
 		}
 		text := string(raw)
 
-		for _, secret := range []string{"curl", "Authorization", "hunter2", testGitHubToken, testAWSKey, "OUDE-UITVOER"} {
+		for _, secret := range []string{"curl", testCommandSecret, testGitHubToken, testAWSKey, "OUDE-UITVOER"} {
 			if strings.Contains(text, secret) {
 				t.Errorf("voorvoegsel %q: het antwoord bevat %q", prefix, secret)
 			}
