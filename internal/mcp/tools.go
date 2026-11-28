@@ -107,6 +107,9 @@ type tool struct {
 	// noRepository: de tool werkt ook zonder open repository.
 	noRepository bool
 	run          func(ctx context.Context, c call) (any, error)
+	// output is een voorbeeld (de nulwaarde volstaat) van het object dat run teruggeeft; daar komt OutputSchema uit. Nil bij een tool die
+	// tekst of een lijst geeft, of een antwoord met meer dan één vorm.
+	output any
 }
 
 // Tools zijn de tools van het endpoint.
@@ -156,6 +159,10 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.insightTools()...)
 	t.tools = append(t.tools, t.openWorkTools()...)
 
+	for i := range t.tools {
+		t.tools[i].OutputSchema = outputSchemaOf(t.tools[i].output)
+	}
+
 	return t
 }
 
@@ -186,23 +193,40 @@ func (t *Tools) Has(name string) bool {
 
 // Call voert een tool uit.
 func (t *Tools) Call(ctx context.Context, client, name string, args json.RawMessage) (string, bool) {
+	outcome := t.CallOutcome(ctx, client, name, args)
+
+	return outcome.Text, outcome.IsError
+}
+
+// CallOutcome voert een tool uit en geeft naast de tekst het object, voor een tool met een outputSchema.
+func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.RawMessage) Outcome {
 	index := slices.IndexFunc(t.tools, func(item tool) bool { return item.Name == name })
 	if index < 0 {
-		return "Unknown tool: " + cut(name, 100), true
+		return Outcome{Text: "Unknown tool: " + cut(name, 100), IsError: true}
 	}
 	item := t.tools[index]
 
 	root := t.app.State().Root
 	if root == "" && !item.noRepository {
-		return "No repository is open in Git Client MX. Ask the user to open one in the app.", true
+		return Outcome{Text: "No repository is open in Git Client MX. Ask the user to open one in the app.", IsError: true}
 	}
 
 	result, err := item.run(ctx, call{client: client, root: root, args: args})
 	if err != nil {
-		return describe(err), true
+		return Outcome{Text: describe(err), IsError: true}
 	}
 
-	return render(result), false
+	outcome := Outcome{Text: render(result)}
+	if item.OutputSchema != nil {
+		// Een antwoord dat render moest afkappen, is geen geldige JSON meer, en dus ook geen object dat bij het schema past: dan alleen de tekst.
+		if _, isText := result.(string); !isText {
+			if raw := encode(result); len(raw) <= maxResult {
+				outcome.Structured = raw
+			}
+		}
+	}
+
+	return outcome
 }
 
 // decode leest de argumenten van een tool; andere velden dan in het schema zijn een fout, zodat een
@@ -300,6 +324,7 @@ func (t *Tools) readTools() []tool {
 			},
 			noRepository: true,
 			run:          t.getState,
+			output:       stateResult{},
 		},
 		{
 			Tool: Tool{
@@ -308,7 +333,8 @@ func (t *Tools) readTools() []tool {
 				InputSchema: schema(nil),
 				ReadOnly:    true,
 			},
-			run: t.getStatus,
+			run:    t.getStatus,
+			output: statusResult{},
 		},
 		{
 			Tool: Tool{
@@ -339,7 +365,8 @@ func (t *Tools) readTools() []tool {
 				}),
 				ReadOnly: true,
 			},
-			run: t.getLog,
+			run:    t.getLog,
+			output: logResult{},
 		},
 		{
 			Tool: Tool{
@@ -348,7 +375,8 @@ func (t *Tools) readTools() []tool {
 				InputSchema: schema(map[string]any{"hash": stringProperty("The commit hash (at least 4 characters)")}, "hash"),
 				ReadOnly:    true,
 			},
-			run: t.getCommit,
+			run:    t.getCommit,
+			output: commitResult{},
 		},
 		{
 			Tool: Tool{
@@ -357,7 +385,8 @@ func (t *Tools) readTools() []tool {
 				InputSchema: schema(nil),
 				ReadOnly:    true,
 			},
-			run: t.listBranches,
+			run:    t.listBranches,
+			output: branchesResult{},
 		},
 		{
 			Tool: Tool{

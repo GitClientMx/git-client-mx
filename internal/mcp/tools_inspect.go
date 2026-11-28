@@ -111,7 +111,8 @@ func (t *Tools) inspectTools() []tool {
 			}),
 			ReadOnly: true,
 		},
-		run: t.getReflog,
+		run:    t.getReflog,
+		output: reflogResult{},
 	})
 
 	list = append(list, tool{

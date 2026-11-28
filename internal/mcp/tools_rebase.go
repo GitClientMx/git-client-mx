@@ -57,7 +57,8 @@ func (t *Tools) fixupTools() []tool {
 				InputSchema: schema(nil),
 				ReadOnly:    true,
 			},
-			run: t.getFixupPlan,
+			run:    t.getFixupPlan,
+			output: services.FixupPlan{},
 		},
 		{
 			Tool: Tool{
@@ -81,7 +82,8 @@ func (t *Tools) fixupTools() []tool {
 				InputSchema: schema(nil),
 				ReadOnly:    true,
 			},
-			run: t.getAbsorbPlan,
+			run:    t.getAbsorbPlan,
+			output: services.AbsorbPlan{},
 		},
 		{
 			Tool: Tool{

@@ -50,7 +50,8 @@ func (t *Tools) compareSnapshotTools() []tool {
 				}, "a", "b"),
 				ReadOnly: true,
 			},
-			run: t.compareRefs,
+			run:    t.compareRefs,
+			output: compareResult{},
 		},
 		{
 			Tool: Tool{
@@ -67,7 +68,8 @@ func (t *Tools) compareSnapshotTools() []tool {
 				}, "ref"),
 				ReadOnly: true,
 			},
-			run: t.predictMerge,
+			run:    t.predictMerge,
+			output: predictResult{},
 		},
 	}
 
@@ -89,7 +91,8 @@ func (t *Tools) compareSnapshotTools() []tool {
 				}),
 				ReadOnly: true,
 			},
-			run: t.listSnapshots,
+			run:    t.listSnapshots,
+			output: snapshotsResult{},
 		},
 		tool{
 			Tool: Tool{
@@ -282,6 +285,13 @@ func compareCommits(page services.LogPage, limit int) []compareCommit {
 
 // --- Snapshots ---
 
+// snapshotsResult is wat list_snapshots teruggeeft.
+type snapshotsResult struct {
+	Snapshots  []services.Snapshot `json:"snapshots"`
+	HasMore    bool                `json:"hasMore"`
+	NextOffset int                 `json:"nextOffset,omitempty"`
+}
+
 func (t *Tools) listSnapshots(ctx context.Context, c call) (any, error) {
 	var in struct {
 		Limit  *int `json:"limit"`
@@ -308,13 +318,8 @@ func (t *Tools) listSnapshots(ctx context.Context, c call) (any, error) {
 	}
 
 	page, next := window(list, in.Offset, limit)
-	result := struct {
-		Snapshots  []services.Snapshot `json:"snapshots"`
-		HasMore    bool                `json:"hasMore"`
-		NextOffset int                 `json:"nextOffset,omitempty"`
-	}{Snapshots: page, HasMore: next != 0, NextOffset: next}
 
-	return result, nil
+	return snapshotsResult{Snapshots: page, HasMore: next != 0, NextOffset: next}, nil
 }
 
 func (t *Tools) getSnapshot(ctx context.Context, c call) (any, error) {
