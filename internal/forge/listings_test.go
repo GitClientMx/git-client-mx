@@ -41,10 +41,10 @@ func TestGitHubListsOpenIssuesWithoutPullRequestsAndOpenPullRequests(t *testing.
 	server := pathServer(t, map[string]string{"/repos/o/r/issues": githubStyleIssues, "/repos/o/r/pulls": githubStylePulls})
 	adapter := &GitHubAdapter{Client: &Client{HTTP: server.Client(), UserAgent: "test"}, API: server.URL, Owner: "o", Repo: "r"}
 
-	issues, err := adapter.ListIssues(context.Background(), DefaultRunLimit)
+	issues, err := adapter.ListIssues(context.Background(), DefaultListLimit)
 	checkIssues(t, issues, err)
 
-	requests, err := adapter.ListPullRequests(context.Background(), DefaultRunLimit)
+	requests, err := adapter.ListPullRequests(context.Background(), DefaultListLimit)
 	checkRequests(t, requests, err)
 }
 
@@ -54,10 +54,10 @@ func TestForgejoListsOpenIssuesAndPullRequests(t *testing.T) {
 	server := pathServer(t, map[string]string{"/repos/o/r/issues": githubStyleIssues, "/repos/o/r/pulls": githubStylePulls})
 	adapter := &ForgejoAdapter{Client: &Client{HTTP: server.Client(), UserAgent: "test"}, API: server.URL, Owner: "o", Repo: "r"}
 
-	issues, err := adapter.ListIssues(context.Background(), DefaultRunLimit)
+	issues, err := adapter.ListIssues(context.Background(), DefaultListLimit)
 	checkIssues(t, issues, err)
 
-	requests, err := adapter.ListPullRequests(context.Background(), DefaultRunLimit)
+	requests, err := adapter.ListPullRequests(context.Background(), DefaultListLimit)
 	checkRequests(t, requests, err)
 }
 
@@ -71,10 +71,10 @@ func TestGitLabListsOpenIssuesAndMergeRequests(t *testing.T) {
 	})
 	adapter := &GitLabAdapter{Client: &Client{HTTP: server.Client(), UserAgent: "test"}, API: server.URL, Project: "g/r"}
 
-	issues, err := adapter.ListIssues(context.Background(), DefaultRunLimit)
+	issues, err := adapter.ListIssues(context.Background(), DefaultListLimit)
 	checkIssues(t, issues, err)
 
-	requests, err := adapter.ListPullRequests(context.Background(), DefaultRunLimit)
+	requests, err := adapter.ListPullRequests(context.Background(), DefaultListLimit)
 	checkRequests(t, requests, err)
 }
 

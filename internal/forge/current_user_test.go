@@ -52,12 +52,12 @@ func TestListingsCarryAssigneesAndRequestedReviewers(t *testing.T) {
 	})
 	adapter := &GitHubAdapter{Client: &Client{HTTP: server.Client(), UserAgent: "test"}, API: server.URL, Owner: "o", Repo: "r"}
 
-	issues, err := adapter.ListIssues(context.Background(), DefaultRunLimit)
+	issues, err := adapter.ListIssues(context.Background(), DefaultListLimit)
 	if err != nil || len(issues) != 1 || !slices.Equal(issues[0].Assignees, []string{"me", "b"}) {
 		t.Fatalf("ListIssues = %+v, %v", issues, err)
 	}
 
-	requests, err := adapter.ListPullRequests(context.Background(), DefaultRunLimit)
+	requests, err := adapter.ListPullRequests(context.Background(), DefaultListLimit)
 	if err != nil || len(requests) != 1 || !slices.Equal(requests[0].Reviewers, []string{"me"}) {
 		t.Fatalf("ListPullRequests = %+v, %v", requests, err)
 	}
@@ -72,12 +72,12 @@ func TestGitLabListingsCarryAssigneesAndReviewers(t *testing.T) {
 	})
 	adapter := &GitLabAdapter{Client: &Client{HTTP: server.Client(), UserAgent: "test"}, API: server.URL, Project: "g/r"}
 
-	issues, err := adapter.ListIssues(context.Background(), DefaultRunLimit)
+	issues, err := adapter.ListIssues(context.Background(), DefaultListLimit)
 	if err != nil || len(issues) != 1 || !slices.Equal(issues[0].Assignees, []string{"me"}) {
 		t.Fatalf("ListIssues = %+v, %v", issues, err)
 	}
 
-	requests, err := adapter.ListPullRequests(context.Background(), DefaultRunLimit)
+	requests, err := adapter.ListPullRequests(context.Background(), DefaultListLimit)
 	if err != nil || len(requests) != 1 || !slices.Equal(requests[0].Reviewers, []string{"me"}) {
 		t.Fatalf("ListPullRequests = %+v, %v", requests, err)
 	}

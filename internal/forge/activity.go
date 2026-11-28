@@ -8,8 +8,12 @@ import (
 // De activiteit van een repository op de forge: de laatste runs van CI, en (later) de open issues en pull requests. Dit is
 // het forge-neutrale contract van de tab Repository; elke forge vult het in met zijn eigen API.
 
-// DefaultRunLimit is hoeveel runs de tab Repository toont.
-const DefaultRunLimit = 15
+// DefaultRunLimit is hoeveel runs de tab Repository toont. Een commit heeft vaak een paar workflows, dus 30 runs is grofweg de
+// laatste tien tot vijftien commits.
+const DefaultRunLimit = 30
+
+// DefaultListLimit is hoeveel open issues en pull requests een lijst in één keer toont.
+const DefaultListLimit = 15
 
 // Run is één run van CI op een forge: een workflow op GitHub en Forgejo, een pipeline op GitLab. Een run heeft meestal meer
 // jobs; de uitslag is die van alle jobs samen.

@@ -23,7 +23,7 @@ of the active repository: GitHub, GitLab, Forgejo or Codeberg.
 - **On the left** the lists, with a switch between **Everything**, **Issues**, **Pull requests** and **Runs**:
   - **Open issues**: the title, the number, the author and how many comments it has.
   - **Open pull requests**: the title, the number, the branches (`feature → main`), the author, and **Draft**.
-  - **Runs by commit**: one line per commit, with each workflow as a chip (**✓ CI**, **✕ Site**), so a commit with
+  - **Runs by commit**: the latest 30 runs, one line per commit, with each workflow as a chip (**✓ CI**, **✕ Site**), so a commit with
     three workflows is one line instead of three. A failed commit has a ring instead of a dot, and the word in its
     chip, so colour is not the only sign. **Only failed** keeps the commits with a failed run.
 - **On the right** what you picked, with what you can do with it. When you pick nothing, it shows the first item

@@ -58,7 +58,7 @@ func (l githubStyleListed) request() RequestSummary {
 // listLimit maakt van limit een bruikbaar aantal.
 func listLimit(limit int) int {
 	if limit <= 0 {
-		return DefaultRunLimit
+		return DefaultListLimit
 	}
 
 	return limit

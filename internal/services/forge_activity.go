@@ -13,8 +13,9 @@ import (
 // requests. Alles lezen, niets schrijven.
 
 const (
-	// activityLimit is hoeveel runs, issues en requests elk in het antwoord staan.
-	activityLimit = forge.DefaultRunLimit
+	// activityRunLimit is hoeveel runs in het antwoord staan, activityLimit hoeveel issues en requests elk.
+	activityRunLimit = forge.DefaultRunLimit
+	activityLimit    = forge.DefaultListLimit
 	// activityRunningTTL is hoe lang een antwoord met een lopende run geldt, activityIdleTTL een zonder: niets loopt, dan
 	// verandert er zelden iets.
 	activityRunningTTL = 15 * time.Second
@@ -205,7 +206,7 @@ func (s *ForgeService) fetchActivity(ctx context.Context, target *ciTarget, acti
 
 	if lister, ok := target.adapter.(forge.RunLister); ok {
 		wg.Go(func() {
-			runs, err := lister.ListRuns(ctx, activityLimit)
+			runs, err := lister.ListRuns(ctx, activityRunLimit)
 			if err != nil {
 				fail(&runsFailed, err)
 
