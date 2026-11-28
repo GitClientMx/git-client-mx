@@ -49,6 +49,7 @@ func (t *Tools) insightTools() []tool {
 					"allBranches":   map[string]any{"type": "boolean", "description": "Count the commits of all local branches, not only those of HEAD"},
 					"followRenames": map[string]any{"type": "boolean", "description": "Count the history of a renamed file under its new name"},
 					"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": maxHotspots, "description": fmt.Sprintf("Number of files (default %d)", defaultHotspots)},
+					"offset":        offsetProperty("files"),
 					"paths": map[string]any{
 						"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": maxPaths,
 						"description": "Only these files (from the repository root, with / as separator), with risk medium or high; cannot be combined with the other options",
@@ -78,15 +79,26 @@ func (t *Tools) insightTools() []tool {
 	return list
 }
 
+// hotspotsPage is het rapport met de pagina waarop de tool het afkapte; Total blijft het aantal van het hele rapport.
+type hotspotsPage struct {
+	services.HotspotReport
+	HasMore    bool `json:"hasMore"`
+	NextOffset int  `json:"nextOffset,omitempty"`
+}
+
 func (t *Tools) getHotspots(ctx context.Context, c call) (any, error) {
 	var in struct {
 		Months        int      `json:"months"`
 		AllBranches   bool     `json:"allBranches"`
 		FollowRenames bool     `json:"followRenames"`
 		Limit         int      `json:"limit"`
+		Offset        int      `json:"offset"`
 		Paths         []string `json:"paths"`
 	}
 	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+	if err := checkOffset(in.Offset); err != nil {
 		return nil, err
 	}
 	if in.Months < 0 || in.Months > services.MaxHotspotMonths {
@@ -97,8 +109,8 @@ func (t *Tools) getHotspots(ctx context.Context, c call) (any, error) {
 	}
 
 	if len(in.Paths) > 0 {
-		if in.Months != 0 || in.AllBranches || in.FollowRenames || in.Limit != 0 {
-			return nil, toolError("paths cannot be combined with months, allBranches, followRenames or limit.")
+		if in.Months != 0 || in.AllBranches || in.FollowRenames || in.Limit != 0 || in.Offset != 0 {
+			return nil, toolError("paths cannot be combined with months, allBranches, followRenames, limit or offset.")
 		}
 		if len(in.Paths) > maxPaths {
 			return nil, toolError(fmt.Sprintf("give at most %d paths.", maxPaths))
@@ -126,14 +138,10 @@ func (t *Tools) getHotspots(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	if len(report.Files) > in.Limit {
-		report.Files = report.Files[:in.Limit]
-	}
-	if report.Files == nil {
-		report.Files = []services.Hotspot{}
-	}
+	page, next := window(report.Files, in.Offset, in.Limit)
+	report.Files = page
 
-	return report, nil
+	return hotspotsPage{HotspotReport: report, HasMore: next != 0, NextOffset: next}, nil
 }
 
 // healthResult is de uitkomst van get_health zonder wat privé of groot is: geen .gitattributes en geen voorstel erbij (de gebruiker beslist in de

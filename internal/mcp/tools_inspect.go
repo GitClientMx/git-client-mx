@@ -105,6 +105,7 @@ func (t *Tools) inspectTools() []tool {
 				"done in a terminal. To recover a commit, call create_branch with its hash as start_point. Changes nothing.",
 			InputSchema: schema(map[string]any{
 				"limit":    map[string]any{"type": "integer", "minimum": 1, "maximum": services.MaxReflogEntries, "description": fmt.Sprintf("Number of entries (default %d)", defaultReflog)},
+				"offset":   offsetProperty("entries"),
 				"lostOnly": map[string]any{"type": "boolean", "description": "Only entries whose commit is on no branch or tag any more"},
 				"ref":      stringProperty("Only entries of this ref: HEAD, a local branch name, or \"worktree <name>\""),
 			}),
@@ -142,6 +143,8 @@ func (t *Tools) inspectTools() []tool {
 type reflogResult struct {
 	Entries []services.ReflogEntry `json:"entries"`
 	Limited bool                   `json:"limited"`
+	// NextOffset is de offset voor de volgende pagina; ontbreekt als er geen volgt (ook als de service zelf al afkapte: Limited).
+	NextOffset int `json:"nextOffset,omitempty"`
 }
 
 func (t *Tools) getReflog(ctx context.Context, c call) (any, error) {
@@ -149,8 +152,12 @@ func (t *Tools) getReflog(ctx context.Context, c call) (any, error) {
 		Limit    int    `json:"limit"`
 		LostOnly bool   `json:"lostOnly"`
 		Ref      string `json:"ref"`
+		Offset   int    `json:"offset"`
 	}
 	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+	if err := checkOffset(in.Offset); err != nil {
 		return nil, err
 	}
 	if in.Limit < 0 || in.Limit > services.MaxReflogEntries {
@@ -165,20 +172,16 @@ func (t *Tools) getReflog(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	result := reflogResult{Entries: []services.ReflogEntry{}, Limited: reflog.Limited}
+	matching := make([]services.ReflogEntry, 0, len(reflog.Entries))
 	for _, entry := range reflog.Entries {
 		if (in.LostOnly && !entry.Lost) || (in.Ref != "" && entry.Ref != in.Ref) {
 			continue
 		}
-		if len(result.Entries) == in.Limit {
-			result.Limited = true
-
-			break
-		}
-		result.Entries = append(result.Entries, entry)
+		matching = append(matching, entry)
 	}
+	page, next := window(matching, in.Offset, in.Limit)
 
-	return result, nil
+	return reflogResult{Entries: page, Limited: reflog.Limited || next != 0, NextOffset: next}, nil
 }
 
 func (t *Tools) listWorktrees(ctx context.Context, c call) (any, error) {

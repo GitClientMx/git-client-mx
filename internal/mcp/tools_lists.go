@@ -45,6 +45,7 @@ func (t *Tools) listTools() []tool {
 				InputSchema: schema(map[string]any{
 					"prefix": stringProperty("Only tags whose name starts with this text"),
 					"limit":  map[string]any{"type": "integer", "minimum": 1, "maximum": maxTags, "description": fmt.Sprintf("Number of tags (default %d)", defaultTags)},
+					"offset": offsetProperty("tags"),
 				}),
 				ReadOnly: true,
 			},
@@ -109,12 +110,15 @@ type tagResult struct {
 type tagsResult struct {
 	Tags    []tagResult `json:"tags"`
 	HasMore bool        `json:"hasMore"`
+	// NextOffset is de offset voor de volgende pagina; ontbreekt als er geen volgt.
+	NextOffset int `json:"nextOffset,omitempty"`
 }
 
 func (t *Tools) listTags(ctx context.Context, c call) (any, error) {
 	var in struct {
 		Prefix string `json:"prefix"`
 		Limit  int    `json:"limit"`
+		Offset int    `json:"offset"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
@@ -125,6 +129,9 @@ func (t *Tools) listTags(ctx context.Context, c call) (any, error) {
 	if in.Limit == 0 {
 		in.Limit = defaultTags
 	}
+	if err := checkOffset(in.Offset); err != nil {
+		return nil, err
+	}
 
 	branches, err := t.services.Branches.List(ctx, c.root)
 	if err != nil {
@@ -132,22 +139,17 @@ func (t *Tools) listTags(ctx context.Context, c call) (any, error) {
 	}
 
 	// De service geeft ze al de nieuwste eerst (datum van het tag-object, bij gelijke datum de hoogste versie): niet opnieuw sorteren.
-	result := tagsResult{Tags: []tagResult{}}
+	matching := make([]tagResult, 0, len(branches.Tags))
 	for _, tag := range branches.Tags {
-		if !strings.HasPrefix(tag.Name, in.Prefix) {
-			continue
+		if strings.HasPrefix(tag.Name, in.Prefix) {
+			matching = append(matching, tagResult{
+				Name: tag.Name, Commit: tag.Commit, Subject: tag.Subject, Time: tag.CommitTime, Annotated: tag.Annotated, Signed: tag.Signed,
+			})
 		}
-		if len(result.Tags) == in.Limit {
-			result.HasMore = true
-
-			break
-		}
-		result.Tags = append(result.Tags, tagResult{
-			Name: tag.Name, Commit: tag.Commit, Subject: tag.Subject, Time: tag.CommitTime, Annotated: tag.Annotated, Signed: tag.Signed,
-		})
 	}
+	page, next := window(matching, in.Offset, in.Limit)
 
-	return result, nil
+	return tagsResult{Tags: page, HasMore: next != 0, NextOffset: next}, nil
 }
 
 func (t *Tools) listRemotes(ctx context.Context, c call) (any, error) {

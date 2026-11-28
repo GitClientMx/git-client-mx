@@ -84,7 +84,8 @@ func (t *Tools) compareSnapshotTools() []tool {
 					"the commit that was HEAD then, and its first files. Use it to find lost uncommitted work; only the user can bring it back, " +
 					"with Restore in the app. Changes nothing.",
 				InputSchema: schema(map[string]any{
-					"limit": map[string]any{"type": "integer", "description": "Snapshots to list, 1 to 100 (default 30)"},
+					"limit":  map[string]any{"type": "integer", "description": "Snapshots to list, 1 to 100 (default 30)"},
+					"offset": offsetProperty("snapshots"),
 				}),
 				ReadOnly: true,
 			},
@@ -283,9 +284,13 @@ func compareCommits(page services.LogPage, limit int) []compareCommit {
 
 func (t *Tools) listSnapshots(ctx context.Context, c call) (any, error) {
 	var in struct {
-		Limit *int `json:"limit"`
+		Limit  *int `json:"limit"`
+		Offset int  `json:"offset"`
 	}
 	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+	if err := checkOffset(in.Offset); err != nil {
 		return nil, err
 	}
 
@@ -302,10 +307,12 @@ func (t *Tools) listSnapshots(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
+	page, next := window(list, in.Offset, limit)
 	result := struct {
-		Snapshots []services.Snapshot `json:"snapshots"`
-		HasMore   bool                `json:"hasMore"`
-	}{Snapshots: list[:min(len(list), limit)], HasMore: len(list) > limit}
+		Snapshots  []services.Snapshot `json:"snapshots"`
+		HasMore    bool                `json:"hasMore"`
+		NextOffset int                 `json:"nextOffset,omitempty"`
+	}{Snapshots: page, HasMore: next != 0, NextOffset: next}
 
 	return result, nil
 }
