@@ -45,7 +45,7 @@ and when it was taken, and you can put its files back with **Restore these files
 a terminal, outside the app, can be undone from here, as long as the repository was open when the
 snapshot was taken.
 
-You can change both numbers under **Settings > General > Snapshots**: the interval (1 to 120 minutes,
+You can change both numbers under **Settings > Sync and snapshots > Snapshots**: the interval (1 to 120 minutes,
 default 10) and how long snapshots are kept (1 to 90 days, default 7). A change applies at once.
 Worktrees whose folder is gone are skipped.
 

@@ -303,6 +303,7 @@ export class Commands {
       this.command('view.commandLog', 'Show Command log', 'View', () => this.router.navigateByUrl('/command-log')),
       this.command('settings.identity', 'Set name and email address', 'Settings', () => this.router.navigateByUrl('/settings?section=identity')),
       this.command('settings.credentials', 'Manage logins and SSH keys', 'Settings', () => this.router.navigateByUrl('/settings?section=credentials')),
+      this.command('settings.shortcuts', 'Change keyboard shortcuts', 'Settings', () => this.router.navigateByUrl('/settings?section=shortcuts')),
       this.command('theme.cycle', 'Switch theme', 'View', () => this.theme.cycle()),
       this.command(
         'diff.whitespace',
