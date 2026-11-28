@@ -1,10 +1,14 @@
+//go:build unix
+
+// Alleen op Unix: scripts/queue-test.sh is voor het testcommando van de queue in WSL/Linux en gebruikt bash, en de nepversies zijn shellscripts.
+// Een buildconstraint is eerlijker dan een test die zichzelf overslaat: op Windows bestaat de test niet, in plaats van dat hij als overgeslagen meetelt.
+
 package queuetest
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -48,14 +52,11 @@ type project struct {
 func newProject(t *testing.T) *project {
 	t.Helper()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("het script is voor Linux (de WSL-proef van de queue); de nepversies zijn shellscripts")
-	}
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("bash ontbreekt")
-	}
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node ontbreekt: het script neemt de hash van de frontend met node")
+	// Geen skip als dit ontbreekt: zonder bash en node kan deze repository de frontend niet bouwen, dus het is een fout van de omgeving.
+	for _, program := range []string{"bash", "node"} {
+		if _, err := exec.LookPath(program); err != nil {
+			t.Fatalf("%s ontbreekt: het script en de hash van de frontend hebben het nodig: %v", program, err)
+		}
 	}
 
 	p := &project{t: t, dir: t.TempDir(), cache: filepath.Join(t.TempDir(), "cache")}
