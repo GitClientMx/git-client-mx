@@ -125,7 +125,7 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   Niet gedaan: het template `gitmx://notes/{topic}` (`list_notes` geeft tekst en geen JSON), en
   `context.arguments` van de client (geen enkel argument hangt van een ander af).
 - [x] Outputschema's (28 nov. 2026, `output_schema.go`, tests in `output_schema_test.go` en `output_conformance_test.go`):
-  21 leestools die een object teruggeven melden een `outputSchema` in `tools/list` en geven dezelfde JSON als
+  25 leestools die een object teruggeven melden een `outputSchema` in `tools/list` en geven dezelfde JSON als
   `structuredContent` naast de tekst. Besluiten: (1) **het schema komt uit het Go-type** van het antwoord
   (`tool.output`, een nulwaarde), niet uit een bijgehouden tekst: het loopt dus niet uit de pas met de code. (2) **Alleen
   tools die een object geven.** `structuredContent` is een object; lijsten (`list_stashes`, `list_remotes`, `list_undo`,
@@ -137,9 +137,17 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   (5) Niet per protocolversie geschakeld: de velden zijn additief en een oudere client negeert ze. (6) Een tool met een
   schema moet een voorbeeld hebben in `outputExamples`; de test roept hem aan en controleert het antwoord tegen het
   schema, en faalt anders. De test is gemuteerd bevestigd (verkeerd type bij `get_log` faalt). Niet gedaan:
-  beschrijvingen per veld in het schema (die staan niet in de Go-types), `get_conflict`, `get_ci_failure` en
-  `get_chain_rebase_plan` (niet zonder conflict, CI-storing of agent-keten na te bootsen in de test), en `get_snapshot`
-  (anoniem type).
+  beschrijvingen per veld in het schema (die staan niet in de Go-types).
+  **Aangevuld (28 nov. 2026):** `get_conflict`, `get_ci_failure`, `get_chain_rebase_plan` en `get_snapshot`. Een tool die een
+  toestand nodig heeft die de gedeelde testrepository zou verstoren, heeft een verse repository in `ownRepoExamples` (een
+  echte lopende merge voor `get_conflict`, een echte snapshot voor `get_snapshot`); `get_chain_rebase_plan` kan niet zonder
+  keten van agent-worktrees en wordt in `valueExamples` gehouden tegen een volledig ingevulde waarde van zijn type (ook met
+  nil-lijsten), wat zwakker is dan een echt antwoord. **Gevonden en opgelost in de generator:** een ingebed type en de
+  struct eromheen kunnen hetzelfde veld hebben (`get_snapshot`: `files` en `fileCount`, ook in `Snapshot`). `encoding/json`
+  neemt dan het veld op de laagste diepte; het schema deed dat voor `properties`, maar zette de naam dubbel in `required`, en
+  een lijst met dubbele namen is geen geldig JSON-schema (strikte clients weigeren het). Nu wint het buitenste veld ook voor
+  de verplichtheid, in welke volgorde het ook staat (`TestOutputSchemaLetsTheOuterFieldWinOverAnEmbeddedOne`, gemuteerd
+  bevestigd). `get_snapshot` kreeg daarvoor een eigen type (`snapshotDetail`) in plaats van een anonieme struct.
 - [x] `resources/subscribe` en `resources/unsubscribe` voor `gitmx://status` en `gitmx://worktrees` (28 nov. 2026,
   `subscriptions.go`, tests in `subscriptions_test.go`), met de stroom van een GET (`Accept: text/event-stream`). Het eerdere
   "nee" in `docs/MCP-RESOURCES-PROMPTS.md` was een kostenafweging (SSE), geen principe. Besluiten: (1) **een melding zegt

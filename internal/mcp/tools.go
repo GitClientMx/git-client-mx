@@ -401,7 +401,8 @@ func (t *Tools) readTools() []tool {
 				InputSchema: schema(map[string]any{"path": stringProperty("Path of the conflicted file")}, "path"),
 				ReadOnly:    true,
 			},
-			run: t.getConflict,
+			output: conflictResult{},
+			run:    t.getConflict,
 		},
 		{
 			Tool: Tool{

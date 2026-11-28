@@ -80,7 +80,8 @@ func (t *Tools) forgeTools() []tool {
 				ReadOnly:  true,
 				OpenWorld: true,
 			},
-			run: t.getCIFailure,
+			output: ciFailure{},
+			run:    t.getCIFailure,
 		})
 	}
 
