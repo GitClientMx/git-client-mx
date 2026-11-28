@@ -6,6 +6,7 @@ import { AppError } from '../../core/wails/app-error';
 import { RequestInfo } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { RequestStatus } from './request-status';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 
 @Component({ selector: 'app-host', imports: [RequestStatus], template: '<app-request-status [branch]="branch" />' })
 class Host {
@@ -34,6 +35,9 @@ const FOUND: RequestInfo = {
   mergeable: 'ready',
   ci: 'passed',
 };
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('RequestStatus', () => {
   let backend: FakeBackend;

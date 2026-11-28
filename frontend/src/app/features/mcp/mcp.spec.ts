@@ -8,6 +8,7 @@ import { ChangeKind, ConfirmRequest } from '../../core/wails/backend';
 import { createFakeBackend, details, FakeBackend, file, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
 import { McpBridge } from './mcp-bridge';
 import { McpPrompter } from './mcp-confirm';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 
 const REQUEST: ConfirmRequest = {
   id: 'vraag-1',
@@ -18,6 +19,9 @@ const REQUEST: ConfirmRequest = {
   details: ['Voeg iets toe', '', '1 bestand:', 'a.txt'],
   danger: false,
 };
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('McpPrompter', () => {
   let backend: FakeBackend;

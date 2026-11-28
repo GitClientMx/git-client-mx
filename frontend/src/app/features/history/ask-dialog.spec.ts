@@ -8,6 +8,7 @@ import { AppError } from '../../core/wails/app-error';
 import { HistoryAnswer } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { askHistory } from './ask-dialog';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 
 const HASH = 'a1b2c3d4'.repeat(5);
 
@@ -15,6 +16,9 @@ const ANSWER: HistoryAnswer = {
   answer: 'The retry loop was added in March to survive flaky networks.',
   sources: [{ hash: HASH, subject: 'Retry fetch three times', author: 'Ann', date: new Date('2026-03-04T10:00:00Z'), note: 'Added the loop.' }],
 };
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('AskDialog', () => {
   let backend: FakeBackend;

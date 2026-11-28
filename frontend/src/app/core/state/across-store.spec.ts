@@ -3,9 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { AppError } from '../wails/app-error';
 import { acrossRepository, createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
 import { AcrossStore, baseName } from './across-store';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 
 const ONE = 'C:\\projects\\one';
 const TWO = 'C:\\projects\\two';
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('AcrossStore', () => {
   let backend: FakeBackend;

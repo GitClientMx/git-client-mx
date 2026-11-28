@@ -6,6 +6,10 @@ import { BranchStore } from './branch-store';
 import { OperationStore } from './operation-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore, stashTitle } from './stash-store';
+import { allowHeavySpec } from '../../testing/heavy-spec';
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('StashStore', () => {
   let backend: FakeBackend;

@@ -5,9 +5,13 @@ import { ChangeKind, SubmoduleState } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
 import { hash, submodule, submoduleDiff } from '../../testing/fake-submodules';
 import { ChangesPage } from './changes-page';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 
 /** Lazy geladen inhoud (@defer) kan onder belasting langer dan de standaard seconde duren. */
 const DEFERRED = { timeout: 5000 };
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 /** Submodules en LFS in Changes: de groep onder de bestanden, een gewijzigde submodule, en de LFS-melding. */
 describe('ChangesPage met submodules en LFS', () => {
