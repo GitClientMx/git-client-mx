@@ -280,7 +280,7 @@ JavaScript, Python, Rust, Java, C and C++, CSS, HTML, shell, YAML, SQL, PHP, Rub
 or a file over 2 MB is not shown; the page says so.
 
 **Open in editor** saves the file as it was in that commit to a temporary folder, read-only, and opens it in your editor.
-A change you make there goes nowhere. Choose the editor under **Settings → General → Editor**: a command such as `code`
+A change you make there goes nowhere. Choose the editor under **Settings → Editor and tools → Editor**: a command such as `code`
 or `"C:\Program Files\Notepad++\notepad++.exe"`, to which the app adds the file. Leave it empty to use the program
 Windows knows for that file type. There is no shell, so a `&` in the command is just text.
 

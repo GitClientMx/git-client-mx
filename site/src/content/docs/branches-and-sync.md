@@ -256,7 +256,7 @@ is no question: the branch is moved forward.
 ### Fetch automatically
 
 The app fetches in the background so that the count on **Pull** stays right without you pressing **Fetch**. In
-**Settings**, under **Sync**, **Fetch automatically** is set to **Every 10 minutes** by default. The choices
+**Settings**, **Sync and snapshots**, under **Sync**, **Fetch automatically** is set to **Every 10 minutes** by default. The choices
 are **Off**, or every 5, 10, 15 or 30 minutes. The first fetch comes about 15 seconds after you open a
 repository. Your branches and files do not change. The choice is stored per machine, not per repository.
 

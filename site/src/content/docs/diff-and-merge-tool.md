@@ -15,7 +15,7 @@ repository: the tool only ever sees temporary copies, and a conflict file change
 
 ## Choose the tool
 
-Under **Settings → Diff and merge tool**, pick one of:
+Under **Settings → Editor and tools → Diff and merge tool**, pick one of:
 
 - **Beyond Compare**, **KDiff3**, **Meld**, **WinMerge** or **VS Code** (started with `code --wait --diff` and
   `code --wait --merge`). The program has to be on the `PATH`.

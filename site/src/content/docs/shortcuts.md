@@ -39,7 +39,7 @@ When nothing matches, the palette says so and offers a way out: commands whose n
 
 ### What the palette offers depends on what is open
 
-With no repository open, the palette only offers **Open repository…**, **Clone repository…**, **New repository…**, your recent repositories, **Go to Settings**, **Set name and email address**, **Manage logins and SSH keys**, **Switch theme** and the whitespace toggle for the diff. Everything else appears once a repository is open.
+With no repository open, the palette only offers **Open repository…**, **Clone repository…**, **New repository…**, your recent repositories, **Go to Settings**, **Set name and email address**, **Manage logins and SSH keys**, **Change keyboard shortcuts**, **Switch theme** and the whitespace toggle for the diff. Everything else appears once a repository is open.
 
 ## All shortcuts
 
@@ -116,13 +116,15 @@ See [Claude in the app](../claude-in-the-app/).
 
 ### Commands without a shortcut
 
-These are only in the palette (or in a menu): **Compare branches, tags or commits…**, **Stage all**, **Stash changes…**, **New branch…**, **New agent worktree…**, **Repository health…**, **Close repository**, **Open repository…**, **Clone repository…**, **New repository…**, **Set name and email address**, **Manage logins and SSH keys**, **Switch theme**, and **Ignore whitespace in the diff** (which turns into **Show whitespace in the diff** once it is on).
+These are only in the palette (or in a menu): **Compare branches, tags or commits…**, **Stage all**, **Stash changes…**, **New branch…**, **New agent worktree…**, **Repository health…**, **Close repository**, **Open repository…**, **Clone repository…**, **New repository…**, **Set name and email address**, **Manage logins and SSH keys**, **Change keyboard shortcuts**, **Switch theme**, and **Ignore whitespace in the diff** (which turns into **Show whitespace in the diff** once it is on).
 
 ## Set your own shortcuts
 
 ![The Keyboard shortcuts list in Settings, with a warning that Ctrl+1 already runs Go to Changes](../../assets/screenshots/shortcut-settings.png)
 
-Open **Settings**, **General**, **Keyboard shortcuts**. Every command with a default shortcut is in the list, with the shortcut it has now (or **None**), whether or not a repository is open. Commands that the palette only shows with a repository open appear in the list at all times.
+Open **Settings**, **Keyboard shortcuts**. Every command with a default shortcut is in the list, under a heading per group, with the shortcut it has now (or **None**), whether or not a repository is open. Commands that the palette only shows with a repository open appear in the list at all times.
+
+The field **Search commands or keys** at the top narrows the list. Type part of a command's name, or a key such as `ctrl shift f` or `Ctrl+1`; the list shows what matches, or says that nothing does. **Reset to defaults** is next to the field.
 
 - **Change**: click it, then press the keys you want. A shortcut always uses `Ctrl` (`Cmd` on a Mac), with `Shift` if you like. `Alt` is not supported. `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+A`, `Ctrl+Z` and `Ctrl+Y` are taken by the system and by text fields, so pick another key or add `Shift`. Press `Escape` to cancel. A key the app cannot use says why under the row.
 - **Clear**: the command has no shortcut any more. It stays in the palette.
@@ -155,7 +157,7 @@ The thin bar at the bottom of the window shows, from left to right:
 
 - The git version the app found (`git` followed by the version number), or **git not found** in red.
 - With a repository open: its folder, and the URL of its remote.
-- With a repository open: the result of the last fetch. It says **Fetched at 14:32** after a fetch or pull, by hand or automatic, and **Automatic fetch failed** if the background fetch could not finish. A remote whose server did not answer is added as "origin offline"; that is not a failure. Hover over it for the reason. How often the app fetches by itself is set under **Settings**, in **General**, **Sync**.
+- With a repository open: the result of the last fetch. It says **Fetched at 14:32** after a fetch or pull, by hand or automatic, and **Automatic fetch failed** if the background fetch could not finish. A remote whose server did not answer is added as "origin offline"; that is not a failure. Hover over it for the reason. How often the app fetches by itself is set under **Settings**, **Sync and snapshots**, **Sync**.
 - **Version *x.y.z* is available**, when the app found a newer release. Click it to read the release notes and update. See [Logins, keys and privacy](../logins-and-privacy/) for what this check does.
 
 ## When it goes wrong

@@ -1080,13 +1080,13 @@ async function guideShots() {
   // Commits ondertekenen: het plan, voor er iets geschreven is.
   page = await open(demo);
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByText('Credentials', { exact: true }).first().click();
+  await page.getByRole('tab', { name: 'Credentials' }).click();
   await page.getByRole('button', { name: 'Turn on signing…' }).click();
   await page.getByRole('button', { name: 'Apply' }).scrollIntoViewIfNeeded();
   await shot(page, 'signing-settings');
 
   // De MCP-instelling: het eindpunt aanzetten en de knoppen om een client te koppelen.
-  await page.getByText('MCP endpoint', { exact: true }).first().click();
+  await page.getByRole('tab', { name: 'MCP endpoint' }).click();
   await page.getByLabel('Enable endpoint').check();
   // Een eigen poort: de standaardpoort is bezet als de echte app op deze computer draait.
   await page.getByRole('textbox', { name: 'Port', exact: true }).fill('39777');
@@ -1103,7 +1103,7 @@ async function guideShots() {
   await shot(page, 'settings-mcp');
 
   // De sneltoetsen: een toets die een ander commando al heeft, met de vraag wat er moet gebeuren.
-  await page.getByText('General', { exact: true }).first().click();
+  await page.getByRole('tab', { name: 'Keyboard shortcuts' }).click();
 
   const shortcutRow = page.locator('.shortcuts__row', { hasText: 'Go to History' });
 
