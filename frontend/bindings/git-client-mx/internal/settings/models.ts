@@ -165,6 +165,12 @@ export class MCPActions {
      */
     "issues": boolean;
 
+    /**
+     * Rebase: wijzigingen in een eerdere commit opnemen (fixup, absorb) en een agent-branch opnieuw afspelen (chain_rebase). Dit herschrijft
+     * commits; wat al op een remote branch staat, blijft voor agents buiten bereik.
+     */
+    "rebase": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -196,6 +202,9 @@ export class MCPActions {
         }
         if (!("issues" in $$source)) {
             this["issues"] = false;
+        }
+        if (!("rebase" in $$source)) {
+            this["rebase"] = false;
         }
 
         Object.assign(this, $$source);

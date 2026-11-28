@@ -89,6 +89,7 @@ describe('SettingsPage', () => {
       snapshots: false,
       notes: false,
       issues: false,
+      rebase: false,
     }));
   });
 
