@@ -19,8 +19,9 @@
 #
 # QUEUE_FULL=1 bash scripts/queue-test.sh draait alles, ook met een marker (te zetten in het testcommando).
 #
-# Elke run schrijft een regel in ~/.cache/git-client-mx/queue-test.log: tijd, mode (full of skip), de eerste twaalf tekens van de sleutel, de duur en de
-# exitcode. Daaruit is na de proef te zien hoe vaak er is overgeslagen en wat het opleverde.
+# Elke run schrijft een regel in ~/.cache/git-client-mx/queue-test.log: tijd, mode (full of skip), de eerste twaalf tekens van de sleutel, de duur, de
+# exitcode en waar het draaide (QUEUE_WHERE; scripts/queue-remote.sh zet dat). Daaruit is na de proef te zien hoe vaak er is overgeslagen en wat het opleverde.
+# Aan het eind staat ook één regel QUEUE_TEST_RESULT op de uitvoer, voor scripts/queue-remote.sh, dat de uitslag van een run op de server zo terugleest.
 
 set -euo pipefail
 
@@ -39,9 +40,11 @@ section() {
 # Een regel in het log, ook als een stap faalt. Het log schrijven mag nooit zelf de run laten falen.
 finish() {
   local code=$?
+  local seconds=$(($(date +%s) - started))
 
   mkdir -p "$(dirname "$log")" 2>/dev/null || true
-  printf '%s mode=%s key=%s seconds=%s exit=%s\n' "$(date -Iseconds)" "$mode" "${key:0:12}" "$(($(date +%s) - started))" "$code" >> "$log" 2>/dev/null || true
+  printf '%s mode=%s key=%s seconds=%s exit=%s where=%s\n' "$(date -Iseconds)" "$mode" "${key:0:12}" "$seconds" "$code" "${QUEUE_WHERE:-local}" >> "$log" 2>/dev/null || true
+  printf 'QUEUE_TEST_RESULT mode=%s key=%s seconds=%s exit=%s\n' "$mode" "${key:0:12}" "$seconds" "$code"
 }
 trap finish EXIT
 

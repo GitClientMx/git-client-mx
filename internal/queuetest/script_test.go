@@ -64,6 +64,8 @@ func newProject(t *testing.T) *project {
 
 	// Het echte script en de echte hashfunctie, uit de repository; de rest is nep.
 	p.copy(filepath.Join("..", "..", "scripts", "queue-test.sh"), "scripts/queue-test.sh")
+	p.copy(filepath.Join("..", "..", "scripts", "queue-remote.sh"), "scripts/queue-remote.sh")
+	p.copy(filepath.Join("..", "..", "scripts", "queue-remote", "Dockerfile"), "scripts/queue-remote/Dockerfile")
 	p.copy(filepath.Join("..", "..", "frontend", "scripts", "inputs-hash.mjs"), "frontend/scripts/inputs-hash.mjs")
 	for name, content := range map[string]string{
 		"frontend/package.json":            `{"name":"frontend"}`,
@@ -114,15 +116,22 @@ func (p *project) write(name, content string) {
 	}
 }
 
-// run draait het script, en geeft zijn uitvoer, de aanroepen en de fout. fail laat een aanroep waarin die tekst voorkomt falen.
+// run draait scripts/queue-test.sh, en geeft zijn uitvoer, de aanroepen en de fout. QT_FAIL laat een aanroep waarin die tekst voorkomt falen.
 func (p *project) run(extraEnv ...string) (output string, calls []string, err error) {
+	p.t.Helper()
+
+	return p.runScript("queue-test.sh", extraEnv...)
+}
+
+// runScript draait een script uit scripts/ van het project.
+func (p *project) runScript(script string, extraEnv ...string) (output string, calls []string, err error) {
 	p.t.Helper()
 
 	if err := os.WriteFile(p.calls, nil, 0o644); err != nil {
 		p.t.Fatal(err)
 	}
 
-	cmd := exec.CommandContext(p.t.Context(), "bash", filepath.Join(p.dir, "scripts", "queue-test.sh"))
+	cmd := exec.CommandContext(p.t.Context(), "bash", filepath.Join(p.dir, "scripts", script))
 	cmd.Env = append(os.Environ(),
 		"PATH="+filepath.Join(p.dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"QT_CALLS="+p.calls,

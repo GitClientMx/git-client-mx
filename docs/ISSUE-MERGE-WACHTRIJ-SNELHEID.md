@@ -222,7 +222,7 @@ Wat je wilt weten: (1) hoeveel runs sloegen over en hoeveel tijd dat opleverde (
 kwam die de CI later pas ving, op een commit die de wachtrij met `mode=skip` liet door (de enige echte schade; zo ja, dan is de aanname dat alleen
 `frontend/` de frontend raakt, niet waar); (3) of de eerste run na een frontendwijziging steeds volledig was. Dan: houden, bijstellen of terugdraaien.
 
-### Idee: de tests op de thuisserver draaien (28 nov. 2026, niet gebouwd)
+### De tests op de thuisserver draaien (28 nov. 2026, gebouwd)
 
 De thuisserver is een echte Ubuntu 26.04-machine met 12 kernen en 16 GB, die ook Forgejo, MongoDB, een andere dienst en de CI-runner `knorretje` (drie jobs
 tegelijk) draait. De CI draait er al dezelfde tests. Gemeten uit de database van Forgejo (laatste runs, per stap, met drie jobs tegelijk en zonder cache, want
@@ -240,13 +240,25 @@ voor Go niet te vergelijken, omdat de CI daar zonder cache begint en de queue ee
 de rust**: de laptop heeft 15,3 GB en zat al krap, de VM deelt zijn kernen met Windows, en de willekeurige timeouts kwamen door die krapte. Op een eigen machine
 met 16 GB die niet ook je werkomgeving is, valt dat weg. Bijvangst: `maxWorkers: 2` is afgestemd op de laptop-VM en kost de CI op de server ongeveer 55 s.
 
-Zonder wijziging in de app kan het: het testcommando is gewoon een shellopdracht in de proefmap in WSL. Een script (`scripts/queue-remote.sh`) kan die map met rsync
-naar een vaste map op de server zetten, daar `scripts/queue-test.sh` draaien (de caches en de marker blijven daar staan) en de uitvoer en de exitcode teruggeven. Wat
-eerst moet worden uitgezocht: (1) kan WSL zonder wachtwoord met ssh bij een shell op de server (nu is er een Docker-context `thuisserver`, en Forgejo's ssh op
-poort 2222 is geen shell); (2) welke Go-, Node- en golangci-lint-versies er staan, of dat de tests in dezelfde `node:24-trixie`-container als de CI draaien;
-(3) **de server gaat om 21.00 uur uit**: 's avonds moet het script terugvallen op lokaal draaien, anders staat de queue stil; (4) een queue-run en de CI op
-dezelfde machine delen kernen en geheugen, dus nooit allebei zwaar tegelijk, zoals we bij twee suites in de VM zagen; (5) de bron gaat naar de server, die de
-repository al host.
+Gebouwd (28 nov. 2026): `scripts/queue-remote.sh` met `scripts/queue-remote/Dockerfile`. Zonder wijziging in de app: zet het testcommando van de repository in de
+instellingen op `bash scripts/queue-remote.sh` (terugzetten: `bash scripts/queue-test.sh`, of de oorspronkelijke opdracht uit dit document).
+
+- **Hoe:** de proefmap gaat als tar via stdin naar een container op de server, bereikt met `docker.exe --context thuisserver` (de bestaande SSH-sleutel; geen
+  nieuwe rechten). De image (`node:24-trixie` + Go 1.27 + golangci-lint v2.15.0, zoals de CI) wordt eenmalig gebouwd en getagd met een hash van het Dockerfile.
+  In de container draait `scripts/queue-test.sh`, met node_modules, `.angular` en de Go-caches in twee eigen volumes (`git-client-mx-queue-work` en `-cache`),
+  zodat een volgende run warm begint en de overslaan-marker van de frontend ook daar werkt. De uitvoer komt live terug, de exitcode is die van de tests.
+- **De server beschermen** (Forgejo, MongoDB en `knorretje` draaien er ook): 8 van 12 kernen (`QUEUE_CPUS`), 10 GB zonder swap (`QUEUE_MEMORY`), `--oom-score-adj 500`
+  zodat bij geheugennood deze container sterft en niet de database, pids-limiet, alleen die twee volumes (geen bindmounts, niet privileged, niet de Docker-socket),
+  één run tegelijk (vaste containernaam, een achtergebleven container wordt eerst verwijderd), een tijdgrens van 1500 s, en eerst wachten tot de belasting onder 6 is
+  (hooguit 300 s; daarna gaat hij toch door, de queue mag niet blijven hangen).
+- **Terugval op lokaal** (met de reden in de uitvoer en in het log, `where=local:<reden>`): `QUEUE_LOCAL=1`, geen `docker.exe`, de server niet bereikbaar (hij gaat
+  om 21.00 uur uit), de image niet te bouwen, of de verbinding viel weg zonder eindregel. Een test die op de server **faalt**, valt nooit terug: dat is een echte
+  fout, en lokaal herhalen zou een rode run groen kunnen maken.
+- **Log:** dezelfde regel als bij een lokale run, met `where=thuisserver`, zodat de telling bij de go-only-proef ook dit meetelt.
+- **Getest** in `internal/queuetest/remote_test.go` met een nepversie van docker: elke terugvalroute, doorgifte van de exitcode, geen lokale herhaling, wat er naar
+  de server gaat (zonder `.git`, node_modules, `.angular`, dist), de resourcegrenzen en de afwezigheid van extra toegang, het wachten op een rustige server. Zes
+  mutaties van het script worden door deze tests gevangen.
+- **Let op:** `maxWorkers: 2` in `frontend/vitest-base.config.mts` geldt ook op de server en kost daar ruimte die er is; verruimen kan pas met akkoord.
 
 ### Geheugen van de laptop (28 nov. 2026)
 

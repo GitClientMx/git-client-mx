@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Het testcommando van de merge queue als de tests op de thuisserver moeten draaien: `bash scripts/queue-remote.sh` (de instelling per repository in de app,
+# in plaats van `bash scripts/queue-test.sh`, dat dit script zelf aanroept). Voor Linux/WSL.
+#
+# Waarom: de laptop heeft 15 GB en zat al krap, de VM deelt zijn kernen met Windows, en de willekeurige timeouts kwamen door die krapte. De thuisserver is een
+# echte Ubuntu-machine met 12 kernen en 16 GB. Zie docs/ISSUE-MERGE-WACHTRIJ-SNELHEID.md.
+#
+# Hoe: de proefmap gaat als tar naar een container op de thuisserver, die via de Docker-context `thuisserver` bereikt wordt (jouw SSH-sleutel; geen nieuwe
+# rechten). Daar draait scripts/queue-test.sh, met caches (node_modules, .angular, Go) in twee eigen volumes, zodat een volgende run warm begint. De uitvoer
+# komt live terug, en de exitcode is die van de tests.
+#
+# Wat een run niet mag doen op de server, waar ook Forgejo, MongoDB en de CI-runner draaien:
+#   - Een harde grens op kernen (QUEUE_CPUS, 8 van 12) en geheugen (QUEUE_MEMORY, 10g, zonder swap), en een hogere oom-score: bij geheugennood sterft deze
+#     container als eerste, niet Forgejo of de database.
+#   - Alleen twee eigen volumes, geen bindmounts, niet privileged, niet de Docker-socket.
+#   - Eerst wachten (hooguit QUEUE_LOAD_WAIT, 300 s, elke QUEUE_LOAD_POLL = 15 s kijken) tot de belasting onder QUEUE_MAX_LOAD (6) is, zodat een run niet bovenop
+#     een CI-run komt. Daarna gaat hij toch door: de queue mag niet blijven hangen.
+#   - Eén run tegelijk (vaste containernaam); een achtergebleven container van een afgebroken run wordt eerst opgeruimd.
+#   - Een tijdgrens (QUEUE_TIMEOUT, 1500 s) in de container.
+#
+# Terugval op lokaal draaien in WSL (scripts/queue-test.sh), met de reden in de uitvoer en in het log, als: QUEUE_LOCAL=1 is gezet; er geen docker.exe is; de
+# thuisserver niet bereikbaar is (hij gaat om 21.00 uur uit); de image niet te bouwen is; of de verbinding wegviel voordat de tests klaar waren (er is dan geen
+# eindregel). Een test die faalt op de server valt NOOIT terug: dat is een echte fout en wordt gemeld. docker.exe en niet docker: de docker in WSL is een andere,
+# lokale engine die de context niet kent.
+
+set -uo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+
+context="${QUEUE_CONTEXT:-thuisserver}"
+dockerfile="scripts/queue-remote/Dockerfile"
+log="${XDG_CACHE_HOME:-$HOME/.cache}/git-client-mx/queue-test.log"
+name="git-client-mx-queue"
+started="$(date +%s)"
+
+say() {
+  printf '\n==> %s\n' "$*"
+}
+
+# Lokaal draaien, met de reden. Vervangt dit proces: de exitcode is die van de tests.
+run_local() {
+  say "tests lokaal in WSL: $1"
+  QUEUE_WHERE="local:$1" exec bash scripts/queue-test.sh
+}
+
+docker_bin="${QUEUE_DOCKER:-}"
+if [ -z "$docker_bin" ]; then
+  if command -v docker.exe > /dev/null 2>&1; then
+    docker_bin="docker.exe"
+  elif command -v docker > /dev/null 2>&1; then
+    docker_bin="docker"
+  fi
+fi
+
+remote() {
+  "$docker_bin" --context "$context" "$@"
+}
+
+if [ "${QUEUE_LOCAL:-}" = "1" ]; then
+  run_local "QUEUE_LOCAL=1"
+fi
+if [ -z "$docker_bin" ]; then
+  run_local "er is geen docker.exe"
+fi
+if ! timeout 15 "$docker_bin" --context "$context" version --format '{{.Server.Version}}' > /dev/null 2>&1; then
+  run_local "de thuisserver is niet bereikbaar"
+fi
+
+# De image: één keer bouwen, daarna hergebruiken. De tag volgt de inhoud van het Dockerfile.
+tag="git-client-mx-queue:$(sha256sum "$dockerfile" | cut -c1-12)"
+if ! remote image inspect "$tag" > /dev/null 2>&1; then
+  say "de image $tag bouwen op de thuisserver (eenmalig)"
+  if ! timeout 1200 "$docker_bin" --context "$context" build -t "$tag" - < "$dockerfile"; then
+    run_local "de image bouwen op de thuisserver mislukte"
+  fi
+fi
+
+# Niet bovenop een CI-run of een andere zware klus: wachten tot de belasting laag is, hooguit QUEUE_LOAD_WAIT seconden.
+load_of() {
+  remote run --rm alpine:3.22 cat /proc/loadavg 2> /dev/null | cut -d' ' -f1
+}
+
+max_load="${QUEUE_MAX_LOAD:-6}"
+waited=0
+load="$(load_of)"
+while [ -n "$load" ] && awk -v l="$load" -v m="$max_load" 'BEGIN {exit !(l >= m)}' && [ "$waited" -lt "${QUEUE_LOAD_WAIT:-300}" ]; do
+  say "de thuisserver is druk (belasting $load, grens $max_load); wachten"
+  sleep "${QUEUE_LOAD_POLL:-15}"
+  waited=$((waited + ${QUEUE_LOAD_POLL:-15}))
+  load="$(load_of)"
+done
+
+# Wat er in de container gebeurt: alles weg behalve de caches, de nieuwe bron uitpakken, de tests draaien, en altijd een eindregel met de exitcode. Zonder die
+# regel weet het script dat de verbinding wegviel in plaats van dat de tests faalden.
+inner='set -euo pipefail
+find /work -mindepth 1 -maxdepth 1 ! -name frontend -exec rm -rf {} +
+if [ -d /work/frontend ]; then
+  find /work/frontend -mindepth 1 -maxdepth 1 ! -name node_modules ! -name .angular -exec rm -rf {} +
+fi
+tar -xzf - -C /work
+cd /work
+set +e
+timeout "${QUEUE_TIMEOUT:-1500}" bash scripts/queue-test.sh
+code=$?
+echo "QUEUE_REMOTE_EXIT=$code"
+exit "$code"'
+
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
+
+remote rm -f "$name" > /dev/null 2>&1
+
+say "tests op de thuisserver (belasting ${load:-onbekend}, ${QUEUE_CPUS:-8} kernen, ${QUEUE_MEMORY:-10g} geheugen)"
+tar -C "$root" --exclude=./.git --exclude=./frontend/node_modules --exclude=./frontend/.angular --exclude=./frontend/dist -czf - . \
+  | "$docker_bin" --context "$context" run --rm -i --name "$name" \
+    --cpus "${QUEUE_CPUS:-8}" --memory "${QUEUE_MEMORY:-10g}" --memory-swap "${QUEUE_MEMORY:-10g}" --oom-score-adj 500 --pids-limit 8192 \
+    -v git-client-mx-queue-work:/work -v git-client-mx-queue-cache:/cache \
+    -e XDG_CACHE_HOME=/cache -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e npm_config_cache=/cache/npm \
+    -e GIT_CONFIG_GLOBAL=/dev/null -e GIT_CONFIG_NOSYSTEM=1 -e QUEUE_WHERE=thuisserver -e QUEUE_TIMEOUT="${QUEUE_TIMEOUT:-1500}" \
+    "$tag" bash -c "$inner" 2>&1 | tee "$out"
+
+code="$(sed -n 's/^QUEUE_REMOTE_EXIT=\([0-9][0-9]*\).*/\1/p' "$out" | tail -1)"
+if [ -z "$code" ]; then
+  run_local "de verbinding met de thuisserver viel weg voordat de tests klaar waren"
+fi
+
+# Eén regel in het log van de queue, in dezelfde vorm als scripts/queue-test.sh, zodat de telling uit de documentatie ook dit meetelt.
+result="$(grep '^QUEUE_TEST_RESULT ' "$out" | tail -1)"
+mode="$(printf '%s' "$result" | sed -n 's/.* mode=\([a-z]*\).*/\1/p')"
+key="$(printf '%s' "$result" | sed -n 's/.* key=\([0-9a-f]*\).*/\1/p')"
+mkdir -p "$(dirname "$log")" 2> /dev/null || true
+printf '%s mode=%s key=%s seconds=%s exit=%s where=thuisserver\n' "$(date -Iseconds)" "${mode:-unknown}" "$key" "$(($(date +%s) - started))" "$code" >> "$log" 2> /dev/null || true
+
+exit "$code"

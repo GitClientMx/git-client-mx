@@ -5,6 +5,10 @@ import { UpdateStore } from '../../core/state/update-store';
 import { createFakeBackend, FakeBackend, provideFakeBackend, updateRelease, updateStatus } from '../../testing/fake-backend';
 import { openUpdateDialog } from './update-dialog';
 import { UpdateSettings } from './update-settings';
+import { allowHeavySpec } from '../../testing/heavy-spec';
+
+// Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('Updates in de app', () => {
   let backend: FakeBackend;
