@@ -938,6 +938,8 @@ type MCPActions struct {
 	// Rebase: wijzigingen in een eerdere commit opnemen (fixup, absorb) en een agent-branch opnieuw afspelen (chain_rebase). Dit herschrijft
 	// commits; wat al op een remote branch staat, blijft voor agents buiten bereik.
 	Rebase bool `json:"rebase"`
+	// Merge: een branch, remote branch of tag in de huidige branch mergen (merge), na een proefmerge waarvan de uitkomst in de vraag staat.
+	Merge bool `json:"merge"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.

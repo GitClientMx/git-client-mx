@@ -78,7 +78,12 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   (3) Eén groep voor alle drie: ze herschrijven allemaal commits. Getest: fixup en absorb tegen echte repositories;
   `chain_rebase` alleen op de weigerpaden, omdat de agent-keten (`parents`) niet van buiten `services` is op te zetten;
   de rebase zelf staat in de servicetests.
-- [ ] `merge` in de huidige branch, met `predict_merge` als vaste voorstap.
+- [x] `merge` in de huidige branch (groep "Merge into the current branch", instelling `Merge`), met de proefmerge van
+  `predict_merge` als vaste voorstap: de uitkomst staat in de vraag en wordt vlak voor het uitvoeren herhaald; is hij
+  veranderd (een branch verschoof, andere conflicten), dan gebeurt er niets. Besluiten: (1) een merge met conflicten mag,
+  net als `cherry_pick`: de vraag is dan als gevaarlijk gemarkeerd en noemt de bestanden, en de merge blijft lopen voor de
+  gebruiker. (2) Niets te mergen is een fout vóór de vraag. (3) Argument `no_ff` voor altijd een merge-commit; geen vlag om
+  de merge-guard van de app te omzeilen. (4) Eigen groep, niet bij `rebase`: een merge herschrijft niets.
 - [ ] Forge-acties (`comment`, `request_create`) in een eigen groep.
 - Bewust niet: `reset` en `discard`. Onomkeerbaar werk hoort bij de gebruiker.
 

@@ -124,6 +124,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.stashActionTools()...)
 	t.tools = append(t.tools, t.historyActionTools()...)
 	t.tools = append(t.tools, t.rebaseTools()...)
+	t.tools = append(t.tools, t.mergeTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
 	t.tools = append(t.tools, t.compareSnapshotTools()...)
 	if svc.Agents != nil {
@@ -1208,6 +1209,7 @@ var groupLabels = map[string]string{
 	groupStash:     "Stash",
 	groupHistory:   "Cherry-pick and revert",
 	groupRebase:    "Fold into earlier commits and rebase",
+	groupMerge:     "Merge into the current branch",
 	groupUndo:      "Undo",
 	groupSnapshots: "Restore snapshots",
 	groupNotes:     "Write notes",
@@ -1234,6 +1236,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.History
 	case groupRebase:
 		return actions.Rebase
+	case groupMerge:
+		return actions.Merge
 	case groupUndo:
 		return actions.Undo
 	case groupSnapshots:

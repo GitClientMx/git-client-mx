@@ -171,6 +171,11 @@ export class MCPActions {
      */
     "rebase": boolean;
 
+    /**
+     * Merge: een branch, remote branch of tag in de huidige branch mergen (merge), na een proefmerge waarvan de uitkomst in de vraag staat.
+     */
+    "merge": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -205,6 +210,9 @@ export class MCPActions {
         }
         if (!("rebase" in $$source)) {
             this["rebase"] = false;
+        }
+        if (!("merge" in $$source)) {
+            this["merge"] = false;
         }
 
         Object.assign(this, $$source);
