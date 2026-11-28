@@ -37,6 +37,20 @@ describe('ShortcutSettings', () => {
     await fixture.whenStable();
   }
 
+  async function search(text: string): Promise<void> {
+
+    const input = element.querySelector<HTMLInputElement>('.shortcuts__input') as HTMLInputElement;
+
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  function names(): string[] {
+
+    return [...element.querySelectorAll('.shortcuts__name')].map((item) => item.textContent?.trim() ?? '');
+  }
+
   it('shows the default shortcuts, also without a repository', () => {
     expect(row('Fetch').querySelector('kbd')?.textContent).toBe('Ctrl+Shift+F');
     expect(row('Go to Changes').querySelector('kbd')?.textContent).toBe('Ctrl+1');
@@ -101,5 +115,71 @@ describe('ShortcutSettings', () => {
 
     expect(element.querySelector('.shortcuts__capture')).toBeNull();
     expect(TestBed.inject(Shortcuts).of('sync.fetch')?.label).toBe('Ctrl+Shift+F');
+  });
+
+  it('puts the commands under a heading per group', () => {
+    const headings = [...element.querySelectorAll('.shortcuts__heading')].map((item) => item.textContent?.trim());
+
+    expect(headings.length).toBeGreaterThan(1);
+    expect(new Set(headings).size).toBe(headings.length);
+    expect(element.querySelector('.shortcuts__group .shortcuts__row')).not.toBeNull();
+  });
+
+  it('puts Reset to defaults above the list', () => {
+    const reset = button(element, 'Reset to defaults');
+
+    expect(reset.compareDocumentPosition(element.querySelector('.shortcuts__list') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('searches on the name of a command', async () => {
+    await search('go to chan');
+
+    expect(names()).toEqual(['Go to Changes']);
+    expect(element.querySelector('.shortcuts__empty')).toBeNull();
+  });
+
+  it('searches on a key, however it is typed', async () => {
+    await search('ctrl shift f');
+
+    expect(names()).toContain('Fetch');
+
+    await search('Ctrl+1');
+
+    expect(names()).toContain('Go to Changes');
+    expect(names()).not.toContain('Fetch');
+  });
+
+  it('says so when nothing matches, and shows everything again when cleared', async () => {
+    const all = names().length;
+
+    await search('zzzz');
+
+    expect(names()).toEqual([]);
+    expect(element.querySelector('.shortcuts__empty')?.textContent).toContain('No commands or keys match “zzzz”');
+
+    await search('');
+
+    expect(names().length).toBe(all);
+  });
+
+  it('keeps Change, Clear and the clash question working on a filtered list', async () => {
+    const shortcuts = TestBed.inject(Shortcuts);
+
+    await search('go to history');
+    button(row('Go to History'), 'Change').click();
+    await fixture.whenStable();
+    await press({ key: '1', ctrlKey: true });
+
+    expect(row('Go to History').textContent).toContain('already runs Go to Changes');
+
+    button(row('Go to History'), 'Cancel').click();
+    await fixture.whenStable();
+
+    expect(shortcuts.of('view.history')?.label).toBe('Ctrl+2');
+
+    button(row('Go to History'), 'Clear').click();
+    await fixture.whenStable();
+
+    expect(shortcuts.of('view.history')).toBeUndefined();
   });
 });
