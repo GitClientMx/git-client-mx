@@ -45,7 +45,8 @@ func (t *Tools) forgeTools() []tool {
 				ReadOnly:    true,
 				OpenWorld:   true,
 			},
-			run: t.getPullRequest,
+			run:    t.getPullRequest,
+			output: services.RequestInfo{},
 		})
 	}
 
@@ -61,7 +62,8 @@ func (t *Tools) forgeTools() []tool {
 				ReadOnly:    true,
 				OpenWorld:   true,
 			},
-			run: t.getReviewThreads,
+			run:    t.getReviewThreads,
+			output: services.ReviewThreads{},
 		})
 	}
 

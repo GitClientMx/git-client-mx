@@ -49,7 +49,8 @@ func (t *Tools) listTools() []tool {
 				}),
 				ReadOnly: true,
 			},
-			run: t.listTags,
+			run:    t.listTags,
+			output: tagsResult{},
 		},
 	}
 
@@ -90,7 +91,8 @@ func (t *Tools) listTools() []tool {
 				InputSchema: schema(nil),
 				ReadOnly:    true,
 			},
-			run: t.getMergeQueue,
+			run:    t.getMergeQueue,
+			output: mergeQueueResult{},
 		})
 	}
 

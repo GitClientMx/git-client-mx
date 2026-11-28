@@ -30,11 +30,18 @@ var toolNamePattern = regexp.MustCompile(`^[a-z]+(_[a-z]+)*$`)
 func fullTools(t *testing.T) *Tools {
 	t.Helper()
 
+	return fullRepo(t).tools
+}
+
+// fullRepo is newRepo met alle services, zodat elke tool er kan zijn; de tools staan in r.tools.
+func fullRepo(t *testing.T) *repo {
+	t.Helper()
+
 	r := newRepo(t)
 	svc := r.tools.services
 	reader := &fakeReader{}
 
-	svc.Snapshots = &services.SnapshotService{}
+	svc.Snapshots = services.NewSnapshotService(r.workspace, nil)
 	svc.Queue = &services.AgentQueue{}
 	svc.Dossier = &services.AgentDossier{}
 	svc.Reviews = &services.LocalReviewService{}
@@ -49,8 +56,9 @@ func fullTools(t *testing.T) *Tools {
 	svc.Health = services.NewHealthService(r.workspace)
 	svc.IssueLookup, svc.OpenWork = &fakeWork{}, &fakeWork{}
 	svc.Requests = &fakeRequests{}
+	r.tools = NewTools(r.app, svc)
 
-	return NewTools(r.app, svc)
+	return r
 }
 
 // word zegt of name als los woord in text staat: "commit" telt niet in "committed", maar wel in "(stage, commit, push)".

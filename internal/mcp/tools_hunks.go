@@ -38,7 +38,8 @@ func (t *Tools) hunksTool() tool {
 			}, "path"),
 			ReadOnly: true,
 		},
-		run: t.getHunks,
+		run:    t.getHunks,
+		output: hunksResult{},
 	}
 }
 

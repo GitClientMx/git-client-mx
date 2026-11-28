@@ -55,7 +55,8 @@ func (t *Tools) searchTools() []tool {
 			}, "query"),
 			ReadOnly: true,
 		},
-		run: t.searchFiles,
+		run:    t.searchFiles,
+		output: searchResult{},
 	}}
 }
 

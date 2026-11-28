@@ -72,7 +72,8 @@ func (t *Tools) insightTools() []tool {
 				InputSchema: schema(nil),
 				ReadOnly:    true,
 			},
-			run: t.getHealth,
+			run:    t.getHealth,
+			output: healthResult{},
 		})
 	}
 

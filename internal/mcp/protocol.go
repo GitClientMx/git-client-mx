@@ -63,6 +63,8 @@ type Tool struct {
 	ReadOnly    bool
 	Destructive bool
 	OpenWorld   bool
+	// OutputSchema is het schema van het object dat de tool teruggeeft (zie output_schema.go); nil bij een tool die tekst of een lijst geeft.
+	OutputSchema map[string]any
 }
 
 // Toolset zijn de tools van het endpoint.
@@ -73,6 +75,19 @@ type Toolset interface {
 	// Call voert een tool uit voor client (de naam die hij opgaf, of leeg); een fout is tekst voor
 	// de client met isError.
 	Call(ctx context.Context, client, name string, args json.RawMessage) (text string, isError bool)
+}
+
+// Outcome is het antwoord van een tool: de tekst, en bij een tool met een outputSchema dezelfde JSON als object (Structured).
+type Outcome struct {
+	Text       string
+	Structured json.RawMessage
+	IsError    bool
+}
+
+// StructuredToolset is een Toolset die ook structuredContent geeft; zonder valt het protocol terug op Call.
+type StructuredToolset interface {
+	Toolset
+	CallOutcome(ctx context.Context, client, name string, args json.RawMessage) Outcome
 }
 
 // CallInfo is wat er na een aanroep van een tool bekend is, voor de stand in Instellingen en het
@@ -330,7 +345,7 @@ func titleOf(tool Tool) string {
 func (p *Protocol) list() []map[string]any {
 	tools := []map[string]any{}
 	for _, tool := range p.tools.List() {
-		tools = append(tools, map[string]any{
+		entry := map[string]any{
 			"name":        tool.Name,
 			"title":       titleOf(tool),
 			"description": tool.Description,
@@ -341,7 +356,11 @@ func (p *Protocol) list() []map[string]any {
 				"idempotentHint":  tool.ReadOnly,
 				"openWorldHint":   tool.OpenWorld,
 			},
-		})
+		}
+		if tool.OutputSchema != nil {
+			entry["outputSchema"] = tool.OutputSchema
+		}
+		tools = append(tools, entry)
 	}
 
 	return tools
@@ -384,12 +403,17 @@ func (p *Protocol) call(ctx context.Context, id, params json.RawMessage, client 
 	}()
 
 	started := p.now()
-	text, isError := p.tools.Call(ctx, client, given.Name, args)
+	var outcome Outcome
+	if structured, ok := p.tools.(StructuredToolset); ok {
+		outcome = structured.CallOutcome(ctx, client, given.Name, args)
+	} else {
+		outcome.Text, outcome.IsError = p.tools.Call(ctx, client, given.Name, args)
+	}
 	if p.onCall != nil {
-		p.onCall(CallInfo{Tool: given.Name, Client: client, Failed: isError, Took: p.now().Sub(started)})
+		p.onCall(CallInfo{Tool: given.Name, Client: client, Failed: outcome.IsError, Took: p.now().Sub(started)})
 	}
 
-	return resultBody(id, toolResult(text, isError))
+	return resultBody(id, toolOutcome(outcome))
 }
 
 // getPrompt beantwoordt prompts/get. Het komt in de activiteit als "prompt <naam>", zonder argumenten.
@@ -408,6 +432,17 @@ func (p *Protocol) getPrompt(id, params json.RawMessage, client string) []byte {
 
 func toolResult(text string, isError bool) map[string]any {
 	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
+}
+
+// toolOutcome is toolResult met structuredContent erbij, als de tool dat gaf. Bij een fout nooit: dat is tekst voor het model, geen object
+// dat bij het schema hoort.
+func toolOutcome(outcome Outcome) map[string]any {
+	result := toolResult(outcome.Text, outcome.IsError)
+	if len(outcome.Structured) > 0 && !outcome.IsError {
+		result["structuredContent"] = outcome.Structured
+	}
+
+	return result
 }
 
 func resultBody(id json.RawMessage, result any) []byte {

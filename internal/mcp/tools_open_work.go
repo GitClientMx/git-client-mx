@@ -42,7 +42,8 @@ func (t *Tools) openWorkTools() []tool {
 				ReadOnly:  true,
 				OpenWorld: true,
 			},
-			run: t.getIssue,
+			run:    t.getIssue,
+			output: issueResult{},
 		})
 	}
 
@@ -65,7 +66,8 @@ func (t *Tools) openWorkTools() []tool {
 					ReadOnly:  true,
 					OpenWorld: true,
 				},
-				run: t.listIssues,
+				run:    t.listIssues,
+				output: issuesResult{},
 			},
 			tool{
 				Tool: Tool{
@@ -84,7 +86,8 @@ func (t *Tools) openWorkTools() []tool {
 					ReadOnly:  true,
 					OpenWorld: true,
 				},
-				run: t.listPullRequests,
+				run:    t.listPullRequests,
+				output: requestsResult{},
 			},
 		)
 	}

@@ -124,7 +124,22 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   noemt `completion <soort> <naam>.<argument>`, zonder de waarde.
   Niet gedaan: het template `gitmx://notes/{topic}` (`list_notes` geeft tekst en geen JSON), en
   `context.arguments` van de client (geen enkel argument hangt van een ander af).
-- [ ] Outputschema's (`structuredContent`) naast de tekst.
+- [x] Outputschema's (28 nov. 2026, `output_schema.go`, tests in `output_schema_test.go` en `output_conformance_test.go`):
+  21 leestools die een object teruggeven melden een `outputSchema` in `tools/list` en geven dezelfde JSON als
+  `structuredContent` naast de tekst. Besluiten: (1) **het schema komt uit het Go-type** van het antwoord
+  (`tool.output`, een nulwaarde), niet uit een bijgehouden tekst: het loopt dus niet uit de pas met de code. (2) **Alleen
+  tools die een object geven.** `structuredContent` is een object; lijsten (`list_stashes`, `list_remotes`, `list_undo`,
+  `list_submodules`, `list_worktrees`) en tekst (`get_diff`, `get_blame`, de acties) blijven tekst, want de tekst
+  veranderen zou breken wat clients nu lezen. `get_hotspots` heeft twee vormen (met en zonder `paths`) en kreeg er geen.
+  (3) **Een lijst, map of verwijzing mag `null` zijn** in het schema: een client die het schema afdwingt wijst anders
+  een heel antwoord af om één lege lijst. Een veld is verplicht tenzij `omitempty`/`omitzero`. (4) **Bij een fout of een
+  afgekapt antwoord geen `structuredContent`**: een fout is tekst voor het model, en de afgekapte tekst is geen JSON meer.
+  (5) Niet per protocolversie geschakeld: de velden zijn additief en een oudere client negeert ze. (6) Een tool met een
+  schema moet een voorbeeld hebben in `outputExamples`; de test roept hem aan en controleert het antwoord tegen het
+  schema, en faalt anders. De test is gemuteerd bevestigd (verkeerd type bij `get_log` faalt). Niet gedaan:
+  beschrijvingen per veld in het schema (die staan niet in de Go-types), `get_conflict`, `get_ci_failure` en
+  `get_chain_rebase_plan` (niet zonder conflict, CI-storing of agent-keten na te bootsen in de test), en `get_snapshot`
+  (anoniem type).
 - [ ] `resources/subscribe` voor `gitmx://status` en `gitmx://worktrees`. Vraagt SSE (het endpoint geeft
   een GET nu 405): eerst beslissen of het de moeite waard is.
 
