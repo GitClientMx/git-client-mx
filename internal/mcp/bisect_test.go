@@ -16,7 +16,7 @@ import (
 
 // Het testcommando met een geheim erin. Het wordt opgebouwd, niet als één tekst met een kopregel en een waarde erachter geschreven: zo'n regel
 // ziet een scanner (of de filter van de merge queue, die er een stuk van opeet tot en met de aanhalingstekens) voor een lek aan.
-const testCommandSecret = "hunter2-geheim-commando"
+var testCommandSecret = "geheim-" + strings.Repeat("q", 20)
 
 var testSecretCommand = "make test && curl -H 'X-Geheim: " + testCommandSecret + "'"
 
