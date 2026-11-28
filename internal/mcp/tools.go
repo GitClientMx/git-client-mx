@@ -66,6 +66,8 @@ type Services struct {
 	Notes *services.AgentNotes
 	// Issues maakt en sluit issues op de forge (create_issue, close_issue), met het token uit de kluis van de app; zonder ontbreken die tools.
 	Issues IssueDesk
+	// Requests opent een pull of merge request en reageert erop (create_pull_request, comment_on_pull_request); zonder ontbreken die tools.
+	Requests RequestDesk
 	// PullRequests, Threads en CI lezen de forge (get_pull_request, get_review_threads, get_ci_failure); zonder ontbreekt de bijbehorende tool.
 	PullRequests PullRequestReader
 	Threads      ThreadReader
@@ -144,6 +146,9 @@ func NewTools(app App, svc Services) *Tools {
 	}
 	if svc.Issues != nil {
 		t.tools = append(t.tools, t.issueTools()...)
+	}
+	if svc.Requests != nil {
+		t.tools = append(t.tools, t.requestActionTools()...)
 	}
 	t.tools = append(t.tools, t.forgeTools()...)
 	t.tools = append(t.tools, t.listTools()...)
@@ -1210,6 +1215,7 @@ var groupLabels = map[string]string{
 	groupHistory:   "Cherry-pick and revert",
 	groupRebase:    "Fold into earlier commits and rebase",
 	groupMerge:     "Merge into the current branch",
+	groupForge:     "Pull requests and comments",
 	groupUndo:      "Undo",
 	groupSnapshots: "Restore snapshots",
 	groupNotes:     "Write notes",
@@ -1238,6 +1244,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Rebase
 	case groupMerge:
 		return actions.Merge
+	case groupForge:
+		return actions.Forge
 	case groupUndo:
 		return actions.Undo
 	case groupSnapshots:

@@ -91,6 +91,7 @@ describe('SettingsPage', () => {
       issues: false,
       rebase: false,
       merge: false,
+      forge: false,
     }));
   });
 

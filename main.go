@@ -352,6 +352,7 @@ func main() {
 		AllowPrivate: func(string) bool { return false },
 	})
 	options.Services.Issues = forges
+	options.Services.Requests = forges
 	// Dezelfde forge, alleen lezen: de request van een branch, de gesprekken erop en de falende CI (get_pull_request,
 	// get_review_threads, get_ci_failure).
 	options.Services.PullRequests = forges

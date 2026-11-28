@@ -45,6 +45,7 @@ const ACTIONS: ActionOption[] = [
   { key: 'issues', label: 'Create and close issues', hint: 'Let agents create or close an issue on the forge, using the token you stored in this app. They never see the token.' },
   { key: 'rebase', label: 'Fold into earlier commits and rebase', hint: 'Let agents fold staged changes into earlier commits or rebase agent branches. Pushed commits are never rewritten.' },
   { key: 'merge', label: 'Merge into the current branch', hint: 'Let agents merge a branch or tag into the current branch. You see a trial merge first, and conflicts stay yours.' },
+  { key: 'forge', label: 'Pull requests and comments', hint: 'Let agents open a pull request (it pushes the branch, never forced) or comment on one, with your stored token.' },
 ];
 
 type TabId = 'general' | 'credentials' | 'claude' | 'mcp';

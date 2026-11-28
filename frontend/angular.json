@@ -88,7 +88,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "setupFiles": ["src/app/testing/test-setup.ts"]
+            "setupFiles": ["src/app/testing/test-setup.ts"],
+            "runnerConfig": true
           }
         }
       }
