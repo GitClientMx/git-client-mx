@@ -8,7 +8,11 @@ import { HistoryStore } from '../../core/state/history-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { tour, tourDir, tourMapStatus, tourProposal } from '../../testing/fake-tour';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 import { showRepoTour } from './repo-tour-dialog';
+
+// Zwaar: een dialoog met lazy chunks en veel DOM in jsdom; zie testing/heavy-spec.ts.
+allowHeavySpec();
 
 describe('RepoTourDialog', () => {
   let backend: FakeBackend;
