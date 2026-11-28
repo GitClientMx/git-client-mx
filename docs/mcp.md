@@ -88,8 +88,8 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
   `comment_on_pull_request`, met het token uit de kluis van de app (de agent ziet het nooit). Besluiten: (1) alleen tekst
   plaatsen: mergen, goedkeuren, labels en reviewers blijven bij de gebruiker op de forge; `ForgeService` kan ze wel, maar
   ze beslissen over wat er in de code komt. (2) `create_pull_request` pusht eerst, nooit geforceerd, en de vraag zegt dat;
-  bestaat er al een open request voor de branch, dan maakt de forge er geen nieuwe. (3) Geen forge die de app kent of geen
-  token: de fout komt vóór de vraag. (4) Titel en tekst staan volledig in de vraag, met geheimen eruit
+  bestaat er al een open request voor de branch, dan maakt de forge er geen nieuwe. (3) Kent de app de forge niet, of is er geen
+  token, dan komt de fout vóór de vraag. (4) Titel en tekst staan volledig in de vraag, met geheimen eruit
   (`redact.Secrets`); te lang wordt geweigerd, niet afgekapt. (5) De prompt `prepare_pr` schrijft nog steeds alleen de tekst
   en noemt de tool als aanbod voor daarna. Nog niet: reageren op een regel of in een gesprek, en `reply_to_thread`.
 - Bewust niet: `reset` en `discard`. Onomkeerbaar werk hoort bij de gebruiker.

@@ -11,10 +11,11 @@ import (
 )
 
 // De geheimen in deze tests worden pas bij het draaien in elkaar gezet, zodat er in de bron geen letterlijke sleutel of token staat: een
-// scanner of reviewer ziet daar anders een lek in, en de test verliest er niets door.
-const (
-	testAWSKey      = "AKIA" + "IOSFODNN7EXAMPLE"
-	testGitHubToken = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789"
+// scanner of reviewer ziet daar anders een lek in (ook als de waarde in twee stukken staat), en de test verliest er niets door. Ze hebben
+// wel de vorm die redact.Secrets herkent: een voorvoegsel met een vaste lengte.
+var (
+	testAWSKey      = "AKIA" + strings.Repeat("A", 16)
+	testGitHubToken = "ghp_" + strings.Repeat("x", 36)
 )
 
 // fakeRequests is de forge voor create_pull_request en comment_on_pull_request: hij onthoudt wat er gepost werd.
