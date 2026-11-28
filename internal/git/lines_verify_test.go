@@ -207,3 +207,113 @@ func TestStageLinesVerifiedOfAnUntrackedFileChecksBeforeIntentToAdd(t *testing.T
 	}
 	assertIndex(t, dir, "nieuw.txt", "1\n3\n")
 }
+
+// untrackedChoice maakt een nieuw bestand van drie regels en kiest de eerste en de laatste.
+func untrackedChoice(t *testing.T) (dir string, choices []LineSelection) {
+	t.Helper()
+
+	dir = newRepo(t)
+	commit(t, dir, "basis.txt", "basis\n")
+	write(t, dir, "nieuw.txt", "1\n2\n3\n")
+
+	diff, err := NewRunner().DiffUntracked(context.Background(), dir, "nieuw.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return dir, pick(t, diff, "+1", "+3")
+}
+
+// assertUntracked: het bestand staat niet in de index en git status noemt het nog niet gevolgd: er is niets achtergebleven van --intent-to-add.
+func assertUntracked(t *testing.T, dir string) {
+	t.Helper()
+
+	if listed := string(git(t, dir, "ls-files", "--", "nieuw.txt")); listed != "" {
+		t.Errorf("er staat nog een regel voor het bestand in de index: %q", listed)
+	}
+	if status := trim(git(t, dir, "status", "--porcelain", "--", "nieuw.txt")); status != "?? nieuw.txt" {
+		t.Errorf("git status = %q, want %q", status, "?? nieuw.txt")
+	}
+}
+
+// Mislukt het stagen nadat het bestand met --intent-to-add is aangemeld, dan blijft er geen lege regel in de index: elke fout vanaf dat punt ruimt op.
+func TestStageLinesOfAnUntrackedFileLeavesNothingBehindWhenItFails(t *testing.T) {
+	t.Parallel()
+
+	t.Run("de controle van de patch weigert", func(t *testing.T) {
+		t.Parallel()
+
+		dir, choices := untrackedChoice(t)
+		calls := 0
+		err := NewRunner().StageLinesVerified(context.Background(), dir, "nieuw.txt", true, choices, func(FileDiff) error {
+			calls++
+			if calls == 2 {
+				return errChanged
+			}
+
+			return nil
+		})
+		if !errors.Is(err, errChanged) || calls != 2 {
+			t.Fatalf("StageLinesVerified() = %v na %d controles, want de fout van de tweede", err, calls)
+		}
+		assertUntracked(t, dir)
+	})
+
+	t.Run("de aanvraag wordt afgebroken", func(t *testing.T) {
+		t.Parallel()
+
+		dir, choices := untrackedChoice(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		calls := 0
+		err := NewRunner().StageLinesVerified(ctx, dir, "nieuw.txt", true, choices, func(FileDiff) error {
+			calls++
+			if calls == 2 {
+				// De regel staat er nu; vanaf hier faalt elk git-commando met deze context.
+				cancel()
+			}
+
+			return nil
+		})
+		if err == nil {
+			t.Fatal("een afgebroken aanvraag hoort een fout te geven")
+		}
+		assertUntracked(t, dir)
+	})
+
+	t.Run("de patch past niet", func(t *testing.T) {
+		t.Parallel()
+
+		dir, choices := untrackedChoice(t)
+		calls := 0
+		// Iemand anders stagede het bestand intussen helemaal: de patch (gebouwd voor een lege regel) past dan niet meer. Wat hij stagede is van hem en blijft.
+		err := NewRunner().StageLinesVerified(context.Background(), dir, "nieuw.txt", true, choices, func(FileDiff) error {
+			calls++
+			if calls == 2 {
+				git(t, dir, "add", "--", "nieuw.txt")
+			}
+
+			return nil
+		})
+		if err == nil {
+			t.Fatal("een patch die niet past hoort een fout te geven")
+		}
+		assertIndex(t, dir, "nieuw.txt", "1\n2\n3\n")
+	})
+}
+
+// Zonder mislukking blijft het zoals het was: alleen de gekozen regels in de index, de rest van het bestand in de werkmap.
+func TestStageLinesOfAnUntrackedFileStagesOnlyTheChosenLines(t *testing.T) {
+	t.Parallel()
+
+	dir, choices := untrackedChoice(t)
+	if err := NewRunner().StageLinesVerified(context.Background(), dir, "nieuw.txt", true, choices, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	assertIndex(t, dir, "nieuw.txt", "1\n3\n")
+	if status := trim(git(t, dir, "status", "--porcelain", "--", "nieuw.txt")); status != "AM nieuw.txt" {
+		t.Errorf("git status = %q, want %q", status, "AM nieuw.txt")
+	}
+}

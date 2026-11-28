@@ -194,16 +194,16 @@ func TestStageLinesAsksNothingWhenTheChoiceDoesNotFit(t *testing.T) {
 	r.git("mv", "a.txt", "b.txt")
 
 	cases := map[string]struct{ args, want string }{
-		"niet-gevolgd bestand": {`{"path":"nieuw.txt","hunks":[{"hunk":0,"header":"x","all":true}]}`, "does not track yet"},
-		"binair bestand":       {`{"path":"data.bin","hunks":[{"hunk":0,"header":"x","all":true}]}`, "binary file"},
-		"geen wijzigingen":     {`{"path":"bestaat-niet.txt","hunks":[{"hunk":0,"header":"x","all":true}]}`, "has no changes"},
-		"andere kop":           {`{"path":"m.txt","hunks":[{"hunk":1,"header":"@@ -1 +1 @@","all":true}]}`, "get_hunks showed"},
-		"hunk bestaat niet":    {fmt.Sprintf(`{"path":"m.txt","hunks":[{"hunk":7,"header":%q,"all":true}]}`, header), "get_hunks showed"},
-		"contextregel":         {fmt.Sprintf(`{"path":"m.txt","hunks":[{"hunk":1,"header":%q,"lines":[0]}]}`, header), "context line"},
-		"lege lijst":           {`{"path":"m.txt","hunks":[]}`, "Choose at least one hunk"},
-		"geen pad":             {`{"hunks":[{"hunk":0,"header":"x","all":true}]}`, "path must not be empty"},
-		"onbekend veld":        {fmt.Sprintf(`{"path":"m.txt","hunks":[{"hunk":1,"header":%q,"all":true,"extra":1}]}`, header), "Invalid arguments"},
-		"alles ongestaged":     {fmt.Sprintf(`{"path":"m.txt","staged":true,"hunks":[{"hunk":1,"header":%q,"all":true}]}`, header), "Invalid arguments"},
+		"nieuw bestand, andere kop": {`{"path":"nieuw.txt","hunks":[{"hunk":0,"header":"x","all":true}]}`, "get_hunks showed"},
+		"binair bestand":            {`{"path":"data.bin","hunks":[{"hunk":0,"header":"x","all":true}]}`, "binary file"},
+		"geen wijzigingen":          {`{"path":"bestaat-niet.txt","hunks":[{"hunk":0,"header":"x","all":true}]}`, "has no changes"},
+		"andere kop":                {`{"path":"m.txt","hunks":[{"hunk":1,"header":"@@ -1 +1 @@","all":true}]}`, "get_hunks showed"},
+		"hunk bestaat niet":         {fmt.Sprintf(`{"path":"m.txt","hunks":[{"hunk":7,"header":%q,"all":true}]}`, header), "get_hunks showed"},
+		"contextregel":              {fmt.Sprintf(`{"path":"m.txt","hunks":[{"hunk":1,"header":%q,"lines":[0]}]}`, header), "context line"},
+		"lege lijst":                {`{"path":"m.txt","hunks":[]}`, "Choose at least one hunk"},
+		"geen pad":                  {`{"hunks":[{"hunk":0,"header":"x","all":true}]}`, "path must not be empty"},
+		"onbekend veld":             {fmt.Sprintf(`{"path":"m.txt","hunks":[{"hunk":1,"header":%q,"all":true,"extra":1}]}`, header), "Invalid arguments"},
+		"alles ongestaged":          {fmt.Sprintf(`{"path":"m.txt","staged":true,"hunks":[{"hunk":1,"header":%q,"all":true}]}`, header), "Invalid arguments"},
 	}
 
 	for name, item := range cases {
@@ -346,5 +346,112 @@ func TestSelectionFingerprint(t *testing.T) {
 		if got := selectionFingerprint("a.go", services.AreaUnstaged, diff, bad); got != "" {
 			t.Errorf("%s: vingerafdruk %q, hoort leeg te zijn", name, got)
 		}
+	}
+}
+
+// untrackedRepo is lineRepo met een nieuw bestand van vijf regels dat git nog niet volgt.
+func untrackedRepo(t *testing.T) *repo {
+	t.Helper()
+
+	r := lineRepo(t)
+	r.write("nieuw.txt", "een\ntwee\ndrie\nvier\nvijf\n")
+
+	return r
+}
+
+// Een nieuw bestand: get_hunks geeft er de regels van, stage_lines zet de gekozen in de index, en de rest blijft in de werkmap.
+func TestStageLinesStagesPartOfANewFile(t *testing.T) {
+	t.Parallel()
+
+	r := untrackedRepo(t)
+
+	hunks := readHunks(t, r, `{"path":"nieuw.txt"}`)
+	if hunks.Area != "untracked" || len(hunks.Hunks) != 1 || len(hunks.Hunks[0].Lines) != 5 {
+		t.Fatalf("hunks = %+v", hunks)
+	}
+	for _, line := range hunks.Hunks[0].Lines {
+		if line.Kind != "added" {
+			t.Fatalf("een nieuw bestand heeft alleen toegevoegde regels: %+v", line)
+		}
+	}
+
+	// De eerste, de derde en de vijfde regel.
+	args := fmt.Sprintf(`{"path":"nieuw.txt","hunks":[{"hunk":0,"header":%q,"lines":[0,2,4]}]}`, hunks.Hunks[0].Header)
+	text := r.ok("stage_lines", args)
+	if want := "Staged 3 changed lines of nieuw.txt. 2 other changed lines in 1 hunk stay unstaged."; text != want {
+		t.Errorf("antwoord = %q, want %q", text, want)
+	}
+
+	if staged := r.git("show", ":nieuw.txt"); staged != "een\ndrie\nvijf" {
+		t.Errorf("de index heeft %q, want de drie gekozen regels", staged)
+	}
+	if status := r.git("status", "--porcelain", "--", "nieuw.txt"); status != "AM nieuw.txt" {
+		t.Errorf("git status = %q, want AM: toegevoegd met de gekozen regels, en in de werkmap meer", status)
+	}
+
+	// De gebruiker las dat het bestand nieuw is, en wat er in de index komt.
+	details := strings.Join(r.app.asked[0].Details, "\n")
+	if !strings.Contains(details, "This file is new: git does not track it yet") || !strings.Contains(details, "+ 1  een") || strings.Contains(details, "twee") {
+		t.Errorf("de bevestiging = %s", details)
+	}
+}
+
+// Het hele nieuwe bestand kan ook met alle regels van zijn ene hunk: dat is dan gewoon stagen.
+func TestStageLinesCanTakeAllOfANewFile(t *testing.T) {
+	t.Parallel()
+
+	r := untrackedRepo(t)
+	hunks := readHunks(t, r, `{"path":"nieuw.txt"}`)
+
+	text := r.ok("stage_lines", fmt.Sprintf(`{"path":"nieuw.txt","hunks":[{"hunk":0,"header":%q,"all":true}]}`, hunks.Hunks[0].Header))
+	if !strings.Contains(text, "No other changes are left in this file.") {
+		t.Errorf("antwoord = %q", text)
+	}
+	if status := r.git("status", "--porcelain", "--", "nieuw.txt"); status != "A  nieuw.txt" {
+		t.Errorf("git status = %q, want A", status)
+	}
+}
+
+// Wijzigt het bestand terwijl de gebruiker nadenkt, dan wordt er niets gestaged, en blijft er ook geen lege regel in de index achter.
+func TestStageLinesOfANewFileLeavesNothingBehindWhenItChanged(t *testing.T) {
+	t.Parallel()
+
+	r := untrackedRepo(t)
+	hunks := readHunks(t, r, `{"path":"nieuw.txt"}`)
+
+	r.app.onConfirm = func() {
+		// Zelfde aantal regels, dus dezelfde kop, andere inhoud van een gekozen regel.
+		r.write("nieuw.txt", "ANDERS\ntwee\ndrie\nvier\nvijf\n")
+	}
+
+	args := fmt.Sprintf(`{"path":"nieuw.txt","hunks":[{"hunk":0,"header":%q,"lines":[0,2]}]}`, hunks.Hunks[0].Header)
+	text, failed := r.call("stage_lines", args)
+	if !failed || !strings.Contains(text, "changed while the user was being asked") {
+		t.Errorf("stage_lines = %q, failed=%v", text, failed)
+	}
+	if listed := r.git("ls-files", "--", "nieuw.txt"); listed != "" {
+		t.Errorf("het geweigerde bestand staat in de index: %q", listed)
+	}
+	if status := r.git("status", "--porcelain", "--", "nieuw.txt"); status != "?? nieuw.txt" {
+		t.Errorf("git status = %q, want ??", status)
+	}
+}
+
+// Een nieuw bestand dat deels is gestaged, kan met unstage_lines weer deels terug, en met get_hunks staged zijn regels gekozen worden.
+func TestUnstageLinesTakesLinesOfANewFileBackOut(t *testing.T) {
+	t.Parallel()
+
+	r := untrackedRepo(t)
+	hunks := readHunks(t, r, `{"path":"nieuw.txt"}`)
+	r.ok("stage_lines", fmt.Sprintf(`{"path":"nieuw.txt","hunks":[{"hunk":0,"header":%q,"lines":[0,2,4]}]}`, hunks.Hunks[0].Header))
+
+	staged := readHunks(t, r, `{"path":"nieuw.txt","staged":true}`)
+	if staged.Area != "staged" || len(staged.Hunks) != 1 || len(staged.Hunks[0].Lines) != 3 {
+		t.Fatalf("staged hunks = %+v", staged)
+	}
+
+	r.ok("unstage_lines", fmt.Sprintf(`{"path":"nieuw.txt","hunks":[{"hunk":0,"header":%q,"lines":[1]}]}`, staged.Hunks[0].Header))
+	if got := r.git("show", ":nieuw.txt"); got != "een\nvijf" {
+		t.Errorf("de index heeft %q, want een en vijf", got)
 	}
 }
