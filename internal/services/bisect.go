@@ -719,6 +719,26 @@ func (s *BisectService) resolve(ctx context.Context, root, rev string) (string, 
 	return hash, toError(err)
 }
 
+// Resolve geeft de commit die rev aanduidt, met zijn onderwerp: een (verkorte) hash, of de naam van een branch, remote branch of tag. Voor wie laat zien
+// wat een bisect gaat doen voordat hij begint. Een naam die niet bestaat of geen gewone naam is, geeft unknown_revision.
+func (s *BisectService) Resolve(ctx context.Context, root, rev string) (BisectCommit, error) {
+	if err := s.workspace.require(root); err != nil {
+		return BisectCommit{}, err
+	}
+
+	rev = strings.TrimSpace(rev)
+	if rev == "" {
+		return BisectCommit{}, invalidArgument("a commit is needed")
+	}
+
+	hash, err := s.resolve(ctx, root, rev)
+	if err != nil {
+		return BisectCommit{}, err
+	}
+
+	return s.commit(ctx, root, hash), nil
+}
+
 // requireIdle weigert als er al een bewerking loopt, ook een bisect.
 func (s *BisectService) requireIdle(ctx context.Context, root string) error {
 	op, err := s.workspace.operation(ctx, root)

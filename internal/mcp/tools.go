@@ -163,6 +163,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.openWorkTools()...)
 	if svc.Bisect != nil {
 		t.tools = append(t.tools, t.bisectTools()...)
+		t.tools = append(t.tools, t.bisectActionTools()...)
 	}
 
 	for i := range t.tools {
@@ -1256,6 +1257,7 @@ var groupLabels = map[string]string{
 	groupHistory:   "Cherry-pick and revert",
 	groupRebase:    "Fold into earlier commits and rebase",
 	groupMerge:     "Merge into the current branch",
+	groupBisect:    "Bisect: search for the commit that broke something",
 	groupForge:     "Pull requests and comments",
 	groupUndo:      "Undo",
 	groupSnapshots: "Restore snapshots",
@@ -1285,6 +1287,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Rebase
 	case groupMerge:
 		return actions.Merge
+	case groupBisect:
+		return actions.Bisect
 	case groupForge:
 		return actions.Forge
 	case groupUndo:

@@ -943,6 +943,9 @@ type MCPActions struct {
 	// Forge: een pull of merge request openen en erop reageren (create_pull_request, comment_on_pull_request), met het token uit de kluis van de app.
 	// Mergen, goedkeuren, labels en reviewers blijven bij de gebruiker.
 	Forge bool `json:"forge"`
+	// Bisect: een bisect starten, een commit markeren, de automatische bisect laten lopen en stoppen (bisect_start, bisect_mark, bisect_run, bisect_stop). Een bisect
+	// wisselt telkens van commit in de werkmap, en bisect_run draait het testcommando van de repository op de code van oude commits.
+	Bisect bool `json:"bisect"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.

@@ -2,6 +2,8 @@ package git
 
 import (
 	"context"
+	"strings"
+	"time"
 )
 
 // DiffVerifier controleert de diff waarmee StageLinesVerified of UnstageLinesVerified een patch bouwt, vlak voor er iets
@@ -25,26 +27,41 @@ func (r *Runner) StageLines(ctx context.Context, root, path string, untracked bo
 // ook na een geslaagde controle blijft dan de tijd tussen het lezen van de diff en dat commando over, zoals bij elke
 // `Stage`. Bij een deel van de wijzigingen komt er niets meer tussen: de patch is gebouwd uit de gecontroleerde diff.
 func (r *Runner) StageLinesVerified(ctx context.Context, root, path string, untracked bool, choices []LineSelection, verify DiffVerifier) error {
-	if untracked {
-		// Eerst controleren tegen de diff die de gebruiker zag; pas daarna iets veranderen.
-		shown, err := r.DiffUntracked(ctx, root, path)
-		if err != nil {
-			return err
-		}
-		if err := verifyDiff(verify, shown); err != nil {
-			return err
-		}
-		if CoversAll(shown, choices) {
-			return r.Stage(ctx, root, []string{path})
-		}
-		if _, err := validate(shown, choices); err != nil {
-			return err
-		}
-		if _, err := r.Run(ctx, root, "add", "--intent-to-add", "--", path); err != nil {
-			return err
-		}
+	if !untracked {
+		return r.stageChosen(ctx, root, path, choices, verify)
 	}
 
+	// Eerst controleren tegen de diff die de gebruiker zag; pas daarna iets veranderen.
+	shown, err := r.DiffUntracked(ctx, root, path)
+	if err != nil {
+		return err
+	}
+	if err := verifyDiff(verify, shown); err != nil {
+		return err
+	}
+	if CoversAll(shown, choices) {
+		return r.Stage(ctx, root, []string{path})
+	}
+	if _, err := validate(shown, choices); err != nil {
+		return err
+	}
+	if _, err := r.Run(ctx, root, "add", "--intent-to-add", "--", path); err != nil {
+		return err
+	}
+
+	// Vanaf hier staat er een lege regel voor het bestand in de index. Lukt het stagen niet, dan mag die er niet blijven: het bestand zou in git status
+	// als toegevoegd staan zonder dat iemand dat koos.
+	if err := r.stageChosen(ctx, root, path, choices, verify); err != nil {
+		r.forgetIntent(ctx, root, path)
+
+		return err
+	}
+
+	return nil
+}
+
+// stageChosen zet de gekozen regels van een bestand dat in de index staat (ook als lege intent-to-add-regel) in de index.
+func (r *Runner) stageChosen(ctx context.Context, root, path string, choices []LineSelection, verify DiffVerifier) error {
 	diff, err := r.DiffWorktree(ctx, root, path)
 	if err != nil {
 		return err
@@ -63,6 +80,24 @@ func (r *Runner) StageLinesVerified(ctx context.Context, root, path string, untr
 
 	return r.applyPatch(ctx, root, patch, "--cached")
 }
+
+// forgetIntent haalt de lege regel van --intent-to-add voor path weer uit de index. Alleen als de regel nog leeg is: heeft intussen iemand het bestand
+// (gedeeltelijk) gestaged, dan is dat zijn werk en blijft het staan. Het opruimen gaat door als de aanvraag is afgebroken, want juist dan blijft er anders
+// iets achter; een fout hier is niet te melden aan wie al een andere fout krijgt.
+func (r *Runner) forgetIntent(ctx context.Context, root, path string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+	defer cancel()
+
+	size, err := r.Run(ctx, root, "cat-file", "-s", ":0:"+path)
+	if err != nil || strings.TrimSpace(string(size)) != "0" {
+		return
+	}
+
+	_, _ = r.Run(ctx, root, "rm", "--cached", "--quiet", "--force", "--", path)
+}
+
+// cleanupTimeout is hoe lang het opruimen na een mislukte handeling duurt voor we het opgeven.
+const cleanupTimeout = 30 * time.Second
 
 // verifyDiff roept verify aan, als die er is.
 func verifyDiff(verify DiffVerifier, diff FileDiff) error {

@@ -96,7 +96,6 @@ func TestGetHunksRefusesWhatCannotBeSplit(t *testing.T) {
 	r.git("update-index", "--chmod=+x", "plat.txt")
 
 	cases := []struct{ args, want string }{
-		{`{"path":"nieuw.txt"}`, "new file that git does not track yet"},
 		{`{"path":"data.bin"}`, "binary file"},
 		{`{"path":"bestaat-niet.txt"}`, "has no changes"},
 		{`{"path":"a.txt","staged":true}`, "has no staged changes"},

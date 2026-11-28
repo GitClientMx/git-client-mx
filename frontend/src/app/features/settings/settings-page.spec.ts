@@ -92,6 +92,7 @@ describe('SettingsPage', () => {
       rebase: false,
       merge: false,
       forge: false,
+      bisect: false,
     }));
   });
 

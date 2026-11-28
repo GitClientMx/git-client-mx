@@ -182,6 +182,12 @@ export class MCPActions {
      */
     "forge": boolean;
 
+    /**
+     * Bisect: een bisect starten, een commit markeren, de automatische bisect laten lopen en stoppen (bisect_start, bisect_mark, bisect_run, bisect_stop). Een bisect
+     * wisselt telkens van commit in de werkmap, en bisect_run draait het testcommando van de repository op de code van oude commits.
+     */
+    "bisect": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -222,6 +228,9 @@ export class MCPActions {
         }
         if (!("forge" in $$source)) {
             this["forge"] = false;
+        }
+        if (!("bisect" in $$source)) {
+            this["bisect"] = false;
         }
 
         Object.assign(this, $$source);

@@ -46,7 +46,8 @@ func (t *Tools) stageLineTools() []tool {
 				Name: "stage_lines",
 				Description: "Stage some lines of one file instead of the whole file: the added and deleted lines you choose from get_hunks, in one or more of its hunks " +
 					"(lines, or all: true for a whole hunk). The rest of the file stays unstaged and the working tree is not touched. The user sees the chosen lines " +
-					"themselves in the confirmation, with the lines around them and how many changes stay behind. It refuses a new file that git does not track yet, a " +
+					"themselves in the confirmation, with the lines around them and how many changes stay behind. A new file that git does not track yet works too: " +
+					"it enters the index with only the lines you chose, and the rest stays in the working tree. It refuses a " +
 					"binary, LFS, submodule or conflicted file, and a choice that no longer fits the diff (call get_hunks again). At most " + fmt.Sprint(maxStageHunks) + " hunks and " +
 					fmt.Sprint(maxStageLines) + " changed lines at a time, so that the user can read them all." + confirmNote2,
 				InputSchema: schema(map[string]any{"path": path, "hunks": hunks}, "path", "hunks"),
@@ -96,7 +97,7 @@ func (t *Tools) changeLines(ctx context.Context, c call, unstage bool) (any, err
 		return nil, toolError(in.Path + " is renamed or copied: it can only be unstaged as a whole with unstage_files.")
 	}
 
-	preview, err := buildStagePreview(unstage, in.Path, diff, in.Hunks)
+	preview, err := buildStagePreviewOf(unstage, area == services.AreaUntracked, in.Path, diff, in.Hunks)
 	if err != nil {
 		return nil, err
 	}

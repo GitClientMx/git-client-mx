@@ -609,6 +609,7 @@ export function endpointStatus(overrides: Partial<EndpointStatus> = {}): Endpoin
       rebase: false,
       merge: false,
       forge: false,
+      bisect: false,
     },
     ...overrides,
   };

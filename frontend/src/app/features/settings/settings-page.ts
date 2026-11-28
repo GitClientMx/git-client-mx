@@ -47,6 +47,7 @@ const ACTIONS: ActionOption[] = [
   { key: 'rebase', label: 'Fold into earlier commits and rebase', hint: 'Let agents fold staged changes into earlier commits or rebase agent branches. Pushed commits are never rewritten.' },
   { key: 'merge', label: 'Merge into the current branch', hint: 'Let agents merge a branch or tag into the current branch. You see a trial merge first, and conflicts stay yours.' },
   { key: 'forge', label: 'Pull requests and comments', hint: 'Let agents open a pull request (it pushes the branch, never forced) or comment on one, with your stored token.' },
+  { key: 'bisect', label: 'Bisect: search for the commit that broke something', hint: 'Let agents start, mark, run and stop a bisect. It checks out other commits and runs your tests on old code.' },
 ];
 
 type TabId = 'general' | 'credentials' | 'claude' | 'mcp';

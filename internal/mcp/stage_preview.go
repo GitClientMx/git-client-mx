@@ -51,6 +51,14 @@ type stagePreview struct {
 // buildStagePreview controleert de keuze tegen de diff en maakt de tekst voor de bevestiging. unstage zegt of het om uit de index halen
 // gaat (diff is dan die van de index tegen HEAD) in plaats van erin zetten. Een fout is een toolError met wat het model moet doen.
 func buildStagePreview(unstage bool, path string, diff services.FileDiff, choices []hunkChoice) (stagePreview, error) {
+	return buildStagePreviewOf(unstage, false, path, diff, choices)
+}
+
+// newFileNote staat boven de regels als het bestand nog niet gevolgd wordt: wat er in de index komt, is meer dan de regels alleen.
+const newFileNote = "This file is new: git does not track it yet. Staging these lines adds it to the index with only them; the rest of it stays in the working tree."
+
+// buildStagePreviewOf is buildStagePreview, met newFile voor een bestand dat git nog niet volgt (alleen bij stagen).
+func buildStagePreviewOf(unstage, newFile bool, path string, diff services.FileDiff, choices []hunkChoice) (stagePreview, error) {
 	selection, err := resolveChoices(diff, choices)
 	if err != nil {
 		return stagePreview{}, err
@@ -88,6 +96,9 @@ func buildStagePreview(unstage bool, path string, diff services.FileDiff, choice
 		return stagePreview{}, err
 	}
 	details = append(details, "", remainingText(unstage, preview))
+	if newFile && !unstage {
+		details = append([]string{newFileNote, ""}, details...)
+	}
 	if size := len(strings.Join(details, "\n")); size > maxPreviewChars {
 		return stagePreview{}, toolError(fmt.Sprintf("The confirmation would be %d characters; the user can only read %d. Choose fewer lines, or ask the user to stage this in the app.", size, maxPreviewChars))
 	}

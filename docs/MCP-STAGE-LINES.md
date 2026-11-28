@@ -204,7 +204,7 @@ dan getoond. Dat sluiten we alleen helemaal als de controle in dezelfde handelin
 
 - Geen `discard_lines`, geen regels weggooien (uitgangspunt 4).
 - Geen patch als invoer (uitgangspunt 5), geen `apply_patch`-tool.
-- Geen niet-gevolgde bestanden in de eerste versie.
+- Niet-gevolgde bestanden: eerst niet, later wel (zie vraag 6).
 - Geen aangepaste kleuren in de dialoog. Een gekleurde diff vraagt een gestructureerd veld in `ConfirmRequest`: een
   wijziging in `state.go`, in `core/wails/backend.ts`, in de gegenereerde bindings (die moeten bij elke wijziging
   opnieuw) en in `mcp-confirm.ts` met een eigen test. Het is een verbetering voor later, geen voorwaarde.
@@ -296,8 +296,11 @@ voorlopige besluiten: de gebruiker kan ze nog omgooien, en bij elk staat wat dat
    signaal om ze te verruimen; het zijn constanten in `stage_preview.go`.
 4. **`unstage_lines` in dezelfde stap**: ja, gebouwd.
 5. **`commit_in_parts`**: gebouwd (zie boven).
-6. **Niet-gevolgde bestanden**: blijven geweigerd ("use stage_files"). Pas toelaten als `git.StageLinesVerified` bij een mislukte
-   patch de `--intent-to-add`-regel weer weghaalt, met een test die dat bewijst.
+6. **Niet-gevolgde bestanden**: toegelaten (28 nov. 2026), nadat `git.StageLinesVerified` bij elke fout na `--intent-to-add` de lege regel
+   weer weghaalt (`forgetIntent`), met een test die dat bewijst. Het opruimen gebeurt alleen als de regel nog leeg is (een bestand dat
+   intussen iemand anders stagede, blijft staan) en gaat door als de aanvraag is afgebroken. `get_hunks` geeft zo'n bestand met `area:
+   "untracked"`, de bevestiging begint met de regel dat het bestand nieuw is en alleen de gekozen regels in de index komen, en de
+   vingerafdruk is dezelfde voor beide diffs die `verify` krijgt (hij gebruikt één `area`).
 
 Wat dit ontwerp **niet** oplost en wat later kan: een gekleurde diff (vraag 1), `discard_lines` (nooit, uitgangspunt 4), en het korte
 venster bij een selectie die alle wijzigingen omvat (zie stap 0).
