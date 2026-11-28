@@ -335,6 +335,8 @@ func main() {
 	dossiers.SetHotspots(hotspots)
 	// Bisect met knoppen; automatisch met het testcommando van de wachtrij.
 	bisect := services.NewBisectService(workspace, queue, notifier)
+	// Een agent die helpt bij het zoeken leest de stand via get_bisect; starten en markeren blijft bij de gebruiker.
+	options.Services.Bisect = bisect
 	// En met een script van de gebruiker, in een wegwerp-worktree (77).
 	bisectRepro := services.NewBisectReproService(workspace, queue)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.

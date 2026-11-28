@@ -35,6 +35,7 @@ var outputExamples = map[string]func(r *repo) string{
 	"get_pull_request":   func(*repo) string { return `{}` },
 	"get_review_threads": func(*repo) string { return `{}` },
 	"search_files":       func(*repo) string { return `{"query":"een"}` },
+	"get_bisect":         func(*repo) string { return `{}` },
 	"get_fixup_plan":     func(*repo) string { return `{}` },
 	"get_absorb_plan":    func(*repo) string { return `{}` },
 }

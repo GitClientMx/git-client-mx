@@ -322,7 +322,7 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	"Read: get_state (what the user is looking at), get_status, get_diff (without a path: a diffstat of all files), get_hunks (the changes of one file as numbered hunks and lines), get_log, get_commit, get_blame, " +
 	"list_branches, list_tags, list_remotes, list_submodules, list_stashes, get_stash, get_conflict (get_commit and get_log also say, as origin, which agent wrote a commit), search_files (the tracked files), " +
 	"get_hotspots (which files are risky to change, by their history; pass paths for the files you are about to change), get_health (whether the repository checks out well on Windows and macOS), " +
-	"compare_refs (two refs against each other), predict_merge (would they conflict, and in which files), get_reflog (commits that are on no branch any more), " +
+	"compare_refs (two refs against each other), predict_merge (would they conflict, and in which files), get_reflog (commits that are on no branch any more), get_bisect (the state of a bisect the user runs in the app; the prompt bisect_help helps with it), " +
 	"the snapshots of uncommitted work (list_snapshots, get_snapshot) and list_undo. From the forge behind the remote: get_issue and list_issues, " +
 	"list_pull_requests, get_pull_request, get_review_threads and get_ci_failure. show_file and show_commit make the app show a file or a commit. " +
 	"Actions only work if the user turned their group on in the app's settings, and each one waits until the user approves it in the app; a refusal is final, do not retry it: " +

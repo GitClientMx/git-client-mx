@@ -84,6 +84,9 @@ type Services struct {
 	// IssueLookup en OpenWork lezen de issues en requests van de forge (get_issue, list_issues, list_pull_requests); zonder ontbreken die tools.
 	IssueLookup IssueLookup
 	OpenWork    OpenWorkLister
+	// Bisect geeft get_bisect: de stand van de bisect, om te helpen bij het zoeken naar de commit die iets veroorzaakte; zonder ontbreekt die tool
+	// en de prompt bisect_help.
+	Bisect BisectReader
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -158,6 +161,9 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.searchTools()...)
 	t.tools = append(t.tools, t.insightTools()...)
 	t.tools = append(t.tools, t.openWorkTools()...)
+	if svc.Bisect != nil {
+		t.tools = append(t.tools, t.bisectTools()...)
+	}
 
 	for i := range t.tools {
 		t.tools[i].OutputSchema = outputSchemaOf(t.tools[i].output)
