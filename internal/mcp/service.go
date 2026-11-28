@@ -65,8 +65,14 @@ func (s *EndpointService) Save(_ context.Context, enabled bool, port int) (Endpo
 // SaveActions bewaart welke groepen acties een client mag vragen. Het geldt meteen, ook voor een
 // client die al verbonden is.
 func (s *EndpointService) SaveActions(_ context.Context, actions settings.MCPActions) (EndpointStatus, error) {
+	before := s.endpoint.Actions()
 	if _, err := s.endpoint.options.Settings.UpdateMCP(func(m *settings.MCP) { m.Actions = actions }); err != nil {
 		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	// tools/list toont alleen de acties van groepen die aan staan: een client die al verbonden is, moet de lijst opnieuw lezen.
+	if actions != before {
+		s.endpoint.server.ToolsChanged()
 	}
 
 	return s.status()

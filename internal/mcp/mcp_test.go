@@ -882,9 +882,15 @@ func TestEndpointOverHTTP(t *testing.T) {
 		t.Errorf("notification = %d", response.StatusCode)
 	}
 
+	// Met de groep Sync uit staat push niet in de lijst; met de groep aan wel, met zijn annotaties.
+	_, body = post(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, map[string]string{"Mcp-Session-Id": session})
+	if !strings.Contains(body, `"name":"get_status"`) || strings.Contains(body, `"name":"push"`) {
+		t.Errorf("tools/list met de groep uit = %s", body)
+	}
+	r.app.actions = settings.MCPActions{Sync: true}
 	_, body = post(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, map[string]string{"Mcp-Session-Id": session})
 	if !strings.Contains(body, `"name":"get_status"`) || !strings.Contains(body, `"name":"push"`) || !strings.Contains(body, `"destructiveHint":true`) {
-		t.Errorf("tools/list = %s", body)
+		t.Errorf("tools/list met de groep aan = %s", body)
 	}
 
 	_, body = post(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_status","arguments":{}}}`, map[string]string{"Mcp-Session-Id": session})

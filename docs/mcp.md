@@ -100,9 +100,20 @@ Per tool: een entry, een `run`-methode en een test. De services bestaan al.
 
 - [x] Tool-annotaties: `readOnlyHint`, `destructiveHint`, `idempotentHint` en `openWorldHint` stonden er al
   (`protocol.go`, `list()`). `title` is toegevoegd (27 nov. 2026), afgeleid van de naam tenzij `Tool.Title` is gezet.
-- [ ] `notifications/tools/list_changed`: nu niet nodig, want `tools/list` toont alle tools en een
-  uitgeschakelde groep wordt pas bij de aanroep geweigerd (`allowed()`). Pas nodig als we tools van een
-  uitgezette groep uit de lijst willen halen; dat is een keuze, geen gat. De vlaggen blijven `false`.
+- [x] `notifications/tools/list_changed` (28 nov. 2026, `tools.go` `Offered`, `subscriptions.go`, tests in `tools_changed_test.go`):
+  `tools/list` toont alleen de acties van groepen die de gebruiker aanzette, en `initialize` meldt `tools.listChanged: true`.
+  Verandert de keuze (`EndpointService.SaveActions`, alleen als er echt een groep omging), dan krijgt elke sessie met een stroom
+  `notifications/tools/list_changed`. Besluiten: (1) **de lijst is korter in plaats van dat een tool pas bij de aanroep wordt
+  geweigerd**: van de 76 tools zijn er 30 acties, samen ruim 11.000 tekens beschrijving (zonder hun schema's), en zonder groepen aan
+  waren die elke sessie context kwijt voor niets, met de uitnodiging ze toch te proberen. (2) **Een tool die niet wordt aangeboden, bestaat nog**
+  (`Has`, `Call`): een client met een oudere lijst krijgt de weigering met waar de groep aangaat, en die blijft in het auditlog. (3)
+  **Het model leest in `instructions` wat er aan de hand is** als een actie ontbreekt: zeggen wat het wil en dat de groep aan moet,
+  wachten, en niet omheen werken. (4) De melding gaat over dezelfde stroom als die van de resources, naar elke sessie met een stroom
+  (ook zonder abonnement), samengevoegd net als de rest, en een sessie zonder stroom bewaart niets. (5) Alleen een `OfferingToolset`
+  meldt `listChanged`: een andere Toolset heeft een vaste lijst. **Risico:** een client die de stroom niet opent of de melding niet
+  volgt, houdt na het aanzetten van een groep een oude lijst tot hij opnieuw verbindt (`/mcp` in Claude Code); de handleidingpagina zegt dat.
+  Dat is **niet getest tegen een echte client**; het is het eerste om te controleren (een groep aanzetten tijdens een sessie, en
+  kijken of de tools erbij komen). Terugdraaien is `Offered` laten teruggeven wat `List` geeft.
 - [x] Paginering (28 nov. 2026, `pagination.go`, tests in `pagination_test.go`): `offset` in de vraag en `nextOffset` in het
   antwoord zolang er meer is, voor `get_log` (had `offset`, miste `nextOffset`), `list_tags`, `get_reflog`,
   `list_snapshots` en `get_hotspots`; later ook `search_files`, `list_issues` en `list_pull_requests` (zie hieronder). Besluiten: (1) **geen `cursor`/`nextCursor` van het protocol**: `tools/list`,

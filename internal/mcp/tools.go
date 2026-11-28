@@ -183,6 +183,24 @@ func (t *Tools) List() []Tool {
 	return list
 }
 
+// Offered zijn de tools die tools/list toont: alles, behalve de acties van groepen die de gebruiker niet aanzette. Zo ziet een model alleen wat het kan
+// gebruiken, en kost de lijst geen context voor tientallen acties die toch geweigerd worden. Een tool die er niet staat, bestaat nog wel (Has, Call):
+// een client met een oudere lijst krijgt bij de aanroep de uitleg waar de gebruiker de groep aanzet. Verandert de keuze van de gebruiker, dan meldt het
+// endpoint dat (EndpointService.SaveActions).
+func (t *Tools) Offered() []Tool {
+	actions := t.app.Actions()
+	list := make([]Tool, 0, len(t.tools))
+	for _, item := range t.tools {
+		if item.group != "" && !allowed(actions, item.group) {
+			continue
+		}
+
+		list = append(list, item.Tool)
+	}
+
+	return list
+}
+
 // Names zijn de namen van de tools, voor Instellingen.
 func (t *Tools) Names() []string {
 	names := make([]string, 0, len(t.tools))
