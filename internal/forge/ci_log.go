@@ -94,7 +94,7 @@ func (g *GitHubAdapter) FailedJob(ctx context.Context, sha string) (Failure, err
 		failure := Failure{Name: run.Name, URL: run.HTMLURL, Summary: joinLines(run.Output.Title, run.Output.Summary, run.Output.Text)}
 		if run.App.Slug == "github-actions" {
 			// De id van een check-run van Actions is ook die van de job.
-			log, err := g.Client.getText(ctx, base+"/actions/jobs/"+strconv.FormatInt(run.ID, 10)+"/logs", textHeader)
+			log, err := g.Client.getDownload(ctx, base+"/actions/jobs/"+strconv.FormatInt(run.ID, 10)+"/logs", textHeader)
 			switch {
 			case err == nil:
 				failure.Log = log
