@@ -191,7 +191,7 @@
             wait for your approval of the whole plan, and the ones that cannot be undone ask again. This list is separate from the MCP actions below.
           </p>
           <ul class="actions">
-            @for (action of actions; track action.key) {
+            @for (action of assistantActions; track action.key) {
               <li>
                 <label class="actions__option">
                   <input type="checkbox" [checked]="assistantStatus.actions[action.key]" [disabled]="keyBusy()" (change)="toggleAssistantAction(action.key, $event)" />

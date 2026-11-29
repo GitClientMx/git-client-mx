@@ -1,12 +1,13 @@
 package mcp
 
 import (
-	"strings"
-
 	"context"
-	"git-client-mx/internal/settings"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+
+	"git-client-mx/internal/settings"
 )
 
 // De assistent in de app krijgt alleen leestools, en zonder de tools die over de GUI of een agent-worktree gaan. Alles
@@ -72,5 +73,72 @@ func TestPreviewAndPerformForAssistant(t *testing.T) {
 	})
 	if failed || asked.Title != request.Title || len(r.app.asked) != 0 || r.git("log", "-1", "--format=%s") != "Voorbeeld" {
 		t.Errorf("perform: failed %v, %q, asked %+v, endpoint asked %d", failed, text, asked, len(r.app.asked))
+	}
+}
+
+// Agents starten en opruimen is alleen voor de assistent: een MCP-client ziet de tools niet en kan ze niet aanroepen, ook niet met de groep aan.
+// Voor de assistent toont de proefaanroep de opdracht volledig, een start zonder terminal laat geen worktree of branch achter, en opruimen
+// weigert wat geen agent-worktree is.
+func TestAgentToolsAreForTheAssistantOnly(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	ctx := context.Background()
+	actions := settings.MCPActions{Agents: true}
+	r.app.actions = actions
+	r.app.approve = true
+
+	for _, tool := range r.tools.Offered() {
+		if tool.Name == "start_agent" || tool.Name == "remove_worktree" {
+			t.Errorf("%s is offered to an MCP client", tool.Name)
+		}
+	}
+	if r.tools.Has("start_agent") || slices.Contains(r.tools.Names(), "remove_worktree") {
+		t.Error("an agent tool is known to the MCP endpoint")
+	}
+	if text, failed := r.call("start_agent", `{"name":"x","task":"Doe iets nuttigs hier"}`); !failed || !strings.Contains(text, "Unknown tool") {
+		t.Errorf("an MCP client called start_agent: %v, %q", failed, text)
+	}
+
+	task := "Voeg een test toe voor de parser.\nLaat de rest ongemoeid."
+	request, problem := r.tools.PreviewForAssistant(ctx, r.dir, "start_agent", []byte(`{"name":"parser-test","task":"`+strings.ReplaceAll(task, "\n", `\n`)+`","attempts":2}`), actions)
+	if problem != nil || !strings.Contains(request.Title, "2 agents") || !slices.Contains(request.Details, "Laat de rest ongemoeid.") || !slices.Contains(request.Details, "Task:") {
+		t.Fatalf("preview: %+v, problem %+v", request, problem)
+	}
+	for _, bad := range []string{
+		`{"name":"../x","task":"Doe iets nuttigs hier"}`,
+		`{"name":"x","task":"Eenwoord"}`,
+		`{"name":"x","task":"Doe iets nuttigs hier","attempts":9}`,
+	} {
+		if _, problem := r.tools.PreviewForAssistant(ctx, r.dir, "start_agent", []byte(bad), actions); problem == nil || problem.Soft {
+			t.Errorf("%s was accepted: %+v", bad, problem)
+		}
+	}
+
+	// Zonder terminal lukt het starten niet; de nieuwe worktree en branch moeten dan weer weg zijn.
+	text, failed := r.tools.PerformForAssistant(ctx, r.dir, "start_agent", []byte(`{"name":"nergens","task":"Doe iets nuttigs hier"}`), actions, func(context.Context, ConfirmRequest) (bool, error) { return true, nil })
+	if !failed {
+		t.Fatalf("start without a terminal succeeded: %q", text)
+	}
+	if list := r.git("worktree", "list"); strings.Count(list, "\n") != 0 || r.git("branch", "--list", "agent/*") != "" {
+		t.Errorf("a failed start left something behind:\n%s\n%s", list, r.git("branch", "--list", "agent/*"))
+	}
+
+	// Opruimen: alleen een agent-worktree, en de vraag is gevaarlijk.
+	path := filepath.Join(r.dir, ".claude", "worktrees", "klaar")
+	r.git("worktree", "add", "--quiet", "-b", "agent/klaar", path)
+
+	for _, bad := range []string{`{"worktree":"main"}`, `{"worktree":"bestaat-niet"}`, `{"worktree":""}`} {
+		if _, problem := r.tools.PreviewForAssistant(ctx, r.dir, "remove_worktree", []byte(bad), actions); problem == nil {
+			t.Errorf("remove_worktree accepted %s", bad)
+		}
+	}
+	request, problem = r.tools.PreviewForAssistant(ctx, r.dir, "remove_worktree", []byte(`{"worktree":"klaar","delete_branch":true}`), actions)
+	if problem != nil || !request.Danger || !strings.Contains(request.Title, "klaar") {
+		t.Fatalf("remove preview: %+v, problem %+v", request, problem)
+	}
+	text, failed = r.tools.PerformForAssistant(ctx, r.dir, "remove_worktree", []byte(`{"worktree":"klaar","delete_branch":true}`), actions, func(_ context.Context, q ConfirmRequest) (bool, error) { return q.Danger, nil })
+	if failed || strings.Count(r.git("worktree", "list"), "\n") != 0 || r.git("branch", "--list", "agent/klaar") != "" {
+		t.Errorf("remove_worktree: failed %v, %q", failed, text)
 	}
 }

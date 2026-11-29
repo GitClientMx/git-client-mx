@@ -610,6 +610,7 @@ export function endpointStatus(overrides: Partial<EndpointStatus> = {}): Endpoin
       merge: false,
       forge: false,
       bisect: false,
+      agents: false,
     },
     ...overrides,
   };
@@ -663,6 +664,7 @@ export function assistantStatus(overrides: Partial<AssistantStatus> = {}): Assis
       merge: true,
       forge: false,
       bisect: false,
+      agents: true,
     },
     ...overrides,
   };

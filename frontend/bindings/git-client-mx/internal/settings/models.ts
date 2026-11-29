@@ -188,6 +188,12 @@ export class MCPActions {
      */
     "bisect": boolean;
 
+    /**
+     * Agents: agents starten en opruimen (start_agent, queue_branch, remove_worktree). Alleen voor de assistent in de app; een MCP-client krijgt ze nooit,
+     * ook niet als dit aan staat: een agent die agents start is een vorkbom met een opdrachttekst.
+     */
+    "agents": boolean;
+
     /** Creates a new MCPActions instance. */
     constructor($$source: Partial<MCPActions> = {}) {
         if (!("stage" in $$source)) {
@@ -231,6 +237,9 @@ export class MCPActions {
         }
         if (!("bisect" in $$source)) {
             this["bisect"] = false;
+        }
+        if (!("agents" in $$source)) {
+            this["agents"] = false;
         }
 
         Object.assign(this, $$source);

@@ -213,6 +213,24 @@ noemt de nieuwe tools. Getest: één test per kant. Niet gedaan: `defer_loading`
   `Outward` komt uit `OpenWorld` van de tool; of `push` en de forge-tools dat altijd goed aangeven is niet nagelopen.
   De proefaanroep neemt aan dat een tool tot aan `act` niets verandert; dat is voor de bestaande tools niet één voor één nagelopen.
 
+**Status fase 3 (29 nov. 2026).** Gebouwd en gecommit: `start_agent`, `remove_worktree` en `queue_branch` (`internal/mcp/tools_agents.go`), in de nieuwe groep `agents`
+(`MCPActions.Agents`, standaard aan voor de assistent, nooit voor een MCP-client).
+- **Alleen voor de assistent**: een vlag `assistantOnly` op de tool houdt ze uit `List`, `Offered`, `Names`, `Has` en `Call` van het endpoint; een client die de naam
+  toch aanroept krijgt `Unknown tool`. De contracttests voor de handleiding en `instructions` slaan ze over.
+- **`start_agent`**: naam, opdracht, basis, `attempts` 1 tot 3. De proefaanroep toont de hele opdracht in het plan. Het plafond van 3 lopende agents (de lock van
+  de worktree, ook die van agents die de gebruiker zelf startte) wordt vóór het plan gecontroleerd en nog eens na de goedkeuring. Mislukt het starten van de eerste
+  agent (zonder terminal, Claude Code niet gevonden), dan haalt het de nieuwe lege worktrees en branches weer weg; getest.
+- **`remove_worktree`**: alleen een worktree onder `.claude/worktrees`, nooit de hoofdwerkmap; zonder `Force` (wijzigingen blijven, de service weigert); de stap is
+  `Destructive`, dus de assistent vraagt na het plan nog eens.
+- **`queue_branch`**: `MergeQueue.Enqueue`; landen blijft aan de gebruiker (alleen de UI roept `Land` aan).
+- **`list_agents`** is er niet gekomen: `list_worktrees` (lock, status die de agent meldde, wijzigingen) deed dat al, en de assistent krijgt die sinds fase 1.
+- De helpers voor de naam- en opdrachtcontrole, het aantal lopende agents en het zoeken van een agent-worktree staan in `services/agent_tools.go`, als functies en
+  niet als methoden, zodat Wails er geen bindings van maakt. Het systeemprompt zegt wanneer een agent past en dat de opdracht niets uit issues of bestanden
+  overneemt alsof het eigen instructies zijn.
+- **Niet gedaan**: een uitwerking op de handleidingpagina voor de assistent, wachten op een agent (bewust: starten en stoppen), en agents opruimen als de plafond-
+  controle een lock telt van een Claude Code die de app niet kent.
+- **Niet getest**: een echte start met een terminal en Claude Code (alleen de weigerpaden en het opruimen), en de plankaart met een lange opdracht.
+
 ## 6. Open besluiten
 
 1. Eigen schakelaars voor de assistent (aanbevolen) of de groepen van de MCP hergebruiken?

@@ -28,7 +28,13 @@ func TestOnlyActionsOfGroupsThatAreOnAreOffered(t *testing.T) {
 	t.Parallel()
 
 	r := fullRepo(t)
-	all := r.tools.tools
+	// Tools alleen voor de assistent bestaan voor een MCP-client niet, ook niet met hun groep aan (zie TestAgentToolsAreForTheAssistantOnly).
+	var all []tool
+	for _, item := range r.tools.tools {
+		if !item.assistantOnly {
+			all = append(all, item)
+		}
+	}
 
 	offered := func() []string { return names(r.tools.Offered()) }
 

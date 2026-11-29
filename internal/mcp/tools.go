@@ -87,6 +87,8 @@ type Services struct {
 	// Bisect geeft get_bisect: de stand van de bisect, om te helpen bij het zoeken naar de commit die iets veroorzaakte; zonder ontbreekt die tool
 	// en de prompt bisect_help.
 	Bisect BisectReader
+	// QueueOps zet een agent-branch in de merge-wachtrij (queue_branch, alleen voor de assistent); zonder ontbreekt die tool.
+	QueueOps QueueEnqueuer
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -116,7 +118,9 @@ type tool struct {
 	group string
 	// noRepository: de tool werkt ook zonder open repository.
 	noRepository bool
-	run          func(ctx context.Context, c call) (any, error)
+	// assistantOnly: alleen voor de assistent in de app; een MCP-client ziet de tool niet en kan hem niet aanroepen.
+	assistantOnly bool
+	run           func(ctx context.Context, c call) (any, error)
 	// output is een voorbeeld (de nulwaarde volstaat) van het object dat run teruggeeft; daar komt OutputSchema uit. Nil bij een tool die
 	// tekst of een lijst geeft, of een antwoord met meer dan één vorm.
 	output any
@@ -168,6 +172,9 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.searchTools()...)
 	t.tools = append(t.tools, t.insightTools()...)
 	t.tools = append(t.tools, t.openWorkTools()...)
+	if svc.Worktrees != nil {
+		t.tools = append(t.tools, t.agentActionTools()...)
+	}
 	if svc.Bisect != nil {
 		t.tools = append(t.tools, t.bisectTools()...)
 		t.tools = append(t.tools, t.bisectActionTools()...)
@@ -184,7 +191,9 @@ func NewTools(app App, svc Services) *Tools {
 func (t *Tools) List() []Tool {
 	list := make([]Tool, 0, len(t.tools))
 	for _, item := range t.tools {
-		list = append(list, item.Tool)
+		if !item.assistantOnly {
+			list = append(list, item.Tool)
+		}
 	}
 
 	return list
@@ -198,7 +207,7 @@ func (t *Tools) Offered() []Tool {
 	actions := t.app.Actions()
 	list := make([]Tool, 0, len(t.tools))
 	for _, item := range t.tools {
-		if item.group != "" && !allowed(actions, item.group) {
+		if item.assistantOnly || (item.group != "" && !allowed(actions, item.group)) {
 			continue
 		}
 
@@ -212,7 +221,9 @@ func (t *Tools) Offered() []Tool {
 func (t *Tools) Names() []string {
 	names := make([]string, 0, len(t.tools))
 	for _, item := range t.tools {
-		names = append(names, item.Name)
+		if !item.assistantOnly {
+			names = append(names, item.Name)
+		}
 	}
 
 	return names
@@ -220,7 +231,7 @@ func (t *Tools) Names() []string {
 
 // Has zegt of er een tool met die naam is.
 func (t *Tools) Has(name string) bool {
-	return slices.ContainsFunc(t.tools, func(item tool) bool { return item.Name == name })
+	return slices.ContainsFunc(t.tools, func(item tool) bool { return item.Name == name && !item.assistantOnly })
 }
 
 // Call voert een tool uit.
@@ -232,7 +243,7 @@ func (t *Tools) Call(ctx context.Context, client, name string, args json.RawMess
 
 // CallOutcome voert een tool uit en geeft naast de tekst het object, voor een tool met een outputSchema.
 func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.RawMessage) Outcome {
-	index := slices.IndexFunc(t.tools, func(item tool) bool { return item.Name == name })
+	index := slices.IndexFunc(t.tools, func(item tool) bool { return item.Name == name && !item.assistantOnly })
 	if index < 0 {
 		return Outcome{Text: "Unknown tool: " + cut(name, 100), IsError: true}
 	}
@@ -1346,6 +1357,7 @@ var groupLabels = map[string]string{
 	groupCommit:    "Commit",
 	groupBranches:  "Switch and create branches",
 	groupSync:      "Fetch, pull and push",
+	groupAgents:    "Start and clean up agents",
 }
 
 func allowed(actions settings.MCPActions, group string) bool {
@@ -1378,6 +1390,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Notes
 	case groupIssues:
 		return actions.Issues
+	case groupAgents:
+		return actions.Agents
 	default:
 		return false
 	}

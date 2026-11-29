@@ -166,6 +166,7 @@ describe('SettingsPage', () => {
       merge: false,
       forge: false,
       bisect: false,
+      agents: false,
     }));
   });
 

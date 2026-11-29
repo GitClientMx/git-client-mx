@@ -50,6 +50,15 @@ const ACTIONS: ActionOption[] = [
   { key: 'bisect', label: 'Bisect: search for the commit that broke something', hint: 'Let agents start, mark, run and stop a bisect. It checks out other commits and runs your tests on old code.' },
 ];
 
+/** Wat alleen de assistent mag voorstellen: een MCP-client krijgt dit nooit, ook niet als het aan staat. */
+const ASSISTANT_ONLY_ACTIONS: ActionOption[] = [
+  {
+    key: 'agents',
+    label: 'Start and clean up agents',
+    hint: 'Start Claude Code agents in new worktrees (at most three at once), queue their branches, and remove worktrees that are done. You read the task in the plan first.',
+  },
+];
+
 type TabId = 'general' | 'tools' | 'sync' | 'shortcuts' | 'credentials' | 'claude' | 'mcp';
 
 /** Een tabblad in de zijbalk, met de zin die bovenaan het tabblad staat. */
@@ -148,6 +157,7 @@ export class SettingsPage {
   /** Het open tabblad, voor de kop boven het tabblad. */
   protected readonly current = computed(() => TABS.find((item) => item.id === this.tab()) ?? TABS[0]);
   protected readonly actions = ACTIONS;
+  protected readonly assistantActions = [...ACTIONS, ...ASSISTANT_ONLY_ACTIONS];
 
   protected readonly status = signal<EndpointStatus | null>(null);
   protected readonly audit = signal<AuditEntry[]>([]);

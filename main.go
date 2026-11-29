@@ -317,6 +317,8 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// De assistent mag een agent-branch in de wachtrij zetten (queue_branch); landen blijft aan de gebruiker.
+	options.Services.QueueOps = queue
 	// Op Windows kan het testcommando per repository in WSL draaien, waar git-processen veel
 	// goedkoper zijn; in de servermodus niet.
 	if !serverMode && runtime.GOOS == "windows" {

@@ -145,10 +145,14 @@ func TestEveryActionGroupCanBeSwitchedOn(t *testing.T) {
 func TestInstructionsAndDescriptionsMatchTheTools(t *testing.T) {
 	t.Parallel()
 
+	// Tools alleen voor de assistent staan niet in wat een MCP-client leest (instructions) en dus ook niet in zijn verwijzingen.
 	all := fullTools(t).tools
 	names := make([]string, 0, len(all))
 	verbs := map[string]bool{}
 	for _, item := range all {
+		if item.assistantOnly {
+			continue
+		}
 		names = append(names, item.Name)
 		if verb, _, ok := strings.Cut(item.Name, "_"); ok {
 			verbs[verb] = true
@@ -235,14 +239,21 @@ func TestGuidePageMatchesTheEndpoint(t *testing.T) {
 	}
 	page := string(data)
 
+	// De tools alleen voor de assistent, en hun groep, horen niet bij het MCP-endpoint en dus niet op deze pagina.
+	groupsOnTheEndpoint := map[string]bool{}
 	for _, item := range fullTools(t).tools {
+		if item.assistantOnly {
+			continue
+		}
+		groupsOnTheEndpoint[item.group] = true
+
 		if !strings.Contains(page, "`"+item.Name+"`") {
 			t.Errorf("tool %s is not on the guide page (site/src/content/docs/mcp.md)", item.Name)
 		}
 	}
 
 	for group, label := range groupLabels {
-		if !strings.Contains(page, "**"+label+"**") {
+		if groupsOnTheEndpoint[group] && !strings.Contains(page, "**"+label+"**") {
 			t.Errorf("action group %q (%s) is not in the table of groups on the guide page", group, label)
 		}
 	}

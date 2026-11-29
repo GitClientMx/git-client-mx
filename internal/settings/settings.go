@@ -839,7 +839,7 @@ type Assistant struct {
 func DefaultAssistantActions() MCPActions {
 	return MCPActions{
 		Stage: true, Commit: true, Branches: true, Sync: true, Stash: true, History: true, Undo: true,
-		Snapshots: true, Notes: true, Rebase: true, Merge: true,
+		Snapshots: true, Notes: true, Rebase: true, Merge: true, Agents: true,
 	}
 }
 
@@ -985,6 +985,9 @@ type MCPActions struct {
 	// Bisect: een bisect starten, een commit markeren, de automatische bisect laten lopen en stoppen (bisect_start, bisect_mark, bisect_run, bisect_stop). Een bisect
 	// wisselt telkens van commit in de werkmap, en bisect_run draait het testcommando van de repository op de code van oude commits.
 	Bisect bool `json:"bisect"`
+	// Agents: agents starten en opruimen (start_agent, queue_branch, remove_worktree). Alleen voor de assistent in de app; een MCP-client krijgt ze nooit,
+	// ook niet als dit aan staat: een agent die agents start is een vorkbom met een opdrachttekst.
+	Agents bool `json:"agents"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.
