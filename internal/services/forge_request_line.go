@@ -56,7 +56,7 @@ func (s *ForgeService) CommentOnLine(ctx context.Context, root string, number in
 	if err != nil {
 		return PostedComment{}, actionError(err, target.kind, "comment on this "+forge.RequestName(target.kind), rightRequest)
 	}
-	s.expireActivity(target.url)
+	s.activityChanged(root, target.url)
 
 	return posted(placed, forge.RequestName(target.kind)), nil
 }

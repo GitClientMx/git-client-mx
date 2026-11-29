@@ -78,7 +78,7 @@ func (s *ForgeService) CommentOnRequest(ctx context.Context, root string, number
 	if err != nil {
 		return PostedComment{}, actionError(err, target.kind, "comment on this "+forge.RequestName(target.kind), rightComment)
 	}
-	s.expireActivity(target.url)
+	s.activityChanged(root, target.url)
 
 	return posted(comment, forge.RequestName(target.kind)), nil
 }
@@ -125,7 +125,7 @@ func (s *ForgeService) ReplyToThread(ctx context.Context, root string, number in
 	if err != nil {
 		return PostedComment{}, actionError(err, target.kind, "reply on this "+forge.RequestName(target.kind), rightComment)
 	}
-	s.expireActivity(target.url)
+	s.activityChanged(root, target.url)
 
 	return posted(comment, forge.RequestName(target.kind)), nil
 }

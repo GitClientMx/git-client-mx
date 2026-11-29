@@ -67,7 +67,7 @@ func (s *ForgeService) ReviewRequest(ctx context.Context, root string, number in
 
 		return ReviewOutcome{}, actionError(err, target.kind, "review this "+name, rightRequest)
 	}
-	s.expireActivity(target.url)
+	s.activityChanged(root, target.url)
 
 	outcome := ReviewOutcome{Verdict: verdict, Name: name}
 

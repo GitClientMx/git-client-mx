@@ -393,7 +393,7 @@ func (s *StackService) ApplyStack(ctx context.Context, root, path, key string) (
 	} else {
 		outcome.Warnings = append(outcome.Warnings, s.describe(ctx, found, steps)...)
 	}
-	s.forges.expireActivity(found.target.url)
+	s.forges.activityChanged(root, found.target.url)
 
 	return outcome, nil
 }
