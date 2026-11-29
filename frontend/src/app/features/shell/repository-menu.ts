@@ -4,7 +4,9 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { Router } from '@angular/router';
 
 import { ChangesStore } from '../../core/state/changes-store';
+import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { SyncStore } from '../../core/state/sync-store';
 import { SystemStore } from '../../core/state/system-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { RecentRepository } from '../../core/wails/backend';
@@ -48,6 +50,8 @@ export class RepositoryMenu {
   protected readonly system = inject(SystemStore);
   private readonly changes = inject(ChangesStore);
   private readonly worktrees = inject(WorktreeStore);
+  private readonly sync = inject(SyncStore);
+  private readonly operations = inject(OperationStore);
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
 
@@ -58,6 +62,8 @@ export class RepositoryMenu {
   protected readonly filter = signal('');
   protected readonly active = signal(0);
 
+  /** Alles sluiten wacht tot een synchronisatie of bewerking in de actieve repository klaar is. */
+  protected readonly locked = computed(() => this.sync.busy() || this.operations.busy());
   protected readonly disabled = computed(() => !this.system.gitUsable() || this.repositories.opening());
 
   /** De recente repositories zonder de open repository, gefilterd op wat er getypt is. */
@@ -228,6 +234,14 @@ export class RepositoryMenu {
     if (!this.repositories.isOpen()) {
       await this.router.navigateByUrl('/');
     }
+  }
+
+  /** Sluit alle tabs in één keer en gaat naar het startscherm. */
+  protected async closeAll(): Promise<void> {
+
+    this.close();
+    await this.repositories.closeAll();
+    await this.router.navigateByUrl('/');
   }
 
   /** Of een recente repository al in een tab open staat. */

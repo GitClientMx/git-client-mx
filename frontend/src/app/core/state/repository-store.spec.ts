@@ -76,6 +76,19 @@ describe('RepositoryStore', () => {
     expect(backend.setWindowTitle).toHaveBeenLastCalledWith('Git Client MX');
   });
 
+  it('sluit alle tabs in één keer, ook in de backend', async () => {
+    backend.openRepository.mockImplementation((path: string) => Promise.resolve({ ...REPOSITORY, root: path, name: path.split('\\').pop() ?? path }));
+    await store.open('C:\\projects\\one');
+    await store.open('C:\\projects\\two');
+    await store.open('C:\\projects\\three');
+
+    await store.closeAll();
+
+    expect(store.tabs()).toEqual([]);
+    expect(store.repository()).toBeNull();
+    expect(backend.closeRepository.mock.calls.map(([root]) => root)).toEqual(['C:\\projects\\one', 'C:\\projects\\two', 'C:\\projects\\three']);
+  });
+
   it('werkt HEAD bij zonder de rest van de repository te veranderen', async () => {
     await store.open('C:\\projects\\demo');
 

@@ -113,7 +113,8 @@ Every repository you open gets its own tab. Tabs appear above the top bar as soo
 
 - Click a tab to switch. The **×**, or a middle click, closes it.
 - The **+** at the end opens another repository (the folder picker).
-- Right-click a tab for **Close**, **Close other tabs** and **Copy path**.
+- Right-click a tab for **Close**, **Close other tabs**, **Close all tabs** and **Copy path**. With more than one tab open,
+  the repository menu also has **Close all N tabs** at the bottom, and the command palette **Close all repositories**.
 - `Ctrl+PageDown` and `Ctrl+PageUp` go to the next and the previous tab.
 - You can't switch tabs while a sync, merge or rebase is running; the tab buttons are disabled and
   say "Wait until the sync or operation has finished".

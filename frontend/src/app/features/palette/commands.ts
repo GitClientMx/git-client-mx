@@ -259,6 +259,12 @@ export class Commands {
         commands.push(
           { ...this.command('repository.next', 'Next repository', 'Repository', () => this.repositories.activateNext()), disabled: syncBusy },
           { ...this.command('repository.previous', 'Previous repository', 'Repository', () => this.repositories.activateNext(-1)), disabled: syncBusy },
+          {
+            ...this.command('repository.closeAll', 'Close all repositories', 'Repository', () => this.closeAll()),
+            disabled: syncBusy,
+            detail: `Closes all ${tabs.length} tabs and goes back to the start screen`,
+            reason: 'Wait for the running fetch, pull or push',
+          },
         );
 
         for (const tab of tabs) {
@@ -713,6 +719,12 @@ export class Commands {
   private async openRecent(path: string): Promise<void> {
 
     await this.router.navigateByUrl((await this.repositories.open(path)) ? START_VIEW : '/');
+  }
+
+  private async closeAll(): Promise<void> {
+
+    await this.repositories.closeAll();
+    await this.router.navigateByUrl('/');
   }
 
   private async closeRepository(): Promise<void> {

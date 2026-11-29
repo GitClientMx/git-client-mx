@@ -14,7 +14,7 @@ import { START_VIEW } from '../../core/start-view';
  * De tabs met open repositories, boven de top bar; pas te zien vanaf twee. Klikken wisselt,
  * het kruisje of de middelste muisknop sluit, + opent er nog een. Tijdens een synchronisatie,
  * merge of rebase kan er niet gewisseld worden: die loopt in de actieve repository. Een
- * rechtsklik op een tab sluit hem of de andere, of kopieert het pad.
+ * rechtsklik op een tab sluit hem, de andere of alle, of kopieert het pad.
  */
 @Component({
   selector: 'app-repository-tabs',
@@ -63,6 +63,10 @@ import { START_VIEW } from '../../core/start-view';
         <button type="button" class="menu__item" cdkMenuItem [disabled]="tab.root !== activeRoot() && locked()" (cdkMenuItemTriggered)="closeOthers(tab)">
           <app-icon name="close" [size]="14" />
           <span>Close other tabs</span>
+        </button>
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="locked()" (cdkMenuItemTriggered)="closeAll()">
+          <app-icon name="close" [size]="14" />
+          <span>Close all tabs</span>
         </button>
         <div class="menu__separator" role="separator"></div>
         <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(tab.root)">
@@ -194,6 +198,13 @@ export class RepositoryTabs {
     for (const other of this.repositories.tabs().filter((t) => t.root !== tab.root)) {
       await this.repositories.close(other.root);
     }
+  }
+
+  /** Sluit alle tabs en gaat naar het startscherm. */
+  protected async closeAll(): Promise<void> {
+
+    await this.repositories.closeAll();
+    await this.router.navigateByUrl('/');
   }
 
   protected async openAnother(): Promise<void> {

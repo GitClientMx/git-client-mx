@@ -158,6 +158,14 @@ export class RepositoryStore {
     await this.updateWindowTitle();
   }
 
+  /** Sluit alle tabs in één keer; daarna is er geen repository meer open. */
+  async closeAll(): Promise<void> {
+
+    for (const tab of [...this.tabsState()]) {
+      await this.close(tab.root);
+    }
+  }
+
   /**
    * Opent de tabs van de vorige keer weer, met dezelfde actieve. Wat niet meer bestaat, valt weg.
    *

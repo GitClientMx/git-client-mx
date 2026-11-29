@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { RepositoryStore } from '../../core/state/repository-store';
 import { SystemStore } from '../../core/state/system-store';
 import { RecentRepository } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { cloneSource, letterOf, looksLikeAddress, menuRecent, toneOf } from './repository-choices';
 import { RepositoryMenu } from './repository-menu';
 
@@ -104,6 +105,29 @@ describe('RepositoryMenu', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     await vi.waitFor(() => expect(backend.openRepository).toHaveBeenCalledWith('C:\\projects\\tweede'));
+  });
+
+  it('sluit met één knop alle tabs, als er meer dan één open staat', async () => {
+    backend.openRepository.mockImplementation((path: string) => Promise.resolve({ ...REPOSITORY, root: path, name: path.split('\\').pop() ?? path }));
+    const repositories = TestBed.inject(RepositoryStore);
+
+    await repositories.open('C:\\projects\\ander');
+    await repositories.open('C:\\projects\\tweede');
+    await TestBed.inject(SystemStore).load();
+
+    const fixture = TestBed.createComponent(RepositoryMenu);
+
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.trigger')?.click();
+
+    const closeAll = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('.foot button')].find((button) => button.textContent?.trim() === 'Close all 2 tabs');
+
+    await vi.waitFor(() => expect(closeAll()).toBeDefined());
+    closeAll()?.click();
+
+    await vi.waitFor(() => expect(repositories.tabs()).toEqual([]));
+    expect(backend.closeRepository).toHaveBeenCalledTimes(2);
   });
 
   it('maakt van een geplakt adres een regel om te klonen', async () => {

@@ -140,7 +140,7 @@ Your choices are kept on this computer, not in a repository. The command palette
 From left to right:
 
 1. **Book icon** (title *User guide: what every feature does*): opens this guide in your browser.
-2. The repository menu (`Ctrl+O`): the open repository with a button to close it, the recent ones, and **Open folder**, **Clone** and **New**. Paste an address in its field to clone it. Once a repository is open, the branch menu (`Ctrl+B`, see [Branches and sync](../branches-and-sync/#where-to-find-them)) and the sync buttons.
+2. The repository menu (`Ctrl+O`): the open repository with a button to close it, the recent ones, and **Open folder**, **Clone** and **New**; with more than one tab, **Close all N tabs**. Paste an address in its field to clone it. Once a repository is open, the branch menu (`Ctrl+B`, see [Branches and sync](../branches-and-sync/#where-to-find-them)) and the sync buttons.
 3. **Commands** (`Ctrl+K`): opens the command palette.
 4. **Undo**, with a repository open: a menu of the last actions you can take back, newest first, up to twelve. An action that can no longer be undone is greyed out with the reason. See [Lost & found](../lost-and-found/) for the other safety nets.
 5. **Claude** (*Claude: help when you get stuck*): opens or closes the Claude panel. It is highlighted while the panel is open.
