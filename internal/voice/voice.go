@@ -336,7 +336,7 @@ func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (s
 		run = runProgram
 	}
 
-	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads())}
+	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads()), "--prompt", Vocabulary}
 	out, err := run(ctx, e.Dir, filepath.Join("bin", e.Program), args)
 	if err != nil {
 		return "", err
@@ -344,6 +344,12 @@ func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (s
 
 	return Clean(string(out)), nil
 }
+
+// Vocabulary is de beginprompt voor whisper. Zonder kent het git-termen niet en maakt het van
+// "git status" bijvoorbeeld "gittestaltes"; woorden in de prompt worden waarschijnlijker en
+// goed gespeld. De prompt hoeft geen zin te zijn.
+const Vocabulary = "Git, git status, git diff, git log, commit, branch, merge, rebase, stash, " +
+	"cherry-pick, pull request, push, pull, fetch, worktree, repository, staged, Claude Code."
 
 // threads is het aantal threads voor whisper: de helft van de kernen, 2 tot 8. De app moet
 // bruikbaar blijven terwijl er getranscribeerd wordt.
