@@ -283,7 +283,7 @@ func TestTranscribeRunsWhisperOnTheRecording(t *testing.T) {
 	}
 
 	joined := strings.Join(gotArgs, " ")
-	for _, want := range []string{"-m model.bin", "-l nl", "-nt", "-np"} {
+	for _, want := range []string{"-m model.bin", "-l nl", "-nt", "-np", "--prompt " + Vocabulary} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("args %q lack %q", joined, want)
 		}
