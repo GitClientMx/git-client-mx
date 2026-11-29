@@ -16,6 +16,17 @@ const POLL_MS = 500;
 export type DictationState = 'idle' | 'recording' | 'transcribing' | 'installing';
 
 /**
+ * De taal waarin je dicteert. `auto` laat whisper raden, en dat gaat bij korte opnames vaak mis (Nederlands wordt
+ * Duits of Afrikaans); daarom is `nl` de standaard.
+ */
+export type DictationLanguage = 'nl' | 'en' | 'auto';
+
+/** De talen in de volgorde waarin de knop ze afloopt. */
+export const DICTATION_LANGUAGES: readonly DictationLanguage[] = ['nl', 'en', 'auto'];
+
+const LANGUAGE_KEY = 'dictation-language';
+
+/**
  * Dicteren: een opname met de microfoon, op de machine zelf omgezet in tekst door whisper. Er is
  * er één tegelijk; wie de opname startte (`owner`) krijgt de tekst.
  */
@@ -28,6 +39,7 @@ export class DictationStore {
   private readonly stateState = signal<DictationState>('idle');
   private readonly errorState = signal<string | null>(null);
   private readonly ownerState = signal<object | null>(null);
+  private readonly languageState = signal<DictationLanguage>(readLanguage());
 
   private recording: Recording | null = null;
   private limit: ReturnType<typeof setTimeout> | null = null;
@@ -40,6 +52,8 @@ export class DictationStore {
   readonly error = this.errorState.asReadonly();
   /** Wie nu opneemt of transcribeert. */
   readonly owner = this.ownerState.asReadonly();
+  /** De taal van de volgende opname; blijft bewaard op deze machine. */
+  readonly language = this.languageState.asReadonly();
   /** Of de knop getoond hoort te worden. */
   readonly supported = computed(() => this.statusState()?.supported === true);
   /** Hoever het installeren is, van 0 tot 100. */
@@ -124,6 +138,21 @@ export class DictationStore {
     this.reset();
   }
 
+  /** Kiest de taal van de volgende opnames en onthoudt hem. */
+  setLanguage(language: DictationLanguage): void {
+
+    this.languageState.set(language);
+    writeLanguage(language);
+  }
+
+  /** Gaat naar de volgende taal van `DICTATION_LANGUAGES`; wat al loopt, houdt zijn taal. */
+  nextLanguage(): void {
+
+    const index = DICTATION_LANGUAGES.indexOf(this.languageState());
+
+    this.setLanguage(DICTATION_LANGUAGES[(index + 1) % DICTATION_LANGUAGES.length]);
+  }
+
   /** Haalt de melding weg. */
   dismissError(): void {
 
@@ -139,6 +168,9 @@ export class DictationStore {
       return;
     }
 
+    // De taal van het moment van stoppen: wie hem tijdens het opnemen wisselt, bedoelt de opname die loopt.
+    const language = this.languageState();
+
     this.clearLimit();
     this.stateState.set('transcribing');
 
@@ -146,7 +178,7 @@ export class DictationStore {
       const samples = await recording.stop();
 
       if (!isSilent(samples)) {
-        const text = await this.backend.transcribe(toBase64(encodeWav(samples)), 'auto');
+        const text = await this.backend.transcribe(toBase64(encodeWav(samples)), language);
 
         if (text.trim() !== '') {
           deliver(text);
@@ -173,6 +205,26 @@ export class DictationStore {
     this.deliver = null;
     this.ownerState.set(null);
     this.stateState.set('idle');
+  }
+}
+
+function readLanguage(): DictationLanguage {
+
+  try {
+    const stored = localStorage.getItem(LANGUAGE_KEY);
+
+    return DICTATION_LANGUAGES.find((language) => language === stored) ?? 'nl';
+  } catch {
+    return 'nl';
+  }
+}
+
+function writeLanguage(language: DictationLanguage): void {
+
+  try {
+    localStorage.setItem(LANGUAGE_KEY, language);
+  } catch {
+    // Zonder opslag geldt de keuze alleen deze sessie.
   }
 }
 

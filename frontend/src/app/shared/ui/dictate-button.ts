@@ -39,6 +39,16 @@ import { insertText } from './insert-text';
           <app-icon [name]="recording() ? 'stop' : 'mic'" [size]="14" />
         }
       </button>
+      <button
+        type="button"
+        class="dictate__language"
+        [attr.aria-label]="languageLabel()"
+        [title]="languageLabel()"
+        [disabled]="locked()"
+        (click)="store.nextLanguage()"
+      >
+        {{ store.language() }}
+      </button>
       @if (store.error(); as message) {
         @if (mine) {
           <span class="dictate__error" role="alert">{{ message }}</span>
@@ -86,6 +96,29 @@ import { insertText } from './insert-text';
       &__text {
         font-size: var(--font-size-sm);
         font-variant-numeric: tabular-nums;
+      }
+
+      &__language {
+        flex: none;
+        height: 20px;
+        padding: 0 var(--space-1);
+        border: 0;
+        border-radius: var(--radius-sm);
+        background: none;
+        color: var(--color-text-muted);
+        font-size: var(--font-size-sm);
+        text-transform: uppercase;
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+          background: var(--color-bg-hover);
+          color: var(--color-text);
+        }
+
+        &:disabled {
+          opacity: 0.5;
+          cursor: default;
+        }
       }
 
       &__error {
@@ -137,6 +170,12 @@ export class DictateButton {
     }
 
     return this.recording() ? 'Stop and write what you said' : 'Dictate (speak instead of typing)';
+  });
+
+  protected readonly languageLabel = computed(() => {
+    const names = { nl: 'Dutch', en: 'English', auto: 'detected automatically' };
+
+    return `Dictation language: ${names[this.store.language()]} (click to change)`;
   });
 
   constructor() {

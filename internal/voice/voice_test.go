@@ -283,7 +283,7 @@ func TestTranscribeRunsWhisperOnTheRecording(t *testing.T) {
 	}
 
 	joined := strings.Join(gotArgs, " ")
-	for _, want := range []string{"-m model.bin", "-l nl", "-nt", "-np", "--prompt " + Vocabulary} {
+	for _, want := range []string{"-m model.bin", "-l nl", "-nt", "-np", "--prompt " + VocabularyDutch} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("args %q lack %q", joined, want)
 		}
@@ -292,6 +292,28 @@ func TestTranscribeRunsWhisperOnTheRecording(t *testing.T) {
 	left, _ := filepath.Glob(filepath.Join(engine.Dir, "dictation-*.wav"))
 	if len(left) != 0 {
 		t.Errorf("the recording was left behind: %v", left)
+	}
+}
+
+func TestPromptForFollowsTheLanguage(t *testing.T) {
+	cases := map[string]string{
+		"nl":   VocabularyDutch,
+		"en":   Vocabulary,
+		"auto": Vocabulary,
+		"de":   Vocabulary,
+	}
+
+	for language, want := range cases {
+		if got := PromptFor(language); got != want {
+			t.Errorf("PromptFor(%q) = %q, want %q", language, got, want)
+		}
+	}
+
+	// Elk git-woord dat de Engelse prompt leert, hoort ook in de Nederlandse te staan.
+	for _, term := range []string{"git status", "git diff", "commit", "branch", "merge", "rebase", "stash", "cherry-pick", "pull request", "push", "pull", "fetch", "worktree", "repository", "Claude Code"} {
+		if !strings.Contains(VocabularyDutch, term) {
+			t.Errorf("the Dutch prompt lacks %q", term)
+		}
 	}
 }
 

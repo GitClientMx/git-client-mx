@@ -16,6 +16,7 @@ describe('DictationStore', () => {
   let store: DictationStore;
 
   beforeEach(() => {
+    localStorage.clear();
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
     store = TestBed.inject(DictationStore);
@@ -62,10 +63,53 @@ describe('DictationStore', () => {
 
     await store.toggle(owner, deliver);
 
-    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'auto');
+    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'nl');
     expect(deliver).toHaveBeenCalledWith('hello world');
     expect(store.state()).toBe('idle');
     expect(store.owner()).toBeNull();
+  });
+
+  it('dicteert standaard in het Nederlands en laat de taal wisselen', () => {
+    expect(store.language()).toBe('nl');
+
+    store.nextLanguage();
+    expect(store.language()).toBe('en');
+
+    store.nextLanguage();
+    expect(store.language()).toBe('auto');
+
+    store.nextLanguage();
+    expect(store.language()).toBe('nl');
+  });
+
+  it('stuurt de gekozen taal mee naar whisper', async () => {
+    vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array([0.2, -0.3])));
+    backend.transcribe.mockResolvedValue('hello');
+    const owner = {};
+
+    store.setLanguage('en');
+    await store.toggle(owner, vi.fn());
+    await store.toggle(owner, vi.fn());
+
+    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'en');
+  });
+
+  it('onthoudt de taal tot de volgende start van de app', () => {
+    store.setLanguage('auto');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+
+    expect(TestBed.inject(DictationStore).language()).toBe('auto');
+  });
+
+  it('valt terug op Nederlands bij een onbekende bewaarde taal', () => {
+    localStorage.setItem('dictation-language', 'klingon');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+
+    expect(TestBed.inject(DictationStore).language()).toBe('nl');
   });
 
   it('stuurt stilte niet naar whisper', async () => {
