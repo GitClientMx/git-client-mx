@@ -8,6 +8,7 @@ import {
   AssistantPlan,
   AssistantStatus,
   Backend,
+  MCPActions,
   RestorePoint,
   Trouble,
 } from '../wails/backend';
@@ -195,6 +196,12 @@ export class AssistantStore {
   async removeKey(): Promise<void> {
 
     this.statusState.set(await this.backend.removeAssistantKey());
+  }
+
+  /** Bewaart welke acties van de app Claude als stap van een plan mag voorstellen. */
+  async saveActions(actions: MCPActions): Promise<void> {
+
+    this.statusState.set(await this.backend.saveAssistantActions(actions));
   }
 
   /** Kiest het model voor de volgende vragen. */

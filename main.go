@@ -278,7 +278,17 @@ func main() {
 
 	// De assistent werkt met dezelfde runner, alleen in een repository die open is.
 	helper := assistant.NewService(assistant.ServiceOptions{
-		Toolbox:  endpointToolbox{endpoint: func() *mcp.Endpoint { return toolEndpoint }},
+		Toolbox: endpointToolbox{
+			endpoint: func() *mcp.Endpoint { return toolEndpoint },
+			actions: func() settings.MCPActions {
+				actions, err := store.AssistantActions()
+				if err != nil {
+					return settings.MCPActions{}
+				}
+
+				return actions
+			},
+		},
 		Settings: store,
 		Dir:      filepath.Dir(settingsPath),
 		Runner:   runner,

@@ -59,7 +59,7 @@ describe('AssistantPanel', () => {
     backend.emitAssistantEvent({
       conversation: 'gesprek-1',
       type: 'command',
-      command: { args: ['log', '--oneline'], purpose: 'Historie bekijken', class: CommandClass.ClassRead, refused: '', exitCode: 0, output: 'abc eerste' },
+      command: { tool: '', args: ['log', '--oneline'], purpose: 'Historie bekijken', class: CommandClass.ClassRead, refused: '', exitCode: 0, output: 'abc eerste' },
     });
     backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'text', text: 'Gebruik `git stash`.' });
 
@@ -81,8 +81,8 @@ describe('AssistantPanel', () => {
         id: 'plan-1',
         summary: 'Opbergen en pushen.',
         steps: [
-          { args: ['stash'], explanation: 'Opbergen', class: CommandClass.ClassChange, reason: '' },
-          { args: ['push'], explanation: 'Pushen', class: CommandClass.ClassDanger, reason: 'Gaat naar de remote.' },
+          { args: ['stash'], explanation: 'Opbergen', class: CommandClass.ClassChange, reason: '', tool: '', input: '', title: '', details: [], pending: '', outward: false },
+          { args: ['push'], explanation: 'Pushen', class: CommandClass.ClassDanger, reason: 'Gaat naar de remote.', tool: '', input: '', title: '', details: [], pending: '', outward: false },
         ],
       },
     });

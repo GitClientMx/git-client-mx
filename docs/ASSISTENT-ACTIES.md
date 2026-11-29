@@ -194,6 +194,25 @@ Het contract (3.1 tot 3.4) eerst, dan kan de rest in golven, zoals eerder (zie "
 noemt de nieuwe tools. Getest: één test per kant. Niet gedaan: `defer_loading` (open besluit 5), de typecheck van de frontend (geen
 `node_modules` in deze worktree), en een labeltekst per tool voor de preview per ronde: die toont nu `Output of <naam> <invoer>`.
 
+**Status fase 2 (29 nov. 2026).** Gebouwd en gecommit. Een planstap is nu `git` (`args`) of een actie van de app (`tool` en `input`).
+- **MCP** (`internal/mcp/assistant_actions.go`): `ActionsForAssistant`, `PreviewForAssistant` (de proefaanroep: `actGuarded` geeft na de groepscontrole
+  de vraag terug en voert niets uit) en `PerformForAssistant`. De assistent gebruikt zijn eigen groepen en zijn eigen `confirm`; de tools zelf
+  zijn niet aangeraakt, ook de vingerafdrukken en het auditlog (client `assistant`) gelden dus. Een voorwaarde die een eerdere stap kan vervullen
+  (`preconditionError`, nu alleen "Nothing is staged.", en `CodeNothingToCommit`/`CodeNothingToStash`) maakt de stap "zacht": hij staat in het plan
+  zonder voorbeeld, met een nota. Elke andere fout bij de proefaanroep weigert het plan.
+- **Assistent** (`toolbox.go`): `toolStep` bouwt de stap met titel en regels van de tool; de invoer staat in vaste vorm (`canonical`) in het plan en
+  een uitvoering moet daar letterlijk mee overeenkomen. `actionTool` maakt het herstelpunt (zoals bij git), markeert de stap en laat de bevestiging
+  van de tool alleen door als de stap gewoon is; een gevaarlijke stap, of een vraag die afwijkt van wat het plan toonde, gaat als `Confirmation`
+  naar de gebruiker.
+- **Instellingen**: `settings.Assistant.Actions` met `DefaultAssistantActions` (stage, commit, branches, sync, stash, history, undo, snapshots, notes, rebase,
+  merge aan; forge, issues en bisect uit), `Service.SaveActions`, en in Instellingen, tab Claude, de lijst "What the assistant may propose".
+- **UI**: de plankaart toont titel en regels van een actie, een nota bij een afhankelijke stap, en bij een stap buiten de repository dat het
+  herstelpunt hem niet terugzet; de bevestigingskaart doet hetzelfde.
+- **Getest**: Go in WSL (assistant, mcp, settings, 18 s), de proefaanroep en uitvoering tegen een echte repository, en de geraakte frontend-specs.
+- **Niet gedaan**: de tools voor agents en worktrees (fase 3), `defer_loading` (fase 4), en een gele regel voor plannen na het lezen van forge-tekst.
+  `Outward` komt uit `OpenWorld` van de tool; of `push` en de forge-tools dat altijd goed aangeven is niet nagelopen.
+  De proefaanroep neemt aan dat een tool tot aan `act` niets verandert; dat is voor de bestaande tools niet één voor één nagelopen.
+
 ## 6. Open besluiten
 
 1. Eigen schakelaars voor de assistent (aanbevolen) of de groepen van de MCP hergebruiken?

@@ -183,6 +183,29 @@
         }
       </section>
 
+      @if (assistant.status(); as assistantStatus) {
+        <section class="section" aria-labelledby="assistant-actions-title">
+          <h2 id="assistant-actions-title" class="section__title">What the assistant may propose</h2>
+          <p class="section__hint">
+            Besides git commands, Claude can put actions of the app in a plan, such as staging lines, committing, stashing or merging. They always
+            wait for your approval of the whole plan, and the ones that cannot be undone ask again. This list is separate from the MCP actions below.
+          </p>
+          <ul class="actions">
+            @for (action of actions; track action.key) {
+              <li>
+                <label class="actions__option">
+                  <input type="checkbox" [checked]="assistantStatus.actions[action.key]" [disabled]="keyBusy()" (change)="toggleAssistantAction(action.key, $event)" />
+                  <span>
+                    {{ action.label }}
+                    <span class="actions__hint">{{ action.hint }}</span>
+                  </span>
+                </label>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       @if (assistant.status()) {
         <section class="section" aria-label="Small things">
           <app-small-things-settings />

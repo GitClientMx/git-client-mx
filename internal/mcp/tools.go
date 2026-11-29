@@ -96,6 +96,13 @@ func (e toolError) Error() string {
 	return string(e)
 }
 
+// preconditionError is een toolError over een toestand die nu niet geldt, maar door een eerdere stap van een plan kan gaan gelden (een commit
+// zonder gestagede bestanden, vóór de stap die ze stagt). Voor een client is het gewoon een toolError; bij de proefaanroep voor een plan
+// weigert hij de stap niet.
+type preconditionError struct{ toolError }
+
+func (e preconditionError) Unwrap() error { return e.toolError }
+
 // call is één aanroep van een tool.
 type call struct {
 	client string
@@ -1261,13 +1268,30 @@ func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, 
 	request.Client, request.Tool, request.Repository = c.client, toolName, filepath.Base(c.root)
 	entry := AuditEntry{Client: c.client, Tool: toolName, Repository: request.Repository, Title: request.Title}
 
-	if !allowed(t.app.Actions(), group) {
+	// Voor de assistent in de app: zijn eigen groepen, een proefaanroep die alleen de vraag teruggeeft, en de vraag naar het plan.
+	assistant := assistantRunOf(ctx)
+	actions, confirm := t.app.Actions(), t.app.Confirm
+	if assistant != nil {
+		actions, confirm = assistant.actions, assistant.confirm
+	}
+
+	if !allowed(actions, group) {
 		t.audit(entry, OutcomeDisabled, "")
+
+		if assistant != nil {
+			return nil, toolError(fmt.Sprintf("This action is turned off for the assistant (%s). Only the user can turn it on, in the settings of the assistant.", groupLabels[group]))
+		}
 
 		return nil, toolError(fmt.Sprintf("This action is turned off in Git Client MX. Only the user can turn it on, under Settings > MCP (%s). Do not ask the user to do this unless they want you to perform such actions.", groupLabels[group]))
 	}
 
-	approved, err := t.app.Confirm(ctx, request)
+	if assistant != nil && assistant.dry {
+		assistant.request = request
+
+		return nil, errDryRun
+	}
+
+	approved, err := confirm(ctx, request)
 	switch {
 	case errors.Is(err, ErrNoAnswer):
 		t.audit(entry, OutcomeNoAnswer, "")
@@ -1479,7 +1503,7 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 	case len(conflicted) > 0:
 		return nil, toolError("There are unresolved conflicts; the user resolves them in the app first.")
 	case len(staged) == 0 && kind != services.OperationMerge:
-		return nil, toolError("Nothing is staged.")
+		return nil, preconditionError{"Nothing is staged."}
 	}
 
 	target := status.Head.Branch

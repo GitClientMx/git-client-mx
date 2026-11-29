@@ -323,6 +323,19 @@ export class SettingsPage {
     }
   }
 
+  protected async toggleAssistantAction(key: keyof MCPActions, event: Event): Promise<void> {
+
+    const status = this.assistant.status();
+
+    if (status === null) {
+      return;
+    }
+
+    const actions = { ...status.actions, [key]: (event.target as HTMLInputElement).checked };
+
+    await this.runKey(() => this.assistant.saveActions(actions));
+  }
+
   protected async onModel(event: Event): Promise<void> {
 
     const model = (event.target as HTMLSelectElement).value;

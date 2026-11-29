@@ -5,6 +5,10 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as settings$0 from "../settings/models.js";
+
 /**
  * BlockResolution is het voorstel voor één conflictblok: de tekst die het hele blok vervangt (van
  * <<<<<<< tot en met >>>>>>>), en waarom.
@@ -167,10 +171,10 @@ export class Command {
      * Creates a new Command instance from a string or object.
      */
     static createFrom($$source: any = {}): Command {
-        const $$createField0_0 = $$createType0;
+        const $$createField1_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("args" in $$parsedSource) {
-            $$parsedSource["args"] = $$createField0_0($$parsedSource["args"]);
+            $$parsedSource["args"] = $$createField1_0($$parsedSource["args"]);
         }
         return new Command($$parsedSource as Partial<Command>);
     }
@@ -224,6 +228,13 @@ export class Confirmation {
     "args": string[];
     "reason": string;
 
+    /**
+     * Tool, Title en Details horen bij een actie van de app: Args is dan de invoer.
+     */
+    "tool": string;
+    "title": string;
+    "details": string[];
+
     /** Creates a new Confirmation instance. */
     constructor($$source: Partial<Confirmation> = {}) {
         if (!("id" in $$source)) {
@@ -235,6 +246,15 @@ export class Confirmation {
         if (!("reason" in $$source)) {
             this["reason"] = "";
         }
+        if (!("tool" in $$source)) {
+            this["tool"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("details" in $$source)) {
+            this["details"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -244,9 +264,13 @@ export class Confirmation {
      */
     static createFrom($$source: any = {}): Confirmation {
         const $$createField1_0 = $$createType0;
+        const $$createField5_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("args" in $$parsedSource) {
             $$parsedSource["args"] = $$createField1_0($$parsedSource["args"]);
+        }
+        if ("details" in $$parsedSource) {
+            $$parsedSource["details"] = $$createField5_0($$parsedSource["details"]);
         }
         return new Confirmation($$parsedSource as Partial<Confirmation>);
     }
@@ -663,6 +687,9 @@ export class Plan {
  * PlanStep is één git-commando in een plan.
  */
 export class PlanStep {
+    /**
+     * Args is het git-commando. Bij een actie van de app (Tool) is het leeg.
+     */
     "args": string[];
     "explanation": string;
     "class": Class;
@@ -671,6 +698,18 @@ export class PlanStep {
      * Reason is bij ClassDanger waarom de app er straks nog een keer naar vraagt.
      */
     "reason": string;
+
+    /**
+     * Tool is de naam van een actie van de app (Toolbox), en Input haar invoer als JSON in vaste vorm: samen zijn ze wat de gebruiker
+     * goedkeurt. Title en Details zijn wat de tool zelf bij de vraag zou tonen; Pending zegt waarom ze er nog niet zijn (de stap hangt
+     * af van een eerdere stap). Outward: de stap gaat buiten de repository, dus het herstelpunt zet hem niet terug.
+     */
+    "tool": string;
+    "input": string;
+    "title": string;
+    "details": string[];
+    "pending": string;
+    "outward": boolean;
 
     /** Creates a new PlanStep instance. */
     constructor($$source: Partial<PlanStep> = {}) {
@@ -686,6 +725,24 @@ export class PlanStep {
         if (!("reason" in $$source)) {
             this["reason"] = "";
         }
+        if (!("tool" in $$source)) {
+            this["tool"] = "";
+        }
+        if (!("input" in $$source)) {
+            this["input"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("details" in $$source)) {
+            this["details"] = [];
+        }
+        if (!("pending" in $$source)) {
+            this["pending"] = "";
+        }
+        if (!("outward" in $$source)) {
+            this["outward"] = false;
+        }
 
         Object.assign(this, $$source);
     }
@@ -695,9 +752,13 @@ export class PlanStep {
      */
     static createFrom($$source: any = {}): PlanStep {
         const $$createField0_0 = $$createType0;
+        const $$createField7_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("args" in $$parsedSource) {
             $$parsedSource["args"] = $$createField0_0($$parsedSource["args"]);
+        }
+        if ("details" in $$parsedSource) {
+            $$parsedSource["details"] = $$createField7_0($$parsedSource["details"]);
         }
         return new PlanStep($$parsedSource as Partial<PlanStep>);
     }
@@ -1225,6 +1286,11 @@ export class Status {
      */
     "smallThings": SmallThings;
 
+    /**
+     * Actions zijn de groepen acties van de app die Claude als stap van een plan mag voorstellen.
+     */
+    "actions": settings$0.MCPActions;
+
     /** Creates a new Status instance. */
     constructor($$source: Partial<Status> = {}) {
         if (!("hasKey" in $$source)) {
@@ -1239,6 +1305,9 @@ export class Status {
         if (!("smallThings" in $$source)) {
             this["smallThings"] = (new SmallThings());
         }
+        if (!("actions" in $$source)) {
+            this["actions"] = (new settings$0.MCPActions());
+        }
 
         Object.assign(this, $$source);
     }
@@ -1249,12 +1318,16 @@ export class Status {
     static createFrom($$source: any = {}): Status {
         const $$createField2_0 = $$createType30;
         const $$createField3_0 = $$createType31;
+        const $$createField4_0 = $$createType32;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
         }
         if ("smallThings" in $$parsedSource) {
             $$parsedSource["smallThings"] = $$createField3_0($$parsedSource["smallThings"]);
+        }
+        if ("actions" in $$parsedSource) {
+            $$parsedSource["actions"] = $$createField4_0($$parsedSource["actions"]);
         }
         return new Status($$parsedSource as Partial<Status>);
     }
@@ -1279,7 +1352,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType33;
+        const $$createField0_0 = $$createType34;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1446,7 +1519,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType35;
+        const $$createField1_0 = $$createType36;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1527,7 +1600,8 @@ const $$createType28 = $Create.Array($$createType27);
 const $$createType29 = Model.createFrom;
 const $$createType30 = $Create.Array($$createType29);
 const $$createType31 = SmallThings.createFrom;
-const $$createType32 = StorySentence.createFrom;
-const $$createType33 = $Create.Array($$createType32);
-const $$createType34 = TourFolderNote.createFrom;
-const $$createType35 = $Create.Array($$createType34);
+const $$createType32 = settings$0.MCPActions.createFrom;
+const $$createType33 = StorySentence.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = TourFolderNote.createFrom;
+const $$createType36 = $Create.Array($$createType35);

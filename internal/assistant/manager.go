@@ -106,11 +106,21 @@ type Plan struct {
 
 // PlanStep is één git-commando in een plan.
 type PlanStep struct {
+	// Args is het git-commando. Bij een actie van de app (Tool) is het leeg.
 	Args        []string `json:"args"`
 	Explanation string   `json:"explanation"`
 	Class       Class    `json:"class"`
 	// Reason is bij ClassDanger waarom de app er straks nog een keer naar vraagt.
 	Reason string `json:"reason"`
+	// Tool is de naam van een actie van de app (Toolbox), en Input haar invoer als JSON in vaste vorm: samen zijn ze wat de gebruiker
+	// goedkeurt. Title en Details zijn wat de tool zelf bij de vraag zou tonen; Pending zegt waarom ze er nog niet zijn (de stap hangt
+	// af van een eerdere stap). Outward: de stap gaat buiten de repository, dus het herstelpunt zet hem niet terug.
+	Tool    string   `json:"tool"`
+	Input   string   `json:"input"`
+	Title   string   `json:"title"`
+	Details []string `json:"details"`
+	Pending string   `json:"pending"`
+	Outward bool     `json:"outward"`
 }
 
 // Confirmation is de vraag of een gevaarlijk commando (push, weggooien) nu door mag.
@@ -118,6 +128,10 @@ type Confirmation struct {
 	ID     string   `json:"id"`
 	Args   []string `json:"args"`
 	Reason string   `json:"reason"`
+	// Tool, Title en Details horen bij een actie van de app: Args is dan de invoer.
+	Tool    string   `json:"tool"`
+	Title   string   `json:"title"`
+	Details []string `json:"details"`
 }
 
 // Trouble is de fout waar de gebruiker tegenaan liep, als hij Claude vanuit een melding opende.
@@ -595,7 +609,7 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 	command.Class = verdict.Class
 
 	if verdict.Class != ClassRead {
-		step, point, err := m.prepareChange(ctx, c, in.Args)
+		step, point, err := m.prepareChange(ctx, c, func(s PlanStep) bool { return s.Tool == "" && slices.Equal(s.Args, in.Args) })
 		if err != nil {
 			return refuse("Restore point failed", "Could not save a restore point, so nothing was changed: "+err.Error())
 		}
@@ -651,13 +665,13 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 
 // prepareChange zoekt het commando in het goedgekeurde plan, en maakt het herstelpunt als dat de
 // eerste wijziging van het plan is. step is -1 als het commando niet in het plan staat.
-func (m *Manager) prepareChange(ctx context.Context, c *conversation, args []string) (int, *RestorePoint, error) {
+func (m *Manager) prepareChange(ctx context.Context, c *conversation, match func(PlanStep) bool) (int, *RestorePoint, error) {
 	m.mu.Lock()
 	plan := c.plan
 	step := -1
 	if plan != nil {
 		for i, s := range plan.steps {
-			if !plan.done[i] && slices.Equal(s.Args, args) {
+			if !plan.done[i] && match(s) {
 				step = i
 
 				break
@@ -700,8 +714,10 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 	var in struct {
 		Summary string `json:"summary"`
 		Steps   []struct {
-			Args        []string `json:"args"`
-			Explanation string   `json:"explanation"`
+			Args        []string        `json:"args"`
+			Tool        string          `json:"tool"`
+			Input       json.RawMessage `json:"input"`
+			Explanation string          `json:"explanation"`
 		} `json:"steps"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil || strings.TrimSpace(in.Summary) == "" || len(in.Steps) == 0 {
@@ -714,6 +730,19 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 	plan := &Plan{ID: newID(), Summary: cut(in.Summary, 2000)}
 	var problems []string
 	for i, step := range in.Steps {
+		if step.Tool != "" {
+			planned, problem := m.toolStep(ctx, c, step.Tool, step.Input, step.Args)
+			if problem != "" {
+				problems = append(problems, fmt.Sprintf("step %d: %s", i+1, problem))
+
+				continue
+			}
+			planned.Explanation = cut(step.Explanation, 500)
+			plan.Steps = append(plan.Steps, planned)
+
+			continue
+		}
+
 		verdict, err := Check(step.Args)
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("step %d: %v", i+1, err))
@@ -828,8 +857,9 @@ var toolDefinitions = []anthropic.BetaToolUnionParam{
 	}},
 	{OfTool: &anthropic.BetaToolParam{
 		Name: "propose_plan",
-		Description: anthropic.String("Propose the changes you want to make, as git commands in order. The user approves or rejects the whole plan at once; nothing changes before that. " +
-			"Before the first change the app saves a restore point. Only commands from an approved plan can change the repository."),
+		Description: anthropic.String("Propose the changes you want to make, in order. A step is a git command (args), or an action of the app (tool and input, for the tools in your list that say they only run as a step of a plan). " +
+			"The user approves or rejects the whole plan at once; nothing changes before that. " +
+			"Before the first change the app saves a restore point. Only steps from an approved plan can change the repository."),
 		InputSchema: anthropic.BetaToolInputSchemaParam{
 			Properties: map[string]any{
 				"summary": map[string]any{"type": "string", "description": "In English: what is wrong and what the plan does, in two or three sentences"},
@@ -840,10 +870,12 @@ var toolDefinitions = []anthropic.BetaToolUnionParam{
 					"items": map[string]any{
 						"type": "object",
 						"properties": map[string]any{
-							"args":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "The git arguments, starting with the subcommand"},
+							"args":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "The git arguments, starting with the subcommand. Give this or tool, not both"},
+							"tool":        map[string]any{"type": "string", "description": "The name of an action of the app, instead of git args"},
+							"input":       map[string]any{"type": "object", "description": "The input of that tool, exactly as its schema says"},
 							"explanation": map[string]any{"type": "string", "description": "In English: what this step does"},
 						},
-						"required": []string{"args", "explanation"},
+						"required": []string{"explanation"},
 					},
 				},
 			},

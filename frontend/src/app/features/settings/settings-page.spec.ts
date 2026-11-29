@@ -147,7 +147,7 @@ describe('SettingsPage', () => {
 
   it('zet een groep acties aan', async () => {
     const root = await render();
-    const commit = [...root.querySelectorAll<HTMLLabelElement>('.actions__option')].find((label) => label.textContent?.includes('Commit'));
+    const commit = [...root.querySelectorAll<HTMLLabelElement>('#panel-mcp .actions__option')].find((label) => label.textContent?.includes('Commit'));
 
     commit?.querySelector('input')?.click();
 
@@ -205,7 +205,7 @@ describe('SettingsPage', () => {
     const root = await render();
 
     expect(root.textContent).toContain('In server mode, the configuration cannot be copied to the clipboard.');
-    root.querySelector<HTMLInputElement>('.actions__option input')?.click();
+    root.querySelector<HTMLInputElement>('#panel-mcp .actions__option input')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.settings__error')?.textContent).toContain('schijf vol'));
   });

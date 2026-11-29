@@ -59,6 +59,8 @@ type Status struct {
 	Models []Model `json:"models"`
 	// SmallThings is wie de kleine dingen doet (roadmap 74): Claude of een lokaal model.
 	SmallThings SmallThings `json:"smallThings"`
+	// Actions zijn de groepen acties van de app die Claude als stap van een plan mag voorstellen.
+	Actions settings.MCPActions `json:"actions"`
 }
 
 // ServiceOptions zijn wat de service van main krijgt.
@@ -141,7 +143,22 @@ func NewService(options ServiceOptions) *Service {
 
 // Status is de stand: of er een sleutel is, en het model.
 func (s *Service) Status(_ context.Context) Status {
-	return Status{HasKey: s.currentKey() != "", Model: s.currentModel(), Models: Models, SmallThings: s.smallThings()}
+	actions, err := s.options.Settings.AssistantActions()
+	if err != nil {
+		actions = settings.MCPActions{}
+	}
+
+	return Status{HasKey: s.currentKey() != "", Model: s.currentModel(), Models: Models, SmallThings: s.smallThings(), Actions: actions}
+}
+
+// SaveActions bewaart welke groepen acties van de app Claude als stap van een plan mag voorstellen. Het geldt vanaf het volgende
+// verzoek aan Claude: de lijst met tools wijzigt dan, en de cache van de prompt begint opnieuw.
+func (s *Service) SaveActions(ctx context.Context, actions settings.MCPActions) (Status, error) {
+	if err := s.options.Settings.SetAssistantActions(actions); err != nil {
+		return Status{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	return s.Status(ctx), nil
 }
 
 // SaveKey controleert de sleutel bij de API (een model opvragen kost niets) en bewaart hem
