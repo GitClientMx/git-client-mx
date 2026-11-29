@@ -336,7 +336,7 @@ func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (s
 		run = runProgram
 	}
 
-	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads()), "--prompt", Vocabulary}
+	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads()), "--prompt", PromptFor(language)}
 	out, err := run(ctx, e.Dir, filepath.Join("bin", e.Program), args)
 	if err != nil {
 		return "", err
@@ -350,6 +350,23 @@ func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (s
 // goed gespeld. De prompt hoeft geen zin te zijn.
 const Vocabulary = "Git, git status, git diff, git log, commit, branch, merge, rebase, stash, " +
 	"cherry-pick, pull request, push, pull, fetch, worktree, repository, staged, Claude Code."
+
+// VocabularyDutch is de beginprompt bij Nederlands. Whisper pakt de taal en de schrijfwijze uit de prompt op:
+// een Nederlandse zin met de Engelse git-termen erin leert het dat "commit" en "branch" Engelse woorden blijven
+// in een Nederlandse zin, en niet "kommit" of "brensj" worden.
+const VocabularyDutch = "Maak een nieuwe branch en doe een rebase op main. Bekijk de git status en de git diff, " +
+	"stage de wijzigingen, commit ze en push de commit. Open een pull request voor de worktree van Claude Code. " +
+	"Doe een merge, een stash, een cherry-pick, een fetch en een pull in de repository."
+
+// PromptFor is de beginprompt voor een taalcode: de Nederlandse bij "nl", anders de Engelse. Een Engelse prompt
+// bij een andere taal is bewust: zonder prompt kent whisper de git-termen niet, en de termen zelf zijn Engels.
+func PromptFor(language string) string {
+	if language == "nl" {
+		return VocabularyDutch
+	}
+
+	return Vocabulary
+}
 
 // threads is het aantal threads voor whisper: de helft van de kernen, 2 tot 8. De app moet
 // bruikbaar blijven terwijl er getranscribeerd wordt.
