@@ -118,12 +118,12 @@ func (e *Endpoint) ActionsForAssistant(actions settings.MCPActions) []Tool {
 	return e.tools.ActionsForAssistant(actions)
 }
 
-// PreviewForAssistant: zie Tools.PreviewForAssistant.
+// PreviewForAssistant geeft wat een actie zou vragen, zonder iets uit te voeren (zie Tools.PreviewForAssistant).
 func (e *Endpoint) PreviewForAssistant(ctx context.Context, root, name string, args json.RawMessage, actions settings.MCPActions) (ConfirmRequest, *PreviewProblem) {
 	return e.tools.PreviewForAssistant(ctx, root, name, args, actions)
 }
 
-// PerformForAssistant: zie Tools.PerformForAssistant.
+// PerformForAssistant voert een actie uit, met de vraag van de tool naar confirm (zie Tools.PerformForAssistant).
 func (e *Endpoint) PerformForAssistant(ctx context.Context, root, name string, args json.RawMessage, actions settings.MCPActions, confirm func(context.Context, ConfirmRequest) (bool, error)) (string, bool) {
 	return e.tools.PerformForAssistant(ctx, root, name, args, actions, confirm)
 }
