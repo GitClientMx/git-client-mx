@@ -131,6 +131,11 @@ const MESSAGES: Record<ErrorCode, string> = {
   update_signature: 'The checksums of this release are not signed with the key of this app. Nothing was installed.',
   update_busy: 'An update is already being installed.',
   update_no_installer: 'This release has no installer for this computer.',
+  voice_not_installed: 'Speech recognition is not installed yet. Click the microphone to download it.',
+  voice_download: 'The speech recognition could not be downloaded. Check your network connection and try again.',
+  voice_checksum: 'A downloaded speech recognition file does not match its checksum. It has been discarded; nothing was installed.',
+  voice_busy: 'Speech recognition is already being downloaded.',
+  voice_failed: 'The speech recognition failed on this recording. Try again.',
   unknown: 'Something went wrong in the connection with the backend.',
 };
 

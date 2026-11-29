@@ -1,0 +1,390 @@
+// Package voice zet gesproken tekst om in getypte tekst, op de machine zelf: whisper.cpp
+// (whisper-cli) met een ggml-model. De audio verlaat de computer niet.
+//
+// De app bevat het programma en het model niet; Install haalt ze op bij hun uitgever en
+// controleert ze op een vaste SHA-256, zodat een gewijzigd bestand nooit start. Er is geen cgo
+// nodig: whisper-cli draait als los programma.
+package voice
+
+import (
+	"archive/zip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+var (
+	// ErrNotInstalled betekent: whisper-cli of het model ontbreekt; Install lost het op.
+	ErrNotInstalled = errors.New("voice: speech recognition is not installed")
+	// ErrChecksum betekent: een gedownload bestand heeft niet de verwachte SHA-256; het is weggegooid.
+	ErrChecksum = errors.New("voice: downloaded file does not match its checksum")
+	// ErrBusy betekent: er loopt al een installatie.
+	ErrBusy = errors.New("voice: an installation is already running")
+	// ErrBadAudio betekent: de opname is geen WAV die whisper kan lezen, of te groot.
+	ErrBadAudio = errors.New("voice: the recording is not a usable 16-bit WAV file")
+	// ErrBadLanguage betekent: de taalcode is geen "auto" of twee of drie letters.
+	ErrBadLanguage = errors.New("voice: invalid language code")
+)
+
+// MaxWav is de grootste opname die we transcriberen: bijna vijf minuten 16 kHz mono 16 bit.
+const MaxWav = 10 << 20
+
+// maxEntry begrenst wat er uit één bestand van het zip-bestand wordt geschreven.
+const maxEntry = 64 << 20
+
+// Asset is een bestand dat Install ophaalt, met de SHA-256 die de uitgever ervan geeft.
+type Asset struct {
+	URL    string
+	SHA256 string
+	// Size is de grootte in bytes; alleen voor de voortgang.
+	Size int64
+}
+
+// Runner start whisper-cli in dir en geeft wat het op stdout schreef. Tests vervangen hem.
+type Runner func(ctx context.Context, dir, exe string, args []string) ([]byte, error)
+
+// Engine bewaart het programma en het model in Dir en draait ze.
+type Engine struct {
+	// Dir is de map met bin\ (whisper-cli en zijn DLL's) en het model.
+	Dir string
+	// Archive is het zip-bestand met whisper-cli; Model het ggml-model.
+	Archive Asset
+	Model   Asset
+	// ModelFile is de naam van het model in Dir.
+	ModelFile string
+	// Program is de naam van whisper-cli in het zip-bestand, zoals "whisper-cli.exe".
+	Program string
+	HTTP    *http.Client
+	Run     Runner
+
+	installing atomic.Bool
+	done       atomic.Int64
+}
+
+// New maakt een Engine voor dit platform, of false als er voor dit platform geen programma is.
+func New(dir string) (*Engine, bool) {
+	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
+		return nil, false
+	}
+
+	return &Engine{
+		Dir: dir,
+		// whisper.cpp b5907, de CPU-build voor Windows x64.
+		Archive: Asset{
+			URL:    "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip",
+			SHA256: "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
+			Size:   9168428,
+		},
+		// Het multitalige small-model, gequantiseerd: veel beter in Nederlands dan base, en nog
+		// snel genoeg op een CPU.
+		Model: Asset{
+			URL:    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+			SHA256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+			Size:   190085487,
+		},
+		ModelFile: "ggml-small-q5_1.bin",
+		Program:   "whisper-cli.exe",
+		HTTP:      &http.Client{Timeout: 30 * time.Minute},
+	}, true
+}
+
+func (e *Engine) binDir() string { return filepath.Join(e.Dir, "bin") }
+
+// Installed zegt of whisper-cli en het model er staan.
+func (e *Engine) Installed() bool {
+	return fileExists(filepath.Join(e.binDir(), e.Program)) && fileExists(filepath.Join(e.Dir, e.ModelFile))
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && info.Mode().IsRegular()
+}
+
+// Progress geeft hoeveel bytes er van de installatie binnen zijn, hoeveel het er samen zijn, en
+// of er een installatie loopt.
+func (e *Engine) Progress() (done, total int64, installing bool) {
+	return e.done.Load(), e.Archive.Size + e.Model.Size, e.installing.Load()
+}
+
+// Install haalt whisper-cli en het model op en zet ze klaar. Wat er al staat blijft staan. Het
+// annuleren van ctx stopt de download en laat geen half bestand achter.
+func (e *Engine) Install(ctx context.Context) error {
+	if !e.installing.CompareAndSwap(false, true) {
+		return ErrBusy
+	}
+	defer e.installing.Store(false)
+
+	e.done.Store(0)
+
+	if err := os.MkdirAll(e.Dir, 0o755); err != nil {
+		return err
+	}
+
+	if !fileExists(filepath.Join(e.binDir(), e.Program)) {
+		if err := e.installProgram(ctx); err != nil {
+			return err
+		}
+	}
+	e.done.Store(e.Archive.Size)
+
+	if !fileExists(filepath.Join(e.Dir, e.ModelFile)) {
+		part := filepath.Join(e.Dir, e.ModelFile+".part")
+		defer os.Remove(part)
+
+		if err := e.download(ctx, e.Model, part); err != nil {
+			return err
+		}
+		if err := os.Rename(part, filepath.Join(e.Dir, e.ModelFile)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Remove haalt alles weg wat Install neerzette.
+func (e *Engine) Remove() error {
+	if e.installing.Load() {
+		return ErrBusy
+	}
+
+	return errors.Join(os.RemoveAll(e.binDir()), os.Remove(filepath.Join(e.Dir, e.ModelFile)))
+}
+
+// installProgram haalt het zip-bestand op en zet whisper-cli met zijn DLL's in bin\. Het zip-bestand
+// is al gecontroleerd; alleen de bestanden die whisper-cli nodig heeft gaan eruit, op hun
+// bestandsnaam, zodat een pad in het archief nergens heen schrijft.
+func (e *Engine) installProgram(ctx context.Context) error {
+	archive := filepath.Join(e.Dir, "whisper.zip.part")
+	defer os.Remove(archive)
+
+	if err := e.download(ctx, e.Archive, archive); err != nil {
+		return err
+	}
+
+	staging := e.binDir() + ".part"
+	if err := os.RemoveAll(staging); err != nil {
+		return err
+	}
+	defer os.RemoveAll(staging)
+
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return err
+	}
+
+	reader, err := zip.OpenReader(archive)
+	if err != nil {
+		return err
+	}
+	defer reader.Close()
+
+	found := false
+	for _, entry := range reader.File {
+		name := filepath.Base(filepath.FromSlash(entry.Name))
+		isProgram := strings.EqualFold(name, e.Program)
+
+		if entry.FileInfo().IsDir() || (!isProgram && !strings.EqualFold(filepath.Ext(name), ".dll")) {
+			continue
+		}
+
+		if err := extract(entry, filepath.Join(staging, name)); err != nil {
+			return err
+		}
+		found = found || isProgram
+	}
+
+	if !found {
+		return fmt.Errorf("voice: %s is not in the downloaded archive", e.Program)
+	}
+
+	if err := os.RemoveAll(e.binDir()); err != nil {
+		return err
+	}
+
+	return os.Rename(staging, e.binDir())
+}
+
+func extract(entry *zip.File, to string) error {
+	in, err := entry.Open()
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+
+	_, err = io.Copy(out, io.LimitReader(in, maxEntry))
+
+	return errors.Join(err, out.Close())
+}
+
+// download haalt asset op naar path en controleert de SHA-256. Bij een afwijking of fout blijft
+// er niets staan.
+func (e *Engine) download(ctx context.Context, asset Asset, path string) (err error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, asset.URL, nil)
+	if err != nil {
+		return err
+	}
+
+	response, err := e.HTTP.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("voice: %s answered %s", asset.URL, response.Status)
+	}
+
+	out, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			os.Remove(path)
+		}
+	}()
+
+	hash := sha256.New()
+
+	if _, err = io.Copy(io.MultiWriter(out, hash, progressWriter{engine: e}), response.Body); err != nil {
+		out.Close()
+
+		return err
+	}
+
+	if err := out.Close(); err != nil {
+		return err
+	}
+
+	if !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), asset.SHA256) {
+		return ErrChecksum
+	}
+
+	return nil
+}
+
+// progressWriter telt mee hoeveel bytes er binnen zijn.
+type progressWriter struct {
+	engine *Engine
+}
+
+func (w progressWriter) Write(p []byte) (int, error) {
+	w.engine.done.Add(int64(len(p)))
+
+	return len(p), nil
+}
+
+var languagePattern = regexp.MustCompile(`^(auto|[a-z]{2,3})$`)
+
+// Transcribe zet een opname (16 kHz mono 16 bit WAV) om in tekst. language is "auto" of een
+// taalcode als "nl" of "en". Een opname zonder spraak geeft een lege tekst.
+func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (string, error) {
+	if !e.Installed() {
+		return "", ErrNotInstalled
+	}
+
+	if !languagePattern.MatchString(language) {
+		return "", ErrBadLanguage
+	}
+
+	if len(wav) < 44 || len(wav) > MaxWav || string(wav[0:4]) != "RIFF" || string(wav[8:12]) != "WAVE" {
+		return "", ErrBadAudio
+	}
+
+	// Bestandsnamen relatief aan Dir: whisper-cli opent ze met de ANSI-codepage, waar een
+	// gebruikersnaam met een accent in een absoluut pad op stukloopt.
+	file, err := os.CreateTemp(e.Dir, "dictation-*.wav")
+	if err != nil {
+		return "", err
+	}
+	name := filepath.Base(file.Name())
+	defer os.Remove(file.Name())
+
+	if _, err := file.Write(wav); err != nil {
+		file.Close()
+
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+
+	run := e.Run
+	if run == nil {
+		run = runProgram
+	}
+
+	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads())}
+	out, err := run(ctx, e.Dir, filepath.Join("bin", e.Program), args)
+	if err != nil {
+		return "", err
+	}
+
+	return Clean(string(out)), nil
+}
+
+// threads is het aantal threads voor whisper: de helft van de kernen, 2 tot 8. De app moet
+// bruikbaar blijven terwijl er getranscribeerd wordt.
+func threads() int {
+	return max(2, min(8, runtime.NumCPU()/2))
+}
+
+func runProgram(ctx context.Context, dir, exe string, args []string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, exe, args...)
+	cmd.Dir = dir
+	cmd.SysProcAttr = sysProcAttr()
+
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+
+	out, err := cmd.Output()
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
+		return nil, fmt.Errorf("voice: whisper-cli failed: %w: %s", err, strings.TrimSpace(tail(stderr.String(), 400)))
+	}
+
+	return out, nil
+}
+
+func tail(text string, n int) string {
+	if len(text) <= n {
+		return text
+	}
+
+	return text[len(text)-n:]
+}
+
+var annotation = regexp.MustCompile(`\[[A-Z_ ]+\]`)
+
+// Clean maakt van de uitvoer van whisper-cli de tekst: één regel, zonder markeringen als
+// [BLANK_AUDIO] voor stilte en geluiden.
+func Clean(raw string) string {
+	text := annotation.ReplaceAllString(raw, " ")
+
+	return strings.Join(strings.Fields(text), " ")
+}

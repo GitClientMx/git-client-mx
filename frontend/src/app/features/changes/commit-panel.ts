@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 
 import { AssistantStore, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
@@ -15,6 +15,7 @@ import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { plural } from '../../shared/format';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { DictateButton } from '../../shared/ui/dictate-button';
 import { AskClaude } from '../assistant/ask-claude';
 import { sentGate, showSent } from '../assistant/sent-dialog';
 import { IdentityFix } from '../credentials/identity-fix';
@@ -91,7 +92,7 @@ const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent:
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [AskClaude, EvidenceCard, IdentityFix, Icon, SecretWarning],
+  imports: [AskClaude, DictateButton, EvidenceCard, IdentityFix, Icon, SecretWarning],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,6 +107,10 @@ export class CommitPanel {
   private readonly dialog = inject(Dialog);
   private readonly backend = inject(Backend);
   private readonly secrets = viewChild(SecretWarning);
+  private readonly summaryField = viewChild<ElementRef<HTMLInputElement>>('summaryField');
+  /** Het veld van het bericht waar je het laatst in stond: daar komt wat je inspreekt, want de knop haalt de focus weg. */
+  protected readonly lastField = signal<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  protected readonly dictationTarget = computed(() => this.lastField() ?? this.summaryField()?.nativeElement ?? null);
 
   /** Zonder knop zet de pagina eromheen de commit zelf neer, zoals het Your work-dossier (met `submit`). */
   readonly showButton = input(true);

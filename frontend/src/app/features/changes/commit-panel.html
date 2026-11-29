@@ -14,6 +14,9 @@
             {{ length() }} / {{ softLimit }}
           </span>
         }
+        @if (into() !== 'earlier') {
+          <app-dictate-button [target]="dictationTarget()" />
+        }
       </div>
 
       @if (into() === 'earlier') {
@@ -21,12 +24,14 @@
       } @else {
         <div class="commit__summary">
           <input
+            #summaryField
             class="commit__title"
             type="text"
             placeholder="What does this commit do?"
             aria-label="Commit summary"
             [value]="summary()"
             (input)="onInput('summary', $event)"
+            (focus)="lastField.set(summaryField)"
             (keydown)="onKeydown($event)"
           />
           @if (assistant.canSuggestMessage()) {
@@ -45,12 +50,14 @@
         </div>
 
         <textarea
+          #descriptionField
           class="commit__description"
           rows="3"
           placeholder="Why, if the summary does not say it (optional)"
           aria-label="Commit description"
           [value]="description()"
           (input)="onInput('description', $event)"
+          (focus)="lastField.set(descriptionField)"
           (keydown)="onKeydown($event)"
         ></textarea>
 

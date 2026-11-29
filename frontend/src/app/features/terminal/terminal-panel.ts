@@ -5,6 +5,7 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { PromptState, Terminal } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { TerminalView } from './terminal-view';
 
@@ -15,7 +16,7 @@ import { TerminalView } from './terminal-view';
  */
 @Component({
   selector: 'app-terminal-panel',
-  imports: [Icon, TerminalView],
+  imports: [DictateButton, Icon, TerminalView],
   templateUrl: './terminal-panel.html',
   styleUrl: './terminal-panel.scss',
   host: { '[class.terminal-panel--closed]': '!store.open()' },
@@ -31,6 +32,22 @@ export class TerminalPanel {
 
     return error === null ? null : describeError(error);
   });
+
+  /** Of er een draaiende terminal is om in te spreken: de actieve. */
+  protected readonly canSpeak = computed(() => this.store.terminals().some((terminal) => terminal.id === this.store.active() && terminal.running));
+
+  /**
+   * Typt wat je inspreekt in de actieve terminal, zonder Enter: je leest het eerst na en drukt zelf
+   * op Enter. Een opname die klaar is als de terminal intussen weg is, valt weg.
+   */
+  protected speak(text: string): void {
+
+    const id = this.store.active();
+
+    if (id !== null && this.canSpeak()) {
+      this.store.write(id, text.trim());
+    }
+  }
 
   /** Sluit de tab; loopt Claude Code er nog, dan eerst vragen, want die stopt dan. */
   protected async close(terminal: Terminal): Promise<void> {

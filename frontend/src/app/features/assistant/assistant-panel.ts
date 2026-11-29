@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { errorText } from '../../core/wails/error-messages';
+import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { ConversationItem } from './conversation-item';
 
@@ -20,7 +21,7 @@ const STICK_DISTANCE = 48;
  */
 @Component({
   selector: 'app-assistant-panel',
-  imports: [RouterLink, DecimalPipe, ConversationItem, Icon],
+  imports: [RouterLink, DecimalPipe, ConversationItem, DictateButton, Icon],
   templateUrl: './assistant-panel.html',
   styleUrl: './assistant-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

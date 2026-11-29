@@ -298,6 +298,8 @@ import {
   SemanticService,
   UpdateService,
   UpdateStatus,
+  VoiceService,
+  VoiceStatus,
   WorktreeList,
   WorktreeRemoval,
   WorktreeService,
@@ -580,6 +582,7 @@ export type {
   TestSuggestion,
   UndoItem,
   UpdateStatus,
+  VoiceStatus,
   WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
@@ -3764,6 +3767,30 @@ export class Backend {
   installUpdate(): Promise<void> {
 
     return call(() => UpdateService.Install());
+  }
+
+  /** Of dicteren kan, en of de spraakherkenning is geïnstalleerd of nu wordt opgehaald. */
+  voiceStatus(): Promise<VoiceStatus> {
+
+    return call(() => VoiceService.Status());
+  }
+
+  /** Haalt de spraakherkenning op (ongeveer 200 MB) en controleert hem; duurt even, `voiceStatus` meldt de voortgang. */
+  installVoice(): Promise<void> {
+
+    return call(() => VoiceService.Install());
+  }
+
+  /** Haalt de spraakherkenning weer weg. */
+  removeVoice(): Promise<void> {
+
+    return call(() => VoiceService.Remove());
+  }
+
+  /** Zet een opname (16 kHz mono 16 bit WAV, als base64) op de machine zelf om in tekst; leeg zonder spraak. */
+  transcribe(wavBase64: string, language: string): Promise<string> {
+
+    return call(() => VoiceService.Transcribe(wavBase64, language));
   }
 
   /** Opent een http(s)-adres in de browser van de gebruiker; elk ander schema weigert het met `invalid_argument`. */

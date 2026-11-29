@@ -18654,6 +18654,57 @@ export class UpdateStatus {
 }
 
 /**
+ * VoiceStatus is wat de app over dicteren laat zien.
+ */
+export class VoiceStatus {
+    /**
+     * Supported: deze build kan dicteren (Windows x64, met venster).
+     */
+    "supported": boolean;
+
+    /**
+     * Installed: whisper-cli en het model staan klaar.
+     */
+    "installed": boolean;
+
+    /**
+     * Installing: er loopt een installatie; Done en Total zijn de bytes binnen en in totaal.
+     */
+    "installing": boolean;
+    "done": number;
+    "total": number;
+
+    /** Creates a new VoiceStatus instance. */
+    constructor($$source: Partial<VoiceStatus> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("installed" in $$source)) {
+            this["installed"] = false;
+        }
+        if (!("installing" in $$source)) {
+            this["installing"] = false;
+        }
+        if (!("done" in $$source)) {
+            this["done"] = 0;
+        }
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VoiceStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VoiceStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VoiceStatus($$parsedSource as Partial<VoiceStatus>);
+    }
+}
+
+/**
  * WorktreeGroup zijn de pogingen van één opdracht in de cockpit (WorktreeList.Groups).
  */
 export class WorktreeGroup {
