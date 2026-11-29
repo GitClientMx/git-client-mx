@@ -100,6 +100,27 @@ func TestDownloadRefusesARedirectToAnotherPrivateHost(t *testing.T) {
 	}
 }
 
+func TestDownloadRedirectKeepsOnlyAcceptAndUserAgent(t *testing.T) {
+	t.Parallel()
+
+	first, _ := http.NewRequest(http.MethodGet, "https://api.example/logs", http.NoBody)
+	next, _ := http.NewRequest(http.MethodGet, "https://storage.example/log?sig=abc", http.NoBody)
+	for name, value := range map[string]string{
+		"Authorization": "Bearer geheim", "Cookie": "sessie=geheim", "X-Api-Token": "geheim", "Proxy-Authorization": "geheim",
+		"Accept": "text/plain", "User-Agent": "git-client-mx-test",
+	} {
+		next.Header.Set(name, value)
+	}
+
+	if err := downloadClient(nil).CheckRedirect(next, []*http.Request{first}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(next.Header) != 2 || next.Header.Get("Accept") != "text/plain" || next.Header.Get("User-Agent") != "git-client-mx-test" {
+		t.Errorf("headers na de redirect = %v, want alleen Accept en User-Agent", next.Header)
+	}
+}
+
 func TestDownloadKeepsACheckRedirectTheCallerChose(t *testing.T) {
 	t.Parallel()
 
