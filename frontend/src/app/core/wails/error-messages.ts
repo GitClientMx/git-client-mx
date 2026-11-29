@@ -157,7 +157,7 @@ export function errorText(error: Signal<AppError | null>, withDetail = false): S
 export function describeError(error: AppError): string {
 
   if (error.code === 'auth_failed') {
-    return describeAuthFailure(error.remote);
+    return describeAuthFailure(error.remote, error.detail);
   }
 
   if (error.code === 'remote_unreachable' && error.remote !== '') {
@@ -187,11 +187,20 @@ export function describeErrorDetailed(error: AppError): string {
   return error.detail ? `${describeError(error)} (${error.detail})` : describeError(error);
 }
 
-/** De melding bij een remote die de login of SSH-sleutel weigerde, met de host erin als git hem noemde. */
-function describeAuthFailure(remote: string): string {
+/**
+ * De melding bij een remote die de login of SSH-sleutel weigerde, met de host erin als git hem noemde. "could not read Username"
+ * betekent dat er geen login was om te weigeren: git vond er geen en de aanmelding (het venster van de Git Credential Manager)
+ * werd niet afgerond. Dat is iets anders dan een login die niet klopt, en wie "did not accept your login" leest, gaat zijn
+ * wachtwoord of token controleren terwijl het inloggen alleen opnieuw moet.
+ */
+function describeAuthFailure(remote: string, detail = ''): string {
 
   if (remote === '') {
     return MESSAGES.auth_failed;
+  }
+
+  if (/^https?:\/\//i.test(remote) && /could not read (?:Username|Password) for/.test(detail)) {
+    return `There is no saved login for ${remoteHost(remote)}, or signing in was not finished. Try again and sign in when git asks.`;
   }
 
   if (/^https?:\/\//i.test(remote)) {
