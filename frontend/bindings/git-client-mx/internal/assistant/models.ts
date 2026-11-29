@@ -655,6 +655,11 @@ export class Plan {
     "summary": string;
     "steps": PlanStep[];
 
+    /**
+     * Notice is een waarschuwing boven het plan, of leeg: nu alleen dat Claude tekst van anderen las voordat hij dit voorstelde.
+     */
+    "notice": string;
+
     /** Creates a new Plan instance. */
     constructor($$source: Partial<Plan> = {}) {
         if (!("id" in $$source)) {
@@ -665,6 +670,9 @@ export class Plan {
         }
         if (!("steps" in $$source)) {
             this["steps"] = [];
+        }
+        if (!("notice" in $$source)) {
+            this["notice"] = "";
         }
 
         Object.assign(this, $$source);

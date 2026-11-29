@@ -25,8 +25,25 @@ type ToolSpec struct {
 	Schema map[string]any
 	// Action: de tool verandert iets, en draait alleen als stap van een goedgekeurd plan.
 	Action bool
-	// Destructive: wat hij verandert is niet zomaar terug te draaien. Outward: hij praat met een remote of een forge.
+	// Destructive: wat hij verandert is niet zomaar terug te draaien. Outward: hij praat met een remote of een forge; bij een tool die leest
+	// betekent het dat wat hij teruggeeft tekst van anderen bevat (een issue, een reviewcommentaar, de uitvoer van CI).
 	Destructive, Outward bool
+}
+
+// PlaybookArgument is een argument van een draaiboek.
+type PlaybookArgument struct {
+	Name        string
+	Description string
+	Required    bool
+}
+
+// Playbook is een uitgeschreven werkwijze voor een veelvoorkomende vraag (de prompts van het MCP-endpoint).
+type Playbook struct {
+	Name        string
+	Description string
+	Arguments   []PlaybookArgument
+	// Needs zijn de tools die het draaiboek noemt; het wordt alleen aangeboden als de assistent ze allemaal heeft.
+	Needs []string
 }
 
 // Preview is wat een actie de gebruiker zou vragen: de titel en de regels, en of het gevaarlijk is.
@@ -52,6 +69,9 @@ type Toolbox interface {
 	Preview(ctx context.Context, root, name string, input json.RawMessage) (Preview, *PreviewProblem)
 	// Perform voert een actie uit. De vraag van de tool gaat naar confirm; de bewakingen van de tool blijven gelden.
 	Perform(ctx context.Context, root, name string, input json.RawMessage, confirm func(context.Context, Preview) (bool, error)) (text string, isError bool)
+	// Playbooks zijn de draaiboeken, en Playbook maakt de tekst van één, na controle van de argumenten.
+	Playbooks() []Playbook
+	Playbook(name string, args map[string]string) (string, error)
 }
 
 // toolNames zijn de namen van de ingebouwde tools; een tool van de app met dezelfde naam valt weg.
@@ -83,12 +103,86 @@ func (m *Manager) specOf(name string) (ToolSpec, bool) {
 	return specs[index], true
 }
 
-// tools zijn alle tools voor Claude, in een vaste volgorde: de ingebouwde, dan die van de app op naam. Een vaste lijst houdt de cache
-// van de prompt heel van ronde tot ronde (tot de gebruiker een groep aan- of uitzet).
+// coreTools zijn de tools van de app die altijd geladen zijn: wat bijna elk gesprek gebruikt. De rest staat uitgesteld (defer_loading) en laadt
+// Claude via de zoektool als hij ze nodig heeft; 80 tools tegelijk kosten context en maken de keuze slechter.
+var coreTools = []string{"get_status", "get_log", "get_diff", "list_branches", "list_worktrees"}
+
+// deferAbove: pas boven dit aantal tools van de app wordt de rest uitgesteld; met minder is de zoektool omslachtiger dan ze allemaal tonen.
+const deferAbove = 12
+
+// playbooks zijn de draaiboeken waarvan de assistent alle tools heeft.
+func (m *Manager) playbooks() []Playbook {
+	if m.options.Toolbox == nil {
+		return nil
+	}
+
+	names := map[string]bool{}
+	for _, spec := range m.specs() {
+		names[spec.Name] = true
+	}
+
+	var list []Playbook
+	for _, playbook := range m.options.Toolbox.Playbooks() {
+		if !slices.ContainsFunc(playbook.Needs, func(need string) bool { return !names[need] }) {
+			list = append(list, playbook)
+		}
+	}
+	slices.SortFunc(list, func(a, b Playbook) int { return strings.Compare(a.Name, b.Name) })
+
+	return list
+}
+
+// playbookDefinition is de tool die een draaiboek laadt; de lijst met namen en wat ze doen staat in zijn beschrijving.
+func playbookDefinition(playbooks []Playbook) anthropic.BetaToolUnionParam {
+	var b strings.Builder
+	b.WriteString("Load a written-out way of working for a common request, then follow it. Available:\n")
+
+	names := make([]string, 0, len(playbooks))
+	for _, playbook := range playbooks {
+		names = append(names, playbook.Name)
+		fmt.Fprintf(&b, "- %s: %s", playbook.Name, playbook.Description)
+		for _, arg := range playbook.Arguments {
+			required := ""
+			if arg.Required {
+				required = ", required"
+			}
+			fmt.Fprintf(&b, " [argument %s%s: %s]", arg.Name, required, arg.Description)
+		}
+		b.WriteString("\n")
+	}
+
+	return anthropic.BetaToolUnionParam{OfTool: &anthropic.BetaToolParam{
+		Name:        "playbook",
+		Description: anthropic.String(b.String()),
+		InputSchema: anthropic.BetaToolInputSchemaParam{
+			Properties: map[string]any{
+				"name":      map[string]any{"type": "string", "enum": names, "description": "Which playbook"},
+				"arguments": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}, "description": "The arguments of the playbook, as text"},
+			},
+			Required: []string{"name"},
+		},
+	}}
+}
+
+// tools zijn alle tools voor Claude, in een vaste volgorde: de ingebouwde, het draaiboek, dan die van de app op naam. Een vaste lijst houdt de
+// cache van de prompt heel van ronde tot ronde (tot de gebruiker een groep aan- of uitzet). Zijn het er veel, dan komt er een zoektool bij en
+// zijn alle tools buiten coreTools uitgesteld.
 func (m *Manager) tools() []anthropic.BetaToolUnionParam {
 	list := slices.Clone(toolDefinitions)
 
-	for _, spec := range m.specs() {
+	if playbooks := m.playbooks(); len(playbooks) > 0 {
+		list = append(list, playbookDefinition(playbooks))
+	}
+
+	specs := m.specs()
+	deferred := len(specs) > deferAbove
+	if deferred {
+		list = append(list, anthropic.BetaToolUnionParam{OfToolSearchToolBm25_20251119: &anthropic.BetaToolSearchToolBm25_20251119Param{
+			Type: anthropic.BetaToolSearchToolBm25_20251119TypeToolSearchToolBm25_20251119,
+		}})
+	}
+
+	for _, spec := range specs {
 		properties, _ := spec.Schema["properties"].(map[string]any)
 		required, _ := spec.Schema["required"].([]string)
 		description := spec.Description
@@ -96,14 +190,51 @@ func (m *Manager) tools() []anthropic.BetaToolUnionParam {
 			description = actionNote + description
 		}
 
-		list = append(list, anthropic.BetaToolUnionParam{OfTool: &anthropic.BetaToolParam{
+		tool := &anthropic.BetaToolParam{
 			Name:        spec.Name,
 			Description: anthropic.String(description),
 			InputSchema: anthropic.BetaToolInputSchemaParam{Properties: properties, Required: required},
-		}})
+		}
+		if deferred && !slices.Contains(coreTools, spec.Name) {
+			tool.DeferLoading = anthropic.Bool(true)
+		}
+		list = append(list, anthropic.BetaToolUnionParam{OfTool: tool})
 	}
 
 	return list
+}
+
+// playbookNote staat achter de tekst van een draaiboek: die is geschreven voor een client van het MCP-endpoint, waar elke wijziging een eigen vraag is.
+const playbookNote = "\n\nIn this app, tools that change things (their descriptions say so) are not called directly: put them as steps in propose_plan, with tool and input, " +
+	"in the order they must run. Tools that only read you call at once. Where this text says to ask the user to confirm an action, the plan is that confirmation."
+
+// playbookTool laadt een draaiboek.
+func (m *Manager) playbookTool(c *conversation, input json.RawMessage) (string, bool) {
+	var in struct {
+		Name      string            `json:"name"`
+		Arguments map[string]string `json:"arguments"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil || in.Name == "" {
+		return "Invalid input: give the name of a playbook, and its arguments as text.", true
+	}
+	if !slices.ContainsFunc(m.playbooks(), func(playbook Playbook) bool { return playbook.Name == in.Name }) {
+		return "Unknown playbook: " + cut(in.Name, 60), true
+	}
+
+	command := &Command{Tool: "playbook", Args: []string{string(input)}, Class: ClassRead}
+	text, err := m.options.Toolbox.Playbook(in.Name, in.Arguments)
+	if err != nil {
+		command.ExitCode = 1
+		command.Output = err.Error()
+		m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
+
+		return err.Error(), true
+	}
+
+	command.Output = "Playbook loaded: " + in.Name
+	m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
+
+	return cut(redact.Secrets(text), maxToolOutput) + playbookNote, false
 }
 
 // canonical is de invoer van een tool in vaste vorm (gesorteerde sleutels, zonder witruimte): zo is "dezelfde invoer" een gelijke tekst.
@@ -127,6 +258,12 @@ func canonical(raw json.RawMessage) (string, error) {
 // appTool voert een tool van de app uit; ok is false als de Toolbox hem niet aanbiedt. Wat terugkomt gaat naar Claude en het paneel,
 // na het weghalen van wachtwoorden en tokens: de tools redigeren zelf ook, maar dit is de laatste poort.
 func (m *Manager) appTool(ctx context.Context, c *conversation, name string, input json.RawMessage) (text string, isError, ok bool) {
+	if name == "playbook" && m.options.Toolbox != nil {
+		text, isError = m.playbookTool(c, input)
+
+		return text, isError, true
+	}
+
 	spec, found := m.specOf(name)
 	if !found {
 		return "", false, false
@@ -135,6 +272,13 @@ func (m *Manager) appTool(ctx context.Context, c *conversation, name string, inp
 		text, isError = m.actionTool(ctx, c, spec, input)
 
 		return text, isError, true
+	}
+
+	if spec.Outward {
+		// Wat hij teruggeeft is tekst van anderen: een plan dat hierna komt, krijgt een waarschuwing (zie planTool).
+		m.mu.Lock()
+		c.sawOutside = true
+		m.mu.Unlock()
 	}
 
 	command := &Command{Tool: name, Args: []string{string(input)}, Class: ClassRead}

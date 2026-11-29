@@ -99,6 +99,14 @@
     font-size: var(--font-size-sm);
   }
 
+  // Claude las tekst van anderen voordat hij dit plan maakte: een gele regel boven de stappen.
+  &__notice {
+    padding: var(--space-1) var(--space-2);
+    border-left: 3px solid var(--color-warning);
+    background: var(--color-bg-sunken);
+    font-size: var(--font-size-sm);
+  }
+
   &__note {
     width: 100%;
     padding: var(--space-1) var(--space-2);

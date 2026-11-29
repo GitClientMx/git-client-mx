@@ -9,6 +9,7 @@ import { RepositoryStore } from './repository-store';
 const PLAN: AssistantPlan = {
   id: 'plan-1',
   summary: 'Eerst de wijzigingen opbergen, dan mergen.',
+  notice: '',
   steps: [
     { args: ['stash'], explanation: 'Opbergen', class: CommandClass.ClassChange, reason: '', tool: '', input: '', title: '', details: [], pending: '', outward: false },
     { args: ['merge', 'feature'], explanation: 'Mergen', class: CommandClass.ClassChange, reason: '', tool: '', input: '', title: '', details: [], pending: '', outward: false },

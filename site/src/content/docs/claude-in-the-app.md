@@ -70,6 +70,24 @@ Two limits. A push is not undone, because the commits are already on the remote.
 
 Below the text box the panel shows `N read (M from cache), K written`. That is the number of tokens in this conversation: how many Claude read, of which how many came from Anthropic's cache, and how many it wrote. The app does not turn this into a price. Look at your Anthropic account for that. **Stop** cancels a running answer, and the plus button at the top starts a new conversation.
 
+## More than git: what Claude can do with the app
+
+Claude is not limited to git commands. It can also use the tools of the app itself, the same ones the [MCP endpoint](../mcp/) offers to Claude Code.
+
+**Reading.** Claude can look things up without asking: who else is changing a file, whether a merge would conflict, which files are risky to change, the failing CI job of a commit, issues and pull requests on your forge, the reflog, blame, and the worktrees of your agents. They show in the panel by their name, such as `get_hotspots`, and you can click one to see what came back.
+
+**Changing.** An action of the app is a step in the plan, like a git command. The step shows what the tool itself would ask you: for example the exact lines it stages, or the commit message and the files. Staging single lines, committing, stashing, merging, folding changes into earlier commits and starting agents all work this way. Nothing runs before you press **Run**, and only with exactly the input you saw. If a tool asks something different from what the plan showed, you are asked again.
+
+A step that depends on an earlier step, such as a commit after the files it needs were staged, is shown without details and says so. Steps that go outside your repository (a push, a pull request) say that the restore point does not undo them.
+
+**Agents.** Claude can start Claude Code agents for you, in new worktrees, with a task it writes. You read the whole task in the plan before you approve it. At most three agents run at the same time, counting those you started yourself. Claude starts them and stops; it does not wait for them. Later it can put a finished branch in the merge queue (you still land it yourself) or remove a worktree that is done, which asks again.
+
+**Choose what it may propose.** In **Settings**, the **Claude** tab, **What the assistant may propose** lists the groups of actions. By default staging, committing, branches, stash, history, undo, snapshots, notes, rebase, merge, sync and agents are on. Pull requests and comments, issues and bisect are off. This list is separate from the MCP actions: turning an action on for Claude Code does not turn it on here, and the other way around.
+
+**Playbooks.** For common requests, such as splitting changes into separate commits, preparing a pull request or explaining a commit, Claude can load a written-out way of working and follow it. These are the same prompts the MCP endpoint offers.
+
+**A warning above the plan.** Issues, comments and CI output are written by other people, and text in them can try to steer Claude. If Claude read such text in the conversation, the plan carries a notice: *Claude read text written by others… Check that each step is what you asked for, especially the task of an agent.* Read the steps then, especially the task of an agent.
+
 ## Other places Claude helps
 
 These use the same key, and they are single questions, not conversations. Each shows up only when a key is connected.
@@ -91,7 +109,7 @@ Everything goes to api.anthropic.com with your key (except the commit message, t
 repository goes along. For the commit message, **Claude review**, the merge editor, **Suggest rules…**, **Story** and **Why are these here?** you can look at the exact text first with
 **Show what is sent**, and you can make that mandatory per repository: the functions that run in the background, and the conversation and the questions to the history, then ask in the same dialog before each round; see [See what is sent to Claude](../what-claude-sees/#what-always-show-this-covers).
 
-- in the panel: your question, `git status`, the error you ran into, and the output of each git command Claude runs, including file contents when it runs `git show` or `git diff`,
+- in the panel: your question, `git status`, the error you ran into, and the output of each git command Claude runs, including file contents when it runs `git show` or `git diff`; and what the tools of the app return, such as hotspots, the text of an issue or the output of a failed CI job,
 - for **Suggest with Claude** on a commit: the staged diff, the list of staged files, the branch and the subjects of recent commits,
 - for **Claude review**: the staged diff,
 - for the merge editor: the conflicted file.
@@ -103,6 +121,8 @@ That removal is a safety net for git output such as `git remote -v` and `git con
 ## Under the hood
 
 The commands Claude runs are real git commands, listed in the panel as `git …`. The app sorts them in three classes. Reading commands (`status`, `log`, `show`, `diff`, `blame`, `rev-list`, `ls-files`, `reflog` and similar) always run. Changing commands (`add`, `commit`, `merge`, `rebase`, `reset`, `checkout`, `switch`, `restore`, `cherry-pick`, `revert`, `fetch`, `pull` and others) run only when they are in your approved plan. The dangerous ones listed above ask again.
+
+Actions of the app work the same way: each one is only allowed when its group is on, and only as a step of a plan you approved, with the same input. They also keep the checks the tool has for itself, for example that the staged files did not change while you were being asked, and they are recorded in the audit log of the MCP endpoint under the name `assistant`.
 
 Some things are never allowed: options that start other programs or read files outside the repository, `--no-verify`, `commit -n`, `rebase -x`, and interactive options such as `-i` or `-p`, because nobody can answer git's questions.
 

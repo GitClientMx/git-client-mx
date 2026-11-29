@@ -142,3 +142,39 @@ func TestAgentToolsAreForTheAssistantOnly(t *testing.T) {
 		t.Errorf("remove_worktree: failed %v, %q", failed, text)
 	}
 }
+
+// De prompts van het endpoint zijn ook draaiboeken voor de assistent, met dezelfde controle van de argumenten als bij prompts/get.
+func TestPlaybooksAreThePromptsOfTheEndpoint(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+
+	names := map[string]bool{}
+	for _, playbook := range r.tools.Playbooks() {
+		names[playbook.Name] = true
+		if playbook.Description == "" || len(playbook.Needs) == 0 {
+			t.Errorf("playbook %+v has no description or tools", playbook)
+		}
+	}
+	if !names["explain_commit"] || !names["review_staged"] {
+		t.Errorf("playbooks = %v", names)
+	}
+
+	hash := r.git("rev-parse", "HEAD")
+	if text, err := r.tools.Playbook("explain_commit", map[string]string{"hash": hash}); err != nil || !strings.Contains(text, hash) {
+		t.Errorf("explain_commit: %q, %v", text, err)
+	}
+	for _, bad := range []struct {
+		name string
+		args map[string]string
+	}{
+		{"explain_commit", nil},
+		{"explain_commit", map[string]string{"hash": "niet een hash!"}},
+		{"explain_commit", map[string]string{"hash": hash, "extra": "x"}},
+		{"bestaat_niet", nil},
+	} {
+		if _, err := r.tools.Playbook(bad.name, bad.args); err == nil {
+			t.Errorf("playbook %s accepted %v", bad.name, bad.args)
+		}
+	}
+}

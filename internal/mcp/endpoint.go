@@ -307,6 +307,16 @@ func saveAudit(path string, entries []AuditEntry) error {
 	return os.Rename(temp, path)
 }
 
+// Playbooks zijn de prompts van het endpoint als draaiboeken voor de assistent (zie Tools.Playbooks).
+func (e *Endpoint) Playbooks() []Playbook {
+	return e.tools.Playbooks()
+}
+
+// Playbook maakt de tekst van een draaiboek (zie Tools.Playbook).
+func (e *Endpoint) Playbook(name string, args map[string]string) (string, error) {
+	return e.tools.Playbook(name, args)
+}
+
 // ForAssistant zijn de leestools die de assistent in de app aan Claude aanbiedt (zie Tools.ForAssistant).
 func (e *Endpoint) ForAssistant() []Tool {
 	return e.tools.ForAssistant()
