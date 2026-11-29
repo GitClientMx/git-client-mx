@@ -52,7 +52,8 @@ export function CIStatuses(root: string, hashes: string[]): $CancellablePromise<
 
 /**
  * ChooseForge zet de forge van host: "github", "gitlab" of "forgejo" (ook Gitea), of leeg om de app
- * hem weer zelf te laten herkennen. Voor een host die de app zelf kent (github.com) kan het niet.
+ * hem weer zelf te laten herkennen. Een host die de app zelf kent (github.com) is altijd zijn eigen forge:
+ * die kiezen, of Automatic, verandert niets en is geen fout; een andere forge wel.
  */
 export function ChooseForge(host: string, kind: string): $CancellablePromise<void> {
     return $Call.ByID(1314734214, host, kind);
