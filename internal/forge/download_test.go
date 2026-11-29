@@ -103,8 +103,8 @@ func TestDownloadRefusesARedirectToAnotherPrivateHost(t *testing.T) {
 func TestDownloadRedirectKeepsOnlyAcceptAndUserAgent(t *testing.T) {
 	t.Parallel()
 
-	first, _ := http.NewRequest(http.MethodGet, "https://api.example/logs", http.NoBody)
-	next, _ := http.NewRequest(http.MethodGet, "https://storage.example/log?sig=abc", http.NoBody)
+	first, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://api.example/logs", http.NoBody)
+	next, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://storage.example/log?sig=abc", http.NoBody)
 	for name, value := range map[string]string{
 		"Authorization": "Bearer geheim", "Cookie": "sessie=geheim", "X-Api-Token": "geheim", "Proxy-Authorization": "geheim",
 		"Accept": "text/plain", "User-Agent": "git-client-mx-test",
