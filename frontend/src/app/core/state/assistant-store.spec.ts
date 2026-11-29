@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, smallThings } from '../../testing/fake-backend';
+import { assistantStatus, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, smallThings } from '../../testing/fake-backend';
 import { AppError } from '../wails/app-error';
 import { AssistantPlan, CommandClass, RestorePoint } from '../wails/backend';
 import { AssistantStore, commandLine } from './assistant-store';
@@ -10,8 +10,8 @@ const PLAN: AssistantPlan = {
   id: 'plan-1',
   summary: 'Eerst de wijzigingen opbergen, dan mergen.',
   steps: [
-    { args: ['stash'], explanation: 'Opbergen', class: CommandClass.ClassChange, reason: '' },
-    { args: ['merge', 'feature'], explanation: 'Mergen', class: CommandClass.ClassChange, reason: '' },
+    { args: ['stash'], explanation: 'Opbergen', class: CommandClass.ClassChange, reason: '', tool: '', input: '', title: '', details: [], pending: '', outward: false },
+    { args: ['merge', 'feature'], explanation: 'Mergen', class: CommandClass.ClassChange, reason: '', tool: '', input: '', title: '', details: [], pending: '', outward: false },
   ],
 };
 
@@ -48,7 +48,7 @@ describe('AssistantStore', () => {
     expect(store.busy()).toBe(true);
 
     backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'progress', text: 'Ik kijk naar de status.' });
-    const command = { args: ['status'], purpose: 'status', class: CommandClass.ClassRead, refused: '', exitCode: 0, output: 'clean' };
+    const command = { tool: '', args: ['status'], purpose: 'status', class: CommandClass.ClassRead, refused: '', exitCode: 0, output: 'clean' };
 
     backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'command', command });
     backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'text', text: 'Er is ' });
@@ -129,7 +129,7 @@ describe('AssistantStore', () => {
   });
 
   it('zet de vraag klaar als er nog geen sleutel is', async () => {
-    backend.assistantStatus.mockResolvedValue({ hasKey: false, model: 'claude-opus-5-5', models: [], smallThings: SMALL_CLAUDE });
+    backend.assistantStatus.mockResolvedValue({ hasKey: false, model: 'claude-opus-5-5', models: [], smallThings: SMALL_CLAUDE, actions: assistantStatus().actions });
     await store.loadStatus();
 
     await store.solve({ title: 'Fout', code: 'git_failed', detail: '' }, 'Help');

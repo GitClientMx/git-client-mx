@@ -273,8 +273,22 @@ func main() {
 	// De samenvatting van de Repository tour leest de kaart van de TourService, die op de hotspots bouwt.
 	tours := services.NewTourService(workspace, hotspots)
 
+	// De leestools van het MCP-endpoint, voor de assistent; het endpoint bestaat pas verderop.
+	var toolEndpoint *mcp.Endpoint
+
 	// De assistent werkt met dezelfde runner, alleen in een repository die open is.
 	helper := assistant.NewService(assistant.ServiceOptions{
+		Toolbox: endpointToolbox{
+			endpoint: func() *mcp.Endpoint { return toolEndpoint },
+			actions: func() settings.MCPActions {
+				actions, err := store.AssistantActions()
+				if err != nil {
+					return settings.MCPActions{}
+				}
+
+				return actions
+			},
+		},
 		Settings: store,
 		Dir:      filepath.Dir(settingsPath),
 		Runner:   runner,
@@ -303,6 +317,8 @@ func main() {
 		}
 	}
 	queue := services.NewMergeQueue(workspace, worktrees, statuses, store, runShell, helper, notifier)
+	// De assistent mag een agent-branch in de wachtrij zetten (queue_branch); landen blijft aan de gebruiker.
+	options.Services.QueueOps = queue
 	// Op Windows kan het testcommando per repository in WSL draaien, waar git-processen veel
 	// goedkoper zijn; in de servermodus niet.
 	if !serverMode && runtime.GOOS == "windows" {
@@ -387,6 +403,7 @@ func main() {
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
+	toolEndpoint = endpoint
 	// Wat de watcher en de agents melden, hoort ook een MCP-client die op gitmx://status of gitmx://worktrees abonneerde.
 	notifier.tap = func(name string) {
 		switch name {

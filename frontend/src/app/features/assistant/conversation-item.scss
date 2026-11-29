@@ -129,8 +129,23 @@
 
   &__command,
   &__explanation,
+  &__detail,
+  &__note,
   &__danger {
     display: block;
+  }
+
+  &__detail {
+    padding-left: var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  &__note {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-style: italic;
   }
 
   &__command {

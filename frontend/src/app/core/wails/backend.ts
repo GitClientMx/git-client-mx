@@ -3444,6 +3444,12 @@ export class Backend {
     return call(() => AssistantService.SaveModel(model));
   }
 
+  /** Bewaart welke groepen acties van de app Claude als stap van een plan mag voorstellen. */
+  saveAssistantActions(actions: MCPActions): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveActions(actions));
+  }
+
   /** Bewaart wie de kleine dingen doet (Claude of een lokaal model); een eindpunt buiten deze computer vraagt `confirmRemote`. */
   saveSmallThings(provider: string, endpoint: string, model: string, confirmRemote: boolean): Promise<AssistantStatus> {
 

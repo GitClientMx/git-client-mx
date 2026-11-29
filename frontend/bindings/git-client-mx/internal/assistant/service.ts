@@ -13,6 +13,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as services$0 from "../services/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as settings$0 from "../settings/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -229,6 +232,16 @@ export function ReviewBranch(root: string, base: string, head: string, branch: s
 export function ReviewStaged(root: string): $CancellablePromise<$models.Review> {
     return $Call.ByID(4271170703, root).then(($result: any) => {
         return $$createType7($result);
+    });
+}
+
+/**
+ * SaveActions bewaart welke groepen acties van de app Claude als stap van een plan mag voorstellen. Het geldt vanaf het volgende
+ * verzoek aan Claude: de lijst met tools wijzigt dan, en de cache van de prompt begint opnieuw.
+ */
+export function SaveActions(actions: settings$0.MCPActions): $CancellablePromise<$models.Status> {
+    return $Call.ByID(3480177611, actions).then(($result: any) => {
+        return $$createType3($result);
     });
 }
 

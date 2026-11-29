@@ -829,6 +829,45 @@ type Assistant struct {
 	// "local". Een functie die er niet in staat, volgt SmallProvider. De sleutel van het lokale eindpunt staat hier
 	// nooit: die zit versleuteld in assistant-secrets.dat.
 	SmallFunctions map[string]string `json:"smallFunctions,omitempty"`
+	// Actions zijn de groepen acties van de app die de assistent als stap van een plan mag voorstellen (dezelfde groepen als MCPActions,
+	// maar los daarvan: die zijn voor externe clients). Nil is de standaard, DefaultAssistantActions.
+	Actions *MCPActions `json:"actions,omitempty"`
+}
+
+// DefaultAssistantActions zijn de groepen die voor de assistent aan staan zolang de gebruiker niets koos: wat een plan met herstelpunt dekt, en
+// fetch, pull en push (die vragen elke keer opnieuw). Forge, issues en bisect staan uit: ze gaan buiten de repository, of draaien code.
+func DefaultAssistantActions() MCPActions {
+	return MCPActions{
+		Stage: true, Commit: true, Branches: true, Sync: true, Stash: true, History: true, Undo: true,
+		Snapshots: true, Notes: true, Rebase: true, Merge: true, Agents: true,
+	}
+}
+
+// AssistantActions geeft de groepen acties die de assistent mag voorstellen.
+func (s *Store) AssistantActions() (MCPActions, error) {
+	assistant, err := s.Assistant()
+	if err != nil {
+		return MCPActions{}, err
+	}
+	if assistant.Actions == nil {
+		return DefaultAssistantActions(), nil
+	}
+
+	return *assistant.Actions, nil
+}
+
+// SetAssistantActions bewaart de groepen acties die de assistent mag voorstellen.
+func (s *Store) SetAssistantActions(actions MCPActions) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	d.Assistant.Actions = &actions
+
+	return s.save(d)
 }
 
 // Assistant geeft de instellingen van de assistent.
@@ -946,6 +985,9 @@ type MCPActions struct {
 	// Bisect: een bisect starten, een commit markeren, de automatische bisect laten lopen en stoppen (bisect_start, bisect_mark, bisect_run, bisect_stop). Een bisect
 	// wisselt telkens van commit in de werkmap, en bisect_run draait het testcommando van de repository op de code van oude commits.
 	Bisect bool `json:"bisect"`
+	// Agents: agents starten en opruimen (start_agent, queue_branch, remove_worktree). Alleen voor de assistent in de app; een MCP-client krijgt ze nooit,
+	// ook niet als dit aan staat: een agent die agents start is een vorkbom met een opdrachttekst.
+	Agents bool `json:"agents"`
 }
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.

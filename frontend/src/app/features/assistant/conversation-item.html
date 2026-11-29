@@ -13,7 +13,7 @@
   @case ('command') {
     <details class="command" [class.command--failed]="it.command.refused !== '' || it.command.exitCode !== 0">
       <summary class="command__summary">
-        <span class="command__line mono">git {{ commandLine(it.command.args) }}</span>
+        <span class="command__line mono">{{ it.command.tool ? it.command.tool + (it.command.args[0] === '{}' ? '' : ' ' + it.command.args[0]) : 'git ' + commandLine(it.command.args) }}</span>
         @if (it.command.refused) {
           <span class="command__status">Not run: {{ it.command.refused }}</span>
         } @else if (it.command.exitCode !== 0) {
@@ -37,7 +37,20 @@
       <ol class="steps">
         @for (step of it.plan.steps; track $index) {
           <li class="steps__step">
-            <code class="steps__command mono selectable">git {{ commandLine(step.args) }}</code>
+            @if (step.tool) {
+              <code class="steps__command mono selectable">{{ step.title || step.tool }}</code>
+              @for (detail of step.details; track $index) {
+                <span class="steps__detail mono selectable">{{ detail }}</span>
+              }
+              @if (step.pending) {
+                <span class="steps__note">{{ step.pending }}</span>
+              }
+              @if (step.outward) {
+                <span class="steps__note">Goes outside the repository: the restore point does not undo this.</span>
+              }
+            } @else {
+              <code class="steps__command mono selectable">git {{ commandLine(step.args) }}</code>
+            }
             <span class="steps__explanation">{{ step.explanation }}</span>
             @if (step.class === danger) {
               <span class="steps__danger">Will ask again: {{ step.reason }}</span>
@@ -69,7 +82,14 @@
   @case ('confirm') {
     <section class="card card--danger" [class.card--waiting]="it.state === 'waiting'" aria-label="Confirmation">
       <h3 class="card__title">Allow this now?</h3>
-      <code class="steps__command mono selectable">git {{ commandLine(it.confirm.args) }}</code>
+      @if (it.confirm.tool) {
+        <code class="steps__command mono selectable">{{ it.confirm.title || it.confirm.tool }}</code>
+        @for (detail of it.confirm.details; track $index) {
+          <span class="steps__detail mono selectable">{{ detail }}</span>
+        }
+      } @else {
+        <code class="steps__command mono selectable">git {{ commandLine(it.confirm.args) }}</code>
+      }
       <p>{{ it.confirm.reason }}</p>
       @switch (it.state) {
         @case ('waiting') {

@@ -87,6 +87,8 @@ type Services struct {
 	// Bisect geeft get_bisect: de stand van de bisect, om te helpen bij het zoeken naar de commit die iets veroorzaakte; zonder ontbreekt die tool
 	// en de prompt bisect_help.
 	Bisect BisectReader
+	// QueueOps zet een agent-branch in de merge-wachtrij (queue_branch, alleen voor de assistent); zonder ontbreekt die tool.
+	QueueOps QueueEnqueuer
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -95,6 +97,13 @@ type toolError string
 func (e toolError) Error() string {
 	return string(e)
 }
+
+// preconditionError is een toolError over een toestand die nu niet geldt, maar door een eerdere stap van een plan kan gaan gelden (een commit
+// zonder gestagede bestanden, vóór de stap die ze stagt). Voor een client is het gewoon een toolError; bij de proefaanroep voor een plan
+// weigert hij de stap niet.
+type preconditionError struct{ toolError }
+
+func (e preconditionError) Unwrap() error { return e.toolError }
 
 // call is één aanroep van een tool.
 type call struct {
@@ -109,7 +118,9 @@ type tool struct {
 	group string
 	// noRepository: de tool werkt ook zonder open repository.
 	noRepository bool
-	run          func(ctx context.Context, c call) (any, error)
+	// assistantOnly: alleen voor de assistent in de app; een MCP-client ziet de tool niet en kan hem niet aanroepen.
+	assistantOnly bool
+	run           func(ctx context.Context, c call) (any, error)
 	// output is een voorbeeld (de nulwaarde volstaat) van het object dat run teruggeeft; daar komt OutputSchema uit. Nil bij een tool die
 	// tekst of een lijst geeft, of een antwoord met meer dan één vorm.
 	output any
@@ -161,6 +172,9 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.searchTools()...)
 	t.tools = append(t.tools, t.insightTools()...)
 	t.tools = append(t.tools, t.openWorkTools()...)
+	if svc.Worktrees != nil {
+		t.tools = append(t.tools, t.agentActionTools()...)
+	}
 	if svc.Bisect != nil {
 		t.tools = append(t.tools, t.bisectTools()...)
 		t.tools = append(t.tools, t.bisectActionTools()...)
@@ -177,7 +191,9 @@ func NewTools(app App, svc Services) *Tools {
 func (t *Tools) List() []Tool {
 	list := make([]Tool, 0, len(t.tools))
 	for _, item := range t.tools {
-		list = append(list, item.Tool)
+		if !item.assistantOnly {
+			list = append(list, item.Tool)
+		}
 	}
 
 	return list
@@ -191,7 +207,7 @@ func (t *Tools) Offered() []Tool {
 	actions := t.app.Actions()
 	list := make([]Tool, 0, len(t.tools))
 	for _, item := range t.tools {
-		if item.group != "" && !allowed(actions, item.group) {
+		if item.assistantOnly || (item.group != "" && !allowed(actions, item.group)) {
 			continue
 		}
 
@@ -205,7 +221,9 @@ func (t *Tools) Offered() []Tool {
 func (t *Tools) Names() []string {
 	names := make([]string, 0, len(t.tools))
 	for _, item := range t.tools {
-		names = append(names, item.Name)
+		if !item.assistantOnly {
+			names = append(names, item.Name)
+		}
 	}
 
 	return names
@@ -213,7 +231,7 @@ func (t *Tools) Names() []string {
 
 // Has zegt of er een tool met die naam is.
 func (t *Tools) Has(name string) bool {
-	return slices.ContainsFunc(t.tools, func(item tool) bool { return item.Name == name })
+	return slices.ContainsFunc(t.tools, func(item tool) bool { return item.Name == name && !item.assistantOnly })
 }
 
 // Call voert een tool uit.
@@ -225,13 +243,16 @@ func (t *Tools) Call(ctx context.Context, client, name string, args json.RawMess
 
 // CallOutcome voert een tool uit en geeft naast de tekst het object, voor een tool met een outputSchema.
 func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.RawMessage) Outcome {
-	index := slices.IndexFunc(t.tools, func(item tool) bool { return item.Name == name })
+	index := slices.IndexFunc(t.tools, func(item tool) bool { return item.Name == name && !item.assistantOnly })
 	if index < 0 {
 		return Outcome{Text: "Unknown tool: " + cut(name, 100), IsError: true}
 	}
-	item := t.tools[index]
 
-	root := t.app.State().Root
+	return t.callIn(ctx, t.app.State().Root, client, t.tools[index], args)
+}
+
+// callIn voert item uit in de repository root, niet in die de GUI toont: het gesprek van de assistent heeft een eigen repository.
+func (t *Tools) callIn(ctx context.Context, root, client string, item tool, args json.RawMessage) Outcome {
 	if root == "" && !item.noRepository {
 		return Outcome{Text: "No repository is open in Git Client MX. Ask the user to open one in the app.", IsError: true}
 	}
@@ -252,6 +273,40 @@ func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.
 	}
 
 	return outcome
+}
+
+// notForAssistant zijn de leestools die de assistent in de app niet krijgt: ze gaan over de GUI zelf (get_state, show_*), of
+// zijn voor een agent in een worktree (de wachtrij en het dossier van de eigen branch).
+var notForAssistant = map[string]bool{
+	"get_state": true, "show_file": true, "show_commit": true, "get_queue_feedback": true, "get_merge_dossier": true,
+}
+
+// ForAssistant zijn de tools die de assistent in de app aan Claude aanbiedt: alleen lezen, en zonder de tools hierboven.
+// Wijzigen gaat in fase 2 via het plan; tot dan blijft het bij lezen.
+func (t *Tools) ForAssistant() []Tool {
+	var list []Tool
+	for _, item := range t.tools {
+		if item.ReadOnly && item.group == "" && !notForAssistant[item.Name] {
+			list = append(list, item.Tool)
+		}
+	}
+
+	return list
+}
+
+// CallForAssistant voert een tool uit ForAssistant uit in de repository root, en weigert elke andere: ook een naam die Claude
+// verzint, of een actie, komt hier niet door.
+func (t *Tools) CallForAssistant(ctx context.Context, root, name string, args json.RawMessage) (string, bool) {
+	index := slices.IndexFunc(t.tools, func(item tool) bool {
+		return item.Name == name && item.ReadOnly && item.group == "" && !notForAssistant[name]
+	})
+	if index < 0 {
+		return "Unknown tool: " + cut(name, 100), true
+	}
+
+	outcome := t.callIn(ctx, root, "assistant", t.tools[index], args)
+
+	return outcome.Text, outcome.IsError
 }
 
 // decode leest de argumenten van een tool; andere velden dan in het schema zijn een fout, zodat een
@@ -1224,13 +1279,30 @@ func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, 
 	request.Client, request.Tool, request.Repository = c.client, toolName, filepath.Base(c.root)
 	entry := AuditEntry{Client: c.client, Tool: toolName, Repository: request.Repository, Title: request.Title}
 
-	if !allowed(t.app.Actions(), group) {
+	// Voor de assistent in de app: zijn eigen groepen, een proefaanroep die alleen de vraag teruggeeft, en de vraag naar het plan.
+	assistant := assistantRunOf(ctx)
+	actions, confirm := t.app.Actions(), t.app.Confirm
+	if assistant != nil {
+		actions, confirm = assistant.actions, assistant.confirm
+	}
+
+	if !allowed(actions, group) {
 		t.audit(entry, OutcomeDisabled, "")
+
+		if assistant != nil {
+			return nil, toolError(fmt.Sprintf("This action is turned off for the assistant (%s). Only the user can turn it on, in the settings of the assistant.", groupLabels[group]))
+		}
 
 		return nil, toolError(fmt.Sprintf("This action is turned off in Git Client MX. Only the user can turn it on, under Settings > MCP (%s). Do not ask the user to do this unless they want you to perform such actions.", groupLabels[group]))
 	}
 
-	approved, err := t.app.Confirm(ctx, request)
+	if assistant != nil && assistant.dry {
+		assistant.request = request
+
+		return nil, errDryRun
+	}
+
+	approved, err := confirm(ctx, request)
 	switch {
 	case errors.Is(err, ErrNoAnswer):
 		t.audit(entry, OutcomeNoAnswer, "")
@@ -1285,6 +1357,7 @@ var groupLabels = map[string]string{
 	groupCommit:    "Commit",
 	groupBranches:  "Switch and create branches",
 	groupSync:      "Fetch, pull and push",
+	groupAgents:    "Start and clean up agents",
 }
 
 func allowed(actions settings.MCPActions, group string) bool {
@@ -1317,6 +1390,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Notes
 	case groupIssues:
 		return actions.Issues
+	case groupAgents:
+		return actions.Agents
 	default:
 		return false
 	}
@@ -1442,7 +1517,7 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 	case len(conflicted) > 0:
 		return nil, toolError("There are unresolved conflicts; the user resolves them in the app first.")
 	case len(staged) == 0 && kind != services.OperationMerge:
-		return nil, toolError("Nothing is staged.")
+		return nil, preconditionError{"Nothing is staged."}
 	}
 
 	target := status.Head.Branch
