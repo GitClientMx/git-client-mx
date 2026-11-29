@@ -75,6 +75,13 @@ Die zet elke push met een push mirror door naar Codeberg (remote `codeberg`). Pu
 `origin` en nooit rechtstreeks naar Codeberg: de mirror pusht geforceerd en haalt weg wat op Forgejo
 ontbreekt.
 
+De app staat ook op GitHub (`github.com/GitClientMx/git-client-mx`, remote `github`). Daar gaat het zoals bij
+Codeberg: niet bij elke push, maar na een release. `task sync` (of `bash scripts/sync-remotes.sh`) pusht `main` en
+de tags naar `codeberg` en `github`, `task sync -- github` alleen naar GitHub. Het forceert nooit en pusht geen
+agent-branches. De remote komt op een nieuwe computer met
+`git remote add github https://github.com/GitClientMx/git-client-mx.git`; bij de eerste push vraagt de Git Credential
+Manager om aan te melden bij GitHub.
+
 De jobs draaien op de runner `knorretje` op de thuisserver, elk in `node:24-trixie`, met een
 gedeeld volume voor de downloads van npm en zonder actions/cache. Niet in het standaardimage van de
 runner (`node:24-bookworm`): daar zit git 2.39 in, en de app vraagt minstens 2.40. De runner staat in
@@ -179,8 +186,8 @@ token valt al voor de build op). Allebei met [build/release/publish.sh](../build
 eerst als concept, dan de bestanden, dan zichtbaar, zodat de app nooit een release zonder installer
 ziet. Een release die al bestaat, vult het script alleen aan (ontbrekende bestanden, lege notes), dus
 een run kan altijd opnieuw. Voor Codeberg wacht de job tot de tag daar staat (hoogstens tien minuten):
-via de push mirror, of zolang die er niet is met `git push codeberg main v0.2.0`. CI draait niet op
-een tag; tag dus een commit die op `main` groen is.
+via de push mirror, of zolang die er niet is met `git push codeberg main v0.2.0` (of `task sync`, dat ook
+GitHub bijwerkt). CI draait niet op een tag; tag dus een commit die op `main` groen is.
 
 **Run workflow** op Release:
 

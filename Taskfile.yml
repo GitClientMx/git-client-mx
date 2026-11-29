@@ -55,6 +55,11 @@ tasks:
     cmds:
       - go test -timeout 15m -parallel 8 ./internal/...
 
+  sync:
+    summary: Pushes main and the tags to Codeberg and GitHub (see scripts/sync-remotes.sh); `task sync -- github` for one remote
+    cmds:
+      - bash scripts/sync-remotes.sh {{.CLI_ARGS}}
+
   test:changed:
     summary: Runs only the tests that your changes can affect (see scripts/test-changed.sh)
     cmds:
