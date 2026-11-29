@@ -273,8 +273,12 @@ func main() {
 	// De samenvatting van de Repository tour leest de kaart van de TourService, die op de hotspots bouwt.
 	tours := services.NewTourService(workspace, hotspots)
 
+	// De leestools van het MCP-endpoint, voor de assistent; het endpoint bestaat pas verderop.
+	var toolEndpoint *mcp.Endpoint
+
 	// De assistent werkt met dezelfde runner, alleen in een repository die open is.
 	helper := assistant.NewService(assistant.ServiceOptions{
+		Toolbox:  endpointToolbox{endpoint: func() *mcp.Endpoint { return toolEndpoint }},
 		Settings: store,
 		Dir:      filepath.Dir(settingsPath),
 		Runner:   runner,
@@ -387,6 +391,7 @@ func main() {
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
+	toolEndpoint = endpoint
 	// Wat de watcher en de agents melden, hoort ook een MCP-client die op gitmx://status of gitmx://worktrees abonneerde.
 	notifier.tap = func(name string) {
 		switch name {

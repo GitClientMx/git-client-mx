@@ -306,3 +306,13 @@ func saveAudit(path string, entries []AuditEntry) error {
 
 	return os.Rename(temp, path)
 }
+
+// ForAssistant zijn de leestools die de assistent in de app aan Claude aanbiedt (zie Tools.ForAssistant).
+func (e *Endpoint) ForAssistant() []Tool {
+	return e.tools.ForAssistant()
+}
+
+// CallForAssistant voert een van die tools uit in de repository root van het gesprek (zie Tools.CallForAssistant).
+func (e *Endpoint) CallForAssistant(ctx context.Context, root, name string, args json.RawMessage) (string, bool) {
+	return e.tools.CallForAssistant(ctx, root, name, args)
+}

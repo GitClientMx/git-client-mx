@@ -229,9 +229,12 @@ func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.
 	if index < 0 {
 		return Outcome{Text: "Unknown tool: " + cut(name, 100), IsError: true}
 	}
-	item := t.tools[index]
 
-	root := t.app.State().Root
+	return t.callIn(ctx, t.app.State().Root, client, t.tools[index], args)
+}
+
+// callIn voert item uit in de repository root, niet in die de GUI toont: het gesprek van de assistent heeft een eigen repository.
+func (t *Tools) callIn(ctx context.Context, root, client string, item tool, args json.RawMessage) Outcome {
 	if root == "" && !item.noRepository {
 		return Outcome{Text: "No repository is open in Git Client MX. Ask the user to open one in the app.", IsError: true}
 	}
@@ -252,6 +255,40 @@ func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.
 	}
 
 	return outcome
+}
+
+// notForAssistant zijn de leestools die de assistent in de app niet krijgt: ze gaan over de GUI zelf (get_state, show_*), of
+// zijn voor een agent in een worktree (de wachtrij en het dossier van de eigen branch).
+var notForAssistant = map[string]bool{
+	"get_state": true, "show_file": true, "show_commit": true, "get_queue_feedback": true, "get_merge_dossier": true,
+}
+
+// ForAssistant zijn de tools die de assistent in de app aan Claude aanbiedt: alleen lezen, en zonder de tools hierboven.
+// Wijzigen gaat in fase 2 via het plan; tot dan blijft het bij lezen.
+func (t *Tools) ForAssistant() []Tool {
+	var list []Tool
+	for _, item := range t.tools {
+		if item.ReadOnly && item.group == "" && !notForAssistant[item.Name] {
+			list = append(list, item.Tool)
+		}
+	}
+
+	return list
+}
+
+// CallForAssistant voert een tool uit ForAssistant uit in de repository root, en weigert elke andere: ook een naam die Claude
+// verzint, of een actie, komt hier niet door.
+func (t *Tools) CallForAssistant(ctx context.Context, root, name string, args json.RawMessage) (string, bool) {
+	index := slices.IndexFunc(t.tools, func(item tool) bool {
+		return item.Name == name && item.ReadOnly && item.group == "" && !notForAssistant[name]
+	})
+	if index < 0 {
+		return "Unknown tool: " + cut(name, 100), true
+	}
+
+	outcome := t.callIn(ctx, root, "assistant", t.tools[index], args)
+
+	return outcome.Text, outcome.IsError
 }
 
 // decode leest de argumenten van een tool; andere velden dan in het schema zijn een fout, zodat een

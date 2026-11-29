@@ -121,6 +121,10 @@ export enum Class {
  * Command is een git-commando dat Claude uitvoerde, of probeerde.
  */
 export class Command {
+    /**
+     * Tool is leeg bij een git-commando, en anders de naam van de tool van de app (Toolbox); Args is dan de invoer als JSON.
+     */
+    "tool": string;
     "args": string[];
     "purpose": string;
     "class": Class;
@@ -134,6 +138,9 @@ export class Command {
 
     /** Creates a new Command instance. */
     constructor($$source: Partial<Command> = {}) {
+        if (!("tool" in $$source)) {
+            this["tool"] = "";
+        }
         if (!("args" in $$source)) {
             this["args"] = [];
         }

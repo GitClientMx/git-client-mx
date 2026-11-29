@@ -86,6 +86,8 @@ type Event struct {
 
 // Command is een git-commando dat Claude uitvoerde, of probeerde.
 type Command struct {
+	// Tool is leeg bij een git-commando, en anders de naam van de tool van de app (Toolbox); Args is dan de invoer als JSON.
+	Tool    string   `json:"tool"`
 	Args    []string `json:"args"`
 	Purpose string   `json:"purpose"`
 	Class   Class    `json:"class"`
@@ -141,6 +143,8 @@ type Options struct {
 	// vraagt (roadmap 72), en geeft de doorgestreepte onderdelen. Het gesprek leest zelf, met git-commando's: wat er gaat
 	// bestaan pas tijdens het gesprek, dus de preview komt per ronde. Nil betekent: nooit bevestigen.
 	Approve func(ctx context.Context, root, conversation string, prompt Prompt) ([]string, error)
+	// Toolbox zijn de leestools van de app naast git; nil betekent alleen git.
+	Toolbox Toolbox
 }
 
 // Manager houdt de gesprekken bij.
@@ -348,6 +352,7 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 
 	model := ModelOr(m.options.Model())
 	messages := slices.Clone(history)
+	tools := m.tools()
 	client := anthropic.NewClient(clientOptions(key, m.options.Client)...)
 	wroteText := false
 
@@ -365,7 +370,7 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 		}
 		messages = append(messages, sent)
 
-		stream := client.Beta.Messages.NewStreaming(ctx, requestParams(model, messages))
+		stream := client.Beta.Messages.NewStreaming(ctx, requestParams(model, tools, messages))
 		message := anthropic.BetaMessage{}
 		separated := false
 
@@ -495,12 +500,12 @@ func (m *Manager) firstMessage(ctx context.Context, c *conversation, question st
 
 // requestParams is het verzoek voor één ronde. Alles voor de geschiedenis blijft elke ronde gelijk
 // (tools, prompt), zodat het uit de cache komt; de cache-markering schuift met het laatste bericht mee.
-func requestParams(model string, messages []anthropic.BetaMessageParam) anthropic.BetaMessageNewParams {
+func requestParams(model string, tools []anthropic.BetaToolUnionParam, messages []anthropic.BetaMessageParam) anthropic.BetaMessageNewParams {
 	params := anthropic.BetaMessageNewParams{
 		Model:        anthropic.Model(model),
 		MaxTokens:    maxTokens,
 		System:       []anthropic.BetaTextBlockParam{{Text: systemPrompt}},
-		Tools:        toolDefinitions,
+		Tools:        tools,
 		Messages:     messages,
 		CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
 		// Een probleem ontwarren is denkwerk: effort hoog (Opus 5.5 staat anders op medium).
@@ -559,6 +564,10 @@ func (m *Manager) tool(ctx context.Context, c *conversation, name string, input 
 	case "propose_plan":
 		return m.planTool(ctx, c, input)
 	default:
+		if text, isError, ok := m.appTool(ctx, c, name, input); ok {
+			return text, isError
+		}
+
 		return "Unknown tool: " + cut(name, 100), true
 	}
 }

@@ -82,6 +82,8 @@ type ServiceOptions struct {
 	// de samenvatting van een overdracht niet kan.
 	Handover func(ctx context.Context, root, path string) (services.Handover, error)
 	Emit     func(Event)
+	// Toolbox zijn de leestools van de app die de assistent naast git krijgt (de tools van het MCP-endpoint); nil betekent alleen git.
+	Toolbox Toolbox
 	// Client gaat naar de Manager en TestKey; voor de tests.
 	Client []option.RequestOption
 	// LocalTimeout is de tijd voor een aanroep van het lokale model; nul betekent de standaard. Voor de tests.
@@ -131,6 +133,7 @@ func NewService(options ServiceOptions) *Service {
 		Emit:    options.Emit,
 		Client:  options.Client,
 		Approve: s.approve,
+		Toolbox: options.Toolbox,
 	})
 
 	return s
