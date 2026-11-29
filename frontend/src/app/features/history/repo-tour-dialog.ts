@@ -7,230 +7,30 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { HOTSPOT_MONTHS } from '../../core/state/hotspot-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, Operation, Tour, TourCoFile, TourDir, TourMapStatus, TourProposal, TourSummary } from '../../core/wails/backend';
+import { Backend, Operation, RiskLevel, Tour, TourCoFile, TourDir, TourMapStatus, TourProposal, TourSummary } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
+import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { showSent } from '../assistant/sent-dialog';
-import { dirLabel, recency } from './tour-format';
+import { dirLabel, madeText, mapLine, recency, share, tourSentence, windowLabel } from './tour-format';
+
+/** Hoeveel paren "Changes together" laat zien voordat de rest achter "N more pairs" zit. */
+const PAIR_LIMIT = 5;
 
 /**
- * De Repository tour (ROADMAP 79, eerste stap): een kaart van de mappen uit wat de geschiedenis zegt, zonder Claude. Per map
- * commits, auteurs, wie hem het laatst en het meest aanraakte, de hotspots (van 75) en welke mappen samen veranderen. Elk
- * getal is een knop naar de commits erachter. De tekst is te kopiëren als Markdown. Het is een "map from history": het kan
- * afwijken van hoe de code echt is opgebouwd, en de dialoog zegt dat, met de datum en de commit waarop hij is gemaakt.
+ * De Repository tour (ROADMAP 79): een kaart van de mappen uit wat de geschiedenis zegt, zonder Claude. Canvas D29: één zin
+ * bovenaan met waar het werk zat, links de mappen als balken met hun hotspots als bestandslabels, rechts drie kaarten (wat
+ * Claude kan toevoegen, welke mappen samen veranderen, en hoe ARCHITECTURE.md ervoor staat). Elk getal is een knop naar de
+ * commits erachter. Het is een "map from history": het kan afwijken van hoe de code echt is opgebouwd, en de dialoog zegt dat.
  *
- * Vervolg: een voorstel als diff op ARCHITECTURE.md (de app schrijft het bestand nooit zelf, net als bij Suggest rules), een
- * melding als de kaart in dat bestand verouderd is, een samenvatting van Claude via de preview (Show what is sent), en per
- * hotspot de bestanden die er vaak mee veranderen.
+ * De app schrijft ARCHITECTURE.md nooit zelf: een voorstel is een diff om over te nemen, net als bij Suggest rules. De
+ * samenvatting van Claude gaat via de preview (Show what is sent).
  */
 @Component({
   selector: 'app-repo-tour-dialog',
-  imports: [DatePipe, NgTemplateOutlet],
-  template: `
-    <div class="dialog dialog--wide tour">
-      <h2 id="tour-title" class="dialog__title">Repository tour</h2>
-      <p id="tour-message" class="dialog__message">
-        A map from history: where the changes happened, per folder. It comes from the commits, not from the code, so it can differ from
-        how the code is really built. Nothing is sent anywhere.
-      </p>
-      <div class="tour__bar">
-        <label>
-          Window
-          <select class="toolbar__select" aria-label="Time window" [disabled]="loading()" (change)="setMonths($event)">
-            @for (months of monthChoices; track months) {
-              <option [value]="months" [selected]="months === selectedMonths()">{{ plural(months, 'month') }}</option>
-            }
-          </select>
-        </label>
-      </div>
-      @if (error(); as failure) {
-        <p class="dialog__error" role="alert">{{ describe(failure) }}</p>
-      }
-      @if (loading()) {
-        <p role="status">Reading the history…</p>
-      }
-      @if (tour(); as shown) {
-        <p class="tour__summary" role="status">
-          Made on {{ shown.generatedAt | date: 'yyyy-MM-dd HH:mm' }} at commit
-          <button type="button" class="tour__link mono" [title]="shown.headSubject" (click)="openCommit(shown.head)">{{ shown.headShort }}</button>
-          ({{ shown.headSubject }}). {{ plural(shown.commits, 'commit') }} in the last {{ plural(shown.months, 'month') }}
-          @if (shown.truncated) {
-            ; older commits in this window were left out
-          }
-          @if (shown.bulk > 0) {
-            ; {{ plural(shown.bulk, 'bulk commit') }} ignored
-          }.
-        </p>
-        @if (status(); as map) {
-          @if (map.hasMap && map.stale) {
-            <p class="tour__stale" role="status">
-              {{ map.file }} has a map made on {{ map.date }} at commit <span class="mono">{{ map.commit.slice(0, 7) }}</span>,
-              @if (map.behind < 0) {
-                a commit that is no longer in the history.
-              } @else {
-                {{ plural(map.behind, 'commit') }} ago.
-              }
-              It is out of date.
-              <button type="button" class="tour__link" [disabled]="busy()" (click)="propose()">Propose an update</button>
-            </p>
-          }
-        }
-        @if (summary(); as text) {
-          <section class="tour__summary-box" aria-label="Summary by Claude">
-            <h3 class="tour__heading">Summary by Claude</h3>
-            <p class="selectable">{{ text.overview }}</p>
-            <ul class="tour__notes">
-              @for (note of text.folders; track note.path) {
-                <li>
-                  <button type="button" class="tour__link mono" title="Show the commits that changed this folder" (click)="openDir(note.path)">{{ label(note.path) }}</button>
-                  <span class="selectable">{{ note.note }}</span>
-                </li>
-              }
-            </ul>
-            <p class="tour__summary">Written by Claude from the counts on this map; it can be wrong.</p>
-          </section>
-        }
-        @if (proposal(); as shown) {
-          <section class="tour__proposal" [attr.aria-label]="'Proposal for ' + shown.file">
-            <h3 class="tour__heading">Proposal for {{ shown.file }}</h3>
-            @if (shown.diff === '') {
-              <p>{{ shown.file }} already has this map.</p>
-            } @else {
-              <p class="tour__summary">
-                The app does not write {{ shown.file }}. Read the diff and apply it yourself; the map goes between two markers, so a next
-                proposal replaces only that part.
-              </p>
-              <pre class="tour__diff selectable">{{ shown.diff }}</pre>
-            }
-          </section>
-        }
-        <table class="tour__table">
-          <thead>
-            <tr>
-              <th scope="col">Folder</th>
-              <th scope="col" class="tour__number">Commits</th>
-              <th scope="col" class="tour__number">Authors</th>
-              <th scope="col">Most commits</th>
-              <th scope="col">Last change</th>
-              <th scope="col">Hotspots</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (dir of topDirs(); track dir.path) {
-              <ng-container *ngTemplateOutlet="row; context: { dir: dir }" />
-            }
-          </tbody>
-        </table>
-        @if (pairs().length > 0) {
-          <h3 class="tour__heading">Folders that often change together</h3>
-          <ul class="tour__pairs">
-            @for (pair of pairs(); track pair.a + '|' + pair.b) {
-              <li>
-                <span class="mono">{{ label(pair.a) }}</span> and <span class="mono">{{ label(pair.b) }}</span>:
-                {{ plural(pair.commits, 'commit') }}
-                @for (hash of pair.samples; track hash) {
-                  <button type="button" class="tour__link mono" title="Open this commit, one of those that changed both" (click)="openCommit(hash)">{{ hash.slice(0, 7) }}</button>
-                }
-              </li>
-            }
-          </ul>
-        }
-      }
-      <div class="dialog__actions">
-        <button type="button" class="button" (click)="close()">{{ loading() || busy() ? 'Cancel' : 'Close' }}</button>
-        <button type="button" class="button" [disabled]="loading() || busy()" (click)="load()">Refresh</button>
-        <button type="button" class="button" [disabled]="tour() === null || busy()" (click)="propose()">Propose for ARCHITECTURE.md</button>
-        @if (proposal(); as shown) {
-          @if (shown.diff !== '') {
-            <button type="button" class="button" (click)="copyDiff()">{{ copiedDiff() ? 'Copied' : 'Copy diff' }}</button>
-          }
-        }
-        <button type="button" class="button" [disabled]="tour() === null || busy()" (click)="summarize(true)">Show what is sent</button>
-        <button type="button" class="button" [disabled]="tour() === null || busy()" (click)="summarize(false)">
-          {{ summary() === null ? 'Summarize with Claude' : 'Summarize again' }}
-        </button>
-        <button type="button" class="button button--primary" [disabled]="tour() === null" (click)="copy()">
-          {{ copied() ? 'Copied' : 'Copy as Markdown' }}
-        </button>
-      </div>
-    </div>
-
-    <ng-template #row let-dir="dir">
-      <tr>
-        <td class="mono">
-          @if (children(dir.path).length > 0) {
-            <button type="button" class="tour__link" [attr.aria-expanded]="isOpen(dir.path)" [title]="'Show the folders inside ' + label(dir.path)" (click)="toggle(dir.path)">
-              {{ isOpen(dir.path) ? '▾' : '▸' }}
-            </button>
-          }
-          <button
-            type="button"
-            class="tour__link"
-            [title]="dir.path === root ? 'Show the commits that changed the files in the root' : 'Show the commits that changed this folder'"
-            (click)="openDir(dir.path)"
-          >
-            {{ label(dir.path) }}
-          </button>
-        </td>
-        <td class="tour__number">
-          <button type="button" class="tour__link" title="Open the newest commit that changed this folder" (click)="openCommit(dir.samples[0])">{{ dir.commits }}</button>
-        </td>
-        <td class="tour__number">{{ dir.authors }}</td>
-        <td>{{ dir.top.name }} ({{ dir.top.commits }})</td>
-        <td [title]="(dir.lastChange | date: 'yyyy-MM-dd') + ' by ' + dir.last.name">{{ ago(dir) }} by {{ dir.last.name }}</td>
-        <td><ng-container *ngTemplateOutlet="hotspotList; context: { dir: dir }" /></td>
-      </tr>
-      @if (isOpen(dir.path)) {
-        @for (child of children(dir.path); track child.path) {
-          <tr class="tour__child">
-            <td class="mono"><button type="button" class="tour__link" title="Show the commits that changed this folder" (click)="openDir(child.path)">{{ label(child.path) }}</button></td>
-            <td class="tour__number">
-              <button type="button" class="tour__link" title="Open the newest commit that changed this folder" (click)="openCommit(child.samples[0])">{{ child.commits }}</button>
-            </td>
-            <td class="tour__number">{{ child.authors }}</td>
-            <td>{{ child.top.name }} ({{ child.top.commits }})</td>
-            <td>{{ ago(child) }} by {{ child.last.name }}</td>
-            <td><ng-container *ngTemplateOutlet="hotspotList; context: { dir: child }" /></td>
-          </tr>
-        }
-      }
-    </ng-template>
-
-    <ng-template #hotspotList let-dir="dir">
-      @for (file of dir.hotspots; track file.path) {
-        <div>
-          <button type="button" class="tour__link mono" [title]="file.risk + ' risk hint, ' + file.commits + ' commits: show its history'" (click)="openDir(file.path)">
-            {{ file.path.slice(file.path.lastIndexOf('/') + 1) }}
-          </button>
-          <button
-            type="button"
-            class="tour__link"
-            [attr.aria-expanded]="coChange().has(file.path)"
-            [attr.aria-label]="'Files that change with ' + file.path"
-            title="Show the files that often change in the same commits"
-            (click)="toggleCoChange(file.path)"
-          >
-            {{ coChange().has(file.path) ? '−' : '+' }}
-          </button>
-          @if (coChange().get(file.path); as partners) {
-            <div class="tour__co">
-              @if (partners.length === 0) {
-                No file changes with it often enough.
-              } @else {
-                Changes with:
-                @for (partner of partners; track partner.path) {
-                  <button type="button" class="tour__link mono" [title]="plural(partner.commits, 'commit') + ' together: show its history'" (click)="openDir(partner.path)">
-                    {{ partner.path.slice(partner.path.lastIndexOf('/') + 1) }} ({{ partner.commits }})
-                  </button>
-                }
-              }
-            </div>
-          }
-        </div>
-      }
-    </ng-template>
-  `,
+  imports: [DatePipe, NgTemplateOutlet, Icon],
+  templateUrl: './repo-tour-dialog.html',
   styleUrl: './repo-tour-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -263,8 +63,30 @@ export class RepoTourDialog {
   protected readonly describe = describeError;
   protected readonly label = dirLabel;
 
-  protected readonly topDirs = computed(() => (this.tour()?.dirs ?? []).filter((dir) => dir.depth === 1));
-  protected readonly pairs = computed(() => (this.tour()?.pairs ?? []).filter((pair) => pair.depth === 1));
+  protected readonly windowLabel = windowLabel;
+  protected readonly share = share;
+  protected readonly risks = RiskLevel;
+  protected readonly pairLimit = PAIR_LIMIT;
+  /** Alle paren in plaats van de bovenste vijf. */
+  protected readonly allPairs = signal(false);
+
+  protected readonly topDirs = computed(() => (this.tour()?.dirs ?? []).filter((dir) => dir.depth === 1).sort((a, b) => b.commits - a.commits));
+  protected readonly pairs = computed(() => (this.tour()?.pairs ?? []).filter((pair) => pair.depth === 1).sort((a, b) => b.commits - a.commits));
+  protected readonly shownPairs = computed(() => (this.allPairs() ? this.pairs() : this.pairs().slice(0, PAIR_LIMIT)));
+  /** De grootste map bepaalt de lengte van alle balken, ook die van de submappen. */
+  protected readonly maxCommits = computed(() => Math.max(0, ...this.topDirs().map((dir) => dir.commits)));
+  protected readonly pairMax = computed(() => Math.max(0, ...this.pairs().map((pair) => pair.commits)));
+  protected readonly mapFile = computed(() => this.status()?.file ?? 'ARCHITECTURE.md');
+  protected readonly mapState = computed(() => {
+    const status = this.status();
+
+    return status === null ? null : mapLine(status);
+  });
+  protected readonly sentence = computed(() => {
+    const tour = this.tour();
+
+    return tour === null ? 'A map from history: where the changes happened, per folder.' : tourSentence(tour);
+  });
 
   private current: Operation<Tour> | null = null;
   /** Het voorstel of de samenvatting die nu loopt; Cancel stopt die eerst. */
@@ -327,10 +149,16 @@ export class RepoTourDialog {
       });
   }
 
-  protected setMonths(event: Event): void {
+  protected setMonths(months: number): void {
 
-    this.selectedMonths.set(Number(inputValue(event)));
+    if (months === this.selectedMonths()) {
+
+      return;
+    }
+
+    this.selectedMonths.set(months);
     this.opened.set(new Set());
+    this.allPairs.set(false);
     this.load();
   }
 
@@ -361,6 +189,18 @@ export class RepoTourDialog {
   protected ago(dir: TourDir): string {
 
     return recency(dir.lastChange, new Date());
+  }
+
+  /** Wanneer de kaart gemaakt is, voor de voet. */
+  protected made(date: Date): string {
+
+    return madeText(date, new Date());
+  }
+
+  /** De bestandsnaam zonder map, voor een label. */
+  protected base(path: string): string {
+
+    return path.slice(path.lastIndexOf('/') + 1);
   }
 
   protected copy(): void {

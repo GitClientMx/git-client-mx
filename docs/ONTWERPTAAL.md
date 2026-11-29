@@ -377,6 +377,22 @@ witte kaarten:
 - **Onderaan** *N built-in routine(s) removed · Add it back* (bij meer dan één per naam), alleen als er iets geschrapt is.
 - **Kop:** *Open branches at most* als − N + en een teller; **+ Add routine** is blauw en heeft geen puntjes.
 
+### Repository tour
+
+Canvas D29, `features/history/repo-tour-dialog` en `tour-format.ts`. Een dialoog van 1040 px:
+
+- **Kop:** tegel, titel en één zin (`tourSentence`): *694 commits in 12 months, all by X. Most of it in frontend/ and
+  internal/, and they usually change together.* "All by" alleen als elke map één en dezelfde auteur heeft. Rechts het venster
+  als schakelaar (`windowLabel`: *3 m* … *5 y*).
+- **Links *Where the work was*:** elke map een regel met pijltje, naam, een balk naar de grootste map (`share`) met het getal
+  erop, en wanneer. Daaronder alleen bij meer dan één auteur wie (*3 authors · most by Ann (12) · last by Bo*), en de hotspots
+  als bestandslabels met een risicostip en **+** voor wat ermee verandert. Submappen springen in met een lichtere balk.
+- **Rechts drie kaarten:** *In short* (Claude: *Summarize*, *Show what is sent*), *Changes together* (de bovenste vijf paren met
+  een balk, dan *N more pairs*; een paar opent zijn nieuwste commit) en *ARCHITECTURE.md* met een stip en één regel
+  (`mapLine`: geen kaart, bij, of *N commits behind*) en *Propose a map* / *Propose an update*; de diff verschijnt in de kaart.
+- **Voet:** *Made today 15:46 at 97eb64f · nothing is sent anywhere unless you ask Claude* (`madeText`), dan *Refresh*,
+  *Copy as Markdown* en *Close* (blauw; *Cancel* zolang er iets loopt).
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

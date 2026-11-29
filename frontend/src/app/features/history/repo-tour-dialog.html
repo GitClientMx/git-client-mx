@@ -1,0 +1,235 @@
+<div class="dialog tour">
+  <header class="tour__head">
+    <span class="tour__tile" aria-hidden="true"><app-icon name="history" [size]="17" /></span>
+    <span class="tour__headline">
+      <h2 id="tour-title" class="tour__title">Repository tour</h2>
+      <span id="tour-message" class="tour__lead">{{ sentence() }}</span>
+    </span>
+    <span class="view-switch" role="radiogroup" aria-label="Time window">
+      @for (months of monthChoices; track months) {
+        <button
+          type="button"
+          role="radio"
+          class="view-switch__option view-switch__option--text"
+          [attr.aria-checked]="months === selectedMonths()"
+          [title]="'The last ' + plural(months, 'month')"
+          [disabled]="loading()"
+          (click)="setMonths(months)"
+        >
+          {{ windowLabel(months) }}
+        </button>
+      }
+    </span>
+  </header>
+
+  @if (error(); as failure) {
+    <p class="dialog__error tour__error" role="alert">{{ describe(failure) }}</p>
+  }
+
+  <div class="tour__cols">
+    <section class="tour__left" aria-labelledby="tour-where">
+      <h3 id="tour-where" class="caps">
+        Where the work was <span class="caps__hint">· commits per folder, from history, not from how the code is built</span>
+      </h3>
+      @if (loading()) {
+        <p class="tour__quiet" role="status">Reading the history…</p>
+      }
+      @if (tour() !== null) {
+        @if (topDirs().length === 0) {
+          <p class="tour__quiet">No folder changed in this window.</p>
+        }
+        @for (dir of topDirs(); track dir.path) {
+          <ng-container *ngTemplateOutlet="row; context: { dir: dir, child: false }" />
+          @if (isOpen(dir.path)) {
+            @for (child of children(dir.path); track child.path) {
+              <ng-container *ngTemplateOutlet="row; context: { dir: child, child: true }" />
+            }
+          }
+        }
+        @if (topDirs().length > 0) {
+          <p class="tour__hint tour__legend">
+            Click a folder for its history, a number for its newest commit, a file for its own history.
+            <span class="risk risk--high" aria-hidden="true"></span> high risk hint,
+            <span class="risk risk--medium" aria-hidden="true"></span> medium.
+          </p>
+        }
+      }
+    </section>
+
+    <aside class="tour__right">
+      <section class="card" aria-labelledby="tour-short">
+        <h3 id="tour-short" class="caps caps--claude"><app-icon name="sparkles" [size]="12" /> In short</h3>
+        @if (summary(); as text) {
+          <p class="card__text selectable">{{ text.overview }}</p>
+          @if (text.folders.length > 0) {
+            <ul class="notes">
+              @for (note of text.folders; track note.path) {
+                <li>
+                  <button type="button" class="link mono" title="Show the commits that changed this folder" (click)="openDir(note.path)">{{ label(note.path) }}</button>
+                  <span class="selectable">{{ note.note }}</span>
+                </li>
+              }
+            </ul>
+          }
+          <p class="tour__hint">Written by Claude from the counts on this map; it can be wrong.</p>
+        } @else {
+          <p class="card__text">Let Claude describe the map in a few sentences: what each part seems to be for, judging by what changed together.</p>
+        }
+        <span class="card__acts">
+          <button type="button" class="button" [disabled]="tour() === null || busy()" (click)="summarize(false)">
+            <app-icon name="sparkles" [size]="13" /> {{ summary() === null ? 'Summarize' : 'Summarize again' }}
+          </button>
+          <button type="button" class="link" [disabled]="tour() === null || busy()" (click)="summarize(true)">Show what is sent</button>
+        </span>
+      </section>
+
+      <section class="card" aria-labelledby="tour-together">
+        <h3 id="tour-together" class="caps">Changes together <span class="caps__hint">· commits that touch both</span></h3>
+        @if (pairs().length === 0) {
+          <p class="card__text">{{ tour() === null ? 'Counted with the map.' : 'No two folders changed together often in this window.' }}</p>
+        } @else {
+          @for (pair of shownPairs(); track pair.a + '|' + pair.b) {
+            <button type="button" class="pair" [title]="plural(pair.commits, 'commit') + ' changed both: open the newest'" (click)="openCommit(pair.samples[0])">
+              <span class="pair__names"><span class="mono">{{ label(pair.a) }}</span> + <span class="mono">{{ label(pair.b) }}</span></span>
+              <span class="pair__count">{{ pair.commits }}</span>
+              <span class="mini" aria-hidden="true"><span class="mini__fill" [style.width.%]="share(pair.commits, pairMax())"></span></span>
+            </button>
+          }
+          @if (pairs().length > pairLimit) {
+            <button type="button" class="link tour__more" [attr.aria-expanded]="allPairs()" (click)="allPairs.set(!allPairs())">
+              {{ allPairs() ? 'Only the top ' + pairLimit : plural(pairs().length - pairLimit, 'more pair') }}
+            </button>
+          }
+        }
+      </section>
+
+      <section class="card" aria-labelledby="tour-map">
+        <h3 id="tour-map" class="caps">{{ mapFile() }}</h3>
+        @if (mapState(); as line) {
+          <p class="status" role="status">
+            <span class="status__dot" [class.status__dot--warn]="line.tone === 'warn'" [class.status__dot--ok]="line.tone === 'ok'" aria-hidden="true"></span>
+            <span>{{ line.text }}</span>
+          </p>
+        }
+        <span class="card__acts">
+          <button type="button" class="button" [disabled]="tour() === null || busy()" (click)="propose()">
+            {{ status()?.hasMap ? 'Propose an update' : 'Propose a map' }}
+          </button>
+          <span class="tour__hint">shows a diff; nothing is written</span>
+        </span>
+        @if (proposal(); as shown) {
+          @if (shown.diff === '') {
+            <p class="card__text">{{ shown.file }} already has this map.</p>
+          } @else {
+            <p class="tour__hint">
+              The app does not write {{ shown.file }}. Read the diff and apply it yourself; the map goes between two markers, so a next proposal
+              replaces only that part.
+            </p>
+            <pre class="tour__diff selectable">{{ shown.diff }}</pre>
+            <span class="card__acts">
+              <button type="button" class="button" (click)="copyDiff()"><app-icon name="copy" [size]="13" /> {{ copiedDiff() ? 'Copied' : 'Copy diff' }}</button>
+            </span>
+          }
+        }
+      </section>
+    </aside>
+  </div>
+
+  <footer class="tour__foot">
+    <span class="tour__hint tour__made">
+      @if (tour(); as shown) {
+        Made {{ made(shown.generatedAt) }} at
+        <button type="button" class="link mono" [title]="shown.headSubject" (click)="openCommit(shown.head)">{{ shown.headShort }}</button>
+        @if (shown.truncated) {
+          · older commits in this window were left out
+        }
+        @if (shown.bulk > 0) {
+          · {{ plural(shown.bulk, 'bulk commit') }} ignored
+        }
+        ·
+      }
+      nothing is sent anywhere unless you ask Claude
+    </span>
+    <button type="button" class="button" [disabled]="loading() || busy()" (click)="load()"><app-icon name="refresh" [size]="13" /> Refresh</button>
+    <button type="button" class="button" [disabled]="tour() === null" (click)="copy()">{{ copied() ? 'Copied' : 'Copy as Markdown' }}</button>
+    <button type="button" class="button button--primary" (click)="close()">{{ loading() || busy() ? 'Cancel' : 'Close' }}</button>
+  </footer>
+</div>
+
+<ng-template #row let-dir="dir" let-child="child">
+  <div class="dir" [class.dir--open]="isOpen(dir.path)" [class.dir--child]="child" [class.tour__child]="child">
+    @if (!child && children(dir.path).length > 0) {
+      <button
+        type="button"
+        class="dir__twist"
+        [attr.aria-expanded]="isOpen(dir.path)"
+        [title]="'Show the folders inside ' + label(dir.path)"
+        (click)="toggle(dir.path)"
+      >
+        {{ isOpen(dir.path) ? '▾' : '▸' }}
+      </button>
+    } @else {
+      <span></span>
+    }
+    <button
+      type="button"
+      class="dir__name"
+      [class.dir__name--root]="dir.path === root"
+      [title]="dir.path === root ? 'Show the commits that changed the files in the root' : 'Show the commits that changed this folder'"
+      (click)="openDir(dir.path)"
+    >
+      {{ label(dir.path) }}
+    </button>
+    <button type="button" class="bar" [title]="plural(dir.commits, 'commit') + ': open the newest'" (click)="openCommit(dir.samples[0])">
+      <span class="bar__fill" [style.width.%]="share(dir.commits, maxCommits())"></span>
+      <b class="bar__count">{{ dir.commits }}</b>
+    </button>
+    <span class="dir__when" [title]="(dir.lastChange | date: 'yyyy-MM-dd') + ' by ' + dir.last.name">{{ ago(dir) }}</span>
+    @if (dir.authors > 1) {
+      <span class="dir__who">{{ plural(dir.authors, 'author') }} · most by {{ dir.top.name }} ({{ dir.top.commits }}) · last by {{ dir.last.name }}</span>
+    }
+    @if (dir.hotspots.length > 0) {
+      <span class="dir__hot">
+        @for (file of dir.hotspots; track file.path) {
+          <span class="file">
+            <button
+              type="button"
+              class="file__name"
+              [title]="file.risk + ' risk hint, ' + plural(file.commits, 'commit') + ': show its history'"
+              (click)="openDir(file.path)"
+            >
+              <span class="risk" [class.risk--high]="file.risk === risks.RiskHigh" [class.risk--medium]="file.risk === risks.RiskMedium" aria-hidden="true"></span>
+              {{ base(file.path) }}
+            </button>
+            <button
+              type="button"
+              class="file__more"
+              [attr.aria-expanded]="coChange().has(file.path)"
+              [attr.aria-label]="'Files that change with ' + file.path"
+              title="Show the files that often change in the same commits"
+              (click)="toggleCoChange(file.path)"
+            >
+              {{ coChange().has(file.path) ? '−' : '+' }}
+            </button>
+          </span>
+        }
+      </span>
+      @for (file of dir.hotspots; track file.path) {
+        @if (coChange().get(file.path); as partners) {
+          <span class="dir__co">
+            @if (partners.length === 0) {
+              No file changes with {{ base(file.path) }} often enough.
+            } @else {
+              {{ base(file.path) }} changes with
+              @for (partner of partners; track partner.path) {
+                <button type="button" class="link mono" [title]="plural(partner.commits, 'commit') + ' together: show its history'" (click)="openDir(partner.path)">
+                  {{ base(partner.path) }} ({{ partner.commits }})
+                </button>
+              }
+            }
+          </span>
+        }
+      }
+    }
+  </div>
+</ng-template>

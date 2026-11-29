@@ -88,25 +88,24 @@ The story ends at the commit you are browsing, so open the file at an older comm
 ## A map of the repository: the tour
 
 You open a repository you do not know. **Explore → Tour of the repository** in the bar of History, **Tour of the repository** in Browse files, or the command **Repository tour…** in the command palette
-opens **Repository tour**. It reads the history and shows, per folder:
+opens **Repository tour**. It reads the history and starts with one sentence: how many commits there were in the window, by whom if it was one person, which folders had most of the work, and whether those usually change together. Choose the window at the top right: **3 m**, **6 m**, **12 m**, **2 y** or **5 y**.
 
-- the number of **Commits** and **Authors**,
-- who has the **most commits**, and who changed it **last**, and how long ago,
-- the **Hotspots** inside it (the files with a medium or high risk hint, at most three). Press **+** next to a hotspot to see the files that often change in the same commits as that file,
-- and, below, **Folders that often change together**: pairs that were changed in the same commit at least three times, with a few example commits.
+On the left, **Where the work was** shows every folder as a bar, as long as its share of the commits, with the number on the bar and how long ago it last changed on the right. Under a folder:
 
-Click the arrow to look one level deeper. Every number is a button: a folder shows its commits in History (**(root files)** shows the commits that changed files directly in the root), a commit count opens the newest
-commit that changed the folder. Choose **Window** to change the period, and press **Copy as Markdown** to take the whole map as text, for example for a README
-or an onboarding document.
+- who wrote it, when more than one person did: the number of **authors**, who has the **most commits**, and who changed it **last**,
+- its **hotspots** as small file labels (the files with a medium or high risk hint, at most three), with a red dot for high and an orange one for medium. Press **+** on a label to see the files that often change in the same commits as that file.
 
-It is a **map from history**: it shows where changes happened, not how the code is really built, and it says so, with the date and the
-commit it was made on. Counting the map sends nothing anywhere.
+Click the arrow to look one level deeper. A folder name shows its commits in History (**(root files)** shows the commits that changed files directly in the root), a number opens the newest commit that changed the folder, and a file label shows the history of that file.
 
-Three buttons go further:
+On the right are three cards:
 
-- **Propose for ARCHITECTURE.md** shows a diff that adds the map to `ARCHITECTURE.md`, between two markers (`map-from-history:start` and `:end`). The app never writes the file: read the diff and apply it yourself, or press **Copy diff**. The next proposal replaces only what is between the markers, so your own text stays.
-- When `ARCHITECTURE.md` already holds a map that is **out of date** (50 or more commits behind, or older than 30 days), the tour says so and offers **Propose an update**.
-- **Summarize with Claude** asks Claude for a short orientation: a paragraph and a sentence per folder. It goes through **Show what is sent**, like Story: you see the counts, folder names and hotspot file names that go to Anthropic (no author names, no messages, no code), and can strike folders. Claude needs an API key. A folder that is not on the map is dropped from the answer.
+- **In short**: **Summarize** asks Claude for a short orientation: a paragraph and a sentence per folder. It goes through **Show what is sent**, like Story: you see the counts, folder names and hotspot file names that go to Anthropic (no author names, no messages, no code), and can strike folders. Claude needs an API key. A folder that is not on the map is dropped from the answer.
+- **Changes together**: pairs of folders that were changed in the same commit at least three times, with a bar for how often. The top five show; **N more pairs** shows the rest. Click a pair to open the newest commit that changed both.
+- **ARCHITECTURE.md**: whether it has a map, and whether that map is **up to date** or **behind** (50 or more commits, or older than 30 days). **Propose a map** (or **Propose an update**) shows a diff that adds the map to `ARCHITECTURE.md`, between two markers (`map-from-history:start` and `:end`). The app never writes the file: read the diff and apply it yourself, or press **Copy diff**. The next proposal replaces only what is between the markers, so your own text stays.
+
+At the bottom it says when the map was made and on which commit (click it to open that commit). **Copy as Markdown** takes the whole map as text, for example for a README or an onboarding document, and **Refresh** counts again.
+
+It is a **map from history**: it shows where changes happened, not how the code is really built, and it says so. Counting the map sends nothing anywhere.
 
 ## When it goes wrong
 
