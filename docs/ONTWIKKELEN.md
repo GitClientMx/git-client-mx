@@ -197,8 +197,10 @@ direct na het pushen van de tag. CI draait niet op een tag; tag dus een commit d
 
 GitHub is een extra plek om te downloaden: de app zoekt nog steeds alleen op Codeberg naar updates. Is er geen
 secret `GH_ACCESS_TOKEN`, dan slaat de job GitHub over met een waarschuwing en blijft de release op Forgejo en
-Codeberg gewoon slagen. Zet daarom ook op GitHub een tagregel (Settings > Rules > Rulesets) voor `v*`, net als
-bij de andere servers: wie een tag kan pushen, kan de secrets van de workflow laten uitlezen.
+Codeberg gewoon slagen. Op GitHub staat een tagregel (Settings > Rules > Rulesets, "Beschermde release-tags (v*)"):
+alleen de eigenaar (repositoryrol Admin) mag `v*`-tags maken, verschuiven of verwijderen, net als de beschermde tags
+op de andere servers. Wie een tag kan pushen, kan de secrets van de workflow laten uitlezen. De eigenaar pusht
+gewoon door, GitHub meldt dan "Bypassed rule violations". Dat is geen fout.
 
 **Run workflow** op Release:
 
