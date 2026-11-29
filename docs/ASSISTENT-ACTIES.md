@@ -231,6 +231,21 @@ noemt de nieuwe tools. Getest: één test per kant. Niet gedaan: `defer_loading`
   controle een lock telt van een Claude Code die de app niet kent.
 - **Niet getest**: een echte start met een terminal en Claude Code (alleen de weigerpaden en het opruimen), en de plankaart met een lange opdracht.
 
+**Status fase 4 (29 nov. 2026).** Gebouwd.
+- **`defer_loading` en de zoektool** (`toolbox.go`): boven 12 tools van de app komt `tool_search_tool_bm25_20251119` bij en is alles buiten `coreTools`
+  (`get_status`, `get_log`, `get_diff`, `list_branches`, `list_worktrees`) uitgesteld; `git`, `propose_plan` en `playbook` blijven geladen. Besluit 5 uit het
+  ontwerp is dus: direct, met een drempel. Het systeemprompt noemt de categorieën, zoals de documentatie aanraadt. Getest met een SSE-rondreis (zoektocht,
+  gevonden tool, uitvoering): de blokken `server_tool_use` en `tool_search_tool_result` komen ongewijzigd terug in het volgende verzoek. **Niet tegen de echte API
+  geprobeerd**: of Claude de zoektool goed gebruikt weten we pas in de app.
+- **Draaiboeken**: `mcp.Tools.Playbooks` en `Playbook`, met `buildPrompt` gedeeld met `prompts/get` (dus dezelfde argumentcontrole). De assistent krijgt een
+  tool `playbook` met per draaiboek een zin in de beschrijving, alleen voor draaiboeken waarvan hij alle tools heeft. De tekst krijgt een slotnota: wijzigende
+  tools gaan via `propose_plan`.
+- **Waarschuwing na tekst van anderen**: een leestool met `OpenWorld` (forge) zet `sawOutside` in het gesprek; elk plan daarna krijgt `Plan.Notice`, als gele regel in
+  de plankaart. Het geldt voor elk plan, niet alleen voor agents of `outward`-stappen: een issue kan ook `git push` sturen.
+- **Handleiding**: sectie "More than git" in `site/src/content/docs/claude-in-the-app.md`.
+- **Niet gedaan**: de pagina `mcp.md` zegt nog niets over `assistantOnly`-tools (bewust: ze horen daar niet), en tekst van anderen via `git log` of `git show` (commitberichten,
+  bestanden) telt niet als "tekst van anderen" voor de waarschuwing.
+
 ## 6. Open besluiten
 
 1. Eigen schakelaars voor de assistent (aanbevolen) of de groepen van de MCP hergebruiken?

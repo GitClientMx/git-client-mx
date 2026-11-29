@@ -80,15 +80,22 @@ describe('AssistantPanel', () => {
       plan: {
         id: 'plan-1',
         summary: 'Opbergen en pushen.',
+        notice: 'Claude read text written by others (issues, comments or CI output) in this conversation.',
         steps: [
           { args: ['stash'], explanation: 'Opbergen', class: CommandClass.ClassChange, reason: '', tool: '', input: '', title: '', details: [], pending: '', outward: false },
           { args: ['push'], explanation: 'Pushen', class: CommandClass.ClassDanger, reason: 'Gaat naar de remote.', tool: '', input: '', title: '', details: [], pending: '', outward: false },
+          {
+            args: [], explanation: 'Een agent erop zetten', class: CommandClass.ClassChange, reason: '', tool: 'start_agent', input: '{}',
+            title: 'Start an agent', details: ['Task:', 'Voeg een test toe.'], pending: '', outward: false,
+          },
         ],
       },
     });
 
     await vi.waitFor(() => expect(root.querySelector('.card')).not.toBeNull());
-    expect([...root.querySelectorAll('.steps__command')].map((step) => step.textContent)).toEqual(['git stash', 'git push']);
+    expect([...root.querySelectorAll('.steps__command')].map((step) => step.textContent)).toEqual(['git stash', 'git push', 'Start an agent']);
+    expect([...root.querySelectorAll('.steps__detail')].map((detail) => detail.textContent)).toEqual(['Task:', 'Voeg een test toe.']);
+    expect(root.querySelector('.card__notice')?.textContent).toContain('written by others');
     expect(root.querySelector('.steps__danger')?.textContent).toContain('Gaat naar de remote.');
     // Wachten op een beslissing is geen "bezig".
     expect(root.querySelector('.working')).toBeNull();

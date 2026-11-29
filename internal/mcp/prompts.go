@@ -330,43 +330,95 @@ func (p *Protocol) promptsGet(params json.RawMessage) (map[string]any, string, e
 		return nil, "", errPrompt("Invalid params: expected a name and string arguments.")
 	}
 
-	index := slices.IndexFunc(prompts, func(item prompt) bool { return item.Name == given.Name && item.available(p.tools) })
-	if index < 0 {
-		return nil, "", errPrompt("Unknown prompt: " + cut(given.Name, 100))
-	}
-	item := prompts[index]
-
-	for name := range given.Arguments {
-		if !slices.ContainsFunc(item.Args, func(arg promptArg) bool { return arg.Name == name }) {
-			return nil, "", errPrompt("Unknown argument: " + cut(name, 100))
-		}
-	}
-
-	args := map[string]string{}
-	for _, arg := range item.Args {
-		value := strings.TrimSpace(given.Arguments[arg.Name])
-		switch {
-		case value == "" && arg.Required:
-			return nil, "", errPrompt("Missing argument: " + arg.Name)
-		case value == "":
-			continue
-		case len(value) > maxPromptArg || strings.ContainsFunc(value, unicode.IsControl):
-			return nil, "", errPrompt(fmt.Sprintf("Invalid argument %s: at most %d characters, on one line.", arg.Name, maxPromptArg))
-		}
-		if arg.check != nil {
-			if err := arg.check(value); err != nil {
-				return nil, "", errPrompt(fmt.Sprintf("Invalid argument %s: %s.", arg.Name, err))
-			}
-		}
-		args[arg.Name] = value
+	item, text, err := buildPrompt(p.tools, given.Name, given.Arguments)
+	if err != nil {
+		return nil, "", err
 	}
 
 	result := map[string]any{
 		"description": item.Description,
 		"messages": []map[string]any{
-			{"role": "user", "content": map[string]any{"type": "text", "text": item.build(args)}},
+			{"role": "user", "content": map[string]any{"type": "text", "text": text}},
 		},
 	}
 
 	return result, item.Name, nil
+}
+
+// buildPrompt zoekt een prompt die er is voor tools, controleert de argumenten en maakt de tekst. Zowel prompts/get als de draaiboeken van
+// de assistent gaan hier doorheen, dus dezelfde controles gelden voor allebei.
+func buildPrompt(tools Toolset, name string, given map[string]string) (prompt, string, error) {
+	index := slices.IndexFunc(prompts, func(item prompt) bool { return item.Name == name && item.available(tools) })
+	if index < 0 {
+		return prompt{}, "", errPrompt("Unknown prompt: " + cut(name, 100))
+	}
+	item := prompts[index]
+
+	for argName := range given {
+		if !slices.ContainsFunc(item.Args, func(arg promptArg) bool { return arg.Name == argName }) {
+			return prompt{}, "", errPrompt("Unknown argument: " + cut(argName, 100))
+		}
+	}
+
+	args := map[string]string{}
+	for _, arg := range item.Args {
+		value := strings.TrimSpace(given[arg.Name])
+		switch {
+		case value == "" && arg.Required:
+			return prompt{}, "", errPrompt("Missing argument: " + arg.Name)
+		case value == "":
+			continue
+		case len(value) > maxPromptArg || strings.ContainsFunc(value, unicode.IsControl):
+			return prompt{}, "", errPrompt(fmt.Sprintf("Invalid argument %s: at most %d characters, on one line.", arg.Name, maxPromptArg))
+		}
+		if arg.check != nil {
+			if err := arg.check(value); err != nil {
+				return prompt{}, "", errPrompt(fmt.Sprintf("Invalid argument %s: %s.", arg.Name, err))
+			}
+		}
+		args[arg.Name] = value
+	}
+
+	return item, item.build(args), nil
+}
+
+// PlaybookArgument is een argument van een draaiboek.
+type PlaybookArgument struct {
+	Name        string
+	Description string
+	Required    bool
+}
+
+// Playbook is een prompt van het endpoint, als draaiboek voor de assistent: een uitgeschreven werkwijze voor een veelvoorkomende vraag.
+type Playbook struct {
+	Name        string
+	Description string
+	Arguments   []PlaybookArgument
+	// Needs zijn de tools die het draaiboek noemt.
+	Needs []string
+}
+
+// Playbooks zijn de prompts waarvan alle tools er zijn.
+func (t *Tools) Playbooks() []Playbook {
+	var list []Playbook
+	for _, item := range prompts {
+		if !item.available(t) {
+			continue
+		}
+
+		playbook := Playbook{Name: item.Name, Description: item.Description, Needs: slices.Clone(item.Needs)}
+		for _, arg := range item.Args {
+			playbook.Arguments = append(playbook.Arguments, PlaybookArgument{Name: arg.Name, Description: arg.Description, Required: arg.Required})
+		}
+		list = append(list, playbook)
+	}
+
+	return list
+}
+
+// Playbook maakt de tekst van een draaiboek, na dezelfde controle van de argumenten als bij prompts/get.
+func (t *Tools) Playbook(name string, args map[string]string) (string, error) {
+	_, text, err := buildPrompt(t, name, args)
+
+	return text, err
 }

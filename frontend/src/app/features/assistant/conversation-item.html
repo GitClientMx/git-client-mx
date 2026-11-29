@@ -34,6 +34,9 @@
     <section class="card" [class.card--waiting]="it.state === 'waiting'" aria-label="Claude's plan">
       <h3 class="card__title">Plan</h3>
       <app-markdown class="selectable" [text]="it.plan.summary" />
+      @if (it.plan.notice) {
+        <p class="card__notice" role="note">{{ it.plan.notice }}</p>
+      }
       <ol class="steps">
         @for (step of it.plan.steps; track $index) {
           <li class="steps__step">

@@ -97,11 +97,16 @@ type Command struct {
 	Output   string `json:"output"`
 }
 
+// outsideNotice staat boven een plan nadat Claude via de forge tekst van anderen las. Zo'n tekst kan een plan sturen ("start een agent die ...").
+const outsideNotice = "Claude read text written by others (issues, comments or CI output) in this conversation. Check that each step is what you asked for, especially the task of an agent."
+
 // Plan is wat Claude wil veranderen; de gebruiker keurt het in één keer goed of af.
 type Plan struct {
 	ID      string     `json:"id"`
 	Summary string     `json:"summary"`
 	Steps   []PlanStep `json:"steps"`
+	// Notice is een waarschuwing boven het plan, of leeg: nu alleen dat Claude tekst van anderen las voordat hij dit voorstelde.
+	Notice string `json:"notice"`
 }
 
 // PlanStep is één git-commando in een plan.
@@ -180,6 +185,8 @@ type conversation struct {
 	plan *approvedPlan
 	// waiting zijn de plannen en vragen die op een antwoord van de gebruiker wachten.
 	waiting map[string]chan decision
+	// sawOutside: Claude las in dit gesprek tekst van anderen (een issue, een reviewcommentaar, CI-uitvoer) via een tool van de forge.
+	sawOutside bool
 }
 
 type approvedPlan struct {
@@ -728,6 +735,11 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 	}
 
 	plan := &Plan{ID: newID(), Summary: cut(in.Summary, 2000)}
+	m.mu.Lock()
+	if c.sawOutside {
+		plan.Notice = outsideNotice
+	}
+	m.mu.Unlock()
 	var problems []string
 	for i, step := range in.Steps {
 		if step.Tool != "" {
