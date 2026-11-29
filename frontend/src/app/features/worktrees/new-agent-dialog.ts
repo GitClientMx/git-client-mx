@@ -4,6 +4,7 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementR
 import { PromptStore } from '../../core/state/prompt-store';
 import { Backend } from '../../core/wails/backend';
 import { inputValue } from '../../shared/format';
+import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { labelOptions, normalizeLabel, promptFields, suggestionText } from './prompt-library-text';
@@ -115,7 +116,7 @@ export function taskError(task: string): string | null {
  */
 @Component({
   selector: 'app-new-agent-dialog',
-  imports: [Icon],
+  imports: [DictateButton, Icon],
   template: `
     <form class="dialog new-agent" (submit)="submit($event)">
       <header class="new-agent__head">
@@ -138,8 +139,12 @@ export function taskError(task: string): string | null {
         }
 
         <div class="new-agent__part">
-          <label class="new-agent__caps" for="new-agent-task">Task <i>· its first prompt</i></label>
+          <div class="new-agent__label-row">
+            <label class="new-agent__caps" for="new-agent-task">Task <i>· its first prompt</i></label>
+            <app-dictate-button [target]="taskField" />
+          </div>
           <textarea
+            #taskField
             id="new-agent-task"
             class="field__input new-agent__task"
             rows="6"
