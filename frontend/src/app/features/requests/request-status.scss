@@ -22,8 +22,11 @@
     color: var(--color-text-muted);
   }
 
+  // De knoppen lopen door naar een volgende regel: in het smalle paneel naast een diff past de rij niet, en dan schoof Approve,
+  // Request changes en Merge buiten beeld achter een horizontale schuifbalk.
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-1);
     margin-left: auto;
   }

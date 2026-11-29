@@ -254,7 +254,7 @@ func (s *ForgeService) MergeRequest(ctx context.Context, root string, number int
 	if err != nil {
 		return MergeOutcome{}, actionError(err, target.kind, "merge this "+forge.RequestName(target.kind), rightRequest)
 	}
-	s.expireActivity(target.url)
+	s.activityChanged(root, target.url)
 
 	return MergeOutcome{Merged: result.Merged, SHA: result.SHA, Name: forge.RequestName(target.kind)}, nil
 }

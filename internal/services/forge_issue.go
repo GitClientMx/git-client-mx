@@ -64,7 +64,7 @@ func (s *ForgeService) CreateIssue(ctx context.Context, root string, input Issue
 	if err != nil {
 		return IssueResult{}, forgeRequestError(err)
 	}
-	s.expireActivity(target.url)
+	s.activityChanged(root, target.url)
 
 	return IssueResult{URL: created.URL, Number: created.Number}, nil
 }
@@ -108,9 +108,18 @@ func (s *ForgeService) CloseIssue(ctx context.Context, root string, number int, 
 	if err != nil {
 		return IssueResult{}, forgeRequestError(err)
 	}
-	s.expireActivity(target.url)
+	s.activityChanged(root, target.url)
 
 	return IssueResult{URL: closed.URL, Number: number}, nil
+}
+
+// activityChanged is wat een schrijfactie op de forge doet voor de tab Repository van root: het antwoord laten verlopen en de
+// poller een tijd lang snel laten vragen. Alleen verlopen is niet genoeg: de forge loopt een paar seconden achter (GitHub
+// toonde een nieuwe issue pas na zo'n vijf seconden), dus het antwoord van meteen erna mist de wijziging en komt dan een
+// minuut in de cache te staan. Met de boost vraagt de poller elke paar seconden opnieuw en meldt hij het zodra het klopt.
+func (s *ForgeService) activityChanged(root, url string) {
+	s.expireActivity(url)
+	s.BoostActivity(root)
 }
 
 // expireActivity laat het antwoord van de tab Repository voor de remote met adres url verlopen: de forge veranderde (een

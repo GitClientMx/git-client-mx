@@ -150,18 +150,52 @@ func (c *Client) send(ctx context.Context, method, target string, header http.He
 		return ErrNoAccess
 	case http.StatusForbidden:
 		if action {
-			return &RejectedError{Status: resp.StatusCode, Message: forgeMessage(data)}
+			return &RejectedError{Status: resp.StatusCode, Message: scopeMessage(resp, forgeMessage(data))}
 		}
 
 		return ErrNoAccess
 	}
 
 	message := forgeMessage(data)
+	if resp.StatusCode == http.StatusNotFound {
+		message = scopeMessage(resp, message)
+	}
 	if (resp.StatusCode == http.StatusConflict || resp.StatusCode == http.StatusUnprocessableEntity) && existsMessage(message) {
 		return ErrRequestExists
 	}
 
 	return &RejectedError{Status: resp.StatusCode, Message: message}
+}
+
+// scopeMessage maakt van een melding als "Not Found" een die zegt welk recht het token mist. GitHub antwoordt zo op een
+// klassiek token zonder de scope voor dit eindpunt (bijvoorbeeld admin:ssh_signing_key), en noemt in X-Accepted-OAuth-Scopes
+// welke scopes volstaan en in X-OAuth-Scopes welke het token heeft. Een token zonder X-OAuth-Scopes (fine-grained) of een
+// eindpunt zonder vereiste scopes laat de melding zoals ze was.
+func scopeMessage(resp *http.Response, message string) string {
+	needed := splitScopes(resp.Header.Get("X-Accepted-OAuth-Scopes"))
+	if len(needed) == 0 || resp.Header.Get("X-OAuth-Scopes") == "" {
+		return message
+	}
+
+	have := splitScopes(resp.Header.Get("X-OAuth-Scopes"))
+	for _, scope := range needed {
+		if slices.Contains(have, scope) {
+			return message
+		}
+	}
+
+	return fmt.Sprintf("%s (the token lacks the scope %s; it has %s)", message, strings.Join(needed, " or "), strings.Join(have, ", "))
+}
+
+func splitScopes(header string) []string {
+	var scopes []string
+	for _, scope := range strings.Split(header, ",") {
+		if scope = strings.TrimSpace(scope); scope != "" {
+			scopes = append(scopes, scope)
+		}
+	}
+
+	return scopes
 }
 
 // forgeMessage haalt de melding uit het antwoord van een forge: GitHub geeft "message" (met

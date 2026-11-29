@@ -190,6 +190,22 @@ export class RepositoryActivityStore {
     this.stopFollowing();
   }
 
+  /**
+   * De knop Refresh: de poller van de backend vraagt de forge nu zelf, en dit antwoord volgt. Zonder dat kwam de knop uit
+   * de cache van een minuut, en liet hij een net gemaakte issue niet zien. Verandert er door de vraag iets, dan meldt de
+   * backend het en vraagt de store het nieuwe antwoord vanzelf.
+   */
+  async refreshNow(): Promise<void> {
+
+    const root = this.root();
+
+    if (root !== null) {
+      void this.backend.boostActivity(root).catch(() => undefined);
+    }
+
+    await this.refresh();
+  }
+
   /** Vraagt het antwoord nu op. Een melding die tijdens een vraag komt, laat hem daarna nog een keer vragen. */
   async refresh(): Promise<void> {
 

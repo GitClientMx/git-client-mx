@@ -169,3 +169,38 @@ func TestFreshActivityIgnoresTheCache(t *testing.T) {
 		t.Errorf("de forge kreeg %d vragen om issues en taken, want 4 (twee keer elk: ook de verse vraag ging erheen)", f.listed)
 	}
 }
+
+// Een schrijfactie laat de poller meteen opnieuw vragen, ook als hij een uur pauzeert: de forge loopt een paar seconden
+// achter (GitHub toonde een nieuwe issue pas na zo'n vijf seconden), dus het antwoord van meteen erna kan de wijziging
+// missen. Zonder dit zag de gebruiker een nieuwe issue pas na het einde van de pauze.
+func TestAWriteActionMakesThePollerAskAgainAtOnce(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.issues = activityIssues
+	e, _ := requestRepo(t, f)
+	notifier := &fakeNotifier{}
+	service := requestService(e, f, "geheim")
+	service.notifier = notifier
+	service.poll = activityPoll{running: time.Hour, idle: time.Hour, boosted: 10 * time.Millisecond, boost: time.Minute}
+
+	if err := service.WatchActivity(e.root); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { service.UnwatchActivity(e.root) })
+	notifier.waitForMore(0, 5*time.Second)
+
+	// De forge heeft de issue intussen gesloten; zonder boost hoort de poller dat pas na een uur.
+	f.mu.Lock()
+	f.issues = "[]"
+	f.mu.Unlock()
+
+	if _, err := service.CloseIssue(context.Background(), e.root, 7, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	notifier.waitForMore(1, 5*time.Second)
+	if notifier.count() != 2 {
+		t.Errorf("na een schrijfactie %d meldingen, want 2: de poller vroeg niet opnieuw", notifier.count())
+	}
+}

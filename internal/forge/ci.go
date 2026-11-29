@@ -129,6 +129,16 @@ func (c *Client) getJSON(ctx context.Context, target string, header http.Header,
 	return json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(into)
 }
 
+// downloadKey in de context staat toe dat een antwoord naar een ondertekende downloadlink op een andere host verwijst.
+type downloadKey struct{}
+
+// getDownload is getText voor een antwoord dat naar een ondertekende downloadlink verwijst: GitHub stuurt de log van een
+// job door naar opslag op een andere host. De redirect volgt alleen over hetzelfde schema, nooit naar een privéadres, en
+// zonder het token: de link is zelf ondertekend.
+func (c *Client) getDownload(ctx context.Context, target string, header http.Header) (string, error) {
+	return c.getText(context.WithValue(ctx, downloadKey{}, true), target, header)
+}
+
 // getText haalt target op als tekst, zoals de log van een job. Is die langer dan maxLogBytes, dan
 // blijft het eind over: daar staat meestal wat er faalde.
 func (c *Client) getText(ctx context.Context, target string, header http.Header) (string, error) {
@@ -196,6 +206,9 @@ func (c *Client) get(ctx context.Context, target string, header http.Header, wit
 	}
 
 	client := safeClient(c.HTTP)
+	if ctx.Value(downloadKey{}) != nil {
+		client = downloadClient(c.HTTP)
+	}
 
 	return client.Do(req)
 }

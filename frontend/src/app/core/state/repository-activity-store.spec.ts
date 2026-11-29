@@ -44,6 +44,18 @@ describe('RepositoryActivityStore', () => {
     return TestBed.inject(RepositoryActivityStore);
   }
 
+  it('has the backend poller ask the forge itself when the user clicks Refresh', async () => {
+    const store = await open();
+
+    backend.boostActivity.mockClear();
+    backend.repositoryActivity.mockClear();
+
+    await store.refreshNow();
+
+    expect(backend.boostActivity).toHaveBeenCalledWith(REPOSITORY.root);
+    expect(backend.repositoryActivity).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
   it('follows the run of a push from waiting, through running, to passed, and then stops the backend poller', async () => {
     const store = await open();
 

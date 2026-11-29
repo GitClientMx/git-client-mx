@@ -58,6 +58,14 @@ describe('credentials', () => {
       expect(describeError(new AppError('auth_failed', ''))).toBe('The remote did not accept your login.');
     });
 
+    it('says there is no login, not that it was refused, when git found none to try', () => {
+      const none = new AppError('auth_failed', "fatal: could not read Username for 'https://github.com': terminal prompts disabled", { remote: 'https://github.com' });
+      const wrong = new AppError('auth_failed', "fatal: Authentication failed for 'https://github.com/team/repo.git/'", { remote: 'https://github.com/team/repo.git/' });
+
+      expect(describeError(none)).toBe('There is no saved login for github.com, or signing in was not finished. Try again and sign in when git asks.');
+      expect(describeError(wrong)).toContain('github.com did not accept your login');
+    });
+
     it('neemt de remote over uit een Wails-fout', () => {
       const error = toAppError(new Error('x', { cause: { code: 'auth_failed', detail: 'fatal: …', remote: 'https://github.com' } }));
 
