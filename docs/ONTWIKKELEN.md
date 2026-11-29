@@ -95,6 +95,9 @@ Secrets op de eigen Forgejo (per repository, of één keer per gebruiker voor al
 
 - `ACCESS_TOKEN`: een token van Codeberg met `read:user` en `write:repository`, voor de release en
   de handleiding.
+- `GH_ACCESS_TOKEN`: een token van GitHub voor de release op GitHub. Een fine-grained token met alleen
+  `GitClientMx/git-client-mx` en "Contents: Read and write" volstaat. De naam begint niet met `GITHUB_`,
+  want Forgejo weigert zulke secrets. Zonder dit secret slaat de release GitHub over, met een waarschuwing.
 - `SIGN_PFX_BASE64` en `SIGN_PFX_PASSWORD`: alleen om te ondertekenen, zie hieronder.
 
 ## Prestatiemeting
@@ -174,28 +177,36 @@ browser, bijvoorbeeld `chrome`) en `GCMX_E2E_ROOT` (een andere werkmap).
 ## Releases en updates
 
 Een tag `v*` (bijvoorbeeld `v0.2.0`) maakt via [.forgejo/workflows/release.yml](../.forgejo/workflows/release.yml)
-een release op Codeberg met de Windows-installer en `SHA256SUMS`:
+een release op Codeberg en GitHub met de Windows-installer en `SHA256SUMS`:
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
 De installer bouwt één keer, op de eigen runner. Dan komt de release op de eigen Forgejo (met de
-token van de job), en daarna dezelfde bestanden en notes op Codeberg (met `ACCESS_TOKEN`; een fout
-token valt al voor de build op). Allebei met [build/release/publish.sh](../build/release/publish.sh):
+token van de job), daarna dezelfde bestanden en notes op Codeberg (met `ACCESS_TOKEN`; een fout
+token valt al voor de build op) en als laatste op GitHub (met `GH_ACCESS_TOKEN`, via
+[build/release/publish-github.sh](../build/release/publish-github.sh)). Alle drie met
+[build/release/publish.sh](../build/release/publish.sh), dat GitHub herkent aan `https://github.com`:
 eerst als concept, dan de bestanden, dan zichtbaar, zodat de app nooit een release zonder installer
 ziet. Een release die al bestaat, vult het script alleen aan (ontbrekende bestanden, lege notes), dus
-een run kan altijd opnieuw. Voor Codeberg wacht de job tot de tag daar staat (hoogstens tien minuten):
-via de push mirror, of zolang die er niet is met `git push codeberg main v0.2.0` (of `task sync`, dat ook
-GitHub bijwerkt). CI draait niet op een tag; tag dus een commit die op `main` groen is.
+een run kan altijd opnieuw, ook een die halverwege stukliep: een concept dat achterbleef, wordt dan alsnog
+zichtbaar. Voor Codeberg en GitHub wacht de job tot de tag daar staat (hoogstens tien minuten): via de push
+mirror, of zolang die er niet is met `task sync`, dat `main` en de tags naar beide pusht. Draai dat dus
+direct na het pushen van de tag. CI draait niet op een tag; tag dus een commit die op `main` groen is.
+
+GitHub is een extra plek om te downloaden: de app zoekt nog steeds alleen op Codeberg naar updates. Is er geen
+secret `GH_ACCESS_TOKEN`, dan slaat de job GitHub over met een waarschuwing en blijft de release op Forgejo en
+Codeberg gewoon slagen. Zet daarom ook op GitHub een tagregel (Settings > Rules > Rulesets) voor `v*`, net als
+bij de andere servers: wie een tag kan pushen, kan de secrets van de workflow laten uitlezen.
 
 **Run workflow** op Release:
 
 - zonder tag: een proefbuild (versie 0.0.0), 7 dagen als artifact, zonder release;
-- met een tag: een release die al op Codeberg staat ook op de eigen Forgejo zetten, met dezelfde
-  bestanden (gecontroleerd met `SHA256SUMS`), en lege notes aan beide kanten invullen. Zo kwam v0.21.0
-  op de eigen Forgejo; die werd nog met de vorige workflow alleen op Codeberg uitgebracht, met lege
-  notes.
+- met een tag: een release die al op Codeberg staat ook op de eigen Forgejo en op GitHub zetten, met
+  dezelfde bestanden (gecontroleerd met `SHA256SUMS`), en lege notes aan alle kanten invullen. Zo kwam
+  v0.21.0 op de eigen Forgejo; die werd nog met de vorige workflow alleen op Codeberg uitgebracht, met
+  lege notes. Zo komen ook de oudere releases op GitHub: eerst `task sync`, dan Run workflow met de tag.
 
 - **Installer**: NSIS (`build/windows/nsis/project.nsi`), per gebruiker in
   `%LOCALAPPDATA%\Programs\Git Client MX`, zonder UAC. Met snelkoppelingen, een uninstaller en
