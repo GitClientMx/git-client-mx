@@ -121,6 +121,11 @@ export type ErrorCode =
   | 'update_signature'
   | 'update_busy'
   | 'update_no_installer'
+  | 'voice_not_installed'
+  | 'voice_download'
+  | 'voice_checksum'
+  | 'voice_busy'
+  | 'voice_failed'
   | 'unknown';
 
 const KNOWN_CODES: readonly ErrorCode[] = [
@@ -242,6 +247,11 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'update_signature',
   'update_busy',
   'update_no_installer',
+  'voice_not_installed',
+  'voice_download',
+  'voice_checksum',
+  'voice_busy',
+  'voice_failed',
 ];
 
 /** Wat een AppError naast de oorzaak nog kan meekrijgen. */

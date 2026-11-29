@@ -1,0 +1,130 @@
+import { TestBed } from '@angular/core/testing';
+
+import { createFakeBackend, FakeBackend, provideFakeBackend, voiceStatus } from '../../testing/fake-backend';
+import { Recording } from '../voice/microphone';
+import { AppError } from '../wails/app-error';
+import { DictationStore } from './dictation-store';
+
+/** Een opname met de gegeven samples. */
+function fakeRecording(samples: Float32Array, cancel = vi.fn()): Recording {
+
+  return { stop: vi.fn().mockResolvedValue(samples), cancel } as unknown as Recording;
+}
+
+describe('DictationStore', () => {
+  let backend: FakeBackend;
+  let store: DictationStore;
+
+  beforeEach(() => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    store = TestBed.inject(DictationStore);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('laat de knop zien als de backend dicteren kan', async () => {
+    expect(store.supported()).toBe(false);
+
+    await store.load();
+    expect(store.supported()).toBe(true);
+
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ supported: false }));
+    await store.load();
+    expect(store.supported()).toBe(false);
+  });
+
+  it('rekent de voortgang van het installeren uit', async () => {
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installing: true, done: 50, total: 200 }));
+    await store.load();
+
+    expect(store.percent()).toBe(25);
+  });
+
+  it('meldt een mislukte installatie en komt weer in rust', async () => {
+    backend.installVoice.mockRejectedValue(new AppError('voice_checksum', ''));
+
+    await store.install();
+
+    expect(store.error()).toContain('checksum');
+    expect(store.state()).toBe('idle');
+  });
+
+  it('neemt op, transcribeert en geeft de tekst aan wie begon', async () => {
+    vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array([0.2, -0.3, 0.1])));
+    backend.transcribe.mockResolvedValue('hello world');
+    const owner = {};
+    const deliver = vi.fn();
+
+    await store.toggle(owner, deliver);
+    expect(store.state()).toBe('recording');
+    expect(store.owner()).toBe(owner);
+
+    await store.toggle(owner, deliver);
+
+    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'auto');
+    expect(deliver).toHaveBeenCalledWith('hello world');
+    expect(store.state()).toBe('idle');
+    expect(store.owner()).toBeNull();
+  });
+
+  it('stuurt stilte niet naar whisper', async () => {
+    vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array(1000)));
+    const owner = {};
+    const deliver = vi.fn();
+
+    await store.toggle(owner, deliver);
+    await store.toggle(owner, deliver);
+
+    expect(backend.transcribe).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(store.state()).toBe('idle');
+  });
+
+  it('laat een andere knop er niet tussen komen', async () => {
+    const start = vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array([0.5])));
+
+    await store.toggle({}, vi.fn());
+    await store.toggle({}, vi.fn());
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(store.state()).toBe('recording');
+  });
+
+  it('meldt een microfoon die niet mag of er niet is', async () => {
+    vi.spyOn(Recording, 'start').mockRejectedValue(new DOMException('no', 'NotFoundError'));
+    await store.toggle({}, vi.fn());
+    expect(store.error()).toContain('No microphone');
+    expect(store.state()).toBe('idle');
+
+    vi.spyOn(Recording, 'start').mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+    await store.toggle({}, vi.fn());
+    expect(store.error()).toContain('privacy settings');
+  });
+
+  it('meldt een fout van de backend bij het transcriberen', async () => {
+    vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array([0.5])));
+    backend.transcribe.mockRejectedValue(new AppError('voice_failed', 'crash'));
+    const owner = {};
+
+    await store.toggle(owner, vi.fn());
+    await store.toggle(owner, vi.fn());
+
+    expect(store.error()).toContain('failed');
+    expect(store.state()).toBe('idle');
+  });
+
+  it('gooit een opname weg bij cancel', async () => {
+    const cancel = vi.fn();
+    const deliver = vi.fn();
+
+    vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array([0.5]), cancel));
+    await store.toggle({}, deliver);
+
+    store.cancel();
+
+    expect(cancel).toHaveBeenCalled();
+    expect(store.state()).toBe('idle');
+    expect(deliver).not.toHaveBeenCalled();
+  });
+});

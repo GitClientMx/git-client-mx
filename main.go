@@ -34,6 +34,7 @@ import (
 	"git-client-mx/internal/settings"
 	"git-client-mx/internal/sshkeys"
 	"git-client-mx/internal/trash"
+	"git-client-mx/internal/voice"
 )
 
 // De gebouwde Angular-app. `ng build` schrijft hem naar frontend/dist (zie angular.json).
@@ -460,6 +461,7 @@ func main() {
 		slog.Warn("autostart", "error", err)
 	}
 	updates := newUpdateService(store, func() { app.Quit() })
+	dictation := newVoiceService(filepath.Dir(settingsPath))
 
 	app = application.New(application.Options{
 		Name:        "Git Client MX",
@@ -535,6 +537,7 @@ func main() {
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),
+			application.NewService(dictation),
 			application.NewService(autostart),
 			application.NewService(services.NewNoticeService(notices)),
 			application.NewService(&desktop.DialogService{}),
@@ -580,6 +583,8 @@ func main() {
 		// keer toestemming, alsof de app een vreemde website is.
 		Permissions: map[application.PermissionType]application.Permission{
 			application.PermissionClipboardRead: application.PermissionAllow,
+			// Dicteren neemt je stem op in de webview; de opname gaat alleen naar whisper op deze computer.
+			application.PermissionMicrophone: application.PermissionAllow,
 		},
 	})
 	attention = func() {
@@ -654,4 +659,20 @@ func newAutostartService() *services.AutostartService {
 	}
 
 	return services.NewAutostartService(desktop.DefaultRunKey, desktop.AutostartCommand(executable))
+}
+
+// newVoiceService maakt de VoiceService voor dicteren. Het programma en het model komen na een
+// bevestiging van de gebruiker in de map "voice" naast de instellingen. Zonder venster (de
+// servermodus) of buiten Windows x64 is dicteren er niet.
+func newVoiceService(configDir string) *services.VoiceService {
+	if serverMode {
+		return services.NewVoiceService(nil)
+	}
+
+	engine, ok := voice.New(filepath.Join(configDir, "voice"))
+	if !ok {
+		return services.NewVoiceService(nil)
+	}
+
+	return services.NewVoiceService(engine)
 }

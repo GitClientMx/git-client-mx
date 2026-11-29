@@ -48,6 +48,8 @@
     </span>
   }
 
+  <app-dictate-button [disabled]="!canSpeak()" (dictated)="speak($event)" />
+
   <button
     type="button"
     class="bar__toggle"

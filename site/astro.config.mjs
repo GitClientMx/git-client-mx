@@ -43,6 +43,7 @@ export default defineConfig({
             { slug: 'repository-groups' },
             { slug: 'across-repositories' },
             { slug: 'search-in-files' },
+            { slug: 'dictate' },
           ],
         },
         {

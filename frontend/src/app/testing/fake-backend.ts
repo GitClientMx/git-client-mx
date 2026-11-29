@@ -78,6 +78,7 @@ import {
   TerminalPrompt,
   UpdateRelease,
   UpdateStatus,
+  VoiceStatus,
   WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
@@ -674,6 +675,12 @@ export function assistantStatus(overrides: Partial<AssistantStatus> = {}): Assis
 export function updateStatus(overrides: Partial<UpdateStatus> = {}): UpdateStatus {
 
   return { version: '0.1.0', supported: true, automatic: true, ...overrides };
+}
+
+/** Dicteren kan, maar de spraakherkenning is nog niet geïnstalleerd. */
+export function voiceStatus(overrides: Partial<VoiceStatus> = {}): VoiceStatus {
+
+  return { supported: true, installed: false, installing: false, done: 0, total: 0, ...overrides };
 }
 
 /** Release 0.2.0 met een installer. */
@@ -1654,6 +1661,10 @@ export function createFakeBackend(): FakeBackend {
     setAutomaticUpdates: vi.fn<Backend['setAutomaticUpdates']>().mockResolvedValue(undefined),
     checkForUpdate: vi.fn<Backend['checkForUpdate']>().mockResolvedValue(null),
     installUpdate: vi.fn<Backend['installUpdate']>().mockResolvedValue(undefined),
+    voiceStatus: vi.fn<Backend['voiceStatus']>(() => Promise.resolve(voiceStatus())),
+    installVoice: vi.fn<Backend['installVoice']>().mockResolvedValue(undefined),
+    removeVoice: vi.fn<Backend['removeVoice']>().mockResolvedValue(undefined),
+    transcribe: vi.fn<Backend['transcribe']>().mockResolvedValue(''),
     openUrl: vi.fn<Backend['openUrl']>().mockResolvedValue(undefined),
     chooseDirectory: vi.fn<Backend['chooseDirectory']>().mockResolvedValue(null),
     setWindowTitle: vi.fn<Backend['setWindowTitle']>().mockResolvedValue(undefined),

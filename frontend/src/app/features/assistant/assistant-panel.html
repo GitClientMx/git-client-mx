@@ -69,6 +69,7 @@
 
 <form class="composer" (submit)="$event.preventDefault(); send()">
   <textarea
+    #question
     class="composer__input"
     rows="3"
     placeholder="Ask Claude something about this repository"
@@ -85,6 +86,7 @@
       </span>
     }
     <span class="composer__spacer"></span>
+    <app-dictate-button [target]="question" [disabled]="!canAsk()" />
     @if (store.busy()) {
       <button type="button" class="button button--small composer__button" (click)="store.stop()">
         <app-icon name="stop" [size]="14" />

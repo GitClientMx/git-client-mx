@@ -69,6 +69,7 @@ import * as TourService from "./tourservice.js";
 import * as TwinService from "./twinservice.js";
 import * as UndoService from "./undoservice.js";
 import * as UpdateService from "./updateservice.js";
+import * as VoiceService from "./voiceservice.js";
 import * as WorktreeService from "./worktreeservice.js";
 export {
     AcrossService,
@@ -139,6 +140,7 @@ export {
     TwinService,
     UndoService,
     UpdateService,
+    VoiceService,
     WorktreeService
 };
 
@@ -506,6 +508,7 @@ export {
     UndoItem,
     UndoKind,
     UpdateStatus,
+    VoiceStatus,
     WorktreeGroup,
     WorktreeInfo,
     WorktreeList,

@@ -21,6 +21,7 @@ export type IconName =
   | 'list'
   | 'tree'
   | 'sparkles'
+  | 'mic'
   | 'send'
   | 'stop'
   | 'close'
@@ -165,6 +166,10 @@ export type IconName =
         @case ('sparkles') {
           <svg:path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8z" />
           <svg:path d="M18 3v4M16 5h4M18 16v4M16 18h4" />
+        }
+        @case ('mic') {
+          <svg:rect x="9" y="3" width="6" height="11" rx="3" />
+          <svg:path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
         }
         @case ('send') {
           <svg:path d="M4 12l16-8-6 16-2.5-6.5z" />
