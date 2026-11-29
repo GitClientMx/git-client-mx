@@ -30,11 +30,15 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 }
 
 // downloadClient geeft een kopie van client die een redirect naar een andere host volgt, voor een ondertekende downloadlink.
-// Het schema blijft hetzelfde, een privé- of loopbackadres is alleen goed als het eerste verzoek er ook naartoe ging, en
-// het token gaat niet mee: dat haalt deze functie zelf weg, want Go doet het niet als alleen de poort verschilt.
+// Het schema blijft hetzelfde, een privé- of loopbackadres is alleen goed als het dezelfde host is als die van het eerste
+// verzoek, en het token gaat niet mee: dat haalt deze functie zelf weg, want Go doet het niet als alleen de poort
+// verschilt. Een client met een eigen CheckRedirect blijft zoals hij is, net als bij safeClient.
 func downloadClient(client *http.Client) *http.Client {
 	if client == nil {
 		client = http.DefaultClient
+	}
+	if client.CheckRedirect != nil {
+		return client
 	}
 
 	copied := *client
@@ -44,7 +48,7 @@ func downloadClient(client *http.Client) *http.Client {
 		}
 
 		first := via[0].URL
-		if req.URL.Scheme != first.Scheme || (IsPrivateHost(req.URL.Host) && !IsPrivateHost(first.Host)) {
+		if req.URL.Scheme != first.Scheme || (IsPrivateHost(req.URL.Host) && !strings.EqualFold(req.URL.Hostname(), first.Hostname())) {
 			return errRedirect
 		}
 		req.Header.Del("Authorization")

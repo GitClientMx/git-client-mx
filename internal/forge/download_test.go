@@ -87,6 +87,28 @@ func TestDownloadRefusesARedirectToAnotherScheme(t *testing.T) {
 	}
 }
 
+func TestDownloadRefusesARedirectToAnotherPrivateHost(t *testing.T) {
+	t.Parallel()
+
+	// De API staat op 127.0.0.1; de opslag is hetzelfde adres onder een andere naam: ook privé, maar niet dezelfde host.
+	apiServer, _, _ := twoServers(t, func(storage string) string { return strings.Replace(storage, "127.0.0.1", "localhost", 1) + "/x" })
+	client := &Client{HTTP: apiServer.Client(), Token: "geheim", UserAgent: "git-client-mx-test"}
+
+	_, err := client.getDownload(context.Background(), apiServer.URL+"/repos/iemand/app/actions/jobs/42/logs", textHeader)
+	if !errors.Is(err, errRedirect) {
+		t.Errorf("getDownload error = %v, want errRedirect", err)
+	}
+}
+
+func TestDownloadKeepsACheckRedirectTheCallerChose(t *testing.T) {
+	t.Parallel()
+
+	chosen := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if got := downloadClient(chosen); got != chosen {
+		t.Error("downloadClient replaced the CheckRedirect of the caller")
+	}
+}
+
 func TestSigningKeyErrorNamesTheMissingTokenScope(t *testing.T) {
 	t.Parallel()
 
