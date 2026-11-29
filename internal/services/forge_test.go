@@ -402,6 +402,17 @@ func TestChooseForgeAndTokenInput(t *testing.T) {
 		t.Errorf("weer automatisch: %v, %v", err, memory.kinds)
 	}
 
+	// Een host die de app zelf kent: zijn eigen forge (of Automatic) kiezen is goed en verandert niets, zoals bij
+	// Add host met github.com en GitHub; een andere forge niet.
+	for _, kind := range []string{"github", ""} {
+		if err := service.ChooseForge("github.com", kind); err != nil {
+			t.Errorf("ChooseForge(github.com, %q) = %v", kind, err)
+		}
+	}
+	if _, set := memory.kinds["github.com"]; set {
+		t.Errorf("de app bewaarde een keuze voor github.com: %v", memory.kinds)
+	}
+
 	for name, err := range map[string]error{
 		"onbekende forge":   service.ChooseForge("git.example.org", "bitbucket"),
 		"bekende host":      service.ChooseForge("github.com", "gitlab"),

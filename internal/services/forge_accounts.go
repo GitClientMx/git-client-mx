@@ -94,7 +94,8 @@ func (s *ForgeService) ForgeAccounts(ctx context.Context, root string) ([]ForgeA
 }
 
 // ChooseForge zet de forge van host: "github", "gitlab" of "forgejo" (ook Gitea), of leeg om de app
-// hem weer zelf te laten herkennen. Voor een host die de app zelf kent (github.com) kan het niet.
+// hem weer zelf te laten herkennen. Een host die de app zelf kent (github.com) is altijd zijn eigen forge:
+// die kiezen, of Automatic, verandert niets en is geen fout; een andere forge wel.
 func (s *ForgeService) ChooseForge(host, kind string) error {
 	host, err := forgeHost(host)
 	if err != nil {
@@ -105,8 +106,12 @@ func (s *ForgeService) ChooseForge(host, kind string) error {
 	default:
 		return invalidArgument("the forge is github, gitlab or forgejo")
 	}
-	if forge.KnownKind(strings.SplitN(host, ":", 2)[0]) != forge.Unknown {
-		return invalidArgument("the app knows this host already")
+	if known := forge.KnownKind(strings.SplitN(host, ":", 2)[0]); known != forge.Unknown {
+		if kind == "" || forge.Kind(kind) == known {
+			return nil
+		}
+
+		return invalidArgument("the app knows this host already: it is " + string(known))
 	}
 	if s.memory == nil {
 		return invalidArgument("the app cannot remember a choice here")
