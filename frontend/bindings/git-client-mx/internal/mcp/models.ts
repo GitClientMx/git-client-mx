@@ -220,8 +220,8 @@ export class EndpointStatus {
     static createFrom($$source: any = {}): EndpointStatus {
         const $$createField7_0 = $$createType2;
         const $$createField8_0 = $$createType0;
-        const $$createField9_0 = $$createType6;
-        const $$createField10_0 = $$createType3;
+        const $$createField9_0 = $$createType3;
+        const $$createField10_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastCall" in $$parsedSource) {
             $$parsedSource["lastCall"] = $$createField7_0($$parsedSource["lastCall"]);
@@ -326,7 +326,7 @@ export class GuiState {
      * Creates a new GuiState instance from a string or object.
      */
     static createFrom($$source: any = {}): GuiState {
-        const $$createField2_0 = $$createType5;
+        const $$createField2_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("file" in $$parsedSource) {
             $$parsedSource["file"] = $$createField2_0($$parsedSource["file"]);
@@ -427,7 +427,7 @@ export class ShowRequest {
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = LastCall.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
-const $$createType3 = settings$0.MCPActions.createFrom;
-const $$createType4 = FileSelection.createFrom;
-const $$createType5 = $Create.Nullable($$createType4);
-const $$createType6 = $Create.Map($Create.Any, $Create.Any);
+const $$createType3 = $Create.Map($Create.Any, $Create.Any);
+const $$createType4 = settings$0.MCPActions.createFrom;
+const $$createType5 = FileSelection.createFrom;
+const $$createType6 = $Create.Nullable($$createType5);
