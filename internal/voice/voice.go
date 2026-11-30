@@ -37,6 +37,19 @@ var (
 	ErrBadAudio = errors.New("voice: the recording is not a usable 16-bit WAV file")
 	// ErrBadLanguage betekent: de taalcode is geen "auto" of twee of drie letters.
 	ErrBadLanguage = errors.New("voice: invalid language code")
+	// ErrBadQuality betekent: de kwaliteit is niet Fast of Accurate.
+	ErrBadQuality = errors.New("voice: invalid quality")
+)
+
+// Quality is welk model er herkent wordt: Fast is klein en snel, Accurate groot en veel beter in Nederlands, maar ongeveer
+// vier keer trager.
+type Quality string
+
+const (
+	// Fast is het small-model (190 MB).
+	Fast Quality = "fast"
+	// Accurate is het large-v3-turbo-model (574 MB).
+	Accurate Quality = "accurate"
 )
 
 // MaxWav is de grootste opname die we transcriberen: bijna vijf minuten 16 kHz mono 16 bit.
@@ -60,11 +73,13 @@ type Runner func(ctx context.Context, dir, exe string, args []string) ([]byte, e
 type Engine struct {
 	// Dir is de map met bin\ (whisper-cli en zijn DLL's) en het model.
 	Dir string
-	// Archive is het zip-bestand met whisper-cli; Model het ggml-model.
-	Archive Asset
-	Model   Asset
-	// ModelFile is de naam van het model in Dir.
-	ModelFile string
+	// Archive is het zip-bestand met whisper-cli; Model het ggml-model van Fast en AccurateModel dat van Accurate.
+	Archive       Asset
+	Model         Asset
+	AccurateModel Asset
+	// ModelFile is de naam van het model van Fast in Dir; AccurateModelFile die van Accurate.
+	ModelFile         string
+	AccurateModelFile string
 	// Program is de naam van whisper-cli in het zip-bestand, zoals "whisper-cli.exe".
 	Program string
 	HTTP    *http.Client
@@ -77,6 +92,7 @@ type Engine struct {
 
 	installing atomic.Bool
 	done       atomic.Int64
+	total      atomic.Int64
 }
 
 // KeepEnv is de omgevingsvariabele met een map waarin de app elke opname bewaart, met de herkende tekst ernaast. Zonder
@@ -104,18 +120,45 @@ func New(dir string) (*Engine, bool) {
 			SHA256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
 			Size:   190085487,
 		},
-		ModelFile: "ggml-small-q5_1.bin",
-		Program:   "whisper-cli.exe",
-		HTTP:      &http.Client{Timeout: 30 * time.Minute},
-		KeepDir:   os.Getenv(KeepEnv),
+		// Het large-v3-turbo-model, gequantiseerd: in de meting ruim twee keer minder woordfouten dan small op
+		// spontane zinnen, maar ongeveer vier keer trager. De decoder is klein, daarom is het niet trager dan medium.
+		AccurateModel: Asset{
+			URL:    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+			SHA256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+			Size:   574041195,
+		},
+		ModelFile:         "ggml-small-q5_1.bin",
+		AccurateModelFile: "ggml-large-v3-turbo-q5_0.bin",
+		Program:           "whisper-cli.exe",
+		HTTP:              &http.Client{Timeout: 30 * time.Minute},
+		KeepDir:           os.Getenv(KeepEnv),
 	}, true
 }
 
 func (e *Engine) binDir() string { return filepath.Join(e.Dir, "bin") }
 
-// Installed zegt of whisper-cli en het model er staan.
+// model geeft het model en de bestandsnaam bij een kwaliteit.
+func (e *Engine) model(quality Quality) (Asset, string, error) {
+	switch quality {
+	case Fast:
+		return e.Model, e.ModelFile, nil
+	case Accurate:
+		return e.AccurateModel, e.AccurateModelFile, nil
+	}
+
+	return Asset{}, "", ErrBadQuality
+}
+
+// HasModel zegt of het model van deze kwaliteit er staat.
+func (e *Engine) HasModel(quality Quality) bool {
+	_, file, err := e.model(quality)
+
+	return err == nil && file != "" && fileExists(filepath.Join(e.Dir, file))
+}
+
+// Installed zegt of whisper-cli en minstens één model er staan: dan kan er gedicteerd worden.
 func (e *Engine) Installed() bool {
-	return fileExists(filepath.Join(e.binDir(), e.Program)) && fileExists(filepath.Join(e.Dir, e.ModelFile))
+	return fileExists(filepath.Join(e.binDir(), e.Program)) && (e.HasModel(Fast) || e.HasModel(Accurate))
 }
 
 func fileExists(path string) bool {
@@ -127,38 +170,54 @@ func fileExists(path string) bool {
 // Progress geeft hoeveel bytes er van de installatie binnen zijn, hoeveel het er samen zijn, en
 // of er een installatie loopt.
 func (e *Engine) Progress() (done, total int64, installing bool) {
-	return e.done.Load(), e.Archive.Size + e.Model.Size, e.installing.Load()
+	return e.done.Load(), e.total.Load(), e.installing.Load()
 }
 
-// Install haalt whisper-cli en het model op en zet ze klaar. Wat er al staat blijft staan. Het
+// Install haalt whisper-cli en het model van deze kwaliteit op en zet ze klaar. Wat er al staat blijft staan. Het
 // annuleren van ctx stopt de download en laat geen half bestand achter.
-func (e *Engine) Install(ctx context.Context) error {
+func (e *Engine) Install(ctx context.Context, quality Quality) error {
+	asset, modelFile, err := e.model(quality)
+	if err != nil {
+		return err
+	}
+
 	if !e.installing.CompareAndSwap(false, true) {
 		return ErrBusy
 	}
 	defer e.installing.Store(false)
 
 	e.done.Store(0)
+	e.total.Store(0)
+
+	programMissing := !fileExists(filepath.Join(e.binDir(), e.Program))
+	modelMissing := !fileExists(filepath.Join(e.Dir, modelFile))
+
+	if programMissing {
+		e.total.Add(e.Archive.Size)
+	}
+
+	if modelMissing {
+		e.total.Add(asset.Size)
+	}
 
 	if err := os.MkdirAll(e.Dir, 0o755); err != nil {
 		return err
 	}
 
-	if !fileExists(filepath.Join(e.binDir(), e.Program)) {
+	if programMissing {
 		if err := e.installProgram(ctx); err != nil {
 			return err
 		}
 	}
-	e.done.Store(e.Archive.Size)
 
-	if !fileExists(filepath.Join(e.Dir, e.ModelFile)) {
-		part := filepath.Join(e.Dir, e.ModelFile+".part")
+	if modelMissing {
+		part := filepath.Join(e.Dir, modelFile+".part")
 		defer os.Remove(part)
 
-		if err := e.download(ctx, e.Model, part); err != nil {
+		if err := e.download(ctx, asset, part); err != nil {
 			return err
 		}
-		if err := os.Rename(part, filepath.Join(e.Dir, e.ModelFile)); err != nil {
+		if err := os.Rename(part, filepath.Join(e.Dir, modelFile)); err != nil {
 			return err
 		}
 	}
@@ -172,7 +231,21 @@ func (e *Engine) Remove() error {
 		return ErrBusy
 	}
 
-	return errors.Join(os.RemoveAll(e.binDir()), os.Remove(filepath.Join(e.Dir, e.ModelFile)))
+	return errors.Join(
+		os.RemoveAll(e.binDir()),
+		removeIfThere(filepath.Join(e.Dir, e.ModelFile)),
+		removeIfThere(filepath.Join(e.Dir, e.AccurateModelFile)),
+	)
+}
+
+// removeIfThere haalt een bestand weg en vindt het niet erg als het er niet was.
+func removeIfThere(path string) error {
+
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	return nil
 }
 
 // installProgram haalt het zip-bestand op en zet whisper-cli met zijn DLL's in bin\. Het zip-bestand
@@ -306,9 +379,14 @@ func (w progressWriter) Write(p []byte) (int, error) {
 var languagePattern = regexp.MustCompile(`^(auto|[a-z]{2,3})$`)
 
 // Transcribe zet een opname (16 kHz mono 16 bit WAV) om in tekst. language is "auto" of een
-// taalcode als "nl" of "en". Een opname zonder spraak geeft een lege tekst.
-func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (string, error) {
-	if !e.Installed() {
+// taalcode als "nl" of "en"; quality kiest het model. Een opname zonder spraak geeft een lege tekst.
+func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string, quality Quality) (string, error) {
+	_, modelFile, err := e.model(quality)
+	if err != nil {
+		return "", err
+	}
+
+	if !fileExists(filepath.Join(e.binDir(), e.Program)) || !e.HasModel(quality) {
 		return "", ErrNotInstalled
 	}
 
@@ -351,7 +429,7 @@ func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (s
 		prompt = e.Prompt
 	}
 
-	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads()), "--prompt", prompt(language)}
+	args := []string{"-m", modelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads()), "--prompt", prompt(language)}
 	out, err := run(ctx, e.Dir, filepath.Join("bin", e.Program), args)
 	if err != nil {
 		return "", err

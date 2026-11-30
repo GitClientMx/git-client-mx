@@ -16,11 +16,12 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * Install haalt de spraakherkenning op (ongeveer 200 MB) en controleert hem. Dit duurt even; Status
- * meldt de voortgang. Het annuleren van de aanroep stopt de download.
+ * Install haalt de spraakherkenning op en controleert hem: het programma (9 MB, als het er nog niet is) en het model
+ * van deze kwaliteit ("fast", 190 MB, of "accurate", 574 MB). Dit duurt even; Status meldt de voortgang. Het annuleren
+ * van de aanroep stopt de download.
  */
-export function Install(): $CancellablePromise<void> {
-    return $Call.ByID(2386904610);
+export function Install(quality: string): $CancellablePromise<void> {
+    return $Call.ByID(2386904610, quality);
 }
 
 /**
@@ -41,10 +42,10 @@ export function Status(): $CancellablePromise<$models.VoiceStatus> {
 
 /**
  * Transcribe zet een opname om in tekst. wav is 16 kHz mono 16 bit WAV; language is "auto" of
- * een taalcode als "nl". Een opname zonder spraak geeft een lege tekst.
+ * een taalcode als "nl"; quality is "fast" of "accurate". Een opname zonder spraak geeft een lege tekst.
  */
-export function Transcribe(wav: string, language: string): $CancellablePromise<string> {
-    return $Call.ByID(1670201748, wav, language);
+export function Transcribe(wav: string, language: string, quality: string): $CancellablePromise<string> {
+    return $Call.ByID(1670201748, wav, language, quality);
 }
 
 // Private type creation functions

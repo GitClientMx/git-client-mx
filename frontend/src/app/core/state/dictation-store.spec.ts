@@ -63,7 +63,7 @@ describe('DictationStore', () => {
 
     await store.toggle(owner, deliver);
 
-    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'nl');
+    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'nl', 'fast');
     expect(deliver).toHaveBeenCalledWith('hello world');
     expect(store.state()).toBe('idle');
     expect(store.owner()).toBeNull();
@@ -91,7 +91,7 @@ describe('DictationStore', () => {
     await store.toggle(owner, vi.fn());
     await store.toggle(owner, vi.fn());
 
-    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'en');
+    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'en', 'fast');
   });
 
   it('onthoudt de taal tot de volgende start van de app', () => {
@@ -110,6 +110,83 @@ describe('DictationStore', () => {
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
 
     expect(TestBed.inject(DictationStore).language()).toBe('nl');
+  });
+
+  it('dicteert standaard met het snelle model en laat de kwaliteit wisselen', () => {
+    expect(store.quality()).toBe('fast');
+
+    store.nextQuality();
+    expect(store.quality()).toBe('accurate');
+
+    store.nextQuality();
+    expect(store.quality()).toBe('fast');
+  });
+
+  it('stuurt de gekozen kwaliteit mee naar whisper', async () => {
+    vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array([0.2, -0.3])));
+    backend.transcribe.mockResolvedValue('hello');
+    const owner = {};
+
+    store.setQuality('accurate');
+    await store.toggle(owner, vi.fn());
+    await store.toggle(owner, vi.fn());
+
+    expect(backend.transcribe).toHaveBeenCalledWith(expect.any(String), 'nl', 'accurate');
+  });
+
+  it('onthoudt de kwaliteit tot de volgende start van de app', () => {
+    store.setQuality('accurate');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+
+    expect(TestBed.inject(DictationStore).quality()).toBe('accurate');
+  });
+
+  it('valt terug op snel bij een onbekende bewaarde kwaliteit', () => {
+    localStorage.setItem('dictation-quality', 'turbo');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+
+    expect(TestBed.inject(DictationStore).quality()).toBe('fast');
+  });
+
+  it('is klaar als het model van de gekozen kwaliteit er staat', async () => {
+    expect(store.ready()).toBe(false);
+
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installed: true, fastInstalled: true, accurateInstalled: false }));
+    await store.load();
+    expect(store.ready()).toBe(true);
+
+    store.setQuality('accurate');
+    expect(store.ready()).toBe(false);
+
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installed: true, fastInstalled: false, accurateInstalled: true }));
+    await store.load();
+    expect(store.ready()).toBe(true);
+
+    store.setQuality('fast');
+    expect(store.ready()).toBe(false);
+  });
+
+  it('haalt het model van de gekozen kwaliteit op', async () => {
+    store.setQuality('accurate');
+
+    await store.install();
+
+    expect(backend.installVoice).toHaveBeenCalledWith('accurate');
+  });
+
+  it('opent de microfoon niet alvast als het gekozen model er niet staat', async () => {
+    const warmUp = vi.spyOn(Recording, 'warmUp').mockImplementation(() => undefined);
+
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installed: true, fastInstalled: true, accurateInstalled: false }));
+    await store.load();
+    store.setQuality('accurate');
+    store.warmUp();
+
+    expect(warmUp).not.toHaveBeenCalled();
   });
 
   it('stuurt stilte niet naar whisper', async () => {

@@ -19,6 +19,8 @@ const (
 	evalEngineEnv = "VOICE_EVAL_ENGINE"
 	// evalOnlyEnv beperkt de run tot de varianten waarvan de naam deze tekst bevat, bijvoorbeeld "now"; leeg is alle.
 	evalOnlyEnv = "VOICE_EVAL_ONLY"
+	// evalQualityEnv kiest het model: "fast" (standaard) of "accurate".
+	evalQualityEnv = "VOICE_EVAL_QUALITY"
 )
 
 // evalVariant is één manier om te herkennen: een taal en een beginprompt.
@@ -120,10 +122,15 @@ func TestEvaluateRecognition(t *testing.T) {
 		t.Skip("speech recognition does not run on this platform")
 	}
 
+	quality := Fast
+	if value := os.Getenv(evalQualityEnv); value != "" {
+		quality = Quality(value)
+	}
+
 	// De meetrun bewaart niets, ook niet als de app dat in deze omgeving zou doen.
 	engine.KeepDir = ""
 
-	if !engine.Installed() {
+	if !engine.Installed() || !engine.HasModel(quality) {
 		t.Skipf("whisper-cli or the model is not in %s; install it from the app first", engineDir)
 	}
 
@@ -150,7 +157,7 @@ func TestEvaluateRecognition(t *testing.T) {
 		started := time.Now()
 
 		for _, s := range samples {
-			text, err := engine.Transcribe(context.Background(), s.wav, variant.language)
+			text, err := engine.Transcribe(context.Background(), s.wav, variant.language, quality)
 			if err != nil {
 				t.Fatalf("%s, %s: %v", variant.name, s.name, err)
 			}

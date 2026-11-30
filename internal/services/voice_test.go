@@ -10,17 +10,26 @@ import (
 
 type fakeSpeech struct {
 	installed  bool
+	accurate   bool
 	installing bool
 	err        error
 	text       string
 }
 
-func (f *fakeSpeech) Installed() bool                        { return f.installed }
-func (f *fakeSpeech) Progress() (done, total int64, on bool) { return 5, 10, f.installing }
-func (f *fakeSpeech) Install(context.Context) error          { return f.err }
-func (f *fakeSpeech) Remove() error                          { return f.err }
-func (f *fakeSpeech) Transcribe(context.Context, []byte, string) (string, error) {
+func (f *fakeSpeech) Installed() bool                              { return f.installed || f.accurate }
+func (f *fakeSpeech) Progress() (done, total int64, on bool)       { return 5, 10, f.installing }
+func (f *fakeSpeech) Install(context.Context, voice.Quality) error { return f.err }
+func (f *fakeSpeech) Remove() error                                { return f.err }
+func (f *fakeSpeech) Transcribe(context.Context, []byte, string, voice.Quality) (string, error) {
 	return f.text, f.err
+}
+
+func (f *fakeSpeech) HasModel(quality voice.Quality) bool {
+	if quality == voice.Accurate {
+		return f.accurate
+	}
+
+	return f.installed
 }
 
 func codeOf(t *testing.T, err error) string {
@@ -42,10 +51,10 @@ func TestVoiceWithoutAnEngineIsUnsupported(t *testing.T) {
 		t.Fatalf("Status() = %+v, %v; want unsupported", status, err)
 	}
 
-	if code := codeOf(t, service.Install(context.Background())); code != CodeUnsupported {
+	if code := codeOf(t, service.Install(context.Background(), "fast")); code != CodeUnsupported {
 		t.Errorf("Install code = %s", code)
 	}
-	if _, err := service.Transcribe(context.Background(), nil, "auto"); codeOf(t, err) != CodeUnsupported {
+	if _, err := service.Transcribe(context.Background(), nil, "auto", "fast"); codeOf(t, err) != CodeUnsupported {
 		t.Errorf("Transcribe error = %v", err)
 	}
 }
@@ -58,7 +67,7 @@ func TestVoiceStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := VoiceStatus{Supported: true, Installed: true, Installing: true, Done: 5, Total: 10}
+	want := VoiceStatus{Supported: true, Installed: true, FastInstalled: true, Installing: true, Done: 5, Total: 10}
 	if status != want {
 		t.Errorf("Status() = %+v, want %+v", status, want)
 	}
@@ -78,7 +87,7 @@ func TestVoiceErrorsGetACode(t *testing.T) {
 	for _, c := range cases {
 		service := NewVoiceService(&fakeSpeech{err: c.err})
 
-		if code := codeOf(t, service.Install(context.Background())); code != c.code {
+		if code := codeOf(t, service.Install(context.Background(), "fast")); code != c.code {
 			t.Errorf("Install(%v) code = %s, want %s", c.err, code, c.code)
 		}
 	}
@@ -99,14 +108,39 @@ func TestVoiceTranscribeErrorsGetACode(t *testing.T) {
 	for _, c := range cases {
 		service := NewVoiceService(&fakeSpeech{err: c.err})
 
-		_, err := service.Transcribe(context.Background(), nil, "auto")
+		_, err := service.Transcribe(context.Background(), nil, "auto", "fast")
 		if code := codeOf(t, err); code != c.code {
 			t.Errorf("Transcribe(%v) code = %s, want %s", c.err, code, c.code)
 		}
 	}
 
 	service := NewVoiceService(&fakeSpeech{text: "hello"})
-	if text, err := service.Transcribe(context.Background(), nil, "auto"); err != nil || text != "hello" {
+	if text, err := service.Transcribe(context.Background(), nil, "auto", "fast"); err != nil || text != "hello" {
 		t.Errorf("Transcribe() = %q, %v", text, err)
+	}
+}
+
+func TestVoiceStatusSaysWhichModelsAreThere(t *testing.T) {
+	service := NewVoiceService(&fakeSpeech{accurate: true})
+
+	status, err := service.Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !status.Installed || status.FastInstalled || !status.AccurateInstalled {
+		t.Errorf("Status() = %+v, want installed with only the accurate model", status)
+	}
+}
+
+func TestVoiceRefusesAnUnknownQuality(t *testing.T) {
+	service := NewVoiceService(&fakeSpeech{err: voice.ErrBadQuality})
+
+	if code := codeOf(t, service.Install(context.Background(), "best")); code != CodeInvalidArgument {
+		t.Errorf("Install code = %q, want %q", code, CodeInvalidArgument)
+	}
+
+	if _, err := service.Transcribe(context.Background(), nil, "auto", "best"); codeOf(t, err) != CodeInvalidArgument {
+		t.Errorf("Transcribe code = %q, want %q", codeOf(t, err), CodeInvalidArgument)
 	}
 }

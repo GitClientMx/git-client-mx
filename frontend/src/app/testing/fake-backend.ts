@@ -680,7 +680,10 @@ export function updateStatus(overrides: Partial<UpdateStatus> = {}): UpdateStatu
 /** Dicteren kan, maar de spraakherkenning is nog niet geïnstalleerd. */
 export function voiceStatus(overrides: Partial<VoiceStatus> = {}): VoiceStatus {
 
-  return { supported: true, installed: false, installing: false, done: 0, total: 0, ...overrides };
+  // Wie alleen zegt dat het geïnstalleerd is, bedoelt het snelle model.
+  const fastInstalled = overrides.fastInstalled ?? overrides.installed ?? false;
+
+  return { supported: true, installed: false, fastInstalled, accurateInstalled: false, installing: false, done: 0, total: 0, ...overrides };
 }
 
 /** Release 0.2.0 met een installer. */
