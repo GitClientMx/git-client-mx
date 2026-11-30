@@ -140,7 +140,7 @@ export class SettingsPage {
   protected readonly enabled = signal(false);
   protected readonly port = signal('');
   /** De acties van de MCP-server; een fout komt als toast, het formulier houdt zijn waarden. */
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly keyAction = new ActionState();
   /** Waarom de stand niet te lezen was; los van de fout van een actie, want lezen loopt buiten een actie. */
   private readonly loadError = signal<AppError | null>(null);

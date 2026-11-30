@@ -26,7 +26,7 @@ export class MergeQueueStore {
 
   private readonly listState = signal<MergeQueueList | null>(null);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private watchers = 0;

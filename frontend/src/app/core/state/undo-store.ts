@@ -1,8 +1,9 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { toAppError } from '../wails/app-error';
+import { AppError } from '../wails/app-error';
 import { Backend, UndoItem, UndoKind } from '../wails/backend';
 import { describeError } from '../wails/error-messages';
+import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
@@ -73,10 +74,10 @@ export class UndoStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
   private readonly toasts = inject(ToastStore);
+  private readonly action = ActionState.toasting(this.toasts);
 
   private readonly itemsState = signal<UndoItem[]>([]);
   private readonly offerState = signal<UndoItem | null>(null);
-  private readonly busyState = signal(false);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private known = new Set<string>();
@@ -88,7 +89,7 @@ export class UndoStore {
   readonly items = this.itemsState.asReadonly();
   /** De actie die net gebeurde en terug kan, of `null`. */
   readonly offer = this.offerState.asReadonly();
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
 
   constructor() {
 
@@ -171,34 +172,43 @@ export class UndoStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.action.busy()) {
       return false;
     }
 
-    this.busyState.set(true);
+    const result = await this.action.run(
+      async () => {
+        await this.backend.undo(root, item.id);
+        this.offerState.set(null);
+        this.toasts.success(`Undone: ${item.title}.`);
+      },
+      {
+        report: (error) => this.reportBlocked(error),
+        after: async () => {
+          await this.changes.refresh();
+          await this.load();
+        },
+      },
+    );
 
-    try {
-      await this.backend.undo(root, item.id);
-      this.offerState.set(null);
-      this.toasts.success(`Undone: ${item.title}.`);
+    return result.ok;
+  }
 
+  /**
+   * Bij undo_blocked zegt de reden (een code) wat er in de weg zit; die komt in gewone woorden achter
+   * de melding. Een andere fout laat dit aan ActionState over.
+   *
+   * @returns of ActionState de fout zelf moet tonen
+   */
+  private reportBlocked(error: AppError): boolean {
+
+    if (error.code !== 'undo_blocked') {
       return true;
-    } catch (error) {
-      const appError = toAppError(error);
-
-      // Bij undo_blocked zegt de reden (een code) wat er in de weg zit; die komt in gewone woorden achter de melding.
-      if (appError.code === 'undo_blocked') {
-        this.toasts.error(`${describeError(appError)} ${describeBlocked(appError.detail)}`);
-      } else {
-        this.toasts.failure(appError);
-      }
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await this.changes.refresh();
-      await this.load();
     }
+
+    this.toasts.error(`${describeError(error)} ${describeBlocked(error.detail)}`);
+
+    return false;
   }
 
   dismissOffer(): void {

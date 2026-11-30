@@ -40,7 +40,7 @@ export class ReleaseStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly watchState = signal<ReleaseWatch | null>(null);
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private readonly timer = new Poller();

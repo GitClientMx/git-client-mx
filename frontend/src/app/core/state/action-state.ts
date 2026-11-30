@@ -30,12 +30,15 @@ export interface ActionOptions {
  *
  * Wie een tweede actie wil weigeren zolang de eerste loopt, kijkt zelf naar `busy()`.
  *
- * Met een ToastStore gaat de fout naar een toast rechtsonder in plaats van naar `error`: voor acties
- * waarvan de fout een gebeurtenis is, zonder knop die hem oplost (zie ToastStore). `error` blijft dan
- * `null`.
+ * Er zijn twee manieren om de fout te tonen, en je kiest er bewust een:
+ *
+ * - `new ActionState()` bewaart hem in `error`, voor een fout die op de pagina blijft staan tot hij
+ *   opgelost is, soms met een knop erbij (zie ErrorBanner).
+ * - `ActionState.toasting(toasts)` zet hem in een toast rechtsonder, voor acties waarvan de fout een
+ *   gebeurtenis is, zonder knop die hem oplost (zie ToastStore). `error` blijft dan `null`.
  *
  * ```ts
- * private readonly action = new ActionState(inject(ToastStore));
+ * private readonly action = ActionState.toasting(inject(ToastStore));
  * ```
  */
 export class ActionState {
@@ -47,7 +50,14 @@ export class ActionState {
   /** Waarom de laatste actie mislukte; `null` zolang het goed ging of na `clear()`. */
   readonly error = this.errorState.asReadonly();
 
-  constructor(private readonly toasts: ToastStore | null = null) {}
+  /** @param onError wat er met een fout gebeurt in plaats van die in `error` te bewaren; zie `toasting`. */
+  constructor(private readonly onError: ((error: AppError) => void) | null = null) {}
+
+  /** Een actie waarvan de fout een toast wordt in plaats van in `error` te blijven staan. */
+  static toasting(toasts: ToastStore): ActionState {
+
+    return new ActionState((error) => toasts.failure(error));
+  }
 
   async run<T>(task: () => Promise<T>, options: ActionOptions = {}): Promise<ActionResult<T>> {
 
@@ -78,10 +88,10 @@ export class ActionState {
 
   private show(error: AppError): void {
 
-    if (this.toasts === null) {
+    if (this.onError === null) {
       this.errorState.set(error);
     } else {
-      this.toasts.failure(error);
+      this.onError(error);
     }
   }
 

@@ -30,7 +30,7 @@ export class SubmoduleStore {
   private readonly lfsState = signal<LFSStatus | null>(null);
   private readonly listRequest = new Latest();
   private readonly lfsRequest = new Latest();
-  private readonly syncAction = new ActionState(inject(ToastStore));
+  private readonly syncAction = ActionState.toasting(inject(ToastStore));
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
