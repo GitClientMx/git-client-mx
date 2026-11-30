@@ -490,7 +490,6 @@ export class WorktreeStore {
     return ok;
   }
 
-
   /** Voert een actie uit; met `reload` daarna de lijst opnieuw. */
   private async act(action: (root: string) => Promise<void>, reload = true): Promise<boolean> {
 

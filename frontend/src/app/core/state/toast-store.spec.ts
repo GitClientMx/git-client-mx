@@ -35,6 +35,15 @@ describe('ToastStore', () => {
     });
   });
 
+  it('geeft bij attempt het resultaat, of na een fout null met een toast', async () => {
+
+    expect(await store.attempt(() => Promise.resolve(7))).toBe(7);
+    expect(store.toasts()).toEqual([]);
+
+    expect(await store.attempt(() => Promise.reject(new AppError('push_rejected', 'x')), 'Push failed')).toBeNull();
+    expect(store.toasts()[0]).toMatchObject({ kind: 'error', title: 'Push failed', detail: 'x' });
+  });
+
   it('ziet dezelfde melding met een ander detail als een andere melding', () => {
     store.error('Push failed', { detail: 'one' });
     store.error('Push failed', { detail: 'two' });

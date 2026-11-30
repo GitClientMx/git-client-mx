@@ -266,13 +266,9 @@ export class WorktreeActions {
       return;
     }
 
-    let delivery;
+    const delivery = await this.toasts.attempt(() => this.backend.sendCiFailure(root, worktree.path));
 
-    try {
-      delivery = await this.backend.sendCiFailure(root, worktree.path);
-    } catch (error) {
-      this.toasts.failure(error);
-
+    if (delivery === null) {
       return;
     }
 
@@ -306,13 +302,9 @@ export class WorktreeActions {
       return;
     }
 
-    let plan;
+    const plan = await this.toasts.attempt(() => this.backend.chainRebasePlan(root, worktree.path));
 
-    try {
-      plan = await this.backend.chainRebasePlan(root, worktree.path);
-    } catch (error) {
-      this.toasts.failure(error);
-
+    if (plan === null) {
       return;
     }
 
@@ -526,13 +518,9 @@ export class WorktreeActions {
       return;
     }
 
-    let plan;
+    const plan = await this.toasts.attempt(() => this.backend.stackPlan(root, worktree.path));
 
-    try {
-      plan = await this.backend.stackPlan(root, worktree.path);
-    } catch (error) {
-      this.toasts.failure(error);
-
+    if (plan === null) {
       return;
     }
 
