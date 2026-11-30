@@ -16,6 +16,21 @@ export function isSilent(samples: Float32Array): boolean {
   return true;
 }
 
+/**
+ * Of er in deze samples iets anders dan exacte nul staat. De eerste buffers van een net geopende microfoon zijn digitale
+ * stilte (in de meting ruim 150 ms); een open microfoon in een stille kamer is dat nooit, want die ruist altijd een beetje.
+ */
+export function hasSignal(samples: Float32Array): boolean {
+
+  for (const sample of samples) {
+    if (sample !== 0) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 /** Zet samples (-1 tot 1) om in een mono WAV-bestand van 16 bit PCM. */
 export function encodeWav(samples: Float32Array, sampleRate: number = WHISPER_RATE): Uint8Array {
 

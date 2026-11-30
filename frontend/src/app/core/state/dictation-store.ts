@@ -42,6 +42,8 @@ export class DictationStore {
   private readonly languageState = signal<DictationLanguage>(readLanguage());
 
   private recording: Recording | null = null;
+  /** Of er een opname wordt gestart: dat kan even duren (de microfoon wacht tot er geluid is) en mag niet dubbel. */
+  private starting = false;
   private limit: ReturnType<typeof setTimeout> | null = null;
   private deliver: ((text: string) => void) | null = null;
 
@@ -110,11 +112,12 @@ export class DictationStore {
       return;
     }
 
-    if (state !== 'idle') {
+    if (state !== 'idle' || this.starting) {
       return;
     }
 
     this.errorState.set(null);
+    this.starting = true;
 
     try {
       this.recording = await Recording.start();
@@ -122,12 +125,25 @@ export class DictationStore {
       this.errorState.set(microphoneProblem(error));
 
       return;
+    } finally {
+      this.starting = false;
     }
 
     this.deliver = deliver;
     this.ownerState.set(owner);
     this.stateState.set('recording');
     this.limit = setTimeout(() => void this.finish(), MAX_RECORDING_MS);
+  }
+
+  /**
+   * Opent de microfoon alvast, bijvoorbeeld als de muis op de knop komt. Een net geopende microfoon geeft eerst een moment
+   * stilte, en wie meteen na de klik praat, mist anders zijn eerste woord. Doet niets zolang er niet gedicteerd kan worden.
+   */
+  warmUp(): void {
+
+    if (this.stateState() === 'idle' && !this.starting && this.statusState()?.installed === true) {
+      Recording.warmUp();
+    }
   }
 
   /** Gooit een lopende opname weg, zonder tekst. */
