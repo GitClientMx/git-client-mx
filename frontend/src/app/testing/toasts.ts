@@ -1,19 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 
-import { Toast, ToastStore } from '../core/state/toast-store';
+import { Toast, ToastKind, ToastStore } from '../core/state/toast-store';
 import { AppError, ErrorCode } from '../core/wails/app-error';
 import { describeError } from '../core/wails/error-messages';
 
 /** De fout-toasts die nu staan, de oudste eerst. */
 export function errorToasts(): Toast[] {
 
-  return TestBed.inject(ToastStore).toasts().filter((toast) => toast.kind === 'error');
+  return toastsOf('error');
 }
 
 /** De succes-toasts die nu staan, de oudste eerst. */
 export function successToasts(): Toast[] {
 
-  return TestBed.inject(ToastStore).toasts().filter((toast) => toast.kind === 'success');
+  return toastsOf('success');
 }
 
 /** De laatste fout-toast, of `undefined` als er geen staat. */
@@ -38,6 +38,11 @@ export function lastSuccessText(): string {
 export function messageOf(code: ErrorCode): string {
 
   return describeError(new AppError(code, ''));
+}
+
+function toastsOf(kind: ToastKind): Toast[] {
+
+  return TestBed.inject(ToastStore).toasts().filter((toast) => toast.kind === kind);
 }
 
 function textOf(toast: Toast | undefined): string {

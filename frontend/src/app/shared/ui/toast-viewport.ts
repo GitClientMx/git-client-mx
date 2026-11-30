@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Toast, ToastStore } from '../../core/state/toast-store';
+import { TOAST_CLOSE_MS, Toast, ToastStore } from '../../core/state/toast-store';
 import { Icon } from './icon';
 
 /**
@@ -52,7 +52,7 @@ import { Icon } from './icon';
       color: var(--color-text);
       font-size: var(--font-size-md);
       pointer-events: auto;
-      transition: opacity 200ms ease, translate 200ms ease;
+      transition: opacity var(--toast-close-ms) ease, translate var(--toast-close-ms) ease;
 
       @starting-style {
         opacity: 0;
@@ -147,11 +147,15 @@ import { Icon } from './icon';
     'aria-atomic': 'true',
     '[attr.data-kind]': 'toast().kind',
     '[attr.data-state]': "toast().closing ? 'closed' : 'open'",
+    // Dezelfde duur als waarna ToastStore de melding uit de lijst haalt, zodat de animatie klaar is als hij weg is.
+    '[style.--toast-close-ms]': "closeMs + 'ms'",
     tabindex: '0',
     '(keydown.escape)': 'closed.emit()',
   },
 })
-export class ToastItem {
+class ToastItem {
+
+  protected readonly closeMs = TOAST_CLOSE_MS;
 
   readonly toast = input.required<Toast>();
   /** Of de klok stil staat: de muis staat erop, de focus zit erin of het venster is niet actief. */

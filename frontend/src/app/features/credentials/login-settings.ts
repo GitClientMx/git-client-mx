@@ -70,7 +70,7 @@ export class LoginSettings {
 
   protected readonly logins = signal<Logins | null>(null);
   /** Weghalen dat mislukt, komt als toast; hier staat alleen waarom de lijst niet laadde. */
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
   /** Waarom de lijst niet te lezen was; die leest ná het verwijderen en vervangt dan de fout daarvan. */
   private readonly loadError = signal<AppError | null>(null);
 

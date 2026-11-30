@@ -6,9 +6,8 @@ import { ReproStore } from '../../core/state/repro-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, ReproPhase, ReproWriterState } from '../../core/wails/backend';
-import { describeError, errorText } from '../../core/wails/error-messages';
+import { describeCaught, errorText } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 
@@ -326,7 +325,7 @@ export class ReproDialog {
     try {
       this.takeScript(await this.backend.reproWriterState(root));
     } catch (error) {
-      this.writerProblem.set(describeError(toAppError(error)));
+      this.writerProblem.set(describeCaught(error));
     }
   }
 
@@ -357,7 +356,7 @@ export class ReproDialog {
     try {
       await work(root);
     } catch (error) {
-      this.writerProblem.set(describeError(toAppError(error)));
+      this.writerProblem.set(describeCaught(error));
     } finally {
       this.writerBusy.set(false);
       await this.refreshWriter();

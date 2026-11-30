@@ -1,7 +1,6 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toAppError } from '../../core/wails/app-error';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { inputValue } from '../format';
 import { openDialog } from './open-dialog';
 
@@ -166,7 +165,7 @@ export class PromptDialog {
         this.value.set(text);
       }
     } catch (error) {
-      this.suggestError.set(describeError(toAppError(error)));
+      this.suggestError.set(describeCaught(error));
     } finally {
       this.suggesting.set(false);
     }

@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { toAppError } from '../../core/wails/app-error';
 import {
   Backend,
   BackportCheck,
@@ -13,7 +12,7 @@ import {
   BackportTarget,
   PendingBackport,
 } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { olderFirst } from '../compare/compare-link';
@@ -398,7 +397,7 @@ export class BackportDialog {
         this.check.set(check);
       }
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     }
   }
 
@@ -437,7 +436,7 @@ export class BackportDialog {
 
       await this.loadPending();
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     } finally {
       this.busy.set(false);
     }
@@ -495,7 +494,7 @@ export class BackportDialog {
         await this.repositories.forgetRecent(tab.root);
       }
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     } finally {
       await this.loadPending();
       this.busy.set(false);
@@ -516,7 +515,7 @@ export class BackportDialog {
     try {
       this.targets.set(await this.backend.backportTargets(this.root));
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     }
   }
 
@@ -529,7 +528,7 @@ export class BackportDialog {
     try {
       this.pending.set(await this.backend.backportPending(this.root));
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     }
   }
 }

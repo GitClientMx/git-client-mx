@@ -1,6 +1,6 @@
 import { Signal, computed } from '@angular/core';
 
-import { AppError, ErrorCode } from './app-error';
+import { AppError, ErrorCode, toAppError } from './app-error';
 
 const MESSAGES: Record<ErrorCode, string> = {
   invalid_argument: 'The app passed an invalid value to the backend.',
@@ -184,6 +184,12 @@ export function describeForgeAction(error: AppError): string {
   }
 
   return describeError(error);
+}
+
+/** De melding bij een fout van onbekend type: eerst naar een AppError gemaakt, zoals `toAppError` doet. */
+export function describeCaught(error: unknown): string {
+
+  return describeError(toAppError(error));
 }
 
 /** De melding, met wat het backend erbij zegt tussen haakjes. */

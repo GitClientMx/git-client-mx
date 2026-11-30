@@ -3,9 +3,8 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { sendGated } from '../../core/state/prompt-gate';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, Handover } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
 import { sentGate } from '../assistant/sent-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -200,7 +199,7 @@ export class HandoverDialog implements OnInit {
       this.note.set(handover.note);
       this.truncated.set(handover.truncated);
     } catch (error) {
-      this.loadError.set(describeError(toAppError(error)));
+      this.loadError.set(describeCaught(error));
     } finally {
       this.loading.set(false);
     }
@@ -241,7 +240,7 @@ export class HandoverDialog implements OnInit {
         this.copied.set(false);
       }
     } catch (error) {
-      this.summaryError.set(describeError(toAppError(error)));
+      this.summaryError.set(describeCaught(error));
     } finally {
       this.summarizing.set(false);
     }

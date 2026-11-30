@@ -40,7 +40,7 @@ describe('ActionState', () => {
   it('zet de fout in een toast als hij een ToastStore heeft', async () => {
 
     const toasts = new ToastStore();
-    const action = new ActionState(toasts);
+    const action = ActionState.toasting(toasts);
 
     await action.run(() => Promise.reject(new AppError('conflict', 'a.txt')));
 

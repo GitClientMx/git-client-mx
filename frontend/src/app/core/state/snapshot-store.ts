@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, Snapshot, SnapshotReason } from '../wails/backend';
+import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -63,6 +64,7 @@ export class SnapshotStore {
   private readonly changes = inject(ChangesStore);
   private readonly preferences = inject(DiffPreferences);
   private readonly toasts = inject(ToastStore);
+  private readonly action = ActionState.toasting(this.toasts);
 
   private readonly snapshotsState = signal<Snapshot[] | null>(null);
   private readonly loadingState = signal(false);
@@ -76,7 +78,6 @@ export class SnapshotStore {
   private readonly imagesState = signal<ImagePair | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
-  private readonly busyState = signal(false);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private readonly listRequest = new Latest();
@@ -95,7 +96,7 @@ export class SnapshotStore {
   readonly diffLoading = this.diffLoadingState.asReadonly();
   readonly diffError = this.diffErrorState.asReadonly();
   /** Er loopt een Take of Restore. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
 
   readonly loaded = computed(() => this.snapshotsState() !== null);
   /** Alle snapshots, de nieuwste eerst. */
@@ -212,25 +213,14 @@ export class SnapshotStore {
   /** Maakt nu een snapshot van de werkmap. */
   async take(): Promise<void> {
 
-    const root = this.root();
-
-    if (root === null || this.busyState()) {
-      return;
-    }
-
-    this.busyState.set(true);
-
-    try {
+    await this.act(async (root) => {
       const made = await this.backend.takeSnapshot(root);
 
       // Eerst de lijst, dan de melding: anders zegt hij "taken" terwijl de lijst nog leeg is.
       await this.reload();
-      this.toasts.success(made ? 'Snapshot taken.' : 'Nothing new to save: there is no uncommitted work, or it is the same as in the last snapshot.');
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.busyState.set(false);
-    }
+
+      return made ? 'Snapshot taken.' : 'Nothing new to save: there is no uncommitted work, or it is the same as in the last snapshot.';
+    });
   }
 
   /**
@@ -239,25 +229,14 @@ export class SnapshotStore {
    */
   async restore(snapshot: Snapshot): Promise<void> {
 
-    const root = this.root();
-
-    if (root === null || this.busyState()) {
-      return;
-    }
-
-    this.busyState.set(true);
-
-    try {
+    await this.act(async (root) => {
       const restored = await this.backend.restoreSnapshot(root, snapshot.hash);
 
       // De werkmap is veranderd; daarna biedt Undo het terugdraaien aan.
       await Promise.all([this.changes.refresh(), this.reload()]);
-      this.toasts.success(restoredText(restored));
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.busyState.set(false);
-    }
+
+      return restoredText(restored);
+    });
   }
 
   /**
@@ -267,47 +246,44 @@ export class SnapshotStore {
    */
   async rewind(snapshot: Snapshot): Promise<void> {
 
-    const root = this.root();
-
-    if (root === null || this.busyState()) {
-      return;
-    }
-
-    this.busyState.set(true);
-
-    try {
+    await this.act(async (root) => {
       const restored = await this.backend.rewindSnapshot(root, snapshot.worktree, snapshot.hash);
 
       await Promise.all([this.changes.refresh(), this.reload()]);
-      this.toasts.success(
-        restored.length === 0 ? 'Nothing to rewind: the files are already as they were then.' : `Rewound ${restored.length} ${restored.length === 1 ? 'file' : 'files'}.`,
-      );
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.busyState.set(false);
-    }
+
+      return restored.length === 0
+        ? 'Nothing to rewind: the files are already as they were then.'
+        : `Rewound ${restored.length} ${restored.length === 1 ? 'file' : 'files'}.`;
+    });
   }
 
   /** Gooit een snapshot weg (de bevestiging vraagt het paneel) en ververst de lijst. */
   async delete(snapshot: Snapshot): Promise<void> {
 
+    await this.act(async (root) => {
+      await this.backend.deleteSnapshot(root, snapshot.hash);
+      await this.reload();
+
+      return 'The snapshot was deleted.';
+    });
+  }
+
+  /**
+   * Voert een actie op de snapshots uit, één tegelijk: `task` geeft de melding bij succes terug, een
+   * fout wordt een toast.
+   */
+  private async act(task: (root: string) => Promise<string>): Promise<void> {
+
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.action.busy()) {
       return;
     }
 
-    this.busyState.set(true);
+    const result = await this.action.run(() => task(root));
 
-    try {
-      await this.backend.deleteSnapshot(root, snapshot.hash);
-      await this.reload();
-      this.toasts.success('The snapshot was deleted.');
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.busyState.set(false);
+    if (result.ok) {
+      this.toasts.success(result.value);
     }
   }
 

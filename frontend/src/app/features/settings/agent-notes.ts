@@ -183,7 +183,7 @@ export class AgentNotes {
   protected readonly topic = signal('');
   protected readonly text = signal('');
   /** Een actie die mislukt, komt als toast; het formulier houdt dan zijn tekst, om het opnieuw te proberen. */
-  private readonly state = new ActionState(inject(ToastStore));
+  private readonly state = ActionState.toasting(inject(ToastStore));
   /** Waarom lezen niet lukte; los van de fout van een actie, want lezen loopt buiten een actie. */
   private readonly loadError = signal<AppError | null>(null);
 

@@ -20,7 +20,7 @@ export class GitFlowStore {
 
   private readonly settingsState = signal<GitFlowSettings | null>(null);
   private readonly loadErrorState = signal<AppError | null>(null);
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
   /** De configuratie, of het voorstel als er geen is (zie `configured`); `null` zolang hij niet geladen is. */

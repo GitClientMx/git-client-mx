@@ -33,7 +33,7 @@ export class LfsLockStore {
   private readonly state = signal<LFSLocks | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly loadingState = signal(false);
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly request = new Latest();
   private readonly lockableState = signal<LFSLockable | null>(null);
   private readonly lockableRequest = new Latest();

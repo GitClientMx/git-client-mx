@@ -71,6 +71,23 @@ export class ToastStore {
     return this.add('error', describeError(appError), { title, detail: appError.detail });
   }
 
+  /**
+   * Voert `task` uit; bij een fout wordt dat een toast (zie `failure`) en is het resultaat `null`. Voor
+   * een stap die de rest van een handeling nodig heeft: de aanroeper stopt bij `null`.
+   *
+   * Een taak die zelf `null` oplevert, zoals een gekozen map die geannuleerd is, is dus ook `null`.
+   */
+  async attempt<T>(task: () => Promise<T>, title?: string): Promise<T | null> {
+
+    try {
+      return await task();
+    } catch (error) {
+      this.failure(error, title);
+
+      return null;
+    }
+  }
+
   /** Een uitkomst die zelf zegt of ze mislukte, zoals die van een actie op de forge: als fout of als succes. */
   outcome(outcome: { readonly message: string; readonly failed: boolean }): number {
 

@@ -59,15 +59,8 @@ export class RepositoryStore {
    */
   async chooseAndOpen(): Promise<boolean> {
 
-    let path: string | null;
-
-    try {
-      path = await this.backend.chooseDirectory('Open repository');
-    } catch (error) {
-      this.toasts.failure(error);
-
-      return false;
-    }
+    // Annuleren geeft ook null: dan is er niets te openen, en bij een fout staat de reden in een toast.
+    const path = await this.toasts.attempt(() => this.backend.chooseDirectory('Open repository'));
 
     return path === null ? false : this.open(path);
   }

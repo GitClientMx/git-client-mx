@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -7,9 +6,8 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, MergeDossier } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -18,6 +16,7 @@ import { timeAgo } from '../worktrees/worktree-text';
 import { askedText } from './review-evidence';
 import { agentQuestion, agentTerminal, chosenAnswer, questionEvidence, questionSteps } from './question-evidence';
 import { planSteps } from './question-plan';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /**
  * Het question-dossier (docs/ONTWERP-DOSSIERS.md, Question): een agent die op de gebruiker wacht
@@ -41,7 +40,7 @@ export class QuestionDossier {
   private readonly terminals = inject(TerminalStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(ToastStore);
@@ -178,13 +177,9 @@ export class QuestionDossier {
         return;
       }
 
-      if (this.clipboard.copy(delivery.prompt)) {
-        this.toasts.success(`Copied your answer: paste it into the Claude Code session of ${agent.name}.`);
-      } else {
-        this.toasts.error('Could not copy your answer to the clipboard.');
-      }
+      this.copyText.copy(delivery.prompt, 'your answer', `Copied your answer: paste it into the Claude Code session of ${agent.name}.`);
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     } finally {
       this.sending.set(false);
     }

@@ -41,7 +41,7 @@ export class WorktreeStore {
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(this.toasts);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private readonly request = new Latest();
@@ -489,7 +489,6 @@ export class WorktreeStore {
 
     return ok;
   }
-
 
   /** Voert een actie uit; met `reload` daarna de lijst opnieuw. */
   private async act(action: (root: string) => Promise<void>, reload = true): Promise<boolean> {

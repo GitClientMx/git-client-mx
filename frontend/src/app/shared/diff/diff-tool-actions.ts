@@ -3,9 +3,8 @@ import { Injectable, inject } from '@angular/core';
 
 import { DiffToolPreference } from '../../core/state/diff-tool-preference';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, DiffSide } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { confirm } from '../ui/confirm-dialog';
 import { DiffMenuAction } from './diff-panel';
 
@@ -61,7 +60,7 @@ export class DiffToolActions {
     try {
       await this.backend.openDiffTool(root, tool, sides.old, sides.new);
     } catch (error) {
-      await this.tell(describeError(toAppError(error)));
+      await this.tell(describeCaught(error));
     }
   }
 

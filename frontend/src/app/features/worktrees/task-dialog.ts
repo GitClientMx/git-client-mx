@@ -4,9 +4,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AssistantStore } from '../../core/state/assistant-store';
 import { sendGated } from '../../core/state/prompt-gate';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { sentGate } from '../assistant/sent-dialog';
@@ -135,7 +134,7 @@ export class TaskDialog {
         this.title.set(label.label);
       }
     } catch (error) {
-      this.suggestError.set(describeError(toAppError(error)));
+      this.suggestError.set(describeCaught(error));
     } finally {
       this.suggesting.set(false);
     }

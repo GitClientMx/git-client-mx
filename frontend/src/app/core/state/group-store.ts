@@ -33,7 +33,7 @@ export class GroupStore {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
 
   private readonly groupsState = signal<Group[]>([]);
   private readonly loadedState = signal(false);

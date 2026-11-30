@@ -58,7 +58,7 @@ export class AutostartSettings implements OnInit {
 
   protected readonly status = signal<AutostartStatus | null>(null);
   /** Een mislukt vinkje komt als toast; de checkbox toont daarna wat er echt in het register staat. */
-  private readonly action = new ActionState(inject(ToastStore));
+  private readonly action = ActionState.toasting(inject(ToastStore));
   protected readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;

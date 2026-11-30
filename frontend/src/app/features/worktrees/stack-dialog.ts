@@ -1,9 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { toAppError } from '../../core/wails/app-error';
 import { StackOutcome, StackPlan } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { stackBlocker, stackButtonText, stackIntro, stackResultText, stackStepText } from './stack-text';
 
@@ -134,7 +133,7 @@ export class StackDialog {
     try {
       this.outcome.set(await this.data.run());
     } catch (error) {
-      this.failure.set(describeError(toAppError(error)));
+      this.failure.set(describeCaught(error));
     } finally {
       this.working.set(false);
     }
