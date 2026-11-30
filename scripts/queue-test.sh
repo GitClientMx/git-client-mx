@@ -28,6 +28,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+# Geen kleurcodes in de uitvoer: de queue en het feedbackvenster tonen de escapes anders letterlijk. FORCE_COLOR wint van NO_COLOR, dus die gaat weg.
+export NO_COLOR=1
+unset FORCE_COLOR
+
 log="${XDG_CACHE_HOME:-$HOME/.cache}/git-client-mx/queue-test.log"
 started="$(date +%s)"
 mode="start"
