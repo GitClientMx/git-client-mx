@@ -295,6 +295,57 @@ func TestTranscribeRunsWhisperOnTheRecording(t *testing.T) {
 	}
 }
 
+func TestTranscribeUsesAnOverridingPrompt(t *testing.T) {
+	engine := installed(t)
+	engine.Prompt = func(language string) string { return "custom " + language }
+
+	var gotArgs []string
+	engine.Run = func(_ context.Context, _, _ string, args []string) ([]byte, error) {
+		gotArgs = args
+
+		return []byte("ok"), nil
+	}
+
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "en"); err != nil {
+		t.Fatal(err)
+	}
+
+	if joined := strings.Join(gotArgs, " "); !strings.Contains(joined, "--prompt custom en") {
+		t.Errorf("args %q lack the overriding prompt", joined)
+	}
+}
+
+func TestTranscribeKeepsTheRecordingOnlyWhenAsked(t *testing.T) {
+	engine := installed(t)
+	engine.Run = func(context.Context, string, string, []string) ([]byte, error) {
+		return []byte(" Hallo wereld.\n"), nil
+	}
+
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl"); err != nil {
+		t.Fatal(err)
+	}
+
+	engine.KeepDir = filepath.Join(t.TempDir(), "kept")
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl"); err != nil {
+		t.Fatal(err)
+	}
+
+	wavs, _ := filepath.Glob(filepath.Join(engine.KeepDir, "*.wav"))
+	texts, _ := filepath.Glob(filepath.Join(engine.KeepDir, "*.txt"))
+
+	if len(wavs) != 1 || len(texts) != 1 {
+		t.Fatalf("kept %d recordings and %d texts, want 1 and 1", len(wavs), len(texts))
+	}
+
+	if text, _ := os.ReadFile(texts[0]); string(text) != "Hallo wereld.\n" {
+		t.Errorf("kept text = %q", text)
+	}
+
+	if kept, _ := os.ReadFile(wavs[0]); !bytes.Equal(kept, wavFile()) {
+		t.Error("the kept recording differs from the one transcribed")
+	}
+}
+
 func TestPromptForFollowsTheLanguage(t *testing.T) {
 	cases := map[string]string{
 		"nl":   VocabularyDutch,

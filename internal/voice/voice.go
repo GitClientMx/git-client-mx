@@ -69,10 +69,19 @@ type Engine struct {
 	Program string
 	HTTP    *http.Client
 	Run     Runner
+	// Prompt kiest de beginprompt bij een taalcode; nil is PromptFor. De meetrun zet hem om prompts te vergelijken.
+	Prompt func(language string) string
+	// KeepDir is een map waar elke opname met de herkende tekst in wordt bewaard (zie keep), of leeg: dan wordt
+	// er niets bewaard. Alleen voor wie de herkenning wil meten.
+	KeepDir string
 
 	installing atomic.Bool
 	done       atomic.Int64
 }
+
+// KeepEnv is de omgevingsvariabele met een map waarin de app elke opname bewaart, met de herkende tekst ernaast. Zonder
+// de variabele bewaart de app niets: een opname van je stem blijft alleen staan als je dat zelf aanzet.
+const KeepEnv = "GIT_CLIENT_MX_VOICE_KEEP"
 
 // New maakt een Engine voor dit platform, of false als er voor dit platform geen programma is.
 func New(dir string) (*Engine, bool) {
@@ -98,6 +107,7 @@ func New(dir string) (*Engine, bool) {
 		ModelFile: "ggml-small-q5_1.bin",
 		Program:   "whisper-cli.exe",
 		HTTP:      &http.Client{Timeout: 30 * time.Minute},
+		KeepDir:   os.Getenv(KeepEnv),
 	}, true
 }
 
@@ -336,13 +346,42 @@ func (e *Engine) Transcribe(ctx context.Context, wav []byte, language string) (s
 		run = runProgram
 	}
 
-	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads()), "--prompt", PromptFor(language)}
+	prompt := PromptFor
+	if e.Prompt != nil {
+		prompt = e.Prompt
+	}
+
+	args := []string{"-m", e.ModelFile, "-f", name, "-l", language, "-nt", "-np", "-t", strconv.Itoa(threads()), "--prompt", prompt(language)}
 	out, err := run(ctx, e.Dir, filepath.Join("bin", e.Program), args)
 	if err != nil {
 		return "", err
 	}
 
-	return Clean(string(out)), nil
+	text := Clean(string(out))
+	e.keep(wav, text)
+
+	return text, nil
+}
+
+// keep zet de opname en de herkende tekst in KeepDir, als <tijd>.wav en <tijd>.txt. De tekst is wat whisper hoorde: wie
+// de meetset wil maken, verbetert hem naar wat er gezegd is. Een fout hier is niet erg genoeg om een dictaat te laten
+// mislukken, dus bewaren is best effort.
+func (e *Engine) keep(wav []byte, text string) {
+	if e.KeepDir == "" {
+		return
+	}
+
+	if err := os.MkdirAll(e.KeepDir, 0o700); err != nil {
+		return
+	}
+
+	base := filepath.Join(e.KeepDir, time.Now().Format("20060102-150405.000"))
+
+	if err := os.WriteFile(base+".wav", wav, 0o600); err != nil {
+		return
+	}
+
+	_ = os.WriteFile(base+".txt", []byte(text+"\n"), 0o600)
 }
 
 // Vocabulary is de beginprompt voor whisper. Zonder kent het git-termen niet en maakt het van
