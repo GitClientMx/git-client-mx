@@ -138,6 +138,23 @@ describe('Poller', () => {
       expect(work).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps repeating when the work throws as the window shows again', () => {
+      const work = vi.fn().mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      const poller = create();
+      const absorb = (event: ErrorEvent): void => event.preventDefault();
+
+      window.addEventListener('error', absorb);
+      poller.every(100, work);
+      setHidden(true);
+      setHidden(false);
+      window.removeEventListener('error', absorb);
+
+      vi.advanceTimersByTime(100);
+      expect(work).toHaveBeenCalledTimes(2);
+    });
+
     it('stays stopped after stop, also when the window shows again', () => {
       const work = vi.fn();
       const poller = create();
@@ -180,6 +197,25 @@ describe('Watch', () => {
     expect(watch.active).toBe(false);
     vi.advanceTimersByTime(1000);
     expect(work).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits for the window to show before the first run when it is hidden', () => {
+    let hidden = true;
+
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+
+    const work = vi.fn();
+    const watch = TestBed.runInInjectionContext(() => new Watch(100, work));
+
+    watch.start();
+    vi.advanceTimersByTime(1000);
+    expect(work).not.toHaveBeenCalled();
+
+    hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(work).toHaveBeenCalledTimes(1);
+
+    vi.restoreAllMocks();
   });
 
   it('keeps running until the last watcher leaves, and counts a stop only once', () => {

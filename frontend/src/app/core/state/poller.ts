@@ -30,8 +30,9 @@ export class Poller {
     }
 
     if (this.interval === undefined) {
-      void this.repeating.work();
+      // Eerst de timer, dan het werk: een fout in `work` mag het herhalen niet beëindigen.
       this.start(this.repeating);
+      void this.repeating.work();
     }
   };
 
@@ -105,7 +106,10 @@ export class Watch {
     return this.watchers > 0;
   }
 
-  /** Begint mee te kijken; de teruggegeven functie stopt dat, en doet niets bij een tweede aanroep. */
+  /**
+   * Begint mee te kijken; de teruggegeven functie stopt dat, en doet niets bij een tweede aanroep. Het werk loopt
+   * meteen, behalve bij een verborgen venster: dan loopt het zodra het venster weer zichtbaar is.
+   */
   start(): () => void {
 
     this.watchers++;
@@ -114,7 +118,9 @@ export class Watch {
       this.poller.every(this.ms, this.work);
     }
 
-    void this.work();
+    if (!document.hidden) {
+      void this.work();
+    }
 
     let stopped = false;
 
