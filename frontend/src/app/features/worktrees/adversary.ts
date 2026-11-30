@@ -2,9 +2,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { toAppError } from '../../core/wails/app-error';
 import { AdversaryProposal, AdversaryState, Backend } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { checkText, untouchedText, verdictLabel } from './adversary-text';
 import { CheckTone, DossierCheck } from './dossier-check';
 
@@ -87,7 +86,7 @@ export class AdversarySection {
     try {
       this.state.set(await this.backend.adversaryState(this.root(), this.path()));
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     }
   }
 
@@ -139,7 +138,7 @@ export class AdversarySection {
     try {
       await work();
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     } finally {
       this.busy.set(false);
       await this.refresh();

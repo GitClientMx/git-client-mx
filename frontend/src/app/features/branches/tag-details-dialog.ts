@@ -3,9 +3,8 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, Signature, TagDetails } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { SignatureMark, signatureLabel } from '../history/signature-mark';
 import { explanation } from '../history/signature-details';
@@ -179,7 +178,7 @@ export class TagDetailsDialog {
         this.signature.set((await this.backend.tagSignatures(root, [details.name]))[details.name] ?? null);
       }
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     }
   }
 }

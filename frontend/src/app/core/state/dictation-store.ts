@@ -2,9 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { Recording } from '../voice/microphone';
 import { encodeWav, isSilent, toBase64 } from '../voice/wav';
-import { toAppError } from '../wails/app-error';
 import { Backend, VoiceStatus } from '../wails/backend';
-import { describeError } from '../wails/error-messages';
+import { describeCaught } from '../wails/error-messages';
 import { ToastStore } from './toast-store';
 
 /** Een opname langer dan dit stopt vanzelf: de backend neemt hooguit bijna vijf minuten aan. */
@@ -302,5 +301,5 @@ function microphoneProblem(error: unknown): string {
       : 'The microphone is not available. Allow it in the Windows privacy settings under Microphone, and check that no other program is using it.';
   }
 
-  return describeError(toAppError(error));
+  return describeCaught(error);
 }

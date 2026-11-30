@@ -5,9 +5,8 @@ import { Router, RouterLink } from '@angular/router';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, LocalThread, LocalThreadStatus, MergeDossier, QueueItem, QueueState, ReadEntry, ReadOrder, WorktreeInfo } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
@@ -297,7 +296,7 @@ export class ReviewDossier {
 
       return true;
     } catch (error) {
-      this.orderError.set(describeError(toAppError(error)));
+      this.orderError.set(describeCaught(error));
 
       return false;
     }
@@ -322,14 +321,14 @@ export class ReviewDossier {
       base = dossier.baseCommit;
       head = dossier.head;
     } catch (error) {
-      this.dossierError.set(describeError(toAppError(error)));
+      this.dossierError.set(describeCaught(error));
     }
 
     try {
       this.order.set(await this.backend.readOrderOfRange(root, agent.branch, base, head));
       this.orderError.set(null);
     } catch (error) {
-      this.orderError.set(describeError(toAppError(error)));
+      this.orderError.set(describeCaught(error));
     }
 
     await this.loadThreads(root, agent.branch);

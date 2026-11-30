@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, MutationRun } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mutation-check-text';
 
@@ -98,7 +97,7 @@ export class MutationCheckSection {
       await this.backend.startMutationCheck(this.root(), this.path(), this.limit());
       await this.refresh();
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     }
   }
 
@@ -108,7 +107,7 @@ export class MutationCheckSection {
       await this.backend.cancelMutationCheck(this.root());
       await this.refresh();
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     }
   }
 
@@ -131,7 +130,7 @@ export class MutationCheckSection {
       }
     } catch (error) {
       this.stopPolling();
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     }
   }
 

@@ -16,14 +16,16 @@ export class CopyText {
   private readonly toasts = inject(ToastStore);
 
   /**
-   * Zet `text` op het klembord; `what` zegt in de melding wat het was ("the commit hash").
+   * Zet `text` op het klembord; `what` zegt in de melding wat het was ("the commit hash"). Past
+   * "Copied the commit hash." niet, bijvoorbeeld omdat er uitleg bij moet over wat je er nu mee doet,
+   * geef dan `success` mee: die tekst komt in plaats daarvan. De foutmelding blijft dezelfde.
    *
    * @returns of het gelukt is
    */
-  copy(text: string, what: string): boolean {
+  copy(text: string, what: string, success?: string): boolean {
 
     if (this.clipboard.copy(text)) {
-      this.toasts.success(`Copied ${what}.`);
+      this.toasts.success(success ?? `Copied ${what}.`);
 
       return true;
     }

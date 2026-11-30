@@ -4,9 +4,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { AssistantStore } from '../../core/state/assistant-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, ReadEntry, ReadOrder } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
 import { showSent } from '../assistant/sent-dialog';
@@ -92,7 +91,7 @@ export class ReadOrderList {
       );
       this.error.set(null);
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     }
   }
 

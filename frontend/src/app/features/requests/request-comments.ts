@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -9,6 +8,7 @@ import { Backend, RequestInfo, ReviewThread } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { RequestActions } from './request-actions';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** Hoeveel gesprekken in één opdracht kunnen; zoals `maxReviewSend` in Go. */
 export const MAX_SEND = 30;
@@ -203,7 +203,7 @@ export class RequestComments {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly terminals = inject(TerminalStore);
   private readonly actions = inject(RequestActions);
   private readonly toasts = inject(ToastStore);
@@ -304,10 +304,12 @@ export class RequestComments {
 
       if (delivery.sent) {
         this.toasts.success(`Sent ${plural(ids.length, 'conversation')} to Claude Code.`);
-      } else if (this.clipboard.copy(delivery.prompt)) {
-        this.toasts.success(`Copied the task for ${plural(ids.length, 'conversation')}: paste it into the Claude Code session of this branch.`);
       } else {
-        this.toasts.error('Could not copy the task to the clipboard.');
+        this.copyText.copy(
+          delivery.prompt,
+          'the task',
+          `Copied the task for ${plural(ids.length, 'conversation')}: paste it into the Claude Code session of this branch.`,
+        );
       }
     } catch (error) {
       this.toasts.failure(error);

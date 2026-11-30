@@ -1,9 +1,8 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, SecretFinding, SecretHistory, SecretScan } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { INSTALL_FILTER_REPO, REPLACE_TEXT_COMMAND, removeFileCommand, secretPlace } from './branch-secrets-text';
 
@@ -95,7 +94,7 @@ export class BranchSecrets {
     try {
       this.scan.set(await this.backend.scanBranchSecrets(this.root(), this.path()));
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     } finally {
       this.scanning.set(false);
     }
@@ -109,7 +108,7 @@ export class BranchSecrets {
     try {
       this.searched.set({ key: finding.key, history: await this.backend.findBranchSecretInHistory(this.root(), this.path(), finding.key) });
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     }
   }
 

@@ -1,16 +1,15 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { RequestActions } from '../requests/request-actions';
 import { MAX_SEND } from '../requests/request-comments';
 import { ReviewComments } from './review-comments';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** Waar een lokaal gesprek staat, in woorden: `internal/a.go, lines 12 to 15`. */
 export function localPlace(thread: LocalThread): string {
@@ -279,7 +278,7 @@ export class LocalReview {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly terminals = inject(TerminalStore);
   private readonly toasts = inject(ToastStore);
   private readonly reviews = inject(ReviewComments);
@@ -439,10 +438,12 @@ export class LocalReview {
 
       if (delivery.sent) {
         this.toasts.success(`Sent ${plural(ids.length, 'comment')} to Claude Code.`);
-      } else if (this.clipboard.copy(delivery.prompt)) {
-        this.toasts.success(`Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`);
       } else {
-        this.toasts.error('Could not copy the task to the clipboard.');
+        this.copyText.copy(
+          delivery.prompt,
+          'the task',
+          `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`,
+        );
       }
 
       await this.read(root, this.branch(), false);
@@ -481,7 +482,7 @@ export class LocalReview {
     } catch (error) {
       if (branch === this.branch()) {
         this.threads.set([]);
-        this.error.set(describeError(toAppError(error)));
+        this.error.set(describeCaught(error));
       }
     }
   }

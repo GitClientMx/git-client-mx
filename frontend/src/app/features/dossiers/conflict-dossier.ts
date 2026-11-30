@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -20,6 +19,7 @@ import { ConflictPanel } from '../changes/conflict-panel';
 import { FileList } from '../changes/file-list';
 import { operationTexts } from '../operation/operation-bar';
 import { conflictEvidence, conflictSteps, ConflictSources, sideWishes } from './conflict-evidence';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /**
  * Het conflict-dossier (docs/ONTWERP-DOSSIERS.md, Conflict): een merge, rebase, cherry-pick of
@@ -46,7 +46,7 @@ export class ConflictDossier {
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
   private readonly terminals = inject(TerminalStore);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly toasts = inject(ToastStore);
 
   /** De agent in de worktree van deze tab, of `null` als de conflicten niet in een agent-worktree zitten. */
@@ -139,14 +139,14 @@ export class ConflictDossier {
 
       if (delivery.sent) {
         this.toasts.success(`Sent the conflict to Claude Code in ${agent.name}.`);
-      } else if (this.clipboard.copy(delivery.prompt)) {
-        this.toasts.success(
+      } else {
+        this.copyText.copy(
+          delivery.prompt,
+          `the request for ${agent.name}`,
           delivery.terminal === ''
             ? `Copied the request for ${agent.name}: paste it into its Claude Code session.`
             : `Claude Code in ${agent.name} did not take the request; it is on the clipboard.`,
         );
-      } else {
-        this.toasts.error(`Could not copy the request for ${agent.name} to the clipboard.`);
       }
     } catch (error) {
       this.toasts.failure(error);

@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -33,6 +32,7 @@ import { retestText } from './queue-card';
 import { askPullRequest } from './pull-request-dialog';
 import { requestText, withTemplate } from './pull-request-text';
 import { listText, plural } from '../../shared/format';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** Het aantal pogingen dat het veld voorstelt, en het hoogste dat Go toelaat (`MaxAutoFeedback`). */
 const DEFAULT_AUTO_FEEDBACK = 2;
@@ -47,7 +47,7 @@ const MAX_AUTO_FEEDBACK = 10;
 @Injectable({ providedIn: 'root' })
 export class WorktreeActions {
 
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly store = inject(WorktreeStore);
@@ -210,13 +210,9 @@ export class WorktreeActions {
       return;
     }
 
-    if (!this.clipboard.copy(delivery.prompt)) {
-      this.toasts.error(`Could not copy the request for ${item.name} to the clipboard.`);
-
-      return;
-    }
-
-    this.toasts.success(
+    this.copyText.copy(
+      delivery.prompt,
+      `the request for ${item.name}`,
       delivery.terminal === ''
         ? `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`
         : `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
@@ -290,11 +286,11 @@ export class WorktreeActions {
       return;
     }
 
-    if (this.clipboard.copy(delivery.prompt)) {
-      this.toasts.success(`Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`);
-    } else {
-      this.toasts.error(`Could not copy the failed CI job of ${worktree.branch} to the clipboard.`);
-    }
+    this.copyText.copy(
+      delivery.prompt,
+      `the failed CI job of ${worktree.branch}`,
+      `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`,
+    );
   }
 
   /**
@@ -758,13 +754,9 @@ export class WorktreeActions {
 
     const prompts = unsent.map((delivery) => delivery.prompt);
 
-    if (!this.clipboard.copy(prompts.at(-1) ?? '')) {
-      this.toasts.error('Could not copy the request to the clipboard.');
-
-      return;
-    }
-
-    this.toasts.success(
+    this.copyText.copy(
+      prompts.at(-1) ?? '',
+      'the request',
       unsent.length === deliveries.length
         ? `Copied the request for ${warning.second.name}: paste it into its Claude Code session. An agent in a terminal of the app gets it directly.`
         : 'One agent did not take the request in its terminal; it is on the clipboard: paste it into its Claude Code session.',

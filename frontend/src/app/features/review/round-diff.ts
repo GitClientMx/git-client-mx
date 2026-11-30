@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, RoundDiffResult, RoundSource } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 
 /** Hoe een regel van `git range-diff` getekend wordt. */
@@ -275,7 +274,7 @@ export class RoundDiff {
       this.result.set(tip === '' ? await this.backend.roundDiff(root, this.path()) : await this.backend.roundDiffAgainst(root, this.path(), tip));
     } catch (error) {
       this.result.set(null);
-      this.error.set(describeError(toAppError(error)));
+      this.error.set(describeCaught(error));
     } finally {
       this.loading.set(false);
     }

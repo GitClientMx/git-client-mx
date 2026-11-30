@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, RelatedTestRun, RelatedTests } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { reasonsText, relatedSummary } from './related-tests-text';
 
@@ -70,7 +69,7 @@ export class RelatedTestsSection {
     try {
       this.related.set(await this.backend.relatedTests(this.root(), this.path()));
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     }
   }
 
@@ -83,7 +82,7 @@ export class RelatedTestsSection {
     try {
       this.run.set(await this.backend.runRelatedTests(this.root(), this.path()));
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.problem.set(describeCaught(error));
     } finally {
       this.running.set(false);
     }

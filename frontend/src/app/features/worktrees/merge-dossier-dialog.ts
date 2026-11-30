@@ -2,9 +2,8 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { AssistantStore } from '../../core/state/assistant-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, BoundaryFile, Hotspot, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -309,7 +308,7 @@ export class MergeDossierDialog {
         this.propose(message, 'claude');
       }
     } catch (error) {
-      this.writeError.set(describeError(toAppError(error)));
+      this.writeError.set(describeCaught(error));
     } finally {
       this.writing.set(false);
     }
@@ -345,7 +344,7 @@ export class MergeDossierDialog {
       await this.backend.noteScopeRejection(this.context.root, this.context.branch, this.outsideFiles(dossier), '');
       this.rejectionNoted.set(true);
     } catch (error) {
-      this.scopeError.set(describeError(toAppError(error)));
+      this.scopeError.set(describeCaught(error));
     } finally {
       this.notingRejection.set(false);
     }
@@ -362,7 +361,7 @@ export class MergeDossierDialog {
       this.scopeSaved.set(null);
       this.rejectionNoted.set(false);
     } catch (error) {
-      this.scopeError.set(describeError(toAppError(error)));
+      this.scopeError.set(describeCaught(error));
     } finally {
       this.checkingScope.set(false);
     }
@@ -391,7 +390,7 @@ export class MergeDossierDialog {
       this.propose(dossier.message, trial ? (dossier.customMessage ? 'custom' : 'trial') : 'template');
       await this.loadSavedScope(dossier);
     } catch (error) {
-      this.loadError.set(describeError(toAppError(error)));
+      this.loadError.set(describeCaught(error));
 
       // Zonder dossier het bericht van git. In de wachtrij landt de proef-merge met zijn eigen bericht.
       if (!this.context.queued) {

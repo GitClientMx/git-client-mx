@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -18,6 +17,7 @@ import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { buildTimeline, fileEvidence, groupByDay, Moment, restoreEvidence, restoreSteps, searchMoments } from './restore-timeline';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** Wat de tijdlijn toont: alles, of alleen één soort. */
 type Filter = 'all' | Moment['kind'];
@@ -55,7 +55,7 @@ export class RestoreDossier {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly toasts = inject(ToastStore);
 
   protected readonly filters = FILTERS;
@@ -151,10 +151,8 @@ export class RestoreDossier {
 
       if (content.binary || content.tooLarge) {
         this.toasts.error(`${source.name} is ${content.binary ? 'a binary file' : 'too large'}, so its text cannot be copied. Restore it instead.`);
-      } else if (this.clipboard.copy(content.text)) {
-        this.toasts.success(`Copied the old ${source.name} to the clipboard.`);
       } else {
-        this.toasts.error(`Could not copy ${source.name} to the clipboard.`);
+        this.copyText.copy(content.text, source.name, `Copied the old ${source.name} to the clipboard.`);
       }
     } catch (error) {
       this.toasts.failure(error);

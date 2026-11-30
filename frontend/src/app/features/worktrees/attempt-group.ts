@@ -4,9 +4,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, QueueItem, RoundDiffResult, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
+import { describeCaught } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { RoundOutput } from '../review/round-diff';
@@ -86,7 +85,7 @@ export class AttemptGroup {
       this.compared.set([one.name, two.name]);
     } catch (error) {
       this.comparison.set(null);
-      this.compareError.set(describeError(toAppError(error)));
+      this.compareError.set(describeCaught(error));
     } finally {
       this.comparing.set(false);
     }
