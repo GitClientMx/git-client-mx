@@ -1,7 +1,3 @@
-@if (syncMessage(); as message) {
-  <p class="note note--danger" role="alert">{{ message }}</p>
-}
-
 <ul class="modules" aria-label="Submodules">
   @for (module of modules(); track module.path) {
     <li

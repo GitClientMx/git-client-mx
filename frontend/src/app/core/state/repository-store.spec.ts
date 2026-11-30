@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast, messageOf } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { RepositoryStore } from './repository-store';
 
@@ -25,13 +26,13 @@ describe('RepositoryStore', () => {
     expect(document.title).toBe('demo — Git Client MX');
   });
 
-  it('bewaart de fout als openen mislukt', async () => {
+  it('meldt het als openen mislukt', async () => {
     backend.openRepository.mockRejectedValue(new AppError('not_repository', ''));
 
     expect(await store.open('C:\\temp')).toBe(false);
 
     expect(store.repository()).toBeNull();
-    expect(store.error()?.code).toBe('not_repository');
+    expect(lastErrorToast()?.message).toBe(messageOf('not_repository'));
     expect(store.opening()).toBe(false);
   });
 
@@ -39,7 +40,7 @@ describe('RepositoryStore', () => {
     backend.setWindowTitle.mockRejectedValue(new AppError('unknown', 'geen venster'));
 
     expect(await store.open('C:\\projects\\demo')).toBe(true);
-    expect(store.error()).toBeNull();
+    expect(lastErrorToast()).toBeUndefined();
   });
 
   it('doet niets als de gebruiker de mapkiezer annuleert', async () => {
@@ -47,7 +48,7 @@ describe('RepositoryStore', () => {
 
     expect(backend.chooseDirectory).toHaveBeenCalled();
     expect(backend.openRepository).not.toHaveBeenCalled();
-    expect(store.error()).toBeNull();
+    expect(lastErrorToast()).toBeUndefined();
   });
 
   it('opent de gekozen map', async () => {
@@ -55,15 +56,6 @@ describe('RepositoryStore', () => {
 
     expect(await store.chooseAndOpen()).toBe(true);
     expect(backend.openRepository).toHaveBeenCalledWith('C:\\projects\\demo');
-  });
-
-  it('wist een oude fout bij een nieuwe poging', async () => {
-    backend.openRepository.mockRejectedValueOnce(new AppError('not_repository', ''));
-    await store.open('C:\\temp');
-
-    await store.open('C:\\projects\\demo');
-
-    expect(store.error()).toBeNull();
   });
 
   it('sluit de repository, ook in de backend, en zet de titel terug', async () => {

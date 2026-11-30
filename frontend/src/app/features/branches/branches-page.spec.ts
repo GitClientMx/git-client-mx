@@ -7,6 +7,7 @@ import { AppError } from '../../core/wails/app-error';
 import { MergeOutlookKind } from '../../core/wails/backend';
 import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { signature } from '../../testing/fake-signing';
+import { lastSuccessText } from '../../testing/toasts';
 import { BranchesPage } from './branches-page';
 
 const ROOT = REPOSITORY.root;
@@ -155,7 +156,7 @@ describe('BranchesPage', () => {
 
     await vi.waitFor(() => expect(backend.deleteRemoteBranch).toHaveBeenCalledWith(ROOT, 'origin', 'klaar'));
     expect(backend.deleteBranch).toHaveBeenCalledWith(ROOT, 'klaar', false);
-    await vi.waitFor(() => expect(root.textContent).toContain('Deleted klaar here and on origin.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Deleted klaar here and on origin.'));
   });
 
   it('pusht de huidige branch ook naar een tweede remote', async () => {

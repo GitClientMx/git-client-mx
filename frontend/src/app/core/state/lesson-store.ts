@@ -5,6 +5,7 @@ import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /**
  * De leerlus (`LessonService` in Go): wat de gebruiker afwees of corrigeerde aan het werk van een
@@ -20,7 +21,7 @@ export class LessonStore {
 
   private readonly listState = signal<LessonList | null>(null);
   private readonly suggestionState = signal<RuleSuggestion | null>(null);
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
@@ -34,8 +35,6 @@ export class LessonStore {
   readonly suggestion = this.suggestionState.asReadonly();
   /** Of Claude bezig is of een gebeurtenis wordt weggehaald. */
   readonly busy = this.action.busy;
-  /** Waarom de laatste actie mislukte. */
-  readonly error = this.action.error;
 
   constructor() {
 
@@ -130,8 +129,4 @@ export class LessonStore {
     this.suggestionState.set(null);
   }
 
-  dismissError(): void {
-
-    this.action.clear();
-  }
 }

@@ -33,7 +33,6 @@ export class LfsLockList {
   private readonly dialog = inject(Dialog);
 
   protected readonly errorMessage = errorText(this.store.error, true);
-  protected readonly actionMessage = errorText(this.store.actionError, true);
 
   /** De naam bij het slot: "You" voor een eigen slot, anders de naam van de eigenaar. */
   protected owner(lock: LFSLockInfo): string {

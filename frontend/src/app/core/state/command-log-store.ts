@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommandEntry } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /** Wat het log laat zien: alles, alleen wat iets veranderde (geen reads), of alleen wat mislukte. */
 export type CommandShow = 'all' | 'changes' | 'failed';
@@ -16,6 +17,7 @@ export class CommandLogStore {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
 
   private readonly entriesState = signal<CommandEntry[]>([]);
   private readonly errorState = signal<AppError | null>(null);
@@ -27,6 +29,7 @@ export class CommandLogStore {
   /** Tekst die in het commando of de uitvoer moet staan. */
   readonly query = signal('');
 
+  /** Waarom het log niet te lezen was. */
   readonly error = this.errorState.asReadonly();
   readonly total = computed(() => this.entriesState().length);
 
@@ -75,15 +78,14 @@ export class CommandLogStore {
     }
   }
 
-  /** Maakt het log leeg. */
+  /** Maakt het log leeg; lukt dat niet, dan zegt een toast het en blijft de lijst staan. */
   async clear(): Promise<void> {
 
     try {
       await this.backend.clearCommandLog();
       this.entriesState.set([]);
-      this.errorState.set(null);
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
     }
   }
 }

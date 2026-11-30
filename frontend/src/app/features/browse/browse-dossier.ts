@@ -9,6 +9,7 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, Hotspot, PathCommit, RiskLevel } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -53,6 +54,7 @@ export class BrowseDossier {
   private readonly clipboard = inject(Clipboard);
   private readonly router = inject(Router);
   private readonly hotspots = inject(HotspotStore);
+  private readonly toasts = inject(ToastStore);
 
   /** De commit (volledige hash). */
   readonly rev = input.required<string>();
@@ -67,9 +69,8 @@ export class BrowseDossier {
   readonly open = output<DossierItem>();
 
   protected readonly info = signal<BrowseInfo | null>(null);
+  /** Waarom het dossier niet laadde; een actie die mislukt, komt als toast. */
   protected readonly error = signal<AppError | null>(null);
-  /** Wat er net gebeurde, zoals "Saved a copy."; leeg is niets. */
-  protected readonly notice = signal('');
   private readonly request = new Latest();
 
   protected readonly describe = describeError;
@@ -276,7 +277,7 @@ export class BrowseDossier {
     });
 
     if (sure && (await this.run(() => this.backend.restoreFile(this.root(), this.rev(), path)))) {
-      this.notice.set(`Restored ${this.item().name} from ${this.short()}. Undo brings your version back.`);
+      this.toasts.success(`Restored ${this.item().name} from ${this.short()}. Undo brings your version back.`);
     }
   }
 
@@ -285,14 +286,14 @@ export class BrowseDossier {
     const file = await this.backend.chooseSaveFile('Save a copy', this.item().name);
 
     if (file !== null && (await this.run(() => this.backend.saveFileCopy(this.root(), this.rev(), this.item().path, file)))) {
-      this.notice.set(`Saved a copy of ${this.item().name}.`);
+      this.toasts.success(`Saved a copy of ${this.item().name}.`);
     }
   }
 
   protected copyPath(): void {
 
     this.clipboard.copy(this.item().path);
-    this.notice.set('Copied the path.');
+    this.toasts.success('Copied the path.');
   }
 
   protected async copyContents(): Promise<void> {
@@ -301,13 +302,13 @@ export class BrowseDossier {
       const file = await this.backend.browseFile(this.root(), this.rev(), this.item().path);
 
       if (file.binary || file.tooLarge) {
-        this.notice.set('This file has no text to copy.');
+        this.toasts.error('This file has no text to copy.');
 
         return;
       }
 
       this.clipboard.copy(file.text);
-      this.notice.set(`Copied ${plural(file.text.split('\n').length, 'line')}.`);
+      this.toasts.success(`Copied ${plural(file.text.split('\n').length, 'line')}.`);
     });
   }
 
@@ -317,13 +318,13 @@ export class BrowseDossier {
       const url = await this.backend.fileUrl(this.root(), this.rev(), this.item().path, this.isFolder());
 
       if (url === '') {
-        this.notice.set('The remote is not on a forge the app knows, so there is no link.');
+        this.toasts.error('The remote is not on a forge the app knows, so there is no link.');
 
         return;
       }
 
       this.clipboard.copy(url);
-      this.notice.set('Copied the link. It works once this commit is pushed.');
+      this.toasts.success('Copied the link. It works once this commit is pushed.');
     });
   }
 
@@ -332,18 +333,15 @@ export class BrowseDossier {
     return this.repositories.repository()?.root ?? '';
   }
 
-  /** Voert een actie uit en toont een fout erbij; geeft of het lukte. */
+  /** Voert een actie uit; een fout komt als toast. Geeft of het lukte. */
   private async run(action: () => Promise<void>): Promise<boolean> {
-
-    this.error.set(null);
-    this.notice.set('');
 
     try {
       await action();
 
       return true;
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.toasts.failure(error);
 
       return false;
     }
@@ -355,7 +353,6 @@ export class BrowseDossier {
 
     this.info.set(null);
     this.error.set(null);
-    this.notice.set('');
 
     if (root === undefined || rev === '') {
       return;

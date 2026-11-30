@@ -621,8 +621,8 @@ export class Commands {
   }
 
   /**
-   * Een LFS-actie op de open repository. Eerst naar Changes: daar staat de groep LFS locks met de
-   * foutmelding van de actie, en daar laadt de store de sloten voor de root.
+   * Een LFS-actie op de open repository. Eerst naar Changes: daar staat de groep LFS locks, en daar
+   * laadt de store de sloten voor de root. Een fout komt als toast.
    */
   private async lfsAction(action: (store: LfsLockStore) => Promise<unknown>): Promise<unknown> {
 
@@ -632,7 +632,7 @@ export class Commands {
     return action(this.lfsLocks);
   }
 
-  /** Zet de adressen van de submodules over; de fout staat in de lijst in Changes, dus eerst daarheen. */
+  /** Zet de adressen van de submodules over, met de lijst in Changes in beeld; een fout komt als toast. */
   private async syncSubmoduleUrls(): Promise<unknown> {
 
     await this.router.navigateByUrl('/changes');
@@ -718,7 +718,9 @@ export class Commands {
 
   private async openRecent(path: string): Promise<void> {
 
-    await this.router.navigateByUrl((await this.repositories.open(path)) ? START_VIEW : '/');
+    if (await this.repositories.open(path)) {
+      await this.router.navigateByUrl(START_VIEW);
+    }
   }
 
   private async closeAll(): Promise<void> {

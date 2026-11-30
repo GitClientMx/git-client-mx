@@ -6,6 +6,7 @@ import { AppError } from '../../core/wails/app-error';
 import { Submodule, SubmoduleState, SyncOperation } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hash, submodule } from '../../testing/fake-submodules';
+import { lastErrorText } from '../../testing/toasts';
 import { canOpenSubmodule, SubmoduleList, submoduleAction, submoduleDetail, submoduleStateText } from './submodule-list';
 
 describe('submodule-teksten', () => {
@@ -143,7 +144,7 @@ describe('SubmoduleList', () => {
 
     button(row(root, 'sub/lib'), 'Sync address')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.note--danger')?.textContent).toContain('ext::'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('ext::'));
   });
 
   it('wijst op geneste submodules die niet in de lijst staan', async () => {

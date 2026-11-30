@@ -5,6 +5,7 @@ import { Backend, GitFlowFinish, GitFlowSettings } from '../wails/backend';
 import { BranchStore } from './branch-store';
 import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /**
  * De git-flow-configuratie van de geopende repository, en het starten en afronden van branches. Alles loopt over de
@@ -19,7 +20,7 @@ export class GitFlowStore {
 
   private readonly settingsState = signal<GitFlowSettings | null>(null);
   private readonly loadErrorState = signal<AppError | null>(null);
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
   /** De configuratie, of het voorstel als er geen is (zie `configured`); `null` zolang hij niet geladen is. */
@@ -30,8 +31,6 @@ export class GitFlowStore {
   readonly busy = this.action.busy;
   /** Waarom de configuratie niet te lezen was, bijvoorbeeld een waarde die geen branchnaam is. */
   readonly loadError = this.loadErrorState.asReadonly();
-  /** Waarom de laatste actie mislukte. */
-  readonly error = this.action.error;
 
   constructor() {
 
@@ -126,10 +125,9 @@ export class GitFlowStore {
     return result.ok ? result.value : null;
   }
 
-  /** Verbergt de fout van de laatste actie. */
+  /** Verbergt waarom de configuratie niet te lezen was; de fout van een actie staat in een toast. */
   dismissError(): void {
 
     this.loadErrorState.set(null);
-    this.action.clear();
   }
 }

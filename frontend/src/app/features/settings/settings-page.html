@@ -129,9 +129,7 @@
 
         @if (assistant.status(); as status) {
           <p class="state" [class]="status.hasKey ? 'state--ok' : 'state--muted'" aria-live="polite">
-            @if (keySaved()) {
-              Key checked and saved.
-            } @else if (status.hasKey) {
+            @if (status.hasKey) {
               A key is connected.
             } @else {
               No key yet.
@@ -261,11 +259,7 @@
             <button type="button" class="button" [disabled]="busy()" (click)="renew()">Renew token</button>
           </div>
           <p class="section__hint" aria-live="polite">
-            @if (copied(); as what) {
-              {{ what }} is on the clipboard, with the token. After a minute, the app removes it again.
-            } @else {
-              The token only goes through the clipboard, not into the clipboard history or to the cloud.
-            }
+            The token only goes through the clipboard, not into the clipboard history or to the cloud.
           </p>
         } @else {
           <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>

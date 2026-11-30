@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AgentState, PromptState } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { lastSuccessText } from '../../testing/toasts';
 import { QuestionDossier } from './question-dossier';
 
 const PATH = `${REPOSITORY.root}\\.claude\\worktrees\\api-docs`;
@@ -107,7 +108,7 @@ describe('QuestionDossier', () => {
     dialogButton('Stop the agent')?.click();
 
     await vi.waitFor(() => expect(backend.closeTerminal).toHaveBeenCalledWith('t1'));
-    await vi.waitFor(() => expect(root.querySelector('.material__notice')?.textContent).toContain('uncommitted work is still in the worktree'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('uncommitted work is still in the worktree'));
   });
 
   it('kopieert het gekozen antwoord als de agent niet in de app draait', async () => {
@@ -120,7 +121,7 @@ describe('QuestionDossier', () => {
     root.querySelector<HTMLButtonElement>('.decision .button--primary')?.click();
 
     await vi.waitFor(() => expect(backend.answerAgent).toHaveBeenCalledWith(REPOSITORY.root, PATH, 'Keep { error }'));
-    await vi.waitFor(() => expect(root.querySelector('.material__notice')?.textContent).toContain('Copied your answer'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Copied your answer'));
     expect(copied).toEqual(['You asked: …\nThe user answered:\nKeep { error }']);
   });
 

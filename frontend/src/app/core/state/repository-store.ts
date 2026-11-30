@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, Head, RecentRepository, Repository } from '../wails/backend';
+import { ToastStore } from './toast-store';
 
 const APP_TITLE = 'Git Client MX';
 
@@ -25,11 +26,11 @@ interface SavedTabs {
 export class RepositoryStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
 
   private readonly tabsState = signal<Repository[]>([]);
   private readonly activeRoot = signal<string | null>(null);
   private readonly openingState = signal(false);
-  private readonly errorState = signal<AppError | null>(null);
   private readonly recentState = signal<RecentRepository[]>([]);
   /** Tabs die bij het herstellen niet opengingen, maar misschien later wel (USB, VPN): ze blijven bewaard. */
   private unreachable: string[] = [];
@@ -46,8 +47,6 @@ export class RepositoryStore {
   });
   /** Of er nu een repository geopend wordt. */
   readonly opening = this.openingState.asReadonly();
-  /** De fout van de laatste poging om te openen, of `null`. */
-  readonly error = this.errorState.asReadonly();
   /** Of er een repository open is. */
   readonly isOpen = computed(() => this.repository() !== null);
   /** De recente repositories, de laatst geopende eerst. */
@@ -56,18 +55,16 @@ export class RepositoryStore {
   /**
    * Laat de gebruiker een map kiezen en opent die in een nieuwe tab.
    *
-   * @returns of er een repository geopend is; `false` bij annuleren of een fout.
+   * @returns of er een repository geopend is; `false` bij annuleren of een fout (die komt in een toast).
    */
   async chooseAndOpen(): Promise<boolean> {
-
-    this.errorState.set(null);
 
     let path: string | null;
 
     try {
       path = await this.backend.chooseDirectory('Open repository');
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
 
       return false;
     }
@@ -79,12 +76,11 @@ export class RepositoryStore {
    * Opent de werkmap waar `path` in ligt, in een nieuwe tab; staat hij al open, dan wordt die tab
    * actief.
    *
-   * @returns of het gelukt is; zo niet, dan staat de reden in `error`.
+   * @returns of het gelukt is; zo niet, dan staat de reden in een toast.
    */
   async open(path: string): Promise<boolean> {
 
     this.openingState.set(true);
-    this.errorState.set(null);
 
     try {
       const repository = await this.backend.openRepository(path);
@@ -96,7 +92,7 @@ export class RepositoryStore {
 
       return true;
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
 
       return false;
     } finally {
@@ -141,7 +137,6 @@ export class RepositoryStore {
     const rest = tabs.filter((tab) => tab.root !== root);
 
     this.tabsState.set(rest);
-    this.errorState.set(null);
 
     if (this.activeRoot() === root) {
       this.activeRoot.set(rest[Math.min(index, rest.length - 1)]?.root ?? null);
@@ -187,7 +182,7 @@ export class RepositoryStore {
         // houdt de tab in de bewaarde lijst, zodat de volgende start het opnieuw probeert.
         if (appError.code !== 'not_repository') {
           this.unreachable.push(root);
-          this.errorState.set(new AppError(appError.code, `${root} could not be opened and stays in your saved tabs: ${appError.detail}`));
+          this.toasts.failure(new AppError(appError.code, `${root} could not be opened and stays in your saved tabs: ${appError.detail}`));
         }
       }
     }

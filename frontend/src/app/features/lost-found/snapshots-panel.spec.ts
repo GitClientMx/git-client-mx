@@ -7,6 +7,7 @@ import { AppError } from '../../core/wails/app-error';
 import { SnapshotReason } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
 import { snapshot } from '../../testing/fake-snapshot';
+import { lastErrorText, lastErrorToast, lastSuccessText, successToasts } from '../../testing/toasts';
 import { SnapshotsPanel } from './snapshots-panel';
 
 describe('SnapshotsPanel', () => {
@@ -131,7 +132,7 @@ describe('SnapshotsPanel', () => {
     await clickConfirm('Delete');
 
     await vi.waitFor(() => expect(backend.deleteSnapshot).toHaveBeenCalledWith(REPOSITORY.root, beforeReset.hash));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('The snapshot was deleted.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('The snapshot was deleted.'));
     await vi.waitFor(() => expect(root.querySelectorAll('.snapshot')).toHaveLength(2));
   });
 
@@ -164,7 +165,7 @@ describe('SnapshotsPanel', () => {
     button(root, 'Restore these files')?.click();
 
     await vi.waitFor(() => expect(backend.restoreSnapshot).toHaveBeenCalledWith(REPOSITORY.root, beforeReset.hash));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Restored 4 files. Undo puts back what was there before.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Restored 4 files. Undo puts back what was there before.'));
     // De werkmap is veranderd: de status ververst (en daarmee biedt Undo het terugdraaien aan).
     expect(backend.status.mock.calls.length).toBeGreaterThan(statusCalls);
     expect(backend.snapshots).toHaveBeenCalledTimes(2);
@@ -178,13 +179,13 @@ describe('SnapshotsPanel', () => {
     await vi.waitFor(() => expect(button(root, 'Restore these files')).toBeDefined());
     button(root, 'Restore these files')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
-    const banner = root.querySelector('app-error-banner')?.textContent ?? '';
+    await vi.waitFor(() => expect(lastErrorToast()).toBeDefined());
+    const banner = lastErrorText();
 
     expect(banner).toContain('These files have changed since the snapshot');
     expect(banner).toContain('src/app.ts');
     expect(banner).toContain('notities.md');
-    expect(root.querySelector('.notice')).toBeNull();
+    expect(successToasts()).toEqual([]);
   });
 
   it('zegt het als er niets terug te zetten was', async () => {
@@ -194,7 +195,7 @@ describe('SnapshotsPanel', () => {
     await vi.waitFor(() => expect(button(root, 'Restore these files')).toBeDefined());
     button(root, 'Restore these files')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Nothing to restore'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Nothing to restore'));
   });
 
   it('waarschuwt bij een snapshot op een andere commit en noemt te grote bestanden', async () => {
@@ -213,12 +214,12 @@ describe('SnapshotsPanel', () => {
     button(root, 'Take snapshot')?.click();
 
     await vi.waitFor(() => expect(backend.takeSnapshot).toHaveBeenCalledWith(REPOSITORY.root));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Snapshot taken.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Snapshot taken.'));
 
     backend.takeSnapshot.mockResolvedValue(false);
     button(root, 'Take snapshot')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Nothing new to save'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Nothing new to save'));
   });
 
   it('kan Restore niet tijdens een merge of rebase', async () => {

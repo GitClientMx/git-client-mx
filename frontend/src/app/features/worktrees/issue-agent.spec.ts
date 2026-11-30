@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { worktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktreeList } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { WorktreesPage } from './worktrees-page';
 import { WorktreeActions } from './worktree-actions';
 
@@ -86,12 +87,12 @@ describe('New agent from issue', () => {
 
   it('meldt het als de issue niet te lezen is, en opent de dialoog niet', async () => {
     backend.issueDetails.mockResolvedValue({ supported: true, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '' });
-    const root = await render();
+    await render();
     void TestBed.inject(WorktreeActions).newAgentFromIssue();
 
     await answer('99');
 
-    await vi.waitFor(() => expect(root.textContent).toContain('Issue #99 could not be read'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Issue #99 could not be read'));
     expect(document.querySelector('.new-agent')).toBeNull();
   });
 
@@ -123,22 +124,22 @@ describe('New agent from issue', () => {
       trackers: [{ prefix: 'PROJ', url: 'https://jira.example/browse/{id}', kind: 'linear', base: '', email: '', allowPrivate: false, key: '', hasKey: true }],
     });
     backend.trackerDetails.mockRejectedValue(new AppError('forge_no_access', ''));
-    const root = await render();
+    await render();
     void TestBed.inject(WorktreeActions).newAgentFromIssue();
 
     await answer('PROJ-45');
 
-    await vi.waitFor(() => expect(root.textContent).toContain('Issue PROJ-45 could not be read'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Issue PROJ-45 could not be read'));
     expect(document.querySelector('.new-agent')).toBeNull();
   });
 
   it('weigert iets wat geen nummer is, zonder de forge te vragen', async () => {
-    const root = await render();
+    await render();
     void TestBed.inject(WorktreeActions).newAgentFromIssue();
 
     await answer('twelve');
 
-    await vi.waitFor(() => expect(root.textContent).toContain('That is not an issue number'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('That is not an issue number'));
     expect(backend.issueDetails).not.toHaveBeenCalled();
   });
 });

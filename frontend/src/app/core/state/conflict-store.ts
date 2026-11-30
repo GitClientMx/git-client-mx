@@ -2,11 +2,13 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BlockResolution, ConflictFile, ConflictIntents, ConflictResolution, MergeToolResult } from '../wails/backend';
+import { describeProblem } from './assistant-store';
 import { SentGate, sendGated } from './prompt-gate';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
+import { ToastStore } from './toast-store';
 
 /** Hoe markeren als opgelost afliep; bij `markers` staan er nog conflictmarkeringen in. */
 export type MarkOutcome = 'done' | 'markers' | 'failed';
@@ -30,6 +32,7 @@ export class ConflictStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
+  private readonly toasts = inject(ToastStore);
 
   private readonly fileState = signal<ConflictFile | null>(null);
   private readonly loadingState = signal(false);
@@ -37,7 +40,6 @@ export class ConflictStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
   private readonly suggestingState = signal(false);
-  private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly drafts = new Map<string, Draft>();
   private readonly rememberState = signal(false);
   private readonly request = new Latest();
@@ -63,7 +65,6 @@ export class ConflictStore {
   readonly busy = this.action.busy;
   /** Of Claude een voorstel aan het maken is. */
   readonly suggesting = this.suggestingState.asReadonly();
-  readonly suggestError = this.suggestErrorState.asReadonly();
 
   /** De tekst om de editor mee te beginnen: het bewaarde concept, of de samenvoeging van git. */
   readonly initialText = computed(() => {
@@ -179,7 +180,7 @@ export class ConflictStore {
     return this.load(this.root(), file.path);
   }
 
-  /** Laat Claude elk conflict in text oplossen; `null` als dat niet lukte (zie `suggestError`). */
+  /** Laat Claude elk conflict in text oplossen; `null` als dat niet lukte (de reden komt in een toast) of je annuleerde. */
   async suggest(text: string, gate?: SentGate): Promise<BlockResolution[] | null> {
 
     const root = this.root();
@@ -190,7 +191,6 @@ export class ConflictStore {
     }
 
     this.suggestingState.set(true);
-    this.suggestErrorState.set(null);
 
     try {
       // Vraagt de repository om bevestiging vooraf (nice 72), dan toont `gate` eerst wat er naar Claude gaat.
@@ -200,17 +200,19 @@ export class ConflictStore {
         direct: () => this.backend.suggestResolution(root, file.path, text, file.oursLabel, file.theirsLabel),
       });
     } catch (error) {
-      this.suggestErrorState.set(toAppError(error));
+      const appError = toAppError(error);
+
+      // Een probleem van Claude zelf (geen sleutel, te veel tekst) zegt de assistent in eigen woorden.
+      if (appError.code === 'assistant_problem') {
+        this.toasts.error(describeProblem(appError.detail.split(':')[0]));
+      } else {
+        this.toasts.failure(appError);
+      }
 
       return null;
     } finally {
       this.suggestingState.set(false);
     }
-  }
-
-  dismissSuggestError(): void {
-
-    this.suggestErrorState.set(null);
   }
 
   /** Lost het conflict op met een hele kant, of door het bestand te verwijderen. */

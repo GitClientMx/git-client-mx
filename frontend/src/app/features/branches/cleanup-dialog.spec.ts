@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { CleanupBranch, CleanupPlan } from '../../core/wails/backend';
 import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { BranchesPage } from './branches-page';
 import { cleanupReason } from './cleanup-dialog';
 
@@ -139,8 +140,8 @@ describe('Branches opruimen', () => {
     button(dialog(), 'Delete 2 branches')?.click();
 
     await vi.waitFor(() => expect(backend.deleteBranches).toHaveBeenCalledWith(ROOT, ['old-feature', 'lost-work']));
-    await vi.waitFor(() => expect(root.querySelector('.release-status')?.textContent).toContain('Deleted 2 branches'));
-    expect(root.querySelector('.release-status')?.textContent).toContain('Could not delete gone-but-safe');
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Deleted 2 branches'));
+    expect(lastErrorText()).toContain('Could not delete gone-but-safe');
   });
 
   it('doet niets bij annuleren', async () => {

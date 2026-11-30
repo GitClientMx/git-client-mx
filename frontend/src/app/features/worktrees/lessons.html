@@ -14,10 +14,6 @@
     </button>
   </h3>
 
-  @if (lessons.error(); as error) {
-    <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="lessons.dismissError()" />
-  }
-
   @if (lessons.candidates().length > 0) {
     <h4 class="lessons__subtitle">Candidate rules</h4>
     <ul class="lessons__list">

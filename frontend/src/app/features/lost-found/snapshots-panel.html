@@ -19,17 +19,6 @@
   </span>
 </div>
 
-@if (actionErrorMessage(); as message) {
-  <app-error-banner class="alert" [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()" />
-}
-
-@if (store.notice(); as notice) {
-  <div class="notice" role="status">
-    <p>{{ notice }}</p>
-    <button type="button" class="button button--small" (click)="store.dismissNotice()">Close</button>
-  </div>
-}
-
 <div class="master-detail" [style.--list-width.px]="listWidth()">
   <section class="master-detail__list" aria-label="Snapshots">
     @if (errorMessage(); as message) {

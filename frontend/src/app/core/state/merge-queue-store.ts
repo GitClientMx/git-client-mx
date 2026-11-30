@@ -6,6 +6,7 @@ import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { LessonStore } from './lesson-store';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
 
 /**
@@ -25,7 +26,7 @@ export class MergeQueueStore {
 
   private readonly listState = signal<MergeQueueList | null>(null);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private watchers = 0;
@@ -53,8 +54,6 @@ export class MergeQueueStore {
   readonly error = this.errorState.asReadonly();
   /** Of er een actie loopt, zoals mergen. */
   readonly busy = this.action.busy;
-  /** Waarom de laatste actie mislukte. */
-  readonly actionError = this.action.error;
 
   constructor() {
 
@@ -188,8 +187,8 @@ export class MergeQueueStore {
 
   /**
    * Geeft de agent de opdracht om te herstellen wat de wachtrij vond (`SendFeedback` in Go): in
-   * zijn terminal in de app als hij daar draait. `null` als het niet lukte, met de fout in
-   * `actionError`.
+   * zijn terminal in de app als hij daar draait. `null` als het niet lukte, met de fout in een
+   * toast.
    */
   async sendFeedback(item: QueueItem): Promise<FeedbackDelivery | null> {
 
@@ -293,10 +292,6 @@ export class MergeQueueStore {
     }
   }
 
-  dismissError(): void {
-
-    this.action.clear();
-  }
 
   private async act(task: (root: string) => Promise<void>): Promise<boolean> {
 

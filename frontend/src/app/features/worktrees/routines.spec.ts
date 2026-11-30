@@ -5,10 +5,10 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { RemovedRoutine, RoutineInfo, RoutineList } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
-import { WorktreeStore } from '../../core/state/worktree-store';
 import { RoutinePlanner } from './routine-planner';
 import { removedText, routineLastRun, routineRhythm, routineStand, routineStatus, standText, whyNotRemove } from './routines-text';
 import { openBoard } from '../../testing/worktrees-page';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { WorktreesPage } from './worktrees-page';
 
 function routine(overrides: Partial<RoutineInfo> = {}): RoutineInfo {
@@ -146,7 +146,7 @@ describe('Routines op de worktrees-pagina', () => {
 
     button(root, 'Run now')?.click();
 
-    await vi.waitFor(() => expect(root.textContent).toContain('This routine cannot start right now.'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('This routine cannot start right now.'));
   });
 
   function trash(row: ParentNode): HTMLButtonElement {
@@ -293,7 +293,7 @@ describe('RoutinePlanner', () => {
 
     await vi.waitFor(() => expect(backend.runRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
     expect(backend.runRoutine).toHaveBeenCalledTimes(1);
-    expect(TestBed.inject(WorktreeStore).notice()).toContain('Started the routine "Fix newly failing tests" (daily)');
+    expect(lastSuccessText()).toContain('Started the routine "Fix newly failing tests" (daily)');
   });
 
   it('start niets als geen routine aan de beurt is', async () => {

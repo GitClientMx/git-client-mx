@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 
 import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, ForgeAccount } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -132,8 +133,6 @@ const KIND_NAMES: Record<string, string> = {
     <p aria-live="polite">
       @if (errorMessage(); as message) {
         <span class="error" role="alert">{{ message }}</span>
-      } @else if (saved()) {
-        <span class="saved">Saved.</span>
       }
     </p>
   `,
@@ -144,6 +143,7 @@ export class ForgeSettings {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
 
   protected readonly kinds = KINDS;
   protected readonly value = inputValue;
@@ -154,7 +154,6 @@ export class ForgeSettings {
   private readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;
-  protected readonly saved = signal(false);
   protected readonly error = computed(() => this.action.error() ?? this.loadError());
   protected readonly errorMessage = errorText(this.error, true);
   protected readonly newHost = signal('');
@@ -239,12 +238,11 @@ export class ForgeSettings {
   private async act(task: () => Promise<void>): Promise<boolean> {
 
     this.loadError.set(null);
-    this.saved.set(false);
 
     const result = await this.action.run(async () => {
       await task();
       await this.load(this.repositories.repository()?.root ?? '');
-      this.saved.set(true);
+      this.toasts.success('Saved the forge tokens.');
     });
 
     return result.ok;

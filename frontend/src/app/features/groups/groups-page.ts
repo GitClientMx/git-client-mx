@@ -6,13 +6,14 @@ import { Router } from '@angular/router';
 import { START_VIEW } from '../../core/start-view';
 import { GroupFetchView, GroupStore } from '../../core/state/group-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AcrossRepository, Backend, Group, GroupFolder } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
-import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { plural } from '../../shared/format';
 import { letterOf, toneOf } from '../shell/repository-choices';
 import { groupLine, groupSentence, stateChips } from './group-view';
 import { fetchLabel, fetchSummary, folderProblem } from './groups-text';
@@ -26,7 +27,7 @@ import { fetchLabel, fetchSummary, folderProblem } from './groups-text';
  */
 @Component({
   selector: 'app-groups-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon, PluralPipe],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon],
   templateUrl: './groups-page.html',
   styleUrl: './groups-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +37,7 @@ export class GroupsPage {
   protected readonly store = inject(GroupStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
 
@@ -46,8 +48,6 @@ export class GroupsPage {
   protected readonly stateChips = stateChips;
   protected readonly letterOf = letterOf;
   protected readonly toneOf = toneOf;
-  /** Wat het laatste openen als tabs niet kon openen, per groep. */
-  protected readonly notOpened = signal<{ group: string; folders: GroupFolder[] } | null>(null);
 
   /** De naam van de gekozen groep; zonder keuze de eerste. */
   private readonly chosenName = signal<string | null>(null);
@@ -175,12 +175,13 @@ export class GroupsPage {
 
   protected async openAll(group: Group): Promise<void> {
 
-    this.notOpened.set(null);
-
     const result = await this.store.openAll(group.name);
 
+    // Een toast, want zodra er één opengaat, gaat de app naar die repository en is deze pagina weg.
     if (result.skipped.length > 0) {
-      this.notOpened.set({ group: group.name, folders: result.skipped });
+      const names = result.skipped.map((folder) => folder.name).join(', ');
+
+      this.toasts.error(`${plural(result.skipped.length, 'folder')} of ${group.name} could not be opened: ${names}. Repository groups shows why.`);
     }
 
     if (result.opened > 0) {

@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
@@ -32,6 +31,7 @@ import { StashRetry } from '../stash/stash-retry';
 import { SignatureMark } from '../history/signature-mark';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { listText, plural } from '../../shared/format';
+import { CopyText } from '../../shared/ui/copy-text';
 import { timeAgo } from '../worktrees/worktree-text';
 import { BranchGroup, BranchRow, Chip, branchRows, chips, groupOf, summary } from './branch-rows';
 
@@ -73,7 +73,7 @@ export class BranchesPage {
   protected readonly releases = inject(ReleaseStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyText);
   private readonly router = inject(Router);
   private readonly backend = inject(Backend);
   private readonly integrate = inject(IntegrateActions);
@@ -131,11 +131,9 @@ export class BranchesPage {
   });
 
   protected readonly errorMessage = errorText(this.store.error);
-  protected readonly gitFlowErrorMessage = errorText(this.gitFlow.error, true);
   protected readonly gitFlowLoadMessage = errorText(this.gitFlow.loadError, true);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
   protected readonly operationErrorMessage = errorText(this.operations.error);
-  protected readonly releaseErrorMessage = errorText(this.releases.actionError);
 
   /** De naam van wat er nu uitgecheckt is: de branch, of HEAD als die los staat. */
   protected readonly current = computed(() => this.repositories.repository()?.head.branch || 'HEAD');
@@ -569,7 +567,7 @@ export class BranchesPage {
   /** De volledige naam, bij een remote branch met de remote ervoor (origin/main). */
   protected copyName(ref: BranchInfo | TagInfo): void {
 
-    this.clipboard.copy(ref.name);
+    this.copier.copy(ref.name, ref.name);
   }
 
   /**

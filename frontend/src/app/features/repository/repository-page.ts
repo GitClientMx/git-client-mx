@@ -50,7 +50,6 @@ export class RepositoryPage {
   private readonly repositories = inject(RepositoryStore);
 
   protected readonly errorMessage = errorText(this.store.error);
-  protected readonly actionMessage = errorText(this.forge.actionError);
   protected readonly shortTime = shortTime;
 
   private readonly route = inject(ActivatedRoute);
@@ -153,11 +152,6 @@ export class RepositoryPage {
   protected remotes(): void {
 
     void editRemotes(this.dialog);
-  }
-
-  protected dismissAction(): void {
-
-    this.forge.dismissError();
   }
 
   protected stateMark(state: RunState): string {

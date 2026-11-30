@@ -9,22 +9,6 @@
   min-height: 0;
 }
 
-// Een korte melding van wat Take of Restore deed.
-.notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: var(--space-2) var(--space-3) 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-success) 10%, transparent);
-
-  p {
-    margin: 0;
-  }
-}
-
 // Een snapshot: waarom, dan van welke worktree, dan de bestanden.
 .snapshot {
   &__title {

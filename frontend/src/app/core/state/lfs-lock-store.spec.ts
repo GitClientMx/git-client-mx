@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { lfsLock, lfsLocks } from '../../testing/fake-lfs';
+import { lastErrorToast } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { LfsLockStore } from './lfs-lock-store';
 
@@ -80,7 +81,7 @@ describe('LfsLockStore', () => {
     backend.lfsLock.mockRejectedValueOnce(new AppError('lfs_locks_failed', 'already created lock'));
 
     expect(await store.lock('art/new.psd')).toBe(false);
-    expect(store.actionError()?.detail).toBe('already created lock');
+    expect(lastErrorToast()?.detail).toBe('already created lock');
   });
 
   it('toont lockable bestanden die alleen-lezen staan en nergens vastliggen', async () => {
@@ -110,7 +111,7 @@ describe('LfsLockStore', () => {
     backend.lfsPush.mockRejectedValueOnce(new AppError('lfs_push_failed', 'connection refused'));
 
     expect(await store.push()).toBe(false);
-    expect(store.actionError()?.detail).toBe('connection refused');
+    expect(lastErrorToast()?.detail).toBe('connection refused');
   });
 
   it('meldt een weigering van de server als vraag, zonder foutmelding', async () => {
@@ -120,7 +121,7 @@ describe('LfsLockStore', () => {
     backend.lfsUnlock.mockRejectedValueOnce(new AppError('lfs_unlock_refused', 'not your lock'));
 
     expect(await store.unlock(lfsLock(), false)).toBe('refused');
-    expect(store.actionError()).toBeNull();
+    expect(lastErrorToast()).toBeUndefined();
   });
 
   it('meldt het ontgrendelen als klaar, als vraag of als mislukt', async () => {
@@ -134,11 +135,11 @@ describe('LfsLockStore', () => {
     backend.lfsUnlock.mockRejectedValueOnce(new AppError('lfs_unlock_uncommitted', ''));
 
     expect(await store.unlock(lfsLock(), false)).toBe('uncommitted');
-    expect(store.actionError()).toBeNull();
+    expect(lastErrorToast()).toBeUndefined();
 
     backend.lfsUnlock.mockRejectedValueOnce(new AppError('lfs_locks_failed', 'not your lock'));
 
     expect(await store.unlock(lfsLock(), true)).toBe('failed');
-    expect(store.actionError()?.detail).toBe('not your lock');
+    expect(lastErrorToast()?.detail).toBe('not your lock');
   });
 });

@@ -1,23 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import { UndoStore, describeBlocked, describeUndo } from '../../core/state/undo-store';
-import { describeError } from '../../core/wails/error-messages';
+import { UndoStore, describeUndo } from '../../core/state/undo-store';
 import { Icon } from '../../shared/ui/icon';
 
 /**
- * De balk onder de top bar na een actie die terug kan: wat er gebeurde, met Ongedaan maken. Ook
- * de melding na het terugdraaien, of waarom het niet meer kon.
+ * De balk onder de top bar na een actie die terug kan: wat er gebeurde, met Ongedaan maken. Wat het
+ * terugdraaien deed, of waarom het niet meer kon, komt als toast.
  */
 @Component({
   selector: 'app-undo-bar',
   imports: [Icon],
   template: `
-    @if (errorMessage(); as message) {
-      <div class="undo undo--error" role="alert">
-        <p class="undo__text">{{ message }}</p>
-        <button type="button" class="button button--small" (click)="undo.dismissError()">Close</button>
-      </div>
-    } @else if (undo.offer(); as offer) {
+    @if (undo.offer(); as offer) {
       <div class="undo" role="status">
         <p class="undo__text">{{ offer.title }}.</p>
         <div class="button-row">
@@ -27,11 +21,6 @@ import { Icon } from '../../shared/ui/icon';
           </button>
           <button type="button" class="button button--small" (click)="undo.dismissOffer()">Close</button>
         </div>
-      </div>
-    } @else if (undo.notice(); as notice) {
-      <div class="undo" role="status">
-        <p class="undo__text">{{ notice }}</p>
-        <button type="button" class="button button--small" (click)="undo.dismissNotice()">Close</button>
       </div>
     }
   `,
@@ -44,11 +33,6 @@ import { Icon } from '../../shared/ui/icon';
       border-bottom: 1px solid var(--color-border);
       border-left: 4px solid var(--color-accent);
       background: var(--color-bg-subtle);
-
-      &--error {
-        border-left-color: var(--color-danger);
-        color: var(--color-danger);
-      }
     }
 
     .undo__text {
@@ -63,13 +47,4 @@ export class UndoBar {
 
   protected readonly undo = inject(UndoStore);
   protected readonly effect = describeUndo;
-  protected readonly errorMessage = computed(() => {
-    const error = this.undo.error();
-
-    if (error === null) {
-      return null;
-    }
-
-    return error.code === 'undo_blocked' ? `${describeError(error)} ${describeBlocked(error.detail)}` : describeError(error);
-  });
 }

@@ -7,6 +7,7 @@ import { OperationStore } from './operation-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore, stashTitle } from './stash-store';
 import { allowHeavySpec } from '../../testing/heavy-spec';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 
 // Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
 allowHeavySpec();
@@ -45,7 +46,7 @@ describe('StashStore', () => {
     backend.stashApply.mockRejectedValue(new AppError('conflict', ''));
 
     expect(await store.apply(store.stashes()[0], true)).toBe('conflict');
-    expect(store.notice()).toContain('conflicts');
+    expect(lastErrorText()).toContain('conflicts');
     expect(store.actionError()).toBeNull();
   });
 
@@ -60,7 +61,7 @@ describe('StashStore', () => {
     expect(backend.stashPush).toHaveBeenCalledWith(REPOSITORY.root, 'Stashed before switching to feature', true);
     expect(backend.switchBranch).toHaveBeenCalledTimes(2);
     expect(backend.stashApply).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40), true);
-    expect(store.notice()).toContain('succeeded');
+    expect(lastSuccessText()).toContain('succeeded');
     expect(branches.actionError()).toBeNull();
     expect(store.retry()).toBeNull();
   });

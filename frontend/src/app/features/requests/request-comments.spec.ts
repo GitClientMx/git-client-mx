@@ -6,6 +6,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ReviewThread, ReviewThreads } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { RequestComments, threadPlace } from './request-comments';
 
 @Component({ selector: 'app-host', imports: [RequestComments], template: '<app-request-comments [branch]="branch" [path]="path" />' })
@@ -94,7 +95,7 @@ describe('RequestComments', () => {
     sendButton(root).click();
 
     await vi.waitFor(() => expect(backend.sendReviewComments).toHaveBeenCalledWith(REPOSITORY.root, '/work/retry', ['1', 'c9']));
-    await vi.waitFor(() => expect(root.textContent).toContain('Sent 2 conversations to Claude Code.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Sent 2 conversations to Claude Code.'));
   });
 
   it('zet de opdracht op het klembord als Claude Code hem niet aannam', async () => {
@@ -105,7 +106,7 @@ describe('RequestComments', () => {
     sendButton(root).click();
 
     await vi.waitFor(() => expect(copy).toHaveBeenCalledWith('the task'));
-    await vi.waitFor(() => expect(root.textContent).toContain('Copied the task for 3 conversations'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Copied the task for 3 conversations'));
   });
 
   it('toont wat de backend weigert, en laat Send uit zonder gekozen gesprekken', async () => {
@@ -114,7 +115,7 @@ describe('RequestComments', () => {
 
     sendButton(root).click();
 
-    await vi.waitFor(() => expect(root.querySelector('[role="status"]')).not.toBeNull());
+    await vi.waitFor(() => expect(lastErrorText()).toContain('the chosen comments are no longer on the request'));
   });
 
   it('toont een fout van de forge', async () => {

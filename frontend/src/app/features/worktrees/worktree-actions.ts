@@ -13,6 +13,7 @@ import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
 import { issueInitial, parseIssueKey, parseIssueNumber } from './issue-task';
 import { askRoutine } from './routine-dialog';
@@ -20,7 +21,6 @@ import { askTask } from './task-dialog';
 import { askHandover } from './handover-dialog';
 import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, RoutineSchedule, SemanticWarning, StartedTask, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
-import { describeError } from '../../core/wails/error-messages';
 import { confirmChainRebase } from './chain-rebase-dialog';
 import { openStack } from './stack-dialog';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -51,6 +51,7 @@ export class WorktreeActions {
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly store = inject(WorktreeStore);
+  private readonly toasts = inject(ToastStore);
   private readonly operations = inject(OperationStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly terminals = inject(TerminalStore);
@@ -166,7 +167,7 @@ export class WorktreeActions {
     });
 
     if (answer !== null && (await this.queue.reject(item, answer.value))) {
-      this.store.announce(`Rejected ${item.name}. It is out of the merge queue.`);
+      this.toasts.success(`Rejected ${item.name}. It is out of the merge queue.`);
     }
   }
 
@@ -182,7 +183,7 @@ export class WorktreeActions {
     });
 
     if (answer !== null && (await this.queue.noteRound(item, answer.value))) {
-      this.store.announce(`Noted the correction for ${item.name}.`);
+      this.toasts.success(`Noted the correction for ${item.name}.`);
     }
   }
 
@@ -204,18 +205,18 @@ export class WorktreeActions {
     }
 
     if (delivery.sent) {
-      this.store.announce(`Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`);
+      this.toasts.success(`Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`);
 
       return;
     }
 
     if (!this.clipboard.copy(delivery.prompt)) {
-      this.store.announce(`Could not copy the request for ${item.name} to the clipboard.`);
+      this.toasts.error(`Could not copy the request for ${item.name} to the clipboard.`);
 
       return;
     }
 
-    this.store.announce(
+    this.toasts.success(
       delivery.terminal === ''
         ? `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`
         : `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
@@ -274,7 +275,7 @@ export class WorktreeActions {
     try {
       delivery = await this.backend.sendCiFailure(root, worktree.path);
     } catch (error) {
-      this.store.announce(describeError(toAppError(error)));
+      this.toasts.failure(error);
 
       return;
     }
@@ -284,16 +285,16 @@ export class WorktreeActions {
     }
 
     if (delivery.sent) {
-      this.store.announce(`Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`);
+      this.toasts.success(`Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`);
 
       return;
     }
 
-    this.store.announce(
-      this.clipboard.copy(delivery.prompt)
-        ? `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`
-        : `Could not copy the failed CI job of ${worktree.branch} to the clipboard.`,
-    );
+    if (this.clipboard.copy(delivery.prompt)) {
+      this.toasts.success(`Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`);
+    } else {
+      this.toasts.error(`Could not copy the failed CI job of ${worktree.branch} to the clipboard.`);
+    }
   }
 
   /**
@@ -314,7 +315,7 @@ export class WorktreeActions {
     try {
       plan = await this.backend.chainRebasePlan(root, worktree.path);
     } catch (error) {
-      this.store.announce(describeError(toAppError(error)));
+      this.toasts.failure(error);
 
       return;
     }
@@ -330,18 +331,22 @@ export class WorktreeActions {
     } catch (error) {
       const appError = toAppError(error);
 
-      this.store.announce(
-        appError.code === 'conflict'
-          ? `Rebasing ${plan.branch} onto ${plan.base} stopped on a conflict. The rebase is still running in the worktree of ${worktree.name}: `
-            + 'open that worktree as a tab and resolve it there.'
-          : describeError(appError),
-      );
+      // Het conflict zelf toont de operation-bar in die worktree; deze melding blijft staan tot je hem gezien hebt.
+      if (appError.code === 'conflict') {
+        this.toasts.error(
+          `Rebasing ${plan.branch} onto ${plan.base} stopped on a conflict. The rebase is still running in the worktree of ${worktree.name}: `
+            + 'open that worktree as a tab and resolve it there.',
+        );
+      } else {
+        this.toasts.failure(appError);
+      }
+
       await this.store.load(true);
 
       return;
     }
 
-    this.store.announce(`Rebased ${plan.branch} onto ${plan.base}; it no longer depends on ${plan.parent}.`);
+    this.toasts.success(`Rebased ${plan.branch} onto ${plan.base}; it no longer depends on ${plan.parent}.`);
     await this.store.load(true);
   }
 
@@ -351,7 +356,7 @@ export class WorktreeActions {
     const choice = await askTask(this.dialog);
 
     if (choice !== null && (await this.taskQueue.add(choice))) {
-      this.store.announce(`Queued "${choice.title}". Start it from the task queue when you are ready.`);
+      this.toasts.success(`Queued "${choice.title}". Start it from the task queue when you are ready.`);
     }
   }
 
@@ -508,7 +513,7 @@ export class WorktreeActions {
 
     const verb = result.existing ? 'Opened the existing' : 'Created';
 
-    this.store.announce([`${verb} ${result.name} #${result.number} for ${worktree.branch}.`, ...result.warnings].join(' '));
+    this.toasts.success([`${verb} ${result.name} #${result.number} for ${worktree.branch}.`, ...result.warnings].join(' '));
     await this.backend.openUrl(result.url).catch(() => undefined);
   }
 
@@ -530,7 +535,7 @@ export class WorktreeActions {
     try {
       plan = await this.backend.stackPlan(root, worktree.path);
     } catch (error) {
-      this.store.announce(describeError(toAppError(error)));
+      this.toasts.failure(error);
 
       return;
     }
@@ -541,7 +546,11 @@ export class WorktreeActions {
       return;
     }
 
-    this.store.announce(outcome.failed ? outcome.message : `Opened the stack of ${worktree.branch} on ${outcome.where}.`);
+    if (outcome.failed) {
+      this.toasts.error(outcome.message);
+    } else {
+      this.toasts.success(`Opened the stack of ${worktree.branch} on ${outcome.where}.`);
+    }
   }
 
   /** Zet de worktree achteraan in de merge-wachtrij. */
@@ -742,7 +751,7 @@ export class WorktreeActions {
     const unsent = deliveries.filter((delivery) => !delivery.sent);
 
     if (unsent.length === 0) {
-      this.store.announce(`Sent the build failure to Claude Code in ${warning.first.name} and ${warning.second.name}.`);
+      this.toasts.success(`Sent the build failure to Claude Code in ${warning.first.name} and ${warning.second.name}.`);
 
       return;
     }
@@ -750,12 +759,12 @@ export class WorktreeActions {
     const prompts = unsent.map((delivery) => delivery.prompt);
 
     if (!this.clipboard.copy(prompts.at(-1) ?? '')) {
-      this.store.announce('Could not copy the request to the clipboard.');
+      this.toasts.error('Could not copy the request to the clipboard.');
 
       return;
     }
 
-    this.store.announce(
+    this.toasts.success(
       unsent.length === deliveries.length
         ? `Copied the request for ${warning.second.name}: paste it into its Claude Code session. An agent in a terminal of the app gets it directly.`
         : 'One agent did not take the request in its terminal; it is on the clipboard: paste it into its Claude Code session.',
@@ -831,7 +840,7 @@ export class WorktreeActions {
     const attempts = Number(result.value.trim());
 
     if (!Number.isInteger(attempts) || attempts < 0 || attempts > MAX_AUTO_FEEDBACK) {
-      this.store.announce(`Enter a whole number from 0 to ${MAX_AUTO_FEEDBACK}.`);
+      this.toasts.error(`Enter a whole number from 0 to ${MAX_AUTO_FEEDBACK}.`);
 
       return;
     }
@@ -966,7 +975,7 @@ export class WorktreeActions {
       const found = await this.issues.trackerDetails(key);
 
       if (found === null) {
-        this.store.announce(`Issue ${key} could not be read: it does not exist, or the tracker refused the key. Check the key under Issue trackers.`);
+        this.toasts.error(`Issue ${key} could not be read: it does not exist, or the tracker refused the key. Check the key under Issue trackers.`);
 
         return;
       }
@@ -979,7 +988,7 @@ export class WorktreeActions {
     const number = parseIssueNumber(answer.value);
 
     if (number === null) {
-      this.store.announce('That is not an issue number. Type 12, #12, PROJ-45 or the address of the issue.');
+      this.toasts.error('That is not an issue number. Type 12, #12, PROJ-45 or the address of the issue.');
 
       return;
     }
@@ -987,7 +996,7 @@ export class WorktreeActions {
     const details = await this.issues.details(number);
 
     if (details === null) {
-      this.store.announce(`Issue #${number} could not be read: it does not exist, or the forge of this repository cannot be read by the app.`);
+      this.toasts.error(`Issue #${number} could not be read: it does not exist, or the forge of this repository cannot be read by the app.`);
 
       return;
     }

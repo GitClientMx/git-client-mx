@@ -8,6 +8,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ConflictKind, ConflictResolution } from '../../core/wails/backend';
 import { conflictFile, createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { ConflictPanel } from './conflict-panel';
 
 describe('ConflictPanel', () => {
@@ -338,7 +339,7 @@ describe('ConflictPanel', () => {
     await vi.waitFor(() => expect(button(root, 'Suggest with Claude')).toBeDefined());
     button(root, 'Suggest with Claude')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.conflict__error')?.textContent).toContain('changed in the meantime'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('changed in the meantime'));
     expect(editorText(root)).toContain('<<<<<<< main');
   });
 });

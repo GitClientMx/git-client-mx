@@ -97,11 +97,6 @@
     </ol>
     <button type="button" class="button button--small" (click)="dismissSuggestion()">Close</button>
   </div>
-} @else if (suggestErrorMessage(); as message) {
-  <div class="conflict__error" role="alert">
-    <p>{{ message }}</p>
-    <button type="button" class="button button--small" (click)="dismissSuggestion()">Close</button>
-  </div>
 }
 
 @if (errorMessage(); as message) {

@@ -1,7 +1,8 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
 
-import { AppError, toAppError } from '../wails/app-error';
+import { toAppError } from '../wails/app-error';
 import { Backend, PromptState, Terminal, TerminalExit, TerminalPrompt } from '../wails/backend';
+import { ToastStore } from './toast-store';
 
 const HEIGHT_KEY = 'git-client-mx.terminals.height';
 const DEFAULT_HEIGHT = 320;
@@ -22,11 +23,11 @@ const MAX_PENDING = 1 << 20;
 export class TerminalStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
 
   private readonly terminalsState = signal<Terminal[]>([]);
   private readonly activeState = signal<string | null>(null);
   private readonly openState = signal(true);
-  private readonly errorState = signal<AppError | null>(null);
 
   /** De terminals, in de volgorde waarin ze begonnen. */
   readonly terminals = this.terminalsState.asReadonly();
@@ -34,8 +35,6 @@ export class TerminalStore {
   readonly active = this.activeState.asReadonly();
   /** Of het paneel uitgeklapt is; ingeklapt staan alleen de tabs er. */
   readonly open = this.openState.asReadonly();
-  /** Een fout bij sluiten. */
-  readonly error = this.errorState.asReadonly();
   /** De hoogte van het uitgeklapte paneel; onthouden per machine. */
   readonly height = signal(readHeight());
 
@@ -93,8 +92,6 @@ export class TerminalStore {
   /** Sluit een terminal; loopt Claude Code er nog, dan stopt die. */
   async close(id: string): Promise<void> {
 
-    this.errorState.set(null);
-
     try {
       await this.backend.closeTerminal(id);
     } catch (error) {
@@ -102,7 +99,7 @@ export class TerminalStore {
 
       // Weg is weg: ook dan hoort de tab te verdwijnen.
       if (appError.code !== 'not_found') {
-        this.errorState.set(appError);
+        this.toasts.failure(appError);
 
         return;
       }
@@ -145,11 +142,6 @@ export class TerminalStore {
         this.sinks.delete(id);
       }
     };
-  }
-
-  dismissError(): void {
-
-    this.errorState.set(null);
   }
 
   /** Na herladen draaien de terminals in Go nog: haal ze op, met hun laatste uitvoer. */

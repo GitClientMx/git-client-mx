@@ -5,14 +5,13 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { PatchKind } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { errorToasts, lastErrorText } from '../../testing/toasts';
 import { commitPatch, diffPatch, PatchActions, stagedPatch } from './patch-actions';
 
 describe('PatchActions', () => {
   let backend: FakeBackend;
   let copied: string[];
   let actions: PatchActions;
-
-  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
 
   beforeEach(async () => {
     backend = createFakeBackend();
@@ -25,11 +24,6 @@ describe('PatchActions', () => {
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
     actions = TestBed.inject(PatchActions);
   });
-
-  function dialogText(): string {
-
-    return document.querySelector('.cdk-dialog-container')?.textContent ?? '';
-  }
 
   it('maakt de bronnen van een patch', () => {
     expect(commitPatch('abc')).toEqual({ kind: PatchKind.PatchCommit, from: 'abc', to: '' });
@@ -44,18 +38,17 @@ describe('PatchActions', () => {
 
     expect(backend.getPatch).toHaveBeenCalledWith(REPOSITORY.root, commitPatch('abc'));
     expect(copied).toEqual(['From abc\n---\n']);
-    expect(document.querySelector('.cdk-dialog-container')).toBeNull();
+    expect(errorToasts()).toEqual([]);
   });
 
   it('zegt dat er niets te kopiëren is, en kopieert geen tekst die niet klopt', async () => {
     backend.getPatch.mockResolvedValue({ text: '', lossy: false, name: 'staged-changes.patch', empty: true });
-    void actions.copy(stagedPatch());
-    await vi.waitFor(() => expect(dialogText()).toContain('The patch is empty'));
-    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+    await actions.copy(stagedPatch());
+    expect(lastErrorText()).toContain('The patch is empty');
 
     backend.getPatch.mockResolvedValue({ text: 'caf\uFFFD', lossy: true, name: 'x.patch', empty: false });
-    void actions.copy(commitPatch('abc'));
-    await vi.waitFor(() => expect(dialogText()).toContain('not UTF-8'));
+    await actions.copy(commitPatch('abc'));
+    expect(lastErrorText()).toContain('not UTF-8');
 
     expect(copied).toEqual([]);
   });
@@ -76,9 +69,9 @@ describe('PatchActions', () => {
   it('zegt in gewone woorden waarom het niet lukte', async () => {
     backend.getPatch.mockRejectedValue(new AppError('patch_too_large', ''));
 
-    void actions.save(diffPatch('a', 'b'));
+    await actions.save(diffPatch('a', 'b'));
 
-    await vi.waitFor(() => expect(dialogText()).toContain('larger than 32 MB'));
+    expect(lastErrorText()).toContain('larger than 32 MB');
     expect(backend.chooseSaveFile).not.toHaveBeenCalled();
   });
 });

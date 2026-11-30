@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Login, LoginProblem, Logins } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -68,12 +69,13 @@ export class LoginSettings {
   private readonly dialog = inject(Dialog);
 
   protected readonly logins = signal<Logins | null>(null);
-  private readonly action = new ActionState();
+  /** Weghalen dat mislukt, komt als toast; hier staat alleen waarom de lijst niet laadde. */
+  private readonly action = new ActionState(inject(ToastStore));
   /** Waarom de lijst niet te lezen was; die leest ná het verwijderen en vervangt dan de fout daarvan. */
   private readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;
-  protected readonly error = computed(() => this.loadError() ?? this.action.error());
+  protected readonly error = this.loadError.asReadonly();
 
   protected readonly errorMessage = errorText(this.error, true);
   protected readonly helperText = computed(() => {

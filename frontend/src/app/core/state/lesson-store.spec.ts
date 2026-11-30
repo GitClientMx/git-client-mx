@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, lessonList, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast, messageOf } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { LessonCandidate, LessonEvent } from '../wails/backend';
 import { LessonStore } from './lesson-store';
@@ -69,10 +70,7 @@ describe('LessonStore', () => {
 
     backend.suggestRules.mockRejectedValueOnce(new AppError('assistant_no_recurring', ''));
     expect(await store.suggest()).toBe(false);
-    expect(store.error()?.code).toBe('assistant_no_recurring');
-
-    store.dismissError();
-    expect(store.error()).toBeNull();
+    expect(lastErrorToast()?.message).toBe(messageOf('assistant_no_recurring'));
   });
 
   it('wordt bijgewerkt na een afwijzing of notitie in de wachtrij', async () => {

@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, MergeDossier } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -43,6 +44,7 @@ export class QuestionDossier {
   private readonly clipboard = inject(Clipboard);
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
+  private readonly toasts = inject(ToastStore);
 
   /** Het pad van de worktree van de agent, uit `?worktree=`. */
   readonly worktree = input<string | null>(null);
@@ -82,7 +84,6 @@ export class QuestionDossier {
   protected readonly own = signal('');
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly answer = computed(() => chosenAnswer(this.question()?.options ?? [], this.choice(), this.own()));
   protected readonly canSend = computed(() => this.answer() !== '' && !this.sending());
 
@@ -136,7 +137,7 @@ export class QuestionDossier {
 
     await this.terminals.close(terminal.id);
     await this.worktrees.load(true);
-    this.notice.set(`Stopped Claude Code in ${agent.name}. Its uncommitted work is still in the worktree.`);
+    this.toasts.success(`Stopped Claude Code in ${agent.name}. Its uncommitted work is still in the worktree.`);
   }
 
   protected pick(index: number): void {
@@ -162,7 +163,6 @@ export class QuestionDossier {
 
     this.sending.set(true);
     this.error.set(null);
-    this.notice.set(null);
 
     try {
       const delivery = await this.backend.answerAgent(root, agent.path, this.answer());
@@ -178,11 +178,11 @@ export class QuestionDossier {
         return;
       }
 
-      this.notice.set(
-        this.clipboard.copy(delivery.prompt)
-          ? `Copied your answer: paste it into the Claude Code session of ${agent.name}.`
-          : `Could not copy your answer to the clipboard.`,
-      );
+      if (this.clipboard.copy(delivery.prompt)) {
+        this.toasts.success(`Copied your answer: paste it into the Claude Code session of ${agent.name}.`);
+      } else {
+        this.toasts.error('Could not copy your answer to the clipboard.');
+      }
     } catch (error) {
       this.error.set(describeError(toAppError(error)));
     } finally {

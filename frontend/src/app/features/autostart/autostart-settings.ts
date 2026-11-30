@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AutostartStatus, Backend } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
@@ -22,10 +23,9 @@ import { describeErrorDetailed } from '../../core/wails/error-messages';
       } @else {
         <p class="autostart__hint">This build cannot start with Windows.</p>
       }
-
-      @if (error(); as problem) {
-        <p class="autostart__error" role="alert">{{ describe(problem) }}</p>
-      }
+    } @else if (loadError(); as problem) {
+      <!-- Buiten het blok van de status: zonder status was deze fout anders nooit te zien. -->
+      <p class="autostart__error" role="alert">{{ describe(problem) }}</p>
     }
   `,
   styles: `
@@ -57,11 +57,11 @@ export class AutostartSettings implements OnInit {
   private readonly backend = inject(Backend);
 
   protected readonly status = signal<AutostartStatus | null>(null);
-  private readonly action = new ActionState();
-  private readonly loadError = signal<AppError | null>(null);
+  /** Een mislukt vinkje komt als toast; de checkbox toont daarna wat er echt in het register staat. */
+  private readonly action = new ActionState(inject(ToastStore));
+  protected readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;
-  protected readonly error = computed(() => this.action.error() ?? this.loadError());
 
   ngOnInit(): void {
 
@@ -85,8 +85,6 @@ export class AutostartSettings implements OnInit {
   protected async onChange(event: Event): Promise<void> {
 
     const enabled = (event.target as HTMLInputElement).checked;
-
-    this.loadError.set(null);
 
     await this.action.run(async () => {
       try {

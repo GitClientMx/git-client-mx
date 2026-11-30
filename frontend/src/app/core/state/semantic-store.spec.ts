@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast } from '../../testing/toasts';
 import { SemanticReport, SemanticWarning } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { SemanticStore } from './semantic-store';
@@ -111,7 +112,7 @@ describe('SemanticStore', () => {
     await open();
 
     expect(await store.sendBoth(WARNING)).toBeNull();
-    expect(store.actionError()).not.toBeNull();
+    expect(lastErrorToast()).toBeDefined();
     expect(backend.sendSemanticFeedback).toHaveBeenCalledTimes(1);
   });
 });

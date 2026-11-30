@@ -6,6 +6,7 @@ import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '
 import { RELEASE_POLL_MS, ReleaseStore } from './release-store';
 import { RepositoryStore } from './repository-store';
 import { allowHeavySpec } from '../../testing/heavy-spec';
+import { lastErrorToast, messageOf } from '../../testing/toasts';
 
 const COMMIT = 'a'.repeat(40);
 
@@ -37,13 +38,13 @@ describe('ReleaseStore', () => {
     expect(backend.releasePlan).toHaveBeenCalledWith(REPOSITORY.root);
   });
 
-  it('bewaart de fout als er geen plan is, zoals bij een detached HEAD', async () => {
+  it('meldt de fout als er geen plan is, zoals bij een detached HEAD', async () => {
     backend.releasePlan.mockRejectedValue(new AppError('detached', ''));
 
     const store = await open();
 
     expect(await store.plan()).toBeNull();
-    expect(store.actionError()?.code).toBe('detached');
+    expect(lastErrorToast()?.message).toBe(messageOf('detached'));
   });
 
   it('maakt de release en volgt CI tot die klaar is', async () => {
@@ -110,7 +111,7 @@ describe('ReleaseStore', () => {
 
     expect(await store.create({ tag: 'v1.1.0', message: 'x', sign: false, shareNotes: false })).toBeNull();
     expect(store.watch()).toBeNull();
-    expect(store.actionError()?.code).toBe('push_rejected');
+    expect(lastErrorToast()?.message).toBe(messageOf('push_rejected'));
 
     backend.createRelease.mockResolvedValue({ tag: 'v1.1.0', commit: COMMIT, remote: 'origin', warnings: [] });
     await store.create({ tag: 'v1.1.0', message: 'x', sign: false, shareNotes: false });

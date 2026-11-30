@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 
 import { Group } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { GroupsPage } from './groups-page';
 
 const WORK: Group = {
@@ -166,7 +167,7 @@ describe('GroupsPage', () => {
 
     await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(backend.openRepository).toHaveBeenCalledTimes(1);
-    expect(root.querySelector('.note')?.textContent).toContain('gone');
+    expect(lastErrorText()).toContain('gone');
   });
 
   it('haalt de groep op met voortgang en een samenvatting per repository', async () => {

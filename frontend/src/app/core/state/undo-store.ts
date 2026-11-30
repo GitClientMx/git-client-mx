@@ -1,10 +1,12 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { AppError, toAppError } from '../wails/app-error';
+import { toAppError } from '../wails/app-error';
 import { Backend, UndoItem, UndoKind } from '../wails/backend';
+import { describeError } from '../wails/error-messages';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
+import { ToastStore } from './toast-store';
 
 /** Zo lang staat het aanbod om de laatste actie ongedaan te maken in beeld. */
 const OFFER_MS = 30_000;
@@ -70,11 +72,10 @@ export class UndoStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
+  private readonly toasts = inject(ToastStore);
 
   private readonly itemsState = signal<UndoItem[]>([]);
   private readonly offerState = signal<UndoItem | null>(null);
-  private readonly noticeState = signal<string | null>(null);
-  private readonly errorState = signal<AppError | null>(null);
   private readonly busyState = signal(false);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
@@ -87,9 +88,6 @@ export class UndoStore {
   readonly items = this.itemsState.asReadonly();
   /** De actie die net gebeurde en terug kan, of `null`. */
   readonly offer = this.offerState.asReadonly();
-  /** Wat er net ongedaan gemaakt is. */
-  readonly notice = this.noticeState.asReadonly();
-  readonly error = this.errorState.asReadonly();
   readonly busy = this.busyState.asReadonly();
 
   constructor() {
@@ -178,17 +176,22 @@ export class UndoStore {
     }
 
     this.busyState.set(true);
-    this.errorState.set(null);
-    this.noticeState.set(null);
 
     try {
       await this.backend.undo(root, item.id);
       this.offerState.set(null);
-      this.noticeState.set(`Undone: ${item.title}.`);
+      this.toasts.success(`Undone: ${item.title}.`);
 
       return true;
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      const appError = toAppError(error);
+
+      // Bij undo_blocked zegt de reden (een code) wat er in de weg zit; die komt in gewone woorden achter de melding.
+      if (appError.code === 'undo_blocked') {
+        this.toasts.error(`${describeError(appError)} ${describeBlocked(appError.detail)}`);
+      } else {
+        this.toasts.failure(appError);
+      }
 
       return false;
     } finally {
@@ -203,20 +206,9 @@ export class UndoStore {
     this.offerState.set(null);
   }
 
-  dismissNotice(): void {
-
-    this.noticeState.set(null);
-  }
-
-  dismissError(): void {
-
-    this.errorState.set(null);
-  }
-
   private showOffer(item: UndoItem): void {
 
     this.offerState.set(item);
-    this.noticeState.set(null);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (this.offerState()?.id === item.id) {
@@ -232,7 +224,5 @@ export class UndoStore {
     this.primed = false;
     this.itemsState.set([]);
     this.offerState.set(null);
-    this.noticeState.set(null);
-    this.errorState.set(null);
   }
 }

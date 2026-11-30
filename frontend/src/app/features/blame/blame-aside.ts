@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
@@ -10,6 +9,7 @@ import { BlameCommit, Backend, CommitDetails } from '../../core/wails/backend';
 import { LineRange } from '../../shared/diff/diff-rows';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
+import { CopyText } from '../../shared/ui/copy-text';
 import { originLabel } from '../history/origin-mark';
 import { timeAgo } from '../worktrees/worktree-text';
 import { BlameRow, CommitShare, authorShares, authorsText, ageText, commitShares, places, placesText } from './blame-summary';
@@ -30,7 +30,7 @@ export class BlameAside {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   protected readonly navigation = inject(FileNavigation);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyText);
 
   /** Het pad van het bestand van de blame. */
   readonly path = input.required<string>();
@@ -165,7 +165,7 @@ export class BlameAside {
 
   protected copyHash(commit: BlameCommit): void {
 
-    this.clipboard.copy(commit.hash);
+    this.copier.copy(commit.hash, 'the commit hash');
   }
 
   /** De vraag van de agent zonder "Request: " ervoor. */

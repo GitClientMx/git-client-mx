@@ -8,6 +8,7 @@ import { AppError } from '../../core/wails/app-error';
 import { StackOutcome, StackPlan } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { fromMenu } from '../../testing/worktrees-page';
+import { lastErrorToast, lastSuccessText } from '../../testing/toasts';
 import { stackButtonText } from './stack-text';
 import { WorktreesPage } from './worktrees-page';
 
@@ -135,7 +136,7 @@ describe('Open stacked pull requests', () => {
     expect(dialog()?.textContent).toContain('agent/b: created #2 into agent/a');
 
     dialogButton('Close')?.click();
-    await vi.waitFor(() => expect(TestBed.inject(WorktreeStore).notice()).toBe('Opened the stack of agent/b on codeberg.org/team/app.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Opened the stack of agent/b on codeberg.org/team/app.'));
   });
 
   it('toont de voortgang terwijl de stapel wordt gemaakt', async () => {
@@ -240,7 +241,7 @@ describe('Open stacked pull requests', () => {
 
     (await fromMenu(root, 'More actions', 'Open stacked pull requests…')).click();
 
-    await vi.waitFor(() => expect(TestBed.inject(WorktreeStore).notice()).not.toBe(''));
+    await vi.waitFor(() => expect(lastErrorToast()).toBeDefined());
     expect(dialog()).toBeNull();
   });
 });

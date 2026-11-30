@@ -7,6 +7,7 @@ import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
+import { ToastStore } from './toast-store';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -43,6 +44,7 @@ export function stashTitle(stash: Stash): string {
 export class StashStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
   private readonly preferences = inject(DiffPreferences);
@@ -57,7 +59,6 @@ export class StashStore {
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
-  private readonly noticeState = signal<string | null>(null);
   private readonly retryState = signal<Retry | null>(null);
   private readonly pendingState = signal<PendingStash | null>(null);
 
@@ -79,8 +80,6 @@ export class StashStore {
   readonly busy = this.action.busy;
   /** Waarom de laatste actie mislukte. */
   readonly actionError = this.action.error;
-  /** Een korte melding over wat er gebeurde, zoals na opnieuw proberen. */
-  readonly notice = this.noticeState.asReadonly();
   /** De actie die opnieuw kan na opbergen, of `null`. */
   readonly retry = this.retryState.asReadonly();
   /** De stash die nog terug moet na een actie die voor conflicten stopte. */
@@ -255,7 +254,7 @@ export class StashStore {
     const outcome = await this.applyStash(stash, pop);
 
     if (outcome === 'done') {
-      this.noticeState.set(`${pop ? 'Popped' : 'Applied'}: ${stashTitle(stash)}.`);
+      this.toasts.success(`${pop ? 'Popped' : 'Applied'}: ${stashTitle(stash)}.`);
     }
 
     return outcome;
@@ -288,7 +287,6 @@ export class StashStore {
     }
 
     this.retryState.set(null);
-    this.noticeState.set(null);
 
     // Met de niet-gevolgde bestanden: ook die kunnen in de weg staan.
     const stash = await this.push(`Stashed before ${retry.label}`, true);
@@ -304,7 +302,7 @@ export class StashStore {
         const back = await this.applyStash(stash, true);
 
         if (back === 'done') {
-          this.noticeState.set(`Stashed, ${retry.label} succeeded, and your changes are back.`);
+          this.toasts.success(`Stashed, ${retry.label} succeeded, and your changes are back.`);
         }
 
         return back === 'done' ? 'done' : 'conflict';
@@ -354,11 +352,6 @@ export class StashStore {
     this.action.clear();
   }
 
-  dismissNotice(): void {
-
-    this.noticeState.set(null);
-  }
-
   private async applyStash(stash: Stash, pop: boolean): Promise<RetryOutcome> {
 
     let conflict = false;
@@ -377,7 +370,7 @@ export class StashStore {
     });
 
     if (conflict) {
-      this.noticeState.set('Applying the stash caused conflicts. Resolve them in Changes; the stash is kept until you drop it.');
+      this.toasts.error('Applying the stash caused conflicts. Resolve them in Changes; the stash is kept until you drop it.');
 
       return 'conflict';
     }
@@ -408,7 +401,6 @@ export class StashStore {
     this.listState.set(null);
     this.errorState.set(null);
     this.action.clear();
-    this.noticeState.set(null);
     this.retryState.set(null);
     this.pendingState.set(null);
     this.select(null);

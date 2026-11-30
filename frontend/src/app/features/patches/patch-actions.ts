@@ -4,10 +4,8 @@ import { Injectable, inject } from '@angular/core';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { toAppError } from '../../core/wails/app-error';
+import { ToastStore } from '../../core/state/toast-store';
 import { Backend, PatchKind, PatchSource } from '../../core/wails/backend';
-import { describeError, describeErrorDetailed } from '../../core/wails/error-messages';
-import { confirm } from '../../shared/ui/confirm-dialog';
 import { askApplyPatch } from './apply-patch-dialog';
 
 /** Een commit als patch, met auteur en bericht, voor `git am`. */
@@ -31,8 +29,7 @@ export function stagedPatch(): PatchSource {
 /**
  * Een wijziging als tekst of als bestand delen (ROADMAP 49): kopiëren naar het klembord, of opslaan met de
  * opslaan-dialoog van het systeem. Opslaan schrijft de bytes zoals git ze gaf; kopiëren kan een byte veranderen als
- * een bestand geen UTF-8 is, en zegt dat dan. Iets bijzonders (leeg, te groot, een fout) staat in een dialoog; een
- * gelukte kopie is stil, zoals Copy hash.
+ * een bestand geen UTF-8 is, en zegt dat dan. Wat er gebeurde, ook een gelukte kopie, komt als toast (zie CopyText).
  */
 @Injectable({ providedIn: 'root' })
 export class PatchActions {
@@ -42,6 +39,7 @@ export class PatchActions {
   private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(Dialog);
   private readonly changes = inject(ChangesStore);
+  private readonly toasts = inject(ToastStore);
 
   /** Kopieert de patch van `source` naar het klembord. */
   async copy(source: PatchSource): Promise<void> {
@@ -56,25 +54,27 @@ export class PatchActions {
       const patch = await this.backend.getPatch(root, source);
 
       if (patch.empty) {
-        await this.say('Nothing to copy', 'The patch is empty: there are no changes to share.');
+        this.toasts.error('The patch is empty: there are no changes to share.', { title: 'Nothing to copy' });
 
         return;
       }
 
       if (patch.lossy) {
-        await this.say(
-          'Save it as a file instead',
+        this.toasts.error(
           'The patch contains text that is not UTF-8 (a file in another encoding). Copying it would change those bytes, and the patch would not apply. Use Save as patch… to keep it exact.',
+          { title: 'Save it as a file instead' },
         );
 
         return;
       }
 
-      if (!this.clipboard.copy(patch.text)) {
-        await this.say('Could not copy', 'The patch could not be put on the clipboard. Use Save as patch… instead.');
+      if (this.clipboard.copy(patch.text)) {
+        this.toasts.success('Copied the patch.');
+      } else {
+        this.toasts.error('The patch could not be put on the clipboard. Use Save as patch… instead.', { title: 'Could not copy' });
       }
     } catch (error) {
-      await this.say('Could not make the patch', describeError(toAppError(error)));
+      this.toasts.failure(error, 'Could not make the patch');
     }
   }
 
@@ -91,7 +91,7 @@ export class PatchActions {
       const patch = await this.backend.getPatch(root, source);
 
       if (patch.empty) {
-        await this.say('Nothing to save', 'The patch is empty: there are no changes to share.');
+        this.toasts.error('The patch is empty: there are no changes to share.', { title: 'Nothing to save' });
 
         return;
       }
@@ -102,7 +102,7 @@ export class PatchActions {
         await this.backend.savePatch(root, source, file);
       }
     } catch (error) {
-      await this.say('Could not save the patch', describeError(toAppError(error)));
+      this.toasts.failure(error, 'Could not save the patch');
     }
   }
 
@@ -130,18 +130,13 @@ export class PatchActions {
       await this.changes.refresh();
 
       if (result.conflicts.length > 0) {
-        await this.say(
-          'Applied with conflicts',
-          `The patch did not fit everywhere. Resolve the conflicts in Changes:\n\n${result.conflicts.join('\n')}`,
-        );
+        this.toasts.error('The patch did not fit everywhere. Resolve the conflicts in Changes.', {
+          title: 'Applied with conflicts',
+          detail: result.conflicts.join('\n'),
+        });
       }
     } catch (error) {
-      await this.say('Could not apply the patch', describeErrorDetailed(toAppError(error)));
+      this.toasts.failure(error, 'Could not apply the patch');
     }
-  }
-
-  private async say(title: string, message: string): Promise<void> {
-
-    await confirm(this.dialog, { title, message, confirm: 'OK' });
   }
 }

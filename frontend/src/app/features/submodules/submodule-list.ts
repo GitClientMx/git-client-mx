@@ -4,7 +4,6 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { Submodule, SubmoduleState } from '../../core/wails/backend';
-import { errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 
 /** Hoeveel tekens van een commit de lijst toont. */
@@ -118,7 +117,6 @@ export class SubmoduleList {
   protected readonly store = inject(SubmoduleStore);
   protected readonly clipboard = inject(Clipboard);
 
-  protected readonly syncMessage = errorText(this.store.syncError, true);
   protected readonly stateText = submoduleStateText;
   protected readonly detail = submoduleDetail;
   protected readonly action = submoduleAction;

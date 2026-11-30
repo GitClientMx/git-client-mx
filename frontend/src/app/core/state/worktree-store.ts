@@ -7,6 +7,7 @@ import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
+import { ToastStore } from './toast-store';
 
 /**
  * Hoe vaak de cockpit opnieuw kijkt zolang hij open is, in milliseconden. Commits van agents
@@ -25,6 +26,7 @@ export const WORKTREE_POLL_MS = 5000;
 export class WorktreeStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly preferences = inject(DiffPreferences);
 
@@ -39,8 +41,7 @@ export class WorktreeStore {
   private readonly diffState = signal<FileDiff | null>(null);
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
-  private readonly action = new ActionState();
-  private readonly noticeState = signal<string | null>(null);
+  private readonly action = new ActionState(inject(ToastStore));
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private readonly request = new Latest();
@@ -78,10 +79,6 @@ export class WorktreeStore {
   readonly diffError = this.diffErrorState.asReadonly();
   /** Of er een actie loopt, zoals een worktree maken of weghalen. */
   readonly busy = this.action.busy;
-  /** Waarom de laatste actie mislukte. */
-  readonly actionError = this.action.error;
-  /** Een korte melding over wat er gebeurde. */
-  readonly notice = this.noticeState.asReadonly();
 
   constructor() {
 
@@ -307,7 +304,7 @@ export class WorktreeStore {
    * Maakt een agent-worktree `.claude/worktrees/<name>` op een nieuwe branch `agent/<name>`, vanaf
    * de branch van de tab, en kiest hem.
    *
-   * @returns het pad, of `null` als het mislukte (de reden staat in `actionError`).
+   * @returns het pad, of `null` als het mislukte (de reden staat in een toast).
    */
   async create(name: string): Promise<string | null> {
 
@@ -319,7 +316,7 @@ export class WorktreeStore {
 
     if (path !== null) {
       this.select(path);
-      this.noticeState.set(`Created ${name} on agent/${name}.`);
+      this.toasts.success(`Created ${name} on agent/${name}.`);
     }
 
     return path;
@@ -330,7 +327,7 @@ export class WorktreeStore {
    * `attempts` de worktrees `<name>-1` tot en met `-N` als groep. Kiest daarna de worktree, of de
    * groep met de vergelijking.
    *
-   * @returns de paden op volgorde, of `null` als het mislukte (de reden staat in `actionError`).
+   * @returns de paden op volgorde, of `null` als het mislukte (de reden staat in een toast).
    */
   async createAgents(name: string, task: string, attempts: number, base = '', label = ''): Promise<string[] | null> {
 
@@ -348,10 +345,10 @@ export class WorktreeStore {
 
     if (attempts === 1) {
       this.select(created[0] ?? null);
-      this.noticeState.set(`Created ${name} on agent/${name}.`);
+      this.toasts.success(`Created ${name} on agent/${name}.`);
     } else {
       this.selectGroup(name);
-      this.noticeState.set(`Created ${name}-1 to ${name}-${attempts}, on agent/${name}-1 to agent/${name}-${attempts}.`);
+      this.toasts.success(`Created ${name}-1 to ${name}-${attempts}, on agent/${name}-1 to agent/${name}-${attempts}.`);
     }
 
     return created;
@@ -380,7 +377,7 @@ export class WorktreeStore {
     }, false);
 
     if (ok && names.length > 0) {
-      this.noticeState.set(`Started Claude Code in ${listText(names)}${inApp ? ', in the terminal panel' : ''}.`);
+      this.toasts.success(`Started Claude Code in ${listText(names)}${inApp ? ', in the terminal panel' : ''}.`);
     }
 
     return started;
@@ -402,7 +399,7 @@ export class WorktreeStore {
 
       const others = removed.length === 0 ? '' : ` Removed ${listText(removed)}; Undo brings their branches back.`;
 
-      this.noticeState.set(`Picked ${worktree.name}.${others}`);
+      this.toasts.success(`Picked ${worktree.name}.${others}`);
     }
 
     return ok;
@@ -440,7 +437,7 @@ export class WorktreeStore {
     // Ging de branch mee, dan meldt de undo-balk dat al, met Undo erbij; een eigen melding zou
     // dubbel zijn. Alleen de worktree weghalen kan niet ongedaan, dus daar meldt de store het zelf.
     if (ok && !(deleteBranch && worktree.branch !== '')) {
-      this.noticeState.set(`Removed ${worktree.name}.`);
+      this.toasts.success(`Removed ${worktree.name}.`);
     }
 
     return ok ? 'ok' : 'failed';
@@ -464,7 +461,7 @@ export class WorktreeStore {
     const ok = await this.act((root) => this.backend.startAgent(root, worktree.path), false);
 
     if (ok) {
-      this.noticeState.set(`Started Claude Code in ${worktree.name}.`);
+      this.toasts.success(`Started Claude Code in ${worktree.name}.`);
     }
 
     return ok;
@@ -487,27 +484,12 @@ export class WorktreeStore {
     const ok = await this.act((root) => this.backend.openInClaudeDesktop(root, worktree.path), false);
 
     if (ok) {
-      this.noticeState.set(`Opened ${worktree.name} in Claude Desktop. Confirm the folder there to start the session.`);
+      this.toasts.success(`Opened ${worktree.name} in Claude Desktop. Confirm the folder there to start the session.`);
     }
 
     return ok;
   }
 
-  dismissActionError(): void {
-
-    this.action.clear();
-  }
-
-  dismissNotice(): void {
-
-    this.noticeState.set(null);
-  }
-
-  /** Toont een melding boven de lijst, zoals wat Send to agent in de merge-wachtrij deed. */
-  announce(text: string): void {
-
-    this.noticeState.set(text);
-  }
 
   /** Voert een actie uit; met `reload` daarna de lijst opnieuw. */
   private async act(action: (root: string) => Promise<void>, reload = true): Promise<boolean> {
@@ -517,8 +499,6 @@ export class WorktreeStore {
     if (root === null || this.action.busy()) {
       return false;
     }
-
-    this.noticeState.set(null);
 
     const result = await this.action.run(() => action(root), { after: () => (reload ? this.load(true) : undefined) });
 
@@ -563,7 +543,6 @@ export class WorktreeStore {
     this.listState.set(null);
     this.errorState.set(null);
     this.action.clear();
-    this.noticeState.set(null);
     this.select(null);
     this.selectedGroupName.set(null);
   }

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast, messageOf } from '../../testing/toasts';
 import { ForgeStore } from './forge-store';
 import { RepositoryStore } from './repository-store';
 
@@ -41,7 +42,7 @@ describe('ForgeStore', () => {
     expect(store.name()).toBe('pull request');
   });
 
-  it('maakt de request, en bewaart de fout als dat niet lukt', async () => {
+  it('maakt de request, en meldt de fout als dat niet lukt', async () => {
     backend.pullRequestSupport.mockResolvedValue(SUPPORT);
 
     const store = await open();
@@ -53,14 +54,10 @@ describe('ForgeStore', () => {
     backend.createPullRequest.mockRejectedValue(new AppError('forge_request_exists', ''));
 
     expect(await store.createRequest(input)).toBeNull();
-    expect(store.actionError()?.code).toBe('forge_request_exists');
-
-    store.dismissError();
-
-    expect(store.actionError()).toBeNull();
+    expect(lastErrorToast()?.message).toBe(messageOf('forge_request_exists'));
   });
 
-  it('maakt een issue, en bewaart de fout als dat niet lukt', async () => {
+  it('maakt een issue, en meldt de fout als dat niet lukt', async () => {
     const store = await open();
     const input = { title: 'Add dark mode', body: '' };
 
@@ -70,6 +67,6 @@ describe('ForgeStore', () => {
     backend.createIssue.mockRejectedValue(new AppError('forge_no_token', ''));
 
     expect(await store.createIssue(input)).toBeNull();
-    expect(store.actionError()?.code).toBe('forge_no_token');
+    expect(lastErrorToast()?.message).toBe(messageOf('forge_no_token'));
   });
 });

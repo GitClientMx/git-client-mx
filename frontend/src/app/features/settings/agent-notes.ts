@@ -1,8 +1,9 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AgentNote, Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -181,12 +182,13 @@ export class AgentNotes {
   protected readonly editing = signal<string | null>(null);
   protected readonly topic = signal('');
   protected readonly text = signal('');
-  private readonly state = new ActionState();
+  /** Een actie die mislukt, komt als toast; het formulier houdt dan zijn tekst, om het opnieuw te proberen. */
+  private readonly state = new ActionState(inject(ToastStore));
   /** Waarom lezen niet lukte; los van de fout van een actie, want lezen loopt buiten een actie. */
   private readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.state.busy;
-  protected readonly error = computed(() => this.state.error() ?? this.loadError());
+  protected readonly error = this.loadError.asReadonly();
 
   protected readonly errorMessage = () => {
     const error = this.error();

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 
 import { ActionState } from '../../core/state/action-state';
 import { AssistantStore } from '../../core/state/assistant-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { describeError } from '../../core/wails/error-messages';
 
 /** Het eindpunt van Ollama; ook de standaard van de backend (assistant.DefaultLocalEndpoint). */
@@ -128,9 +129,6 @@ export function isLocalEndpoint(endpoint: string): boolean {
 
     <div class="small__actions">
       <button type="button" class="button button--small" [disabled]="!canSave()" (click)="save()">{{ busy() ? 'Saving…' : 'Save' }}</button>
-      @if (saved()) {
-        <span class="small__hint" aria-live="polite">Saved.</span>
-      }
     </div>
 
     @if (errorMessage(); as message) {
@@ -213,6 +211,7 @@ export function isLocalEndpoint(endpoint: string): boolean {
 export class SmallThingsSettings {
 
   private readonly assistant = inject(AssistantStore);
+  private readonly toasts = inject(ToastStore);
 
   protected readonly provider = signal('claude');
   /** De functies die iets anders doen dan de standaard, op naam; een functie die er niet in staat, volgt de standaard. */
@@ -224,7 +223,6 @@ export class SmallThingsSettings {
   private readonly action = new ActionState();
 
   protected readonly busy = this.action.busy;
-  protected readonly saved = signal(false);
   protected readonly error = this.action.error;
 
   private loaded = false;
@@ -291,7 +289,6 @@ export class SmallThingsSettings {
 
       return value === this.provider() ? others : { ...others, [name]: value };
     });
-    this.saved.set(false);
   }
 
   protected onKey(event: Event): void {
@@ -319,24 +316,19 @@ export class SmallThingsSettings {
     this.endpoint.set((event.target as HTMLInputElement).value);
     // Een bevestiging hoort bij één eindpunt.
     this.confirmRemote.set(false);
-    this.saved.set(false);
   }
 
   protected onModel(event: Event): void {
 
     this.model.set((event.target as HTMLInputElement).value);
-    this.saved.set(false);
   }
 
   protected onConfirmRemote(event: Event): void {
 
     this.confirmRemote.set((event.target as HTMLInputElement).checked);
-    this.saved.set(false);
   }
 
   protected async save(): Promise<void> {
-
-    this.saved.set(false);
 
     const result = await this.action.run(async () => {
       await this.assistant.saveSmallThings(this.provider(), this.endpoint(), this.model(), this.confirmRemote());
@@ -348,7 +340,7 @@ export class SmallThingsSettings {
     });
 
     if (result.ok) {
-      this.saved.set(true);
+      this.toasts.success('Saved who does the small things.');
     }
   }
 }

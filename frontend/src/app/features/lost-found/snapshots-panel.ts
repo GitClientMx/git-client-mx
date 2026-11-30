@@ -9,7 +9,6 @@ import { Snapshot } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { confirm } from '../../shared/ui/confirm-dialog';
-import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitDetailsView } from '../history/commit-details';
@@ -26,7 +25,7 @@ import { groupByDay } from './lost-found-days';
  */
 @Component({
   selector: 'app-snapshots-panel',
-  imports: [CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, Splitter],
+  imports: [CommitDetailsView, DatePipe, DiffPanel, Icon, Splitter],
   templateUrl: './snapshots-panel.html',
   styleUrl: './snapshots-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,8 +46,6 @@ export class SnapshotsPanel {
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly detailsErrorMessage = errorText(this.store.detailsError);
-  protected readonly actionError = this.store.actionError;
-  protected readonly actionErrorMessage = errorText(this.actionError);
   /** Tijdens een merge of rebase weigert de backend Restore; de knop dus ook. */
   protected readonly busy = computed(() => this.store.busy() || this.operations.busy() || this.operations.operation() !== null);
   protected readonly head = computed(() => this.changes.status()?.head ?? null);

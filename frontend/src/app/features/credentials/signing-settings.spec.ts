@@ -7,6 +7,7 @@ import { SigningAction, SigningMethod, SigningScope } from '../../core/wails/bac
 import { describeError } from '../../core/wails/error-messages';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, sshKey, sshKeys } from '../../testing/fake-backend';
 import { APP_ALLOWED_SIGNERS, signingConfig, signingInfo, signingPlan, sshSigningInfo } from '../../testing/fake-signing';
+import { lastSuccessText } from '../../testing/toasts';
 import { SigningSettings } from './signing-settings';
 
 function button(root: ParentNode, label: string): HTMLButtonElement | undefined {
@@ -88,7 +89,7 @@ describe('SigningSettings', () => {
     expect(root.querySelector('.plan__line')?.textContent).toContain('jan@example.invalid namespaces="git"');
 
     button(root, 'Apply')?.click();
-    await vi.waitFor(() => expect(root.textContent).toContain('Saved.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Saved the signing settings.'));
 
     expect(backend.applySigning).toHaveBeenCalledWith(REPOSITORY.root, request);
     expect(root.textContent).toContain('Commits in demo are signed with the SSH key id_ed25519, from the config of this repository.');
@@ -246,7 +247,7 @@ describe('SigningSettings', () => {
     button(root, 'Add id_ed25519 to git.example.org')?.click();
 
     await vi.waitFor(() => expect(backend.addSigningKey).toHaveBeenCalledWith(REPOSITORY.root, 'id_ed25519'));
-    await vi.waitFor(() => expect(root.textContent).toContain('Added id_ed25519 to git.example.org (https://git.example.org/user/settings/keys) as a signing key.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Added id_ed25519 to git.example.org (https://git.example.org/user/settings/keys) as a signing key.'));
   });
 
   it('zegt het als de forge de sleutel al kent, en wijst naar de tokens zonder token', async () => {
@@ -256,7 +257,7 @@ describe('SigningSettings', () => {
     const { root } = await render();
 
     button(root, 'Add id_ed25519 to git.example.org')?.click();
-    await vi.waitFor(() => expect(root.textContent).toContain('git.example.org already has this key.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('git.example.org already has this key.'));
   });
 
   it('biedt het zetten van de sleutel niet aan zonder token, en niet zonder forge', async () => {

@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -8,6 +7,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { Repository } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
+import { CopyText } from '../../shared/ui/copy-text';
 import { START_VIEW } from '../../core/start-view';
 
 /**
@@ -69,7 +69,7 @@ import { START_VIEW } from '../../core/start-view';
           <span>Close all tabs</span>
         </button>
         <div class="menu__separator" role="separator"></div>
-        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(tab.root)">
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copier.copy(tab.root, 'the folder path')">
           <app-icon name="copy" [size]="14" />
           <span>Copy path</span>
         </button>
@@ -162,7 +162,7 @@ export class RepositoryTabs {
   private readonly sync = inject(SyncStore);
   private readonly operations = inject(OperationStore);
   private readonly router = inject(Router);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copier = inject(CopyText);
 
   protected readonly activeRoot = computed(() => this.repositories.repository()?.root ?? null);
   /** Wisselen kan niet terwijl er iets loopt in de actieve repository. */

@@ -7,6 +7,7 @@ import { WorktreeStore } from '../../core/state/worktree-store';
 import { AppError } from '../../core/wails/app-error';
 import { ChainRebasePlan } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { lastErrorText, lastErrorToast, lastSuccessText } from '../../testing/toasts';
 import { WorktreesPage } from './worktrees-page';
 
 const HEAD = 'f'.repeat(40);
@@ -111,7 +112,7 @@ describe('Rebase onto…', () => {
 
     confirmButton()?.click();
     await vi.waitFor(() => expect(backend.chainRebase).toHaveBeenCalledWith(REPOSITORY.root, pending.path, HEAD, false));
-    await vi.waitFor(() => expect(TestBed.inject(WorktreeStore).notice()).toBe('Rebased agent/b onto main; it no longer depends on agent/a.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Rebased agent/b onto main; it no longer depends on agent/a.'));
   });
 
   it('zet de knop uit en toont de reden bij een blocker', async () => {
@@ -150,8 +151,8 @@ describe('Rebase onto…', () => {
     await opened();
     confirmButton()?.click();
 
-    await vi.waitFor(() => expect(TestBed.inject(WorktreeStore).notice()).toContain('still running in the worktree of b'));
-    expect(TestBed.inject(WorktreeStore).notice()).toContain('open that worktree as a tab');
+    await vi.waitFor(() => expect(lastErrorText()).toContain('still running in the worktree of b'));
+    expect(lastErrorText()).toContain('open that worktree as a tab');
   });
 
   it('meldt een andere fout met de tekst van de foutcode', async () => {
@@ -162,7 +163,7 @@ describe('Rebase onto…', () => {
     await opened();
     confirmButton()?.click();
 
-    await vi.waitFor(() => expect(TestBed.inject(WorktreeStore).notice()).toContain('The branch has changed'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('The branch has changed'));
   });
 
   it('opent de dialoog niet als het plan niet lukte', async () => {
@@ -171,7 +172,7 @@ describe('Rebase onto…', () => {
 
     rebaseButton(root)?.click();
     await vi.waitFor(() => expect(backend.chainRebasePlan).toHaveBeenCalled());
-    await vi.waitFor(() => expect(TestBed.inject(WorktreeStore).notice()).not.toBeNull());
+    await vi.waitFor(() => expect(lastErrorToast()).toBeDefined());
 
     expect(dialog()).toBeNull();
     expect(backend.chainRebase).not.toHaveBeenCalled();

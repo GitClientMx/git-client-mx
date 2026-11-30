@@ -4,7 +4,6 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input } f
 
 import { SnapshotStore } from '../../core/state/snapshot-store';
 import { Snapshot, SnapshotReason, WorktreeInfo } from '../../core/wails/backend';
-import { errorText } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 
@@ -42,12 +41,6 @@ const SHOWN = 8;
             </li>
           }
         </ol>
-        @if (store.notice(); as notice) {
-          <p class="timeline__note" role="status">{{ notice }}</p>
-        }
-        @if (errorMessage(); as message) {
-          <p class="timeline__error" role="alert">{{ message }}</p>
-        }
       </section>
     }
   `,
@@ -92,16 +85,6 @@ const SHOWN = 8;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-
-    .timeline__note {
-      margin: var(--space-1) 0 0;
-      color: var(--color-text-muted);
-    }
-
-    .timeline__error {
-      margin: var(--space-1) 0 0;
-      color: var(--color-danger);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -113,7 +96,6 @@ export class PromptTimeline implements OnInit {
   readonly worktree = input.required<WorktreeInfo>();
 
   protected readonly plural = plural;
-  protected readonly errorMessage = errorText(this.store.actionError);
 
   /** De snapshots van vóór een opdracht aan deze agent, de nieuwste eerst. */
   protected readonly points = computed(() =>

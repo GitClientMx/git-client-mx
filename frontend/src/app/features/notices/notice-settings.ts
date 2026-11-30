@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AttentionKind, AttentionSetting, Backend } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { ToastStore } from '../../core/state/toast-store';
 
 /** Wat bij elke soort melding staat. */
 const LABELS: Record<string, string> = {
@@ -61,8 +62,10 @@ const LABELS: Record<string, string> = {
 export class NoticeSettings implements OnInit {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
 
   protected readonly notices = signal<AttentionSetting[]>([]);
+  /** Waarom de instellingen niet laadden; een vinkje dat niet lukt, komt als toast. */
   protected readonly error = signal<AppError | null>(null);
 
   ngOnInit(): void {
@@ -86,9 +89,8 @@ export class NoticeSettings implements OnInit {
 
     try {
       await this.backend.setNotice(notice.kind, enabled);
-      this.error.set(null);
     } catch (error) {
-      this.error.set(toAppError(error));
+      this.toasts.failure(error);
     }
 
     // De instellingen zijn de bron van de waarheid: ook na een fout laat het vinkje zien wat er staat.
@@ -99,6 +101,7 @@ export class NoticeSettings implements OnInit {
 
     try {
       this.notices.set(await this.backend.notices());
+      this.error.set(null);
     } catch (error) {
       this.error.set(toAppError(error));
     }

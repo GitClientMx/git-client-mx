@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AppError } from '../wails/app-error';
 import { ActionState } from './action-state';
+import { ToastStore } from './toast-store';
 
 describe('ActionState', () => {
 
@@ -34,6 +35,21 @@ describe('ActionState', () => {
     await action.run(() => Promise.resolve());
 
     expect(action.error()).toBeNull();
+  });
+
+  it('zet de fout in een toast als hij een ToastStore heeft', async () => {
+
+    const toasts = new ToastStore();
+    const action = new ActionState(toasts);
+
+    await action.run(() => Promise.reject(new AppError('conflict', 'a.txt')));
+
+    expect(action.error()).toBeNull();
+    expect(toasts.toasts()).toEqual([expect.objectContaining({ kind: 'error', detail: 'a.txt' })]);
+
+    await action.run(() => Promise.reject(new AppError('cancelled', '')), { report: (error) => error.code !== 'cancelled' });
+
+    expect(toasts.toasts()).toHaveLength(1);
   });
 
   it('laat een fout die de aanroeper zelf afhandelt buiten beeld', async () => {

@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
+import { ToastStore } from './toast-store';
 
 /** Hoe een actie afliep: met wat ze opleverde, of met de fout. */
 export type ActionResult<T> = { ok: true; value: T } | { ok: false; error: AppError };
@@ -28,6 +29,14 @@ export interface ActionOptions {
  * ```
  *
  * Wie een tweede actie wil weigeren zolang de eerste loopt, kijkt zelf naar `busy()`.
+ *
+ * Met een ToastStore gaat de fout naar een toast rechtsonder in plaats van naar `error`: voor acties
+ * waarvan de fout een gebeurtenis is, zonder knop die hem oplost (zie ToastStore). `error` blijft dan
+ * `null`.
+ *
+ * ```ts
+ * private readonly action = new ActionState(inject(ToastStore));
+ * ```
  */
 export class ActionState {
 
@@ -37,6 +46,8 @@ export class ActionState {
   readonly busy = this.busyState.asReadonly();
   /** Waarom de laatste actie mislukte; `null` zolang het goed ging of na `clear()`. */
   readonly error = this.errorState.asReadonly();
+
+  constructor(private readonly toasts: ToastStore | null = null) {}
 
   async run<T>(task: () => Promise<T>, options: ActionOptions = {}): Promise<ActionResult<T>> {
 
@@ -49,7 +60,7 @@ export class ActionState {
       const appError = toAppError(error);
 
       if (options.report === undefined || options.report(appError)) {
-        this.errorState.set(appError);
+        this.show(appError);
       }
 
       return { ok: false, error: appError };
@@ -62,6 +73,15 @@ export class ActionState {
       } catch {
         // `after` ververst alleen; de actie is al gelukt of mislukt.
       }
+    }
+  }
+
+  private show(error: AppError): void {
+
+    if (this.toasts === null) {
+      this.errorState.set(error);
+    } else {
+      this.toasts.failure(error);
     }
   }
 

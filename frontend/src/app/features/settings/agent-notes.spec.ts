@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { agentNote, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { AgentNotes } from './agent-notes';
 
 describe('AgentNotes', () => {
@@ -91,11 +92,7 @@ describe('AgentNotes', () => {
 
     button(element, 'Delete').click();
 
-    await vi.waitFor(() => {
-      TestBed.tick();
-
-      expect(element.querySelector('[role=alert]')).not.toBeNull();
-    });
+    await vi.waitFor(() => expect(lastErrorText()).toContain('disk full'));
   });
 
   it('voegt een notitie van de gebruiker toe en laadt de lijst opnieuw', async () => {
@@ -156,11 +153,7 @@ describe('AgentNotes', () => {
 
     button(element, 'Import CLAUDE.md').click();
 
-    await vi.waitFor(() => {
-      TestBed.tick();
-
-      expect(element.querySelector('[role=alert]')).not.toBeNull();
-    });
+    await vi.waitFor(() => expect(lastErrorText()).toContain('no CLAUDE.md'));
   });
 
   it('toont dat de onderwerpen niet aan nieuwe agents gaan, tot de gebruiker het aanzet', async () => {

@@ -2,7 +2,6 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { UpdateStore } from '../../core/state/update-store';
-import { errorText } from '../../core/wails/error-messages';
 import { openUpdateDialog } from './update-dialog';
 
 /** Bij Instellingen: de versie, vanzelf zoeken aan of uit, en met de hand zoeken. */
@@ -36,10 +35,6 @@ import { openUpdateDialog } from './update-dialog';
             You have the latest version.
           }
         </p>
-
-        @if (errorMessage(); as message) {
-          <p class="updates__error" role="alert">{{ message }}</p>
-        }
 
         <p class="updates__hint">
           The app only asks Codeberg for the latest release. Updating downloads the installer, verifies it against the SHA-256 from the
@@ -77,10 +72,6 @@ import { openUpdateDialog } from './update-dialog';
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
     }
-
-    .updates__error {
-      color: var(--color-danger);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -88,8 +79,6 @@ export class UpdateSettings {
 
   protected readonly updates = inject(UpdateStore);
   private readonly dialog = inject(Dialog);
-
-  protected readonly errorMessage = errorText(this.updates.error, true);
 
   protected onAutomatic(event: Event): void {
 

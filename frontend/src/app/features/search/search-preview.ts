@@ -5,10 +5,9 @@ import { EditorPreference } from '../../core/state/editor-preference';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { FileSearchStore, MatchRef, kindOf } from '../../core/state/file-search-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
+import { ToastStore } from '../../core/state/toast-store';
 import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { ErrorBanner } from '../../shared/ui/error-banner';
 import { timeAgo } from '../worktrees/worktree-text';
 import { TextPart, fileBadge, highlightParts, initials, splitFile } from './search-text';
 
@@ -18,7 +17,6 @@ import { TextPart, fileBadge, highlightParts, initials, splitFile } from './sear
  */
 @Component({
   selector: 'app-search-preview',
-  imports: [ErrorBanner],
   templateUrl: './search-preview.html',
   styleUrl: './search-preview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,14 +30,13 @@ export class SearchPreview {
   private readonly backend = inject(Backend);
   private readonly clipboard = inject(Clipboard);
   private readonly editor = inject(EditorPreference);
+  private readonly toasts = inject(ToastStore);
 
   protected readonly describe = describeError;
   protected readonly kindOf = kindOf;
   protected readonly badge = fileBadge;
   protected readonly split = splitFile;
 
-  /** Een fout van een actie (de editor, een repository die niet opent). */
-  protected readonly actionError = signal<AppError | null>(null);
   /** Kort "Copied" bij de knop die net kopieerde. */
   protected readonly copied = signal<'path' | 'line' | null>(null);
 
@@ -85,7 +82,7 @@ export class SearchPreview {
     try {
       await this.backend.openWorkingFile(root, match.path, this.editor.command());
     } catch (error) {
-      this.actionError.set(toAppError(error));
+      this.toasts.failure(error);
     }
   }
 
@@ -124,8 +121,6 @@ export class SearchPreview {
   private async chosen(): Promise<MatchRef | null> {
 
     const match = this.store.selected();
-
-    this.actionError.set(null);
 
     if (match === null) {
       return null;

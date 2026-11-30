@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ApplyPreview } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { PatchActions } from './patch-actions';
 
 const PATCH = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n een\n+twee\n';
@@ -155,11 +156,10 @@ describe('Apply patch', () => {
     await vi.waitFor(() => expect(button('Apply').disabled).toBe(false));
     button('Apply').click();
 
-    await vi.waitFor(() => expect(dialogElement().textContent).toContain('Applied with conflicts'));
-    expect(dialogElement().textContent).toContain('a.txt');
-    expect(refresh).toHaveBeenCalled();
-    button('OK').click();
     await done;
+    expect(lastErrorText()).toContain('Applied with conflicts');
+    expect(lastErrorText()).toContain('a.txt');
+    expect(refresh).toHaveBeenCalled();
   });
 
   it('zegt wat git meldde als het toepassen mislukt', async () => {
@@ -171,9 +171,8 @@ describe('Apply patch', () => {
     await vi.waitFor(() => expect(button('Apply').disabled).toBe(false));
     button('Apply').click();
 
-    await vi.waitFor(() => expect(dialogElement().textContent).toContain('Could not apply the patch'));
-    expect(dialogElement().textContent).toContain('does not match index');
-    button('OK').click();
     await done;
+    expect(lastErrorText()).toContain('Could not apply the patch');
+    expect(lastErrorText()).toContain('does not match index');
   });
 });

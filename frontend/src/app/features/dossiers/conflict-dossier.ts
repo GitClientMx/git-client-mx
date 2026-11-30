@@ -9,9 +9,8 @@ import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { toAppError } from '../../core/wails/app-error';
+import { ToastStore } from '../../core/state/toast-store';
 import { Backend, OperationKind } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { plural } from '../../shared/format';
@@ -48,6 +47,7 @@ export class ConflictDossier {
   private readonly worktrees = inject(WorktreeStore);
   private readonly terminals = inject(TerminalStore);
   private readonly clipboard = inject(Clipboard);
+  private readonly toasts = inject(ToastStore);
 
   /** De agent in de worktree van deze tab, of `null` als de conflicten niet in een agent-worktree zitten. */
   protected readonly agent = computed(() => {
@@ -55,8 +55,6 @@ export class ConflictDossier {
 
     return current?.agent === true ? current : null;
   });
-  /** Wat Hand back deed of waarom het niet lukte; leeg zolang er niets gebeurde. */
-  protected readonly handBackNotice = signal('');
   protected readonly handingBack = signal(false);
 
   protected readonly texts = computed(() => {
@@ -140,18 +138,18 @@ export class ConflictDossier {
       }
 
       if (delivery.sent) {
-        this.handBackNotice.set(`Sent the conflict to Claude Code in ${agent.name}.`);
+        this.toasts.success(`Sent the conflict to Claude Code in ${agent.name}.`);
       } else if (this.clipboard.copy(delivery.prompt)) {
-        this.handBackNotice.set(
+        this.toasts.success(
           delivery.terminal === ''
             ? `Copied the request for ${agent.name}: paste it into its Claude Code session.`
             : `Claude Code in ${agent.name} did not take the request; it is on the clipboard.`,
         );
       } else {
-        this.handBackNotice.set(`Could not copy the request for ${agent.name} to the clipboard.`);
+        this.toasts.error(`Could not copy the request for ${agent.name} to the clipboard.`);
       }
     } catch (error) {
-      this.handBackNotice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     } finally {
       this.handingBack.set(false);
     }

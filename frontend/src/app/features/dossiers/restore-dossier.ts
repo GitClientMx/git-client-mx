@@ -9,9 +9,8 @@ import { SnapshotStore } from '../../core/state/snapshot-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { UndoStore } from '../../core/state/undo-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { toAppError } from '../../core/wails/app-error';
+import { ToastStore } from '../../core/state/toast-store';
 import { Backend, CommitFile, ReflogEntry, RelatedTests } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
@@ -57,14 +56,13 @@ export class RestoreDossier {
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
   private readonly clipboard = inject(Clipboard);
+  private readonly toasts = inject(ToastStore);
 
   protected readonly filters = FILTERS;
   protected readonly filter = signal<Filter>('all');
   protected readonly chosenId = signal<string | null>(null);
   /** De zoekopdracht boven de tijdlijn: woorden uit een bestandsnaam of een bericht. */
   protected readonly query = signal('');
-  /** Wat Copy old code of Restore <bestand> deed of waarom het niet lukte. */
-  protected readonly notice = signal('');
   protected readonly fileBusy = signal(false);
   /** De tests naast het gekozen bestand; `null` zolang ze laden of als er geen bestand gekozen is. */
   private readonly tests = signal<RelatedTests | null>(null);
@@ -152,14 +150,14 @@ export class RestoreDossier {
       const content = await this.backend.browseFile(root, source.hash, source.path);
 
       if (content.binary || content.tooLarge) {
-        this.notice.set(`${source.name} is ${content.binary ? 'a binary file' : 'too large'}, so its text cannot be copied. Restore it instead.`);
+        this.toasts.error(`${source.name} is ${content.binary ? 'a binary file' : 'too large'}, so its text cannot be copied. Restore it instead.`);
       } else if (this.clipboard.copy(content.text)) {
-        this.notice.set(`Copied the old ${source.name} to the clipboard.`);
+        this.toasts.success(`Copied the old ${source.name} to the clipboard.`);
       } else {
-        this.notice.set(`Could not copy ${source.name} to the clipboard.`);
+        this.toasts.error(`Could not copy ${source.name} to the clipboard.`);
       }
     } catch (error) {
-      this.notice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     } finally {
       this.fileBusy.set(false);
     }
@@ -182,10 +180,10 @@ export class RestoreDossier {
 
     try {
       await this.backend.restoreFile(root, source.hash, source.path);
-      this.notice.set(`Restored ${source.name}. The version from before is kept: Undo brings it back.`);
+      this.toasts.success(`Restored ${source.name}. The version from before is kept: Undo brings it back.`);
       void this.undo.load();
     } catch (error) {
-      this.notice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     } finally {
       this.fileBusy.set(false);
     }
@@ -216,7 +214,6 @@ export class RestoreDossier {
   protected choose(moment: Moment): void {
 
     this.chosenId.set(moment.id);
-    this.notice.set('');
 
     if (moment.snapshot !== null) {
       this.snapshots.select(moment.snapshot);

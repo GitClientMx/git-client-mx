@@ -9,6 +9,7 @@ import { FileContent, RiskLevel, TreeListing } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hotspot, hotspotReport } from '../../testing/fake-hotspots';
 import { menuItem } from '../../testing/worktrees-page';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { BrowsePage } from './browse-page';
 
 const HASH = 'a'.repeat(40);
@@ -243,7 +244,7 @@ describe('BrowsePage', () => {
 
     backend.openInEditor.mockRejectedValue(new AppError('editor_not_found', 'code'));
     open()?.click();
-    await vi.waitFor(() => expect(root.textContent).toContain('editor was not found'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('editor was not found'));
     expect(root.querySelectorAll('.code__line').length).toBe(3);
   });
 
@@ -396,13 +397,13 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Restore this version?'));
     Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Restore')?.click();
     await vi.waitFor(() => expect(backend.restoreFile).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go'));
-    await vi.waitFor(() => expect(root.querySelector('.dossier__notice')?.textContent).toContain('Restored main.go from aaaaaaa'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Restored main.go from aaaaaaa'));
 
     backend.chooseSaveFile.mockResolvedValue('C:\\tmp\\main.go');
     root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
     (await menuItem('Save a copy…')).click();
     await vi.waitFor(() => expect(backend.saveFileCopy).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go', 'C:\\tmp\\main.go'));
-    await vi.waitFor(() => expect(root.querySelector('.dossier__notice')?.textContent).toContain('Saved a copy of main.go'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Saved a copy of main.go'));
     document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 
@@ -413,7 +414,7 @@ describe('BrowsePage', () => {
     root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
     (await menuItem('Copy link to this version')).click();
     await vi.waitFor(() => expect(backend.fileUrl).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go', false));
-    await vi.waitFor(() => expect(root.querySelector('.dossier__notice')?.textContent).toContain('no link'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('no link'));
     document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 });

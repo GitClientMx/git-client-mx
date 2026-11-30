@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast, lastSuccessText, messageOf } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { UndoItem, UndoKind } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -48,14 +49,14 @@ describe('UndoStore', () => {
     expect(await store.undo(item('nieuw'))).toBe(true);
     expect(backend.undo).toHaveBeenCalledWith(REPOSITORY.root, 'nieuw');
     expect(store.offer()).toBeNull();
-    expect(store.notice()).toBe('Undone: Commit "nieuw".');
+    expect(lastSuccessText()).toContain('Undone: Commit "nieuw".');
   });
 
   it('zegt waarom het niet meer kon', async () => {
     backend.undo.mockRejectedValue(new AppError('undo_blocked', 'file_changed'));
 
     expect(await store.undo(item('oud'))).toBe(false);
-    expect(store.error()?.detail).toBe('file_changed');
+    expect(lastErrorToast()?.message).toBe(`${messageOf('undo_blocked')} ${describeBlocked('file_changed')}`);
     expect(describeBlocked('file_changed')).toContain('changed');
   });
 

@@ -8,6 +8,7 @@ import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
+import { ToastStore } from './toast-store';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
@@ -19,6 +20,7 @@ import { ActionState } from './action-state';
 export class BranchStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly stash = inject(StashStore);
 
@@ -26,7 +28,6 @@ export class BranchStore {
   private readonly tagSignatureState = signal<Signatures>({});
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
-  private readonly noticeState = signal<string | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private activated = false;
@@ -38,8 +39,6 @@ export class BranchStore {
   /** Of er een actie loopt. */
   readonly busy = this.action.busy;
   readonly loaded = computed(() => this.listState() !== null);
-  /** Wat het opruimen van branches deed, voor een regel onder de werkbalk. */
-  readonly notice = this.noticeState.asReadonly();
 
   readonly local = computed<BranchInfo[]>(() => this.listState()?.branches.filter((b) => !b.remote) ?? []);
   readonly remote = computed<BranchInfo[]>(() => this.listState()?.branches.filter((b) => b.remote) ?? []);
@@ -257,7 +256,7 @@ export class BranchStore {
     });
 
     if (done.length > 0) {
-      this.noticeState.set(`Deleted ${name} ${listText(done.map((place) => (place === 'here' ? 'here' : `on ${place}`)))}.`);
+      this.toasts.success(`Deleted ${name} ${listText(done.map((place) => (place === 'here' ? 'here' : `on ${place}`)))}.`);
     }
 
     return ok;
@@ -271,8 +270,6 @@ export class BranchStore {
     if (root === null) {
       return null;
     }
-
-    this.noticeState.set(null);
 
     const result = await this.action.run(() => this.backend.cleanupPlan(root));
 
@@ -297,13 +294,12 @@ export class BranchStore {
     const { deleted, failed } = result.value;
     const text = `Deleted ${deleted.length} ${deleted.length === 1 ? 'branch' : 'branches'}. Undo brings them back, one at a time.`;
 
-    this.noticeState.set(failed.length === 0 ? text : `${text} Could not delete ${failed.map((item) => item.name).join(', ')}.`);
-  }
-
-  /** Verbergt de melding over het opruimen. */
-  dismissNotice(): void {
-
-    this.noticeState.set(null);
+    // Wat niet weg kon, blijft staan tot je het gezien hebt; een opruiming zonder missers verdwijnt vanzelf.
+    if (failed.length === 0) {
+      this.toasts.success(text);
+    } else {
+      this.toasts.error(`${text} Could not delete ${failed.map((item) => item.name).join(', ')}.`);
+    }
   }
 
   /** Verbergt de fout van de laatste actie. */
@@ -341,6 +337,5 @@ export class BranchStore {
     this.tagSignatureState.set({});
     this.errorState.set(null);
     this.action.clear();
-    this.noticeState.set(null);
   }
 }

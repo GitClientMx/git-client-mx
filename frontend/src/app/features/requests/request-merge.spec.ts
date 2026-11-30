@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { MergeOptionsInfo } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, requestAbilities, requestInfo } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { RequestStatus } from './request-status';
 
 @Component({ selector: 'app-host', imports: [RequestStatus], template: '<app-request-status [branch]="branch" />' })
@@ -136,7 +137,7 @@ describe('Merge… in RequestStatus', () => {
 
     await vi.waitFor(() => expect(backend.deleteRequestBranch).toHaveBeenCalledWith(REPOSITORY.root, 'agent/retry'));
     expect(backend.deleteBranches).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(root.textContent).toContain('Merged pull request #7'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Merged pull request #7'));
   });
 
   it('toont de reden van de forge bij een weigering, niet alleen "mislukt"', async () => {
@@ -147,8 +148,8 @@ describe('Merge… in RequestStatus', () => {
     await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
     button(dialog(), 'Merge').click();
 
-    await vi.waitFor(() => expect(root.querySelector('.request__line--error')?.textContent).toContain('A required review is missing'));
-    expect(root.querySelector('.request__line--error')?.textContent).toContain('1 of 2 approvals granted');
+    await vi.waitFor(() => expect(lastErrorText()).toContain('A required review is missing'));
+    expect(lastErrorText()).toContain('1 of 2 approvals granted');
   });
 
   it('zegt dat de app geen token heeft, zonder iets te vragen', async () => {
@@ -157,7 +158,7 @@ describe('Merge… in RequestStatus', () => {
 
     button(root, 'Merge…').click();
 
-    await vi.waitFor(() => expect(root.querySelector('.request__line--error')?.textContent).toContain('no token'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('no token'));
     expect(dialog().querySelector('.dialog__title')).toBeNull();
   });
 

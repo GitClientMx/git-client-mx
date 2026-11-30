@@ -7,6 +7,7 @@ import { ChangesStore } from './changes-store';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { SyncStore } from './sync-store';
+import { ToastStore } from './toast-store';
 
 /**
  * De submodules van de geopende repository, en of die Git LFS gebruikt zonder dat git-lfs er is.
@@ -29,7 +30,7 @@ export class SubmoduleStore {
   private readonly lfsState = signal<LFSStatus | null>(null);
   private readonly listRequest = new Latest();
   private readonly lfsRequest = new Latest();
-  private readonly syncAction = new ActionState();
+  private readonly syncAction = new ActionState(inject(ToastStore));
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
@@ -57,8 +58,6 @@ export class SubmoduleStore {
   readonly busy = this.sync.busy;
   /** Of `submodule sync` loopt. */
   readonly syncingUrls = this.syncAction.busy;
-  /** Waarom `submodule sync` mislukte. */
-  readonly syncError = this.syncAction.error;
 
   constructor() {
 

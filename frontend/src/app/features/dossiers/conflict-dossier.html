@@ -62,7 +62,7 @@
     </div>
 
     <div dossierDecision class="decision">
-      <span class="decision__text" aria-live="polite">{{ handBackNotice() || openText() }}</span>
+      <span class="decision__text" aria-live="polite">{{ openText() }}</span>
       <span class="decision__spacer"></span>
       @if (supported()) {
         @if (agent(); as a) {

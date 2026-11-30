@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -31,10 +32,6 @@ export const MAX_KEEP_DAYS = 90;
       The app saves your uncommitted work, also in the other worktrees of an open repository, as a hidden snapshot you can restore from
       Lost &amp; found. Between 1 and {{ maxInterval }} minutes, and 1 and {{ maxDays }} days. The default is every 10 minutes, for 7 days.
     </p>
-
-    @if (saved()) {
-      <p class="snapshots__hint" aria-live="polite">Saved.</p>
-    }
 
     @if (errorMessage(); as message) {
       <p class="snapshots__error" role="alert">{{ message }}</p>
@@ -78,6 +75,7 @@ export const MAX_KEEP_DAYS = 90;
 export class SnapshotSettings implements OnInit {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
 
   protected readonly maxInterval = MAX_INTERVAL_MINUTES;
   protected readonly maxDays = MAX_KEEP_DAYS;
@@ -89,7 +87,6 @@ export class SnapshotSettings implements OnInit {
   private readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;
-  protected readonly saved = signal(false);
   protected readonly error = computed(() => this.action.error() ?? this.loadError());
 
   private readonly stored = signal<{ intervalMinutes: number; keepDays: number } | null>(null);
@@ -116,13 +113,12 @@ export class SnapshotSettings implements OnInit {
     const intervalMinutes = Number(this.interval());
     const keepDays = Number(this.days());
 
-    this.saved.set(false);
     this.loadError.set(null);
 
     await this.action.run(async () => {
       await this.backend.setSnapshotSettings(intervalMinutes, keepDays);
       this.stored.set({ intervalMinutes, keepDays });
-      this.saved.set(true);
+      this.toasts.success('Saved the snapshot settings.');
     });
   }
 

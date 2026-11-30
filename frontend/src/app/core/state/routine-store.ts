@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, RemovedRoutine, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /**
  * De routines per repository (docs/nice/agents-slimmer.md, 80): opdrachten voor achtergrond-agents die
@@ -14,6 +15,7 @@ import { RepositoryStore } from './repository-store';
 export class RoutineStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
   private readonly listState = signal<RoutineList | null>(null);
@@ -26,7 +28,7 @@ export class RoutineStore {
   readonly list = this.listState.asReadonly();
   /** Er loopt een wijziging. */
   readonly busy = this.busyState.asReadonly();
-  /** Waarom de laatste wijziging niet lukte. */
+  /** Waarom de lijst niet laadde; een routine starten of wijzigen die mislukt, komt als toast. */
   readonly error = this.errorState.asReadonly();
 
   constructor() {
@@ -64,7 +66,7 @@ export class RoutineStore {
     }
   }
 
-  /** Maakt de worktree voor een routine. `null` als het niet lukte; de reden staat dan in `error`. */
+  /** Maakt de worktree voor een routine. `null` als het niet lukte; de reden staat dan in een toast. */
   async run(routine: RoutineInfo): Promise<StartedTask | null> {
 
     const root = this.root();
@@ -74,12 +76,11 @@ export class RoutineStore {
     }
 
     this.busyState.set(true);
-    this.errorState.set(null);
 
     try {
       return await this.backend.runRoutine(root, routine.id);
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
 
       return null;
     } finally {
@@ -153,14 +154,13 @@ export class RoutineStore {
     }
 
     this.busyState.set(true);
-    this.errorState.set(null);
 
     try {
       await action(root);
 
       return true;
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
 
       return false;
     } finally {

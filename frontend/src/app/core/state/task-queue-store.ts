@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, QueuedTask, StartedTask, TaskInput } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /**
  * De taakrij (ROADMAP 43): opdrachten voor agents die klaarstaan, per repository, in de instellingen
@@ -14,6 +15,7 @@ import { RepositoryStore } from './repository-store';
 export class TaskQueueStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
   private readonly tasksState = signal<QueuedTask[]>([]);
@@ -26,7 +28,7 @@ export class TaskQueueStore {
   readonly tasks = this.tasksState.asReadonly();
   /** Er loopt een wijziging van de rij. */
   readonly busy = this.busyState.asReadonly();
-  /** Waarom de laatste wijziging niet lukte. */
+  /** Waarom de rij niet laadde; een taak starten of wijzigen die mislukt, komt als toast. */
   readonly error = this.errorState.asReadonly();
 
   constructor() {
@@ -90,7 +92,7 @@ export class TaskQueueStore {
 
   /**
    * Maakt de agent-worktrees voor een taak en haalt hem uit de rij. `null` als het niet lukte (bijvoorbeeld
-   * omdat de naam al bestaat): de taak blijft dan staan, met de reden in `error`.
+   * omdat de naam al bestaat): de taak blijft dan staan, met de reden in een toast.
    */
   async start(task: QueuedTask): Promise<StartedTask | null> {
 
@@ -101,12 +103,11 @@ export class TaskQueueStore {
     }
 
     this.busyState.set(true);
-    this.errorState.set(null);
 
     try {
       return await this.backend.startQueuedTask(root, task.id);
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
 
       return null;
     } finally {
@@ -115,7 +116,7 @@ export class TaskQueueStore {
     }
   }
 
-  /** Sluit de foutmelding. */
+  /** Sluit de melding dat de rij niet laadde. */
   dismissError(): void {
 
     this.errorState.set(null);
@@ -130,14 +131,13 @@ export class TaskQueueStore {
     }
 
     this.busyState.set(true);
-    this.errorState.set(null);
 
     try {
       await action(root);
 
       return true;
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
 
       return false;
     } finally {

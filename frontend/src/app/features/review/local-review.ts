@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -172,9 +173,6 @@ export function wasSent(thread: LocalThread): boolean {
           </button>
         </div>
       }
-      @if (notice(); as text) {
-        <p class="local__line" role="status">{{ text }}</p>
-      }
     </section>
   `,
   styles: `
@@ -283,6 +281,7 @@ export class LocalReview {
   private readonly repositories = inject(RepositoryStore);
   private readonly clipboard = inject(Clipboard);
   private readonly terminals = inject(TerminalStore);
+  private readonly toasts = inject(ToastStore);
   private readonly reviews = inject(ReviewComments);
   private readonly requests = inject(RequestActions);
 
@@ -296,7 +295,6 @@ export class LocalReview {
   protected readonly filter = signal<ThreadFilter>('all');
   protected readonly error = signal<string | null>(null);
   protected readonly sending = signal(false);
-  protected readonly notice = signal('');
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly maxSend = MAX_SEND;
   protected readonly filters = THREAD_FILTERS;
@@ -346,7 +344,7 @@ export class LocalReview {
     });
 
     if (outcome !== null) {
-      this.notice.set(outcome.message);
+      this.toasts.outcome(outcome);
     }
   }
 
@@ -397,7 +395,7 @@ export class LocalReview {
       });
       await this.read(root, this.branch(), false);
     } catch (error) {
-      this.notice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     }
   }
 
@@ -413,7 +411,7 @@ export class LocalReview {
       await this.backend.deleteLocalReviewComment(root, this.branch(), id);
       await this.read(root, this.branch(), false);
     } catch (error) {
-      this.notice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     }
   }
 
@@ -431,7 +429,6 @@ export class LocalReview {
     }
 
     this.sending.set(true);
-    this.notice.set('');
 
     try {
       const delivery = await this.backend.sendLocalReview(root, this.path(), ids);
@@ -441,18 +438,16 @@ export class LocalReview {
       }
 
       if (delivery.sent) {
-        this.notice.set(`Sent ${plural(ids.length, 'comment')} to Claude Code.`);
+        this.toasts.success(`Sent ${plural(ids.length, 'comment')} to Claude Code.`);
+      } else if (this.clipboard.copy(delivery.prompt)) {
+        this.toasts.success(`Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`);
       } else {
-        this.notice.set(
-          this.clipboard.copy(delivery.prompt)
-            ? `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`
-            : 'Could not copy the task to the clipboard.',
-        );
+        this.toasts.error('Could not copy the task to the clipboard.');
       }
 
       await this.read(root, this.branch(), false);
     } catch (error) {
-      this.notice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     } finally {
       this.sending.set(false);
     }
@@ -499,7 +494,7 @@ export class LocalReview {
 
       return new Map(found.map((status) => [status.id, status]));
     } catch (error) {
-      this.notice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
 
       return new Map();
     }

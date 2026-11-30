@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
@@ -15,6 +14,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { Splitter } from '../../shared/ui/splitter';
+import { CopyText } from '../../shared/ui/copy-text';
 import { AskClaude } from '../assistant/ask-claude';
 import { CommitDetailsView } from '../history/commit-details';
 import { askReset } from '../history/reset-dialog';
@@ -56,7 +56,7 @@ export class LostFoundPage {
   private readonly operations = inject(OperationStore);
   private readonly changes = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyText);
 
   protected readonly tabs = TABS;
   protected readonly days = REFLOG_DAYS;
@@ -194,7 +194,7 @@ export class LostFoundPage {
 
   protected copyHash(entry: ReflogEntry): void {
 
-    this.clipboard.copy(entry.hash);
+    this.copier.copy(entry.hash, 'the commit hash');
   }
 
   protected dismissActionError(): void {

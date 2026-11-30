@@ -7,6 +7,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { RepositoryActivity } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { RepositoryPage } from './repository-page';
 
 const FAILED = 'abcdef1234567';
@@ -397,7 +398,7 @@ describe('RepositoryPage', () => {
       await vi.waitFor(() => expect((document.querySelector('form button[type=submit]') as HTMLButtonElement).disabled).toBe(false));
       (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
 
-      await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('no login for this forge'));
+      await vi.waitFor(() => expect(lastErrorText()).toContain('no login for this forge'));
     });
 
     it('zegt dat er een token nodig is, linkt naar Forge tokens, en houdt op zodra er een is', async () => {

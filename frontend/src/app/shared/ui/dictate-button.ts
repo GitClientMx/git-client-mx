@@ -61,11 +61,6 @@ import { insertText } from './insert-text';
       >
         {{ store.quality() === 'accurate' ? 'best' : 'fast' }}
       </button>
-      @if (store.error(); as message) {
-        @if (mine) {
-          <span class="dictate__error" role="alert">{{ message }}</span>
-        }
-      }
     }
   `,
   styles: `
@@ -132,11 +127,6 @@ import { insertText } from './insert-text';
           cursor: default;
         }
       }
-
-      &__error {
-        color: var(--color-danger);
-        font-size: var(--font-size-sm);
-      }
     }
 
     @keyframes dictate-pulse {
@@ -163,9 +153,6 @@ export class DictateButton {
 
   protected readonly store = inject(DictationStore);
   private readonly dialog = inject(Dialog);
-
-  /** Of de laatste klik van deze knop kwam: alleen dan laat hij de melding zien. */
-  protected mine = false;
 
   protected readonly recording = computed(() => this.store.state() === 'recording' && this.store.owner() === this);
   protected readonly transcribing = computed(() => this.store.state() === 'transcribing' && this.store.owner() === this);
@@ -215,8 +202,6 @@ export class DictateButton {
   }
 
   protected async click(): Promise<void> {
-
-    this.mine = true;
 
     if (!this.store.ready()) {
       const ok = await confirm(this.dialog, {

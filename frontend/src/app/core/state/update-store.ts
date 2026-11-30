@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, UpdateRelease, UpdateStatus } from '../wails/backend';
+import { ToastStore } from './toast-store';
 
 /** Hoe lang na het starten de app voor het eerst zoekt: niet tijdens het openen zelf. */
 export const FIRST_CHECK_MS = 30_000;
@@ -23,6 +24,7 @@ const DISMISSED_KEY = 'update-dismissed';
 export class UpdateStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
 
   private readonly statusState = signal<UpdateStatus | null>(null);
   private readonly releaseState = signal<UpdateRelease | null>(null);
@@ -44,7 +46,7 @@ export class UpdateStore {
   readonly checked = this.checkedState.asReadonly();
   /** Of de installer nu opgehaald wordt; daarna sluit de app. */
   readonly installing = this.installingState.asReadonly();
-  /** De fout van de laatste keer met de hand zoeken of installeren, of `null`. */
+  /** Waarom installeren of de releasepagina openen niet lukte, voor de update-dialoog; of `null`. */
   readonly error = this.errorState.asReadonly();
   /** De release om te melden in de statusbalk: gevonden en niet met Later weggeklikt. */
   readonly offer = computed(() => {
@@ -82,19 +84,17 @@ export class UpdateStore {
   /** Zet het vanzelf zoeken aan of uit. */
   async setAutomatic(automatic: boolean): Promise<void> {
 
-    this.errorState.set(null);
-
     try {
       await this.backend.setAutomaticUpdates(automatic);
       this.statusState.update((status) => (status === null ? status : { ...status, automatic }));
       this.schedule(FIRST_CHECK_MS);
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
     }
   }
 
   /**
-   * Zoekt de nieuwste release. Met `manual` (de knop bij Instellingen) is een fout te zien en komt
+   * Zoekt de nieuwste release. Met `manual` (de knop bij Instellingen) komt een fout als toast en komt
    * een eerder weggeklikte versie terug.
    */
   async check(manual = false): Promise<void> {
@@ -106,7 +106,6 @@ export class UpdateStore {
     this.checkingState.set(true);
 
     if (manual) {
-      this.errorState.set(null);
       this.dismiss(null);
     }
 
@@ -115,7 +114,7 @@ export class UpdateStore {
       this.checkedState.set(true);
     } catch (error) {
       if (manual) {
-        this.errorState.set(toAppError(error));
+        this.toasts.failure(error);
       }
     } finally {
       this.checkingState.set(false);

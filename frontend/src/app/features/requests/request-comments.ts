@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, RequestInfo, ReviewThread } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -66,9 +67,6 @@ export function threadPlace(thread: ReviewThread): string {
         </div>
         @if (chosen().length > maxSend) {
           <p class="comments__line comments__line--error">An agent gets at most {{ maxSend }} conversations at a time: untick some.</p>
-        }
-        @if (notice(); as text) {
-          <p class="comments__line" role="status">{{ text }}</p>
         }
         @if (visible().length === 0) {
           <p class="comments__line">No comments on this request{{ resolvedCount() > 0 ? ' that are still open' : '' }}.</p>
@@ -208,6 +206,7 @@ export class RequestComments {
   private readonly clipboard = inject(Clipboard);
   private readonly terminals = inject(TerminalStore);
   private readonly actions = inject(RequestActions);
+  private readonly toasts = inject(ToastStore);
 
   /** De branch waarvan de request gezocht wordt. */
   readonly branch = input.required<string>();
@@ -221,7 +220,6 @@ export class RequestComments {
   protected readonly loaded = signal(false);
   protected readonly sending = signal(false);
   protected readonly error = signal<AppError | null>(null);
-  protected readonly notice = signal('');
   protected readonly showResolved = signal(false);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly maxSend = MAX_SEND;
@@ -266,12 +264,10 @@ export class RequestComments {
   /** Antwoordt op een gesprek op de forge na een bevestiging; daarna worden de gesprekken opnieuw gelezen. */
   protected async replyTo(info: RequestInfo, thread: ReviewThread): Promise<void> {
 
-    this.notice.set('');
-
     const outcome = await this.actions.reply(info, { id: thread.id, where: this.place(thread) });
 
     if (outcome !== null) {
-      this.notice.set(outcome.message);
+      this.toasts.outcome(outcome);
 
       if (outcome.changed) {
         this.load();
@@ -298,7 +294,6 @@ export class RequestComments {
     }
 
     this.sending.set(true);
-    this.notice.set('');
 
     try {
       const delivery = await this.backend.sendReviewComments(root, this.path(), ids);
@@ -308,16 +303,14 @@ export class RequestComments {
       }
 
       if (delivery.sent) {
-        this.notice.set(`Sent ${plural(ids.length, 'conversation')} to Claude Code.`);
+        this.toasts.success(`Sent ${plural(ids.length, 'conversation')} to Claude Code.`);
+      } else if (this.clipboard.copy(delivery.prompt)) {
+        this.toasts.success(`Copied the task for ${plural(ids.length, 'conversation')}: paste it into the Claude Code session of this branch.`);
       } else {
-        this.notice.set(
-          this.clipboard.copy(delivery.prompt)
-            ? `Copied the task for ${plural(ids.length, 'conversation')}: paste it into the Claude Code session of this branch.`
-            : 'Could not copy the task to the clipboard.',
-        );
+        this.toasts.error('Could not copy the task to the clipboard.');
       }
     } catch (error) {
-      this.notice.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     } finally {
       this.sending.set(false);
     }

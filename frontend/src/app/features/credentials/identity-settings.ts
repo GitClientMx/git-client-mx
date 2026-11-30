@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 
 import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityInfo, IdentityScope } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -87,8 +88,6 @@ import { inputValue } from '../../shared/format';
       <p aria-live="polite">
         @if (errorMessage(); as message) {
           <span class="error">{{ message }}</span>
-        } @else if (saved()) {
-          <span class="saved">Saved.</span>
         }
       </p>
     } @else if (errorMessage(); as message) {
@@ -104,6 +103,7 @@ export class IdentitySettings {
 
   private readonly backend = inject(Backend);
   protected readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
   protected readonly validEmail = validEmail;
 
   protected readonly info = signal<IdentityInfo | null>(null);
@@ -119,7 +119,6 @@ export class IdentitySettings {
 
   protected readonly busy = this.action.busy;
   protected readonly error = computed(() => this.action.error() ?? this.loadError());
-  protected readonly saved = signal(false);
 
   protected readonly errorMessage = errorText(this.error, true);
   protected readonly globalValid = computed(() => this.name().trim() !== '' && validEmail(this.email()));
@@ -189,7 +188,6 @@ export class IdentitySettings {
 
     this.loadError.set(null);
     this.action.clear();
-    this.saved.set(false);
 
     try {
       this.apply(await this.backend.identity(root));
@@ -203,13 +201,12 @@ export class IdentitySettings {
     const root = this.repositories.repository()?.root ?? '';
 
     this.loadError.set(null);
-    this.saved.set(false);
 
     await this.action.run(async () => {
       // Na een globale wijziging ook de repository opnieuw lezen: wat daar geldt, kan mee veranderen.
       await this.backend.setIdentity(root, scope, name.trim(), email.trim());
       this.apply(await this.backend.identity(root));
-      this.saved.set(true);
+      this.toasts.success('Saved your name and email.');
     });
   }
 

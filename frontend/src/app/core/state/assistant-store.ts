@@ -13,6 +13,7 @@ import {
   Trouble,
 } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /** Waar een plan of bevestiging staat: wacht op de gebruiker, of is beantwoord of vervallen. */
 export type DecisionState = 'waiting' | 'approved' | 'rejected' | 'expired';
@@ -100,6 +101,7 @@ export function commandLine(args: readonly string[]): string {
 export class AssistantStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
   private readonly statusState = signal<AssistantStatus | null>(null);
@@ -121,7 +123,7 @@ export class AssistantStore {
   readonly items = this.itemsState.asReadonly();
   /** Of Claude bezig is met een antwoord (ook als hij op een beslissing wacht). */
   readonly busy = this.busyState.asReadonly();
-  /** De fout van de laatste vraag die niet aankwam. */
+  /** Waarom de laatste vraag niet aankwam (hij staat weer in het invoerveld), of de status niet laadde. Een plan of herstelpunt dat mislukt, komt als toast. */
   readonly error = this.errorState.asReadonly();
   /** De tokens van het gesprek tot nu toe. */
   readonly usage = this.usageState.asReadonly();
@@ -341,7 +343,7 @@ export class AssistantStore {
       await this.backend.decideAssistant(this.conversation, request, approved, note.trim());
     } catch (error) {
       this.update(item.id, { state: 'expired' });
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
     }
   }
 
@@ -362,7 +364,6 @@ export class AssistantStore {
       return false;
     }
 
-    this.errorState.set(null);
     this.update(item.id, { state: 'restoring' });
 
     try {
@@ -372,7 +373,7 @@ export class AssistantStore {
       return true;
     } catch (error) {
       this.update(item.id, { state: 'available' });
-      this.errorState.set(toAppError(error));
+      this.toasts.failure(error);
 
       return false;
     }

@@ -247,11 +247,7 @@
       [error]="store.diffError()"
       [menuActions]="diffMenu()"
       [lineMenu]="diffLineMenu()"
-    >
-      @if (reviews.notice(); as note) {
-        <span diffActions class="diff__note" role="status">{{ note }}</span>
-      }
-    </app-diff-panel>
+    ></app-diff-panel>
   </div>
 
   @if (decision(); as d) {

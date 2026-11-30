@@ -126,7 +126,7 @@
         <section class="card" aria-label="Command">
           <div class="card__head">
             <span class="caps">Command</span>
-            <button type="button" class="quiet" (click)="copy(picked.entry.command)">Copy</button>
+            <button type="button" class="quiet" (click)="copy(picked.entry.command, 'the command')">Copy</button>
           </div>
           <pre class="card__block selectable">{{ picked.entry.command }}</pre>
           <dl class="facts">
@@ -143,7 +143,7 @@
           <section class="card card--failed" [attr.aria-label]="outputTitle(picked.entry)">
             <div class="card__head">
               <span class="caps">{{ outputTitle(picked.entry) }}</span>
-              <button type="button" class="quiet" (click)="copy(picked.entry.output)">Copy</button>
+              <button type="button" class="quiet" (click)="copy(picked.entry.output, 'the output')">Copy</button>
             </div>
             <pre class="card__block card__block--failed selectable">{{ picked.entry.output }}</pre>
           </section>
@@ -153,7 +153,7 @@
           <section class="card" [attr.aria-label]="sentTitle(picked.entry)">
             <div class="card__head">
               <span class="caps">{{ sentTitle(picked.entry) }}</span>
-              <button type="button" class="quiet" (click)="copy(sent)">Copy</button>
+              <button type="button" class="quiet" (click)="copy(sent, 'what was sent')">Copy</button>
             </div>
             <span class="card__hint">Exactly this, after secrets were removed. Nothing else went with it.</span>
             <pre class="card__block card__block--sent selectable">{{ sent }}</pre>
@@ -193,7 +193,7 @@
       }
       <span class="command__meta">{{ meta(entry) }}</span>
     </button>
-    <button type="button" class="quiet quiet--icon command__copy" aria-label="Copy command" title="Copy command" (click)="copy(entry.command)">
+    <button type="button" class="quiet quiet--icon command__copy" aria-label="Copy command" title="Copy command" (click)="copy(entry.command, 'the command')">
       <app-icon name="copy" [size]="13" />
     </button>
   </li>

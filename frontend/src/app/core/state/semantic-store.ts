@@ -5,6 +5,7 @@ import { Backend, FeedbackDelivery, SemanticReport, SemanticWarning, WorktreeInf
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
 
 /**
@@ -21,7 +22,7 @@ export class SemanticStore {
 
   private readonly reportState = signal<SemanticReport | null>(null);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private watchers = 0;
@@ -42,8 +43,6 @@ export class SemanticStore {
   readonly error = this.errorState.asReadonly();
   /** Of er een actie loopt, zoals een opdracht versturen. */
   readonly busy = this.action.busy;
-  /** Waarom de laatste actie mislukte. */
-  readonly actionError = this.action.error;
 
   constructor() {
 
@@ -194,7 +193,7 @@ export class SemanticStore {
   /**
    * Geeft beide agents van het paar de opdracht om de botsing te herstellen (`SendFeedback` in Go):
    * in hun terminal in de app als ze daar draaien. Geeft per agent wat Go deed, in de volgorde van het
-   * paar; `null` als het niet lukte, met de fout in `actionError`.
+   * paar; `null` als het niet lukte, met de fout in een toast.
    */
   async sendBoth(warning: SemanticWarning): Promise<FeedbackDelivery[] | null> {
 
@@ -214,8 +213,4 @@ export class SemanticStore {
     return result.ok ? result.value : null;
   }
 
-  dismissError(): void {
-
-    this.action.clear();
-  }
 }

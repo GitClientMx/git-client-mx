@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
 import { createFakeBackend, FakeBackend, localThread, provideFakeBackend, REPOSITORY, requestAbilities, requestInfo } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { LocalReview } from '../review/local-review';
 import { ReviewComments } from '../review/review-comments';
 
@@ -76,7 +77,7 @@ describe('Posting a line comment to the forge', () => {
     button(dialog(), 'Post comment').click();
 
     await vi.waitFor(() => expect(backend.commentOnLine).toHaveBeenCalledWith(REPOSITORY.root, 7, 'internal/a.go', 12, 0, 'new', 'Why not a loop?', 'abc1234567'));
-    await vi.waitFor(() => expect(root.textContent).toContain('Posted your comment on internal/a.go'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Posted your comment on internal/a.go'));
   });
 
   it('zegt dat er nog geen request is, zonder iets te vragen', async () => {
@@ -85,7 +86,7 @@ describe('Posting a line comment to the forge', () => {
 
     button(root, 'Post to forge…').click();
 
-    await vi.waitFor(() => expect(root.textContent).toContain('There is no pull request for agent/one yet'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('There is no pull request for agent/one yet'));
     expect(backend.commentOnLine).not.toHaveBeenCalled();
   });
 
@@ -95,7 +96,7 @@ describe('Posting a line comment to the forge', () => {
 
     button(root, 'Post to forge…').click();
 
-    await vi.waitFor(() => expect(root.textContent).toContain('cannot take a comment on a line'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('cannot take a comment on a line'));
     expect(backend.commentOnLine).not.toHaveBeenCalled();
   });
 
@@ -107,7 +108,7 @@ describe('Posting a line comment to the forge', () => {
     await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
     button(dialog(), 'Post comment').click();
 
-    await vi.waitFor(() => expect(root.textContent).toContain('position is not part of the diff'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('position is not part of the diff'));
   });
 });
 

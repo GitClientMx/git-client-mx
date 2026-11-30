@@ -6,6 +6,7 @@ import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, Snapshot, Snap
 import { ChangesStore } from './changes-store';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /** Hoe lang de backend snapshots bewaart (SnapshotDays in internal/services/snapshots.go). */
 export const SNAPSHOT_DAYS = 7;
@@ -61,6 +62,7 @@ export class SnapshotStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
   private readonly preferences = inject(DiffPreferences);
+  private readonly toasts = inject(ToastStore);
 
   private readonly snapshotsState = signal<Snapshot[] | null>(null);
   private readonly loadingState = signal(false);
@@ -75,8 +77,6 @@ export class SnapshotStore {
   private readonly diffLoadingState = signal(false);
   private readonly diffErrorState = signal<AppError | null>(null);
   private readonly busyState = signal(false);
-  private readonly actionErrorState = signal<AppError | null>(null);
-  private readonly noticeState = signal<string | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private readonly listRequest = new Latest();
@@ -96,10 +96,6 @@ export class SnapshotStore {
   readonly diffError = this.diffErrorState.asReadonly();
   /** Er loopt een Take of Restore. */
   readonly busy = this.busyState.asReadonly();
-  /** Waarom de laatste Take of Restore niet lukte; bij snapshot_conflict staan de paden in `detail`. */
-  readonly actionError = this.actionErrorState.asReadonly();
-  /** Wat de laatste Take of Restore deed. */
-  readonly notice = this.noticeState.asReadonly();
 
   readonly loaded = computed(() => this.snapshotsState() !== null);
   /** Alle snapshots, de nieuwste eerst. */
@@ -223,17 +219,15 @@ export class SnapshotStore {
     }
 
     this.busyState.set(true);
-    this.actionErrorState.set(null);
-    this.noticeState.set(null);
 
     try {
       const made = await this.backend.takeSnapshot(root);
 
       // Eerst de lijst, dan de melding: anders zegt hij "taken" terwijl de lijst nog leeg is.
       await this.reload();
-      this.noticeState.set(made ? 'Snapshot taken.' : 'Nothing new to save: there is no uncommitted work, or it is the same as in the last snapshot.');
+      this.toasts.success(made ? 'Snapshot taken.' : 'Nothing new to save: there is no uncommitted work, or it is the same as in the last snapshot.');
     } catch (error) {
-      this.actionErrorState.set(toAppError(error));
+      this.toasts.failure(error);
     } finally {
       this.busyState.set(false);
     }
@@ -252,17 +246,15 @@ export class SnapshotStore {
     }
 
     this.busyState.set(true);
-    this.actionErrorState.set(null);
-    this.noticeState.set(null);
 
     try {
       const restored = await this.backend.restoreSnapshot(root, snapshot.hash);
 
       // De werkmap is veranderd; daarna biedt Undo het terugdraaien aan.
       await Promise.all([this.changes.refresh(), this.reload()]);
-      this.noticeState.set(restoredText(restored));
+      this.toasts.success(restoredText(restored));
     } catch (error) {
-      this.actionErrorState.set(toAppError(error));
+      this.toasts.failure(error);
     } finally {
       this.busyState.set(false);
     }
@@ -282,18 +274,16 @@ export class SnapshotStore {
     }
 
     this.busyState.set(true);
-    this.actionErrorState.set(null);
-    this.noticeState.set(null);
 
     try {
       const restored = await this.backend.rewindSnapshot(root, snapshot.worktree, snapshot.hash);
 
       await Promise.all([this.changes.refresh(), this.reload()]);
-      this.noticeState.set(
+      this.toasts.success(
         restored.length === 0 ? 'Nothing to rewind: the files are already as they were then.' : `Rewound ${restored.length} ${restored.length === 1 ? 'file' : 'files'}.`,
       );
     } catch (error) {
-      this.actionErrorState.set(toAppError(error));
+      this.toasts.failure(error);
     } finally {
       this.busyState.set(false);
     }
@@ -309,28 +299,16 @@ export class SnapshotStore {
     }
 
     this.busyState.set(true);
-    this.actionErrorState.set(null);
-    this.noticeState.set(null);
 
     try {
       await this.backend.deleteSnapshot(root, snapshot.hash);
       await this.reload();
-      this.noticeState.set('The snapshot was deleted.');
+      this.toasts.success('The snapshot was deleted.');
     } catch (error) {
-      this.actionErrorState.set(toAppError(error));
+      this.toasts.failure(error);
     } finally {
       this.busyState.set(false);
     }
-  }
-
-  dismissActionError(): void {
-
-    this.actionErrorState.set(null);
-  }
-
-  dismissNotice(): void {
-
-    this.noticeState.set(null);
   }
 
   private async loadDetails(hash: string | null): Promise<void> {
@@ -408,8 +386,6 @@ export class SnapshotStore {
     this.errorState.set(null);
     this.loadingState.set(false);
     this.onlyCurrentState.set(false);
-    this.actionErrorState.set(null);
-    this.noticeState.set(null);
     this.select(null);
   }
 }

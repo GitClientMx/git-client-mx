@@ -3,7 +3,6 @@ import { Component, computed, inject } from '@angular/core';
 
 import { TerminalStore } from '../../core/state/terminal-store';
 import { PromptState, Terminal } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
@@ -26,12 +25,6 @@ export class TerminalPanel {
   protected readonly store = inject(TerminalStore);
   protected readonly prompts = PromptState;
   private readonly dialog = inject(Dialog);
-
-  protected readonly errorMessage = computed(() => {
-    const error = this.store.error();
-
-    return error === null ? null : describeError(error);
-  });
 
   /** Of er een draaiende terminal is om in te spreken: de actieve. */
   protected readonly canSpeak = computed(() => this.store.terminals().some((terminal) => terminal.id === this.store.active() && terminal.running));

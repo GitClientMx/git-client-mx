@@ -6,6 +6,7 @@ import { AppError } from '../../core/wails/app-error';
 import { SnapshotReason } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { snapshot } from '../../testing/fake-snapshot';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { PromptTimeline } from './prompt-timeline';
 
 describe('PromptTimeline', () => {
@@ -89,7 +90,7 @@ describe('PromptTimeline', () => {
     confirmButton()?.click();
 
     await vi.waitFor(() => expect(backend.rewindSnapshot).toHaveBeenCalledWith(REPOSITORY.root, agent.path, first.hash));
-    await vi.waitFor(() => expect(root.querySelector('.timeline__note')?.textContent).toContain('Nothing to rewind'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Nothing to rewind'));
   });
 
   it('zegt in gewone woorden waarom terugspoelen niet kan', async () => {
@@ -100,6 +101,6 @@ describe('PromptTimeline', () => {
     await vi.waitFor(() => expect(confirmButton()).toBeDefined());
     confirmButton()?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.timeline__error')?.textContent).toContain('branch has moved'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('branch has moved'));
   });
 });

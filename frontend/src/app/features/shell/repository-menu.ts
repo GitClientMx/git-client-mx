@@ -190,7 +190,9 @@ export class RepositoryMenu {
       return;
     }
 
-    await this.router.navigateByUrl((await this.repositories.open(choice.repository.path)) ? START_VIEW : '/');
+    if (await this.repositories.open(choice.repository.path)) {
+      await this.router.navigateByUrl(START_VIEW);
+    }
   }
 
   protected async chooseFolder(): Promise<void> {
@@ -199,9 +201,6 @@ export class RepositoryMenu {
 
     if (await this.repositories.chooseAndOpen()) {
       await this.router.navigateByUrl(START_VIEW);
-    } else if (this.repositories.error() !== null) {
-      // Het startscherm toont de fout.
-      await this.router.navigateByUrl('/');
     }
   }
 

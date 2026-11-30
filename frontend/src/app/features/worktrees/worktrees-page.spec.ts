@@ -19,6 +19,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText, successToasts } from '../../testing/toasts';
 import { distroChoices, durationText, findingsText, queueState, smellLabel, smellLocation, smellsText, testText, wslLabel } from './merge-queue-text';
 import { divergenceText, editingText, timeAgo, worktreeState } from './worktree-text';
 import { WorktreesPage } from './worktrees-page';
@@ -239,7 +240,7 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: true, forceBranch: true }));
     // De verwijderde branch meldt de undo-balk bovenaan, met Undo; de pagina zegt het niet nog eens.
     await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(2));
-    expect(root.querySelector('.notice')).toBeNull();
+    expect(successToasts()).toEqual([]);
   });
 
   it('laat een worktree staan waar een agent in draait', async () => {
@@ -263,7 +264,7 @@ describe('WorktreesPage', () => {
     const root = await render();
 
     (await fromMenu(root, 'Continue in Claude Code', 'Start Claude Code')).click();
-    await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Code was not found'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Claude Code was not found'));
   });
 
   it('start Claude Code in het terminalpaneel van de app', async () => {
@@ -293,7 +294,7 @@ describe('WorktreesPage', () => {
     (await fromMenu(root, 'Continue in Claude Code', 'Open in Claude Desktop')).click();
 
     await vi.waitFor(() => expect(backend.openInClaudeDesktop).toHaveBeenCalledWith(REPOSITORY.root, one.path));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Opened one in Claude Desktop.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Opened one in Claude Desktop.'));
     expect(backend.startAgent).not.toHaveBeenCalled();
   });
 
@@ -304,7 +305,7 @@ describe('WorktreesPage', () => {
     const root = await render();
 
     (await fromMenu(root, 'Continue in Claude Code', 'Open in Claude Desktop')).click();
-    await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('Claude Desktop was not found'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Claude Desktop was not found'));
   });
 
   it('toont de merge-wachtrij met per branch zijn stand, en merget wat klaar is na een vraag', async () => {
@@ -480,7 +481,7 @@ describe('WorktreesPage', () => {
     terminals.add(terminal({ id: 'terminal-3', title: 'three' }));
     backend.sendQueueFeedback.mockResolvedValueOnce({ sent: true, terminal: 'terminal-2', prompt: 'Merge main into your branch.' });
     button(conflict, 'Send to agent')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Sent what the merge queue found to Claude Code in two.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Sent what the merge queue found to Claude Code in two.'));
     expect(backend.sendQueueFeedback).toHaveBeenCalledWith(REPOSITORY.root, two.path);
     expect(terminals.active()).toBe('terminal-2');
     expect(copy).not.toHaveBeenCalled();
@@ -489,21 +490,21 @@ describe('WorktreesPage', () => {
     terminals.select('terminal-3');
     backend.sendQueueFeedback.mockResolvedValueOnce({ sent: false, terminal: 'terminal-2', prompt: 'Merge main into your branch.' });
     button(conflict, 'Send to agent')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Claude Code in two did not take the request'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Claude Code in two did not take the request'));
     expect(copy).toHaveBeenLastCalledWith('Merge main into your branch.');
     expect(terminals.active()).toBe('terminal-2');
 
     // De agent draait elders: alleen het klembord, en de MCP-tool.
     backend.sendQueueFeedback.mockResolvedValueOnce({ sent: false, terminal: '', prompt: 'Merge main into your branch.' });
     button(conflict, 'Send to agent')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Copied the request for two'));
-    expect(root.querySelector('.notice')?.textContent).toContain('get_queue_feedback');
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Copied the request for two'));
+    expect(lastSuccessText()).toContain('get_queue_feedback');
     expect(copy).toHaveBeenCalledTimes(2);
 
     // Intussen opnieuw getest: dan zegt de app waarom er niets ging.
     backend.sendQueueFeedback.mockRejectedValueOnce(new AppError('no_queue_feedback', 'agent/two'));
     button(conflict, 'Send to agent')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.banner')?.textContent).toContain('nothing (left) for the agent to fix'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('nothing (left) for the agent to fix'));
   });
 
   it('toont op de kaart waar de agent de lat lager legde, en noemt het bij Merge zonder het tegen te houden', async () => {
@@ -836,7 +837,7 @@ describe('WorktreesPage', () => {
         expect.objectContaining({ draft: true, labels: ['bug', 'urgent'], reviewers: ['jan', 'piet'] }),
       ),
     );
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Could not find the label urgent.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Could not find the label urgent.'));
   });
 
   it('opent de bestaande request als de forge er al een heeft', async () => {
@@ -853,7 +854,7 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('#pr-title')?.value).toBe('Add rate limiting'));
     button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Opened the existing pull request #4 for agent/one'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Opened the existing pull request #4 for agent/one'));
     expect(backend.openUrl).toHaveBeenCalledWith('https://github.com/o/r/pull/4');
   });
 
@@ -869,7 +870,7 @@ describe('WorktreesPage', () => {
     (await fromMenu(root, 'More actions', 'Fix CI failure')).click();
 
     await vi.waitFor(() => expect(backend.sendCiFailure).toHaveBeenCalledWith(REPOSITORY.root, one.path));
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Sent the failed CI job of agent/one to Claude Code in one'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Sent the failed CI job of agent/one to Claude Code in one'));
   });
 
   it('zegt in gewone woorden dat er geen falende CI is', async () => {
@@ -883,7 +884,7 @@ describe('WorktreesPage', () => {
 
     (await fromMenu(root, 'More actions', 'Fix CI failure')).click();
 
-    await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('reports no failed CI job'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('reports no failed CI job'));
   });
 
   it('toont waarom de request niet gemaakt werd', async () => {
@@ -899,7 +900,7 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(document.querySelector('#pr-title')).not.toBeNull());
     button(document.querySelector('.dialog') as HTMLElement, 'Push and create')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('no login for this forge'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('no login for this forge'));
     expect(backend.openUrl).not.toHaveBeenCalled();
   });
 

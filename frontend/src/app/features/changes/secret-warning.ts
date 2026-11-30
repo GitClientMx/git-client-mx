@@ -5,9 +5,8 @@ import { Icon } from '../../shared/ui/icon';
 import { ChangesStore } from '../../core/state/changes-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { Backend, ChangeKind, IgnoreScope, SecretFinding, SecretHistory } from '../../core/wails/backend';
-import { toAppError } from '../../core/wails/app-error';
-import { describeError } from '../../core/wails/error-messages';
 
 /** Waar een vondst in de historie voorkomt: voor welke vondst, en de commits. */
 interface HistoryResult {
@@ -37,12 +36,12 @@ export class SecretWarning {
   private readonly backend = inject(Backend);
   private readonly changes = inject(ChangesStore);
   private readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
   private readonly latest = new Latest();
 
   protected readonly findings = signal<SecretFinding[]>([]);
   protected readonly dismissed = signal(0);
   protected readonly searched = signal<HistoryResult | null>(null);
-  protected readonly problem = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly short = SHORT_HASH;
 
@@ -107,12 +106,10 @@ export class SecretWarning {
       return;
     }
 
-    this.problem.set(null);
-
     try {
       this.searched.set({ key: finding.key, history: await this.backend.findSecretInHistory(root, finding.key) });
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     }
   }
 
@@ -130,14 +127,13 @@ export class SecretWarning {
       return;
     }
 
-    this.problem.set(null);
     this.busy.set(true);
 
     try {
       await action(root);
       await this.scan(root, true);
     } catch (error) {
-      this.problem.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     } finally {
       this.busy.set(false);
     }

@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
@@ -11,6 +10,7 @@ import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** Wat er in de balk staat. */
 interface Texts {
@@ -37,7 +37,7 @@ export class BisectBar {
   private readonly operations = inject(OperationStore);
   private readonly navigation = inject(FileNavigation);
   private readonly dialog = inject(Dialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyText);
 
   protected readonly phases = BisectPhase;
   protected readonly verdicts = BisectVerdict;
@@ -149,7 +149,7 @@ export class BisectBar {
     const log = await this.store.log();
 
     if (log !== null) {
-      this.clipboard.copy(log);
+      this.copier.copy(log, 'the bisect log');
     }
   }
 

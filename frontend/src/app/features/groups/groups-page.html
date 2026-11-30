@@ -13,19 +13,6 @@
   <app-error-banner [message]="message" (dismissed)="store.dismissError()" />
 }
 
-@if (notOpened(); as skipped) {
-  <p class="note note--warning" role="status">
-    <span>
-      {{ skipped.folders.length | plural: 'folder' : 'folders' }} of {{ skipped.group }} could not be opened:
-      @for (folder of skipped.folders; track folder.path) {
-        <b>{{ folder.name }}</b>{{ $last ? '.' : ', ' }}
-      }
-      Check the folders below.
-    </span>
-    <button type="button" class="button button--small" (click)="notOpened.set(null)">Close</button>
-  </p>
-}
-
 @if (!store.loaded()) {
   <p class="message">Loading the groups…</p>
 } @else if (store.groups().length === 0) {

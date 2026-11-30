@@ -5,9 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { LessonStore } from '../../core/state/lesson-store';
 import { LessonCandidate, LessonEvent } from '../../core/wails/backend';
-import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
-import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { sentGate } from '../assistant/sent-dialog';
 import { smellKindName } from './merge-queue-text';
@@ -23,7 +21,7 @@ const SHOWN_EVENTS = 5;
  */
 @Component({
   selector: 'app-lessons',
-  imports: [DatePipe, ErrorBanner, Icon],
+  imports: [DatePipe, Icon],
   templateUrl: './lessons.html',
   styleUrl: './lessons.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,7 +32,6 @@ export class Lessons {
   private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(Dialog);
 
-  protected readonly describe = describeError;
   protected readonly plural = plural;
   protected readonly smellKindName = smellKindName;
   protected readonly allEvents = signal(false);

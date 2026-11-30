@@ -28,26 +28,9 @@
   </button>
 </header>
 
-@if (store.actionError(); as error) {
-  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="store.dismissActionError()" />
-}
-@if (forge.actionError(); as error) {
-  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="forge.dismissError()" />
-}
-@if (semantic.actionError(); as error) {
-  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="semantic.dismissError()" />
-}
-@if (queue.actionError(); as error) {
-  <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="queue.dismissError()" />
-}
+<!-- Wat een actie op deze pagina deed, of waarom ze mislukte, komt als toast rechtsonder; een merge kan om Stash and retry vragen en blijft hier. -->
 @if (operations.error(); as error) {
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="operations.dismissError()" />
-}
-@if (store.notice(); as notice) {
-  <div class="notice" role="status">
-    <p>{{ notice }}</p>
-    <button type="button" class="quiet" (click)="store.dismissNotice()">Close</button>
-  </div>
 }
 
 <div class="body" [style.--list-width.px]="listWidth()">

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, updateRelease, updateStatus } from '../../testing/fake-backend';
+import { lastErrorToast, messageOf } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { CHECK_INTERVAL_MS, FIRST_CHECK_MS, UpdateStore } from './update-store';
 
@@ -51,10 +52,10 @@ describe('UpdateStore', () => {
 
     await store.start();
     await vi.advanceTimersByTimeAsync(FIRST_CHECK_MS);
-    expect(store.error()).toBeNull();
+    expect(lastErrorToast()).toBeUndefined();
 
     await store.check(true);
-    expect(store.error()?.code).toBe('update_failed');
+    expect(lastErrorToast()?.message).toBe(messageOf('update_failed'));
   });
 
   it('meldt een met Later weggeklikte versie niet meer, tot je zelf zoekt', async () => {

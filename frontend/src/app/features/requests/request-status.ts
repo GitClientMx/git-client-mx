@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, RequestAbilities, RequestInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -48,6 +49,7 @@ export class RequestStatus {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly actions = inject(RequestActions);
+  private readonly toasts = inject(ToastStore);
 
   /** De branch waarvan de request gezocht wordt. */
   readonly branch = input.required<string>();
@@ -55,8 +57,6 @@ export class RequestStatus {
   readonly path = input('');
   protected readonly showComments = signal(false);
   /** Wat de laatste handeling op de forge opleverde, en of het mislukte. */
-  protected readonly notice = signal('');
-  protected readonly noticeFailed = signal(false);
   protected readonly acting = signal(false);
 
   protected readonly info = signal<RequestInfo | null>(null);
@@ -131,8 +131,7 @@ export class RequestStatus {
       const outcome = await run();
 
       if (outcome !== null) {
-        this.notice.set(outcome.message);
-        this.noticeFailed.set(outcome.failed);
+        this.toasts.outcome(outcome);
 
         if (outcome.changed) {
           this.refresh();

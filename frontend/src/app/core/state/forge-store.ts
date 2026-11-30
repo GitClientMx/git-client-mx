@@ -4,6 +4,7 @@ import { Backend, IssueInput, IssueResult, PullRequestInput, PullRequestResult, 
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /**
  * De forge achter de remote van de geopende repository (`ForgeService` in Go), voor zover de app er
@@ -18,7 +19,7 @@ export class ForgeStore {
   private readonly repositories = inject(RepositoryStore);
 
   private readonly supportState = signal<PullRequestSupport | null>(null);
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
@@ -30,8 +31,6 @@ export class ForgeStore {
   readonly name = computed(() => this.supportState()?.name || 'pull request');
   /** Of er een request gemaakt wordt. */
   readonly busy = this.action.busy;
-  /** Waarom de laatste request niet gemaakt werd. */
-  readonly actionError = this.action.error;
 
   constructor() {
 
@@ -46,7 +45,7 @@ export class ForgeStore {
     });
   }
 
-  /** Pusht de branch en maakt de request; `null` als het niet lukte (de fout staat in `actionError`). */
+  /** Pusht de branch en maakt de request; `null` als het niet lukte (de fout staat in een toast). */
   async createRequest(input: PullRequestInput): Promise<PullRequestResult | null> {
 
     const root = this.root();
@@ -60,7 +59,7 @@ export class ForgeStore {
     return result.ok ? result.value : null;
   }
 
-  /** Maakt de issue; `null` als het niet lukte (de fout staat in `actionError`). */
+  /** Maakt de issue; `null` als het niet lukte (de fout staat in een toast). */
   async createIssue(input: IssueInput): Promise<IssueResult | null> {
 
     const root = this.root();
@@ -74,7 +73,7 @@ export class ForgeStore {
     return result.ok ? result.value : null;
   }
 
-  /** Sluit de issue, met de reactie erbij als die er is; `null` als het niet lukte (de fout staat in `actionError`). */
+  /** Sluit de issue, met de reactie erbij als die er is; `null` als het niet lukte (de fout staat in een toast). */
   async closeIssue(number: number, comment: string): Promise<IssueResult | null> {
 
     const root = this.root();
@@ -88,10 +87,6 @@ export class ForgeStore {
     return result.ok ? result.value : null;
   }
 
-  dismissError(): void {
-
-    this.action.clear();
-  }
 
   private async load(root: string | null): Promise<void> {
 

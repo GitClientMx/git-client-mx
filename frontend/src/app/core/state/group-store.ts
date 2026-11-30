@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, Group, GroupFetch, GroupFetchProgress, GroupFolder, Operation } from '../wails/backend';
 import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /** Wat het ophalen van een groep nu doet: de groep, de voortgang per map en, als het klaar is, de samenvatting. */
 export interface GroupFetchView {
@@ -32,7 +33,7 @@ export class GroupStore {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
 
   private readonly groupsState = signal<Group[]>([]);
   private readonly loadedState = signal(false);
@@ -50,8 +51,8 @@ export class GroupStore {
   readonly fetching = computed(() => this.fetchState()?.running === true);
   /** Of een beheeractie loopt. */
   readonly busy = this.action.busy;
-  /** Waarom de laatste actie of het laden mislukte. */
-  readonly error = computed(() => this.action.error() ?? this.loadErrorState());
+  /** Waarom het laden mislukte; een beheeractie die mislukt, komt als toast. */
+  readonly error = this.loadErrorState.asReadonly();
 
   /** Laadt de groepen met de stand van elke map. */
   async load(): Promise<void> {
@@ -171,10 +172,9 @@ export class GroupStore {
     }
   }
 
-  /** Verbergt de fout van de laatste actie. */
+  /** Verbergt waarom het laden mislukte. */
   dismissError(): void {
 
-    this.action.clear();
     this.loadErrorState.set(null);
   }
 }

@@ -5,6 +5,7 @@ import { Latest } from './latest';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, LFSLockable, LFSLockInfo, LFSLocks } from '../wails/backend';
 import { ChangesStore } from './changes-store';
+import { ToastStore } from './toast-store';
 
 /**
  * Hoe het ontgrendelen afliep. `uncommitted`: het bestand heeft wijzigingen; de weergave vraagt of het
@@ -32,7 +33,7 @@ export class LfsLockStore {
   private readonly state = signal<LFSLocks | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly loadingState = signal(false);
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly request = new Latest();
   private readonly lockableState = signal<LFSLockable | null>(null);
   private readonly lockableRequest = new Latest();
@@ -61,8 +62,6 @@ export class LfsLockStore {
   readonly error = this.errorState.asReadonly();
   /** Of een slot leggen of opheffen loopt. */
   readonly busy = this.action.busy;
-  /** Waarom het laatste slot leggen of opheffen mislukte. */
-  readonly actionError = this.action.error;
 
   /**
    * Laadt de sloten van `root`, als dat daarvoor nog niet gebeurd is. Een andere repository begint
@@ -121,7 +120,7 @@ export class LfsLockStore {
 
   /**
    * Haalt de LFS-bestanden van de huidige commit op en zet ze in de werkmap (`git lfs pull`). Daarna
-   * staan er andere bestanden in de werkmap, dus de status ververst. Een fout staat in `actionError`.
+   * staan er andere bestanden in de werkmap, dus de status ververst. Een fout komt in een toast.
    */
   async pull(): Promise<boolean> {
 
@@ -138,7 +137,7 @@ export class LfsLockStore {
 
   /**
    * Stuurt de LFS-objecten van de huidige branch naar de LFS-server (`git lfs push`). Er verandert
-   * niets in de werkmap. Een fout staat in `actionError`.
+   * niets in de werkmap. Een fout komt in een toast.
    */
   async push(): Promise<boolean> {
 

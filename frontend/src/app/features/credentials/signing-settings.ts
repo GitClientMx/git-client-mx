@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, i
 import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SignatureStore } from '../../core/state/signature-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, GPGKey, SigningAction, SigningInfo, SigningKeySupport, SigningMethod, SigningPlan, SigningRequest, SigningScope, SSHKey } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -186,9 +187,6 @@ const TITLES: Record<SigningAction, string> = {
             To do that from here, add a token for {{ support.host }} under Forge tokens.
           }
         </p>
-        @if (keyNotice(); as notice) {
-          <p class="hint" role="status">{{ notice }}</p>
-        }
       } @else {
         <p class="hint">Hosts such as GitHub, GitLab and Codeberg show your commits as verified once you add the public key there as a signing key.</p>
       }
@@ -196,8 +194,6 @@ const TITLES: Record<SigningAction, string> = {
       <p aria-live="polite">
         @if (errorMessage(); as message) {
           <span class="error">{{ message }}</span>
-        } @else if (saved()) {
-          <span class="saved">Saved.</span>
         }
       </p>
     } @else if (errorMessage(); as message) {
@@ -213,6 +209,7 @@ export class SigningSettings {
 
   private readonly backend = inject(Backend);
   private readonly signatures = inject(SignatureStore);
+  private readonly toasts = inject(ToastStore);
   protected readonly repositories = inject(RepositoryStore);
 
   protected readonly methods = SigningMethod;
@@ -227,7 +224,6 @@ export class SigningSettings {
   protected readonly replaceGpg = signal(false);
   /** Of de forge achter de remote een signing key aanneemt; `null` zonder repository of zonder antwoord. */
   protected readonly keySupport = signal<SigningKeySupport | null>(null);
-  protected readonly keyNotice = signal('');
   protected readonly gpgFormat = signal<'openpgp' | 'x509'>('openpgp');
   /** De sleutels die gpg of gpgsm meldde; `null` zolang de gebruiker er niet naar vroeg. */
   protected readonly gpgKeys = signal<GPGKey[] | null>(null);
@@ -241,7 +237,6 @@ export class SigningSettings {
 
   protected readonly busy = this.action.busy;
   protected readonly error = computed(() => this.action.error() ?? this.loadError());
-  protected readonly saved = signal(false);
 
   protected readonly errorMessage = errorText(this.error, true);
   protected readonly selectedKey = computed(() => this.keys().find((key) => key.name === this.key()) ?? null);
@@ -339,14 +334,12 @@ export class SigningSettings {
     const name = this.info()?.keyName ?? '';
 
     this.loadError.set(null);
-    this.saved.set(false);
-    this.keyNotice.set('');
 
     await this.action.run(async () => {
       const result = await this.backend.addSigningKey(root, name);
       const where = result.page === '' ? support.host : `${support.host} (${result.page})`;
 
-      this.keyNotice.set(result.existing ? `${support.host} already has this key.` : `Added ${name} to ${where} as a signing key.`);
+      this.toasts.success(result.existing ? `${support.host} already has this key.` : `Added ${name} to ${where} as a signing key.`);
     });
   }
 
@@ -397,7 +390,6 @@ export class SigningSettings {
   protected async findGpgKeys(): Promise<void> {
 
     this.loadError.set(null);
-    this.saved.set(false);
     this.pending.set(null);
 
     await this.action.run(async () => {
@@ -441,7 +433,6 @@ export class SigningSettings {
     };
 
     this.loadError.set(null);
-    this.saved.set(false);
 
     await this.action.run(async () => {
       this.pending.set({ request, plan: await this.backend.planSigning(root, request) });
@@ -457,7 +448,7 @@ export class SigningSettings {
     await this.action.run(async () => {
       this.info.set(await this.backend.applySigning(root, review.request));
       this.pending.set(null);
-      this.saved.set(true);
+      this.toasts.success('Saved the signing settings.');
       this.signatures.refresh();
     });
   }
@@ -466,9 +457,7 @@ export class SigningSettings {
 
     this.loadError.set(null);
     this.action.clear();
-    this.saved.set(false);
     this.pending.set(null);
-    this.keyNotice.set('');
     this.keySupport.set(null);
     // Zonder repository kan alleen globaal; met een repository eerst alleen daar.
     this.scope.set(root === '' ? SigningScope.SigningGlobal : SigningScope.SigningLocal);

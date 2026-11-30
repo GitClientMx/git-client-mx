@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, requestAbilities, requestInfo } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { RequestStatus } from './request-status';
 
 @Component({ selector: 'app-host', imports: [RequestStatus], template: '<app-request-status [branch]="branch" />' })
@@ -96,7 +97,7 @@ describe('Comment… and Reply… in RequestStatus', () => {
     button(dialog(), 'Post comment').click();
 
     await vi.waitFor(() => expect(backend.commentOnRequest).toHaveBeenCalledWith(REPOSITORY.root, 7, 'Looks good.'));
-    await vi.waitFor(() => expect(root.textContent).toContain('Posted your comment under pull request #7 on codeberg.org/team/app.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Posted your comment under pull request #7 on codeberg.org/team/app.'));
   });
 
   it('plaatst niets als de gebruiker annuleert', async () => {
@@ -118,7 +119,7 @@ describe('Comment… and Reply… in RequestStatus', () => {
     await type('Hello', 'Post comment');
     button(dialog(), 'Post comment').click();
 
-    await vi.waitFor(() => expect(root.querySelector('.request__line--error')?.textContent).toContain('write:issue'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('write:issue'));
   });
 
   it('antwoordt op een gesprek met de plek in de bevestiging', async () => {

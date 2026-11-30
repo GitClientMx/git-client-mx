@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -16,6 +15,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Token, highlight } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
+import { CopyText } from '../../shared/ui/copy-text';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { timeAgo } from '../worktrees/worktree-text';
 import { BrowseDossier, DossierItem } from './browse-dossier';
@@ -65,7 +65,7 @@ export class BrowsePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyText);
   private readonly hotspots = inject(HotspotStore);
 
   private readonly params = toSignal(this.route.queryParamMap);
@@ -292,7 +292,7 @@ export class BrowsePage {
 
   protected copyHash(): void {
 
-    this.clipboard.copy(this.rev());
+    this.copier.copy(this.rev(), 'the commit hash');
   }
 
   protected tour(): void {

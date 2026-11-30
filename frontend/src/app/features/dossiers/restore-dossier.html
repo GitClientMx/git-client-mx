@@ -125,7 +125,7 @@
   </div>
 
   <div dossierDecision class="decision">
-    <span class="decision__text" aria-live="polite">{{ notice() || undo.notice() || snapshots.notice() || (chosen() ? 'Restoring can be undone like any other action' : 'Nothing is changed until you restore') }}</span>
+    <span class="decision__text" aria-live="polite">{{ chosen() ? 'Restoring can be undone like any other action' : 'Nothing is changed until you restore' }}</span>
     <span class="decision__spacer"></span>
     <a class="button decision__quiet" routerLink="/lost-found">Open Lost &amp; found</a>
     @if (source(); as file) {

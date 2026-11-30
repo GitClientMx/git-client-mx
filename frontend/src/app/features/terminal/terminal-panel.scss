@@ -26,15 +26,6 @@
     overflow-x: auto;
   }
 
-  &__error {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    color: var(--color-danger);
-    font-size: var(--font-size-sm);
-  }
-
-  &__dismiss,
   &__toggle {
     display: inline-flex;
     align-items: center;

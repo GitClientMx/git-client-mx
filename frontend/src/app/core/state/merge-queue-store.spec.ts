@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { agentWorktree, createFakeBackend, FakeBackend, mergeQueueList, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast, messageOf } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { MergeQueueStore } from './merge-queue-store';
 import { RepositoryStore } from './repository-store';
@@ -52,10 +53,7 @@ describe('MergeQueueStore', () => {
 
     backend.landMerge.mockRejectedValueOnce(new AppError('queue_stale', 'agent/one'));
     expect(await store.land(queueItem('one'))).toBe(false);
-    expect(store.actionError()?.code).toBe('queue_stale');
-
-    store.dismissError();
-    expect(store.actionError()).toBeNull();
+    expect(lastErrorToast()?.message).toBe(messageOf('queue_stale'));
   });
 
   it('weigert Land als een tegenspeler een test vond, en landt wel met landAnyway', async () => {
@@ -63,7 +61,7 @@ describe('MergeQueueStore', () => {
     backend.landMerge.mockRejectedValueOnce(new AppError('queue_adversary', 'agent/one'));
 
     expect(await store.land(queueItem('one'))).toBe(false);
-    expect(store.actionError()?.code).toBe('queue_adversary');
+    expect(lastErrorToast()?.message).toBe(messageOf('queue_adversary'));
     expect(backend.landMergeAnyway).not.toHaveBeenCalled();
 
     expect(await store.landAnyway(queueItem('one'))).toBe(true);
@@ -110,7 +108,7 @@ describe('MergeQueueStore', () => {
 
     backend.suggestTestCommand.mockRejectedValueOnce(new AppError('internal', 'kapot'));
     expect(await store.suggestTestCommand()).toBeNull();
-    expect(store.actionError()).toBeNull();
+    expect(lastErrorToast()).toBeUndefined();
   });
 
   it('geeft de agent de opdracht en zegt hoe die aankwam; een fout blijft staan', async () => {
@@ -124,6 +122,6 @@ describe('MergeQueueStore', () => {
 
     backend.sendQueueFeedback.mockRejectedValueOnce(new AppError('no_queue_feedback', 'agent/one'));
     expect(await store.sendFeedback(item)).toBeNull();
-    expect(store.actionError()?.code).toBe('no_queue_feedback');
+    expect(lastErrorToast()?.message).toBe(messageOf('no_queue_feedback'));
   });
 });

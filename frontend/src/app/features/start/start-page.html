@@ -50,15 +50,6 @@
     </button>
   </div>
 
-  @if (openProblem(); as problem) {
-    <div class="problem" role="alert">
-      <p>{{ problem }}</p>
-      @if (repository.error()?.detail; as detail) {
-        <p class="problem__detail mono selectable">{{ detail }}</p>
-      }
-    </div>
-  }
-
   <div class="recent">
     <div class="recent__head">
       <h2 class="recent__title">Recent <span class="recent__hint">· last opened first</span></h2>

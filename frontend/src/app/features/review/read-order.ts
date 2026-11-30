@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, ReadEntry, ReadOrder } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -34,6 +35,7 @@ export class ReadOrderList {
   private readonly repositories = inject(RepositoryStore);
   private readonly assistant = inject(AssistantStore);
   private readonly dialog = inject(Dialog);
+  private readonly toasts = inject(ToastStore);
 
   /** De branch waar de vinkjes bij horen. */
   readonly branch = input.required<string>();
@@ -46,6 +48,7 @@ export class ReadOrderList {
   readonly openFile = output<string>();
 
   protected readonly order = signal<ReadOrder | null>(null);
+  /** Waarom de leesvolgorde niet laadde; wat een klik niet lukte (Ask why, afvinken), komt als toast. */
   protected readonly error = signal<string | null>(null);
   protected readonly onlyUnread = signal(false);
   /** De zin van Claude per bestand; een hulp naast de diff, nooit een oordeel. */
@@ -109,7 +112,6 @@ export class ReadOrderList {
     const [from, to, mergeBase] = source.kind === 'range' ? [source.base, source.head, true] : [source.from, source.to, false];
 
     this.asking.set(true);
-    this.error.set(null);
 
     try {
       const preview = await this.backend.previewFileReasons(root, this.branch(), from, to, mergeBase);
@@ -131,7 +133,7 @@ export class ReadOrderList {
 
       this.reasons.set(new Map(answer.reasons.map((item) => [item.file, item.why])));
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     } finally {
       this.asking.set(false);
     }
@@ -159,10 +161,8 @@ export class ReadOrderList {
         await this.backend.setFileRead(root, this.branch(), entry.path, entry.blob, true);
         this.order.update((current) => (current === null ? current : this.withRead(current, entry.path, true)));
       }
-
-      this.error.set(null);
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     }
   }
 
@@ -180,9 +180,8 @@ export class ReadOrderList {
     try {
       await this.backend.setFileRead(root, this.branch(), entry.path, entry.blob, read);
       this.order.update((order) => (order === null ? order : this.withRead(order, entry.path, read)));
-      this.error.set(null);
     } catch (error) {
-      this.error.set(describeError(toAppError(error)));
+      this.toasts.failure(error);
     }
   }
 

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { AppError } from '../wails/app-error';
 import { Group } from '../wails/backend';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast } from '../../testing/toasts';
 import { GroupStore } from './group-store';
 import { RepositoryStore } from './repository-store';
 
@@ -47,14 +48,11 @@ describe('GroupStore', () => {
     expect(backend.groups).toHaveBeenCalledTimes(4);
   });
 
-  it('bewaart de fout van de backend en zegt dat het niet gelukt is', async () => {
+  it('meldt de fout van de backend en zegt dat het niet gelukt is', async () => {
     backend.createGroup.mockRejectedValue(new AppError('invalid_argument', 'a group with this name exists'));
 
     expect(await store.create('Work')).toBe(false);
-    expect(store.error()?.detail).toBe('a group with this name exists');
-
-    store.dismissError();
-
+    expect(lastErrorToast()?.detail).toBe('a group with this name exists');
     expect(store.error()).toBeNull();
   });
 

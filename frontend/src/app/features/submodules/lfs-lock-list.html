@@ -7,10 +7,6 @@
   <p class="note" role="status">Asking the LFS server…</p>
 }
 
-@if (actionMessage(); as message) {
-  <p class="note note--danger" role="alert">{{ message }}</p>
-}
-
 <ul class="locks" aria-label="LFS locks">
   @for (lock of store.locks(); track lock.id) {
     <li class="lock" [attr.data-path]="lock.path">

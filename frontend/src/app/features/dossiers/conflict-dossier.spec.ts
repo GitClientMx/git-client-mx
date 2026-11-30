@@ -7,6 +7,7 @@ import { ChangeKind, ConflictKind } from '../../core/wails/backend';
 import {
   agentWorktree, createFakeBackend, FakeBackend, file, HEAD, provideFakeBackend, REPOSITORY, runningOperation, status, worktreeList,
 } from '../../testing/fake-backend';
+import { lastSuccessText } from '../../testing/toasts';
 import { ConflictDossier } from './conflict-dossier';
 
 describe('ConflictDossier', () => {
@@ -68,7 +69,7 @@ describe('ConflictDossier', () => {
 
     await vi.waitFor(() => expect(backend.handBackConflict).toHaveBeenCalledWith(REPOSITORY.root));
     expect(copy).toHaveBeenCalledWith('Resolve the conflicts in src/api/server.ts');
-    await vi.waitFor(() => expect(root.querySelector('.decision__text')?.textContent).toContain('Copied the request for rate-limit'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Copied the request for rate-limit'));
   });
 
   it('rondt de merge af als er geen conflict meer is', async () => {

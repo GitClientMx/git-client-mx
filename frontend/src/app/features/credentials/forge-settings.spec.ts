@@ -4,6 +4,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ForgeAccount } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastSuccessText, successToasts } from '../../testing/toasts';
 import { ForgeSettings } from './forge-settings';
 
 function account(overrides: Partial<ForgeAccount> = {}): ForgeAccount {
@@ -73,7 +74,7 @@ describe('ForgeSettings', () => {
     button(root, 'Save token')?.click();
 
     await vi.waitFor(() => expect(backend.setForgeToken).toHaveBeenCalledWith('git.example.org', 'geheim'));
-    await vi.waitFor(() => expect(root.querySelector('.saved')?.textContent).toContain('Saved.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Saved the forge tokens.'));
     expect(root.querySelector<HTMLInputElement>('input[aria-label="Token for git.example.org"]')?.value).toBe('');
   });
 
@@ -124,6 +125,6 @@ describe('ForgeSettings', () => {
     button(root, 'Save token')?.click();
 
     await vi.waitFor(() => expect(root.querySelector('.error')?.textContent).toContain('secrets can only be stored on Windows'));
-    expect(root.querySelector('.saved')).toBeNull();
+    expect(successToasts()).toEqual([]);
   });
 });

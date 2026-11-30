@@ -38,10 +38,6 @@
   <app-error-banner [message]="message" [closable]="false" />
 }
 
-@if (actionMessage(); as message) {
-  <app-error-banner [message]="message" (dismissed)="dismissAction()" />
-}
-
 @if (actions.needsToken() || actions.done() || reason()) {
   <div class="notes">
     @if (actions.needsToken()) {

@@ -5,9 +5,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRender
 import { ActionState } from '../../core/state/action-state';
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
-import { describeError, errorText } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { IdentitySettings } from '../credentials/identity-settings';
@@ -145,6 +146,7 @@ export class SettingsPage {
 
   private readonly backend = inject(Backend);
   private readonly dialog = inject(Dialog);
+  private readonly toasts = inject(ToastStore);
   protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
   protected readonly fetchChoices = AUTO_FETCH_CHOICES;
@@ -163,21 +165,20 @@ export class SettingsPage {
   protected readonly audit = signal<AuditEntry[]>([]);
   protected readonly enabled = signal(false);
   protected readonly port = signal('');
-  private readonly action = new ActionState();
+  /** De acties van de MCP-server; een fout komt als toast, het formulier houdt zijn waarden. */
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly keyAction = new ActionState();
   /** Waarom de stand niet te lezen was; los van de fout van een actie, want lezen loopt buiten een actie. */
   private readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;
-  protected readonly error = computed(() => this.action.error() ?? this.loadError());
-  protected readonly copied = signal<string | null>(null);
+  protected readonly error = this.loadError.asReadonly();
   protected readonly key = signal('');
   protected readonly keyBusy = this.keyAction.busy;
   protected readonly keyError = this.keyAction.error;
-  protected readonly keySaved = signal(false);
 
   protected readonly errorMessage = errorText(this.error, true);
-  /** Bij een afgewezen sleutel zegt het detail waarom: "badKey: …", "offline: …". */
+  /** Een afgewezen sleutel (de rest komt als toast, zie `runKey`); het detail zegt waarom: "badKey: …", "offline: …". */
   protected readonly keyErrorMessage = computed(() => {
     const error = this.keyError();
 
@@ -185,13 +186,9 @@ export class SettingsPage {
       return null;
     }
 
-    if (error.code === 'assistant_key_rejected') {
-      const [problem] = error.detail.split(':', 1);
+    const [problem] = error.detail.split(':', 1);
 
-      return problem === 'badKey' ? 'Anthropic did not accept the key. Check that you copied all of it.' : describeProblem(problem);
-    }
-
-    return describeError(error);
+    return problem === 'badKey' ? 'Anthropic did not accept the key. Check that you copied all of it.' : describeProblem(problem);
   });
   protected readonly portValid = computed(() => /^\d+$/.test(this.port()) && Number(this.port()) >= 1024 && Number(this.port()) <= 65535);
   protected readonly dirty = computed(() => {
@@ -298,7 +295,6 @@ export class SettingsPage {
   protected onKey(event: Event): void {
 
     this.key.set((event.target as HTMLInputElement).value);
-    this.keySaved.set(false);
   }
 
   protected async saveKey(event: Event): Promise<void> {
@@ -312,7 +308,7 @@ export class SettingsPage {
     await this.runKey(async () => {
       await this.assistant.saveKey(this.key());
       this.key.set('');
-      this.keySaved.set(true);
+      this.toasts.success('Checked and saved the key.');
     });
   }
 
@@ -326,10 +322,7 @@ export class SettingsPage {
     });
 
     if (ok) {
-      await this.runKey(async () => {
-        await this.assistant.removeKey();
-        this.keySaved.set(false);
-      });
+      await this.runKey(() => this.assistant.removeKey());
     }
   }
 
@@ -355,10 +348,12 @@ export class SettingsPage {
 
   protected async copy(client: 'claudeCode' | 'claudeDesktop'): Promise<void> {
 
-    this.copied.set(null);
     await this.run(async () => {
       await this.backend.copyMcpConfig(client);
-      this.copied.set(client === 'claudeCode' ? 'The command for Claude Code' : 'The configuration for Claude Desktop');
+
+      const what = client === 'claudeCode' ? 'The command for Claude Code' : 'The configuration for Claude Desktop';
+
+      this.toasts.success(`${what} is on the clipboard, with the token. After a minute, the app removes it again.`);
     });
   }
 
@@ -397,9 +392,20 @@ export class SettingsPage {
     }
   }
 
+  /** Een actie op de sleutel. Een afgewezen sleutel hoort bij het veld en blijft daar staan; elke andere fout komt als toast. */
   private async runKey(action: () => Promise<void>): Promise<void> {
 
-    await this.keyAction.run(action);
+    await this.keyAction.run(action, {
+      report: (error) => {
+        if (error.code === 'assistant_key_rejected') {
+          return true;
+        }
+
+        this.toasts.failure(error);
+
+        return false;
+      },
+    });
   }
 
   private async run(action: () => Promise<void>): Promise<void> {

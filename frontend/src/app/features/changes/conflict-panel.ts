@@ -1,11 +1,12 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 
-import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
+import { AssistantStore } from '../../core/state/assistant-store';
 import { ConflictStore } from '../../core/state/conflict-store';
 import { DiffToolPreference } from '../../core/state/diff-tool-preference';
+import { ToastStore } from '../../core/state/toast-store';
 import { ConflictFile, ConflictKind, ConflictResolution } from '../../core/wails/backend';
-import { describeError, errorText } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { MergeEditor } from './merge-editor';
 import { AskClaude } from '../assistant/ask-claude';
@@ -35,6 +36,7 @@ export class ConflictPanel {
   protected readonly assistant = inject(AssistantStore);
   private readonly dialog = inject(Dialog);
   private readonly preference = inject(DiffToolPreference);
+  private readonly toasts = inject(ToastStore);
   /** Een korte melding bij "Open in merge tool": geen tool gekozen, of de tool veranderde niets. */
   protected readonly mergeNotice = signal<string | null>(null);
   private readonly editor = viewChild(MergeEditor);
@@ -45,17 +47,6 @@ export class ConflictPanel {
   protected readonly exclusions = signal<boolean[]>([]);
   /** De nummers (vanaf 1) van de conflicten waar de intenties elkaar uitsluiten, voor de waarschuwing. */
   protected readonly excludingBlocks = computed(() => this.exclusions().flatMap((excluding, index) => (excluding ? [index + 1] : [])));
-  /** Het voorstel kwam, maar de tekst was intussen veranderd. */
-  protected readonly outdated = signal(false);
-  protected readonly suggestErrorMessage = computed(() => {
-    const error = this.store.suggestError();
-
-    if (error === null) {
-      return this.outdated() ? 'The result has changed in the meantime. Ask for a new suggestion.' : null;
-    }
-
-    return error.code === 'assistant_problem' ? describeProblem(error.detail.split(':')[0]) : describeError(error);
-  });
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
@@ -78,7 +69,6 @@ export class ConflictPanel {
       this.store.file();
       this.explanations.set(null);
       this.exclusions.set([]);
-      this.outdated.set(false);
     });
   }
 
@@ -87,7 +77,6 @@ export class ConflictPanel {
     this.explanations.set(null);
 
     this.exclusions.set([]);
-    this.outdated.set(false);
 
     const blocks = await this.store.suggest(text, sentGate(this.dialog));
 
@@ -99,7 +88,8 @@ export class ConflictPanel {
       this.explanations.set(blocks.map((block) => block.explanation));
       this.exclusions.set(blocks.map((block) => block.intentsExclude));
     } else {
-      this.outdated.set(true);
+      // Het voorstel kwam, maar de tekst was intussen veranderd.
+      this.toasts.error('The result has changed in the meantime. Ask for a new suggestion.');
     }
   }
 
@@ -108,8 +98,6 @@ export class ConflictPanel {
     this.explanations.set(null);
 
     this.exclusions.set([]);
-    this.outdated.set(false);
-    this.store.dismissSuggestError();
   }
 
   protected save(text: string): void {

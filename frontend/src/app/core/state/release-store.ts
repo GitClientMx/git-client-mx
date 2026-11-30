@@ -5,6 +5,7 @@ import { ActionState } from './action-state';
 import { CiProgress, isFinished, progressOfState } from './ci-progress';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 /** Zo vaak vraagt de store de CI-status van de commit van een release. */
 export const RELEASE_POLL_MS = 20_000;
@@ -39,7 +40,7 @@ export class ReleaseStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly action = new ActionState();
+  private readonly action = new ActionState(inject(ToastStore));
   private readonly watchState = signal<ReleaseWatch | null>(null);
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private readonly timer = new Poller();
@@ -50,8 +51,6 @@ export class ReleaseStore {
   readonly watch = this.watchState.asReadonly();
   /** Of er een release gemaakt wordt of een plan geladen. */
   readonly busy = this.action.busy;
-  /** Waarom het plan of de release mislukte. */
-  readonly actionError = this.action.error;
 
   constructor() {
 
@@ -67,7 +66,7 @@ export class ReleaseStore {
     });
   }
 
-  /** Het plan voor de branch van de tab; `null` als het niet lukte (de fout staat in `actionError`). */
+  /** Het plan voor de branch van de tab; `null` als het niet lukte (de fout staat in een toast). */
   async plan(): Promise<ReleasePlan | null> {
 
     const root = this.root();
@@ -111,10 +110,6 @@ export class ReleaseStore {
     }
   }
 
-  dismissError(): void {
-
-    this.action.clear();
-  }
 
   /** Houdt op met volgen. */
   stop(): void {

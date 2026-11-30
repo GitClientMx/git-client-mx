@@ -9,6 +9,7 @@ import { AppError } from './core/wails/app-error';
 import { ChangeKind, UndoKind } from './core/wails/backend';
 import { describeError } from './core/wails/error-messages';
 import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, status } from './testing/fake-backend';
+import { lastSuccessText } from './testing/toasts';
 
 describe('App', () => {
   let backend: FakeBackend;
@@ -252,7 +253,7 @@ describe('App', () => {
     await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Commit "Eerste".'));
     button(root.querySelector('app-undo-bar') as HTMLElement, 'Undo')?.click();
     await vi.waitFor(() => expect(backend.undo).toHaveBeenCalledWith(REPOSITORY.root, 'c1'));
-    await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Undone: Commit "Eerste".'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Undone: Commit "Eerste".'));
 
     root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Undo"]')?.click();
     await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container .menu__item')).toHaveLength(2));

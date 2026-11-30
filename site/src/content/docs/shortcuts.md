@@ -67,6 +67,7 @@ Apart from `Ctrl+K`, the shortcuts are ignored while the cursor is in a text fie
 | `Ctrl+O` | Open the **Repository** menu: recent repositories, open, clone or new | No |
 | `Ctrl+PageDown` | Next repository tab | Yes, and at least two repositories open |
 | `Ctrl+PageUp` | Previous repository tab | Yes, and at least two repositories open |
+| `F8` | Move the focus to the notifications at the bottom right; `Escape` closes the one with focus | No |
 
 The repository tabs shortcuts are greyed out while a fetch, pull or push is running.
 
@@ -159,6 +160,20 @@ The thin bar at the bottom of the window shows, from left to right:
 - With a repository open: its folder, and the URL of its remote.
 - With a repository open: the result of the last fetch. It says **Fetched at 14:32** after a fetch or pull, by hand or automatic, and **Automatic fetch failed** if the background fetch could not finish. A remote whose server did not answer is added as "origin offline"; that is not a failure. Hover over it for the reason. How often the app fetches by itself is set under **Settings**, **Sync and snapshots**, **Sync**.
 - **Version *x.y.z* is available**, when the app found a newer release. Click it to read the release notes and update. See [Logins, keys and privacy](../logins-and-privacy/) for what this check does.
+
+## Notifications
+
+After something you click, a notification at the bottom right, just above the status bar, says how it went: *Copied
+the commit hash.*, *Saved the forge tokens.*, *Undone: Commit "Fix login".* When it failed, it says what went wrong,
+with what git or the forge said in small type under it.
+
+- An error stays until you close it, with its cross or with `Escape`. A confirmation disappears by itself after five seconds.
+- While the mouse is on a notification, or the window is in the background, the clock stops, so you do not miss it.
+- At most four are shown at a time; the oldest goes first. The same message twice is shown once.
+- `F8` moves the focus to the notifications, for the keyboard and for screen readers.
+
+A problem that stays a problem, such as a list that does not load or an error with a button that fixes it (**Stash and
+retry**, **Ask Claude**), is not a notification: it stays where it happened until it is solved.
 
 ## When it goes wrong
 

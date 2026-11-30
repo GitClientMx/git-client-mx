@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
@@ -9,6 +8,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
+import { CopyText } from '../../shared/ui/copy-text';
 import { CommandMoment, commandTitle, duration, groupMoments, isModel, kindText, subcommand, toneOf } from './command-moments';
 
 /** Hoe vaak het log ververst terwijl de weergave open is. */
@@ -36,7 +36,7 @@ export class CommandLogPage {
 
   protected readonly store = inject(CommandLogStore);
   private readonly repositories = inject(RepositoryStore);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyText);
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly toneOf = toneOf;
@@ -133,9 +133,9 @@ export class CommandLogPage {
     });
   }
 
-  protected copy(text: string): void {
+  protected copy(text: string, what: string): void {
 
-    this.clipboard.copy(text);
+    this.copier.copy(text, what);
   }
 
   /** De regel in de lijst zonder "git" ervoor: dat woord staat er grijs voor. */

@@ -320,7 +320,7 @@ export class NewRepositoryDialog {
  * de recente lijst.
  *
  * @returns of er een repository geopend is; `false` bij annuleren of als openen mislukte (de reden
- *          staat dan in `RepositoryStore.error`).
+ *          komt dan in een toast).
  */
 export async function createAndOpen(dialog: Dialog, repositories: RepositoryStore): Promise<boolean> {
 

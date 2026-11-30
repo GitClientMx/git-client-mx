@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorToast } from '../../testing/toasts';
 import { RELEASE_POLL_MS } from '../../core/state/release-store';
 import { BranchesPage } from './branches-page';
 
@@ -183,7 +184,7 @@ describe('Release… in BranchesPage', () => {
 
     button(root, 'Release…')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
+    await vi.waitFor(() => expect(lastErrorToast()).toBeDefined());
     expect(document.querySelector('.cdk-dialog-container')).toBeNull();
   });
 
@@ -195,7 +196,7 @@ describe('Release… in BranchesPage', () => {
 
     button(dialog, 'Create tag and push')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
+    await vi.waitFor(() => expect(lastErrorToast()).toBeDefined());
     expect(root.querySelector('.release-status')).toBeNull();
   });
 });

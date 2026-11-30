@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
@@ -48,6 +47,7 @@ import { showRepoTour } from './repo-tour-dialog';
 import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { CopyText } from '../../shared/ui/copy-text';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -128,7 +128,7 @@ export class HistoryPage {
   private readonly changes = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copier = inject(CopyText);
   protected readonly navigation = inject(FileNavigation);
   private readonly diffTool = inject(DiffToolActions);
   private readonly dropActions = inject(GraphDropActions);
@@ -659,7 +659,7 @@ export class HistoryPage {
 
   protected copyHash(commit: MenuCommit): void {
 
-    this.clipboard.copy(commit.hash);
+    this.copier.copy(commit.hash, 'the commit hash');
   }
 }
 

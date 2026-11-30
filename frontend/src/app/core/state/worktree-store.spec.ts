@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { lastErrorToast, lastSuccessText, messageOf, successToasts } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { ChangeKind, CommitFile } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -120,22 +121,22 @@ describe('WorktreeStore', () => {
     backend.removeWorktree.mockRejectedValueOnce(new AppError('not_merged', ''));
 
     expect(await store.remove(agentWorktree('one'), true, false)).toBe('not_merged');
-    expect(store.actionError()).toBeNull();
+    expect(lastErrorToast()).toBeUndefined();
 
     expect(await store.deleteBranch('agent/one')).toBe(true);
     expect(backend.deleteBranch).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true);
     // De undo-balk meldt de verwijderde branch, met Undo; geen tweede melding.
-    expect(store.notice()).toBeNull();
+    expect(successToasts()).toEqual([]);
   });
 
   it('meldt het weghalen alleen zelf als de branch blijft; anders doet de undo-balk dat', async () => {
     await open();
 
     expect(await store.remove(agentWorktree('one'), false, false)).toBe('ok');
-    expect(store.notice()).toBe('Removed one.');
+    expect(lastSuccessText()).toContain('Removed one.');
 
     expect(await store.remove(agentWorktree('two'), true, false)).toBe('ok');
-    expect(store.notice()).toBeNull();
+    expect(successToasts()).toHaveLength(1);
   });
 
   it('toont een fout van een actie, en laadt daarna opnieuw', async () => {
@@ -144,7 +145,7 @@ describe('WorktreeStore', () => {
     backend.createWorktree.mockRejectedValueOnce(new AppError('invalid_worktree_name', ''));
 
     expect(await store.create('a b')).toBeNull();
-    expect(store.actionError()?.code).toBe('invalid_worktree_name');
+    expect(lastErrorToast()?.message).toBe(messageOf('invalid_worktree_name'));
     expect(backend.worktrees).toHaveBeenCalledTimes(1);
   });
 

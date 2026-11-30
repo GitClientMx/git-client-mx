@@ -75,9 +75,6 @@
             <p class="request__line">{{ limit }}</p>
           }
         }
-        @if (notice(); as text) {
-          <p class="request__line" [class.request__line--error]="noticeFailed()" [attr.role]="noticeFailed() ? 'alert' : 'status'">{{ text }}</p>
-        }
         @if (shown.reviewers.length > 0) {
           <ul class="request__reviewers" aria-label="Reviewers">
             @for (reviewer of shown.reviewers; track reviewer.name) {

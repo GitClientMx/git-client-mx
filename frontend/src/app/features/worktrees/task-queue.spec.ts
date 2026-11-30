@@ -6,6 +6,7 @@ import { AppError } from '../../core/wails/app-error';
 import { QueuedTask } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList, agentWorktree } from '../../testing/fake-backend';
 import { openBoard } from '../../testing/worktrees-page';
+import { lastErrorText } from '../../testing/toasts';
 import { WorktreesPage } from './worktrees-page';
 
 function queued(id: string, title: string, overrides: Partial<QueuedTask> = {}): QueuedTask {
@@ -84,7 +85,7 @@ describe('Taakrij op de worktrees-pagina', () => {
 
     button(root.querySelectorAll('.task')[0], 'Start')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.tasks')?.textContent).toContain('already exists'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('already exists'));
     expect(root.querySelectorAll('.task')).toHaveLength(2);
     expect(backend.startTaskInApp).not.toHaveBeenCalled();
   });

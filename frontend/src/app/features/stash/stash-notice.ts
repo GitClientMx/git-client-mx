@@ -46,12 +46,6 @@ import { AskClaude } from '../assistant/ask-claude';
         </div>
       </div>
     }
-    @if (stash.notice(); as notice) {
-      <div class="notice" role="status">
-        <p class="notice__text">{{ notice }}</p>
-        <button type="button" class="button button--small" (click)="stash.dismissNotice()">Close</button>
-      </div>
-    }
   `,
   styles: `
     .notice {

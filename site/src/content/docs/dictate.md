@@ -35,6 +35,9 @@ sentence can be detected wrongly; say a few words more and try again.
 
 ## When it does not work
 
+A problem shows up as a notification at the bottom right, above the status bar. It stays until you
+close it with its cross or with Escape; F8 moves the focus to the notifications.
+
 - **No microphone, or it is blocked**: check *Settings > Privacy > Microphone* in Windows, and that
   *Let desktop apps access your microphone* is on.
 - **Nothing appears**: a recording with only silence or background noise is skipped on purpose,

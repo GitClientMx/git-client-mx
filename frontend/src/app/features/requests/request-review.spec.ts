@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, requestAbilities, requestInfo } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { RequestStatus } from './request-status';
 
 @Component({ selector: 'app-host', imports: [RequestStatus], template: '<app-request-status [branch]="branch" />' })
@@ -81,7 +82,7 @@ describe('Approve… and Request changes… in RequestStatus', () => {
     button(dialog(), 'Approve').click();
 
     await vi.waitFor(() => expect(backend.reviewRequest).toHaveBeenCalledWith(REPOSITORY.root, 7, 'approve', '', 'abc1234567'));
-    await vi.waitFor(() => expect(root.textContent).toContain('Approved pull request #7'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Approved pull request #7'));
   });
 
   it('vraagt om wijzigingen alleen met een toelichting', async () => {
@@ -110,7 +111,7 @@ describe('Approve… and Request changes… in RequestStatus', () => {
     await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
     button(dialog(), 'Approve').click();
 
-    await vi.waitFor(() => expect(root.querySelector('.request__line--error')?.textContent).toContain('Can not approve your own pull request'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Can not approve your own pull request'));
   });
 
   it('zegt bij een forge zonder Request changes dat dat niet kan, en toont de knop niet', async () => {

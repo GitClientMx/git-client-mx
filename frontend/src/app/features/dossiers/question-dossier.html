@@ -70,9 +70,6 @@
           </label>
         </fieldset>
 
-        @if (notice(); as message) {
-          <p class="material__notice" role="status">{{ message }}</p>
-        }
         @if (error(); as message) {
           <p class="material__error" role="alert">Could not send the answer: {{ message }}</p>
         }

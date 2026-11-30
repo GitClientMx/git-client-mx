@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, terminal } from '../../testing/fake-backend';
+import { errorToasts, lastErrorToast, messageOf } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { TerminalStore } from './terminal-store';
 
@@ -105,13 +106,13 @@ describe('TerminalStore', () => {
     await store.close('terminal-1');
 
     expect(store.terminals()).toHaveLength(1);
-    expect(store.error()?.code).toBe('internal');
+    expect(lastErrorToast()?.message).toBe(messageOf('internal'));
 
     backend.closeTerminal.mockRejectedValueOnce(new AppError('not_found', 'terminal-1'));
     await store.close('terminal-1');
 
     expect(store.terminals()).toHaveLength(0);
-    expect(store.error()).toBeNull();
+    expect(errorToasts()).toHaveLength(1);
   });
 
   it('stuurt invoer en maat door naar Go', () => {

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { RoundSource } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, localStatus, localThread, noRound, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { lastSuccessText } from '../../testing/toasts';
 import { LocalReview, describeStatus, localPlace, matchesFilter } from './local-review';
 import { ReviewComments } from './review-comments';
 import { RoundDiff, roundLines, roundSummary } from './round-diff';
@@ -148,7 +149,7 @@ describe('LocalReview', () => {
     button(root, 'Send').click();
 
     await vi.waitFor(() => expect(backend.sendLocalReview).toHaveBeenCalledWith(REPOSITORY.root, '/work/one', ['t1']));
-    await vi.waitFor(() => expect(root.textContent).toContain('Sent 1 comment to Claude Code.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Sent 1 comment to Claude Code.'));
   });
 
   it('haalt een gesprek weg en leest de lijst opnieuw', async () => {

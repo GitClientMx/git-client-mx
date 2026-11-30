@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { AutostartSettings } from './autostart-settings';
 
 describe('AutostartSettings', () => {
@@ -49,7 +50,7 @@ describe('AutostartSettings', () => {
 
     element.querySelector<HTMLInputElement>('input')?.click();
 
-    await vi.waitFor(() => expect(element.querySelector('[role=alert]')?.textContent).toContain('access denied'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('access denied'));
     expect(backend.autostartStatus).toHaveBeenCalledTimes(2);
   });
 });

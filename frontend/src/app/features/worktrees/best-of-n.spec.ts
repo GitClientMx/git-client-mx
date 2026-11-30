@@ -19,6 +19,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
+import { lastErrorText, lastErrorToast, lastSuccessText } from '../../testing/toasts';
 import { attemptDuration, attemptReview, attemptSmells, attemptTests, firstLine, statText } from './attempt-text';
 import { agentNameError, taskError } from './new-agent-dialog';
 import { WorktreesPage } from './worktrees-page';
@@ -254,7 +255,7 @@ describe('Best-of-N in de cockpit', () => {
       await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, label: '' }));
       await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, task));
       expect(backend.startAgent).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in login.'));
+      await vi.waitFor(() => expect(lastSuccessText()).toContain('Started Claude Code in login.'));
     });
 
     it('start Claude Code zonder opdracht zoals voorheen, of helemaal niet', async () => {
@@ -289,7 +290,7 @@ describe('Best-of-N in de cockpit', () => {
 
       // De groep is gekozen: rechts staan de pogingen naast elkaar.
       await vi.waitFor(() => expect(texts(root, '.attempt__name')).toEqual(['fix-1', 'fix-2', 'fix-3']));
-      expect(root.querySelector('.notice')?.textContent).toContain('Started Claude Code in fix-1, fix-2 and fix-3, in the terminal panel.');
+      expect(lastSuccessText()).toContain('Started Claude Code in fix-1, fix-2 and fix-3, in the terminal panel.');
     });
 
     it('stopt bij de eerste poging waarin Claude Code niet start', async () => {
@@ -301,7 +302,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(await openDialog(root), 'fix', 'Fix the parser', 2, 'terminal');
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create 2 agents')?.click();
 
-      await vi.waitFor(() => expect(root.querySelector('app-error-banner')?.textContent).toContain('installed as a script'));
+      await vi.waitFor(() => expect(lastErrorText()).toContain('installed as a script'));
       expect(backend.startTask).toHaveBeenCalledTimes(1);
     });
   });
@@ -473,7 +474,7 @@ describe('Best-of-N in de cockpit', () => {
       await vi.waitFor(() => expect(backend.pickAttempt).toHaveBeenCalledWith(REPOSITORY.root, worktrees[1]?.path));
       expect(backend.enqueueMerge).toHaveBeenCalledWith(REPOSITORY.root, worktrees[1]?.path);
       expect(backend.enqueueMerge.mock.invocationCallOrder[0]).toBeLessThan(backend.pickAttempt.mock.invocationCallOrder[0]);
-      await vi.waitFor(() => expect(root.querySelector('.notice')?.textContent).toContain('Picked fix-2. Removed fix-1 and fix-3; Undo brings their branches back.'));
+      await vi.waitFor(() => expect(lastSuccessText()).toContain('Picked fix-2. Removed fix-1 and fix-3; Undo brings their branches back.'));
     });
 
     it('verandert niets als je annuleert, of als de wachtrij de poging weigert', async () => {
@@ -492,7 +493,7 @@ describe('Best-of-N in de cockpit', () => {
       await pickFromGroup(root, 'fix-1');
       button(document.querySelector('.confirm') as HTMLElement, 'Pick this one')?.click();
       await vi.waitFor(() => expect(backend.enqueueMerge).toHaveBeenCalled());
-      await vi.waitFor(() => expect(root.querySelector('app-error-banner')).not.toBeNull());
+      await vi.waitFor(() => expect(lastErrorToast()).toBeDefined());
       expect(backend.pickAttempt).not.toHaveBeenCalled();
     });
 

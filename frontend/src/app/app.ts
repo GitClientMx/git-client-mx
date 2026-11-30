@@ -44,6 +44,7 @@ import { openUpdateDialog } from './features/update/update-dialog';
 import { Icon, IconName } from './shared/ui/icon';
 import { Splitter } from './shared/ui/splitter';
 import { TextMenu } from './shared/ui/text-menu';
+import { ToastViewport } from './shared/ui/toast-viewport';
 import { START_VIEW } from './core/start-view';
 
 /** Een tab boven de weergave. */
@@ -70,7 +71,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
   selector: 'app-root',
   imports: [
     RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, HealthNotice, UndoBar, UndoMenu, OperationBar,
-    AssistantPanel, TerminalPanel, Icon, Splitter, TextMenu, CdkMenu, CdkMenuItem, CdkMenuTrigger,
+    AssistantPanel, TerminalPanel, Icon, Splitter, TextMenu, ToastViewport, CdkMenu, CdkMenuItem, CdkMenuTrigger,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',

@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { lfsLock, lfsLocks } from '../../testing/fake-lfs';
+import { lastErrorText } from '../../testing/toasts';
 import { ChangesPage } from './changes-page';
 
 /** De lijst en de dialogen laden lazy (@defer), en de sloten komen na de status van LFS. */
@@ -164,7 +165,7 @@ describe('ChangesPage met LFS-locks', () => {
     await locksShown(root);
     button(root, 'Pull LFS files')?.click();
 
-    await eventually(() => expect(root.querySelector('.note--danger')?.textContent).toContain('git-lfs'));
+    await eventually(() => expect(lastErrorText()).toContain('git-lfs'));
   });
 
   it('toont de sloten met wie ze heeft, en vraagt de server één keer', async () => {
@@ -323,6 +324,6 @@ describe('ChangesPage met LFS-locks', () => {
     await locksShown(root);
     await lockFile(root, 'x.psd');
 
-    await eventually(() => expect(root.querySelector('.note--danger')?.textContent).toContain('already created lock'));
+    await eventually(() => expect(lastErrorText()).toContain('already created lock'));
   });
 });

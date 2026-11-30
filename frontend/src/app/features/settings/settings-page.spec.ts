@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../../core/wails/app-error';
 import { assistantStatus, createFakeBackend, endpointStatus, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { SettingsPage } from './settings-page';
 
 describe('SettingsPage', () => {
@@ -175,7 +176,7 @@ describe('SettingsPage', () => {
 
     button(root, 'Copy command for Claude Code')?.click();
     await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('claudeCode'));
-    await vi.waitFor(() => expect(root.textContent).toContain('is on the clipboard'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('is on the clipboard'));
 
     button(root, 'Renew token')?.click();
     await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Renew token?'));
@@ -208,7 +209,7 @@ describe('SettingsPage', () => {
     expect(root.textContent).toContain('In server mode, the configuration cannot be copied to the clipboard.');
     root.querySelector<HTMLInputElement>('#panel-mcp .actions__option input')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('.settings__error')?.textContent).toContain('schijf vol'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('schijf vol'));
   });
 
   it('controleert en bewaart de sleutel van Claude', async () => {
@@ -222,7 +223,7 @@ describe('SettingsPage', () => {
     await TestBed.inject(ApplicationRef).whenStable();
     button(section, 'Save')?.click();
 
-    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('Key checked and saved.'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Checked and saved the key.'));
     expect(backend.saveAssistantKey).toHaveBeenCalledWith('sk-ant-abc');
     expect(section.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
     expect(button(section, 'Delete key')).toBeDefined();

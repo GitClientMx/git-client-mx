@@ -1,8 +1,9 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, SSHKey, SSHKeys } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -79,12 +80,13 @@ export class SshKeySettings {
   private readonly clipboard = inject(Clipboard);
 
   protected readonly keys = signal<SSHKeys | null>(null);
-  private readonly action = new ActionState();
+  /** Weghalen dat mislukt, komt als toast; hier staat alleen waarom de lijst niet laadde. */
+  private readonly action = new ActionState(inject(ToastStore));
   /** Waarom de lijst niet te lezen was; die leest ná het verwijderen en vervangt dan de fout daarvan. */
   private readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;
-  protected readonly error = computed(() => this.loadError() ?? this.action.error());
+  protected readonly error = this.loadError.asReadonly();
   protected readonly copied = signal<string | null>(null);
 
   protected readonly errorMessage = errorText(this.error, true);

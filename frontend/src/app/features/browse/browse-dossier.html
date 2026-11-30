@@ -28,9 +28,6 @@
 @if (error(); as failure) {
   <app-error-banner [message]="describe(failure)" [detail]="failure.detail" (dismissed)="error.set(null)" />
 }
-@if (notice()) {
-  <p class="dossier__notice" role="status">{{ notice() }}</p>
-}
 
 @if (info(); as known) {
   @if (known.since > 0) {

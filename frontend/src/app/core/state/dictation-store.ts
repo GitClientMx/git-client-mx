@@ -5,6 +5,7 @@ import { encodeWav, isSilent, toBase64 } from '../voice/wav';
 import { toAppError } from '../wails/app-error';
 import { Backend, VoiceStatus } from '../wails/backend';
 import { describeError } from '../wails/error-messages';
+import { ToastStore } from './toast-store';
 
 /** Een opname langer dan dit stopt vanzelf: de backend neemt hooguit bijna vijf minuten aan. */
 export const MAX_RECORDING_MS = 240_000;
@@ -39,16 +40,18 @@ const QUALITY_KEY = 'dictation-quality';
 
 /**
  * Dicteren: een opname met de microfoon, op de machine zelf omgezet in tekst door whisper. Er is
- * er één tegelijk; wie de opname startte (`owner`) krijgt de tekst.
+ * er één tegelijk; wie de opname startte (`owner`) krijgt de tekst. Wat misgaat (geen microfoon,
+ * een download die niet lukt) is een melding rechtsonder (ToastStore), niet naast de knop: er
+ * staan microfoonknoppen op meer plekken, en de melding hoort bij de klik, niet bij een plek.
  */
 @Injectable({ providedIn: 'root' })
 export class DictationStore {
 
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
 
   private readonly statusState = signal<VoiceStatus | null>(null);
   private readonly stateState = signal<DictationState>('idle');
-  private readonly errorState = signal<string | null>(null);
   private readonly ownerState = signal<object | null>(null);
   private readonly languageState = signal<DictationLanguage>(readLanguage());
   private readonly qualityState = signal<DictationQuality>(readQuality());
@@ -62,8 +65,6 @@ export class DictationStore {
   /** Of dit kan (Windows, met venster) en of het geïnstalleerd is; `null` tot het geladen is. */
   readonly status = this.statusState.asReadonly();
   readonly state = this.stateState.asReadonly();
-  /** De melding van de laatste poging, of `null`. */
-  readonly error = this.errorState.asReadonly();
   /** Wie nu opneemt of transcribeert. */
   readonly owner = this.ownerState.asReadonly();
   /** De taal van de volgende opname; blijft bewaard op deze machine. */
@@ -102,7 +103,6 @@ export class DictationStore {
       return;
     }
 
-    this.errorState.set(null);
     this.stateState.set('installing');
 
     const timer = setInterval(() => void this.load(), POLL_MS);
@@ -110,7 +110,7 @@ export class DictationStore {
     try {
       await this.backend.installVoice(this.qualityState());
     } catch (error) {
-      this.errorState.set(describeError(toAppError(error)));
+      this.toasts.failure(error, 'Speech recognition was not downloaded');
     } finally {
       clearInterval(timer);
       this.stateState.set('idle');
@@ -136,13 +136,12 @@ export class DictationStore {
       return;
     }
 
-    this.errorState.set(null);
     this.starting = true;
 
     try {
       this.recording = await Recording.start();
     } catch (error) {
-      this.errorState.set(microphoneProblem(error));
+      this.toasts.error(microphoneProblem(error), { title: 'Dictation failed' });
 
       return;
     } finally {
@@ -204,12 +203,6 @@ export class DictationStore {
     this.setQuality(DICTATION_QUALITIES[(index + 1) % DICTATION_QUALITIES.length]);
   }
 
-  /** Haalt de melding weg. */
-  dismissError(): void {
-
-    this.errorState.set(null);
-  }
-
   private async finish(): Promise<void> {
 
     const recording = this.recording;
@@ -237,7 +230,7 @@ export class DictationStore {
         }
       }
     } catch (error) {
-      this.errorState.set(microphoneProblem(error));
+      this.toasts.error(microphoneProblem(error), { title: 'Dictation failed' });
     } finally {
       this.reset();
     }

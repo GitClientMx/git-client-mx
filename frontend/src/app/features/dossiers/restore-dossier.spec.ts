@@ -9,6 +9,7 @@ import { SnapshotReason, UndoKind } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { reflogEntry } from '../../testing/fake-reflog';
 import { snapshot } from '../../testing/fake-snapshot';
+import { lastSuccessText } from '../../testing/toasts';
 import { RestoreDossier } from './restore-dossier';
 
 describe('RestoreDossier', () => {
@@ -122,7 +123,7 @@ describe('RestoreDossier', () => {
 
     button('Restore a.txt')?.click();
     await vi.waitFor(() => expect(backend.restoreFile).toHaveBeenCalledWith(REPOSITORY.root, 's1'.padEnd(40, '0'), 'a.txt'));
-    await vi.waitFor(() => expect(root.querySelector('.decision__text')?.textContent).toContain('Restored a.txt'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Restored a.txt'));
     // Zonder wijzigingen elders blijft de hele-snapshot-knop gewoon bestaan.
     expect(backend.restoreSnapshot).not.toHaveBeenCalled();
   });

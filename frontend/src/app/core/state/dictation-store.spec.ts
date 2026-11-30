@@ -4,6 +4,15 @@ import { createFakeBackend, FakeBackend, provideFakeBackend, voiceStatus } from 
 import { Recording } from '../voice/microphone';
 import { AppError } from '../wails/app-error';
 import { DictationStore } from './dictation-store';
+import { ToastStore } from './toast-store';
+
+/** De melding van de laatste fout rechtsonder, of `undefined`. */
+function lastToast(): string | undefined {
+
+  const toast = TestBed.inject(ToastStore).toasts().at(-1);
+
+  return toast?.kind === 'error' ? `${toast.title ?? ''}: ${toast.message}` : undefined;
+}
 
 /** Een opname met de gegeven samples. */
 function fakeRecording(samples: Float32Array, cancel = vi.fn()): Recording {
@@ -47,7 +56,7 @@ describe('DictationStore', () => {
 
     await store.install();
 
-    expect(store.error()).toContain('checksum');
+    expect(lastToast()).toContain('checksum');
     expect(store.state()).toBe('idle');
   });
 
@@ -215,12 +224,12 @@ describe('DictationStore', () => {
   it('meldt een microfoon die niet mag of er niet is', async () => {
     vi.spyOn(Recording, 'start').mockRejectedValue(new DOMException('no', 'NotFoundError'));
     await store.toggle({}, vi.fn());
-    expect(store.error()).toContain('No microphone');
+    expect(lastToast()).toContain('No microphone');
     expect(store.state()).toBe('idle');
 
     vi.spyOn(Recording, 'start').mockRejectedValue(new DOMException('no', 'NotAllowedError'));
     await store.toggle({}, vi.fn());
-    expect(store.error()).toContain('privacy settings');
+    expect(lastToast()).toContain('privacy settings');
   });
 
   it('meldt een fout van de backend bij het transcriberen', async () => {
@@ -231,7 +240,8 @@ describe('DictationStore', () => {
     await store.toggle(owner, vi.fn());
     await store.toggle(owner, vi.fn());
 
-    expect(store.error()).toContain('failed');
+    expect(lastToast()).toContain('Dictation failed');
+    expect(lastToast()).toContain('speech recognition failed');
     expect(store.state()).toBe('idle');
   });
 
