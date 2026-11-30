@@ -23,24 +23,36 @@ describe('ReproStore', () => {
     return TestBed.inject(ReproStore);
   }
 
-  it('vraagt de stand van een lopende zoektocht steeds opnieuw op, tot hij klaar is', async () => {
-    backend.reproStatus.mockResolvedValue(reproState());
-    const store = await open();
+  describe('met een nepklok', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    await store.load();
-    TestBed.tick();
-    expect(store.running()).toBe(true);
+    it('vraagt de stand van een lopende zoektocht steeds opnieuw op, tot hij klaar is', async () => {
+      backend.reproStatus.mockResolvedValue(reproState());
+      const store = await open();
 
-    const calls = backend.reproStatus.mock.calls.length;
+      // De klok pas nu nep: de poll begint zodra de lopende stand geladen is.
+      vi.useFakeTimers();
+      await store.load();
+      TestBed.tick();
+      expect(store.running()).toBe(true);
 
-    backend.reproStatus.mockResolvedValue(reproState({ running: false, phase: ReproPhase.ReproCancelled }));
-    await vi.waitFor(() => expect(store.running()).toBe(false), { timeout: 3000 });
-    expect(backend.reproStatus.mock.calls.length).toBeGreaterThan(calls);
+      const calls = backend.reproStatus.mock.calls.length;
 
-    const settled = backend.reproStatus.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(backend.reproStatus.mock.calls.length).toBe(calls + 3);
 
-    await new Promise((resolve) => setTimeout(resolve, 1300));
-    expect(backend.reproStatus.mock.calls.length).toBe(settled);
+      backend.reproStatus.mockResolvedValue(reproState({ running: false, phase: ReproPhase.ReproCancelled }));
+      await vi.advanceTimersByTimeAsync(1000);
+      TestBed.tick();
+      expect(store.running()).toBe(false);
+
+      const settled = backend.reproStatus.mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(backend.reproStatus.mock.calls.length).toBe(settled);
+    });
   });
 
   it('start met bevestiging en laadt daarna de stand', async () => {
