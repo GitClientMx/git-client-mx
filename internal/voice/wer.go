@@ -5,12 +5,42 @@ import (
 	"unicode"
 )
 
-// words maakt van tekst de woorden om te vergelijken: kleine letters, zonder leestekens. Een koppelteken blijft in
-// een woord ("cherry-pick"), een apostrof ook ("zo'n").
+// words maakt van tekst de woorden om te vergelijken: kleine letters, zonder leestekens.
+//
+//   - Een koppelteken scheidt woorden: "merge-conflict" en "merge conflict" zijn hetzelfde, want whisper kiest er zelf
+//     een schrijfwijze voor en de gebruiker zegt het hetzelfde.
+//   - Een punt of komma tussen twee cijfers hoort bij het getal: "0.39.0" is één woord, zodat een weggevallen ".0" één
+//     fout is en geen twee.
+//   - Een apostrof blijft in het woord ("zo'n").
 func words(text string) []string {
-	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '\''
-	})
+	var (
+		result  []string
+		current []rune
+	)
+
+	flush := func() {
+		if len(current) > 0 {
+			result = append(result, string(current))
+			current = current[:0]
+		}
+	}
+
+	runes := []rune(strings.ToLower(text))
+
+	for i, r := range runes {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '\'':
+			current = append(current, r)
+		case (r == '.' || r == ',') && i > 0 && i+1 < len(runes) && unicode.IsDigit(runes[i-1]) && unicode.IsDigit(runes[i+1]):
+			current = append(current, r)
+		default:
+			flush()
+		}
+	}
+
+	flush()
+
+	return result
 }
 
 // WordErrorRate is het woordfoutpercentage van hypothesis ten opzichte van reference: het aantal woorden dat vervangen,
