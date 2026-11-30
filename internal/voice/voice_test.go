@@ -45,6 +45,9 @@ func zipOf(t *testing.T, files map[string]string) []byte {
 	return buffer.Bytes()
 }
 
+// accurateModel is de inhoud van het model van Accurate in de testserver.
+var accurateModel = []byte("accurate model data")
+
 // engineWith zet een Engine op die van een testserver downloadt.
 func engineWith(t *testing.T, archive, model []byte) (*Engine, *httptest.Server) {
 	t.Helper()
@@ -55,6 +58,8 @@ func engineWith(t *testing.T, archive, model []byte) (*Engine, *httptest.Server)
 			_, _ = w.Write(archive)
 		case "/model.bin":
 			_, _ = w.Write(model)
+		case "/accurate.bin":
+			_, _ = w.Write(accurateModel)
 		default:
 			http.NotFound(w, r)
 		}
@@ -62,12 +67,14 @@ func engineWith(t *testing.T, archive, model []byte) (*Engine, *httptest.Server)
 	t.Cleanup(server.Close)
 
 	return &Engine{
-		Dir:       t.TempDir(),
-		Archive:   Asset{URL: server.URL + "/whisper.zip", SHA256: sum(archive), Size: int64(len(archive))},
-		Model:     Asset{URL: server.URL + "/model.bin", SHA256: sum(model), Size: int64(len(model))},
-		ModelFile: "model.bin",
-		Program:   "whisper-cli.exe",
-		HTTP:      server.Client(),
+		Dir:               t.TempDir(),
+		Archive:           Asset{URL: server.URL + "/whisper.zip", SHA256: sum(archive), Size: int64(len(archive))},
+		Model:             Asset{URL: server.URL + "/model.bin", SHA256: sum(model), Size: int64(len(model))},
+		AccurateModel:     Asset{URL: server.URL + "/accurate.bin", SHA256: sum(accurateModel), Size: int64(len(accurateModel))},
+		ModelFile:         "model.bin",
+		AccurateModelFile: "accurate.bin",
+		Program:           "whisper-cli.exe",
+		HTTP:              server.Client(),
 	}, server
 }
 
@@ -90,7 +97,7 @@ func TestInstallPlacesProgramAndModel(t *testing.T) {
 		t.Fatal("Installed before Install")
 	}
 
-	if err := engine.Install(context.Background()); err != nil {
+	if err := engine.Install(context.Background(), Fast); err != nil {
 		t.Fatal(err)
 	}
 
@@ -120,7 +127,7 @@ func TestInstallRejectsAChangedModel(t *testing.T) {
 	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
 	engine.Model.SHA256 = sum([]byte("something else"))
 
-	err := engine.Install(context.Background())
+	err := engine.Install(context.Background(), Fast)
 
 	if !errors.Is(err, ErrChecksum) {
 		t.Fatalf("Install() = %v, want ErrChecksum", err)
@@ -141,7 +148,7 @@ func TestInstallRejectsAChangedArchive(t *testing.T) {
 	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
 	engine.Archive.SHA256 = sum([]byte("something else"))
 
-	if err := engine.Install(context.Background()); !errors.Is(err, ErrChecksum) {
+	if err := engine.Install(context.Background(), Fast); !errors.Is(err, ErrChecksum) {
 		t.Fatalf("Install() = %v, want ErrChecksum", err)
 	}
 
@@ -157,7 +164,7 @@ func TestInstallIgnoresPathsInTheArchive(t *testing.T) {
 	})
 	engine, _ := engineWith(t, archive, []byte("model data"))
 
-	if err := engine.Install(context.Background()); err != nil {
+	if err := engine.Install(context.Background(), Fast); err != nil {
 		t.Fatal(err)
 	}
 
@@ -172,7 +179,7 @@ func TestInstallIgnoresPathsInTheArchive(t *testing.T) {
 func TestInstallFailsWithoutTheProgram(t *testing.T) {
 	engine, _ := engineWith(t, zipOf(t, map[string]string{"Release/other.dll": "x"}), []byte("model data"))
 
-	if err := engine.Install(context.Background()); err == nil {
+	if err := engine.Install(context.Background(), Fast); err == nil {
 		t.Fatal("Install() succeeded with an archive that has no whisper-cli")
 	}
 }
@@ -180,13 +187,13 @@ func TestInstallFailsWithoutTheProgram(t *testing.T) {
 func TestInstallKeepsWhatIsThere(t *testing.T) {
 	engine, server := engineWith(t, validArchive(t), []byte("model data"))
 
-	if err := engine.Install(context.Background()); err != nil {
+	if err := engine.Install(context.Background(), Fast); err != nil {
 		t.Fatal(err)
 	}
 
 	server.Close()
 
-	if err := engine.Install(context.Background()); err != nil {
+	if err := engine.Install(context.Background(), Fast); err != nil {
 		t.Fatalf("a second Install must not download again: %v", err)
 	}
 }
@@ -195,7 +202,7 @@ func TestInstallFailsOnAnHTTPError(t *testing.T) {
 	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
 	engine.Archive.URL += "-missing"
 
-	if err := engine.Install(context.Background()); err == nil || !strings.Contains(err.Error(), "404") {
+	if err := engine.Install(context.Background(), Fast); err == nil || !strings.Contains(err.Error(), "404") {
 		t.Fatalf("Install() = %v, want a 404 error", err)
 	}
 }
@@ -205,7 +212,7 @@ func TestInstallCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if err := engine.Install(ctx); !errors.Is(err, context.Canceled) {
+	if err := engine.Install(ctx, Fast); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Install() = %v, want context.Canceled", err)
 	}
 	if _, _, installing := engine.Progress(); installing {
@@ -216,7 +223,7 @@ func TestInstallCancelled(t *testing.T) {
 func TestRemove(t *testing.T) {
 	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
 
-	if err := engine.Install(context.Background()); err != nil {
+	if err := engine.Install(context.Background(), Fast); err != nil {
 		t.Fatal(err)
 	}
 	if err := engine.Remove(); err != nil {
@@ -240,7 +247,7 @@ func installed(t *testing.T) *Engine {
 	t.Helper()
 
 	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
-	if err := engine.Install(context.Background()); err != nil {
+	if err := engine.Install(context.Background(), Fast); err != nil {
 		t.Fatal(err)
 	}
 
@@ -267,7 +274,7 @@ func TestTranscribeRunsWhisperOnTheRecording(t *testing.T) {
 		return []byte(" Hello  world.\n[BLANK_AUDIO]\n"), nil
 	}
 
-	text, err := engine.Transcribe(context.Background(), wavFile(), "nl")
+	text, err := engine.Transcribe(context.Background(), wavFile(), "nl", Fast)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +313,7 @@ func TestTranscribeUsesAnOverridingPrompt(t *testing.T) {
 		return []byte("ok"), nil
 	}
 
-	if _, err := engine.Transcribe(context.Background(), wavFile(), "en"); err != nil {
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "en", Fast); err != nil {
 		t.Fatal(err)
 	}
 
@@ -321,12 +328,12 @@ func TestTranscribeKeepsTheRecordingOnlyWhenAsked(t *testing.T) {
 		return []byte(" Hallo wereld.\n"), nil
 	}
 
-	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl"); err != nil {
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl", Fast); err != nil {
 		t.Fatal(err)
 	}
 
 	engine.KeepDir = filepath.Join(t.TempDir(), "kept")
-	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl"); err != nil {
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl", Fast); err != nil {
 		t.Fatal(err)
 	}
 
@@ -395,7 +402,7 @@ func TestTranscribeChecksItsInput(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if _, err := engine.Transcribe(context.Background(), c.wav, c.language); !errors.Is(err, c.want) {
+			if _, err := engine.Transcribe(context.Background(), c.wav, c.language, Fast); !errors.Is(err, c.want) {
 				t.Errorf("Transcribe() = %v, want %v", err, c.want)
 			}
 		})
@@ -405,7 +412,7 @@ func TestTranscribeChecksItsInput(t *testing.T) {
 func TestTranscribeNeedsAnInstallation(t *testing.T) {
 	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
 
-	if _, err := engine.Transcribe(context.Background(), wavFile(), "auto"); !errors.Is(err, ErrNotInstalled) {
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "auto", Fast); !errors.Is(err, ErrNotInstalled) {
 		t.Fatalf("Transcribe() = %v, want ErrNotInstalled", err)
 	}
 }
@@ -415,7 +422,7 @@ func TestTranscribePassesOnAFailure(t *testing.T) {
 	boom := errors.New("boom")
 	engine.Run = func(context.Context, string, string, []string) ([]byte, error) { return nil, boom }
 
-	if _, err := engine.Transcribe(context.Background(), wavFile(), "auto"); !errors.Is(err, boom) {
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "auto", Fast); !errors.Is(err, boom) {
 		t.Fatalf("Transcribe() = %v, want boom", err)
 	}
 }
@@ -439,5 +446,101 @@ func TestClean(t *testing.T) {
 		if got := Clean(raw); got != want {
 			t.Errorf("Clean(%q) = %q, want %q", raw, got, want)
 		}
+	}
+}
+
+func TestInstallPlacesOnlyTheModelOfTheQuality(t *testing.T) {
+	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
+
+	if err := engine.Install(context.Background(), Accurate); err != nil {
+		t.Fatal(err)
+	}
+
+	if !engine.HasModel(Accurate) || engine.HasModel(Fast) {
+		t.Errorf("HasModel(Accurate) = %v, HasModel(Fast) = %v; want true and false", engine.HasModel(Accurate), engine.HasModel(Fast))
+	}
+
+	// Met alleen het nauwkeurige model kan er gedicteerd worden.
+	if !engine.Installed() {
+		t.Error("not Installed with only the accurate model")
+	}
+
+	// Het tweede model komt erbij; het programma wordt niet opnieuw opgehaald, dus het totaal is alleen het model.
+	if err := engine.Install(context.Background(), Fast); err != nil {
+		t.Fatal(err)
+	}
+
+	done, total, _ := engine.Progress()
+	if want := engine.Model.Size; done != want || total != want {
+		t.Errorf("Progress() = %d of %d, want %d of %d (only the model)", done, total, want, want)
+	}
+
+	if !engine.HasModel(Fast) || !engine.HasModel(Accurate) {
+		t.Error("both models should be there")
+	}
+}
+
+func TestInstallRejectsAnUnknownQuality(t *testing.T) {
+	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
+
+	if err := engine.Install(context.Background(), "best"); !errors.Is(err, ErrBadQuality) {
+		t.Errorf("Install(best) = %v, want ErrBadQuality", err)
+	}
+
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl", "best"); !errors.Is(err, ErrBadQuality) {
+		t.Errorf("Transcribe(best) = %v, want ErrBadQuality", err)
+	}
+}
+
+func TestTranscribeUsesTheModelOfTheQuality(t *testing.T) {
+	engine := installed(t)
+	engine.AccurateModelFile = "accurate.bin"
+
+	if _, err := engine.Transcribe(context.Background(), wavFile(), "nl", Accurate); !errors.Is(err, ErrNotInstalled) {
+		t.Fatalf("Transcribe(Accurate) without that model = %v, want ErrNotInstalled", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(engine.Dir, "accurate.bin"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var models []string
+
+	engine.Run = func(_ context.Context, _, _ string, args []string) ([]byte, error) {
+		for i, arg := range args {
+			if arg == "-m" {
+				models = append(models, args[i+1])
+			}
+		}
+
+		return []byte("ok"), nil
+	}
+
+	for _, quality := range []Quality{Fast, Accurate} {
+		if _, err := engine.Transcribe(context.Background(), wavFile(), "nl", quality); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if want := []string{engine.ModelFile, "accurate.bin"}; strings.Join(models, ",") != strings.Join(want, ",") {
+		t.Errorf("models used = %v, want %v", models, want)
+	}
+}
+
+func TestRemoveTakesBothModels(t *testing.T) {
+	engine, _ := engineWith(t, validArchive(t), []byte("model data"))
+
+	for _, quality := range []Quality{Fast, Accurate} {
+		if err := engine.Install(context.Background(), quality); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := engine.Remove(); err != nil {
+		t.Fatal(err)
+	}
+
+	if engine.Installed() || engine.HasModel(Fast) || engine.HasModel(Accurate) {
+		t.Error("something is left after Remove")
 	}
 }

@@ -3775,10 +3775,13 @@ export class Backend {
     return call(() => VoiceService.Status());
   }
 
-  /** Haalt de spraakherkenning op (ongeveer 200 MB) en controleert hem; duurt even, `voiceStatus` meldt de voortgang. */
-  installVoice(): Promise<void> {
+  /**
+   * Haalt de spraakherkenning op en controleert hem: het programma (als het er nog niet is) en het model van deze
+   * kwaliteit, `fast` (190 MB) of `accurate` (574 MB). Duurt even; `voiceStatus` meldt de voortgang.
+   */
+  installVoice(quality: string): Promise<void> {
 
-    return call(() => VoiceService.Install());
+    return call(() => VoiceService.Install(quality));
   }
 
   /** Haalt de spraakherkenning weer weg. */
@@ -3788,9 +3791,9 @@ export class Backend {
   }
 
   /** Zet een opname (16 kHz mono 16 bit WAV, als base64) op de machine zelf om in tekst; leeg zonder spraak. */
-  transcribe(wavBase64: string, language: string): Promise<string> {
+  transcribe(wavBase64: string, language: string, quality: string): Promise<string> {
 
-    return call(() => VoiceService.Transcribe(wavBase64, language));
+    return call(() => VoiceService.Transcribe(wavBase64, language, quality));
   }
 
   /** Opent een http(s)-adres in de browser van de gebruiker; elk ander schema weigert het met `invalid_argument`. */

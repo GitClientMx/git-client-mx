@@ -51,6 +51,16 @@ import { insertText } from './insert-text';
       >
         {{ store.language() }}
       </button>
+      <button
+        type="button"
+        class="dictate__language"
+        [attr.aria-label]="qualityLabel()"
+        [title]="qualityLabel()"
+        [disabled]="locked()"
+        (click)="store.nextQuality()"
+      >
+        {{ store.quality() === 'accurate' ? 'best' : 'fast' }}
+      </button>
       @if (store.error(); as message) {
         @if (mine) {
           <span class="dictate__error" role="alert">{{ message }}</span>
@@ -167,8 +177,10 @@ export class DictateButton {
     return state === 'installing' || state === 'transcribing' || (state === 'recording' && this.store.owner() !== this);
   });
   protected readonly label = computed(() => {
-    if (this.store.status()?.installed !== true) {
-      return 'Dictate: download speech recognition first';
+    if (!this.store.ready()) {
+      return this.store.quality() === 'accurate'
+        ? 'Dictate: download the accurate speech model first'
+        : 'Dictate: download speech recognition first';
     }
 
     return this.recording() ? 'Stop and write what you said' : 'Dictate (speak instead of typing)';
@@ -178,6 +190,13 @@ export class DictateButton {
     const names = { nl: 'Dutch', en: 'English', auto: 'detected automatically' };
 
     return `Dictation language: ${names[this.store.language()]} (click to change)`;
+  });
+
+  protected readonly qualityLabel = computed(() => {
+
+    return this.store.quality() === 'accurate'
+      ? 'Dictation model: accurate, about four times slower (click to change)'
+      : 'Dictation model: fast (click to change)';
   });
 
   constructor() {
@@ -199,12 +218,10 @@ export class DictateButton {
 
     this.mine = true;
 
-    if (this.store.status()?.installed !== true) {
+    if (!this.store.ready()) {
       const ok = await confirm(this.dialog, {
         title: 'Download speech recognition?',
-        message: 'To turn your voice into text, the app downloads whisper (a speech recognition program, 9 MB) and a model (190 MB). '
-          + 'Both are checked against a fixed checksum.\n'
-          + 'Your voice is recognised on this computer and is never sent anywhere.',
+        message: this.downloadMessage(),
         confirm: 'Download',
       });
 
@@ -216,6 +233,19 @@ export class DictateButton {
     }
 
     await this.store.toggle(this, (text) => this.deliver(text));
+  }
+
+  /** Wat er opgehaald wordt: het programma (als het er nog niet is) en het model van de gekozen kwaliteit. */
+  private downloadMessage(): string {
+
+    const program = this.store.status()?.installed === true ? '' : 'whisper (a speech recognition program, 9 MB) and ';
+    const model = this.store.quality() === 'accurate'
+      ? 'a more accurate model (574 MB). It recognises Dutch much better, but takes about four times as long per dictation'
+      : 'a model (190 MB)';
+
+    return `To turn your voice into text, the app downloads ${program}${model}. `
+      + 'Every download is checked against a fixed checksum.\n'
+      + 'Your voice is recognised on this computer and is never sent anywhere.';
   }
 
   private deliver(text: string): void {

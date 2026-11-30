@@ -27,6 +27,17 @@ export const DICTATION_LANGUAGES: readonly DictationLanguage[] = ['nl', 'en', 'a
 const LANGUAGE_KEY = 'dictation-language';
 
 /**
+ * Welk model er herkent wordt: `fast` is klein en snel, `accurate` is groot (574 MB) en veel beter in Nederlands, maar
+ * ongeveer vier keer trager. Bij een nieuwe installatie is `fast` de standaard: dat is wat er al staat, zonder grote download.
+ */
+export type DictationQuality = 'fast' | 'accurate';
+
+/** De kwaliteiten in de volgorde waarin de knop ze afloopt. */
+export const DICTATION_QUALITIES: readonly DictationQuality[] = ['fast', 'accurate'];
+
+const QUALITY_KEY = 'dictation-quality';
+
+/**
  * Dicteren: een opname met de microfoon, op de machine zelf omgezet in tekst door whisper. Er is
  * er één tegelijk; wie de opname startte (`owner`) krijgt de tekst.
  */
@@ -40,6 +51,7 @@ export class DictationStore {
   private readonly errorState = signal<string | null>(null);
   private readonly ownerState = signal<object | null>(null);
   private readonly languageState = signal<DictationLanguage>(readLanguage());
+  private readonly qualityState = signal<DictationQuality>(readQuality());
 
   private recording: Recording | null = null;
   /** Of er een opname wordt gestart: dat kan even duren (de microfoon wacht tot er geluid is) en mag niet dubbel. */
@@ -56,8 +68,16 @@ export class DictationStore {
   readonly owner = this.ownerState.asReadonly();
   /** De taal van de volgende opname; blijft bewaard op deze machine. */
   readonly language = this.languageState.asReadonly();
+  /** Het model van de volgende opname; blijft bewaard op deze machine. */
+  readonly quality = this.qualityState.asReadonly();
   /** Of de knop getoond hoort te worden. */
   readonly supported = computed(() => this.statusState()?.supported === true);
+  /** Of het model van de gekozen kwaliteit klaarstaat, en er dus gedicteerd kan worden. */
+  readonly ready = computed(() => {
+    const status = this.statusState();
+
+    return this.qualityState() === 'accurate' ? status?.accurateInstalled === true : status?.fastInstalled === true;
+  });
   /** Hoever het installeren is, van 0 tot 100. */
   readonly percent = computed(() => {
     const status = this.statusState();
@@ -75,7 +95,7 @@ export class DictationStore {
     }
   }
 
-  /** Haalt de spraakherkenning op; de voortgang staat in `percent`. */
+  /** Haalt de spraakherkenning op, met het model van de gekozen kwaliteit; de voortgang staat in `percent`. */
   async install(): Promise<void> {
 
     if (this.stateState() !== 'idle') {
@@ -88,7 +108,7 @@ export class DictationStore {
     const timer = setInterval(() => void this.load(), POLL_MS);
 
     try {
-      await this.backend.installVoice();
+      await this.backend.installVoice(this.qualityState());
     } catch (error) {
       this.errorState.set(describeError(toAppError(error)));
     } finally {
@@ -141,7 +161,7 @@ export class DictationStore {
    */
   warmUp(): void {
 
-    if (this.stateState() === 'idle' && !this.starting && this.statusState()?.installed === true) {
+    if (this.stateState() === 'idle' && !this.starting && this.ready()) {
       Recording.warmUp();
     }
   }
@@ -169,6 +189,21 @@ export class DictationStore {
     this.setLanguage(DICTATION_LANGUAGES[(index + 1) % DICTATION_LANGUAGES.length]);
   }
 
+  /** Kiest het model van de volgende opnames en onthoudt het. */
+  setQuality(quality: DictationQuality): void {
+
+    this.qualityState.set(quality);
+    writeQuality(quality);
+  }
+
+  /** Gaat naar de volgende kwaliteit van `DICTATION_QUALITIES`; wat al loopt, houdt zijn model. */
+  nextQuality(): void {
+
+    const index = DICTATION_QUALITIES.indexOf(this.qualityState());
+
+    this.setQuality(DICTATION_QUALITIES[(index + 1) % DICTATION_QUALITIES.length]);
+  }
+
   /** Haalt de melding weg. */
   dismissError(): void {
 
@@ -186,6 +221,7 @@ export class DictationStore {
 
     // De taal van het moment van stoppen: wie hem tijdens het opnemen wisselt, bedoelt de opname die loopt.
     const language = this.languageState();
+    const quality = this.qualityState();
 
     this.clearLimit();
     this.stateState.set('transcribing');
@@ -194,7 +230,7 @@ export class DictationStore {
       const samples = await recording.stop();
 
       if (!isSilent(samples)) {
-        const text = await this.backend.transcribe(toBase64(encodeWav(samples)), language);
+        const text = await this.backend.transcribe(toBase64(encodeWav(samples)), language, quality);
 
         if (text.trim() !== '') {
           deliver(text);
@@ -239,6 +275,26 @@ function writeLanguage(language: DictationLanguage): void {
 
   try {
     localStorage.setItem(LANGUAGE_KEY, language);
+  } catch {
+    // Zonder opslag geldt de keuze alleen deze sessie.
+  }
+}
+
+function readQuality(): DictationQuality {
+
+  try {
+    const stored = localStorage.getItem(QUALITY_KEY);
+
+    return DICTATION_QUALITIES.find((quality) => quality === stored) ?? 'fast';
+  } catch {
+    return 'fast';
+  }
+}
+
+function writeQuality(quality: DictationQuality): void {
+
+  try {
+    localStorage.setItem(QUALITY_KEY, quality);
   } catch {
     // Zonder opslag geldt de keuze alleen deze sessie.
   }

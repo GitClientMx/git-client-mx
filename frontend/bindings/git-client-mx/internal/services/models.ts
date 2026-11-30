@@ -18663,9 +18663,15 @@ export class VoiceStatus {
     "supported": boolean;
 
     /**
-     * Installed: whisper-cli en het model staan klaar.
+     * Installed: whisper-cli en minstens één model staan klaar.
      */
     "installed": boolean;
+
+    /**
+     * FastInstalled en AccurateInstalled: het model van die kwaliteit staat klaar ("fast" en "accurate").
+     */
+    "fastInstalled": boolean;
+    "accurateInstalled": boolean;
 
     /**
      * Installing: er loopt een installatie; Done en Total zijn de bytes binnen en in totaal.
@@ -18681,6 +18687,12 @@ export class VoiceStatus {
         }
         if (!("installed" in $$source)) {
             this["installed"] = false;
+        }
+        if (!("fastInstalled" in $$source)) {
+            this["fastInstalled"] = false;
+        }
+        if (!("accurateInstalled" in $$source)) {
+            this["accurateInstalled"] = false;
         }
         if (!("installing" in $$source)) {
             this["installing"] = false;
