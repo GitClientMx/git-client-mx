@@ -29,6 +29,8 @@ import { insertText } from './insert-text';
         [attr.aria-label]="label()"
         [title]="label()"
         [disabled]="disabled() || locked()"
+        (pointerenter)="warmUp()"
+        (focus)="warmUp()"
         (click)="click()"
       >
         @if (store.state() === 'installing') {
@@ -182,6 +184,14 @@ export class DictateButton {
 
     if (this.store.status() === null) {
       void this.store.load();
+    }
+  }
+
+  /** Opent de microfoon alvast, zodat het begin van wat je zegt niet wegvalt; niet als dit de knop is die uit staat. */
+  protected warmUp(): void {
+
+    if (!this.disabled()) {
+      this.store.warmUp();
     }
   }
 

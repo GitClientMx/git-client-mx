@@ -1,4 +1,4 @@
-import { SILENCE_PEAK, encodeWav, isSilent, toBase64 } from './wav';
+import { SILENCE_PEAK, encodeWav, hasSignal, isSilent, toBase64 } from './wav';
 
 describe('wav', () => {
 
@@ -30,6 +30,13 @@ describe('wav', () => {
     expect(isSilent(new Float32Array([0.001, -0.002]))).toBe(true);
     expect(isSilent(new Float32Array([0, SILENCE_PEAK * 2]))).toBe(false);
     expect(isSilent(new Float32Array([0, -0.3]))).toBe(false);
+  });
+
+  it('onderscheidt digitale stilte van een open microfoon die zachtjes ruist', () => {
+    expect(hasSignal(new Float32Array(2048))).toBe(false);
+    expect(hasSignal(new Float32Array(0))).toBe(false);
+    expect(hasSignal(new Float32Array([0, 0, 1e-6]))).toBe(true);
+    expect(hasSignal(new Float32Array([-0.0001, 0]))).toBe(true);
   });
 
   it('geeft base64 terug, ook van een grote opname', () => {

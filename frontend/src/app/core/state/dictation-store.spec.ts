@@ -158,6 +158,55 @@ describe('DictationStore', () => {
     expect(store.state()).toBe('idle');
   });
 
+  it('opent de microfoon alvast, maar alleen als er gedicteerd kan worden', async () => {
+    const warmUp = vi.spyOn(Recording, 'warmUp').mockImplementation(() => undefined);
+
+    // Nog niet geladen: geen status, dus geen microfoon openen.
+    store.warmUp();
+    expect(warmUp).not.toHaveBeenCalled();
+
+    // Niet geïnstalleerd: er is niets om mee te dicteren.
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installed: false }));
+    await store.load();
+    store.warmUp();
+    expect(warmUp).not.toHaveBeenCalled();
+
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installed: true }));
+    await store.load();
+    store.warmUp();
+    expect(warmUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('opent de microfoon niet alvast tijdens een opname', async () => {
+    const warmUp = vi.spyOn(Recording, 'warmUp').mockImplementation(() => undefined);
+
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installed: true }));
+    await store.load();
+    vi.spyOn(Recording, 'start').mockResolvedValue(fakeRecording(new Float32Array([0.5])));
+    await store.toggle({}, vi.fn());
+
+    store.warmUp();
+
+    expect(warmUp).not.toHaveBeenCalled();
+  });
+
+  it('start geen tweede opname terwijl de eerste nog begint', async () => {
+    let finishStart: (recording: Recording) => void = () => undefined;
+    const start = vi.spyOn(Recording, 'start').mockReturnValue(new Promise<Recording>((resolve) => {
+      finishStart = resolve;
+    }));
+
+    const first = store.toggle({}, vi.fn());
+    await store.toggle({}, vi.fn());
+
+    expect(start).toHaveBeenCalledTimes(1);
+
+    finishStart(fakeRecording(new Float32Array([0.5])));
+    await first;
+
+    expect(store.state()).toBe('recording');
+  });
+
   it('gooit een opname weg bij cancel', async () => {
     const cancel = vi.fn();
     const deliver = vi.fn();
