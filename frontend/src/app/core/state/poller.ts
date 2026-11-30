@@ -82,6 +82,8 @@ export class Poller {
 
   private start(repeating: { ms: number; work: () => void | Promise<void> }): void {
 
+    // Nooit twee timers: een aanroep die er al een heeft lopen, vervangt die.
+    clearInterval(this.interval);
     this.interval = setInterval(() => void repeating.work(), repeating.ms);
   }
 }

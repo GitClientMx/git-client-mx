@@ -2,12 +2,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TWO_HUNKS } from '../../testing/diff-fixture';
-import { allowHeavySpec } from '../../testing/heavy-spec';
 import { DiffMenuAction, DiffPanel } from './diff-panel';
 import { DiffLines } from './diff-rows';
-
-// Zwaar: de eerste test laadt lazy chunks en rendert een virtuele lijst in jsdom; zie testing/heavy-spec.ts.
-allowHeavySpec();
 
 @Component({
   imports: [DiffPanel],
