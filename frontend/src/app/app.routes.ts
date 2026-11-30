@@ -8,8 +8,8 @@ import { StartPage } from './features/start/start-page';
 /**
  * De weergaven van de app. Start, Changes en History zitten in de eerste bundel: daar begint de app,
  * en die zie je het meest. De rest laadt bij het eerste bezoek (`loadComponent`); dat houdt de
- * eerste bundel onder het budget van 1 MB (angular.json). De bestanden staan lokaal in de app, dus
- * laden duurt geen merkbare tijd.
+ * eerste bundel (nu ongeveer 1,8 MB) onder het budget van angular.json: waarschuwing bij 2 MB, fout bij
+ * 3 MB. De bestanden staan lokaal in de app, dus laden duurt geen merkbare tijd.
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', component: StartPage, title: 'Git Client MX' },
