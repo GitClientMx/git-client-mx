@@ -1,6 +1,10 @@
 package mcp
 
-import "testing"
+import (
+	"testing"
+
+	"git-client-mx/internal/services"
+)
 
 // Instellingen telt het auditlog per groep acties met Groups: elke tool die iets verandert, staat erin met de groep waar act
 // hem op controleert; een tool die alleen leest niet.
@@ -8,7 +12,11 @@ func TestGroupsNameTheActionGroupOfEachChangingTool(t *testing.T) {
 	t.Parallel()
 
 	r := newRepo(t)
-	groups := r.tools.Groups()
+
+	// De notitietools zijn er alleen met AgentNotes, dus die hoort in de opzet.
+	svc := r.tools.services
+	svc.Notes = services.NewAgentNotes(services.NewNotesService(r.workspace))
+	groups := NewTools(r.app, svc).Groups()
 
 	for tool, group := range map[string]string{
 		"stage_files":   groupStage,
