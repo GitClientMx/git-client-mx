@@ -17,6 +17,8 @@ const (
 	evalSamplesEnv = "VOICE_EVAL_SAMPLES"
 	// evalEngineEnv is de map met whisper-cli en het model; leeg is de map die de app zelf gebruikt.
 	evalEngineEnv = "VOICE_EVAL_ENGINE"
+	// evalOnlyEnv beperkt de run tot de varianten waarvan de naam deze tekst bevat, bijvoorbeeld "now"; leeg is alle.
+	evalOnlyEnv = "VOICE_EVAL_ONLY"
 )
 
 // evalVariant is één manier om te herkennen: een taal en een beginprompt.
@@ -38,8 +40,24 @@ func evalVariants() []evalVariant {
 		{"nl, English prompt", "nl", fixed(Vocabulary)},
 		{"nl, no prompt", "nl", fixed("")},
 		{"auto, English prompt (before)", "auto", fixed(Vocabulary)},
+		{"nl, candidate A: terms list", "nl", fixed(candidateTerms)},
+		{"nl, candidate B: terms in sentences", "nl", fixed(candidateSentences)},
 	}
 }
+
+// De kandidaat-prompts. Beide beginnen met de prompt van nu en voegen er algemene git-woorden aan toe die whisper in
+// de eerste meting verkeerd schreef of niet kent. De woorden zijn breed gekozen en niet alleen uit de meetzinnen,
+// anders meten we hoe goed we de toets kenden.
+const (
+	// candidateTerms hangt een rij termen aan de prompt.
+	candidateTerms = VocabularyDutch + " Bisect, refactor, changelog, squash, amend, reflog, blame, checkout, reset, revert, " +
+		"gemerged, hoofdbranch, merge-editor, submodule, upstream, origin/main, tag."
+	// candidateSentences zet dezelfde woorden in Nederlandse zinnen: whisper pakt schrijfwijze en vervoeging beter op
+	// uit een zin dan uit een rij.
+	candidateSentences = VocabularyDutch + " Ik doe een bisect om de bug te vinden en een refactor om de code op te schonen. " +
+		"De branch is gemerged met de hoofdbranch, dus ik squash de commits, amend de laatste en push naar origin/main. " +
+		"Ik maak een changelog, zet er een tag op en kijk in de reflog en de blame wie de revert deed."
+)
 
 // byteOrderMark staat voor in tekstbestanden die Kladblok of PowerShell als UTF-8 bewaren.
 var byteOrderMark = string(rune(0xFEFF))
@@ -123,7 +141,13 @@ func TestEvaluateRecognition(t *testing.T) {
 
 	fmt.Fprintf(&report, "\n%d recordings\n\n%-34s %8s %10s\n", len(samples), "variant", "WER", "time")
 
+	only := os.Getenv(evalOnlyEnv)
+
 	for _, variant := range evalVariants() {
+		if only != "" && !strings.Contains(variant.name, only) {
+			continue
+		}
+
 		engine.Prompt = variant.prompt
 
 		var total float64
