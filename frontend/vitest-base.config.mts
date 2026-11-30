@@ -15,12 +15,8 @@ import { defineConfig } from 'vitest/config';
 // Met meer workers loopt de VM vol, gaat hij swappen, en duurt een `beforeEach` die alleen gedraaid 0,1 s kost opeens 10 s: de willekeurige
 // timeouts in steeds een andere spec. Meer processors voor de VM helpt daar niet tegen; meer geheugen wel (`memory` in .wslconfig). Wie dat
 // verhoogt, kan dit getal weer omhoog zetten, en moet het meten zoals hierboven.
-//
-// 1 december 2026: .wslconfig staat op memory=4GB (de metingen hierboven gingen uit van 6 GB) en met 2 workers stierf er in de queue een worker
-// ("Worker exited unexpectedly", diff-panel.spec; de run daarvoor gaf een timeout van 5 s op dezelfde spec, die los 0,4 s duurt). Daarom 1 worker
-// tot de VM weer 6 GB heeft; zet het dan terug op 2 en meet opnieuw.
 export default defineConfig({
   test: {
-    maxWorkers: 1,
+    maxWorkers: 2,
   },
 });
