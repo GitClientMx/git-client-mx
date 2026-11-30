@@ -1,7 +1,7 @@
 import { Injector, createEnvironmentInjector, runInInjectionContext, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Poller } from './poller';
+import { Poller, Watch } from './poller';
 
 describe('Poller', () => {
   beforeEach(() => {
@@ -85,5 +85,117 @@ describe('Poller', () => {
     vi.advanceTimersByTime(1000);
 
     expect(work).not.toHaveBeenCalled();
+  });
+
+  describe('with a hidden window', () => {
+    let hidden = false;
+
+    beforeEach(() => {
+      hidden = false;
+      vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    function setHidden(value: boolean): void {
+
+      hidden = value;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    it('rests while hidden and runs once at once when visible again', () => {
+      const work = vi.fn();
+      const poller = create();
+
+      poller.every(100, work);
+      vi.advanceTimersByTime(200);
+      expect(work).toHaveBeenCalledTimes(2);
+
+      setHidden(true);
+      vi.advanceTimersByTime(1000);
+      expect(work).toHaveBeenCalledTimes(2);
+      expect(poller.active).toBe(true);
+
+      setHidden(false);
+      expect(work).toHaveBeenCalledTimes(3);
+
+      vi.advanceTimersByTime(100);
+      expect(work).toHaveBeenCalledTimes(4);
+    });
+
+    it('does not start when it is asked to repeat while hidden', () => {
+      const work = vi.fn();
+      const poller = create();
+
+      hidden = true;
+      poller.every(100, work);
+      vi.advanceTimersByTime(1000);
+      expect(work).not.toHaveBeenCalled();
+
+      setHidden(false);
+      expect(work).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays stopped after stop, also when the window shows again', () => {
+      const work = vi.fn();
+      const poller = create();
+
+      poller.every(100, work);
+      setHidden(true);
+      poller.stop();
+      setHidden(false);
+      vi.advanceTimersByTime(1000);
+
+      expect(work).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('Watch', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('runs at once and then repeatedly while someone watches', () => {
+    const work = vi.fn();
+    const watch = TestBed.runInInjectionContext(() => new Watch(100, work));
+
+    expect(watch.active).toBe(false);
+
+    const stop = watch.start();
+
+    expect(watch.active).toBe(true);
+    expect(work).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(250);
+    expect(work).toHaveBeenCalledTimes(3);
+
+    stop();
+    expect(watch.active).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(work).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps running until the last watcher leaves, and counts a stop only once', () => {
+    const work = vi.fn();
+    const watch = TestBed.runInInjectionContext(() => new Watch(100, work));
+    const first = watch.start();
+    const second = watch.start();
+
+    first();
+    first();
+    expect(watch.active).toBe(true);
+
+    vi.advanceTimersByTime(100);
+    expect(work).toHaveBeenCalledTimes(3);
+
+    second();
+    expect(watch.active).toBe(false);
   });
 });

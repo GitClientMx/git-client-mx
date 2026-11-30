@@ -5,6 +5,8 @@ import { Backend, FeedbackDelivery, SemanticReport, SemanticWarning, WorktreeInf
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { Watch } from './poller';
+import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
 
@@ -20,13 +22,12 @@ export class SemanticStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly reportState = signal<SemanticReport | null>(null);
+  private readonly reportState = signal<SemanticReport | null>(null, { equal: sameValue });
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  private watchers = 0;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** Het controlecommando van deze repository; leeg betekent dat de controle uit staat. */
   readonly command = computed(() => this.reportState()?.command ?? '');
@@ -59,7 +60,7 @@ export class SemanticStore {
           this.errorState.set(null);
           this.action.clear();
 
-          if (this.watchers > 0) {
+          if (this.watching.active) {
             void this.load();
           }
         });
@@ -67,14 +68,13 @@ export class SemanticStore {
     });
 
     const stop = this.backend.onSemanticConflicts((main) => {
-      if (this.watchers > 0 && main === this.root()) {
+      if (this.watching.active && main === this.root()) {
         void this.load();
       }
     });
 
     inject(DestroyRef).onDestroy(() => {
       stop();
-      clearInterval(this.timer);
     });
   }
 
@@ -87,29 +87,7 @@ export class SemanticStore {
   /** Kijkt elke WORKTREE_POLL_MS opnieuw, tot de teruggegeven functie wordt aangeroepen. Alleen dan start Go controles. */
   watch(): () => void {
 
-    this.watchers++;
-
-    if (this.timer === undefined) {
-      this.timer = setInterval(() => void this.load(), WORKTREE_POLL_MS);
-    }
-
-    void this.load();
-
-    let stopped = false;
-
-    return () => {
-      if (stopped) {
-        return;
-      }
-
-      stopped = true;
-      this.watchers--;
-
-      if (this.watchers === 0) {
-        clearInterval(this.timer);
-        this.timer = undefined;
-      }
-    };
+    return this.watching.start();
   }
 
   async load(): Promise<void> {

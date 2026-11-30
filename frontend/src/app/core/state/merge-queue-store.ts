@@ -6,6 +6,8 @@ import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { LessonStore } from './lesson-store';
 import { RepositoryStore } from './repository-store';
+import { Watch } from './poller';
+import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
 
@@ -24,13 +26,12 @@ export class MergeQueueStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly lessons = inject(LessonStore);
 
-  private readonly listState = signal<MergeQueueList | null>(null);
+  private readonly listState = signal<MergeQueueList | null>(null, { equal: sameValue });
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  private watchers = 0;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** De branches in de rij, in volgorde. */
   readonly items = computed(() => this.listState()?.items ?? []);
@@ -85,7 +86,6 @@ export class MergeQueueStore {
     inject(DestroyRef).onDestroy(() => {
       stopQueue();
       stopChanged();
-      clearInterval(this.timer);
     });
 
     if (lastRoot !== null) {
@@ -102,29 +102,7 @@ export class MergeQueueStore {
   /** Kijkt elke WORKTREE_POLL_MS opnieuw, tot de teruggegeven functie wordt aangeroepen. */
   watch(): () => void {
 
-    this.watchers++;
-
-    if (this.timer === undefined) {
-      this.timer = setInterval(() => void this.load(), WORKTREE_POLL_MS);
-    }
-
-    void this.load();
-
-    let stopped = false;
-
-    return () => {
-      if (stopped) {
-        return;
-      }
-
-      stopped = true;
-      this.watchers--;
-
-      if (this.watchers === 0) {
-        clearInterval(this.timer);
-        this.timer = undefined;
-      }
-    };
+    return this.watching.start();
   }
 
   async load(): Promise<void> {

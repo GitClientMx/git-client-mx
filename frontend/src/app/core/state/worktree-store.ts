@@ -8,6 +8,8 @@ import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
+import { Watch } from './poller';
+import { sameValue } from './same-value';
 
 /**
  * Hoe vaak de cockpit opnieuw kijkt zolang hij open is, in milliseconden. Commits van agents
@@ -30,7 +32,7 @@ export class WorktreeStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly preferences = inject(DiffPreferences);
 
-  private readonly listState = signal<WorktreeList | null>(null);
+  private readonly listState = signal<WorktreeList | null>(null, { equal: sameValue });
   private readonly loadedAtState = signal(new Date());
   private readonly errorState = signal<AppError | null>(null);
   private readonly selectedPath = signal<string | null>(null);
@@ -49,8 +51,7 @@ export class WorktreeStore {
   private loading = false;
   /** De commit waarvoor de bestanden van de gekozen worktree geladen zijn. */
   private filesHead: string | null = null;
-  private watchers = 0;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** De worktrees; de hoofdwerkmap eerst. */
   readonly worktrees = computed(() => this.listState()?.worktrees ?? []);
@@ -120,7 +121,6 @@ export class WorktreeStore {
     destroyRef.onDestroy(() => {
       stopChanged();
       stopStatus();
-      clearInterval(this.timer);
     });
 
     if (lastRoot !== null) {
@@ -134,29 +134,7 @@ export class WorktreeStore {
    */
   watch(): () => void {
 
-    this.watchers++;
-
-    if (this.timer === undefined) {
-      this.timer = setInterval(() => void this.load(), WORKTREE_POLL_MS);
-    }
-
-    void this.load();
-
-    let stopped = false;
-
-    return () => {
-      if (stopped) {
-        return;
-      }
-
-      stopped = true;
-      this.watchers--;
-
-      if (this.watchers === 0) {
-        clearInterval(this.timer);
-        this.timer = undefined;
-      }
-    };
+    return this.watching.start();
   }
 
   /**
