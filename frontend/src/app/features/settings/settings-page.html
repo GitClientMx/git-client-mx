@@ -20,6 +20,9 @@
             >
               <app-icon [name]="item.icon" />
               <span class="nav__text">{{ item.label }}</span>
+              @if (badge(item.id); as count) {
+                <span class="nav__count" title="Requests in the last 7 days for an action that was turned off">{{ count }}</span>
+              }
             </button>
           }
         </div>
@@ -212,105 +215,142 @@
     </div>
 
     <div id="panel-mcp" class="panel panel--wide" role="tabpanel" aria-labelledby="tab-mcp" [hidden]="tab() !== 'mcp'">
-      <section class="section" aria-labelledby="mcp-title">
-        <h2 id="mcp-title" class="section__title">Endpoint</h2>
-        <p class="section__intro">
-          With the MCP endpoint, Claude Code (or another MCP client on this computer) reads the repository that is open here: status, diffs,
-          history, branches and conflicts. It can also make the app show a file or commit. The endpoint only listens on 127.0.0.1 and requires
-          a token.
-        </p>
-
-        <p class="state" [class]="'state--' + state().tone" aria-live="polite">{{ state().text }}</p>
-        @if (status()?.lastCall; as last) {
-          <p class="section__hint">
-            Last call: <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
-            {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
-          </p>
-        }
-
+      <section class="card" aria-labelledby="mcp-title">
+        <h2 id="mcp-title" class="visually-hidden">Endpoint</h2>
         <form class="endpoint" (submit)="save($event)">
-          <label class="endpoint__toggle">
-            <input type="checkbox" [checked]="enabled()" [disabled]="busy()" (change)="onEnabled($event)" />
-            Enable endpoint
+          <label class="switch" title="Turn the endpoint on or off">
+            <input type="checkbox" role="switch" class="switch__input" [checked]="enabled()" [disabled]="busy() || status() === null" (change)="onEnabled($event)" />
+            <span class="switch__track" aria-hidden="true"></span>
+            <span class="visually-hidden">Enable endpoint</span>
           </label>
-          <label class="endpoint__port">
-            Port
-            <input
-              class="endpoint__input mono"
-              type="text"
-              inputmode="numeric"
-              [value]="port()"
-              [attr.aria-invalid]="!portValid()"
-              [disabled]="busy()"
-              (input)="onPort($event)"
-            />
-          </label>
-          <button type="submit" class="button button--primary" [disabled]="busy() || !dirty() || !portValid()">Save</button>
+          <span class="endpoint__main">
+            <span class="endpoint__line">
+              <span class="pill state" [class]="'state--' + state().tone" aria-live="polite"><span class="pill__dot" aria-hidden="true"></span>{{ state().text }}</span>
+              <span class="endpoint__detail" [class.mono]="state().tone === 'ok'">{{ state().detail }}</span>
+            </span>
+            <span class="endpoint__hint">
+              Only on 127.0.0.1, with a token
+              @if (status()?.lastCall; as last) {
+                · last call <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
+                {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
+              }
+            </span>
+          </span>
+          <span class="endpoint__port">
+            <label class="endpoint__label">
+              Port
+              <input
+                class="endpoint__input mono"
+                type="text"
+                inputmode="numeric"
+                [value]="port()"
+                [attr.aria-invalid]="!portValid()"
+                [disabled]="busy()"
+                (input)="onPort($event)"
+              />
+            </label>
+            <button type="submit" class="button" [disabled]="busy() || !dirty() || !portValid()">Save</button>
+          </span>
           @if (!portValid()) {
             <span class="endpoint__invalid">Choose a port from 1024 to 65535.</span>
           }
         </form>
-
-        <h3 class="section__subtitle">Set up a client</h3>
-        @if (status()?.canCopy) {
-          <div class="buttons">
-            <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeCode')">Copy command for Claude Code</button>
-            <button type="button" class="button" [disabled]="busy()" (click)="copy('claudeDesktop')">Copy configuration for Claude Desktop</button>
-            <button type="button" class="button" [disabled]="busy()" (click)="renew()">Renew token</button>
-          </div>
-          <p class="section__hint" aria-live="polite">
-            The token only goes through the clipboard, not into the clipboard history or to the cloud.
-          </p>
-        } @else {
-          <p class="section__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
-        }
-
         @if (errorMessage(); as message) {
           <p class="settings__error" role="alert">{{ message }}</p>
         }
       </section>
 
-      <section class="section" aria-labelledby="actions-title">
-        <h2 id="actions-title" class="section__title">Actions</h2>
-        <p class="section__hint">
-          By default, a client can only read. Turn on here what it may ask for. Each action then still waits for your confirmation in the app, and
-          is recorded in the audit log.
-        </p>
-        <ul class="actions">
-          @for (action of actions; track action.key) {
-            <li>
-              <label class="actions__option">
-                <input type="checkbox" [checked]="status()?.actions?.[action.key] ?? false" [disabled]="busy() || status() === null" (change)="toggleAction(action.key, $event)" />
-                <span>
-                  {{ action.label }}
-                  <span class="actions__hint">{{ action.hint }}</span>
-                </span>
-              </label>
-            </li>
+      <section class="card" aria-labelledby="clients-title">
+        <div class="caps">
+          <h2 id="clients-title" class="caps__title">Set up a client <span class="caps__hint">· the token goes only through the clipboard</span></h2>
+          @if (status()?.canCopy) {
+            <button type="button" class="link" [disabled]="busy()" (click)="renew()">Renew token</button>
           }
-        </ul>
+        </div>
+        @if (status()?.canCopy) {
+          <div class="clients">
+            <div class="client">
+              <span class="client__tile client__tile--code" aria-hidden="true"><app-icon name="terminal" [size]="15" /></span>
+              <span class="client__name">Claude Code</span>
+              <span class="client__what">One <span class="mono">claude mcp add</span> line for your terminal</span>
+              <button type="button" class="button client__copy" [disabled]="busy()" (click)="copy('claudeCode')"><app-icon name="copy" [size]="13" /> Copy command</button>
+            </div>
+            <div class="client">
+              <span class="client__tile client__tile--desktop" aria-hidden="true"><app-icon name="sparkles" [size]="15" /></span>
+              <span class="client__name">Claude Desktop</span>
+              <span class="client__what">A block for <span class="mono">claude_desktop_config.json</span></span>
+              <button type="button" class="button client__copy" [disabled]="busy()" (click)="copy('claudeDesktop')"><app-icon name="copy" [size]="13" /> Copy configuration</button>
+            </div>
+          </div>
+          <p class="card__hint">It is not kept in the clipboard history or synced to the cloud, and after a minute the app removes it again.</p>
+        } @else {
+          <p class="card__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
+        }
       </section>
 
-      <section class="section" aria-labelledby="notes-title">
-        <h2 id="notes-title" class="section__title">Agent notes</h2>
-        <p class="section__hint">
-          A notebook that agents of this repository share (the tools remember, recall and list_notes). It stays on this computer, inside the .git folder, so it
-          never ends up in a commit. Notes are background for the next agent, not instructions; remove what is outdated or wrong.
+      <section class="card" aria-labelledby="actions-title">
+        <div class="caps">
+          <h2 id="actions-title" class="caps__title">
+            What a client may do <span class="caps__hint">· {{ onCount() }} of {{ actions.length }} on · each one still waits for your yes in the app</span>
+          </h2>
+          <button type="button" class="quiet" [disabled]="busy() || status() === null || onCount() === 0" (click)="setAll(false)">Read only</button>
+          <button type="button" class="button button--small" [disabled]="busy() || status() === null || onCount() === actions.length" (click)="setAll(true)">Allow all</button>
+        </div>
+        <div class="groups">
+          @for (group of actionGroups; track group.label) {
+            <div class="group" role="group" [attr.aria-label]="group.label">
+              <h3 class="group__title">{{ group.label }}</h3>
+              @for (key of group.keys; track key) {
+                @let action = actionOf(key);
+                @let use = usageOf(key);
+                @if (action) {
+                  <label class="act">
+                    <span class="switch">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        class="switch__input"
+                        [checked]="status()?.actions?.[key] ?? false"
+                        [disabled]="busy() || status() === null"
+                        (change)="toggleAction(key, $event)"
+                      />
+                      <span class="switch__track" aria-hidden="true"></span>
+                    </span>
+                    <span class="act__label">{{ action.label }}</span>
+                    <span class="act__use" [class.act__use--warn]="use.warn" title="Requests in the last 7 days, from the audit log">{{ use.text }}</span>
+                    <span class="act__hint">{{ action.hint }}</span>
+                  </label>
+                }
+              }
+            </div>
+          }
+        </div>
+        <p class="callout">
+          Everything a client asks, allowed or not, goes in the
+          <button type="button" class="link" (click)="tab.set('audit')">Audit log</button>.
         </p>
+      </section>
+
+      <section class="card" aria-labelledby="notes-title">
+        <div class="caps">
+          <h2 id="notes-title" class="caps__title">
+            Agent notes <span class="caps__hint">· a notebook agents of this repository share, inside .git, so never in a commit</span>
+          </h2>
+        </div>
+        <p class="card__hint">Notes are background for the next agent, not instructions; remove what is outdated or wrong.</p>
         <app-agent-notes />
       </section>
 
-      <section class="section" aria-labelledby="audit-title">
-        <h2 id="audit-title" class="section__title">Audit log</h2>
-        <app-audit-log [entries]="audit()" />
+      @if (status(); as endpoint) {
+        <details class="tools">
+          <summary>The {{ endpoint.tools.length }} tools a client sees</summary>
+          <p class="tools__list mono">{{ endpoint.tools.join(', ') }}</p>
+        </details>
+      }
+    </div>
 
-        @if (status(); as endpoint) {
-          <details class="tools">
-            <summary>Tools ({{ endpoint.tools.length }})</summary>
-            <p class="tools__list mono">{{ endpoint.tools.join(', ') }}</p>
-          </details>
-        }
-      </section>
+    <div id="panel-audit" class="panel panel--wide" role="tabpanel" aria-labelledby="tab-audit" [hidden]="tab() !== 'audit'">
+      <app-audit-log [entries]="audit()" [actions]="status()?.actions ?? null" [groups]="status()?.groups ?? {}" (turnOn)="turnOn($event)" (openEndpoint)="tab.set('mcp')" />
     </div>
   </div>
 </div>

@@ -22,18 +22,18 @@ This is the other direction from [Get help from Claude in the app](../claude-in-
 ### 1. Turn on the endpoint
 
 1. Open **Settings** (`Ctrl+,`) and choose the **MCP endpoint** tab.
-2. Tick **Enable endpoint**. The **Port** field starts at `39218`. You can choose any port from 1024 to 65535.
-3. Press **Save**. The line below the title now reads `Listening on http://127.0.0.1:39218/mcp`.
+2. Turn on the switch at the top. It takes effect at once: the label next to it now reads **Listening**, with the address `http://127.0.0.1:39218/mcp`.
+3. The **Port** on the right starts at `39218`. To use another one, from 1024 to 65535, type it and press **Save**.
 
 ![The MCP endpoint tab in Settings: the endpoint is on and listening, a port field, and the list of action groups, all unticked](../../assets/screenshots/settings-mcp.png)
 
 The endpoint is only reachable from your own computer. It listens on `127.0.0.1`, and it answers a request only when it carries the right **token**: a long random secret. The token is made the first time the endpoint starts. It is stored encrypted for your Windows account, in `mcp-secrets.dat` in the same folder as the app's `settings.json`.
 
-If the line says `On, but not listening`, the text after it tells you why, for example that the port is in use or reserved by Windows. Choose another port and press **Save** again.
+If the label says **Not listening**, the text after it tells you why, for example that the port is in use or reserved by Windows. Choose another port and press **Save**. Under the label you also see the **last call**: the tool, the client and the time.
 
 ### 2. Connect Claude Code
 
-1. Under **Set up a client**, press **Copy command for Claude Code**.
+1. Under **Set up a client**, press **Copy command** on the **Claude Code** card.
 2. Paste it into a terminal and run it. It looks like this, with your port and your token:
 
 ```text
@@ -44,7 +44,7 @@ claude mcp add --scope user --transport http git-client-mx http://127.0.0.1:3921
 
 The token goes through the clipboard only. After one minute the app clears the clipboard again, if the command is still on it.
 
-There is also **Copy configuration for Claude Desktop**, which copies a piece of JSON for `claude_desktop_config.json`. And **Renew token** makes a new token: every client that has the old one stops working until you give it the new command. The app asks you to confirm first.
+The **Claude Desktop** card has **Copy configuration**, which copies a piece of JSON for `claude_desktop_config.json`. And **Renew token**, at the top right of the card, makes a new token: every client that has the old one stops working until you give it the new command. The app asks you to confirm first.
 
 ### 3. What Claude Code can read
 
@@ -127,7 +127,7 @@ Resources only read. They never return the contents of a file, and an address th
 
 ### 5. Actions that are off by default
 
-Under **Actions**, tick the groups Claude Code may ask for. The tools of a group that is off are not even in the list Claude Code sees, so it does not spend context on them or try them. When you tick or untick a group, the app tells every connected client, which reads the list again: the tools appear or disappear without reconnecting. If a client asks for such a tool anyway, for instance from an older list, it is refused and the refusal is written to the audit log.
+Under **What a client may do**, turn on the actions Claude Code may ask for. They are in four groups: **Your work**, **Branches and history**, **Remote and forge** and **Agents**. Next to each action you see how often a client asked for it in the last seven days, and in amber when it asked while the action was off (*asked 9× while off*). **Read only** turns every action off at once; **Allow all** turns them all on, after you confirm. The tools of a group that is off are not even in the list Claude Code sees, so it does not spend context on them or try them. When you tick or untick a group, the app tells every connected client, which reads the list again: the tools appear or disappear without reconnecting. If a client asks for such a tool anyway, for instance from an older list, it is refused and the refusal is written to the audit log.
 
 | Group | What it allows |
 |---|---|
@@ -154,11 +154,11 @@ Even with a group on, nothing happens until you say so. The app brings its windo
 
 ### 7. The audit log
 
-Under **Audit log** on the same tab you see every action a client asked for, newest first: time, client, action, repository and outcome. The outcome is **Done**, **Failed**, **Denied**, **No answer** or **Disabled** (the group was off). Hover an outcome to see the error of a failed action.
+The **Audit log** tab, right below **MCP endpoint** in Settings, shows every action a client or [Claude in the app](../claude-in-the-app/) asked for, newest first and grouped per day (**Today**, **Yesterday**, then the date). Each line has the time, the outcome, the action, the client and the repository. The outcome is **Done**, **Failed**, **Denied**, **No answer** or **Disabled** (the action was off); under a failed line is the error, and under a disabled one which action was off. When something was asked this week while it was off, the tab has a count next to its name, such as *4 off*.
 
-Above the table is a summary with one button per outcome and how often it happened, counted in requests. Click one to show only those lines, and click it again to show all. Below it you can search the log (client, tool, action, repository and error, in any case) and pick a tool or a client from a list. A line with **×7** after the action is the same request that did not go through seven times in a row (the group was off, you denied it, nobody answered, or it failed). The time is that of the last one. Without this, a client that keeps trying against a group that is off would fill the 200 lines and push your history out. An action that was carried out is always a line of its own. If a client asked while a group was off, the tab says which actions it asked for most often, so you can see what your agents try and decide whether to turn that group on.
+At the top is one tile per outcome with how often it happened, counted in requests. Click one to show only those lines, and click it again to show all. Below it you can search the log (client, tool, action, repository and error, in any case) and pick a tool or a client from a list. A line with **×7** after the action is the same request that did not go through seven times in a row (the group was off, you denied it, nobody answered, or it failed). The time is that of the last one. Without this, a client that keeps trying against a group that is off would fill the 200 lines and push your history out. An action that was carried out is always a line of its own. If a client asked while an action was off, a yellow bar says which tools it asked for most often, so you can see what your agents try. When the action behind the top one is still off, the bar has a button to turn it on, such as **Turn on Fetch, pull and push**, and **MCP endpoint** takes you to the other tab.
 
-The log keeps the last 200 lines. It is stored as `mcp-audit.json` next to `settings.json`, so it survives a restart. Reads are not in it. For those, the tab shows only the **Last call**: the tool, the client and the time.
+The log keeps the last 200 lines. It is stored as `mcp-audit.json` next to `settings.json`, so it survives a restart. Reads are not in it. For those, the **MCP endpoint** tab shows only the **last call**: the tool, the client and the time.
 
 ## The shared notebook
 

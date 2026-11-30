@@ -393,6 +393,22 @@ Canvas D29, `features/history/repo-tour-dialog` en `tour-format.ts`. Een dialoog
 - **Voet:** *Made today 15:46 at 97eb64f · nothing is sent anywhere unless you ask Claude* (`madeText`), dan *Refresh*,
   *Copy as Markdown* en *Close* (blauw; *Cancel* zolang er iets loopt).
 
+### MCP endpoint en Audit log
+
+Canvas D30, `features/settings` (`settings-page`, `audit-log`, `mcp-actions.ts`). Twee tabbladen onder Connections:
+
+- **MCP endpoint** in witte kaarten. Bovenaan één regel: een schakelaar (`.switch`, uit `_controls.scss`; hij werkt meteen),
+  een label *Listening* / *Off* / *Not listening* met het adres of de reden, de laatste aanroep, en rechts de poort met *Save*.
+  Dan *Set up a client* met Claude Code en Claude Desktop als kaarten, elk één kopieerknop, en *Renew token* als link.
+- **De acties** in vier groepen (`ACTION_GROUPS`: Your work, Branches and history, Remote and forge, Agents) in twee kolommen,
+  met een schakelaar, de uitleg eronder en rechts hoe vaak de laatste week gevraagd (`usageText`; amber *asked N× while off*).
+  De backend zegt per tool in welke groep hij valt (`EndpointStatus.groups`). *Read only* en *Allow all* (na bevestiging) in de
+  kop; de groep van de assistent blijft staan. Dan *Agent notes* als kaart, en de tools ingeklapt onderaan.
+- **Audit log** als eigen tabblad, met in de zijbalk *N off* als er deze week iets gevraagd werd dat uit stond
+  (`offThisWeek`). Bovenaan de totalen per uitkomst als tegels, die ook het filter zijn; een gele balk met wat het vaakst
+  tegen een uitgezette actie aanliep en *Turn on …* als die nog uit staat; zoeken, tool en client; en het log per dag
+  (`dayLabel`), de uitkomst vooraan als gekleurd label en de fout of de uitgezette actie onder de regel.
+
 ### Het merge-dossier
 
 Canvas D20, `features/worktrees/merge-dossier-dialog` met `dossier-check.ts`. De beslissing om een branch te mergen, in

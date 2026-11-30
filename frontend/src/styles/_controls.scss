@@ -104,3 +104,65 @@
     color: var(--color-danger);
   }
 }
+
+// Een schakelaar: een gewoon vinkje met role="switch" (class switch__input) onzichtbaar over een baan met een knop
+// (switch__track). Voor iets dat meteen aan of uit gaat, zoals het MCP-endpoint en zijn acties.
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 30px;
+  height: 18px;
+
+  &__input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  &__track {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 9px;
+    background: var(--color-border);
+    transition: background 120ms;
+
+    &::after {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+      content: '';
+      transition: left 120ms;
+    }
+  }
+
+  &__input:checked + &__track {
+    background: var(--color-accent);
+
+    &::after {
+      left: 14px;
+    }
+  }
+
+  &__input:focus-visible + &__track {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  &__input:disabled + &__track {
+    opacity: 0.5;
+  }
+}

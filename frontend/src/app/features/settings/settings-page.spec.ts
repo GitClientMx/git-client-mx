@@ -66,7 +66,7 @@ describe('SettingsPage', () => {
 
     expect([...root.querySelectorAll('.nav__label')].map((item) => item.textContent?.trim())).toEqual(['App', 'Connections']);
     expect([...root.querySelectorAll('[role="tab"]')].map((item) => item.textContent?.trim())).toEqual([
-      'General', 'Editor and tools', 'Sync and snapshots', 'Keyboard shortcuts', 'Credentials', 'Claude', 'MCP endpoint',
+      'General', 'Editor and tools', 'Sync and snapshots', 'Keyboard shortcuts', 'Credentials', 'Claude', 'MCP endpoint', 'Audit log',
     ]);
     expect(selected(root)).toBe('General');
     expect(root.querySelector('.header__title')?.textContent).toBe('General');
@@ -87,13 +87,13 @@ describe('SettingsPage', () => {
       expect(selected(root)).toBe('General');
 
       await press(tab(root, 'General'), 'ArrowUp');
-      expect(selected(root)).toBe('MCP endpoint');
+      expect(selected(root)).toBe('Audit log');
 
-      await press(tab(root, 'MCP endpoint'), 'ArrowDown');
+      await press(tab(root, 'Audit log'), 'ArrowDown');
       expect(selected(root)).toBe('General');
 
       await press(tab(root, 'General'), 'End');
-      expect(selected(root)).toBe('MCP endpoint');
+      expect(selected(root)).toBe('Audit log');
     } finally {
       root.remove();
     }
@@ -113,20 +113,26 @@ describe('SettingsPage', () => {
     expect(selected(await render('editor'))).toBe('Editor and tools');
   });
 
-  it('zet het endpoint aan op een andere poort', async () => {
+  it('zet het endpoint meteen aan met de schakelaar, en bewaart een andere poort met Save', async () => {
     const root = await render();
     const save = button(root.querySelector('.endpoint') as HTMLElement, 'Save');
+    const state = (): string | undefined => root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim();
 
-    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Off');
+    expect(state()).toBe('Off');
     expect(save?.disabled).toBe(true);
 
-    root.querySelector<HTMLInputElement>('.endpoint__toggle input')?.click();
+    root.querySelector<HTMLInputElement>('.endpoint [role="switch"]')?.click();
+
+    await vi.waitFor(() => expect(backend.saveMcp).toHaveBeenCalledWith(true, 39218));
+    await vi.waitFor(() => expect(state()).toBe('Listening'));
+    expect(save?.disabled).toBe(true);
+
     setValue(root.querySelector<HTMLInputElement>('.endpoint__input'), '40000');
     await vi.waitFor(() => expect(save?.disabled).toBe(false));
     save?.click();
 
     await vi.waitFor(() => expect(backend.saveMcp).toHaveBeenCalledWith(true, 40000));
-    await vi.waitFor(() => expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Listening on http://127.0.0.1:40000/mcp'));
+    await vi.waitFor(() => expect(root.querySelector('.endpoint__detail')?.textContent?.trim()).toBe('http://127.0.0.1:40000/mcp'));
   });
 
   it('weigert een poort buiten het bereik', async () => {
@@ -143,12 +149,13 @@ describe('SettingsPage', () => {
 
     const root = await render();
 
-    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent).toContain('The port is in use');
+    expect(root.querySelector('[aria-labelledby="mcp-title"] .state')?.textContent?.trim()).toBe('Not listening');
+    expect(root.querySelector('.endpoint__detail')?.textContent).toContain('The port is in use');
   });
 
   it('zet een groep acties aan', async () => {
     const root = await render();
-    const commit = [...root.querySelectorAll<HTMLLabelElement>('#panel-mcp .actions__option')].find((label) => label.textContent?.includes('Commit'));
+    const commit = [...root.querySelectorAll<HTMLLabelElement>('#panel-mcp .act')].find((label) => label.querySelector('.act__label')?.textContent?.trim() === 'Commit');
 
     commit?.querySelector('input')?.click();
 
@@ -174,7 +181,7 @@ describe('SettingsPage', () => {
   it('kopieert de configuratie en vernieuwt het token pas na bevestiging', async () => {
     const root = await render();
 
-    button(root, 'Copy command for Claude Code')?.click();
+    button(root, 'Copy command')?.click();
     await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('claudeCode'));
     await vi.waitFor(() => expect(lastSuccessText()).toContain('is on the clipboard'));
 
@@ -200,6 +207,60 @@ describe('SettingsPage', () => {
     expect(root.querySelector('.audit__action')?.textContent).toBe('Push van main');
   });
 
+  it('zet met Read only alles uit, en met Allow all na bevestiging alles aan, zonder de groep van de assistent te raken', async () => {
+    backend.mcpStatus.mockResolvedValue(endpointStatus({ actions: { ...endpointStatus().actions, commit: true, agents: true } }));
+
+    const root = await render();
+
+    expect(root.querySelector('#actions-title')?.textContent).toContain('1 of 14 on');
+
+    button(root, 'Read only')?.click();
+
+    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenLastCalledWith(expect.objectContaining({ commit: false, stage: false, agents: true })));
+
+    button(root, 'Allow all')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Allow every action?'));
+    button(document.querySelector('.confirm') ?? document, 'Allow all')?.click();
+
+    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenLastCalledWith(expect.objectContaining({ commit: true, bisect: true, issues: true, agents: true })));
+  });
+
+  it('zegt per actie hoe vaak hij deze week gevraagd werd, en in amber als hij uit stond', async () => {
+    const now = Date.now();
+
+    backend.mcpStatus.mockResolvedValue(endpointStatus({ actions: { ...endpointStatus().actions, stage: true } }));
+    backend.mcpAuditLog.mockResolvedValue([
+      { at: new Date(now - 60_000), client: 'claude-code', tool: 'stage_files', repository: 'demo', title: 'Stage 2 files', outcome: 'done', detail: '', count: 1 },
+      { at: new Date(now - 120_000), client: 'claude-code', tool: 'stage_files', repository: 'demo', title: 'Stage 1 file', outcome: 'done', detail: '', count: 2 },
+      { at: new Date(now - 180_000), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push main', outcome: 'disabled', detail: '', count: 4 },
+      { at: new Date(now - 30 * 86_400_000), client: 'claude-code', tool: 'commit', repository: 'demo', title: 'Commit', outcome: 'done', detail: '', count: 1 },
+    ]);
+
+    const root = await render();
+    const use = (label: string): string | undefined =>
+      [...root.querySelectorAll('#panel-mcp .act')].find((item) => item.querySelector('.act__label')?.textContent?.trim() === label)?.querySelector('.act__use')?.textContent?.trim();
+
+    await vi.waitFor(() => expect(use('Stage and unstage')).toBe('3× this week'));
+    expect(use('Fetch, pull and push')).toBe('asked 4× while off');
+    expect(use('Commit')).toBe('—');
+    expect(root.querySelector('#tab-audit .nav__count')?.textContent?.trim()).toBe('4 off');
+  });
+
+  it('zet vanuit het auditlog de groep aan die steeds werd gevraagd terwijl hij uit stond', async () => {
+    backend.mcpAuditLog.mockResolvedValue([
+      { at: new Date(), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push main', outcome: 'disabled', detail: '', count: 6 },
+    ]);
+
+    const root = await render('audit');
+
+    expect(selected(root)?.startsWith('Audit log')).toBe(true);
+    await vi.waitFor(() => expect(root.querySelector('#panel-audit .audit__why')?.textContent).toContain('Fetch, pull and push was off at that moment.'));
+
+    button(root, 'Turn on Fetch, pull and push')?.click();
+
+    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenCalledWith(expect.objectContaining({ sync: true })));
+  });
+
   it('toont een fout, en zegt het in de servermodus als kopiëren niet kan', async () => {
     backend.mcpStatus.mockResolvedValue(endpointStatus({ canCopy: false }));
     backend.saveMcpActions.mockRejectedValueOnce(new AppError('internal', 'schijf vol'));
@@ -207,7 +268,7 @@ describe('SettingsPage', () => {
     const root = await render();
 
     expect(root.textContent).toContain('In server mode, the configuration cannot be copied to the clipboard.');
-    root.querySelector<HTMLInputElement>('#panel-mcp .actions__option input')?.click();
+    root.querySelector<HTMLInputElement>('#panel-mcp .act input')?.click();
 
     await vi.waitFor(() => expect(lastErrorText()).toContain('schijf vol'));
   });

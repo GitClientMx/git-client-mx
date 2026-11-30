@@ -167,6 +167,12 @@ export class EndpointStatus {
     "detail": string;
     "lastCall": LastCall | null;
     "tools": string[];
+
+    /**
+     * Groups zegt per tool die iets verandert in welke groep acties hij valt (een sleutel van settings.MCPActions), zodat
+     * Instellingen het auditlog per groep kan tellen.
+     */
+    "groups": { [_ in string]?: string };
     "actions": settings$0.MCPActions;
 
     /** Creates a new EndpointStatus instance. */
@@ -198,6 +204,9 @@ export class EndpointStatus {
         if (!("tools" in $$source)) {
             this["tools"] = [];
         }
+        if (!("groups" in $$source)) {
+            this["groups"] = {};
+        }
         if (!("actions" in $$source)) {
             this["actions"] = (new settings$0.MCPActions());
         }
@@ -211,7 +220,8 @@ export class EndpointStatus {
     static createFrom($$source: any = {}): EndpointStatus {
         const $$createField7_0 = $$createType2;
         const $$createField8_0 = $$createType0;
-        const $$createField9_0 = $$createType3;
+        const $$createField9_0 = $$createType6;
+        const $$createField10_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastCall" in $$parsedSource) {
             $$parsedSource["lastCall"] = $$createField7_0($$parsedSource["lastCall"]);
@@ -219,8 +229,11 @@ export class EndpointStatus {
         if ("tools" in $$parsedSource) {
             $$parsedSource["tools"] = $$createField8_0($$parsedSource["tools"]);
         }
+        if ("groups" in $$parsedSource) {
+            $$parsedSource["groups"] = $$createField9_0($$parsedSource["groups"]);
+        }
         if ("actions" in $$parsedSource) {
-            $$parsedSource["actions"] = $$createField9_0($$parsedSource["actions"]);
+            $$parsedSource["actions"] = $$createField10_0($$parsedSource["actions"]);
         }
         return new EndpointStatus($$parsedSource as Partial<EndpointStatus>);
     }
@@ -417,3 +430,4 @@ const $$createType2 = $Create.Nullable($$createType1);
 const $$createType3 = settings$0.MCPActions.createFrom;
 const $$createType4 = FileSelection.createFrom;
 const $$createType5 = $Create.Nullable($$createType4);
+const $$createType6 = $Create.Map($Create.Any, $Create.Any);

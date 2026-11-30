@@ -1087,19 +1087,13 @@ async function guideShots() {
 
   // De MCP-instelling: het eindpunt aanzetten en de knoppen om een client te koppelen.
   await page.getByRole('tab', { name: 'MCP endpoint' }).click();
-  await page.getByLabel('Enable endpoint').check();
+  await page.getByRole('switch', { name: 'Enable endpoint' }).check();
   // Een eigen poort: de standaardpoort is bezet als de echte app op deze computer draait.
   await page.getByRole('textbox', { name: 'Port', exact: true }).fill('39777');
-  await page.getByRole('button', { name: 'Save' }).first().click();
-  await page.getByText(/Listening on/).first().waitFor();
-  // In servermodus staat hier "cannot be copied to the clipboard"; in de echte app staan er knoppen.
-  await page.evaluate(() => {
-    for (const element of globalThis.document.querySelectorAll('h2, h3, h4, p, strong')) {
-      if (/^(Set up a client|In server mode)/.test(element.textContent?.trim() ?? '')) {
-        element.remove();
-      }
-    }
-  });
+  await page.locator('.endpoint').getByRole('button', { name: 'Save' }).click();
+  await page.locator('.endpoint__detail', { hasText: '39777' }).waitFor();
+  // In servermodus staat hier "cannot be copied to the clipboard"; in de echte app staan er kaarten met knoppen.
+  await page.evaluate(() => globalThis.document.querySelector('[aria-labelledby="clients-title"]')?.remove());
   await shot(page, 'settings-mcp');
 
   // De sneltoetsen: een toets die een ander commando al heeft, met de vraag wat er moet gebeuren.

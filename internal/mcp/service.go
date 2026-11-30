@@ -20,11 +20,14 @@ type EndpointStatus struct {
 	Port    int    `json:"port"`
 	URL     string `json:"url"`
 	// Problem is waarom het aan staat maar niet luistert (Problem…), Detail de fout zelf.
-	Problem  string              `json:"problem"`
-	Detail   string              `json:"detail"`
-	LastCall *LastCall           `json:"lastCall"`
-	Tools    []string            `json:"tools"`
-	Actions  settings.MCPActions `json:"actions"`
+	Problem  string    `json:"problem"`
+	Detail   string    `json:"detail"`
+	LastCall *LastCall `json:"lastCall"`
+	Tools    []string  `json:"tools"`
+	// Groups zegt per tool die iets verandert in welke groep acties hij valt (een sleutel van settings.MCPActions), zodat
+	// Instellingen het auditlog per groep kan tellen.
+	Groups  map[string]string   `json:"groups"`
+	Actions settings.MCPActions `json:"actions"`
 }
 
 // EndpointService is de kant van het MCP-endpoint die de frontend ziet: Instellingen (aan of uit,
@@ -193,6 +196,7 @@ func (s *EndpointService) status() (EndpointStatus, error) {
 		Detail:   current.Detail,
 		LastCall: current.LastCall,
 		Tools:    e.tools.Names(),
+		Groups:   e.tools.Groups(),
 		Actions:  prefs.Actions,
 	}, nil
 }

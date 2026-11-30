@@ -229,6 +229,19 @@ func (t *Tools) Names() []string {
 	return names
 }
 
+// Groups zegt per tool die iets verandert in welke groep acties hij valt; tools die alleen lezen staan er niet in. Ook de tools van de
+// assistent staan erin, want hun aanvragen staan ook in het auditlog.
+func (t *Tools) Groups() map[string]string {
+	groups := make(map[string]string)
+	for _, item := range t.tools {
+		if item.group != "" {
+			groups[item.Name] = item.group
+		}
+	}
+
+	return groups
+}
+
 // Has zegt of er een tool met die naam is.
 func (t *Tools) Has(name string) bool {
 	return slices.ContainsFunc(t.tools, func(item tool) bool { return item.Name == name && !item.assistantOnly })

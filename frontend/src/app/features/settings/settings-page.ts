@@ -22,45 +22,13 @@ import { DiffToolSettings } from './diff-tool-settings';
 import { EditorSettings } from './editor-settings';
 import { AgentNotes } from './agent-notes';
 import { AuditLog } from './audit-log';
+import { ACTION_GROUPS, ACTIONS, ASSISTANT_ONLY_ACTIONS, actionOf, offThisWeek, usageByAction, usageText } from './mcp-actions';
 import { ShortcutSettings } from './shortcut-settings';
 import { SmallThingsSettings } from './small-things-settings';
 import { SnapshotSettings } from './snapshot-settings';
 import { UpdateSettings } from '../update/update-settings';
 
-/** Een groep acties die een MCP-client mag vragen. */
-interface ActionOption {
-  key: keyof MCPActions;
-  label: string;
-  hint: string;
-}
-
-const ACTIONS: ActionOption[] = [
-  { key: 'stage', label: 'Stage and unstage', hint: 'Whole files into or out of the index.' },
-  { key: 'commit', label: 'Commit', hint: 'A commit of what is staged, with the message the client suggests.' },
-  { key: 'branches', label: 'Switch and create branches', hint: 'Switch to an existing branch, or create a new one.' },
-  { key: 'sync', label: 'Fetch, pull and push', hint: 'Sync with the remote. Push publishes your commits.' },
-  { key: 'stash', label: 'Stash', hint: 'Put changes in a stash, apply a stash, or drop one (Undo brings it back).' },
-  { key: 'history', label: 'Cherry-pick and revert', hint: 'Apply or undo one commit on the current branch. Conflicts are left for you.' },
-  { key: 'undo', label: 'Undo', hint: 'Undo an action from the Undo list, such as a commit, a merge or a dropped stash.' },
-  { key: 'snapshots', label: 'Restore snapshots', hint: 'Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes.' },
-  { key: 'notes', label: 'Write notes', hint: 'Let agents write notes in the shared notebook of the repository. Reading the notes is always allowed.' },
-  { key: 'issues', label: 'Create and close issues', hint: 'Let agents create or close an issue on the forge, using the token you stored in this app. They never see the token.' },
-  { key: 'rebase', label: 'Fold into earlier commits and rebase', hint: 'Let agents fold staged changes into earlier commits or rebase agent branches. Pushed commits are never rewritten.' },
-  { key: 'merge', label: 'Merge into the current branch', hint: 'Let agents merge a branch or tag into the current branch. You see a trial merge first, and conflicts stay yours.' },
-  { key: 'forge', label: 'Pull requests and comments', hint: 'Let agents open a pull request (it pushes the branch, never forced) or comment on one, with your stored token.' },
-  { key: 'bisect', label: 'Bisect: search for the commit that broke something', hint: 'Let agents start, mark, run and stop a bisect. It checks out other commits and runs your tests on old code.' },
-];
-
-/** Wat alleen de assistent mag voorstellen: een MCP-client krijgt dit nooit, ook niet als het aan staat. */
-const ASSISTANT_ONLY_ACTIONS: ActionOption[] = [
-  {
-    key: 'agents',
-    label: 'Start and clean up agents',
-    hint: 'Start Claude Code agents in new worktrees (at most three at once), queue their branches, and remove worktrees that are done. You read the task in the plan first.',
-  },
-];
-
-type TabId = 'general' | 'tools' | 'sync' | 'shortcuts' | 'credentials' | 'claude' | 'mcp';
+type TabId = 'general' | 'tools' | 'sync' | 'shortcuts' | 'credentials' | 'claude' | 'mcp' | 'audit';
 
 /** Een tabblad in de zijbalk, met de zin die bovenaan het tabblad staat. */
 interface Tab {
@@ -86,7 +54,8 @@ const GROUPS: { label: string; tabs: Tab[] }[] = [
     tabs: [
       { id: 'credentials', label: 'Credentials', icon: 'key', description: 'Logins, SSH keys and tokens that git and the forges use, and how commits are signed.' },
       { id: 'claude', label: 'Claude', icon: 'sparkles', description: 'Claude in the app: your API key and the model.' },
-      { id: 'mcp', label: 'MCP endpoint', icon: 'terminal', description: 'Let Claude Code or another MCP client read the open repository, and choose what it may change.' },
+      { id: 'mcp', label: 'MCP endpoint', icon: 'terminal', description: 'Let Claude Code or another MCP client on this computer read the open repository, and choose what it may change.' },
+      { id: 'audit', label: 'Audit log', icon: 'list', description: 'Every action an MCP client or the assistant asked for, and what came of it. It stays on this computer.' },
     ],
   },
 ];
@@ -115,6 +84,8 @@ function tabFor(section: string | undefined): TabId {
       return 'claude';
     case 'mcp':
       return 'mcp';
+    case 'audit':
+      return 'audit';
     default:
       return 'general';
   }
@@ -128,8 +99,9 @@ const PROBLEMS: Record<string, string> = {
 /**
  * Instellingen, met links een zijbalk van tabbladen in twee groepen en rechts één kolom. App: algemeen (naam en e-mailadres voor
  * commits, opstarten, meldingen, updates), editor en diff-tool, vanzelf ophalen en snapshots, en de sneltoetsen. Verbindingen: de
- * logins en SSH-sleutels van git, Claude (de sleutel en het model), en het MCP-endpoint (aan of uit, poort, configuratie kopiëren,
- * token), welke acties een client mag vragen, en het auditlog van die acties.
+ * logins en SSH-sleutels van git, Claude (de sleutel en het model), het MCP-endpoint (canvas D30: aan of uit en de poort op één
+ * regel, de clients als kaarten, de acties in vier groepen met schakelaars en hoe vaak ze gevraagd werden, de notities van agents),
+ * en het auditlog van die acties als eigen tabblad.
  */
 @Component({
   selector: 'app-settings-page',
@@ -159,6 +131,8 @@ export class SettingsPage {
   /** Het open tabblad, voor de kop boven het tabblad. */
   protected readonly current = computed(() => TABS.find((item) => item.id === this.tab()) ?? TABS[0]);
   protected readonly actions = ACTIONS;
+  protected readonly actionGroups = ACTION_GROUPS;
+  protected readonly actionOf = actionOf;
   protected readonly assistantActions = [...ACTIONS, ...ASSISTANT_ONLY_ACTIONS];
 
   protected readonly status = signal<EndpointStatus | null>(null);
@@ -196,24 +170,30 @@ export class SettingsPage {
 
     return status !== null && (status.enabled !== this.enabled() || String(status.port) !== this.port());
   });
-  /** Wat het endpoint nu doet, in een zin. */
+  /** Wat het endpoint nu doet: een woord voor het label, en wat erachter staat (het adres, of waarom het niet luistert). */
   protected readonly state = computed(() => {
     const status = this.status();
 
     if (status === null) {
-      return { text: 'Loading…', tone: 'muted' };
+      return { text: 'Loading…', tone: 'muted', detail: '' };
     }
 
     if (!status.enabled) {
-      return { text: 'Off', tone: 'muted' };
+      return { text: 'Off', tone: 'muted', detail: 'Turn it on to let a client on this computer connect.' };
     }
 
     if (status.running) {
-      return { text: `Listening on ${status.url}`, tone: 'ok' };
+      return { text: 'Listening', tone: 'ok', detail: status.url };
     }
 
-    return { text: `On, but not listening. ${PROBLEMS[status.problem] ?? status.detail}`, tone: 'problem' };
+    return { text: 'Not listening', tone: 'problem', detail: PROBLEMS[status.problem] ?? status.detail };
   });
+  /** Hoeveel van de acties voor een MCP-client aan staan. */
+  protected readonly onCount = computed(() => ACTIONS.filter((item) => this.status()?.actions[item.key] ?? false).length);
+  /** Per groep hoe vaak hij de afgelopen week gevraagd werd, uit het auditlog. */
+  private readonly usage = computed(() => usageByAction(this.audit(), this.status()?.groups ?? {}, new Date()));
+  /** Het getal naast Audit log in de zijbalk: aanvragen van de afgelopen week tegen een uitgezette groep. */
+  private readonly off = computed(() => offThisWeek(this.audit(), new Date()));
 
   constructor() {
 
@@ -253,9 +233,29 @@ export class SettingsPage {
     (event.currentTarget as HTMLElement).closest('[role="tablist"]')?.querySelector<HTMLElement>(`#tab-${next.id}`)?.focus();
   }
 
-  protected onEnabled(event: Event): void {
+  /** Wat er naast een tabblad in de zijbalk staat; alleen bij Audit log, en alleen als er iets tegen een uitgezette groep aanliep. */
+  protected badge(id: TabId): string {
 
-    this.enabled.set((event.target as HTMLInputElement).checked);
+    return id === 'audit' && this.off() > 0 ? `${this.off()} off` : '';
+  }
+
+  /** De tekst rechts naast een actie: hoe vaak hij deze week gevraagd werd. */
+  protected usageOf(key: keyof MCPActions): { text: string; warn: boolean } {
+
+    return usageText(this.usage().get(key), this.status()?.actions[key] ?? false);
+  }
+
+  /** De schakelaar zet het endpoint meteen aan of uit, op de bewaarde poort; een gewijzigde poort wacht op Save. */
+  protected async onEnabled(event: Event): Promise<void> {
+
+    const status = this.status();
+    const enabled = (event.target as HTMLInputElement).checked;
+
+    this.enabled.set(enabled);
+
+    if (status !== null) {
+      await this.run(async () => this.apply(await this.backend.saveMcp(enabled, status.port), false));
+    }
   }
 
   protected onPort(event: Event): void {
@@ -274,7 +274,41 @@ export class SettingsPage {
     await this.run(async () => this.apply(await this.backend.saveMcp(this.enabled(), Number(this.port()))));
   }
 
+  /** Zet één groep aan, vanuit het auditlog. */
+  protected async turnOn(key: keyof MCPActions): Promise<void> {
+
+    await this.saveActions((actions) => ({ ...actions, [key]: true }));
+  }
+
+  /**
+   * Read only zet elke groep voor een MCP-client uit, Allow all alles aan (na bevestiging). De groep van de assistent blijft zoals hij was:
+   * die hoort bij Claude.
+   */
+  protected async setAll(on: boolean): Promise<void> {
+
+    if (on) {
+      const ok = await confirm(this.dialog, {
+        title: 'Allow every action?',
+        message: `A client can then ask for all ${ACTIONS.length} actions, including push, rebase and bisect. Each one still waits for your yes in the app.`,
+        confirm: 'Allow all',
+      });
+
+      if (!ok) {
+        return;
+      }
+    }
+
+    await this.saveActions((actions) => ({ ...actions, ...Object.fromEntries(ACTIONS.map((item) => [item.key, on])) }));
+  }
+
   protected async toggleAction(key: keyof MCPActions, event: Event): Promise<void> {
+
+    const on = (event.target as HTMLInputElement).checked;
+
+    await this.saveActions((actions) => ({ ...actions, [key]: on }));
+  }
+
+  private async saveActions(change: (actions: MCPActions) => MCPActions): Promise<void> {
 
     const status = this.status();
 
@@ -282,7 +316,7 @@ export class SettingsPage {
       return;
     }
 
-    const actions = { ...status.actions, [key]: (event.target as HTMLInputElement).checked };
+    const actions = change(status.actions);
 
     await this.run(async () => this.apply(await this.backend.saveMcpActions(actions), false));
   }

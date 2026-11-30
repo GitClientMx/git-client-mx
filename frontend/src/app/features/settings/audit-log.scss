@@ -1,42 +1,98 @@
+// Het auditlog als eigen tabblad (canvas D30): de totalen als filter, wat tegen een uitgezette groep aanliep, de filters, en het log per dag.
 :host {
   display: block;
 }
 
 .audit-log {
-  &__hint,
-  &__count {
-    margin: var(--space-2) 0;
+  &__empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  &__tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: var(--space-4);
+  }
+
+  &__tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-border));
+    }
+
+    &--on {
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 1px var(--color-accent);
+    }
+  }
+
+  &__tile-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 
-  &__summary,
+  &__tile-count {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  &__off {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-4);
+    padding: 10px 14px;
+    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--color-warning) 8%, var(--color-bg));
+    font-size: var(--font-size-sm);
+  }
+
+  &__off-text {
+    flex: 1;
+    min-width: 240px;
+    margin: 0;
+  }
+
+  &__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
   &__filters {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    margin: var(--space-2) 0;
-  }
-
-  &__chip {
-    padding: var(--space-1) var(--space-3);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-
-    &:hover {
-      border-color: var(--color-accent);
-    }
-
-    &--on {
-      border-color: var(--color-accent);
-      background: var(--color-bg-hover);
-    }
+    margin-bottom: var(--space-2);
   }
 
   &__search,
@@ -44,7 +100,7 @@
     height: 30px;
     padding: 0 var(--space-2);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: 7px;
     background: var(--color-bg);
     color: var(--color-text);
     font: inherit;
@@ -52,7 +108,7 @@
   }
 
   &__search {
-    flex: 0 1 240px;
+    flex: 0 1 280px;
     user-select: text;
 
     &:focus {
@@ -60,58 +116,134 @@
       outline: none;
     }
   }
-}
 
-// De tabel scrolt zelf opzij als het venster smal is, niet de hele pagina.
-.audit-scroll {
-  overflow-x: auto;
-}
-
-.audit {
-  width: 100%;
-  min-width: 560px;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-
-  th,
-  td {
-    padding: var(--space-1) var(--space-2);
-    border-bottom: 1px solid var(--color-border);
-    text-align: left;
-    vertical-align: top;
-  }
-
-  th {
+  &__count {
+    margin-left: auto;
     color: var(--color-text-muted);
-    font-weight: 600;
+    font-size: var(--font-size-sm);
   }
 
-  &__time {
+  &__day {
+    margin: var(--space-4) 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+// De regels van één dag in een kaart; in een smal venster scrolt de kaart zelf opzij.
+.audit {
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-bg);
+  list-style: none;
+
+  &__row {
+    display: grid;
+    grid-template-columns: 52px 104px minmax(160px, 1fr) 150px 150px;
+    gap: 2px 12px;
+    align-items: center;
+    min-width: 620px;
+    padding: 8px 12px;
+    font-size: var(--font-size-sm);
+
+    & + & {
+      border-top: 1px solid var(--color-border);
+    }
+  }
+
+  &__time,
+  &__client,
+  &__repository {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  &__time,
+  &__repository {
+    font-size: 11.5px;
   }
 
   &__action {
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
 
   &__times {
-    margin-left: var(--space-1);
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--color-bg-sunken);
     color: var(--color-text-muted);
+    font-size: 11px;
     font-weight: 600;
-    white-space: nowrap;
   }
 
-  &__outcome--done {
-    color: var(--color-success);
-  }
-
-  &__outcome--failed,
-  &__outcome--refused {
-    color: var(--color-danger);
-  }
-
-  &__outcome--noAnswer,
-  &__outcome--disabled {
+  &__why {
+    grid-column: 3 / -1;
     color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__outcome {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+
+    &--done {
+      background: color-mix(in srgb, var(--color-success) 14%, transparent);
+      color: var(--color-success);
+    }
+
+    &--failed,
+    &--refused {
+      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--noAnswer {
+      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+      color: var(--color-warning);
+    }
+  }
+}
+
+// Het stipje voor een uitkomst in de totalen, in dezelfde kleur als het label in het log.
+.mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  opacity: 0.6;
+
+  &--done {
+    background: var(--color-success);
+    opacity: 1;
+  }
+
+  &--failed,
+  &--refused {
+    background: var(--color-danger);
+    opacity: 1;
+  }
+
+  &--noAnswer {
+    background: var(--color-warning);
+    opacity: 1;
   }
 }

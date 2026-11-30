@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
-import { AuditEntry } from '../../core/wails/backend';
+import { AuditEntry, MCPActions } from '../../core/wails/backend';
+import { ACTIONS, actionOf, timesOf } from './mcp-actions';
 
 /** De uitkomsten van een aanvraag, in de volgorde van de samenvatting, met hun tekst voor de gebruiker (de Outcome-constanten in internal/mcp/state.go). */
 export const AUDIT_OUTCOMES: readonly { readonly key: string; readonly label: string }[] = [
@@ -15,10 +16,27 @@ export const AUDIT_OUTCOMES: readonly { readonly key: string; readonly label: st
 /** Hoeveel tools de hint over uitgezette groepen noemt. */
 const MOST_DISABLED = 3;
 
-/** Hoe vaak een regel dezelfde aanvraag was. Een log van vóór de teller heeft 0, en dat is één keer. */
-export function timesOf(entry: AuditEntry): number {
+const DAY = 24 * 60 * 60 * 1000;
 
-  return Math.max(entry.count, 1);
+/** De naam van een dag boven een stuk van het log: "Today", "Yesterday", "27 Nov", of met het jaar als het een ander jaar is. */
+export function dayLabel(date: Date, now: Date): string {
+
+  const start = (value: Date): number => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((start(now) - start(date)) / DAY);
+
+  if (days === 0) {
+
+    return 'Today';
+  }
+
+  if (days === 1) {
+
+    return 'Yesterday';
+  }
+
+  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) };
+
+  return date.toLocaleDateString('en-GB', options);
 }
 
 function unique(values: readonly string[]): string[] {
@@ -27,9 +45,10 @@ function unique(values: readonly string[]): string[] {
 }
 
 /**
- * Het auditlog van het MCP-endpoint, bij Instellingen: de acties die clients vroegen en hoe ze afliepen. Met een samenvatting per uitkomst (in aanvragen,
- * niet in regels: herhaalde aanvragen die niet doorgingen zijn één regel met een teller), filters op tekst, tool, client en uitkomst, en een hint over
- * wat steeds tegen een uitgezette groep aanliep.
+ * Het auditlog van het MCP-endpoint, een eigen tabblad bij Instellingen (canvas D30): de acties die clients en de assistent vroegen en hoe ze afliepen.
+ * Bovenaan de totalen per uitkomst (in aanvragen, niet in regels: herhaalde aanvragen die niet doorgingen zijn één regel met een teller), die ook het
+ * filter zijn; dan wat steeds tegen een uitgezette groep aanliep, met een knop om die groep aan te zetten; filters op tekst, tool en client; en het log
+ * per dag, de uitkomst vooraan.
  *
  * De filters werken op de regels die de backend gaf (de laatste 200): er is geen tweede zoekroute naast het log zelf.
  */
@@ -44,6 +63,14 @@ export class AuditLog {
 
   /** De regels van het log, de nieuwste eerst, zoals de backend ze geeft. */
   readonly entries = input.required<readonly AuditEntry[]>();
+  /** Welke groepen nu aan staan; null zolang de stand van het endpoint er niet is. */
+  readonly actions = input<MCPActions | null>(null);
+  /** Per tool die iets verandert de groep waar hij in valt (EndpointStatus.groups). */
+  readonly groups = input<Readonly<Record<string, string | undefined>>>({});
+  /** De gebruiker zet een groep aan vanuit de melding over uitgezette groepen. */
+  readonly turnOn = output<keyof MCPActions>();
+  /** Naar het tabblad MCP endpoint. */
+  readonly openEndpoint = output();
 
   protected readonly text = signal('');
   protected readonly tool = signal('');
@@ -92,7 +119,52 @@ export class AuditLog {
       .slice(0, MOST_DISABLED);
   });
 
+  /**
+   * De groep achter de tool die het vaakst tegen een uitgezette groep aanliep, als die nu nog uit staat: de melding biedt dan aan hem aan te
+   * zetten. Alleen groepen die een MCP-client kan krijgen; de assistent zet je bij Claude aan.
+   */
+  protected readonly offer = computed(() => {
+    const actions = this.actions();
+    const top = this.mostDisabled()[0];
+    const key = top === undefined ? undefined : this.groups()[top.tool];
+    const action = ACTIONS.find((item) => item.key === key);
+
+    return actions === null || action === undefined || actions[action.key] ? null : action;
+  });
+
+  /** De zichtbare regels per dag, de nieuwste eerst. */
+  protected readonly days = computed(() => {
+    const now = new Date();
+    const days: { label: string; entries: AuditEntry[] }[] = [];
+
+    for (const entry of this.visible()) {
+      const label = dayLabel(entry.at, now);
+      const last = days.at(-1);
+
+      if (last?.label === label) {
+        last.entries.push(entry);
+      } else {
+        days.push({ label, entries: [entry] });
+      }
+    }
+
+    return days;
+  });
+
   protected readonly times = timesOf;
+
+  /** Wat er onder een regel staat: de fout, of bij een uitgezette groep welke dat was. */
+  protected why(entry: AuditEntry): string {
+
+    if (entry.detail !== '') {
+
+      return entry.detail;
+    }
+
+    const action = entry.outcome === 'disabled' ? actionOf(this.groups()[entry.tool] ?? '') : null;
+
+    return action === null ? '' : `${action.label} was off at that moment.`;
+  }
 
   protected labelOf(key: string): string {
 

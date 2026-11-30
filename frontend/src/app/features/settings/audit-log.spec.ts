@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AuditEntry } from '../../core/wails/backend';
-import { AuditLog } from './audit-log';
+import { AuditLog, dayLabel } from './audit-log';
 
 function entry(over: Partial<AuditEntry> = {}): AuditEntry {
 
@@ -30,12 +30,12 @@ describe('AuditLog', () => {
 
   function chips(): string[] {
 
-    return [...root.querySelectorAll('.audit-log__chip')].map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    return [...root.querySelectorAll('.audit-log__tile')].map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim() ?? '');
   }
 
   function rows(): string[] {
 
-    return [...root.querySelectorAll('tbody tr')].map((row) => row.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    return [...root.querySelectorAll('.audit__row')].map((row) => row.textContent?.replace(/\s+/g, ' ').trim() ?? '');
   }
 
   function options(label: string): string[] {
@@ -45,7 +45,7 @@ describe('AuditLog', () => {
 
   function chip(label: string): HTMLButtonElement {
 
-    return [...root.querySelectorAll<HTMLButtonElement>('.audit-log__chip')].find((item) => item.textContent?.includes(label)) as HTMLButtonElement;
+    return [...root.querySelectorAll<HTMLButtonElement>('.audit-log__tile')].find((item) => item.textContent?.includes(label)) as HTMLButtonElement;
   }
 
   async function type(text: string): Promise<void> {
@@ -76,7 +76,7 @@ describe('AuditLog', () => {
 
     expect(root.textContent).toContain('No actions requested yet.');
     expect(root.querySelector('.audit-log__search')).toBeNull();
-    expect(root.querySelector('table')).toBeNull();
+    expect(root.querySelector('.audit')).toBeNull();
   });
 
   it('telt de samenvatting in aanvragen en niet in regels, in een vaste volgorde, en laat uitkomsten zonder aanvragen weg', async () => {
@@ -154,7 +154,7 @@ describe('AuditLog', () => {
     await choose('Tool', 'commit');
 
     expect(root.textContent).toContain('Nothing in the log matches.');
-    expect(root.querySelector('table')).toBeNull();
+    expect(root.querySelector('.audit')).toBeNull();
   });
 
   it('wist alle filters met één knop, die er alleen is als er gefilterd wordt', async () => {
@@ -201,7 +201,7 @@ describe('AuditLog', () => {
       entry({ outcome: 'disabled', tool: 'fetch', count: 1 }),
     ]);
 
-    const hint = root.querySelector('.audit-log__hint')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const hint = root.querySelector('.audit-log__off-text')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
     // 23 voor stage_files, dan commit en push met 7 (op naam), en fetch valt eraf.
     expect(hint).toContain('stage_files ×23, commit ×7, push ×7.');
@@ -218,5 +218,52 @@ describe('AuditLog', () => {
 
     expect(rows()).toHaveLength(2);
     expect(root.querySelector('.audit-log__count')?.textContent).toContain('Showing 2 of 3 entries');
+  });
+
+  it('zet het log per dag, met de dag als kop', async () => {
+    const now = new Date();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+
+    await show([entry({ at: now, title: 'Nu' }), entry({ at: now, title: 'Ook nu' }), entry({ at: yesterday, title: 'Gisteren' })]);
+
+    expect([...root.querySelectorAll('.audit-log__day')].map((item) => item.textContent?.trim())).toEqual(['Today', 'Yesterday']);
+    expect(root.querySelectorAll('.audit').length).toBe(2);
+  });
+
+  it('noemt een dag vandaag, gisteren, of bij de datum', () => {
+    const now = new Date(2026, 10, 30, 9, 0);
+
+    expect(dayLabel(new Date(2026, 10, 30, 0, 5), now)).toBe('Today');
+    expect(dayLabel(new Date(2026, 10, 29, 23, 59), now)).toBe('Yesterday');
+    expect(dayLabel(new Date(2026, 10, 27, 12), now)).toBe('27 Nov');
+    expect(dayLabel(new Date(2025, 11, 31, 12), now)).toBe('31 Dec 2025');
+  });
+
+  it('biedt aan de groep aan te zetten die steeds werd gevraagd terwijl hij uit stond, en zegt onder de regel dat hij uit stond', async () => {
+    const turnOn = vi.fn();
+
+    fixture.componentInstance.turnOn.subscribe(turnOn);
+    fixture.componentRef.setInput('groups', { push: 'sync', commit: 'commit' });
+    fixture.componentRef.setInput('actions', { sync: false, commit: true });
+    await show([entry({ outcome: 'disabled', tool: 'push', count: 5 }), entry({ outcome: 'disabled', tool: 'commit', count: 1 })]);
+
+    expect(root.querySelector('.audit__why')?.textContent).toContain('Fetch, pull and push was off at that moment.');
+
+    const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent?.trim() === 'Turn on Fetch, pull and push');
+
+    button?.click();
+
+    expect(turnOn).toHaveBeenCalledWith('sync');
+
+    fixture.componentRef.setInput('actions', { sync: true, commit: true });
+    await fixture.whenStable();
+
+    expect(root.textContent).not.toContain('Turn on');
+  });
+
+  it('zet een fout onder de regel', async () => {
+    await show([entry({ outcome: 'failed', detail: 'index.lock exists' })]);
+
+    expect(root.querySelector('.audit__why')?.textContent).toBe('index.lock exists');
   });
 });

@@ -1,29 +1,34 @@
 @if (entries().length === 0) {
-  <p class="audit-log__hint">No actions requested yet.</p>
+  <p class="audit-log__empty">No actions requested yet. When a client or the assistant asks for an action, allowed or not, it shows up here.</p>
 } @else {
-  <div class="audit-log__summary" role="group" aria-label="Filter by outcome">
+  <div class="audit-log__tiles" role="group" aria-label="Filter by outcome">
     @for (item of summary(); track item.key) {
       <button
         type="button"
-        class="audit-log__chip"
-        [class.audit-log__chip--on]="outcome() === item.key"
+        class="audit-log__tile"
+        [class.audit-log__tile--on]="outcome() === item.key"
         [attr.aria-pressed]="outcome() === item.key"
-        [title]="'Show only: ' + item.label.toLowerCase()"
+        [title]="outcome() === item.key ? 'Show every outcome again' : 'Show only: ' + item.label.toLowerCase()"
         (click)="toggleOutcome(item.key)"
       >
-        {{ item.label }} <strong>{{ item.count }}</strong>
+        <span class="audit-log__tile-label"><span [class]="'mark mark--' + item.key" aria-hidden="true"></span>{{ item.label }}</span>&ngsp;<strong class="audit-log__tile-count">{{ item.count }}</strong>
       </button>
     }
   </div>
 
   @if (mostDisabled().length > 0) {
-    <p class="audit-log__hint">
-      Asked while turned off, most often:
-      @for (item of mostDisabled(); track item.tool; let last = $last) {
-        <span class="mono">{{ item.tool }} ×{{ item.times }}</span>{{ last ? '.' : ',' }}
+    <div class="audit-log__off">
+      <p class="audit-log__off-text">
+        Asked while turned off, most often:
+        @for (item of mostDisabled(); track item.tool; let last = $last) {
+          <span class="mono">{{ item.tool }} ×{{ item.times }}</span>{{ last ? '.' : ',' }}
+        }
+      </p>
+      @if (offer(); as action) {
+        <button type="button" class="button button--small" (click)="turnOn.emit(action.key)">Turn on {{ action.label }}</button>
       }
-      Turn on the group of that action above if you want agents to be able to do it.
-    </p>
+      <button type="button" class="audit-log__link" (click)="openEndpoint.emit()">MCP endpoint</button>
+    </div>
   }
 
   <div class="audit-log__filters">
@@ -48,40 +53,33 @@
       }
     </select>
     @if (filtering()) {
-      <button type="button" class="button button--small" (click)="clear()">Clear filters</button>
+      <button type="button" class="audit-log__link" (click)="clear()">Clear filters</button>
     }
+    <span class="audit-log__count" aria-live="polite">Showing {{ visible().length }} of {{ entries().length }} {{ entries().length === 1 ? 'entry' : 'entries' }}</span>
   </div>
 
-  <p class="audit-log__count" aria-live="polite">Showing {{ visible().length }} of {{ entries().length }} {{ entries().length === 1 ? 'entry' : 'entries' }}</p>
-
   @if (visible().length === 0) {
-    <p class="audit-log__hint">Nothing in the log matches.</p>
+    <p class="audit-log__empty">Nothing in the log matches.</p>
   } @else {
-    <div class="audit-scroll">
-      <table class="audit">
-        <thead>
-          <tr>
-            <th scope="col">Time</th>
-            <th scope="col">Client</th>
-            <th scope="col">Action</th>
-            <th scope="col">Repository</th>
-            <th scope="col">Outcome</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (entry of visible(); track $index) {
-            <tr>
-              <td class="audit__time">{{ entry.at | date: 'd MMM HH:mm:ss' }}</td>
-              <td>{{ entry.client || '—' }}</td>
-              <td class="audit__action" [title]="entry.tool">{{ entry.title }}@if (times(entry) > 1) {&ngsp;
-                <span class="audit__times" [title]="'Asked ' + times(entry) + ' times in a row; the time is that of the last'">×{{ times(entry) }}</span>
-              }</td>
-              <td>{{ entry.repository }}</td>
-              <td [class]="'audit__outcome audit__outcome--' + entry.outcome" [title]="entry.detail">{{ labelOf(entry.outcome) }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+    @for (day of days(); track day.label) {
+      <h3 class="audit-log__day">{{ day.label }}</h3>
+      <ul class="audit">
+        @for (entry of day.entries; track $index) {
+          @let reason = why(entry);
+          <li class="audit__row">
+            <span class="audit__time mono" [title]="entry.at | date: 'd MMM yyyy HH:mm:ss'">{{ entry.at | date: 'HH:mm' }}</span>
+            <span><span [class]="'audit__outcome audit__outcome--' + entry.outcome" [title]="entry.detail">{{ labelOf(entry.outcome) }}</span></span>
+            <span class="audit__action" [title]="entry.tool">{{ entry.title }}@if (times(entry) > 1) {&ngsp;
+              <span class="audit__times" [title]="'Asked ' + times(entry) + ' times in a row; the time is that of the last'">×{{ times(entry) }}</span>
+            }</span>
+            <span class="audit__client">{{ entry.client || '—' }}</span>
+            <span class="audit__repository mono">{{ entry.repository }}</span>
+            @if (reason !== '') {
+              <span class="audit__why selectable">{{ reason }}</span>
+            }
+          </li>
+        }
+      </ul>
+    }
   }
 }

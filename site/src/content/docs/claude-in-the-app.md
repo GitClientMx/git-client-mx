@@ -122,7 +122,7 @@ That removal is a safety net for git output such as `git remote -v` and `git con
 
 The commands Claude runs are real git commands, listed in the panel as `git …`. The app sorts them in three classes. Reading commands (`status`, `log`, `show`, `diff`, `blame`, `rev-list`, `ls-files`, `reflog` and similar) always run. Changing commands (`add`, `commit`, `merge`, `rebase`, `reset`, `checkout`, `switch`, `restore`, `cherry-pick`, `revert`, `fetch`, `pull` and others) run only when they are in your approved plan. The dangerous ones listed above ask again.
 
-Actions of the app work the same way: each one is only allowed when its group is on, and only as a step of a plan you approved, with the same input. They also keep the checks the tool has for itself, for example that the staged files did not change while you were being asked, and they are recorded in the audit log of the MCP endpoint under the name `assistant`.
+Actions of the app work the same way: each one is only allowed when its group is on, and only as a step of a plan you approved, with the same input. They also keep the checks the tool has for itself, for example that the staged files did not change while you were being asked, and they are recorded in the **Audit log** tab of Settings under the name `assistant`.
 
 Some things are never allowed: options that start other programs or read files outside the repository, `--no-verify`, `commit -n`, `rebase -x`, and interactive options such as `-i` or `-p`, because nobody can answer git's questions.
 
