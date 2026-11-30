@@ -361,7 +361,7 @@ func TestPromptForFollowsTheLanguage(t *testing.T) {
 	}
 
 	// Elk git-woord dat de Engelse prompt leert, hoort ook in de Nederlandse te staan.
-	for _, term := range []string{"git status", "git diff", "commit", "branch", "merge", "rebase", "stash", "cherry-pick", "pull request", "push", "pull", "fetch", "worktree", "repository", "Claude Code"} {
+	for _, term := range []string{"git status", "git diff", "commit", "branch", "merge", "rebase", "stash", "cherry-pick", "pull request", "push", "pull", "fetch", "worktree", "repository", "Claude Code", "bisect", "refactor", "squash", "amend", "revert", "reflog", "blame", "changelog"} {
 		if !strings.Contains(VocabularyDutch, term) {
 			t.Errorf("the Dutch prompt lacks %q", term)
 		}
@@ -428,6 +428,11 @@ func TestClean(t *testing.T) {
 		"[MUZIEK] Dit is  een\ntest [KLAP]": "Dit is een test",
 		"Use [the] array":                   "Use [the] array",
 		"(lachen) ja":                       "(lachen) ja",
+		"Zoek met git-beleem wie dit deed":  "Zoek met git-blame wie dit deed",
+		"Beleem de regel":                   "blame de regel",
+		"Ik moet het revioven":              "Ik moet het reviewen",
+		"De beleemde regel":                 "De beleemde regel",
+		"Doe een stage en zet een tag":      "Doe een stage en zet een tag",
 	}
 
 	for raw, want := range cases {
