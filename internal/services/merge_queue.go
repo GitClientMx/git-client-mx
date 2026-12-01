@@ -108,6 +108,10 @@ type QueueItem struct {
 	// AutoSent telt hoe vaak de wachtrij de opdracht vanzelf aan de agent gaf (zie
 	// queue_autofeedback.go), sinds hij in de rij kwam of de gebruiker Retry koos.
 	AutoSent int `json:"autoSent"`
+	// Behind zijn de branches waarop de proef-merge steunt, de oudste eerst (de merge-trein, merge_queue_speculative.go): de proef-merge is
+	// gemaakt op de proef-merge van de eerste van hen, niet op de basis. Leeg is gewoon: getest op de basis. Zolang het niet leeg is kan
+	// Land niet, en geldt een falende uitslag als voorlopig: ze kan aan de voorganger liggen.
+	Behind []string `json:"behind"`
 }
 
 // QueueTest is de uitslag van het testcommando op de proef-merge.
@@ -189,6 +193,8 @@ type MergeQueueList struct {
 	// SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
 	// bestanden niet overlappen met die van het gelande item.
 	SkipRetest bool `json:"skipRetest"`
+	// SpeculativeDepth is hoeveel items tegelijk testen, elk op de proef-merge van het vorige (merge_queue_speculative.go); 1 is uit.
+	SpeculativeDepth int `json:"speculativeDepth"`
 	// SecretSmell is of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt.
 	// Standaard aan.
 	SecretSmell bool `json:"secretSmell"`
@@ -274,7 +280,9 @@ type repoQueue struct {
 	// main is de hoofdwerkmap; root een open repository om git in te draaien.
 	main, root string
 	items      []*queueEntry
-	working    bool
+	// running telt de rondes die nu testen, en slots zegt welke proefmappen daarvoor in gebruik zijn (zie speculativeSlot).
+	running int
+	slots   [MaxSpeculativeDepth]bool
 }
 
 type queueEntry struct {
@@ -291,6 +299,13 @@ type queueEntry struct {
 	// laatste daarvan weer done meldde (of de gebruiker hem opnieuw in de rij zette).
 	sent  int
 	fresh bool
+	// parent is het item waarop de proef-merge van dit item steunt (QueueItem.Behind); nil is de basis. parentGen is zijn generatie
+	// toen dat besloten werd: is die anders, dan is het item intussen opnieuw begonnen en klopt deze proef niet meer.
+	parent    *queueEntry
+	parentGen int
+	// slot is de proefmap van de lopende ronde; deferred zegt dat de uitslag voorlopig was en de melding ervan nog moet.
+	slot     int
+	deferred bool
 }
 
 // NewMergeQueue maakt een MergeQueue. run is nil voor de standaardshell zonder Job object; review
@@ -344,23 +359,28 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		}
 		// Alleen een uitslag kan verouderen. Verschuift er iets terwijl een item test, dan ziet
 		// de volgende List dat aan de uitslag, die Base en Head van tijdens de test heeft.
-		if entry.hasResult() && (entry.item.Base != head.Commit || entry.item.Head != wt.Head) {
+		// Een item dat op een voorganger steunt (merge_queue_speculative.go) heeft de proef-merge van die voorganger als basis.
+		if entry.hasResult() && ((entry.parent == nil && entry.item.Base != head.Commit) || entry.item.Head != wt.Head) {
 			entry.restart()
 			changed = true
 		}
 		kept = append(kept, entry)
 	}
 	rq.items = kept
+	if q.reconcileChains(rq) {
+		changed = true
+	}
 	list := MergeQueueList{
-		Base:            head.Branch,
-		TestCommand:     command,
-		TestEnvironment: environment,
-		WSLSupported:    q.wsl != nil,
-		AutoFeedback:    q.autoAttempts(rq.main),
-		SkipRetest:      q.skipRetest(rq.main),
-		SecretSmell:     q.secretSmell(rq.main),
-		QuickRound:      q.quickRoundOn(rq.main),
-		Items:           snapshot(rq.items),
+		Base:             head.Branch,
+		TestCommand:      command,
+		TestEnvironment:  environment,
+		WSLSupported:     q.wsl != nil,
+		AutoFeedback:     q.autoAttempts(rq.main),
+		SkipRetest:       q.skipRetest(rq.main),
+		SpeculativeDepth: q.speculativeDepth(rq.main),
+		SecretSmell:      q.secretSmell(rq.main),
+		QuickRound:       q.quickRoundOn(rq.main),
+		Items:            snapshot(rq.items),
 	}
 	q.mu.Unlock()
 
@@ -428,6 +448,7 @@ func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
 			Conflicts: []string{},
 			Smells:    []QueueSmell{},
 			RoundTips: []string{},
+			Behind:    []string{},
 			QueuedAt:  time.Now(),
 		}})
 	}
@@ -514,6 +535,9 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 		return &Error{Code: CodeNotFound, Detail: path}
 	case item.State != QueueReady:
 		return &Error{Code: CodeQueueNotReady, Detail: string(item.State)}
+	case len(item.Behind) > 0:
+		// Getest op de proef-merge van een voorganger: eerst die, anders landt iets buiten de volgorde.
+		return &Error{Code: CodeQueueNotReady, Detail: "waiting for " + item.Behind[0]}
 	}
 	if !anyway && q.adversary != nil {
 		if found := q.adversary(ctx, root, path, item.Head); found != nil && found.Blocking {
@@ -563,11 +587,15 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 	// Gemerged: uit de rij. De rest is tegen de oude basis getest en begint opnieuw, behalve wat de
 	// gebruiker liet staan als het schoon past en niet overlapt (SkipRetest).
 	q.mu.Lock()
+	// Wat op dit item steunde, steunt nu op de basis zelf: dat blijft staan, ook als het nog test (merge_queue_speculative.go).
+	adopted := q.adoptChildren(rq, entry, item)
 	entry.stop()
 	rq.items = slices.DeleteFunc(rq.items, func(e *queueEntry) bool { return e == entry })
-	q.settleAfterLand(rq, item, kept)
+	q.settleAfterLand(rq, item, kept, adopted)
+	released := q.releaseProvisional(rq, adopted)
 	q.mu.Unlock()
 
+	q.announceReleased(rq, released)
 	q.recordLandedSmells(ctx, root, rq.main, item)
 	// De eerste testronde is geen herstelronde.
 	q.prompts.finish(rq.main, item.Branch, PromptMerged, item.Rounds-1)
@@ -684,84 +712,10 @@ func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.
 	return rq, head, nil
 }
 
-// changed meldt de frontend dat de rij veranderde, en zet de worker aan het werk als er iets wacht.
+// changed meldt de frontend dat de rij veranderde, en zet de planner aan het werk als er iets wacht.
 func (q *MergeQueue) changed(rq *repoQueue) {
 	q.notifier.Emit(EventMergeQueue, rq.main)
-
-	q.mu.Lock()
-	start := !rq.working && slices.ContainsFunc(rq.items, func(e *queueEntry) bool { return e.item.State == QueueWaiting })
-	if start {
-		rq.working = true
-	}
-	q.mu.Unlock()
-
-	if start {
-		go q.work(rq)
-	}
-}
-
-// work zet de wachtende items één voor één klaar, tot er niets meer wacht.
-func (q *MergeQueue) work(rq *repoQueue) {
-	for {
-		q.mu.Lock()
-		index := slices.IndexFunc(rq.items, func(e *queueEntry) bool { return e.item.State == QueueWaiting })
-		if index < 0 {
-			rq.working = false
-			q.mu.Unlock()
-
-			return
-		}
-		entry := rq.items[index]
-		entry.item.State = QueueTesting
-		entry.item.Rounds++
-		generation := entry.generation
-		ctx, cancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
-		// De review loopt door nadat de tests klaar zijn, en heeft dus een eigen context.
-		reviewCtx, reviewCancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
-		entry.cancel, entry.reviewCancel = cancel, reviewCancel
-		root, item := rq.root, entry.item
-		item.Message = entry.message
-		q.mu.Unlock()
-		q.notifier.Emit(EventMergeQueue, rq.main)
-
-		result, pending := q.prepare(ctx, reviewCtx, rq.main, root, item)
-		cancel()
-
-		attempts := q.autoAttempts(rq.main)
-
-		q.mu.Lock()
-		auto, current := false, false
-		if entry.generation == generation && slices.Contains(rq.items, entry) {
-			result.QueuedAt = entry.item.QueuedAt
-			entry.item = result
-			entry.cancel = nil
-			auto = q.autoFeedbackDue(entry, attempts)
-			current = true
-		}
-		if !current || pending == nil {
-			reviewCancel()
-		}
-		finished := slices.Clone(q.finished)
-		q.mu.Unlock()
-		q.notifier.Emit(EventMergeQueue, rq.main)
-
-		// Een proef die de gebruiker intussen afbrak of die al achterhaald is, is geen nieuws.
-		if current {
-			for _, fn := range finished {
-				fn(result)
-			}
-		}
-
-		if auto {
-			// De terminal kan seconden duren; de wachtrij gaat intussen door met het volgende item.
-			go q.sendAuto(rq, entry, generation)
-		}
-
-		if current && pending != nil {
-			// Het item is al ready: de review komt er later bij en houdt de wachtrij niet op.
-			go q.awaitReview(rq, entry, generation, pending)
-		}
-	}
+	q.schedule(rq)
 }
 
 // pendingReview is een review die nog loopt nadat prepare klaar is.
@@ -802,7 +756,7 @@ func (q *MergeQueue) awaitReview(rq *repoQueue, entry *queueEntry, generation in
 // agent de lat lager legde, draait het testcommando en laat Claude het nakijken. Het geeft het item
 // zoals het na de tests is. De review loopt in reviewCtx door als hij nog bezig is: dan staat de
 // uitslag in het tweede resultaat (en ReviewState op running), en wacht prepare er niet op.
-func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, item QueueItem) (QueueItem, *pendingReview) {
+func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, item QueueItem, spec specStart) (QueueItem, *pendingReview) {
 	item.Test, item.QuickTest, item.Review, item.Error, item.Merge = nil, nil, nil, "", ""
 	item.ReviewState, item.ReviewMs = ReviewNone, 0
 	item.Conflicts, item.Smells = []string{}, []QueueSmell{}
@@ -820,6 +774,10 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 		return fail(err)
 	}
 	item.Base, item.Head = head.Commit, wt.Head
+	if spec.base != "" {
+		// De merge-trein: de proef-merge van de voorganger is de basis van deze proef.
+		item.Base = spec.base
+	}
 	item.RoundTips = withRoundTip(item.RoundTips, wt.Head)
 
 	merge, conflicts, err := q.trialMerge(ctx, root, &item)
@@ -833,10 +791,14 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 		return item, nil
 	}
 	item.Merge = merge
+	if spec.published != nil {
+		// De volgende in de rij kan nu op deze proef-merge steunen, ook al lopen de tests nog.
+		spec.published(item)
+	}
 
 	// Tekenen dat de agent de lat lager legde: alleen git, dus snel. Faalt git hier, dan zijn er
 	// geen; de tests en de review zeggen dan genoeg.
-	if smells, err := findSmells(ctx, runner, root, head.Commit, merge, q.secretSmell(main)); err == nil {
+	if smells, err := findSmells(ctx, runner, root, item.Base, merge, q.secretSmell(main)); err == nil {
 		item.Smells = smells
 	}
 
@@ -1129,6 +1091,7 @@ func (e *queueEntry) restart() {
 	e.item.State = QueueWaiting
 	e.item.Head, e.item.Base, e.item.Merge, e.item.Message, e.item.Error = "", "", "", "", ""
 	e.item.Conflicts, e.item.Smells = []string{}, []QueueSmell{}
+	e.item.Behind, e.parent, e.deferred = []string{}, nil, false
 	e.item.Test, e.item.Review = nil, nil
 	e.item.ReviewState, e.item.ReviewMs = ReviewNone, 0
 	e.item.SkippedRetestAfter = ""

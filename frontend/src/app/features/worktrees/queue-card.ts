@@ -1,6 +1,6 @@
 import { QueueItem, QueueState, QueueTest, ReviewState } from '../../core/wails/backend';
 import { listText, plural } from '../../shared/format';
-import { durationText, findingsText, smellsText, wslLabel } from './merge-queue-text';
+import { behindText, durationText, findingsText, smellsText, wslLabel } from './merge-queue-text';
 
 /**
  * Een kaart in de merge-wachtrij (canvas D23): eerst het oordeel in één kop en één zin, dan één regel per controle in
@@ -71,12 +71,13 @@ function readyVerdict(item: QueueItem, base: string): Verdict {
 
   const smells = item.smells.length > 0 ? ` Look at the ${smellsText(item.smells)}.` : '';
   const retest = item.skippedRetestAfter === '' ? '' : ` ${retestText(item.skippedRetestAfter)}`;
+  const behind = item.behind.length === 0 ? '' : ` ${behindText(item)}`;
 
   return {
     tone: 'ok',
-    title: item.skippedRetestAfter === '' ? 'Ready to merge' : 'Ready, not retested',
+    title: item.behind.length > 0 ? `Ready after ${item.behind[0]}` : item.skippedRetestAfter === '' ? 'Ready to merge' : 'Ready, not retested',
     look,
-    sentence: `${joinAnd(parts)}.${smells}${retest}`,
+    sentence: `${joinAnd(parts)}.${smells}${retest}${behind}`,
   };
 }
 
@@ -103,6 +104,13 @@ function failedTitle(item: QueueItem): string {
 }
 
 function failedSentence(item: QueueItem): string {
+
+  const sentence = failedBase(item);
+
+  return item.behind.length > 0 ? `${sentence} ${behindText(item)}` : sentence;
+}
+
+function failedBase(item: QueueItem): string {
 
   const test = item.test;
 

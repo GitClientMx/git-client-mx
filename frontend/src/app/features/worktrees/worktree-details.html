@@ -197,7 +197,7 @@
         }
         @case ('land') {
           @if (item(); as queued) {
-            <button type="button" class="button button--primary" title="Adds the tested trial merge to the base" (click)="actions.land(queued)">
+            <button type="button" class="button button--primary" [disabled]="queued.behind.length > 0" [title]="queued.behind.length > 0 ? 'Tested on top of ' + queued.behind.join(' and ') + ': it can land after that has landed' : 'Adds the tested trial merge to the base'" (click)="actions.land(queued)">
               <app-icon name="merge" [size]="14" />
               Land in {{ base() }}…
             </button>

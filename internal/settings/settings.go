@@ -134,6 +134,9 @@ type data struct {
 	// SkipRetest is per repository (zie repositoryKey) of een klaar item in de merge-wachtrij na Land
 	// niet opnieuw getest wordt als zijn merge schoon past en zijn bestanden niet overlappen.
 	SkipRetest map[string]bool `json:"skipRetest,omitempty"`
+	// SpeculativeDepth is per repository (zie repositoryKey) hoeveel items van de merge-wachtrij tegelijk testen, elk op de proef-merge
+	// van het vorige (de merge-trein, brainstorm 91). Alleen repositories met meer dan 1 staan erin: standaard is het 1, uit.
+	SpeculativeDepth map[string]int `json:"speculativeDepth,omitempty"`
 	// SecretSmellOff is per repository (zie repositoryKey) of de merge-wachtrij de smell "possible secret"
 	// niet meldt. Alleen de repositories die hem uitzetten staan erin: standaard staat hij aan.
 	SecretSmellOff map[string]bool `json:"secretSmellOff,omitempty"`
@@ -594,6 +597,44 @@ func (s *Store) SetSkipRetest(repository string, skip bool) error {
 			d.SkipRetest = map[string]bool{}
 		}
 		d.SkipRetest[key] = true
+	}
+
+	return s.save(d)
+}
+
+// SpeculativeDepth is hoeveel items de merge-wachtrij van de repository met hoofdwerkmap repository tegelijk test; standaard 1.
+func (s *Store) SpeculativeDepth(repository string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return 1, err
+	}
+	if depth := d.SpeculativeDepth[repositoryKey(repository)]; depth > 1 {
+		return depth, nil
+	}
+
+	return 1, nil
+}
+
+// SetSpeculativeDepth bewaart de diepte; 1 haalt de instelling weg. Het hoogste getal bepaalt de wachtrij (MaxSpeculativeDepth).
+func (s *Store) SetSpeculativeDepth(repository string, depth int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if depth <= 1 {
+		delete(d.SpeculativeDepth, key)
+	} else {
+		if d.SpeculativeDepth == nil {
+			d.SpeculativeDepth = map[string]int{}
+		}
+		d.SpeculativeDepth[key] = depth
 	}
 
 	return s.save(d)

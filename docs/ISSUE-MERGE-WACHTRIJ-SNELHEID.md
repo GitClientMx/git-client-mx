@@ -47,7 +47,7 @@ Overige vondsten:
 - [x] **Proef op ext4** in WSL: `wslTrialScript` kopieert de proef-checkout naar `~/.cache/git-client-mx/trials/` en draait het commando daar (25 nov. 2026). Bisect niet: die kan in de werkmap van de gebruiker testen.
 - [x] **Eén blijvende proef-worktree per repository** en `git checkout --detach <merge>`, zodat npm-/Go-caches warm blijven (26 nov. 2026, #35; zie "Blijvende proef-worktree" hieronder).
 - [x] **Niet opnieuw testen na `Land`** (26 nov. 2026, #36: instelling per repository, standaard uit; `merge_queue_skip.go`) als de nieuwe basis schoon onder de proef-merge past en de bestandssets niet overlappen (`predict_merge`/`compare_refs`); status "ready, niet opnieuw getest". Door de gebruiker te kiezen: snelheid tegen zekerheid.
-- [ ] **Speculatief testen**: item 2 testen op `base + item 1` (zoals GitHub's merge queue), zodat de rij pijplijnt.  Ontworpen (#37), bewust niet gebouwd: winst klein op 4 cores/4 GB.
+- [x] **Speculatief testen**: item 2 testen op `base + item 1` (zoals GitHub's merge queue), zodat de rij pijplijnt (1 dec. 2026, keuze 1, per repository, standaard uit; zie "Gebouwd: de merge-trein" onderaan). Op 26 nov. bewust niet gebouwd (winst klein op 4 cores/4 GB); sinds de tests op de thuisserver draaien (12 kernen, 16 GB) is de afweging anders.
 - [x] **Review niet blokkerend** (26 nov. 2026, #38): `ready` zodra de tests slagen, review loopt na met een eigen status.
 - [x] **Vitest met twee workers** (28 nov. 2026, `frontend/vitest-base.config.mts`): drie workers lieten het geheugen van de VM opraken; zie "Metingen en maatregelen van 28 nov. 2026".
 - [x] **Lint overslaan als de invoer gelijk is** (28 nov. 2026, `frontend/scripts/lint.mjs`): 66 tot 78 s naar 0,4 s bij een run zonder wijzigingen in de frontend.
@@ -267,12 +267,82 @@ zonder testrun. `memory=` in `.wslconfig` is een plafond en geen reservering (`a
 testrun gebruikt de VM wat hij mag: een plafond van 8 GB laat Windows op zo'n moment swappen en de laptop merkbaar trager worden. Daarom staat `memory=6GB` en
 `maxWorkers: 2`: één suite past erin (piek ~4,5 GB). **Niet verhogen**, tenzij de laptop meer geheugen krijgt; en nooit twee suites tegelijk (zie de eerste alinea).
 
+### Twee runs op de thuisserver (1 dec. 2026)
+
+`scripts/queue-remote.sh` ondersteunt nu meer runs tegelijk, maar alleen als je dat zegt. Zet het testcommando van de repository op
+
+    QUEUE_SLOTS=2 bash scripts/queue-remote.sh
+
+en de diepte van *Test ahead* in de app op 2 (`QUEUE_SLOTS` gelijk aan de diepte; 3 kan ook). Zonder `QUEUE_SLOTS`, of met 1, is er niets veranderd: één
+run tegelijk, de vaste containernaam, en een tweede script ruimt de container van het eerste op.
+
+- **Een slot per run.** Het eerste vrije slot (een `flock` op `~/.cache/git-client-mx/queue-remote-slot-<n>.lock`; een dood script laat het vanzelf los).
+  Slot 0 houdt de naam `git-client-mx-queue` en het volume `git-client-mx-queue-work`, dus de caches die al warm zijn blijven dat; slot 1 en 2 krijgen
+  `git-client-mx-queue-s1` en `git-client-mx-queue-work-s1`. Het cache-volume (Go-build, npm) is gedeeld: die caches zijn bedoeld voor tegelijk gebruik.
+- **Het budget is van alle slots samen.** `QUEUE_CPUS` (8) en `QUEUE_MEMORY` (10g) worden gedeeld door het aantal slots: bij 2 slots krijgt elke run 4 kernen en
+  5 GB (`5120m`), samen niet meer dan wat één run al had. Een `QUEUE_MEMORY` zonder `g` of `m` is niet te delen en valt terug op lokaal, met die reden.
+- **Wachten, niet afbreken.** Zijn alle slots bezet, dan wacht een run (`QUEUE_SLOT_WAIT`, 1800 s) en valt daarna terug op lokaal met de reden; een lopende run
+  wordt nooit afgebroken. Dit geldt ook voor twee repositories die dezelfde server delen.
+- **De belasting.** Draait er naast deze run een andere (`docker inspect`), dan wacht hij niet tot de server rustig is: die belasting is van ons, en het budget is al
+  verdeeld. Voor de eerste run blijft het wachten zoals het was.
+- **Zonder `flock`** (in WSL en op Linux standaard aanwezig) valt het terug op één slot.
+- Bewezen in `internal/queuetest/remote_slots_test.go` met de nepversie van docker: twee echte scripts tegelijk krijgen elk een andere naam en een ander work-volume
+  en samen niet meer dan het budget; een derde wacht en valt daarna terug zonder een lopende te storen; zonder slots is alles zoals voorheen; een budget zonder
+  eenheid; geen wachten op de eigen buurman. Gemuteerd bevestigd: de naam, het work-volume en het delen van het budget laten elk de test falen.
+- **Niet geprobeerd tegen de echte server.**
+
+#### Checklist: twee runs voor het eerst op de echte server
+
+Doel: weten dat twee runs naast elkaar de server niet in de knel brengen, en dat het samen sneller is dan na elkaar. Dit is een proef met twee kleine
+branches, geen echte merge. `docker` is hier `docker.exe --context thuisserver` vanuit WSL (zoals het script zelf).
+
+Voorbereiding
+
+- [ ] **Uitgangspunt:** het testcommando staat op `bash scripts/queue-remote.sh` en één run slaagt. Noteer de duur (`seconds=` in `~/.cache/git-client-mx/queue-test.log`).
+- [ ] **De server is rustig:** `docker run --rm alpine:3.22 cat /proc/loadavg` geeft als eerste getal minder dan 6, en er loopt geen CI-run van `knorretje`.
+- [ ] **De image bestaat:** `docker image ls git-client-mx-queue`. Anders bouwt de eerste run hem en meet je dat mee.
+- [ ] **Twee kleine agent-branches**, elk met een eigen bestand (geen overlap), zodat de proef-merge schoon is. Maak ze zo dat een van beide met een bewuste fout kan falen, voor de stap "Falen".
+
+Aanzetten
+
+- [ ] Het testcommando wordt `QUEUE_SLOTS=2 bash scripts/queue-remote.sh`.
+- [ ] *Test ahead* aan in het menu van de wachtrij; de bevestiging is gelezen.
+- [ ] Beide branches vlak na elkaar in de wachtrij (Enqueue, of `report_status` done).
+
+Tijdens de runs (in een tweede venster)
+
+- [ ] **Twee containers:** `docker ps --filter name=git-client-mx-queue --format '{{.Names}} {{.Status}}'` toont `git-client-mx-queue` en `git-client-mx-queue-s1`.
+- [ ] **De grenzen kloppen:** `docker inspect -f '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' git-client-mx-queue git-client-mx-queue-s1` geeft voor beide `4000000000` en `5368709120`.
+- [ ] **Het budget klopt:** `docker stats --no-stream` toont samen minder dan 8 kernen en 10 GB; op de server geeft `free -h` ruim beschikbaar geheugen.
+- [ ] **De rest van de server leeft:** Forgejo, MongoDB en `knorretje` staan nog in `docker ps` en zijn niet herstart (`Up` met dezelfde tijd als daarvoor).
+- [ ] **De uitvoer noemt het slot:** "slot 1 van 2" in de ene run, "slot 2 van 2" in de andere.
+- [ ] **De kaart in de wachtrij:** de tweede branch staat op *Ready after agent/…* terwijl de eerste nog test, en *Land* is voor hem uitgeschakeld.
+
+Na afloop
+
+- [ ] **Landen zonder nieuwe ronde:** land de eerste; de tweede is meteen *Ready to merge*, en `Rounds` blijft 1.
+- [ ] **Niets blijft staan:** `docker ps -a --filter name=git-client-mx-queue` is leeg (de run gebruikt `--rm`).
+- [ ] **Het log:** `grep where=thuisserver ~/.cache/git-client-mx/queue-test.log | tail -4` toont twee regels met `exit=0`.
+- [ ] **Is het sneller?** Elke run mag langer duren dan in het uitgangspunt (4 kernen in plaats van 8), maar de tijd van beide samen moet duidelijk korter zijn dan twee keer het uitgangspunt. Zo niet, dan levert het op deze server niets op: zet het uit.
+
+Falen en wachten
+
+- [ ] **Een gevallen voorganger:** laat de eerste branch falen. De tweede begint opnieuw op de echte basis (`Rounds` 2, geen *Ready after*), en de agent van de tweede kreeg geen melding over de fout van de eerste.
+- [ ] **Drie branches, diepte 2:** de derde blijft *Waiting* in de wachtrij tot de eerste geland is, en staat dus niet op de server.
+- [ ] **Alle slots bezet (optioneel):** een run van een tweede repository terwijl beide slots draaien, wacht met "alle 2 slots zijn bezet; wachten" en breekt geen lopende run af.
+
+Terugdraaien
+
+- [ ] *Test ahead* uit, het testcommando terug op `bash scripts/queue-remote.sh`. Het volume van slot 1 mag blijven staan, of weg met `docker volume rm git-client-mx-queue-work-s1`.
+
+Uitkomst (invullen): datum, duur van één run en van twee samen, hoogste belasting op de server, en of het blijft aan, wordt bijgesteld of teruggedraaid.
+
 ### Nog open
 
 - **De frontendfasen overslaan**: loopt als proef tot 5 dec. 2026 (zie hieronder); daarna beslissen.
 - **De zware specs goedkoper maken** (hoe `@defer` en grote lijsten in tests renderen): de enige echte oplossing voor de traagheid zelf.
 
-## Speculatief testen (A5, 27 nov. 2026, #37) — ONTWERP, wacht op akkoord
+## Speculatief testen (A5, 27 nov. 2026, #37) — ontwerp, gebouwd op 1 dec. 2026 (keuze 1)
 
 Nog niets gebouwd. Dit is het voorstel; de gebruiker kiest hieronder.
 
@@ -357,3 +427,49 @@ meer cores/geheugen voor WSL, of bij veel agents tegelijk met langzame, niet-CPU
 2. **Bouwen, maar eerst `.wslconfig` verruimen** (aanbevolen als je dit echt wilt): zelfde ontwerp, en de
    handleiding raadt `processors=8`, `memory=8GB` aan.
 3. **Niet bouwen** (nu): laat dit staan tot WSL meer middelen heeft; sluit #37 met dit ontwerp als resultaat.
+
+## Gebouwd: de merge-trein (1 dec. 2026, keuze 1)
+
+Code: `merge_queue_speculative.go` (planner, ketenbewaking, instelling), `prepare` en `land` in `merge_queue.go`,
+`settleAfterLand` in `merge_queue_skip.go`, het slot per ronde in `merge_queue_persistent.go`; de instelling
+`SpeculativeDepth` in `internal/settings`. In de UI: *Test ahead* in het menu van de wachtrij.
+
+### Wat er gebouwd is, naast het ontwerp
+
+- **Instelling per repository, standaard 1 (uit), 1 tot 3.** Aanzetten in de app zet 2 en vraagt een bevestiging; de tekst noemt wat het kost.
+- **`QueueItem.Behind`**: de branches waarop de proef-merge steunt. Niet leeg betekent: `Land` weigert met `CodeQueueNotReady`
+  ("waiting for agent/one"), de kaart zegt *Ready after agent/one*, en een rood heet *Failed, maybe not its own*.
+- **Planner in plaats van één werker** (`schedule`, `nextRun`, `runEntry`): hoogstens *diepte* rondes tegelijk. Het eerste wachtende item
+  steunt op de laatste voorganger die test of klaarstaat, maar pas als die zijn proef-merge heeft (`prepare` meldt hem vóór de tests via
+  `specStart.published`). Een keten is hoogstens *diepte* lang: bij diepte 2 wacht een derde tot de eerste geland is.
+- **Ketenbewaking** (`reconcileChains`, bij elke `List`): een item dat op een voorganger steunt begint opnieuw op de echte basis zodra die
+  voorganger weg is, faalt, opnieuw begint of een andere proef-merge heeft. Ook een uitslag die al klaar was: groen op iets dat nooit landt
+  telt niet, en rood kon aan de voorganger liggen.
+- **Landen van de voorganger** (`adoptChildren`, binnen dezelfde lock als de landing): wat op precies die proef-merge steunde, blijft staan en
+  verliest de voorganger uit `Behind`, ook als het nog test. Er is dus geen nieuwe ronde: dat is de winst.
+- **Een rood achter een voorganger is voorlopig**: geen melding (`onFinished`) en geen opdracht aan de agent, zodat die geen fout krijgt die aan
+  de voorganger lag. Landt de voorganger, dan is het rood definitief en komt beide alsnog (`releaseProvisional`, `announceReleased`).
+- **Een eigen proefmap per ronde**: slot 1 en 2 heten `persist-<hash>-s1`, `-s2` (en `-wsl-s1`), met eigen slotbestand en eigen kopie in WSL. Het slot
+  reist via de context (`withTrialSlot`) omdat het testcommando er een heel stuk onder zit.
+
+### Bewust anders dan het ontwerp
+
+- **Geen geheugenvoorwaarde op `.wslconfig`.** Het ontwerp liet diepte 2 alleen toe bij ≥ 6 GB in WSL. De tests draaien nu op de thuisserver
+  (`scripts/queue-remote.sh`); daar is het budget (8 kernen, 10 GB) wat telt, en het script verdeelt het over de slots (zie "Twee runs op de
+  thuisserver").
+- **Het bericht van de proef-merge** (`DossierService.forQueue`) leest nog `Base..Head` van het item; bij een keten is `Base` de proef-merge
+  van de voorganger. Het gaat alleen om het voorstel voor het bericht, niet om wat er landt.
+
+### Bewezen
+
+`merge_queue_speculative_test.go` (zeven tests, 25 keer herhaald zonder uitval): steunen op de proef-merge van de voorganger met die als eerste ouder;
+Land weigert vóór de voorganger en slaagt erna zonder nieuwe ronde (één ronde per branch); diepte 1 doet niets nieuws; een gevallen voorganger
+laat het kind opnieuw beginnen op de echte basis; een rood achter een voorganger meldt niets tot de voorganger landt; een keten is niet langer dan
+de diepte en loopt door na elke landing (drie branches); het slot in de mapnaam; de instelling wordt gevalideerd en onthouden. Gemuteerd
+bevestigd: Land zonder `Behind`-controle, de ketenbewaking uit en kinderen niet adopteren laten elk een test falen. Frontend: de tekst van de
+kaart (`queue-card.spec.ts`) en de store.
+
+### Nog open
+
+- **Niet geprobeerd in de draaiende app**, alleen met tests en een nagebootste testopdracht. Hetzelfde voor twee runs op de echte server.
+- **Diepte 3** is getest met drie branches op diepte 2, niet met een keten van drie op diepte 3.

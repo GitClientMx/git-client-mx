@@ -216,6 +216,7 @@ export class WorktreesPage {
       this.queue.testCommand() ? 'tests' : '',
       this.queue.autoFeedback() > 0 ? 'auto-send' : '',
       this.queue.skipRetest() ? 'no retest' : '',
+      this.queue.speculativeDepth() > 1 ? 'test ahead' : '',
       this.semantic.command() ? 'build' : '',
       this.boundaries.boundaries().length > 0 ? plural(this.boundaries.boundaries().length, 'boundary', 'boundaries') : '',
     ].filter((part) => part !== '');

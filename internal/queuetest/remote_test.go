@@ -27,6 +27,7 @@ case "$cmd" in
   image) exit "${QT_IMAGE_EXIT:-0}" ;;
   build) cat > "$QT_BUILD_STDIN"; exit "${QT_BUILD_EXIT:-0}" ;;
   rm) exit 0 ;;
+  inspect) [ -n "$QT_SIBLING_RUNNING" ] && echo true; exit 0 ;;
   run)
     case "$*" in
       *alpine:3.22*)
@@ -36,6 +37,7 @@ case "$cmd" in
         exit 0 ;;
     esac
     cat > "$QT_TAR"
+    sleep "${QT_RUN_SLEEP:-0}"
     case "${QT_RUN:-pass}" in
       pass) echo "==> hier draaien de tests"; echo "QUEUE_TEST_RESULT mode=full key=abc123def456 seconds=5 exit=0"; echo "QUEUE_REMOTE_EXIT=0"; exit 0 ;;
       skip) echo "==> hier draaien de tests"; echo "QUEUE_TEST_RESULT mode=skip key=abc123def456 seconds=2 exit=0"; echo "QUEUE_REMOTE_EXIT=0"; exit 0 ;;
