@@ -159,6 +159,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     roundTips: [],
     feedback: '',
     autoSent: 0,
+    behind: [],
     ...overrides,
   };
 }
@@ -279,7 +280,7 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
 export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0, extra: Partial<MergeQueueList> = {}): MergeQueueList {
 
   return {
-    base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, secretSmell: true,
+    base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, speculativeDepth: 1, secretSmell: true,
     quickRound: false, items, ...extra,
   };
 }
@@ -965,6 +966,7 @@ export function createFakeBackend(): FakeBackend {
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     setAutoFeedback: vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
     setSkipRetest: vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
+    setSpeculativeDepth: vi.fn<Backend['setSpeculativeDepth']>().mockResolvedValue(undefined),
     setSecretSmell: vi.fn<Backend['setSecretSmell']>().mockResolvedValue(undefined),
     setQuickRound: vi.fn<Backend['setQuickRound']>().mockResolvedValue(undefined),
     setTestEnvironment: vi.fn<Backend['setTestEnvironment']>().mockResolvedValue(undefined),

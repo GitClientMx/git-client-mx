@@ -9139,6 +9139,11 @@ export class MergeQueueList {
     "skipRetest": boolean;
 
     /**
+     * SpeculativeDepth is hoeveel items tegelijk testen, elk op de proef-merge van het vorige (merge_queue_speculative.go); 1 is uit.
+     */
+    "speculativeDepth": number;
+
+    /**
      * SecretSmell is of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt.
      * Standaard aan.
      */
@@ -9170,6 +9175,9 @@ export class MergeQueueList {
         if (!("skipRetest" in $$source)) {
             this["skipRetest"] = false;
         }
+        if (!("speculativeDepth" in $$source)) {
+            this["speculativeDepth"] = 0;
+        }
         if (!("secretSmell" in $$source)) {
             this["secretSmell"] = false;
         }
@@ -9188,13 +9196,13 @@ export class MergeQueueList {
      */
     static createFrom($$source: any = {}): MergeQueueList {
         const $$createField2_0 = $$createType150;
-        const $$createField8_0 = $$createType151;
+        const $$createField9_0 = $$createType151;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("testEnvironment" in $$parsedSource) {
             $$parsedSource["testEnvironment"] = $$createField2_0($$parsedSource["testEnvironment"]);
         }
         if ("items" in $$parsedSource) {
-            $$parsedSource["items"] = $$createField8_0($$parsedSource["items"]);
+            $$parsedSource["items"] = $$createField9_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
     }
@@ -11413,6 +11421,13 @@ export class QueueItem {
      */
     "autoSent": number;
 
+    /**
+     * Behind zijn de branches waarop de proef-merge steunt, de oudste eerst (de merge-trein, merge_queue_speculative.go): de proef-merge is
+     * gemaakt op de proef-merge van de eerste van hen, niet op de basis. Leeg is gewoon: getest op de basis. Zolang het niet leeg is kan
+     * Land niet, en geldt een falende uitslag als voorlopig: ze kan aan de voorganger liggen.
+     */
+    "behind": string[];
+
     /** Creates a new QueueItem instance. */
     constructor($$source: Partial<QueueItem> = {}) {
         if (!("path" in $$source)) {
@@ -11484,6 +11499,9 @@ export class QueueItem {
         if (!("autoSent" in $$source)) {
             this["autoSent"] = 0;
         }
+        if (!("behind" in $$source)) {
+            this["behind"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -11500,6 +11518,7 @@ export class QueueItem {
         const $$createField15_0 = $$createType177;
         const $$createField17_0 = $Create.DateFromTime;
         const $$createField19_0 = $$createType15;
+        const $$createField23_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
             $$parsedSource["conflicts"] = $$createField8_0($$parsedSource["conflicts"]);
@@ -11524,6 +11543,9 @@ export class QueueItem {
         }
         if ("roundTips" in $$parsedSource) {
             $$parsedSource["roundTips"] = $$createField19_0($$parsedSource["roundTips"]);
+        }
+        if ("behind" in $$parsedSource) {
+            $$parsedSource["behind"] = $$createField23_0($$parsedSource["behind"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }

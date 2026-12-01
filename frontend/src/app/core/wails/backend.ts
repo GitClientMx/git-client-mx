@@ -3005,6 +3005,12 @@ export class Backend {
     return call(() => MergeQueueService.SetSkipRetest(root, skip));
   }
 
+  /** Hoeveel branches de wachtrij tegelijk test, elk op de proef-merge van de vorige (1 tot 3; 1 is uit). */
+  setSpeculativeDepth(root: string, depth: number): Promise<void> {
+
+    return call(() => MergeQueueService.SetSpeculativeDepth(root, depth));
+  }
+
   /** Of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt. */
   setSecretSmell(root: string, on: boolean): Promise<void> {
 

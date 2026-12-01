@@ -779,6 +779,33 @@ export class WorktreeActions {
   }
 
   /**
+   * Zet in of uit dat de wachtrij de volgende branch al test op de proef-merge van de vorige (de merge-trein). Aanzetten vraagt
+   * eerst een bevestiging: het kost rekenkracht en geheugen, en een mislukte voorganger gooit de proef erachter weg.
+   */
+  async toggleSpeculative(): Promise<void> {
+
+    if (this.queue.speculativeDepth() > 1) {
+      await this.queue.setSpeculativeDepth(1);
+
+      return;
+    }
+
+    const ok = await confirm(this.dialog, {
+      title: 'Test the next branch ahead?',
+      message: 'The queue normally tests one branch at a time. With this on, the next branch is already tested on top of the one before it, '
+        + 'while that one still tests. When the first one lands, the second is ready at once, without another round. '
+        + 'Two test rounds then run side by side, so they need twice the processors and memory, and when the first one fails, '
+        + 'the second is tested again from scratch. A branch tested on top of another cannot land before that one has. '
+        + 'The test command must be able to run twice at the same time: one that uses a single shared container, port or database would break.',
+      confirm: 'Test ahead',
+    });
+
+    if (ok) {
+      await this.queue.setSpeculativeDepth(2);
+    }
+  }
+
+  /**
    * Zet de smell "possible secret" van de wachtrij aan of uit. Uitzetten vraagt niets: de scan van het dossier en van
    * Changes blijft, en de smell was een waarschuwing, geen blokkade.
    */

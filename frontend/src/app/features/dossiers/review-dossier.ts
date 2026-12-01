@@ -134,7 +134,18 @@ export class ReviewDossier {
     return item !== null && (item.state === QueueState.QueueFailed || item.state === QueueState.QueueConflict);
   });
   /** Landen kan alleen wat getest en klaar is; dat zet precies de geteste proef-merge in de basis. */
-  protected readonly canLand = computed(() => this.item()?.state === QueueState.QueueReady);
+  protected readonly canLand = computed(() => {
+    const item = this.item();
+
+    return item?.state === QueueState.QueueReady && item.behind.length === 0;
+  });
+
+  /** Waarom Land nog niet kan: de wachtrij is nog niet klaar, of de proef steunt op een voorganger die eerst landt. */
+  protected readonly landHint = computed(() => {
+    const behind = this.item()?.behind ?? [];
+
+    return behind.length > 0 ? `Tested on top of ${behind.join(' and ')}: it can land after that has landed` : 'Lands when the merge queue says it is ready';
+  });
 
   protected readonly badge = fileBadge;
   protected readonly stat = readStat;

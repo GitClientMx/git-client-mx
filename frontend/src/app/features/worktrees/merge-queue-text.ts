@@ -15,6 +15,15 @@ const QUEUE_STATES: Record<QueueState, WorktreeState> = {
 /** Waar een branch in de merge-wachtrij is, als label met kleur. */
 export function queueState(item: QueueItem): WorktreeState {
 
+  // De merge-trein: getest op de proef-merge van een voorganger, dus er kan pas geland worden als die landde.
+  if (item.state === QueueState.QueueReady && item.behind.length > 0) {
+    return { label: 'Ready after ' + item.behind[0], tone: 'success', title: behindText(item) };
+  }
+
+  if (item.state === QueueState.QueueFailed && item.behind.length > 0) {
+    return { label: 'Failed, maybe not its own', tone: 'warning', title: behindText(item) };
+  }
+
   if (item.state === QueueState.QueueReady && item.skippedRetestAfter !== '') {
     return {
       label: 'Ready, not retested',
@@ -24,6 +33,19 @@ export function queueState(item: QueueItem): WorktreeState {
   }
 
   return QUEUE_STATES[item.state] ?? QUEUE_STATES[QueueState.$zero];
+}
+
+/**
+ * Wat een uitslag op een voorganger betekent (de merge-trein): hij is getest op de basis plus de branches in `behind`. Land kan pas
+ * als die geland zijn, en een rood kan aan hen liggen: dat wordt pas zeker als ze landden, en valt weg als ze falen.
+ */
+export function behindText(item: QueueItem): string {
+
+  const names = item.behind.join(' and ');
+
+  return item.state === QueueState.QueueFailed
+    ? `Tested on top of ${names}, which has not landed yet, so the failure may be theirs. It becomes final when ${names} lands, and the branch is tested again on the base if ${names} fails.`
+    : `Tested on top of ${names}. It can land after ${names} has landed; if ${names} fails or changes, this branch is tested again on the base.`;
 }
 
 /**

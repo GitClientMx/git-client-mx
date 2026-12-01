@@ -134,8 +134,11 @@ func overlaps(a, b []string) bool {
 // settleAfterLand zet de rest van de rij na een geslaagde Land: wat keepable liet staan, krijgt de
 // nieuwe proef-merge op de nieuwe basis en blijft ready; al het andere dat al aan de beurt was
 // geweest, begint opnieuw. Alleen onder q.mu aanroepen.
-func (q *MergeQueue) settleAfterLand(rq *repoQueue, landed QueueItem, kept map[*queueEntry]keptItem) {
+func (q *MergeQueue) settleAfterLand(rq *repoQueue, landed QueueItem, kept map[*queueEntry]keptItem, adopted map[*queueEntry]bool) {
 	for _, other := range rq.items {
+		if adopted[other] {
+			continue
+		}
 		if k, ok := kept[other]; ok && other.generation == k.generation && other.item.State == QueueReady && other.item.Head == k.head && other.item.Merge == k.merge {
 			other.item.Base = landed.Merge
 			other.item.Merge = k.next

@@ -129,7 +129,7 @@
         </button>
       }
       @if (item(); as queued) {
-        <button type="button" class="button button--primary" [disabled]="!canLand()" [title]="canLand() ? 'Adds the tested trial merge to ' + base() : 'Lands when the merge queue says it is ready'" (click)="land(queued)">
+        <button type="button" class="button button--primary" [disabled]="!canLand()" [title]="canLand() ? 'Adds the tested trial merge to ' + base() : landHint()" (click)="land(queued)">
           <app-icon name="merge" [size]="14" />
           Land in {{ base() }}…
         </button>

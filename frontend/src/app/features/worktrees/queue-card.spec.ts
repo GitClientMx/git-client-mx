@@ -167,6 +167,33 @@ describe('niet opnieuw getest na Land', () => {
   });
 });
 
+describe('getest op een voorganger (de merge-trein)', () => {
+  const ready = queueItem('two', { test: test(), behind: ['agent/one'] });
+
+  it('heet ready na de voorganger en zegt dat Land daarop wacht', () => {
+    const verdict = verdictOf(ready, 'main', [ready]);
+
+    expect(queueState(ready).label).toBe('Ready after agent/one');
+    expect(queueState(ready).tone).toBe('success');
+    expect(verdict.title).toBe('Ready after agent/one');
+    expect(verdict.sentence).toContain('Tested on top of agent/one');
+    expect(verdict.sentence).toContain('can land after agent/one has landed');
+  });
+
+  it('noemt een rood op een voorganger voorlopig', () => {
+    const failed = queueItem('two', { state: QueueState.QueueFailed, test: test({ passed: false, exitCode: 1 }), behind: ['agent/one'] });
+
+    expect(queueState(failed).label).toBe('Failed, maybe not its own');
+    expect(queueState(failed).tone).toBe('warning');
+    expect(verdictOf(failed, 'main', [failed]).sentence).toContain('the failure may be theirs');
+  });
+
+  it('is gewoon ready en failed zonder voorganger', () => {
+    expect(queueState(queueItem('two', { test: test() })).label).toBe('Ready to merge');
+    expect(queueState(queueItem('two', { state: QueueState.QueueFailed, test: test({ passed: false }) })).label).toBe('Failed');
+  });
+});
+
 describe('de snelle ronde op de kaart', () => {
   const quick = (
     overrides: Partial<QueueTest> = {},

@@ -167,6 +167,14 @@ export function SetSkipRetest(root: string, skip: boolean): $CancellablePromise<
 }
 
 /**
+ * SetSpeculativeDepth bewaart de diepte (1 tot MaxSpeculativeDepth; 1 zet het uit). Wat al test of klaarstaat, blijft
+ * zoals het is; de diepte geldt voor wat daarna begint.
+ */
+export function SetSpeculativeDepth(root: string, depth: number): $CancellablePromise<void> {
+    return $Call.ByID(1078277611, root, depth);
+}
+
+/**
  * SetTestCommand bewaart het testcommando van de repository in root; leeg betekent geen tests.
  * Het geldt voor alles wat daarna klaargezet wordt; wat al klaarstaat, begint opnieuw.
  */
@@ -189,6 +197,13 @@ export function SetTestEnvironment(root: string, environment: settings$0.TestEnv
  */
 export function SkipRetest(root: string): $CancellablePromise<boolean> {
     return $Call.ByID(1267287431, root);
+}
+
+/**
+ * SpeculativeDepth is hoeveel items de wachtrij van de repository in root tegelijk test; 1 is uit.
+ */
+export function SpeculativeDepth(root: string): $CancellablePromise<number> {
+    return $Call.ByID(344460201, root);
 }
 
 /**

@@ -78,6 +78,17 @@ describe('MergeQueueStore', () => {
     expect(backend.setSkipRetest).toHaveBeenCalledWith(REPOSITORY.root, false);
   });
 
+  it('test standaard één branch tegelijk, en bewaart de diepte van de merge-trein via Go', async () => {
+    await open();
+
+    await vi.waitFor(() => expect(store.speculativeDepth()).toBe(1));
+
+    backend.mergeQueue.mockResolvedValue(mergeQueueList([], '', 0, { speculativeDepth: 2 }));
+    expect(await store.setSpeculativeDepth(2)).toBe(true);
+    expect(backend.setSpeculativeDepth).toHaveBeenCalledWith(REPOSITORY.root, 2);
+    await vi.waitFor(() => expect(store.speculativeDepth()).toBe(2));
+  });
+
   it('meldt de smell possible secret standaard, en bewaart het afzetten via Go', async () => {
     await open();
 

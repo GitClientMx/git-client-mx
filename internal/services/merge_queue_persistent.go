@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,7 +44,10 @@ var trialLockfiles = []string{"package-lock.json", "npm-shrinkwrap.json", "yarn.
 // persistentTrialDir is de blijvende worktree van de repository met hoofdwerkmap main. WSL heeft een eigen
 // map: die wordt met LF uitgecheckt (AddDetachedWorktreeLF), en zo komt er nooit een CRLF-tree in een
 // Linux-proef of andersom.
-func persistentTrialDir(trials, main string, wsl bool) string {
+//
+// Een ronde van de merge-trein (merge_queue_speculative.go) heeft naast de eerste een eigen map: slot 1 en 2 krijgen het
+// achtervoegsel -s1 en -s2, met hun eigen kopie in WSL en hun eigen slotbestand.
+func persistentTrialDir(trials, main string, wsl bool, slot int) string {
 	key := filepath.Clean(main)
 	if runtime.GOOS == "windows" {
 		key = strings.ToLower(key)
@@ -52,6 +56,9 @@ func persistentTrialDir(trials, main string, wsl bool) string {
 	name := persistentTrialPrefix + hex.EncodeToString(sum[:6])
 	if wsl {
 		name += "-wsl"
+	}
+	if slot > 0 {
+		name += "-s" + strconv.Itoa(slot)
 	}
 
 	return filepath.Join(trials, name)
@@ -74,7 +81,7 @@ type trialLease struct {
 // die niet te maken is.
 func (q *MergeQueue) leaseTrial(ctx context.Context, environment settings.TestEnvironment, main, root, merge string) (trialLease, error) {
 	trials := q.worktrees.trials
-	dir := persistentTrialDir(trials, main, environment.WSL)
+	dir := persistentTrialDir(trials, main, environment.WSL, trialSlot(ctx))
 	if unlock, ok := lockTrial(dir); ok {
 		lease, err := q.preparePersistent(ctx, environment, main, root, dir, merge)
 		if err == nil {

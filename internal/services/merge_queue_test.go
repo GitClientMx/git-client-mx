@@ -24,6 +24,7 @@ type fakeTestCommands struct {
 	skip         map[string]bool
 	secretOff    map[string]bool
 	quick        map[string]bool
+	depth        map[string]int
 	environments map[string]settings.TestEnvironment
 }
 

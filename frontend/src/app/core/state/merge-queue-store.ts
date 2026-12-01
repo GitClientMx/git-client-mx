@@ -45,6 +45,8 @@ export class MergeQueueStore {
   readonly autoFeedback = computed(() => this.listState()?.autoFeedback ?? 0);
   /** Of een klaar item na Land blijft staan als zijn merge schoon past en zijn bestanden niet overlappen. */
   readonly skipRetest = computed(() => this.listState()?.skipRetest ?? false);
+  /** Hoeveel branches tegelijk testen, elk op de proef-merge van de vorige; 1 is uit. */
+  readonly speculativeDepth = computed(() => this.listState()?.speculativeDepth ?? 1);
   /** Of de wachtrij een zekere vondst van de geheimenscan als smell "possible secret" meldt; standaard aan. */
   readonly secretSmell = computed(() => this.listState()?.secretSmell ?? true);
   /** Of de wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het volledige testcommando. Standaard uit. */
@@ -239,6 +241,12 @@ export class MergeQueueStore {
   setSkipRetest(skip: boolean): Promise<boolean> {
 
     return this.act((root) => this.backend.setSkipRetest(root, skip));
+  }
+
+  /** Bewaart hoeveel branches de wachtrij tegelijk test (1 tot 3; 1 is uit). */
+  setSpeculativeDepth(depth: number): Promise<boolean> {
+
+    return this.act((root) => this.backend.setSpeculativeDepth(root, depth));
   }
 
   /** Bewaart of de wachtrij de smell "possible secret" meldt. */
