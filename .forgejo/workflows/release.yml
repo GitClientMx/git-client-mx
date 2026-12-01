@@ -7,9 +7,10 @@
 # bestanden naar Codeberg en GitHub, alle drie met build/release/publish.sh: een release die er al staat, vult hij
 # alleen aan (ontbrekende bestanden, lege notes). Zo kan een run altijd opnieuw. Op Codeberg slaan de jobs zich over.
 #
-# De tag moet op Codeberg en op GitHub staan voordat daar een release kan komen: via de push mirror van Forgejo, of
-# zolang die er niet is met `task sync` (scripts/sync-remotes.sh, pusht main en de tags naar beide). De job wacht er
-# hoogstens tien minuten op.
+# De tag moet op Codeberg en op GitHub staan voordat daar een release kan komen. Codeberg: via de push mirror van
+# Forgejo, of zolang die er niet is met `task sync` (scripts/sync-remotes.sh); de job wacht er hoogstens tien minuten
+# op. GitHub: de job pusht de tag zelf met GH_ACCESS_TOKEN (build/release/publish-github.sh); `task sync` is er alleen
+# nog om main bij te werken.
 #
 # "Run workflow":
 # - zonder tag: een proefbuild (versie 0.0.0), 7 dagen als artifact, zonder release;
