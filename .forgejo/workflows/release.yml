@@ -7,10 +7,10 @@
 # bestanden naar Codeberg en GitHub, alle drie met build/release/publish.sh: een release die er al staat, vult hij
 # alleen aan (ontbrekende bestanden, lege notes). Zo kan een run altijd opnieuw. Op Codeberg slaan de jobs zich over.
 #
-# De tag moet op Codeberg en op GitHub staan voordat daar een release kan komen. Codeberg: via de push mirror van
-# Forgejo, of zolang die er niet is met `task sync` (scripts/sync-remotes.sh); de job wacht er hoogstens tien minuten
-# op. GitHub: de job pusht de tag zelf met GH_ACCESS_TOKEN (build/release/publish-github.sh); `task sync` is er alleen
-# nog om main bij te werken.
+# De tag moet op Codeberg en op GitHub staan voordat daar een release kan komen. De job pusht hem zelf als hij er
+# ontbreekt: naar Codeberg met ACCESS_TOKEN (stap "Tag naar Codeberg"), naar GitHub met GH_ACCESS_TOKEN
+# (build/release/publish-github.sh). Een push mirror mag ook. `task sync` (scripts/sync-remotes.sh) is er alleen nog
+# om main op beide bij te werken.
 #
 # "Run workflow":
 # - zonder tag: een proefbuild (versie 0.0.0), 7 dagen als artifact, zonder release;
@@ -218,12 +218,24 @@ jobs:
           build/release/publish.sh "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
           "Git Client MX $VERSION" "$RUNNER_TEMP/notes.md" dist/release
 
-      # De release op Codeberg hoort bij de tag daar, en die komt via de push mirror of een push naar `codeberg`.
-      # Meestal staat hij er al als de build klaar is; anders wachten we hoogstens tien minuten.
-      - name: Wachten op de tag op Codeberg
+      # De release op Codeberg hoort bij de tag daar. Staat hij er niet, dan pushen we hem zelf (alleen deze tag, niet
+      # geforceerd; een push mirror of een eerdere push naar `codeberg` mag ook). Daarna wachten we hoogstens tien
+      # minuten tot hij zichtbaar is. Het token gaat als header mee via de omgeving, niet in .git/config of de URL.
+      - name: Tag naar Codeberg
         if: env.PUBLISH == 'true'
+        env:
+          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
         run: |
           want="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          have="$(git ls-remote "$CODEBERG_URL/$CODEBERG_REPOSITORY.git" "refs/tags/${GITHUB_REF_NAME}^{}" "refs/tags/${GITHUB_REF_NAME}" \
+            | awk '{ print $1 }' | tail -n 1)"
+          if [ -z "$have" ]; then
+            echo "${GITHUB_REF_NAME} staat nog niet op Codeberg; hij wordt nu gepusht."
+            auth="$(printf '%s:%s' "${CODEBERG_REPOSITORY%%/*}" "$ACCESS_TOKEN" | base64 | tr -d '\n')"
+            echo "::add-mask::$auth"
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.${CODEBERG_URL}/.extraheader" GIT_CONFIG_VALUE_0="Authorization: Basic $auth" \
+              git push "$CODEBERG_URL/$CODEBERG_REPOSITORY.git" "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          fi
           for i in $(seq 1 60); do
             got="$(git ls-remote "$CODEBERG_URL/$CODEBERG_REPOSITORY.git" "refs/tags/${GITHUB_REF_NAME}^{}" "refs/tags/${GITHUB_REF_NAME}" \
               | awk '{ print $1 }' | tail -n 1)"
