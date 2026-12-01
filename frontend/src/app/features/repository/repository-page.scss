@@ -60,6 +60,23 @@
   &__spacer {
     flex: 1 1 12px;
   }
+
+  // Refresh als lichtgroene knop met witte tekst, even hoog als de knoppen ernaast. Een vaste kleur, zodat hij in licht en
+  // donker hetzelfde groen is.
+  &__refresh {
+    border-color: #2da44e;
+    background: #2da44e;
+    color: #ffffff;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+
+    &:hover:not(:disabled) {
+      border-color: #2c974b;
+      background: #2c974b;
+    }
+  }
 }
 
 .tile {
