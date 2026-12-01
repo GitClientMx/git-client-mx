@@ -49,8 +49,12 @@ export class WorktreeStore {
   private readonly request = new Latest();
   private readonly detailRequest = new Latest();
   private loading = false;
-  /** De commit waarvoor de bestanden van de gekozen worktree geladen zijn. */
-  private filesHead: string | null = null;
+  /**
+   * Waarvoor de bestanden van de gekozen worktree geladen zijn: zijn commit en die van de basis.
+   * Schuift een van beide, dan kloppen ze niet meer; na een merge van de agent blijft zijn eigen
+   * commit staan, maar schuift de basis eroverheen.
+   */
+  private filesKey: string | null = null;
   private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** De worktrees; de hoofdwerkmap eerst. */
@@ -196,7 +200,7 @@ export class WorktreeStore {
     this.selectedFileState.set(null);
     this.diffState.set(null);
     this.diffErrorState.set(null);
-    this.filesHead = worktree?.head ?? null;
+    this.filesKey = worktree === null ? null : this.filesKeyOf(worktree);
 
     // De worktree van deze tab is de basis zelf; zonder commits valt er niets te vergelijken.
     if (root === null || worktree === null || worktree.current || worktree.head === '') {
@@ -482,9 +486,16 @@ export class WorktreeStore {
     return result.ok;
   }
 
+  /** De sleutel van `filesKey` voor `worktree`, tegenover de basis van de lijst die nu geladen is. */
+  private filesKeyOf(worktree: WorktreeInfo): string {
+
+    return `${worktree.head}\n${this.baseCommit()}`;
+  }
+
   /**
    * Na het laden: de gekozen worktree blijft gekozen, en zijn bestanden komen opnieuw als zijn
-   * branch verschoof. Is er nog niets gekozen, dan de eerste agent, of anders de eerste andere.
+   * branch of de basis verschoof. Is er nog niets gekozen, dan de eerste agent, of anders de
+   * eerste andere.
    */
   private keepSelection(worktrees: WorktreeInfo[]): void {
 
@@ -508,7 +519,7 @@ export class WorktreeStore {
       return;
     }
 
-    if (current.head !== this.filesHead) {
+    if (this.filesKeyOf(current) !== this.filesKey) {
       this.select(current.path, this.selectedFileState()?.path ?? null);
     }
   }

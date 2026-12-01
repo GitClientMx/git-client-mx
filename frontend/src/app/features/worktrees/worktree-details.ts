@@ -176,8 +176,12 @@ export class WorktreeDetails {
   protected readonly additions = computed(() => (this.store.files() ?? []).reduce((sum, file) => sum + (file.lines?.added ?? 0), 0));
   protected readonly deletions = computed(() => (this.store.files() ?? []).reduce((sum, file) => sum + (file.lines?.deleted ?? 0), 0));
 
-  /** Per worktree en commit één keer het merge-dossier laden: de lijst levert elke paar seconden nieuwe objecten. */
-  private readonly key = computed(() => `${this.worktree().path}\n${this.worktree().head}`);
+  /**
+   * Per worktree, commit en basis één keer het merge-dossier laden: de lijst levert elke paar
+   * seconden nieuwe objecten. De basis telt mee: na een merge in main blijft de commit van de agent
+   * staan, maar heeft hij niets eigens meer.
+   */
+  private readonly key = computed(() => `${this.worktree().path}\n${this.worktree().head}\n${this.store.baseCommit()}`);
 
   constructor() {
 

@@ -195,6 +195,26 @@ describe('WorktreesPage', () => {
     expect(backend.worktreeDiff).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('one').path, 'src/a.txt', '', false);
   });
 
+  it('ververst de bestanden en het dossier als main de agent binnenkrijgt', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { ahead: 2 })]));
+    backend.worktreeFiles.mockResolvedValue([{ path: 'src/a.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(1));
+    await vi.waitFor(() => expect(root.textContent).toContain('2 commits · 2 files · +40 −3'));
+
+    // De merge in main: de agent staat nog op dezelfde commit, alleen de basis schoof.
+    backend.worktrees.mockResolvedValue({ ...worktreeList([worktree(), agentWorktree('one', { ahead: 0 })]), baseCommit: 'e'.repeat(40) });
+    backend.worktreeFiles.mockResolvedValue([]);
+    backend.mergeDossier.mockResolvedValue(mergeDossier('one', { commits: [], files: 0, insertions: 0, deletions: 0 }));
+    backend.emitRepositoryChanged(REPOSITORY.root);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(0));
+    await vi.waitFor(() => expect(root.textContent).toContain('0 commits · 0 files · +0 −0'));
+    expect(root.querySelector('.decision__text')?.textContent).toBe('No commits of its own yet');
+  });
+
   it('opent een worktree als eigen tab', async () => {
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one')]));
 

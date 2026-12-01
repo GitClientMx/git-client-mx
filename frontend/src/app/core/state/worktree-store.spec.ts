@@ -116,6 +116,21 @@ describe('WorktreeStore', () => {
     await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[1]));
   });
 
+  it('laadt de bestanden opnieuw als de basis verschuift, zoals na een merge van de agent', async () => {
+    await open();
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[0]));
+    backend.worktreeFiles.mockClear();
+
+    // De agent staat nog op dezelfde commit, maar main kreeg hem binnen: er blijft niets over.
+    backend.worktreeFiles.mockResolvedValue([]);
+    backend.worktrees.mockResolvedValue({ ...worktreeList([worktree(), agentWorktree('one')]), baseCommit: 'e'.repeat(40) });
+    await store.load();
+
+    await vi.waitFor(() => expect(backend.worktreeFiles).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(store.files()).toEqual([]));
+    expect(store.selectedFile()).toBeNull();
+  });
+
   it('meldt not_merged als de worktree weg is maar de branch nog commits heeft', async () => {
     await open();
     backend.removeWorktree.mockRejectedValueOnce(new AppError('not_merged', ''));
