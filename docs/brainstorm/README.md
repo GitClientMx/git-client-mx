@@ -40,7 +40,7 @@ controlecommando in `suggestBuildCommand`).
 |---|---|---|---|---|---|
 | 89 | Intent-keten per verzoek | S | Laag | review-dossier 24 | Grotendeels al gebouwd, zie hieronder |
 | 90 | Semantische merge voor Go | L | Midden | structurele diff 84, semantische waarschuwing 81 | Voorstel |
-| 91 | Speculatief testen (de merge-trein) | L | Midden | ontwerp #37 in [ISSUE-MERGE-WACHTRIJ-SNELHEID.md](../ISSUE-MERGE-WACHTRIJ-SNELHEID.md) | Klaar (1 dec. 2026). Open: parallel op de thuisserver, niet in de app geprobeerd |
+| 91 | Speculatief testen (de merge-trein) | L | Midden | ontwerp #37 in [ISSUE-MERGE-WACHTRIJ-SNELHEID.md](../ISSUE-MERGE-WACHTRIJ-SNELHEID.md) | Klaar (1 dec. 2026), ook op de thuisserver (`QUEUE_SLOTS=2`). Open: niet in de app of tegen de echte server geprobeerd |
 | 92 | Notities die tussen machines reizen | S | Laag | gedeeld geheugen 82, Release… (18) | Voorstel |
 | 93 | Ondertekende herkomst | M | Laag | herkomst 71, `gpgkeys.go`, `sshkeys` | Voorstel |
 | 94 | Alles dicteerbaar maken | S | Midden | `internal/voice`, assistent | Eerst nalopen wat al kan |
@@ -75,7 +75,7 @@ voorstel bewijst, en anders geen voorstel.
 
 **Gebouwd op 1 dec. 2026, keuze 1** uit [ISSUE-MERGE-WACHTRIJ-SNELHEID.md](../ISSUE-MERGE-WACHTRIJ-SNELHEID.md#gebouwd-de-merge-trein-1-dec-2026-keuze-1):
 per repository een diepte van 1 tot 3 (standaard 1, uit), *Test ahead* in het menu van de wachtrij. Het eerste echte gat uit deze brainstorm.
-Open staat daar vooral dat `queue-remote.sh` nog geen twee rondes naast elkaar draait.
+`scripts/queue-remote.sh` draait er twee naast elkaar met `QUEUE_SLOTS=2` (zelfde budget, gedeeld). Open staat vooral dat het niet tegen de echte server of in de draaiende app is geprobeerd.
 
 ### 92 tot 95
 

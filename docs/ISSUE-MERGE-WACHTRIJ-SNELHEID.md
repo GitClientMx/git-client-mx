@@ -267,6 +267,30 @@ zonder testrun. `memory=` in `.wslconfig` is een plafond en geen reservering (`a
 testrun gebruikt de VM wat hij mag: een plafond van 8 GB laat Windows op zo'n moment swappen en de laptop merkbaar trager worden. Daarom staat `memory=6GB` en
 `maxWorkers: 2`: één suite past erin (piek ~4,5 GB). **Niet verhogen**, tenzij de laptop meer geheugen krijgt; en nooit twee suites tegelijk (zie de eerste alinea).
 
+### Twee runs op de thuisserver (1 dec. 2026)
+
+`scripts/queue-remote.sh` ondersteunt nu meer runs tegelijk, maar alleen als je dat zegt. Zet het testcommando van de repository op
+
+    QUEUE_SLOTS=2 bash scripts/queue-remote.sh
+
+en de diepte van *Test ahead* in de app op 2 (`QUEUE_SLOTS` gelijk aan de diepte; 3 kan ook). Zonder `QUEUE_SLOTS`, of met 1, is er niets veranderd: één
+run tegelijk, de vaste containernaam, en een tweede script ruimt de container van het eerste op.
+
+- **Een slot per run.** Het eerste vrije slot (een `flock` op `~/.cache/git-client-mx/queue-remote-slot-<n>.lock`; een dood script laat het vanzelf los).
+  Slot 0 houdt de naam `git-client-mx-queue` en het volume `git-client-mx-queue-work`, dus de caches die al warm zijn blijven dat; slot 1 en 2 krijgen
+  `git-client-mx-queue-s1` en `git-client-mx-queue-work-s1`. Het cache-volume (Go-build, npm) is gedeeld: die caches zijn bedoeld voor tegelijk gebruik.
+- **Het budget is van alle slots samen.** `QUEUE_CPUS` (8) en `QUEUE_MEMORY` (10g) worden gedeeld door het aantal slots: bij 2 slots krijgt elke run 4 kernen en
+  5 GB (`5120m`), samen niet meer dan wat één run al had. Een `QUEUE_MEMORY` zonder `g` of `m` is niet te delen en valt terug op lokaal, met die reden.
+- **Wachten, niet afbreken.** Zijn alle slots bezet, dan wacht een run (`QUEUE_SLOT_WAIT`, 1800 s) en valt daarna terug op lokaal met de reden; een lopende run
+  wordt nooit afgebroken. Dit geldt ook voor twee repositories die dezelfde server delen.
+- **De belasting.** Draait er naast deze run een andere (`docker inspect`), dan wacht hij niet tot de server rustig is: die belasting is van ons, en het budget is al
+  verdeeld. Voor de eerste run blijft het wachten zoals het was.
+- **Zonder `flock`** (in WSL en op Linux standaard aanwezig) valt het terug op één slot.
+- Bewezen in `internal/queuetest/remote_slots_test.go` met de nepversie van docker: twee echte scripts tegelijk krijgen elk een andere naam en een ander work-volume
+  en samen niet meer dan het budget; een derde wacht en valt daarna terug zonder een lopende te storen; zonder slots is alles zoals voorheen; een budget zonder
+  eenheid; geen wachten op de eigen buurman. Gemuteerd bevestigd: de naam, het work-volume en het delen van het budget laten elk de test falen.
+- **Niet geprobeerd tegen de echte server.**
+
 ### Nog open
 
 - **De frontendfasen overslaan**: loopt als proef tot 5 dec. 2026 (zie hieronder); daarna beslissen.
@@ -385,8 +409,8 @@ Code: `merge_queue_speculative.go` (planner, ketenbewaking, instelling), `prepar
 ### Bewust anders dan het ontwerp
 
 - **Geen geheugenvoorwaarde op `.wslconfig`.** Het ontwerp liet diepte 2 alleen toe bij ≥ 6 GB in WSL. De tests draaien nu op de thuisserver
-  (`scripts/queue-remote.sh`, 8 kernen en 10 GB voor één run, één run tegelijk per container). **Let op:** die container neemt één run tegelijk
-  (vaste containernaam); twee rondes naast elkaar zijn daar dus nog niet echt parallel. Zie "Nog open".
+  (`scripts/queue-remote.sh`); daar is het budget (8 kernen, 10 GB) wat telt, en het script verdeelt het over de slots (zie "Twee runs op de
+  thuisserver").
 - **Het bericht van de proef-merge** (`DossierService.forQueue`) leest nog `Base..Head` van het item; bij een keten is `Base` de proef-merge
   van de voorganger. Het gaat alleen om het voorstel voor het bericht, niet om wat er landt.
 
@@ -401,12 +425,5 @@ kaart (`queue-card.spec.ts`) en de store.
 
 ### Nog open
 
-- **Niet aanzetten met `queue-remote.sh` zoals het nu is.** Het script noemt de container vast (`git-client-mx-queue`, regel 34) en verwijdert een
-  bestaande met die naam voor het begint (regel 112): een tweede ronde breekt de eerste dus af. Ook de twee volumes zijn gedeeld, en de grenzen (8 van 12
-  kernen, 10 GB) gelden per run: twee runs vragen 16 kernen en 20 GB van een server met 12 en 16, waarop ook Forgejo en de database draaien. Daarom
-  is het script niet aangepast: de verdeling van de grenzen is aan de eigenaar (zie "Wat het niet dekt" en "De server beschermen" hierboven). Wat er
-  nodig is: een containernaam en een work-volume per slot (het slot staat in de mapnaam, `persist-<hash>-s1`) en per ronde de helft van de grenzen.
-  De bevestiging in de app zegt dit in het algemeen. Op de laptop met WSL werkt het wel, maar met de krapte uit "Geheugen van de laptop":
-  niet aanzetten zonder meer geheugen.
-- **Niet geprobeerd in de draaiende app**, alleen met tests en een nagebootste testopdracht.
+- **Niet geprobeerd in de draaiende app**, alleen met tests en een nagebootste testopdracht. Hetzelfde voor twee runs op de echte server.
 - **Diepte 3** is getest met drie branches op diepte 2, niet met een keten van drie op diepte 3.
