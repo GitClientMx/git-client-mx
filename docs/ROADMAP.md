@@ -31,7 +31,7 @@ ook in [PLAN.md](PLAN.md) onder de mijlpalen.
 | 23 | Best-of-N: één taak, meerdere agents | Klaar (18 nov. 2026) |
 | 24 | Merge-dossier per agent-branch | Klaar (18 nov. 2026), met de agent-smells van 21; release-notes ook (19 nov. 2026), en de vragen van agents erin als de gebruiker het kiest (20 nov.); agents lezen het dossier van hun eigen branch via `get_merge_dossier` (20 nov.) |
 | 25 | Grenzen voor agents per repository | Klaar (18 nov. 2026), met een vinkje in het merge-dossier van 24 |
-| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Klaar (fase 1 tot 3, 18 en 19 nov. 2026); tokens per host, klik op CI, bestaande request, concept/labels/reviewers, de release-pagina en de lijst van je repositories (20 nov.); Bitbucket, Azure en een release zonder tag-workflow: *Won't do* (20 nov. 2026) |
+| 26 | De forge in de app: CI-status, pull/merge requests en releases, herkend aan de remote | Klaar (fase 1 tot 3, 18 en 19 nov. 2026); tokens per host, klik op CI, bestaande request, concept/labels/reviewers, de release-pagina en de lijst van je repositories (20 nov.); Azure en een release zonder tag-workflow: *Won't do* (20 nov. 2026); Bitbucket Cloud weer wel gepland (1 dec. 2026), zie [bitbucket/](bitbucket/README.md) |
 | 27 | Clone en init vanuit de app | Klaar (19 nov. 2026), ook de lijst van je repositories bij een forge (20 nov.) |
 | 28 | Twee refs vergelijken | Klaar (19 nov. 2026); MCP-tool `compare_refs` en vanzelf verversen ook |
 | 29 | Reflog als Lost & found | Klaar (19 nov. 2026), ook de HEAD van andere worktrees (20 nov.) |
@@ -631,7 +631,7 @@ desktop-app kan geen client-geheim veilig meeleveren.
 
 Won't do (20 nov. 2026), de komende maanden niet:
 - Een release maken op de forge zonder tag-workflow kan de app niet.
-- Bitbucket Pipelines en Azure Pipelines (CI-status en pull requests): ze blijven herkend maar niet ondersteund.
+- Azure Pipelines (CI-status en pull requests): Azure blijft herkend maar niet ondersteund. Bitbucket Cloud is op 1 dec. 2026 weer opgepakt; het plan staat in [bitbucket/](bitbucket/README.md).
 
 ## Zonder AI: wat een git-client verder sterk maakt
 
