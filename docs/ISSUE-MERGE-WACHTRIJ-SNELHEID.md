@@ -291,6 +291,52 @@ run tegelijk, de vaste containernaam, en een tweede script ruimt de container va
   eenheid; geen wachten op de eigen buurman. Gemuteerd bevestigd: de naam, het work-volume en het delen van het budget laten elk de test falen.
 - **Niet geprobeerd tegen de echte server.**
 
+#### Checklist: twee runs voor het eerst op de echte server
+
+Doel: weten dat twee runs naast elkaar de server niet in de knel brengen, en dat het samen sneller is dan na elkaar. Dit is een proef met twee kleine
+branches, geen echte merge. `docker` is hier `docker.exe --context thuisserver` vanuit WSL (zoals het script zelf).
+
+Voorbereiding
+
+- [ ] **Uitgangspunt:** het testcommando staat op `bash scripts/queue-remote.sh` en één run slaagt. Noteer de duur (`seconds=` in `~/.cache/git-client-mx/queue-test.log`).
+- [ ] **De server is rustig:** `docker run --rm alpine:3.22 cat /proc/loadavg` geeft als eerste getal minder dan 6, en er loopt geen CI-run van `knorretje`.
+- [ ] **De image bestaat:** `docker image ls git-client-mx-queue`. Anders bouwt de eerste run hem en meet je dat mee.
+- [ ] **Twee kleine agent-branches**, elk met een eigen bestand (geen overlap), zodat de proef-merge schoon is. Maak ze zo dat een van beide met een bewuste fout kan falen, voor de stap "Falen".
+
+Aanzetten
+
+- [ ] Het testcommando wordt `QUEUE_SLOTS=2 bash scripts/queue-remote.sh`.
+- [ ] *Test ahead* aan in het menu van de wachtrij; de bevestiging is gelezen.
+- [ ] Beide branches vlak na elkaar in de wachtrij (Enqueue, of `report_status` done).
+
+Tijdens de runs (in een tweede venster)
+
+- [ ] **Twee containers:** `docker ps --filter name=git-client-mx-queue --format '{{.Names}} {{.Status}}'` toont `git-client-mx-queue` en `git-client-mx-queue-s1`.
+- [ ] **De grenzen kloppen:** `docker inspect -f '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' git-client-mx-queue git-client-mx-queue-s1` geeft voor beide `4000000000` en `5368709120`.
+- [ ] **Het budget klopt:** `docker stats --no-stream` toont samen minder dan 8 kernen en 10 GB; op de server geeft `free -h` ruim beschikbaar geheugen.
+- [ ] **De rest van de server leeft:** Forgejo, MongoDB en `knorretje` staan nog in `docker ps` en zijn niet herstart (`Up` met dezelfde tijd als daarvoor).
+- [ ] **De uitvoer noemt het slot:** "slot 1 van 2" in de ene run, "slot 2 van 2" in de andere.
+- [ ] **De kaart in de wachtrij:** de tweede branch staat op *Ready after agent/…* terwijl de eerste nog test, en *Land* is voor hem uitgeschakeld.
+
+Na afloop
+
+- [ ] **Landen zonder nieuwe ronde:** land de eerste; de tweede is meteen *Ready to merge*, en `Rounds` blijft 1.
+- [ ] **Niets blijft staan:** `docker ps -a --filter name=git-client-mx-queue` is leeg (de run gebruikt `--rm`).
+- [ ] **Het log:** `grep where=thuisserver ~/.cache/git-client-mx/queue-test.log | tail -4` toont twee regels met `exit=0`.
+- [ ] **Is het sneller?** Elke run mag langer duren dan in het uitgangspunt (4 kernen in plaats van 8), maar de tijd van beide samen moet duidelijk korter zijn dan twee keer het uitgangspunt. Zo niet, dan levert het op deze server niets op: zet het uit.
+
+Falen en wachten
+
+- [ ] **Een gevallen voorganger:** laat de eerste branch falen. De tweede begint opnieuw op de echte basis (`Rounds` 2, geen *Ready after*), en de agent van de tweede kreeg geen melding over de fout van de eerste.
+- [ ] **Drie branches, diepte 2:** de derde blijft *Waiting* in de wachtrij tot de eerste geland is, en staat dus niet op de server.
+- [ ] **Alle slots bezet (optioneel):** een run van een tweede repository terwijl beide slots draaien, wacht met "alle 2 slots zijn bezet; wachten" en breekt geen lopende run af.
+
+Terugdraaien
+
+- [ ] *Test ahead* uit, het testcommando terug op `bash scripts/queue-remote.sh`. Het volume van slot 1 mag blijven staan, of weg met `docker volume rm git-client-mx-queue-work-s1`.
+
+Uitkomst (invullen): datum, duur van één run en van twee samen, hoogste belasting op de server, en of het blijft aan, wordt bijgesteld of teruggedraaid.
+
 ### Nog open
 
 - **De frontendfasen overslaan**: loopt als proef tot 5 dec. 2026 (zie hieronder); daarna beslissen.
