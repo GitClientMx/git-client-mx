@@ -22,6 +22,9 @@
 # Elke run schrijft een regel in ~/.cache/git-client-mx/queue-test.log: tijd, mode (full of skip), de eerste twaalf tekens van de sleutel, de duur, de
 # exitcode en waar het draaide (QUEUE_WHERE; scripts/queue-remote.sh zet dat). Daaruit is na de proef te zien hoe vaak er is overgeslagen en wat het opleverde.
 # Aan het eind staat ook één regel QUEUE_TEST_RESULT op de uitvoer, voor scripts/queue-remote.sh, dat de uitslag van een run op de server zo terugleest.
+#
+# Faalde er een test, dan staan de namen daar vlak boven nog een keer, onder "==> gefaalde tests". De wachtrij en de agent krijgen alleen het eind van de
+# uitvoer, en `go test` noemt een gefaalde test bij zijn eigen pakket, met daarna de andere pakketten en hun logregels.
 
 set -euo pipefail
 
@@ -41,10 +44,55 @@ section() {
   printf '\n==> %s\n' "$*"
 }
 
+# De uitvoer van de tests, om er bij een fout de namen uit te halen.
+captures="$(mktemp -d)"
+
+# De gefaalde tests als "pakket: naam". go test noemt eerst de tests en daarna, met een tab erachter, het pakket; een pakket dat
+# zonder testnaam faalt (bouwfout, panic, time-out) staat er met wat er wel bekend is.
+failed_go_tests() {
+  awk '
+    /^[ \t]*--- FAIL: / { names[++n] = $3; next }
+    /^panic: / { panic = $0; next }
+    /^ok[ \t]/ { n = 0; panic = ""; next }
+    /^FAIL\t/ {
+      split($0, part, /[\t ]+/)
+      pkg = part[2]
+      sub(/^git-client-mx\//, "", pkg)
+      for (i = 1; i <= n; i++) print pkg ": " names[i]
+      if (n == 0) print pkg ": " (panic != "" ? panic : (index($0, "[") ? substr($0, index($0, "[")) : "faalde zonder testnaam"))
+      n = 0; panic = ""
+    }
+    END { for (i = 1; i <= n; i++) print names[i] }
+  ' "$1"
+}
+
+# Vitest: " FAIL  |frontend| bestand.spec.ts > groep > test".
+failed_specs() {
+  sed -n 's/^ *FAIL  *\(|[^|]*| *\)\{0,1\}\(.*\.spec\.ts.*\)$/\2/p' "$1" | awk '!seen[$0]++'
+}
+
+# Hoogstens 30 namen: genoeg om te zien wat er is, en het eind van de uitvoer blijft leesbaar.
+list_failed_tests() {
+  local names
+  names="$(
+    if [ -f "$captures/go" ]; then failed_go_tests "$captures/go"; fi
+    if [ -f "$captures/frontend" ]; then failed_specs "$captures/frontend"; fi
+  )"
+  [ -n "$names" ] || return 0
+
+  section "gefaalde tests"
+  awk 'NR <= 30 { print } END { if (NR > 30) print "en " NR - 30 " meer" }' <<< "$names"
+}
+
 # Een regel in het log, ook als een stap faalt. Het log schrijven mag nooit zelf de run laten falen.
 finish() {
   local code=$?
   local seconds=$(($(date +%s) - started))
+
+  if [ "$code" != "0" ]; then
+    list_failed_tests || true
+  fi
+  rm -rf "$captures" || true
 
   mkdir -p "$(dirname "$log")" 2>/dev/null || true
   printf '%s mode=%s key=%s seconds=%s exit=%s where=%s\n' "$(date -Iseconds)" "$mode" "${key:0:12}" "$seconds" "$code" "${QUEUE_WHERE:-local}" >> "$log" 2>/dev/null || true
@@ -53,7 +101,7 @@ finish() {
 trap finish EXIT
 
 section "go test"
-CGO_ENABLED=0 go test -tags purego ./internal/...
+CGO_ENABLED=0 go test -tags purego ./internal/... 2>&1 | tee "$captures/go"
 
 key="$(node frontend/scripts/inputs-hash.mjs)"
 marker="frontend/.angular/queue-pass/$key"
@@ -70,7 +118,7 @@ if [ "${QUEUE_FULL:-}" != "1" ] && [ -e "$marker" ]; then
 else
   mode="full"
   section "frontend: npm ci, lint, ng test en ng build"
-  (cd frontend && npm ci --no-audit --no-fund && npm run lint && npx ng test --watch=false && npx ng build)
+  (cd frontend && npm ci --no-audit --no-fund && npm run lint && npx ng test --watch=false && npx ng build) 2>&1 | tee "$captures/frontend"
 
   # Alleen hier, nadat alles slaagde. Eén marker tegelijk: een oudere hoort bij een invoer die er niet meer is.
   rm -rf frontend/.angular/queue-pass

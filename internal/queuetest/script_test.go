@@ -35,7 +35,9 @@ call="$(basename "$0") $*"
 echo "$call" >> "$QT_CALLS"
 if [ -n "${QT_FAIL:-}" ]; then
   case "$call" in
-    *"$QT_FAIL"*) exit 1 ;;
+    *"$QT_FAIL"*)
+      if [ -n "${QT_OUTPUT:-}" ]; then cat "$QT_OUTPUT"; fi
+      exit 1 ;;
   esac
 fi
 exit 0
@@ -137,6 +139,7 @@ func (p *project) runScript(script string, extraEnv ...string) (output string, c
 		"QT_CALLS="+p.calls,
 		"XDG_CACHE_HOME="+p.cache,
 		"QT_FAIL=",
+		"QT_OUTPUT=",
 		"QUEUE_FULL=",
 	)
 	cmd.Env = append(cmd.Env, extraEnv...)
@@ -328,6 +331,76 @@ func TestAFailingGoTestStopsBeforeTheFrontend(t *testing.T) {
 	expect(t, "de marker van de eerdere groene run", p.markers(), marker)
 	if !strings.Contains(p.log(), "exit=1") {
 		t.Errorf("de mislukte run staat niet in het log:\n%s", p.log())
+	}
+}
+
+// De wachtrij bewaart van de uitvoer alleen het eind. Wat faalde, moet daar dus nog een keer staan, ook als er na de
+// fout nog honderden regels van andere pakketten komen.
+func TestTheNamesOfFailedTestsAreRepeatedAtTheEnd(t *testing.T) {
+	t.Parallel()
+
+	noise := strings.Repeat("2026/12/02 10:53:42 WARN prompt library action=\"resolve base\"\n", 300)
+	for name, tc := range map[string]struct {
+		failing string
+		output  string
+		want    []string
+	}{
+		"go": {
+			failing: callGoTest,
+			output: "--- FAIL: TestFetch (0.20s)\n    groups_test.go:171: nee\n" +
+				"--- FAIL: TestQueue (0.00s)\n    --- FAIL: TestQueue/een_geval (0.00s)\n" + noise +
+				"FAIL\nFAIL\tgit-client-mx/internal/services\t38.585s\nok  \tgit-client-mx/internal/settings\t(cached)\n" + noise + "FAIL\n",
+			want: []string{"internal/services: TestFetch", "internal/services: TestQueue", "internal/services: TestQueue/een_geval"},
+		},
+		"een pakket zonder testnaam": {
+			failing: callGoTest,
+			output: "# git-client-mx/internal/git\nx.go:3:2: undefined: y\nFAIL\tgit-client-mx/internal/git [build failed]\n" +
+				"panic: test timed out after 10m0s\n" + noise + "FAIL\tgit-client-mx/internal/mcp\t600.1s\n" + noise,
+			want: []string{"internal/git: [build failed]", "internal/mcp: panic: test timed out after 10m0s"},
+		},
+		"vitest": {
+			failing: callNgTest,
+			output: "     × faalt met opzet 7ms\n FAIL  |frontend| src/app/zz.spec.ts > groep > faalt met opzet\n" + noise +
+				" FAIL  |frontend| src/app/zz.spec.ts > groep > faalt met opzet\n Test Files  1 failed (1)\n",
+			want: []string{"src/app/zz.spec.ts > groep > faalt met opzet"},
+		},
+	} {
+		p := newProject(t)
+		p.write("failure.txt", tc.output)
+
+		output, _, err := p.run("QT_FAIL="+tc.failing, "QT_OUTPUT="+filepath.Join(p.dir, "failure.txt"))
+		if err == nil {
+			t.Fatalf("%s: het script slaagde:\n%s", name, output)
+		}
+		_, summary, found := strings.Cut(output, "==> gefaalde tests\n")
+		if !found {
+			t.Errorf("%s: geen lijst van gefaalde tests aan het eind", name)
+
+			continue
+		}
+		lines := strings.Split(strings.TrimSpace(summary), "\n")
+		if len(lines) == 0 || !strings.HasPrefix(lines[len(lines)-1], "QUEUE_TEST_RESULT ") {
+			t.Errorf("%s: de uitslagregel hoort de laatste te zijn: %q", name, lines)
+
+			continue
+		}
+		expect(t, name, lines[:len(lines)-1], tc.want)
+	}
+}
+
+// Zonder gefaalde test komt er geen lijst: bij groen niet, en ook niet als een andere stap rood is.
+func TestNoListOfFailedTestsWithoutAFailedTest(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t)
+	output, _ := p.mustRun()
+	if strings.Contains(output, "gefaalde tests") {
+		t.Errorf("een groene run noemt gefaalde tests:\n%s", output)
+	}
+
+	output, _, err := p.run("QT_FAIL=" + callGolangci)
+	if err == nil || strings.Contains(output, "gefaalde tests") {
+		t.Errorf("alleen golangci-lint faalde (%v):\n%s", err, output)
 	}
 }
 
