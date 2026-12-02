@@ -3,9 +3,9 @@
 Stand van 2 dec. 2026: wat er gebouwd is (op nummer, zoals de code ernaar verwijst), wat open staat
 en wat bewust niet gebeurt. Hoe de app werkt, staat in [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
-## Nummers 1 tot en met 95
+## Nummers 1 tot en met 100
 
-K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 komen uit de oude roadmap, 40-61 en 62-88 uit latere ideeënlijsten, 89-95 uit de brainstorm van 1 dec. 2026.
+K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 komen uit de oude roadmap, 40-61 en 62-88 uit latere ideeënlijsten, 89-95 uit de brainstorm van 1 dec. 2026, 96-100 uit de ronde over vibe coding van 2 dec. 2026.
 
 | # | Onderdeel | Status | # | Onderdeel | Status |
 |---|---|---|---|---|---|
@@ -56,7 +56,11 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | 45 | Fixup en absorb | K | 93 | Ondertekende herkomst | voorstel |
 | 46 | Merge-botsing voorspellen | K | 94 | Alles dicteerbaar | voorstel, eerst nalopen |
 | 47 | Branches opruimen | K | 95 | Goedkeuren vanaf de telefoon | voorstel, eerst nalopen |
-| 48 | .gitignore, remotes, config, hooks | K, rest | | | |
+| 48 | .gitignore, remotes, config, hooks | K, rest | 96 | Probeer deze branch | voorstel |
+| | | | 97 | Worktree klaarzetten | voorstel |
+| | | | 98 | Zo controleer je het zelf | voorstel |
+| | | | 99 | Schermbewijs voor en na | voorstel |
+| | | | 100 | Nieuwe dependencies apart tonen | voorstel |
 
 Details waar code op leunt (nummers en regels behouden):
 
@@ -126,6 +130,15 @@ Nagekeken op 2 dec. 2026. "Code" = met grep of git bevestigd; "n.g." = niet geco
 - 92: notities tussen machines (alleen als instelling, standaard uit). 93: ondertekende attestatie van herkomst.
 - 94: nalopen wat al te dicteren is. 95: nalopen wat servermodus kan; goedkeurscherm voor de telefoon is nieuw.
 
+### Vibe coding (96-100)
+Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde: 97 en 96 samen, dan 98, dan 100 en 99.
+
+- 96: per repository een startcommando dat in de worktree van een agent draait, op een eigen poort, met een knop op de agentkaart en in het dossier; bij best-of-N de pogingen naast elkaar draaiend. Het commando komt uit de instellingen van de app, nooit uit de repository.
+- 97: een nieuwe worktree klaarzetten: gekozen genegeerde bestanden kopiëren (zoals `.env`) en een setupcommando draaien (zoals `npm ci`). Ook uit de instellingen van de app, standaard leeg.
+- 98: de agent geeft bij *done* drie tot vijf controlestappen in gewone taal; afvinken in het dossier, een afgekeurde stap gaat met een opmerking terug naar de agent.
+- 99: screenshots voor en na naast elkaar in het dossier; pas na 96 en 97.
+- 100: bij een gewijzigde lockfile of manifest tonen welke pakketten erbij kwamen en die bewust laten goedkeuren; zonder navraag bij een register.
+
 ### CI en tests
 
 - CI controleert niet of `frontend/bindings` bij de Go-code past, en draait geen tests op Windows.
@@ -141,7 +154,6 @@ Nagekeken op 2 dec. 2026. "Code" = met grep of git bevestigd; "n.g." = niet geco
 - SSH: geen verbindingstest (`ssh -T`), geen ssh-agent-beheer, geen sleutel aan host koppelen; geen account per remote (`credential.<url>.username`).
 - Zoeken in wijzigingen: met `--follow` (één bestand) en via MCP `get_log` nog met `--skip`, zonder voortgang.
 - Eerste logpagina op 100.000 commits kost 350 ms door `--date-order`; daar zit de winst als het sneller moet.
-- Herstelpunt van de assistent bewaart geen niet-gevolgde bestanden (`stash create`); `add -A` + `reset --hard` of `checkout -f` kan ze kwijtmaken.
 - Gesprekken met Claude blijven niet bewaard na het sluiten van de app.
 - Meldingen van agents (`report_status`) staan alleen in het geheugen.
 - Tag-details van een niet-bestaande tag toont "This folder does not exist (anymore)." (`not_found` heeft één tekst).
