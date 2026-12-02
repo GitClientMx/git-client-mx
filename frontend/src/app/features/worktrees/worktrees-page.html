@@ -97,7 +97,7 @@
         @if (queue.items().length > 0) {
           <app-merge-queue />
         } @else {
-          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Merge queue', icon: 'merge', text: 'Nothing in the merge queue. Add an agent to it from its dossier: the queue tests a trial merge with ' + actions.base() + ', one branch at a time.' }" />
+          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Merge queue', icon: 'merge', text: 'Nothing in the merge queue. Add an agent to it from its dossier: the queue tests a trial merge with ' + actions.base() + (queue.speculativeDepth() > 1 ? ', ' + queue.speculativeDepth() + ' branches at a time.' : ', one branch at a time.') }" />
         }
       }
       @case ('tasks') {

@@ -397,6 +397,29 @@ describe('WorktreesPage', () => {
     expect(backend.setMergeMessage).not.toHaveBeenCalled();
   });
 
+  it('laat Merge dicht op de kaart van een branch die op een voorganger is getest', async () => {
+
+    const first = agentWorktree('one', { ahead: 1 });
+    const second = agentWorktree('two', { ahead: 1 });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), first, second]));
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList([queueItem('one'), queueItem('two', { behind: ['agent/one'] })], 'task test', 0, { speculativeDepth: 2 }),
+    );
+
+    const root = await render();
+
+    await openBoard(root, 'Merge queue');
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
+
+    const [ahead, behind] = Array.from(root.querySelectorAll<HTMLElement>('.card'));
+
+    expect(button(ahead, 'Merge into main')?.disabled).toBe(false);
+    expect(button(behind, 'Merge into main')?.disabled).toBe(true);
+    expect(button(behind, 'Merge into main')?.title).toContain('can land after agent/one');
+    expect(root.querySelector('.queue__hint')?.textContent).toContain('testing 2 branches at a time');
+  });
+
   it('waarschuwt in het dossier voor een test van de tegenspeler en merget dan bewust met landAnyway', async () => {
     const one = agentWorktree('one', { ahead: 1 });
     const item = queueItem('one', { adversary: { blocking: true, proposal: 'adversary/one', files: ['lib_test.go'] } });

@@ -2,7 +2,7 @@
   <h3 class="queue__title">
     Merge queue
     <span class="queue__hint">
-      into {{ queue.base() || 'HEAD' }}, one branch at a time
+      into {{ queue.base() || 'HEAD' }}, {{ queue.speculativeDepth() > 1 ? 'testing ' + queue.speculativeDepth() + ' branches at a time' : 'one branch at a time' }}
       @if (queue.testCommand() === '') {
         · no test command, only the trial merge is checked
       }
@@ -143,7 +143,13 @@
           @if (item.state !== states.QueueWaiting && item.state !== states.QueueTesting) {
             <div class="card__actions">
               @if (item.state === states.QueueReady) {
-                <button type="button" class="button button--small button--primary" [disabled]="queue.busy()" (click)="actions.land(item)">
+                <button
+                  type="button"
+                  class="button button--small button--primary"
+                  [disabled]="queue.busy() || item.behind.length > 0"
+                  [title]="item.behind.length > 0 ? behindText(item) : 'Adds the tested trial merge to the base'"
+                  (click)="actions.land(item)"
+                >
                   <app-icon name="merge" [size]="14" />
                   Merge into {{ queue.base() }}
                 </button>
