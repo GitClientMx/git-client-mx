@@ -271,10 +271,17 @@ testrun gebruikt de VM wat hij mag: een plafond van 8 GB laat Windows op zo'n mo
 
 `scripts/queue-remote.sh` ondersteunt nu meer runs tegelijk, maar alleen als je dat zegt. Zet het testcommando van de repository op
 
-    QUEUE_SLOTS=2 bash scripts/queue-remote.sh
+    QUEUE_SLOTS=2 QUEUE_MEMORY=12g bash scripts/queue-remote.sh
 
 en de diepte van *Test ahead* in de app op 2 (`QUEUE_SLOTS` gelijk aan de diepte; 3 kan ook). Zonder `QUEUE_SLOTS`, of met 1, is er niets veranderd: één
 run tegelijk, de vaste containernaam, en een tweede script ruimt de container van het eerste op.
+
+`QUEUE_MEMORY=12g` is nodig: de standaard van 10 GB geeft 5 GB per run, en daarmee viel een volledige run om (zie "Proef 1" onder de checklist).
+
+**Nooit op de laptop: `QUEUE_LOCAL_FALLBACK=0`.** Zonder die instelling valt het script terug op WSL als de server uit staat, bezet blijft of wegvalt. Met
+`QUEUE_LOCAL_FALLBACK=0` eindigt de run dan met "GEEN TESTS GEDRAAID", de reden en exitcode 75, en komt er een regel `mode=refused` in het log. De wachtrij
+telt dat als rood: zet de branch opnieuw in de wachtrij als de server weer kan. `QUEUE_LOCAL=1` draait wel lokaal, want dat is een keuze en geen terugval.
+De instelling werkt pas als dit script in `main` staat (of in de branch die getest wordt); een ouder script negeert haar stil.
 
 - **Een slot per run.** Het eerste vrije slot (een `flock` op `~/.cache/git-client-mx/queue-remote-slot-<n>.lock`; een dood script laat het vanzelf los).
   Slot 0 houdt de naam `git-client-mx-queue` en het volume `git-client-mx-queue-work`, dus de caches die al warm zijn blijven dat; slot 1 en 2 krijgen
@@ -305,16 +312,16 @@ Voorbereiding
 
 Aanzetten
 
-- [ ] Het testcommando wordt `QUEUE_SLOTS=2 bash scripts/queue-remote.sh`.
+- [ ] Het testcommando wordt `QUEUE_SLOTS=2 QUEUE_MEMORY=12g QUEUE_LOCAL_FALLBACK=0 bash scripts/queue-remote.sh` (het laatste als niets op de laptop mag draaien).
 - [ ] *Test ahead* aan in het menu van de wachtrij; de bevestiging is gelezen.
 - [ ] Beide branches vlak na elkaar in de wachtrij (Enqueue, of `report_status` done).
 
 Tijdens de runs (in een tweede venster)
 
 - [ ] **Twee containers:** `docker ps --filter name=git-client-mx-queue --format '{{.Names}} {{.Status}}'` toont `git-client-mx-queue` en `git-client-mx-queue-s1`.
-- [ ] **De grenzen kloppen:** `docker inspect -f '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' git-client-mx-queue git-client-mx-queue-s1` geeft voor beide `4000000000` en `5368709120`.
-- [ ] **Het budget klopt:** `docker stats --no-stream` toont samen minder dan 8 kernen en 10 GB; op de server geeft `free -h` ruim beschikbaar geheugen.
-- [ ] **De rest van de server leeft:** Forgejo, MongoDB en `knorretje` staan nog in `docker ps` en zijn niet herstart (`Up` met dezelfde tijd als daarvoor).
+- [ ] **De grenzen kloppen:** `docker inspect -f '{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' git-client-mx-queue git-client-mx-queue-s1` geeft voor beide `4000000000` en `6442450944`.
+- [ ] **Het budget klopt:** `docker stats --no-stream` toont samen minder dan 8 kernen en 12 GB; op de server geeft `free -h` ruim beschikbaar geheugen.
+- [ ] **De rest van de server leeft:** Forgejo, postgres en `knorretje` staan nog in `docker ps` en zijn niet herstart (`Up` met dezelfde tijd als daarvoor).
 - [ ] **De uitvoer noemt het slot:** "slot 1 van 2" in de ene run, "slot 2 van 2" in de andere.
 - [ ] **De kaart in de wachtrij:** de tweede branch staat op *Ready after agent/…* terwijl de eerste nog test, en *Land* is voor hem uitgeschakeld.
 
@@ -336,6 +343,28 @@ Terugdraaien
 - [ ] *Test ahead* uit, het testcommando terug op `bash scripts/queue-remote.sh`. Het volume van slot 1 mag blijven staan, of weg met `docker volume rm git-client-mx-queue-work-s1`.
 
 Uitkomst (invullen): datum, duur van één run en van twee samen, hoogste belasting op de server, en of het blijft aan, wordt bijgesteld of teruggedraaid.
+
+**Proef 1, 2 dec. 2026 (alleen het script, twee tijdelijke worktrees van `main`, `QUEUE_SLOTS=2`, niet via de app): niet aanzetten met 5 GB per run.**
+
+- Goed: twee containers met eigen namen, elk `4000000000` NanoCPUs, `5368709120` geheugen zonder swap en oom-score 500; slot 1 en 2 in de uitvoer; geen
+  run brak de andere af; Forgejo, postgres en de runner bleven doorlopen; load hooguit ongeveer 3 op 12 kernen.
+- Fout: de run met de volledige frontend (slot 2) eindigde rood door geheugen. Docker meldde een `oom` voor `git-client-mx-queue-s1`, het gebruik liep
+  tot 4,77 van 5 GiB, en een Vitest-worker stopte onverwacht (236 van 237 bestanden, alle 1898 uitgevoerde tests geslaagd). In de wachtrij zou dat
+  als een falende test tellen.
+- Duur: slot 1 69 s (frontend overgeslagen, dus geen vergelijking), slot 2 195 s tot het rood. Een volledige run met 8 kernen en 10 GB duurde de avond
+  ervoor 189 s (andere commit). Kernen lijken niet de beperking (piek ongeveer 2,6 van 4), geheugen wel.
+- Nog niet gemeten: twee volledige runs tegelijk (slot 1 sloeg de frontend over), en alles in de app.
+
+**Proef 2, 2 dec. 2026 (zelfde opzet, `QUEUE_SLOTS=2 QUEUE_MEMORY=12g`, beide runs volledig): geslaagd.**
+
+- Beide groen (237 testbestanden, 1900 tests, golangci-lint 0 meldingen), geen `oom`, de andere containers niet herstart.
+- Duur: `seconds=` 179 en 173; van de eerste start tot beide klaar 216 s, met uploaden. Eén volledige run met 8 kernen en 10 GB duurde de avond ervoor
+  189 s (andere commit): twee tegelijk kosten dus weinig meer dan één.
+- Piek per run 4,7 en 4,3 GiB van 6 GiB (elke ongeveer 16 s gemeten, de echte piek kan hoger zijn). Op de server bleef minstens 4,2 GB vrij; load hooguit 3,8.
+- Het budget voor de tests is hiermee 12 GB in plaats van 10, op verzoek van de gebruiker, en alleen met `QUEUE_MEMORY=12g` in het testcommando: de
+  standaard in het script is niet veranderd.
+- Nog niet geprobeerd: alles in de app (*Ready after*, landen zonder nieuwe ronde, een gevallen voorganger), en twee runs terwijl de runner zelf bouwt.
+
 
 ### Nog open
 

@@ -27,6 +27,9 @@
 # thuisserver niet bereikbaar is (hij gaat om 21.00 uur uit); de image niet te bouwen is; of de verbinding wegviel voordat de tests klaar waren (er is dan geen
 # eindregel). Een test die faalt op de server valt NOOIT terug: dat is een echte fout en wordt gemeld. docker.exe en niet docker: de docker in WSL is een andere,
 # lokale engine die de context niet kent.
+#
+# Nooit op de laptop: QUEUE_LOCAL_FALLBACK=0. Dan eindigt elk van die redenen met "GEEN TESTS GEDRAAID", de reden en exitcode 75 in plaats van een lokale run.
+# De queue telt dat als rood; opnieuw in de wachtrij zetten als de server weer kan.
 
 set -uo pipefail
 
@@ -47,8 +50,17 @@ say() {
   printf '\n==> %s\n' "$*"
 }
 
-# Lokaal draaien, met de reden. Vervangt dit proces: de exitcode is die van de tests.
+# Lokaal draaien, met de reden. Vervangt dit proces: de exitcode is die van de tests. Met QUEUE_LOCAL_FALLBACK=0 wordt een terugval geweigerd (exitcode 75);
+# QUEUE_LOCAL=1 is geen terugval maar een keuze, en draait dus wel.
 run_local() {
+  if [ "${QUEUE_LOCAL_FALLBACK:-1}" = "0" ] && [ "${QUEUE_LOCAL:-}" != "1" ]; then
+    mkdir -p "$(dirname "$log")" 2> /dev/null || true
+    printf '%s mode=refused key= seconds=%s exit=75 where=none:%s\n' "$(date -Iseconds)" "$(($(date +%s) - started))" "$1" >> "$log" 2> /dev/null || true
+    say "GEEN TESTS GEDRAAID: $1"
+    printf 'Lokaal draaien staat uit (QUEUE_LOCAL_FALLBACK=0). Dit ligt niet aan de branch: zet hem opnieuw in de wachtrij als de thuisserver weer kan.\n'
+    exit 75
+  fi
+
   say "tests lokaal in WSL: $1"
   QUEUE_WHERE="local:$1" exec bash scripts/queue-test.sh
 }
