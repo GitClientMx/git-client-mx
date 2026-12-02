@@ -60,7 +60,7 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | | | | 97 | Worktree klaarzetten | K, rest |
 | | | | 98 | Zo controleer je het zelf | K, rest |
 | | | | 99 | Schermbewijs voor en na | voorstel |
-| | | | 100 | Nieuwe dependencies apart tonen | voorstel |
+| | | | 100 | Nieuwe dependencies apart tonen | K, rest |
 
 Details waar code op leunt (nummers en regels behouden):
 
@@ -137,7 +137,7 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 - 97 (gebouwd): het setupcommando draait niet vanzelf bij een nieuwe worktree, alleen via Set up worktree.
 - 98 (gebouwd, in het worktree-dossier): de oordelen overleven een herstart niet; niet in het merge-dossier-dialoog; geen screenshot bij een afgekeurde stap.
 - 99: screenshots voor en na naast elkaar in het dossier; pas na 96 en 97.
-- 100: bij een gewijzigde lockfile of manifest tonen welke pakketten erbij kwamen en die bewust laten goedkeuren; zonder navraag bij een register.
+- 100 (gebouwd, als smell in de wachtrij): alleen zichtbaar na een proef-merge; geen eigen akkoordvinkje (smells blokkeren niet, zie 21); alleen npm, composer, go.mod en requirements*.txt, niet Cargo, pyproject of NuGet; geen lockfiles (indirecte pakketten).
 
 ### CI en tests
 

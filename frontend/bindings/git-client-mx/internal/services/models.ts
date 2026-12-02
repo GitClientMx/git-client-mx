@@ -15777,6 +15777,12 @@ export enum SmellKind {
      * in een herstelopdracht naar de agent.
      */
     SmellSecret = "possible-secret",
+
+    /**
+     * SmellDependency is een pakket dat een manifest erbij kreeg (100). Geen verlaagde lat, wel iets
+     * om bewust te zien. Pattern is de naam met de versie.
+     */
+    SmellDependency = "new-dependency",
 };
 
 /**
