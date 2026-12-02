@@ -365,6 +365,15 @@ Uitkomst (invullen): datum, duur van één run en van twee samen, hoogste belast
   standaard in het script is niet veranderd.
 - Nog niet geprobeerd: alles in de app (*Ready after*, landen zonder nieuwe ronde, een gevallen voorganger), en twee runs terwijl de runner zelf bouwt.
 
+**Proef 3, 2 dec. 2026, in de app (*Test ahead*, twee kleine branches die elk alleen een eigen spec toevoegen): geslaagd, met één gebrek in de kaart.**
+
+- Beide testten tegelijk (179 en 183 s in het log; op de kaart 3 min 2 s en 3 min 7 s), beide groen in ronde 1. Piek 4,91 en 5,17 GiB van 6 GiB, minstens
+  4,2 GB vrij, geen `oom`. De marge is ruim 0,8 GiB: groeit de testsuite, dan is dit de eerste plek die omvalt.
+- De tweede stond op *Ready after agent/proef-a*. Na het landen van de eerste was hij meteen *Ready to merge*, zonder nieuwe ronde, en wat daarna in
+  `main` kwam (`6e4dde9e`) was de commit die in de proefmap van slot 2 getest was.
+- Gebrek: *Merge into main* stond open op de kaart van de tweede (de backend weigerde het wel), en de kop zei "one branch at a time". Gerepareerd.
+- Nog niet geprobeerd: een gevallen voorganger, een derde branch die moet wachten, en twee runs terwijl de runner zelf bouwt.
+
 
 ### Nog open
 
