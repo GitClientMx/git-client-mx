@@ -63,7 +63,7 @@ export interface DossierSources {
   landing?: Landing;
 }
 
-/** Wat bovenaan staat: hoe lager, hoe meer werk erop wacht (docs/ONTWERP-DOSSIERS.md, De werkbak). */
+/** Wat bovenaan staat: hoe lager, hoe meer werk erop wacht (docs/ONTWIKKELEN.md, De werkbak). */
 type Rank = 'blocked' | DossierKind;
 
 const RANK_ORDER: Record<Rank, number> = { blocked: 0, question: 1, conflict: 2, review: 3, work: 4, restore: 5 };

@@ -22,7 +22,7 @@ import { conflictEvidence, conflictSteps, ConflictSources, sideWishes } from './
 import { CopyText } from '../../shared/ui/copy-text';
 
 /**
- * Het conflict-dossier (docs/ONTWERP-DOSSIERS.md, Conflict): een merge, rebase, cherry-pick of
+ * Het conflict-dossier (docs/ONTWIKKELEN.md, Conflict): een merge, rebase, cherry-pick of
  * revert die op een conflict stopte. Links de bestanden met een conflict en wat elke kant wilde; in
  * het midden het conflict-paneel van Changes (de merge-editor met de voorstellen van Claude, of een
  * kant kiezen voor het hele bestand); rechts het bewijs; onderaan Abort…, Skip en Complete merge of

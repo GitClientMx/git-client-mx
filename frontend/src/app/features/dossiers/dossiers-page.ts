@@ -16,7 +16,7 @@ import { timeAgo } from '../worktrees/worktree-text';
 import { buildDossiers, DossierTarget } from './dossier-list';
 
 /**
- * De werkbak (docs/ONTWERP-DOSSIERS.md, De werkbak): alle dossiers van deze repository. Bovenaan
+ * De werkbak (docs/ONTWIKKELEN.md, De werkbak): alle dossiers van deze repository. Bovenaan
  * wat op de gebruiker wacht, daaronder de agents die bezig zijn, rechts wat geen taak is en alleen
  * opgezocht wordt; dat opent als pagina, met een tab naast Dossiers.
  *

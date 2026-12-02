@@ -27,7 +27,7 @@ const SHOWN = 8;
 const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired', 'outside', 'rejected', 'open'];
 
 /**
- * De promptbibliotheek (docs/nice/leerlus.md, 63 en 64): de opdrachten van de agents van deze repository,
+ * De promptbibliotheek (docs/ONTWIKKELEN.md, 63 en 64): de opdrachten van de agents van deze repository,
  * met hoe het ervan afliep, het aantal herstelrondes en het model. Alleen tellen en tonen: er staat
  * nergens welke opdracht "de beste" is, en onder een kleine drempel zegt de lijst dat er te weinig
  * gegevens zijn. Een opdracht is met één klik het begin van een nieuwe agent; `{plaats}`-velden blijven

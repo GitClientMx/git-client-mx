@@ -14,7 +14,7 @@ import (
 	"git-client-mx/internal/redact"
 )
 
-// Een agent die de reproductie schrijft (docs/nice/geschiedenis.md, 77, tweede stap): de gebruiker
+// Een agent die de reproductie schrijft (docs/ONTWIKKELEN.md, 77, tweede stap): de gebruiker
 // heeft een symptoom ("de export geeft soms lege regels") maar geen script. De app start dan een agent
 // in een wegwerp-worktree, via dezelfde route als de tegenspeler (68): CreateAgents maakt de worktree,
 // de frontend start Claude Code erin. De agent levert alleen een script, in een vast bestand.

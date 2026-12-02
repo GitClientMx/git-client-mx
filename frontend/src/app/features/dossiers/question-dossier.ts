@@ -19,7 +19,7 @@ import { planSteps } from './question-plan';
 import { CopyText } from '../../shared/ui/copy-text';
 
 /**
- * Het question-dossier (docs/ONTWERP-DOSSIERS.md, Question): een agent die op de gebruiker wacht
+ * Het question-dossier (docs/ONTWIKKELEN.md, Question): een agent die op de gebruiker wacht
  * (report_status met waiting, eventueel met options) of vastzit. Links wat er gevraagd werd en wat
  * de agent al deed; in het midden de vraag, met de voorgestelde antwoorden als keuzes en altijd een
  * eigen antwoord; rechts waar het antwoord heen gaat en wat er verder speelt; onderaan Send answer.

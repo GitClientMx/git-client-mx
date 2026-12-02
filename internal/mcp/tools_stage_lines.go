@@ -9,7 +9,7 @@ import (
 	"git-client-mx/internal/services"
 )
 
-// stage_lines en unstage_lines: regels van een bestand in de index zetten of eruit halen (docs/MCP-STAGE-LINES.md). Het zijn acties in de groep
+// stage_lines en unstage_lines: regels van een bestand in de index zetten of eruit halen (docs/ONTWIKKELEN.md). Het zijn acties in de groep
 // Stage and unstage: uit tenzij de gebruiker haar aanzet, een bevestiging die de gekozen regels zelf toont (buildStagePreview), en een
 // controle dat wat er gestaged wordt precies is wat de gebruiker zag. De regels komen uit get_hunks.
 

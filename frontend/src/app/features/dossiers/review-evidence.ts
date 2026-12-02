@@ -26,7 +26,7 @@ export interface EvidenceItem {
   detail: string;
 }
 
-/** Wat tegenhoudt eerst, dan wat geruststelt, dan wat neutraal is (docs/ONTWERP-DOSSIERS.md, vlak 4). */
+/** Wat tegenhoudt eerst, dan wat geruststelt, dan wat neutraal is (docs/ONTWIKKELEN.md, vlak 4). */
 const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent: 2, success: 3, muted: 4 };
 
 /**

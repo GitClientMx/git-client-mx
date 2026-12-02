@@ -1,8 +1,7 @@
 # The Git Client MX guide
 
 The user guide, built with [Astro Starlight](https://starlight.astro.build). It is in English;
-the development docs in `../docs` are in Dutch. The plan behind it is
-[PLAN-HANDLEIDING-WEBSITE.md](../docs/PLAN-HANDLEIDING-WEBSITE.md).
+the development docs in `../docs` are in Dutch.
 
 ```bash
 cd site

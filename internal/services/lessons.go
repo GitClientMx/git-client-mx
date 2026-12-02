@@ -17,7 +17,7 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// Afwijzingen worden regels (docs/nice/leerlus.md, 62): de app noteert wat de gebruiker niet goed
+// Afwijzingen worden regels (docs/ONTWIKKELEN.md, 62): de app noteert wat de gebruiker niet goed
 // vond aan het werk van een agent, en laat zien wat er herhaald wordt. Dat is de eerste stap, en
 // die kent geen Claude: gebeurtenissen met dezelfde smell of hetzelfde bestand vormen een
 // kandidaat-regel. Het voorstel voor CLAUDE.md komt van internal/assistant, op verzoek.

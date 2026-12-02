@@ -7,7 +7,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, Signal, com
  */
 export type CheckTone = 'bad' | 'warn' | 'ok' | 'todo' | 'busy' | 'claude';
 
-/** Het teken bij een toon: de kleur staat nooit alleen (docs/ONTWERPTAAL.md). */
+/** Het teken bij een toon: de kleur staat nooit alleen (docs/ONTWIKKELEN.md). */
 const MARKS: Record<CheckTone, string> = { bad: '!', warn: '!', ok: '✓', todo: '·', busy: '…', claude: '✦' };
 
 /**

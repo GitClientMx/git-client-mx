@@ -17,7 +17,7 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// Suggest rules (docs/nice/leerlus.md, 62): Claude leest de gebeurtenissen die zich herhalen (de
+// Suggest rules (docs/ONTWIKKELEN.md, 62): Claude leest de gebeurtenissen die zich herhalen (de
 // afwijzingen en herstelrondes uit de leerlus, minstens MinLessonEvents samen) en stelt regels voor
 // voor CLAUDE.md. Het tellen en groeperen doet LessonsOf met vaste patronen; Claude formuleert
 // alleen. De app schrijft nooit zelf naar CLAUDE.md: het antwoord is een diff die de gebruiker

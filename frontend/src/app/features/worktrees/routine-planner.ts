@@ -12,7 +12,7 @@ const CHECK_EVERY_MS = 60_000;
 const RETRY_AFTER_MS = 10 * 60_000;
 
 /**
- * De planner van de routines (docs/nice/agents-slimmer.md, 80): start een routine die volgens zijn ritme aan de beurt is.
+ * De planner van de routines (docs/ONTWIKKELEN.md, 80): start een routine die volgens zijn ritme aan de beurt is.
  * De backend zegt per routine of hij `due` is (dagelijks, of na een merge) en of hij mag starten (niet gepauzeerd, geen open
  * branch, binnen het maximum); deze planner doet alleen het starten, zoals Run now. Hij werkt alleen terwijl de app open
  * staat en voor de repository die open is: bij het openen loopt een gemiste beurt in. Er start er één tegelijk.

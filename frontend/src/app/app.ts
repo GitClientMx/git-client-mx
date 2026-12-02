@@ -117,7 +117,7 @@ export class App {
   private readonly yourTurn = computed(() => buildDossiers(this.dossierSources()).yourTurn.length);
 
   /**
-   * De tab Dossiers, met wat op de gebruiker wacht: de werkbak is het eerste scherm (docs/ONTWERP-DOSSIERS.md, fase 7).
+   * De tab Dossiers, met wat op de gebruiker wacht: de werkbak is het eerste scherm (docs/ONTWIKKELEN.md, fase 7).
    * Worktrees, Changes, History en Repository staan er altijd naast.
    */
   private readonly dossiers = computed<View>(() => ({ path: '/dossiers', label: 'Dossiers', icon: 'inbox', count: this.yourTurn() }));

@@ -1,4 +1,4 @@
-// Package secretscan zoekt herkenbare geheimen in een diff, voordat ze in een commit komen (docs/nice/vertrouwen.md, 73).
+// Package secretscan zoekt herkenbare geheimen in een diff, voordat ze in een commit komen (docs/ONTWIKKELEN.md, 73).
 //
 // De scan kijkt alleen naar toegevoegde regels. Een vondst heeft een soort, een plek en een gemaskeerd
 // begin; de waarde zelf verlaat dit pakket alleen via Match.Value, voor wie de historie doorzoekt. Het zijn vaste

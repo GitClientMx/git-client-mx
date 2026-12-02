@@ -16,7 +16,7 @@ import (
 // Prompts zijn opdrachten die de gebruiker zelf start (in Claude Code als slash-commando). Een
 // prompt bevat instructies die naar tools verwijzen, en nooit gegevens uit de repository: een
 // diff of een commitbericht is door anderen geschreven, en komt zo binnen als uitkomst van een
-// tool, waar het model hem als gegevens herkent. Zie docs/MCP-RESOURCES-PROMPTS.md.
+// tool, waar het model hem als gegevens herkent. Zie docs/ONTWIKKELEN.md.
 
 const (
 	// maxPromptArg: de langste waarde van een argument van een prompt.

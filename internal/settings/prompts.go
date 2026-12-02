@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Promptbibliotheek (docs/nice/leerlus.md, 63 en 64): per repository de opdracht van elke
+// Promptbibliotheek (docs/ONTWIKKELEN.md, 63 en 64): per repository de opdracht van elke
 // agent-branch, met het model en de uitkomst. Lokaal in de instellingen van de app, niet in de
 // repository: wat er staat, kan nooit in een commit komen.
 

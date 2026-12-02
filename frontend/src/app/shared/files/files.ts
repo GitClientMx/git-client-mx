@@ -43,7 +43,7 @@ export const MAX_RENDERED = 2000;
 const BARS = 5;
 
 /**
- * De bestandenlijst van de app (docs/ONTWERPTAAL.md, canvas D7 en D9): één component voor Changes,
+ * De bestandenlijst van de app (docs/ONTWIKKELEN.md, canvas D7 en D9): één component voor Changes,
  * Compare, History, Stash, Worktrees en de dossiers. Als lijst of als boom; de soort wijziging is een
  * gekleurd vlakje, een verwijderd bestand is doorgestreept, en deelt de hele boom één map dan staat
  * dat pad één keer bovenaan. Wat verschilt per plek, is een invoer: de acties per rij, het contextmenu

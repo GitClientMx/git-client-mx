@@ -75,7 +75,7 @@ const FINDING_LOOK: Record<string, { tone: DossierTone; icon: IconName; label: s
 const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent: 2, success: 3, muted: 4 };
 
 /**
- * Het commitpaneel onder de bestandenlijst (docs/ONTWERPTAAL.md; canvas D6): één bericht, één
+ * Het commitpaneel onder de bestandenlijst (docs/ONTWIKKELEN.md; canvas D6): één bericht, één
  * bestemming, één knop.
  *
  * - **Message**: de samenvatting met de ✦-knop van Claude erin, en de toelichting. Een regel eronder

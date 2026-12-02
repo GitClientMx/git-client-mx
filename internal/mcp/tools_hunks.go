@@ -8,7 +8,7 @@ import (
 )
 
 // get_hunks: de wijzigingen van één bestand als genummerde hunks en regels, om er regels uit te kiezen voor stage_lines en unstage_lines
-// (zie docs/MCP-STAGE-LINES.md). get_diff geeft tekst zonder nummers, en een model dat de regels van een unified diff zelf telt, telt fout.
+// (zie docs/ONTWIKKELEN.md). get_diff geeft tekst zonder nummers, en een model dat de regels van een unified diff zelf telt, telt fout.
 // Alleen lezen.
 
 const (

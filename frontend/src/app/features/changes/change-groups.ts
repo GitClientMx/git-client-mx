@@ -15,7 +15,7 @@ import { askIgnore } from './ignore-dialog';
 const VIEW_KEY = 'changes-view';
 
 /**
- * De gewijzigde bestanden van de werkmap in groepen (docs/ONTWERPTAAL.md, De bestandenlijst; canvas
+ * De gewijzigde bestanden van de werkmap in groepen (docs/ONTWIKKELEN.md, De bestandenlijst; canvas
  * D7): een rustige werkbalk (List / Tree, één regel samenvatting, Park… en verversen), en daaronder de
  * groepen Conflicts, In the commit en Changes, elk met een klein label, een teller en hun knoppen
  * (Unstage all, Discard all…, Stage all). Staat in Changes en in vlak 2 van het Your work-dossier,

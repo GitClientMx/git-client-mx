@@ -291,9 +291,8 @@ tests, all running in CI.
 - [User guide](https://martijnschimmel.codeberg.page/git-client-mx/): every feature explained page
   by page, with screenshots
 - [Development and release guide](docs/ONTWIKKELEN.md): building, tests, CI, releases, credentials,
-  MCP setup, the agent cockpit, shortcuts and the code layout (in Dutch)
-- [MCP tools, prompts and resources](docs/mcp.md), [plan and design decisions](docs/PLAN.md) and
-  [roadmap](docs/ROADMAP.md) (in Dutch)
+  MCP tools, the agent cockpit, design rules and the code layout (in Dutch)
+- [Open items and deliberate non-goals](docs/ROADMAP.md) (in Dutch)
 
 The screenshots above come from a made-up demo repository and are generated with
 `npm run screenshots` in `frontend`.

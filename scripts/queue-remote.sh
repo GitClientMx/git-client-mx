@@ -3,7 +3,7 @@
 # in plaats van `bash scripts/queue-test.sh`, dat dit script zelf aanroept). Voor Linux/WSL.
 #
 # Waarom: de laptop heeft 15 GB en zat al krap, de VM deelt zijn kernen met Windows, en de willekeurige timeouts kwamen door die krapte. De thuisserver is een
-# echte Ubuntu-machine met 12 kernen en 16 GB. Zie docs/ISSUE-MERGE-WACHTRIJ-SNELHEID.md.
+# echte Ubuntu-machine met 12 kernen en 16 GB. Zie docs/ONTWIKKELEN.md.
 #
 # Hoe: de proefmap gaat als tar naar een container op de thuisserver, die via de Docker-context `thuisserver` bereikt wordt (jouw SSH-sleutel; geen nieuwe
 # rechten). Daar draait scripts/queue-test.sh, met caches (node_modules, .angular, Go) in twee eigen volumes, zodat een volgende run warm begint. De uitvoer

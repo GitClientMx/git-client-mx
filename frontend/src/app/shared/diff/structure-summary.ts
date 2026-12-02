@@ -21,7 +21,7 @@ interface Note {
 }
 
 /**
- * Wat git zelf herkent aan de wijzigingen, zonder parser (docs/ONTWERPTAAL.md, De diff): één regel
+ * Wat git zelf herkent aan de wijzigingen, zonder parser (docs/ONTWIKKELEN.md, De diff): één regel
  * boven de diff over het bestand in beeld, met één actie. "12 lines came from other files" zegt
  * waarom die regels gedempt staan; de rest van de wijziging (bestanden die alleen verplaatst of
  * alleen opnieuw ingesprongen zijn) staat er kort achter. **Show where** klapt open waar de blokken
