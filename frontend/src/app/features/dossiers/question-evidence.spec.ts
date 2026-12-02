@@ -8,11 +8,15 @@ const AT = new Date('2026-11-22T10:00:00Z');
 describe('question-evidence', () => {
 
   it('haalt de vraag en de opties uit de melding, alleen zolang de agent wacht of vastzit', () => {
-    const waiting = agentWorktree('api-docs', { status: { state: AgentState.AgentWaiting, message: ' RFC 9457 or { error }? ', options: ['RFC 9457', 'Keep { error }'], plan: [], step: 0, at: AT } });
+    const waiting = agentWorktree('api-docs', { status: {
+      state: AgentState.AgentWaiting, message: ' RFC 9457 or { error }? ', options: ['RFC 9457', 'Keep { error }'], plan: [], step: 0, checks: [], at: AT,
+    } });
 
     expect(agentQuestion(waiting)).toEqual({ text: 'RFC 9457 or { error }?', options: ['RFC 9457', 'Keep { error }'], blocked: false, at: AT });
-    expect(agentQuestion(agentWorktree('x', { status: { state: AgentState.AgentBlocked, message: '', options: [], plan: [], step: 0, at: AT } }))?.text).toBe('I cannot continue without your help.');
-    expect(agentQuestion(agentWorktree('x', { status: { state: AgentState.AgentWorking, message: 'busy', options: [], plan: [], step: 0, at: AT } }))).toBeNull();
+    expect(agentQuestion(agentWorktree('x', { status: {
+      state: AgentState.AgentBlocked, message: '', options: [], plan: [], step: 0, checks: [], at: AT,
+    } }))?.text).toBe('I cannot continue without your help.');
+    expect(agentQuestion(agentWorktree('x', { status: { state: AgentState.AgentWorking, message: 'busy', options: [], plan: [], step: 0, checks: [], at: AT } }))).toBeNull();
     expect(agentQuestion(agentWorktree('x'))).toBeNull();
     expect(agentQuestion(null)).toBeNull();
   });
@@ -37,7 +41,7 @@ describe('question-evidence', () => {
   it('zet een agent die vastzit en een botsing bovenaan', () => {
     const worktree = agentWorktree('api-docs', {
       ahead: 0,
-      status: { state: AgentState.AgentBlocked, message: '', options: [], plan: [], step: 0, at: AT },
+      status: { state: AgentState.AgentBlocked, message: '', options: [], plan: [], step: 0, checks: [], at: AT },
       editing: [{ name: 'rate-limit', path: 'C:\\x', files: ['src/api/server.ts'] }],
     });
 

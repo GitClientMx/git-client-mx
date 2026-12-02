@@ -175,6 +175,7 @@ export function findingsText(review: QueueReview): string {
  */
 const SMELL_KINDS: Record<SmellKind, { one: string; many: string }> = {
   [SmellKind.SmellSecret]: { one: 'possible secret', many: 'possible secrets' },
+  [SmellKind.SmellDependency]: { one: 'new dependency', many: 'new dependencies' },
   [SmellKind.SmellSkippedTest]: { one: 'skipped test', many: 'skipped tests' },
   [SmellKind.SmellRemovedTest]: { one: 'removed test file', many: 'removed test files' },
   [SmellKind.SmellSuppressed]: { one: 'suppressed warning', many: 'suppressed warnings' },

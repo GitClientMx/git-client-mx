@@ -43,6 +43,9 @@ const (
 	// gemaskeerde begin ("ghp_••••"); de waarde zelf zit er nooit in, want smells gaan naar de frontend en
 	// in een herstelopdracht naar de agent.
 	SmellSecret SmellKind = "possible-secret"
+	// SmellDependency is een pakket dat een manifest erbij kreeg (100). Geen verlaagde lat, wel iets
+	// om bewust te zien. Pattern is de naam met de versie.
+	SmellDependency SmellKind = "new-dependency"
 )
 
 // QueueSmell is een teken in de proef-merge dat een agent de lat lager legde: een overgeslagen
@@ -177,6 +180,12 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 		smells = append(smells, found...)
 	}
 
+	added, err := dependencySmells(ctx, runner, root, base, merge, files)
+	if err != nil {
+		return nil, err
+	}
+	smells = append(smells, added...)
+
 	// Het zwaarste eerst, ook als er meer zijn dan maxSmells. Binnen een soort blijft de volgorde
 	// waarin git ze gaf: op pad, en daarbinnen op regel.
 	slices.SortStableFunc(smells, func(a, b QueueSmell) int {
@@ -191,7 +200,7 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 
 // smellOrder is de volgorde van de soorten op de kaart: wat het meest zegt over de tests, eerst.
 var smellOrder = []SmellKind{
-	SmellSecret, SmellSkippedTest, SmellRemovedTest, SmellSuppressed, SmellEmptyCatch,
+	SmellSecret, SmellDependency, SmellSkippedTest, SmellRemovedTest, SmellSuppressed, SmellEmptyCatch,
 	SmellBaseline, SmellLoosenedConfig, SmellLintConfig, SmellSnapshot,
 }
 

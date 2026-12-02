@@ -833,6 +833,12 @@ export class AgentStatus {
      */
     "plan": string[];
     "step": number;
+
+    /**
+     * Checks zijn de stappen waarmee de gebruiker het werk zelf uitprobeert (zie SendChecks); ze
+     * blijven staan tot de agent nieuwe meldt. Leeg zonder.
+     */
+    "checks": string[];
     "at": Date;
 
     /** Creates a new AgentStatus instance. */
@@ -852,6 +858,9 @@ export class AgentStatus {
         if (!("step" in $$source)) {
             this["step"] = 0;
         }
+        if (!("checks" in $$source)) {
+            this["checks"] = [];
+        }
         if (!("at" in $$source)) {
             this["at"] = new Date("0001-01-01T00:00:00.000Z");
         }
@@ -865,7 +874,8 @@ export class AgentStatus {
     static createFrom($$source: any = {}): AgentStatus {
         const $$createField2_0 = $$createType15;
         const $$createField3_0 = $$createType15;
-        const $$createField5_0 = $Create.DateFromTime;
+        const $$createField5_0 = $$createType15;
+        const $$createField6_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("options" in $$parsedSource) {
             $$parsedSource["options"] = $$createField2_0($$parsedSource["options"]);
@@ -873,8 +883,11 @@ export class AgentStatus {
         if ("plan" in $$parsedSource) {
             $$parsedSource["plan"] = $$createField3_0($$parsedSource["plan"]);
         }
+        if ("checks" in $$parsedSource) {
+            $$parsedSource["checks"] = $$createField5_0($$parsedSource["checks"]);
+        }
         if ("at" in $$parsedSource) {
-            $$parsedSource["at"] = $$createField5_0($$parsedSource["at"]);
+            $$parsedSource["at"] = $$createField6_0($$parsedSource["at"]);
         }
         return new AgentStatus($$parsedSource as Partial<AgentStatus>);
     }
@@ -4451,6 +4464,34 @@ export enum EdgeKind {
      */
     EdgeBottom = "bottom",
 };
+
+/**
+ * FailedCheck is een stap die de gebruiker afkeurde, met zijn opmerking (mag leeg zijn).
+ */
+export class FailedCheck {
+    "step": string;
+    "note": string;
+
+    /** Creates a new FailedCheck instance. */
+    constructor($$source: Partial<FailedCheck> = {}) {
+        if (!("step" in $$source)) {
+            this["step"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FailedCheck instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FailedCheck {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FailedCheck($$parsedSource as Partial<FailedCheck>);
+    }
+}
 
 /**
  * FailedPick is wat de app onthield van een cherry-pick of revert die niet ondertekend kon worden.
@@ -15736,6 +15777,12 @@ export enum SmellKind {
      * in een herstelopdracht naar de agent.
      */
     SmellSecret = "possible-secret",
+
+    /**
+     * SmellDependency is een pakket dat een manifest erbij kreeg (100). Geen verlaagde lat, wel iets
+     * om bewust te zien. Pattern is de naam met de versie.
+     */
+    SmellDependency = "new-dependency",
 };
 
 /**

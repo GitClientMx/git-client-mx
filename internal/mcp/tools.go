@@ -652,6 +652,13 @@ func (t *Tools) agentTools() []tool {
 						"maximum":     services.MaxAgentPlanSteps,
 						"description": "Optional: the number (from 1) of the step of the plan you are on now, or the one you wait at.",
 					},
+					"checks": map[string]any{
+						"type":     "array",
+						"maxItems": services.MaxAgentChecks,
+						"items":    map[string]any{"type": "string", "maxLength": services.MaxAgentCheck},
+						"description": "With done: 3 to 5 steps in plain words with which the user tries your work by hand, each saying what to do " +
+							"and what they should see. The user ticks them off; a step that fails comes back as your next prompt.",
+					},
 					"options": map[string]any{
 						"type":     "array",
 						"maxItems": services.MaxAgentOptions,
@@ -1129,14 +1136,24 @@ func (t *Tools) reportStatus(ctx context.Context, c call) (any, error) {
 		Options  []string `json:"options"`
 		Plan     []string `json:"plan"`
 		Step     int      `json:"step"`
+		Checks   []string `json:"checks"`
 	}
 	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+	// Eerst controleren: een melding met een foute stap gaat helemaal niet door.
+	checks, err := t.services.Agents.CleanChecks(in.Checks)
+	if err != nil {
 		return nil, err
 	}
 
 	path, err := t.services.Agents.ReportPlan(ctx, in.Worktree, services.AgentState(in.State), in.Message, in.Options, in.Plan, in.Step)
 	if err != nil {
 		return nil, err
+	}
+
+	if in.Checks != nil {
+		t.services.Agents.SetChecks(path, checks)
 	}
 
 	return fmt.Sprintf("Reported %s for %s; the user sees it in the Worktrees view of the app.", in.State, filepath.Base(path)), nil
