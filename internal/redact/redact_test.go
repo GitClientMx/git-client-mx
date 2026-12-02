@@ -67,6 +67,44 @@ func TestSecrets(t *testing.T) {
 	}
 }
 
+// Code over tokens is geen geheim: een aanroep zonder argumenten, een veld van iets anders en een type blijven staan. De
+// review van de wachtrij zag anders "secret <redacted>" en meldde dat de code niet compileerde.
+func TestSecretsLeavesCodeAboutTokensAlone(t *testing.T) {
+	unchanged := []string{
+		"+\t\tsecret := s.currentSecret()",
+		"-\tsecret := s.currentSecret()\r",
+		"+\t\ttoken := env.token",
+		"+\ttoken := NewToken()",
+		"\ttoken = s.next()",
+		"\ttoken string",
+		"+\tsecret []byte",
+		"\tToken string `json:\"token\"`",
+	}
+	for _, line := range unchanged {
+		if got := Secrets(line); got != line {
+			t.Errorf("Secrets(%q) = %q, want unchanged", line, got)
+		}
+	}
+
+	// Wat op code lijkt maar een waarde kan zijn, gaat nog steeds weg.
+	hidden := []string{
+		"TOKEN := abc123def456",
+		"TOKEN := eyJhbGciOi.eyJzdWIi.c2ln",
+		"token := \"hunter2\"",
+		"secret = decode(\"hunter2\")",
+		"PASSWORD=abc(def)",
+		"password: correct.horse",
+		"password = correct.horse",
+		"api_token stringofthings",
+		"+    token := hunter2",
+	}
+	for _, line := range hidden {
+		if got := Secrets(line); !strings.Contains(got, Marker) {
+			t.Errorf("Secrets(%q) = %q, want the value gone", line, got)
+		}
+	}
+}
+
 // Vormen die secretscan ook kent: de preview voor de assistent gaat alleen door Secrets.
 func TestSecretsSecretscanForms(t *testing.T) {
 	tests := []struct {

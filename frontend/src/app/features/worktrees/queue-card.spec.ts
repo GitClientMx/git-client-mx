@@ -198,6 +198,7 @@ describe('getest op een voorganger (de merge-trein)', () => {
     expect(queueState(failed).label).toBe('Failed, maybe not its own');
     expect(queueState(failed).tone).toBe('warning');
     expect(verdictOf(failed, 'main', [failed]).sentence).toContain('the failure may be theirs');
+    expect(verdictOf(failed, 'main', [failed]).sentence).not.toContain('the agent can fix this');
   });
 
   it('is gewoon ready en failed zonder voorganger', () => {

@@ -265,6 +265,10 @@ func TestMergeQueueFailureBehindAPredecessorIsProvisional(t *testing.T) {
 	if two := itemOf(t, list, "two"); !slices.Equal(two.Behind, []string{"agent/one"}) {
 		t.Errorf("Behind = %v", two.Behind)
 	}
+	// Ook met de hand is er niets te sturen zolang het aan one kan liggen.
+	if two := itemOf(t, list, "two"); two.Feedback != "" {
+		t.Errorf("opdracht bij een voorlopig rood: %q", two.Feedback)
+	}
 	mu.Lock()
 	if len(told) != 0 {
 		t.Errorf("gemeld terwijl de uitslag voorlopig is: %v", told)
@@ -281,6 +285,9 @@ func TestMergeQueueFailureBehindAPredecessorIsProvisional(t *testing.T) {
 	list = q.waitFor("alleen two", func(l MergeQueueList) bool { return len(l.Items) == 1 })
 	if two := itemOf(t, list, "two"); two.State != QueueFailed || len(two.Behind) != 0 || two.Rounds != 1 {
 		t.Errorf("two = %+v", two)
+	}
+	if two := itemOf(t, list, "two"); !strings.Contains(two.Feedback, "The tests failed") {
+		t.Errorf("opdracht nu het rood definitief is = %q", two.Feedback)
 	}
 	mu.Lock()
 	defer mu.Unlock()

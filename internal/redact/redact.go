@@ -33,6 +33,12 @@ var (
 	assignment = regexp.MustCompile(`(?i)((?:password|passwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|token)["']?\s*[:=]\s*["'])[^"'\s]{12,}(["'])`)
 	// Witruimte en een diff-teken (+ of -) voor de sleutel horen erbij: "+    password = …".
 	secretKey = regexp.MustCompile(`(?im)^([ \t]*[+-]?[ \t]*\S*(?:extraheader|password|passwd|token|secret|apikey|api-key)\S*?)([=\s])\S.*$`)
+	// Wat achter zo'n sleutel code is en geen waarde. Bewust smal, want te weinig weghalen is een lek:
+	// een aanroep zonder argumenten ("s.currentSecret()"), na ":=" een veld ("env.token", zonder cijfers,
+	// zodat een JWT in een Makefile niet meetelt), en na een spatie een Go-type, met hooguit een struct-tag.
+	emptyCall = regexp.MustCompile(`^(?::?=\s*)?[A-Za-z_][A-Za-z0-9_.]*\(\)$`)
+	fieldRead = regexp.MustCompile(`^:=\s*[a-z][A-Za-z]{0,30}\.[A-Za-z]{1,30}$`)
+	goType    = regexp.MustCompile("^(?:string|\\[\\]byte|bool|int|error)(?:[ \t]+`[^`]*`)?$")
 )
 
 // tokenPrefixes zijn de voorvoegsels van tokens die als gebruikersnaam in een URL kunnen staan.
@@ -58,7 +64,21 @@ func Secrets(text string) string {
 	text = bareToken.ReplaceAllString(text, redacted)
 	text = assignment.ReplaceAllString(text, "${1}"+redacted+"${2}")
 
-	return secretKey.ReplaceAllString(text, "${1}${2}"+redacted)
+	return secretKey.ReplaceAllStringFunc(text, func(match string) string {
+		parts := secretKey.FindStringSubmatch(match)
+		if isCode(parts[2], match[len(parts[1])+len(parts[2]):]) {
+			return match
+		}
+
+		return parts[1] + parts[2] + redacted
+	})
+}
+
+// isCode zegt of rest, wat na de sleutel en separator staat, code is in plaats van een waarde.
+func isCode(separator, rest string) bool {
+	rest = strings.TrimSpace(rest)
+	// Bij "secret:=x" zonder spaties zit de dubbele punt bij de sleutel; de rest is dan alleen de aanroep.
+	return emptyCall.MatchString(rest) || fieldRead.MatchString(rest) || (separator != "=" && goType.MatchString(rest))
 }
 
 // looksLikeToken zegt of een gebruikersnaam in een URL eigenlijk een token is: een bekend

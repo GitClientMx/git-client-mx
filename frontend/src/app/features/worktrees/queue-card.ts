@@ -138,7 +138,10 @@ function failedBase(item: QueueItem): string {
     return 'The test command did not start. The merge itself is clean.';
   }
 
-  return `They failed after ${durationText(test.durationMs)} (exit code ${test.exitCode}). The merge itself is clean; the agent can fix this.`;
+  // Achter een voorganger is niet zeker dat de agent er iets aan kan doen.
+  const whose = item.behind.length > 0 ? '' : '; the agent can fix this';
+
+  return `They failed after ${durationText(test.durationMs)} (exit code ${test.exitCode}). The merge itself is clean${whose}.`;
 }
 
 /** De controles van een branch die getest is (klaar of mislukt), in vaste volgorde. Daarvoor en bij een conflict: geen. */
