@@ -5,7 +5,7 @@ import { WorktreeState } from './worktree-text';
 
 const QUEUE_STATES: Record<QueueState, WorktreeState> = {
   [QueueState.$zero]: { label: 'Unknown', tone: 'muted', title: '' },
-  [QueueState.QueueWaiting]: { label: 'Waiting', tone: 'muted', title: 'Waits for its turn: one branch is tested at a time' },
+  [QueueState.QueueWaiting]: { label: 'Waiting', tone: 'muted', title: 'Waits for its turn in the merge queue' },
   [QueueState.QueueTesting]: { label: 'Testing…', tone: 'accent', title: 'The trial merge is being tested and reviewed' },
   [QueueState.QueueReady]: { label: 'Ready to merge', tone: 'success', title: 'The trial merge is clean and its tests passed' },
   [QueueState.QueueConflict]: { label: 'Conflicts', tone: 'danger', title: 'The branch conflicts with the base branch' },
