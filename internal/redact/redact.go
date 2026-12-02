@@ -39,6 +39,11 @@ var (
 	emptyCall = regexp.MustCompile(`^(?::?=\s*)?[A-Za-z_][A-Za-z0-9_.]*\(\)$`)
 	fieldRead = regexp.MustCompile(`^:=\s*[a-z][A-Za-z]{0,30}\.[A-Za-z]{1,30}$`)
 	goType    = regexp.MustCompile("^(?:string|\\[\\]byte|bool|int|error)(?:[ \t]+`[^`]*`)?$")
+	// Een zin tussen aanhalingstekens die met het woord begint, zoals de naam van een testgeval: `"token kapot": {…`.
+	// quotedKey is het begin tot en met dat woord, phrase de rest van de zin: alleen kleine woorden, dan het sluitende
+	// aanhalingsteken met ":" of ",".
+	quotedKey = regexp.MustCompile(`^[ \t]*[+-]?[ \t]*"[A-Za-z]+$`)
+	phrase    = regexp.MustCompile(`^(?:[a-z]{1,15} ){0,5}[a-z]{1,15}"[:,](?:\s|$)`)
 )
 
 // tokenPrefixes zijn de voorvoegsels van tokens die als gebruikersnaam in een URL kunnen staan.
@@ -66,7 +71,8 @@ func Secrets(text string) string {
 
 	return secretKey.ReplaceAllStringFunc(text, func(match string) string {
 		parts := secretKey.FindStringSubmatch(match)
-		if isCode(parts[2], match[len(parts[1])+len(parts[2]):]) {
+		rest := match[len(parts[1])+len(parts[2]):]
+		if isCode(parts[2], rest) || (parts[2] == " " && quotedKey.MatchString(parts[1]) && phrase.MatchString(rest)) {
 			return match
 		}
 

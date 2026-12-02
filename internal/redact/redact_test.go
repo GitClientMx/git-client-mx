@@ -97,10 +97,29 @@ func TestSecretsLeavesCodeAboutTokensAlone(t *testing.T) {
 		"password = correct.horse",
 		"api_token stringofthings",
 		"+    token := hunter2",
+		// Lijkt op een zin tussen aanhalingstekens, maar met cijfers of zonder sluitende dubbele punt.
+		"\"token hunter2\": x",
+		"\"password hunter\" extra",
 	}
 	for _, line := range hidden {
 		if got := Secrets(line); !strings.Contains(got, Marker) {
 			t.Errorf("Secrets(%q) = %q, want the value gone", line, got)
+		}
+	}
+}
+
+// De naam van een testgeval die met "token" begint, is geen geheim: de review kreeg zo een afgebroken regel te zien en
+// meldde dat het bestand niet compileerde.
+func TestSecretsLeavesQuotedPhrasesAlone(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{
+		"\t\t\"token kapot\": {401, `{}`, \"did not accept the token\"},",
+		"+\t\t\"password too short\": 400,",
+		"  \"secret missing\",",
+	} {
+		if got := Secrets(line); got != line {
+			t.Errorf("Secrets(%q) = %q, want it unchanged", line, got)
 		}
 	}
 }
