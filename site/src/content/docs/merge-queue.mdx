@@ -25,7 +25,7 @@ Check the work **before** it lands, on a copy, and merge **only what you checked
 When you add a branch to the queue, the app **test-merges** it into your branch on the side: a merge
 made in memory with `git merge-tree`, without touching any working folder. Your test command runs on that
 result, and Claude can review it at the same time. One branch is tested at a time, so the others wait
-their turn.
+their turn, unless you let the queue [test the next branch ahead](../test-ahead/).
 
 ## How to use it
 
@@ -38,9 +38,10 @@ their turn.
 
    | Headline | Meaning |
    |---|---|
-   | **Waiting** (grey) | Waits for its turn: one branch is tested at a time. The sentence says which branch goes first |
+   | **Waiting** (grey) | Waits for its turn. The sentence says which branch goes first |
    | **Testing…** (blue) | The trial merge is made; the tests and Claude's review run now |
    | **Ready to merge** (green) | The trial merge is clean and its tests passed. Claude's review may still be running; see [below](#the-review-does-not-hold-it-back) |
+   | **Ready after agent/…** (green) | Passed on top of a branch that has not landed yet; see [test the next branch ahead](../test-ahead/) |
    | **Ready, not retested** (green) | It was ready before another branch landed, and you chose to [skip the retest](#skipping-the-retest-after-a-merge) |
    | **Conflicts with main** (red) | The branch conflicts with your branch; the sentence names the files |
    | **Tests failed** (red) | The tests failed, took too long or could not run, or the trial merge could not be made |

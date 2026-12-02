@@ -176,6 +176,9 @@ worktree that crosses one, and merging it asks you to look first.
 
 ### A merge queue for your agents
 
+With **Test ahead** the queue tests the next branch on top of the one before it while that one still tests, so it is ready as soon as the
+first one lands ([how it works](https://martijnschimmel.codeberg.page/git-client-mx/test-ahead/)).
+
 When an agent reports that it is done, the app test-merges its branch on the side, without
 touching any working directory, and runs your test command on that merge, locally, in WSL or on
 another machine. Claude can review it at the same time. When a check fails, the queue hands the
