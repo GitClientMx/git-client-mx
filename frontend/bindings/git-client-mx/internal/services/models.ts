@@ -10820,7 +10820,7 @@ export class PublishHost {
     "host": string;
 
     /**
-     * Kind is "github", "gitlab" of "forgejo"; leeg als de app de forge niet kent.
+     * Kind is "github", "gitlab", "forgejo" of "bitbucket"; leeg als de app de forge niet kent.
      */
     "kind": string;
 
@@ -10830,7 +10830,7 @@ export class PublishHost {
     "supported": boolean;
 
     /**
-     * OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization" of "group".
+     * OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization", "group" of "workspace".
      */
     "ownerName": string;
     "note": string;

@@ -75,6 +75,8 @@ type bitbucketPull struct {
 // vraagt zelf om een paginanummer, aan dezelfde host.
 type bitbucketPage[T any] struct {
 	Values []T `json:"values"`
+	// Next is het adres van de volgende pagina; leeg op de laatste.
+	Next string `json:"next"`
 }
 
 func (b *BitbucketAdapter) repository() string {
