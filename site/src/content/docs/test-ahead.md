@@ -58,7 +58,7 @@ default. It exists in the desktop app only. Rounds that are already running are 
 | **Testing…** | It tests on top of the branch before it |
 | **Ready after agent/…** | It passed on top of that branch. **Merge into main** stays off until that branch has landed |
 | **Ready to merge** | The branch before it has landed. Nothing was tested again, because this is what was tested |
-| **Tests failed**, with *Tested on top of agent/…* in the sentence | The failure may belong to the branch before it. It is not sent to the agent yet |
+| **Tests failed**, with *Tested on top of agent/…* in the sentence | The failure may belong to the branch before it. There is nothing to send to the agent about the tests until that branch has landed |
 | **Conflicts on top of agent/…** | The trial merge on top of that branch conflicts. There is nothing to send to the agent until that branch has landed |
 
 A failure on top of another branch is **provisional**. If the first branch lands, the failure turns out to

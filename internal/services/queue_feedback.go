@@ -96,7 +96,8 @@ func conflictFeedback(item QueueItem, base string) string {
 // starten (exitcode -1 zonder time-out), dan ligt dat niet aan de branch, en zegt het niets.
 func testFeedback(item QueueItem, base string) string {
 	test := item.Test
-	if test == nil || test.Passed || (test.ExitCode < 0 && !test.TimedOut) {
+	// Achter een voorganger die nog niet geland is (Behind) kan het rood aan die voorganger liggen: dan vraagt het niets.
+	if test == nil || test.Passed || (test.ExitCode < 0 && !test.TimedOut) || len(item.Behind) > 0 {
 		return ""
 	}
 

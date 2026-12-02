@@ -293,7 +293,8 @@ func failurePart(dossier MergeDossier) string {
 // handoverTestFeedback is testFeedback met een korter eind van de uitvoer.
 func handoverTestFeedback(item QueueItem, base string) string {
 	test := item.Test
-	if test == nil || test.Passed || (test.ExitCode < 0 && !test.TimedOut) {
+	// Zoals testFeedback: een voorlopig rood achter een voorganger telt nog niet.
+	if test == nil || test.Passed || (test.ExitCode < 0 && !test.TimedOut) || len(item.Behind) > 0 {
 		return ""
 	}
 
