@@ -1,15 +1,23 @@
 # Bitbucket Cloud in de app: plan van aanpak
 
 Status: 2 dec. 2026. B0 (fundament) en B1 (CI-status) zijn gebouwd en met nagebootste antwoorden getest.
-B2 tot B6 staan open. De tabel "Wat er al is" beschrijft de stand van vóór B0.
+B2 (pull requests maken, bij een branch lezen en de lijst) is gebouwd; B3 tot B6 staan open. De tabel "Wat
+er al is" beschrijft de stand van vóór B0.
 
 Op een echt account bevestigd (2 dec.): een token zonder e-mailadres werkt als Bearer met
 `read:repository:bitbucket` en `write:repository:bitbucket`; `/user/workspaces` vraagt
 `read:workspace:bitbucket` en `/user` vraagt `read:user:bitbucket`; de adapter vraagt de statussen van een
 commit zonder fout en geeft "geen CI" als er geen zijn. Een met de API gezette status op `martijn/test` kwam
 terug als "bezig" (`INPROGRESS`) en daarna "geslaagd" (`SUCCESSFUL`); het schrijven lukte met bovenstaande
-rechten. **Nog niet bevestigd:** `FAILED` en `STOPPED` op het echte account, Pipelines, en `e-mail:token`
-als Basic.
+rechten.
+
+Voor B2 bevestigd: branch en commit via `/src`, een pull request maken, een tweede keer "bestaat al" (de app
+zoekt eerst zelf; wat Bitbucket bij een dubbele doet, is niet geprobeerd), de waarschuwingen voor labels en
+een onbekende reviewer, lezen bij de branch en de lijst met `fields=+values.reviewers`. Lezen vraagt
+`read:pullrequest:bitbucket`.
+
+**Nog niet bevestigd:** een concept, een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`, Pipelines,
+en `e-mail:token` als Basic.
 
 Dit vervangt H7a in [nov-27.md](../nov-27.md) en het besluit "Won't do" bij issue 26 in
 [ROADMAP.md](../ROADMAP.md#26-de-forge-in-de-app-ci-status-pull-merge-requests-en-releases): de
