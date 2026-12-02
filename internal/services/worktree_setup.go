@@ -1,0 +1,293 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"hash/fnv"
+	"io"
+	"io/fs"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"git-client-mx/internal/settings"
+)
+
+// Worktree klaarzetten (97) en Probeer deze branch (96): per repository bestanden die een nieuwe
+// agent-worktree uit de hoofdwerkmap meekrijgt, en een setup- en startcommando dat in een terminal
+// van de app draait. Alles komt uit de instellingen van de app en niet uit de repository: een
+// repository die je kloont, kan zo niet bepalen wat er op je machine draait of gekopieerd wordt.
+
+const (
+	// maxSetupFiles is hoeveel bestanden er per repository gekopieerd kunnen worden.
+	maxSetupFiles = 20
+	// maxSetupFileBytes is hoe groot zo'n bestand mag zijn; het is voor instellingen zoals .env, niet
+	// voor mappen als node_modules.
+	maxSetupFileBytes = 5 << 20
+	// portPlaceholder in het startcommando en het adres wordt de poort van de worktree.
+	portPlaceholder = "{port}"
+	// De poorten van worktrees liggen in firstPort tot firstPort+portCount.
+	firstPort = 4300
+	portCount = 500
+)
+
+// WorktreeSetups bewaart per repository hoe een worktree klaargezet en geprobeerd wordt; in de
+// desktop-app de instellingen.
+type WorktreeSetups interface {
+	WorktreeSetup(repository string) (settings.WorktreeSetup, error)
+	SetWorktreeSetup(repository string, setup settings.WorktreeSetup) error
+}
+
+// GiveSetupsTo geeft worktrees de plek voor die instellingen. Een functie en geen methode: Wails
+// maakt van elke methode van een service een binding.
+func GiveSetupsTo(worktrees *WorktreeService, setups WorktreeSetups) {
+	worktrees.mu.Lock()
+	defer worktrees.mu.Unlock()
+
+	worktrees.setups = setups
+}
+
+// Setup is hoe een worktree van de repository in root klaargezet en geprobeerd wordt.
+func (s *WorktreeService) Setup(ctx context.Context, root string) (settings.WorktreeSetup, error) {
+	_, _, setup, err := s.setupOf(ctx, root)
+
+	return setup, err
+}
+
+// SetSetup bewaart die instellingen voor de repository in root.
+func (s *WorktreeService) SetSetup(ctx context.Context, root string, setup settings.WorktreeSetup) error {
+	store, main, _, err := s.setupOf(ctx, root)
+	if err != nil {
+		return err
+	}
+	if store == nil {
+		return &Error{Code: CodeUnsupported, Detail: "setup commands are only possible in the desktop app"}
+	}
+	clean, err := validSetup(setup)
+	if err != nil {
+		return err
+	}
+	if err := store.SetWorktreeSetup(main, clean); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return nil
+}
+
+// Prepare draait het setupcommando in de worktree op path, in een terminal van de app, nadat de
+// gekozen bestanden erin staan.
+func (s *WorktreeService) Prepare(ctx context.Context, root, path string) (Terminal, error) {
+	return s.runInWorktree(ctx, root, path, "set up", func(setup settings.WorktreeSetup) string { return setup.Command })
+}
+
+// Try draait het startcommando in de worktree op path, in een terminal van de app. Loopt het daar
+// al, dan is het resultaat die terminal.
+func (s *WorktreeService) Try(ctx context.Context, root, path string) (Terminal, error) {
+	return s.runInWorktree(ctx, root, path, "try", func(setup settings.WorktreeSetup) string { return setup.Run })
+}
+
+func (s *WorktreeService) runInWorktree(ctx context.Context, root, path, what string, command func(settings.WorktreeSetup) string) (Terminal, error) {
+	_, main, setup, err := s.setupOf(ctx, root)
+	if err != nil {
+		return Terminal{}, err
+	}
+	wt, err := s.find(ctx, root, path)
+	if err != nil {
+		return Terminal{}, err
+	}
+	line := command(setup)
+	if line == "" {
+		return Terminal{}, invalidArgument("there is no command to " + what + " this repository; add it under Setup and run commands")
+	}
+	if s.terminals == nil {
+		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
+	}
+
+	title := filepath.Base(wt.Path) + " · " + what
+	if running, ok := s.terminals.runningCommand(wt.Path, title); ok {
+		return running, nil
+	}
+	if !samePath(wt.Path, main) {
+		if err := copySetupFiles(main, wt.Path, setup.Files); err != nil {
+			return Terminal{}, &Error{Code: CodeInternal, Detail: err.Error()}
+		}
+	}
+
+	url := ""
+	if strings.Contains(line, portPlaceholder) || strings.Contains(setup.URL, portPlaceholder) {
+		port := strconv.Itoa(freePort(ctx, wt.Path))
+		line = strings.ReplaceAll(line, portPlaceholder, port)
+		url = strings.ReplaceAll(setup.URL, portPlaceholder, port)
+	} else {
+		url = setup.URL
+	}
+	if what != "try" {
+		url = ""
+	}
+
+	return s.terminals.startCommand(wt.Path, title, line, url)
+}
+
+// copyIntoNew zet de gekozen bestanden in een nieuwe worktree. Een fout is hier niet fataal: de
+// worktree werkt, en Prepare en Try proberen het opnieuw en melden hem dan.
+func (s *WorktreeService) copyIntoNew(main, path string) {
+	s.mu.Lock()
+	store := s.setups
+	s.mu.Unlock()
+	if store == nil {
+		return
+	}
+	setup, err := store.WorktreeSetup(main)
+	if err != nil {
+		return
+	}
+	_ = copySetupFiles(main, path, setup.Files) //nolint:errcheck // Zie hierboven.
+}
+
+func (s *WorktreeService) setupOf(ctx context.Context, root string) (WorktreeSetups, string, settings.WorktreeSetup, error) {
+	none := settings.WorktreeSetup{Files: []string{}}
+	if err := s.workspace.require(root); err != nil {
+		return nil, "", none, err
+	}
+	worktrees, err := s.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return nil, "", none, toError(err)
+	}
+	if len(worktrees) == 0 {
+		return nil, "", none, &Error{Code: CodeInternal, Detail: "git listed no worktrees"}
+	}
+	main := worktrees[0].Path
+
+	s.mu.Lock()
+	store := s.setups
+	s.mu.Unlock()
+	if store == nil {
+		return nil, main, none, nil
+	}
+	setup, err := store.WorktreeSetup(main)
+	if err != nil {
+		return nil, "", none, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	if setup.Files == nil {
+		setup.Files = []string{}
+	}
+
+	return store, main, setup, nil
+}
+
+// validSetup controleert setup en haalt witruimte en lege bestandsregels weg.
+func validSetup(setup settings.WorktreeSetup) (settings.WorktreeSetup, error) {
+	clean := settings.WorktreeSetup{
+		Command: strings.TrimSpace(setup.Command),
+		Run:     strings.TrimSpace(setup.Run),
+		URL:     strings.TrimSpace(setup.URL),
+		Files:   []string{},
+	}
+	for _, line := range []string{clean.Command, clean.Run, clean.URL} {
+		if len(line) > MaxTestCommand || strings.ContainsFunc(line, unicode.IsControl) {
+			return clean, invalidArgument(fmt.Sprintf("a command or address must be one line of at most %d characters", MaxTestCommand))
+		}
+	}
+	if clean.URL != "" && !strings.HasPrefix(clean.URL, "http://") && !strings.HasPrefix(clean.URL, "https://") {
+		return clean, invalidArgument("the address must start with http:// or https://")
+	}
+	for _, file := range setup.Files {
+		file = strings.TrimSpace(filepath.ToSlash(file))
+		if file == "" {
+			continue
+		}
+		first, _, _ := strings.Cut(file, "/")
+		if !filepath.IsLocal(filepath.FromSlash(file)) || strings.EqualFold(first, ".git") || strings.ContainsFunc(file, unicode.IsControl) {
+			return clean, invalidArgument("not a file inside the repository: " + file)
+		}
+		clean.Files = append(clean.Files, file)
+	}
+	if len(clean.Files) > maxSetupFiles {
+		return clean, invalidArgument(fmt.Sprintf("at most %d files can be copied", maxSetupFiles))
+	}
+
+	return clean, nil
+}
+
+// copySetupFiles kopieert files uit main naar target. Wat daar al staat, blijft. Elk bestand wordt
+// geprobeerd; de fout noemt wat niet lukte. os.Root houdt een symlink die naar buiten wijst tegen,
+// aan beide kanten: de agent kan in zijn worktree van een map een link gemaakt hebben.
+func copySetupFiles(main, target string, files []string) error {
+	if len(files) == 0 {
+		return nil
+	}
+	from, err := os.OpenRoot(main)
+	if err != nil {
+		return err
+	}
+	defer from.Close() //nolint:errcheck // Alleen gelezen.
+	to, err := os.OpenRoot(target)
+	if err != nil {
+		return err
+	}
+	defer to.Close() //nolint:errcheck // De bestanden zijn zelf al gesloten.
+
+	var failed []error
+	for _, file := range files {
+		if err := copySetupFile(from, to, filepath.FromSlash(file)); err != nil {
+			failed = append(failed, fmt.Errorf("could not copy %s: %w", file, err))
+		}
+	}
+
+	return errors.Join(failed...)
+}
+
+func copySetupFile(from, to *os.Root, file string) error {
+	if _, err := to.Lstat(file); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	info, err := from.Stat(file)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxSetupFileBytes {
+		return fmt.Errorf("not a file of at most %d MB", maxSetupFileBytes>>20)
+	}
+	in, err := from.Open(file)
+	if err != nil {
+		return err
+	}
+	defer in.Close() //nolint:errcheck // Alleen gelezen.
+
+	if dir := filepath.Dir(file); dir != "." {
+		if err := to.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	out, err := to.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+
+	return errors.Join(err, out.Close())
+}
+
+// freePort is een vrije poort voor de worktree op path: steeds dezelfde zolang die vrij is, zodat
+// een tabblad in de browser blijft werken.
+func freePort(ctx context.Context, path string) int {
+	hash := fnv.New32a()
+	_, _ = hash.Write([]byte(pathKey(path))) //nolint:errcheck // Een hash geeft geen fout.
+	start := int(hash.Sum32() % portCount)
+
+	for i := range portCount {
+		port := firstPort + (start+i)%portCount
+		listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:"+strconv.Itoa(port))
+		if err == nil {
+			_ = listener.Close() //nolint:errcheck // Alleen geprobeerd.
+
+			return port
+		}
+	}
+
+	return firstPort + start
+}

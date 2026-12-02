@@ -26,10 +26,15 @@
             <span class="tab__stopped" title="Claude Code finished and is waiting for a new task">idle</span>
           }
         </button>
+        @if (terminal.url && terminal.running) {
+          <button type="button" class="tab__close" [title]="'Open ' + terminal.url" [attr.aria-label]="'Open ' + terminal.url" (click)="open(terminal.url)">
+            <app-icon name="repository" [size]="12" />
+          </button>
+        }
         <button
           type="button"
           class="tab__close"
-          [title]="terminal.running ? 'Stop Claude Code and close' : 'Close'"
+          [title]="terminal.running ? (terminal.command ? 'Stop the command and close' : 'Stop Claude Code and close') : 'Close'"
           [attr.aria-label]="'Close ' + terminal.title"
           (click)="close(terminal)"
         >

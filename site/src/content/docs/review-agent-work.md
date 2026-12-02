@@ -263,3 +263,13 @@ part of the cockpit and described under [the merge queue](../merge-queue/#two-ag
 
 [The merge queue](../merge-queue/) tests the branch and flags smells. [The cockpit](../agent-cockpit/) starts the agents.
 [Learn from what agents get wrong](../learn-from-agents/) turns rejections into rules for the next agent.
+
+## Try a branch before you read it
+
+Open the **⋯** menu of an agent.
+
+- **Setup and run commands…** sets, for this repository, which files a new worktree gets from your main folder (such as `.env`), a setup command (such as `npm ci`), a run command (such as `npm start -- --port {port}`) and an address (such as `http://localhost:{port}`). `{port}` becomes a free port, so two agents can run side by side. Everything is stored in the app, not in the repository.
+- **Set up worktree** copies the files and runs the setup command in the terminal panel.
+- **Try this branch** runs the run command there. The tab has a button that opens the address. Closing the tab stops the command.
+
+The commands run the code the agent wrote on your computer. An agent can also read the files you copy, including passwords and keys.

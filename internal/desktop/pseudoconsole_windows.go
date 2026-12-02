@@ -52,8 +52,25 @@ func StartClaudeInPseudoConsole(dir, task, settings string, cols, rows int) (*Ps
 	return startPseudoConsole(dir, cols, rows, claude, args...)
 }
 
+// StartCommandInPseudoConsole draait command met cmd.exe in dir, in een pseudoconsole. De
+// commandoregel gaat zoals getypt, zoals bij RunShell: cmd.exe kent het ontsnappen van
+// ComposeCommandLine niet.
+func StartCommandInPseudoConsole(dir, command string, cols, rows int) (*PseudoConsole, error) {
+	shell := os.Getenv("ComSpec")
+	if shell == "" {
+		shell = `C:\Windows\System32\cmd.exe`
+	}
+
+	return startPseudoConsoleLine(dir, cols, rows, shell, `"`+shell+`" /d /s /c "`+command+`"`)
+}
+
 // startPseudoConsole start path met args in dir, in een nieuwe pseudoconsole.
-func startPseudoConsole(dir string, cols, rows int, path string, args ...string) (_ *PseudoConsole, err error) {
+func startPseudoConsole(dir string, cols, rows int, path string, args ...string) (*PseudoConsole, error) {
+	return startPseudoConsoleLine(dir, cols, rows, path, windows.ComposeCommandLine(append([]string{path}, args...)))
+}
+
+// startPseudoConsoleLine start path met de commandoregel line in dir, in een nieuwe pseudoconsole.
+func startPseudoConsoleLine(dir string, cols, rows int, path, line string) (_ *PseudoConsole, err error) {
 	size, err := consoleSize(cols, rows)
 	if err != nil {
 		return nil, err
@@ -94,7 +111,7 @@ func startPseudoConsole(dir string, cols, rows int, path string, args ...string)
 		}
 	}()
 
-	if err := p.startProcess(dir, path, args); err != nil {
+	if err := p.startProcess(dir, path, line); err != nil {
 		return nil, err
 	}
 
@@ -102,12 +119,12 @@ func startPseudoConsole(dir string, cols, rows int, path string, args ...string)
 }
 
 // startProcess start het programma in de pseudoconsole en in een Job object.
-func (p *PseudoConsole) startProcess(dir, path string, args []string) error {
+func (p *PseudoConsole) startProcess(dir, path, line string) error {
 	app, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return err
 	}
-	commandLine, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{path}, args...)))
+	commandLine, err := windows.UTF16PtrFromString(line)
 	if err != nil {
 		return err
 	}

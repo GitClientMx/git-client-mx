@@ -460,5 +460,53 @@ export class TestEnvironment {
     }
 }
 
+/**
+ * WorktreeSetup is hoe een worktree van een repository klaargezet en geprobeerd wordt.
+ */
+export class WorktreeSetup {
+    /**
+     * Files zijn paden in de hoofdwerkmap die een nieuwe worktree meekrijgt, zoals .env.
+     */
+    "files": string[];
+
+    /**
+     * Command zet de worktree klaar (zoals npm ci), Run start hem; {port} in Run en URL wordt de
+     * poort van de worktree.
+     */
+    "command": string;
+    "run": string;
+    "url": string;
+
+    /** Creates a new WorktreeSetup instance. */
+    constructor($$source: Partial<WorktreeSetup> = {}) {
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("run" in $$source)) {
+            this["run"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorktreeSetup instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorktreeSetup {
+        const $$createField0_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
+        }
+        return new WorktreeSetup($$parsedSource as Partial<WorktreeSetup>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);

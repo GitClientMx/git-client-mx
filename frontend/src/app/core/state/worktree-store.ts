@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitFile, FileDiff, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList } from '../wails/backend';
+import { Backend, CommitFile, FileDiff, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
 import { listText } from '../../shared/format';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
@@ -458,6 +458,33 @@ export class WorktreeStore {
     }, false);
 
     return ok ? terminal : null;
+  }
+
+  /** Draait het setup- of startcommando in de worktree; geeft de terminal, of null bij een fout. */
+  async runCommand(worktree: WorktreeInfo, what: 'prepare' | 'try'): Promise<Terminal | null> {
+
+    let terminal: Terminal | null = null;
+    const ok = await this.act(async (root) => {
+      terminal = await (what === 'try' ? this.backend.tryWorktree(root, worktree.path) : this.backend.prepareWorktree(root, worktree.path));
+    }, false);
+
+    return ok ? terminal : null;
+  }
+
+  /** Vraagt met `ask` een nieuwe instelling voor de setup- en startcommando's en bewaart die. */
+  async editSetup(ask: (current: WorktreeSetup) => Promise<WorktreeSetup | null>): Promise<void> {
+
+    let current: WorktreeSetup | null = null;
+
+    await this.act(async (root) => {
+      current = await this.backend.worktreeSetup(root);
+    }, false);
+
+    const next = current === null ? null : await ask(current);
+
+    if (next !== null && (await this.act((root) => this.backend.setWorktreeSetup(root, next), false))) {
+      this.toasts.success('Saved the setup and run commands.');
+    }
   }
 
   /** Opent een Claude Code-sessie in Claude Desktop; die vraagt eerst of de map te vertrouwen is. */

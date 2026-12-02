@@ -279,6 +279,21 @@
       </button>
     }
     <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy() || m.prunable" (cdkMenuItemTriggered)="actions.runCommand(m, 'try')">
+      <app-icon name="terminal" [size]="14" />
+      <span>Try this branch</span>
+      <span class="menu__hint">Run it from this worktree, in the terminal panel</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy() || m.prunable" (cdkMenuItemTriggered)="actions.runCommand(m, 'prepare')">
+      <app-icon name="terminal" [size]="14" />
+      <span>Set up worktree</span>
+      <span class="menu__hint">Copy the files and run the setup command</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="actions.editSetup()">
+      <app-icon name="list" [size]="14" />
+      <span>Setup and run commands…</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
     @if (m.agent && m.branch) {
       <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="actions.newAgent(m)">
         <app-icon name="plus" [size]="14" />

@@ -121,6 +121,16 @@ func startPseudoConsole(dir, task, settings string, cols, rows int) (services.PT
 	return console, nil
 }
 
+// startCommandConsole draait een setup- of startcommando in het terminalpaneel (services.CommandStarter).
+func startCommandConsole(dir, command string, cols, rows int) (services.PTY, error) {
+	console, err := desktop.StartCommandInPseudoConsole(dir, command, cols, rows)
+	if err != nil {
+		return nil, err
+	}
+
+	return console, nil
+}
+
 // claudeError maakt van desktop.ErrClaudeScript de foutcode voor de frontend; de rest blijft zoals
 // hij is (services.launchError kijkt er verder naar).
 func claudeError(err error) error {
@@ -193,13 +203,16 @@ func main() {
 	// end-to-end-tests.
 	var launcher services.Launcher
 	var pseudoConsoles services.PTYStarter
+	var commandConsoles services.CommandStarter
 	if !serverMode {
 		launcher = terminal{}
 		pseudoConsoles = startPseudoConsole
+		commandConsoles = startCommandConsole
 	}
 
 	// De terminals onderin het venster, met een Claude Code die de app zelf draait.
 	terminals := services.NewTerminalService(pseudoConsoles, notifier)
+	services.EnableCommandTerminals(terminals, commandConsoles)
 	if !serverMode {
 		// Claude Code meldt met hooks wat hij doet (aan zijn prompt, aan het werk, wachtend op de
 		// gebruiker): beter dan raden uit wat er op het scherm verschijnt.
@@ -214,6 +227,8 @@ func main() {
 	hotspots := services.NewHotspotService(workspace)
 	// De groepen pogingen van Best-of-N staan in de instellingen, per repository.
 	services.KeepGroupsIn(worktrees, store)
+	// Setup- en startcommando's per repository, uit de instellingen.
+	services.GiveSetupsTo(worktrees, store)
 	// De grenzen voor agents per repository, uit de instellingen: voor de cockpit en who_edits.
 	boundaries := services.NewBoundaryService(workspace, store, worktrees)
 

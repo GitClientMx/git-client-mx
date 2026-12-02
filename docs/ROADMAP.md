@@ -56,8 +56,8 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | 45 | Fixup en absorb | K | 93 | Ondertekende herkomst | voorstel |
 | 46 | Merge-botsing voorspellen | K | 94 | Alles dicteerbaar | voorstel, eerst nalopen |
 | 47 | Branches opruimen | K | 95 | Goedkeuren vanaf de telefoon | voorstel, eerst nalopen |
-| 48 | .gitignore, remotes, config, hooks | K, rest | 96 | Probeer deze branch | voorstel |
-| | | | 97 | Worktree klaarzetten | voorstel |
+| 48 | .gitignore, remotes, config, hooks | K, rest | 96 | Probeer deze branch | K, rest |
+| | | | 97 | Worktree klaarzetten | K, rest |
 | | | | 98 | Zo controleer je het zelf | voorstel |
 | | | | 99 | Schermbewijs voor en na | voorstel |
 | | | | 100 | Nieuwe dependencies apart tonen | voorstel |
@@ -133,8 +133,8 @@ Nagekeken op 2 dec. 2026. "Code" = met grep of git bevestigd; "n.g." = niet geco
 ### Vibe coding (96-100)
 Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde: 97 en 96 samen, dan 98, dan 100 en 99.
 
-- 96: per repository een startcommando dat in de worktree van een agent draait, op een eigen poort, met een knop op de agentkaart en in het dossier; bij best-of-N de pogingen naast elkaar draaiend. Het commando komt uit de instellingen van de app, nooit uit de repository.
-- 97: een nieuwe worktree klaarzetten: gekozen genegeerde bestanden kopiëren (zoals `.env`) en een setupcommando draaien (zoals `npm ci`). Ook uit de instellingen van de app, standaard leeg.
+- 96 (gebouwd, in een terminal in de app): knop in het dossier van de merge, best-of-N alle pogingen in een klik; niet in de draaiende app geprobeerd.
+- 97 (gebouwd): het setupcommando draait niet vanzelf bij een nieuwe worktree, alleen via Set up worktree.
 - 98: de agent geeft bij *done* drie tot vijf controlestappen in gewone taal; afvinken in het dossier, een afgekeurde stap gaat met een opmerking terug naar de agent.
 - 99: screenshots voor en na naast elkaar in het dossier; pas na 96 en 97.
 - 100: bij een gewijzigde lockfile of manifest tonen welke pakketten erbij kwamen en die bewust laten goedkeuren; zonder navraag bij een register.

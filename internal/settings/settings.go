@@ -119,6 +119,9 @@ type data struct {
 	// TestCommands is per repository (het pad van de hoofdwerkmap, zie repositoryKey) het
 	// testcommando van de merge-wachtrij.
 	TestCommands map[string]string `json:"testCommands,omitempty"`
+	// WorktreeSetups is per repository (zie repositoryKey) hoe een agent-worktree klaargezet en
+	// geprobeerd wordt.
+	WorktreeSetups map[string]WorktreeSetup `json:"worktreeSetups,omitempty"`
 	// TestEnvironments is per repository (zie repositoryKey) waar dat testcommando draait; ontbreekt
 	// de repository, dan in de shell van de app.
 	TestEnvironments map[string]TestEnvironment `json:"testEnvironments,omitempty"`
@@ -365,6 +368,52 @@ func (s *Store) SetForgeKind(host, kind string) error {
 			d.Forges = map[string]string{}
 		}
 		d.Forges[key] = kind
+	}
+
+	return s.save(d)
+}
+
+// WorktreeSetup is hoe een worktree van een repository klaargezet en geprobeerd wordt.
+type WorktreeSetup struct {
+	// Files zijn paden in de hoofdwerkmap die een nieuwe worktree meekrijgt, zoals .env.
+	Files []string `json:"files"`
+	// Command zet de worktree klaar (zoals npm ci), Run start hem; {port} in Run en URL wordt de
+	// poort van de worktree.
+	Command string `json:"command"`
+	Run     string `json:"run"`
+	URL     string `json:"url"`
+}
+
+// WorktreeSetup is de instelling voor de repository met hoofdwerkmap repository.
+func (s *Store) WorktreeSetup(repository string) (WorktreeSetup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return WorktreeSetup{}, err
+	}
+
+	return d.WorktreeSetups[repositoryKey(repository)], nil
+}
+
+// SetWorktreeSetup bewaart de instelling; helemaal leeg haalt hem weg.
+func (s *Store) SetWorktreeSetup(repository string, setup WorktreeSetup) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	d, err := s.load()
+	if err != nil {
+		return err
+	}
+	key := repositoryKey(repository)
+	if len(setup.Files) == 0 && setup.Command == "" && setup.Run == "" && setup.URL == "" {
+		delete(d.WorktreeSetups, key)
+	} else {
+		if d.WorktreeSetups == nil {
+			d.WorktreeSetups = map[string]WorktreeSetup{}
+		}
+		d.WorktreeSetups[key] = setup
 	}
 
 	return s.save(d)

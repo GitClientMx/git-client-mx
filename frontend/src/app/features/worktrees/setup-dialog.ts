@@ -1,0 +1,100 @@
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+
+import { WorktreeSetup } from '../../core/wails/backend';
+import { inputValue } from '../../shared/format';
+import { openDialog } from '../../shared/ui/open-dialog';
+
+/** De velden zoals de gebruiker ze invult: de bestanden als tekst, één per regel. */
+interface SetupForm {
+  files: string;
+  command: string;
+  run: string;
+  url: string;
+}
+
+/**
+ * Hoe een agent-worktree klaargezet en geprobeerd wordt (ROADMAP 96 en 97), per repository en in
+ * de instellingen van de app. Go controleert de waarden.
+ */
+@Component({
+  selector: 'app-setup-dialog',
+  template: `
+    <form class="dialog dialog--wide" (submit)="save($event)">
+      <h2 id="setup-title" class="dialog__title">Setup and run commands</h2>
+      <p id="setup-message" class="dialog__message">
+        For the worktrees of this repository. Stored in the app, not in the repository. The commands run code from the worktree on your computer.
+      </p>
+
+      <label class="field">
+        Files to copy into a new worktree, one per line
+        <textarea class="field__input mono" rows="3" spellcheck="false" placeholder=".env" [value]="form().files" (input)="set('files', $event)"></textarea>
+      </label>
+      <p class="dialog__hint">An agent can read what you copy, including the passwords and keys in a .env file.</p>
+
+      <label class="field">
+        Setup command
+        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm ci" [value]="form().command" (input)="set('command', $event)" />
+      </label>
+      <label class="field">
+        Run command
+        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm start -- --port {{ port }}" [value]="form().run" (input)="set('run', $event)" />
+      </label>
+      <label class="field">
+        Address to open
+        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="http://localhost:{{ port }}" [value]="form().url" (input)="set('url', $event)" />
+      </label>
+      <p class="dialog__hint">{{ port }} becomes a free port, a different one for each worktree.</p>
+
+      <div class="dialog__actions">
+        <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+        <button type="submit" class="button button--primary">Save</button>
+      </div>
+    </form>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SetupDialog {
+
+  private readonly current = inject<WorktreeSetup>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<WorktreeSetup | null>>(DialogRef);
+
+  protected readonly port = '{port}';
+  protected readonly form = signal<SetupForm>({
+    files: this.current.files.join('\n'),
+    command: this.current.command,
+    run: this.current.run,
+    url: this.current.url,
+  });
+
+  protected set(field: keyof SetupForm, event: Event): void {
+
+    const value = inputValue(event);
+
+    this.form.update((form) => ({ ...form, [field]: value }));
+  }
+
+  protected save(event: Event): void {
+
+    event.preventDefault();
+
+    const { files, command, run, url } = this.form();
+
+    this.ref.close({ files: files.split('\n').map((file) => file.trim()).filter((file) => file !== ''), command, run, url });
+  }
+}
+
+/**
+ * Vraagt de setup- en startcommando's.
+ *
+ * @returns de nieuwe instelling, of `null` bij annuleren.
+ */
+export async function askSetup(dialog: Dialog, current: WorktreeSetup): Promise<WorktreeSetup | null> {
+
+  return (await openDialog<WorktreeSetup | null, WorktreeSetup>(dialog, SetupDialog, {
+    data: current,
+    role: 'dialog',
+    ariaLabelledBy: 'setup-title',
+    ariaDescribedBy: 'setup-message',
+  })) ?? null;
+}

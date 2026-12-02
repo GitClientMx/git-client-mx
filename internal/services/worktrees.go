@@ -230,6 +230,8 @@ type WorktreeService struct {
 	// notes geeft de onderwerpen van het notitieblok aan een nieuwe agent, als de gebruiker dat aanzette (zie
 	// GiveNotesTopicsTo); nil geeft niets.
 	notes *NotesService
+	// setups: zie GiveSetupsTo.
+	setups WorktreeSetups
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
@@ -825,6 +827,7 @@ func (s *WorktreeService) Create(ctx context.Context, root, name, base string) (
 		return "", toError(err)
 	}
 	s.rememberParent(worktrees[0].Path, branch, base)
+	s.copyIntoNew(worktrees[0].Path, path)
 
 	return path, nil
 }
