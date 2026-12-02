@@ -10,8 +10,8 @@ import (
 // bitbucketAPI is de API van Bitbucket Cloud.
 const bitbucketAPI = "https://api.bitbucket.org/2.0"
 
-// BitbucketAdapter vraagt de CI-status aan Bitbucket Cloud: de commit statuses, waarin Bitbucket
-// Pipelines en externe CI samen staan.
+// BitbucketAdapter praat met Bitbucket Cloud. De CI-status zijn de commit statuses, waarin Bitbucket
+// Pipelines en externe CI samen staan; de pull requests staan in bitbucket_requests.go.
 type BitbucketAdapter struct {
 	Client *Client
 	// API is https://api.bitbucket.org/2.0.

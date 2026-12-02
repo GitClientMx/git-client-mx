@@ -43,7 +43,7 @@ type PullRequest struct {
 }
 
 // PullRequester is een Adapter die ook een pull of merge request kan maken. Een forge die dat niet
-// kan (Bitbucket, Azure DevOps), levert hem niet.
+// kan (Azure DevOps), levert hem niet.
 type PullRequester interface {
 	Adapter
 	// CreatePullRequest maakt de request. ErrNoAccess zonder token of bij een weigering, en
@@ -199,11 +199,12 @@ func splitScopes(header string) []string {
 }
 
 // forgeMessage haalt de melding uit het antwoord van een forge: GitHub geeft "message" (met
-// "errors" erbij), GitLab "message" of "error", Forgejo "message".
+// "errors" erbij), GitLab "message" of "error", Forgejo "message", Bitbucket een object "error" met
+// daarin "message".
 func forgeMessage(data []byte) string {
 	var reply struct {
-		Message any    `json:"message"`
-		Error   string `json:"error"`
+		Message any `json:"message"`
+		Error   any `json:"error"`
 		Errors  []struct {
 			Message string `json:"message"`
 		} `json:"errors"`
@@ -225,8 +226,15 @@ func forgeMessage(data []byte) string {
 			parts = append(parts, fmt.Sprintf("%s: %v", key, value))
 		}
 	}
-	if reply.Error != "" {
-		parts = append(parts, reply.Error)
+	switch failure := reply.Error.(type) {
+	case string:
+		if failure != "" {
+			parts = append(parts, failure)
+		}
+	case map[string]any:
+		if message, ok := failure["message"].(string); ok && message != "" {
+			parts = append(parts, message)
+		}
 	}
 	for _, e := range reply.Errors {
 		if e.Message != "" {
