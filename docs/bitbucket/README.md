@@ -2,7 +2,8 @@
 
 Status: 2 dec. 2026. B0 (fundament) en B1 (CI-status) zijn gebouwd en met nagebootste antwoorden getest.
 B2 (pull requests maken, bij een branch lezen en de lijst), B3 (repositorylijst, gebruiker, repository
-aanmaken) en B4 (mergen, reageren, oordelen, doel en beschrijving) zijn gebouwd; B5 en B6 staan open. De tabel "Wat
+aanmaken), B4 (mergen, reageren, oordelen, doel en beschrijving) en B5 (pipelines en logs) zijn gebouwd;
+B6 staat open. De tabel "Wat
 er al is" beschrijft de stand van vóór B0.
 
 Op een echt account bevestigd (2 dec.): een token zonder e-mailadres werkt als Bearer met
@@ -35,7 +36,14 @@ request; de workspaces; de repositorylijst met adressen (de gebruikersnaam is ui
 **Niet bevestigd voor B3:** een repository aanmaken (volgens de documentatie `admin:repository:bitbucket`),
 meer dan één workspace of pagina, en Clone en Publish to… in de app zelf.
 
-**Nog niet bevestigd:** een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`, Pipelines,
+B5: lezen van `/pipelines` lukte (200); de testrepository heeft geen pipelines. `/pipelines_config` (staat het
+aan?) vraagt `admin:repository:bitbucket`, dus de app vraagt dat niet. Weigert Bitbucket de pipelines (geen
+`read:pipeline:bitbucket`) of staat Pipelines uit, dan toont de app geen runs en geen fout: een fout zou ook de
+CI-status en de pull requests tien minuten stilleggen.
+
+**Niet bevestigd voor B5:** alles met een echte pipeline: de velden van een run, de stappen en de log.
+
+**Nog niet bevestigd:** een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`
 en `e-mail:token` als Basic.
 
 Dit vervangt H7a in [nov-27.md](../nov-27.md) en het besluit "Won't do" bij issue 26 in
