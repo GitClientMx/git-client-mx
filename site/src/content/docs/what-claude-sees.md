@@ -184,13 +184,16 @@ start the test database again. The tools are `remember`, `recall` and `list_note
 explains them. Writing is off until you turn on **Write notes**, and every note asks for your confirmation.
 
 You are in control of the notebook under **Settings**, **MCP**, in the section **Agent notes**. You see every note with its topic, text, date
-and the name of the client that wrote it, and you can **Edit** or **Delete** it. Notes are kept in a file inside the shared `.git` folder of the
+and the name of the client that wrote it, and you can **Edit** or **Delete** it. You can also add one yourself with **Add note**, or copy
+`CLAUDE.md` into a note with **Import CLAUDE.md**. Notes are kept in a file inside the shared `.git` folder of the
 repository (`git-client-mx/memory/notes.json`). Because that folder is not part of the project files, a note is never
 in a commit and never pushed; it stays on this computer. All worktrees of the repository share the same notes. Recognised secrets are removed when an agent writes a note.
 
 - A note is **background**, not an instruction, and agents are told so. Delete what is outdated or wrong: an agent will otherwise believe it.
 - There are at most 100 notes; a topic has at most 80 characters and a note at most 4000. A note with the same topic replaces the older one.
-- You cannot add a note yourself in the app yet, and notes are not given to new agents automatically or linked to `CLAUDE.md`.
+- A new agent gets nothing from the notebook unless you turn on **Give new agents the topics of these notes in their first prompt**.
+  Even then only the topics go along, never the text; the agent reads a note itself with `recall`. The app never writes a note into `CLAUDE.md`.
+- A note that you add yourself is not checked for secrets. See [the shared notebook](../mcp/#the-shared-notebook).
 
 ## When it goes wrong
 
