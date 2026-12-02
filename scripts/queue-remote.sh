@@ -22,6 +22,9 @@
 #     Zijn alle slots bezet, dan wacht de run (hooguit QUEUE_SLOT_WAIT, 1800 s) en valt daarna terug op lokaal; een lopende run wordt nooit afgebroken. Zonder
 #     QUEUE_SLOTS (of 1) is er niets veranderd: één slot, zonder slot, en een tweede script ruimt de container van het eerste op.
 #   - Een tijdgrens (QUEUE_TIMEOUT, 1500 s) in de container.
+#   - Niet doorlopen als niemand meer wacht. De app breekt een ronde af met SIGKILL; docker.exe verdwijnt dan, maar de container niet vanzelf. Daarom stuurt dit
+#     script na de bron elke QUEUE_HEARTBEAT (1 s) een teken van leven over stdin, en stopt de container de tests als stdin dichtgaat of QUEUE_HEARTBEAT_GRACE
+#     (60 s) stil blijft. Een trap hier helpt niet: SIGKILL slaat hem over.
 #
 # Terugval op lokaal draaien in WSL (scripts/queue-test.sh), met de reden in de uitvoer en in het log, als: QUEUE_LOCAL=1 is gezet; er geen docker.exe is; de
 # thuisserver niet bereikbaar is (hij gaat om 21.00 uur uit); de image niet te bouwen is; of de verbinding wegviel voordat de tests klaar waren (er is dan geen
@@ -176,32 +179,58 @@ done
 # Wat er in de container gebeurt: alles weg behalve de caches, de nieuwe bron uitpakken, de tests draaien, en altijd een eindregel met de exitcode. Zonder die
 # regel weet het script dat de verbinding wegviel in plaats van dat de tests faalden.
 inner='set -euo pipefail
+exec 3<&0
+read -r size <&3
 find /work -mindepth 1 -maxdepth 1 ! -name frontend -exec rm -rf {} +
 if [ -d /work/frontend ]; then
   find /work/frontend -mindepth 1 -maxdepth 1 ! -name node_modules ! -name .angular -exec rm -rf {} +
 fi
-tar -xzf - -C /work
+head -c "$size" <&3 | tar -xzf - -C /work
 cd /work
 set +e
-timeout "${QUEUE_TIMEOUT:-1500}" bash scripts/queue-test.sh
+# De wacht: stdin dicht of te lang stil, dan alles stoppen behalve dit script (kill -1 spaart proces 1 en de wacht zelf).
+( while read -r -t "${QUEUE_HEARTBEAT_GRACE:-60}" _; do :; done; kill -KILL -1 ) <&3 > /dev/null 2>&1 &
+watch=$!
+exec 3<&-
+timeout "${QUEUE_TIMEOUT:-1500}" bash scripts/queue-test.sh < /dev/null
 code=$?
+kill "$watch" 2> /dev/null
 echo "QUEUE_REMOTE_EXIT=$code"
 exit "$code"'
 
 out="$(mktemp)"
-trap 'rm -f "$out"' EXIT
+bundle="$(mktemp)"
+trap 'rm -f "$out" "$bundle"' EXIT
+
+# De bron eerst in een bestand, want de container moet de lengte weten: na de tar komen er over dezelfde pijp tekens van leven.
+tar -C "$root" --exclude=./.git --exclude=./frontend/node_modules --exclude=./frontend/.angular --exclude=./frontend/dist -czf "$bundle" .
+[ $? -le 1 ] || run_local "de bron inpakken mislukte"
+size="$(stat -c %s "$bundle")"
+# Open houden en meteen weggooien: na een SIGKILL blijft er dan niets achter.
+exec {source_fd}< "$bundle"
+rm -f "$bundle"
+
+# De lengte, de bron en daarna tekens van leven tot de container weg is (SIGPIPE) of dit script er niet meer is.
+feed() {
+  printf '%s\n' "$size"
+  cat <&"$source_fd"
+  while kill -0 "$$" 2> /dev/null; do
+    echo . 2> /dev/null || break
+    sleep "${QUEUE_HEARTBEAT:-1}"
+  done
+}
 
 remote rm -f "$name" > /dev/null 2>&1
 
 where="belasting ${load:-onbekend}, $cpus kernen, $memory geheugen"
 [ "$slots" -gt 1 ] && where="slot $((slot + 1)) van $slots, $where"
 say "tests op de thuisserver ($where)"
-tar -C "$root" --exclude=./.git --exclude=./frontend/node_modules --exclude=./frontend/.angular --exclude=./frontend/dist -czf - . \
+feed \
   | "$docker_bin" --context "$context" run --rm -i --name "$name" \
     --cpus "$cpus" --memory "$memory" --memory-swap "$memory" --oom-score-adj 500 --pids-limit 8192 \
     -v "$work_volume":/work -v git-client-mx-queue-cache:/cache \
     -e XDG_CACHE_HOME=/cache -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e npm_config_cache=/cache/npm \
-    -e GIT_CONFIG_GLOBAL=/dev/null -e GIT_CONFIG_NOSYSTEM=1 -e QUEUE_WHERE=thuisserver -e QUEUE_TIMEOUT="${QUEUE_TIMEOUT:-1500}" \
+    -e GIT_CONFIG_GLOBAL=/dev/null -e GIT_CONFIG_NOSYSTEM=1 -e QUEUE_WHERE=thuisserver -e QUEUE_TIMEOUT="${QUEUE_TIMEOUT:-1500}" -e QUEUE_HEARTBEAT_GRACE="${QUEUE_HEARTBEAT_GRACE:-60}" \
     "$tag" bash -c "$inner" 2>&1 | tee "$out"
 
 code="$(sed -n 's/^QUEUE_REMOTE_EXIT=\([0-9][0-9]*\).*/\1/p' "$out" | tail -1)"

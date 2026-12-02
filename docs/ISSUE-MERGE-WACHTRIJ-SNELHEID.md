@@ -381,7 +381,10 @@ Uitkomst (invullen): datum, duur van één run en van twee samen, hoogste belast
 - **Gevonden: een afgebroken run stopt niet op de server.** De app doodt de procesgroep in WSL (SIGKILL); `docker.exe` verdwijnt, de container loopt door.
   Nagemaakt met een wegwerpcontainer: 8 s na het afbreken stond hij nog op `Up`. De test draait dan door tot hij klaar is, hooguit `QUEUE_TIMEOUT`
   (1500 s). Het geldt ook zonder *Test ahead* (verwijderen uit de wachtrij, app afsluiten). Meer dan één container per slot kan het niet worden (een
-  nieuwe run in dat slot ruimt hem eerst op), dus het budget blijft heel; het kost rekentijd. Nog niet opgelost: een `trap` helpt niet tegen SIGKILL.
+  nieuwe run in dat slot ruimt hem eerst op), dus het budget blijft heel; het kost rekentijd. Een `trap` helpt niet tegen SIGKILL.
+- **Opgelost (2 dec. 2026):** na de bron stuurt `queue-remote.sh` elke seconde een teken van leven over stdin (`QUEUE_HEARTBEAT`), en de container stopt de
+  tests als stdin dichtgaat of 60 s stil blijft (`QUEUE_HEARTBEAT_GRACE`). Met het echte script nagemeten: 4 s na het afbreken was de container weg (met
+  het meten erbij), en in WSL bleef niets achter. De 60 s stilte (verbinding weg zonder dat stdin dichtgaat) is niet nagemaakt.
 - Nog niet geprobeerd: een derde branch die moet wachten, en twee runs terwijl de runner zelf bouwt.
 
 
