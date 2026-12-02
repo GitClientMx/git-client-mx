@@ -976,6 +976,17 @@ export class RestorePoint {
      */
     "incomplete": boolean;
 
+    /**
+     * Untracked is een commit met de niet-gevolgde bestanden (stash create slaat die over), of leeg
+     * als er geen waren.
+     */
+    "untracked": string;
+
+    /**
+     * Skipped zijn de niet-gevolgde bestanden die niet mee konden: te groot of niet te lezen.
+     */
+    "skipped": string[];
+
     /** Creates a new RestorePoint instance. */
     constructor($$source: Partial<RestorePoint> = {}) {
         if (!("id" in $$source)) {
@@ -1002,6 +1013,12 @@ export class RestorePoint {
         if (!("incomplete" in $$source)) {
             this["incomplete"] = false;
         }
+        if (!("untracked" in $$source)) {
+            this["untracked"] = "";
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -1012,12 +1029,16 @@ export class RestorePoint {
     static createFrom($$source: any = {}): RestorePoint {
         const $$createField1_0 = $Create.DateFromTime;
         const $$createField5_0 = $$createType20;
+        const $$createField9_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("at" in $$parsedSource) {
             $$parsedSource["at"] = $$createField1_0($$parsedSource["at"]);
         }
         if ("branches" in $$parsedSource) {
             $$parsedSource["branches"] = $$createField5_0($$parsedSource["branches"]);
+        }
+        if ("skipped" in $$parsedSource) {
+            $$parsedSource["skipped"] = $$createField9_0($$parsedSource["skipped"]);
         }
         return new RestorePoint($$parsedSource as Partial<RestorePoint>);
     }

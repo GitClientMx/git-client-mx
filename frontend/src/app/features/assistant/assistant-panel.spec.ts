@@ -116,7 +116,7 @@ describe('AssistantPanel', () => {
     backend.emitAssistantEvent({
       conversation: 'gesprek-1',
       type: 'restorePoint',
-      restorePoint: { id: 'herstel-1', at: new Date(), note: '', head: '', branch: 'main', branches: {}, worktree: '', incomplete: true },
+      restorePoint: { id: 'herstel-1', at: new Date(), note: '', head: '', branch: 'main', branches: {}, worktree: '', incomplete: true, untracked: '', skipped: [] },
     });
     backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'done' });
 

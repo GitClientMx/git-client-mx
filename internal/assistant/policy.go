@@ -156,7 +156,7 @@ func Check(args []string) (Verdict, error) {
 			return Verdict{Class: ClassRead}, nil
 		}
 
-		return Verdict{Class: ClassDanger, Reason: "Deletes untracked files; they cannot be recovered."}, nil
+		return Verdict{Class: ClassDanger, Reason: "Deletes untracked files; the restore point does not keep ignored or very large ones."}, nil
 	case "push":
 		reason := "Pushes to the remote; the restore point cannot undo this."
 		if hasAny(rest, "-f", "--force", "--force-with-lease", "--force-if-includes") || anyPrefix(rest, "+", "--force-with-lease=") {

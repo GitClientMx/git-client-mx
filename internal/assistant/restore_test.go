@@ -190,3 +190,65 @@ func TestRestorePointDuringAConflict(t *testing.T) {
 		t.Errorf("HEAD = %s, want %s", got, before)
 	}
 }
+
+// stash create slaat niet-gevolgde bestanden over; `add -A` gevolgd door `reset --hard` mag ze toch
+// niet kwijtmaken. Een bestand dat intussen anders is, blijft zoals het is.
+func TestRestorePointBringsBackUntrackedFiles(t *testing.T) {
+	dir := newRepo(t)
+	runner := git.NewRunner()
+	ctx := context.Background()
+
+	put := func(name, content string) {
+		t.Helper()
+
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := func(name string) string {
+		t.Helper()
+
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(data)
+	}
+	put("nieuw/b.txt", "nieuw\n")
+	put("c.txt", "oud\n")
+	put("d.txt", "zelfde\n")
+
+	point, err := CreateRestorePoint(ctx, runner, dir, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if point.Untracked == "" || len(point.Skipped) != 0 {
+		t.Fatalf("point = %+v", point)
+	}
+	if staged := run(t, dir, "diff", "--cached", "--name-only"); staged != "" {
+		t.Errorf("de index is aangeraakt: %q", staged)
+	}
+
+	run(t, dir, "add", "nieuw/b.txt")
+	run(t, dir, "reset", "--hard")
+	put("c.txt", "later\n")
+
+	err = Restore(ctx, runner, dir, point.ID)
+	if err == nil || !strings.Contains(err.Error(), "c.txt") || strings.Contains(err.Error(), "d.txt") {
+		t.Errorf("Restore = %v, want an error that names only c.txt", err)
+	}
+	if content := got("nieuw/b.txt"); content != "nieuw\n" {
+		t.Errorf("nieuw/b.txt = %q", content)
+	}
+	if content := got("c.txt"); content != "later\n" {
+		t.Errorf("c.txt = %q, want the newer content", content)
+	}
+	if saved := run(t, dir, "show", point.Untracked+":c.txt"); saved != "oud" {
+		t.Errorf("saved c.txt = %q", saved)
+	}
+}
