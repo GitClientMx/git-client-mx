@@ -16,15 +16,14 @@ nooit met een echte credential helper. Bitbucket en Azure DevOps blijven buiten 
 
 De eerste lijst had negen thema's. Bij het nalopen bleek de code verder dan de notities waarop de
 lijst rustte. Dat is zelf een bevinding: **de status in de documenten loopt achter op de code**
-(bijvoorbeeld [nice/agents-slimmer.md](../nice/agents-slimmer.md) noemt bij 81 nog als open wat al
-gebouwd is: de zin "removes or renames Foo" staat in `semantic_reason.go`, en het voorstel voor het
-controlecommando in `suggestBuildCommand`).
+(bijvoorbeeld [nice/agents-slimmer.md](../nice/agents-slimmer.md) noemde bij 81 nog als open wat al
+gebouwd was; 80 tot 82 zijn op 2 dec. 2026 rechtgezet, de andere regels daar niet nagelopen).
 
 | Thema uit de brainstorm | Staat er al | Wat echt ontbreekt |
 |---|---|---|
 | Intent als eerste klas object (waarom-weergave) | 18 intent-notes, 71 herkomst per commit én per regel in Blame, 41 terugspoelen per prompt, 63 promptbibliotheek | Bijna niets: het review-dossier is die keten al (89). Open blijft alleen een tijdas over meerdere rondes |
 | Semantische conflicten | 81 proef-merge met bouwcontrole, de zin per paar en een voorstel voor het commando, 84 structurele diff voor Go | Een **merge** die verplaatste en hernoemde functies begrijpt, in plaats van alleen waarschuwen (90) |
-| Merge-trein | 20 wachtrij, 35 blijvende proef-worktree, 36 niet opnieuw testen na Land, #37 ontwerp | Het speculatief testen zelf: ontworpen, bewust niet gebouwd (91) |
+| Merge-trein | 20 wachtrij, 35 blijvende proef-worktree, 36 niet opnieuw testen na Land, #37 ontwerp | Het speculatief testen zelf: ontbrak bij de brainstorm, sindsdien gebouwd (91) |
 | Stacked diffs | 44 agent-ketens, Rebase onto | Niets groots; wel een betere weergave van de keten in de graph (87 open) |
 | Review als verhaal | 40 commit-splitser, 70 leesvolgorde, 65 inline review, 66 range-diff | Een voorstel voor de splitsing van Claude: bewust laten liggen (zie toekomst/) |
 | Repository-geheugen | 82 gedeeld geheugen, 61 vragen, 77 bisect met reproductie | Notities die **tussen machines** reizen (92) |
@@ -40,7 +39,7 @@ controlecommando in `suggestBuildCommand`).
 |---|---|---|---|---|---|
 | 89 | Intent-keten per verzoek | S | Laag | review-dossier 24 | Grotendeels al gebouwd, zie hieronder |
 | 90 | Semantische merge voor Go | L | Midden | structurele diff 84, semantische waarschuwing 81 | Voorstel |
-| 91 | Speculatief testen (de merge-trein) | L | Midden | ontwerp #37 in [ISSUE-MERGE-WACHTRIJ-SNELHEID.md](../ISSUE-MERGE-WACHTRIJ-SNELHEID.md) | Klaar (1 dec. 2026), ook op de thuisserver (`QUEUE_SLOTS=2`). Open: niet in de app of tegen de echte server geprobeerd |
+| 91 | Speculatief testen (de merge-trein) | L | Midden | ontwerp #37 in [ISSUE-MERGE-WACHTRIJ-SNELHEID.md](../ISSUE-MERGE-WACHTRIJ-SNELHEID.md) | Klaar en uitgebracht in v0.43.0 (2 dec. 2026), in de app en op de thuisserver geprobeerd (`QUEUE_SLOTS=2`) |
 | 92 | Notities die tussen machines reizen | S | Laag | gedeeld geheugen 82, Release… (18) | Voorstel |
 | 93 | Ondertekende herkomst | M | Laag | herkomst 71, `gpgkeys.go`, `sshkeys` | Voorstel |
 | 94 | Alles dicteerbaar maken | S | Midden | `internal/voice`, assistent | Eerst nalopen wat al kan |
@@ -75,7 +74,11 @@ voorstel bewijst, en anders geen voorstel.
 
 **Gebouwd op 1 dec. 2026, keuze 1** uit [ISSUE-MERGE-WACHTRIJ-SNELHEID.md](../ISSUE-MERGE-WACHTRIJ-SNELHEID.md#gebouwd-de-merge-trein-1-dec-2026-keuze-1):
 per repository een diepte van 1 tot 3 (standaard 1, uit), *Test ahead* in het menu van de wachtrij. Het eerste echte gat uit deze brainstorm.
-`scripts/queue-remote.sh` draait er twee naast elkaar met `QUEUE_SLOTS=2` (zelfde budget, gedeeld). Open staat vooral dat het niet tegen de echte server of in de draaiende app is geprobeerd.
+`scripts/queue-remote.sh` draait er twee naast elkaar met `QUEUE_SLOTS=2` (zelfde budget, gedeeld).
+
+**Geprobeerd en uitgebracht op 2 dec. 2026** (v0.43.0, in v0.43.1 en daarna bijgeschaafd), met de gids
+[Test the next branch ahead](../../site/src/content/docs/test-ahead.md). De uitslagen staan in het wachtrijdocument.
+Nooit geprobeerd: een derde branch die wacht, en twee runs terwijl de CI-runner op dezelfde server bouwt.
 
 ### 92 tot 95
 
