@@ -585,7 +585,7 @@ De app heeft geen voorkeur voor een forge (`internal/forge`):
 - GitHub (checks en commit statuses), GitLab (de nieuwste pipeline per ref) en Forgejo/Gitea
   (combined status) en Bitbucket Cloud (commit statuses; alleen met een token uit de kluis, niet de git-login) zijn er;
   Azure DevOps nog niet. Bij Bitbucket kunnen pull requests gemaakt, gelezen, besproken, beoordeeld en gemerged worden, en repositories getoond,
-  gekloond en aangemaakt, en pipelines met de log van een falende stap gelezen; issues nog niet ([bitbucket/](bitbucket/README.md)).
+  gekloond en aangemaakt, en pipelines met de log van een falende stap gelezen; issues heeft Bitbucket niet meer ([bitbucket/](bitbucket/README.md)).
 - Alleen commits die al op een remote branch of tag staan, en alleen wat in beeld is. De backend
   bewaart een uitslag tien minuten, een lopende CI vijftien seconden en "geen status" twee minuten;
   zolang er CI loopt in beeld, vraagt Historie elke twintig seconden opnieuw.

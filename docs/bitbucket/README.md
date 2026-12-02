@@ -3,7 +3,8 @@
 Status: 2 dec. 2026. B0 (fundament) en B1 (CI-status) zijn gebouwd en met nagebootste antwoorden getest.
 B2 (pull requests maken, bij een branch lezen en de lijst), B3 (repositorylijst, gebruiker, repository
 aanmaken), B4 (mergen, reageren, oordelen, doel en beschrijving) en B5 (pipelines en logs) zijn gebouwd;
-B6 staat open. De tabel "Wat
+B6 (issues) vervalt: Atlassian heeft de issuetracker op
+20 augustus 2026 verwijderd. De tabel "Wat
 er al is" beschrijft de stand van vóór B0.
 
 Op een echt account bevestigd (2 dec.): een token zonder e-mailadres werkt als Bearer met
@@ -45,6 +46,10 @@ CI-status en de pull requests tien minuten stilleggen.
 Geprobeerd op 2 dec.: Pipelines aangezet, `bitbucket-pipelines.yml` op `gcmx-pipeline` en op `main`, pushes via
 de API en met git. Bitbucket maakte geen enkele pipeline (`size=0`, geen commitstatus) en gaf geen melding; de
 oorzaak ligt buiten de app en is niet gevonden.
+
+**B6 vervalt.** `GET /repositories/{ws}/{repo}/issues` antwoordt op een echt account met 410, `CHANGE-3071 -
+Functionality has been deprecated` (2 dec.). De adapter implementeert daarom geen issue-interfaces; de tab
+Repository laat issues weg en zegt dat Bitbucket geen issuetracker heeft.
 
 **Nog niet bevestigd:** een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`
 en `e-mail:token` als Basic.
@@ -137,7 +142,7 @@ Tabel: wat de adapter levert, hoe, en wat hij bewust niet levert.
 | B3 | `RepositoryLister`, `UserLooker`, `RepositoryCreator` | `/user/workspaces`, `/repositories/{ws}`, `POST /repositories/{ws}/{slug}` | de lijst voor Repository en Clone; één workspace tegelijk |
 | B4 | `RequestCommenter`, `CommentReader`, `LineCommenter`, `RequestApprover`, `RequestMerger`, `BranchRemover`, `RequestRetargeter`, `RequestDescriber` | `…/pullrequests/{id}/comments`, `/approve`, `/merge`, `PUT` | merge-strategieën `merge_commit`, `squash`, `fast_forward`; inline reactie met `inline.path` en `inline.to` |
 | B5 | `RunLister`, `LogFetcher` | `…/pipelines`, `…/steps/{uuid}/log` | de CI-lijst en de log bij een falende stap |
-| B6 | `IssueLister`/`IssuePager`, `IssueReader`, `IssueCreator`, `IssueCloser` | `…/issues` | alleen als de tracker aan staat |
+| B6 | `IssueLister`/`IssuePager`, `IssueReader`, `IssueCreator`, `IssueCloser` | `…/issues` | vervallen: de tracker is op 20 aug. 2026 verwijderd |
 | — | `ReleaseFinder` | niet | geen releases op Bitbucket |
 | — | `SigningKeyUploader` | niet | geen ondertekende-commits-sleutel zoals GitHub/Forgejo; de SSH-sleutel uploaden kan later |
 

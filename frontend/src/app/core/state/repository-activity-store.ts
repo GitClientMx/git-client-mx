@@ -40,6 +40,7 @@ const EMPTY: RepositoryActivity = {
   running: false,
   host: '',
   hasToken: false,
+  noIssues: false,
 };
 
 /**

@@ -28,6 +28,7 @@ function activity(extra: Partial<RepositoryActivity> = {}): RepositoryActivity {
     running: false,
     host: 'forge.example',
     hasToken: true,
+    noIssues: false,
     ...extra,
   };
 }
@@ -125,6 +126,19 @@ describe('RepositoryPage', () => {
     button(root, 'Only failed · 1').click();
     await stable();
     expect(texts(root, '.row__title')).toEqual(['Build and test']);
+  });
+
+  it('laat issues weg bij een forge zonder issuetracker, en zegt dat', async () => {
+
+    localStorage.setItem('repository-view', 'issues');
+    backend.repositoryActivity.mockResolvedValue(activity({ noIssues: true, issues: [], host: 'bitbucket.org' }));
+    const root = await render();
+
+    expect(texts(root, '.section__empty')).toContain('Bitbucket has no issue tracker.');
+    expect(root.querySelector('#issues-heading')).toBeNull();
+    expect(root.querySelector('#requests-heading')).not.toBeNull();
+    expect(root.textContent).not.toContain('New issue');
+    expect(texts(root, '.head__summary')[0]).not.toContain('issue');
   });
 
   it('heet op GitLab merge request', async () => {

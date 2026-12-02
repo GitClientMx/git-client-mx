@@ -71,6 +71,10 @@ export class RepositoryPage {
   protected readonly failedCount = computed(() => this.groups().filter((group) => group.state === 'failed').length);
   protected readonly shownGroups = computed(() => (this.onlyFailed() ? this.groups().filter((group) => group.state === 'failed') : this.groups()));
   protected readonly reason = computed(() => REASONS[this.store.activity().reason] ?? null);
+  /** Of de forge issues heeft; zonder laat de tab ze overal weg. */
+  protected readonly hasIssues = computed(() => !this.store.activity().noIssues);
+  /** De gekozen lijst; "Issues" van een eerdere repository valt terug op alles als deze forge geen issues heeft. */
+  protected readonly shownView = computed<RepositoryView>(() => (!this.hasIssues() && this.view() === 'issues' ? 'everything' : this.view()));
 
   /** De naam van de forge uit de host: "forgejo.thuisserver.local" heet Forgejo, "github.com" GitHub. */
   protected readonly forgeName = computed(() => forgeName(this.store.activity().host));
@@ -81,7 +85,7 @@ export class RepositoryPage {
     const lane = this.lanes().find((candidate) => candidate.ref === base);
     const activity = this.store.activity();
     const open = [
-      plural(activity.issues.length, 'open issue', 'open issues', 'no open issues'),
+      ...(activity.noIssues ? [] : [plural(activity.issues.length, 'open issue', 'open issues', 'no open issues')]),
       plural(activity.requests.length, `open ${activity.name}`, `open ${activity.name}s`, `no open ${activity.name}s`),
     ];
 
@@ -141,7 +145,11 @@ export class RepositoryPage {
 
   protected show(section: Exclude<RepositoryView, 'everything'>): boolean {
 
-    return this.view() === 'everything' || this.view() === section;
+    if (section === 'issues' && !this.hasIssues()) {
+      return false;
+    }
+
+    return this.shownView() === 'everything' || this.shownView() === section;
   }
 
   protected refresh(): void {
@@ -215,7 +223,7 @@ function forgeName(host: string): string {
 
   const lower = host.toLowerCase();
 
-  for (const [needle, name] of [['github', 'GitHub'], ['gitlab', 'GitLab'], ['codeberg', 'Codeberg'], ['forgejo', 'Forgejo'], ['gitea', 'Gitea']]) {
+  for (const [needle, name] of [['github', 'GitHub'], ['gitlab', 'GitLab'], ['bitbucket', 'Bitbucket'], ['codeberg', 'Codeberg'], ['forgejo', 'Forgejo'], ['gitea', 'Gitea']]) {
     if (lower.includes(needle)) {
       return name;
     }

@@ -98,6 +98,9 @@ type RepositoryActivity struct {
 	// HasToken: de app heeft een token voor de forge. Lezen kan bij een publieke repository ook zonder, een issue maken
 	// niet: de tab zegt dat vóór de gebruiker er een typt.
 	HasToken bool `json:"hasToken"`
+	// NoIssues: de forge heeft geen issues (Bitbucket Cloud heeft ze in augustus 2026 verwijderd). De tab laat ze dan
+	// weg in plaats van een lege lijst te tonen.
+	NoIssues bool `json:"noIssues"`
 }
 
 type cachedActivity struct {
@@ -131,6 +134,8 @@ func (s *ForgeService) repositoryActivity(ctx context.Context, root string, fres
 	// Of er een token is, hoort bij de forge van nu en niet bij het antwoord in de cache: na een token in Instellingen
 	// (die de targets vergeet) klopt het meteen, ook als de lijsten nog uit de cache komen.
 	activity.HasToken = target.hasToken
+	_, hasIssues := target.adapter.(forge.IssueLister)
+	activity.NoIssues = !hasIssues
 	if remote, ok := forge.ParseRemote(target.url); ok {
 		activity.Host = remote.WebHost()
 	}

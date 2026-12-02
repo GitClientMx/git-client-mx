@@ -13036,6 +13036,12 @@ export class RepositoryActivity {
      */
     "hasToken": boolean;
 
+    /**
+     * NoIssues: de forge heeft geen issues (Bitbucket Cloud heeft ze in augustus 2026 verwijderd). De tab laat ze dan
+     * weg in plaats van een lege lijst te tonen.
+     */
+    "noIssues": boolean;
+
     /** Creates a new RepositoryActivity instance. */
     constructor($$source: Partial<RepositoryActivity> = {}) {
         if (!("supported" in $$source)) {
@@ -13064,6 +13070,9 @@ export class RepositoryActivity {
         }
         if (!("hasToken" in $$source)) {
             this["hasToken"] = false;
+        }
+        if (!("noIssues" in $$source)) {
+            this["noIssues"] = false;
         }
 
         Object.assign(this, $$source);

@@ -1507,7 +1507,7 @@ export function createFakeBackend(): FakeBackend {
     commentOnLine: vi.fn<Backend['commentOnLine']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
     deleteRequestBranch: vi.fn<Backend['deleteRequestBranch']>().mockResolvedValue(undefined),
     repositoryActivity: vi.fn<Backend['repositoryActivity']>().mockResolvedValue({
-      supported: false, name: 'pull request', runs: [], issues: [], requests: [], reason: 'no-forge', running: false, host: '', hasToken: false,
+      supported: false, name: 'pull request', runs: [], issues: [], requests: [], reason: 'no-forge', running: false, host: '', hasToken: false, noIssues: false,
     }),
     reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
     sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),

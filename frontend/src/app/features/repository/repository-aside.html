@@ -181,6 +181,6 @@
   }
 
   @default {
-    <p class="empty">Pick an issue, a {{ store.activity().name }} or a run to see it here.</p>
+    <p class="empty">Pick {{ store.activity().noIssues ? '' : 'an issue, ' }}a {{ store.activity().name }} or a run to see it here.</p>
   }
 }
