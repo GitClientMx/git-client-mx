@@ -34,6 +34,8 @@ func (u bitbucketUser) name() string {
 type bitbucketBranch struct {
 	Branch struct {
 		Name string `json:"name"`
+		// Strategies staat bij de doelbranch: hoe daarin gemerged mag worden.
+		Strategies []string `json:"merge_strategies"`
 	} `json:"branch"`
 	Commit struct {
 		Hash string `json:"hash"`
