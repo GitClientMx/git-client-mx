@@ -1,7 +1,13 @@
 # Bitbucket Cloud in de app: plan van aanpak
 
-Status: 2 dec. 2026. B0 (fundament) en B1 (CI-status) zijn gebouwd, met nagebootste antwoorden getest en nog
-niet op een echt account bevestigd. B2 tot B6 staan open. De tabel "Wat er al is" beschrijft de stand van vóór B0.
+Status: 2 dec. 2026. B0 (fundament) en B1 (CI-status) zijn gebouwd en met nagebootste antwoorden getest.
+B2 tot B6 staan open. De tabel "Wat er al is" beschrijft de stand van vóór B0.
+
+Op een echt account bevestigd (2 dec.): een token zonder e-mailadres werkt als Bearer met
+`read:repository:bitbucket` en `write:repository:bitbucket`; `/user/workspaces` vraagt
+`read:workspace:bitbucket` en `/user` vraagt `read:user:bitbucket`; de adapter vraagt de statussen van een
+commit zonder fout en geeft "geen CI" als er geen zijn. **Nog niet bevestigd:** de vertaling van een echte
+status, Pipelines, en `e-mail:token` als Basic.
 
 Dit vervangt H7a in [nov-27.md](../nov-27.md) en het besluit "Won't do" bij issue 26 in
 [ROADMAP.md](../ROADMAP.md#26-de-forge-in-de-app-ci-status-pull-merge-requests-en-releases): de
