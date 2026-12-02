@@ -182,7 +182,7 @@ notification. The app registers itself with Windows to show them, which is a few
 
 ## Review on the forge instead of merging here
 
-Not every team merges on one laptop. If the remote is on GitHub, GitLab, Forgejo or Gitea (Codeberg), a
+Not every team merges on one laptop. If the remote is on GitHub, GitLab, Bitbucket Cloud, Forgejo or Gitea (Codeberg), a
 worktree with its own commits gets **Create pull request…** in its menu and next to **Merge into main…**
 (GitLab calls it a **merge request**, and the app follows). The dialog suggests the title and the description from the
 [merge dossier](../merge-queue/#the-merge-dossier): what was asked and what the agent did. Change them if you
@@ -197,7 +197,8 @@ Optionally you can also tick **Create as a draft**, name **Labels** and ask **Re
 repository (the app does not create them) and reviewers are user names on that forge, both separated by commas. The request is
 made first; if the forge refuses a label or a reviewer (an unknown name, a token that may not do it), the app tells you which one
 in the notice and leaves the request as it is. On GitHub a draft is a real draft; GitLab and Forgejo or Gitea mark it with a
-`Draft:` or `WIP:` prefix in the title.
+`Draft:` or `WIP:` prefix in the title. Bitbucket has real drafts and no labels (the app tells you they were not set); give a
+reviewer there as the nickname or full name of a member of the workspace.
 
 The app pushes the branch to the remote, asks the forge to create the request, and opens its page in your
 browser. It never forces a push: if the branch on the remote is further along, you get the usual *push
@@ -206,7 +207,7 @@ rejected*. If there is already an open request for that branch, the app finds it
 
 This needs a token the app can use: the login git already has for an https remote (the Git Credential Manager
 has it for GitHub, GitLab and others), or, for an SSH remote or your own server, a token you paste under
-**Settings → Credentials → Forge tokens**. [Logins and privacy](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server)
+**Settings → Credentials → Forge tokens**. Bitbucket always needs that token. [Logins and privacy](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server)
 says how to make one and which rights it needs. Nothing appears for a forge the app does not know. What the app sends, and to
 whom, is listed in [Logins and privacy](../logins-and-privacy/#creating-a-pull-request-or-merge-request).
 
@@ -219,8 +220,8 @@ it is open, merged or closed (or a draft), who wrote it, how many comments it ha
 be merged, and each reviewer with what they said (asked, approved, asked for changes, commented). **Open on forge** takes
 you there; **Refresh** reads it again. What you can do to the request from here is described under [Handling the request](#handling-the-request).
 
-This works for GitHub, GitLab and Forgejo or Gitea (Codeberg). It finds the request by the name of the source branch, so a
-request from a fork is not found on GitHub. A public repository needs no token; a private one needs the same token as above.
+This works for GitHub, GitLab, Bitbucket and Forgejo or Gitea (Codeberg). It finds the request by the name of the source branch, so a
+request from a fork is not found on GitHub or Bitbucket. A public repository needs no token; a private one needs the same token as above.
 Nothing appears for a remote whose forge the app does not know.
 
 ### Handling the request
@@ -240,8 +241,10 @@ message names the right that is missing for that forge.
 - GitLab decides the way in the project settings (merge commit, rebase first, or fast-forward only). The app can only add a
   squash, and only if the project allows it; the dialog says what the project does. GitLab has no *rebase and merge* choice
   per merge, so it is not offered there.
+- Bitbucket offers what the target branch allows; **Rebase and merge** there is its rebase or fast-forward.
 
 The app sends the tip of the branch as you saw it. If the branch moved in the meantime, the forge refuses and you look again.
+Bitbucket cannot tie a merge or a verdict to a commit, so there the app checks the tip itself just before it sends.
 When the forge merges at once, the app offers to clean up: remove the branch on the forge, and remove it in this repository. Both
 are ticked, and you can untick either. Only the branch of a merged request can be removed this way, never another branch. When the
 forge only accepts the merge and waits (GitLab, until the pipeline succeeds), the app says that it is not merged yet.
@@ -250,7 +253,7 @@ forge only accepts the merge and waits (GitLab, until the pipeline succeeds), th
 repository, and the button stays off until you have written something. The comment is posted under your account and everyone who can
 see the request can read it.
 
-**Reply…** sits next to each conversation under **Comments**. On GitHub and GitLab it answers in the conversation itself.
+**Reply…** sits next to each conversation under **Comments**. On GitHub, GitLab and Bitbucket it answers in the conversation itself.
 Forgejo and Codeberg have no replies: the app adds a comment on the same line in a new review, which the conversation then shows.
 A conversation under the request itself gets a new comment under the request, because GitHub and Forgejo do not thread those.
 The app looks the conversation up on the forge again before it replies, so a reply never lands on a line it did not read.
@@ -261,7 +264,7 @@ never counts for code you did not look at. **Request changes** needs an explanat
 an optional comment. A forge may refuse, for example because you cannot approve your own request; the app shows what the forge said.
 
 GitLab has no *Request changes* in its API (only on its website), so the button is missing there and the box says so; **Approve…**
-works, and a comment you add is placed under the request as a separate comment. GitHub and Forgejo or Codeberg offer both.
+works, and a comment you add is placed under the request as a separate comment. GitHub, Bitbucket and Forgejo or Codeberg offer both.
 
 **Comment on a line.** Two places put a comment on a line of the diff on the forge:
 
@@ -271,7 +274,7 @@ works, and a comment you add is placed under the request as a separate comment. 
 
 The confirmation names the file, the line and the request. The comment goes on the version the forge has, which is the pushed tip of
 the branch, so push first if the branch is ahead. When the line is not in the diff of the forge, the forge refuses and the app shows its
-reason. Forgejo and Codeberg only know one line per comment: for several lines the comment is placed on the last one and starts with
+reason. Bitbucket, Forgejo and Codeberg only know one line per comment: for several lines the comment is placed on the last one and starts with
 *Lines 10 to 14:*. If the branch has no pull request yet, the app says so instead of asking anything.
 
 ### The comments of the reviewers
@@ -322,6 +325,8 @@ in a terminal of the app, the task is typed into it; otherwise it is copied to t
 - **GitLab:** the trace of the first failed job of the newest failed pipeline.
 - **Forgejo and Gitea:** the name, the description and the link of the failed run. Their API does not give logs. On Codeberg
   Forgejo Actions leaves no status on the commit, so the app reads the jobs of the run from the Actions list instead.
+- **Bitbucket:** the log of the first failed step of the newest failed pipeline. For CI outside Pipelines, the name,
+  the description and the link of the failed status.
 
 If the forge reports no failed job, the app says so and sends nothing. Push the branch first: the forge only knows
 commits it has.
@@ -357,7 +362,7 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
   nothing to merge. They also need you to be on a branch, not on a detached HEAD.
 - **Create pull request… is missing.** The worktree needs commits that main doesn't have, and it can't be
   your main folder or the worktree you are looking at in the current tab. The remote must also be on a
-  forge the app can talk to: GitHub, GitLab, Forgejo or Gitea. Bitbucket and Azure DevOps are recognised
+  forge the app can talk to: GitHub, GitLab, Bitbucket Cloud, Forgejo or Gitea. Azure DevOps is recognised
   but can't create requests from the app.
 - **"The app has no login for this forge".** The app uses the login git has stored for an https remote, or
   a token under **Settings → Credentials → Forge tokens**. With an SSH remote git has no login the app

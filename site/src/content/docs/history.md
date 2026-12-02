@@ -170,16 +170,16 @@ at `HEAD`, the list follows it across renames (`git log --follow`).
 
 If your remote lives on a forge, commits can show a small mark: a check (passed), a cross (failed) or a pulsing
 dot (running). Hover it to read "CI passed", "CI failed" or "CI running". Click it to open that commit's CI page
-on the forge in your browser: the checks on GitHub, the pipelines on GitLab, the commit on Forgejo or Gitea. A
+on the forge in your browser: the checks on GitHub, the pipelines on GitLab, the commit on Forgejo, Gitea or Bitbucket. A
 commit without a mark has no CI result, or the app could not find out.
 
-The app asks the forge's API. It supports GitHub (including GitHub Enterprise Server), GitLab, and Forgejo or
-Gitea, such as Codeberg. It works out which one you use from the remote URL:
+The app asks the forge's API. It supports GitHub (including GitHub Enterprise Server), GitLab, Bitbucket Cloud, and
+Forgejo or Gitea, such as Codeberg. It works out which one you use from the remote URL:
 
-- `github.com`, `gitlab.com` and `codeberg.org` are recognised by name.
+- `github.com`, `gitlab.com`, `bitbucket.org` and `codeberg.org` are recognised by name.
 - For any other host, the app asks the server once which API it speaks (GitLab, Forgejo/Gitea or GitHub
   Enterprise) and remembers the answer.
-- Bitbucket and Azure DevOps are recognised, but the app can't read CI from them yet.
+- Azure DevOps is recognised, but the app can't read CI from it.
 
 Which remote counts: the remote of your branch's upstream, or `origin`, or the only remote there is. If a
 repository has several remotes and none of those apply, there is no CI mark.
@@ -188,7 +188,7 @@ Some things to know:
 
 - Commits that are not on the remote yet get no mark.
 - For an `https` remote the app uses the token git already has for that address. It never asks you for one for
-  this. If the forge needs a login you don't have, you see no marks and no error.
+  this. Bitbucket is the exception: there it only uses a token you add under **Settings → Credentials → Forge tokens**. If the forge needs a login you don't have, you see no marks and no error.
 - Results are cached: a final result for ten minutes, a running one for fifteen seconds. A failure to reach the
   forge never shows up as an error.
 
