@@ -374,6 +374,19 @@ Uitkomst (invullen): datum, duur van één run en van twee samen, hoogste belast
 - Gebrek: *Merge into main* stond open op de kaart van de tweede (de backend weigerde het wel), en de kop zei "one branch at a time". Gerepareerd.
 - Nog niet geprobeerd: een gevallen voorganger, een derde branch die moet wachten, en twee runs terwijl de runner zelf bouwt.
 
+**Proef 4, 2 dec. 2026, in de app: een gevallen voorganger. Geslaagd.**
+
+- De eerste branch faalde met opzet (na 3 min 36 s). De tweede begon opnieuw op de echte basis: ronde 2, geen *Ready after*, groen in 3 min 2 s, en de
+  fout van de eerste stond niet bij hem. Zijn eerste run is door de app afgebroken (geen regel in het log).
+- **Gevonden: een afgebroken run stopt niet op de server.** De app doodt de procesgroep in WSL (SIGKILL); `docker.exe` verdwijnt, de container loopt door.
+  Nagemaakt met een wegwerpcontainer: 8 s na het afbreken stond hij nog op `Up`. De test draait dan door tot hij klaar is, hooguit `QUEUE_TIMEOUT`
+  (1500 s). Het geldt ook zonder *Test ahead* (verwijderen uit de wachtrij, app afsluiten). Meer dan één container per slot kan het niet worden (een
+  nieuwe run in dat slot ruimt hem eerst op), dus het budget blijft heel; het kost rekentijd. Een `trap` helpt niet tegen SIGKILL.
+- **Opgelost (2 dec. 2026):** na de bron stuurt `queue-remote.sh` elke seconde een teken van leven over stdin (`QUEUE_HEARTBEAT`), en de container stopt de
+  tests als stdin dichtgaat of 60 s stil blijft (`QUEUE_HEARTBEAT_GRACE`). Met het echte script nagemeten: 4 s na het afbreken was de container weg (met
+  het meten erbij), en in WSL bleef niets achter. De 60 s stilte (verbinding weg zonder dat stdin dichtgaat) is niet nagemaakt.
+- Nog niet geprobeerd: een derde branch die moet wachten, en twee runs terwijl de runner zelf bouwt.
+
 
 ### Nog open
 

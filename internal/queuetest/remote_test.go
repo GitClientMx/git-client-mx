@@ -36,7 +36,10 @@ case "$cmd" in
         if [ "$n" -lt "${QT_LOAD_HIGH_CALLS:-0}" ]; then echo "9.00 9.00 9.00 1/1 1"; else echo "0.10 0.10 0.10 1/1 1"; fi
         exit 0 ;;
     esac
-    cat > "$QT_TAR"
+    # Zoals de container: eerst de lengte, dan zoveel bytes bron, dan de tekens van leven. Meer dan het eerste wordt niet gelezen.
+    read -r size
+    head -c "$size" > "$QT_TAR"
+    head -n 1 > "$QT_HEARTBEAT"
     sleep "${QT_RUN_SLEEP:-0}"
     case "${QT_RUN:-pass}" in
       pass) echo "==> hier draaien de tests"; echo "QUEUE_TEST_RESULT mode=full key=abc123def456 seconds=5 exit=0"; echo "QUEUE_REMOTE_EXIT=0"; exit 0 ;;
@@ -51,7 +54,7 @@ exit 0
 // remote is een project met een nepversie van docker, en de paden waarin die zijn gegevens opslaat.
 type remote struct {
 	*project
-	tar, buildStdin, counter string
+	tar, buildStdin, counter, heartbeat string
 }
 
 func newRemote(t *testing.T) *remote {
@@ -60,14 +63,14 @@ func newRemote(t *testing.T) *remote {
 	p := newProject(t)
 	p.write("bin/docker", dockerShim)
 
-	return &remote{project: p, tar: filepath.Join(p.dir, "sent.tar.gz"), buildStdin: filepath.Join(p.dir, "build.stdin"), counter: filepath.Join(p.dir, "load.count")}
+	return &remote{project: p, tar: filepath.Join(p.dir, "sent.tar.gz"), buildStdin: filepath.Join(p.dir, "build.stdin"), counter: filepath.Join(p.dir, "load.count"), heartbeat: filepath.Join(p.dir, "heartbeat")}
 }
 
 // run draait scripts/queue-remote.sh, met de nepversie als docker.
 func (r *remote) run(extraEnv ...string) (output string, calls []string, err error) {
 	r.t.Helper()
 
-	env := append([]string{"QUEUE_DOCKER=docker", "QT_TAR=" + r.tar, "QT_BUILD_STDIN=" + r.buildStdin, "QT_LOAD_COUNTER=" + r.counter}, extraEnv...)
+	env := append([]string{"QUEUE_DOCKER=docker", "QT_TAR=" + r.tar, "QT_BUILD_STDIN=" + r.buildStdin, "QT_LOAD_COUNTER=" + r.counter, "QT_HEARTBEAT=" + r.heartbeat}, extraEnv...)
 
 	return r.runScript("queue-remote.sh", env...)
 }
@@ -177,6 +180,26 @@ func contains(list []string, want string) bool {
 	}
 
 	return false
+}
+
+// Na de bron blijft de pijp open met een teken van leven: daaraan merkt de container dat er nog iemand op hem wacht. Het script zelf is daarna gewoon klaar.
+func TestTheSourceIsFollowedByAHeartbeat(t *testing.T) {
+	t.Parallel()
+
+	r := newRemote(t)
+	output, calls, err := r.run()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, output)
+	}
+
+	if beat, err := os.ReadFile(r.heartbeat); err != nil || string(beat) != ".\n" {
+		t.Errorf("geen teken van leven na de bron: %q, %v", beat, err)
+	}
+	for _, want := range []string{"-e QUEUE_HEARTBEAT_GRACE=60", "kill -KILL -1"} {
+		if !hasCall(dockerCalls(calls), want) {
+			t.Errorf("de run mist %q: %q", want, calls)
+		}
+	}
 }
 
 // Een test die op de server faalt, is een echte fout: de exitcode komt terug en er is GEEN terugval op lokaal. Anders zou een rode run groen kunnen worden.
