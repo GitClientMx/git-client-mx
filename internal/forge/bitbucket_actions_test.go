@@ -197,3 +197,25 @@ func TestBitbucketLineCommentAndReply(t *testing.T) {
 		t.Errorf("verstuurd:\n%s", strings.Join(*sent, "\n"))
 	}
 }
+
+// Bitbucket weigert een leeg verzoek met Content-Type JSON; gezien op een echt account.
+func TestBitbucketEmptyRequestHasNoContentType(t *testing.T) {
+	t.Parallel()
+
+	var types []string
+	adapter, _ := bitbucketFake(t, func(r *http.Request, _ string) (int, string) {
+		types = append(types, r.Header.Get("Content-Type"))
+
+		return 200, `{}`
+	})
+
+	if err := adapter.SubmitReview(context.Background(), 7, ReviewApprove, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adapter.CommentOnRequest(context.Background(), 7, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"", "application/json"}; !slices.Equal(types, want) {
+		t.Errorf("Content-Type = %q", types)
+	}
+}

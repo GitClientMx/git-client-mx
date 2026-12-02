@@ -1,7 +1,8 @@
 # Bitbucket Cloud in de app: plan van aanpak
 
 Status: 2 dec. 2026. B0 (fundament) en B1 (CI-status) zijn gebouwd en met nagebootste antwoorden getest.
-B2 (pull requests maken, bij een branch lezen en de lijst) is gebouwd; B3 tot B6 staan open. De tabel "Wat
+B2 (pull requests maken, bij een branch lezen en de lijst) en B4 (mergen, reageren, oordelen, doel en
+beschrijving) zijn gebouwd; B3, B5 en B6 staan open. De tabel "Wat
 er al is" beschrijft de stand van vóór B0.
 
 Op een echt account bevestigd (2 dec.): een token zonder e-mailadres werkt als Bearer met
@@ -18,6 +19,15 @@ een onbekende reviewer, lezen bij de branch en de lijst met `fields=+values.revi
 
 Ook in de app zelf bevestigd: de CI-status in Historie, de tab Repository, en een pull request maken met
 push vooraf (#2) en als concept (#3).
+
+Voor B4 bevestigd (via de adapter): reageren onder de request, bij een regel en als antwoord, en de
+gesprekken teruglezen; goedkeuren en om wijzigingen vragen, ook op de eigen pull request; de beschrijving
+vervangen en de doelbranch omzetten (titel, beschrijving en "geen concept" bleven staan); weigeren bij een
+verschoven commit; mergen met een merge-commit en de bronbranch verwijderen. Een leeg verzoek mag geen
+`Content-Type: application/json` hebben, anders antwoordt Bitbucket met 400.
+
+**Niet bevestigd voor B4:** squash en rebase, een merge die Bitbucket later afmaakt (202), reviewers behouden
+bij het aanpassen, en de knoppen in de app zelf.
 
 **Nog niet bevestigd:** een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`, Pipelines,
 en `e-mail:token` als Basic.

@@ -116,7 +116,10 @@ func (c *Client) send(ctx context.Context, method, target string, header http.He
 	for key, values := range header {
 		req.Header[key] = values
 	}
-	req.Header.Set("Content-Type", "application/json")
+	// Alleen met inhoud: Bitbucket weigert een leeg verzoek dat zegt JSON te zijn (goedkeuren gaf 400).
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	if req.Header.Get("Accept") == "" {
 		req.Header.Set("Accept", "application/json")
 	}
