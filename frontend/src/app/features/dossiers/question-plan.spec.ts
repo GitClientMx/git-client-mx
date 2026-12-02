@@ -5,7 +5,7 @@ import { planSteps } from './question-plan';
 
 function status(plan: string[], step: number): AgentStatus {
 
-  return { state: AgentState.AgentWaiting, message: 'Which one?', options: [], plan, step, at: new Date() };
+  return { state: AgentState.AgentWaiting, message: 'Which one?', options: [], plan, step, checks: [], at: new Date() };
 }
 
 describe('planSteps', () => {

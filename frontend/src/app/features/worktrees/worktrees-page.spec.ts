@@ -132,7 +132,7 @@ describe('WorktreesPage', () => {
           changed: 3,
           conflicts: ['a.txt'],
           overlaps: [{ name: 'two', path: 'C:\\two', files: ['a.txt', 'b.txt'] }],
-          status: { state: AgentState.AgentWaiting, message: 'Approve the plan', options: [], plan: [], step: 0, at: new Date(now.getTime() - 4 * 60_000) },
+          status: { state: AgentState.AgentWaiting, message: 'Approve the plan', options: [], plan: [], step: 0, checks: [], at: new Date(now.getTime() - 4 * 60_000) },
         }),
         agentWorktree('two', { locked: true, lockReason: 'claude agent two' }),
       ]),
@@ -1151,7 +1151,7 @@ describe('worktree-text', () => {
     expect(worktreeState(agentWorktree('a', { prunable: true }))?.label).toBe('Folder missing');
 
     // Wat de agent meldt, gaat voor.
-    const done = { state: AgentState.AgentDone, message: '', options: [], plan: [], step: 0, at: new Date() };
+    const done = { state: AgentState.AgentDone, message: '', options: [], plan: [], step: 0, checks: [], at: new Date() };
 
     expect(worktreeState(agentWorktree('a', { locked: true, status: done }))?.label).toBe('Done');
   });

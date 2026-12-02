@@ -57,9 +57,12 @@ type AgentStatus struct {
 	Options []string `json:"options"`
 	// Plan zijn de stappen die de agent van plan is, en Step de stap die nu loopt (vanaf 1; 0 als dat niet gemeld is). Het plan
 	// blijft staan als een latere melding het niet herhaalt; leeg als de agent er nooit een meldde.
-	Plan []string  `json:"plan"`
-	Step int       `json:"step"`
-	At   time.Time `json:"at"`
+	Plan []string `json:"plan"`
+	Step int      `json:"step"`
+	// Checks zijn de stappen waarmee de gebruiker het werk zelf uitprobeert (zie SendChecks); ze
+	// blijven staan tot de agent nieuwe meldt. Leeg zonder.
+	Checks []string  `json:"checks"`
+	At     time.Time `json:"at"`
 }
 
 // AgentStatuses onthoudt per worktree de laatste melding van de agent erin. Alleen in het
@@ -117,6 +120,10 @@ func (s *AgentStatuses) setWithPlan(path string, state AgentState, message strin
 	}
 	if status.Plan == nil {
 		status.Plan = []string{}
+	}
+	status.Checks = slices.Clone(s.byPath[pathKey(path)].Checks)
+	if status.Checks == nil {
+		status.Checks = []string{}
 	}
 	s.byPath[pathKey(path)] = status
 	done := slices.Clone(s.done)

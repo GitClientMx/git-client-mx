@@ -232,6 +232,7 @@ export {
     DossierRequest,
     DossierScope,
     EdgeKind,
+    FailedCheck,
     FailedPick,
     FailedPickKind,
     FeedbackDelivery,

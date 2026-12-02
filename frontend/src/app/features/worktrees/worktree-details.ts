@@ -21,6 +21,7 @@ import { Icon } from '../../shared/ui/icon';
 import { askedText, reviewEvidence, reviewSteps, ReviewSources } from '../dossiers/review-evidence';
 import { RequestStatus } from '../requests/request-status';
 import { boundaryChange, mergedBoundaryFiles } from './boundaries';
+import { CheckSteps } from './check-steps';
 import { confirmMergeDossier, dossierSummary } from './merge-dossier-dialog';
 import { PromptTimeline } from './prompt-timeline';
 import { semanticTitle } from './semantic-text';
@@ -48,7 +49,7 @@ const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
  */
 @Component({
   selector: 'app-worktree-details',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PromptTimeline, RequestStatus],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PromptTimeline, RequestStatus],
   templateUrl: './worktree-details.html',
   styleUrl: './worktree-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

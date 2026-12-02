@@ -149,6 +149,8 @@
         </app-evidence-card>
       }
 
+      <app-check-steps [worktree]="w" />
+
       @for (card of evidence(); track card.id) {
         <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">
           {{ card.detail }}

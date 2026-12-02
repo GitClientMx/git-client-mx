@@ -157,6 +157,15 @@ export function Remove(root: string, path: string, removal: $models.WorktreeRemo
 }
 
 /**
+ * SendChecks geeft de agent in de worktree op path de stappen die niet klopten.
+ */
+export function SendChecks(root: string, path: string, failed: $models.FailedCheck[]): $CancellablePromise<$models.FeedbackDelivery> {
+    return $Call.ByID(2464618207, root, path, failed).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * SetSetup bewaart die instellingen voor de repository in root.
  */
 export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $CancellablePromise<void> {

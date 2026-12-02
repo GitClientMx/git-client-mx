@@ -304,6 +304,7 @@ import {
   WorktreeRemoval,
   WorktreeService,
 } from '@bindings/git-client-mx/internal/services';
+import type { FailedCheck } from '@bindings/git-client-mx/internal/services';
 import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
@@ -3160,6 +3161,12 @@ export class Backend {
   tryWorktree(root: string, path: string): Promise<Terminal> {
 
     return call(() => WorktreeService.Try(root, path));
+  }
+
+  /** Geeft de agent de controlestappen die niet klopten, met de opmerkingen. */
+  sendChecks(root: string, path: string, failed: FailedCheck[]): Promise<FeedbackDelivery> {
+
+    return call(() => WorktreeService.SendChecks(root, path, failed));
   }
 
   /** De terminals in de app, ook die waarin Claude Code al stopte. */

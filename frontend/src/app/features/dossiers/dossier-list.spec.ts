@@ -6,7 +6,7 @@ import { attentionTarget, buildDossiers, DossierSources, QUESTION_DOSSIER, REVIE
 /** Een melding van een agent, zoals report_status die geeft. */
 function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): AgentStatus {
 
-  return { state, message, options: [], plan: [], step: 0, at: new Date(at) };
+  return { state, message, options: [], plan: [], step: 0, checks: [], at: new Date(at) };
 }
 
 function sources(overrides: Partial<DossierSources> = {}): DossierSources {

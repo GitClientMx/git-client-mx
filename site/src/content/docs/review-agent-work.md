@@ -273,3 +273,7 @@ Open the **⋯** menu of an agent.
 - **Try this branch** runs the run command there. The tab has a button that opens the address. Closing the tab stops the command.
 
 The commands run the code the agent wrote on your computer. An agent can also read the files you copy, including passwords and keys.
+
+### Check it yourself
+
+An agent that reports *done* through the MCP endpoint can give a few steps to try, in plain words. They appear as **Check it yourself** next to its work. Press **Works** or **Fails** for each. For a step that fails, write what you saw and press **Send back**: the agent gets those steps and your notes. An agent that gives no steps shows nothing here.

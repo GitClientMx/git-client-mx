@@ -22,7 +22,7 @@ describe('QuestionDossier', () => {
       worktreeList([
         worktree(),
         agentWorktree('api-docs', {
-          status: { state: AgentState.AgentWaiting, message: QUESTION, options: ['Use RFC 9457', 'Keep { error }'], plan: [], step: 0, at: new Date() },
+          status: { state: AgentState.AgentWaiting, message: QUESTION, options: ['Use RFC 9457', 'Keep { error }'], plan: [], step: 0, checks: [], at: new Date() },
         }),
       ]),
     );
@@ -75,6 +75,7 @@ describe('QuestionDossier', () => {
             options: [],
             plan: ['Read the handlers', 'Choose the error format', 'Update the docs'],
             step: 2,
+            checks: [],
             at: new Date(),
           },
         }),
