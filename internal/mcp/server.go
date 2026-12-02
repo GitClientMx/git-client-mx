@@ -295,7 +295,9 @@ func (s *Server) Handler(port int) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
-		switch status := Check(r, port, s.currentSecret()); status {
+		// Eén keer lezen: een stroom moet vergelijken met het token waarop hij is toegelaten.
+		secret := s.currentSecret()
+		switch status := Check(r, port, secret); status {
 		case 0:
 		case http.StatusUnauthorized:
 			s.noteRefused(port)
@@ -314,7 +316,7 @@ func (s *Server) Handler(port int) http.Handler {
 		}
 
 		if r.Method == http.MethodGet {
-			s.serveStream(w, r)
+			s.serveStream(w, r, secret)
 
 			return
 		}

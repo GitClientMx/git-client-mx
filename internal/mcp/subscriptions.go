@@ -340,8 +340,9 @@ func acceptsEventStream(accept string) bool {
 	return false
 }
 
-// serveStream is de GET: de stroom voor meldingen van de server. De controles van Check zijn al gedaan.
-func (s *Server) serveStream(w http.ResponseWriter, r *http.Request) {
+// serveStream is de GET: de stroom voor meldingen van de server. De controles van Check zijn al gedaan, met secret: het
+// token waarmee de stroom geopend is. Wordt dat vernieuwd, dan gaat de stroom dicht.
+func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, secret string) {
 	session := r.Header.Get("Mcp-Session-Id")
 
 	switch {
@@ -391,9 +392,6 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request) {
 	if !write(": connected\n\n") {
 		return
 	}
-
-	// Het token waarmee de stroom geopend is: wordt het vernieuwd, dan gaat de stroom dicht.
-	secret := s.currentSecret()
 
 	ping := time.NewTicker(s.pingEvery)
 	defer ping.Stop()

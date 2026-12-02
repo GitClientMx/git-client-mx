@@ -289,6 +289,43 @@ func TestMergeQueueFailureBehindAPredecessorIsProvisional(t *testing.T) {
 	}
 }
 
+func TestMergeQueueConflictBehindAPredecessorIsProvisional(t *testing.T) {
+	t.Parallel()
+
+	runner := newChainRunner()
+	q, paths := chainEnv(t, 2, runner, "one", "two")
+	ctx := context.Background()
+	// two schrijft ook b.txt: dat botst met one, niet met main.
+	q.commitIn(paths["two"], "b.txt", "two\n")
+	enqueueAll(t, q, paths, "one", "two")
+
+	// Zolang one niet geland is, kan het conflict aan one liggen: er is dan niets om aan de agent te geven.
+	list := q.waitFor("two botst op one", itemState("two", QueueConflict))
+	two := itemOf(t, list, "two")
+	if !slices.Equal(two.Behind, []string{"agent/one"}) {
+		t.Errorf("Behind = %v", two.Behind)
+	}
+	if two.Feedback != "" {
+		t.Errorf("opdracht bij een voorlopig conflict: %q", two.Feedback)
+	}
+
+	close(runner.gate)
+	q.waitFor("one klaar", itemState("one", QueueReady))
+	if err := q.queue.Land(ctx, q.root, paths["one"]); err != nil {
+		t.Fatal(err)
+	}
+
+	// one staat nu in main: het conflict is met main, en de opdracht mag dat zeggen.
+	list = q.waitFor("alleen two", func(l MergeQueueList) bool { return len(l.Items) == 1 })
+	two = itemOf(t, list, "two")
+	if two.State != QueueConflict || len(two.Behind) != 0 {
+		t.Errorf("two = %+v", two)
+	}
+	if !strings.Contains(two.Feedback, "conflicts with "+list.Base) {
+		t.Errorf("opdracht na de landing = %q", two.Feedback)
+	}
+}
+
 func TestMergeQueueChainIsAsLongAsTheDepth(t *testing.T) {
 	t.Parallel()
 

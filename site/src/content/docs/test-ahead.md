@@ -59,6 +59,7 @@ default. It exists in the desktop app only. Rounds that are already running are 
 | **Ready after agent/…** | It passed on top of that branch. **Merge into main** stays off until that branch has landed |
 | **Ready to merge** | The branch before it has landed. Nothing was tested again, because this is what was tested |
 | **Tests failed**, with *Tested on top of agent/…* in the sentence | The failure may belong to the branch before it. It is not sent to the agent yet |
+| **Conflicts on top of agent/…** | The trial merge on top of that branch conflicts. There is nothing to send to the agent until that branch has landed |
 
 A failure on top of another branch is **provisional**. If the first branch lands, the failure turns out to
 be the second one's own: it becomes final, and [Auto-send](../merge-queue/#sending-automatically) sends it if
@@ -92,9 +93,9 @@ and stopping a round has to stop what runs over there. The app can only stop wha
   first branch has no trial merge yet, and it does not build on a branch that failed or has a conflict.
 - **A round fails only when two run together.** The two rounds share something, or there is not enough
   memory. Fix the command, or switch **Test ahead** off.
-- **The card says the branch conflicts with main, but it does not.** A branch that is tested on top of
-  another can conflict with **that** branch. The card still names your branch. Land or remove the first one,
-  and the second is checked again.
+- **A card says it conflicts on top of another branch.** A branch that is tested on top of another can
+  conflict with **that** branch, so merging main into it does not help. Land the first one and the conflict
+  becomes final; remove it and the second is checked again. In version 0.43.0 this card still names main.
 - **Merge into main is grey.** Merge the branch the card names first.
 
 ## Related

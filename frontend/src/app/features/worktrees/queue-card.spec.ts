@@ -67,6 +67,18 @@ describe('verdictOf en checksOf', () => {
     expect(verdictOf(testing, 'main', [testing]).tone).toBe('run');
   });
 
+  it('schrijft een conflict achter een voorganger niet aan de basis toe', () => {
+    const item = queueItem('two', { state: QueueState.QueueConflict, conflicts: ['b.txt'], behind: ['agent/one'] });
+    const verdict = verdictOf(item, 'main', [item]);
+
+    expect(verdict).toEqual(expect.objectContaining({ tone: 'bad', title: 'Conflicts on top of agent/one' }));
+    expect(verdict.sentence).toBe(
+      'In b.txt. Tested on top of agent/one, which has not landed yet, so the conflict may be with agent/one. '
+      + 'It becomes final when agent/one lands, and the branch is tested again on the base if agent/one fails.',
+    );
+    expect(queueState(item)).toEqual(expect.objectContaining({ label: 'Conflicts on top of agent/one', tone: 'warning' }));
+  });
+
   it('zegt dat er geen testcommando is, en wat Claude zwaar vond', () => {
     const item = queueItem('one', { review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }], smells: [] } });
 

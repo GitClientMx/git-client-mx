@@ -26,6 +26,8 @@ type streamEnv struct {
 
 	mu    sync.Mutex
 	token string
+	// renewAfterRead vernieuwt het token meteen nadat de server het één keer las.
+	renewAfterRead bool
 }
 
 func newStreamEnv(t *testing.T) *streamEnv {
@@ -37,7 +39,12 @@ func newStreamEnv(t *testing.T) *streamEnv {
 		env.mu.Lock()
 		defer env.mu.Unlock()
 
-		return env.token, nil
+		token := env.token
+		if env.renewAfterRead {
+			env.renewAfterRead, env.token = false, NewToken()
+		}
+
+		return token, nil
 	}, nil)
 	env.server.pingEvery, env.server.coalesce = 40*time.Millisecond, 30*time.Millisecond
 
@@ -493,6 +500,28 @@ func TestStreamEndsWhenTheTokenIsRenewed(t *testing.T) {
 		t.Error("een stroom met een vernieuwd token bleef open")
 	}
 	waitFor(t, "de stroom is opgeruimd", 2*time.Second, func() bool { return env.server.protocol.hub.streams() == 0 })
+}
+
+// Het token kan vernieuwd worden tussen de controle van Authorization en het begin van de stroom. Die is met het oude
+// geopend, en hoort dus ook dan dicht te gaan.
+func TestStreamEndsWhenTheTokenIsRenewedWhileItOpens(t *testing.T) {
+	t.Parallel()
+
+	env := newStreamEnv(t)
+	session := env.initialize()
+
+	env.mu.Lock()
+	env.renewAfterRead = true
+	// openStream stuurt het token van nu mee; de server leest het één keer en dan is het vernieuwd.
+	env.mu.Unlock()
+	opened, _ := env.openStream(session, nil)
+	if opened == nil {
+		t.Fatal("geen stroom")
+	}
+
+	if !opened.ended(2 * time.Second) {
+		t.Error("een stroom die met het oude token geopend is, bleef open")
+	}
 }
 
 func TestStreamEndsWhenTheSessionIsEvicted(t *testing.T) {
