@@ -256,13 +256,17 @@ function queueConflictItem(item: QueueItem, base: string): DossierItem {
   const files = item.conflicts.map((path) => path.split('/').pop() ?? path);
   const shown = files.length > 3 ? [...files.slice(0, 2), `${files.length - 2} more`] : files;
 
+  // De merge-trein: achter een voorganger is het conflict voorlopig, en niet per se met de basis.
+  const behind = item.behind.join(' and ');
+  const against = behind === '' ? ` with ${base}` : '';
+
   return {
     id: `queue-conflict:${item.path}`,
     kind: 'conflict',
-    title: `${item.name} can’t enter ${base}`,
-    detail: files.length > 0 ? `Conflicts with ${base} in ${listText(shown)}` : `Conflicts with ${base}`,
-    note: 'Merge queue stopped',
-    noteTone: 'danger',
+    title: behind === '' ? `${item.name} can’t enter ${base}` : `${item.name} conflicts on top of ${behind}`,
+    detail: files.length > 0 ? `Conflicts${against} in ${listText(shown)}` : `Conflicts${against}`,
+    note: behind === '' ? 'Merge queue stopped' : `Not final until ${behind} lands`,
+    noteTone: behind === '' ? 'danger' : 'warning',
     steps: [step('Started', 'done'), step('Resolve', 'current'), step('Test', 'todo'), step('In main', 'todo', `Lands in ${base}`)],
     since: known(item.queuedAt),
     target: { route: REVIEW_DOSSIER, worktree: item.path },

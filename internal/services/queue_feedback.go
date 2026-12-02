@@ -76,9 +76,11 @@ func feedbackPrompt(item QueueItem, base, id string) string {
 	return header + "\n\n" + strings.Join(parts, "\n\n") + "\n\n" + closing
 }
 
-// conflictFeedback noemt de bestanden waarin de branch botst met de basis.
+// conflictFeedback noemt de bestanden waarin de branch botst met de basis. Achter een voorganger die nog niet geland is
+// (Behind) is het conflict voorlopig en kan het aan die voorganger liggen: dan is er niets te vragen, want de basis in de
+// branch mergen lost het niet op.
 func conflictFeedback(item QueueItem, base string) string {
-	if item.State != QueueConflict || len(item.Conflicts) == 0 {
+	if item.State != QueueConflict || len(item.Conflicts) == 0 || len(item.Behind) > 0 {
 		return ""
 	}
 

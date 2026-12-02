@@ -208,7 +208,12 @@ func queueStateText(item *services.QueueItem) string {
 	case services.QueueReady:
 		return "ready: the trial merge is clean and the tests passed"
 	case services.QueueConflict:
-		return "conflict with the base branch in " + strings.Join(item.Conflicts, ", ")
+		files := strings.Join(item.Conflicts, ", ")
+		if len(item.Behind) > 0 {
+			return "conflict on top of " + strings.Join(item.Behind, " and ") + ", which has not landed yet, in " + files
+		}
+
+		return "conflict with the base branch in " + files
 	case services.QueueFailed:
 		return "failed"
 	default:

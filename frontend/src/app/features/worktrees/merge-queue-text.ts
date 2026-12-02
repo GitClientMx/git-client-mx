@@ -24,6 +24,10 @@ export function queueState(item: QueueItem): WorktreeState {
     return { label: 'Failed, maybe not its own', tone: 'warning', title: behindText(item) };
   }
 
+  if (item.state === QueueState.QueueConflict && item.behind.length > 0) {
+    return { label: 'Conflicts on top of ' + item.behind[0], tone: 'warning', title: behindText(item) };
+  }
+
   if (item.state === QueueState.QueueReady && item.skippedRetestAfter !== '') {
     return {
       label: 'Ready, not retested',
@@ -43,9 +47,15 @@ export function behindText(item: QueueItem): string {
 
   const names = item.behind.join(' and ');
 
-  return item.state === QueueState.QueueFailed
-    ? `Tested on top of ${names}, which has not landed yet, so the failure may be theirs. It becomes final when ${names} lands, and the branch is tested again on the base if ${names} fails.`
-    : `Tested on top of ${names}. It can land after ${names} has landed; if ${names} fails or changes, this branch is tested again on the base.`;
+  if (item.state === QueueState.QueueFailed || item.state === QueueState.QueueConflict) {
+    const what = item.state === QueueState.QueueConflict ? 'conflict may be with' : 'failure may be';
+    const whose = item.state === QueueState.QueueConflict ? names : 'theirs';
+
+    return `Tested on top of ${names}, which has not landed yet, so the ${what} ${whose}. `
+      + `It becomes final when ${names} lands, and the branch is tested again on the base if ${names} fails.`;
+  }
+
+  return `Tested on top of ${names}. It can land after ${names} has landed; if ${names} fails or changes, this branch is tested again on the base.`;
 }
 
 /**

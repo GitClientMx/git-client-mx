@@ -42,7 +42,7 @@ export function verdictOf(item: QueueItem, base: string, items: readonly QueueIt
     case QueueState.QueueTesting:
       return { tone: 'run', title: 'Testing…', look: 0, sentence: "The trial merge is made; the tests and Claude's review run now" };
     case QueueState.QueueConflict:
-      return { tone: 'bad', title: `Conflicts with ${base}`, look: 0, sentence: `In ${conflictText(item.conflicts)}: ${base} changed them too since the agent started.` };
+      return conflictVerdict(item, base);
     case QueueState.QueueFailed:
       return { tone: 'bad', title: failedTitle(item), look: 0, sentence: failedSentence(item) };
     case QueueState.QueueReady:
@@ -50,6 +50,18 @@ export function verdictOf(item: QueueItem, base: string, items: readonly QueueIt
     default:
       return { tone: 'idle', title: 'Unknown', look: 0, sentence: '' };
   }
+}
+
+/** Achter een voorganger (de merge-trein) botst de proef op die voorganger, en dan mag de kaart niet de basis noemen. */
+function conflictVerdict(item: QueueItem, base: string): Verdict {
+
+  const files = `In ${conflictText(item.conflicts)}`;
+
+  if (item.behind.length > 0) {
+    return { tone: 'bad', title: `Conflicts on top of ${item.behind.join(' and ')}`, look: 0, sentence: `${files}. ${behindText(item)}` };
+  }
+
+  return { tone: 'bad', title: `Conflicts with ${base}`, look: 0, sentence: `${files}: ${base} changed them too since the agent started.` };
 }
 
 function readyVerdict(item: QueueItem, base: string): Verdict {

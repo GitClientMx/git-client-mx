@@ -91,6 +91,17 @@ describe('buildDossiers', () => {
     ]);
   });
 
+  it('schrijft een conflict achter een voorganger niet aan de basis toe', () => {
+    const [two] = buildDossiers(sources({
+      worktrees: [worktree(), agentWorktree('two')],
+      queue: [queueItem('two', { state: QueueState.QueueConflict, conflicts: ['b.txt'], behind: ['agent/one'] })],
+    })).yourTurn;
+
+    expect(two.title).toBe('two conflicts on top of agent/one');
+    expect(two.detail).toBe('Conflicts in b.txt');
+    expect(two.note).toBe('Not final until agent/one lands');
+  });
+
   it('slaat Tested over voor een agent die nog niet in de wachtrij stond', () => {
     const [review] = buildDossiers(sources({ worktrees: [worktree(), agentWorktree('one', { conflicts: ['a.txt', 'b.txt'] })] })).yourTurn;
 
