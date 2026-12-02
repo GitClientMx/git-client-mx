@@ -12,7 +12,7 @@ and clicking through to the right page.
 ## What it shows
 
 Open the **Repository** tab: it is always there, next to **History**. It reads from the forge behind the remote
-of the active repository: GitHub, GitLab, Forgejo or Codeberg.
+of the active repository: GitHub, GitLab, Bitbucket Cloud, Forgejo or Codeberg.
 
 - **The header** names the repository and the forge, and says in one line how things stand: *main is green since
   13:00 · 2 open issues · no open pull requests*, or *main is red: CI failed on c1fa3b9*. A chip says whether the
@@ -33,6 +33,10 @@ of the active repository: GitHub, GitLab, Forgejo or Codeberg.
 
 You can't comment on or merge a pull request from here, but you can create and close issues and create pull requests.
 All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg).
+
+Bitbucket Cloud no longer has issues (Atlassian removed them in August 2026), so there the tab has no **Issues** list and
+no **New issue…** button. Its runs are the Bitbucket Pipelines; without the `read:pipeline:bitbucket` right, or with
+Pipelines switched off, the list of runs is simply empty.
 
 ## An issue
 
@@ -109,7 +113,7 @@ login git has stored. An SSH remote has no login the app can use, so there you n
 show without one. Closing an issue and **New pull request…** need the same login. Without one, **New issue…**
 doesn't ask for a title (and the other two ask nothing either): the tab says a token is needed, and
 **Add a token…** takes you to Forge tokens, where the forge of this repository is already listed. The note goes
-away by itself once the token is there. On a forge that doesn't support it (Bitbucket, Azure DevOps), the app says
+away by itself once the token is there. On a forge that doesn't support it (Azure DevOps), the app says
 so and creates nothing.
 
 **Refresh** in the header asks the forge now.
@@ -151,7 +155,7 @@ For an HTTPS remote the app uses the login git already has.
 
 The tab says why, in a note under the header with a way out, instead of showing a blank list:
 
-- **No forge**: the remote is not on a forge the app knows (for example a plain SSH server, or Bitbucket). **Remotes…**
+- **No forge**: the remote is not on a forge the app knows (for example a plain SSH server, or Azure DevOps). **Remotes…**
   shows where the remotes point. Add the server under **Forge tokens** and pick its kind if it is your own GitHub,
   GitLab or Forgejo.
 - **The forge did not let the app in**: the repository is private and there is no token, or the token is missing a

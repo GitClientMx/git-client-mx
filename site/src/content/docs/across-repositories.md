@@ -19,7 +19,7 @@ your review, which issues are yours. That is a round every morning, and you miss
 - **The local state**: the current branch, how many files have changes, and how far the branch is ahead or behind its upstream.
 
 Who *you* are differs per forge: you may be `sam` on one host and `sam-v` on another. The app asks each host who the token of that host
-belongs to, so every repository is filtered for the right person. It works the same on GitHub, GitLab, Forgejo, Gitea and Codeberg, and it does
+belongs to, so every repository is filtered for the right person. It works the same on GitHub, GitLab, Bitbucket (which has no issues), Forgejo, Gitea and Codeberg, and it does
 not use the search API of any of them.
 
 ## How to use it

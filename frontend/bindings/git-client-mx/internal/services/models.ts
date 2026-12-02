@@ -10820,7 +10820,7 @@ export class PublishHost {
     "host": string;
 
     /**
-     * Kind is "github", "gitlab" of "forgejo"; leeg als de app de forge niet kent.
+     * Kind is "github", "gitlab", "forgejo" of "bitbucket"; leeg als de app de forge niet kent.
      */
     "kind": string;
 
@@ -10830,7 +10830,7 @@ export class PublishHost {
     "supported": boolean;
 
     /**
-     * OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization" of "group".
+     * OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization", "group" of "workspace".
      */
     "ownerName": string;
     "note": string;
@@ -13036,6 +13036,12 @@ export class RepositoryActivity {
      */
     "hasToken": boolean;
 
+    /**
+     * NoIssues: de forge heeft geen issues (Bitbucket Cloud heeft ze in augustus 2026 verwijderd). De tab laat ze dan
+     * weg in plaats van een lege lijst te tonen.
+     */
+    "noIssues": boolean;
+
     /** Creates a new RepositoryActivity instance. */
     constructor($$source: Partial<RepositoryActivity> = {}) {
         if (!("supported" in $$source)) {
@@ -13064,6 +13070,9 @@ export class RepositoryActivity {
         }
         if (!("hasToken" in $$source)) {
             this["hasToken"] = false;
+        }
+        if (!("noIssues" in $$source)) {
+            this["noIssues"] = false;
         }
 
         Object.assign(this, $$source);

@@ -1,6 +1,6 @@
 ---
 title: Publish a local repository to a forge
-description: Publish to… creates the repository on GitHub, GitLab, Forgejo, Gitea or Codeberg, sets origin and pushes your branch, after a confirmation that says where and whether it is public.
+description: Publish to… creates the repository on GitHub, GitLab, Bitbucket, Forgejo, Gitea or Codeberg, sets origin and pushes your branch, after a confirmation that says where and whether it is public.
 ---
 
 ## The problem
@@ -23,7 +23,7 @@ and whether everyone can read it.
    **Publish to…** button as long as the repository has no remotes. The command is hidden when there is a remote.
 3. Fill in the form:
    - **Host**: a host with a token. A host whose forge the app does not know is listed as *not supported*, with the reason.
-   - **Owner**: yourself, or an organization (GitHub, Forgejo, Gitea, Codeberg) or a group (GitLab) you may create repositories in.
+   - **Owner**: yourself, or an organization (GitHub, Forgejo, Gitea, Codeberg) a group (GitLab) or a workspace (Bitbucket) you may create repositories in. Bitbucket writes the name in the address in lower case.
    - **Name**: letters, digits, dots, dashes and underscores. The name of the folder is suggested.
    - **Description**: optional, at most 350 characters.
    - **Private repository**: on by default.
@@ -50,6 +50,7 @@ and whether everyone can read it.
     account, and under an organization the right to create repositories there.
   - GitLab: the token needs the `api` scope, and your role in the group must allow creating projects.
   - Forgejo, Gitea and Codeberg: the token needs `write:repository`, and `write:organization` to create under an organization.
+  - Bitbucket: the token needs `admin:repository:bitbucket`, and your role in the workspace must allow creating repositories.
 - **The push fails.** The repository was created, so the dialog says that it is there, and that it is empty. `origin` is set, so
   you can fix the cause (often a login) and press **Publish** in the toolbar, which pushes the branch to `origin`. The app **never deletes** the empty repository
   for you: if you do not want it, remove it on the forge.

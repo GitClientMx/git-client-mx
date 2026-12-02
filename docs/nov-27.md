@@ -322,6 +322,8 @@ Voorstel, per regel twee punten die elkaar niet raken:
     - `RunLister`, `IssueLister`, `RequestLister`
     - `IssueReader`, `IssueCreator`, `IssueCloser`
     - `RepositoryLister`, `ReleaseFinder`, `SigningKeyUploader`, `LogFetcher`
+- **H7a is uitgevoerd** (2 dec. 2026), volgens [bitbucket/README.md](bitbucket/README.md); daar staat ook wat
+  live bevestigd is. Issues vervielen: Bitbucket heeft ze verwijderd. De SSH-host staat in `detect.go`.
 - **Opdracht H7a, Bitbucket Cloud:**
   - Een adapter op `https://api.bitbucket.org/2.0`, in deze volgorde: CI-status (commit statuses),
     pull requests lezen en aanmaken, de lijsten voor de tab Repository, en issues (als de

@@ -36,11 +36,11 @@ var (
 // PublishHost is een host waarvoor een token in de kluis staat, met wat Publish to… er mee kan.
 type PublishHost struct {
 	Host string `json:"host"`
-	// Kind is "github", "gitlab" of "forgejo"; leeg als de app de forge niet kent.
+	// Kind is "github", "gitlab", "forgejo" of "bitbucket"; leeg als de app de forge niet kent.
 	Kind string `json:"kind"`
 	// Supported: de app kan hier een repository aanmaken. Anders zegt Note waarom niet.
 	Supported bool `json:"supported"`
-	// OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization" of "group".
+	// OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization", "group" of "workspace".
 	OwnerName string `json:"ownerName"`
 	Note      string `json:"note"`
 }
@@ -117,11 +117,14 @@ func (s *ForgeService) PublishHosts(ctx context.Context) ([]PublishHost, error) 
 
 // ownerName is hoe de forge een plek voor meer mensen noemt.
 func ownerName(kind forge.Kind) string {
-	if kind == forge.GitLab {
+	switch kind {
+	case forge.GitLab:
 		return "group"
+	case forge.Bitbucket:
+		return "workspace"
+	default:
+		return "organization"
 	}
-
-	return "organization"
 }
 
 // PublishOwners geeft de plekken waar de gebruiker bij host een repository mag aanmaken, hijzelf eerst.

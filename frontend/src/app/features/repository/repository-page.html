@@ -19,7 +19,7 @@
   </span>
   @if (store.activity().supported) {
     @if (store.activity().hasToken) {
-      <span class="chip chip--ok" title="The app can create and close issues and open {{ requestName() }}s here">✓ Token</span>
+      <span class="chip chip--ok" title="The app can {{ hasIssues() ? 'create and close issues and ' : '' }}open {{ requestName() }}s here">✓ Token</span>
     } @else {
       <button type="button" class="chip" title="Reading works without a token; changing things needs one" (click)="actions.addToken()">Read-only · Add token…</button>
     }
@@ -27,7 +27,9 @@
   <span class="head__spacer"></span>
   <button type="button" class="button head__refresh" [disabled]="store.loading()" (click)="refresh()"><app-icon name="refresh" [size]="13" /> Refresh</button>
   @if (store.activity().supported) {
-    <button type="button" class="button" [disabled]="actions.busy()" (click)="actions.newIssue()"><app-icon name="plus" [size]="12" /> New issue…</button>
+    @if (hasIssues()) {
+      <button type="button" class="button" [disabled]="actions.busy()" (click)="actions.newIssue()"><app-icon name="plus" [size]="12" /> New issue…</button>
+    }
     <button type="button" class="button button--primary" [disabled]="actions.busy()" (click)="actions.newRequest()">
       <app-icon name="plus" [size]="12" /> New {{ requestName() }}…
     </button>
@@ -43,7 +45,7 @@
     @if (actions.needsToken()) {
       <p class="note" role="status">
         <span>
-          To create or close issues and to open {{ requestName() }}s from here, the app needs a token for <b>{{ host() }}</b>. Reading works without
+          To {{ hasIssues() ? 'create or close issues and to ' : '' }}open {{ requestName() }}s from here, the app needs a token for <b>{{ host() }}</b>. Reading works without
           one.
         </span>
         <button type="button" class="button button--small" (click)="actions.addToken()">Add a token…</button>
@@ -70,7 +72,7 @@
   <div class="empty">
     <p class="empty__title">No forge to read</p>
     <p>
-      Runs, issues and {{ requestName() }}s come from the forge behind the remote. This repository has no remote on GitHub, GitLab, Forgejo or Codeberg.
+      Runs, issues and {{ requestName() }}s come from the forge behind the remote. This repository has no remote on GitHub, GitLab, Bitbucket, Forgejo or Codeberg.
     </p>
     <button type="button" class="button" (click)="remotes()">Remotes…</button>
   </div>
@@ -95,17 +97,23 @@
   <div class="body">
     <div class="list">
       <span class="view-switch" role="radiogroup" aria-label="Show">
-        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'everything'" (click)="setView('everything')">Everything</button>
-        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'issues'" (click)="setView('issues')">
-          Issues <span class="count">{{ store.issues().length }}</span>
-        </button>
-        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'requests'" (click)="setView('requests')">
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'everything'" (click)="setView('everything')">Everything</button>
+        @if (hasIssues()) {
+          <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'issues'" (click)="setView('issues')">
+            Issues <span class="count">{{ store.issues().length }}</span>
+          </button>
+        }
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'requests'" (click)="setView('requests')">
           {{ requestsLabel() }} <span class="count">{{ store.requests().length }}</span>
         </button>
-        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'runs'" (click)="setView('runs')">
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'runs'" (click)="setView('runs')">
           Runs <span class="count">{{ store.runs().length }}</span>
         </button>
       </span>
+
+      @if (!hasIssues()) {
+        <p class="section__empty">{{ forgeName() }} has no issue tracker.</p>
+      }
 
       @if (show('issues')) {
         <section class="section" aria-labelledby="issues-heading">

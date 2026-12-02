@@ -53,7 +53,7 @@ SSH remotes (such as `git@github.com:team/repo.git`) do not use these logins. Th
 ## Forge tokens: for SSH remotes and your own server
 
 The app talks to a forge's web API for CI status, pull requests, releases and your list of repositories. For an
-HTTPS remote it uses the login git already has. An SSH remote has none: git signs in with a key, and a key does
+HTTPS remote it uses the login git already has, except on Bitbucket, where it only uses a token of its own. An SSH remote has none: git signs in with a key, and a key does
 not work on the API. There the app needs a **token** of its own. It has no "sign in with your forge" screen, so
 you make the token on the forge and paste it once per host.
 
@@ -61,7 +61,7 @@ you make the token on the forge and paste it once per host.
    repository with a remote on it (it says *this repository*). Another host: type its name under **Add a host**.
 2. Make a token on the forge (below) and paste it in the field. Press **Save token**. The line then says *token stored*.
 3. If the app does not recognise the server (your own `git.company.org`), pick **GitHub**, **GitLab** or
-   **Forgejo or Gitea** in the list next to it. github.com, gitlab.com and codeberg.org need no choice.
+   **Forgejo or Gitea** in the list next to it. github.com, gitlab.com, bitbucket.org and codeberg.org need no choice.
 
 The token is stored encrypted for your Windows account (`forge-tokens.dat`, Windows DPAPI), is never shown again,
 and goes before whatever git has for the same host. **Remove token** deletes it. Without Windows there is no safe
@@ -75,6 +75,7 @@ place for it, so tokens work only there.
 | Codeberg, Forgejo, Gitea | **Settings → Applications → Generate New Token** | `repository`: read to see CI and releases, **read and write** to create pull requests and reviewers, and for **Merge…**, **Approve…**, **Request changes…** and comments on a line. `issue`: read and write for **labels**, **New issue…**, **Close issue…** and **Comment…** and **Reply…** under a request. `user`: read for **Load my repositories**, write for **Add <key> to <host>** (the signing key) |
 | GitHub | **Settings → Developer settings → Personal access tokens** | Fine-grained: *Pull requests* read and write (also for **Merge…**, reviews and comments), *Contents* read and write to remove a branch after a merge, *Issues* read and write for **New issue…** and **Close issue…**, *Checks*, *Commit statuses* and *Contents* read. Classic: `repo`. For the signing key `write:ssh_signing_key` |
 | GitLab | **Preferences → Access tokens** | `read_api` for CI and the list of repositories, `api` to create, merge, approve and comment on merge requests, to create and close issues, and to add a signing key. Merging also needs the Developer role in the project |
+| Bitbucket Cloud | Your Atlassian account, **Security → API tokens → Create API token with scopes**, app **Bitbucket** | All end in `:bitbucket`. `read:repository` for CI, `read:pullrequest` to see pull requests, `write:pullrequest` to create, merge, approve and comment, `write:repository` to remove a branch after a merge, `read:pipeline` for the runs, `read:user` and `read:workspace` for **Load my repositories** and **Publish to…**, `admin:repository` to create a repository. Paste the token as it is; if Bitbucket refuses it, paste `your-email:token` instead |
 
 What fails without the right: a missing token stops **Create pull request…** before it pushes anything. A token
 without write rights makes the forge refuse the request (*The forge refused the login or does not allow this*), and
@@ -144,12 +145,13 @@ Which requests, to which host:
 | GitHub | `api.github.com` (for GitHub Enterprise Server: `https://your-host/api/v3`) | The check runs and the combined status of a commit |
 | GitLab | `https://your-host/api/v4` | The pipelines of a commit |
 | Forgejo and Gitea (Codeberg) | `https://your-host/api/v1` | The combined status of a commit |
+| Bitbucket Cloud | `api.bitbucket.org` | The statuses of a commit |
 
-Bitbucket and Azure DevOps are recognised but not supported: no requests are made.
+Azure DevOps is recognised but not supported: no requests are made.
 
-The host is always the one in your repository's remote URL. For a host the app does not already know (anything other than github.com, gitlab.com and codeberg.org), it first asks that server three short questions to find out which forge it is: `/api/v1/version`, `/api/v4/version` and `/api/v3/meta`. These carry no login. The answer is remembered per host. If the server does not answer, the app tries again after ten minutes.
+The host is always the one in your repository's remote URL. For a host the app does not already know (anything other than github.com, gitlab.com, bitbucket.org and codeberg.org), it first asks that server three short questions to find out which forge it is: `/api/v1/version`, `/api/v4/version` and `/api/v3/meta`. These carry no login. The answer is remembered per host. If the server does not answer, the app tries again after ten minutes.
 
-**Is a token involved?** Yes, if you have one. For an HTTPS remote the app asks git's credential helper for the login it already has for that remote, without prompting you, and sends that password or token as a `Bearer` token to the forge's API, over HTTPS only. It is the same login git uses for fetch and push. The app never asks for a new login for this, and never tells the helper that a login was wrong. If the forge rejects the token, the app tries once more without it, so a public repository still works. For an SSH remote git has no token, so only public information is available, unless you add a token for that host under **Settings → Credentials → Forge tokens**. A token you add there goes before the login git has, is sent only over HTTPS and only to that host's forge, and is stored encrypted for your Windows account. The same section lets you tell the app which forge a self-hosted server is (GitHub, GitLab, or Forgejo/Gitea) if it does not recognise it, or set it back to automatic.
+**Is a token involved?** Yes, if you have one. For Bitbucket it is only the token you added under **Forge tokens**; the app never asks git for that login. A token of the form `email:token` is sent as `Basic`. For an HTTPS remote of another forge the app asks git's credential helper for the login it already has for that remote, without prompting you, and sends that password or token as a `Bearer` token to the forge's API, over HTTPS only. It is the same login git uses for fetch and push. The app never asks for a new login for this, and never tells the helper that a login was wrong. If the forge rejects the token, the app tries once more without it, so a public repository still works. For an SSH remote git has no token, so only public information is available, unless you add a token for that host under **Settings → Credentials → Forge tokens**. A token you add there goes before the login git has, is sent only over HTTPS and only to that host's forge, and is stored encrypted for your Windows account. The same section lets you tell the app which forge a self-hosted server is (GitHub, GitLab, or Forgejo/Gitea) if it does not recognise it, or set it back to automatic.
 
 Some practical points:
 

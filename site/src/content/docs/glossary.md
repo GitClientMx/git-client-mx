@@ -120,8 +120,8 @@ can read the changes and comment before it is merged. GitLab calls it a merge re
 one for an agent's branch. See [Review on the forge](../agent-cockpit/#review-on-the-forge-instead-of-merging-here).
 
 ### Forge
-The website that hosts your remote and adds review and checks to it: GitHub, GitLab, Forgejo, Gitea
-(Codeberg). See [Logins and privacy](../logins-and-privacy/#ci-status-in-the-history).
+The website that hosts your remote and adds review and checks to it: GitHub, GitLab, Bitbucket, Forgejo,
+Gitea (Codeberg). See [Logins and privacy](../logins-and-privacy/#ci-status-in-the-history).
 
 ### Merge queue
 A local check that test-merges an agent's branch, runs your tests on the result and flags
