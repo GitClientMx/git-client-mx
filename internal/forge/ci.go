@@ -2,6 +2,7 @@ package forge
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -68,8 +69,8 @@ func (e *RateLimitError) Error() string {
 	return "forge: rate limited until " + e.Until.Format(time.RFC3339)
 }
 
-// NewAdapter maakt de adapter voor een remote van dit soort forge. ErrUnsupported voor Bitbucket
-// en Azure DevOps (nog niet), en voor een forge die de app niet kent.
+// NewAdapter maakt de adapter voor een remote van dit soort forge. ErrUnsupported voor Azure DevOps
+// (nog niet) en voor een forge die de app niet kent.
 func NewAdapter(kind Kind, remote Remote, client *Client) (Adapter, error) {
 	switch kind {
 	case GitHub:
@@ -90,6 +91,14 @@ func NewAdapter(kind Kind, remote Remote, client *Client) (Adapter, error) {
 		}
 
 		return &ForgejoAdapter{Client: client, API: remote.WebURL() + "/api/v1", Owner: remote.Owner(), Repo: remote.Name()}, nil
+	case Bitbucket:
+		// Alleen Bitbucket Cloud: Data Center heeft een andere API en wordt niet herkend.
+		if strings.Count(remote.Path, "/") != 1 {
+			return nil, ErrUnsupported
+		}
+		client.AllowBasic = true
+
+		return &BitbucketAdapter{Client: client, API: bitbucketAPI, Owner: remote.Owner(), Repo: remote.Name()}, nil
 	default:
 		return nil, ErrUnsupported
 	}
@@ -107,6 +116,9 @@ type Client struct {
 	HTTP *http.Client
 	// Token gaat mee als Bearer, alleen over https; leeg voor een publieke repository.
 	Token string
+	// AllowBasic: een token van de vorm "gebruiker:geheim" gaat mee als Basic. Zo werkt een API-token van
+	// Bitbucket ("e-mail:token"); een access token zonder dubbele punt blijft Bearer.
+	AllowBasic bool
 	// UserAgent gaat mee met elk verzoek; GitHub weigert een verzoek zonder.
 	UserAgent string
 
@@ -202,7 +214,7 @@ func (c *Client) get(ctx context.Context, target string, header http.Header, wit
 		req.Header.Set("User-Agent", c.UserAgent)
 	}
 	if withToken {
-		req.Header.Set("Authorization", "Bearer "+c.Token)
+		req.Header.Set("Authorization", c.authorization())
 	}
 
 	client := safeClient(c.HTTP)
@@ -211,6 +223,15 @@ func (c *Client) get(ctx context.Context, target string, header http.Header, wit
 	}
 
 	return client.Do(req)
+}
+
+// authorization is de waarde van de Authorization-kop voor Token.
+func (c *Client) authorization() string {
+	if c.AllowBasic && strings.Contains(c.Token, ":") {
+		return "Basic " + base64.StdEncoding.EncodeToString([]byte(c.Token))
+	}
+
+	return "Bearer " + c.Token
 }
 
 // rateLimit herkent een rate limit: 429, of 403 met nul verzoeken over (GitHub). De tijd komt uit

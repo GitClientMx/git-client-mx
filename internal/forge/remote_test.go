@@ -81,6 +81,8 @@ func TestKnownKind(t *testing.T) {
 		"github.com":            GitHub,
 		"GitHub.com":            GitHub,
 		"ssh.github.com":        GitHub,
+		"ssh.bitbucket.org":     Bitbucket,
+		"altssh.bitbucket.org":  Bitbucket,
 		"gitlab.com":            GitLab,
 		"codeberg.org":          Forgejo,
 		"bitbucket.org":         Bitbucket,
@@ -109,7 +111,8 @@ func TestCommitURL(t *testing.T) {
 		"GitHub":             {GitHub, "git@github.com:o/r.git", "https://github.com/o/r/commit/" + sha + "/checks"},
 		"GitLab met groepen": {GitLab, "https://gitlab.com/g/s/r.git", "https://gitlab.com/g/s/r/-/commit/" + sha + "/pipelines"},
 		"Forgejo":            {Forgejo, "https://codeberg.org/o/r", "https://codeberg.org/o/r/commit/" + sha},
-		"onbekend":           {Bitbucket, "https://bitbucket.org/o/r", ""},
+		"Bitbucket":          {Bitbucket, "git@ssh.bitbucket.org:o/r.git", "https://bitbucket.org/o/r/commits/" + sha},
+		"onbekend":           {Azure, "https://dev.azure.com/o/p/_git/r", ""},
 	} {
 		remote, ok := ParseRemote(tc.url)
 		if !ok {
@@ -117,6 +120,23 @@ func TestCommitURL(t *testing.T) {
 		}
 		if got := CommitURL(tc.kind, remote, sha); got != tc.want {
 			t.Errorf("%s: CommitURL = %q; want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestParseRemoteReplacesSSHAliases(t *testing.T) {
+	t.Parallel()
+
+	for raw, want := range map[string]string{
+		"git@ssh.bitbucket.org:team/app.git":              "bitbucket.org",
+		"ssh://git@altssh.bitbucket.org:443/team/app.git": "bitbucket.org",
+		"ssh://git@SSH.GitHub.com:443/o/r.git":            "github.com",
+		"ssh://git@altssh.gitlab.com:443/g/r.git":         "gitlab.com",
+		"git@ssh.example.com:o/r.git":                     "ssh.example.com",
+	} {
+		remote, ok := ParseRemote(raw)
+		if !ok || remote.Host != want || remote.WebURL() != "https://"+want {
+			t.Errorf("ParseRemote(%q) = %+v, %v; want host %q", raw, remote, ok, want)
 		}
 	}
 }

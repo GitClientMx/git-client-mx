@@ -20,6 +20,7 @@ const KIND_NAMES: Record<string, string> = {
   github: 'GitHub',
   gitlab: 'GitLab',
   forgejo: 'Forgejo or Gitea',
+  bitbucket: 'Bitbucket',
   none: 'Not a forge the app knows',
 };
 
@@ -35,6 +36,10 @@ const KIND_NAMES: Record<string, string> = {
       The app asks the forge behind a remote for CI status, pull requests and more. For an HTTPS remote it uses the login git already has. Add a
       token here for an SSH remote, or to lift the limit of 60 requests per hour that GitHub sets without one. A token goes before the git
       login, is stored encrypted for this Windows account, and is never shown again.
+    </p>
+    <p class="hint">
+      Bitbucket does not use the git login: add a token for bitbucket.org here. For an API token, type your Atlassian account email, a colon
+      and the token. A repository or workspace access token goes in as it is.
     </p>
 
     @if (accounts(); as list) {
@@ -66,7 +71,7 @@ const KIND_NAMES: Record<string, string> = {
                   class="field__input"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="Paste a token"
+                  [placeholder]="account.kind === 'bitbucket' ? 'email:API token' : 'Paste a token'"
                   [attr.aria-label]="'Token for ' + account.host"
                   [value]="draft(account.host)"
                   (input)="type(account.host, value($event))"

@@ -123,7 +123,7 @@ func (c *Client) send(ctx context.Context, method, target string, header http.He
 	if c.UserAgent != "" {
 		req.Header.Set("User-Agent", c.UserAgent)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
+	req.Header.Set("Authorization", c.authorization())
 
 	client := safeClient(c.HTTP)
 	resp, err := client.Do(req)

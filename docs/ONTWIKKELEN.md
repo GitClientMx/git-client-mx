@@ -583,7 +583,8 @@ De app heeft geen voorkeur voor een forge (`internal/forge`):
   onder `forges` in `settings.json`; weghalen laat de app het opnieuw vragen. Antwoordt de server
   niet, dan probeert hij het pas na tien minuten weer en onthoudt hij niets.
 - GitHub (checks en commit statuses), GitLab (de nieuwste pipeline per ref) en Forgejo/Gitea
-  (combined status) zijn er; Bitbucket en Azure DevOps nog niet.
+  (combined status) en Bitbucket Cloud (commit statuses; alleen met een token uit de kluis, niet de git-login) zijn er;
+  Azure DevOps nog niet. Voor Bitbucket staan pull requests en de rest nog open ([bitbucket/](bitbucket/README.md)).
 - Alleen commits die al op een remote branch of tag staan, en alleen wat in beeld is. De backend
   bewaart een uitslag tien minuten, een lopende CI vijftien seconden en "geen status" twee minuten;
   zolang er CI loopt in beeld, vraagt Historie elke twintig seconden opnieuw.

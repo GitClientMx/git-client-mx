@@ -12,11 +12,30 @@ import (
 	"strings"
 )
 
+// hostAliases zijn namen die een forge alleen voor git over ssh gebruikt. De API en de website zitten op
+// de gewone naam, en daaronder staat ook het token in de kluis.
+var hostAliases = map[string]string{
+	"ssh.github.com":       "github.com",
+	"altssh.gitlab.com":    "gitlab.com",
+	"ssh.bitbucket.org":    "bitbucket.org",
+	"altssh.bitbucket.org": "bitbucket.org",
+}
+
+func canonicalHost(host string) string {
+	host = strings.ToLower(host)
+	if canonical, ok := hostAliases[host]; ok {
+		return canonical
+	}
+
+	return host
+}
+
 // Remote is een remote-adres, uit elkaar gehaald.
 type Remote struct {
 	// Scheme is "https" of "http", of "ssh" voor alles over ssh (ook `git@host:pad` en git://).
 	Scheme string
-	// Host is de naam van de server in kleine letters, zonder poort.
+	// Host is de naam van de server in kleine letters, zonder poort; een ssh-alias (hostAliases) is
+	// vervangen door de gewone naam.
 	Host string
 	// Port is de poort van de webserver bij http(s); leeg voor de standaardpoort. Bij ssh is hij
 	// altijd leeg: de poort van ssh zegt niets over die van de web-API.
@@ -47,7 +66,7 @@ func parseURL(raw string) (Remote, bool) {
 		return Remote{}, false
 	}
 
-	remote := Remote{Host: strings.ToLower(parsed.Hostname())}
+	remote := Remote{Host: canonicalHost(parsed.Hostname())}
 	switch scheme := strings.ToLower(parsed.Scheme); scheme {
 	case "https", "http":
 		remote.Scheme = scheme
@@ -92,7 +111,7 @@ func parseSCP(raw string) (Remote, bool) {
 		return Remote{}, false
 	}
 
-	return Remote{Scheme: "ssh", Host: strings.ToLower(host), Path: path}, true
+	return Remote{Scheme: "ssh", Host: canonicalHost(host), Path: path}, true
 }
 
 // cleanPath maakt van het pad van een remote "eigenaar/repo": zonder schuine strepen aan de

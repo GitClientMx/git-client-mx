@@ -325,7 +325,9 @@ func TestNewAdapterPerKind(t *testing.T) {
 		{GitHub, "https://github.example.com/a/b/c.git", "", ErrUnsupported},
 		{GitLab, "git@gitlab.com:groep/sub/app.git", "https://gitlab.com/api/v4", nil},
 		{Forgejo, "http://192.168.1.33:3000/team/app.git", "http://192.168.1.33:3000/api/v1", nil},
-		{Bitbucket, "git@bitbucket.org:team/app.git", "", ErrUnsupported},
+		{Bitbucket, "git@bitbucket.org:team/app.git", "https://api.bitbucket.org/2.0", nil},
+		{Bitbucket, "git@ssh.bitbucket.org:team/app.git", "https://api.bitbucket.org/2.0", nil},
+		{Bitbucket, "https://bitbucket.org/a/b/c.git", "", ErrUnsupported},
 		{Azure, "https://dev.azure.com/o/p/_git/app", "", ErrUnsupported},
 		{None, "https://git.example.com/team/app", "", ErrUnsupported},
 		{Unknown, "https://git.example.com/team/app", "", ErrUnsupported},
@@ -348,6 +350,8 @@ func TestNewAdapterPerKind(t *testing.T) {
 		case *GitLabAdapter:
 			api = a.API
 		case *ForgejoAdapter:
+			api = a.API
+		case *BitbucketAdapter:
 			api = a.API
 		}
 		if err != nil || api != tt.api {

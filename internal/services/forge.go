@@ -271,7 +271,8 @@ func (s *ForgeService) resolve(ctx context.Context, url string) *ciTarget {
 	if token := s.storedToken(remote); token != "" {
 		client.Token = token
 		target.hasToken = strings.HasPrefix(remote.WebURL(), "https://")
-	} else if remote.Scheme == "https" && s.token != nil {
+	} else if remote.Scheme == "https" && s.token != nil && kind != forge.Bitbucket {
+		// Niet bij Bitbucket: git bewaart daar een gebruikersnaam die de API niet wil, dus alleen de kluis.
 		if token, err := s.token(ctx, url); err == nil {
 			client.Token = token
 			target.hasToken = token != ""

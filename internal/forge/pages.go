@@ -6,8 +6,8 @@ import (
 )
 
 // CommitURL is de pagina op de forge waar de CI van een commit te zien is: de checks bij GitHub, de
-// pipelines bij GitLab, de commit zelf bij Forgejo (die de uitslag er naast zet). Leeg voor een
-// forge waarvan de app de pagina niet kent.
+// pipelines bij GitLab, de commit zelf bij Forgejo en Bitbucket (die de uitslag er naast zetten). Leeg
+// voor een forge waarvan de app de pagina niet kent.
 func CommitURL(kind Kind, remote Remote, sha string) string {
 	base := remote.WebURL() + "/" + remote.Path
 
@@ -18,6 +18,8 @@ func CommitURL(kind Kind, remote Remote, sha string) string {
 		return base + "/-/commit/" + sha + "/pipelines"
 	case Forgejo:
 		return base + "/commit/" + sha
+	case Bitbucket:
+		return base + "/commits/" + sha
 	default:
 		return ""
 	}

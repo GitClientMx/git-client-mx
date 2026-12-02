@@ -65,6 +65,13 @@ describe('ForgeSettings', () => {
     expect(root.querySelectorAll<HTMLInputElement>('input[type="password"]')[0]?.value).toBe('');
   });
 
+  it('noemt Bitbucket en zegt welke vorm het token daar heeft', async () => {
+    const root = await render([account({ host: 'bitbucket.org', kind: 'bitbucket', fixed: true })]);
+
+    expect(root.querySelector('.list__meta')?.textContent).toContain('Bitbucket');
+    expect(root.querySelector<HTMLInputElement>('input[aria-label="Token for bitbucket.org"]')?.placeholder).toBe('email:API token');
+  });
+
   it('bewaart een token voor een host en wist het veld daarna', async () => {
     const root = await render([account()]);
 

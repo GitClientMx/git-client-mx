@@ -1,6 +1,7 @@
 # Bitbucket Cloud in de app: plan van aanpak
 
-Status: plan, 1 dec. 2026. Er is nog niets gebouwd.
+Status: 2 dec. 2026. B0 (fundament) en B1 (CI-status) zijn gebouwd, met nagebootste antwoorden getest en nog
+niet op een echt account bevestigd. B2 tot B6 staan open. De tabel "Wat er al is" beschrijft de stand van vóór B0.
 
 Dit vervangt H7a in [nov-27.md](../nov-27.md) en het besluit "Won't do" bij issue 26 in
 [ROADMAP.md](../ROADMAP.md#26-de-forge-in-de-app-ci-status-pull-merge-requests-en-releases): de

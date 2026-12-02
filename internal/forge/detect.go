@@ -36,7 +36,7 @@ func KnownKind(host string) Kind {
 		return GitLab
 	case "codeberg.org":
 		return Forgejo
-	case "bitbucket.org":
+	case "bitbucket.org", "ssh.bitbucket.org", "altssh.bitbucket.org":
 		return Bitbucket
 	case "dev.azure.com", "ssh.dev.azure.com":
 		return Azure
