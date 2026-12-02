@@ -25,7 +25,7 @@ import { askedText, reviewEvidence, reviewSteps, ReviewSources } from './review-
 import { reviewNotes } from './review-notes';
 
 /**
- * Het review-dossier van een agent-branch (docs/ONTWERP-DOSSIERS.md, Review): links de bestanden in
+ * Het review-dossier van een agent-branch (docs/ONTWIKKELEN.md, Review): links de bestanden in
  * leesvolgorde met hun vinkje, in het midden de diff van het gekozen bestand, rechts het bewijs,
  * onderaan de beslissing. Gebouwd op wat de cockpit al heeft: de gekozen worktree en zijn diff
  * (WorktreeStore), de leesvolgorde en het merge-dossier uit de backend, en de acties van de

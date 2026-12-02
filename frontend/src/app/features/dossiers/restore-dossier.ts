@@ -30,7 +30,7 @@ const FILTERS: readonly { id: Filter; label: string }[] = [
 ];
 
 /**
- * Het Get it back-dossier (docs/ONTWERP-DOSSIERS.md, Get it back): links één tijdlijn van wat terug
+ * Het Get it back-dossier (docs/ONTWIKKELEN.md, Get it back): links één tijdlijn van wat terug
  * kan (acties voor Undo, snapshots van ongecommit werk en commits die op geen branch meer staan), in
  * het midden wat er terugkomt, rechts wat terugzetten raakt, onderaan de actie die bij het moment
  * hoort: Undo, Restore these files of Restore as a branch….

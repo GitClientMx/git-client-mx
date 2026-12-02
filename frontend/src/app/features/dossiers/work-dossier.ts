@@ -33,7 +33,7 @@ import { proposeGroups, WorkGroup } from './work-groups';
 const MAX_STASHES = 5;
 
 /**
- * Het Your work-dossier (docs/ONTWERP-DOSSIERS.md, Your work): het eigen werk in de werkmap van deze
+ * Het Your work-dossier (docs/ONTWIKKELEN.md, Your work): het eigen werk in de werkmap van deze
  * tab. Links wat in de commit gaat en wat nog niet, met het commitbericht eronder; in het midden de
  * diff van het gekozen bestand; rechts het bewijs (een agent die dezelfde bestanden verandert, de
  * stand tegenover de remote, geparkeerd werk); onderaan Park everything…, Changes en de commit, of

@@ -13,7 +13,7 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// Routines (docs/nice/agents-slimmer.md, 80): per repository opdrachten voor achtergrond-agents die
+// Routines (docs/ONTWIKKELEN.md, 80): per repository opdrachten voor achtergrond-agents die
 // alleen voorstellen. Een routine draait als een gewone agent in een eigen worktree (zoals New agent
 // en de taakrij: CreateAgents maakt hem, de frontend start Claude Code erin) en levert hooguit een
 // branch op. Die komt via de gewone weg in de merge-wachtrij (een agent die done meldt wordt

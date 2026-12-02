@@ -14,7 +14,7 @@ export interface LookupEntry {
 }
 
 /**
- * Wat je opzoekt (docs/ONTWERP-DOSSIERS.md, Look up). Worktrees, Changes, History en Repository staan altijd als tab in
+ * Wat je opzoekt (docs/ONTWIKKELEN.md, Look up). Worktrees, Changes, History en Repository staan altijd als tab in
  * beeld; de rest opent uit het menu van de tab Look up of de lijst in de werkbak als pagina, en
  * staat dan als tab ernaast.
  */

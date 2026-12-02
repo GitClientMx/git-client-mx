@@ -13,7 +13,7 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// Promptbibliotheek per repository (docs/nice/leerlus.md, 63) met het model erbij (64, eerste stap).
+// Promptbibliotheek per repository (docs/ONTWIKKELEN.md, 63) met het model erbij (64, eerste stap).
 // Bij elke agent-branch die New agent of de taakrij maakt, bewaart de app de opdracht. Later komen
 // het model (uit de sessie van Claude Code) en de uitkomst erbij: gemerged via de wachtrij (met het
 // aantal herstelrondes), afgewezen met Reject, of nog open. Dit is alleen bewaren en tonen: de app

@@ -10,7 +10,7 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// Labels per opdracht (docs/nice/leerlus.md, 64): de gebruiker geeft een opdracht een soort taak
+// Labels per opdracht (docs/ONTWIKKELEN.md, 64): de gebruiker geeft een opdracht een soort taak
 // (refactor, test, UI, migration, bugfix, docs, ...) en de bibliotheek telt per label hoe het ervan
 // afliep, per model waar dat bekend is. Dat is tellen en tonen: geen Claude, geen automatisch
 // raden, en onder MinPromptSample afgeronde opdrachten zegt het overzicht "te weinig gegevens".

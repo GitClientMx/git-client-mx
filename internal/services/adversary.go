@@ -18,7 +18,7 @@ import (
 	"git-client-mx/internal/redact"
 )
 
-// Een tegenspeler-reviewer (docs/nice/review.md, 68): bij een agent-branch start de app een tweede
+// Een tegenspeler-reviewer (docs/ONTWIKKELEN.md, 68): bij een agent-branch start de app een tweede
 // agent in een wegwerp-worktree van die branch, met de vaste opdracht een test te schrijven die op
 // deze wijziging faalt, of eerlijk te zeggen dat hij niets vond. De tegenspeler werkt nooit op de
 // branch zelf en mag alleen testbestanden toevoegen; wat hij verder aanraakt, telt niet mee.

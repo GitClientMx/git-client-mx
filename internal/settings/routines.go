@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Routines (docs/nice/agents-slimmer.md, 80): per repository opdrachten die de gebruiker met één
+// Routines (docs/ONTWIKKELEN.md, 80): per repository opdrachten die de gebruiker met één
 // knop als agent laat draaien en die hooguit een branch opleveren. Ze staan in de instellingen van
 // de app, niet in de repository: een agent zou ze daar zelf kunnen aanpassen, zoals het
 // testcommando en de grenzen.

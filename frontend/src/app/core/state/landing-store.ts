@@ -22,7 +22,7 @@ export const NO_LANDING: Landing = { base: '', ahead: 0, request: null };
 const BASE_NAMES = ['main', 'master'];
 
 /**
- * Of eigen werk al in de hoofdbranch zit (docs/ONTWERP-DOSSIERS.md, Your work). De cockpit rekent
+ * Of eigen werk al in de hoofdbranch zit (docs/ONTWIKKELEN.md, Your work). De cockpit rekent
  * tegenover de branch die in de tab uitgecheckt is (daar landen de agents); voor eigen werk op een
  * eigen branch is dat niet genoeg, want die branch is dan zelf de basis. Dit store kiest `main` of
  * `master` en telt met de vergelijking van Compare wat de huidige branch daar nog niet in heeft, en

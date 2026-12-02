@@ -1,6 +1,6 @@
 import { IconName } from '../ui/icon';
 
-/** De soorten dossier (docs/ONTWERP-DOSSIERS.md, De soorten dossier). */
+/** De soorten dossier (docs/ONTWIKKELEN.md, De soorten dossier). */
 export type DossierKind = 'review' | 'work' | 'conflict' | 'question' | 'restore';
 
 /** De kleur van een dossier of een melding: de kleuren van de app. */

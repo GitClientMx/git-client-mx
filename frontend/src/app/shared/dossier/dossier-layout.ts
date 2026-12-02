@@ -7,7 +7,7 @@ import { DossierStep } from './dossier-step';
 import { DossierStepper } from './dossier-stepper';
 
 /**
- * De vorm van elk dossier: vijf vlakken (docs/ONTWERP-DOSSIERS.md, De vijf vlakken). Bovenaan wat
+ * De vorm van elk dossier: vijf vlakken (docs/ONTWIKKELEN.md, De vijf vlakken). Bovenaan wat
  * het is en de stappen; daaronder de volgorde, het materiaal en het bewijs naast elkaar; onderaan de
  * beslissing. Een dossier vult de vlakken met content projection:
  *

@@ -12,7 +12,7 @@ const LIMIT_MIN = 1;
 const LIMIT_MAX = 20;
 
 /**
- * De routines boven de lijst met worktrees (docs/nice/agents-slimmer.md, 80; canvas D28): opdrachten voor
+ * De routines boven de lijst met worktrees (docs/ONTWIKKELEN.md, 80; canvas D28): opdrachten voor
  * achtergrond-agents die alleen een branch voorstellen. Elke routine is een witte kaart met een tegel, zijn ritme
  * als label, de laatste run en rechts zijn stand (idle, proposal waiting, running, paused). Run now, Edit, Pause en de
  * rode prullenbak staan op de kaart; de prullenbak is uit zolang zijn branch open staat. Een geschrapte ingebouwde

@@ -295,7 +295,7 @@ func (s *LocalReviewService) Send(ctx context.Context, root, path string, ids []
 }
 
 // RecordReviewLessons laat de opmerkingen die met Send to agent gaan een gebeurtenis worden in de leerlus
-// (docs/nice/leerlus.md, 62). Een functie en geen methode van een service: zo wordt hij geen binding.
+// (docs/ONTWIKKELEN.md, 62). Een functie en geen methode van een service: zo wordt hij geen binding.
 func RecordReviewLessons(reviews *LocalReviewService, lessons *LessonService) {
 	if reviews != nil {
 		reviews.lessons = lessons

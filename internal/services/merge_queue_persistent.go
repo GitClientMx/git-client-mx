@@ -15,7 +15,7 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// Eén blijvende proef-worktree per repository (roadmap A3, docs/ISSUE-MERGE-WACHTRIJ-SNELHEID.md).
+// Eén blijvende proef-worktree per repository (roadmap A3, docs/ONTWIKKELEN.md).
 //
 // Een ronde die elke keer een nieuwe map uitcheckt (en in WSL naar ext4 kopieert), betaalt elke keer het
 // hele uitchecken, het hele kopiëren en een koude node_modules. Daarom houdt de wachtrij per repository één

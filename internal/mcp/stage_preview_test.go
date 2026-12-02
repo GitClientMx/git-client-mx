@@ -21,7 +21,7 @@ func deletedLine(old int, text string) services.DiffLine {
 	return services.DiffLine{Kind: services.LineDeleted, OldNumber: old, Content: text}
 }
 
-// exampleDiff is het voorbeeld uit docs/MCP-STAGE-LINES.md: drie hunks, waarvan de derde niet gekozen wordt.
+// exampleDiff is het voorbeeld uit docs/ONTWIKKELEN.md: drie hunks, waarvan de derde niet gekozen wordt.
 func exampleDiff() services.FileDiff {
 	return services.FileDiff{Hunks: []services.Hunk{
 		{Header: "@@ -10,3 +10,4 @@ func Read() {", Lines: []services.DiffLine{

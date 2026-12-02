@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// De merge-trein (brainstorm 91, ontwerp A5 uit docs/ISSUE-MERGE-WACHTRIJ-SNELHEID.md).
+// De merge-trein (brainstorm 91, ontwerp A5, docs/ONTWIKKELEN.md).
 //
 // Normaal test de wachtrij één item tegelijk, op de basis. Met een diepte van 2 of meer begint item 2 al
 // terwijl item 1 nog test, en wel op de proef-merge van item 1: de basis plus item 1. Landt item 1 met precies

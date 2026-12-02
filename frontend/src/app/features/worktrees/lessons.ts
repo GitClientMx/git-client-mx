@@ -14,7 +14,7 @@ import { smellKindName } from './merge-queue-text';
 const SHOWN_EVENTS = 5;
 
 /**
- * De leerlus onder de merge-wachtrij (docs/nice/leerlus.md, 62): de afwijzingen en herstelrondes die
+ * De leerlus onder de merge-wachtrij (docs/ONTWIKKELEN.md, 62): de afwijzingen en herstelrondes die
  * de gebruiker noteerde, en de kandidaat-regels daaruit: gebeurtenissen met dezelfde smell of hetzelfde
  * bestand. Suggest rules vraagt Claude om regels voor CLAUDE.md uit wat zich minstens drie keer
  * herhaalt, en toont de diff. De app past hem nooit toe; de gebruiker neemt hem zelf over.

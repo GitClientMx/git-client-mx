@@ -12,7 +12,7 @@ import (
 	"git-client-mx/internal/secretscan"
 )
 
-// Geheimen vóór de commit (docs/nice/vertrouwen.md, 73): Changes scant de gestagede diff op herkenbare
+// Geheimen vóór de commit (docs/ONTWIKKELEN.md, 73): Changes scant de gestagede diff op herkenbare
 // geheimen en toont per vondst bestand, regel, soort en een gemaskeerd begin. Een vondst blokkeert niets; wat de
 // gebruiker kan doen (toch committen, unstagen, aan .gitignore toevoegen) is bestaande functionaliteit van
 // ChangesService. Dit bestand heeft de scan, het afzetten van een melding per regel en het zoeken naar dezelfde

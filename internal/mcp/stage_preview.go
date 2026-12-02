@@ -10,7 +10,7 @@ import (
 	"git-client-mx/internal/services"
 )
 
-// De tekst van de bevestiging bij het stagen of unstagen van regels (docs/MCP-STAGE-LINES.md, "De bevestiging"): welke regels, met de
+// De tekst van de bevestiging bij het stagen of unstagen van regels (docs/ONTWIKKELEN.md, "De bevestiging"): welke regels, met de
 // context eromheen, en hoeveel er blijft liggen. Een zuivere functie: een diff en een keuze erin, de tekst en de gecontroleerde keuze eruit.
 // Ze bouwt de tekst zelf uit de diff van de app, nooit uit tekst die het model meegeeft, zodat een model niets kan verbergen of verfraaien.
 

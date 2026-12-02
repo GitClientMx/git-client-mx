@@ -1,4 +1,4 @@
-/** Hoe ver een stap van een dossier is (docs/ONTWERP-DOSSIERS.md, Stappen). */
+/** Hoe ver een stap van een dossier is (docs/ONTWIKKELEN.md, Stappen). */
 export type StepState = 'done' | 'current' | 'todo' | 'skipped';
 
 /** Eén stap van een dossier, zoals "You review". */

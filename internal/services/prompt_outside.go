@@ -12,7 +12,7 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// Branches buiten de app (docs/nice/leerlus.md, 63 en 64, vervolg). Twee gaten in de promptbibliotheek:
+// Branches buiten de app (docs/ONTWIKKELEN.md, 63 en 64, vervolg). Twee gaten in de promptbibliotheek:
 //   - een branch die zonder de wachtrij in main belandde bleef "open" tot hij vergeten werd. reconcile
 //     ziet dat achteraf en zet de uitkomst op "merged", met de vlag Outside: het aantal herstelrondes is
 //     dan onbekend, dus het telt niet als "zonder herstelronde".

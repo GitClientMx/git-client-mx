@@ -7,7 +7,7 @@ import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
 
 /**
- * De routines per repository (docs/nice/agents-slimmer.md, 80): opdrachten voor achtergrond-agents die
+ * De routines per repository (docs/ONTWIKKELEN.md, 80): opdrachten voor achtergrond-agents die
  * alleen een branch voorstellen. De backend houdt bij wanneer een routine kan starten en pauzeert hem
  * na drie afwijzingen; deze store toont dat en stuurt de knoppen door.
  */
