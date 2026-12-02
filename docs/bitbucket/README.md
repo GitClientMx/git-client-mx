@@ -42,6 +42,9 @@ aan?) vraagt `admin:repository:bitbucket`, dus de app vraagt dat niet. Weigert B
 CI-status en de pull requests tien minuten stilleggen.
 
 **Niet bevestigd voor B5:** alles met een echte pipeline: de velden van een run, de stappen en de log.
+Geprobeerd op 2 dec.: Pipelines aangezet, `bitbucket-pipelines.yml` op `gcmx-pipeline` en op `main`, pushes via
+de API en met git. Bitbucket maakte geen enkele pipeline (`size=0`, geen commitstatus) en gaf geen melding; de
+oorzaak ligt buiten de app en is niet gevonden.
 
 **Nog niet bevestigd:** een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`
 en `e-mail:token` als Basic.
