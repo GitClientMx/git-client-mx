@@ -97,6 +97,11 @@ waarschuwing (dan ligt het niet aan de combinatie). Nog niet: de zin *A hernoemt
 aan* (de waarschuwing toont de uitvoer van het commando), tests in de controle, en het controlecommando
 voorstellen uit de projectbestanden.
 
+**Status (nagekeken op 2 dec. 2026).** De drie punten onder "Nog niet" staan er. De zin staat in
+`semantic_reason.go` ("one removes or renames Foo, and two uses it in new lines"), het voorstel voor het
+commando komt uit `SuggestBuildCommand`, en wie dat aanvinkt laat na het bouwcommando ook het testcommando
+van de wachtrij draaien (`BuildWithTests`, standaard uit).
+
 **Eerste stap.** Alleen voor de paren die al in een groep staan, en alleen het type-check- of
 bouwcommando. Geen tests, die zijn te traag voor op de achtergrond.
 
@@ -134,6 +139,12 @@ gebruiker leest, bewerkt en wist de notities onder Instellingen, tabblad MCP, se
 Bewust niet: de resource `gitmx://notes` (de resources uit `docs/MCP-RESOURCES-PROMPTS.md` zijn nog
 niet gebouwd, dus dat is geen kleine stap), koppeling met CLAUDE.md, automatisch meegeven aan nieuwe
 agents, en de sessie van de agent (de MCP-client geeft alleen zijn naam op).
+
+**Status (nagekeken op 2 dec. 2026).** Van "Bewust niet" is intussen gebouwd: de resources
+`gitmx://notes` en `gitmx://notes/{topic}`, zelf een notitie toevoegen (**Add note**), `CLAUDE.md` inlezen als
+notitie (`ImportClaudeMD`), en nieuwe agents de onderwerpen meegeven (alleen de onderwerpen, nooit de tekst;
+per repository, standaard uit). Er gaat nog steeds niets van een notitie naar `CLAUDE.md`, en dat is een keuze:
+dat is een instructiebestand, en een notitie is data. De sessie van de agent is niet nagekeken.
 
 ## 83. Een overdracht tussen agents
 

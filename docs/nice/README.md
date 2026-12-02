@@ -44,7 +44,8 @@ De kolom **Status** is bijgewerkt op 22 nov. 2026, na zes golven in `main`. "Kla
 betekent dat alleen de eerste stap uit het hoofdstuk is gebouwd, "Klaar (tweede stap)" dat ook een
 vervolg is gebouwd; wat daarna in het hoofdstuk staat, staat achter **Open**. Alles is getest met unit- en componenttests, builds en lint, en niet
 door iemand in een draaiende app uitgeprobeerd: dat geldt vooral voor de schermen (75, 79, 87) en
-voor wat code laat draaien (68, 69, 77).
+voor wat code laat draaien (68, 69, 77). De regels 80, 81 en 82 zijn op 2 dec. 2026 opnieuw naast de code gelegd;
+de andere niet, en kunnen dus achterlopen.
 
 | # | Onderdeel | Thema | Inspanning | Waarde | Bouwt op | Status |
 |---|---|---|---|---|---|---|
@@ -66,9 +67,9 @@ voor wat code laat draaien (68, 69, 77).
 | 77 | Bisect met een reproductie | [Geschiedenis](geschiedenis.md) | M | Midden | bisect 36 | Klaar (eerste stap): `git bisect run` met een eigen script in een wegwerp-worktree. Open: een agent die de reproductie schrijft |
 | 78 | Verhalen bij een bestand of branch | [Geschiedenis](geschiedenis.md) | S | Midden | vragen aan de geschiedenis 61 | Klaar (eerste stap): Story bij een bestand in Browse. Open: een Story bij een branch in het dossier (de backend kan het al) |
 | 79 | Onboarding-rondleiding | [Geschiedenis](geschiedenis.md) | S | Laag | 75, 78 | Klaar (eerste stap): het venster Repository tour met Copy as Markdown. Open: een voorstel als diff op ARCHITECTURE.md, een Claude-samenvatting |
-| 80 | Achtergrond-agents die alleen voorstellen | [Agents slimmer](agents-slimmer.md) | M | Midden | taakrij 43, wachtrij 20, grenzen 25 | Klaar (eerste stap): de lijst Routines met één routine en Run now. Een routine die niets vond geeft zijn slot vrij en ruimt de lege branch op (nooit met commits of ongecommitte wijzigingen). Open: een planner en ritme |
-| 81 | Semantische conflicten vooraf | [Agents slimmer](agents-slimmer.md) | M | Midden | voorspellen 46, botsingen 19 | Klaar (eerste stap): proef-merge van paren en een bouwcontrole met een waarschuwing in de cockpit. Open: de zin 'A hernoemt Foo, B roept Foo aan', een voorstel voor het controlecommando |
-| 82 | Een gedeeld geheugen voor agents | [Agents slimmer](agents-slimmer.md) | M | Midden | MCP 17 | Klaar (eerste stap): remember, recall en list_notes en een lijst in Instellingen. Open: de resource `gitmx://notes`, koppeling met CLAUDE.md, notities toevoegen door de gebruiker |
+| 80 | Achtergrond-agents die alleen voorstellen | [Agents slimmer](agents-slimmer.md) | M | Midden | taakrij 43, wachtrij 20, grenzen 25 | Klaar: de lijst Routines met drie ingebouwde en eigen routines, Run now, en een planner (dagelijks, ook op een vast tijdstip, of na een merge) die werkt zolang de app open is. Een routine die niets vond geeft zijn slot vrij en ruimt de lege branch op (nooit met commits of ongecommitte wijzigingen) |
+| 81 | Semantische conflicten vooraf | [Agents slimmer](agents-slimmer.md) | M | Midden | voorspellen 46, botsingen 19 | Klaar: proef-merge van paren en een bouwcontrole met een waarschuwing in de cockpit, de zin 'A hernoemt Foo, B gebruikt Foo', een voorstel voor het controlecommando, en op verzoek ook de tests |
+| 82 | Een gedeeld geheugen voor agents | [Agents slimmer](agents-slimmer.md) | M | Midden | MCP 17 | Klaar: remember, recall en list_notes, de resources `gitmx://notes`, een lijst in Instellingen waar je ook zelf notities toevoegt, CLAUDE.md inlezen als notitie, en op verzoek de onderwerpen meegeven aan nieuwe agents. Bewust niet: van notitie naar CLAUDE.md |
 | 83 | Een overdracht tussen agents | [Agents slimmer](agents-slimmer.md) | S | Midden | dossier 24, snapshots 30 | Klaar: Hand over… met een samenvatting door Claude (via de Prompt-bouwer) en een verse snapshot bij het starten |
 | 84 | Structurele diff | [Git dieper](git-dieper.md) | L | Hoog | diff 8 | Klaar (eerste stap): zonder parser, verplaatste bestanden en blokken en herformattering uit git. Klaar (tweede stap): hernoemde en verplaatste Go-functies via `go/parser`. Open: andere talen (tree-sitter), samenvatting per commit |
 | 85 | Is dit al binnen? (patch-id) | [Git dieper](git-dieper.md) | S | Midden | branches opruimen 47 | Klaar (eerste stap): het label bij Clean up branches en de tweeling in de commitdetails. Open: labels bij gewone branches |
