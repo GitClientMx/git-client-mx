@@ -166,10 +166,30 @@ func TestFetchOfAGroupGoesOnWhenOneRepositoryFails(t *testing.T) {
 		t.Errorf("origin/main of the good repository = %s, want %s", got, want)
 	}
 
+	// Welke van de drie die tegelijk ophalen als laatste klaar is, ligt niet vast: de teller van de goede repository kan dus
+	// onder de 4 zijn. De groep als geheel komt wel tot 4 van 4.
 	last := lastGroupProgress(t, notifier, good.root)
-	if last.State != FetchDone || last.Total != 4 || last.Done != 4 {
-		t.Errorf("last progress of the good repository = %+v, want done, 4 of 4", last)
+	if last.State != FetchDone || last.Total != 4 {
+		t.Errorf("last progress of the good repository = %+v, want done, of 4", last)
 	}
+	if done := mostGroupDone(notifier); done != 4 {
+		t.Errorf("highest done count of the group = %d, want 4", done)
+	}
+}
+
+// mostGroupDone is de hoogste teller die de groep meldde; de meldingen zelf kunnen elkaar inhalen.
+func mostGroupDone(notifier *fakeNotifier) int {
+	notifier.mu.Lock()
+	defer notifier.mu.Unlock()
+
+	most := 0
+	for _, event := range notifier.events {
+		if progress, ok := event.(GroupFetchProgress); ok {
+			most = max(most, progress.Done)
+		}
+	}
+
+	return most
 }
 
 func lastGroupProgress(t *testing.T, notifier *fakeNotifier, path string) GroupFetchProgress {
