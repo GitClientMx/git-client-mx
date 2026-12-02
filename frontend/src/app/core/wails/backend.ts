@@ -304,7 +304,7 @@ import {
   WorktreeRemoval,
   WorktreeService,
 } from '@bindings/git-client-mx/internal/services';
-import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment } from '@bindings/git-client-mx/internal/settings';
+import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
@@ -602,7 +602,7 @@ export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
-export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask, TestEnvironment } from '@bindings/git-client-mx/internal/settings';
+export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 export type {
   BlockResolution,
@@ -3137,6 +3137,29 @@ export class Backend {
   pickAttempt(root: string, path: string): Promise<string[]> {
 
     return call(() => WorktreeService.PickAttempt(root, path));
+  }
+
+  /** Hoe een worktree van deze repository klaargezet en geprobeerd wordt. */
+  worktreeSetup(root: string): Promise<WorktreeSetup> {
+
+    return call(() => WorktreeService.Setup(root));
+  }
+
+  setWorktreeSetup(root: string, setup: WorktreeSetup): Promise<void> {
+
+    return call(() => WorktreeService.SetSetup(root, setup));
+  }
+
+  /** Draait het setupcommando in de worktree op `path`, in een terminal in de app. */
+  prepareWorktree(root: string, path: string): Promise<Terminal> {
+
+    return call(() => WorktreeService.Prepare(root, path));
+  }
+
+  /** Draait het startcommando in de worktree op `path`, in een terminal in de app. */
+  tryWorktree(root: string, path: string): Promise<Terminal> {
+
+    return call(() => WorktreeService.Try(root, path));
   }
 
   /** De terminals in de app, ook die waarin Claude Code al stopte. */

@@ -316,7 +316,7 @@ export function promptLibrary(records: PromptRecord[] = [], extra: Partial<Promp
 /** Een terminal in de app met een lopende Claude Code. */
 export function terminal(overrides: Partial<Terminal> = {}): Terminal {
 
-  return { id: 'terminal-1', title: 'one', path: `${REPOSITORY.root}\\.claude\\worktrees\\one`, running: true, exitCode: 0, prompt: PromptState.PromptUnknown, ...overrides };
+  return { id: 'terminal-1', title: 'one', path: `${REPOSITORY.root}\\.claude\\worktrees\\one`, running: true, exitCode: 0, prompt: PromptState.PromptUnknown, command: '', url: '', ...overrides };
 }
 
 /** Een repository op de pagina Across repositories: schoon, met een forge zonder meldingen en niets dat aandacht vraagt. */
@@ -1029,6 +1029,10 @@ export function createFakeBackend(): FakeBackend {
     }),
     pickAttempt: vi.fn<Backend['pickAttempt']>().mockResolvedValue([]),
     terminals: vi.fn<Backend['terminals']>().mockResolvedValue([]),
+    worktreeSetup: vi.fn<Backend['worktreeSetup']>().mockResolvedValue({ files: [], command: '', run: '', url: '' }),
+    setWorktreeSetup: vi.fn<Backend['setWorktreeSetup']>().mockResolvedValue(undefined),
+    prepareWorktree: vi.fn<Backend['prepareWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm ci' }))),
+    tryWorktree: vi.fn<Backend['tryWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm start' }))),
     terminalBacklog: vi.fn<Backend['terminalBacklog']>().mockResolvedValue(new Uint8Array()),
     writeTerminal: vi.fn<Backend['writeTerminal']>().mockResolvedValue(undefined),
     resizeTerminal: vi.fn<Backend['resizeTerminal']>().mockResolvedValue(undefined),

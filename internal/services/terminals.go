@@ -46,6 +46,10 @@ type Terminal struct {
 	// Prompt is wat Claude Code doet volgens zijn hooks (zie AgentHooks): werkt, wacht op een
 	// opdracht, of wacht op de gebruiker. Leeg als de hooks het niet melden.
 	Prompt PromptState `json:"prompt"`
+	// Command is het setup- of startcommando dat er draait in plaats van Claude Code; leeg bij
+	// Claude Code. URL is het adres dat bij een startcommando hoort.
+	Command string `json:"command"`
+	URL     string `json:"url"`
 }
 
 // TerminalPrompt meldt de nieuwe stand van een terminal.
@@ -90,6 +94,18 @@ type PTY interface {
 // settings is een instellingenbestand voor `claude --settings` (zie AgentHooks); leeg zonder.
 type PTYStarter func(dir, task, settings string, cols, rows int) (PTY, error)
 
+// CommandStarter start command via de shell in dir, in een pseudoconsole van cols bij rows.
+type CommandStarter func(dir, command string, cols, rows int) (PTY, error)
+
+// EnableCommandTerminals laat terminals ook commando's draaien (zie WorktreeService.Try). Een
+// functie en geen methode: zo is het geen binding voor de frontend.
+func EnableCommandTerminals(terminals *TerminalService, start CommandStarter) {
+	terminals.mu.Lock()
+	defer terminals.mu.Unlock()
+
+	terminals.command = start
+}
+
 // TerminalService houdt de terminals in de app bij: elk een Claude Code in een pseudoconsole.
 // De uitvoer gaat als EventTerminalOutput naar de frontend, die hem met xterm.js toont; wat de
 // gebruiker daar typt, komt via Write terug. Een terminal start via
@@ -99,6 +115,7 @@ type PTYStarter func(dir, task, settings string, cols, rows int) (PTY, error)
 // desktop.PseudoConsole).
 type TerminalService struct {
 	start    PTYStarter
+	command  CommandStarter
 	notifier Notifier
 	// echoTimeout: zie defaultEchoTimeout.
 	echoTimeout time.Duration
@@ -352,23 +369,58 @@ func (s *TerminalService) startClaude(dir, title, task string) (Terminal, Launch
 		return Terminal{}, LaunchedAgent{}, err
 	}
 
+	t, info := s.adopt(Terminal{ID: id, Title: title, Path: dir, Running: true}, pty)
+	agent := LaunchedAgent{PID: pty.PID(), Started: pty.Started(), Wait: func() { <-t.exited }}
+
+	return info, agent, nil
+}
+
+// adopt zet pty als terminal info in de lijst en volgt hem.
+func (s *TerminalService) adopt(info Terminal, pty PTY) (*terminal, Terminal) {
 	s.mu.Lock()
-	t := &terminal{
-		info:   Terminal{ID: id, Title: title, Path: dir, Running: true},
-		pty:    pty,
-		exited: make(chan struct{}),
-	}
+	t := &terminal{info: info, pty: pty, exited: make(chan struct{})}
 	s.terminals = append(s.terminals, t)
-	info := t.info
 	s.mu.Unlock()
 
 	pumped := make(chan struct{})
 	go s.pump(t, pumped)
 	go s.wait(t, pumped)
 
-	agent := LaunchedAgent{PID: pty.PID(), Started: pty.Started(), Wait: func() { <-t.exited }}
+	return t, info
+}
 
-	return info, agent, nil
+// startCommand draait command in dir, in een nieuwe terminal met title als naam.
+func (s *TerminalService) startCommand(dir, title, command, url string) (Terminal, error) {
+	s.mu.Lock()
+	start := s.command
+	s.next++
+	id := fmt.Sprintf("terminal-%d", s.next)
+	s.mu.Unlock()
+	if start == nil {
+		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
+	}
+
+	pty, err := start(dir, command, defaultTerminalCols, defaultTerminalRows)
+	if err != nil {
+		return Terminal{}, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	_, info := s.adopt(Terminal{ID: id, Title: title, Path: dir, Running: true, Command: command, URL: url}, pty)
+
+	return info, nil
+}
+
+// runningCommand is de lopende commandoterminal met title in dir.
+func (s *TerminalService) runningCommand(dir, title string) (Terminal, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, t := range s.terminals {
+		if t.info.Running && t.info.Command != "" && t.info.Title == title && samePath(t.info.Path, dir) {
+			return t.info, true
+		}
+	}
+
+	return Terminal{}, false
 }
 
 // pump stuurt de uitvoer van t naar de frontend, tot die op is (io.EOF na Close).
@@ -506,7 +558,7 @@ func (s *TerminalService) submit(dir, text, echo string) (Terminal, bool) {
 	s.mu.Lock()
 	var t *terminal
 	for _, candidate := range s.terminals {
-		if candidate.info.Running && samePath(candidate.info.Path, dir) {
+		if candidate.info.Running && candidate.info.Command == "" && samePath(candidate.info.Path, dir) {
 			t = candidate
 		}
 	}
@@ -664,7 +716,7 @@ func (s *TerminalService) runsIn(dir string) bool {
 	defer s.mu.Unlock()
 
 	for _, t := range s.terminals {
-		if t.info.Running && samePath(t.info.Path, dir) {
+		if t.info.Running && t.info.Command == "" && samePath(t.info.Path, dir) {
 			return true
 		}
 	}

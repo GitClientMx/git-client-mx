@@ -62,7 +62,7 @@ Some steps carry the label **Will ask again**, with the reason. For these, a sec
 
 ### 5. Go back with Restore
 
-Before Claude changes anything, a line appears: **Restore point created at 14:32:05, before Claude changed anything.** Press **Restore** next to it and confirm with **Restore** to put every local branch, `HEAD`, the staging area and your working files back as they were. A merge or rebase in progress is aborted. Branches created in the meantime stay.
+Before Claude changes anything, a line appears: **Restore point created at 14:32:05, before Claude changed anything.** Press **Restore** next to it and confirm with **Restore** to put every local branch, `HEAD`, the staging area and your working files back as they were. A merge or rebase in progress is aborted. Branches created in the meantime stay. An untracked file that has changed since the restore point is not overwritten; the app names it and shows how to read the saved version.
 
 Two limits. A push is not undone, because the commits are already on the remote. And if you were in the middle of a conflict, git cannot save your working files; the line then adds `Without the working tree: git cannot save it in the middle of a conflict.`
 
@@ -126,7 +126,7 @@ Actions of the app work the same way: each one is only allowed when its group is
 
 Some things are never allowed: options that start other programs or read files outside the repository, `--no-verify`, `commit -n`, `rebase -x`, and interactive options such as `-i` or `-p`, because nobody can answer git's questions.
 
-The restore point is made with `git stash create` for your changes, plus a record of every local branch and `HEAD`. The commits are kept under `refs/git-client-mx/restore/`, so git does not clean them up. The app keeps the last 20 restore points per repository.
+The restore point is made with `git stash create` for your changes and a separate commit for untracked files (not ignored ones, and not files over 50 MB), plus a record of every local branch and `HEAD`. The commits are kept under `refs/git-client-mx/restore/`, so git does not clean them up. The app keeps the last 20 restore points per repository.
 
 ## When it goes wrong
 

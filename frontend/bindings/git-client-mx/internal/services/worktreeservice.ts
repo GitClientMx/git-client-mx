@@ -12,6 +12,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as settings$0 from "../settings/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -127,6 +131,16 @@ export function PickAttempt(root: string, path: string): $CancellablePromise<str
 }
 
 /**
+ * Prepare draait het setupcommando in de worktree op path, in een terminal van de app, nadat de
+ * gekozen bestanden erin staan.
+ */
+export function Prepare(root: string, path: string): $CancellablePromise<$models.Terminal> {
+    return $Call.ByID(1496818747, root, path).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * Prune ruimt de vermeldingen op van worktrees waarvan de map weg is.
  */
 export function Prune(root: string): $CancellablePromise<void> {
@@ -140,6 +154,22 @@ export function Prune(root: string): $CancellablePromise<void> {
  */
 export function Remove(root: string, path: string, removal: $models.WorktreeRemoval): $CancellablePromise<void> {
     return $Call.ByID(3931682720, root, path, removal);
+}
+
+/**
+ * SetSetup bewaart die instellingen voor de repository in root.
+ */
+export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $CancellablePromise<void> {
+    return $Call.ByID(2830146597, root, setup);
+}
+
+/**
+ * Setup is hoe een worktree van de repository in root klaargezet en geprobeerd wordt.
+ */
+export function Setup(root: string): $CancellablePromise<settings$0.WorktreeSetup> {
+    return $Call.ByID(1914933445, root).then(($result: any) => {
+        return $$createType8($result);
+    });
 }
 
 /**
@@ -181,6 +211,16 @@ export function StartTaskInApp(root: string, path: string, task: string): $Cance
 }
 
 /**
+ * Try draait het startcommando in de worktree op path, in een terminal van de app. Loopt het daar
+ * al, dan is het resultaat die terminal.
+ */
+export function Try(root: string, path: string): $CancellablePromise<$models.Terminal> {
+    return $Call.ByID(3675984897, root, path).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * WhoEdits zegt per bestand welke andere worktrees het veranderen, gezien vanuit de worktree van
  * een agent: ongecommit in hun werkmap, of in eigen commits die nog niet in de basis zitten. Zo kan
  * een agent uitwijken voordat hij een bestand aanpast waar een andere agent al in werkt.
@@ -190,7 +230,7 @@ export function StartTaskInApp(root: string, path: string, task: string): $Cance
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -203,5 +243,6 @@ const $$createType4 = $models.CommitFile.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = $models.WorktreeList.createFrom;
 const $$createType7 = $models.Terminal.createFrom;
-const $$createType8 = $models.FileEditors.createFrom;
-const $$createType9 = $Create.Array($$createType8);
+const $$createType8 = settings$0.WorktreeSetup.createFrom;
+const $$createType9 = $models.FileEditors.createFrom;
+const $$createType10 = $Create.Array($$createType9);

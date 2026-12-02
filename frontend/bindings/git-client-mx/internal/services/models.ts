@@ -17729,6 +17729,13 @@ export class Terminal {
      */
     "prompt": PromptState;
 
+    /**
+     * Command is het setup- of startcommando dat er draait in plaats van Claude Code; leeg bij
+     * Claude Code. URL is het adres dat bij een startcommando hoort.
+     */
+    "command": string;
+    "url": string;
+
     /** Creates a new Terminal instance. */
     constructor($$source: Partial<Terminal> = {}) {
         if (!("id" in $$source)) {
@@ -17748,6 +17755,12 @@ export class Terminal {
         }
         if (!("prompt" in $$source)) {
             this["prompt"] = PromptState.$zero;
+        }
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
         }
 
         Object.assign(this, $$source);

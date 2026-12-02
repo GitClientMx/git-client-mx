@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/services"
 )
 
 // maxRestorePoints: zoveel herstelpunten per repository; het oudste gaat eruit.
@@ -40,6 +42,11 @@ type RestorePoint struct {
 	// Incomplete: de wijzigingen in de werkmap konden niet mee (git kan geen stash maken zolang er
 	// conflicten zijn).
 	Incomplete bool `json:"incomplete"`
+	// Untracked is een commit met de niet-gevolgde bestanden (stash create slaat die over), of leeg
+	// als er geen waren.
+	Untracked string `json:"untracked"`
+	// Skipped zijn de niet-gevolgde bestanden die niet mee konden: te groot of niet te lezen.
+	Skipped []string `json:"skipped"`
 }
 
 // restoreMu houdt het lezen en schrijven van het bestand met herstelpunten op volgorde.
@@ -48,7 +55,7 @@ var restoreMu sync.Mutex
 // CreateRestorePoint legt de stand van root vast. De refs onder refs/git-client-mx/restore houden de
 // commits vast, zodat git ze niet opruimt; ze gaan niet mee met een push.
 func CreateRestorePoint(ctx context.Context, runner *git.Runner, root, note string) (RestorePoint, error) {
-	point := RestorePoint{ID: newID(), At: time.Now().UTC(), Note: cut(note, 300), Branches: map[string]string{}}
+	point := RestorePoint{ID: newID(), At: time.Now().UTC(), Note: cut(note, 300), Branches: map[string]string{}, Skipped: []string{}}
 
 	head, err := runner.Exec(ctx, root, true, "rev-parse", "--verify", "-q", "HEAD")
 	if err != nil {
@@ -84,7 +91,18 @@ func CreateRestorePoint(ctx context.Context, runner *git.Runner, root, note stri
 		}
 	}
 
-	for name, commit := range map[string]string{"head": point.Head, "worktree": point.Worktree} {
+	tree, skipped, err := runner.UntrackedTree(ctx, root, services.MaxSnapshotFileBytes)
+	if err != nil {
+		return RestorePoint{}, err
+	}
+	point.Skipped = append(point.Skipped, skipped...)
+	if tree != "" {
+		if point.Untracked, err = runner.CommitSnapshot(ctx, root, tree, "", "untracked files of a restore point"); err != nil {
+			return RestorePoint{}, err
+		}
+	}
+
+	for name, commit := range map[string]string{"head": point.Head, "worktree": point.Worktree, "untracked": point.Untracked} {
 		if commit == "" {
 			continue
 		}
@@ -114,7 +132,8 @@ func RestorePoints(ctx context.Context, runner *git.Runner, root string) ([]Rest
 }
 
 // Restore zet root terug naar herstelpunt id. Een lopende merge of rebase wordt eerst afgebroken.
-// Branches die er later bij kwamen, blijven staan.
+// Branches die er later bij kwamen, blijven staan. Een niet-gevolgd bestand dat intussen een andere
+// inhoud heeft, overschrijft Restore niet: de fout noemt het en zegt waar de oude versie staat.
 func Restore(ctx context.Context, runner *git.Runner, root, id string) error {
 	points, err := RestorePoints(ctx, runner, root)
 	if err != nil {
@@ -135,7 +154,7 @@ func Restore(ctx context.Context, runner *git.Runner, root, id string) error {
 	if strings.HasPrefix(point.Branch, "-") {
 		return git.ErrInvalidBranchName
 	}
-	if point.Head != "" && !git.ValidHash(point.Head) {
+	if (point.Head != "" && !git.ValidHash(point.Head)) || (point.Untracked != "" && !git.ValidHash(point.Untracked)) {
 		return git.ErrInvalidRevision
 	}
 
@@ -172,16 +191,73 @@ func Restore(ctx context.Context, runner *git.Runner, root, id string) error {
 		}
 	}
 
+	var applyErr error
 	if point.Worktree != "" {
 		// Met --index komt ook terug wat gestaged was; lukt dat niet, dan alleen de werkmap.
 		if _, err := runner.Run(ctx, root, "stash", "apply", "--index", point.Worktree); err != nil {
 			if _, err := runner.Run(ctx, root, "stash", "apply", point.Worktree); err != nil {
-				return fmt.Errorf("the branches are back, but the changes in the working tree could not be applied: %w", err)
+				applyErr = fmt.Errorf("the branches are back, but the changes in the working tree could not be applied: %w", err)
 			}
 		}
 	}
 
+	// Ook na een mislukte apply: de niet-gevolgde bestanden staan daar los van.
+	return errors.Join(applyErr, restoreUntracked(ctx, runner, root, point.Untracked))
+}
+
+// restoreUntracked schrijft de niet-gevolgde bestanden uit commit terug die er niet meer zijn.
+func restoreUntracked(ctx context.Context, runner *git.Runner, root, commit string) error {
+	if commit == "" {
+		return nil
+	}
+
+	empty, err := runner.EmptyTree(ctx, root)
+	if err != nil {
+		return err
+	}
+	files, err := runner.TreeChanges(ctx, root, empty, commit)
+	if err != nil {
+		return err
+	}
+
+	var missing, kept []string
+	for _, file := range files {
+		switch {
+		case free(root, file.Path):
+			missing = append(missing, file.Path)
+		case !runner.SameAsEntry(ctx, root, file.Path, file.New):
+			kept = append(kept, file.Path)
+		}
+	}
+
+	if err := runner.CheckoutFromTree(ctx, root, commit, missing); err != nil {
+		return err
+	}
+	if len(kept) > 0 {
+		return fmt.Errorf("everything else is back, but these untracked files have changed since and were left as they are: %s. "+
+			"The saved version is shown by: git show %s:<path>", strings.Join(kept, ", "), commit)
+	}
+
 	return nil
+}
+
+// free zegt of path in root geschreven kan worden zonder iets te vervangen: er staat niets, en geen
+// van de mappen erboven is intussen een bestand (checkout-index --force zou dat weghalen).
+func free(root, path string) bool {
+	parts := strings.Split(path, "/")
+	current := root
+	for i, part := range parts {
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if errors.Is(err, fs.ErrNotExist) {
+			return true
+		}
+		if err != nil || (i < len(parts)-1 && !info.IsDir()) {
+			return false
+		}
+	}
+
+	return false
 }
 
 func saveRestorePoint(ctx context.Context, runner *git.Runner, root string, point RestorePoint) error {
@@ -198,6 +274,7 @@ func saveRestorePoint(ctx context.Context, runner *git.Runner, root string, poin
 		for _, old := range points[maxRestorePoints:] {
 			_, _ = runner.Run(ctx, root, "update-ref", "-d", "refs/git-client-mx/restore/"+old.ID+"/head")
 			_, _ = runner.Run(ctx, root, "update-ref", "-d", "refs/git-client-mx/restore/"+old.ID+"/worktree")
+			_, _ = runner.Run(ctx, root, "update-ref", "-d", "refs/git-client-mx/restore/"+old.ID+"/untracked")
 		}
 		points = points[:maxRestorePoints]
 	}

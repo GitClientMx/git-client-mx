@@ -18,6 +18,7 @@ import { issueInitial, parseIssueKey, parseIssueNumber } from './issue-task';
 import { askRoutine } from './routine-dialog';
 import { askTask } from './task-dialog';
 import { askHandover } from './handover-dialog';
+import { askSetup } from './setup-dialog';
 import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, RoutineSchedule, SemanticWarning, StartedTask, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { confirmChainRebase } from './chain-rebase-dialog';
@@ -133,6 +134,21 @@ export class WorktreeActions {
     if (terminal !== null) {
       this.terminals.add(terminal);
     }
+  }
+
+  /** Het setupcommando (`prepare`) of het startcommando (`try`) in het terminalpaneel. */
+  async runCommand(worktree: WorktreeInfo, what: 'prepare' | 'try'): Promise<void> {
+
+    const terminal = await this.store.runCommand(worktree, what);
+
+    if (terminal !== null) {
+      this.terminals.add(terminal);
+    }
+  }
+
+  editSetup(): Promise<void> {
+
+    return this.store.editSetup((current) => askSetup(this.dialog, current));
   }
 
   /**

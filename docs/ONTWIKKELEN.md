@@ -404,6 +404,10 @@ Parallelle agents, elk in een worktree (`.claude/worktrees/<naam>` op `agent/<na
 - De overlap tussen agents telt alleen wat beide zelf veranderden (anders conflicteert een jongere agent met main-commits), voor hoogstens 8 agents. Meldingen van agents staan alleen in het geheugen.
 - **Merge** altijd met een merge-commit, zodat Historie laat zien wat van wie kwam. **Remove** gooit ongecommit werk naar de prullenbak; nooit de hoofdwerkmap, een open tab of een gelockte worktree.
 
+### Worktree klaarzetten en proberen (96, 97)
+
+Per repository, in de instellingen van de app en nooit uit de repository: bestanden om te kopiëren, een setupcommando, een startcommando en een adres (`worktree_setup.go`). Een nieuwe worktree krijgt de bestanden meteen; de commando's draaien op verzoek in een terminal van de app. Wat er al staat, wordt niet overschreven, en `os.Root` houdt links naar buiten tegen. `{port}` is een vrije poort per worktree. Een commandoterminal is geen Claude Code: `submit` en `runsIn` slaan hem over, anders kreeg een dev-server de feedback van de wachtrij geplakt.
+
 ### Best-of-N: één opdracht, meer pogingen
 
 2 of 3 pogingen op `agent/<naam>-N`. De opdracht gaat als los argument, nooit via een shell; bij een npm-installatie (`claude.cmd`) start de app `node` met het script zelf, omdat `cmd.exe` tekens als commando zou lezen. Een opdracht van één woord weigert hij (`update` is een eigen commando). **Pick this one** zet de keuze in de wachtrij en verwijdert de andere. De groepen staan in `settings.json` (`agentGroups`), niet in de repository, zodat een agent ze niet kan aanpassen.

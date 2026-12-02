@@ -121,6 +121,9 @@
         @if (it.point.incomplete) {
           <p class="restore__hint">Without the working tree: git cannot save it in the middle of a conflict.</p>
         }
+        @if (it.point.skipped.length) {
+          <p class="restore__hint">Not saved (too large or unreadable): {{ it.point.skipped.join(', ') }}</p>
+        }
       </div>
       @if (it.state === 'restored') {
         <span class="restore__done">Restored</span>

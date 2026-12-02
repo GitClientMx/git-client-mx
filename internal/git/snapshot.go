@@ -110,6 +110,74 @@ func (r *Runner) WorktreeTree(ctx context.Context, root, gitDir string, maxFileB
 	return strings.TrimSpace(string(out)), skipped, nil
 }
 
+// UntrackedTree legt alleen de niet-gevolgde bestanden (niet de genegeerde) vast als tree, zonder
+// index of werkmap aan te raken. Zonder zulke bestanden is tree leeg. skipped zijn de paden die niet
+// mee konden: groter dan maxFileBytes, of niet te lezen.
+func (r *Runner) UntrackedTree(ctx context.Context, root string, maxFileBytes int64) (tree string, skipped []string, err error) {
+	files, skipped, err := r.untrackedFiles(ctx, root, nil, maxFileBytes)
+	if err != nil || len(files) == 0 {
+		return "", skipped, err
+	}
+
+	dir, err := os.MkdirTemp("", "git-client-mx-untracked-")
+	if err != nil {
+		return "", nil, err
+	}
+	defer os.RemoveAll(dir) //nolint:errcheck // Een tijdelijke map.
+
+	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
+	input := []byte(strings.Join(files, "\x00"))
+	args := indexArgs("add", "--ignore-errors", "--pathspec-from-file=-", "--pathspec-file-nul")
+	if _, err := r.runEnv(ctx, root, false, input, args, env); err != nil && !isExit(err, 1) {
+		return "", nil, err
+	}
+
+	// Wat git niet kon lezen, staat niet in de index: dat hoort bij skipped, niet stil weg.
+	out, err := r.runEnv(ctx, root, true, nil, []string{"ls-files", "-z", "--cached"}, env)
+	if err != nil {
+		return "", nil, err
+	}
+	added := map[string]bool{}
+	for _, path := range strings.Split(string(out), "\x00") {
+		added[path] = true
+	}
+	for _, path := range files {
+		if !added[path] {
+			skipped = append(skipped, path)
+		}
+	}
+
+	out, err = r.runEnv(ctx, root, false, nil, indexArgs("write-tree"), env)
+	if err != nil {
+		return "", nil, err
+	}
+
+	return strings.TrimSpace(string(out)), skipped, nil
+}
+
+// SameAsEntry zegt of het bestand op path in de werkmap nog de inhoud van entry heeft, met de filters
+// van git (regeleinden). Een map of een onleesbaar bestand is niet hetzelfde.
+func (r *Runner) SameAsEntry(ctx context.Context, root, path string, entry TreeEntry) bool {
+	full := filepath.Join(root, filepath.FromSlash(path))
+	info, err := os.Lstat(full)
+	if err != nil || info.IsDir() {
+		return false
+	}
+
+	var out []byte
+	if info.Mode()&fs.ModeSymlink != 0 {
+		target, linkErr := os.Readlink(full)
+		if linkErr != nil {
+			return false
+		}
+		out, err = r.RunInput(ctx, root, []byte(target), "hash-object", "--no-filters", "--stdin")
+	} else {
+		out, err = r.Read(ctx, root, "-c", "core.safecrlf=false", "hash-object", "--", path)
+	}
+
+	return err == nil && strings.TrimSpace(string(out)) == entry.Hash
+}
+
 // untrackedFiles zijn de niet-gevolgde bestanden die niet genegeerd worden, zonder de bestanden
 // groter dan maxFileBytes (die staan in skipped) en zonder geneste repositories ("map/").
 func (r *Runner) untrackedFiles(ctx context.Context, root string, env []string, maxFileBytes int64) (files, skipped []string, err error) {

@@ -85,4 +85,19 @@ describe('TerminalPanel', () => {
 
     expect(store.terminals().map((t) => t.prompt)).toEqual([PromptState.PromptUnknown]);
   });
+
+  it('opent het adres van een startcommando en sluit hem zonder vraag', async () => {
+    const store = TestBed.inject(TerminalStore);
+
+    store.add(terminal({ command: 'npm start', url: 'http://localhost:4301' }));
+
+    const root = render();
+
+    await vi.waitFor(() => expect(root.querySelector('[aria-label="Open http://localhost:4301"]')).not.toBeNull());
+    root.querySelector<HTMLButtonElement>('[aria-label="Open http://localhost:4301"]')?.click();
+    expect(backend.openUrl).toHaveBeenCalledWith('http://localhost:4301');
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Close one"]')?.click();
+    await vi.waitFor(() => expect(backend.closeTerminal).toHaveBeenCalledWith('terminal-1'));
+  });
 });

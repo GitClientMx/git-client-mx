@@ -25,6 +25,8 @@ const POINT: RestorePoint = {
   branches: {},
   worktree: 'b'.repeat(40),
   incomplete: false,
+  untracked: '',
+  skipped: [],
 };
 
 const SMALL_CLAUDE = smallThings({ endpoint: '', host: '' });

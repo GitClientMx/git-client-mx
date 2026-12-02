@@ -48,7 +48,7 @@ export function agentTerminal(sources: QuestionSources): Terminal | null {
 
   const path = sources.worktree.path.toLowerCase();
 
-  return sources.terminals.find((terminal) => terminal.running && terminal.path.toLowerCase() === path) ?? null;
+  return sources.terminals.find((terminal) => terminal.running && terminal.command === '' && terminal.path.toLowerCase() === path) ?? null;
 }
 
 /** De kaarten van het bewijs bij een vraag, wat tegenhoudt bovenaan. */
