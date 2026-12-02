@@ -16,7 +16,10 @@ zoekt eerst zelf; wat Bitbucket bij een dubbele doet, is niet geprobeerd), de wa
 een onbekende reviewer, lezen bij de branch en de lijst met `fields=+values.reviewers`. Lezen vraagt
 `read:pullrequest:bitbucket`.
 
-**Nog niet bevestigd:** een concept, een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`, Pipelines,
+Ook in de app zelf bevestigd: de CI-status in Historie, de tab Repository, en een pull request maken met
+push vooraf (#2) en als concept (#3).
+
+**Nog niet bevestigd:** een bestaande reviewer, reviewoordelen, `FAILED` en `STOPPED`, Pipelines,
 en `e-mail:token` als Basic.
 
 Dit vervangt H7a in [nov-27.md](../nov-27.md) en het besluit "Won't do" bij issue 26 in
