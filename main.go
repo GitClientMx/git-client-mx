@@ -468,7 +468,7 @@ func main() {
 	routines := services.NewRoutineService(workspace, store, store, store, worktrees, statuses, notices.Routine)
 
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
-	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell, notifier)
+	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell)
 
 	// Een agent die de reproductie voor een bisect schrijft (77); het script bevestigt de gebruiker zelf.
 	reproWriter := services.NewReproWriterService(workspace, worktrees, statuses, queue, bisectRepro)

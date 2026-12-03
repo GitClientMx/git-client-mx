@@ -46,7 +46,7 @@ type CloneService struct {
 
 // NewCloneService maakt een CloneService. notifier mag nil zijn; dan is er geen voortgang.
 func NewCloneService(runner *git.Runner, notifier Notifier) *CloneService {
-	return &CloneService{git: runner, notifier: notifier, busy: map[string]bool{}}
+	return &CloneService{git: runner, notifier: notifierOrSilent(notifier), busy: map[string]bool{}}
 }
 
 // Clone kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
@@ -205,13 +205,7 @@ func (s *CloneService) claim(dest string) (func(), error) {
 }
 
 func (s *CloneService) progress(dest string) func(git.Progress) {
-	if s.notifier == nil {
-		return nil
-	}
-
-	return func(p git.Progress) {
-		s.notifier.Emit(EventSyncProgress, SyncProgress{Root: dest, Operation: SyncClone, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
-	}
+	return progressEvents(s.notifier, dest, SyncClone)
 }
 
 // validCloneURL weigert wat git als optie zou kunnen lezen, of wat geen adres kan zijn. Clone geeft

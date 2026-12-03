@@ -162,7 +162,7 @@ type bisectRun struct {
 // NewBisectService maakt een BisectService. queue levert het testcommando; notifier mag nil zijn,
 // dan zijn er geen events.
 func NewBisectService(workspace *Workspace, queue *MergeQueue, notifier Notifier) *BisectService {
-	return &BisectService{workspace: workspace, queue: queue, notifier: notifier, runs: map[string]*bisectRun{}}
+	return &BisectService{workspace: workspace, queue: queue, notifier: notifierOrSilent(notifier), runs: map[string]*bisectRun{}}
 }
 
 // State geeft de stand van de bisect in root; zonder bisect is Phase leeg.
@@ -681,9 +681,6 @@ func (s *BisectService) snapshot(root string) *BisectRun {
 
 // emit meldt de frontend de stand van de automatische bisect van root.
 func (s *BisectService) emit(root string) {
-	if s.notifier == nil {
-		return
-	}
 	if run := s.snapshot(root); run != nil {
 		s.notifier.Emit(EventBisectRun, BisectRunEvent{Root: root, Run: *run})
 	}

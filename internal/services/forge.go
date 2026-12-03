@@ -142,7 +142,7 @@ func NewForgeService(workspace *Workspace, options ForgeOptions) *ForgeService {
 		http:      client,
 		userAgent: options.UserAgent,
 		now:       time.Now,
-		notifier:  options.Notifier,
+		notifier:  notifierOrSilent(options.Notifier),
 		poll:      defaultActivityPoll,
 		remotes:   map[string]cachedRemote{},
 		targets:   map[string]*ciTarget{},

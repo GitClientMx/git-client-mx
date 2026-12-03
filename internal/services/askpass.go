@@ -37,7 +37,7 @@ type AskpassBroker struct {
 
 // NewAskpassBroker maakt een AskpassBroker.
 func NewAskpassBroker(notifier Notifier) *AskpassBroker {
-	return &AskpassBroker{notifier: notifier, pending: map[string]chan askpassAnswer{}}
+	return &AskpassBroker{notifier: notifierOrSilent(notifier), pending: map[string]chan askpassAnswer{}}
 }
 
 // Prompt stuurt de vraag naar de frontend en wacht op het antwoord, tot ctx afloopt. Zonder

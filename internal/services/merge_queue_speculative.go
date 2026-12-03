@@ -114,7 +114,7 @@ func (q *MergeQueue) schedule(rq *repoQueue) {
 			return
 		}
 
-		q.notifier.Emit(EventMergeQueue, rq.main)
+		q.announce(rq)
 		go q.runEntry(rq, run, depth)
 	}
 }
@@ -239,9 +239,9 @@ func (q *MergeQueue) runEntry(rq *repoQueue, run *queueRun, depth int) {
 	}
 	rq.running--
 	rq.slots[run.slot] = false
-	finished := slices.Clone(q.finished)
+	finished := q.finished.all()
 	q.mu.Unlock()
-	q.notifier.Emit(EventMergeQueue, rq.main)
+	q.announce(rq)
 
 	// Een proef die de gebruiker intussen afbrak of die al achterhaald is, is geen nieuws. Een voorlopige uitslag ook niet: die
 	// kan aan de voorganger liggen, en wordt gemeld zodra de voorganger geland is (announceReleased).
@@ -346,7 +346,7 @@ func (q *MergeQueue) announceReleased(rq *repoQueue, released []releasedEntry) {
 	}
 
 	q.mu.Lock()
-	finished := slices.Clone(q.finished)
+	finished := q.finished.all()
 	q.mu.Unlock()
 
 	for _, one := range released {

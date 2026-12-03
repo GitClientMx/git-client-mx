@@ -178,7 +178,6 @@ type AdversaryService struct {
 	statuses   *AgentStatuses
 	boundaries BoundaryStore
 	run        CommandRunner
-	notifier   Notifier
 
 	now func() time.Time
 
@@ -191,9 +190,9 @@ type AdversaryService struct {
 // NewAdversaryService maakt een AdversaryService. boundaries mag nil zijn: dan noemt de opdracht geen
 // grenzen. run draait de tests; zonder run kan de app niets controleren en blijft elke uitkomst
 // "unverified". De tegenspeler komt nooit in de merge-wachtrij, ook niet als hij done meldt.
-func NewAdversaryService(workspace *Workspace, worktrees *WorktreeService, statuses *AgentStatuses, boundaries BoundaryStore, queue *MergeQueue, run CommandRunner, notifier Notifier) *AdversaryService {
+func NewAdversaryService(workspace *Workspace, worktrees *WorktreeService, statuses *AgentStatuses, boundaries BoundaryStore, queue *MergeQueue, run CommandRunner) *AdversaryService {
 	s := &AdversaryService{
-		workspace: workspace, worktrees: worktrees, statuses: statuses, boundaries: boundaries, run: run, notifier: notifier,
+		workspace: workspace, worktrees: worktrees, statuses: statuses, boundaries: boundaries, run: run,
 		now: time.Now, byTarget: map[string]*adversaryRun{}, byPath: map[string]*adversaryRun{},
 	}
 	if queue != nil {

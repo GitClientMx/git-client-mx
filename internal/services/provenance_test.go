@@ -171,10 +171,10 @@ func TestOriginKeepsTheRequestOutUnlessAsked(t *testing.T) {
 
 	prompt := "Haal https://jan:hunter2geheim@example.invalid/repo.git op en fix de bug"
 	notify := func(dir string) {
-		for _, fn := range w.terminals.sessionObservers {
+		for _, fn := range w.terminals.sessionObservers.all() {
 			fn(Terminal{Path: dir}, "claude-opus-4")
 		}
-		for _, fn := range w.terminals.submitObservers {
+		for _, fn := range w.terminals.submitObservers.all() {
 			fn(Terminal{Path: dir}, prompt)
 		}
 	}

@@ -19,7 +19,7 @@ type LaunchQueue struct {
 
 // NewLaunchQueue maakt een LaunchQueue. notifier mag nil zijn: dan is er geen event, alleen Take.
 func NewLaunchQueue(notifier Notifier) *LaunchQueue {
-	return &LaunchQueue{notifier: notifier}
+	return &LaunchQueue{notifier: notifierOrSilent(notifier)}
 }
 
 // Offer zet path klaar en meldt het de weergave. Een tweede pad voor het eerste is opgehaald vervangt het: de laatste
@@ -33,9 +33,7 @@ func (q *LaunchQueue) Offer(path string) {
 	q.path = path
 	q.mu.Unlock()
 
-	if q.notifier != nil {
-		q.notifier.Emit(EventLaunchOpen, "")
-	}
+	q.notifier.Emit(EventLaunchOpen, "")
 }
 
 // LaunchService geeft de weergave de map die de gebruiker via de commandoregel meegaf.

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -128,11 +127,11 @@ type TerminalService struct {
 	terminals []*terminal
 	next      int
 	// promptObservers: zie onPrompt.
-	promptObservers []func(terminal Terminal, state PromptState)
+	promptObservers listeners[func(terminal Terminal, state PromptState)]
 	// submitObservers: zie onSubmit.
-	submitObservers []func(terminal Terminal, prompt string)
+	submitObservers listeners[func(terminal Terminal, prompt string)]
 	// sessionObservers: zie onSession.
-	sessionObservers []func(terminal Terminal, model string)
+	sessionObservers listeners[func(terminal Terminal, model string)]
 }
 
 type terminal struct {
@@ -174,10 +173,7 @@ func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
 // onSubmit laat fn aanroepen als Claude Code in een terminal een opdracht kreeg, met die terminal en de
 // opdracht, voordat de agent eraan begint. fn mag niet lang duren: Claude Code wacht erop.
 func (s *TerminalService) onSubmit(fn func(terminal Terminal, prompt string)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.submitObservers = append(s.submitObservers, fn)
+	s.submitObservers.add(fn)
 }
 
 // promptSubmitted geeft een opdracht aan wie meekijkt (zie onSubmit).
@@ -188,7 +184,7 @@ func (s *TerminalService) promptSubmitted(id, prompt string) {
 	if t != nil {
 		info = t.info
 	}
-	observers := slices.Clone(s.submitObservers)
+	observers := s.submitObservers.all()
 	s.mu.Unlock()
 
 	if t == nil || !info.Running {
@@ -202,10 +198,7 @@ func (s *TerminalService) promptSubmitted(id, prompt string) {
 // onSession laat fn aanroepen als Claude Code in een terminal een sessie begon, met die terminal en het
 // model (leeg als het niet gemeld werd).
 func (s *TerminalService) onSession(fn func(terminal Terminal, model string)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.sessionObservers = append(s.sessionObservers, fn)
+	s.sessionObservers.add(fn)
 }
 
 // sessionStarted geeft het model van een nieuwe sessie aan wie meekijkt (zie onSession).
@@ -216,7 +209,7 @@ func (s *TerminalService) sessionStarted(id, model string) {
 	if t != nil {
 		info = t.info
 	}
-	observers := slices.Clone(s.sessionObservers)
+	observers := s.sessionObservers.all()
 	s.mu.Unlock()
 
 	if t == nil || !info.Running {
@@ -229,10 +222,7 @@ func (s *TerminalService) sessionStarted(id, model string) {
 
 // onPrompt laat fn aanroepen als de stand van een terminal veranderde, met die terminal.
 func (s *TerminalService) onPrompt(fn func(terminal Terminal, state PromptState)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.promptObservers = append(s.promptObservers, fn)
+	s.promptObservers.add(fn)
 }
 
 // setPrompt zet de stand van de terminal id, en meldt het als hij veranderde.
@@ -248,7 +238,7 @@ func (s *TerminalService) setPrompt(id string, state PromptState) {
 		t.info.Prompt = state
 		info = t.info
 	}
-	observers := slices.Clone(s.promptObservers)
+	observers := s.promptObservers.all()
 	s.mu.Unlock()
 
 	if changed {
@@ -262,7 +252,7 @@ func (s *TerminalService) setPrompt(id string, state PromptState) {
 // NewTerminalService maakt een TerminalService. start is nil waar de app geen pseudoconsole kan
 // maken, zoals in de servermodus.
 func NewTerminalService(start PTYStarter, notifier Notifier) *TerminalService {
-	return &TerminalService{start: start, notifier: notifier, echoTimeout: defaultEchoTimeout, interruptGrace: defaultInterruptGrace}
+	return &TerminalService{start: start, notifier: notifierOrSilent(notifier), echoTimeout: defaultEchoTimeout, interruptGrace: defaultInterruptGrace}
 }
 
 // List geeft de terminals, in de volgorde waarin ze begonnen; ook die waarin Claude Code stopte,

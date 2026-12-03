@@ -264,15 +264,12 @@ type MergeQueue struct {
 	mu     sync.Mutex
 	queues map[string]*repoQueue
 	// finished krijgt elk item waarvan de proef klaar is (zie onFinished).
-	finished []func(QueueItem)
+	finished listeners[func(QueueItem)]
 }
 
 // onFinished laat fn aanroepen als de proef van een item klaar is: ready, conflict of failed.
 func (q *MergeQueue) onFinished(fn func(QueueItem)) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-
-	q.finished = append(q.finished, fn)
+	q.finished.add(fn)
 }
 
 // repoQueue is de wachtrij van één repository, op de sleutel van zijn hoofdwerkmap.
@@ -320,7 +317,7 @@ func NewMergeQueue(workspace *Workspace, worktrees *WorktreeService, statuses *A
 		tests:     tests,
 		run:       run,
 		review:    review,
-		notifier:  notifier,
+		notifier:  notifierOrSilent(notifier),
 		queues:    map[string]*repoQueue{},
 	}
 	if statuses != nil {
@@ -712,9 +709,14 @@ func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.
 	return rq, head, nil
 }
 
-// changed meldt de frontend dat de rij veranderde, en zet de planner aan het werk als er iets wacht.
-func (q *MergeQueue) changed(rq *repoQueue) {
+// announce meldt de frontend dat de rij veranderde.
+func (q *MergeQueue) announce(rq *repoQueue) {
 	q.notifier.Emit(EventMergeQueue, rq.main)
+}
+
+// changed is announce, en zet daarna de planner aan het werk als er iets wacht.
+func (q *MergeQueue) changed(rq *repoQueue) {
+	q.announce(rq)
 	q.schedule(rq)
 }
 
@@ -748,7 +750,7 @@ func (q *MergeQueue) awaitReview(rq *repoQueue, entry *queueEntry, generation in
 	q.mu.Unlock()
 
 	if current {
-		q.notifier.Emit(EventMergeQueue, rq.main)
+		q.announce(rq)
 	}
 }
 
