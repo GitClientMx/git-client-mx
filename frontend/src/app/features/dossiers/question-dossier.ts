@@ -15,9 +15,9 @@ import { Icon } from '../../shared/ui/icon';
 import { askedText } from './review-evidence';
 import { agentQuestion, agentTerminal, chosenAnswer, questionEvidence, questionSteps } from './question-evidence';
 import { planSteps } from './question-plan';
-import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
 import { timeAgo } from '../../shared/format';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
 /**
  * Het question-dossier (docs/ONTWIKKELEN.md, Question): een agent die op de gebruiker wacht
@@ -37,11 +37,11 @@ import { timeAgo } from '../../shared/format';
 })
 export class QuestionDossier {
 
+  private readonly agentDelivery = inject(AgentDelivery);
   private readonly worktrees = inject(WorktreeStore);
   private readonly terminals = inject(TerminalStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly copyText = inject(CopyText);
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(ToastStore);
@@ -167,18 +167,12 @@ export class QuestionDossier {
     try {
       const delivery = await this.backend.answerAgent(root, agent.path, this.answer());
 
-      if (delivery.sent) {
-        if (delivery.terminal !== '') {
-          this.terminals.select(delivery.terminal);
-        }
+      const copied = `Copied your answer: paste it into the Claude Code session of ${agent.name}.`;
 
+      if (this.agentDelivery.deliver(delivery, { what: 'your answer', copied })) {
         await this.worktrees.load(true);
         await this.router.navigateByUrl('/dossiers');
-
-        return;
       }
-
-      this.copyText.copy(delivery.prompt, 'your answer', `Copied your answer: paste it into the Claude Code session of ${agent.name}.`);
     } catch (error) {
       this.error.set(describeCaught(error));
     } finally {

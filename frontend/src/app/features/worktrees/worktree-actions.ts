@@ -34,6 +34,7 @@ import { askPullRequest } from './pull-request-dialog';
 import { requestText, withTemplate } from './pull-request-text';
 import { listText, plural } from '../../shared/format';
 import { CopyText } from '../../shared/ui/copy-text';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
 /** Het aantal pogingen dat het veld voorstelt, en het hoogste dat Go toelaat (`MaxAutoFeedback`). */
 const DEFAULT_AUTO_FEEDBACK = 2;
@@ -48,6 +49,7 @@ const MAX_AUTO_FEEDBACK = 10;
 @Injectable({ providedIn: 'root' })
 export class WorktreeActions {
 
+  private readonly agentDelivery = inject(AgentDelivery);
   private readonly copyText = inject(CopyText);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
@@ -227,24 +229,13 @@ export class WorktreeActions {
       return;
     }
 
-    if (delivery.terminal !== '') {
-      this.terminals.select(delivery.terminal);
-    }
-
-    if (delivery.sent) {
-      this.toasts.success(`Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`);
-
-      return;
-    }
-
-    this.copyText.copy(
-      delivery.prompt,
-      `the request for ${item.name}`,
-      delivery.terminal === ''
-        ? `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`
-        : `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
-          + 'if it is not in its input yet, paste it there when it is ready.',
-    );
+    this.agentDelivery.deliver(delivery, {
+      sent: `Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`,
+      what: `the request for ${item.name}`,
+      copied: `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`,
+      refused: `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
+        + 'if it is not in its input yet, paste it there when it is ready.',
+    });
   }
 
   /**
@@ -299,21 +290,11 @@ export class WorktreeActions {
       return;
     }
 
-    if (delivery.terminal !== '') {
-      this.terminals.select(delivery.terminal);
-    }
-
-    if (delivery.sent) {
-      this.toasts.success(`Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`);
-
-      return;
-    }
-
-    this.copyText.copy(
-      delivery.prompt,
-      `the failed CI job of ${worktree.branch}`,
-      `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`,
-    );
+    this.agentDelivery.deliver(delivery, {
+      sent: `Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`,
+      what: `the failed CI job of ${worktree.branch}`,
+      copied: `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`,
+    });
   }
 
   /**

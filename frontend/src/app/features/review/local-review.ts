@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
@@ -9,7 +8,7 @@ import { plural, shortHash } from '../../shared/format';
 import { RequestActions } from '../requests/request-actions';
 import { MAX_SEND } from '../requests/request-comments';
 import { ReviewComments } from './review-comments';
-import { CopyText } from '../../shared/ui/copy-text';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
 /** Waar een lokaal gesprek staat, in woorden: `internal/a.go, lines 12 to 15`. */
 export function localPlace(thread: LocalThread): string {
@@ -276,10 +275,9 @@ export function wasSent(thread: LocalThread): boolean {
 })
 export class LocalReview {
 
+  private readonly agentDelivery = inject(AgentDelivery);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly copyText = inject(CopyText);
-  private readonly terminals = inject(TerminalStore);
   private readonly toasts = inject(ToastStore);
   private readonly reviews = inject(ReviewComments);
   private readonly requests = inject(RequestActions);
@@ -432,19 +430,11 @@ export class LocalReview {
     try {
       const delivery = await this.backend.sendLocalReview(root, this.path(), ids);
 
-      if (delivery.terminal !== '') {
-        this.terminals.select(delivery.terminal);
-      }
-
-      if (delivery.sent) {
-        this.toasts.success(`Sent ${plural(ids.length, 'comment')} to Claude Code.`);
-      } else {
-        this.copyText.copy(
-          delivery.prompt,
-          'the task',
-          `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`,
-        );
-      }
+      this.agentDelivery.deliver(delivery, {
+        sent: `Sent ${plural(ids.length, 'comment')} to Claude Code.`,
+        what: 'the task',
+        copied: `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`,
+      });
 
       await this.read(root, this.branch(), false);
     } catch (error) {

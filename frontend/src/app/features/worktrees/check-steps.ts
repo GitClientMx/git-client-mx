@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, Injectable, computed, inject, input, signal } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { AgentState, Backend, WorktreeInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
-import { CopyText } from '../../shared/ui/copy-text';
 import { Icon } from '../../shared/ui/icon';
 import { InputText } from '../../shared/ui/field-events';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
 /** Wat de gebruiker van een stap vond. */
 interface Verdict {
@@ -140,12 +139,11 @@ export class CheckVerdicts {
 })
 export class CheckSteps {
 
+  private readonly agentDelivery = inject(AgentDelivery);
   private readonly verdicts = inject(CheckVerdicts);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly terminals = inject(TerminalStore);
   private readonly toasts = inject(ToastStore);
-  private readonly copyText = inject(CopyText);
 
   readonly worktree = input.required<WorktreeInfo>();
 
@@ -195,15 +193,11 @@ export class CheckSteps {
     try {
       const delivery = await this.backend.sendChecks(root, path, failed);
 
-      if (delivery.terminal !== '') {
-        this.terminals.select(delivery.terminal);
-      }
-
-      if (delivery.sent) {
-        this.toasts.success(`Sent ${plural(failed.length, 'step')} to Claude Code.`);
-      } else {
-        this.copyText.copy(delivery.prompt, 'the task', 'Copied the failed checks: paste them into the Claude Code session of this branch.');
-      }
+      this.agentDelivery.deliver(delivery, {
+        sent: `Sent ${plural(failed.length, 'step')} to Claude Code.`,
+        what: 'the task',
+        copied: 'Copied the failed checks: paste them into the Claude Code session of this branch.',
+      });
 
       // Na een reparatie moet de stap opnieuw geprobeerd worden.
       for (const { step } of failed) {
