@@ -74,7 +74,8 @@ export class SearchPage {
   @HostListener('document:keydown', ['$event'])
   protected onDocumentKey(event: KeyboardEvent): void {
 
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    // Met Shift is het een andere sneltoets (standaard fetch), en wat al afgehandeld is, is niet meer van deze pagina.
+    if (!event.defaultPrevented && !event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
       event.preventDefault();
       this.field()?.nativeElement.select();
     }

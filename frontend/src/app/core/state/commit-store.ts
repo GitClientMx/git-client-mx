@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CoAuthor, CommitMessage, Head, PromptPreview, Review } from '../wails/backend';
@@ -21,6 +21,7 @@ export class CommitStore {
   private readonly suggestingState = signal(false);
   private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly reviewingState = signal(false);
+  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
   /** Of er nu een commit gemaakt wordt; hooks kunnen even duren. */
   readonly committing = this.committingState.asReadonly();
@@ -32,6 +33,24 @@ export class CommitStore {
   readonly suggestError = this.suggestErrorState.asReadonly();
   /** Of Claude de gestagede wijzigingen aan het nakijken is. */
   readonly reviewing = this.reviewingState.asReadonly();
+
+  constructor() {
+
+    // Een fout hoort bij de repository waarin hij ontstond; in een andere tab zegt hij niets.
+    effect(() => {
+      this.root();
+      untracked(() => {
+        this.errorState.set(null);
+        this.suggestErrorState.set(null);
+      });
+    });
+  }
+
+  /** Of `root` nog de repository is die open staat; zo niet, dan is een antwoord of fout van daar te laat. */
+  private isOpen(root: string): boolean {
+
+    return this.root() === root;
+  }
 
   /**
    * Maakt een commit van wat gestaged is, of past met `amend` de laatste aan.
@@ -57,14 +76,16 @@ export class CommitStore {
 
       return true;
     } catch (error) {
-      this.errorState.set(toAppError(error));
+      if (this.isOpen(root)) {
+        this.errorState.set(toAppError(error));
+      }
 
       return false;
     } finally {
       this.committingState.set(false);
 
       // Een andere tab heeft zijn eigen verversing; de status van die tab hoeft hier niet mee.
-      if (root === this.repositories.repository()?.root) {
+      if (this.isOpen(root)) {
         await this.changes.refresh();
       }
     }
@@ -140,9 +161,11 @@ export class CommitStore {
     this.suggestErrorState.set(null);
 
     try {
-      return await this.backend.suggestCommitMessage(root);
+      const message = await this.backend.suggestCommitMessage(root);
+
+      return this.isOpen(root) ? message : null;
     } catch (error) {
-      this.suggestErrorState.set(toAppError(error));
+      this.suggestFailed(root, error);
 
       return null;
     } finally {
@@ -188,9 +211,11 @@ export class CommitStore {
     this.suggestErrorState.set(null);
 
     try {
-      return await this.backend.previewCommitMessage(root);
+      const preview = await this.backend.previewCommitMessage(root);
+
+      return this.isOpen(root) ? preview : null;
     } catch (error) {
-      this.suggestErrorState.set(toAppError(error));
+      this.suggestFailed(root, error);
 
       return null;
     }
@@ -209,9 +234,11 @@ export class CommitStore {
     this.suggestErrorState.set(null);
 
     try {
-      return await this.backend.sendCommitMessage(root, id, excluded);
+      const message = await this.backend.sendCommitMessage(root, id, excluded);
+
+      return this.isOpen(root) ? message : null;
     } catch (error) {
-      this.suggestErrorState.set(toAppError(error));
+      this.suggestFailed(root, error);
 
       return null;
     } finally {
@@ -251,11 +278,18 @@ export class CommitStore {
         direct: () => this.backend.reviewStaged(root),
       });
     } catch (error) {
-      this.suggestErrorState.set(toAppError(error));
+      this.suggestFailed(root, error);
 
       return null;
     } finally {
       this.reviewingState.set(false);
+    }
+  }
+
+  private suggestFailed(root: string, error: unknown): void {
+
+    if (this.isOpen(root)) {
+      this.suggestErrorState.set(toAppError(error));
     }
   }
 

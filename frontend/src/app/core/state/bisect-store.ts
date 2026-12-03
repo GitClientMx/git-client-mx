@@ -93,6 +93,12 @@ export class BisectStore {
 
   constructor() {
 
+    // Een fout van de vorige repository zegt hier niets.
+    effect(() => {
+      this.root();
+      untracked(() => this.action.reset());
+    });
+
     // Elke nieuwe status: een stap in de app of in de terminal verandert HEAD of de refs.
     effect(() => {
       const bisecting = this.active();

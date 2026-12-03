@@ -58,6 +58,7 @@ export class TaskQueueStore {
 
       if (isCurrent()) {
         this.tasksState.set(tasks);
+        this.errorState.set(null);
       }
     } catch (error) {
       if (isCurrent()) {

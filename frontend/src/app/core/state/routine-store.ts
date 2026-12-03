@@ -58,6 +58,7 @@ export class RoutineStore {
 
       if (isCurrent()) {
         this.listState.set(list);
+        this.errorState.set(null);
       }
     } catch (error) {
       if (isCurrent()) {

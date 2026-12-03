@@ -102,6 +102,15 @@ describe('Commands', () => {
     expect(commands.handleKey(new KeyboardEvent('keydown', { key: '2' }))).toBe(false);
   });
 
+  it('voert onder een dialoog geen sneltoets uit, maar houdt de toets wel vast', () => {
+    const navigate = vi.spyOn(router, 'navigateByUrl');
+
+    openPalette(TestBed.inject(Dialog), TestBed.inject(Overlay));
+
+    expect(commands.handleKey(key({ key: '2' }))).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('volgt een toets die de gebruiker zelf koos, ook in het label van de palette', () => {
     const shortcuts = TestBed.inject(Shortcuts);
 

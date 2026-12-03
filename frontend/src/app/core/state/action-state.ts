@@ -45,6 +45,8 @@ export class ActionState {
 
   private readonly busyState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
+  /** Telt de `reset()`-aanroepen: een run van daarvoor raakt de stand niet meer. */
+  private generation = 0;
 
   readonly busy = this.busyState.asReadonly();
   /** Waarom de laatste actie mislukte; `null` zolang het goed ging of na `clear()`. */
@@ -61,6 +63,8 @@ export class ActionState {
 
   async run<T>(task: () => Promise<T>, options: ActionOptions = {}): Promise<ActionResult<T>> {
 
+    const generation = this.generation;
+
     this.busyState.set(true);
     this.errorState.set(null);
 
@@ -70,12 +74,14 @@ export class ActionState {
       const appError = toAppError(error);
 
       if (options.report === undefined || options.report(appError)) {
-        this.show(appError);
+        this.show(appError, generation);
       }
 
       return { ok: false, error: appError };
     } finally {
-      this.busyState.set(false);
+      if (generation === this.generation) {
+        this.busyState.set(false);
+      }
 
       // Een fout in `after` mag het resultaat van de actie zelf niet vervangen.
       try {
@@ -86,18 +92,30 @@ export class ActionState {
     }
   }
 
-  private show(error: AppError): void {
+  private show(error: AppError, generation: number): void {
 
-    if (this.onError === null) {
-      this.errorState.set(error);
-    } else {
+    if (this.onError !== null) {
+      // Een toast is een melding van wat er gebeurde; die klopt ook als de pagina intussen iets anders toont.
       this.onError(error);
+    } else if (generation === this.generation) {
+      this.errorState.set(error);
     }
   }
 
   /** Verbergt de fout van de laatste actie. */
   clear(): void {
 
+    this.errorState.set(null);
+  }
+
+  /**
+   * Begint opnieuw, bijvoorbeeld bij een andere repository: geen fout, niet bezig, en een actie die nog loopt zet
+   * haar fout niet meer neer.
+   */
+  reset(): void {
+
+    this.generation++;
+    this.busyState.set(false);
     this.errorState.set(null);
   }
 }

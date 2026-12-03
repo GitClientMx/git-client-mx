@@ -46,6 +46,7 @@ export class ReproStore {
         lastRoot = root;
         untracked(() => {
           this.request.invalidate();
+          this.action.reset();
           this.loaded.set(null);
           void this.load();
         });

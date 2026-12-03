@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
@@ -15,6 +14,7 @@ import { Backend, BrowseInfo, Hotspot, PathCommit, RiskLevel } from '../../core/
 import { describeError } from '../../core/wails/error-messages';
 import { formatSize, plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { CopyText } from '../../shared/ui/copy-text';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { openAgentShare } from '../history/agent-share-dialog';
@@ -51,7 +51,7 @@ export class BrowseDossier {
   private readonly navigation = inject(FileNavigation);
   private readonly editor = inject(EditorPreference);
   private readonly dialog = inject(Dialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly router = inject(Router);
   private readonly hotspots = inject(HotspotStore);
   private readonly toasts = inject(ToastStore);
@@ -292,8 +292,7 @@ export class BrowseDossier {
 
   protected copyPath(): void {
 
-    this.clipboard.copy(this.item().path);
-    this.toasts.success('Copied the path.');
+    this.copyText.copy(this.item().path, 'the path');
   }
 
   protected async copyContents(): Promise<void> {
@@ -307,8 +306,7 @@ export class BrowseDossier {
         return;
       }
 
-      this.clipboard.copy(file.text);
-      this.toasts.success(`Copied ${plural(file.text.split('\n').length, 'line')}.`);
+      this.copyText.copy(file.text, 'the file', `Copied ${plural(file.text.split('\n').length, 'line')}.`);
     });
   }
 
@@ -323,8 +321,7 @@ export class BrowseDossier {
         return;
       }
 
-      this.clipboard.copy(url);
-      this.toasts.success('Copied the link. It works once this commit is pushed.');
+      this.copyText.copy(url, 'the link', 'Copied the link. It works once this commit is pushed.');
     });
   }
 

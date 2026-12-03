@@ -471,6 +471,12 @@ export class Commands {
       return false;
     }
 
+    // Onder een dialoog doet een sneltoets niets: push of undo hoort niet achter een vraag langs te gaan. De toets
+    // telt wel als afgehandeld, zodat de webview er niet zelf iets mee doet (Ctrl+P opent anders het afdrukvenster).
+    if (this.dialog.openDialogs.length > 0) {
+      return true;
+    }
+
     if (id === 'palette') {
       this.openPalette();
 
