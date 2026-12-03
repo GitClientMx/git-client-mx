@@ -382,6 +382,9 @@ type WorktreeSetup struct {
 	Command string `json:"command"`
 	Run     string `json:"run"`
 	URL     string `json:"url"`
+	// Window: de app is een desktopvenster (Electron, Wails). Voor het schermbewijs is {port} in Run dan
+	// de DevTools-poort die de app openzet, en is URL niet nodig.
+	Window bool `json:"window,omitempty"`
 }
 
 // WorktreeSetup is de instelling voor de repository met hoofdwerkmap repository.
@@ -407,7 +410,7 @@ func (s *Store) SetWorktreeSetup(repository string, setup WorktreeSetup) error {
 		return err
 	}
 	key := repositoryKey(repository)
-	if len(setup.Files) == 0 && setup.Command == "" && setup.Run == "" && setup.URL == "" {
+	if len(setup.Files) == 0 && setup.Command == "" && setup.Run == "" && setup.URL == "" && !setup.Window {
 		delete(d.WorktreeSetups, key)
 	} else {
 		if d.WorktreeSetups == nil {

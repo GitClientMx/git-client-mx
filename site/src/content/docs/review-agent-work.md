@@ -288,6 +288,24 @@ When a branch adds a package to `package.json`, `composer.json`, `go.mod` or a `
 
 - **Before** is your main folder as it is now, uncommitted changes included.
 - The browser starts with an empty profile: a page behind a sign-in shows the sign-in.
-- It pictures a web page. A Wails or Electron window is not a web page: without its back end the front end often looks different, unless your run command starts a version that works in a browser.
+- Without the tick for a desktop window it pictures a web page: an Electron or Wails front end in a browser misses its back end.
 - If something already answers at the address, stop it first.
 - The pictures are kept until you close the app and never go into the repository.
+
+#### Desktop windows (Electron and Wails)
+
+Tick **Screenshots are of a desktop window** under **Setup and run commands…**. `{port}` in the run command is then the DevTools port of your app: the app waits for a window on it, takes the picture and stops it. No address is needed and **Page** does not apply.
+
+- **Electron:** pass the port on, for example `npx electron . --remote-debugging-port={port}`.
+- **Wails v3** (on Windows): Wails clears the environment variable of WebView2, so your app opens the port itself. Run it with a command such as `set DEBUG_PORT={port}&& wails3 build && wails3 run`, with this in your app:
+
+```go
+var args []string
+if port := os.Getenv("DEBUG_PORT"); port != "" {
+	args = append(args, "--remote-debugging-port="+port)
+}
+// in application.Options:
+Windows: application.WindowsOptions{AdditionalBrowserArgs: args},
+```
+
+A debug port gives full control over the app, so open it only when the variable is set, never by default. Close your own copy first if the app allows one instance only. Build the front end as part of the run command, or you picture an old interface. With more than one window the first one with content is taken. The app gets five minutes to show a window.

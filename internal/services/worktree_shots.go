@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"git-client-mx/internal/devtools"
 	"git-client-mx/internal/settings"
 )
 
@@ -26,6 +27,8 @@ type ScreenshotFunc func(ctx context.Context, url string) ([]byte, error)
 const (
 	// shotReady is hoe lang een server de tijd krijgt om te antwoorden: een eerste build duurt even.
 	shotReady = 2 * time.Minute
+	// shotWindowReady is dat voor een desktop-app: die wordt vaak eerst gecompileerd.
+	shotWindowReady = 5 * time.Minute
 	// shotSettle is de rust na het eerste antwoord: een poort die antwoordt, is nog niet altijd klaar.
 	shotSettle = 2 * time.Second
 	shotPoll   = 500 * time.Millisecond
@@ -37,6 +40,7 @@ const (
 type shots struct {
 	take                ScreenshotFunc
 	ready, settle, poll time.Duration
+	windowReady         time.Duration
 	busy                bool
 }
 
@@ -46,7 +50,7 @@ func EnableScreenshots(worktrees *WorktreeService, take ScreenshotFunc) {
 	worktrees.mu.Lock()
 	defer worktrees.mu.Unlock()
 
-	worktrees.shots = shots{take: take, ready: shotReady, settle: shotSettle, poll: shotPoll}
+	worktrees.shots = shots{take: take, ready: shotReady, windowReady: shotWindowReady, settle: shotSettle, poll: shotPoll}
 }
 
 // Shot is een kant van het schermbewijs: de afbeelding als data-URL, of waarom die er niet is, met
@@ -67,7 +71,8 @@ type Shots struct {
 }
 
 // Screenshots fotografeert de hoofdwerkmap en de worktree op path, elk met het startcommando van de
-// repository. page is een pad op de site, zoals "/login"; leeg is het adres uit de instellingen.
+// repository. page is een pad op de site, zoals "/login"; leeg is het adres uit de instellingen. Bij een
+// desktopvenster (zie settings.WorktreeSetup.Window) telt page niet.
 func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page string) (Shots, error) {
 	none := Shots{}
 	_, main, setup, err := s.setupOf(ctx, root)
@@ -81,8 +86,14 @@ func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page stri
 	if samePath(wt.Path, main) {
 		return none, invalidArgument("this is the main folder; choose the worktree of an agent")
 	}
-	if setup.Run == "" || setup.URL == "" {
+	switch {
+	case setup.Window && !strings.Contains(setup.Run, portPlaceholder):
+		return none, invalidArgument("screenshots of a window need {port} in the run command: the debug port of the app")
+	case !setup.Window && (setup.Run == "" || setup.URL == ""):
 		return none, invalidArgument("screenshots need a run command and an address; add them under Setup and run commands")
+	}
+	if setup.Window {
+		page = ""
 	}
 	if err := validPage(page); err != nil {
 		return none, err
@@ -133,6 +144,10 @@ func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page stri
 
 // shoot start het commando in dir, wacht tot het adres antwoordt, fotografeert en stopt het weer.
 func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, setup settings.WorktreeSetup, page string) Shot {
+	if setup.Window {
+		return s.shootWindow(ctx, options, dir, setup.Run)
+	}
+
 	line, address := setup.Run, setup.URL
 	if strings.Contains(line, portPlaceholder) || strings.Contains(address, portPlaceholder) {
 		port := strconv.Itoa(freePort(ctx, dir))
@@ -148,23 +163,58 @@ func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, 
 		return Shot{Problem: "something already answers at " + address + "; stop it first"}
 	}
 
-	terminal, err := s.terminals.startCommand(dir, filepath.Base(dir)+" · screenshot", line, address)
+	return s.shootRunning(ctx, options, dir, line, shotTarget{
+		name:  address,
+		up:    func(ctx context.Context) bool { return answers(ctx, address) },
+		take:  func(ctx context.Context) ([]byte, error) { return options.take(ctx, address) },
+		ready: options.ready,
+		early: "the run command stopped before the address answered; has Set up worktree been run?",
+	})
+}
+
+// shootWindow is shoot voor een desktopvenster: {port} in het commando is de DevTools-poort.
+func (s *WorktreeService) shootWindow(ctx context.Context, options shots, dir, run string) Shot {
+	port := freePort(ctx, dir)
+	line := strings.ReplaceAll(run, portPlaceholder, strconv.Itoa(port))
+
+	return s.shootRunning(ctx, options, dir, line, shotTarget{
+		name:  "debug port " + strconv.Itoa(port),
+		up:    func(ctx context.Context) bool { return devtools.Ready(ctx, port) },
+		take:  func(ctx context.Context) ([]byte, error) { return devtools.Capture(ctx, port) },
+		ready: options.windowReady,
+		early: "the run command stopped before a window appeared; has Set up worktree been run, and is no other copy of the app open?",
+	})
+}
+
+// shotTarget is waar een foto van komt: een adres of een venster.
+type shotTarget struct {
+	name  string
+	up    func(ctx context.Context) bool
+	take  func(ctx context.Context) ([]byte, error)
+	ready time.Duration
+	// early is de melding als het commando stopt voor er iets te fotograferen is.
+	early string
+}
+
+// shootRunning start line in dir, wacht op target, fotografeert en stopt het weer.
+func (s *WorktreeService) shootRunning(ctx context.Context, options shots, dir, line string, target shotTarget) Shot {
+	terminal, err := s.terminals.startCommand(dir, filepath.Base(dir)+" · screenshot", line, "")
 	if err != nil {
 		return Shot{Problem: err.Error()}
 	}
-	defer s.stopCommand(ctx, options, terminal.ID, address)
+	defer s.stopCommand(ctx, options, terminal.ID, target.up)
 
-	deadline := time.NewTimer(options.ready)
+	deadline := time.NewTimer(target.ready)
 	defer deadline.Stop()
-	for !answers(ctx, address) {
+	for !target.up(ctx) {
 		if !s.terminals.commandRunning(terminal.ID) {
-			return s.failedShot(terminal.ID, "the run command stopped before the address answered; has Set up worktree been run?")
+			return s.failedShot(terminal.ID, target.early)
 		}
 		select {
 		case <-ctx.Done():
 			return Shot{Problem: "stopped"}
 		case <-deadline.C:
-			return s.failedShot(terminal.ID, "nothing answered at "+address+" within "+options.ready.String())
+			return s.failedShot(terminal.ID, "nothing answered at "+target.name+" within "+target.ready.String())
 		case <-time.After(options.poll):
 		}
 	}
@@ -174,7 +224,7 @@ func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, 
 	case <-time.After(options.settle):
 	}
 
-	image, err := options.take(ctx, address)
+	image, err := target.take(ctx)
 	if err != nil {
 		return s.failedShot(terminal.ID, "no screenshot: "+err.Error())
 	}
@@ -189,13 +239,13 @@ func (s *WorktreeService) failedShot(id, problem string) Shot {
 	return Shot{Problem: problem, Output: s.terminals.tail(id, shotOutput)}
 }
 
-// stopCommand sluit de terminal en wacht even tot het adres stil is: bij een vaste poort moet de
-// volgende kant erop kunnen.
-func (s *WorktreeService) stopCommand(ctx context.Context, options shots, id, address string) {
+// stopCommand sluit de terminal en wacht even tot up niet meer geldt: bij een vaste poort moet de
+// volgende kant erop kunnen, en een app met één instantie moet weg zijn.
+func (s *WorktreeService) stopCommand(ctx context.Context, options shots, id string, up func(ctx context.Context) bool) {
 	_ = s.terminals.Close(id) //nolint:errcheck // Is hij al weg, dan is er niets te stoppen.
 
 	for range 20 {
-		if ctx.Err() != nil || !answers(ctx, address) {
+		if ctx.Err() != nil || !up(ctx) {
 			return
 		}
 		time.Sleep(options.poll)

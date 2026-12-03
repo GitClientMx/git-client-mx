@@ -28,4 +28,28 @@ describe('SetupDialog', () => {
 
     expect(close).toHaveBeenCalledWith({ files: ['.env', 'config/local.json'], command: 'npm ci', run: 'npm start', url: '' });
   });
+
+  it('geeft het vinkje voor een desktopvenster mee', async () => {
+    const close = vi.fn();
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DIALOG_DATA, useValue: { files: [], command: '', run: 'npx electron .', url: '' } },
+        { provide: DialogRef, useValue: { close } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(SetupDialog);
+
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+
+    root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    await fixture.whenStable();
+    expect(root.textContent).toContain('--remote-debugging-port={port}');
+    root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+    expect(close).toHaveBeenCalledWith({ files: [], command: '', run: 'npx electron .', url: '', window: true });
+  });
 });

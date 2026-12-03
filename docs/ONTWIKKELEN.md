@@ -408,7 +408,7 @@ Parallelle agents, elk in een worktree (`.claude/worktrees/<naam>` op `agent/<na
 
 Per repository, in de instellingen van de app en nooit uit de repository: bestanden om te kopiëren, een setupcommando, een startcommando en een adres (`worktree_setup.go`). Een nieuwe worktree krijgt de bestanden meteen; de commando's draaien op verzoek in een terminal van de app. Wat er al staat, wordt niet overschreven, en `os.Root` houdt links naar buiten tegen. `{port}` is een vrije poort per worktree. Een commandoterminal is geen Claude Code: `submit` en `runsIn` slaan hem over, anders kreeg een dev-server de feedback van de wachtrij geplakt.
 
-Schermbewijs (`worktree_shots.go`) draait het startcommando na elkaar in de hoofdwerkmap en de worktree, wacht tot het adres antwoordt en laat `desktop.Screenshot` (headless Edge of Chrome, leeg profiel) de foto maken. Antwoordt het adres al vóór de start, dan stopt die kant: anders zou het de foto van een andere server zijn.
+Schermbewijs (`worktree_shots.go`) draait het startcommando na elkaar in de hoofdwerkmap en de worktree, wacht tot het adres antwoordt en laat `desktop.Screenshot` (headless Edge of Chrome, leeg profiel) de foto maken. Antwoordt het adres al vóór de start, dan stopt die kant: anders zou het de foto van een andere server zijn. Bij een desktopvenster (`WorktreeSetup.Window`) is `{port}` de DevTools-poort; `internal/devtools` zoekt daar het venster en vraagt `Page.captureScreenshot`, alleen op 127.0.0.1.
 
 ### Best-of-N: één opdracht, meer pogingen
 
