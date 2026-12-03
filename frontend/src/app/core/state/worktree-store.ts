@@ -471,6 +471,20 @@ export class WorktreeStore {
     return ok ? terminal : null;
   }
 
+  /** Of er voor `what` een commando is ingesteld; `null` als de instelling niet te lezen was. */
+  async hasCommand(what: 'prepare' | 'try'): Promise<boolean | null> {
+
+    let found: boolean | null = null;
+
+    await this.act(async (root) => {
+      const setup = await this.backend.worktreeSetup(root);
+
+      found = (what === 'try' ? setup.run : setup.command) !== '';
+    }, false);
+
+    return found;
+  }
+
   /** Vraagt met `ask` een nieuwe instelling voor de setup- en startcommando's en bewaart die. */
   async editSetup(ask: (current: WorktreeSetup) => Promise<WorktreeSetup | null>): Promise<void> {
 

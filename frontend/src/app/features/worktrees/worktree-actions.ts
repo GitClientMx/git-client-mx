@@ -136,8 +136,19 @@ export class WorktreeActions {
     }
   }
 
-  /** Het setupcommando (`prepare`) of het startcommando (`try`) in het terminalpaneel. */
+  /**
+   * Het setupcommando (`prepare`) of het startcommando (`try`) in het terminalpaneel. Is dat er nog
+   * niet, dan eerst de instelling; blijft het leeg, dan gebeurt er niets.
+   */
   async runCommand(worktree: WorktreeInfo, what: 'prepare' | 'try'): Promise<void> {
+
+    if ((await this.store.hasCommand(what)) === false) {
+      await this.editSetup();
+
+      if (!(await this.store.hasCommand(what))) {
+        return;
+      }
+    }
 
     const terminal = await this.store.runCommand(worktree, what);
 
@@ -947,6 +958,13 @@ export class WorktreeActions {
    * de opdracht als eerste prompt.
    */
   async newAgent(onTopOf: WorktreeInfo | null = null, initial?: NewAgentInitial): Promise<void> {
+
+    // Een agent-branch begint op een commit: dat zeggen we vóór de dialoog, niet na het invullen.
+    if (onTopOf === null && this.repositories.repository()?.head.unborn) {
+      this.toasts.error('This repository has no commits yet. Make a first commit: every agent starts on a new branch from it.');
+
+      return;
+    }
 
     // Op een andere agent: de nieuwe branch begint op de zijne, en bouwt dus voort op zijn werk.
     const base = onTopOf?.branch ?? '';

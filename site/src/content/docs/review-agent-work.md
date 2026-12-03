@@ -268,7 +268,7 @@ part of the cockpit and described under [the merge queue](../merge-queue/#two-ag
 
 Open the **⋯** menu of an agent.
 
-- **Setup and run commands…** sets, for this repository, which files a new worktree gets from your main folder (such as `.env`), a setup command (such as `npm ci`), a run command (such as `npm start -- --port {port}`) and an address (such as `http://localhost:{port}`). `{port}` becomes a free port, so two agents can run side by side. Everything is stored in the app, not in the repository.
+- **Setup and run commands…** sets, for this repository, which files a new worktree gets from your main folder (such as `.env`), a setup command (such as `npm ci`), a run command (such as `npm start -- --port {port}`) and an address (such as `http://localhost:{port}`). `{port}` becomes a free port, so two agents can run side by side. Everything is stored in the app, not in the repository. **Set up worktree** and **Try this branch** open this dialog first when their command is still empty. An agent does not need any of it.
 - **Set up worktree** copies the files and runs the setup command in the terminal panel.
 - **Try this branch** runs the run command there. The tab has a button that opens the address. Closing the tab stops the command.
 
