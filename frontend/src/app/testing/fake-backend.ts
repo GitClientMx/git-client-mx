@@ -130,6 +130,10 @@ export type FakeBackend = Mocked & {
   emitSemantic(main: string): void;
   /** Doet alsof de automatische bisect van een repository voortgang meldt. */
   emitBisectRun(root: string, run: BisectRun): void;
+  /** Doet alsof de zoektocht met een script van `root` veranderde. */
+  emitRepro(root: string): void;
+  /** Doet alsof de mutatiecheck van `root` veranderde. */
+  emitMutationCheck(root: string): void;
 };
 
 /** Een agent-branch in de merge-wachtrij, standaard klaar om te mergen. */
@@ -904,6 +908,8 @@ export function createFakeBackend(): FakeBackend {
   const queueListeners = new Set<(main: string) => void>();
   const semanticListeners = new Set<(main: string) => void>();
   const bisectListeners = new Set<(root: string, run: BisectRun) => void>();
+  const reproListeners = new Set<(root: string) => void>();
+  const mutationListeners = new Set<(root: string) => void>();
 
   return {
     mergeQueue: vi.fn<Backend['mergeQueue']>(() => Promise.resolve(mergeQueueList())),
@@ -933,6 +939,15 @@ export function createFakeBackend(): FakeBackend {
     testsForFile: vi.fn<Backend['testsForFile']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
     relatedTests: vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
     runRelatedTests: vi.fn<Backend['runRelatedTests']>().mockRejectedValue(new Error('runRelatedTests is not mocked')),
+    onMutationCheck: vi.fn<Backend['onMutationCheck']>((handler) => {
+      mutationListeners.add(handler);
+
+      return () => mutationListeners.delete(handler);
+    }),
+    emitMutationCheck(root: string): void {
+
+      mutationListeners.forEach((listener) => listener(root));
+    },
     mutationStatus: vi.fn<Backend['mutationStatus']>().mockResolvedValue(null),
     startMutationCheck: vi.fn<Backend['startMutationCheck']>().mockResolvedValue(undefined),
     cancelMutationCheck: vi.fn<Backend['cancelMutationCheck']>().mockResolvedValue(undefined),
@@ -1429,6 +1444,15 @@ export function createFakeBackend(): FakeBackend {
     stopBisect: vi.fn<Backend['stopBisect']>().mockResolvedValue(undefined),
     bisectLog: vi.fn<Backend['bisectLog']>().mockResolvedValue('git bisect start'),
     replayBisect: vi.fn<Backend['replayBisect']>().mockResolvedValue(undefined),
+    onRepro: vi.fn<Backend['onRepro']>((handler) => {
+      reproListeners.add(handler);
+
+      return () => reproListeners.delete(handler);
+    }),
+    emitRepro(root: string): void {
+
+      reproListeners.forEach((listener) => listener(root));
+    },
     reproStatus: vi.fn<Backend['reproStatus']>().mockResolvedValue(null),
     runRepro: vi.fn<Backend['runRepro']>().mockResolvedValue(undefined),
     cancelRepro: vi.fn<Backend['cancelRepro']>().mockResolvedValue(undefined),

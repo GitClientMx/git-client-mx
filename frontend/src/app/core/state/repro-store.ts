@@ -1,21 +1,17 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
-import { Poller } from './poller';
 import { Backend, BisectRepro } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { onRepositoryChange } from './on-repository-change';
 
-/** Hoe vaak de stand van een lopende zoektocht wordt opgevraagd, in milliseconden. */
-const POLL_MS = 1000;
-
 /**
  * De bisect met een reproductie (`BisectReproService` in Go): een script van de gebruiker dat
  * `git bisect run` in een wegwerp-worktree laat zoeken. De werkmap van de gebruiker en zijn eigen
  * bisect blijven buiten beeld, dus deze store staat los van `BisectStore`.
  *
- * De backend meldt geen events: zolang de zoektocht loopt, vraagt de store zijn stand elke seconde op.
+ * De backend meldt met `bisect:repro` dat de stand veranderde; dan vraagt de store hem op.
  */
 @Injectable({ providedIn: 'root' })
 export class ReproStore {
@@ -46,18 +42,16 @@ export class ReproStore {
       void this.load();
     });
 
-    // Zolang de zoektocht loopt, de stand opvragen.
-    const poll = new Poller();
-
-    effect(() => {
-      if (this.running()) {
-        untracked(() => poll.every(POLL_MS, () => this.load()));
-      } else {
-        poll.stop();
+    const stop = this.backend.onRepro((root) => {
+      if (root === this.root()) {
+        void this.load();
       }
     });
 
-    inject(DestroyRef).onDestroy(() => this.request.invalidate());
+    inject(DestroyRef).onDestroy(() => {
+      stop();
+      this.request.invalidate();
+    });
   }
 
   /** Laadt de stand opnieuw. */
@@ -78,7 +72,7 @@ export class ReproStore {
         this.loaded.set(repro);
       }
     } catch {
-      // De volgende poging probeert het opnieuw.
+      // De volgende melding probeert het opnieuw.
     }
   }
 

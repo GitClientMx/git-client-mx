@@ -218,7 +218,7 @@ func TestMutationCheckKillsAndSurvivesWithRealGoTests(t *testing.T) {
 
 	q, dossiers := newDossierEnv(t, nil, nil)
 	one := mutationBranch(q)
-	s := NewMutationService(q.workspace, dossiers, q.queue)
+	s := NewMutationService(q.workspace, dossiers, q.queue, q.notifier)
 
 	if err := s.Start(context.Background(), q.root, one, 0); err != nil {
 		t.Fatal(err)
@@ -269,7 +269,7 @@ func TestMutationCheckStopsAtTheLimit(t *testing.T) {
 
 	q, dossiers := newDossierEnv(t, nil, nil)
 	one := mutationBranch(q)
-	s := NewMutationService(q.workspace, dossiers, q.queue)
+	s := NewMutationService(q.workspace, dossiers, q.queue, q.notifier)
 
 	if err := s.Start(context.Background(), q.root, one, 1); err != nil {
 		t.Fatal(err)
@@ -318,7 +318,7 @@ func TestMutationCheckClassifiesOutcomes(t *testing.T) {
 	}
 	q, dossiers := newDossierEnv(t, run, nil)
 	one := mutationBranch(q)
-	s := NewMutationService(q.workspace, dossiers, q.queue)
+	s := NewMutationService(q.workspace, dossiers, q.queue, q.notifier)
 
 	if err := s.Start(context.Background(), q.root, one, 0); err != nil {
 		t.Fatal(err)
@@ -357,7 +357,7 @@ func TestMutationCheckIgnoresPackagesThatAlreadyFail(t *testing.T) {
 	}
 	q, dossiers := newDossierEnv(t, run, nil)
 	one := mutationBranch(q)
-	s := NewMutationService(q.workspace, dossiers, q.queue)
+	s := NewMutationService(q.workspace, dossiers, q.queue, q.notifier)
 
 	if err := s.Start(context.Background(), q.root, one, 0); err != nil {
 		t.Fatal(err)
@@ -385,7 +385,7 @@ func TestMutationCheckRunsOnePerRepositoryAndCanBeCancelled(t *testing.T) {
 	}
 	q, dossiers := newDossierEnv(t, run, nil)
 	one := mutationBranch(q)
-	s := NewMutationService(q.workspace, dossiers, q.queue)
+	s := NewMutationService(q.workspace, dossiers, q.queue, q.notifier)
 
 	if err := s.Start(context.Background(), q.root, one, 0); err != nil {
 		t.Fatal(err)

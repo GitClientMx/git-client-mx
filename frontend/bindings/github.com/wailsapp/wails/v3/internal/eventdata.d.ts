@@ -21,6 +21,7 @@ declare module "@wailsio/runtime" {
             "askpass:request": services$0.AskpassRequest;
             "assistant:event": assistant$0.Event;
             "attention:open": string;
+            "bisect:repro": string;
             "bisect:run": services$0.BisectRunEvent;
             "forge:changed": services$0.ForgeChanged;
             "group:fetch": services$0.GroupFetchProgress;
@@ -30,6 +31,7 @@ declare module "@wailsio/runtime" {
             "mcp:confirm-closed": string;
             "mcp:show": mcp$0.ShowRequest;
             "mergequeue:changed": string;
+            "mutation:changed": string;
             "repo:changed": string;
             "semantic:changed": string;
             "sync:progress": services$0.SyncProgress;
