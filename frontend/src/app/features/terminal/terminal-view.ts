@@ -21,6 +21,15 @@ const ANSI_DARK: ITheme = {
   brightBlack: '#6e7681', brightRed: '#ffa198', brightGreen: '#7ee2a0', brightYellow: '#f2cc60', brightBlue: '#9cc0ff', brightMagenta: '#d2a8ff', brightCyan: '#56d4dd', brightWhite: '#f0f6fc',
 };
 
+/** Wat er onder de uitvoer komt als het proces stopt: een commando is geen Claude Code. */
+export function exitMessage(terminal: Pick<Terminal, 'command' | 'exitCode'>): string {
+
+  const what = terminal.command === '' ? 'Claude Code stopped' : 'Command finished';
+  const code = terminal.exitCode === 0 ? '' : ` (exit code ${terminal.exitCode})`;
+
+  return `${what}${code}. Close the tab to remove it.`;
+}
+
 /**
  * Eén terminal met xterm.js: toont de uitvoer van Claude Code en stuurt wat de gebruiker typt
  * terug. De view blijft bestaan zolang de terminal er is, ook als het paneel een andere tab
@@ -78,7 +87,7 @@ export class TerminalView {
       const terminal = this.terminal();
 
       if (!terminal.running) {
-        untracked(() => this.showExit(terminal.exitCode));
+        untracked(() => this.showExit(terminal));
       }
     });
   }
@@ -108,7 +117,7 @@ export class TerminalView {
     observer.observe(this.host.nativeElement);
 
     if (!this.terminal().running) {
-      this.showExit(this.terminal().exitCode);
+      this.showExit(this.terminal());
     }
 
     this.scheduleFit(this.visible());
@@ -178,17 +187,16 @@ export class TerminalView {
     });
   }
 
-  private showExit(code: number): void {
+  private showExit(terminal: Terminal): void {
 
     if (this.xterm === null || this.exitShown) {
       return;
     }
 
     this.exitShown = true;
-    const reason = code === 0 ? 'Claude Code stopped' : `Claude Code stopped (exit code ${code})`;
 
     // Grijs, op een eigen regel; de tab kan dan dicht.
-    this.xterm.write(`\r\n\x1b[2m[${reason}. Close the tab to remove it.]\x1b[0m\r\n`);
+    this.xterm.write(`\r\n\x1b[2m[${exitMessage(terminal)}]\x1b[0m\r\n`);
   }
 
   private applyTheme(): void {
