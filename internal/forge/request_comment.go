@@ -46,14 +46,7 @@ func isConversation(thread RequestThread) bool {
 
 // CommentOnRequest zet een reactie onder een pull request op GitHub. Een pull request is daar ook een issue.
 func (g *GitHubAdapter) CommentOnRequest(ctx context.Context, number int, body string) (RequestComment, error) {
-	target := fmt.Sprintf("%s/repos/%s/%s/issues/%d/comments", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), number)
-
-	var reply githubCommentReply
-	if err := g.Client.sendAction(ctx, http.MethodPost, target, githubHeader, map[string]any{"body": body}, &reply); err != nil {
-		return RequestComment{}, err
-	}
-
-	return reply.comment(), nil
+	return g.style().commentOnRequest(ctx, number, body)
 }
 
 // ReplyToThread antwoordt op een gesprek op GitHub: bij een regel als antwoord op de eerste opmerking, onder de request als
@@ -75,14 +68,7 @@ func (g *GitHubAdapter) ReplyToThread(ctx context.Context, number int, thread Re
 
 // CommentOnRequest zet een reactie onder een pull request op Forgejo of Gitea, bij de issue met hetzelfde nummer.
 func (f *ForgejoAdapter) CommentOnRequest(ctx context.Context, number int, body string) (RequestComment, error) {
-	target := fmt.Sprintf("%s/repos/%s/%s/issues/%d/comments", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo), number)
-
-	var reply githubCommentReply
-	if err := f.Client.sendAction(ctx, http.MethodPost, target, nil, map[string]any{"body": body}, &reply); err != nil {
-		return RequestComment{}, err
-	}
-
-	return reply.comment(), nil
+	return f.style().commentOnRequest(ctx, number, body)
 }
 
 // ReplyToThread antwoordt op een gesprek op Forgejo of Gitea. Die kennen geen antwoord op een opmerking: een antwoord is een

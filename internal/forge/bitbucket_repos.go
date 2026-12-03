@@ -121,7 +121,7 @@ func (b *BitbucketAdapter) ListRepositories(ctx context.Context, limit int) ([]R
 	}
 	slices.SortStableFunc(all, func(x, y Repository) int { return y.Updated.Compare(x.Updated) })
 
-	return cut(all, limit), nil
+	return all[:min(len(all), limit)], nil
 }
 
 // CurrentUser geeft de gebruiker van het token, in dezelfde vorm als de schrijver en reviewers van een pull request.

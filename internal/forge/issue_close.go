@@ -24,38 +24,12 @@ type IssueCloser interface {
 
 // CloseIssue sluit een issue op GitHub of GitHub Enterprise Server.
 func (g *GitHubAdapter) CloseIssue(ctx context.Context, number int, comment string) (Issue, error) {
-	issue := fmt.Sprintf("%s/repos/%s/%s/issues/%d", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), number)
-	if comment != "" {
-		var ignore json.RawMessage
-		if err := g.Client.postJSON(ctx, issue+"/comments", githubHeader, map[string]any{"body": comment}, &ignore); err != nil {
-			return Issue{}, err
-		}
-	}
-
-	var reply githubStyleIssue
-	if err := g.Client.sendJSON(ctx, http.MethodPatch, issue, githubHeader, map[string]any{"state": "closed"}, &reply); err != nil {
-		return Issue{}, err
-	}
-
-	return reply.issue(), nil
+	return g.style().closeIssue(ctx, number, comment)
 }
 
 // CloseIssue sluit een issue op Forgejo, Gitea of Codeberg.
 func (f *ForgejoAdapter) CloseIssue(ctx context.Context, number int, comment string) (Issue, error) {
-	issue := fmt.Sprintf("%s/repos/%s/%s/issues/%d", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo), number)
-	if comment != "" {
-		var ignore json.RawMessage
-		if err := f.Client.postJSON(ctx, issue+"/comments", nil, map[string]any{"body": comment}, &ignore); err != nil {
-			return Issue{}, err
-		}
-	}
-
-	var reply githubStyleIssue
-	if err := f.Client.sendJSON(ctx, http.MethodPatch, issue, nil, map[string]any{"state": "closed"}, &reply); err != nil {
-		return Issue{}, err
-	}
-
-	return reply.issue(), nil
+	return f.style().closeIssue(ctx, number, comment)
 }
 
 // CloseIssue sluit een issue op GitLab; number is het nummer binnen het project (de iid).

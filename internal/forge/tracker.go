@@ -128,7 +128,7 @@ func (t Tracker) readJira(ctx context.Context, key string) (TrackerIssue, bool, 
 		} `json:"fields"`
 	}
 	if err := t.client().getJSON(ctx, target, header, &reply); err != nil {
-		return trackerMissing(err)
+		return orMissing(err, TrackerIssue{})
 	}
 
 	issue := TrackerIssue{Key: reply.Key, Title: reply.Fields.Summary, Status: reply.Fields.Status.Name, Closed: reply.Fields.Status.Category.Key == "done"}
@@ -238,15 +238,6 @@ func (t Tracker) readLinear(ctx context.Context, key string) (TrackerIssue, bool
 		Key: found.Identifier, Title: found.Title, Body: found.Description, URL: found.URL, Status: found.State.Name,
 		Closed: found.State.Type == "completed" || found.State.Type == "canceled",
 	}, true, nil
-}
-
-// trackerMissing maakt van "niet gevonden" geen fout: een sleutel die er niet is, is gewoon een link.
-func trackerMissing(err error) (TrackerIssue, bool, error) {
-	if errors.Is(err, errNotFound) {
-		return TrackerIssue{}, false, nil
-	}
-
-	return TrackerIssue{}, false, err
 }
 
 // closeBody sluit een antwoord dat al gelezen is. Een fout bij het sluiten verandert niets aan wat er gelezen is.

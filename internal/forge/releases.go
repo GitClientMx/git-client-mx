@@ -2,7 +2,6 @@ package forge
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 )
@@ -45,10 +44,7 @@ func (r githubStyleRelease) page() ReleasePage {
 
 // FindRelease zoekt de release van tag bij GitHub.
 func (g *GitHubAdapter) FindRelease(ctx context.Context, tag string) (ReleasePage, bool, error) {
-	var reply githubStyleRelease
-	target := fmt.Sprintf("%s/repos/%s/%s/releases/tags/%s", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), url.PathEscape(tag))
-
-	return found(g.Client.getJSON(ctx, target, githubHeader, &reply), reply.page())
+	return g.style().findRelease(ctx, tag)
 }
 
 // FindRelease zoekt de release van tag bij GitLab.
@@ -64,25 +60,10 @@ func (g *GitLabAdapter) FindRelease(ctx context.Context, tag string) (ReleasePag
 	}
 	target := fmt.Sprintf("%s/projects/%s/releases/%s", g.API, url.PathEscape(g.Project), url.PathEscape(tag))
 
-	return found(g.Client.getJSON(ctx, target, nil, &reply), ReleasePage{URL: reply.Links.Self, Name: reply.Name, Assets: len(reply.Assets.Links)})
+	return orMissing(g.Client.getJSON(ctx, target, nil, &reply), ReleasePage{URL: reply.Links.Self, Name: reply.Name, Assets: len(reply.Assets.Links)})
 }
 
 // FindRelease zoekt de release van tag bij Forgejo of Gitea.
 func (f *ForgejoAdapter) FindRelease(ctx context.Context, tag string) (ReleasePage, bool, error) {
-	var reply githubStyleRelease
-	target := fmt.Sprintf("%s/repos/%s/%s/releases/tags/%s", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo), url.PathEscape(tag))
-
-	return found(f.Client.getJSON(ctx, target, nil, &reply), reply.page())
-}
-
-// found zet de uitslag van een opzoeking om: een 404 is "nog geen release", geen fout.
-func found(err error, page ReleasePage) (ReleasePage, bool, error) {
-	switch {
-	case err == nil:
-		return page, true, nil
-	case errors.Is(err, errNotFound):
-		return ReleasePage{}, false, nil
-	default:
-		return ReleasePage{}, false, err
-	}
+	return f.style().findRelease(ctx, tag)
 }
