@@ -29,6 +29,27 @@ func TestPageAddress(t *testing.T) {
 	}
 }
 
+func TestSettleFor(t *testing.T) {
+	t.Parallel()
+
+	options := shots{settle: 2 * time.Second, windowSettle: 5 * time.Second}
+	for setup, want := range map[*settings.WorktreeSetup]time.Duration{
+		{}:                      2 * time.Second,
+		{Window: true}:          5 * time.Second,
+		{Window: true, Wait: 9}: 9 * time.Second,
+		{Wait: 1}:               time.Second,
+	} {
+		if got := options.settleFor(*setup); got != want {
+			t.Errorf("settleFor(%+v) = %v, want %v", *setup, got, want)
+		}
+	}
+	for _, wait := range []int{-1, maxSetupWait + 1} {
+		if _, err := validSetup(settings.WorktreeSetup{Wait: wait}); err == nil {
+			t.Errorf("validSetup(wait %d) = nil, want an error", wait)
+		}
+	}
+}
+
 type shotSetups struct{ setup settings.WorktreeSetup }
 
 func (s shotSetups) WorktreeSetup(string) (settings.WorktreeSetup, error) { return s.setup, nil }
@@ -145,6 +166,8 @@ func TestScreenshotsShootTheMainFolderAndTheWorktree(t *testing.T) {
 	}
 	EnableScreenshots(e.service, takeText)
 	e.service.shots.settle, e.service.shots.poll = time.Millisecond, 10*time.Millisecond
+	// De hoofdwerkmap gaat een commit verder dan de worktree.
+	e.commit("b.txt", "b\n")
 
 	got, err := e.service.Screenshots(context.Background(), e.root, path, "/login")
 	if err != nil {
@@ -155,8 +178,8 @@ func TestScreenshotsShootTheMainFolderAndTheWorktree(t *testing.T) {
 			t.Errorf("shot = %q (%q), want %q", side.Image, side.Problem, want)
 		}
 	}
-	if got.BaseBranch == "" || len(terminals.List()) != 0 {
-		t.Errorf("base %q, terminals left: %+v", got.BaseBranch, terminals.List())
+	if got.BaseBranch == "" || got.Behind != 1 || len(terminals.List()) != 0 {
+		t.Errorf("base %q, behind %d, terminals left: %+v", got.BaseBranch, got.Behind, terminals.List())
 	}
 
 	// Een commando dat meteen stopt: geen foto, wel de uitvoer zonder stuurcodes.

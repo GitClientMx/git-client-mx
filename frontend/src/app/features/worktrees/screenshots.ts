@@ -5,7 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, Shots, WorktreeInfo, WorktreeSetup } from '../../core/wails/backend';
-import { inputValue } from '../../shared/format';
+import { inputValue, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { WorktreeActions } from './worktree-actions';
@@ -21,6 +21,16 @@ interface ShotState {
 function incomplete(setup: WorktreeSetup): boolean {
 
   return setup.run === '' || (setup.window !== true && setup.url === '');
+}
+
+/** Waarschuwing bij een worktree die commits van de hoofdwerkmap mist; leeg als die er niet zijn. */
+function behindNote(shots: Shots): string {
+
+  if (shots.behind === 0) {
+    return '';
+  }
+
+  return `This branch is ${plural(shots.behind, 'commit')} behind ${shots.baseBranch || 'the main folder'}: differences can come from there too.`;
 }
 
 const EMPTY: ShotState = { busy: false, page: '', shots: null };
@@ -54,6 +64,9 @@ export class ShotStates {
       <p id="shots-message" class="dialog__message">
         Before is {{ shots.baseBranch || 'the main folder' }} as your main folder is now, uncommitted changes included.
       </p>
+      @if (behind) {
+        <p class="shots__behind">{{ behind }}</p>
+      }
       <div class="shots__pair" [class.shots__pair--full]="full() !== null">
         @for (side of visible(); track side.name) {
           <figure class="shots__side">
@@ -88,6 +101,11 @@ export class ShotStates {
       max-width: none;
       max-height: 90vh;
       overflow: auto;
+
+      &__behind {
+        margin: 0;
+        color: var(--color-warning);
+      }
 
       &__pair {
         display: grid;
@@ -151,6 +169,7 @@ export class ScreenshotsDialog {
 
   protected readonly shots = inject<Shots>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
+  protected readonly behind = behindNote(this.shots);
 
   private readonly sides = [
     { name: 'Before', shot: this.shots.before },
@@ -184,6 +203,9 @@ export class ScreenshotsDialog {
             }
           }
         </button>
+        @if (behind()) {
+          <p class="screens__behind">{{ behind() }}</p>
+        }
       }
       <label class="field">
         Page (web pages only)
@@ -200,6 +222,11 @@ export class ScreenshotsDialog {
       display: flex;
       flex-direction: column;
       gap: var(--space-2);
+
+      &__behind {
+        margin: 0;
+        color: var(--color-warning);
+      }
 
       &__title {
         margin: 0;
@@ -242,6 +269,12 @@ export class Screenshots {
   readonly worktree = input.required<WorktreeInfo>();
 
   protected readonly state = computed(() => this.states.get(this.worktree().path));
+  protected readonly behind = computed(() => {
+
+    const shots = this.state().shots;
+
+    return shots === null ? '' : behindNote(shots);
+  });
   protected readonly label = computed(() => {
 
     if (this.state().busy) {

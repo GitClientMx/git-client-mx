@@ -33,6 +33,8 @@ const (
 	// De poorten van worktrees liggen in firstPort tot firstPort+portCount.
 	firstPort = 4300
 	portCount = 500
+	// maxSetupWait is de langste wachttijd in seconden voor een schermafbeelding.
+	maxSetupWait = 120
 )
 
 // WorktreeSetups bewaart per repository hoe een worktree klaargezet en geprobeerd wordt; in de
@@ -186,7 +188,11 @@ func validSetup(setup settings.WorktreeSetup) (settings.WorktreeSetup, error) {
 		Run:     strings.TrimSpace(setup.Run),
 		URL:     strings.TrimSpace(setup.URL),
 		Window:  setup.Window,
+		Wait:    setup.Wait,
 		Files:   []string{},
+	}
+	if clean.Wait < 0 || clean.Wait > maxSetupWait {
+		return clean, invalidArgument(fmt.Sprintf("the wait before a screenshot must be 0 to %d seconds", maxSetupWait))
 	}
 	for _, line := range []string{clean.Command, clean.Run, clean.URL} {
 		if len(line) > MaxTestCommand || strings.ContainsFunc(line, unicode.IsControl) {

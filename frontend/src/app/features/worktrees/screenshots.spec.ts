@@ -18,6 +18,7 @@ describe('Screenshots', () => {
       after: { image: '', problem: 'nothing answered', output: 'npm: not found' },
       basePath: REPOSITORY.root,
       baseBranch: 'main',
+      behind: 6,
     });
     TestBed.configureTestingModule({
       providers: [
@@ -48,6 +49,7 @@ describe('Screenshots', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('After failed'));
     expect(backend.worktreeScreenshots).toHaveBeenCalledWith(REPOSITORY.root, 'C:\\w', '/login');
     expect(root.querySelector('img')?.alt).toBe('Before');
+    expect(root.textContent).toContain('This branch is 6 commits behind main');
   });
 
   it('toont na een klik alleen die foto op ware grootte, en na nog een klik weer beide', async () => {
@@ -55,7 +57,7 @@ describe('Screenshots', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: DIALOG_DATA, useValue: { before: shot, after: shot, basePath: '', baseBranch: 'main' } },
+        { provide: DIALOG_DATA, useValue: { before: shot, after: shot, basePath: '', baseBranch: 'main', behind: 0 } },
         { provide: DialogRef, useValue: { close: vi.fn() } },
       ],
     });
@@ -65,6 +67,7 @@ describe('Screenshots', () => {
     const shown = (): string[] => [...root.querySelectorAll('img')].map((image) => image.alt);
 
     await fixture.whenStable();
+    expect(root.textContent).not.toContain('behind');
     root.querySelectorAll<HTMLButtonElement>('.shots__zoom')[1]?.click();
     await fixture.whenStable();
     expect(shown()).toEqual(['After screenshot']);

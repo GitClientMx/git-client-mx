@@ -15158,13 +15158,15 @@ export class Shot {
 
 /**
  * Shots is het schermbewijs van een worktree. BasePath en BaseBranch zeggen wat "voor" is: de
- * hoofdwerkmap zoals die nu is, met wat daar niet gecommit is.
+ * hoofdwerkmap zoals die nu is, met wat daar niet gecommit is. Behind is hoeveel commits van daar de
+ * worktree mist: verschillen kunnen ook daarvandaan komen.
  */
 export class Shots {
     "before": Shot;
     "after": Shot;
     "basePath": string;
     "baseBranch": string;
+    "behind": number;
 
     /** Creates a new Shots instance. */
     constructor($$source: Partial<Shots> = {}) {
@@ -15179,6 +15181,9 @@ export class Shots {
         }
         if (!("baseBranch" in $$source)) {
             this["baseBranch"] = "";
+        }
+        if (!("behind" in $$source)) {
+            this["behind"] = 0;
         }
 
         Object.assign(this, $$source);

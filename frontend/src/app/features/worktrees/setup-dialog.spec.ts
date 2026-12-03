@@ -29,6 +29,31 @@ describe('SetupDialog', () => {
     expect(close).toHaveBeenCalledWith({ files: ['.env', 'config/local.json'], command: 'npm ci', run: 'npm start', url: '' });
   });
 
+  it('toont de bewaarde wachttijd en geeft een nieuwe als getal terug', async () => {
+    const close = vi.fn();
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DIALOG_DATA, useValue: { files: [], command: '', run: 'npm start', url: '', wait: 4 } },
+        { provide: DialogRef, useValue: { close } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(SetupDialog);
+
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const wait = root.querySelector('input[type="number"]') as HTMLInputElement;
+
+    expect(wait.value).toBe('4');
+    wait.value = '10';
+    wait.dispatchEvent(new Event('input'));
+    root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+    expect(close).toHaveBeenCalledWith({ files: [], command: '', run: 'npm start', url: '', wait: 10 });
+  });
+
   it('geeft het vinkje voor een desktopvenster mee', async () => {
     const close = vi.fn();
 

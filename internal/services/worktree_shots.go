@@ -31,7 +31,9 @@ const (
 	shotWindowReady = 5 * time.Minute
 	// shotSettle is de rust na het eerste antwoord: een poort die antwoordt, is nog niet altijd klaar.
 	shotSettle = 2 * time.Second
-	shotPoll   = 500 * time.Millisecond
+	// shotWindowSettle is die rust voor een venster: dat haalt na het verschijnen pas zijn gegevens op.
+	shotWindowSettle = 5 * time.Second
+	shotPoll         = 500 * time.Millisecond
 	// shotOutput is hoeveel van het eind van de uitvoer er bij een mislukte kant meekomt.
 	shotOutput = 1500
 )
@@ -41,6 +43,7 @@ type shots struct {
 	take                ScreenshotFunc
 	ready, settle, poll time.Duration
 	windowReady         time.Duration
+	windowSettle        time.Duration
 	busy                bool
 }
 
@@ -50,7 +53,7 @@ func EnableScreenshots(worktrees *WorktreeService, take ScreenshotFunc) {
 	worktrees.mu.Lock()
 	defer worktrees.mu.Unlock()
 
-	worktrees.shots = shots{take: take, ready: shotReady, windowReady: shotWindowReady, settle: shotSettle, poll: shotPoll}
+	worktrees.shots = shots{take: take, ready: shotReady, windowReady: shotWindowReady, settle: shotSettle, windowSettle: shotWindowSettle, poll: shotPoll}
 }
 
 // Shot is een kant van het schermbewijs: de afbeelding als data-URL, of waarom die er niet is, met
@@ -61,13 +64,27 @@ type Shot struct {
 	Output  string `json:"output"`
 }
 
+// settleFor is hoe lang er voor de foto gewacht wordt: wat de gebruiker instelde, anders de standaard.
+func (o shots) settleFor(setup settings.WorktreeSetup) time.Duration {
+	switch {
+	case setup.Wait > 0:
+		return time.Duration(setup.Wait) * time.Second
+	case setup.Window:
+		return o.windowSettle
+	default:
+		return o.settle
+	}
+}
+
 // Shots is het schermbewijs van een worktree. BasePath en BaseBranch zeggen wat "voor" is: de
-// hoofdwerkmap zoals die nu is, met wat daar niet gecommit is.
+// hoofdwerkmap zoals die nu is, met wat daar niet gecommit is. Behind is hoeveel commits van daar de
+// worktree mist: verschillen kunnen ook daarvandaan komen.
 type Shots struct {
 	Before     Shot   `json:"before"`
 	After      Shot   `json:"after"`
 	BasePath   string `json:"basePath"`
 	BaseBranch string `json:"baseBranch"`
+	Behind     int    `json:"behind"`
 }
 
 // Screenshots fotografeert de hoofdwerkmap en de worktree op path, elk met het startcommando van de
@@ -127,6 +144,10 @@ func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page stri
 	result := Shots{BasePath: main}
 	if len(worktrees) > 0 {
 		result.BaseBranch = worktrees[0].Branch
+		// Lukt het tellen niet, dan blijft alleen de melding weg.
+		if _, behind, err := s.workspace.git.Divergence(ctx, root, worktrees[0].Head, wt.Head); err == nil {
+			result.Behind = behind
+		}
 	}
 
 	result.Before = s.shoot(ctx, options, main, setup, page)
@@ -145,7 +166,7 @@ func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page stri
 // shoot start het commando in dir, wacht tot het adres antwoordt, fotografeert en stopt het weer.
 func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, setup settings.WorktreeSetup, page string) Shot {
 	if setup.Window {
-		return s.shootWindow(ctx, options, dir, setup.Run)
+		return s.shootWindow(ctx, options, dir, setup)
 	}
 
 	line, address := setup.Run, setup.URL
@@ -167,21 +188,21 @@ func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, 
 		name:  address,
 		up:    func(ctx context.Context) bool { return answers(ctx, address) },
 		take:  func(ctx context.Context) ([]byte, error) { return options.take(ctx, address) },
-		ready: options.ready,
+		ready: options.ready, settle: options.settleFor(setup),
 		early: "the run command stopped before the address answered; has Set up worktree been run?",
 	})
 }
 
 // shootWindow is shoot voor een desktopvenster: {port} in het commando is de DevTools-poort.
-func (s *WorktreeService) shootWindow(ctx context.Context, options shots, dir, run string) Shot {
+func (s *WorktreeService) shootWindow(ctx context.Context, options shots, dir string, setup settings.WorktreeSetup) Shot {
 	port := freePort(ctx, dir)
-	line := strings.ReplaceAll(run, portPlaceholder, strconv.Itoa(port))
+	line := strings.ReplaceAll(setup.Run, portPlaceholder, strconv.Itoa(port))
 
 	return s.shootRunning(ctx, options, dir, line, shotTarget{
 		name:  "debug port " + strconv.Itoa(port),
 		up:    func(ctx context.Context) bool { return devtools.Ready(ctx, port) },
 		take:  func(ctx context.Context) ([]byte, error) { return devtools.Capture(ctx, port) },
-		ready: options.windowReady,
+		ready: options.windowReady, settle: options.settleFor(setup),
 		early: "the run command stopped before a window appeared; has Set up worktree been run, and is no other copy of the app open?",
 	})
 }
@@ -192,6 +213,8 @@ type shotTarget struct {
 	up    func(ctx context.Context) bool
 	take  func(ctx context.Context) ([]byte, error)
 	ready time.Duration
+	// settle is de rust tussen "er is iets" en de foto.
+	settle time.Duration
 	// early is de melding als het commando stopt voor er iets te fotograferen is.
 	early string
 }
@@ -221,7 +244,7 @@ func (s *WorktreeService) shootRunning(ctx context.Context, options shots, dir, 
 	select {
 	case <-ctx.Done():
 		return Shot{Problem: "stopped"}
-	case <-time.After(options.settle):
+	case <-time.After(target.settle):
 	}
 
 	image, err := target.take(ctx)
