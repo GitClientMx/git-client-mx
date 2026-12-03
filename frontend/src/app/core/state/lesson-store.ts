@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { Backend, ChangeKind, LessonCandidate, LessonEvent, LessonList, RuleSuggestion } from '../wails/backend';
 import { plural } from '../../shared/format';
@@ -8,6 +8,7 @@ import { Latest } from './latest';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Het bericht van de commit die de regels in CLAUDE.md zet. */
 export const RULES_COMMIT_MESSAGE = 'Add rules from rejected agent work to CLAUDE.md';
@@ -53,31 +54,18 @@ export class LessonStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.request.invalidate();
-          this.listState.set(null);
-          this.suggestionState.set(null);
-          this.action.clear();
-          void this.load();
-        });
-      }
-    });
+    onRepositoryChange(this.root, () => {
+      this.request.invalidate();
+      this.listState.set(null);
+      this.suggestionState.set(null);
+      this.action.reset();
+      void this.load();
+    }, { whenOpen: () => void this.load() });
 
     // Een afwijzing haalt de branch uit de rij en meldt dat; dan is er ook een gebeurtenis bij.
     const stop = this.backend.onMergeQueue(() => void this.load());
 
     inject(DestroyRef).onDestroy(stop);
-
-    if (lastRoot !== null) {
-      void this.load();
-    }
   }
 
   /** Leest de gebeurtenissen opnieuw; een fout laat de oude lijst staan. */

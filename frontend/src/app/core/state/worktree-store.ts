@@ -11,6 +11,7 @@ import { ToastStore } from './toast-store';
 import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
 
 /**
  * Hoe vaak de cockpit opnieuw kijkt zolang hij open is, in milliseconden. Commits van agents
@@ -100,19 +101,10 @@ export class WorktreeStore {
       });
     });
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.reset();
-          void this.load();
-        });
-      }
-    });
+    onRepositoryChange(this.root, () => {
+      this.reset();
+      void this.load();
+    }, { whenOpen: () => void this.load() });
 
     const destroyRef = inject(DestroyRef);
     whenRepositoryChanged(this.root, () => this.load());
@@ -120,10 +112,6 @@ export class WorktreeStore {
     const stopStatus = this.backend.onWorktreeStatus(() => void this.load());
 
     destroyRef.onDestroy(stopStatus);
-
-    if (lastRoot !== null) {
-      void this.load();
-    }
   }
 
   /**
@@ -565,7 +553,7 @@ export class WorktreeStore {
     this.loading = false;
     this.listState.set(null);
     this.errorState.set(null);
-    this.action.clear();
+    this.action.reset();
     this.select(null);
     this.selectedGroupName.set(null);
   }

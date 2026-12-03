@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
@@ -10,6 +10,7 @@ import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
@@ -54,16 +55,7 @@ export class BranchStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset());
-      }
-    });
+    onRepositoryChange(this.root, () => this.reset());
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {
@@ -335,6 +327,6 @@ export class BranchStore {
     this.listState.set(null);
     this.tagSignatureState.set({});
     this.errorState.set(null);
-    this.action.clear();
+    this.action.reset();
   }
 }

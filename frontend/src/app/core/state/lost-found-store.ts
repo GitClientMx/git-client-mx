@@ -6,6 +6,7 @@ import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Hoeveel dagen de backend terugkijkt (ReflogDays in internal/services/reflog.go). */
 export const REFLOG_DAYS = 30;
@@ -130,16 +131,7 @@ export class LostFoundStore {
     });
 
     // Bij een andere repository opnieuw beginnen; de eerste keer is het dezelfde.
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset());
-      }
-    });
+    onRepositoryChange(this.root, () => this.reset());
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {

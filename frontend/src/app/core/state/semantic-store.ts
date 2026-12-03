@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, FeedbackDelivery, SemanticReport, SemanticWarning, WorktreeInfo } from '../wails/backend';
@@ -9,6 +9,7 @@ import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /**
  * De semantische controle van de cockpit (`SemanticService` in Go): paren open agent-branches die
@@ -47,23 +48,14 @@ export class SemanticStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
+    onRepositoryChange(this.root, () => {
+      this.request.invalidate();
+      this.reportState.set(null);
+      this.errorState.set(null);
+      this.action.reset();
 
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.request.invalidate();
-          this.reportState.set(null);
-          this.errorState.set(null);
-          this.action.clear();
-
-          if (this.watching.active) {
-            void this.load();
-          }
-        });
+      if (this.watching.active) {
+        void this.load();
       }
     });
 

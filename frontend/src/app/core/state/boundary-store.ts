@@ -1,10 +1,11 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { AgentBoundary, Backend } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { WorktreeStore } from './worktree-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /**
  * De grenzen voor agents van de repository in de tab (`BoundaryService` in Go): paden waar een
@@ -32,24 +33,11 @@ export class BoundaryStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.request.invalidate();
-          this.listState.set([]);
-          void this.load();
-        });
-      }
-    });
-
-    if (lastRoot !== null) {
+    onRepositoryChange(this.root, () => {
+      this.request.invalidate();
+      this.listState.set([]);
       void this.load();
-    }
+    }, { whenOpen: () => void this.load() });
   }
 
   async load(): Promise<void> {

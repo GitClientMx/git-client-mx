@@ -6,6 +6,7 @@ import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
 import { readStored, writeStored } from '../../shared/storage';
 
 /** Hoeveel commits er per keer geladen worden. */
@@ -116,16 +117,7 @@ export class HistoryStore {
     // Alleen bij een andere repository opnieuw beginnen. De eerste keer dat dit effect draait,
     // is de root nog dezelfde als bij het maken van de store; een reset zou dan het laden afbreken
     // dat activate() net gestart heeft.
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset(root));
-      }
-    });
+    onRepositoryChange(this.root, (root) => this.reset(root));
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {

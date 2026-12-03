@@ -9,6 +9,7 @@ import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -102,25 +103,12 @@ export class StashStore {
       });
     });
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.reset();
-          void this.load();
-        });
-      }
-    });
+    onRepositoryChange(this.root, () => {
+      this.reset();
+      void this.load();
+    }, { whenOpen: () => void this.load() });
 
     whenRepositoryChanged(this.root, () => this.load());
-
-    if (lastRoot !== null) {
-      void this.load();
-    }
   }
 
   /** Haalt de lijst (opnieuw) op; de gekozen stash blijft gekozen als hij er nog is. */
@@ -395,7 +383,7 @@ export class StashStore {
     this.request.invalidate();
     this.listState.set(null);
     this.errorState.set(null);
-    this.action.clear();
+    this.action.reset();
     this.retryState.set(null);
     this.pendingState.set(null);
     this.select(null);

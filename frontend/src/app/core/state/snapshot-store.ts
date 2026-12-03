@@ -9,6 +9,7 @@ import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Hoe lang de backend snapshots bewaart (SnapshotDays in internal/services/snapshots.go). */
 export const SNAPSHOT_DAYS = 7;
@@ -120,16 +121,7 @@ export class SnapshotStore {
     });
 
     // Bij een andere repository opnieuw beginnen; de eerste keer is het dezelfde.
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset());
-      }
-    });
+    onRepositoryChange(this.root, () => this.reset());
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {

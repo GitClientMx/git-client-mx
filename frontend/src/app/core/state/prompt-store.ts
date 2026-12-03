@@ -1,9 +1,10 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { Backend, PromptCounts, PromptLabel, PromptLibrary, PromptRecord, PromptSuggestion } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /** De bibliotheek voordat er iets geladen is. */
 const EMPTY: PromptCounts = { open: 0, clean: 0, repaired: 0, rejected: 0, outside: 0 };
@@ -43,29 +44,16 @@ export class PromptStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.request.invalidate();
-          this.state.set(null);
-          this.action.clear();
-          void this.load();
-        });
-      }
-    });
+    onRepositoryChange(this.root, () => {
+      this.request.invalidate();
+      this.state.set(null);
+      this.action.reset();
+      void this.load();
+    }, { whenOpen: () => void this.load() });
 
     const stop = this.backend.onMergeQueue(() => void this.load());
 
     inject(DestroyRef).onDestroy(stop);
-
-    if (lastRoot !== null) {
-      void this.load();
-    }
   }
 
   /** Leest de bibliotheek opnieuw; een fout laat de oude lijst staan. */

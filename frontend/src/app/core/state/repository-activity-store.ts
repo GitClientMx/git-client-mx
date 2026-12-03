@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, RepositoryActivity, RunInfo } from '../wails/backend';
@@ -6,6 +6,7 @@ import { CiProgress, progressOfRun } from './ci-progress';
 import { sameFolder } from './command-log-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
 import { writeStored, writeStoredJson, readStoredJson } from '../../shared/storage';
 
 /** Zo lang wacht hij op een run bij een push voor hij opgeeft: veel repositories hebben geen CI. */
@@ -121,24 +122,17 @@ export class RepositoryActivityStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
+    const opened = untracked(this.root);
 
-    if (lastRoot !== null) {
-      this.resume(lastRoot);
+    if (opened !== null) {
+      this.resume(opened);
     }
 
-    effect(() => {
-      const root = this.root();
+    onRepositoryChange(this.root, (root) => {
+      this.reset();
 
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.reset();
-
-          if (root !== null) {
-            this.resume(root);
-          }
-        });
+      if (root !== null) {
+        this.resume(root);
       }
     });
 

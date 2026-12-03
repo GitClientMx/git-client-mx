@@ -1,8 +1,9 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { Poller } from './poller';
 import { Backend, Signature } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Zo lang nadat de commits in beeld veranderden, vraagt de store pas: niet bij elke scrollstap. */
 export const SIGNATURE_ASK_DELAY = 300;
@@ -40,16 +41,7 @@ export class SignatureStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset(true));
-      }
-    });
+    onRepositoryChange(this.root, () => this.reset(true));
 
   }
 

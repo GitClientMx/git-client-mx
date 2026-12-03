@@ -1,8 +1,9 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { Backend, CIState, CiStatuses } from '../wails/backend';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Zo lang nadat de commits in beeld veranderden, vraagt de store pas: niet bij elke scrollstap. */
 export const CI_ASK_DELAY = 250;
@@ -41,16 +42,7 @@ export class CiStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset());
-      }
-    });
+    onRepositoryChange(this.root, () => this.reset());
 
   }
 
