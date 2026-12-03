@@ -284,7 +284,7 @@ When a branch adds a package to `package.json`, `composer.json`, `go.mod` or a `
 
 ### Screenshots before and after
 
-**Take screenshots** in the dossier of an agent runs your run command in the main folder and then in the worktree of the agent, takes a picture of each with Edge or Chrome in the background, and stops them again. Click the pictures to see them side by side. It needs a run command and an address under **Setup and run commands…**; with **Page** you choose a path such as `/login`.
+**Take screenshots** in the dossier of an agent runs your run command in the main folder and then in the worktree of the agent, takes a picture of each with Edge or Chrome in the background, and stops them again. Click the pictures to see them side by side, and click one of the two to see it at full size. It needs a run command and an address under **Setup and run commands…**; with **Page** you choose a path such as `/login`.
 
 - **Before** is your main folder as it is now, uncommitted changes included.
 - The browser starts with an empty profile: a page behind a sign-in shows the sign-in.
