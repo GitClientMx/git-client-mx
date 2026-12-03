@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -41,8 +42,8 @@ func Ready(ctx context.Context, port int) bool {
 	return err == nil
 }
 
-// window is het venster om te fotograferen: de eerste pagina met inhoud, anders de eerste pagina. De
-// vensters van de ontwikkelaarshulp zelf tellen niet.
+// window is het venster om te fotograferen: de eerste pagina van de app zelf. Vensters van de
+// ontwikkelaarshulp, lege vensters en splash screens tellen niet; Ready wacht daar dus voorbij.
 func window(ctx context.Context, port int) (target, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -66,11 +67,10 @@ func window(ctx context.Context, port int) (target, error) {
 
 	var found target
 	for _, t := range targets {
-		if t.Type != "page" || t.Socket == "" || strings.HasPrefix(t.URL, "devtools://") {
-			continue
-		}
-		if found.Socket == "" || (found.URL == "about:blank" && t.URL != "about:blank") {
+		if t.Type == "page" && t.Socket != "" && !passing(t.URL) {
 			found = t
+
+			break
 		}
 	}
 	if found.Socket == "" {
@@ -85,6 +85,17 @@ func window(ctx context.Context, port int) (target, error) {
 	found.Socket = socket.String()
 
 	return found, nil
+}
+
+// passing is of een venster er maar even is of niet van de app: de ontwikkelaarshulp, een leeg
+// venster, of een splash screen (een data:-pagina of een bestand met "splash" in de naam).
+func passing(address string) bool {
+	if address == "about:blank" || strings.HasPrefix(address, "devtools://") || strings.HasPrefix(address, "data:") {
+		return true
+	}
+	page, err := url.Parse(address)
+
+	return err == nil && strings.Contains(strings.ToLower(path.Base(page.Path)), "splash")
 }
 
 // Capture maakt een PNG van het venster van de app op port.
