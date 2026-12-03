@@ -57,7 +57,7 @@ func TestCommitConfirmShowsTheMessageAsItIsCommitted(t *testing.T) {
 		t.Errorf("commit of only comment lines: %v, %q", failed, text)
 	}
 
-	r.ok("commit", `{"message":"Onderwerp‮\n\n## Kop\ntekst"}`)
+	r.ok("commit", `{"message":"Onderwerp\u202e\n\n## Kop\ntekst"}`)
 	asked := r.app.asked[len(r.app.asked)-1]
 	shown := strings.Join(asked.Details, "|")
 	if strings.Contains(shown, "Kop") {
@@ -71,7 +71,7 @@ func TestCommitConfirmShowsTheMessageAsItIsCommitted(t *testing.T) {
 func TestSafeRequestKeepsLinesAndEscapesTheTitle(t *testing.T) {
 	t.Parallel()
 
-	got := safeRequest(ConfirmRequest{Title: "Switch to a\nb​", Details: []string{"een\r\ntwee‮"}})
+	got := safeRequest(ConfirmRequest{Title: "Switch to a\nb\u200b", Details: []string{"een\r\ntwee\u202e"}})
 	if got.Title != "Switch to a⟦U+000A⟧b⟦U+200B⟧" {
 		t.Errorf("Title = %q", got.Title)
 	}
