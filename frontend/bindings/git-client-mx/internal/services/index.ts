@@ -438,6 +438,8 @@ export {
     SemanticSide,
     SemanticWarning,
     ShareRow,
+    Shot,
+    Shots,
     SideIntents,
     Signature,
     SignatureReason,

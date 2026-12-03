@@ -59,7 +59,7 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | 48 | .gitignore, remotes, config, hooks | K, rest | 96 | Probeer deze branch | K, rest |
 | | | | 97 | Worktree klaarzetten | K, rest |
 | | | | 98 | Zo controleer je het zelf | K, rest |
-| | | | 99 | Schermbewijs voor en na | voorstel |
+| | | | 99 | Schermbewijs voor en na | K, rest |
 | | | | 100 | Nieuwe dependencies apart tonen | K, rest |
 
 Details waar code op leunt (nummers en regels behouden):
@@ -133,10 +133,10 @@ Nagekeken op 2 dec. 2026. "Code" = met grep of git bevestigd; "n.g." = niet geco
 ### Vibe coding (96-100)
 Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde: 97 en 96 samen, dan 98, dan 100 en 99.
 
-- 96 (gebouwd, in een terminal in de app): knop in het dossier van de merge, best-of-N alle pogingen in een klik; niet in de draaiende app geprobeerd.
+- 96 (gebouwd, in een terminal in de app): knop in het dossier van de merge, best-of-N alle pogingen in een klik; in de draaiende app geprobeerd (3 dec. 2026).
 - 97 (gebouwd): het setupcommando draait niet vanzelf bij een nieuwe worktree, alleen via Set up worktree.
 - 98 (gebouwd, in het worktree-dossier): de oordelen overleven een herstart niet; niet in het merge-dossier-dialoog; geen screenshot bij een afgekeurde stap.
-- 99: screenshots voor en na naast elkaar in het dossier; pas na 96 en 97.
+- 99 (gebouwd, in het worktree-dossier): alleen webpagina's (Wails- en Electron-vensters niet), één pagina per keer, zonder aanmelding of klikken; niet in het merge-dossier; foto's alleen in het geheugen; geen knop om te stoppen; niet in de draaiende app geprobeerd.
 - 100 (gebouwd, als smell in de wachtrij): alleen zichtbaar na een proef-merge; geen eigen akkoordvinkje (smells blokkeren niet, zie 21); alleen npm, composer, go.mod en requirements*.txt, niet Cargo, pyproject of NuGet; geen lockfiles (indirecte pakketten).
 
 ### CI en tests

@@ -232,6 +232,8 @@ type WorktreeService struct {
 	notes *NotesService
 	// setups: zie GiveSetupsTo.
 	setups WorktreeSetups
+	// shots: zie EnableScreenshots.
+	shots shots
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en
