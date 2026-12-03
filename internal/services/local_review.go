@@ -2,13 +2,8 @@ package services
 
 import (
 	"context"
-	"crypto/sha1" //nolint:gosec // Geen beveiliging: alleen een kort kenmerk voor een bestandsnaam.
-	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -159,7 +154,7 @@ func (s *LocalReviewService) Add(ctx context.Context, root, branch, path string,
 	}
 	file.Threads = append(file.Threads, thread)
 
-	return thread, writeLocalReview(place, file)
+	return thread, writeJSONState(place.path, file)
 }
 
 // Reply bewaart het antwoord van de agent in de worktree op path bij het gesprek met id van zijn branch. De tekst wordt
@@ -204,7 +199,7 @@ func (s *LocalReviewService) Reply(ctx context.Context, path, id, body string) (
 	}
 	thread.Replies = append(thread.Replies, LocalReply{Body: body, Created: time.Now().UTC()})
 
-	return *thread, writeLocalReview(place, file)
+	return *thread, writeJSONState(place.path, file)
 }
 
 // Delete haalt het gesprek met id bij branch weg. Een gesprek dat er niet (meer) is, is geen fout.
@@ -223,7 +218,7 @@ func (s *LocalReviewService) Delete(ctx context.Context, root, branch, id string
 		return nil
 	}
 
-	return writeLocalReview(place, file)
+	return writeJSONState(place.path, file)
 }
 
 // Send geeft de agent in de worktree op path de gekozen gesprekken van zijn branch als één opdracht, op dezelfde manier als
@@ -274,7 +269,7 @@ func (s *LocalReviewService) Send(ctx context.Context, root, path string, ids []
 		}
 	}
 	file.SentHead = tip
-	err = writeLocalReview(place, file)
+	err = writeJSONState(place.path, file)
 	s.mu.Unlock()
 	if err != nil {
 		return FeedbackDelivery{}, err
@@ -381,9 +376,6 @@ type reviewPlace struct {
 	path string
 }
 
-// unsafeFileChars zijn de tekens die niet in de bestandsnaam van een branch komen.
-var unsafeFileChars = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
-
 // read leest het bestand van branch.
 func (s *LocalReviewService) read(ctx context.Context, root, branch string) (localReviewFile, error) {
 	s.mu.Lock()
@@ -403,54 +395,17 @@ func (s *LocalReviewService) readLocked(ctx context.Context, root, branch string
 		return localReviewFile{}, reviewPlace{}, toError(err)
 	}
 
-	_, common, err := s.workspace.git.GitDirs(ctx, root)
+	path, err := s.workspace.statePath(ctx, root, "review", branchFileName(branch))
 	if err != nil {
-		return localReviewFile{}, reviewPlace{}, toError(err)
+		return localReviewFile{}, reviewPlace{}, err
 	}
 
-	// De naam: de branch met alleen veilige tekens, plus een kenmerk van de echte naam, zodat "a/b" en "a-b" niet botsen.
-	sum := sha1.Sum([]byte(branch)) //nolint:gosec // Zie de import.
-	name := unsafeFileChars.ReplaceAllString(branch, "-") + "-" + hex.EncodeToString(sum[:4]) + ".json"
-	place := reviewPlace{path: filepath.Join(common, "git-client-mx", "review", name)}
-
-	data, err := os.ReadFile(place.path)
-	file := localReviewFile{Threads: []LocalThread{}}
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return file, place, nil
-	case err != nil:
-		return file, place, &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := json.Unmarshal(data, &file); err != nil {
-		// Een stuk bestand is geen reden de branch onbruikbaar te maken; de gebruiker begint opnieuw.
-		return localReviewFile{Threads: []LocalThread{}}, place, nil //nolint:nilerr // Zie hierboven.
-	}
+	file, err := readJSONState(path, func() localReviewFile { return localReviewFile{Threads: []LocalThread{}} })
 	if file.Threads == nil {
 		file.Threads = []LocalThread{}
 	}
 
-	return file, place, nil
-}
-
-// writeLocalReview schrijft het bestand in één keer weg, zodat een afgebroken schrijfactie het oude laat staan.
-func writeLocalReview(place reviewPlace, file localReviewFile) error {
-	data, err := json.MarshalIndent(file, "", "  ")
-	if err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.MkdirAll(filepath.Dir(place.path), 0o700); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	temp := place.path + ".tmp"
-	if err := os.WriteFile(temp, data, 0o600); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.Rename(temp, place.path); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	return nil
+	return file, reviewPlace{path: path}, err
 }
 
 // De vorige ronde van een branch (nice 66): wat de gebruiker vorige keer van hem zag, om er `git range-diff` tegenover te
