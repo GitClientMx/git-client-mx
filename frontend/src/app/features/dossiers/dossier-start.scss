@@ -7,6 +7,8 @@
   align-items: stretch;
 }
 
+// Het vak (canvas D34, variant B): een rustig formulier op een raster van 4 px. 16 binnen de kaart, 12 tussen de groepen, één
+// labelkolom van 72 px, elk bedieningselement 28 hoog en de knoppen in de voet 32.
 .compose {
   display: flex;
   flex-direction: column;
@@ -19,19 +21,20 @@
 
   &__head {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    padding: 12px 16px 0;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px 16px 0;
   }
 
   &__tile {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
     background: color-mix(in srgb, var(--graph-4) 14%, transparent);
     color: var(--graph-4);
 
@@ -41,27 +44,36 @@
   }
 
   &__title {
+    flex: none;
     margin: 0;
     font-size: 14px;
     font-weight: 600;
   }
 
   &__hint {
-    flex: 1;
-    min-width: 0;
+    overflow: hidden;
     color: var(--color-text-muted);
     font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px 16px;
   }
 
   &__task {
     display: block;
     flex: 1;
-    width: calc(100% - 32px);
+    width: 100%;
     min-height: 76px;
-    margin: 10px 16px 0;
     padding: 10px 12px;
     border: 1px solid var(--color-border);
-    border-radius: 9px;
+    border-radius: 8px;
     background: var(--color-bg-subtle);
     color: var(--color-text);
     font: inherit;
@@ -78,49 +90,75 @@
   }
 
   &__error {
-    margin: 6px 16px 0;
+    margin: -4px 0 0;
     color: var(--color-danger);
     font-size: 12px;
+
+    // Onder een rij: in de kolom van de velden, niet onder het label.
+    &--row {
+      grid-column: 2;
+      margin: -6px 0 0;
+    }
   }
 
-  &__options {
-    display: flex;
-    flex-wrap: wrap;
+  // De rijen: een kolom van 72 px voor de labels, de velden ernaast; elke rij 28 hoog, 12 ertussen.
+  &__rows {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
     align-items: center;
-    gap: 10px 18px;
-    padding: 10px 16px 0;
-  }
-
-  &__option {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
   }
 
   &__label {
     color: var(--color-text-muted);
     font-size: 12px;
+    font-weight: 500;
   }
 
-  &__select {
-    height: 26px;
-    padding: 0 6px;
-    border: 1px solid var(--color-border);
-    border-radius: 7px;
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__run {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  // De pogingen: de schakelaar is 2 + 24 + 2 = 28 hoog.
+  &__attempts .view-switch__option {
+    width: 28px;
+  }
+
+  &__unit {
+    margin-left: -6px;
+    color: var(--color-text-muted);
     font-size: 12px;
   }
 
-  &__name {
-    display: inline-flex;
-    align-items: center;
-    height: 26px;
-    padding: 0 0 0 8px;
+  &__select {
+    width: 168px;
+    height: 28px;
+    padding: 0 8px;
     border: 1px solid var(--color-border);
-    border-radius: 7px;
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+  }
+
+  &__name {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: 28px;
+    padding: 0 0 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
     background: var(--color-bg);
 
     &:focus-within {
@@ -135,48 +173,55 @@
 
   &__prefix {
     color: var(--color-text-muted);
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   &__name-input {
-    width: 22ch;
+    flex: 1;
+    min-width: 0;
     height: 100%;
-    padding: 0 8px 0 0;
+    padding: 0 10px 0 0;
     border: 0;
     outline: none;
     background: none;
     color: var(--color-text);
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   &__foot {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    margin-top: auto;
-    padding: 10px 16px;
+    gap: 8px;
+    padding: 12px 16px;
     border-top: 1px solid var(--color-border);
     background: var(--color-bg-subtle);
   }
 
   &__suggestion {
     flex: 1;
-    min-width: 200px;
+    min-width: 0;
+    overflow: hidden;
     color: var(--color-text-muted);
     font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__button {
+    flex: none;
+    height: 32px;
   }
 }
 
 .chip {
-  height: 24px;
-  padding: 0 9px;
+  height: 28px;
+  padding: 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--color-bg);
   color: var(--color-text);
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   cursor: pointer;
 
   &:hover {

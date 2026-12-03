@@ -41,6 +41,8 @@ describe('DossierStart', () => {
     const task = root.querySelector<HTMLTextAreaElement>('.compose__task') as HTMLTextAreaElement;
 
     expect(button(root, 'Start agent')?.disabled).toBe(true);
+    // Eén labelkolom: Kind, Run en Branch, elk met de velden ernaast.
+    expect([...root.querySelectorAll('.compose__label')].map((label) => label.textContent?.trim())).toEqual(['Kind', 'Run', 'Branch']);
 
     type(task, 'Fix the crash on an empty repository');
     await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.compose__name-input')?.value).toBe('fix-crash-empty-repository'));
