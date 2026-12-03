@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AbsorbHunk, AbsorbPlan } from '../../core/wails/backend';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { ChangedChecked } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** De keuze uit de dialoog. */
 export interface AbsorbChoice {
@@ -25,7 +26,7 @@ interface AbsorbGroup {
  */
 @Component({
   selector: 'app-absorb-dialog',
-  imports: [ChangedChecked],
+  imports: [ChangedChecked, ShortHashPipe],
   template: `
     <div class="dialog dialog--wide absorb">
       <h2 id="absorb-title" class="dialog__title">Absorb the staged changes?</h2>
@@ -41,7 +42,7 @@ interface AbsorbGroup {
           @for (group of groups(); track group.target) {
             <li class="absorb__group">
               <span class="absorb__subject">{{ group.subject }}</span>
-              <code>{{ group.target.slice(0, 7) }}</code>
+              <code>{{ group.target | shortHash }}</code>
               @if (group.pushed) {
                 <span class="absorb__meta">· pushed</span>
               }

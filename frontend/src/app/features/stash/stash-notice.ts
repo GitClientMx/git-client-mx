@@ -48,6 +48,8 @@ import { AskClaude } from '../assistant/ask-claude';
     }
   `,
   styles: `
+    @use '../../../styles/text';
+
     .notice {
       display: flex;
       align-items: flex-start;
@@ -72,11 +74,7 @@ import { AskClaude } from '../assistant/ask-claude';
     }
 
     .notice__detail {
-      max-height: 120px;
-      overflow: auto;
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-      white-space: pre-wrap;
+      @extend %detail-output;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

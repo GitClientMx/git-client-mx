@@ -11,6 +11,7 @@ import { PatchActions, stagedPatch } from '../patches/patch-actions';
 import { stashChanges } from '../stash/stash-dialog';
 import { FileList, FileView } from './file-list';
 import { askIgnore } from './ignore-dialog';
+import { readStored, writeStored } from '../../shared/storage';
 
 const VIEW_KEY = 'changes-view';
 
@@ -44,7 +45,7 @@ export class ChangeGroups {
   private readonly dialog = inject(Dialog);
 
   /** List of Tree; dezelfde keuze in Changes en in het dossier. */
-  protected readonly view = signal<FileView>(read(VIEW_KEY) === 'tree' ? 'tree' : 'list');
+  protected readonly view = signal<FileView>(readStored(VIEW_KEY) === 'tree' ? 'tree' : 'list');
 
   protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
 
@@ -65,7 +66,7 @@ export class ChangeGroups {
 
   constructor() {
 
-    effect(() => write(VIEW_KEY, this.view()));
+    effect(() => writeStored(VIEW_KEY, this.view()));
   }
 
   /** Bergt de lokale wijzigingen op, na een vraag om een omschrijving. */
@@ -160,23 +161,5 @@ export class ChangeGroups {
     if (stop) {
       await this.store.stopTracking(result.tracked);
     }
-  }
-}
-
-function read(key: string): string | null {
-
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
   }
 }

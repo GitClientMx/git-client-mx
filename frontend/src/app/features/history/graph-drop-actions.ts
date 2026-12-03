@@ -5,6 +5,7 @@ import { BranchStore } from '../../core/state/branch-store';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { IntegrateActions } from '../branches/integrate-actions';
 import { DropAction, GraphDrop } from './graph-drop';
+import { shortHash } from '../../shared/format';
 
 /**
  * Voert de keuze uit het menu na een sleep uit, via dezelfde acties als de menu's (IntegrateActions): dezelfde
@@ -27,7 +28,7 @@ export class GraphDropActions {
     const { source, target } = drop;
 
     if (action === 'cherry-pick' && source.kind === 'commit') {
-      if (await this.switchTo(target.name, target.current, `Cherry-pick ${source.hash.slice(0, 7)} onto ${target.name}`, 'then cherry-picks the commit')) {
+      if (await this.switchTo(target.name, target.current, `Cherry-pick ${shortHash(source.hash)} onto ${target.name}`, 'then cherry-picks the commit')) {
         await this.integrate.cherryPick(source.hash);
       }
 

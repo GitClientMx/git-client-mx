@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { AcrossRepository, Backend } from '../wails/backend';
+import { folderName } from '../../shared/paths';
 
 /** Eén repository op de pagina: wat de backend gaf, of dat het nog komt, of waarom het niet lukte. */
 export interface AcrossRow {
@@ -80,7 +81,7 @@ export class AcrossStore {
       return;
     }
 
-    this.rowsState.set(paths.map((path) => ({ path, name: baseName(path), loading: true, repository: null, error: null })));
+    this.rowsState.set(paths.map((path) => ({ path, name: folderName(path), loading: true, repository: null, error: null })));
     this.loadedState.set(true);
 
     await Promise.all(paths.map((path) => this.ask(generation, group, path, refresh)));
@@ -101,10 +102,4 @@ export class AcrossStore {
       this.rowsState.update((rows) => rows.map((row) => (row.path === path ? { ...row, loading: false, repository, error } : row)));
     }
   }
-}
-
-/** De naam van de laatste map van `path`. */
-export function baseName(path: string): string {
-
-  return path.split(/[\\/]/).filter((part) => part !== '').pop() ?? path;
 }

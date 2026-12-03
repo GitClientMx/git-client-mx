@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AssistantStore } from '../../core/state/assistant-store';
 import { Backend, BoundaryFile, Hotspot, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
@@ -22,8 +22,9 @@ import { RoundDiff } from '../review/round-diff';
 import { findingsText, reviewRunning, smellLabel, smellLocation, smellsText, smellVerdict, testText, timingsText, verdictText } from './merge-queue-text';
 import { retestText } from './queue-card';
 import { StateDot } from './state-dot';
-import { agentState, timeAgo } from './worktree-text';
+import { agentState } from './worktree-text';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Hoeveel bestanden één afwijzing uit het dossier hoogstens noemt; zoals `MaxScopeRejectionFiles` in Go. */
 const MAX_SCOPE_REJECTION = 20;
@@ -86,7 +87,22 @@ export function dossierSummary(dossier: MergeDossier): string {
  */
 @Component({
   selector: 'app-merge-dossier-dialog',
-  imports: [AdversarySection, BranchSecrets, DossierCheck, Icon, LocalReview, MutationCheckSection, PluralPipe, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot, InputText, ChangedChecked],
+  imports: [
+    AdversarySection,
+    BranchSecrets,
+    DossierCheck,
+    Icon,
+    LocalReview,
+    MutationCheckSection,
+    PluralPipe,
+    ReadOrderList,
+    RelatedTestsSection,
+    RoundDiff,
+    StateDot,
+    InputText,
+    ChangedChecked,
+    ShortHashPipe,
+  ],
   templateUrl: './merge-dossier-dialog.html',
   styleUrl: './merge-dossier-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

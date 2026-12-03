@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output, signal } from '@angular/core';
@@ -14,6 +13,8 @@ import { CommitTwins } from './commit-twins';
 import { originLabel } from './origin-mark';
 import { RefChips } from './ref-chips';
 import { SignatureDetails } from './signature-details';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** De tabbladen van de details: de gewijzigde bestanden (het eerste, dat open staat) en de gegevens van de commit. */
 type DetailsTab = 'files' | 'details';
@@ -32,7 +33,7 @@ const TABS: { id: DetailsTab; label: string }[] = [
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Files, Icon, LinkedText, RefChips, SignatureDetails],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Files, Icon, LinkedText, RefChips, SignatureDetails, ShortHashPipe],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,7 +51,7 @@ export class CommitDetailsView {
   /** Een ouder aangeklikt. */
   readonly selectCommit = output<string>();
 
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   protected readonly tabs = TABS;
   protected readonly originLabel = originLabel;
   /** Het open tabblad: de bestanden, tot de gebruiker de gegevens kiest; dat blijft zo bij een andere commit. */

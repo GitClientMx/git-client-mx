@@ -6,8 +6,9 @@ import { Hotspot, HotspotThresholds, RiskLevel } from '../../core/wails/backend'
 import { errorText } from '../../core/wails/error-messages';
 import { formatSize, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
-import { DEFAULT_HOTSPOT_SORT, fileDir, fileName, HotspotColumn, HotspotSort, riskExplanation, riskLabel, sortHotspots, toggleSort } from './hotspot-sort';
+import { DEFAULT_HOTSPOT_SORT, fileDir, HotspotColumn, HotspotSort, riskExplanation, riskLabel, sortHotspots, toggleSort } from './hotspot-sort';
 import { ChangedChecked, ChangedText } from '../../shared/ui/field-events';
+import { baseName } from '../../shared/paths';
 
 /** Een kolom van de lijst, voor de koppen. `end`: rechts uitgelijnd, zoals getallen. */
 interface Column {
@@ -165,7 +166,7 @@ export class HotspotsTab {
 
   protected name(file: Hotspot): string {
 
-    return fileName(file.path);
+    return baseName(file.path);
   }
 
   protected dir(file: Hotspot): string {

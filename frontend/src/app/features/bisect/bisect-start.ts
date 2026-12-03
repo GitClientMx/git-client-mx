@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 
 import { BisectVerdict } from '../../core/wails/backend';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { shortHash } from '../../shared/format';
 
 /** De commit waarmee een bisect begint, zoals het menu van Historie hem kent. */
 export interface BisectStartCommit {
@@ -27,7 +28,7 @@ export async function askBisectStart(
 ): Promise<BisectStartChoice | null> {
 
   const bad = verdict === BisectVerdict.BisectBad;
-  const short = commit.hash.slice(0, 7);
+  const short = shortHash(commit.hash);
   const answer = await prompt(dialog, {
     title: `Start bisect: ${short} is ${bad ? 'bad' : 'good'}`,
     label: bad ? 'Good commit (optional)' : 'Bad commit (optional)',

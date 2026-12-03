@@ -148,6 +148,8 @@ const OPTIMISE_STEPS: Record<string, string> = {
     </section>
   `,
   styles: `
+    @use '../../../styles/text';
+
     .maintenance {
       display: flex;
       flex-direction: column;
@@ -172,11 +174,7 @@ const OPTIMISE_STEPS: Record<string, string> = {
       }
 
       &__detail {
-        max-height: 120px;
-        overflow: auto;
-        color: var(--color-text-muted);
-        font-size: var(--font-size-sm);
-        white-space: pre-wrap;
+        @extend %detail-output;
       }
     }
 

@@ -12,15 +12,15 @@ import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, Hotspot, PathCommit, RiskLevel } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { formatSize, plural } from '../../shared/format';
+import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { CopyText } from '../../shared/ui/copy-text';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { openAgentShare } from '../history/agent-share-dialog';
 import { showStory } from '../history/story-dialog';
-import { timeAgo } from '../worktrees/worktree-text';
 import { entryType } from './entry-list';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Wat rechts in Browse files staat: een bestand, een map, of de hele repository (`path` is dan `''`). */
 export interface DossierItem {
@@ -39,7 +39,7 @@ const HOTTEST = 3;
  */
 @Component({
   selector: 'app-browse-dossier',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon, ShortHashPipe],
   templateUrl: './browse-dossier.html',
   styleUrl: './browse-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,7 +78,7 @@ export class BrowseDossier {
 
   protected readonly isFolder = computed(() => ['directory', 'submodule', 'root'].includes(this.item().kind));
   protected readonly isFile = computed(() => this.item().kind === 'file' || this.item().kind === 'symlink');
-  protected readonly short = computed(() => this.rev().slice(0, 7));
+  protected readonly short = computed(() => shortHash(this.rev()));
   /** Een open bestand zonder tekst (binair of te groot): niets om te lezen in een editor of te kopiëren. */
   protected readonly textless = computed(() => this.isFile() && this.opened() && this.lines() === null);
 

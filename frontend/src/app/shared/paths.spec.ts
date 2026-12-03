@@ -1,4 +1,18 @@
-import { TreeNode, buildTree, splitPath } from './paths';
+import { TreeNode, baseName, buildTree, folderName, shortNames, splitPath } from './paths';
+
+describe('namen van paden', () => {
+  it('geeft de bestandsnaam van een git-pad en de mapnaam van een systeempad', () => {
+    expect(baseName('src/app/main.go')).toBe('main.go');
+    expect(baseName('main.go')).toBe('main.go');
+    expect(folderName('C:\\projects\\demo\\')).toBe('demo');
+  });
+
+  it('noemt hoogstens drie namen, en telt ook wat niet in de lijst staat', () => {
+    expect(shortNames(['a/x', 'y', 'z'])).toEqual(['x', 'y', 'z']);
+    expect(shortNames(['w', 'x', 'y', 'z'])).toEqual(['w', 'x', '2 more']);
+    expect(shortNames(['w', 'x'], 9)).toEqual(['w', 'x', '7 more']);
+  });
+});
 
 describe('splitPath', () => {
   it('splitst naam en map', () => {

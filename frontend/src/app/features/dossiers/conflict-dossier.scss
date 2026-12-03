@@ -1,3 +1,5 @@
+@use 'dossier';
+
 // Het conflict-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
 :host {
   display: block;
@@ -97,51 +99,17 @@
 }
 
 .evidence {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  &__title {
-    margin: 0;
-    font-size: var(--font-size-md);
-    font-weight: 600;
-  }
+  @include dossier.evidence;
 }
 
 .decision {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  @include dossier.decision;
 
-  &__text {
-    color: var(--color-text-muted);
-  }
-
-  &__spacer {
-    flex: 1;
-  }
-
-  &__quiet {
-    border-color: transparent;
-    background: transparent;
-
-    &--danger {
-      color: var(--color-danger);
-    }
+  &__quiet--danger {
+    color: var(--color-danger);
   }
 }
 
 .gone {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-6);
-  color: var(--color-text-muted);
-
-  strong {
-    color: var(--color-text);
-  }
+  @extend %gone;
 }

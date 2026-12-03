@@ -9,6 +9,8 @@ import { describeError } from '../../core/wails/error-messages';
 import { LineRange } from '../../shared/diff/diff-rows';
 import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
 import { Icon } from '../../shared/ui/icon';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { formatSeconds } from '../../shared/format';
 
 /** Zoveel regels diff toont het paneel per commit: de commit die een grote functie toevoegde, kan lang zijn. */
 const MAX_DIFF_LINES = 400;
@@ -38,7 +40,7 @@ interface ShownCommit {
  */
 @Component({
   selector: 'app-line-history-panel',
-  imports: [DatePipe, Icon],
+  imports: [DatePipe, Icon, ShortHashPipe],
   templateUrl: './line-history-panel.html',
   styleUrl: './line-history-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -261,11 +263,6 @@ export class LineHistoryPanel {
       }
     }
   }
-}
-
-function formatSeconds(seconds: number): string {
-
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
 function sameQuery(a: LineHistoryQuery | null, b: LineHistoryQuery | null): boolean {

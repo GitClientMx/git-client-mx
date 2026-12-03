@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
+import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
 const KEY = 'diff-tool';
 
@@ -51,7 +52,7 @@ export class DiffToolPreference {
 
   constructor() {
 
-    effect(() => write({ tool: this.tool(), diff: this.customDiff(), merge: this.customMerge() }));
+    effect(() => writeStoredJson(KEY, { tool: this.tool(), diff: this.customDiff(), merge: this.customMerge() }));
   }
 
   private pick(from: (preset: DiffToolPreset) => string, custom: string): string {
@@ -70,20 +71,7 @@ export class DiffToolPreference {
 
 function read(): Stored {
 
-  try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Stored>;
+  const stored = (readStoredJson(KEY) ?? {}) as Partial<Stored>;
 
-    return { tool: stored.tool ?? '', diff: stored.diff ?? '', merge: stored.merge ?? '' };
-  } catch {
-    return { tool: '', diff: '', merge: '' };
-  }
-}
-
-function write(value: Stored): void {
-
-  try {
-    localStorage.setItem(KEY, JSON.stringify(value));
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return { tool: stored.tool ?? '', diff: stored.diff ?? '', merge: stored.merge ?? '' };
 }

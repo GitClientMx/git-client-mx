@@ -60,12 +60,13 @@ const DEFAULT_NAME = 'id_ed25519';
             cdkFocusInitial
             [value]="name()"
             [attr.aria-invalid]="!nameValid() || taken()"
+            [attr.aria-describedby]="taken() ? 'ssh-key-name-error' : null"
             [disabled]="busy()"
             (appInput)="name.set($event)"
           />
         </label>
         @if (taken()) {
-          <p class="dialog__error">A key with this name already exists.</p>
+          <p id="ssh-key-name-error" class="dialog__error">A key with this name already exists.</p>
         }
         <label class="field">
           <span>Comment <span class="field__optional">(usually your email address)</span></span>

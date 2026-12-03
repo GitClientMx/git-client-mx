@@ -5,6 +5,7 @@ import { Backend, RoundDiffResult, RoundSource } from '../../core/wails/backend'
 import { describeCaught } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { ChangedText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Hoe een regel van `git range-diff` getekend wordt. */
 export type RoundLineKind = 'same' | 'changed' | 'removed' | 'added' | 'hunk' | 'plus' | 'minus' | 'plain';
@@ -110,13 +111,14 @@ const OUTPUT_STYLES = `
  */
 @Component({
   selector: 'app-round-output',
+  imports: [ShortHashPipe],
   template: `
     @let found = result();
     <p class="round__line" role="status">{{ summary(found) }} {{ note() }}</p>
     @if (!found.matched) {
       <p class="round__line round__line--warning">
         No commit of {{ oldLabel() }} matches one of {{ newLabel() }}, as after a squash or a large rewrite. Compare the two tips in Compare:
-        <span class="mono">{{ found.old.slice(0, 7) }}</span> and <span class="mono">{{ found.new.slice(0, 7) }}</span>.
+        <span class="mono">{{ found.old | shortHash }}</span> and <span class="mono">{{ found.new | shortHash }}</span>.
       </p>
     }
     <pre class="round__output selectable" aria-label="Output of git range-diff">@for (line of lines(); track $index) {<span [class]="'round__' + line.kind">{{ line.text }}
@@ -150,7 +152,7 @@ export class RoundOutput {
  */
 @Component({
   selector: 'app-round-diff',
-  imports: [RoundOutput, ChangedText],
+  imports: [RoundOutput, ChangedText, ShortHashPipe],
   template: `
     <div class="round">
       <div class="round__choose">
@@ -159,7 +161,7 @@ export class RoundOutput {
           <select id="round-against" class="round__select" [value]="against()" (appChange)="choose($event)">
             <option value="">The previous round</option>
             @for (tip of rounds(); track tip; let index = $index) {
-              <option [value]="tip">Merge queue round {{ index + 1 }} ({{ tip.slice(0, 7) }})</option>
+              <option [value]="tip">Merge queue round {{ index + 1 }} ({{ tip | shortHash }})</option>
             }
           </select>
         }

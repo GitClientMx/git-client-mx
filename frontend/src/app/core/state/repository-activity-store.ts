@@ -6,6 +6,7 @@ import { CiProgress, progressOfRun } from './ci-progress';
 import { sameFolder } from './command-log-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
+import { writeStored, writeStoredJson, readStoredJson } from '../../shared/storage';
 
 /** Zo lang wacht hij op een run bij een push voor hij opgeeft: veel repositories hebben geen CI. */
 export const FOLLOW_WAIT_LIMIT = 3 * 60_000;
@@ -338,11 +339,8 @@ export class RepositoryActivityStore {
     this.finishedState.set(false);
     this.followedState.set(followed);
 
-    try {
-      localStorage.setItem(FOLLOW_KEY, JSON.stringify(followed));
-    } catch {
-      // Zonder opslag werkt het volgen nog, alleen overleeft het een herstart niet.
-    }
+    // Zonder opslag werkt het volgen nog, alleen overleeft het een herstart niet.
+    writeStoredJson(FOLLOW_KEY, followed);
   }
 
   private stopFollowing(): void {
@@ -357,18 +355,14 @@ export class RepositoryActivityStore {
 
   private forget(): void {
 
-    try {
-      localStorage.removeItem(FOLLOW_KEY);
-    } catch {
-      // Zie startFollowing.
-    }
+    writeStored(FOLLOW_KEY, null);
   }
 
   /** Pakt een push op die voor de herstart gevolgd werd, als hij bij deze repository hoort en nog jong is. */
   private resume(root: string): void {
 
     try {
-      const stored = JSON.parse(localStorage.getItem(FOLLOW_KEY) ?? 'null') as FollowedPush | null;
+      const stored = readStoredJson(FOLLOW_KEY) as FollowedPush | null;
 
       if (stored !== null && sameFolder(stored.root, root) && Date.now() - stored.at < FOLLOW_LIMIT) {
         this.startFollowing(stored);

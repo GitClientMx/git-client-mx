@@ -44,7 +44,7 @@
     <span class="caps">Last changed</span>
     @for (commit of known.commits; track commit.hash) {
       <div class="commit">
-        <button type="button" class="link mono" [title]="'Show ' + commit.hash.slice(0, 7) + ' in History'" (click)="showCommit(commit)">{{ commit.hash.slice(0, 7) }}</button>
+        <button type="button" class="link mono" [title]="'Show ' + (commit.hash | shortHash) + ' in History'" (click)="showCommit(commit)">{{ commit.hash | shortHash }}</button>
         <span class="commit__subject" [title]="commit.subject">{{ commit.subject }}</span>
         <span class="commit__when">{{ timeAgo(commit.when) }}</span>
       </div>

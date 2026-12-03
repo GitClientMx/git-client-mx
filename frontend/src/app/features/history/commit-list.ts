@@ -19,6 +19,7 @@ const COMPACT_ROW_HEIGHT = 42;
 import { RefChips } from './ref-chips';
 import { OriginMark } from './origin-mark';
 import { SignatureMark } from './signature-mark';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Zoveel pixels moet de muis bewegen voordat een klik een sleep wordt: een wiebelende klik doet dus niets. */
 const DRAG_THRESHOLD = 6;
@@ -47,7 +48,7 @@ const NO_TAGS: AgentTag[] = [];
  */
 @Component({
   selector: 'app-commit-list',
-  imports: [ScrollingModule, DatePipe, AgentLabel, BisectMarkLabel, CiStatus, GraphCell, OriginMark, RefChips, SignatureMark, ViewportSize],
+  imports: [ScrollingModule, DatePipe, AgentLabel, BisectMarkLabel, CiStatus, GraphCell, OriginMark, RefChips, SignatureMark, ViewportSize, ShortHashPipe],
   templateUrl: './commit-list.html',
   styleUrl: './commit-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

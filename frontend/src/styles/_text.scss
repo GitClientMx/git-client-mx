@@ -1,0 +1,44 @@
+// Tekststukken die op meer plekken letterlijk hetzelfde zijn. Placeholders en geen globale classes: een component kiest
+// ze met @extend, en een variant die bewust anders is blijft daar staan zonder deze regels te erven.
+
+// Een kopje in kleine hoofdletters boven een stuk van een paneel.
+%caps {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+// Een knop die eruitziet als een link, in de lettergrootte van de tekst eromheen.
+%link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// De uitvoer van git onder een melding: hoogstens een paar regels, daarna schuiven.
+%detail-output {
+  max-height: 120px;
+  overflow: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+}
+
+// Voor schermlezers, niet te zien.
+%visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

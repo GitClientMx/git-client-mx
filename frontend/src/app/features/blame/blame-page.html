@@ -111,7 +111,7 @@
                   @if (commit.origin; as origin) {
                     <app-origin-mark class="who__origin" [origin]="origin" />
                   }
-                  <span class="who__hash mono">{{ commit.hash.slice(0, 7) }}</span>
+                  <span class="who__hash mono">{{ commit.hash | shortHash }}</span>
                   <span class="who__subject">{{ commit.summary }}</span>
                 </button>
               } @else {
@@ -188,7 +188,7 @@
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(commit.hash)">
         <app-icon name="commit" [size]="14" />
         <span>Show commit</span>
-        <span class="menu__hint">{{ commit.hash.slice(0, 7) }} · {{ commit.summary }}</span>
+        <span class="menu__hint">{{ commit.hash | shortHash }} · {{ commit.summary }}</span>
       </button>
       @if (commit.intent) {
         <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(commit.hash)">
@@ -196,7 +196,7 @@
           <span>Why: {{ firstLine(commit.intent) }}</span>
         </button>
       }
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(commit.hash)">
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(commit.hash, 'the commit hash')">
         <app-icon name="copy" [size]="14" />
         <span>Copy hash</span>
       </button>
@@ -205,7 +205,7 @@
         <span>Blame before this change</span>
         <span class="menu__hint">
           @if (commit.previous) {
-            Line {{ row.origLine }} at {{ commit.previous.slice(0, 7) }}{{ row.previousPath === path() ? '' : ' in ' + row.previousPath }}
+            Line {{ row.origLine }} at {{ commit.previous | shortHash }}{{ row.previousPath === path() ? '' : ' in ' + row.previousPath }}
           } @else {
             This commit added the file
           }

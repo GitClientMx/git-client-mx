@@ -46,12 +46,13 @@ export interface CloneContext {
           placeholder="https://host/owner/repository.git or git@host:owner/repository.git"
           [value]="url()"
           [disabled]="running()"
+          [attr.aria-describedby]="urlError() !== null ? 'clone-url-error' : null"
           [attr.aria-invalid]="urlError() !== null"
           (appInput)="url.set($event)"
         />
       </label>
       @if (urlError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="clone-url-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <div class="clone__pick">
@@ -130,12 +131,13 @@ export interface CloneContext {
           spellcheck="false"
           [value]="name()"
           [disabled]="running()"
+          [attr.aria-describedby]="nameError() !== null ? 'clone-name-error' : null"
           [attr.aria-invalid]="nameError() !== null"
           (appInput)="customName.set($event)"
         />
       </label>
       @if (nameError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="clone-name-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <label class="dialog__option">
@@ -169,12 +171,13 @@ export interface CloneContext {
               [max]="maxDepth"
               [value]="depth()"
               [disabled]="running()"
+              [attr.aria-describedby]="depthError() !== null ? 'clone-depth-error' : null"
               [attr.aria-invalid]="depthError() !== null"
               (appInput)="depth.set(+$event)"
             />
           </label>
           @if (depthError(); as error) {
-            <p class="dialog__hint dialog__error">{{ error }}</p>
+            <p id="clone-depth-error" class="dialog__hint dialog__error">{{ error }}</p>
           } @else {
             <p class="dialog__hint">
               Only the last {{ depth() }} commits of one branch come along. Older History, Blame and comparing with old commits are limited, and you
@@ -228,6 +231,8 @@ export interface CloneContext {
     </form>
   `,
   styles: `
+    @use '../../../styles/text';
+
     .clone {
       &__size {
         display: flex;
@@ -346,11 +351,7 @@ export interface CloneContext {
       }
 
       &__detail {
-        max-height: 120px;
-        overflow: auto;
-        color: var(--color-text-muted);
-        font-size: var(--font-size-sm);
-        white-space: pre-wrap;
+        @extend %detail-output;
       }
     }
   `,

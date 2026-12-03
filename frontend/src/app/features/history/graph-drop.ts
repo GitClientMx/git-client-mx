@@ -1,4 +1,5 @@
 import { RefKind } from '../../core/wails/backend';
+import { shortHash } from '../../shared/format';
 
 /** Wat er gesleept wordt: de kop van een branch (zijn label) of een commit. */
 export type DragSource =
@@ -33,7 +34,7 @@ export interface DropChoice {
 /** Het label bij de muis tijdens het slepen. */
 export function dragLabel(source: DragSource): string {
 
-  return source.kind === 'branch' ? source.name : `${source.hash.slice(0, 7)} ${source.subject}`;
+  return source.kind === 'branch' ? source.name : `${shortHash(source.hash)} ${source.subject}`;
 }
 
 /** Kan dit als doel? Alleen een lokale branch, en niet de branch die je sleept. */
@@ -60,7 +61,7 @@ function baseChoices(drop: GraphDrop): DropChoice[] {
   const switchTarget = target.current ? '' : `The app switches to ${target.name} first.`;
 
   if (source.kind === 'commit') {
-    const hash = source.hash.slice(0, 7);
+    const hash = shortHash(source.hash);
 
     return [
       {

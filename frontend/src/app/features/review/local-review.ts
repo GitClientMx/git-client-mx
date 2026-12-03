@@ -5,7 +5,7 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 import { RequestActions } from '../requests/request-actions';
 import { MAX_SEND } from '../requests/request-comments';
 import { ReviewComments } from './review-comments';
@@ -68,7 +68,7 @@ export function describeStatus(status: LocalThreadStatus | undefined): string {
 
   switch (status.state) {
     case 'addressed':
-      return (status.commit === '' ? 'addressed' : `addressed in ${status.commit.slice(0, 7)} ${status.subject}`.trimEnd()) + by;
+      return (status.commit === '' ? 'addressed' : `addressed in ${shortHash(status.commit)} ${status.subject}`.trimEnd()) + by;
     case 'open':
       return 'still open' + by;
     default:

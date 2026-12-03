@@ -36,6 +36,8 @@ import { ChangedText } from '../../shared/ui/field-events';
     }
   `,
   styles: `
+    @use '../../../styles/text';
+
     :host {
       display: flex;
       flex-direction: column;
@@ -47,11 +49,7 @@ import { ChangedText } from '../../shared/ui/field-events';
     }
 
     .caps {
-      color: var(--color-text-muted);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      @extend %caps;
     }
 
     .chain {

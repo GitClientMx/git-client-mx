@@ -1,6 +1,5 @@
 import { BranchRow, groupOf } from '../branches/branch-rows';
-import { plural } from '../../shared/format';
-import { timeAgo } from '../worktrees/worktree-text';
+import { plural, timeAgo } from '../../shared/format';
 
 /**
  * De regels van het branch-menu in de top bar (canvas D22): één regel per branch, waar hij ook staat, in de groepen van

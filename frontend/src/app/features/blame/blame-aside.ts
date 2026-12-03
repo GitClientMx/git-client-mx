@@ -7,12 +7,12 @@ import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { BlameCommit, Backend, CommitDetails } from '../../core/wails/backend';
 import { LineRange } from '../../shared/diff/diff-rows';
-import { plural } from '../../shared/format';
+import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { CopyText } from '../../shared/ui/copy-text';
 import { originLabel } from '../history/origin-mark';
-import { timeAgo } from '../worktrees/worktree-text';
 import { BlameRow, CommitShare, authorShares, authorsText, ageText, commitShares, places, placesText } from './blame-summary';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /**
  * De kolom rechts in Blame (canvas D15): zonder keuze wie het bestand schreef (de commits, de auteurs, de leeftijd); met
@@ -20,7 +20,7 @@ import { BlameRow, CommitShare, authorShares, authorsText, ageText, commitShares
  */
 @Component({
   selector: 'app-blame-aside',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, ShortHashPipe],
   templateUrl: './blame-aside.html',
   styleUrl: './blame-aside.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

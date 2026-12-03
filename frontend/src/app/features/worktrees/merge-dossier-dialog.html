@@ -281,7 +281,7 @@
           <ul class="dossier__commits">
             @for (commit of d.commits; track commit.hash) {
               <li class="dossier__commit">
-                <span class="mono dossier__hash">{{ commit.hash.slice(0, 7) }}</span>
+                <span class="mono dossier__hash">{{ commit.hash | shortHash }}</span>
                 <span class="selectable">{{ commit.subject }}</span>
               </li>
             }

@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
+import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
 /** Een sneltoets: de toets (`event.key`, kleine letters) met Shift erbij of niet. Ctrl (op een Mac Cmd) hoort er altijd bij. */
 export interface Shortcut {
@@ -141,7 +142,7 @@ export class Shortcuts {
 
   constructor() {
 
-    effect(() => writeOverrides(this.overrides()));
+    effect(() => writeStoredJson(STORAGE_KEY, this.overrides()));
   }
 
   /** De sneltoets van een commando, of `undefined` als het er geen heeft. */
@@ -209,7 +210,7 @@ function without(overrides: Record<string, string>, id: string): Record<string, 
 function readOverrides(): Record<string, string> {
 
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    const parsed = readStoredJson(STORAGE_KEY);
 
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return {};
@@ -218,14 +219,5 @@ function readOverrides(): Record<string, string> {
     return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
   } catch {
     return {};
-  }
-}
-
-function writeOverrides(overrides: Record<string, string>): void {
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides));
-  } catch {
-    // Zonder opslag gelden de keuzes alleen deze sessie.
   }
 }

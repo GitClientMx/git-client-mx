@@ -1,10 +1,10 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { Submodule, SubmoduleState } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** Hoeveel tekens van een commit de lijst toont. */
 const SHORT = 7;
@@ -115,7 +115,7 @@ export class SubmoduleList {
   readonly modules = input.required<Submodule[]>();
 
   protected readonly store = inject(SubmoduleStore);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
 
   protected readonly stateText = submoduleStateText;
   protected readonly detail = submoduleDetail;

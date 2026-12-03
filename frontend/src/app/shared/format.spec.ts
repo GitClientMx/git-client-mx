@@ -1,4 +1,4 @@
-import { formatSize, listText, plural } from './format';
+import { formatSize, listText, plural, shortHash, formatSeconds, timeAgo, nearDay } from './format';
 
 describe('format', () => {
   it('telt met het juiste woord', () => {
@@ -23,5 +23,26 @@ describe('formatSize', () => {
     expect(formatSize(10 * 1024 * 1024)).toBe('10 MB');
     expect(formatSize(150.4 * 1024 * 1024)).toBe('150 MB');
     expect(formatSize(1.26 * 1024 * 1024 * 1024)).toBe('1.3 GB');
+  });
+});
+
+describe('korte vormen', () => {
+  const now = new Date(2026, 11, 3, 12, 0, 0);
+
+  it('kort een hash af op zeven tekens', () => {
+    expect(shortHash('0123456789abcdef')).toBe('0123456');
+  });
+
+  it('schrijft seconden en hoe lang geleden', () => {
+    expect(formatSeconds(42)).toBe('42 s');
+    expect(formatSeconds(125)).toBe('2 min 5 s');
+    expect(timeAgo(new Date(now.getTime() - 30_000), now)).toBe('just now');
+    expect(timeAgo(new Date(now.getTime() - 3 * 86_400_000), now)).toBe('3 days ago');
+  });
+
+  it('kent vandaag en gisteren', () => {
+    expect(nearDay(new Date(2026, 11, 3, 1), now)).toBe('Today');
+    expect(nearDay(new Date(2026, 11, 2, 23), now)).toBe('Yesterday');
+    expect(nearDay(new Date(2026, 10, 30), now)).toBeNull();
   });
 });

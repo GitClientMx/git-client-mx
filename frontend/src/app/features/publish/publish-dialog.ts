@@ -136,12 +136,13 @@ export function publishConfirmation(host: string, owner: string, name: string, i
             cdkFocusInitial
             [value]="name()"
             [disabled]="busy()"
+            [attr.aria-describedby]="nameError() !== null ? 'publish-name-error' : null"
             [attr.aria-invalid]="nameError() !== null"
             (appInput)="name.set($event)"
           />
         </label>
         @if (nameError(); as text) {
-          <p class="dialog__hint dialog__error">{{ text }}</p>
+          <p id="publish-name-error" class="dialog__hint dialog__error">{{ text }}</p>
         }
 
         <label class="field">

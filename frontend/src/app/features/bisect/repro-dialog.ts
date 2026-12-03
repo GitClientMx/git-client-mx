@@ -11,6 +11,7 @@ import { describeCaught, errorText } from '../../core/wails/error-messages';
 import { inputChecked, plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { InputText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Wat de dialoog vooraf invult. */
 export interface ReproDialogData {
@@ -27,7 +28,7 @@ export interface ReproDialogData {
  */
 @Component({
   selector: 'app-repro-dialog',
-  imports: [InputText],
+  imports: [InputText, ShortHashPipe],
   template: `
     <section class="dialog dialog--wide repro">
       <h2 id="repro-title" class="dialog__title">Find the first bad commit with a script</h2>
@@ -41,7 +42,7 @@ export interface ReproDialogData {
 
         @if (repro.culprit; as culprit) {
           <div class="repro__culprit">
-            <strong>{{ culprit.hash.slice(0, 7) }} {{ culprit.subject }}</strong>
+            <strong>{{ culprit.hash | shortHash }} {{ culprit.subject }}</strong>
             <span class="repro__meta">{{ culprit.author }} · {{ culprit.date.slice(0, 10) }}</span>
             @for (intent of culprit.intents; track $index) {
               <p class="repro__intent"><strong>Request:</strong> {{ intent.request }}</p>

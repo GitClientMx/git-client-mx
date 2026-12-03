@@ -6,6 +6,7 @@ import { toAppError } from '../../core/wails/app-error';
 import { Backend, RequestInfo } from '../../core/wails/backend';
 import { describeForgeAction } from '../../core/wails/error-messages';
 import { confirmForgeAction } from './forge-action-dialog';
+import { shortHash } from '../../shared/format';
 
 /** Wat een handeling op de forge opleverde: een regel voor de gebruiker, en of de forge veranderde. */
 export interface ActionOutcome {
@@ -209,7 +210,7 @@ export class RequestActions {
         summary:
           `Post a comment on ${spot.path}, ${where}${spot.side === 'old' ? ' (old version)' : ''} of ${requestLabel(info)} on ${place(info)}.
 ` +
-          `It goes on the version the forge has (${info.headSha.slice(0, 7) || 'the pushed tip'}), under your name. Push first if this branch is ahead.`,
+          `It goes on the version the forge has (${shortHash(info.headSha) || 'the pushed tip'}), under your name. Push first if this branch is ahead.`,
         text: { label: 'Your comment', value: spot.text, required: true },
         confirm: 'Post comment',
       });
@@ -252,7 +253,7 @@ export class RequestActions {
       summary: (approve
         ? [
           `Approve ${requestLabel(info)} on ${place(info)} as the account of your token.`,
-          `Your approval counts for the version you see now (${info.headSha.slice(0, 7) || 'the latest'}) and is visible to everyone.`,
+          `Your approval counts for the version you see now (${shortHash(info.headSha) || 'the latest'}) and is visible to everyone.`,
         ]
         : [
           `Ask for changes on ${requestLabel(info)} on ${place(info)} as the account of your token.`,

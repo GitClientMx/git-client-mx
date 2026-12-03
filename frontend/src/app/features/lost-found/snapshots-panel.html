@@ -96,7 +96,7 @@
           @if (otherBase(snapshot)) {
             <p class="note note--warning">
               <app-icon name="history" [size]="14" />
-              <span>Taken on another commit ({{ snapshot.base ? snapshot.base.slice(0, 7) : 'no commits yet' }}) than HEAD now: Restore puts back the
+              <span>Taken on another commit ({{ snapshot.base ? (snapshot.base | shortHash) : 'no commits yet' }}) than HEAD now: Restore puts back the
               files as they were then.</span>
             </p>
           }

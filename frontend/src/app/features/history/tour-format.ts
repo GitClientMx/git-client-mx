@@ -1,5 +1,5 @@
 import { Tour, TourDir, TourMapStatus } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -122,7 +122,7 @@ export function mapLine(status: TourMapStatus): MapLine {
 
   if (status.behind < 0) {
 
-    return { tone: 'warn', text: `Its map from ${status.date} was made at ${status.commit.slice(0, 7)}, a commit that is no longer in the history.` };
+    return { tone: 'warn', text: `Its map from ${status.date} was made at ${shortHash(status.commit)}, a commit that is no longer in the history.` };
   }
 
   return { tone: 'warn', text: `Its map from ${status.date} is ${plural(status.behind, 'commit')} behind${status.days > 0 ? ` (${plural(status.days, 'day')})` : ''}.` };

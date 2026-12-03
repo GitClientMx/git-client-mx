@@ -163,7 +163,7 @@
                     <app-icon name="shield" class="row__signature" [size]="14" title="Signed, not checked yet" />
                   }
                 </span>
-                <span class="row__where mono">{{ tag.commit.slice(0, 7) }}</span>
+                <span class="row__where mono">{{ tag.commit | shortHash }}</span>
                 <span class="row__last">
                   <span class="row__subject" [title]="tag.subject">{{ tag.subject }}</span>
                   <span class="row__when">{{ tag.commitTime | date: 'd MMM y' }}</span>
@@ -252,7 +252,7 @@
             <span class="caps">Its last commits</span>
             @for (commit of known.commits; track commit.hash) {
               <div class="commit">
-                <button type="button" class="link mono" (click)="navigation.showCommit(commit.hash)">{{ commit.hash.slice(0, 7) }}</button>
+                <button type="button" class="link mono" (click)="navigation.showCommit(commit.hash)">{{ commit.hash | shortHash }}</button>
                 <span class="commit__subject" [title]="commit.subject">{{ commit.subject }}</span>
                 <span class="commit__when">{{ timeAgo(commit.when) }}</span>
               </div>
@@ -268,7 +268,7 @@
           <span class="tile tile--accent" aria-hidden="true"><app-icon name="tag" [size]="15" /></span>
           <span class="dossier__text">
             <h2 class="dossier__title mono">{{ tag.name }}</h2>
-            <span class="dossier__sub">{{ tag.annotated ? 'Annotated tag' : 'Lightweight tag' }} · {{ tag.commitTime | date: 'd MMM y, HH:mm' }} · on {{ tag.commit.slice(0, 7) }}</span>
+            <span class="dossier__sub">{{ tag.annotated ? 'Annotated tag' : 'Lightweight tag' }} · {{ tag.commitTime | date: 'd MMM y, HH:mm' }} · on {{ tag.commit | shortHash }}</span>
           </span>
         </div>
         <div class="dossier__actions" role="group" [attr.aria-label]="'What you can do with ' + tag.name">
@@ -288,7 +288,7 @@
             <span class="caps">Up to this tag</span>
             @for (commit of known.commits; track commit.hash) {
               <div class="commit">
-                <button type="button" class="link mono" (click)="navigation.showCommit(commit.hash)">{{ commit.hash.slice(0, 7) }}</button>
+                <button type="button" class="link mono" (click)="navigation.showCommit(commit.hash)">{{ commit.hash | shortHash }}</button>
                 <span class="commit__subject" [title]="commit.subject">{{ commit.subject }}</span>
                 <span class="commit__when">{{ timeAgo(commit.when) }}</span>
               </div>

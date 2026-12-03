@@ -5,6 +5,7 @@ import { listText, plural } from '../../shared/format';
 import { IconName } from '../../shared/ui/icon';
 import { scopeText } from '../worktrees/dossier-scope-text';
 import { findingsText, smellsText, testText } from '../worktrees/merge-queue-text';
+import { baseName, shortNames } from '../../shared/paths';
 
 /** Waar het review-dossier uit bestaat: de worktree, wat de backend erover weet, en de wachtrij. */
 export interface ReviewSources {
@@ -66,11 +67,11 @@ export function reviewEvidence(sources: ReviewSources): EvidenceItem[] {
   const add = (item: EvidenceItem): void => void items.push(item);
 
   if (worktree.conflicts.length > 0) {
-    add({ id: 'conflicts', tone: 'danger', icon: 'merge', heading: `Conflicts with ${base}`, detail: listText(names(worktree.conflicts)) });
+    add({ id: 'conflicts', tone: 'danger', icon: 'merge', heading: `Conflicts with ${base}`, detail: listText(worktree.conflicts.map(baseName)) });
   }
 
   if (queue?.state === QueueState.QueueConflict) {
-    add({ id: 'queue-conflict', tone: 'danger', icon: 'merge', heading: 'The trial merge has conflicts', detail: listText(names(queue.conflicts)) });
+    add({ id: 'queue-conflict', tone: 'danger', icon: 'merge', heading: 'The trial merge has conflicts', detail: listText(queue.conflicts.map(baseName)) });
   }
 
   if (queue !== null && queue.error !== '') {
@@ -112,7 +113,7 @@ export function reviewEvidence(sources: ReviewSources): EvidenceItem[] {
   const outside = dossier?.scope.outside ?? [];
 
   if (outside.length > 0) {
-    add({ id: 'scope', tone: 'warning', icon: 'file', heading: 'Outside the request', detail: `${scopeText(outside)}: ${listText(shortList(names(outside.map((file) => file.path))))}` });
+    add({ id: 'scope', tone: 'warning', icon: 'file', heading: 'Outside the request', detail: `${scopeText(outside)}: ${listText(shortNames(outside.map((file) => file.path)))}` });
   }
 
   const boundaries = worktree.boundaries.filter((file) => file.committed);
@@ -123,20 +124,20 @@ export function reviewEvidence(sources: ReviewSources): EvidenceItem[] {
       tone: 'warning',
       icon: 'shield',
       heading: `${plural(boundaries.length, 'file')} inside a boundary`,
-      detail: `${listText(shortList(names(boundaries.map((file) => file.file))))}. You confirm them when you merge.`,
+      detail: `${listText(shortNames(boundaries.map((file) => file.file)))}. You confirm them when you merge.`,
     });
   }
 
   for (const overlap of worktree.overlaps) {
     const who = overlap.path === sources.own ? 'your working copy' : overlap.name;
 
-    add({ id: `overlap:${overlap.path}`, tone: 'warning', icon: 'branch', heading: `Overlaps with ${who}`, detail: listText(shortList(names(overlap.files))) });
+    add({ id: `overlap:${overlap.path}`, tone: 'warning', icon: 'branch', heading: `Overlaps with ${who}`, detail: listText(shortNames(overlap.files)) });
   }
 
   for (const editing of worktree.editing) {
     const who = editing.path === sources.own ? 'Your working copy' : editing.name;
 
-    add({ id: `editing:${editing.path}`, tone: 'warning', icon: 'branch', heading: `${who} edits the same files`, detail: listText(shortList(names(editing.files))) });
+    add({ id: `editing:${editing.path}`, tone: 'warning', icon: 'branch', heading: `${who} edits the same files`, detail: listText(shortNames(editing.files)) });
   }
 
   if (worktree.conflicts.length === 0 && queue?.state !== QueueState.QueueConflict) {
@@ -164,16 +165,4 @@ export function askedText(dossier: MergeDossier | null): string {
   const first = requests[0].request.trim();
 
   return requests.length === 1 ? first : `${first} (and ${plural(requests.length - 1, 'later request')})`;
-}
-
-/** De bestandsnamen zonder map. */
-function names(paths: readonly string[]): string[] {
-
-  return paths.map((path) => path.split('/').pop() ?? path);
-}
-
-/** Hoogstens drie, met "N more" als er meer zijn. */
-function shortList(items: string[]): string[] {
-
-  return items.length > 3 ? [...items.slice(0, 2), `${items.length - 2} more`] : items;
 }

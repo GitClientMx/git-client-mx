@@ -1,5 +1,7 @@
 import { Injectable, effect, signal } from '@angular/core';
 
+import { readStored, writeStored } from '../../shared/storage';
+
 const KEY = 'editor-command';
 
 /**
@@ -9,28 +11,10 @@ const KEY = 'editor-command';
 @Injectable({ providedIn: 'root' })
 export class EditorPreference {
 
-  readonly command = signal(read());
+  readonly command = signal(readStored(KEY) ?? '');
 
   constructor() {
 
-    effect(() => write(this.command()));
-  }
-}
-
-function read(): string {
-
-  try {
-    return localStorage.getItem(KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function write(value: string): void {
-
-  try {
-    localStorage.setItem(KEY, value);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
+    effect(() => writeStored(KEY, this.command()));
   }
 }

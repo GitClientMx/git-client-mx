@@ -76,7 +76,7 @@
       }
     </ul>
     @for (problem of problems(); track $index) {
-      <p class="dialog__error">{{ problem }}</p>
+      <p class="dialog__error" role="alert">{{ problem }}</p>
     }
     <p class="dialog__hint">If git stops for a conflict or an edit, the bar at the top takes over. Afterwards, Undo puts {{ plan.branch }} back as it was.</p>
   </section>

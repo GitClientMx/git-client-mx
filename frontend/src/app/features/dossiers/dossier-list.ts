@@ -5,6 +5,7 @@ import { DossierStep, step } from '../../shared/dossier/dossier-step';
 import { operationTexts } from '../operation/operation-bar';
 import { Landing, NO_LANDING } from '../../core/state/landing-store';
 import { notInBase, openRequest, requestLabel, unpushed, workSteps } from './work-evidence';
+import { shortNames } from '../../shared/paths';
 
 /**
  * Waar een rij van de werkbak heen gaat: een route, en de worktree die daar gekozen moet zijn. Bij het
@@ -253,8 +254,7 @@ function queueReviewItem(item: QueueItem, worktree: WorktreeInfo | null, failed:
 /** Een agent-branch die de wachtrij niet in de basis kan zetten. */
 function queueConflictItem(item: QueueItem, base: string): DossierItem {
 
-  const files = item.conflicts.map((path) => path.split('/').pop() ?? path);
-  const shown = files.length > 3 ? [...files.slice(0, 2), `${files.length - 2} more`] : files;
+  const shown = shortNames(item.conflicts);
 
   // De merge-trein: achter een voorganger is het conflict voorlopig, en niet per se met de basis.
   const behind = item.behind.join(' and ');
@@ -264,7 +264,7 @@ function queueConflictItem(item: QueueItem, base: string): DossierItem {
     id: `queue-conflict:${item.path}`,
     kind: 'conflict',
     title: behind === '' ? `${item.name} can’t enter ${base}` : `${item.name} conflicts on top of ${behind}`,
-    detail: files.length > 0 ? `Conflicts${against} in ${listText(shown)}` : `Conflicts${against}`,
+    detail: item.conflicts.length > 0 ? `Conflicts${against} in ${listText(shown)}` : `Conflicts${against}`,
     note: behind === '' ? 'Merge queue stopped' : `Not final until ${behind} lands`,
     noteTone: behind === '' ? 'danger' : 'warning',
     steps: [step('Started', 'done'), step('Resolve', 'current'), step('Test', 'todo'), step('In main', 'todo', `Lands in ${base}`)],

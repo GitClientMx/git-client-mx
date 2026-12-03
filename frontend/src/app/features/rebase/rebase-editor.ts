@@ -3,7 +3,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/d
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChildren } from '@angular/core';
 
 import { RebaseAction, RebasePlan, RebaseRequest } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import {
@@ -88,11 +88,11 @@ export class RebaseEditor {
 
     return count === 1 ? `1 of these commits is already on ${this.remote()}` : `${count} of these commits are already on ${this.remote()}`;
   });
-  protected readonly range = `${plural(this.plan.commits.length, 'commit')} from ${this.plan.commits[0]?.hash.slice(0, 7) ?? ''} to HEAD`;
+  protected readonly range = `${plural(this.plan.commits.length, 'commit')} from ${shortHash(this.plan.commits[0]?.hash ?? '')} to HEAD`;
 
   protected short(hash: string): string {
 
-    return hash.slice(0, 7);
+    return shortHash(hash);
   }
 
   protected quoted = quoted;

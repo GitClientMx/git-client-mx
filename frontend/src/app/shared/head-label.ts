@@ -1,4 +1,5 @@
 import type { Head } from '../core/wails/backend';
+import { shortHash } from './format';
 
 /**
  * Een korte omschrijving van HEAD, voor de branch-knop in de top bar.
@@ -6,7 +7,7 @@ import type { Head } from '../core/wails/backend';
 export function headLabel(head: Head): string {
 
   if (head.detached) {
-    return `detached at ${head.commit.slice(0, 7)}`;
+    return `detached at ${shortHash(head.commit)}`;
   }
 
   if (head.unborn) {

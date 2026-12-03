@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De kolom rechts in Blame (canvas D15): kop, knoppen en kaarten, zoals het dossier in Browse files.
 :host {
   display: flex;
@@ -103,11 +105,7 @@
 }
 
 .caps {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  @extend %caps;
 }
 
 // Een commit in "Commits in this file": een klik gaat naar zijn eerste regel.
@@ -160,14 +158,5 @@
 }
 
 .link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
+  @extend %link;
 }

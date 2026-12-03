@@ -158,6 +158,8 @@ const BADGES: Record<HealthSection['tone'], string> = {
     </div>
   `,
   styles: `
+    @use '../../../styles/text';
+
     .health {
       &__fine {
         display: flex;
@@ -187,11 +189,7 @@ const BADGES: Record<HealthSection['tone'], string> = {
       }
 
       &__detail {
-        max-height: 120px;
-        overflow: auto;
-        color: var(--color-text-muted);
-        font-size: var(--font-size-sm);
-        white-space: pre-wrap;
+        @extend %detail-output;
       }
     }
 

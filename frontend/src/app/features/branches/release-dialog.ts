@@ -6,6 +6,7 @@ import { Backend, CIState, ReleaseBump, ReleasePlan, SigningInfo, SigningMethod 
 import { openDialog } from '../../shared/ui/open-dialog';
 import { canSignTags } from '../history/create-tag-dialog';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Wat de gebruiker koos. */
 export interface ReleaseChoice {
@@ -23,7 +24,7 @@ export interface ReleaseChoice {
  */
 @Component({
   selector: 'app-release-dialog',
-  imports: [InputText, ChangedChecked],
+  imports: [InputText, ChangedChecked, ShortHashPipe],
   template: `
     <form class="dialog dialog--wide" (submit)="submit($event)">
       <h2 id="release-title" class="dialog__title">Release {{ plan.branch }}</h2>
@@ -88,7 +89,7 @@ export interface ReleaseChoice {
         </label>
       }
       <p class="dialog__hint">
-        The tag is created on <span class="mono">{{ plan.commit.slice(0, 7) }}</span> and pushed to
+        The tag is created on <span class="mono">{{ plan.commit | shortHash }}</span> and pushed to
         <span class="mono">{{ plan.remote || 'the remote' }}</span>. A pushed tag cannot be undone from the app.
       </p>
       <div class="dialog__actions">

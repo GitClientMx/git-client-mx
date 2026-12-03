@@ -1,8 +1,9 @@
 import { RelatedTests, ReflogEntry, Snapshot, SnapshotReason, UndoItem, WorktreeOverlap } from '../../core/wails/backend';
 import { describeBlocked, describeUndo } from '../../core/state/undo-store';
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
-import { listText, plural } from '../../shared/format';
+import { listText, plural, shortHash, nearDay } from '../../shared/format';
 import { EvidenceItem } from './review-evidence';
+import { baseName, folderName, shortNames } from '../../shared/paths';
 
 /** Waar een moment op de tijdlijn vandaan komt: Undo, een snapshot of een verloren commit uit de reflog. */
 export type MomentKind = 'undo' | 'snapshot' | 'lost';
@@ -54,7 +55,7 @@ export function buildTimeline(undo: readonly UndoItem[], snapshots: readonly Sna
   }
 
   for (const snapshot of snapshots) {
-    const where = [plural(snapshot.fileCount, 'file'), snapshot.branch, snapshot.current ? '' : worktreeName(snapshot.worktree)].filter((part) => part !== '');
+    const where = [plural(snapshot.fileCount, 'file'), snapshot.branch, snapshot.current ? '' : folderName(snapshot.worktree)].filter((part) => part !== '');
 
     moments.push({
       id: `snapshot:${snapshot.hash}`,
@@ -81,7 +82,7 @@ export function buildTimeline(undo: readonly UndoItem[], snapshots: readonly Sna
       kind: 'lost',
       at: entry.time,
       title: `Lost commit: ${entry.subject}`,
-      detail: [entry.hash.slice(0, 7), entry.message].filter((part) => part !== '').join(' · '),
+      detail: [shortHash(entry.hash), entry.message].filter((part) => part !== '').join(' · '),
       undo: null,
       snapshot: null,
       lost: entry,
@@ -164,7 +165,7 @@ export function restoreEvidence(moment: Moment): EvidenceItem[] {
         id: 'worktree',
         tone: 'warning',
         icon: 'worktree',
-        heading: `From ${worktreeName(snapshot.worktree)}`,
+        heading: `From ${folderName(snapshot.worktree)}`,
         detail: 'Another worktree: open it as a tab to restore these files there',
       });
     }
@@ -215,7 +216,7 @@ export function fileEvidence(file: string, editing: readonly WorktreeOverlap[], 
     });
   }
 
-  const names = (tests?.tests ?? []).map((test) => test.path.split('/').pop() ?? test.path);
+  const names = (tests?.tests ?? []).map((test) => baseName(test.path));
 
   if (names.length > 0) {
     items.push({
@@ -233,30 +234,5 @@ export function fileEvidence(file: string, editing: readonly WorktreeOverlap[], 
 /** "Today", "Yesterday", of de datum zoals "Mon 16 Nov". */
 export function dayLabel(date: Date, now: Date = new Date()): string {
 
-  const day = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((day(now) - day(date)) / 86_400_000);
-
-  if (days === 0) {
-    return 'Today';
-  }
-
-  if (days === 1) {
-    return 'Yesterday';
-  }
-
-  return date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-}
-
-/** De naam van de map van een worktree. */
-function worktreeName(path: string): string {
-
-  return path.split(/[\\/]/).filter((part) => part !== '').pop() ?? path;
-}
-
-/** Hoogstens drie bestandsnamen zonder map, met "N more"; total telt ook wat niet in de lijst staat. */
-function shortNames(paths: readonly string[], total = paths.length): string[] {
-
-  const names = paths.map((path) => path.split('/').pop() ?? path);
-
-  return total > 3 || total > names.length ? [...names.slice(0, 2), `${total - 2} more`] : names;
+  return nearDay(date, now) ?? date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }

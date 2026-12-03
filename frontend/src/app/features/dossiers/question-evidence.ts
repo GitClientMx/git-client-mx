@@ -2,6 +2,7 @@ import { AgentState, Terminal, WorktreeInfo } from '../../core/wails/backend';
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
 import { listText, plural } from '../../shared/format';
 import { EvidenceItem } from './review-evidence';
+import { baseName } from '../../shared/paths';
 
 /** Waar het question-dossier uit bestaat: de worktree van de agent en de terminals van de app. */
 export interface QuestionSources {
@@ -67,7 +68,7 @@ export function questionEvidence(sources: QuestionSources): EvidenceItem[] {
       tone: 'warning',
       icon: 'branch',
       heading: `${editing.name} edits the same files`,
-      detail: listText(editing.files.map((file) => file.split('/').pop() ?? file)),
+      detail: listText(editing.files.map(baseName)),
     });
   }
 

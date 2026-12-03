@@ -306,11 +306,11 @@
     </div>
   } @else if (menuCommit(); as c) {
     <div class="menu" cdkMenu>
-      <div class="menu__heading" aria-hidden="true">Commit {{ c.hash.slice(0, 7) }}</div>
+      <div class="menu__heading" aria-hidden="true">Commit {{ c.hash | shortHash }}</div>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="comparePair() === null && isHead(c)" (cdkMenuItemTriggered)="compare(c)">
         <app-icon name="compare" [size]="14" />
         @if (comparePair(); as pair) {
-          <span>Compare {{ pair.a.slice(0, 7) }} with {{ pair.b.slice(0, 7) }}</span>
+          <span>Compare {{ pair.a | shortHash }} with {{ pair.b | shortHash }}</span>
           <span class="menu__hint">Commits and changes between the two selected commits</span>
         } @else {
           <span>Compare with {{ branchLabel() }}</span>

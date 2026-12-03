@@ -50,7 +50,7 @@
     @if (canToggle() || canDiscard() || historyPath(file)) {
       <div class="menu__separator" role="separator"></div>
     }
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(file.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>
@@ -74,7 +74,7 @@
     @if (canToggle() || canDiscard()) {
       <div class="menu__separator" role="separator"></div>
     }
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(folder.key)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(folder.key, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>

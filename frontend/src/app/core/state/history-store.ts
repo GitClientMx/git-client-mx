@@ -6,6 +6,7 @@ import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { readStored, writeStored } from '../../shared/storage';
 
 /** Hoeveel commits er per keer geladen worden. */
 export const PAGE_SIZE = 300;
@@ -153,7 +154,7 @@ export class HistoryStore {
     }
 
     this.queryState.set(next);
-    writeAll(next.all);
+    writeStored(ALL_KEY, String(next.all));
 
     // Een keuze van de gebruiker geldt, ook als de bewaarde nog niet geladen was.
     if (change.hiddenRefs !== undefined || change.pinnedRefs !== undefined || change.onlyRefs !== undefined) {
@@ -560,18 +561,5 @@ function sameEntry(a: LogEntry, b: LogEntry): boolean {
 
 function readAll(): boolean {
 
-  try {
-    return localStorage.getItem(ALL_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-function writeAll(all: boolean): void {
-
-  try {
-    localStorage.setItem(ALL_KEY, String(all));
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return readStored(ALL_KEY) !== 'false';
 }

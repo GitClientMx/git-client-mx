@@ -6,6 +6,7 @@ import { ChangesStore } from './changes-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 import { SyncStore } from './sync-store';
+import { writeStored, readStored } from '../../shared/storage';
 
 /** De keuzes voor vanzelf ophalen, in minuten; 0 is uit. */
 export const AUTO_FETCH_CHOICES = [0, 5, 10, 15, 30] as const;
@@ -99,7 +100,7 @@ export class AutoFetchStore {
 
   constructor() {
 
-    effect(() => write(MINUTES_KEY, String(this.minutes())));
+    effect(() => writeStored(MINUTES_KEY, String(this.minutes())));
 
     effect(() => {
       const root = this.repositories.repository()?.root ?? null;
@@ -227,21 +228,8 @@ export class AutoFetchStore {
 
 function readMinutes(): number {
 
-  try {
-    const stored = localStorage.getItem(MINUTES_KEY);
-    const minutes = stored === null ? DEFAULT_MINUTES : Number(stored);
+  const stored = readStored(MINUTES_KEY);
+  const minutes = stored === null ? DEFAULT_MINUTES : Number(stored);
 
-    return (AUTO_FETCH_CHOICES as readonly number[]).includes(minutes) ? minutes : DEFAULT_MINUTES;
-  } catch {
-    return DEFAULT_MINUTES;
-  }
-}
-
-function write(key: string, value: string): void {
-
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return (AUTO_FETCH_CHOICES as readonly number[]).includes(minutes) ? minutes : DEFAULT_MINUTES;
 }

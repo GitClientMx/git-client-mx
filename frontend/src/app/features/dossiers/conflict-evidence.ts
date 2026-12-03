@@ -2,6 +2,7 @@ import { ConflictIntents, OperationKind, OperationState } from '../../core/wails
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
 import { listText, plural } from '../../shared/format';
 import { EvidenceItem } from './review-evidence';
+import { shortNames } from '../../shared/paths';
 
 /** Waar het conflict-dossier uit bestaat: de lopende bewerking en de bestanden die erbij horen. */
 export interface ConflictSources {
@@ -99,12 +100,4 @@ export function finishText(operation: OperationState): string {
     default:
       return 'Continue makes the commit';
   }
-}
-
-/** Hoogstens drie bestandsnamen zonder map, met "N more". */
-function shortNames(paths: readonly string[]): string[] {
-
-  const names = paths.map((path) => path.split('/').pop() ?? path);
-
-  return names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
 }

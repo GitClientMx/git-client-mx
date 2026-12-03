@@ -2,6 +2,7 @@ import { formatDate } from '@angular/common';
 
 import { Hotspot, Outgoing, OutgoingCommit, OutgoingFile, RiskLevel } from '../../core/wails/backend';
 import { listText, plural } from '../../shared/format';
+import { baseName } from '../../shared/paths';
 
 /**
  * Wat er met een push meegaat, samengevat (canvas D16): de mappen waar het landt, de controles voor je pusht, en de
@@ -106,7 +107,7 @@ export function checks(outgoing: Outgoing, hot: readonly Hotspot[]): Check[] {
     result.push({
       kind: 'warn',
       title: `${plural(hot.length, 'hotspot')} touched`,
-      detail: `${listText(hot.slice(0, 3).map((file) => `${name(file.path)}${file.risk === RiskLevel.RiskHigh ? ' (high)' : ''}`))} change often and get fixes. Worth a second look.`,
+      detail: `${listText(hot.slice(0, 3).map((file) => `${baseName(file.path)}${file.risk === RiskLevel.RiskHigh ? ' (high)' : ''}`))} change often and get fixes. Worth a second look.`,
     });
   }
 
@@ -156,9 +157,4 @@ export function days(commits: readonly OutgoingCommit[], now: Date = new Date())
   }
 
   return result;
-}
-
-function name(path: string): string {
-
-  return path.split('/').pop() ?? path;
 }

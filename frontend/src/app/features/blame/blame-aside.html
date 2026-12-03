@@ -13,7 +13,7 @@
       @for (item of shares(); track item.commit.hash) {
         <button type="button" class="share" [title]="item.commit.summary" (click)="jump.emit(item.places[0].start)">
           <span class="share__swatch" [style.background]="color(item.commit.hash)"></span>
-          <span class="share__hash mono">{{ item.commit.hash.slice(0, 7) }}</span>
+          <span class="share__hash mono">{{ item.commit.hash | shortHash }}</span>
           <span class="share__subject">{{ item.commit.summary }}</span>
           <span class="share__lines">{{ plural(item.lines, 'line') }}</span>
         </button>
@@ -57,7 +57,7 @@
     <span class="tile tile--accent" aria-hidden="true"><app-icon [name]="c.intent ? 'sparkles' : 'commit'" [size]="15" /></span>
     <span class="aside__text">
       <h2 class="aside__title" [title]="c.summary">{{ c.summary }}</h2>
-      <span class="aside__sub"><span class="mono">{{ c.hash.slice(0, 7) }}</span> · {{ c.authorName }} · {{ c.authorTime | date: 'd MMM y' }} · {{ timeAgo(c.authorTime) }}</span>
+      <span class="aside__sub"><span class="mono">{{ c.hash | shortHash }}</span> · {{ c.authorName }} · {{ c.authorTime | date: 'd MMM y' }} · {{ timeAgo(c.authorTime) }}</span>
     </span>
   </div>
 
@@ -106,7 +106,7 @@
     <section class="card" aria-label="Before this change">
       <span class="caps">Before this change</span>
       <span>
-        In the version before this commit it is line {{ row.origLine }} at <span class="mono">{{ c.previous.slice(0, 7) }}</span
+        In the version before this commit it is line {{ row.origLine }} at <span class="mono">{{ c.previous | shortHash }}</span
         >{{ row.previousPath === path() ? '' : ' in ' + row.previousPath }}.
         <button type="button" class="link" (click)="before.emit(row)">Blame it there</button>
       </span>
@@ -121,7 +121,7 @@
       </button>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyHash(c)">
         <span>Copy hash</span>
-        <span class="menu__hint mono">{{ c.hash.slice(0, 7) }}</span>
+        <span class="menu__hint mono">{{ c.hash | shortHash }}</span>
       </button>
     </div>
   </ng-template>

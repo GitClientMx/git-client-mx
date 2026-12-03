@@ -153,12 +153,13 @@ export function taskError(task: string): string | null {
             cdkFocusInitial
             placeholder="What should Claude Code do? It starts with this as its first prompt."
             [value]="task()"
+            [attr.aria-describedby]="taskError() !== null ? 'new-agent-task-error' : null"
             [attr.aria-invalid]="taskError() !== null"
             (appInput)="task.set($event)"
             (appCtrlEnter)="submit($event)"
           ></textarea>
           @if (taskError(); as error) {
-            <p class="dialog__hint dialog__error">{{ error }}</p>
+            <p id="new-agent-task-error" class="dialog__hint dialog__error">{{ error }}</p>
           }
           @if (fields().length > 0) {
             <p class="dialog__hint">Fill in before you create the agent: {{ fields().join(', ') }}</p>

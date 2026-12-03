@@ -9,7 +9,8 @@ import { Backend, HistorySource, Operation, Story } from '../../core/wails/backe
 import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { showSent } from '../assistant/sent-dialog';
-import { shortHash, storyText } from './story-text';
+import { storyText } from './story-text';
+import { shortHash } from '../../shared/format';
 
 /** Waar het verhaal over gaat: een bestand (`path`, op `rev`) of een branch (`base..rev`). */
 export interface StoryRequest {

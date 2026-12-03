@@ -19,6 +19,8 @@ import { prompt } from '../../shared/ui/prompt-dialog';
 import { buildTimeline, fileEvidence, groupByDay, Moment, restoreEvidence, restoreSteps, searchMoments } from './restore-timeline';
 import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
+import { shortHash } from '../../shared/format';
+import { baseName } from '../../shared/paths';
 
 /** Wat de tijdlijn toont: alles, of alleen één soort. */
 type Filter = 'all' | Moment['kind'];
@@ -103,7 +105,7 @@ export class RestoreDossier {
 
     const hash = chosen.snapshot?.hash ?? chosen.lost?.hash ?? '';
 
-    return hash === '' ? null : { hash, path: file.path, name: file.path.split('/').pop() ?? file.path, current: chosen.snapshot?.current ?? true };
+    return hash === '' ? null : { hash, path: file.path, name: baseName(file.path), current: chosen.snapshot?.current ?? true };
   });
   protected readonly loading = computed(() => !this.snapshots.loaded() || !this.lostFound.loaded());
   protected readonly count = computed(() => this.moments().length);
@@ -245,7 +247,7 @@ export class RestoreDossier {
   /** Een nieuwe branch op de verloren commit, met een naam die de gebruiker kiest (zoals in Lost & found). */
   private async restoreAsBranch(entry: ReflogEntry): Promise<void> {
 
-    const short = entry.hash.slice(0, 7);
+    const short = shortHash(entry.hash);
     const answer = await prompt(this.dialog, {
       title: `Restore ${short} as a branch`,
       label: 'Branch name',

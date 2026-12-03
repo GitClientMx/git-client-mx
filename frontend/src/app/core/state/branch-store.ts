@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
-import { listText } from '../../shared/format';
+import { listText, shortHash } from '../../shared/format';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -176,7 +176,7 @@ export class BranchStore {
   /** Zet HEAD los op een commit. */
   checkoutCommit(hash: string): Promise<boolean> {
 
-    return this.act((root) => this.backend.checkoutCommit(root, hash), `the checkout of ${hash.slice(0, 7)}`);
+    return this.act((root) => this.backend.checkoutCommit(root, hash), `the checkout of ${shortHash(hash)}`);
   }
 
   /** Zet de huidige branch op een commit. */

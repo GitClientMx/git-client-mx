@@ -142,6 +142,8 @@ export interface SparseContext {
     </div>
   `,
   styles: `
+    @use '../../../styles/text';
+
     .sparse {
       &__filter {
         display: flex;
@@ -166,11 +168,7 @@ export interface SparseContext {
       }
 
       &__detail {
-        max-height: 120px;
-        overflow: auto;
-        color: var(--color-text-muted);
-        font-size: var(--font-size-sm);
-        white-space: pre-wrap;
+        @extend %detail-output;
       }
 
       &__off {

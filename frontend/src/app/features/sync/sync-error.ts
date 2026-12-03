@@ -32,6 +32,8 @@ import { StashRetry } from '../stash/stash-retry';
     }
   `,
   styles: `
+    @use '../../../styles/text';
+
     .sync-error {
       display: flex;
       align-items: flex-start;
@@ -52,11 +54,7 @@ import { StashRetry } from '../stash/stash-retry';
     }
 
     .sync-error__detail {
-      max-height: 120px;
-      overflow: auto;
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-      white-space: pre-wrap;
+      @extend %detail-output;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

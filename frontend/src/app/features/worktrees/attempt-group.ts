@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
@@ -6,7 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { Backend, QueueItem, RoundDiffResult, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { RoundOutput } from '../review/round-diff';
 import { attemptDuration, attemptReview, attemptSmells, attemptTests, statText } from './attempt-text';
@@ -14,8 +13,9 @@ import { queueState, smellLabel, smellLocation } from './merge-queue-text';
 import { StateDot } from './state-dot';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
-import { divergenceText, timeAgo } from './worktree-text';
+import { divergenceText } from './worktree-text';
 import { ChangedText } from '../../shared/ui/field-events';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /**
  * De pogingen van één opdracht (Best-of-N) naast elkaar: per poging de commits en de diffstat,
@@ -36,7 +36,7 @@ export class AttemptGroup {
   protected readonly store = inject(WorktreeStore);
   protected readonly queue = inject(MergeQueueStore);
   protected readonly actions = inject(WorktreeActions);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 

@@ -45,6 +45,7 @@ import { WorktreeActions } from '../worktrees/worktree-actions';
 import { DossierTarget, buildDossiers } from '../dossiers/dossier-list';
 import { START_VIEW } from '../../core/start-view';
 import { Shortcuts } from './shortcuts';
+import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
 /** Wat voor commando het is: de kleur van zijn tegeltje in de palette (canvas D21). */
 export type CommandKind = 'view' | 'sync' | 'agent' | 'repository' | 'branch' | 'plain';
@@ -395,7 +396,7 @@ export class Commands {
     const ids = [command.id, ...this.recentIds().filter((id) => id !== command.id)].slice(0, RECENT_LIMIT);
 
     this.recentIds.set(ids);
-    writeRecent(ids);
+    writeStoredJson(RECENT_KEY, ids);
   }
 
   /**
@@ -808,20 +809,7 @@ function distance(a: string, b: string): number {
 
 function readRecent(): string[] {
 
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+  const parsed = readStoredJson(RECENT_KEY);
 
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string').slice(0, RECENT_LIMIT) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeRecent(ids: readonly string[]): void {
-
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(ids));
-  } catch {
-    // Zonder opslag onthoudt de palette alleen deze sessie.
-  }
+  return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string').slice(0, RECENT_LIMIT) : [];
 }

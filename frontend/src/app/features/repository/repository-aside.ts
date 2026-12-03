@@ -15,6 +15,7 @@ import { openCompare } from '../compare/compare-link';
 import { issueTask } from '../worktrees/issue-task';
 import { RepositoryActions } from './repository-actions';
 import { CommitRuns, RunState, shortTime } from './repository-runs';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Wat rechts staat: een issue, een pull request (met de runs van zijn branch) of de runs van een commit. */
 export type Chosen =
@@ -33,7 +34,7 @@ const MENTIONS = 3;
  */
 @Component({
   selector: 'app-repository-aside',
-  imports: [Markdown, PluralPipe],
+  imports: [Markdown, PluralPipe, ShortHashPipe],
   templateUrl: './repository-aside.html',
   styleUrl: './repository-aside.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -315,7 +315,7 @@
       <app-icon name="repository" [size]="14" />
       <span>Open as tab</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(m.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(m.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>
@@ -338,7 +338,7 @@
       <span>History</span>
     </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(file.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>

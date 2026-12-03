@@ -12,12 +12,12 @@ import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
-import { timeAgo } from '../worktrees/worktree-text';
 import { askedText } from './review-evidence';
 import { agentQuestion, agentTerminal, chosenAnswer, questionEvidence, questionSteps } from './question-evidence';
 import { planSteps } from './question-plan';
 import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
+import { timeAgo } from '../../shared/format';
 
 /**
  * Het question-dossier (docs/ONTWIKKELEN.md, Question): een agent die op de gebruiker wacht

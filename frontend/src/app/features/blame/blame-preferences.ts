@@ -2,6 +2,7 @@ import { Injectable, effect, signal } from '@angular/core';
 
 import { BlameMoves } from '../../core/wails/backend';
 import { ColorBy } from './blame-summary';
+import { readStored, writeStored } from '../../shared/storage';
 
 const IGNORE_REVS_KEY = 'blame-ignore-revs';
 const MOVES_KEY = 'blame-moves';
@@ -19,17 +20,17 @@ const HISTORY_WIDTH = 420;
 @Injectable({ providedIn: 'root' })
 export class BlamePreferences {
 
-  readonly ignoreRevs = signal(read(IGNORE_REVS_KEY) !== 'false');
+  readonly ignoreRevs = signal(readStored(IGNORE_REVS_KEY) !== 'false');
   readonly moves = signal(readMoves());
-  readonly historyWidth = signal(Number(read(HISTORY_WIDTH_KEY)) || HISTORY_WIDTH);
+  readonly historyWidth = signal(Number(readStored(HISTORY_WIDTH_KEY)) || HISTORY_WIDTH);
   readonly colorBy = signal(readColorBy());
 
   constructor() {
 
-    effect(() => write(IGNORE_REVS_KEY, String(this.ignoreRevs())));
-    effect(() => write(MOVES_KEY, this.moves()));
-    effect(() => write(HISTORY_WIDTH_KEY, String(this.historyWidth())));
-    effect(() => write(COLOR_BY_KEY, this.colorBy()));
+    effect(() => writeStored(IGNORE_REVS_KEY, String(this.ignoreRevs())));
+    effect(() => writeStored(MOVES_KEY, this.moves()));
+    effect(() => writeStored(HISTORY_WIDTH_KEY, String(this.historyWidth())));
+    effect(() => writeStored(COLOR_BY_KEY, this.colorBy()));
   }
 
   toggleIgnoreRevs(): void {
@@ -40,32 +41,14 @@ export class BlamePreferences {
 
 function readColorBy(): ColorBy {
 
-  const stored = read(COLOR_BY_KEY);
+  const stored = readStored(COLOR_BY_KEY);
 
   return stored === 'commit' || stored === 'author' ? stored : 'age';
 }
 
 function readMoves(): BlameMoves {
 
-  const stored = read(MOVES_KEY);
+  const stored = readStored(MOVES_KEY);
 
   return stored === BlameMoves.BlameMovesFile || stored === BlameMoves.BlameMovesFiles ? stored : BlameMoves.BlameMovesOff;
-}
-
-function read(key: string): string | null {
-
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
 }

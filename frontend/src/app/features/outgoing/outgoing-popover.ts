@@ -4,6 +4,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { Check } from './outgoing-summary';
 import { OutgoingStore } from './outgoing-store';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Hoeveel commits het venster noemt; de rest staat op de pagina Outgoing. */
 const SHOWN = 5;
@@ -14,6 +15,7 @@ const SHOWN = 5;
  */
 @Component({
   selector: 'app-outgoing-popover',
+  imports: [ShortHashPipe],
   template: `
     <div class="pop" role="dialog" aria-label="What goes out">
       @if (store.error(); as failure) {
@@ -34,7 +36,7 @@ const SHOWN = 5;
           <ul class="pop__commits">
             @for (commit of out.commits.slice(0, shown); track commit.hash) {
               <li class="pop__commit">
-                <span class="mono pop__hash">{{ commit.hash.slice(0, 7) }}</span>
+                <span class="mono pop__hash">{{ commit.hash | shortHash }}</span>
                 <span class="pop__subject" [title]="commit.subject">{{ commit.subject }}</span>
                 <span class="pop__lines"><span class="added">+{{ commit.added }}</span> <span class="deleted">−{{ commit.deleted }}</span></span>
               </li>

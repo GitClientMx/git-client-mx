@@ -7,7 +7,7 @@
     @if (store.state()?.phase === phases.BisectOnlySkipped) {
       <span class="bisect__candidates">
         @for (commit of store.state()?.candidates; track commit.hash) {
-          <button type="button" class="button button--small mono" [title]="'Show ' + commit.subject" (click)="show(commit.hash)">{{ commit.hash.slice(0, 7) }}</button>
+          <button type="button" class="button button--small mono" [title]="'Show ' + commit.subject" (click)="show(commit.hash)">{{ commit.hash | shortHash }}</button>
         }
       </span>
     }
@@ -72,7 +72,7 @@
             <details>
               <summary class="step__summary">
                 <span class="step__verdict">{{ verdictLabel(step) }}</span>
-                <span class="mono">{{ step.commit.slice(0, 7) }}</span>
+                <span class="mono">{{ step.commit | shortHash }}</span>
                 <span class="step__subject" [title]="step.subject">{{ step.subject }}</span>
                 @if (step.exitCode >= 0) {
                   <span class="step__meta">exit {{ step.exitCode }} · {{ (step.durationMs / 1000).toFixed(1) }} s</span>

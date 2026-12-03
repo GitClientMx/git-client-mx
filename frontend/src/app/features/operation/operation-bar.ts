@@ -10,7 +10,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { AskClaude } from '../assistant/ask-claude';
 import { BisectBar } from '../bisect/bisect-bar';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 
 /** Wat er bij een soort bewerking in de balk staat; ook de kop van het conflict-dossier. */
 export interface OperationTexts {
@@ -171,5 +171,5 @@ export function operationTexts(operation: OperationState): OperationTexts {
 
 function describeCommit(operation: OperationState): string {
 
-  return [operation.commit.slice(0, 7), operation.subject].filter((part) => part !== '').join(' ');
+  return [shortHash(operation.commit), operation.subject].filter((part) => part !== '').join(' ');
 }

@@ -13,7 +13,7 @@ import { CoAuthorEntry, formatCoAuthor, mergeCoAuthors, parseCoAuthor } from '..
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { DossierTone } from '../../shared/dossier/dossier-kind';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { DictateButton } from '../../shared/ui/dictate-button';
@@ -24,6 +24,7 @@ import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
 import { SecretWarning } from './secret-warning';
 import { InputText } from '../../shared/ui/field-events';
+import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
 /** Waar de gestagede wijzigingen heen gaan: een nieuwe commit, de vorige (amend), of eerdere (absorb of fixup). */
 export type CommitInto = 'new' | 'last' | 'earlier';
@@ -38,7 +39,7 @@ const RECENT_CO_AUTHORS_LIMIT = 20;
 function loadRecentCoAuthors(): CoAuthorEntry[] {
 
   try {
-    const parsed = JSON.parse(localStorage.getItem(RECENT_CO_AUTHORS_KEY) ?? '[]') as Partial<CoAuthorEntry>[] | null;
+    const parsed = readStoredJson(RECENT_CO_AUTHORS_KEY) as Partial<CoAuthorEntry>[] | null;
 
     if (!Array.isArray(parsed)) {
       return [];
@@ -54,11 +55,7 @@ function loadRecentCoAuthors(): CoAuthorEntry[] {
 
 function saveRecentCoAuthors(authors: readonly CoAuthorEntry[]): void {
 
-  try {
-    localStorage.setItem(RECENT_CO_AUTHORS_KEY, JSON.stringify(authors.slice(0, RECENT_CO_AUTHORS_LIMIT)));
-  } catch {
-    // Zonder opslag blijft de lijst alleen voor deze sessie.
-  }
+  writeStoredJson(RECENT_CO_AUTHORS_KEY, authors.slice(0, RECENT_CO_AUTHORS_LIMIT));
 }
 
 /** Een bevinding van Claude als bewijskaart. */
@@ -147,7 +144,7 @@ export class CommitPanel {
 
   private readonly head = computed(() => this.repositories.repository()?.head ?? null);
   /** De korte hash van de vorige commit. */
-  protected readonly lastShort = computed(() => this.head()?.commit.slice(0, 7) ?? '');
+  protected readonly lastShort = computed(() => shortHash(this.head()?.commit ?? ''));
   private readonly merging = computed(() => this.operations.operation()?.kind === OperationKind.OperationMerge);
   protected readonly stagedCount = computed(() => this.changes.staged().length);
 

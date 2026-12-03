@@ -6,8 +6,8 @@ import { QueueFinding, QueueItem, QueueSmell, QueueState } from '../../core/wail
 import { Icon } from '../../shared/ui/icon';
 import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf } from './queue-card';
 import { behindText, smellLabel, smellLocation, smellVerdict, timingsText, verdictText } from './merge-queue-text';
-import { timeAgo } from './worktree-text';
 import { WorktreeActions } from './worktree-actions';
+import { timeAgo } from '../../shared/format';
 
 /** Het teken in de tegel van het oordeel. */
 const VERDICT_MARK = { ok: '✓', bad: '✕', run: '◔', idle: '…' } as const;

@@ -10,18 +10,18 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, FileContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { formatSize, plural } from '../../shared/format';
+import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Token, highlight } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CopyText } from '../../shared/ui/copy-text';
 import { showRepoTour } from '../history/repo-tour-dialog';
-import { timeAgo } from '../worktrees/worktree-text';
 import { BrowseDossier, DossierItem } from './browse-dossier';
 import { BrowseTree } from './browse-tree';
 import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
 import { InputText } from '../../shared/ui/field-events';
+import { baseName } from '../../shared/paths';
 
 /** Een deel van het pad boven in beeld: de naam en de map waar een klik heen gaat. */
 interface Crumb {
@@ -124,7 +124,7 @@ export class BrowsePage {
     const file = this.file();
 
     if (file !== null) {
-      return { name: file.path.split('/').pop() ?? file.path, path: file.path, kind: 'file', size: file.size };
+      return { name: baseName(file.path), path: file.path, kind: 'file', size: file.size };
     }
 
     const chosen = this.selectedItem();
@@ -135,7 +135,7 @@ export class BrowsePage {
 
     const dir = this.dir();
 
-    return dir === '' ? { name: this.repositoryName(), path: '', kind: 'root', size: 0 } : { name: dir.split('/').pop() ?? dir, path: dir, kind: 'directory', size: 0 };
+    return dir === '' ? { name: this.repositoryName(), path: '', kind: 'root', size: 0 } : { name: baseName(dir), path: dir, kind: 'directory', size: 0 };
   });
 
   /** Wat er in de open map staat, alleen als het dossier over die map gaat. */
@@ -181,7 +181,7 @@ export class BrowsePage {
   protected readonly canGoUp = computed(() => this.dir() !== '' || this.path() !== '');
 
   /** De kop: "abc1234", of een bestand erin. */
-  protected readonly shortRev = computed(() => this.rev().slice(0, 7));
+  protected readonly shortRev = computed(() => shortHash(this.rev()));
 
   /** De map van het bestand dat open is, of de map die open is: het pad boven in beeld loopt hier tot. */
   protected readonly shownDir = computed(() => {

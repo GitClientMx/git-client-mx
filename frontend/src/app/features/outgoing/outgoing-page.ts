@@ -7,14 +7,14 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { SyncStore } from '../../core/state/sync-store';
 import { OutgoingCommit } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { plural, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { showStory } from '../history/story-dialog';
-import { timeAgo } from '../worktrees/worktree-text';
 import { Area, isMerge } from './outgoing-summary';
 import { OutgoingStore } from './outgoing-store';
 import { ChangedText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Zoveel mappen staan er eerst; de rest achter "Show all". */
 const AREAS_SHOWN = 12;
@@ -25,7 +25,7 @@ const AREAS_SHOWN = 12;
  */
 @Component({
   selector: 'app-outgoing-page',
-  imports: [DatePipe, ErrorBanner, Icon, ChangedText],
+  imports: [DatePipe, ErrorBanner, Icon, ChangedText, ShortHashPipe],
   templateUrl: './outgoing-page.html',
   styleUrl: './outgoing-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

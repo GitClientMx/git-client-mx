@@ -23,6 +23,8 @@ import { StashRetry } from '../stash/stash-retry';
 import { groupByDay } from './lost-found-days';
 import { SnapshotsPanel } from './snapshots-panel';
 import { ChangedText } from '../../shared/ui/field-events';
+import { shortHash } from '../../shared/format';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** De tabs bovenaan, met hun uitleg. */
 const TABS: readonly { id: LostFoundTab; label: string; title: string }[] = [
@@ -46,7 +48,7 @@ const TABS: readonly { id: LostFoundTab; label: string; title: string }[] = [
  */
 @Component({
   selector: 'app-lost-found-page',
-  imports: [AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, SnapshotsPanel, Splitter, StashRetry, ChangedText],
+  imports: [AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, SnapshotsPanel, Splitter, StashRetry, ChangedText, ShortHashPipe],
   templateUrl: './lost-found-page.html',
   styleUrl: './lost-found-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,7 +83,7 @@ export class LostFoundPage {
 
     return entry === null ? null : reflogKey(entry);
   });
-  protected readonly diffLabel = computed(() => this.store.details()?.hash.slice(0, 7) ?? '');
+  protected readonly diffLabel = computed(() => shortHash(this.store.details()?.hash ?? ''));
   /** De lijst per dag, met een kop erboven: "Today", "Yesterday" of een datum. */
   protected readonly entryDays = computed(() => groupByDay(this.store.shown(), (entry) => entry.time));
   /** Eén zin onder de tabs over wat de tab toont. */
@@ -161,7 +163,7 @@ export class LostFoundPage {
   /** Een nieuwe branch op de commit van deze regel, met een naam die de gebruiker kiest. */
   protected async restore(entry: ReflogEntry): Promise<void> {
 
-    const short = entry.hash.slice(0, 7);
+    const short = shortHash(entry.hash);
     const answer = await prompt(this.dialog, {
       title: `Restore ${short} as a branch`,
       label: 'Branch name',
@@ -179,7 +181,7 @@ export class LostFoundPage {
   /** Zet de huidige branch op de commit van deze regel, met de uitleg en Ongedaan maken uit Historie. */
   protected async resetTo(entry: ReflogEntry): Promise<void> {
 
-    const mode = await askReset(this.dialog, { branch: this.branchLabel(), commit: `${entry.hash.slice(0, 7)} "${entry.subject}"` });
+    const mode = await askReset(this.dialog, { branch: this.branchLabel(), commit: `${shortHash(entry.hash)} "${entry.subject}"` });
 
     if (mode !== null) {
       await this.branches.resetTo(entry.hash, mode);

@@ -14,6 +14,7 @@ import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { showSent } from '../assistant/sent-dialog';
 import { dirLabel, madeText, mapLine, recency, share, tourSentence, windowLabel } from './tour-format';
+import { baseName } from '../../shared/paths';
 
 /** Hoeveel paren "Changes together" laat zien voordat de rest achter "N more pairs" zit. */
 const PAIR_LIMIT = 5;
@@ -197,11 +198,7 @@ export class RepoTourDialog {
     return madeText(date, new Date());
   }
 
-  /** De bestandsnaam zonder map, voor een label. */
-  protected base(path: string): string {
-
-    return path.slice(path.lastIndexOf('/') + 1);
-  }
+  protected readonly base = baseName;
 
   protected copy(): void {
 

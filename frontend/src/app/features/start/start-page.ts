@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
@@ -15,6 +14,7 @@ import { createAndOpen } from './new-repository-dialog';
 import { missingText, recentList, whenText } from './start-recent';
 import { START_VIEW } from '../../core/start-view';
 import { InputText } from '../../shared/ui/field-events';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /**
  * Het startscherm (canvas D25): één veld dat de recente repositories filtert en van een geplakt adres een kloon maakt,
@@ -37,7 +37,7 @@ export class StartPage {
   protected readonly repository = inject(RepositoryStore);
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
 
   protected readonly letterOf = letterOf;
   protected readonly toneOf = toneOf;

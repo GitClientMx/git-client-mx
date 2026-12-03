@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
@@ -16,7 +15,7 @@ import { DossierTone } from '../../shared/dossier/dossier-kind';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { fileBadge } from '../../shared/file-badge';
 import { FileItem, Files } from '../../shared/files/files';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { askedText, reviewEvidence, reviewSteps, ReviewSources } from '../dossiers/review-evidence';
 import { RequestStatus } from '../requests/request-status';
@@ -29,6 +28,7 @@ import { Screenshots } from './screenshots';
 import { WorktreeActions } from './worktree-actions';
 import { rowLook } from './worktree-sections';
 import { worktreeState } from './worktree-text';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** Wat de wachtrij doet, kort, voor de zin in de beslissing. */
 const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
@@ -60,7 +60,7 @@ export class WorktreeDetails {
   protected readonly store = inject(WorktreeStore);
   protected readonly actions = inject(WorktreeActions);
   protected readonly navigation = inject(FileNavigation);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   protected readonly semantic = inject(SemanticStore);
   private readonly queue = inject(MergeQueueStore);
   private readonly backend = inject(Backend);
@@ -168,7 +168,7 @@ export class WorktreeDetails {
 
   protected readonly tone = computed<DossierTone>(() => this.look().tone);
 
-  protected readonly diffLabel = computed(() => `${this.base()}...${this.worktree().branch || this.worktree().head.slice(0, 7)}`);
+  protected readonly diffLabel = computed(() => `${this.base()}...${this.worktree().branch || shortHash(this.worktree().head)}`);
 
   /** De bestanden voor de gedeelde lijst. */
   protected readonly items = computed<FileItem<CommitFile>[]>(() =>

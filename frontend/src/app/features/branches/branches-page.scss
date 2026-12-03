@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Branches (canvas D17): een kop met één zin en Branches of Tags, links één regel per branch in groepen, rechts de
 // gekozen branch of tag als dossier.
 :host {
@@ -456,11 +458,7 @@
 }
 
 .caps {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  @extend %caps;
 }
 
 .place {

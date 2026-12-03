@@ -9,6 +9,7 @@ import { Backend, HistoryAnswer, HistorySource, Operation } from '../../core/wai
 import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { InputText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /**
  * Vragen aan de geschiedenis (ROADMAP 61): één vraag, één antwoord, met de commits waarop het rust. Claude leest alleen
@@ -17,7 +18,7 @@ import { InputText } from '../../shared/ui/field-events';
  */
 @Component({
   selector: 'app-ask-dialog',
-  imports: [DatePipe, InputText],
+  imports: [DatePipe, InputText, ShortHashPipe],
   template: `
     <form class="dialog dialog--wide ask" (submit)="ask($event)">
       <h2 id="ask-title" class="dialog__title">Ask about this repository</h2>
@@ -50,8 +51,8 @@ import { InputText } from '../../shared/ui/field-events';
           <ul class="ask__sources">
             @for (source of shown.sources; track source.hash) {
               <li>
-                <button type="button" class="ask__source" [title]="'Show ' + source.hash.slice(0, 7) + ' in History'" (click)="open(source)">
-                  <span class="ask__hash">{{ source.hash.slice(0, 7) }}</span>
+                <button type="button" class="ask__source" [title]="'Show ' + (source.hash | shortHash) + ' in History'" (click)="open(source)">
+                  <span class="ask__hash">{{ source.hash | shortHash }}</span>
                   <span class="ask__subject">{{ source.subject }}</span>
                   <span class="ask__meta">{{ source.author }}, {{ source.date | date: 'd MMM y' }}</span>
                   @if (source.note) {

@@ -6,11 +6,12 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { OperationStore } from '../../core/state/operation-store';
 import { BisectPhase, BisectRun, BisectRunStep, BisectState, BisectVerdict } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { CopyText } from '../../shared/ui/copy-text';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Wat er in de balk staat. */
 interface Texts {
@@ -26,7 +27,7 @@ interface Texts {
  */
 @Component({
   selector: 'app-bisect-bar',
-  imports: [Icon],
+  imports: [Icon, ShortHashPipe],
   templateUrl: './bisect-bar.html',
   styleUrl: './bisect-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,7 +50,7 @@ export class BisectBar {
       // Nog niet geladen: wat de status al weet.
       const operation = this.operations.operation();
 
-      return { title: 'Bisect in progress', detail: [operation?.commit.slice(0, 7), operation?.subject].filter(Boolean).join(' ') };
+      return { title: 'Bisect in progress', detail: [shortHash(operation?.commit ?? ''), operation?.subject].filter(Boolean).join(' ') };
     }
 
     return texts(state, this.store.run());
@@ -133,7 +134,7 @@ export class BisectBar {
     const ok = await confirm(this.dialog, {
       title: 'Stop bisect?',
       message: state?.phase === BisectPhase.BisectFound
-        ? `Git goes back to ${back}. The first bad commit is ${state.firstBad.hash.slice(0, 7)}.`
+        ? `Git goes back to ${back}. The first bad commit is ${shortHash(state.firstBad.hash)}.`
         : `Git goes back to ${back}. The log of this bisect is kept, so you can replay it later.`,
       confirm: 'Stop bisect',
     });
@@ -175,7 +176,7 @@ export class BisectBar {
 
 function texts(state: BisectState, run: BisectRun | null): Texts {
 
-  const short = (hash: string): string => hash.slice(0, 7);
+  const short = (hash: string): string => shortHash(hash);
 
   switch (state.phase) {
     case BisectPhase.BisectNeedsGood:

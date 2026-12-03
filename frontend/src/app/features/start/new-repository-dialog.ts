@@ -52,12 +52,13 @@ export interface NewRepositoryContext {
           cdkFocusInitial
           [value]="name()"
           [disabled]="creating()"
+          [attr.aria-describedby]="nameError() !== null ? 'new-repository-name-error' : null"
           [attr.aria-invalid]="nameError() !== null"
           (appInput)="name.set($event)"
         />
       </label>
       @if (nameError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="new-repository-name-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <label class="field">
@@ -68,12 +69,13 @@ export interface NewRepositoryContext {
           spellcheck="false"
           [value]="branch()"
           [disabled]="creating()"
+          [attr.aria-describedby]="branchError() !== null ? 'new-repository-branch-error' : null"
           [attr.aria-invalid]="branchError() !== null"
           (appInput)="customBranch.set($event)"
         />
       </label>
       @if (branchError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="new-repository-branch-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <label class="field">
@@ -106,6 +108,7 @@ export interface NewRepositoryContext {
               spellcheck="false"
               [value]="holder()"
               [disabled]="creating()"
+              [attr.aria-describedby]="holderError() !== null ? 'new-repository-holder-error' : null"
               [attr.aria-invalid]="holderError() !== null"
               (appInput)="customHolder.set($event)"
             />
@@ -116,7 +119,7 @@ export interface NewRepositoryContext {
           </label>
         </div>
         @if (holderError(); as error) {
-          <p class="dialog__hint dialog__error">{{ error }}</p>
+          <p id="new-repository-holder-error" class="dialog__hint dialog__error">{{ error }}</p>
         }
       }
 
@@ -151,6 +154,8 @@ export interface NewRepositoryContext {
     </form>
   `,
   styles: `
+    @use '../../../styles/text';
+
     .new-repository {
       &__location {
         display: flex;
@@ -183,11 +188,7 @@ export interface NewRepositoryContext {
       }
 
       &__detail {
-        max-height: 120px;
-        overflow: auto;
-        color: var(--color-text-muted);
-        font-size: var(--font-size-sm);
-        white-space: pre-wrap;
+        @extend %detail-output;
       }
     }
   `,

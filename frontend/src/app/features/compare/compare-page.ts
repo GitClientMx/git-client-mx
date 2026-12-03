@@ -1,5 +1,4 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -18,7 +17,7 @@ import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history'
 import { StructureScope } from '../../shared/diff/structure';
 import { fileBadge } from '../../shared/file-badge';
 import { FileItem, Files } from '../../shared/files/files';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
@@ -31,6 +30,9 @@ import { ReviewComments } from '../review/review-comments';
 import { openCompare } from './compare-link';
 import { CompareSideKey, CompareStore } from './compare-store';
 import { ChangedText } from '../../shared/ui/field-events';
+import { readStored, writeStored } from '../../shared/storage';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { CopyText } from '../../shared/ui/copy-text';
 
 const COMMITS_HEIGHT_KEY = 'compare-commits-height';
 const COMMITS_OPEN_KEY = 'compare-commits-open';
@@ -85,7 +87,7 @@ interface Decision {
  */
 @Component({
   selector: 'app-compare-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, Splitter, ChangedText],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, Splitter, ChangedText, ShortHashPipe],
   providers: [CompareStore],
   templateUrl: './compare-page.html',
   styleUrl: './compare-page.scss',
@@ -101,7 +103,7 @@ export class ComparePage {
   protected readonly branches = inject(BranchStore);
   protected readonly navigation = inject(FileNavigation);
   private readonly diffTool = inject(DiffToolActions);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   protected readonly patches = inject(PatchActions);
   protected readonly reviews = inject(ReviewComments);
   private readonly operations = inject(OperationStore);
@@ -129,11 +131,11 @@ export class ComparePage {
   /** Of er twee kanten gekozen zijn; anders vraagt de weergave erom. */
   protected readonly ready = computed(() => this.a() !== '' && this.b() !== '');
 
-  protected readonly commitsHeight = signal(Number(read(COMMITS_HEIGHT_KEY)) || 220);
+  protected readonly commitsHeight = signal(Number(readStored(COMMITS_HEIGHT_KEY)) || 220);
   /** Of de commits open staan; dicht krijgen de bestanden de hele hoogte. */
-  protected readonly commitsOpen = signal(read(COMMITS_OPEN_KEY) !== 'false');
-  protected readonly filesWidth = signal(Number(read(FILES_WIDTH_KEY)) || 340);
-  protected readonly filesView = signal<FilesView>(storedView(read(FILES_VIEW_KEY)));
+  protected readonly commitsOpen = signal(readStored(COMMITS_OPEN_KEY) !== 'false');
+  protected readonly filesWidth = signal(Number(readStored(FILES_WIDTH_KEY)) || 340);
+  protected readonly filesView = signal<FilesView>(storedView(readStored(FILES_VIEW_KEY)));
 
   /** De branches, remote branches en tags voor de keuzelijst van From en To. */
   protected readonly refOptions = computed<RefOption[]>(() => [
@@ -280,7 +282,7 @@ export class ComparePage {
     }
 
     if (commit !== null) {
-      return commit.hash.slice(0, 7);
+      return shortHash(commit.hash);
     }
 
     return comparison.mode === CompareMode.CompareDirect ? `${a}..${b}` : `${a}...${b}`;
@@ -366,10 +368,10 @@ export class ComparePage {
 
     this.branches.activate();
 
-    effect(() => write(COMMITS_HEIGHT_KEY, String(this.commitsHeight())));
-    effect(() => write(COMMITS_OPEN_KEY, String(this.commitsOpen())));
-    effect(() => write(FILES_WIDTH_KEY, String(this.filesWidth())));
-    effect(() => write(FILES_VIEW_KEY, this.filesView()));
+    effect(() => writeStored(COMMITS_HEIGHT_KEY, String(this.commitsHeight())));
+    effect(() => writeStored(COMMITS_OPEN_KEY, String(this.commitsOpen())));
+    effect(() => writeStored(FILES_WIDTH_KEY, String(this.filesWidth())));
+    effect(() => writeStored(FILES_VIEW_KEY, this.filesView()));
 
     // Een andere URL of repository: opnieuw vergelijken.
     effect(() => {
@@ -555,7 +557,7 @@ export class ComparePage {
 function describe(comparison: Comparison, a: string, b: string): Summary {
 
   if (comparison.a.hash === comparison.b.hash) {
-    return { title: `${a} and ${b} are the same commit`, detail: `Both point to ${comparison.a.hash.slice(0, 7)}; there is nothing to compare.`, splitAt: null, tone: 'plain' };
+    return { title: `${a} and ${b} are the same commit`, detail: `Both point to ${shortHash(comparison.a.hash)}; there is nothing to compare.`, splitAt: null, tone: 'plain' };
   }
 
   if (comparison.mergeBase === '') {
@@ -578,23 +580,5 @@ function describe(comparison: Comparison, a: string, b: string): Summary {
 /** Een volledige hash wordt een korte; een naam blijft zoals hij is. */
 function shortRev(rev: string): string {
 
-  return /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(rev) ? rev.slice(0, 7) : rev;
-}
-
-function read(key: string): string | null {
-
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(rev) ? shortHash(rev) : rev;
 }

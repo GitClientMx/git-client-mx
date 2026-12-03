@@ -123,10 +123,17 @@ export function withSummary(note: string, summary: string): string {
       @if (target() === 'new') {
         <label class="field">
           Name of the new worktree
-          <input class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (appInput)="name.set($event)" />
+          <input
+            class="field__input"
+            autocomplete="off"
+            spellcheck="false"
+            [value]="name()"
+            [attr.aria-describedby]="nameProblem() === null ? null : 'handover-name-error'"
+            (appInput)="name.set($event)"
+          />
         </label>
         @if (nameProblem(); as problem) {
-          <p class="dialog__hint dialog__error">{{ problem }}</p>
+          <p id="handover-name-error" class="dialog__hint dialog__error">{{ problem }}</p>
         }
       }
 

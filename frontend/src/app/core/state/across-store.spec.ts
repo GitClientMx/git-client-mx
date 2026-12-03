@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../wails/app-error';
 import { acrossRepository, createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
-import { AcrossStore, baseName } from './across-store';
+import { folderName } from '../../shared/paths';
+import { AcrossStore } from './across-store';
 import { allowHeavySpec } from '../../testing/heavy-spec';
 
 const ONE = 'C:\\projects\\one';
@@ -98,7 +99,7 @@ describe('AcrossStore', () => {
   });
 
   it('geeft de naam van de laatste map', () => {
-    expect(baseName('C:\\projects\\demo\\')).toBe('demo');
-    expect(baseName('/home/sam/demo')).toBe('demo');
+    expect(folderName('C:\\projects\\demo\\')).toBe('demo');
+    expect(folderName('/home/sam/demo')).toBe('demo');
   });
 });

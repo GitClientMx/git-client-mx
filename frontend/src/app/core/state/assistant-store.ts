@@ -14,6 +14,7 @@ import {
 } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
+import { readStored, writeStored } from '../../shared/storage';
 
 /** Waar een plan of bevestiging staat: wacht op de gebruiker, of is beantwoord of vervallen. */
 export type DecisionState = 'waiting' | 'approved' | 'rejected' | 'expired';
@@ -168,11 +169,7 @@ export class AssistantStore {
     effect(() => {
       const width = this.width();
 
-      try {
-        localStorage.setItem(WIDTH_KEY, String(width));
-      } catch {
-        // Zonder opslag is de breedte er alleen tot de app sluit.
-      }
+      writeStored(WIDTH_KEY, String(width));
     });
 
     void this.loadStatus();
@@ -506,11 +503,7 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 function readWidth(): number {
 
-  try {
-    const stored = Number(localStorage.getItem(WIDTH_KEY));
+  const stored = Number(readStored(WIDTH_KEY));
 
-    return Number.isFinite(stored) && stored >= 300 ? stored : DEFAULT_WIDTH;
-  } catch {
-    return DEFAULT_WIDTH;
-  }
+  return Number.isFinite(stored) && stored >= 300 ? stored : DEFAULT_WIDTH;
 }
