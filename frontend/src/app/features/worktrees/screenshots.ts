@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, Injectable, computed, inject, input
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, Shots, WorktreeInfo } from '../../core/wails/backend';
+import { Backend, Shots, WorktreeInfo, WorktreeSetup } from '../../core/wails/backend';
 import { inputValue } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -15,6 +15,12 @@ interface ShotState {
   busy: boolean;
   page: string;
   shots: Shots | null;
+}
+
+/** Of de instelling te weinig heeft voor schermafbeeldingen. */
+function incomplete(setup: WorktreeSetup): boolean {
+
+  return setup.run === '' || (setup.window !== true && setup.url === '');
 }
 
 const EMPTY: ShotState = { busy: false, page: '', shots: null };
@@ -180,7 +186,7 @@ export class ScreenshotsDialog {
         </button>
       }
       <label class="field">
-        Page (optional)
+        Page (web pages only)
         <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="/login" [value]="state().page" (input)="setPage($event)" />
       </label>
       <button type="button" class="button button--small" [disabled]="state().busy" title="Run your main folder and this worktree one after the other, and take a picture of each" (click)="take()">
@@ -271,12 +277,12 @@ export class Screenshots {
     try {
       let setup = await this.backend.worktreeSetup(root);
 
-      // Zonder startcommando en adres valt er niets te fotograferen: eerst de instelling.
-      if (setup.run === '' || setup.url === '') {
+      // Zonder startcommando (en bij een webpagina een adres) valt er niets te fotograferen: eerst de instelling.
+      if (incomplete(setup)) {
         await this.actions.editSetup();
         setup = await this.backend.worktreeSetup(root);
 
-        if (setup.run === '' || setup.url === '') {
+        if (incomplete(setup)) {
           return;
         }
       }

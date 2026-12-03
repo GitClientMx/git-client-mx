@@ -185,6 +185,7 @@ func validSetup(setup settings.WorktreeSetup) (settings.WorktreeSetup, error) {
 		Command: strings.TrimSpace(setup.Command),
 		Run:     strings.TrimSpace(setup.Run),
 		URL:     strings.TrimSpace(setup.URL),
+		Window:  setup.Window,
 		Files:   []string{},
 	}
 	for _, line := range []string{clean.Command, clean.Run, clean.URL} {

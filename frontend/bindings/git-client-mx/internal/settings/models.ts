@@ -477,6 +477,12 @@ export class WorktreeSetup {
     "run": string;
     "url": string;
 
+    /**
+     * Window: de app is een desktopvenster (Electron, Wails). Voor het schermbewijs is {port} in Run dan
+     * de DevTools-poort die de app openzet, en is URL niet nodig.
+     */
+    "window"?: boolean;
+
     /** Creates a new WorktreeSetup instance. */
     constructor($$source: Partial<WorktreeSetup> = {}) {
         if (!("files" in $$source)) {

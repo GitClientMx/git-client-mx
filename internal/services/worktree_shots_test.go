@@ -102,6 +102,34 @@ func takeText(ctx context.Context, address string) ([]byte, error) {
 	return io.ReadAll(response.Body)
 }
 
+// Een desktop-app zonder venster op zijn poort: de foto zelf test internal/devtools.
+func TestScreenshotsOfAWindowNeedThePortAndAWindow(t *testing.T) {
+	t.Parallel()
+
+	e := newWorktreeEnv(t)
+	path := e.create("one")
+	terminals := NewTerminalService(nil, &fakeNotifier{})
+	EnableCommandTerminals(terminals, startServerPTY)
+	e.service.terminals = terminals
+	EnableScreenshots(e.service, takeText)
+	e.service.shots.poll = 10 * time.Millisecond
+
+	GiveSetupsTo(e.service, shotSetups{settings.WorktreeSetup{Run: "fail", Window: true}})
+	if _, err := e.service.Screenshots(context.Background(), e.root, path, ""); err == nil {
+		t.Fatal("Screenshots without {port} = nil, want an error")
+	}
+
+	// Geen adres nodig, en een pad als "login" telt bij een venster niet mee.
+	GiveSetupsTo(e.service, shotSetups{settings.WorktreeSetup{Run: "fail {port}", Window: true}})
+	got, err := e.service.Screenshots(context.Background(), e.root, path, "login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.After.Image != "" || !strings.Contains(got.After.Problem, "before a window appeared") || got.After.Output != "npm: not found" {
+		t.Errorf("shot = %+v", got.After)
+	}
+}
+
 func TestScreenshotsShootTheMainFolderAndTheWorktree(t *testing.T) {
 	t.Parallel()
 

@@ -11,6 +11,7 @@ interface SetupForm {
   command: string;
   run: string;
   url: string;
+  window: boolean;
 }
 
 /**
@@ -46,6 +47,17 @@ interface SetupForm {
       </label>
       <p class="dialog__hint">{{ port }} becomes a free port, a different one for each worktree.</p>
 
+      <label class="dialog__option">
+        <input type="checkbox" [checked]="form().window" (change)="setWindow($event)" />
+        Screenshots are of a desktop window (Electron or Wails)
+      </label>
+      @if (form().window) {
+        <p class="dialog__hint">
+          The app must open its debug port on {{ port }} in the run command. Electron: <span class="mono">npx electron . --remote-debugging-port={{ port }}</span>.
+          Wails needs a few lines of code first; see the guide. No address is needed.
+        </p>
+      }
+
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary">Save</button>
@@ -65,9 +77,17 @@ export class SetupDialog {
     command: this.current.command,
     run: this.current.run,
     url: this.current.url,
+    window: this.current.window ?? false,
   });
 
-  protected set(field: keyof SetupForm, event: Event): void {
+  protected setWindow(event: Event): void {
+
+    const window = (event.target as HTMLInputElement).checked;
+
+    this.form.update((form) => ({ ...form, window }));
+  }
+
+  protected set(field: Exclude<keyof SetupForm, 'window'>, event: Event): void {
 
     const value = inputValue(event);
 
@@ -78,9 +98,10 @@ export class SetupDialog {
 
     event.preventDefault();
 
-    const { files, command, run, url } = this.form();
+    const { files, command, run, url, window } = this.form();
+    const list = files.split('\n').map((file) => file.trim()).filter((file) => file !== '');
 
-    this.ref.close({ files: files.split('\n').map((file) => file.trim()).filter((file) => file !== ''), command, run, url });
+    this.ref.close({ files: list, command, run, url, ...(window ? { window } : {}) });
   }
 }
 

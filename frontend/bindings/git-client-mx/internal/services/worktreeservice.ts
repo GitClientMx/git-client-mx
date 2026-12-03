@@ -158,7 +158,8 @@ export function Remove(root: string, path: string, removal: $models.WorktreeRemo
 
 /**
  * Screenshots fotografeert de hoofdwerkmap en de worktree op path, elk met het startcommando van de
- * repository. page is een pad op de site, zoals "/login"; leeg is het adres uit de instellingen.
+ * repository. page is een pad op de site, zoals "/login"; leeg is het adres uit de instellingen. Bij een
+ * desktopvenster (zie settings.WorktreeSetup.Window) telt page niet.
  */
 export function Screenshots(root: string, path: string, page: string): $CancellablePromise<$models.Shots> {
     return $Call.ByID(3814464205, root, path, page).then(($result: any) => {

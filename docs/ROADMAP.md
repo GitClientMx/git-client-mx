@@ -136,7 +136,7 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 - 96 (gebouwd, in een terminal in de app): knop in het dossier van de merge, best-of-N alle pogingen in een klik; in de draaiende app geprobeerd (3 dec. 2026).
 - 97 (gebouwd): het setupcommando draait niet vanzelf bij een nieuwe worktree, alleen via Set up worktree.
 - 98 (gebouwd, in het worktree-dossier): de oordelen overleven een herstart niet; niet in het merge-dossier-dialoog; geen screenshot bij een afgekeurde stap.
-- 99 (gebouwd, in het worktree-dossier): alleen webpagina's (Wails- en Electron-vensters niet), één pagina per keer, zonder aanmelding of klikken; niet in het merge-dossier; foto's alleen in het geheugen; geen knop om te stoppen; niet in de draaiende app geprobeerd.
+- 99 (gebouwd, in het worktree-dossier): webpagina's en vensters via de DevTools-poort (Wails v3 geprobeerd, Electron en Wails v2 niet), één pagina of venster per keer, zonder aanmelding of klikken; niet in het merge-dossier; foto's alleen in het geheugen; geen knop om te stoppen; niet in de draaiende app geprobeerd.
 - 100 (gebouwd, als smell in de wachtrij): alleen zichtbaar na een proef-merge; geen eigen akkoordvinkje (smells blokkeren niet, zie 21); alleen npm, composer, go.mod en requirements*.txt, niet Cargo, pyproject of NuGet; geen lockfiles (indirecte pakketten).
 
 ### CI en tests
