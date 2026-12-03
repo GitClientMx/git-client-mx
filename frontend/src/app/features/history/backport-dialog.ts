@@ -13,9 +13,9 @@ import {
   PendingBackport,
 } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { olderFirst } from '../compare/compare-link';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Zo veel commits gaan er hoogstens in één backport; de backend weigert er meer. */
 export const MAX_BACKPORT_COMMITS = 50;
@@ -148,6 +148,7 @@ function samePath(a: string, b: string): boolean {
  */
 @Component({
   selector: 'app-backport-dialog',
+  imports: [InputText, ChangedText],
   template: `
     <div class="dialog" role="group">
       <h2 id="backport-title" class="dialog__title">Backport {{ options.commits.length === 1 ? 'this commit' : options.commits.length + ' commits' }}</h2>
@@ -174,14 +175,14 @@ function samePath(a: string, b: string): boolean {
       }
       @if (result() === null) {
         <label class="dialog__hint" for="backport-target">Target branch</label>
-        <select id="backport-target" class="field__input" cdkFocusInitial [value]="target()" (change)="choose(text($event))">
+        <select id="backport-target" class="field__input" cdkFocusInitial [value]="target()" (appChange)="choose($event)">
           <option value="">Choose a branch…</option>
           @for (item of targets(); track item.name) {
             <option [value]="item.name">{{ item.name }}{{ item.release ? ' (release)' : '' }}</option>
           }
         </select>
         <label class="dialog__hint" for="backport-name">Branch name</label>
-        <input id="backport-name" class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (input)="name.set(text($event))" />
+        <input id="backport-name" class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (appInput)="name.set($event)" />
         @if (otherTargets().length > 0) {
           <fieldset class="backport__more">
             <legend class="dialog__hint">Also backport to</legend>
@@ -373,11 +374,6 @@ export class BackportDialog {
 
     void this.loadTargets();
     void this.loadPending();
-  }
-
-  protected text(event: Event): string {
-
-    return inputValue(event);
   }
 
   protected async choose(target: string): Promise<void> {

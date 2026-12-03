@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { AgentLanePreferences } from './agent-lane-preferences';
 import { AgentLaneStore } from './agent-lane-store';
+import { ChangedText } from '../../shared/ui/field-events';
 
 /**
  * De twee keuzes voor agents onder Filters in Historie: de branches van agents kleuren, en alleen de
@@ -9,6 +10,7 @@ import { AgentLaneStore } from './agent-lane-store';
  */
 @Component({
   selector: 'app-agent-lane-toggles',
+  imports: [ChangedText],
   template: `
     @if (lanes.available()) {
       <span class="caps">Agents</span>
@@ -23,7 +25,7 @@ import { AgentLaneStore } from './agent-lane-store';
       @if (lanes.chains().length > 0) {
         <label class="chain" title="Show only the commits of one chain of agents that build on each other">
           Only one chain
-          <select (change)="preferences.setChain($any($event.target).value)">
+          <select (appChange)="preferences.setChain($event)">
             <option value="" [selected]="lanes.chain() === null">All agents</option>
             @for (chain of lanes.chains(); track chain.root) {
               <option [value]="chain.root" [selected]="lanes.chain()?.root === chain.root">{{ chain.root }} + {{ chain.members.length - 1 }} more</option>

@@ -7,6 +7,8 @@ import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AgentNote, Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { InputText } from '../../shared/ui/field-events';
+import { inputChecked } from '../../shared/format';
 
 /** De grenzen van de backend (services.MaxNoteTopic en MaxNoteText). */
 export const MAX_NOTE_TOPIC = 80;
@@ -21,11 +23,11 @@ const NEW_NOTE = 'new';
  */
 @Component({
   selector: 'app-agent-notes',
-  imports: [DatePipe, NgTemplateOutlet],
+  imports: [DatePipe, NgTemplateOutlet, InputText],
   template: `
     <ng-template #noteForm let-note>
       <form class="notes__form" (submit)="save($event, note)">
-        <input class="notes__topic" type="text" aria-label="Topic" placeholder="Topic" [maxLength]="maxTopic" [value]="topic()" (input)="topic.set($any($event.target).value)" />
+        <input class="notes__topic" type="text" aria-label="Topic" placeholder="Topic" [maxLength]="maxTopic" [value]="topic()" (appInput)="topic.set($event)" />
         <textarea
           class="notes__text"
           rows="5"
@@ -33,7 +35,7 @@ const NEW_NOTE = 'new';
           placeholder="What should the next agent know?"
           [maxLength]="maxText"
           [value]="text()"
-          (input)="text.set($any($event.target).value)"
+          (appInput)="text.set($event)"
         ></textarea>
         <div class="notes__actions">
           <button type="submit" class="button button--small button--primary" [disabled]="busy() || topic().trim() === '' || text().trim() === ''">Save</button>
@@ -218,7 +220,7 @@ export class AgentNotes {
   protected async setShared(event: Event): Promise<void> {
 
     const root = this.root();
-    const on = (event.target as HTMLInputElement).checked;
+    const on = inputChecked(event);
 
     if (root === null) {
       return;

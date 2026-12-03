@@ -2,6 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { IssueStore } from '../../core/state/issue-store';
 import { Latest } from '../../core/state/latest';
@@ -59,7 +60,8 @@ export class RepositoryAside {
   protected readonly details = signal<IssueDetails | null | undefined>(undefined);
   /** De commits die naar de gekozen issue verwijzen. */
   protected readonly mentions = signal<LogEntry[]>([]);
-  protected readonly copied = signal(false);
+  private readonly feedback = new CopiedFlag();
+  protected readonly copied = this.feedback.key;
   private readonly latest = new Latest();
 
   /** Het nummer van de gekozen issue, zodat een nieuwe poll van dezelfde issue niet opnieuw laadt. */
@@ -108,7 +110,7 @@ export class RepositoryAside {
     effect(() => {
       const number = this.issueNumber();
 
-      this.copied.set(false);
+      this.feedback.clear();
       void this.load(number);
     });
   }
@@ -137,8 +139,7 @@ export class RepositoryAside {
   protected copy(text: string): void {
 
     if (text !== '' && this.clipboard.copy(text)) {
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 1500);
+      this.feedback.show(true);
     }
   }
 

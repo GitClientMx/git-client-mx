@@ -1,5 +1,6 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { Poller } from './poller';
 import { Backend, Signature } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 
@@ -31,7 +32,7 @@ export class SignatureStore {
   private visible: string[] = [];
   /** Commits die de details nodig hebben, ook als ze niet in beeld zijn. */
   private extra = new Set<string>();
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer = new Poller();
   private asking = false;
   private again = false;
   /** Verhoogd bij een andere repository of andere instellingen; een ouder antwoord telt dan niet. */
@@ -50,7 +51,6 @@ export class SignatureStore {
       }
     });
 
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
   /** Deze commits zijn nu in beeld; de store vraagt hun handtekening even later. */
@@ -80,8 +80,7 @@ export class SignatureStore {
 
   private schedule(delay: number): void {
 
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.ask(), delay);
+    this.timer.once(delay, () => this.ask());
   }
 
   private async ask(): Promise<void> {
@@ -134,7 +133,7 @@ export class SignatureStore {
   private reset(forgetVisible: boolean): void {
 
     this.generation++;
-    clearTimeout(this.timer);
+    this.timer.stop();
 
     if (forgetVisible) {
       this.visible = [];

@@ -1,13 +1,14 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 
+import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { PromptStore } from '../../core/state/prompt-store';
 import { Backend } from '../../core/wails/backend';
-import { inputValue } from '../../shared/format';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { labelOptions, normalizeLabel, promptFields, suggestionText } from './prompt-library-text';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Het grootste aantal pogingen van één opdracht; zoals `MaxAttempts` in Go. */
 export const MAX_ATTEMPTS = 3;
@@ -116,7 +117,7 @@ export function taskError(task: string): string | null {
  */
 @Component({
   selector: 'app-new-agent-dialog',
-  imports: [DictateButton, Icon],
+  imports: [CtrlEnter, DictateButton, Icon, InputText],
   template: `
     <form class="dialog new-agent" (submit)="submit($event)">
       <header class="new-agent__head">
@@ -153,8 +154,8 @@ export function taskError(task: string): string | null {
             placeholder="What should Claude Code do? It starts with this as its first prompt."
             [value]="task()"
             [attr.aria-invalid]="taskError() !== null"
-            (input)="task.set(value($event))"
-            (keydown.control.enter)="submit($event)"
+            (appInput)="task.set($event)"
+            (appCtrlEnter)="submit($event)"
           ></textarea>
           @if (taskError(); as error) {
             <p class="dialog__hint dialog__error">{{ error }}</p>
@@ -177,7 +178,7 @@ export function taskError(task: string): string | null {
               [value]="name()"
               [attr.aria-describedby]="nameError() === null ? null : 'new-agent-name-error'"
               [attr.aria-invalid]="nameError() !== null"
-              (input)="name.set(value($event))"
+              (appInput)="name.set($event)"
             />
           </span>
           @if (nameError(); as error) {
@@ -204,7 +205,7 @@ export function taskError(task: string): string | null {
                 autocomplete="off"
                 spellcheck="false"
                 [value]="label()"
-                (input)="label.set(value($event))"
+                (appInput)="label.set($event)"
                 (keydown.enter)="finishOwn($event)"
                 (blur)="typing.set(false)"
               />
@@ -268,7 +269,6 @@ export class NewAgentDialog {
 
   protected readonly context = inject<NewAgentContext>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<NewAgentChoice | null>>(DialogRef);
-  protected readonly value = inputValue;
   protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
   protected readonly starts = STARTS;
   protected readonly issue = this.context.initial?.issue ?? null;

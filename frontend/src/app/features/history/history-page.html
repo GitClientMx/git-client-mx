@@ -42,9 +42,9 @@
         </button>
       </span>
 
-      <span class="search" [class.search--active]="filterCount() > 0 || store.query().text">
+      <span class="search" [class.search--active]="filterCount() > 0 || store.query().text" [appDismissWhen]="filtersOpen()" (appDismiss)="filtersOpen.set(false)">
         <app-icon name="search" [size]="14" />
-        <input class="search__input" type="search" placeholder="Search commit messages" aria-label="Search commit messages" [value]="store.query().text" (input)="onSearch('text', $event)" />
+        <input class="search__input" type="search" placeholder="Search commit messages" aria-label="Search commit messages" [value]="store.query().text" (appInput)="onSearch('text', $event)" />
         <button
           type="button"
           class="search__filters"
@@ -63,11 +63,11 @@
             <span class="filters__caps">Find commits</span>
             <label class="filters__field">
               <span>Author</span>
-              <input class="filters__input" type="search" placeholder="Name or e-mail" aria-label="Filter by author" [value]="store.query().author" (input)="onSearch('author', $event)" />
+              <input class="filters__input" type="search" placeholder="Name or e-mail" aria-label="Filter by author" [value]="store.query().author" (appInput)="onSearch('author', $event)" />
             </label>
             <label class="filters__field">
               <span>In folder or file</span>
-              <input class="filters__input mono" type="search" placeholder="e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (input)="onSearch('path', $event)" />
+              <input class="filters__input mono" type="search" placeholder="e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (appInput)="onSearch('path', $event)" />
             </label>
             <div class="filters__field">
               <span>That added or removed</span>
@@ -79,7 +79,7 @@
                   aria-label="Search the changes of commits"
                   [title]="contentTitle()"
                   [value]="store.query().content"
-                  (input)="onSearch('content', $event)"
+                  (appInput)="onSearch('content', $event)"
                 />
                 <span class="view-switch" role="radiogroup" aria-label="Search changes as">
                   <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="!store.query().contentRegex" (click)="setContentRegex(false)">Text</button>

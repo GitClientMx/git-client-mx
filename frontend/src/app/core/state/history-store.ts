@@ -1,10 +1,11 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, HistoryQuery, LogEntry, LogPage, SearchProgress } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /** Hoeveel commits er per keer geladen worden. */
 export const PAGE_SIZE = 300;
@@ -125,13 +126,11 @@ export class HistoryStore {
       }
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root() && this.activated) {
+    whenRepositoryChanged(this.root, () => {
+      if (this.activated) {
         void this.refresh();
       }
     });
-
-    inject(DestroyRef).onDestroy(stopListening);
   }
 
   /** Laadt de historie als dat nog niet gebeurd is; de weergave roept dit aan bij het tonen. */

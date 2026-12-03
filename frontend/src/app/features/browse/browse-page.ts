@@ -21,6 +21,7 @@ import { timeAgo } from '../worktrees/worktree-text';
 import { BrowseDossier, DossierItem } from './browse-dossier';
 import { BrowseTree } from './browse-tree';
 import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Een deel van het pad boven in beeld: de naam en de map waar een klik heen gaat. */
 interface Crumb {
@@ -52,7 +53,7 @@ interface Place {
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [BrowseDossier, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon, Splitter],
+  imports: [BrowseDossier, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon, Splitter, InputText],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -261,14 +262,14 @@ export class BrowsePage {
     return { label: high ? 'Hot' : 'Warm', high, why: hot.reasons.join(', ') };
   }
 
-  protected onFilter(event: Event): void {
+  protected onFilter(value: string): void {
 
-    this.filter.set((event.target as HTMLInputElement).value);
+    this.filter.set(value);
   }
 
-  protected onFind(event: Event): void {
+  protected onFind(value: string): void {
 
-    this.find.set((event.target as HTMLInputElement).value);
+    this.find.set(value);
   }
 
   /** Openen vanuit het dossier: een map in de lijst, een bestand in het midden; de hele repository is er al. */

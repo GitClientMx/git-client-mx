@@ -1,8 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Eén manier om te kiezen, zoals een manier van mergen. */
 export interface ForgeActionChoice {
@@ -44,6 +44,7 @@ export interface ForgeActionResult {
  */
 @Component({
   selector: 'app-forge-action-dialog',
+  imports: [InputText],
   template: `
     <form class="dialog dialog--narrow action" (submit)="submit($event)">
       <h2 id="action-title" class="dialog__title">{{ options.title }}</h2>
@@ -64,7 +65,7 @@ export interface ForgeActionResult {
       }
       @if (options.text; as text) {
         <label class="dialog__hint" for="action-text">{{ text.label }}</label>
-        <textarea id="action-text" class="field__input action__text" rows="5" spellcheck="true" [value]="written()" (input)="written.set(value($event))"></textarea>
+        <textarea id="action-text" class="field__input action__text" rows="5" spellcheck="true" [value]="written()" (appInput)="written.set($event)"></textarea>
       }
       @for (check of options.checks ?? []; track check.value) {
         <label class="dialog__option">
@@ -115,7 +116,6 @@ export class ForgeActionDialog {
   protected readonly picked = signal(this.options.choices?.value ?? '');
   protected readonly written = signal(this.options.text?.value ?? '');
   protected readonly ticked = signal<ReadonlySet<string>>(new Set((this.options.checks ?? []).filter((check) => check.checked).map((check) => check.value)));
-  protected readonly value = inputValue;
   protected readonly canSubmit = computed(() => {
     const needsText = this.options.text?.required === true;
     const needsChoice = this.options.choices !== undefined;

@@ -30,6 +30,7 @@ import { ReadOrderList, ReadSource } from '../review/read-order';
 import { ReviewComments } from '../review/review-comments';
 import { openCompare } from './compare-link';
 import { CompareSideKey, CompareStore } from './compare-store';
+import { ChangedText } from '../../shared/ui/field-events';
 
 const COMMITS_HEIGHT_KEY = 'compare-commits-height';
 const COMMITS_OPEN_KEY = 'compare-commits-open';
@@ -84,7 +85,7 @@ interface Decision {
  */
 @Component({
   selector: 'app-compare-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, Splitter],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, Splitter, ChangedText],
   providers: [CompareStore],
   templateUrl: './compare-page.html',
   styleUrl: './compare-page.scss',
@@ -400,9 +401,9 @@ export class ComparePage {
   }
 
   /** Een andere From of To, getypt of uit de lijst gekozen. */
-  protected setSide(key: 'a' | 'b', event: Event): void {
+  protected setSide(key: 'a' | 'b', raw: string): void {
 
-    const value = (event.target as HTMLInputElement).value.trim();
+    const value = raw.trim();
 
     if (value !== (key === 'a' ? this.a() : this.b())) {
       void this.navigate(key === 'a' ? value : this.a(), key === 'b' ? value : this.b(), this.mode());

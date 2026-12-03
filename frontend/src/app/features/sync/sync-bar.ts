@@ -1,12 +1,14 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { Poller } from '../../core/state/poller';
 import { ChangesStore } from '../../core/state/changes-store';
 import { FollowState, RepositoryActivityStore } from '../../core/state/repository-activity-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncResult, SyncStore } from '../../core/state/sync-store';
 import { PullOutcome, SyncOperation } from '../../core/wails/backend';
+import { Dismiss } from '../../shared/ui/dismiss';
 import { Icon } from '../../shared/ui/icon';
 import { Lookup } from '../lookup/lookup';
 import { OutgoingPopover } from '../outgoing/outgoing-popover';
@@ -39,13 +41,11 @@ const RESULT_DURATION = 4000;
  */
 @Component({
   selector: 'app-sync-bar',
-  imports: [Icon, OutgoingPopover],
+  imports: [Dismiss, Icon, OutgoingPopover],
   templateUrl: './sync-bar.html',
   styleUrl: './sync-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(document:mousedown)': 'onDocumentDown($event)',
-    '(document:keydown.escape)': 'outgoingOpen.set(false)',
   },
 })
 export class SyncBar {
@@ -105,21 +105,19 @@ export class SyncBar {
 
   constructor() {
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timer = new Poller();
 
     // Een geslaagde synchronisatie kort melden, en dan weer weg.
     effect(() => {
       const result = this.sync.result();
 
-      clearTimeout(timer);
+      timer.stop();
       this.visibleResult.set(result === null ? null : resultText(result));
 
       if (result !== null) {
-        timer = setTimeout(() => this.visibleResult.set(null), RESULT_DURATION);
+        timer.once(RESULT_DURATION, () => this.visibleResult.set(null));
       }
     });
-
-    inject(DestroyRef).onDestroy(() => clearTimeout(timer));
   }
 
   protected fetch(): void {
@@ -160,14 +158,6 @@ export class SyncBar {
 
     this.outgoingOpen.set(false);
     void this.router.navigateByUrl('/outgoing');
-  }
-
-  /** Een klik buiten Push en het venster sluit het venster. */
-  protected onDocumentDown(event: MouseEvent): void {
-
-    if (this.outgoingOpen() && !(event.target instanceof Element && event.target.closest('.sync__push'))) {
-      this.outgoingOpen.set(false);
-    }
   }
 }
 

@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
+import { Poller } from './poller';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, UpdateRelease, UpdateStatus } from '../wails/backend';
 import { ToastStore } from './toast-store';
@@ -34,7 +35,7 @@ export class UpdateStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly dismissedState = signal(readDismissed());
 
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly timer = new Poller();
 
   /** De versie, en of en hoe de app zoekt; `null` tot hij geladen is. */
   readonly status = this.statusState.asReadonly();
@@ -65,10 +66,7 @@ export class UpdateStore {
   /** Stopt het vanzelf zoeken. */
   stop(): void {
 
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
   }
 
   /** Laadt de versie en de instelling (opnieuw). */
@@ -175,9 +173,7 @@ export class UpdateStore {
       return;
     }
 
-    this.timer = setTimeout(() => {
-      void this.check().then(() => this.schedule(CHECK_INTERVAL_MS));
-    }, delay);
+    this.timer.once(delay, () => this.check().then(() => this.schedule(CHECK_INTERVAL_MS)));
   }
 }
 

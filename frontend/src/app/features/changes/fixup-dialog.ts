@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { FixupPlan } from '../../core/wails/backend';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** De keuze uit de dialoog. */
 export interface FixupChoice {
@@ -18,7 +19,7 @@ export interface FixupChoice {
  */
 @Component({
   selector: 'app-fixup-dialog',
-  imports: [DatePipe],
+  imports: [DatePipe, ChangedChecked],
   template: `
     <div class="dialog dialog--wide fixup">
       <h2 id="fixup-title" class="dialog__title">Fix up which commit?</h2>
@@ -55,7 +56,7 @@ export interface FixupChoice {
 
         @if (rewritesPushed()) {
           <label class="dialog__option">
-            <input type="checkbox" [checked]="allowPushed()" (change)="allowPushed.set($any($event.target).checked)" />
+            <input type="checkbox" [checked]="allowPushed()" (appChecked)="allowPushed.set($event)" />
             I know this rewrites commits that are already on a remote, so I must force push afterwards
           </label>
         }

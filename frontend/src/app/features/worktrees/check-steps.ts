@@ -5,9 +5,10 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { AgentState, Backend, WorktreeInfo } from '../../core/wails/backend';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
 import { CopyText } from '../../shared/ui/copy-text';
 import { Icon } from '../../shared/ui/icon';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de gebruiker van een stap vond. */
 interface Verdict {
@@ -51,7 +52,7 @@ export class CheckVerdicts {
  */
 @Component({
   selector: 'app-check-steps',
-  imports: [Icon],
+  imports: [Icon, InputText],
   template: `
     @if (steps().length > 0) {
       <section class="checks" aria-label="Check it yourself">
@@ -91,7 +92,7 @@ export class CheckVerdicts {
                   placeholder="What did you see?"
                   [attr.aria-label]="'What did you see: ' + row.step"
                   [value]="row.verdict.note"
-                  (input)="note(row.step, $event)"
+                  (appInput)="note(row.step, $event)"
                 />
               }
             </li>
@@ -174,9 +175,9 @@ export class CheckSteps {
     this.verdicts.set(path, step, current?.ok === ok ? null : { ok, note: current?.note ?? '' });
   }
 
-  protected note(step: string, event: Event): void {
+  protected note(step: string, value: string): void {
 
-    this.verdicts.set(this.worktree().path, step, { ok: false, note: inputValue(event) });
+    this.verdicts.set(this.worktree().path, step, { ok: false, note: value });
   }
 
   protected async send(): Promise<void> {

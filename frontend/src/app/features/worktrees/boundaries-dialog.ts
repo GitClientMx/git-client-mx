@@ -4,9 +4,9 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { BoundaryStore } from '../../core/state/boundary-store';
 import { AppError } from '../../core/wails/app-error';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Een regel in de dialoog. `id` houdt de velden op hun plek als er een regel weggaat. */
 interface Row {
@@ -21,7 +21,7 @@ interface Row {
  */
 @Component({
   selector: 'app-boundaries-dialog',
-  imports: [Icon],
+  imports: [Icon, InputText],
   template: `
     <form class="dialog dialog--wide boundaries" (submit)="save($event)">
       <h2 id="boundaries-title" class="dialog__title">Boundaries for agents</h2>
@@ -44,7 +44,7 @@ interface Row {
             placeholder="database/migrations/**"
             [attr.aria-label]="'Path ' + (index + 1)"
             [value]="row.pattern"
-            (input)="edit(row, 'pattern', $event)"
+            (appInput)="edit(row, 'pattern', $event)"
           />
           <input
             class="field__input"
@@ -52,7 +52,7 @@ interface Row {
             placeholder="Why: for the agent and for you"
             [attr.aria-label]="'Reason ' + (index + 1)"
             [value]="row.reason"
-            (input)="edit(row, 'reason', $event)"
+            (appInput)="edit(row, 'reason', $event)"
           />
           <button type="button" class="button button--small" title="Remove" [attr.aria-label]="'Remove boundary ' + (index + 1)" (click)="remove(row)">
             <app-icon name="close" [size]="14" />
@@ -120,9 +120,7 @@ export class BoundariesDialog {
     this.rows.update((rows) => rows.filter((other) => other.id !== row.id));
   }
 
-  protected edit(row: Row, field: 'pattern' | 'reason', event: Event): void {
-
-    const value = inputValue(event);
+  protected edit(row: Row, field: 'pattern' | 'reason', value: string): void {
 
     this.rows.update((rows) => rows.map((other) => (other.id === row.id ? { ...other, [field]: value } : other)));
   }

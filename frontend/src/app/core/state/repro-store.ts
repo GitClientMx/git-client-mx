@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { Poller } from './poller';
 import { Backend, BisectRepro } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
@@ -54,11 +55,13 @@ export class ReproStore {
     });
 
     // Zolang de zoektocht loopt, de stand opvragen.
-    effect((onCleanup) => {
-      if (this.running()) {
-        const timer = setInterval(() => void this.load(), POLL_MS);
+    const poll = new Poller();
 
-        onCleanup(() => clearInterval(timer));
+    effect(() => {
+      if (this.running()) {
+        untracked(() => poll.every(POLL_MS, () => this.load()));
+      } else {
+        poll.stop();
       }
     });
 

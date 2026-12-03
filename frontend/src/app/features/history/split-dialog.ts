@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { SplitPlan, SplitRequest } from '../../core/wails/backend';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import {
   Assignment,
@@ -14,6 +14,7 @@ import {
   toSplitRequest,
   unitFiles,
 } from './split-units';
+import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /**
  * Verdeelt de commits van een commit tot HEAD opnieuw over nieuwe commits (ROADMAP 40): per hunk, of
@@ -26,6 +27,7 @@ import {
  */
 @Component({
   selector: 'app-split-dialog',
+  imports: [InputText, ChangedText, ChangedChecked],
   template: `
     <div class="dialog dialog--wide split">
       <h2 id="split-title" class="dialog__title">Split into commits</h2>
@@ -45,7 +47,7 @@ import {
               placeholder="Commit message"
               [attr.aria-label]="'Message of commit ' + (index + 1)"
               [value]="message"
-              (input)="setMessage(index, $event)"
+              (appInput)="setMessage(index, $event)"
             />
             <span class="split__count">{{ plural(countOf(index), 'change') }}</span>
             <button type="button" class="button button--small" [disabled]="messages().length <= 2" (click)="remove(index)">Remove</button>
@@ -73,7 +75,7 @@ import {
                   @if (unit.hunk >= 0) {
                     <span class="split__stat">+{{ unit.added }} −{{ unit.removed }}</span>
                   }
-                  <select [attr.aria-label]="'Commit for ' + file.path + ' ' + unit.label" (change)="assign(unit.key, $event)">
+                  <select [attr.aria-label]="'Commit for ' + file.path + ' ' + unit.label" (appChange)="assign(unit.key, $event)">
                     @for (message of messages(); track $index; let index = $index) {
                       <option [value]="index" [selected]="assignment()[unit.key] === index">{{ index + 1 }}. {{ shortMessage(message) }}</option>
                     }
@@ -90,7 +92,7 @@ import {
 
       @if (rewritesPushed) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="allowPushed()" (change)="allowPushed.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="allowPushed()" (appChecked)="allowPushed.set($event)" />
           Some of these commits are already on a remote. I know I must force push afterwards.
         </label>
       }
@@ -236,17 +238,15 @@ export class SplitDialog {
     return message.trim() === '' ? '(no message yet)' : message.length > 40 ? `${message.slice(0, 40)}…` : message;
   }
 
-  protected setMessage(index: number, event: Event): void {
-
-    const value = inputValue(event);
+  protected setMessage(index: number, value: string): void {
 
     this.touched.set(true);
     this.messages.update((messages) => messages.map((message, i) => (i === index ? value : message)));
   }
 
-  protected assign(key: string, event: Event): void {
+  protected assign(key: string, value: string): void {
 
-    const index = Number(inputValue(event));
+    const index = Number(value);
 
     this.touched.set(true);
     this.assignment.update((assignment) => ({ ...assignment, [key]: index }));

@@ -1,10 +1,11 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, Reflog, ReflogEntry } from '../wails/backend';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /** Hoeveel dagen de backend terugkijkt (ReflogDays in internal/services/reflog.go). */
 export const REFLOG_DAYS = 30;
@@ -140,13 +141,11 @@ export class LostFoundStore {
       }
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root() && this.activated) {
+    whenRepositoryChanged(this.root, () => {
+      if (this.activated) {
         void this.reload();
       }
     });
-
-    inject(DestroyRef).onDestroy(stopListening);
   }
 
   /** Laadt de reflog als dat nog niet gebeurd is; de weergave roept dit aan bij het tonen. */

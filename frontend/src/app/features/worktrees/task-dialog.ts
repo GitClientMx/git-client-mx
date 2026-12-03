@@ -1,15 +1,16 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { sendGated } from '../../core/state/prompt-gate';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { sentGate } from '../assistant/sent-dialog';
 import { MAX_ATTEMPTS, MAX_TASK, taskError } from './new-agent-dialog';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Hoe lang de titel van een taak mag zijn; zoals `MaxTaskTitle` in Go. */
 export const MAX_TITLE = 80;
@@ -32,6 +33,7 @@ interface TaskContext {
  */
 @Component({
   selector: 'app-task-dialog',
+  imports: [CtrlEnter, InputText, ChangedText],
   template: `
     <form class="dialog dialog--wide task-dialog" (submit)="submit($event)">
       <h2 id="task-title" class="dialog__title">{{ context.initial ? 'Edit task' : 'Queue a task' }}</h2>
@@ -40,11 +42,11 @@ interface TaskContext {
       </p>
       <label class="field">
         Title
-        <input class="field__input" type="text" autocomplete="off" [value]="title()" [attr.maxlength]="maxTitle" (input)="title.set(value($event))" />
+        <input class="field__input" type="text" autocomplete="off" [value]="title()" [attr.maxlength]="maxTitle" (appInput)="title.set($event)" />
       </label>
       <label class="field">
         Task
-        <textarea class="field__input" rows="6" [value]="task()" (input)="task.set(value($event))" (keydown.control.enter)="submit($event)"></textarea>
+        <textarea class="field__input" rows="6" [value]="task()" (appInput)="task.set($event)" (appCtrlEnter)="submit($event)"></textarea>
       </label>
       <div class="task-dialog__suggest">
         <button type="button" class="button button--small" [disabled]="!canSuggest()" [attr.aria-busy]="suggesting()" (click)="suggestTitle()">
@@ -62,7 +64,7 @@ interface TaskContext {
       }
       <label class="field">
         Attempts
-        <select class="field__input" (change)="attempts.set(+value($event))">
+        <select class="field__input" (appChange)="attempts.set(+$event)">
           @for (n of attemptChoices; track n) {
             <option [value]="n" [selected]="n === attempts()">{{ n === 1 ? '1 attempt' : n + ' attempts (best of ' + n + ')' }}</option>
           }
@@ -138,11 +140,6 @@ export class TaskDialog {
     } finally {
       this.suggesting.set(false);
     }
-  }
-
-  protected value(event: Event): string {
-
-    return inputValue(event);
   }
 
   protected submit(event: Event): void {

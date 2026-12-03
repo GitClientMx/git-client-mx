@@ -10,6 +10,7 @@ import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /**
  * De merge-wachtrij van de cockpit (`MergeQueue` in Go): agent-branches die één voor één een
@@ -79,16 +80,9 @@ export class MergeQueueStore {
 
     // Elke verandering in Go; ook een commit op de basis, want dan begint de rij opnieuw.
     const stopQueue = this.backend.onMergeQueue(() => void this.load());
-    const stopChanged = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root()) {
-        void this.load();
-      }
-    });
+    whenRepositoryChanged(this.root, () => this.load());
 
-    inject(DestroyRef).onDestroy(() => {
-      stopQueue();
-      stopChanged();
-    });
+    inject(DestroyRef).onDestroy(stopQueue);
 
     if (lastRoot !== null) {
       void this.load();

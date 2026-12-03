@@ -1,8 +1,9 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { inputValue } from '../../shared/format';
+import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** De issue die dicht gaat. */
 export interface IssueCloseData {
@@ -24,6 +25,7 @@ export interface IssueCloseChoice {
  */
 @Component({
   selector: 'app-issue-close-dialog',
+  imports: [CtrlEnter, InputText],
   template: `
     <form class="dialog dialog--wide" (submit)="submit($event)">
       <h2 id="issue-close-title" class="dialog__title">Close issue #{{ data.number }}?</h2>
@@ -38,8 +40,8 @@ export interface IssueCloseChoice {
         spellcheck="true"
         cdkFocusInitial
         [value]="comment()"
-        (input)="comment.set(text($event))"
-        (keydown.control.enter)="submit($event)"
+        (appInput)="comment.set($event)"
+        (appCtrlEnter)="submit($event)"
       ></textarea>
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
@@ -60,11 +62,6 @@ export class IssueCloseDialog {
   protected readonly ref = inject<DialogRef<IssueCloseChoice | null>>(DialogRef);
 
   protected readonly comment = signal('');
-
-  protected text(event: Event): string {
-
-    return inputValue(event);
-  }
 
   protected submit(event: Event): void {
 

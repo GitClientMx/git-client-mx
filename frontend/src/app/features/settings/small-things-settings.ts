@@ -4,6 +4,7 @@ import { ActionState } from '../../core/state/action-state';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { describeError } from '../../core/wails/error-messages';
+import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Het eindpunt van Ollama; ook de standaard van de backend (assistant.DefaultLocalEndpoint). */
 export const DEFAULT_LOCAL_ENDPOINT = 'http://127.0.0.1:11434';
@@ -35,6 +36,7 @@ export function isLocalEndpoint(endpoint: string): boolean {
  */
 @Component({
   selector: 'app-small-things-settings',
+  imports: [InputText, ChangedText, ChangedChecked],
   template: `
     <h3 class="small__title">Small things</h3>
     <p class="small__intro">
@@ -52,7 +54,7 @@ export function isLocalEndpoint(endpoint: string): boolean {
       @for (fn of functions(); track fn.name) {
         <label class="small__function">
           {{ fn.label }}
-          <select [attr.data-function]="fn.name" [disabled]="busy()" (change)="onFunction(fn.name, $event)">
+          <select [attr.data-function]="fn.name" [disabled]="busy()" (appChange)="onFunction(fn.name, $event)">
             <option value="claude" [selected]="fn.provider === 'claude'">Claude</option>
             <option value="local" [selected]="fn.provider === 'local'">A local model</option>
           </select>
@@ -64,11 +66,11 @@ export function isLocalEndpoint(endpoint: string): boolean {
       <div class="small__fields">
         <label class="small__field">
           Endpoint
-          <input class="mono" type="text" spellcheck="false" [value]="endpoint()" [disabled]="busy()" (input)="onEndpoint($event)" />
+          <input class="mono" type="text" spellcheck="false" [value]="endpoint()" [disabled]="busy()" (appInput)="onEndpoint($event)" />
         </label>
         <label class="small__field">
           Model name
-          <input class="mono" type="text" spellcheck="false" placeholder="qwen2.5-coder" [value]="model()" [disabled]="busy()" (input)="onModel($event)" />
+          <input class="mono" type="text" spellcheck="false" placeholder="qwen2.5-coder" [value]="model()" [disabled]="busy()" (appInput)="onModel($event)" />
         </label>
       </div>
 
@@ -83,7 +85,7 @@ export function isLocalEndpoint(endpoint: string): boolean {
             placeholder="{{ hasKey() ? 'A key is saved' : 'Only if the server asks for one' }}"
             [value]="keyInput()"
             [disabled]="busy()"
-            (input)="onKey($event)"
+            (appInput)="onKey($event)"
           />
         </label>
         <button type="button" class="button button--small" [disabled]="busy() || keyInput().trim() === ''" (click)="saveKey()">Save key</button>
@@ -108,7 +110,7 @@ export function isLocalEndpoint(endpoint: string): boolean {
             <span class="mono">{{ host() }}</span>, to another machine, and the app cannot tell who runs it.
           </p>
           <label>
-            <input type="checkbox" [checked]="confirmRemote()" [disabled]="busy()" (change)="onConfirmRemote($event)" />
+            <input type="checkbox" [checked]="confirmRemote()" [disabled]="busy()" (appChecked)="onConfirmRemote($event)" />
             I understand, and I trust <span class="mono">{{ host() }}</span> with my code
           </label>
         </div>
@@ -280,9 +282,7 @@ export class SmallThingsSettings {
     });
   }
 
-  protected onFunction(name: string, event: Event): void {
-
-    const value = (event.target as HTMLSelectElement).value;
+  protected onFunction(name: string, value: string): void {
 
     this.choices.update((current) => {
       const others = Object.fromEntries(Object.entries(current).filter(([other]) => other !== name));
@@ -291,9 +291,9 @@ export class SmallThingsSettings {
     });
   }
 
-  protected onKey(event: Event): void {
+  protected onKey(value: string): void {
 
-    this.keyInput.set((event.target as HTMLInputElement).value);
+    this.keyInput.set(value);
   }
 
   /** Bewaart de sleutel voor het opgeslagen eindpunt; het veld wordt meteen leeg, de sleutel blijft in de kluis. */
@@ -311,21 +311,21 @@ export class SmallThingsSettings {
     await this.action.run(() => this.assistant.saveLocalKey(''));
   }
 
-  protected onEndpoint(event: Event): void {
+  protected onEndpoint(value: string): void {
 
-    this.endpoint.set((event.target as HTMLInputElement).value);
+    this.endpoint.set(value);
     // Een bevestiging hoort bij één eindpunt.
     this.confirmRemote.set(false);
   }
 
-  protected onModel(event: Event): void {
+  protected onModel(value: string): void {
 
-    this.model.set((event.target as HTMLInputElement).value);
+    this.model.set(value);
   }
 
-  protected onConfirmRemote(event: Event): void {
+  protected onConfirmRemote(checked: boolean): void {
 
-    this.confirmRemote.set((event.target as HTMLInputElement).checked);
+    this.confirmRemote.set(checked);
   }
 
   protected async save(): Promise<void> {

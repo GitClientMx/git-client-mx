@@ -2,6 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MergeOutlook, MergeOutlookKind } from '../../core/wails/backend';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** Wat er gemerged wordt, en waarin. */
 interface MergeContext {
@@ -21,6 +22,7 @@ export interface MergeChoice {
  */
 @Component({
   selector: 'app-merge-dialog',
+  imports: [ChangedChecked],
   template: `
     <div class="dialog merge">
       <h2 id="merge-title" class="dialog__title">Merge {{ context.source }} into {{ context.target }}?</h2>
@@ -54,7 +56,7 @@ export interface MergeChoice {
         }
       }
       <label class="dialog__option">
-        <input type="checkbox" [checked]="noFF()" (change)="noFF.set($any($event.target).checked)" />
+        <input type="checkbox" [checked]="noFF()" (appChecked)="noFF.set($event)" />
         Always create a merge commit (--no-ff)
       </label>
       <p class="dialog__hint">Without this, git simply fast-forwards {{ context.target }} when it can (unless merge.ff in your config says otherwise).</p>

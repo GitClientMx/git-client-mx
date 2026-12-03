@@ -29,7 +29,7 @@
           @if (item.commit.pushed) {
             <span class="rebase__badge" [title]="'Already on ' + remote()">pushed</span>
           }
-          <select class="rebase__action field__input" [value]="item.action" [attr.aria-label]="'Action for ' + quoted(item.commit)" (change)="setAction(i, $event)">
+          <select class="rebase__action field__input" [value]="item.action" [attr.aria-label]="'Action for ' + quoted(item.commit)" (appChange)="setAction(i, $event)">
             @for (choice of actions; track choice.action) {
               <option [value]="choice.action" [selected]="choice.action === item.action">{{ choice.label }}</option>
             }
@@ -39,13 +39,13 @@
         @if (showsReword(item, i)) {
           <label class="rebase__message">
             <span class="dialog__hint">New message</span>
-            <textarea class="field__input mono" rows="3" [value]="item.message" (input)="setMessage(i, $event)"></textarea>
+            <textarea class="field__input mono" rows="3" [value]="item.message" (appInput)="setMessage(i, $event)"></textarea>
           </label>
         }
         @if (squashEnds().get(i); as group) {
           <label class="rebase__message">
             <span class="dialog__hint">Message for the combined commit</span>
-            <textarea class="field__input mono" rows="4" [value]="groupMessage(group)" (input)="setGroupMessage(group, $event)"></textarea>
+            <textarea class="field__input mono" rows="4" [value]="groupMessage(group)" (appInput)="setGroupMessage(group, $event)"></textarea>
           </label>
         }
       </li>
@@ -62,7 +62,7 @@
         their copy.
       </p>
       <label class="dialog__option">
-        <input type="checkbox" [checked]="allowPushed()" (change)="setAllowPushed($event)" />
+        <input type="checkbox" [checked]="allowPushed()" (appChecked)="setAllowPushed($event)" />
         I understand: I will force-push {{ plan.branch }} afterwards
       </label>
     </div>

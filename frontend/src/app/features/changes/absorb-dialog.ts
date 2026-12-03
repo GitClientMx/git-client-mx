@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { AbsorbHunk, AbsorbPlan } from '../../core/wails/backend';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** De keuze uit de dialoog. */
 export interface AbsorbChoice {
@@ -24,6 +25,7 @@ interface AbsorbGroup {
  */
 @Component({
   selector: 'app-absorb-dialog',
+  imports: [ChangedChecked],
   template: `
     <div class="dialog dialog--wide absorb">
       <h2 id="absorb-title" class="dialog__title">Absorb the staged changes?</h2>
@@ -69,7 +71,7 @@ interface AbsorbGroup {
 
       @if (rewritesPushed()) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="allowPushed()" (change)="allowPushed.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="allowPushed()" (appChecked)="allowPushed.set($event)" />
           I know this rewrites commits that are already on a remote, so I must force push afterwards
         </label>
       }

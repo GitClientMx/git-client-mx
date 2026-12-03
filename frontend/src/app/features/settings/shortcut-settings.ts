@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Icon } from '../../shared/ui/icon';
 import { Commands } from '../palette/commands';
 import { DEFAULT_NAMES, Shortcut, Shortcuts, captureShortcut } from '../palette/shortcuts';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Een regel in de lijst: een commando met zijn toets. */
 interface ShortcutRow {
@@ -38,7 +39,7 @@ function squash(text: string): string {
 /** Bij Instellingen: per commando een sneltoets kiezen, wissen of terugzetten. */
 @Component({
   selector: 'app-shortcut-settings',
-  imports: [Icon],
+  imports: [Icon, InputText],
   template: `
     <p class="shortcuts__hint">
       Click <strong>Change</strong>, then press the keys you want. A shortcut always uses <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac), with
@@ -54,7 +55,7 @@ function squash(text: string): string {
           placeholder="Search commands or keys"
           aria-label="Search commands or keys"
           [value]="query()"
-          (input)="onSearch($event)"
+          (appInput)="onSearch($event)"
         />
       </span>
       <button type="button" class="button button--small" [disabled]="!anyCustom()" (click)="shortcuts.reset()">Reset to defaults</button>
@@ -284,9 +285,9 @@ export class ShortcutSettings {
 
   protected readonly anyCustom = computed(() => Object.keys(this.shortcuts.overrides()).length > 0);
 
-  protected onSearch(event: Event): void {
+  protected onSearch(value: string): void {
 
-    this.query.set((event.target as HTMLInputElement).value);
+    this.query.set(value);
   }
 
   protected nameOf(id: string): string {

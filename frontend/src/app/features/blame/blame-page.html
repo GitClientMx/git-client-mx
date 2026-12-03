@@ -62,7 +62,7 @@
       placeholder="Find, or :42 for a line"
       aria-label="Find in this file"
       [value]="find()"
-      (input)="onFind($event)"
+      (appInput)="onFind($event)"
       (keydown.enter)="onFindEnter()"
     />
     @if (find().trim() !== '' && !find().startsWith(':')) {

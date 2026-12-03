@@ -5,9 +5,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AppError } from '../../core/wails/app-error';
 import { Backend, SSHKey } from '../../core/wails/backend';
 import { describeError, describeErrorDetailed } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { ActionState } from '../../core/state/action-state';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog voor een nieuwe sleutel nodig heeft. */
 export interface SshKeyDialogData {
@@ -26,6 +26,7 @@ const DEFAULT_NAME = 'id_ed25519';
  */
 @Component({
   selector: 'app-ssh-key-dialog',
+  imports: [InputText],
   template: `
     @if (created(); as key) {
       <div class="dialog">
@@ -60,7 +61,7 @@ const DEFAULT_NAME = 'id_ed25519';
             [value]="name()"
             [attr.aria-invalid]="!nameValid() || taken()"
             [disabled]="busy()"
-            (input)="name.set(value($event))"
+            (appInput)="name.set($event)"
           />
         </label>
         @if (taken()) {
@@ -68,11 +69,11 @@ const DEFAULT_NAME = 'id_ed25519';
         }
         <label class="field">
           <span>Comment <span class="field__optional">(usually your email address)</span></span>
-          <input class="field__input" autocomplete="off" spellcheck="false" [value]="comment()" [disabled]="busy()" (input)="comment.set(value($event))" />
+          <input class="field__input" autocomplete="off" spellcheck="false" [value]="comment()" [disabled]="busy()" (appInput)="comment.set($event)" />
         </label>
         <label class="field">
           <span>Passphrase <span class="field__optional">(optional)</span></span>
-          <input class="field__input" type="password" autocomplete="new-password" [value]="passphrase()" [disabled]="busy()" (input)="passphrase.set(value($event))" />
+          <input class="field__input" type="password" autocomplete="new-password" [value]="passphrase()" [disabled]="busy()" (appInput)="passphrase.set($event)" />
         </label>
         @if (passphrase() !== '') {
           <label class="field">
@@ -84,7 +85,7 @@ const DEFAULT_NAME = 'id_ed25519';
               [value]="repeat()"
               [attr.aria-invalid]="repeat() !== '' && repeat() !== passphrase()"
               [disabled]="busy()"
-              (input)="repeat.set(value($event))"
+              (appInput)="repeat.set($event)"
             />
           </label>
         }
@@ -150,7 +151,6 @@ export class SshKeyDialog {
     return this.name().trim() !== '' && !this.nameValid() ? describeError(new AppError('invalid_key_name', '')) : null;
   });
 
-  protected readonly value = inputValue;
 
   protected async submit(event: Event): Promise<void> {
 

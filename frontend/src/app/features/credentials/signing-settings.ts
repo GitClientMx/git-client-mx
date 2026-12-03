@@ -7,9 +7,9 @@ import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, GPGKey, SigningAction, SigningInfo, SigningKeySupport, SigningMethod, SigningPlan, SigningRequest, SigningScope, SSHKey } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { scopeText } from './credential-text';
 import { keyTypeLabel } from './ssh-key-settings';
+import { ChangedChecked, ChangedText } from '../../shared/ui/field-events';
 
 /** Een verzoek met wat het verandert, om eerst te laten zien. */
 interface Review {
@@ -34,6 +34,7 @@ const TITLES: Record<SigningAction, string> = {
  */
 @Component({
   selector: 'app-signing-settings',
+  imports: [ChangedText, ChangedChecked],
   template: `
     <p class="hint">
       Sign your commits with an SSH key, so others can check that they really come from you. Git then signs every commit it makes, also for a
@@ -69,7 +70,7 @@ const TITLES: Record<SigningAction, string> = {
         <div class="row">
           <label class="field">
             SSH key
-            <select class="field__input" [disabled]="busy()" (change)="chooseKey(value($event))">
+            <select class="field__input" [disabled]="busy()" (appChange)="chooseKey($event)">
               @for (item of keys(); track item.name) {
                 <option [value]="item.name" [selected]="item.name === key()">{{ item.name }} · {{ typeLabel(item) }}</option>
               }
@@ -91,13 +92,13 @@ const TITLES: Record<SigningAction, string> = {
         }
         @if (gpgHere()) {
           <label class="check">
-            <input type="checkbox" [checked]="replaceGpg()" [disabled]="busy()" (change)="toggle(replaceGpg, $event)" />
+            <input type="checkbox" [checked]="replaceGpg()" [disabled]="busy()" (appChecked)="toggle(replaceGpg, $event)" />
             Replace GPG signing with this SSH key
           </label>
         }
         @if (offerAllowedSigners()) {
           <label class="check">
-            <input type="checkbox" [checked]="allowedSigners()" [disabled]="busy()" (change)="toggle(allowedSigners, $event)" />
+            <input type="checkbox" [checked]="allowedSigners()" [disabled]="busy()" (appChecked)="toggle(allowedSigners, $event)" />
             Also show my own commits as verified in History (the app writes an allowed signers file in its own folder)
           </label>
         }
@@ -110,7 +111,7 @@ const TITLES: Record<SigningAction, string> = {
       <div class="row">
         <label class="field">
           Type
-          <select class="field__input" [disabled]="busy()" (change)="chooseGpgFormat(value($event))">
+          <select class="field__input" [disabled]="busy()" (appChange)="chooseGpgFormat($event)">
             <option value="openpgp" [selected]="gpgFormat() === 'openpgp'">GPG (OpenPGP)</option>
             <option value="x509" [selected]="gpgFormat() === 'x509'">X.509 (gpgsm)</option>
           </select>
@@ -126,7 +127,7 @@ const TITLES: Record<SigningAction, string> = {
           <div class="row">
             <label class="field">
               Key
-              <select class="field__input" [disabled]="busy()" (change)="chooseGpgKey(value($event))">
+              <select class="field__input" [disabled]="busy()" (appChange)="chooseGpgKey($event)">
                 @for (item of found; track item.fingerprint) {
                   <option [value]="item.fingerprint" [selected]="item.fingerprint === gpgKey()">{{ gpgLabel(item) }}</option>
                 }
@@ -215,7 +216,6 @@ export class SigningSettings {
   protected readonly methods = SigningMethod;
   protected readonly scopes = SigningScope;
   protected readonly actions = SigningAction;
-  protected readonly value = inputValue;
 
   protected readonly info = signal<SigningInfo | null>(null);
   protected readonly keys = signal<SSHKey[]>([]);
@@ -406,9 +406,9 @@ export class SigningSettings {
     this.pending.set(null);
   }
 
-  protected toggle(target: WritableSignal<boolean>, event: Event): void {
+  protected toggle(target: WritableSignal<boolean>, checked: boolean): void {
 
-    target.set((event.target as HTMLInputElement).checked);
+    target.set(checked);
     this.pending.set(null);
   }
 

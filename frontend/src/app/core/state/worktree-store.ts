@@ -10,6 +10,7 @@ import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { Watch } from './poller';
 import { sameValue } from './same-value';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /**
  * Hoe vaak de cockpit opnieuw kijkt zolang hij open is, in milliseconden. Commits van agents
@@ -114,18 +115,11 @@ export class WorktreeStore {
     });
 
     const destroyRef = inject(DestroyRef);
-    const stopChanged = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root()) {
-        void this.load();
-      }
-    });
+    whenRepositoryChanged(this.root, () => this.load());
     // Een agent meldt zijn status: altijd opnieuw laden, de melding kan bij elke tab horen.
     const stopStatus = this.backend.onWorktreeStatus(() => void this.load());
 
-    destroyRef.onDestroy(() => {
-      stopChanged();
-      stopStatus();
-    });
+    destroyRef.onDestroy(stopStatus);
 
     if (lastRoot !== null) {
       void this.load();

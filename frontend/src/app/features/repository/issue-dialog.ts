@@ -1,8 +1,9 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { inputValue } from '../../shared/format';
+import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de gebruiker invulde. */
 export interface IssueChoice {
@@ -16,11 +17,12 @@ export interface IssueChoice {
  */
 @Component({
   selector: 'app-issue-dialog',
+  imports: [CtrlEnter, InputText],
   template: `
     <form class="dialog dialog--wide" (submit)="submit($event)">
       <h2 id="issue-dialog-title" class="dialog__title">New issue</h2>
       <label class="dialog__hint" for="issue-title">Title</label>
-      <input id="issue-title" class="field__input" autocomplete="off" spellcheck="true" cdkFocusInitial [value]="title()" (input)="title.set(text($event))" />
+      <input id="issue-title" class="field__input" autocomplete="off" spellcheck="true" cdkFocusInitial [value]="title()" (appInput)="title.set($event)" />
       <label class="dialog__hint" for="issue-body">Description (optional)</label>
       <textarea
         id="issue-body"
@@ -28,8 +30,8 @@ export interface IssueChoice {
         rows="8"
         spellcheck="true"
         [value]="body()"
-        (input)="body.set(text($event))"
-        (keydown.control.enter)="submit($event)"
+        (appInput)="body.set($event)"
+        (appCtrlEnter)="submit($event)"
       ></textarea>
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
@@ -52,11 +54,6 @@ export class IssueDialog {
   protected readonly body = signal('');
 
   protected readonly valid = computed(() => this.title().trim() !== '');
-
-  protected text(event: Event): string {
-
-    return inputValue(event);
-  }
 
   protected submit(event: Event): void {
 

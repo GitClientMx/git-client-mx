@@ -8,8 +8,9 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { Backend, ReproPhase, ReproWriterState } from '../../core/wails/backend';
 import { describeCaught, errorText } from '../../core/wails/error-messages';
-import { inputValue, plural } from '../../shared/format';
+import { inputChecked, plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog vooraf invult. */
 export interface ReproDialogData {
@@ -26,6 +27,7 @@ export interface ReproDialogData {
  */
 @Component({
   selector: 'app-repro-dialog',
+  imports: [InputText],
   template: `
     <section class="dialog dialog--wide repro">
       <h2 id="repro-title" class="dialog__title">Find the first bad commit with a script</h2>
@@ -91,7 +93,7 @@ export interface ReproDialogData {
                 autocomplete="off"
                 placeholder="The export sometimes has empty lines"
                 [value]="symptom()"
-                (input)="symptom.set(value($event))"
+                (appInput)="symptom.set($event)"
               ></textarea>
               <div class="repro__writer-actions">
                 <button type="button" class="button" [disabled]="!canWrite()" (click)="startWriter()">Let an agent write the script</button>
@@ -119,16 +121,16 @@ export interface ReproDialogData {
           cdkFocusInitial
           placeholder="npm test -- export.spec.ts"
           [value]="script()"
-          (input)="script.set(value($event))"
+          (appInput)="script.set($event)"
         ></textarea>
         <div class="repro__commits">
           <label class="dialog__hint">
             Good commit (no problem)
-            <input class="field__input mono" autocomplete="off" spellcheck="false" [value]="good()" (input)="good.set(value($event))" />
+            <input class="field__input mono" autocomplete="off" spellcheck="false" [value]="good()" (appInput)="good.set($event)" />
           </label>
           <label class="dialog__hint">
             Bad commit (empty is HEAD)
-            <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="HEAD" [value]="bad()" (input)="bad.set(value($event))" />
+            <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="HEAD" [value]="bad()" (appInput)="bad.set($event)" />
           </label>
         </div>
         <label class="dialog__option">
@@ -374,14 +376,9 @@ export class ReproDialog {
     this.ref.close();
   }
 
-  protected value(event: Event): string {
-
-    return inputValue(event);
-  }
-
   protected checked(event: Event): boolean {
 
-    return (event.target as HTMLInputElement).checked;
+    return inputChecked(event);
   }
 }
 

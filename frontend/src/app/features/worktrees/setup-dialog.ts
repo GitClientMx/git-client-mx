@@ -2,8 +2,8 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { WorktreeSetup } from '../../core/wails/backend';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 
 /** De velden zoals de gebruiker ze invult: de bestanden als tekst, één per regel. */
 interface SetupForm {
@@ -21,6 +21,7 @@ interface SetupForm {
  */
 @Component({
   selector: 'app-setup-dialog',
+  imports: [InputText, ChangedChecked],
   template: `
     <form class="dialog dialog--wide" (submit)="save($event)">
       <h2 id="setup-title" class="dialog__title">Setup and run commands</h2>
@@ -30,26 +31,26 @@ interface SetupForm {
 
       <label class="field">
         Files to copy into a new worktree, one per line
-        <textarea class="field__input mono" rows="3" spellcheck="false" placeholder=".env" [value]="form().files" (input)="set('files', $event)"></textarea>
+        <textarea class="field__input mono" rows="3" spellcheck="false" placeholder=".env" [value]="form().files" (appInput)="set('files', $event)"></textarea>
       </label>
       <p class="dialog__hint">An agent can read what you copy, including the passwords and keys in a .env file.</p>
 
       <label class="field">
         Setup command
-        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm ci" [value]="form().command" (input)="set('command', $event)" />
+        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm ci" [value]="form().command" (appInput)="set('command', $event)" />
       </label>
       <label class="field">
         Run command
-        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm start -- --port {{ port }}" [value]="form().run" (input)="set('run', $event)" />
+        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm start -- --port {{ port }}" [value]="form().run" (appInput)="set('run', $event)" />
       </label>
       <label class="field">
         Address to open
-        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="http://localhost:{{ port }}" [value]="form().url" (input)="set('url', $event)" />
+        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="http://localhost:{{ port }}" [value]="form().url" (appInput)="set('url', $event)" />
       </label>
       <p class="dialog__hint">{{ port }} becomes a free port, a different one for each worktree.</p>
 
       <label class="dialog__option">
-        <input type="checkbox" [checked]="form().window" (change)="setWindow($event)" />
+        <input type="checkbox" [checked]="form().window" (appChecked)="setWindow($event)" />
         Screenshots are of a desktop window (Electron or Wails)
       </label>
       @if (form().window) {
@@ -60,7 +61,7 @@ interface SetupForm {
       }
       <label class="field">
         Seconds to wait before a screenshot
-        <input class="field__input" type="number" min="0" max="120" step="1" [placeholder]="form().window ? '5' : '2'" [value]="form().wait" (input)="set('wait', $event)" />
+        <input class="field__input" type="number" min="0" max="120" step="1" [placeholder]="form().window ? '5' : '2'" [value]="form().wait" (appInput)="set('wait', $event)" />
       </label>
       <p class="dialog__hint">Raise it if a picture shows your app still loading. Empty is the default.</p>
 
@@ -87,16 +88,12 @@ export class SetupDialog {
     wait: this.current.wait ? String(this.current.wait) : '',
   });
 
-  protected setWindow(event: Event): void {
-
-    const window = (event.target as HTMLInputElement).checked;
+  protected setWindow(window: boolean): void {
 
     this.form.update((form) => ({ ...form, window }));
   }
 
-  protected set(field: Exclude<keyof SetupForm, 'window'>, event: Event): void {
-
-    const value = inputValue(event);
+  protected set(field: Exclude<keyof SetupForm, 'window'>, value: string): void {
 
     this.form.update((form) => ({ ...form, [field]: value }));
   }

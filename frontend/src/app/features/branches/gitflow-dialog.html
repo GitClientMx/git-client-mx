@@ -30,7 +30,7 @@
             [class.input--bad]="masterError() !== null"
             [value]="master()"
             [attr.aria-invalid]="masterError() !== null"
-            (input)="master.set(value($event))"
+            (appInput)="master.set($event)"
           />
           @if (masterError(); as error) {
             <span class="row__note row__note--bad">{{ error }}</span>
@@ -49,7 +49,7 @@
             [class.input--bad]="developError() !== null"
             [value]="develop()"
             [attr.aria-invalid]="developError() !== null"
-            (input)="develop.set(value($event))"
+            (appInput)="develop.set($event)"
           />
           @if (developError(); as error) {
             <span class="row__note row__note--bad">{{ error }}</span>
@@ -79,7 +79,7 @@
               [class.input--bad]="error !== null"
               [value]="values()[prefix.key]"
               [attr.aria-invalid]="error !== null"
-              (input)="setPrefix(prefix.key, $event)"
+              (appInput)="setPrefix(prefix.key, $event)"
             />
             @if (error) {
               <small class="cell__note cell__note--bad">{{ error }}</small>
@@ -95,7 +95,7 @@
             placeholder="none, or v"
             [class.input--bad]="versionError() !== null"
             [value]="versionTag()"
-            (input)="versionTag.set(value($event))"
+            (appInput)="versionTag.set($event)"
           />
           <small class="cell__note" [class.cell__note--bad]="versionError() !== null">{{ versionError() ?? tagExample() }}</small>
         </label>

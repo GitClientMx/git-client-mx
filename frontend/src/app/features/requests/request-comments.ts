@@ -9,6 +9,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { RequestActions } from './request-actions';
 import { CopyText } from '../../shared/ui/copy-text';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** Hoeveel gesprekken in één opdracht kunnen; zoals `maxReviewSend` in Go. */
 export const MAX_SEND = 30;
@@ -35,6 +36,7 @@ export function threadPlace(thread: ReviewThread): string {
  */
 @Component({
   selector: 'app-request-comments',
+  imports: [ChangedChecked],
   template: `
     <section class="comments" aria-label="Comments on the request">
       @if (loading() && !loaded()) {
@@ -46,7 +48,7 @@ export function threadPlace(thread: ReviewThread): string {
           <span>{{ plural(visible().length, 'conversation') }}</span>
           @if (resolvedCount() > 0) {
             <label class="comments__option">
-              <input type="checkbox" [checked]="showResolved()" (change)="showResolved.set($any($event.target).checked)" />
+              <input type="checkbox" [checked]="showResolved()" (appChecked)="showResolved.set($event)" />
               Show {{ resolvedCount() }} resolved
             </label>
           }

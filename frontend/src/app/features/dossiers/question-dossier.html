@@ -65,7 +65,7 @@
             }
             <span class="answer__own">
               <span>{{ q.options.length > 0 ? 'Something else' : 'Write your answer' }}</span>
-              <textarea rows="4" class="answer__text" aria-label="Your own answer" placeholder="Tell the agent in your own words" [value]="own()" (input)="write($event)"></textarea>
+              <textarea rows="4" class="answer__text" aria-label="Your own answer" placeholder="Tell the agent in your own words" [value]="own()" (appInput)="write($event)"></textarea>
             </span>
           </label>
         </fieldset>

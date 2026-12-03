@@ -6,6 +6,7 @@ import { toAppError } from '../../core/wails/app-error';
 import { ApplyOptions, ApplyPreview, Backend, PatchInput } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 
 /** Wat de gebruiker koos: de patch en hoe hij toegepast wordt. */
 export interface ApplyChoice {
@@ -21,6 +22,7 @@ export interface ApplyChoice {
  */
 @Component({
   selector: 'app-apply-patch-dialog',
+  imports: [InputText, ChangedChecked],
   template: `
     <div class="dialog dialog--wide apply">
       <h2 id="apply-title" class="dialog__title">Apply patch</h2>
@@ -42,7 +44,7 @@ export interface ApplyChoice {
           spellcheck="false"
           aria-label="Patch text"
           [value]="text()"
-          (input)="onText($any($event.target).value)"
+          (appInput)="onText($event)"
           (change)="check()"
         ></textarea>
       </label>
@@ -74,13 +76,13 @@ export interface ApplyChoice {
 
           @if (preview.canThreeWay || threeWay()) {
             <label class="dialog__option">
-              <input type="checkbox" [checked]="threeWay()" (change)="setThreeWay($any($event.target).checked)" />
+              <input type="checkbox" [checked]="threeWay()" (appChecked)="setThreeWay($event)" />
               <span>Try a three-way merge. Anything that still clashes is left as a conflict in the file.</span>
             </label>
           }
           @if (preview.mailbox) {
             <label class="dialog__option">
-              <input type="checkbox" [checked]="asCommit()" (change)="asCommit.set($any($event.target).checked)" />
+              <input type="checkbox" [checked]="asCommit()" (appChecked)="asCommit.set($event)" />
               <span>Apply as a commit by {{ preview.author }}: “{{ preview.subject }}”</span>
             </label>
           }

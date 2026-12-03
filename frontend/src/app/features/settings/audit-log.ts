@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 
 import { AuditEntry, MCPActions } from '../../core/wails/backend';
 import { ACTIONS, actionOf, timesOf } from './mcp-actions';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** De uitkomsten van een aanvraag, in de volgorde van de samenvatting, met hun tekst voor de gebruiker (de Outcome-constanten in internal/mcp/state.go). */
 export const AUDIT_OUTCOMES: readonly { readonly key: string; readonly label: string }[] = [
@@ -54,7 +55,7 @@ function unique(values: readonly string[]): string[] {
  */
 @Component({
   selector: 'app-audit-log',
-  imports: [DatePipe],
+  imports: [DatePipe, InputText, ChangedText],
   templateUrl: './audit-log.html',
   styleUrl: './audit-log.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

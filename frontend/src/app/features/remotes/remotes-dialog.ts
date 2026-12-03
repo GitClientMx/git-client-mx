@@ -5,12 +5,12 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Remote } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { publishRepository } from '../publish/publish-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /**
  * De remotes van de repository: het adres wijzigen, hernoemen, verwijderen en toevoegen. Bij een fork staan naast `origin`
@@ -19,7 +19,7 @@ import { publishRepository } from '../publish/publish-dialog';
  */
 @Component({
   selector: 'app-remotes-dialog',
-  imports: [Icon],
+  imports: [Icon, InputText],
   template: `
     <div class="dialog dialog--wide remotes">
       <h2 id="remotes-title" class="dialog__title">Remotes</h2>
@@ -47,7 +47,7 @@ import { publishRepository } from '../publish/publish-dialog';
             spellcheck="false"
             [attr.aria-label]="'Address of ' + remote.name"
             [value]="draftOf(remote)"
-            (input)="draft(remote, $event)"
+            (appInput)="draft(remote, $event)"
           />
           <button type="button" class="button button--small" [disabled]="busy() || !changed(remote)" (click)="saveAddress(remote)">Save address</button>
           <button type="button" class="button button--small" [disabled]="busy()" [attr.aria-label]="'Rename ' + remote.name" (click)="rename(remote)">Rename…</button>
@@ -68,7 +68,7 @@ import { publishRepository } from '../publish/publish-dialog';
           aria-label="Name of the new remote"
           [placeholder]="suggestedName()"
           [value]="newName()"
-          (input)="newName.set(value($event))"
+          (appInput)="newName.set($event)"
         />
         <input
           class="field__input"
@@ -77,7 +77,7 @@ import { publishRepository } from '../publish/publish-dialog';
           aria-label="Address of the new remote"
           placeholder="https://codeberg.org/owner/repository.git"
           [value]="newAddress()"
-          (input)="newAddress.set(value($event))"
+          (appInput)="newAddress.set($event)"
         />
         <button type="submit" class="button button--small" [disabled]="busy() || newAddress().trim() === ''">
           <app-icon name="plus" [size]="14" />
@@ -132,7 +132,6 @@ export class RemotesDialog {
   private readonly dialog = inject(Dialog);
 
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
-  protected readonly value = inputValue;
 
   protected readonly remotes = signal<Remote[]>([]);
   protected readonly loaded = signal(false);
@@ -156,9 +155,7 @@ export class RemotesDialog {
     return this.drafts()[remote.name] ?? remote.url;
   }
 
-  protected draft(remote: Remote, event: Event): void {
-
-    const address = inputValue(event);
+  protected draft(remote: Remote, address: string): void {
 
     this.drafts.update((drafts) => ({ ...drafts, [remote.name]: address }));
   }

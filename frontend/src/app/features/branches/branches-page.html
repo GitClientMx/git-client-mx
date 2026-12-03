@@ -20,7 +20,7 @@
       [placeholder]="view() === 'branches' ? 'Filter branches' : 'Filter tags'"
       [attr.aria-label]="view() === 'branches' ? 'Filter branches' : 'Filter tags'"
       [value]="filter()"
-      (input)="onFilter($event)"
+      (appInput)="onFilter($event)"
     />
   </span>
   <span class="head__spacer"></span>

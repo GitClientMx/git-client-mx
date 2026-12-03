@@ -3,6 +3,7 @@ import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { tabKey } from '../../shared/ui/keys';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { LostFoundStore, LostFoundTab, MAX_REFLOG_ENTRIES, REFLOG_DAYS, reflogKey, reflogReason } from '../../core/state/lost-found-store';
@@ -21,6 +22,7 @@ import { askReset } from '../history/reset-dialog';
 import { StashRetry } from '../stash/stash-retry';
 import { groupByDay } from './lost-found-days';
 import { SnapshotsPanel } from './snapshots-panel';
+import { ChangedText } from '../../shared/ui/field-events';
 
 /** De tabs bovenaan, met hun uitleg. */
 const TABS: readonly { id: LostFoundTab; label: string; title: string }[] = [
@@ -44,7 +46,7 @@ const TABS: readonly { id: LostFoundTab; label: string; title: string }[] = [
  */
 @Component({
   selector: 'app-lost-found-page',
-  imports: [AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, SnapshotsPanel, Splitter, StashRetry],
+  imports: [AskClaude, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CommitDetailsView, DatePipe, DiffPanel, ErrorBanner, Icon, SnapshotsPanel, Splitter, StashRetry, ChangedText],
   templateUrl: './lost-found-page.html',
   styleUrl: './lost-found-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,24 +115,16 @@ export class LostFoundPage {
   /** Pijltjes, Home en End wisselen van tab, zoals in Instellingen. */
   protected onTabKey(event: KeyboardEvent): void {
 
-    const index = TABS.findIndex((item) => item.id === this.store.tab());
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    const next = tabKey(event, TABS.map((item) => item.id), this.store.tab(), (id) => `lost-found-tab-${id}`);
 
-    if (target === undefined) {
-      return;
+    if (next !== null) {
+      this.store.tab.set(next);
     }
-
-    event.preventDefault();
-
-    const next = TABS[(target + TABS.length) % TABS.length];
-
-    this.store.tab.set(next.id);
-    (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#lost-found-tab-${next.id}`)?.focus();
   }
 
-  protected onRef(event: Event): void {
+  protected onRef(value: string): void {
 
-    this.store.setRef((event.target as HTMLSelectElement).value);
+    this.store.setRef(value);
   }
 
   protected toggleOnlyLost(): void {

@@ -30,9 +30,9 @@
             placeholder="What does this commit do?"
             aria-label="Commit summary"
             [value]="summary()"
-            (input)="onInput('summary', $event)"
+            (appInput)="onInput('summary', $event)"
             (focus)="lastField.set(summaryField)"
-            (keydown)="onKeydown($event)"
+            (appCtrlEnter)="onCtrlEnter($event)"
           />
           @if (assistant.canSuggestMessage()) {
             <button
@@ -56,9 +56,9 @@
           placeholder="Why, if the summary does not say it (optional)"
           aria-label="Commit description"
           [value]="description()"
-          (input)="onInput('description', $event)"
+          (appInput)="onInput('description', $event)"
           (focus)="lastField.set(descriptionField)"
-          (keydown)="onKeydown($event)"
+          (appCtrlEnter)="onCtrlEnter($event)"
         ></textarea>
 
         @if (assistant.canSuggestMessage()) {
@@ -114,7 +114,7 @@
             placeholder="Name <email> or pick from the list"
             aria-label="Add a co-author"
             [value]="coAuthorInput()"
-            (input)="onCoAuthorInput($event)"
+            (appInput)="onCoAuthorInput($event)"
             (keydown)="onCoAuthorKeydown($event)"
           />
           <datalist id="commit-coauthor-options">

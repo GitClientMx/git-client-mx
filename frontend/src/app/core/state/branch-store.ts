@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
@@ -9,6 +9,7 @@ import { StashStore } from './stash-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
@@ -64,13 +65,11 @@ export class BranchStore {
       }
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root() && this.activated) {
+    whenRepositoryChanged(this.root, () => {
+      if (this.activated) {
         void this.load();
       }
     });
-
-    inject(DestroyRef).onDestroy(stopListening);
   }
 
   /** Laadt de branches als dat nog niet gebeurd is; de weergave roept dit aan bij het tonen. */

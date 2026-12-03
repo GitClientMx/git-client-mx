@@ -1,11 +1,13 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { RoutineSchedule } from '../../core/wails/backend';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { MAX_TASK, taskError } from './new-agent-dialog';
 import { MAX_TITLE } from './task-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Hoe lang de opdracht van een routine mag zijn: MAX_TASK min de ruimte die de backend overhoudt voor de grenzen. */
 const MAX_ROUTINE_TASK = MAX_TASK - 2000;
@@ -36,6 +38,7 @@ interface RoutineContext {
  */
 @Component({
   selector: 'app-routine-dialog',
+  imports: [CtrlEnter, InputText],
   template: `
     <form class="dialog dialog--wide routine-dialog" (submit)="submit($event)">
       <h2 id="routine-title" class="dialog__title">{{ context.adding ? 'Add routine' : 'Edit routine' }}</h2>
@@ -44,11 +47,11 @@ interface RoutineContext {
       </p>
       <label class="field">
         Title
-        <input class="field__input" type="text" autocomplete="off" [value]="title()" [attr.maxlength]="maxTitle" (input)="title.set(value($event))" />
+        <input class="field__input" type="text" autocomplete="off" [value]="title()" [attr.maxlength]="maxTitle" (appInput)="title.set($event)" />
       </label>
       <label class="field">
         Task
-        <textarea class="field__input" rows="8" [value]="task()" (input)="task.set(value($event))" (keydown.control.enter)="submit($event)"></textarea>
+        <textarea class="field__input" rows="8" [value]="task()" (appInput)="task.set($event)" (appCtrlEnter)="submit($event)"></textarea>
       </label>
       <label class="field">
         When
@@ -61,7 +64,7 @@ interface RoutineContext {
       @if (kind() === 'daily') {
         <label class="field">
           At what time? (optional, empty means every 24 hours)
-          <input class="field__input" type="time" [value]="time()" (input)="time.set(value($event))" />
+          <input class="field__input" type="time" [value]="time()" (appInput)="time.set($event)" />
         </label>
       }
       @if (taskProblem(); as problem) {
@@ -94,11 +97,6 @@ export class RoutineDialog {
   protected readonly canSave = computed(
     () => this.title().trim() !== '' && this.task().trim() !== '' && this.taskProblem() === null && [...this.task()].length <= MAX_ROUTINE_TASK,
   );
-
-  protected value(event: Event): string {
-
-    return inputValue(event);
-  }
 
   protected scheduleValue(event: Event): RoutineSchedule {
 

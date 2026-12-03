@@ -7,8 +7,8 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, HistoryAnswer, HistorySource, Operation } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /**
  * Vragen aan de geschiedenis (ROADMAP 61): één vraag, één antwoord, met de commits waarop het rust. Claude leest alleen
@@ -17,7 +17,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
  */
 @Component({
   selector: 'app-ask-dialog',
-  imports: [DatePipe],
+  imports: [DatePipe, InputText],
   template: `
     <form class="dialog dialog--wide ask" (submit)="ask($event)">
       <h2 id="ask-title" class="dialog__title">Ask about this repository</h2>
@@ -35,7 +35,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
         aria-label="Question"
         [value]="question()"
         [disabled]="running()"
-        (input)="question.set(value($event))"
+        (appInput)="question.set($event)"
       />
       @if (error(); as failure) {
         <p class="dialog__error" role="alert">{{ describe(failure) }}</p>
@@ -133,7 +133,6 @@ export class AskDialog {
   protected readonly answer = signal<HistoryAnswer | null>(null);
   protected readonly error = signal<AppError | null>(null);
   protected readonly running = signal(false);
-  protected readonly value = inputValue;
   protected readonly describe = describeError;
 
   private current: Operation<HistoryAnswer> | null = null;

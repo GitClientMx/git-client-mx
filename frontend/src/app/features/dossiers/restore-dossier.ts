@@ -18,6 +18,7 @@ import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { buildTimeline, fileEvidence, groupByDay, Moment, restoreEvidence, restoreSteps, searchMoments } from './restore-timeline';
 import { CopyText } from '../../shared/ui/copy-text';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de tijdlijn toont: alles, of alleen één soort. */
 type Filter = 'all' | Moment['kind'];
@@ -40,7 +41,7 @@ const FILTERS: readonly { id: Filter; label: string }[] = [
  */
 @Component({
   selector: 'app-restore-dossier',
-  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, RouterLink],
+  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, RouterLink, InputText],
   templateUrl: './restore-dossier.html',
   styleUrl: './restore-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

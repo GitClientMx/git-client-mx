@@ -75,7 +75,7 @@
         <h2 id="sync-title" class="section__title">Sync</h2>
         <label class="key__label key__model">
           Fetch automatically
-          <select class="key__select" (change)="onAutoFetch($event)">
+          <select class="key__select" (appChange)="onAutoFetch($event)">
             @for (minutes of fetchChoices; track minutes) {
               <option [value]="minutes" [selected]="minutes === autoFetch.minutes()">{{ minutes === 0 ? 'Off' : 'Every ' + minutes + ' minutes' }}</option>
             }
@@ -150,7 +150,7 @@
                 placeholder="sk-ant-…"
                 [value]="key()"
                 [disabled]="keyBusy()"
-                (input)="onKey($event)"
+                (appInput)="onKey($event)"
               />
             </label>
             <button type="submit" class="button button--primary" [disabled]="keyBusy() || key().trim() === ''">
@@ -246,7 +246,7 @@
                 [value]="port()"
                 [attr.aria-invalid]="!portValid()"
                 [disabled]="busy()"
-                (input)="onPort($event)"
+                (appInput)="onPort($event)"
               />
             </label>
             <button type="submit" class="button" [disabled]="busy() || !dirty() || !portValid()">Save</button>

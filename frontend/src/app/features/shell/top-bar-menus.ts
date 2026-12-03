@@ -1,4 +1,22 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, Signal, effect, signal, untracked } from '@angular/core';
+
+/**
+ * Doet `work` bij elke volgende vraag aan een van de tellers van `TopBarMenus`; de stand van nu telt niet.
+ * Alleen in een injectiecontext.
+ */
+export function whenAsked(count: Signal<number>, work: () => void): void {
+
+  let seen = untracked(count);
+
+  effect(() => {
+    const current = count();
+
+    if (current !== seen) {
+      seen = current;
+      untracked(work);
+    }
+  });
+}
 
 /**
  * Laat de pull-downs in de top bar opengaan van buiten de knop: met een sneltoets (Ctrl+B, Ctrl+O) of vanuit de command

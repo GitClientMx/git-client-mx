@@ -4,9 +4,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, PublishHost, PublishInput, PublishOwner, PublishResult } from '../../core/wails/backend';
 import { describeForgeAction } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog nodig heeft: de repository en de naam die vooraf ingevuld staat. */
 export interface PublishContext {
@@ -63,6 +63,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
  */
 @Component({
   selector: 'app-publish-dialog',
+  imports: [InputText, ChangedText],
   template: `
     <form class="dialog publish" (submit)="submit($event)">
       <h2 id="publish-title" class="dialog__title">Publish to…</h2>
@@ -105,7 +106,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
       } @else {
         <label class="field">
           Host
-          <select class="field__input" [disabled]="busy()" (change)="chooseHost(value($event))">
+          <select class="field__input" [disabled]="busy()" (appChange)="chooseHost($event)">
             @for (host of hosts(); track host.host) {
               <option [value]="host.host" [selected]="host.host === hostName()" [disabled]="!host.supported">
                 {{ host.host }}{{ host.supported ? '' : ' (not supported)' }}
@@ -119,7 +120,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
 
         <label class="field">
           Owner
-          <select class="field__input" [disabled]="busy() || owners().length === 0" (change)="owner.set(value($event))">
+          <select class="field__input" [disabled]="busy() || owners().length === 0" (appChange)="owner.set($event)">
             @for (item of owners(); track item.path) {
               <option [value]="item.path" [selected]="item.path === owner()">{{ ownerLabel(item) }}</option>
             }
@@ -136,7 +137,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
             [value]="name()"
             [disabled]="busy()"
             [attr.aria-invalid]="nameError() !== null"
-            (input)="name.set(value($event))"
+            (appInput)="name.set($event)"
           />
         </label>
         @if (nameError(); as text) {
@@ -151,7 +152,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
             [attr.maxlength]="maxDescription"
             [value]="description()"
             [disabled]="busy()"
-            (input)="description.set(value($event))"
+            (appInput)="description.set($event)"
           ></textarea>
         </label>
 
@@ -205,7 +206,6 @@ export class PublishDialog {
   private readonly dialog = inject(Dialog);
   protected readonly ref = inject<DialogRef<PublishResult | null>>(DialogRef);
   protected readonly context = inject<PublishContext>(DIALOG_DATA);
-  protected readonly value = inputValue;
   protected readonly maxDescription = MAX_DESCRIPTION;
 
   protected readonly loaded = signal(false);

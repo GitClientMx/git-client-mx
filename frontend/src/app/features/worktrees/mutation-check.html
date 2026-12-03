@@ -16,7 +16,7 @@
   } @else {
     <label class="mutation__line mutation__muted">
       Try at most
-      <input class="mutation__limit" type="number" min="1" max="50" [value]="limit()" (change)="setLimit($event)" />
+      <input class="mutation__limit" type="number" min="1" max="50" [value]="limit()" (appChange)="setLimit($event)" />
       mutations
     </label>
   }

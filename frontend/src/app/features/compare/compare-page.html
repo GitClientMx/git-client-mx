@@ -14,7 +14,7 @@
         spellcheck="false"
         autocomplete="off"
         [value]="a()"
-        (change)="setSide('a', $event)"
+        (appChange)="setSide('a', $event)"
       />
     </label>
     <button type="button" class="quiet quiet--icon" title="Swap From and To" aria-label="Swap From and To" [disabled]="!a() && !b()" (click)="swap()">
@@ -32,7 +32,7 @@
         spellcheck="false"
         autocomplete="off"
         [value]="b()"
-        (change)="setSide('b', $event)"
+        (appChange)="setSide('b', $event)"
       />
     </label>
   </span>

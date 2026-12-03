@@ -17,6 +17,7 @@ import { askedText } from './review-evidence';
 import { agentQuestion, agentTerminal, chosenAnswer, questionEvidence, questionSteps } from './question-evidence';
 import { planSteps } from './question-plan';
 import { CopyText } from '../../shared/ui/copy-text';
+import { InputText } from '../../shared/ui/field-events';
 
 /**
  * Het question-dossier (docs/ONTWIKKELEN.md, Question): een agent die op de gebruiker wacht
@@ -29,7 +30,7 @@ import { CopyText } from '../../shared/ui/copy-text';
  */
 @Component({
   selector: 'app-question-dossier',
-  imports: [DossierLayout, EvidenceCard, Icon, RouterLink],
+  imports: [DossierLayout, EvidenceCard, Icon, RouterLink, InputText],
   templateUrl: './question-dossier.html',
   styleUrl: './question-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -144,9 +145,9 @@ export class QuestionDossier {
     this.choice.set(index);
   }
 
-  protected write(event: Event): void {
+  protected write(value: string): void {
 
-    this.own.set((event.target as HTMLTextAreaElement).value);
+    this.own.set(value);
     this.choice.set(-1);
   }
 

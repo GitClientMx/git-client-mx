@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AssistantStore } from '../../core/state/assistant-store';
 import { Backend, BoundaryFile, Hotspot, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
@@ -23,6 +23,7 @@ import { findingsText, reviewRunning, smellLabel, smellLocation, smellsText, sme
 import { retestText } from './queue-card';
 import { StateDot } from './state-dot';
 import { agentState, timeAgo } from './worktree-text';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 
 /** Hoeveel bestanden één afwijzing uit het dossier hoogstens noemt; zoals `MaxScopeRejectionFiles` in Go. */
 const MAX_SCOPE_REJECTION = 20;
@@ -85,7 +86,7 @@ export function dossierSummary(dossier: MergeDossier): string {
  */
 @Component({
   selector: 'app-merge-dossier-dialog',
-  imports: [AdversarySection, BranchSecrets, DossierCheck, Icon, LocalReview, MutationCheckSection, PluralPipe, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot],
+  imports: [AdversarySection, BranchSecrets, DossierCheck, Icon, LocalReview, MutationCheckSection, PluralPipe, ReadOrderList, RelatedTestsSection, RoundDiff, StateDot, InputText, ChangedChecked],
   templateUrl: './merge-dossier-dialog.html',
   styleUrl: './merge-dossier-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,7 +115,6 @@ export class MergeDossierDialog {
   protected readonly smellLocation = smellLocation;
   protected readonly smellVerdict = smellVerdict;
   protected readonly verdictText = verdictText;
-  protected readonly inputValue = inputValue;
   /** Zoveel smells staan er per stuk in het dossier; de rest staat op de kaart. */
   protected readonly shownSmells = 10;
   /** Zoveel bestanden binnen een grens staan er per stuk; de rest staat in de cockpit. */

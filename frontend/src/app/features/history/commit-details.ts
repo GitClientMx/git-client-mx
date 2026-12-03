@@ -3,6 +3,7 @@ import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@an
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output, signal } from '@angular/core';
 
+import { tabKey } from '../../shared/ui/keys';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { ChangeKind, CommitDetails, CommitFile } from '../../core/wails/backend';
 import { fileBadge } from '../../shared/file-badge';
@@ -97,20 +98,11 @@ export class CommitDetailsView {
   /** Pijltjes, Home en End wisselen van tabblad, zoals bij Instellingen. */
   protected onTabKey(event: KeyboardEvent): void {
 
-    const index = TABS.findIndex((item) => item.id === this.tab());
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    const next = tabKey(event, TABS.map((item) => item.id), this.tab(), (id) => `commit-tab-${id}`);
 
-    if (target === undefined) {
-
-      return;
+    if (next !== null) {
+      this.tab.set(next);
     }
-
-    event.preventDefault();
-
-    const next = TABS[(target + TABS.length) % TABS.length];
-
-    this.tab.set(next.id);
-    (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#commit-tab-${next.id}`)?.focus();
   }
 
   protected choose(file: CommitFile): void {

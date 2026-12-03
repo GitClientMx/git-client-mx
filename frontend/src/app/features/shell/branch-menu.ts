@@ -3,6 +3,8 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angul
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { Poller } from '../../core/state/poller';
+import { listKeys } from '../../shared/ui/keys';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -19,7 +21,8 @@ import { AskClaude } from '../assistant/ask-claude';
 import { branchRows } from '../branches/branch-rows';
 import { StashRetry } from '../stash/stash-retry';
 import { BranchChoice, SwitchOutlook, branchChoices, switchOutlook } from './branch-choices';
-import { TopBarMenus } from './top-bar-menus';
+import { TopBarMenus, whenAsked } from './top-bar-menus';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Het paneel komt onder de knop, links uitgelijnd; past dat niet, dan erboven. */
 const POSITIONS: ConnectedPosition[] = [
@@ -44,7 +47,7 @@ const OUTLOOK_DELAY = 150;
  */
 @Component({
   selector: 'app-branch-menu',
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, RouterLink, Icon, AskClaude, StashRetry],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, RouterLink, Icon, AskClaude, StashRetry, InputText],
   templateUrl: './branch-menu.html',
   styleUrls: ['./menu.scss', './panel.scss', './branch-menu.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,25 +137,15 @@ export class BranchMenu {
 
   constructor() {
 
-    const menus = inject(TopBarMenus);
-    let seen = untracked(menus.branch);
-
     // Ctrl+B of de palette: het paneel gaat open, als wisselen nu kan.
-    effect(() => {
-      const count = menus.branch();
-
-      if (count !== seen) {
-        seen = count;
-        untracked(() => {
-          if (!this.open() && !this.disabled()) {
-            this.toggle();
-          }
-        });
+    whenAsked(inject(TopBarMenus).branch, () => {
+      if (!this.open() && !this.disabled()) {
+        this.toggle();
       }
     });
 
     // Bij de gekozen branch: welke bestanden hij anders heeft dan HEAD, om te zeggen wat er met je wijzigingen gebeurt.
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timer = new Poller();
     let request: AbortController | undefined;
 
     effect(() => {
@@ -160,7 +153,7 @@ export class BranchMenu {
       const root = this.repositories.repository()?.root;
       const changed = this.changedPaths();
 
-      clearTimeout(timer);
+      timer.stop();
       request?.abort();
 
       if (!this.open() || choice === null || root === undefined || (choice.kind !== 'switch' && choice.kind !== 'checkout')) {
@@ -180,7 +173,7 @@ export class BranchMenu {
       const controller = new AbortController();
 
       request = controller;
-      timer = setTimeout(() => {
+      timer.once(OUTLOOK_DELAY, () => {
         this.backend.compare(root, 'HEAD', choice.ref, CompareMode.CompareDirect, controller.signal).then(
           (comparison) => {
             if (!controller.signal.aborted) {
@@ -193,11 +186,10 @@ export class BranchMenu {
             // Zonder vergelijking geen voorspelling; wisselen zegt het zelf als git stopt.
           },
         );
-      }, OUTLOOK_DELAY);
+      });
     });
 
     inject(DestroyRef).onDestroy(() => {
-      clearTimeout(timer);
       request?.abort();
     });
   }
@@ -240,41 +232,27 @@ export class BranchMenu {
     this.input()?.nativeElement.focus();
   }
 
-  protected onInput(event: Event): void {
+  protected onInput(value: string): void {
 
-    this.filter.set((event.target as HTMLInputElement).value);
+    this.filter.set(value);
     this.active.set(0);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
 
-    const count = this.choices().length;
-
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        this.moveTo(count === 0 ? 0 : (this.active() + 1) % count);
-        break;
-      case 'ArrowUp':
-        event.preventDefault();
-        this.moveTo(count === 0 ? 0 : (this.active() - 1 + count) % count);
-        break;
-      case 'Enter': {
-        event.preventDefault();
-
+    listKeys(event, {
+      count: this.choices().length,
+      active: this.active(),
+      move: (index) => this.moveTo(index),
+      enter: () => {
         const choice = event.ctrlKey || event.metaKey ? this.create() : this.chosen();
 
         if (choice !== null) {
           void this.choose(choice);
         }
-
-        break;
-      }
-      case 'Escape':
-        event.preventDefault();
-        this.close();
-        break;
-    }
+      },
+      escape: () => this.close(),
+    });
   }
 
   /** Kiest de regel met de pijltjes, en houdt hem in beeld als de lijst langer is dan het paneel. */

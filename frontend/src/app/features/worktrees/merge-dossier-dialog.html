@@ -330,7 +330,7 @@
           [rows]="messageOpen() ? 7 : 1"
           [value]="message()"
           (focus)="editing.set(true)"
-          (input)="message.set(inputValue($event))"
+          (appInput)="message.set($event)"
         ></textarea>
         @if (!messageOpen()) {
           <button type="button" class="link" (click)="editing.set(true); input.focus()">Edit</button>
@@ -360,7 +360,7 @@
     <div class="dossier__decide">
       @if (needsBoundaryCheck()) {
         <label class="dialog__option dossier__check">
-          <input type="checkbox" [checked]="boundariesChecked()" (change)="boundariesChecked.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="boundariesChecked()" (appChecked)="boundariesChecked.set($event)" />
           I looked at the {{ boundaries.length | plural: 'file' }} inside a boundary and want them in {{ context.base }}
         </label>
       }

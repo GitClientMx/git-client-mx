@@ -4,6 +4,7 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { AttentionKind, AttentionSetting, Backend } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { ToastStore } from '../../core/state/toast-store';
+import { inputChecked } from '../../shared/format';
 
 /** Wat bij elke soort melding staat. */
 const LABELS: Record<string, string> = {
@@ -85,7 +86,7 @@ export class NoticeSettings implements OnInit {
 
   protected async onChange(notice: AttentionSetting, event: Event): Promise<void> {
 
-    const enabled = (event.target as HTMLInputElement).checked;
+    const enabled = inputChecked(event);
 
     try {
       await this.backend.setNotice(notice.kind, enabled);

@@ -38,7 +38,7 @@
       </button>
       <label class="toolbar__field">
         Ref
-        <select class="toolbar__select" aria-label="Filter by ref" (change)="onRef($event)">
+        <select class="toolbar__select" aria-label="Filter by ref" (appChange)="onRef($event)">
           <option value="" [selected]="store.ref() === ''">All refs</option>
           @for (ref of store.refs(); track ref) {
             <option [value]="ref" [selected]="ref === store.ref()">{{ ref }}</option>

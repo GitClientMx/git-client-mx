@@ -56,7 +56,7 @@
         [attr.aria-expanded]="true"
         [attr.aria-activedescendant]="choices().length > 0 ? optionId(active()) : null"
         [value]="filter()"
-        (input)="onInput($event)"
+        (appInput)="onInput($event)"
         (keydown)="onKeydown($event)"
       />
     </div>

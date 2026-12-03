@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { AppError, toAppError } from '../wails/app-error';
@@ -8,6 +8,7 @@ import { ChangesStore } from './changes-store';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /** Hoe lang de backend snapshots bewaart (SnapshotDays in internal/services/snapshots.go). */
 export const SNAPSHOT_DAYS = 7;
@@ -130,13 +131,11 @@ export class SnapshotStore {
       }
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root() && this.activated) {
+    whenRepositoryChanged(this.root, () => {
+      if (this.activated) {
         void this.reload();
       }
     });
-
-    inject(DestroyRef).onDestroy(stopListening);
   }
 
   /** Laadt de snapshots als dat nog niet gebeurd is; de weergave roept dit aan bij het tonen. */

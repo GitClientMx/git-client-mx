@@ -17,7 +17,7 @@
       <span class="sync__count">{{ behind() }}</span>
     }
   </button>
-  <span class="sync__push">
+  <span class="sync__push" [appDismissWhen]="outgoingOpen()" (appDismiss)="outgoingOpen.set(false)">
     <button
       type="button"
       class="button sync__button"

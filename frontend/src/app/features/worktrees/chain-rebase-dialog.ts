@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { ChainRebasePlan } from '../../core/wails/backend';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** De keuze uit de dialoog. */
 export interface ChainRebaseChoice {
@@ -15,6 +16,7 @@ export interface ChainRebaseChoice {
  */
 @Component({
   selector: 'app-chain-rebase-dialog',
+  imports: [ChangedChecked],
   template: `
     <div class="dialog dialog--wide chain-rebase">
       <h2 id="chain-rebase-title" class="dialog__title">Rebase onto {{ plan.base }}?</h2>
@@ -48,7 +50,7 @@ export interface ChainRebaseChoice {
 
       @if (rewritesPushed()) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="allowPushed()" (change)="allowPushed.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="allowPushed()" (appChecked)="allowPushed.set($event)" />
           I know this rewrites commits that are already on a remote, so I must force push afterwards
         </label>
       }

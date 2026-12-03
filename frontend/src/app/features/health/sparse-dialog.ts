@@ -5,7 +5,7 @@ import { UndoStore } from '../../core/state/undo-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Operation, SparseTree } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import {
@@ -18,6 +18,7 @@ import {
   toggleSparse,
   visibleSparseNodes,
 } from './sparse-tree';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Welke repository het dialoog van de sparse checkout aanpast. */
 export interface SparseContext {
@@ -33,7 +34,7 @@ export interface SparseContext {
  */
 @Component({
   selector: 'app-sparse-dialog',
-  imports: [Icon],
+  imports: [Icon, InputText],
   template: `
     <div class="dialog dialog--wide sparse">
       <h2 id="sparse-title" class="dialog__title">Sparse checkout</h2>
@@ -51,7 +52,7 @@ export interface SparseContext {
 
         <label class="sparse__filter">
           <span class="sparse__label">Find a folder</span>
-          <input type="search" class="input" [value]="query()" (input)="query.set(inputValue($event))" [disabled]="busy()" />
+          <input type="search" class="input" [value]="query()" (appInput)="query.set($event)" [disabled]="busy()" />
         </label>
 
         @if (rows().length > 0) {
@@ -230,7 +231,6 @@ export class SparseDialog {
   private readonly undo = inject(UndoStore);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly context = inject<SparseContext>(DIALOG_DATA);
-  protected readonly inputValue = inputValue;
 
   protected readonly tree = signal<SparseTree | null>(null);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());

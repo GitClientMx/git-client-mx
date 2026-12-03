@@ -21,7 +21,7 @@
       aria-label="Search the timeline"
       placeholder="Search by file name or message"
       [value]="query()"
-      (input)="query.set($any($event.target).value)"
+      (appInput)="query.set($event)"
     />
 
     @for (day of days(); track day.label) {

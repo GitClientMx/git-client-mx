@@ -34,6 +34,7 @@ import { listText, plural } from '../../shared/format';
 import { CopyText } from '../../shared/ui/copy-text';
 import { timeAgo } from '../worktrees/worktree-text';
 import { BranchGroup, BranchRow, Chip, branchRows, chips, groupOf, summary } from './branch-rows';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Een groep in de lijst, met wat erin staat. */
 interface Group {
@@ -61,7 +62,7 @@ interface PlaceView {
  */
 @Component({
   selector: 'app-branches-page',
-  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, AskClaude, Icon, SignatureMark, StashRetry],
+  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, AskClaude, Icon, SignatureMark, StashRetry, InputText],
   templateUrl: './branches-page.html',
   styleUrl: './branches-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -399,9 +400,9 @@ export class BranchesPage {
     }
   }
 
-  protected onFilter(event: Event): void {
+  protected onFilter(value: string): void {
 
-    this.filter.set((event.target as HTMLInputElement).value);
+    this.filter.set(value);
   }
 
   protected switchTo(branch: BranchInfo): void {

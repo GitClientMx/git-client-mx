@@ -40,14 +40,14 @@
   <section class="range" aria-label="Compare two attempts">
     <div class="range__choose">
       <label for="range-left">Compare</label>
-      <select id="range-left" class="range__select" [value]="left()" (change)="left.set($any($event.target).value)">
+      <select id="range-left" class="range__select" [value]="left()" (appChange)="left.set($event)">
         <option value="">an attempt</option>
         @for (w of attempts(); track w.path) {
           <option [value]="w.path">{{ w.name }}</option>
         }
       </select>
       <label for="range-right">with</label>
-      <select id="range-right" class="range__select" [value]="right()" (change)="right.set($any($event.target).value)">
+      <select id="range-right" class="range__select" [value]="right()" (appChange)="right.set($event)">
         <option value="">another attempt</option>
         @for (w of attempts(); track w.path) {
           <option [value]="w.path">{{ w.name }}</option>

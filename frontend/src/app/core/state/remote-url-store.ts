@@ -1,8 +1,9 @@
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { Backend } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /**
  * Het adres van de remote van de actieve repository, voor de statusbalk: dat van de upstream van de
@@ -32,13 +33,7 @@ export class RemoteUrlStore {
       });
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.repositories.repository()?.root) {
-        void this.load(root);
-      }
-    });
-
-    inject(DestroyRef).onDestroy(stopListening);
+    whenRepositoryChanged(() => this.repositories.repository()?.root, (changed) => this.load(changed));
   }
 
   private async load(root: string | null): Promise<void> {

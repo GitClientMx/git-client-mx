@@ -15,6 +15,7 @@ import { StateDot } from './state-dot';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
 import { divergenceText, timeAgo } from './worktree-text';
+import { ChangedText } from '../../shared/ui/field-events';
 
 /**
  * De pogingen van één opdracht (Best-of-N) naast elkaar: per poging de commits en de diffstat,
@@ -25,7 +26,7 @@ import { divergenceText, timeAgo } from './worktree-text';
  */
 @Component({
   selector: 'app-attempt-group',
-  imports: [Icon, RoundOutput, StateDot, WorktreeStateLabel],
+  imports: [Icon, RoundOutput, StateDot, WorktreeStateLabel, ChangedText],
   templateUrl: './attempt-group.html',
   styleUrl: './attempt-group.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

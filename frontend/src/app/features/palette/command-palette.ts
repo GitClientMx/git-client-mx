@@ -2,8 +2,10 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 
+import { listKeys } from '../../shared/ui/keys';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { Command, CommandSection, Commands, filterCommands, sectionOf } from './commands';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Welke soort de palette toont: alles, of alleen commando's, branches of repositories. Tab wisselt. */
 export type PaletteScope = 'all' | CommandSection;
@@ -60,7 +62,7 @@ const ICONS: [string, IconName][] = [
  */
 @Component({
   selector: 'app-command-palette',
-  imports: [Icon],
+  imports: [Icon, InputText],
   templateUrl: './command-palette.html',
   styleUrl: './command-palette.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -149,9 +151,9 @@ export class CommandPalette {
     });
   }
 
-  protected onInput(event: Event): void {
+  protected onInput(value: string): void {
 
-    this.query.set((event.target as HTMLInputElement).value);
+    this.query.set(value);
   }
 
   protected setScope(scope: PaletteScope): void {
@@ -162,35 +164,28 @@ export class CommandPalette {
 
   protected onKeydown(event: KeyboardEvent): void {
 
-    const count = this.flat().length;
+    if (event.key === 'Tab') {
+      const at = SCOPES.findIndex((entry) => entry.scope === this.scope());
 
-    switch (event.key) {
-      case 'ArrowDown':
-        this.move(count === 0 ? 0 : (this.active() + 1) % count);
-        break;
-      case 'ArrowUp':
-        this.move(count === 0 ? 0 : (this.active() - 1 + count) % count);
-        break;
-      case 'Tab': {
-        const at = SCOPES.findIndex((entry) => entry.scope === this.scope());
+      this.scope.set(SCOPES[(at + (event.shiftKey ? SCOPES.length - 1 : 1)) % SCOPES.length].scope);
+      event.preventDefault();
 
-        this.scope.set(SCOPES[(at + (event.shiftKey ? SCOPES.length - 1 : 1)) % SCOPES.length].scope);
-        break;
-      }
-      case 'Enter': {
+      return;
+    }
+
+    // Geen escape: die sluit de dialoog zelf.
+    listKeys(event, {
+      count: this.flat().length,
+      active: this.active(),
+      move: (index) => this.move(index),
+      enter: () => {
         const command = this.current();
 
         if (command !== null) {
           this.run(command);
         }
-
-        break;
-      }
-      default:
-        return;
-    }
-
-    event.preventDefault();
+      },
+    });
   }
 
   protected run(command: Command): void {

@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, FileDiff, OperationKind, Stash, StashFile } from '../wails/backend';
@@ -8,6 +8,7 @@ import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -115,13 +116,7 @@ export class StashStore {
       }
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root()) {
-        void this.load();
-      }
-    });
-
-    inject(DestroyRef).onDestroy(stopListening);
+    whenRepositoryChanged(this.root, () => this.load());
 
     if (lastRoot !== null) {
       void this.load();

@@ -29,6 +29,7 @@ import { BlameAside } from './blame-aside';
 import { BlamePreferences } from './blame-preferences';
 import { BlameRow, ColorBy, commitColors } from './blame-summary';
 import { LineHistoryPanel } from './line-history-panel';
+import { InputText } from '../../shared/ui/field-events';
 
 /** De hash die git geeft voor regels die nog niet gecommit zijn. */
 const UNCOMMITTED = '0000000000000000000000000000000000000000';
@@ -92,6 +93,7 @@ const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
     Icon,
     Splitter,
     LineHistoryPanel,
+    InputText,
   ],
   templateUrl: './blame-page.html',
   styleUrl: './blame-page.scss',
@@ -425,9 +427,9 @@ export class BlamePage {
     return this.colors().get(row.commit.hash) ?? 'var(--color-border)';
   }
 
-  protected onFind(event: Event): void {
+  protected onFind(value: string): void {
 
-    this.find.set((event.target as HTMLInputElement).value);
+    this.find.set(value);
   }
 
   /** Enter in het zoekveld: ":42" gaat naar regel 42, anders naar de volgende treffer na de gekozen regel. */

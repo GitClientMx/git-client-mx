@@ -1,7 +1,7 @@
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { BisectMark } from '../../core/state/bisect-store';
 import { CiStatuses, GraphRow, LogEntry, RefKind, Signature } from '../../core/wails/backend';
@@ -64,10 +64,6 @@ const NO_TAGS: AgentTag[] = [];
     // Eén handler voor alle rijen: de focus blijft op de lijst (aria-activedescendant).
     '(click)': 'onClick($event)',
     '(pointerdown)': 'onPointerDown($event)',
-    '(document:pointermove)': 'onPointerMove($event)',
-    '(document:pointerup)': 'onPointerUp($event)',
-    '(document:pointercancel)': 'cancelDrag()',
-    '(document:keydown.escape)': 'cancelDrag()',
     '[class.commit-list--dragging]': 'drag() !== null',
   },
 })
@@ -130,6 +126,7 @@ export class CommitList {
 
   /** Waar de muis is ingedrukt en op wat; nog geen sleep tot de muis DRAG_THRESHOLD ver is. */
   private press: { x: number; y: number; source: DragSource } | null = null;
+  private following: AbortController | null = null;
   /** Na een sleep komt er nog een klik op de plek van het loslaten: die kiest niets. */
   private suppressClick = false;
 
@@ -149,6 +146,8 @@ export class CommitList {
   );
 
   constructor() {
+
+    inject(DestroyRef).onDestroy(() => this.stopFollowing());
 
     effect(() => {
       const hashes = this.visibleHashes();
@@ -252,9 +251,43 @@ export class CommitList {
     }
   }
 
+  /**
+   * Luistert alleen zolang de knop ingedrukt is naar de hele pagina: anders komt elke muisbeweging in de app hier langs.
+   */
+  private followPointer(): void {
+
+    this.stopFollowing();
+    const following = new AbortController();
+    const options = { signal: following.signal };
+
+    this.following = following;
+    document.addEventListener('pointermove', (event) => this.onPointerMove(event), options);
+    document.addEventListener('pointerup', (event) => this.onPointerUp(event), options);
+    document.addEventListener('pointercancel', () => this.cancelDrag(), options);
+    document.addEventListener('keydown', (event) => this.onDragKey(event), options);
+  }
+
+  private stopFollowing(): void {
+
+    this.following?.abort();
+    this.following = null;
+  }
+
+  private onDragKey(event: KeyboardEvent): void {
+
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      if (this.drag() !== null) {
+        event.preventDefault();
+      }
+
+      this.cancelDrag();
+    }
+  }
+
   protected onPointerDown(event: MouseEvent): void {
 
     this.press = null;
+    this.stopFollowing();
 
     if (event.button !== 0 || !(event.target instanceof Element) || event.ctrlKey || event.metaKey) {
       return;
@@ -272,10 +305,11 @@ export class CommitList {
 
     if (source !== null) {
       this.press = { x: event.clientX, y: event.clientY, source };
+      this.followPointer();
     }
   }
 
-  protected onPointerMove(event: MouseEvent): void {
+  private onPointerMove(event: MouseEvent): void {
 
     const press = this.press;
 
@@ -295,11 +329,12 @@ export class CommitList {
     this.drag.set({ source: press.source, x: event.clientX, y: event.clientY, over: this.targetAt(press.source, event.clientX, event.clientY)?.name ?? null });
   }
 
-  protected onPointerUp(event: MouseEvent): void {
+  private onPointerUp(event: MouseEvent): void {
 
     const press = this.press;
     const dragging = this.drag() !== null;
 
+    this.stopFollowing();
     this.press = null;
     this.drag.set(null);
 
@@ -318,7 +353,9 @@ export class CommitList {
   }
 
   /** Escape of een afgebroken aanraking: de sleep is voorbij en doet niets. */
-  protected cancelDrag(): void {
+  private cancelDrag(): void {
+
+    this.stopFollowing();
 
     if (this.drag() !== null) {
       setTimeout(() => (this.suppressClick = false));

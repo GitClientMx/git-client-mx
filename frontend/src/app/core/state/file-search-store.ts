@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
+import { Poller } from './poller';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, FileMatch, FileSearch, Operation, SearchContext } from '../wails/backend';
 import { Latest } from './latest';
@@ -86,7 +87,7 @@ export class FileSearchStore {
   private readonly recentState = signal<RecentSearch[]>(readRecent());
   private readonly context = new Latest();
   private current: Operation<FileSearch> | null = null;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly timer = new Poller();
 
   /** De laatste uitslag, of `null` zolang er niet gezocht is. */
   readonly result = this.resultState.asReadonly();
@@ -188,17 +189,13 @@ export class FileSearchStore {
   /** Zoekt na een korte pauze in het typen; een volgende toets schuift het op. */
   schedule(): void {
 
-    this.clearTimer();
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      void this.run();
-    }, SEARCH_DELAY);
+    this.timer.once(SEARCH_DELAY, () => this.run());
   }
 
   /** Of er nog een zoekopdracht wacht op de pauze in het typen. */
   pending(): boolean {
 
-    return this.timer !== null;
+    return this.timer.active;
   }
 
   /** Zoekt wat in het veld staat. Een lopende zoekopdracht stopt eerst. Een leeg veld wist de uitslag. */
@@ -413,10 +410,7 @@ export class FileSearchStore {
 
   private clearTimer(): void {
 
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
   }
 }
 

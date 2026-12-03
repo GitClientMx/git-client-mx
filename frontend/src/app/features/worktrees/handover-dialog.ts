@@ -5,10 +5,10 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { sendGated } from '../../core/state/prompt-gate';
 import { Backend, Handover } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { sentGate } from '../assistant/sent-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { agentNameError, taskError, MAX_TASK } from './new-agent-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog nodig heeft: de agent die overdraagt. */
 export interface HandoverContext {
@@ -62,6 +62,7 @@ export function withSummary(note: string, summary: string): string {
  */
 @Component({
   selector: 'app-handover-dialog',
+  imports: [InputText],
   template: `
     <form class="dialog dialog--wide handover" (submit)="start($event)">
       <h2 id="handover-title" class="dialog__title">Hand over {{ context.name }}</h2>
@@ -86,7 +87,7 @@ export function withSummary(note: string, summary: string): string {
           spellcheck="false"
           [value]="note()"
           [disabled]="loading()"
-          (input)="edit($event)"
+          (appInput)="edit($event)"
         ></textarea>
       </label>
       <div class="handover__summary">
@@ -122,7 +123,7 @@ export function withSummary(note: string, summary: string): string {
       @if (target() === 'new') {
         <label class="field">
           Name of the new worktree
-          <input class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (input)="name.set(value($event))" />
+          <input class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (appInput)="name.set($event)" />
         </label>
         @if (nameProblem(); as problem) {
           <p class="dialog__hint dialog__error">{{ problem }}</p>
@@ -162,7 +163,6 @@ export class HandoverDialog implements OnInit {
   private readonly dialog = inject(Dialog);
 
   protected readonly maxTask = MAX_TASK;
-  protected readonly value = inputValue;
 
   protected readonly note = signal('');
   protected readonly loading = signal(true);
@@ -205,11 +205,11 @@ export class HandoverDialog implements OnInit {
     }
   }
 
-  protected edit(event: Event): void {
+  protected edit(value: string): void {
 
     this.edited.set(true);
     this.copied.set(false);
-    this.note.set(inputValue(event));
+    this.note.set(value);
   }
 
   /**

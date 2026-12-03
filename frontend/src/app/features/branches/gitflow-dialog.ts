@@ -2,10 +2,10 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { GitFlowSettings } from '../../core/wails/backend';
-import { inputValue } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { branchNameError, configKeys, prefixError, USUAL_PREFIXES } from './gitflow-setup';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog nodig heeft: het voorstel van de backend, en de lokale branches om te zeggen wat er al is. */
 interface GitFlowContext {
@@ -33,7 +33,7 @@ const PREFIXES: { key: PrefixKey; label: string }[] = [
  */
 @Component({
   selector: 'app-gitflow-dialog',
-  imports: [Icon],
+  imports: [Icon, InputText],
   templateUrl: './gitflow-dialog.html',
   styleUrl: './gitflow-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,7 +42,6 @@ export class GitFlowDialog {
 
   private readonly context = inject<GitFlowContext>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<GitFlowSettings | null>>(DialogRef);
-  protected readonly value = inputValue;
   protected readonly prefixes = PREFIXES;
 
   protected readonly master = signal(this.context.settings.master);
@@ -117,9 +116,7 @@ export class GitFlowDialog {
     return this.values()[key] + name;
   }
 
-  protected setPrefix(key: PrefixKey, event: Event): void {
-
-    const text = this.value(event);
+  protected setPrefix(key: PrefixKey, text: string): void {
 
     this.values.update((values) => ({ ...values, [key]: text }));
   }

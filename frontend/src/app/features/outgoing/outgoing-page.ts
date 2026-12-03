@@ -14,6 +14,7 @@ import { showStory } from '../history/story-dialog';
 import { timeAgo } from '../worktrees/worktree-text';
 import { Area, isMerge } from './outgoing-summary';
 import { OutgoingStore } from './outgoing-store';
+import { ChangedText } from '../../shared/ui/field-events';
 
 /** Zoveel mappen staan er eerst; de rest achter "Show all". */
 const AREAS_SHOWN = 12;
@@ -24,7 +25,7 @@ const AREAS_SHOWN = 12;
  */
 @Component({
   selector: 'app-outgoing-page',
-  imports: [DatePipe, ErrorBanner, Icon],
+  imports: [DatePipe, ErrorBanner, Icon, ChangedText],
   templateUrl: './outgoing-page.html',
   styleUrl: './outgoing-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,9 +110,7 @@ export class OutgoingPage {
     this.stop.set(commit.hash);
   }
 
-  protected onStop(event: Event): void {
-
-    const value = (event.target as HTMLSelectElement).value;
+  protected onStop(value: string): void {
 
     this.stop.set(value === '' ? null : value);
   }

@@ -14,6 +14,7 @@ import { cloneAndOpen } from './clone-dialog';
 import { createAndOpen } from './new-repository-dialog';
 import { missingText, recentList, whenText } from './start-recent';
 import { START_VIEW } from '../../core/start-view';
+import { InputText } from '../../shared/ui/field-events';
 
 /**
  * Het startscherm (canvas D25): één veld dat de recente repositories filtert en van een geplakt adres een kloon maakt,
@@ -25,7 +26,7 @@ import { START_VIEW } from '../../core/start-view';
  */
 @Component({
   selector: 'app-start-page',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon, InputText],
   templateUrl: './start-page.html',
   styleUrl: './start-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,9 +77,9 @@ export class StartPage {
     void this.repository.loadRecent();
   }
 
-  protected onInput(event: Event): void {
+  protected onInput(value: string): void {
 
-    this.filter.set((event.target as HTMLInputElement).value);
+    this.filter.set(value);
   }
 
   /** Enter in het veld: het adres klonen, of de eerste repository die past openen. Escape maakt het veld leeg. */

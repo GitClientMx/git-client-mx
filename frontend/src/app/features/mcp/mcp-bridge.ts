@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 
+import { Poller } from '../../core/state/poller';
 import { Area, ChangesStore } from '../../core/state/changes-store';
 import { HistoryStore } from '../../core/state/history-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -50,7 +51,7 @@ export class McpBridge {
     };
   });
 
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer = new Poller();
   private reported = '';
 
   constructor() {
@@ -61,14 +62,12 @@ export class McpBridge {
 
     inject(DestroyRef).onDestroy(() => {
       stopShow();
-      clearTimeout(this.timer);
     });
   }
 
   private schedule(state: GuiState): void {
 
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.report(state), REPORT_DELAY);
+    this.timer.once(REPORT_DELAY, () => this.report(state));
   }
 
   private async report(state: GuiState): Promise<void> {

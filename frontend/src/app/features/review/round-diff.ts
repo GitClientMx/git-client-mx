@@ -4,6 +4,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, RoundDiffResult, RoundSource } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
+import { ChangedText } from '../../shared/ui/field-events';
 
 /** Hoe een regel van `git range-diff` getekend wordt. */
 export type RoundLineKind = 'same' | 'changed' | 'removed' | 'added' | 'hunk' | 'plus' | 'minus' | 'plain';
@@ -149,13 +150,13 @@ export class RoundOutput {
  */
 @Component({
   selector: 'app-round-diff',
-  imports: [RoundOutput],
+  imports: [RoundOutput, ChangedText],
   template: `
     <div class="round">
       <div class="round__choose">
         @if (rounds().length > 1) {
           <label class="round__label" for="round-against">Against</label>
-          <select id="round-against" class="round__select" [value]="against()" (change)="choose($any($event.target).value)">
+          <select id="round-against" class="round__select" [value]="against()" (appChange)="choose($event)">
             <option value="">The previous round</option>
             @for (tip of rounds(); track tip; let index = $index) {
               <option [value]="tip">Merge queue round {{ index + 1 }} ({{ tip.slice(0, 7) }})</option>

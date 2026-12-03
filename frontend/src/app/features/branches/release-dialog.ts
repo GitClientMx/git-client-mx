@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, CIState, ReleaseBump, ReleasePlan, SigningInfo, SigningMethod } from '../../core/wails/backend';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { canSignTags } from '../history/create-tag-dialog';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 
 /** Wat de gebruiker koos. */
 export interface ReleaseChoice {
@@ -23,6 +23,7 @@ export interface ReleaseChoice {
  */
 @Component({
   selector: 'app-release-dialog',
+  imports: [InputText, ChangedChecked],
   template: `
     <form class="dialog dialog--wide" (submit)="submit($event)">
       <h2 id="release-title" class="dialog__title">Release {{ plan.branch }}</h2>
@@ -61,13 +62,13 @@ export interface ReleaseChoice {
       </fieldset>
 
       <label class="dialog__hint" for="release-tag">Tag</label>
-      <input id="release-tag" class="field__input mono" autocomplete="off" spellcheck="false" cdkFocusInitial [value]="tag()" (input)="setTag(text($event))" />
+      <input id="release-tag" class="field__input mono" autocomplete="off" spellcheck="false" cdkFocusInitial [value]="tag()" (appInput)="setTag($event)" />
       <label class="dialog__hint" for="release-message">Message</label>
-      <textarea id="release-message" class="field__input release__message" rows="2" spellcheck="true" [value]="message()" (input)="editMessage(text($event))"></textarea>
+      <textarea id="release-message" class="field__input release__message" rows="2" spellcheck="true" [value]="message()" (appInput)="editMessage($event)"></textarea>
 
       @if (plan.questions > 0 || plan.shareNotes) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="shareNotes()" (change)="shareNotes.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="shareNotes()" (appChecked)="shareNotes.set($event)" />
           Add the questions agents worked on to the release notes ({{ plan.questions }}), and push the notes they are kept in
         </label>
         @if (shareNotes()) {
@@ -82,7 +83,7 @@ export interface ReleaseChoice {
 
       @if (canSign()) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="sign()" (change)="sign.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="sign()" (appChecked)="sign.set($event)" />
           {{ signLabel() }}
         </label>
       }
@@ -175,11 +176,6 @@ export class ReleaseDialog {
 
     this.message.set(`Release ${this.tag()}`);
     void this.loadSigning();
-  }
-
-  protected text(event: Event): string {
-
-    return inputValue(event);
   }
 
   protected editMessage(message: string): void {

@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, linkedSignal, signal } from '@angular/core';
 
+import { tabKey } from '../../shared/ui/keys';
 import { ActionState } from '../../core/state/action-state';
 import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
@@ -27,6 +28,8 @@ import { ShortcutSettings } from './shortcut-settings';
 import { SmallThingsSettings } from './small-things-settings';
 import { SnapshotSettings } from './snapshot-settings';
 import { UpdateSettings } from '../update/update-settings';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
+import { inputChecked, inputValue } from '../../shared/format';
 
 type TabId = 'general' | 'tools' | 'sync' | 'shortcuts' | 'credentials' | 'claude' | 'mcp' | 'audit';
 
@@ -106,9 +109,25 @@ const PROBLEMS: Record<string, string> = {
 @Component({
   selector: 'app-settings-page',
   imports: [
-    AgentNotes, AuditLog, DatePipe, DiffToolSettings, EditorSettings, ForgeSettings, Icon, IdentitySettings, LoginSettings, ShortcutSettings, SigningSettings, SmallThingsSettings, SshKeySettings,
+    AgentNotes,
+    AuditLog,
+    DatePipe,
+    DiffToolSettings,
+    EditorSettings,
+    ForgeSettings,
+    Icon,
+    IdentitySettings,
+    LoginSettings,
+    ShortcutSettings,
+    SigningSettings,
+    SmallThingsSettings,
+    SshKeySettings,
     SnapshotSettings,
-    UpdateSettings, AutostartSettings, NoticeSettings,
+    UpdateSettings,
+    AutostartSettings,
+    NoticeSettings,
+    InputText,
+    ChangedText,
   ],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
@@ -218,19 +237,11 @@ export class SettingsPage {
   /** Pijltjestoetsen, Home en End wisselen van tabblad en zetten de focus mee. De zijbalk staat verticaal, maar in een smal venster horizontaal: beide richtingen werken. */
   protected onTabKey(event: KeyboardEvent): void {
 
-    const index = TABS.findIndex((item) => item.id === this.tab());
-    const target = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    const next = tabKey(event, TABS.map((item) => item.id), this.tab(), (id) => `tab-${id}`, true);
 
-    if (target === undefined) {
-      return;
+    if (next !== null) {
+      this.tab.set(next);
     }
-
-    event.preventDefault();
-
-    const next = TABS[(target + TABS.length) % TABS.length];
-
-    this.tab.set(next.id);
-    (event.currentTarget as HTMLElement).closest('[role="tablist"]')?.querySelector<HTMLElement>(`#tab-${next.id}`)?.focus();
   }
 
   /** Wat er naast een tabblad in de zijbalk staat; alleen bij Audit log, en alleen als er iets tegen een uitgezette groep aanliep. */
@@ -249,7 +260,7 @@ export class SettingsPage {
   protected async onEnabled(event: Event): Promise<void> {
 
     const status = this.status();
-    const enabled = (event.target as HTMLInputElement).checked;
+    const enabled = inputChecked(event);
 
     this.enabled.set(enabled);
 
@@ -258,9 +269,9 @@ export class SettingsPage {
     }
   }
 
-  protected onPort(event: Event): void {
+  protected onPort(value: string): void {
 
-    this.port.set((event.target as HTMLInputElement).value.trim());
+    this.port.set(value.trim());
   }
 
   protected async save(event?: Event): Promise<void> {
@@ -303,7 +314,7 @@ export class SettingsPage {
 
   protected async toggleAction(key: keyof MCPActions, event: Event): Promise<void> {
 
-    const on = (event.target as HTMLInputElement).checked;
+    const on = inputChecked(event);
 
     await this.saveActions((actions) => ({ ...actions, [key]: on }));
   }
@@ -321,14 +332,14 @@ export class SettingsPage {
     await this.run(async () => this.apply(await this.backend.saveMcpActions(actions), false));
   }
 
-  protected onAutoFetch(event: Event): void {
+  protected onAutoFetch(value: string): void {
 
-    this.autoFetch.minutes.set(Number((event.target as HTMLSelectElement).value));
+    this.autoFetch.minutes.set(Number(value));
   }
 
-  protected onKey(event: Event): void {
+  protected onKey(value: string): void {
 
-    this.key.set((event.target as HTMLInputElement).value);
+    this.key.set(value);
   }
 
   protected async saveKey(event: Event): Promise<void> {
@@ -368,14 +379,14 @@ export class SettingsPage {
       return;
     }
 
-    const actions = { ...status.actions, [key]: (event.target as HTMLInputElement).checked };
+    const actions = { ...status.actions, [key]: inputChecked(event) };
 
     await this.runKey(() => this.assistant.saveActions(actions));
   }
 
   protected async onModel(event: Event): Promise<void> {
 
-    const model = (event.target as HTMLSelectElement).value;
+    const model = inputValue(event);
 
     await this.runKey(() => this.assistant.saveModel(model));
   }

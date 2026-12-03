@@ -26,7 +26,7 @@
         spellcheck="false"
         [disabled]="!ready()"
         [value]="filter()"
-        (input)="onInput($event)"
+        (appInput)="onInput($event)"
         (keydown)="onKeydown($event)"
       />
     </label>

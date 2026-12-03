@@ -19,6 +19,12 @@ export function inputValue(event: Event): string {
   return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
 }
 
+/** Of het vinkje of keuzerondje waar een `change`-event vandaan komt aan staat. */
+export function inputChecked(event: Event): boolean {
+
+  return (event.target as HTMLInputElement).checked;
+}
+
 /** Een grootte in bytes zoals mensen hem lezen: "512 KB", "12.5 MB", "1.2 GB". */
 export function formatSize(bytes: number): string {
 

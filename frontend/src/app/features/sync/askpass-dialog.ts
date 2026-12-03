@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, inject, sig
 import { firstValueFrom } from 'rxjs';
 
 import { AskpassRequest, Backend } from '../../core/wails/backend';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Het antwoord uit de dialoog; `null` is annuleren. */
 type AskpassAnswer = string | null;
@@ -13,6 +14,7 @@ type AskpassAnswer = string | null;
  */
 @Component({
   selector: 'app-askpass-dialog',
+  imports: [InputText],
   template: `
     <form class="dialog askpass" (submit)="submit($event)">
       <h2 id="askpass-title" class="dialog__title">Git needs input</h2>
@@ -25,7 +27,7 @@ type AskpassAnswer = string | null;
         cdkFocusInitial
         [type]="request.secret ? 'password' : 'text'"
         [value]="value()"
-        (input)="value.set($any($event.target).value)"
+        (appInput)="value.set($event)"
       />
       <p class="dialog__hint">
         The app does not save your answer. If it works, git's credential manager may remember a password; you can remove it under Settings.

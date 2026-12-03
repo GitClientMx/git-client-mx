@@ -1,6 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 import { EditorPreference } from '../../core/state/editor-preference';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { FileSearchStore, MatchRef, kindOf } from '../../core/state/file-search-store';
@@ -38,7 +39,8 @@ export class SearchPreview {
   protected readonly split = splitFile;
 
   /** Kort "Copied" bij de knop die net kopieerde. */
-  protected readonly copied = signal<'path' | 'line' | null>(null);
+  private readonly feedback = new CopiedFlag<'path' | 'line'>();
+  protected readonly copied = this.feedback.key;
 
   /** De positie van de gekozen treffer in zijn bestand: "Match 3 of 5". */
   protected readonly position = computed(() => {
@@ -112,8 +114,7 @@ export class SearchPreview {
     const match = this.store.selectedMatch();
 
     if (match !== null && this.clipboard.copy(what === 'path' ? match.path : match.text)) {
-      this.copied.set(what);
-      setTimeout(() => this.copied.update((current) => (current === what ? null : current)), 1500);
+      this.feedback.show(what);
     }
   }
 

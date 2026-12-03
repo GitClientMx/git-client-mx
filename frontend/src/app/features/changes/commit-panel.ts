@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 
+import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { AssistantStore, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
@@ -22,6 +23,7 @@ import { IdentityFix } from '../credentials/identity-fix';
 import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
 import { SecretWarning } from './secret-warning';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Waar de gestagede wijzigingen heen gaan: een nieuwe commit, de vorige (amend), of eerdere (absorb of fixup). */
 export type CommitInto = 'new' | 'last' | 'earlier';
@@ -92,7 +94,7 @@ const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent:
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [AskClaude, DictateButton, EvidenceCard, IdentityFix, Icon, SecretWarning],
+  imports: [CtrlEnter, AskClaude, DictateButton, EvidenceCard, IdentityFix, Icon, SecretWarning, InputText],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -521,9 +523,9 @@ export class CommitPanel {
     this.coAuthors.update((list) => list.filter((existing) => existing !== author));
   }
 
-  protected onCoAuthorInput(event: Event): void {
+  protected onCoAuthorInput(value: string): void {
 
-    this.coAuthorInput.set((event.target as HTMLInputElement).value);
+    this.coAuthorInput.set(value);
     this.coAuthorProblem.set('');
   }
 
@@ -733,19 +735,15 @@ export class CommitPanel {
     }
   }
 
-  protected onInput(target: 'summary' | 'description', event: Event): void {
-
-    const value = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  protected onInput(target: 'summary' | 'description', value: string): void {
 
     (target === 'summary' ? this.summary : this.description).set(value);
   }
 
-  protected onKeydown(event: KeyboardEvent): void {
+  protected onCtrlEnter(event: Event): void {
 
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      void this.commit();
-    }
+    event.preventDefault();
+    void this.commit();
   }
 
   /** Commit met het bericht in het paneel, zoals de knop; voor een pagina die het paneel zonder knop toont. */

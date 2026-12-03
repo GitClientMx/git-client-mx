@@ -7,6 +7,7 @@ import { RepositoryStore } from './repository-store';
 import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /** Wat er met gekozen regels kan. */
 export type LineAction = 'stage' | 'unstage' | 'discard';
@@ -125,11 +126,7 @@ export class ChangesStore {
     });
 
     const destroyRef = inject(DestroyRef);
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root()) {
-        void this.refresh();
-      }
-    });
+    whenRepositoryChanged(this.root, () => this.refresh());
     const onFocus = (): void => {
       if (this.root() !== null) {
         void this.refresh();
@@ -137,10 +134,7 @@ export class ChangesStore {
     };
 
     window.addEventListener('focus', onFocus);
-    destroyRef.onDestroy(() => {
-      stopListening();
-      window.removeEventListener('focus', onFocus);
-    });
+    destroyRef.onDestroy(() => window.removeEventListener('focus', onFocus));
   }
 
   /**

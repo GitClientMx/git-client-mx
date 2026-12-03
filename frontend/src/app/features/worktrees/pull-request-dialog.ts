@@ -1,8 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog toont. */
 export interface PullRequestOptions {
@@ -50,13 +50,14 @@ export function splitNames(text: string): string[] {
  */
 @Component({
   selector: 'app-pull-request-dialog',
+  imports: [InputText, ChangedText, ChangedChecked],
   template: `
     <form class="dialog dialog--wide" (submit)="submit($event)">
       <h2 id="pull-request-title" class="dialog__title">Create a {{ options.name }}</h2>
       @if (options.branches; as branches) {
         <p class="dialog__hint">The branch is pushed to the remote, and {{ options.host || 'the forge' }} gets a {{ options.name }} for it.</p>
         <label class="dialog__hint" for="pr-branch">From branch</label>
-        <select id="pr-branch" class="field__input" cdkFocusInitial (change)="choose(text($event))">
+        <select id="pr-branch" class="field__input" cdkFocusInitial (appChange)="choose($event)">
           <option value="" [selected]="branch() === ''">Choose a branch…</option>
           @for (item of branches; track item.name) {
             <option [value]="item.name" [selected]="item.name === branch()">{{ item.name }}</option>
@@ -68,19 +69,19 @@ export function splitNames(text: string): string[] {
         </p>
       }
       <label class="dialog__hint" for="pr-title">Title</label>
-      <input id="pr-title" class="field__input" autocomplete="off" spellcheck="true" cdkFocusInitial [value]="title()" (input)="editTitle(text($event))" />
+      <input id="pr-title" class="field__input" autocomplete="off" spellcheck="true" cdkFocusInitial [value]="title()" (appInput)="editTitle($event)" />
       <label class="dialog__hint" for="pr-base">Into branch</label>
-      <input id="pr-base" class="field__input" autocomplete="off" spellcheck="false" [value]="base()" (input)="base.set(text($event))" />
+      <input id="pr-base" class="field__input" autocomplete="off" spellcheck="false" [value]="base()" (appInput)="base.set($event)" />
       <label class="dialog__hint" for="pr-body">Description</label>
-      <textarea id="pr-body" class="field__input pr__body" rows="8" spellcheck="true" [value]="body()" (input)="body.set(text($event))"></textarea>
+      <textarea id="pr-body" class="field__input pr__body" rows="8" spellcheck="true" [value]="body()" (appInput)="body.set($event)"></textarea>
       <label class="dialog__option">
-        <input type="checkbox" [checked]="draft()" (change)="draft.set($any($event.target).checked)" />
+        <input type="checkbox" [checked]="draft()" (appChecked)="draft.set($event)" />
         Create as a draft
       </label>
       <label class="dialog__hint" for="pr-labels">Labels (optional, separated by commas; they must exist already)</label>
-      <input id="pr-labels" class="field__input" autocomplete="off" spellcheck="false" [value]="labels()" (input)="labels.set(text($event))" />
+      <input id="pr-labels" class="field__input" autocomplete="off" spellcheck="false" [value]="labels()" (appInput)="labels.set($event)" />
       <label class="dialog__hint" for="pr-reviewers">Reviewers (optional, user names separated by commas)</label>
-      <input id="pr-reviewers" class="field__input" autocomplete="off" spellcheck="false" [value]="reviewers()" (input)="reviewers.set(text($event))" />
+      <input id="pr-reviewers" class="field__input" autocomplete="off" spellcheck="false" [value]="reviewers()" (appInput)="reviewers.set($event)" />
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary" [disabled]="!valid()">Push and create</button>
@@ -115,11 +116,6 @@ export class PullRequestDialog {
 
     return this.title().trim() !== '' && branch !== '' && base !== '' && base !== branch;
   });
-
-  protected text(event: Event): string {
-
-    return inputValue(event);
-  }
 
   protected editTitle(title: string): void {
 

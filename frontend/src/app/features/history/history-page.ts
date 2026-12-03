@@ -48,6 +48,8 @@ import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { CopyText } from '../../shared/ui/copy-text';
+import { InputText } from '../../shared/ui/field-events';
+import { Dismiss } from '../../shared/ui/dismiss';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -99,8 +101,23 @@ interface MenuCommit {
 @Component({
   selector: 'app-history-page',
   imports: [
-    AgentLaneToggles, GraphDropMenu, ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry,
+    Dismiss,
+    AgentLaneToggles,
+    GraphDropMenu,
+    ErrorBanner,
+    HotspotsTab,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
+    CommitList,
+    CommitDetailsView,
+    DiffPanel,
+    Icon,
+    Splitter,
+    AskClaude,
+    StashRetry,
     FailedPickActions,
+    InputText,
   ],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
@@ -109,8 +126,6 @@ interface MenuCommit {
     '[style.--list-height.px]': 'shownListHeight()',
     '[style.--details-min-height.px]': 'minDetailsHeight',
     '[style.--details-width.px]': 'detailsWidth()',
-    '(document:mousedown)': 'onDocumentDown($event)',
-    '(document:keydown.escape)': 'filtersOpen.set(false)',
   },
 })
 export class HistoryPage {
@@ -405,14 +420,6 @@ export class HistoryPage {
     }
   }
 
-  /** Een klik buiten Filters sluit het paneel; een klik erin (of op de knop) niet. */
-  protected onDocumentDown(event: MouseEvent): void {
-
-    if (this.filtersOpen() && event.target instanceof Element && event.target.closest('.search') === null) {
-      this.filtersOpen.set(false);
-    }
-  }
-
   /** Haalt één filter weg, vanaf zijn chip. */
   protected clearFilter(key: FilterKey): void {
 
@@ -466,9 +473,9 @@ export class HistoryPage {
     void askHistory(this.dialog);
   }
 
-  protected onSearch(field: SearchField, event: Event): void {
+  protected onSearch(field: SearchField, raw: string): void {
 
-    const value = (event.target as HTMLInputElement).value.trim();
+    const value = raw.trim();
 
     clearTimeout(this.timers.get(field));
     this.timers.set(
