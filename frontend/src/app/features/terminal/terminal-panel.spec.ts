@@ -5,7 +5,7 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { PromptState, Terminal } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend, terminal } from '../../testing/fake-backend';
 import { TerminalPanel } from './terminal-panel';
-import { TerminalView } from './terminal-view';
+import { TerminalView, exitMessage } from './terminal-view';
 
 /** xterm.js tekent niet in jsdom; de tabs hebben de view niet nodig. */
 @Component({ selector: 'app-terminal-view', template: '' })
@@ -75,6 +75,12 @@ describe('TerminalPanel', () => {
     backend.emitTerminalPrompt({ id: 'terminal-1', prompt: PromptState.PromptAsking });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(tab(root)).toBe('one stopped');
+  });
+
+  it('noemt een gestopt commando geen Claude Code', () => {
+    expect(exitMessage({ command: '', exitCode: 0 })).toBe('Claude Code stopped. Close the tab to remove it.');
+    expect(exitMessage({ command: 'npm ci', exitCode: 0 })).toBe('Command finished. Close the tab to remove it.');
+    expect(exitMessage({ command: 'npm ci', exitCode: 2 })).toBe('Command finished (exit code 2). Close the tab to remove it.');
   });
 
   it('negeert een melding voor een terminal die er niet is', () => {
