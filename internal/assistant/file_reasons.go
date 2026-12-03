@@ -82,12 +82,13 @@ func BuildFileReasonsPrompt(ctx context.Context, runner *git.Runner, root, branc
 	}
 
 	prompt := Prompt{
-		Function:  "file_reasons",
-		Label:     "why each file is in the diff",
-		Model:     commitMessageModel,
-		System:    fileReasonsPrompt,
-		Dir:       root,
-		MaxTokens: reasonTokens,
+		Function:   "file_reasons",
+		Label:      "why each file is in the diff",
+		Model:      commitMessageModel,
+		System:     fileReasonsPrompt,
+		Dir:        root,
+		MaxTokens:  reasonTokens,
+		Structured: true,
 	}
 
 	var header strings.Builder

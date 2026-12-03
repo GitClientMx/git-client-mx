@@ -40,7 +40,7 @@ func (r *Runner) ExportCommit(ctx context.Context, root, commit, dir string) err
 	defer os.Remove(indexPath) //nolint:errcheck // Tijdelijk bestand; opruimen is een gunst.
 
 	env := []string{"GIT_INDEX_FILE=" + indexPath}
-	if _, err := r.runEnv(ctx, root, false, nil, []string{"read-tree", "--end-of-options", commit}, env); err != nil {
+	if _, err := r.runEnv(ctx, root, false, nil, indexArgs("read-tree", "--end-of-options", commit), env); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -48,7 +48,7 @@ func (r *Runner) ExportCommit(ctx context.Context, root, commit, dir string) err
 	}
 
 	prefix := strings.TrimRight(filepath.ToSlash(dir), "/") + "/"
-	_, err = r.runEnv(ctx, root, false, nil, []string{"checkout-index", "--all", "--prefix=" + prefix}, env)
+	_, err = r.runEnv(ctx, root, false, nil, indexArgs("checkout-index", "--all", "--prefix="+prefix), env)
 
 	return err
 }

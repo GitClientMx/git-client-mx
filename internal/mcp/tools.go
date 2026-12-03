@@ -1281,7 +1281,7 @@ func stashFingerprint(untracked bool) func(services.Status) string {
 	return func(status services.Status) string {
 		parts := make([]string, 0, len(status.Files))
 		for _, f := range status.Files {
-			if f.Staged == services.ChangeUntracked && !untracked {
+			if f.Unstaged == services.ChangeUntracked && !untracked {
 				continue
 			}
 			parts = append(parts, fmt.Sprintf("%s\x00%s\x00%s\x00%s", f.Path, f.Staged, f.Unstaged, f.Conflict))
@@ -1306,6 +1306,8 @@ func syncFingerprint(withAhead bool) func(services.Status) string {
 
 // actGuarded is act met een controle die na de goedkeuring en vóór de uitvoering draait.
 func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, request ConfirmRequest, guard func(context.Context) error, run func() (any, error)) (any, error) {
+	// Vóór alles wat de vraag gebruikt: het auditlog, de proefaanroep van de assistent en de gebruiker zien dezelfde tekst.
+	request = safeRequest(request)
 	request.Client, request.Tool, request.Repository = c.client, toolName, filepath.Base(c.root)
 	entry := AuditEntry{Client: c.client, Tool: toolName, Repository: request.Repository, Title: request.Title}
 
@@ -1365,6 +1367,26 @@ func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, 
 	t.audit(entry, OutcomeDone, "")
 
 	return result, nil
+}
+
+// safeRequest maakt de tekst van een vraag zichtbaar zoals hij is (zie safeText), zodat geen tool dat zelf hoeft te onthouden. De titel
+// is één regel; in Details blijven regeleinden staan, want een bericht van meer regels hoort zo getoond te worden.
+func safeRequest(request ConfirmRequest) ConfirmRequest {
+	request.Title = safeText(request.Title)
+
+	details := make([]string, len(request.Details))
+	for i, detail := range request.Details {
+		lines := strings.Split(strings.ReplaceAll(detail, "\r\n", "\n"), "\n")
+		for j, line := range lines {
+			lines[j] = safeText(line)
+		}
+		details[i] = strings.Join(lines, "\n")
+	}
+	if request.Details != nil {
+		request.Details = details
+	}
+
+	return request
 }
 
 func (t *Tools) audit(entry AuditEntry, outcome, detail string) {
@@ -1533,6 +1555,15 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 	message := strings.TrimSpace(strings.ReplaceAll(in.Message, "\r\n", "\n"))
 	if message == "" {
 		return nil, toolError("The commit message is empty.")
+	}
+
+	// Het bericht zoals het gecommit wordt: zonder de regels met het commentteken. Anders keurt de gebruiker iets anders goed.
+	message, err := services.CleanCommitMessage(ctx, t.services.Commits, c.root, message)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(message) == "" {
+		return nil, toolError("The commit message is empty: it only has comment lines, which git leaves out.")
 	}
 
 	status, err := t.services.Changes.Status(ctx, c.root)

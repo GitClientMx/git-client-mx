@@ -290,7 +290,7 @@ func (t *Tools) historyAction(ctx context.Context, c call, toolName, verb string
 		Details: append([]string{details.Subject, "", countFiles(len(paths)) + ":"}, listPaths(paths)...),
 	}
 
-	return t.act(ctx, c, groupHistory, toolName, request, func() (any, error) {
+	return t.actGuarded(ctx, c, groupHistory, toolName, request, t.stateGuard(c.root, syncFingerprint(false), status), func() (any, error) {
 		if err := run(ctx, c.root, details.Hash); err != nil {
 			return nil, err
 		}

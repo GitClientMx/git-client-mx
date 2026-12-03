@@ -44,7 +44,7 @@ func (r *Runner) TreeAfter(ctx context.Context, root, baseTree, targetTree strin
 
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
 	run := func(input []byte, args ...string) ([]byte, error) {
-		return r.runEnv(ctx, root, false, input, args, env)
+		return r.runEnv(ctx, root, false, input, indexArgs(args...), env)
 	}
 
 	if _, err := run(nil, "read-tree", baseTree); err != nil {

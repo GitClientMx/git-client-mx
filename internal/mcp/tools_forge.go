@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"git-client-mx/internal/redact"
 	"git-client-mx/internal/services"
 )
 
@@ -121,13 +122,31 @@ func (t *Tools) getPullRequest(ctx context.Context, c call) (any, error) {
 	return t.services.PullRequests.PullRequestStatus(ctx, c.root, branch)
 }
 
+// redactThreads haalt geheimen uit wat anderen in een review schreven, zoals bij issues (tools_open_work.go).
+func redactThreads(threads services.ReviewThreads) services.ReviewThreads {
+	for i := range threads.Threads {
+		thread := &threads.Threads[i]
+		thread.Code = redact.Secrets(thread.Code)
+		for j := range thread.Comments {
+			thread.Comments[j].Body = redact.Secrets(thread.Comments[j].Body)
+		}
+	}
+
+	return threads
+}
+
 func (t *Tools) getReviewThreads(ctx context.Context, c call) (any, error) {
 	branch, err := t.branchArgument(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 
-	return t.services.Threads.Threads(ctx, c.root, branch)
+	threads, err := t.services.Threads.Threads(ctx, c.root, branch)
+	if err != nil {
+		return nil, err
+	}
+
+	return redactThreads(threads), nil
 }
 
 // ciFailure is wat get_ci_failure teruggeeft. De opdracht die de app aan een agent zou geven, heet hier details: het zijn gegevens.

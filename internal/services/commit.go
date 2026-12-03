@@ -150,6 +150,16 @@ func (s *CommitService) hookFailure(ctx context.Context, root string, err error)
 	return &Error{Code: CodeCommitHookFailed, Detail: serviceErr.Detail, Remote: strings.Join(hooks, ", ")}
 }
 
+// CleanCommitMessage geeft message zoals Commit hem vastlegt: zonder de regels met het commentteken. Een functie en geen methode,
+// zodat Wails er geen binding van maakt; wie vooraf toont wat er gecommit wordt (MCP), gebruikt hem.
+func CleanCommitMessage(ctx context.Context, s *CommitService, root, message string) (string, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", err
+	}
+
+	return git.StripComments(message, s.workspace.git.CommentPrefix(ctx, root)), nil
+}
+
 // LastMessage geeft het bericht van de laatste commit, om bij amend mee te beginnen. Leeg op
 // een branch zonder commits.
 func (s *CommitService) LastMessage(ctx context.Context, root string) (string, error) {
