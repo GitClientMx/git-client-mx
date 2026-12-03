@@ -11,11 +11,6 @@ import (
 // EventSyncProgress meldt voortgang van fetch, pull of push; de data is een SyncProgress.
 const EventSyncProgress = "sync:progress"
 
-// Notifier stuurt een event naar de frontend. In de app is dat Wails; in tests een nep-versie.
-type Notifier interface {
-	Emit(name string, data any)
-}
-
 // SyncOperation is wat er gesynchroniseerd wordt.
 type SyncOperation string
 
@@ -72,7 +67,7 @@ type SyncService struct {
 
 // NewSyncService maakt een SyncService. notifier mag nil zijn; dan is er geen voortgang.
 func NewSyncService(workspace *Workspace, notifier Notifier) *SyncService {
-	return &SyncService{workspace: workspace, notifier: notifier}
+	return &SyncService{workspace: workspace, notifier: notifierOrSilent(notifier)}
 }
 
 // Fetch haalt alle remotes op. Annuleren (via de context) stopt git.
@@ -297,13 +292,7 @@ func (s *SyncService) mergeError(ctx context.Context, root string, err error) er
 }
 
 func (s *SyncService) progress(root string, operation SyncOperation) func(git.Progress) {
-	if s.notifier == nil {
-		return nil
-	}
-
-	return func(p git.Progress) {
-		s.notifier.Emit(EventSyncProgress, SyncProgress{Root: root, Operation: operation, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
-	}
+	return progressEvents(s.notifier, root, operation)
 }
 
 // acquire zorgt dat er per repository maar één synchronisatie (of merge of rebase) tegelijk loopt.

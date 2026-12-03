@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -35,16 +34,7 @@ type savedResult struct {
 
 // resultsPath is het bestand voor resultaten met deze naam, in de gemeenschappelijke .git-map van de repository van root.
 func resultsPath(ctx context.Context, workspace *Workspace, root, name string) (string, error) {
-	if err := workspace.require(root); err != nil {
-		return "", err
-	}
-
-	_, common, err := workspace.git.GitDirs(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-
-	return filepath.Join(common, "git-client-mx", "results", name+".json"), nil
+	return workspace.statePath(ctx, root, "results", name+".json")
 }
 
 // readResults leest het bestand; een bestand dat er niet is of kapot is, geeft een lege lijst: een resultaat is een gemak en
@@ -80,23 +70,7 @@ func saveResult(path, key string, value any) error {
 		results = results[len(results)-maxSavedResults:]
 	}
 
-	data, err := json.MarshalIndent(results, "", "  ")
-	if err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, data, 0o600); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.Rename(temp, path); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	return nil
+	return writeJSONState(path, results)
 }
 
 // deleteResult haalt het resultaat onder key weg; een resultaat dat er niet is, is geen fout.
@@ -110,14 +84,8 @@ func deleteResult(path, key string) {
 		return
 	}
 
-	data, err := json.MarshalIndent(kept, "", "  ")
-	if err != nil {
-		return
-	}
-	temp := path + ".tmp"
-	if os.WriteFile(temp, data, 0o600) == nil {
-		_ = os.Rename(temp, path)
-	}
+	// Lukt het niet, dan blijft het oude resultaat staan: een resultaat is een gemak.
+	_ = writeJSONState(path, kept)
 }
 
 // loadResult leest het resultaat onder key in into en zegt wanneer het bewaard is. found is onwaar als er niets is of het niet

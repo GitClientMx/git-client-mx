@@ -44,13 +44,13 @@ func (s *Service) offer(root string, prompt Prompt) PromptPreview {
 
 // sendable controleert root en sleutel en haalt de bewaarde Prompt op; ok is het antwoord als er iets misging.
 func (s *Service) sendable(root, id string) (Prompt, string, error) {
-	if !s.options.IsOpen(root) {
-		return Prompt{}, "", &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return Prompt{}, "", err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return Prompt{}, "", &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return Prompt{}, "", err
 	}
 
 	prompt, ok := s.takePrompt(id, root)
@@ -67,14 +67,14 @@ func promptError(err error) error {
 		return &services.Error{Code: CodeNothingSelected}
 	}
 
-	return commitMessageError(err)
+	return aiError(err)
 }
 
 // PreviewReview bouwt de tekst die naar Claude zou gaan voor de review van de gestagede wijzigingen, en bewaart hem
 // onder een id. SendReview verstuurt precies dit object.
 func (s *Service) PreviewReview(ctx context.Context, root string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 
 	prompt, err := BuildReviewPrompt(ctx, s.options.Runner, root, s.currentModel())
@@ -100,8 +100,8 @@ func (s *Service) SendReview(ctx context.Context, root, id string, excluded []st
 // PreviewResolution bouwt de tekst die naar Claude zou gaan voor een voorstel voor de conflicten in text (het bestand
 // path zoals de merge-editor het toont), en bewaart hem onder een id. SendResolution verstuurt precies dit object.
 func (s *Service) PreviewResolution(ctx context.Context, root, path, text, ours, theirs string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 
 	prompt, err := BuildResolutionPrompt(root, path, text, ours, theirs, s.resolveIntents(ctx, root, path), s.currentModel())
@@ -136,8 +136,8 @@ func resolutionError(err error) error {
 // PreviewRules bouwt de tekst die naar Claude zou gaan voor Suggest rules, en bewaart hem onder een id. SendRules
 // verstuurt precies dit object.
 func (s *Service) PreviewRules(ctx context.Context, root string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 	if s.options.Lessons == nil {
 		return PromptPreview{}, &services.Error{Code: services.CodeUnsupported, Detail: "suggesting rules is only possible in the desktop app"}

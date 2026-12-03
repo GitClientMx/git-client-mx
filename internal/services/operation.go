@@ -74,11 +74,11 @@ func (w *Workspace) operationState(ctx context.Context, root string, head git.He
 	case git.OperationRebase:
 		state.Branch = op.HeadName
 		state.Ours = w.commitName(ctx, root, op.Onto)
-		state.Theirs = shortHash(op.Incoming)
+		state.Theirs = git.ShortHash(op.Incoming)
 	case git.OperationCherryPick:
-		state.Theirs = shortHash(op.Incoming)
+		state.Theirs = git.ShortHash(op.Incoming)
 	case git.OperationRevert:
-		state.Theirs = "revert of " + shortHash(op.Incoming)
+		state.Theirs = "revert of " + git.ShortHash(op.Incoming)
 	case git.OperationBisect:
 		// De branch waar Stop naar teruggaat; Commit is de commit die getest wordt.
 		state.Branch = op.HeadName
@@ -93,7 +93,7 @@ func (w *Workspace) commitName(ctx context.Context, root, commit string) string 
 		return name
 	}
 
-	return shortHash(commit)
+	return git.ShortHash(commit)
 }
 
 func headLabel(head git.Head) string {
@@ -101,18 +101,10 @@ func headLabel(head git.Head) string {
 		return head.Branch
 	}
 	if head.Commit != "" {
-		return shortHash(head.Commit)
+		return git.ShortHash(head.Commit)
 	}
 
 	return "HEAD"
-}
-
-func shortHash(hash string) string {
-	if len(hash) > 7 {
-		return hash[:7]
-	}
-
-	return hash
 }
 
 // OperationService start merges en rebases, en zet een gestopte bewerking voort of breekt hem af.

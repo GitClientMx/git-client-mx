@@ -71,6 +71,8 @@ func init() {
 	application.RegisterEvent[string](services.EventAttentionOpen)
 	application.RegisterEvent[string](services.EventLaunchOpen)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
+	application.RegisterEvent[string](services.EventBisectRepro)
+	application.RegisterEvent[string](services.EventMutationCheck)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -374,7 +376,7 @@ func main() {
 	// Een agent die helpt bij het zoeken leest de stand via get_bisect; starten en markeren blijft bij de gebruiker.
 	options.Services.Bisect = bisect
 	// En met een script van de gebruiker, in een wegwerp-worktree (77).
-	bisectRepro := services.NewBisectReproService(workspace, queue)
+	bisectRepro := services.NewBisectReproService(workspace, queue, notifier)
 	// Agents lezen via get_queue_feedback wat de wachtrij over hun branch vond.
 	options.Services.Queue = services.NewAgentQueue(queue)
 	// En via get_merge_dossier het dossier van hun eigen branch, zoals de gebruiker het ziet.
@@ -468,7 +470,7 @@ func main() {
 	routines := services.NewRoutineService(workspace, store, store, store, worktrees, statuses, notices.Routine)
 
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
-	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell, notifier)
+	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell)
 
 	// Een agent die de reproductie voor een bisect schrijft (77); het script bevestigt de gebruiker zelf.
 	reproWriter := services.NewReproWriterService(workspace, worktrees, statuses, queue, bisectRepro)
@@ -537,7 +539,7 @@ func main() {
 			application.NewService(bisectRepro),
 			application.NewService(reproWriter),
 			// De mutatiecheck van het dossier (69): op verzoek, geen poort.
-			application.NewService(services.NewMutationService(workspace, dossiers, queue)),
+			application.NewService(services.NewMutationService(workspace, dossiers, queue, notifier)),
 			application.NewService(dossiers),
 			application.NewService(handovers),
 			application.NewService(forges),

@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Afwijzingen worden regels (docs/ONTWIKKELEN.md, 62): de app noteert wat de gebruiker niet goed
@@ -101,7 +101,7 @@ func NewLessonService(workspace *Workspace, store LessonStore, queue *MergeQueue
 
 // List geeft de gebeurtenissen van de repository in root, en de kandidaat-regels.
 func (s *LessonService) List(ctx context.Context, root string) (LessonList, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return LessonList{}, err
 	}
@@ -116,7 +116,7 @@ func (s *LessonService) List(ctx context.Context, root string) (LessonList, erro
 
 // Events geeft de gebeurtenissen van de repository in root, de oudste eerst; voor wie ze verwerkt.
 func (s *LessonService) Events(ctx context.Context, root string) ([]settings.LessonEvent, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func (s *LessonService) Events(ctx context.Context, root string) ([]settings.Les
 
 // Remove haalt de gebeurtenis met id weg, bijvoorbeeld omdat hij niet meer klopt.
 func (s *LessonService) Remove(ctx context.Context, root, id string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func (s *LessonService) Remove(ctx context.Context, root, id string) error {
 // record legt event vast voor de repository met hoofdwerkmap main. Hij maakt de ID en de tijd, kapt
 // de tekst in en houdt hoogstens MaxLessonEvents over.
 func (s *LessonService) record(main string, event settings.LessonEvent) error {
-	event.Note = clipText(strings.TrimSpace(event.Note), MaxLessonNote)
+	event.Note = textutil.Cut(strings.TrimSpace(event.Note), MaxLessonNote)
 	if len(event.Files) > maxLessonFiles {
 		event.Files = event.Files[:maxLessonFiles]
 	}
@@ -190,7 +190,7 @@ const MaxScopeRejectionFiles = 20
 // branch: het dossier toont ze, de gebruiker kiest. Dit is de enige route waarlangs een bestand uit de diff in de leerlus
 // komt zonder dat de gebruiker de branch afwees; het ververst de kandidaat-regels vanzelf.
 func (s *LessonService) NoteScopeRejection(ctx context.Context, root, branch string, files []string, note string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -216,22 +216,6 @@ func (s *LessonService) NoteScopeRejection(ctx context.Context, root, branch str
 	}
 
 	return s.record(main, settings.LessonEvent{Kind: LessonScope, Branch: branch, Note: note, Files: clean})
-}
-
-// mainOf is de hoofdwerkmap van de repository waartoe root hoort; de sleutel van de store.
-func (s *LessonService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	return worktrees[0].Path, nil
 }
 
 // LessonsOf zet events (de oudste eerst) om naar de lijst voor de gebruiker: de nieuwste eerst, en
@@ -385,13 +369,4 @@ func lessonID() string {
 	_, _ = rand.Read(b[:])
 
 	return hex.EncodeToString(b[:])
-}
-
-// clipText kapt s af op max tekens, zonder een teken door te knippen.
-func clipText(s string, limit int) string {
-	if utf8.RuneCountInString(s) <= limit {
-		return s
-	}
-
-	return string([]rune(s)[:limit])
 }

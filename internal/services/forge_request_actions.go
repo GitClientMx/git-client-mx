@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"git-client-mx/internal/forge"
+	"git-client-mx/internal/textutil"
 )
 
 // Een pull of merge request afhandelen op de forge (H1): mergen, reageren, goedkeuren, een reactie bij een regel. Alles wat
@@ -79,9 +80,9 @@ func actionError(err error, kind forge.Kind, verb string, right requestRight) er
 			detail += " The forge says: " + rejected.Message
 		}
 
-		return &Error{Code: CodeForgeRejected, Detail: cutText(detail, 600)}
+		return &Error{Code: CodeForgeRejected, Detail: textutil.Clip(detail, 600)}
 	case errors.As(err, &rejected):
-		return &Error{Code: CodeForgeRejected, Detail: cutText(explainRefusal(rejected), 600)}
+		return &Error{Code: CodeForgeRejected, Detail: textutil.Clip(explainRefusal(rejected), 600)}
 	default:
 		return forgeRequestError(err)
 	}

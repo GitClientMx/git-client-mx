@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"git-client-mx/internal/forge"
+	"git-client-mx/internal/textutil"
 )
 
 // RequestReviewer is een reviewer van een request, met wat hij vond: "pending", "approved", "changes" of "commented".
@@ -79,7 +80,7 @@ func (s *ForgeService) PullRequestStatus(ctx context.Context, root, branch strin
 	}
 
 	info.Found = true
-	info.Number, info.URL, info.Title = status.Number, status.URL, cutText(status.Title, 300)
+	info.Number, info.URL, info.Title = status.Number, status.URL, textutil.Clip(status.Title, 300)
 	info.State, info.Draft, info.Author = string(status.State), status.Draft, status.Author
 	info.Head, info.Base, info.HeadSHA, info.Where = status.Head, status.Base, status.HeadSHA, requestWhere(target)
 	info.Comments, info.Mergeable, info.CI = status.Comments, string(status.Mergeable), string(status.CI)

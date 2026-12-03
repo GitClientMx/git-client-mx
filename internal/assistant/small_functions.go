@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De kleine dingen (roadmap 74): functies waarvan de code de deur niet uit hoeft. Elke functie heeft een eigen instelling
@@ -153,9 +154,9 @@ func (s *Service) completeSmall(ctx context.Context, root, function string, prom
 	log := s.commandLog()
 
 	if prompt.Provider != ProviderLocal {
-		key := s.currentKey()
-		if key == "" {
-			return "", &services.Error{Code: CodeNoKey}
+		key, err := s.requireKey()
+		if err != nil {
+			return "", err
 		}
 
 		return prompt.Complete(ctx, log, key, excluded, s.options.Client...)
@@ -255,19 +256,19 @@ func (s *Service) buildTaskLabelPrompt(root, task string) (Prompt, error) {
 		return Prompt{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "no task to label"}
 	}
 
-	return s.smallPrompt(FuncTaskLabel, "task label", taskLabelPrompt, root, []PromptPart{newPart("task", "Task", "Task: "+cut(task, maxTaskText), false)})
+	return s.smallPrompt(FuncTaskLabel, "task label", taskLabelPrompt, root, []PromptPart{newPart("task", "Task", "Task: "+textutil.Cut(task, maxTaskText), false)})
 }
 
 // PreviewBranchTitle bouwt de tekst die naar het model zou gaan voor de titel van een branch, en bewaart hem onder een id.
 // SendBranchTitle verstuurt precies dit object.
 func (s *Service) PreviewBranchTitle(ctx context.Context, root string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 
 	prompt, err := s.buildBranchTitlePrompt(ctx, root)
 	if err != nil {
-		return PromptPreview{}, commitMessageError(err)
+		return PromptPreview{}, aiError(err)
 	}
 
 	return s.offer(root, prompt), nil
@@ -275,8 +276,8 @@ func (s *Service) PreviewBranchTitle(ctx context.Context, root string) (PromptPr
 
 // SendBranchTitle verstuurt de Prompt van PreviewBranchTitle, zonder de stukken en regels in excluded.
 func (s *Service) SendBranchTitle(ctx context.Context, root, id string, excluded []string) (BranchTitle, error) {
-	if !s.options.IsOpen(root) {
-		return BranchTitle{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return BranchTitle{}, err
 	}
 
 	prompt, ok := s.takePrompt(id, root)
@@ -290,8 +291,8 @@ func (s *Service) SendBranchTitle(ctx context.Context, root, id string, excluded
 // SuggestBranchTitle vraagt om een titel voor een branch, zonder preview. Vraagt de repository om bevestiging vooraf, dan
 // weigert dit met CodeConfirmRequired: de frontend gaat dan via PreviewBranchTitle.
 func (s *Service) SuggestBranchTitle(ctx context.Context, root string) (BranchTitle, error) {
-	if !s.options.IsOpen(root) {
-		return BranchTitle{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return BranchTitle{}, err
 	}
 
 	if err := s.refuseWhileConfirming(root, "branch title"); err != nil {
@@ -300,7 +301,7 @@ func (s *Service) SuggestBranchTitle(ctx context.Context, root string) (BranchTi
 
 	prompt, err := s.buildBranchTitlePrompt(ctx, root)
 	if err != nil {
-		return BranchTitle{}, commitMessageError(err)
+		return BranchTitle{}, aiError(err)
 	}
 
 	return s.finishBranchTitle(ctx, root, prompt, nil)
@@ -309,12 +310,12 @@ func (s *Service) SuggestBranchTitle(ctx context.Context, root string) (BranchTi
 func (s *Service) finishBranchTitle(ctx context.Context, root string, prompt Prompt, excluded []string) (BranchTitle, error) {
 	text, err := s.completeSmall(ctx, root, FuncBranchTitle, prompt, excluded)
 	if err != nil {
-		return BranchTitle{}, commitMessageError(err)
+		return BranchTitle{}, aiError(err)
 	}
 
 	title := cleanTitle(text, maxBranchTitle)
 	if title == "" {
-		return BranchTitle{}, commitMessageError(emptyAnswer(prompt))
+		return BranchTitle{}, aiError(emptyAnswer(prompt))
 	}
 
 	return BranchTitle{Title: title, Slug: branchSlug(title), Provider: prompt.Provider, Model: prompt.Model}, nil
@@ -322,13 +323,13 @@ func (s *Service) finishBranchTitle(ctx context.Context, root string, prompt Pro
 
 // PreviewTaskLabel bouwt de tekst die naar het model zou gaan voor het label van een taak, en bewaart hem onder een id.
 func (s *Service) PreviewTaskLabel(_ context.Context, root, task string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 
 	prompt, err := s.buildTaskLabelPrompt(root, task)
 	if err != nil {
-		return PromptPreview{}, commitMessageError(err)
+		return PromptPreview{}, aiError(err)
 	}
 
 	return s.offer(root, prompt), nil
@@ -336,8 +337,8 @@ func (s *Service) PreviewTaskLabel(_ context.Context, root, task string) (Prompt
 
 // SendTaskLabel verstuurt de Prompt van PreviewTaskLabel, zonder de stukken en regels in excluded.
 func (s *Service) SendTaskLabel(ctx context.Context, root, id string, excluded []string) (TaskLabel, error) {
-	if !s.options.IsOpen(root) {
-		return TaskLabel{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return TaskLabel{}, err
 	}
 
 	prompt, ok := s.takePrompt(id, root)
@@ -350,8 +351,8 @@ func (s *Service) SendTaskLabel(ctx context.Context, root, id string, excluded [
 
 // SuggestTaskLabel vraagt om een label voor een taak, zonder preview; zie SuggestBranchTitle.
 func (s *Service) SuggestTaskLabel(ctx context.Context, root, task string) (TaskLabel, error) {
-	if !s.options.IsOpen(root) {
-		return TaskLabel{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return TaskLabel{}, err
 	}
 
 	if err := s.refuseWhileConfirming(root, "task label"); err != nil {
@@ -360,7 +361,7 @@ func (s *Service) SuggestTaskLabel(ctx context.Context, root, task string) (Task
 
 	prompt, err := s.buildTaskLabelPrompt(root, task)
 	if err != nil {
-		return TaskLabel{}, commitMessageError(err)
+		return TaskLabel{}, aiError(err)
 	}
 
 	return s.finishTaskLabel(ctx, root, prompt, nil)
@@ -369,12 +370,12 @@ func (s *Service) SuggestTaskLabel(ctx context.Context, root, task string) (Task
 func (s *Service) finishTaskLabel(ctx context.Context, root string, prompt Prompt, excluded []string) (TaskLabel, error) {
 	text, err := s.completeSmall(ctx, root, FuncTaskLabel, prompt, excluded)
 	if err != nil {
-		return TaskLabel{}, commitMessageError(err)
+		return TaskLabel{}, aiError(err)
 	}
 
 	label := cleanTitle(text, maxTaskLabel)
 	if label == "" {
-		return TaskLabel{}, commitMessageError(emptyAnswer(prompt))
+		return TaskLabel{}, aiError(emptyAnswer(prompt))
 	}
 
 	return TaskLabel{Label: label, Provider: prompt.Provider, Model: prompt.Model}, nil

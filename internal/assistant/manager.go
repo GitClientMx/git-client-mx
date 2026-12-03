@@ -15,6 +15,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Het gesprek met Claude over een probleem in een repository. Alles hier draait in de backend: de
@@ -230,7 +231,7 @@ func (m *Manager) Ask(id, question string) error {
 	if question == "" {
 		return ErrEmptyQuestion
 	}
-	question = cut(question, maxQuestion)
+	question = textutil.Cut(question, maxQuestion)
 
 	key := m.options.Key()
 	if key == "" {
@@ -273,7 +274,7 @@ func (m *Manager) Decide(id, request string, approved bool, note string) error {
 	}
 
 	select {
-	case answer <- decision{approved: approved, note: cut(strings.TrimSpace(note), 2000)}:
+	case answer <- decision{approved: approved, note: textutil.Cut(strings.TrimSpace(note), 2000)}:
 	default:
 	}
 
@@ -490,7 +491,7 @@ func (m *Manager) firstMessage(ctx context.Context, c *conversation, question st
 	fmt.Fprintf(&b, "Repository: %s\n\n", c.root)
 
 	if status, err := m.options.Runner.Exec(ctx, c.root, true, "status"); err == nil {
-		fmt.Fprintf(&b, "Output of `git status`:\n```\n%s\n```\n\n", cut(redact.Secrets(strings.TrimSpace(string(status.Stdout)+string(status.Stderr))), 8000))
+		fmt.Fprintf(&b, "Output of `git status`:\n```\n%s\n```\n\n", textutil.Cut(redact.Secrets(strings.TrimSpace(string(status.Stdout)+string(status.Stderr))), 8000))
 	}
 
 	if op, err := m.options.Runner.Operation(ctx, c.root); err == nil && op.Kind != git.OperationNone {
@@ -511,7 +512,7 @@ func (m *Manager) firstMessage(ctx context.Context, c *conversation, question st
 			fmt.Fprintf(&b, "Error code: %s\n", c.trouble.Code)
 		}
 		if c.trouble.Detail != "" {
-			fmt.Fprintf(&b, "What git said:\n```\n%s\n```\n", cut(redact.Secrets(c.trouble.Detail), 4000))
+			fmt.Fprintf(&b, "What git said:\n```\n%s\n```\n", textutil.Cut(redact.Secrets(c.trouble.Detail), 4000))
 		}
 		b.WriteString("\n")
 	}
@@ -589,7 +590,7 @@ func (m *Manager) tool(ctx context.Context, c *conversation, name string, input 
 			return text, isError
 		}
 
-		return "Unknown tool: " + cut(name, 100), true
+		return "Unknown tool: " + textutil.Cut(name, 100), true
 	}
 }
 
@@ -601,7 +602,7 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 	if err := json.Unmarshal(input, &in); err != nil || len(in.Args) == 0 {
 		return "Invalid input: give args, the git arguments as a list without \"git\".", true
 	}
-	command := &Command{Args: in.Args, Purpose: cut(in.Purpose, 200)}
+	command := &Command{Args: in.Args, Purpose: textutil.Cut(in.Purpose, 200)}
 	refuse := func(reason, toClaude string) (string, bool) {
 		command.Refused = reason
 		m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
@@ -664,7 +665,7 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 	result.Stderr = []byte(redact.Secrets(string(result.Stderr)))
 	output := strings.TrimSpace(string(result.Stdout) + "\n" + string(result.Stderr))
 	command.ExitCode = result.ExitCode
-	command.Output = cut(output, maxShownOutput)
+	command.Output = textutil.Cut(output, maxShownOutput)
 	m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
 
 	return formatResult(result), result.ExitCode != 0
@@ -734,7 +735,7 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 		return fmt.Sprintf("A plan has at most %d steps.", maxPlanSteps), true
 	}
 
-	plan := &Plan{ID: newID(), Summary: cut(in.Summary, 2000)}
+	plan := &Plan{ID: newID(), Summary: textutil.Cut(in.Summary, 2000)}
 	m.mu.Lock()
 	if c.sawOutside {
 		plan.Notice = outsideNotice
@@ -749,7 +750,7 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 
 				continue
 			}
-			planned.Explanation = cut(step.Explanation, 500)
+			planned.Explanation = textutil.Cut(step.Explanation, 500)
 			plan.Steps = append(plan.Steps, planned)
 
 			continue
@@ -761,7 +762,7 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 
 			continue
 		}
-		plan.Steps = append(plan.Steps, PlanStep{Args: step.Args, Explanation: cut(step.Explanation, 500), Class: verdict.Class, Reason: verdict.Reason})
+		plan.Steps = append(plan.Steps, PlanStep{Args: step.Args, Explanation: textutil.Cut(step.Explanation, 500), Class: verdict.Class, Reason: verdict.Reason})
 	}
 	if len(problems) > 0 {
 		return "The plan was not shown to the user, because some steps are not allowed:\n" + strings.Join(problems, "\n"), true
@@ -838,7 +839,7 @@ func formatResult(result git.Result) string {
 
 	text := b.String()
 	if len(text) > maxToolOutput {
-		text = cut(text, maxToolOutput) + "\n… (cut off; narrow the command, for example with -n or a path)"
+		text = textutil.Cut(text, maxToolOutput) + "\n… (cut off; narrow the command, for example with -n or a path)"
 	}
 
 	return text

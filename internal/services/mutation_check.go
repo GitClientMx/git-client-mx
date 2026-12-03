@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Mutatiecheck op nieuwe tests (nice 69): draait de tests van een agent-branch opnieuw op een kopie
@@ -122,6 +122,7 @@ type MutationRun struct {
 
 // MutationService draait de mutatiecheck, één run tegelijk per repository.
 type MutationService struct {
+	notifier  Notifier
 	workspace *Workspace
 	dossiers  *DossierService
 	queue     *MergeQueue
@@ -138,10 +139,18 @@ type mutationRun struct {
 	done chan struct{}
 }
 
+// EventMutationCheck meldt dat de stand van de mutatiecheck veranderde; de data is de root van de repository.
+const EventMutationCheck = "mutation:changed"
+
+// changed meldt de frontend dat de stand van de mutatiecheck van root veranderde.
+func (s *MutationService) changed(root string) {
+	s.notifier.Emit(EventMutationCheck, root)
+}
+
 // NewMutationService maakt een MutationService. dossiers levert de basis en de kop van de branch,
 // queue de shell voor de tests en de map met wegwerp-worktrees.
-func NewMutationService(workspace *Workspace, dossiers *DossierService, queue *MergeQueue) *MutationService {
-	return &MutationService{workspace: workspace, dossiers: dossiers, queue: queue, runs: map[string]*mutationRun{}}
+func NewMutationService(workspace *Workspace, dossiers *DossierService, queue *MergeQueue, notifier Notifier) *MutationService {
+	return &MutationService{notifier: notifierOrSilent(notifier), workspace: workspace, dossiers: dossiers, queue: queue, runs: map[string]*mutationRun{}}
 }
 
 // Status geeft de run van root die loopt of het laatst liep; nil als er geen is.
@@ -194,6 +203,7 @@ func (s *MutationService) Start(ctx context.Context, root, worktree string, limi
 	}
 	s.runs[root] = r
 	s.mu.Unlock()
+	s.changed(root)
 
 	go s.execute(runCtx, root, dossier, r)
 
@@ -253,6 +263,8 @@ func (s *MutationService) execute(ctx context.Context, root string, dossier Merg
 
 	problem := s.mutate(ctx, root, dossier, r)
 
+	// Na het slot, en vóór done sluit: wie op Cancel wacht, krijgt de melding niet na zijn antwoord.
+	defer s.changed(root)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r.state.Running = false
@@ -330,6 +342,7 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 	r.state.Candidates, r.state.Planned = len(candidates), len(planned)
 	r.state.Skipped = len(candidates) - len(planned)
 	s.mu.Unlock()
+	s.changed(root)
 
 	baselines := map[string]string{}
 	for _, site := range planned {
@@ -343,6 +356,7 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 		s.mu.Lock()
 		r.state.Results = append(r.state.Results, result)
 		s.mu.Unlock()
+		s.changed(root)
 	}
 
 	return ""
@@ -351,7 +365,7 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 // try draait de tests van het pakket van site met de operator omgedraaid. De eerste keer per pakket
 // draaien ze eerst zonder mutatie: falen ze dan al, of zijn er geen, dan zegt een mutatie niets.
 func (s *MutationService) try(ctx context.Context, worktree string, site mutationSite, baselines map[string]string) MutationResult {
-	result := MutationResult{File: site.File, Line: site.Line, Original: shorten(site.Original, 60), Replacement: shorten(site.Replacement, 60), Snippet: site.Snippet}
+	result := MutationResult{File: site.File, Line: site.Line, Original: textutil.ClipBytes(site.Original, 60), Replacement: textutil.ClipBytes(site.Replacement, 60), Snippet: site.Snippet}
 
 	file := filepath.Join(worktree, filepath.FromSlash(site.File))
 	module, pkg, ok := goPackageOf(worktree, site.File)
@@ -489,17 +503,4 @@ func lineWith(text, needle string) string {
 	}
 
 	return ""
-}
-
-// shorten kort text in tot hoogstens limit bytes, op een tekengrens.
-func shorten(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-
-	return text[:cut] + "…"
 }

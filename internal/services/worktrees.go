@@ -17,6 +17,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // agentFolder is waar Claude Code de worktrees van zijn agents maakt, en de app ook: relatief aan
@@ -546,7 +547,7 @@ func (s *WorktreeService) WhoEdits(ctx context.Context, worktree string, files [
 
 	root, own := s.workspace.worktreeOf(ctx, worktree)
 	if root == "" {
-		return nil, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(worktree, 200))
+		return nil, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(worktree, 200))
 	}
 
 	paths := make([]string, len(files))
@@ -603,7 +604,7 @@ func worktreeFile(worktree, file string) (string, error) {
 		// Rel vergelijkt op Windows zonder op hoofdletters te letten, en houdt die van file.
 		rel, err := filepath.Rel(worktree, file)
 		if err != nil || !insidePath(file, worktree) || samePath(file, worktree) {
-			return "", invalidArgument("not a file in your worktree: " + cutText(file, 200))
+			return "", invalidArgument("not a file in your worktree: " + textutil.Clip(file, 200))
 		}
 		file = rel
 	}
@@ -1200,5 +1201,5 @@ func (s *WorktreeService) find(ctx context.Context, root, path string) (git.Work
 		}
 	}
 
-	return git.Worktree{}, invalidArgument("unknown worktree: " + cutText(strings.TrimSpace(path), 200))
+	return git.Worktree{}, invalidArgument("unknown worktree: " + textutil.Clip(strings.TrimSpace(path), 200))
 }

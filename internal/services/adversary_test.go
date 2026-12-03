@@ -92,7 +92,7 @@ func newAdversaryEnvWith(t *testing.T, branchContent string, mainFiles map[strin
 	q := newQueueEnv(t, runner.run)
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
 	a := &adversaryEnv{queueEnv: q, runner: runner, store: store}
-	a.service = NewAdversaryService(q.workspace, q.service, q.statuses, store, q.queue, runner.run, q.notifier)
+	a.service = NewAdversaryService(q.workspace, q.service, q.statuses, store, q.queue, runner.run)
 
 	q.commit("go.mod", "module example.com/x\n\ngo 1.21\n")
 	q.commit("lib.go", "package x\n")
@@ -492,7 +492,7 @@ func TestAdversaryWithARealGoTest(t *testing.T) {
 
 	q := newQueueEnv(t, runShell)
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
-	service := NewAdversaryService(q.workspace, q.service, q.statuses, store, q.queue, runShell, q.notifier)
+	service := NewAdversaryService(q.workspace, q.service, q.statuses, store, q.queue, runShell)
 
 	q.commit("go.mod", "module example.com/x\n\ngo 1.21\n")
 	q.commit("add.go", "package x\n\nfunc Add(a, b int) int { return a + b }\n")
@@ -531,7 +531,7 @@ func outputOf(result *AdversaryResult) string {
 func (a *adversaryEnv) restart() *AdversaryService {
 	a.t.Helper()
 
-	return NewAdversaryService(a.workspace, a.queueEnv.service, a.statuses, a.store, a.queue, a.runner.run, a.notifier)
+	return NewAdversaryService(a.workspace, a.queueEnv.service, a.statuses, a.store, a.queue, a.runner.run)
 }
 
 // gitOut geeft de uitvoer van een git-commando in de hoofdwerkmap.

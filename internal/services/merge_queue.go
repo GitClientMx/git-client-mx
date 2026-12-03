@@ -264,15 +264,12 @@ type MergeQueue struct {
 	mu     sync.Mutex
 	queues map[string]*repoQueue
 	// finished krijgt elk item waarvan de proef klaar is (zie onFinished).
-	finished []func(QueueItem)
+	finished listeners[func(QueueItem)]
 }
 
 // onFinished laat fn aanroepen als de proef van een item klaar is: ready, conflict of failed.
 func (q *MergeQueue) onFinished(fn func(QueueItem)) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-
-	q.finished = append(q.finished, fn)
+	q.finished.add(fn)
 }
 
 // repoQueue is de wachtrij van één repository, op de sleutel van zijn hoofdwerkmap.
@@ -320,7 +317,7 @@ func NewMergeQueue(workspace *Workspace, worktrees *WorktreeService, statuses *A
 		tests:     tests,
 		run:       run,
 		review:    review,
-		notifier:  notifier,
+		notifier:  notifierOrSilent(notifier),
 		queues:    map[string]*repoQueue{},
 	}
 	if statuses != nil {
@@ -682,22 +679,15 @@ func (q *MergeQueue) agentDone(path string) {
 
 // queueOf is de wachtrij van de repository in root, en de HEAD van root.
 func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.Head, error) {
-	if err := q.workspace.require(root); err != nil {
-		return nil, git.Head{}, err
-	}
-	worktrees, err := q.workspace.git.Worktrees(ctx, root)
+	main, err := q.workspace.mainWorktree(ctx, root)
 	if err != nil {
-		return nil, git.Head{}, toError(err)
-	}
-	if len(worktrees) == 0 {
-		return nil, git.Head{}, &Error{Code: CodeNotFound, Detail: root}
+		return nil, git.Head{}, err
 	}
 	head, err := q.workspace.git.Head(ctx, root)
 	if err != nil {
 		return nil, git.Head{}, toError(err)
 	}
 
-	main := worktrees[0].Path
 	key := pathKey(main)
 
 	q.mu.Lock()
@@ -712,9 +702,14 @@ func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.
 	return rq, head, nil
 }
 
-// changed meldt de frontend dat de rij veranderde, en zet de planner aan het werk als er iets wacht.
-func (q *MergeQueue) changed(rq *repoQueue) {
+// announce meldt de frontend dat de rij veranderde.
+func (q *MergeQueue) announce(rq *repoQueue) {
 	q.notifier.Emit(EventMergeQueue, rq.main)
+}
+
+// changed is announce, en zet daarna de planner aan het werk als er iets wacht.
+func (q *MergeQueue) changed(rq *repoQueue) {
+	q.announce(rq)
 	q.schedule(rq)
 }
 
@@ -748,7 +743,7 @@ func (q *MergeQueue) awaitReview(rq *repoQueue, entry *queueEntry, generation in
 	q.mu.Unlock()
 
 	if current {
-		q.notifier.Emit(EventMergeQueue, rq.main)
+		q.announce(rq)
 	}
 }
 
@@ -920,15 +915,10 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 // testCommit draait het testcommando van de repository op commit, voor de testronde van een backport (roadmap 86):
 // dezelfde omgeving, dezelfde time-out en dezelfde uitslag als bij een proef-merge. Geen testcommando geeft nil.
 func (q *MergeQueue) testCommit(ctx context.Context, root, commit string) (*QueueTest, error) {
-	worktrees, err := q.workspace.git.Worktrees(ctx, root)
+	main, err := q.workspace.mainWorktree(ctx, root)
 	if err != nil {
-		return nil, toError(err)
+		return nil, err
 	}
-	if len(worktrees) == 0 {
-		return nil, &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	main := worktrees[0].Path
 	command, err := q.testCommand(main)
 	if err != nil {
 		return nil, toError(err)

@@ -2,13 +2,8 @@ package services
 
 import (
 	"context"
-	"crypto/sha1" //nolint:gosec // Geen beveiliging: alleen een kort kenmerk voor een bestandsnaam.
-	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -20,6 +15,7 @@ import (
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Inline review op de diff van een agent-branch (nice 65): de gebruiker schrijft commentaar bij een regel, de app bewaart het
@@ -155,11 +151,11 @@ func (s *LocalReviewService) Add(ctx context.Context, root, branch, path string,
 
 	thread := LocalThread{
 		ID: feedbackID() + feedbackID(), Path: literalLine(path, maxLocalPath), Line: line, EndLine: endLine, Side: side,
-		Code: cutText(strings.ToValidUTF8(code, ""), maxLocalCode), Commit: tip, Body: body, Created: time.Now().UTC(),
+		Code: textutil.Clip(strings.ToValidUTF8(code, ""), maxLocalCode), Commit: tip, Body: body, Created: time.Now().UTC(),
 	}
 	file.Threads = append(file.Threads, thread)
 
-	return thread, writeLocalReview(place, file)
+	return thread, writeJSONState(place.path, file)
 }
 
 // Reply bewaart het antwoord van de agent in de worktree op path bij het gesprek met id van zijn branch. De tekst wordt
@@ -179,7 +175,7 @@ func (s *LocalReviewService) Reply(ctx context.Context, path, id, body string) (
 
 	root, worktree := s.workspace.worktreeOf(ctx, path)
 	if root == "" {
-		return LocalThread{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+		return LocalThread{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
 	_, branch, err := s.workspace.branchWorktree(ctx, root, worktree)
 	if err != nil {
@@ -204,7 +200,7 @@ func (s *LocalReviewService) Reply(ctx context.Context, path, id, body string) (
 	}
 	thread.Replies = append(thread.Replies, LocalReply{Body: body, Created: time.Now().UTC()})
 
-	return *thread, writeLocalReview(place, file)
+	return *thread, writeJSONState(place.path, file)
 }
 
 // Delete haalt het gesprek met id bij branch weg. Een gesprek dat er niet (meer) is, is geen fout.
@@ -223,7 +219,7 @@ func (s *LocalReviewService) Delete(ctx context.Context, root, branch, id string
 		return nil
 	}
 
-	return writeLocalReview(place, file)
+	return writeJSONState(place.path, file)
 }
 
 // Send geeft de agent in de worktree op path de gekozen gesprekken van zijn branch als één opdracht, op dezelfde manier als
@@ -274,7 +270,7 @@ func (s *LocalReviewService) Send(ctx context.Context, root, path string, ids []
 		}
 	}
 	file.SentHead = tip
-	err = writeLocalReview(place, file)
+	err = writeJSONState(place.path, file)
 	s.mu.Unlock()
 	if err != nil {
 		return FeedbackDelivery{}, err
@@ -282,16 +278,9 @@ func (s *LocalReviewService) Send(ctx context.Context, root, path string, ids []
 
 	s.noteComments(ctx, root, branch, chosen)
 
-	delivery := FeedbackDelivery{Prompt: localReviewPrompt(branch, chosen, "")}
-	if s.worktrees == nil || s.worktrees.terminals == nil {
-		return delivery, nil
-	}
-
-	id := feedbackID()
-	terminal, sent := s.worktrees.terminals.submit(worktree, localReviewPrompt(branch, chosen, id), "review "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
+	return s.worktrees.agentTerminals().deliver(worktree, "review", func(id string) string {
+		return localReviewPrompt(branch, chosen, id)
+	}), nil
 }
 
 // RecordReviewLessons laat de opmerkingen die met Send to agent gaan een gebeurtenis worden in de leerlus
@@ -324,7 +313,7 @@ func (s *LocalReviewService) noteComments(ctx context.Context, root, branch stri
 		return
 	}
 
-	main, err := s.lessons.mainOf(ctx, root)
+	main, err := s.lessons.workspace.mainWorktree(ctx, root)
 	if err == nil {
 		err = s.lessons.record(main, settings.LessonEvent{
 			Kind: LessonComment, Branch: branch, Note: strings.Join(notes, "\n\n"), Files: files, Smells: []string{},
@@ -370,7 +359,7 @@ func localReviewPrompt(branch string, threads []ReviewThread, id string) string 
 
 	prompt := b.String()
 	if len(prompt) > maxReviewPrompt {
-		prompt = cutText(prompt, maxReviewPrompt)
+		prompt = textutil.Clip(prompt, maxReviewPrompt)
 	}
 
 	return prompt
@@ -380,9 +369,6 @@ func localReviewPrompt(branch string, threads []ReviewThread, id string) string 
 type reviewPlace struct {
 	path string
 }
-
-// unsafeFileChars zijn de tekens die niet in de bestandsnaam van een branch komen.
-var unsafeFileChars = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
 // read leest het bestand van branch.
 func (s *LocalReviewService) read(ctx context.Context, root, branch string) (localReviewFile, error) {
@@ -403,54 +389,17 @@ func (s *LocalReviewService) readLocked(ctx context.Context, root, branch string
 		return localReviewFile{}, reviewPlace{}, toError(err)
 	}
 
-	_, common, err := s.workspace.git.GitDirs(ctx, root)
+	path, err := s.workspace.statePath(ctx, root, "review", branchFileName(branch))
 	if err != nil {
-		return localReviewFile{}, reviewPlace{}, toError(err)
+		return localReviewFile{}, reviewPlace{}, err
 	}
 
-	// De naam: de branch met alleen veilige tekens, plus een kenmerk van de echte naam, zodat "a/b" en "a-b" niet botsen.
-	sum := sha1.Sum([]byte(branch)) //nolint:gosec // Zie de import.
-	name := unsafeFileChars.ReplaceAllString(branch, "-") + "-" + hex.EncodeToString(sum[:4]) + ".json"
-	place := reviewPlace{path: filepath.Join(common, "git-client-mx", "review", name)}
-
-	data, err := os.ReadFile(place.path)
-	file := localReviewFile{Threads: []LocalThread{}}
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return file, place, nil
-	case err != nil:
-		return file, place, &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := json.Unmarshal(data, &file); err != nil {
-		// Een stuk bestand is geen reden de branch onbruikbaar te maken; de gebruiker begint opnieuw.
-		return localReviewFile{Threads: []LocalThread{}}, place, nil //nolint:nilerr // Zie hierboven.
-	}
+	file, err := readJSONState(path, func() localReviewFile { return localReviewFile{Threads: []LocalThread{}} })
 	if file.Threads == nil {
 		file.Threads = []LocalThread{}
 	}
 
-	return file, place, nil
-}
-
-// writeLocalReview schrijft het bestand in één keer weg, zodat een afgebroken schrijfactie het oude laat staan.
-func writeLocalReview(place reviewPlace, file localReviewFile) error {
-	data, err := json.MarshalIndent(file, "", "  ")
-	if err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.MkdirAll(filepath.Dir(place.path), 0o700); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	temp := place.path + ".tmp"
-	if err := os.WriteFile(temp, data, 0o600); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.Rename(temp, place.path); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	return nil
+	return file, reviewPlace{path: path}, err
 }
 
 // De vorige ronde van een branch (nice 66): wat de gebruiker vorige keer van hem zag, om er `git range-diff` tegenover te

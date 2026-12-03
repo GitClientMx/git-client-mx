@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
@@ -240,7 +241,7 @@ func TestSnapshotTools(t *testing.T) {
 		t.Errorf("restore_snapshot = %s", text)
 	}
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "Restore snapshot "+shortHash(hash) || asked.Danger || !strings.Contains(strings.Join(asked.Details, "|"), "a.txt") {
+	if asked.Title != "Restore snapshot "+git.ShortHash(hash) || asked.Danger || !strings.Contains(strings.Join(asked.Details, "|"), "a.txt") {
 		t.Errorf("confirmation = %+v", asked)
 	}
 	if status := r.git("status", "--porcelain"); !strings.Contains(status, "a.txt") || !strings.Contains(status, "nieuw.txt") {

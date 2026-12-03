@@ -165,7 +165,7 @@ func reasonFor(ctx context.Context, runner *git.Runner, root string, pair *seman
 // package.json het build-script, anders het typecheck-script. Leeg als niets past; er wordt niets
 // bewaard en niets gedraaid.
 func (s *SemanticService) SuggestBuildCommand(ctx context.Context, root string) (string, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return "", err
 	}

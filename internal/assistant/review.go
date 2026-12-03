@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Een review van de gestagede wijzigingen, vlak voor het committen: fouten, vergeten debugcode,
@@ -198,14 +198,14 @@ func smellsText(smells []SmellNote) string {
 
 		fmt.Fprintf(&b, "%d. %s", i+1, smell.Kind)
 		if smell.Pattern != "" {
-			fmt.Fprintf(&b, " %s", cut(smell.Pattern, 80))
+			fmt.Fprintf(&b, " %s", textutil.Cut(smell.Pattern, 80))
 		}
 		fmt.Fprintf(&b, " in %s", smell.File)
 		if smell.Line > 0 {
 			fmt.Fprintf(&b, ":%d", smell.Line)
 		}
 		if smell.Text != "" {
-			fmt.Fprintf(&b, " — %s", cut(smell.Text, 160))
+			fmt.Fprintf(&b, " — %s", textutil.Cut(smell.Text, 160))
 		}
 		b.WriteByte('\n')
 	}
@@ -227,17 +227,8 @@ func CompleteReview(ctx context.Context, runner *git.Runner, prompt Prompt, key 
 // parseReview leest het JSON-antwoord, laat onbekende zwaartes en lege meldingen weg, en zet de
 // zwaarste bevindingen bovenaan.
 func parseReview(answer string) (Review, error) {
-	answer = strings.TrimSpace(answer)
-	if strings.HasPrefix(answer, "```") {
-		answer = strings.TrimPrefix(answer, "```")
-		if newline := strings.IndexByte(answer, '\n'); newline >= 0 {
-			answer = answer[newline+1:]
-		}
-		answer = strings.TrimSuffix(strings.TrimSpace(answer), "```")
-	}
-
 	var review Review
-	if err := json.Unmarshal([]byte(answer), &review); err != nil {
+	if err := decodeAnswer(answer, &review); err != nil {
 		return Review{}, problemError{ProblemAPI}
 	}
 
@@ -271,7 +262,7 @@ func cleanVerdicts(verdicts []SmellVerdict) []SmellVerdict {
 	clean := make([]SmellVerdict, 0, len(verdicts))
 
 	for _, v := range verdicts {
-		v.Reason = cut(strings.TrimSpace(v.Reason), maxSmellReason)
+		v.Reason = textutil.Cut(strings.TrimSpace(v.Reason), maxSmellReason)
 		if v.Smell < 1 || v.Reason == "" || seen[v.Smell] {
 			continue
 		}

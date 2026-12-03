@@ -94,7 +94,7 @@ func (s *LocalReviewService) Mark(ctx context.Context, root, branch, id, state s
 		thread.Manual = ""
 	}
 
-	return writeLocalReview(place, file)
+	return writeJSONState(place.path, file)
 }
 
 // status is de stand van thread, met de handmatige keuze erbovenop.

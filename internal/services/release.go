@@ -112,22 +112,12 @@ func NewReleaseService(workspace *Workspace, forge *ForgeService, sharing ShareN
 	return &ReleaseService{workspace: workspace, forge: forge, sharing: sharing}
 }
 
-// mainRoot is de hoofdwerkmap van de repository van root: daar hoort de keuze bij, zoals het
-// testcommando.
-func (s *ReleaseService) mainRoot(ctx context.Context, root string) string {
-	if worktrees, err := s.workspace.git.Worktrees(ctx, root); err == nil && len(worktrees) > 0 {
-		return worktrees[0].Path
-	}
-
-	return root
-}
-
 // shareNotes is de keuze van de gebruiker voor deze repository; uit als hij niet te lezen is.
 func (s *ReleaseService) shareNotes(ctx context.Context, root string) bool {
 	if s.sharing == nil {
 		return false
 	}
-	share, err := s.sharing.ShareAgentNotes(s.mainRoot(ctx, root))
+	share, err := s.sharing.ShareAgentNotes(s.workspace.mainOrRoot(ctx, root))
 
 	return err == nil && share
 }
@@ -257,14 +247,14 @@ func (s *ReleaseService) Create(ctx context.Context, root string, req ReleaseReq
 	// alleen als de gebruiker het vroeg, en een remote die ze niet aanneemt houdt de release niet tegen.
 	result := ReleaseResult{Tag: req.Tag, Commit: head.Commit, Remote: remote, Warnings: []string{}}
 	if req.ShareNotes && s.sharing != nil {
-		if err := s.sharing.SetShareAgentNotes(s.mainRoot(ctx, root), true); err != nil {
+		if err := s.sharing.SetShareAgentNotes(s.workspace.mainOrRoot(ctx, root), true); err != nil {
 			result.Warnings = append(result.Warnings, "The choice to share agent notes could not be saved.")
 		}
 		if err := runner.PushNotes(ctx, root, remote, git.IntentNotes); err != nil {
 			result.Warnings = append(result.Warnings, notesWarning(err))
 		}
 	} else if s.sharing != nil && !req.ShareNotes {
-		_ = s.sharing.SetShareAgentNotes(s.mainRoot(ctx, root), false) //nolint:errcheck // Een keuze die niet bleef staan, is uit.
+		_ = s.sharing.SetShareAgentNotes(s.workspace.mainOrRoot(ctx, root), false) //nolint:errcheck // Een keuze die niet bleef staan, is uit.
 	}
 
 	if err := runner.CreateTag(ctx, root, req.Tag, head.Commit, git.TagOptions{Message: message, Sign: req.Sign}); err != nil {

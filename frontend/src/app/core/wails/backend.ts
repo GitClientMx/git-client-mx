@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import {
   AskpassRequest as AskpassRequestEvent,
   AttentionOpen,
+  BisectRepro as BisectReproEvent,
   LaunchOpen,
   AssistantEvent,
   BisectRun as BisectRunEvent,
@@ -12,6 +13,7 @@ import {
   McpConfirmClosed,
   McpShow,
   MergequeueChanged,
+  MutationChanged,
   RepoChanged,
   SemanticChanged,
   SyncProgress as SyncProgressEvent,
@@ -2224,6 +2226,16 @@ export class Backend {
     return Events.On(BisectRunEvent, (event) => handler(event.data.root, event.data.run));
   }
 
+  /**
+   * Roept `handler` aan als de stand van een zoektocht met een script veranderde; haal hem dan op met `reproStatus`.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onRepro(handler: (root: string) => void): () => void {
+
+    return Events.On(BisectReproEvent, (event) => handler(event.data));
+  }
+
   /** De zoektocht met een script van de gebruiker (bisect met een reproductie) die loopt of het laatst liep; `null` als er geen is. */
   reproStatus(root: string): Promise<BisectRepro | null> {
 
@@ -2954,6 +2966,16 @@ export class Backend {
   runRelatedTests(root: string, path: string): Promise<RelatedTestRun> {
 
     return call(() => DossierService.RunRelatedTests(root, path));
+  }
+
+  /**
+   * Roept `handler` aan als de stand van een mutatiecheck veranderde; haal hem dan op met `mutationStatus`.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onMutationCheck(handler: (root: string) => void): () => void {
+
+    return Events.On(MutationChanged, (event) => handler(event.data));
   }
 
   /** De mutatiecheck van deze repository die loopt of het laatst liep (69); `null` als er geen is. */

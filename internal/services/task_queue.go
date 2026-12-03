@@ -72,26 +72,9 @@ func NewTaskQueueService(workspace *Workspace, store TaskQueueStore, worktrees *
 	return &TaskQueueService{workspace: workspace, store: store, worktrees: worktrees}
 }
 
-// main geeft de hoofdwerkmap van de repository van root: daaronder staat de rij.
-func (s *TaskQueueService) main(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeInternal, Detail: "git listed no worktrees"}
-	}
-
-	return worktrees[0].Path, nil
-}
-
 // List geeft de rij van de repository, de eerstvolgende taak eerst.
 func (s *TaskQueueService) List(ctx context.Context, root string) ([]settings.QueuedTask, error) {
-	main, err := s.main(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +159,7 @@ func (s *TaskQueueService) Move(ctx context.Context, root, id string, offset int
 // de rij. Lukt het maken niet (bijvoorbeeld omdat de naam al bestaat), dan blijft de taak staan, en
 // is de fout die van CreateAgents. Claude Code starten doet de frontend, zoals bij New agent.
 func (s *TaskQueueService) Start(ctx context.Context, root, id string) (StartedTask, error) {
-	main, err := s.main(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return StartedTask{}, err
 	}
@@ -210,7 +193,7 @@ func (s *TaskQueueService) Start(ctx context.Context, root, id string) (StartedT
 
 // update past de rij van root aan onder het slot.
 func (s *TaskQueueService) update(ctx context.Context, root string, edit func([]settings.QueuedTask) ([]settings.QueuedTask, error)) error {
-	main, err := s.main(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}

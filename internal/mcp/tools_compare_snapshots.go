@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 )
 
@@ -416,7 +417,7 @@ func (t *Tools) restoreSnapshot(ctx context.Context, c call) (any, error) {
 	details = append(details, "Files that changed since are not overwritten. The current state is saved as a snapshot first, so Undo brings it back.")
 
 	// Terug te halen met Undo, dus geen Danger.
-	request := ConfirmRequest{Title: "Restore snapshot " + shortHash(snapshot.Hash), Details: details}
+	request := ConfirmRequest{Title: "Restore snapshot " + git.ShortHash(snapshot.Hash), Details: details}
 
 	return t.act(ctx, c, groupSnapshots, "restore_snapshot", request, func() (any, error) {
 		paths, err := t.services.Snapshots.Restore(ctx, c.root, snapshot.Hash)

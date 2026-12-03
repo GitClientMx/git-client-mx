@@ -43,12 +43,29 @@ type RepositoryLister interface {
 // hoogstens 50.
 const pageSize = 50
 
-// ListRepositories geeft de repositories van de gebruiker bij GitHub: eigen, van samenwerkingen en
-// van organisaties.
-func (g *GitHubAdapter) ListRepositories(ctx context.Context, limit int) ([]Repository, error) {
+// allPages haalt pagina's van pageSize op tot het er limit zijn, of tot een pagina niet vol is. Bij een fout geeft het
+// wat de eerdere pagina's al gaven.
+func allPages(limit int, fetch func(page int) ([]Repository, error)) ([]Repository, error) {
 	var all []Repository
 
 	for page := 1; len(all) < limit; page++ {
+		repositories, err := fetch(page)
+		if err != nil {
+			return all, err
+		}
+		all = append(all, repositories...)
+		if len(repositories) < pageSize {
+			break
+		}
+	}
+
+	return all[:min(len(all), limit)], nil
+}
+
+// ListRepositories geeft de repositories van de gebruiker bij GitHub: eigen, van samenwerkingen en
+// van organisaties.
+func (g *GitHubAdapter) ListRepositories(ctx context.Context, limit int) ([]Repository, error) {
+	return allPages(limit, func(page int) ([]Repository, error) {
 		query := url.Values{
 			"per_page":    {fmt.Sprint(pageSize)},
 			"page":        {fmt.Sprint(page)},
@@ -66,28 +83,24 @@ func (g *GitHubAdapter) ListRepositories(ctx context.Context, limit int) ([]Repo
 			PushedAt    time.Time `json:"pushed_at"`
 		}
 		if err := g.Client.getJSON(ctx, g.API+"/user/repos?"+query.Encode(), githubHeader, &reply); err != nil {
-			return all, err
+			return nil, err
 		}
+		repositories := make([]Repository, 0, len(reply))
 		for _, item := range reply {
-			all = append(all, Repository{
+			repositories = append(repositories, Repository{
 				FullName: item.FullName, Description: item.Description, Private: item.Private, Fork: item.Fork, Archived: item.Archived,
 				CloneURL: item.CloneURL, SSHURL: item.SSHURL, Updated: item.PushedAt,
 			})
 		}
-		if len(reply) < pageSize {
-			break
-		}
-	}
 
-	return cut(all, limit), nil
+		return repositories, nil
+	})
 }
 
 // ListRepositories geeft de projecten van de gebruiker bij GitLab: waar hij lid van is, ook via
 // groepen.
 func (g *GitLabAdapter) ListRepositories(ctx context.Context, limit int) ([]Repository, error) {
-	var all []Repository
-
-	for page := 1; len(all) < limit; page++ {
+	return allPages(limit, func(page int) ([]Repository, error) {
 		query := url.Values{
 			"membership": {"true"},
 			"order_by":   {"last_activity_at"},
@@ -105,27 +118,23 @@ func (g *GitLabAdapter) ListRepositories(ctx context.Context, limit int) ([]Repo
 			LastActivityAt time.Time `json:"last_activity_at"`
 		}
 		if err := g.Client.getJSON(ctx, g.API+"/projects?"+query.Encode(), nil, &reply); err != nil {
-			return all, err
+			return nil, err
 		}
+		repositories := make([]Repository, 0, len(reply))
 		for _, item := range reply {
-			all = append(all, Repository{
+			repositories = append(repositories, Repository{
 				FullName: item.FullName, Description: item.Description, Private: item.Visibility != "public", Fork: item.ForkedFrom != nil,
 				Archived: item.Archived, CloneURL: item.HTTPURL, SSHURL: item.SSHURL, Updated: item.LastActivityAt,
 			})
 		}
-		if len(reply) < pageSize {
-			break
-		}
-	}
 
-	return cut(all, limit), nil
+		return repositories, nil
+	})
 }
 
 // ListRepositories geeft de repositories van de gebruiker bij Forgejo of Gitea.
 func (f *ForgejoAdapter) ListRepositories(ctx context.Context, limit int) ([]Repository, error) {
-	var all []Repository
-
-	for page := 1; len(all) < limit; page++ {
+	return allPages(limit, func(page int) ([]Repository, error) {
 		query := url.Values{"limit": {fmt.Sprint(pageSize)}, "page": {fmt.Sprint(page)}}
 		var reply []struct {
 			FullName    string    `json:"full_name"`
@@ -138,26 +147,16 @@ func (f *ForgejoAdapter) ListRepositories(ctx context.Context, limit int) ([]Rep
 			UpdatedAt   time.Time `json:"updated_at"`
 		}
 		if err := f.Client.getJSON(ctx, f.API+"/user/repos?"+query.Encode(), nil, &reply); err != nil {
-			return all, err
+			return nil, err
 		}
+		repositories := make([]Repository, 0, len(reply))
 		for _, item := range reply {
-			all = append(all, Repository{
+			repositories = append(repositories, Repository{
 				FullName: item.FullName, Description: item.Description, Private: item.Private, Fork: item.Fork, Archived: item.Archived,
 				CloneURL: item.CloneURL, SSHURL: item.SSHURL, Updated: item.UpdatedAt,
 			})
 		}
-		if len(reply) < pageSize {
-			break
-		}
-	}
 
-	return cut(all, limit), nil
-}
-
-func cut(repositories []Repository, limit int) []Repository {
-	if len(repositories) > limit {
-		return repositories[:limit]
-	}
-
-	return repositories
+		return repositories, nil
+	})
 }

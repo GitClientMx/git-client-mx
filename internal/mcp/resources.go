@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Resources zijn gegevens die de gebruiker zelf aan een gesprek hangt (in Claude Code met @). Elke resource is één leestool met vaste
@@ -232,7 +233,7 @@ func (p *Protocol) readResource(ctx context.Context, id, params json.RawMessage,
 
 	tool, args, mime, err := p.resolveResource(given.URI)
 	if err != nil {
-		return errorBody(id, codeResourceNotFound, fmt.Sprintf("%s: %s", err, cut(given.URI, 100)))
+		return errorBody(id, codeResourceNotFound, fmt.Sprintf("%s: %s", err, textutil.Cut(given.URI, 100)))
 	}
 
 	p.mu.Lock()
@@ -254,7 +255,7 @@ func (p *Protocol) readResource(ctx context.Context, id, params json.RawMessage,
 	started := p.now()
 	text, isError := p.tools.Call(ctx, client, tool, args)
 	if p.onCall != nil {
-		p.onCall(CallInfo{Tool: "resources/read " + cut(given.URI, 100), Client: client, Failed: isError, Took: p.now().Sub(started)})
+		p.onCall(CallInfo{Tool: "resources/read " + textutil.Cut(given.URI, 100), Client: client, Failed: isError, Took: p.now().Sub(started)})
 	}
 	if isError {
 		// Zonder open repository, bijvoorbeeld: de tekst van de tool, in gewone taal.

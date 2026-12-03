@@ -70,21 +70,12 @@ func NewProvenanceService(workspace *Workspace, settings OriginSettings) *Proven
 	return &ProvenanceService{workspace: workspace, settings: settings}
 }
 
-// mainRoot is de hoofdwerkmap bij root: de keuzes horen bij de repository en niet bij een worktree.
-func (s *ProvenanceService) mainRoot(ctx context.Context, root string) string {
-	if worktrees, err := s.workspace.git.Worktrees(ctx, root); err == nil && len(worktrees) > 0 {
-		return worktrees[0].Path
-	}
-
-	return root
-}
-
 // RequestIncluded zegt of de herkomst van een commit ook de opdracht aan de agent bewaart. Standaard niet.
 func (s *ProvenanceService) RequestIncluded(ctx context.Context, root string) (bool, error) {
 	if err := s.workspace.require(root); err != nil {
 		return false, err
 	}
-	include, err := s.settings.IncludeAgentRequest(s.mainRoot(ctx, root))
+	include, err := s.settings.IncludeAgentRequest(s.workspace.mainOrRoot(ctx, root))
 	if err != nil {
 		return false, toError(err)
 	}
@@ -99,7 +90,7 @@ func (s *ProvenanceService) SetRequestIncluded(ctx context.Context, root string,
 		return err
 	}
 
-	return toError(s.settings.SetIncludeAgentRequest(s.mainRoot(ctx, root), include))
+	return toError(s.settings.SetIncludeAgentRequest(s.workspace.mainOrRoot(ctx, root), include))
 }
 
 // Share geeft per bestand en map direct onder dir hoeveel regels van agents zijn, en hoeveel daarvan er

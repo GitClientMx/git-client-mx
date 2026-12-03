@@ -100,8 +100,9 @@ func parseTime(text string) time.Time {
 	return parsed
 }
 
-// pagedJSON haalt pagina's van target op (met &page=N) tot er minder dan threadPageSize terugkomen, hoogstens maxThreadPages.
-func pagedJSON[T any](ctx context.Context, client *Client, target string, header map[string][]string) ([]T, error) {
+// pagedJSON haalt pagina's van target op (met &page=N) tot er minder dan size terugkomen, hoogstens maxThreadPages. size is wat target
+// per pagina vraagt, en hoogstens wat de forge geeft: anders lijkt een volle pagina de laatste.
+func pagedJSON[T any](ctx context.Context, client *Client, target string, header map[string][]string, size int) ([]T, error) {
 	var all []T
 
 	for page := 1; page <= maxThreadPages; page++ {
@@ -110,7 +111,7 @@ func pagedJSON[T any](ctx context.Context, client *Client, target string, header
 			return nil, err
 		}
 		all = append(all, batch...)
-		if len(batch) < threadPageSize {
+		if len(batch) < size {
 			break
 		}
 	}
@@ -139,14 +140,14 @@ type githubReview struct {
 func (g *GitHubAdapter) ReadThreads(ctx context.Context, number int) ([]RequestThread, error) {
 	base := fmt.Sprintf("%s/repos/%s/%s", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo))
 
-	inline, err := pagedJSON[githubReview](ctx, g.Client, fmt.Sprintf("%s/pulls/%d/comments?per_page=%d", base, number, threadPageSize), githubHeader)
+	inline, err := pagedJSON[githubReview](ctx, g.Client, fmt.Sprintf("%s/pulls/%d/comments?per_page=%d", base, number, threadPageSize), githubHeader, threadPageSize)
 	if err != nil {
 		return nil, err
 	}
 
 	threads := githubThreads(inline)
 
-	conversation, err := pagedJSON[githubIssueComment](ctx, g.Client, fmt.Sprintf("%s/issues/%d/comments?per_page=%d", base, number, threadPageSize), githubHeader)
+	conversation, err := pagedJSON[githubIssueComment](ctx, g.Client, fmt.Sprintf("%s/issues/%d/comments?per_page=%d", base, number, threadPageSize), githubHeader, threadPageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -230,11 +231,12 @@ func conversationThreads(comments []githubIssueComment) []RequestThread {
 func (f *ForgejoAdapter) ReadThreads(ctx context.Context, number int) ([]RequestThread, error) {
 	base := fmt.Sprintf("%s/repos/%s/%s", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo))
 
-	var reviews []struct {
+	type reviewHead struct {
 		ID            int64 `json:"id"`
 		CommentsCount int   `json:"comments_count"`
 	}
-	if err := f.Client.getJSON(ctx, fmt.Sprintf("%s/pulls/%d/reviews?limit=50", base, number), nil, &reviews); err != nil {
+	reviews, err := pagedJSON[reviewHead](ctx, f.Client, fmt.Sprintf("%s/pulls/%d/reviews?limit=%d", base, number, listPageSize), nil, listPageSize)
+	if err != nil {
 		return nil, err
 	}
 
@@ -253,8 +255,9 @@ func (f *ForgejoAdapter) ReadThreads(ctx context.Context, number int) ([]Request
 
 	threads := forgejoThreads(inline)
 
-	conversation, err := pagedJSON[githubIssueComment](ctx, f.Client, fmt.Sprintf("%s/issues/%d/comments?limit=%d", base, number, threadPageSize), nil)
-	if err != nil {
+	// Dit endpoint bladert niet: het kent geen page of limit en geeft alle reacties in één antwoord.
+	var conversation []githubIssueComment
+	if err := f.Client.getJSON(ctx, fmt.Sprintf("%s/issues/%d/comments", base, number), nil, &conversation); err != nil {
 		return nil, err
 	}
 	threads = append(threads, conversationThreads(conversation)...)
@@ -338,7 +341,7 @@ func (g *GitLabAdapter) ReadThreads(ctx context.Context, number int) ([]RequestT
 		Notes []note `json:"notes"`
 	}
 
-	discussions, err := pagedJSON[discussion](ctx, g.Client, target, nil)
+	discussions, err := pagedJSON[discussion](ctx, g.Client, target, nil, threadPageSize)
 	if err != nil {
 		return nil, err
 	}

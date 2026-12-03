@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/forge"
+	"git-client-mx/internal/textutil"
 )
 
 // De activiteit van de repository op de forge voor de tab Repository: de laatste runs van CI, en de open issues en pull
@@ -298,8 +299,8 @@ func (s *ForgeService) activityReason(target *ciTarget, errs []error) string {
 
 func runInfo(run forge.Run) RunInfo {
 	return RunInfo{
-		Name:    cutText(run.Name, 200),
-		Title:   cutText(run.Title, 300),
+		Name:    textutil.Clip(run.Name, 200),
+		Title:   textutil.Clip(run.Title, 300),
 		Branch:  run.Branch,
 		SHA:     run.SHA,
 		Event:   run.Event,
@@ -310,11 +311,11 @@ func runInfo(run forge.Run) RunInfo {
 }
 
 func issueItem(issue forge.IssueSummary) IssueItem {
-	return IssueItem{Number: issue.Number, URL: issue.URL, Title: cutText(issue.Title, 300), Author: issue.Author, Comments: issue.Comments, Updated: timeText(issue.Updated), Assignees: issue.Assignees}
+	return IssueItem{Number: issue.Number, URL: issue.URL, Title: textutil.Clip(issue.Title, 300), Author: issue.Author, Comments: issue.Comments, Updated: timeText(issue.Updated), Assignees: issue.Assignees}
 }
 
 func requestItem(request forge.RequestSummary) RequestItem {
-	return RequestItem{Number: request.Number, URL: request.URL, Title: cutText(request.Title, 300), Author: request.Author, Draft: request.Draft, Head: request.Head, Base: request.Base, Updated: timeText(request.Updated), Reviewers: request.Reviewers}
+	return RequestItem{Number: request.Number, URL: request.URL, Title: textutil.Clip(request.Title, 300), Author: request.Author, Draft: request.Draft, Head: request.Head, Base: request.Base, Updated: timeText(request.Updated), Reviewers: request.Reviewers}
 }
 
 // timeText is de tijd als RFC 3339; leeg voor de nulwaarde.

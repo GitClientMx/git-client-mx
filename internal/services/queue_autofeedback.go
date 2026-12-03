@@ -128,5 +128,5 @@ func (q *MergeQueue) sendAuto(rq *repoQueue, entry *queueEntry, generation int) 
 		entry.fresh = entry.fresh || entry.generation == generation
 	}
 	q.mu.Unlock()
-	q.notifier.Emit(EventMergeQueue, rq.main)
+	q.announce(rq)
 }

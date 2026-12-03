@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"slices"
 	"time"
 )
 
@@ -64,51 +63,12 @@ type RoutineSet struct {
 
 // Routines geeft de routines van de repository met hoofdwerkmap repository.
 func (s *Store) Routines(repository string) (RoutineSet, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return RoutineSet{}, err
-	}
-
-	set := d.Routines[repositoryKey(repository)]
-	set.Routines = cloneRoutines(set.Routines)
-	set.Removed = slices.Clone(set.Removed)
-
-	return set, nil
+	return read(s, func(d data) RoutineSet { return d.Routines[repositoryKey(repository)] })
 }
 
 // SetRoutines bewaart de routines van de repository; een lege set haalt ze weg.
 func (s *Store) SetRoutines(repository string, set RoutineSet) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if set.MaxOpen == 0 && len(set.Routines) == 0 && len(set.Removed) == 0 {
-		delete(d.Routines, key)
-	} else {
-		if d.Routines == nil {
-			d.Routines = map[string]RoutineSet{}
-		}
-		set.Routines = cloneRoutines(set.Routines)
-		set.Removed = slices.Clone(set.Removed)
-		d.Routines[key] = set
-	}
-
-	return s.save(d)
-}
-
-// cloneRoutines kopieert routines met hun runs, zodat de aanroeper niets van de store deelt.
-func cloneRoutines(routines []Routine) []Routine {
-	out := slices.Clone(routines)
-	for i := range out {
-		out[i].Runs = slices.Clone(out[i].Runs)
-	}
-
-	return out
+	return s.update(func(d *data) {
+		setEntry(&d.Routines, repositoryKey(repository), set, set.MaxOpen == 0 && len(set.Routines) == 0 && len(set.Removed) == 0)
+	})
 }

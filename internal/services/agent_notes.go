@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -149,7 +148,7 @@ func (s *NotesService) Add(ctx context.Context, root, topic, text string) (Agent
 	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Created: now, Updated: now}
 	file.Notes = append(file.Notes, note)
 
-	return note, writeNotes(path, file)
+	return note, writeJSONState(path, file)
 }
 
 // ShareWithAgents zegt of een nieuwe agent in de repository van root de onderwerpen van het notitieblok in zijn eerste prompt
@@ -274,7 +273,7 @@ func (s *NotesService) ImportClaudeMD(ctx context.Context, root string) (AgentNo
 		note := &file.Notes[index]
 		note.Text, note.Agent, note.Updated = text, "", now
 
-		return *note, writeNotes(path, file)
+		return *note, writeJSONState(path, file)
 	}
 	if len(file.Notes) >= MaxNotes {
 		return AgentNote{}, invalidArgument(fmt.Sprintf("the notebook is full (%d notes): delete some first", MaxNotes))
@@ -283,7 +282,7 @@ func (s *NotesService) ImportClaudeMD(ctx context.Context, root string) (AgentNo
 	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Created: now, Updated: now}
 	file.Notes = append(file.Notes, note)
 
-	return note, writeNotes(path, file)
+	return note, writeJSONState(path, file)
 }
 
 // Update bewaart een bewerkte notitie van de gebruiker. De gebruiker is geen agent: geen redactie, wel dezelfde grenzen.
@@ -312,7 +311,7 @@ func (s *NotesService) Update(ctx context.Context, root, id, topic, text string)
 	note := &file.Notes[index]
 	note.Topic, note.Text, note.Updated = topic, text, time.Now().UTC()
 
-	return *note, writeNotes(path, file)
+	return *note, writeJSONState(path, file)
 }
 
 // Delete haalt een notitie weg. Een notitie die er niet (meer) is, is geen fout.
@@ -331,7 +330,7 @@ func (s *NotesService) Delete(ctx context.Context, root, id string) error {
 		return nil
 	}
 
-	return writeNotes(path, file)
+	return writeJSONState(path, file)
 }
 
 // AgentNotes is de kant van het notitieblok die MCP-tools gebruiken; het deelt het bestand met NotesService.
@@ -367,7 +366,7 @@ func (a *AgentNotes) Remember(ctx context.Context, root, agent, topic, text stri
 		existing := &file.Notes[index]
 		existing.Topic, existing.Text, existing.Agent, existing.Updated = topic, text, agent, now
 
-		return *existing, true, writeNotes(path, file)
+		return *existing, true, writeJSONState(path, file)
 	}
 	if len(file.Notes) >= MaxNotes {
 		return AgentNote{}, false, invalidArgument(fmt.Sprintf("the notebook is full (%d notes): the user has to delete some", MaxNotes))
@@ -376,7 +375,7 @@ func (a *AgentNotes) Remember(ctx context.Context, root, agent, topic, text stri
 	note = AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Agent: agent, Created: now, Updated: now}
 	file.Notes = append(file.Notes, note)
 
-	return note, false, writeNotes(path, file)
+	return note, false, writeJSONState(path, file)
 }
 
 // Find geeft de notitie met precies dit onderwerp (hoofdletters tellen niet), of anders de notities waar topic in het onderwerp staat.
@@ -438,52 +437,15 @@ func sortedNotes(notes []AgentNote) []AgentNote {
 
 // read leest het bestand van de repository; zonder bestand is het blok leeg. s.mu is al genomen.
 func (s *NotesService) read(ctx context.Context, root string) (notesFile, string, error) {
-	if err := s.workspace.require(root); err != nil {
+	path, err := s.workspace.statePath(ctx, root, "memory", "notes.json")
+	if err != nil {
 		return notesFile{}, "", err
 	}
 
-	_, common, err := s.workspace.git.GitDirs(ctx, root)
-	if err != nil {
-		return notesFile{}, "", toError(err)
-	}
-	path := filepath.Join(common, "git-client-mx", "memory", "notes.json")
-
-	file := notesFile{Notes: []AgentNote{}}
-	data, err := os.ReadFile(path)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return file, path, nil
-	case err != nil:
-		return file, path, &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := json.Unmarshal(data, &file); err != nil {
-		// Een kapot bestand maakt het blok niet onbruikbaar; het begint opnieuw.
-		return notesFile{Notes: []AgentNote{}}, path, nil //nolint:nilerr // Zie hierboven.
-	}
+	file, err := readJSONState(path, func() notesFile { return notesFile{Notes: []AgentNote{}} })
 	if file.Notes == nil {
 		file.Notes = []AgentNote{}
 	}
 
-	return file, path, nil
-}
-
-// writeNotes schrijft het bestand in één keer weg, zodat een afgebroken schrijfactie het oude laat staan.
-func writeNotes(path string, file notesFile) error {
-	data, err := json.MarshalIndent(file, "", "  ")
-	if err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, data, 0o600); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.Rename(temp, path); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	return nil
+	return file, path, err
 }

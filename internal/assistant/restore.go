@@ -16,6 +16,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // maxRestorePoints: zoveel herstelpunten per repository; het oudste gaat eruit.
@@ -55,7 +56,7 @@ var restoreMu sync.Mutex
 // CreateRestorePoint legt de stand van root vast. De refs onder refs/git-client-mx/restore houden de
 // commits vast, zodat git ze niet opruimt; ze gaan niet mee met een push.
 func CreateRestorePoint(ctx context.Context, runner *git.Runner, root, note string) (RestorePoint, error) {
-	point := RestorePoint{ID: newID(), At: time.Now().UTC(), Note: cut(note, 300), Branches: map[string]string{}, Skipped: []string{}}
+	point := RestorePoint{ID: newID(), At: time.Now().UTC(), Note: textutil.Cut(note, 300), Branches: map[string]string{}, Skipped: []string{}}
 
 	head, err := runner.Exec(ctx, root, true, "rev-parse", "--verify", "-q", "HEAD")
 	if err != nil {

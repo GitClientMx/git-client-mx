@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -12,6 +11,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Een conflict laten oplossen in de merge-editor: Claude krijgt het resultaat met de
@@ -177,7 +177,7 @@ func intentSection(intents ResolveIntents) string {
 	}{{"Ours", intents.Ours}, {"Theirs", intents.Theirs}} {
 		kept := 0
 		for _, line := range side.lines {
-			line = strings.TrimSpace(cut(redact.Secrets(line), maxIntentLine))
+			line = strings.TrimSpace(textutil.Cut(redact.Secrets(line), maxIntentLine))
 			if line == "" || kept == maxIntentLines {
 				continue
 			}
@@ -213,19 +213,10 @@ func countConflicts(text string) int {
 // parseResolution leest het JSON-antwoord en controleert het: precies één voorstel per blok, en
 // geen markeringen erin.
 func parseResolution(answer string, blocks int) ([]BlockResolution, error) {
-	answer = strings.TrimSpace(answer)
-	if strings.HasPrefix(answer, "```") {
-		answer = strings.TrimPrefix(answer, "```")
-		if newline := strings.IndexByte(answer, '\n'); newline >= 0 {
-			answer = answer[newline+1:]
-		}
-		answer = strings.TrimSuffix(strings.TrimSpace(answer), "```")
-	}
-
 	var parsed struct {
 		Blocks []BlockResolution `json:"blocks"`
 	}
-	if err := json.Unmarshal([]byte(answer), &parsed); err != nil || len(parsed.Blocks) != blocks {
+	if err := decodeAnswer(answer, &parsed); err != nil || len(parsed.Blocks) != blocks {
 		return nil, problemError{ProblemAPI}
 	}
 

@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De samenvatting van de Repository tour (roadmap 79, vervolg): de kaart van de mappen uit de geschiedenis, door
@@ -175,18 +175,12 @@ func CompleteTour(ctx context.Context, runner *git.Runner, prompt Prompt, key st
 // checkTourSummary leest het JSON-antwoord. Het overzicht blijft als het niet leeg is; een map blijft als hij in sent
 // staat en een zin heeft. Zonder overzicht en zonder map is er niets te tonen.
 func checkTourSummary(text string, sent map[string]bool) (TourSummary, bool) {
-	start := strings.Index(text, "{")
-	if start < 0 {
-		return TourSummary{}, false
-	}
-
 	var in TourSummary
-	// Het eerste JSON-object; wat erna komt (een opmerking, nog een accolade) telt niet.
-	if err := json.NewDecoder(strings.NewReader(text[start:])).Decode(&in); err != nil {
+	if err := decodeAnswer(text, &in); err != nil {
 		return TourSummary{}, false
 	}
 
-	summary := TourSummary{Overview: cut(oneLine(in.Overview), maxTourOverview), Folders: []TourFolderNote{}}
+	summary := TourSummary{Overview: textutil.Cut(oneLine(in.Overview), maxTourOverview), Folders: []TourFolderNote{}}
 	seen := map[string]bool{}
 
 	for _, folder := range in.Folders {
@@ -194,7 +188,7 @@ func checkTourSummary(text string, sent map[string]bool) (TourSummary, bool) {
 		if path == "(root files)" {
 			path = git.RootDir
 		}
-		note := cut(oneLine(folder.Note), maxTourNote)
+		note := textutil.Cut(oneLine(folder.Note), maxTourNote)
 
 		if !sent[path] || seen[path] || note == "" {
 			continue

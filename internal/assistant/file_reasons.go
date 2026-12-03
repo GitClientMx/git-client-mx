@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // Een zin per bestand bij de leesvolgorde (nice 70, tweede stap): Claude zegt bij elk gewijzigd bestand
@@ -82,12 +82,13 @@ func BuildFileReasonsPrompt(ctx context.Context, runner *git.Runner, root, branc
 	}
 
 	prompt := Prompt{
-		Function:  "file_reasons",
-		Label:     "why each file is in the diff",
-		Model:     commitMessageModel,
-		System:    fileReasonsPrompt,
-		Dir:       root,
-		MaxTokens: reasonTokens,
+		Function:   "file_reasons",
+		Label:      "why each file is in the diff",
+		Model:      commitMessageModel,
+		System:     fileReasonsPrompt,
+		Dir:        root,
+		MaxTokens:  reasonTokens,
+		Structured: true,
 	}
 
 	var header strings.Builder
@@ -116,7 +117,7 @@ func BuildFileReasonsPrompt(ctx context.Context, runner *git.Runner, root, branc
 			text = "(diff left out: the input was cut off)"
 		case len([]rune(text)) > min(budget, maxReasonDiff):
 			limit := min(budget, maxReasonDiff)
-			text = cut(text, limit) + "\n… (diff cut off)"
+			text = textutil.Cut(text, limit) + "\n… (diff cut off)"
 			budget -= limit
 		default:
 			budget -= len([]rune(text))
@@ -166,19 +167,10 @@ func CompleteFileReasons(ctx context.Context, runner *git.Runner, prompt Prompt,
 // parseFileReasons leest het JSON-antwoord. Alleen bestanden uit known komen erin, elk één keer, met een
 // zin zonder regeleinden en niet langer dan maxReasonText. Een antwoord zonder bruikbare zin is een fout.
 func parseFileReasons(text string, known []string) (FileReasons, error) {
-	text = strings.TrimSpace(text)
-	if strings.HasPrefix(text, "```") {
-		text = strings.TrimPrefix(text, "```")
-		if newline := strings.IndexByte(text, '\n'); newline >= 0 {
-			text = text[newline+1:]
-		}
-		text = strings.TrimSuffix(strings.TrimSpace(text), "```")
-	}
-
 	var answer struct {
 		Files []FileReason `json:"files"`
 	}
-	if err := json.Unmarshal([]byte(text), &answer); err != nil {
+	if err := decodeAnswer(text, &answer); err != nil {
 		return FileReasons{}, problemError{ProblemAPI}
 	}
 
@@ -190,7 +182,7 @@ func parseFileReasons(text string, known []string) (FileReasons, error) {
 			continue
 		}
 		seen[item.File] = true
-		result.Reasons = append(result.Reasons, FileReason{File: item.File, Why: cut(why, maxReasonText)})
+		result.Reasons = append(result.Reasons, FileReason{File: item.File, Why: textutil.Cut(why, maxReasonText)})
 	}
 
 	if len(result.Reasons) == 0 {
@@ -204,13 +196,13 @@ func parseFileReasons(text string, known []string) (FileReasons, error) {
 // hem onder een id. SendFileReasons verstuurt precies dit object. from, to en mergeBase: zie
 // BuildFileReasonsPrompt.
 func (s *Service) PreviewFileReasons(ctx context.Context, root, branch, from, to string, mergeBase bool) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 
 	prompt, err := BuildFileReasonsPrompt(ctx, s.options.Runner, root, branch, from, to, mergeBase)
 	if err != nil {
-		return PromptPreview{}, commitMessageError(err)
+		return PromptPreview{}, aiError(err)
 	}
 
 	prompt.ID = s.keepPrompt(prompt)
@@ -221,13 +213,13 @@ func (s *Service) PreviewFileReasons(ctx context.Context, root, branch, from, to
 // SendFileReasons verstuurt de Prompt van PreviewFileReasons, zonder de stukken in excluded, en geeft de zinnen.
 // Wat er verstuurd is, komt in het commandolog.
 func (s *Service) SendFileReasons(ctx context.Context, root, id string, excluded []string) (FileReasons, error) {
-	if !s.options.IsOpen(root) {
-		return FileReasons{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return FileReasons{}, err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return FileReasons{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return FileReasons{}, err
 	}
 
 	prompt, ok := s.takePrompt(id, root)
@@ -237,5 +229,5 @@ func (s *Service) SendFileReasons(ctx context.Context, root, id string, excluded
 
 	reasons, err := CompleteFileReasons(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
 
-	return reasons, commitMessageError(err)
+	return reasons, aiError(err)
 }

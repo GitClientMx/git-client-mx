@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Een grote commit, of een hoop `wip`, opnieuw verdelen over logische commits: de refactor, dan de
@@ -198,7 +199,7 @@ func splitHunk(hunk git.Hunk) SplitHunk {
 			continue
 		}
 		if len(preview) < maxSplitPreview {
-			preview = append(preview, cutText(mark+literalLine(line.Content, -1), maxSplitPreviewWidth))
+			preview = append(preview, textutil.Clip(mark+literalLine(line.Content, -1), maxSplitPreviewWidth))
 		}
 	}
 	result.Preview = strings.Join(preview, "\n")
@@ -277,7 +278,7 @@ func (s *OperationService) SplitCommits(ctx context.Context, root string, reques
 		return &Error{Code: CodeSplitMismatch}
 	}
 
-	title := fmt.Sprintf("Split %d %s into %d", len(rng.Commits), plural(len(rng.Commits), "commit", "commits"), len(request.Commits))
+	title := fmt.Sprintf("Split %d %s into %d", len(rng.Commits), textutil.Plural(len(rng.Commits), "commit", "commits"), len(request.Commits))
 	if err := runner.MoveBranch(ctx, root, before.Branch, parent, before.Commit, "split: "+title); err != nil {
 		return toError(err)
 	}
@@ -294,14 +295,6 @@ func containsPushed(commits []git.RebaseCommit) bool {
 	}
 
 	return false
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-
-	return many
 }
 
 // assignSplit controleert request tegen het plan en geeft per eenheid (bestand en hunk) de index van

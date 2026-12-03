@@ -9,6 +9,7 @@ import (
 
 	"git-client-mx/internal/forge"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // De opmerkingen op een pull of merge request (roadmap 55): de gesprekken op een regel van de diff en de opmerkingen onder
@@ -125,11 +126,11 @@ func (s *ForgeService) requestThreads(ctx context.Context, root, branch string) 
 
 	for _, thread := range threads {
 		shown := ReviewThread{
-			ID: thread.ID, Path: cutText(thread.Path, 500), Line: thread.Line, Side: string(thread.Side),
+			ID: thread.ID, Path: textutil.Clip(thread.Path, 500), Line: thread.Line, Side: string(thread.Side),
 			Resolved: thread.Resolved, Outdated: thread.Outdated, Comments: []ReviewComment{},
 		}
 		for _, comment := range thread.Comments {
-			shown.Comments = append(shown.Comments, ReviewComment{Author: comment.Author, Body: cutText(comment.Body, maxReviewBody*2), URL: comment.URL, Created: comment.Created})
+			shown.Comments = append(shown.Comments, ReviewComment{Author: comment.Author, Body: textutil.Clip(comment.Body, maxReviewBody*2), URL: comment.URL, Created: comment.Created})
 		}
 		result.Threads = append(result.Threads, shown)
 	}
@@ -141,7 +142,7 @@ func (s *ForgeService) requestThreads(ctx context.Context, root, branch string) 
 // per bestand en regel. Draait die agent in een terminal van de app, dan dient de app de opdracht daar in; anders, of als
 // Claude Code hem niet aannam, is er alleen de opdracht, voor het klembord. ids zijn de kenmerken uit Threads.
 func (s *ReviewFeedbackService) Send(ctx context.Context, root, path string, ids []string) (FeedbackDelivery, error) {
-	worktree, branch, err := s.worktreeOf(ctx, root, path)
+	worktree, branch, err := s.workspace.branchWorktree(ctx, root, path)
 	if err != nil {
 		return FeedbackDelivery{}, err
 	}
@@ -171,21 +172,9 @@ func (s *ReviewFeedbackService) Send(ctx context.Context, root, path string, ids
 		return FeedbackDelivery{}, &Error{Code: CodeNotFound, Detail: "the chosen comments are no longer on the request; refresh the list"}
 	}
 
-	delivery := FeedbackDelivery{Prompt: reviewPrompt(found, branch, chosen, "")}
-	if s.worktrees == nil || s.worktrees.terminals == nil {
-		return delivery, nil
-	}
-
-	id := feedbackID()
-	terminal, sent := s.worktrees.terminals.submit(worktree, reviewPrompt(found, branch, chosen, id), "request "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
-}
-
-// worktreeOf geeft de worktree op path zoals git hem kent, en zijn branch.
-func (s *ReviewFeedbackService) worktreeOf(ctx context.Context, root, path string) (worktree, branch string, err error) {
-	return s.workspace.branchWorktree(ctx, root, path)
+	return s.worktrees.agentTerminals().deliver(worktree, "request", func(id string) string {
+		return reviewPrompt(found, branch, chosen, id)
+	}), nil
 }
 
 // branchWorktree geeft de worktree op path zoals git hem kent, en zijn branch.
@@ -198,14 +187,11 @@ func (w *Workspace) branchWorktree(ctx context.Context, root, path string) (work
 	if err != nil {
 		return "", "", toError(err)
 	}
-	for _, wt := range worktrees {
-		if !wt.Bare && !wt.Prunable && samePath(wt.Path, path) {
-			worktree = wt.Path
-		}
+	wt, ok := liveWorktree(worktrees, path)
+	if !ok {
+		return "", "", notAWorktree(path)
 	}
-	if worktree == "" {
-		return "", "", invalidArgument("not a worktree of this repository: " + cutText(path, 200))
-	}
+	worktree = wt.Path
 
 	head, err := w.git.Head(ctx, worktree)
 	if err != nil {
@@ -242,7 +228,7 @@ func reviewPrompt(found ReviewThreads, branch string, threads []ReviewThread, id
 
 	prompt := b.String()
 	if len(prompt) > maxReviewPrompt {
-		prompt = cutText(prompt, maxReviewPrompt)
+		prompt = textutil.Clip(prompt, maxReviewPrompt)
 	}
 
 	return prompt
@@ -254,12 +240,12 @@ func writeReviewThreads(b *strings.Builder, threads []ReviewThread) {
 	for i, thread := range threads {
 		fmt.Fprintf(b, "\n%d. %s\n", i+1, threadPlace(thread))
 		if thread.Code != "" {
-			code := cutText(redact.Secrets(cleanTerminalText(thread.Code)), maxReviewBody)
+			code := textutil.Clip(redact.Secrets(cleanTerminalText(thread.Code)), maxReviewBody)
 			fence := codeFence(code)
 			fmt.Fprintf(b, "The code it is about:\n%s\n%s\n%s\n", fence, code, fence)
 		}
 		for _, comment := range thread.Comments {
-			text := cutText(redact.Secrets(cleanTerminalText(comment.Body)), maxReviewBody)
+			text := textutil.Clip(redact.Secrets(cleanTerminalText(comment.Body)), maxReviewBody)
 			fence := codeFence(text)
 			fmt.Fprintf(b, "%s wrote:\n%s\n%s\n%s\n", literalLine(comment.Author, 80), fence, text, fence)
 		}

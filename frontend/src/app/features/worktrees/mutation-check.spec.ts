@@ -103,6 +103,16 @@ describe('MutationCheckSection', () => {
     expect(element.textContent).not.toContain('of 2 mutations');
   });
 
+  it('volgt een run aan de hand van de meldingen van de backend', async () => {
+    backend.mutationStatus.mockResolvedValue(state({ running: true, phase: 'running', planned: 3 }));
+    const element = await render();
+
+    backend.mutationStatus.mockResolvedValue(state());
+    backend.emitMutationCheck(REPOSITORY.root);
+
+    await vi.waitFor(() => expect(element.textContent).toContain('1 of 2 mutations survived'));
+  });
+
   it('laat tijdens een run de knop Stop zien en breekt af', async () => {
     backend.mutationStatus.mockResolvedValue(state({ running: true, phase: 'running', planned: 3 }));
     const element = await render();

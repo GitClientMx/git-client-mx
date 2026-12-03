@@ -24,6 +24,11 @@ export const AssistantEvent = "assistant:event";
 export const AttentionOpen = "attention:open";
 
 /**
+ * Name of the custom event "bisect:repro".
+ */
+export const BisectRepro = "bisect:repro";
+
+/**
  * Name of the custom event "bisect:run".
  */
 export const BisectRun = "bisect:run";
@@ -67,6 +72,11 @@ export const McpShow = "mcp:show";
  * Name of the custom event "mergequeue:changed".
  */
 export const MergequeueChanged = "mergequeue:changed";
+
+/**
+ * Name of the custom event "mutation:changed".
+ */
+export const MutationChanged = "mutation:changed";
 
 /**
  * Name of the custom event "repo:changed".

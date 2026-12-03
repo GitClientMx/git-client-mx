@@ -9,6 +9,7 @@ import (
 
 	"git-client-mx/internal/pathglob"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Grenzen voor agents (roadmap 25): per repository paden waar een agent niet zonder akkoord van de
@@ -71,7 +72,7 @@ func NewBoundaryService(workspace *Workspace, store BoundaryStore, worktrees *Wo
 
 // List geeft de grenzen voor agents van de repository in root, in de volgorde van de gebruiker.
 func (s *BoundaryService) List(ctx context.Context, root string) ([]settings.AgentBoundary, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +92,7 @@ func (s *BoundaryService) List(ctx context.Context, root string) ([]settings.Age
 // terug zoals ze bewaard zijn: zonder spaties aan begin en eind, en zonder lege regels. Een lege
 // lijst haalt ze weg. Ze gelden voor de hoofdwerkmap en al zijn worktrees.
 func (s *BoundaryService) Save(ctx context.Context, root string, boundaries []settings.AgentBoundary) ([]settings.AgentBoundary, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -118,13 +119,13 @@ func cleanBoundaries(boundaries []settings.AgentBoundary) ([]settings.AgentBound
 		}
 
 		if _, err := pathglob.Compile(boundary.Pattern); err != nil {
-			return nil, invalidArgument(fmt.Sprintf("boundary %q: %v", cutText(boundary.Pattern, 100), err))
+			return nil, invalidArgument(fmt.Sprintf("boundary %q: %v", textutil.Clip(boundary.Pattern, 100), err))
 		}
 		if len(boundary.Reason) > MaxBoundaryReason {
-			return nil, invalidArgument(fmt.Sprintf("the reason for %q is longer than %d characters", cutText(boundary.Pattern, 100), MaxBoundaryReason))
+			return nil, invalidArgument(fmt.Sprintf("the reason for %q is longer than %d characters", textutil.Clip(boundary.Pattern, 100), MaxBoundaryReason))
 		}
 		if strings.ContainsFunc(boundary.Reason, unicode.IsControl) {
-			return nil, invalidArgument(fmt.Sprintf("the reason for %q must be one line", cutText(boundary.Pattern, 100)))
+			return nil, invalidArgument(fmt.Sprintf("the reason for %q must be one line", textutil.Clip(boundary.Pattern, 100)))
 		}
 		clean = append(clean, boundary)
 	}
@@ -133,23 +134,6 @@ func cleanBoundaries(boundaries []settings.AgentBoundary) ([]settings.AgentBound
 	}
 
 	return clean, nil
-}
-
-// mainOf is de hoofdwerkmap van de repository in root: daar horen de grenzen bij, zoals het
-// testcommando van de merge-wachtrij.
-func (s *BoundaryService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	return worktrees[0].Path, nil
 }
 
 // boundaryRule is een grens met zijn gecompileerde patroon.

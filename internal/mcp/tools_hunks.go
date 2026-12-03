@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // get_hunks: de wijzigingen van één bestand als genummerde hunks en regels, om er regels uit te kiezen voor stage_lines en unstage_lines
@@ -168,7 +169,7 @@ func hunksOf(diff services.FileDiff, path, area, origPath string) hunksResult {
 				text, cr = text[:len(text)-1], true
 			}
 			if len(text) > maxHunkText {
-				text = cut(text, maxHunkText) + "…"
+				text = textutil.Cut(text, maxHunkText) + "…"
 			}
 			shown.Lines = append(shown.Lines, hunkLine{
 				I: i, Kind: string(line.Kind), Old: line.OldNumber, New: line.NewNumber, Text: text, CR: cr, NoNewline: line.NoNewline,

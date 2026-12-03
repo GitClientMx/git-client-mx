@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Het commandolog: elke aanroep van git door de app, ook die van achtergrondwerk. Het staat alleen
@@ -165,7 +166,7 @@ func (r *Runner) note(dir string, readOnly bool, args []string, started time.Tim
 		ReadOnly:   readOnly,
 	}
 	if exitCode != 0 {
-		entry.Output = clip(redact.Secrets(detail), maxLoggedOutput)
+		entry.Output = textutil.ClipBytes(redact.Secrets(detail), maxLoggedOutput)
 	}
 
 	r.log.add(entry)
@@ -190,13 +191,4 @@ func quoteArg(arg string) string {
 	}
 
 	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
-}
-
-// clip kapt text af op limit bytes, zonder een UTF-8-teken in tweeën te breken.
-func clip(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-
-	return strings.ToValidUTF8(text[:limit], "") + "…"
 }

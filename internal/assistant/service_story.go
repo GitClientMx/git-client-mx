@@ -15,8 +15,8 @@ const CodeNoStoryCommits = "assistant_no_story_commits"
 // van een branch (base..rev), en bewaart hem onder een id (roadmap 78, via de preview van 72). SendStory verstuurt
 // precies dit object.
 func (s *Service) PreviewStory(ctx context.Context, root, path, rev, base string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 
 	prompt, err := BuildStoryPrompt(ctx, s.options.Runner, root, StoryTarget{Path: path, Rev: rev, Base: base}, s.currentModel())
@@ -32,13 +32,13 @@ func (s *Service) PreviewStory(ctx context.Context, root, path, rev, base string
 // SendStory verstuurt de Prompt van PreviewStory, zonder de stukken in excluded, en geeft het gecontroleerde verhaal:
 // elke zin met commits uit de lijst die meeging, zonder zin zonder bron. Zonder zin is de fout CodeNoSources.
 func (s *Service) SendStory(ctx context.Context, root, id string, excluded []string) (Story, error) {
-	if !s.options.IsOpen(root) {
-		return Story{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return Story{}, err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return Story{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return Story{}, err
 	}
 
 	prompt, ok := s.takePrompt(id, root)
@@ -64,5 +64,5 @@ func storyError(err error) error {
 		return &services.Error{Code: services.CodeInvalidArgument, Detail: err.Error()}
 	}
 
-	return commitMessageError(err)
+	return aiError(err)
 }

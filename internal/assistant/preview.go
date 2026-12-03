@@ -13,6 +13,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // De preview van wat naar Claude gaat (roadmap 72). Een AI-functie bouwt zijn prompt één keer als
@@ -217,7 +218,7 @@ func (p Prompt) deliver(_ context.Context, log *git.CommandLog, excluded []strin
 	}
 	if err != nil {
 		entry.ExitCode = 1
-		entry.Output = clipText(redact.Secrets(err.Error()), 500)
+		entry.Output = textutil.Clip(redact.Secrets(err.Error()), 500)
 	}
 	log.Record(entry)
 
@@ -273,13 +274,4 @@ func (p Prompt) send(ctx context.Context, key, user string, extra []option.Reque
 	}
 
 	return text.String(), nil
-}
-
-// clipText kapt af op size tekens.
-func clipText(text string, size int) string {
-	if cut(text, size) == text {
-		return text
-	}
-
-	return cut(text, size) + "…"
 }

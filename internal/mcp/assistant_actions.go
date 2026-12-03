@@ -8,6 +8,7 @@ import (
 
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // De acties voor de assistent in de app. Dezelfde tools als voor een MCP-client, met dezelfde bewakingen (de controle na de
@@ -75,7 +76,7 @@ func (t *Tools) actionOf(name string, actions settings.MCPActions) (tool, bool) 
 func (t *Tools) PreviewForAssistant(ctx context.Context, root, name string, args json.RawMessage, actions settings.MCPActions) (ConfirmRequest, *PreviewProblem) {
 	item, ok := t.actionOf(name, actions)
 	if !ok {
-		return ConfirmRequest{}, &PreviewProblem{Text: "Unknown or turned-off action: " + cut(name, 100)}
+		return ConfirmRequest{}, &PreviewProblem{Text: "Unknown or turned-off action: " + textutil.Cut(name, 100)}
 	}
 	if root == "" {
 		return ConfirmRequest{}, &PreviewProblem{Text: "No repository is open."}
@@ -102,7 +103,7 @@ func (t *Tools) PreviewForAssistant(ctx context.Context, root, name string, args
 func (t *Tools) PerformForAssistant(ctx context.Context, root, name string, args json.RawMessage, actions settings.MCPActions, confirm func(context.Context, ConfirmRequest) (bool, error)) (string, bool) {
 	item, ok := t.actionOf(name, actions)
 	if !ok {
-		return "Unknown or turned-off action: " + cut(name, 100), true
+		return "Unknown or turned-off action: " + textutil.Cut(name, 100), true
 	}
 
 	run := &assistantRun{actions: actions, confirm: confirm}

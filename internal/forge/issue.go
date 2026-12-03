@@ -2,7 +2,6 @@ package forge
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -68,26 +67,12 @@ func (i githubStyleIssue) issue() Issue {
 // ReadIssue leest een issue van GitHub. Een pull request heeft ook een nummer in dezelfde reeks en komt hier als
 // issue terug: de titel en de beschrijving zijn er ook.
 func (g *GitHubAdapter) ReadIssue(ctx context.Context, number int) (Issue, bool, error) {
-	var reply githubStyleIssue
-
-	target := fmt.Sprintf("%s/repos/%s/%s/issues/%d", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), number)
-	if err := g.Client.getJSON(ctx, target, githubHeader, &reply); err != nil {
-		return issueMissing(err)
-	}
-
-	return reply.issue(), true, nil
+	return g.style().readIssue(ctx, number)
 }
 
 // ReadIssue leest een issue van Forgejo, Gitea of Codeberg.
 func (f *ForgejoAdapter) ReadIssue(ctx context.Context, number int) (Issue, bool, error) {
-	var reply githubStyleIssue
-
-	target := fmt.Sprintf("%s/repos/%s/%s/issues/%d", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo), number)
-	if err := f.Client.getJSON(ctx, target, nil, &reply); err != nil {
-		return issueMissing(err)
-	}
-
-	return reply.issue(), true, nil
+	return f.style().readIssue(ctx, number)
 }
 
 // ReadIssue leest een issue van GitLab; number is het nummer binnen het project (de iid).
@@ -105,17 +90,8 @@ func (g *GitLabAdapter) ReadIssue(ctx context.Context, number int) (Issue, bool,
 
 	target := fmt.Sprintf("%s/projects/%s/issues/%s", g.API, url.PathEscape(g.Project), strconv.Itoa(number))
 	if err := g.Client.getJSON(ctx, target, nil, &reply); err != nil {
-		return issueMissing(err)
+		return orMissing(err, Issue{})
 	}
 
 	return Issue{Number: reply.IID, URL: reply.URL, Title: reply.Title, Body: reply.Description, State: issueState(reply.State), Author: reply.Author.Username}, true, nil
-}
-
-// issueMissing maakt van "niet gevonden" geen fout: een verwijzing naar een issue die er niet is, is gewoon een link.
-func issueMissing(err error) (Issue, bool, error) {
-	if errors.Is(err, errNotFound) {
-		return Issue{}, false, nil
-	}
-
-	return Issue{}, false, err
 }

@@ -10,6 +10,7 @@ import (
 
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Branches buiten de app (docs/ONTWIKKELEN.md, 63 en 64, vervolg). Twee gaten in de promptbibliotheek:
@@ -98,7 +99,7 @@ func (s *PromptService) commitTime(ctx context.Context, root, commit string) (ti
 // branch (zonder wat al in HEAD zit; voor een gemergede branch het bericht van de tip). Staat de branch
 // er al in, dan krijgt die regel het label.
 func (s *PromptService) AddBranch(ctx context.Context, root, branch, label string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -162,7 +163,7 @@ func (s *PromptService) branchTask(ctx context.Context, root, main, branch, tip 
 		subjects = []string{branch}
 	}
 
-	return clipText(redact.Secrets(strings.Join(subjects, "\n")), MaxPromptText)
+	return textutil.Cut(redact.Secrets(strings.Join(subjects, "\n")), MaxPromptText)
 }
 
 // nonEmptyLines zijn de regels van text die niet leeg zijn.

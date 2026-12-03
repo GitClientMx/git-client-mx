@@ -11,6 +11,7 @@ import (
 
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Promptbibliotheek per repository (docs/ONTWIKKELEN.md, 63) met het model erbij (64, eerste stap).
@@ -118,7 +119,7 @@ func RecordModels(terminals *TerminalService, prompts *PromptService) {
 
 // List geeft de bibliotheek van de repository in root.
 func (s *PromptService) List(ctx context.Context, root string) (PromptLibrary, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return PromptLibrary{}, err
 	}
@@ -136,7 +137,7 @@ func (s *PromptService) List(ctx context.Context, root string) (PromptLibrary, e
 // MinSample is de drempel van de repository in root: hoeveel afgeronde opdrachten de aantallen minstens
 // nodig hebben. Zonder eigen instelling is dat MinPromptSample.
 func (s *PromptService) MinSample(ctx context.Context, root string) (int, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return 0, err
 	}
@@ -147,7 +148,7 @@ func (s *PromptService) MinSample(ctx context.Context, root string) (int, error)
 // SetMinSample stelt de drempel van de repository in root in, van 1 tot MaxPromptMinSample; 0 zet hem
 // terug op de standaard.
 func (s *PromptService) SetMinSample(ctx context.Context, root string, n int) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -178,7 +179,7 @@ func (s *PromptService) minSample(main string) int {
 
 // Remove haalt de opdracht met id uit de bibliotheek.
 func (s *PromptService) Remove(ctx context.Context, root, id string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -235,13 +236,13 @@ func PromptLibraryWith(records []settings.PromptRecord, minSample int) PromptLib
 // recordTask bewaart de opdracht van de agent-branches met paden paths (in dezelfde volgorde): voor
 // elke poging een eigen regel. Een fout houdt het maken van de agent niet tegen; hij komt in het log.
 func (s *PromptService) recordTask(ctx context.Context, root, task, label string, branches, paths []string) {
-	task = clipText(redact.Secrets(strings.TrimSpace(task)), MaxPromptText)
+	task = textutil.Cut(redact.Secrets(strings.TrimSpace(task)), MaxPromptText)
 	label = NormalizeLabel(label)
 	if s == nil || task == "" {
 		return
 	}
 
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err == nil {
 		now := time.Now().UTC()
 		err = s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
@@ -284,14 +285,14 @@ func (s *PromptService) recordModel(path, model string) {
 	if root == "" {
 		return
 	}
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return
 	}
 
 	_ = s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) { //nolint:errcheck // Zonder model blijft de regel gewoon staan.
 		if i := lastOpen(records, func(r settings.PromptRecord) bool { return samePath(r.Path, worktree) }); i >= 0 {
-			records[i].Model = clipText(model, 100)
+			records[i].Model = textutil.Cut(model, 100)
 		}
 
 		return records, nil
@@ -348,20 +349,4 @@ func (s *PromptService) update(main string, edit func([]settings.PromptRecord) (
 	}
 
 	return nil
-}
-
-// mainOf is de hoofdwerkmap van de repository waartoe root hoort; de sleutel van de store.
-func (s *PromptService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	return worktrees[0].Path, nil
 }

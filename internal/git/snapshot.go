@@ -538,12 +538,12 @@ func (r *Runner) CheckoutFromTree(ctx context.Context, root, tree string, paths 
 	defer os.RemoveAll(dir) //nolint:errcheck // Een tijdelijke map.
 
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
-	if _, err := r.runEnv(ctx, root, false, nil, []string{"read-tree", tree}, env); err != nil {
+	if _, err := r.runEnv(ctx, root, false, nil, indexArgs("read-tree", tree), env); err != nil {
 		return err
 	}
 
 	input := []byte(strings.Join(paths, "\x00"))
-	_, err = r.runEnv(ctx, root, false, input, []string{"checkout-index", "--force", "-z", "--stdin"}, env)
+	_, err = r.runEnv(ctx, root, false, input, indexArgs("checkout-index", "--force", "-z", "--stdin"), env)
 
 	return err
 }

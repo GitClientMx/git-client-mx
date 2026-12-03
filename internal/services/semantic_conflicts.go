@@ -112,7 +112,7 @@ type SemanticService struct {
 	mu    sync.Mutex
 	repos map[string]*semanticRepo
 	// warned krijgt elke nieuwe waarschuwing (zie onWarning).
-	warned []func(SemanticWarning)
+	warned listeners[func(SemanticWarning)]
 }
 
 // semanticRepo is de stand van één repository, op de sleutel van zijn hoofdwerkmap.
@@ -148,20 +148,17 @@ func NewSemanticService(workspace *Workspace, worktrees *WorktreeService, comman
 		run = runShell
 	}
 
-	return &SemanticService{workspace: workspace, worktrees: worktrees, commands: commands, run: run, notifier: notifier, repos: map[string]*semanticRepo{}}
+	return &SemanticService{workspace: workspace, worktrees: worktrees, commands: commands, run: run, notifier: notifierOrSilent(notifier), repos: map[string]*semanticRepo{}}
 }
 
 // onWarning laat fn aanroepen als een paar voor het eerst een waarschuwing krijgt.
 func (s *SemanticService) onWarning(fn func(SemanticWarning)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.warned = append(s.warned, fn)
+	s.warned.add(fn)
 }
 
 // BuildCommand is het controlecommando van de repository in root; leeg als er geen is.
 func (s *SemanticService) BuildCommand(ctx context.Context, root string) (string, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return "", err
 	}
@@ -179,7 +176,7 @@ func (s *SemanticService) SetBuildCommand(ctx context.Context, root, command str
 	if strings.ContainsFunc(command, unicode.IsControl) {
 		return invalidArgument("the build command must be one line")
 	}
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -195,7 +192,7 @@ func (s *SemanticService) SetBuildCommand(ctx context.Context, root, command str
 		repo.reset()
 	}
 	s.mu.Unlock()
-	s.notifier.Emit(EventSemanticConflicts, main)
+	s.announce(main)
 
 	return nil
 }
@@ -203,7 +200,7 @@ func (s *SemanticService) SetBuildCommand(ctx context.Context, root, command str
 // Stop breekt de controle van de repository in root af en laat alles wat nog wacht ongemoeid tot
 // een van beide branches een nieuwe commit krijgt.
 func (s *SemanticService) Stop(ctx context.Context, root string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -218,7 +215,7 @@ func (s *SemanticService) Stop(ctx context.Context, root string) error {
 		}
 	}
 	s.mu.Unlock()
-	s.notifier.Emit(EventSemanticConflicts, main)
+	s.announce(main)
 
 	return nil
 }
@@ -405,7 +402,7 @@ func (s *SemanticService) report(repo *semanticRepo) SemanticReport {
 
 // work controleert de paren die wachten, een voor een, tot er geen meer zijn.
 func (s *SemanticService) work(repo *semanticRepo) {
-	s.notifier.Emit(EventSemanticConflicts, repo.main)
+	s.announce(repo.main)
 
 	for {
 		s.mu.Lock()
@@ -413,7 +410,7 @@ func (s *SemanticService) work(repo *semanticRepo) {
 		if index < 0 {
 			repo.running = false
 			s.mu.Unlock()
-			s.notifier.Emit(EventSemanticConflicts, repo.main)
+			s.announce(repo.main)
 
 			return
 		}
@@ -434,7 +431,7 @@ func (s *SemanticService) work(repo *semanticRepo) {
 				pair.warning = warning
 			}
 		}
-		callbacks := slices.Clone(s.warned)
+		callbacks := s.warned.all()
 		s.mu.Unlock()
 
 		if current && pair.warning != nil {
@@ -442,8 +439,13 @@ func (s *SemanticService) work(repo *semanticRepo) {
 				fn(*pair.warning)
 			}
 		}
-		s.notifier.Emit(EventSemanticConflicts, repo.main)
+		s.announce(repo.main)
 	}
+}
+
+// announce meldt de frontend dat de uitslag voor de repository met hoofdwerkmap main veranderde.
+func (s *SemanticService) announce(main string) {
+	s.notifier.Emit(EventSemanticConflicts, main)
 }
 
 // check controleert één paar: een proef-merge, en daarop het controlecommando. Het geeft een
@@ -570,7 +572,7 @@ func (s *SemanticService) withTests(main, build string) string {
 
 // BuildWithTests zegt of de controle van de repository in root ook de tests van de wachtrij draait.
 func (s *SemanticService) BuildWithTests(ctx context.Context, root string) (bool, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return false, err
 	}
@@ -590,7 +592,7 @@ func (s *SemanticService) BuildWithTests(ctx context.Context, root string) (bool
 // merge-wachtrij draait. Het kost tijd per paar (de tests lopen op een proef-merge in een eigen
 // checkout, met dezelfde time-out); wat al gecontroleerd was, begint bij de volgende List opnieuw.
 func (s *SemanticService) SetBuildWithTests(ctx context.Context, root string, enabled bool) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -601,7 +603,7 @@ func (s *SemanticService) SetBuildWithTests(ctx context.Context, root string, en
 	if err := options.SetBuildWithTests(main, enabled); err != nil {
 		return &Error{Code: CodeInternal, Detail: err.Error()}
 	}
-	s.notifier.Emit(EventSemanticConflicts, main)
+	s.announce(main)
 
 	return nil
 }
@@ -613,22 +615,6 @@ func (s *SemanticService) command(main string) (string, error) {
 	}
 
 	return s.commands.BuildCommand(main)
-}
-
-// mainOf is de hoofdwerkmap van de repository waar root in ligt.
-func (s *SemanticService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	return worktrees[0].Path, nil
 }
 
 // semanticPrompt is de opdracht voor de agent op side: wat er faalde als zijn branch met die van de
@@ -690,15 +676,9 @@ func (s *SemanticService) SendFeedback(ctx context.Context, root, path, other st
 			continue
 		}
 
-		delivery := FeedbackDelivery{Prompt: semanticPrompt(warning, side, partner, "")}
-		if s.worktrees == nil || s.worktrees.terminals == nil {
-			return delivery, nil
-		}
-		id := feedbackID()
-		terminal, sent := s.worktrees.terminals.submit(side.Path, semanticPrompt(warning, side, partner, id), "request "+id)
-		delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-		return delivery, nil
+		return s.worktrees.agentTerminals().deliver(side.Path, "request", func(id string) string {
+			return semanticPrompt(warning, side, partner, id)
+		}), nil
 	}
 
 	return FeedbackDelivery{}, &Error{Code: CodeNotFound, Detail: filepath.Base(path) + " and " + filepath.Base(other)}

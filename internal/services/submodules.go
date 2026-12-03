@@ -68,7 +68,7 @@ type SubmoduleService struct {
 
 // NewSubmoduleService maakt een SubmoduleService. notifier mag nil zijn; dan is er geen voortgang.
 func NewSubmoduleService(workspace *Workspace, notifier Notifier) *SubmoduleService {
-	return &SubmoduleService{workspace: workspace, notifier: notifier}
+	return &SubmoduleService{workspace: workspace, notifier: notifierOrSilent(notifier)}
 }
 
 const (
@@ -394,13 +394,7 @@ func (s *SubmoduleService) rangeEntries(ctx context.Context, dir, from, to strin
 }
 
 func (s *SubmoduleService) progress(root string) func(git.Progress) {
-	if s.notifier == nil {
-		return nil
-	}
-
-	return func(p git.Progress) {
-		s.notifier.Emit(EventSyncProgress, SyncProgress{Root: root, Operation: SyncSubmodules, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
-	}
+	return progressEvents(s.notifier, root, SyncSubmodules)
 }
 
 // unsafeReason is de reden achter git.ErrUnsafeURL, zonder het voorvoegsel.

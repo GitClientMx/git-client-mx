@@ -4,6 +4,8 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+
+	"git-client-mx/internal/textutil"
 )
 
 // Wat de assistent in de app nodig heeft om agents te starten en op te ruimen, zonder iets te veranderen: eerst controleren wat
@@ -95,5 +97,5 @@ func FindAgentWorktree(ctx context.Context, s *WorktreeService, root, ref string
 		}
 	}
 
-	return "", "", invalidArgument("no agent worktree with that name: " + cutText(ref, 100))
+	return "", "", invalidArgument("no agent worktree with that name: " + textutil.Clip(ref, 100))
 }

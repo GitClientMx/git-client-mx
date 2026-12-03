@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 )
 
@@ -180,7 +181,7 @@ func stashName(stash services.Stash) string {
 		return stash.Message
 	}
 
-	return shortHash(stash.Hash)
+	return git.ShortHash(stash.Hash)
 }
 
 func (t *Tools) stashApply(ctx context.Context, c call) (any, error) {
@@ -286,16 +287,16 @@ func (t *Tools) historyAction(ctx context.Context, c call, toolName, verb string
 	}
 
 	request := ConfirmRequest{
-		Title:   fmt.Sprintf("%s %s on %s", verb, shortHash(details.Hash), target),
+		Title:   fmt.Sprintf("%s %s on %s", verb, git.ShortHash(details.Hash), target),
 		Details: append([]string{details.Subject, "", countFiles(len(paths)) + ":"}, listPaths(paths)...),
 	}
 
-	return t.act(ctx, c, groupHistory, toolName, request, func() (any, error) {
+	return t.actGuarded(ctx, c, groupHistory, toolName, request, t.stateGuard(c.root, syncFingerprint(false), status), func() (any, error) {
 		if err := run(ctx, c.root, details.Hash); err != nil {
 			return nil, err
 		}
 
-		return fmt.Sprintf("Done: %s %s on %s.", strings.ToLower(verb), shortHash(details.Hash), target), nil
+		return fmt.Sprintf("Done: %s %s on %s.", strings.ToLower(verb), git.ShortHash(details.Hash), target), nil
 	})
 }
 

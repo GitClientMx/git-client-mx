@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"git-client-mx/internal/forge"
-	"git-client-mx/internal/git"
 )
 
 // Een lokale repository publiceren op een forge (H9, Publish to…). De gebruiker kiest een host waarvoor een token in de
@@ -235,7 +234,7 @@ func (s *ForgeService) PublishRepository(ctx context.Context, root string, input
 		return result, nil
 	}
 
-	if err := runner.Push(ctx, root, PublishRemote, true, s.pushProgress(root)); err != nil {
+	if err := runner.Push(ctx, root, PublishRemote, true, progressEvents(s.notifier, root, SyncPush)); err != nil {
 		result.PushError = toError(err).Error()
 
 		return result, nil
@@ -291,15 +290,4 @@ func (s *ForgeService) publishOwner(ctx context.Context, creator forge.Repositor
 	}
 
 	return forge.RepositoryOwner{}, invalidArgument("you cannot create repositories under " + path + " with this token")
-}
-
-// pushProgress meldt de voortgang van de push aan de frontend, als er een Notifier is.
-func (s *ForgeService) pushProgress(root string) func(git.Progress) {
-	if s.notifier == nil {
-		return nil
-	}
-
-	return func(p git.Progress) {
-		s.notifier.Emit(EventSyncProgress, SyncProgress{Root: root, Operation: SyncPush, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
-	}
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 const (
@@ -117,7 +118,7 @@ func readAround(file string, line int) ([]ContextLine, error) {
 		if n > line+searchContextLines {
 			break
 		}
-		lines = append(lines, ContextLine{Line: n, Text: cutText(strings.ToValidUTF8(strings.TrimRight(scanner.Text(), "\r"), "�"), maxMatchText)})
+		lines = append(lines, ContextLine{Line: n, Text: textutil.Clip(strings.ToValidUTF8(strings.TrimRight(scanner.Text(), "\r"), "�"), maxMatchText)})
 	}
 	if err := scanner.Err(); err != nil && !errors.Is(err, bufio.ErrTooLong) {
 		return nil, err

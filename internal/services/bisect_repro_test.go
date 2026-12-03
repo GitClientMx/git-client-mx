@@ -13,7 +13,8 @@ import (
 
 type reproEnv struct {
 	*bisectEnv
-	repro *BisectReproService
+	repro    *BisectReproService
+	notifier *fakeNotifier
 }
 
 // newReproEnv maakt een rij van n commits waarvan bug.txt er vanaf commit bug in staat.
@@ -27,8 +28,8 @@ func newReproEnv(t *testing.T, n, bug int) *reproEnv {
 func newReproEnvWith(t *testing.T, n, bug int, run CommandRunner) *reproEnv {
 	t.Helper()
 
-	e := &reproEnv{bisectEnv: newBisectEnv(t, n, bug, nil, run)}
-	e.repro = NewBisectReproService(e.workspace, e.queue)
+	e := &reproEnv{bisectEnv: newBisectEnv(t, n, bug, nil, run), notifier: &fakeNotifier{}}
+	e.repro = NewBisectReproService(e.workspace, e.queue, e.notifier)
 
 	return e
 }
@@ -82,6 +83,10 @@ func TestReproFindsTheFirstBadCommitAndLeavesNoTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := e.wait()
+	// De frontend vraagt de stand niet zelf op: hij hoort het bij de start, bij het zoeken en aan het eind.
+	if got := e.notifier.count(); got < 3 {
+		t.Errorf("meldingen = %d, wil er minstens drie", got)
+	}
 
 	if result.Phase != ReproFound || result.Problem != "" || result.Culprit == nil {
 		t.Fatalf("de zoektocht vond niets: %+v\n%s", result, result.Output)

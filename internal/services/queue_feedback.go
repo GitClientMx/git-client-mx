@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"git-client-mx/internal/textutil"
 )
 
 // De wachtrij laat de agent zijn fout herstellen (roadmap 22). Faalt de proef-merge van een
@@ -329,7 +331,7 @@ func codeFence(text string) string {
 // oneLine maakt van text één regel van hoogstens n tekens, zonder stuurtekens en met enkele
 // spaties: voor gewone zinnen, zoals een bevinding van de review.
 func oneLine(text string, n int) string {
-	return cutText(strings.Join(strings.Fields(literalLine(text, -1)), " "), n)
+	return textutil.Clip(strings.Join(strings.Fields(literalLine(text, -1)), " "), n)
 }
 
 // literalLine is text zoals hij is, maar zonder stuurtekens (die worden een spatie) en hoogstens n
@@ -346,7 +348,7 @@ func literalLine(text string, n int) string {
 		return text
 	}
 
-	return cutText(text, n)
+	return textutil.Clip(text, n)
 }
 
 // feedbackID is een kort, willekeurig kenmerk voor een opdracht in de terminal.
@@ -370,6 +372,31 @@ type FeedbackDelivery struct {
 	Prompt string `json:"prompt"`
 }
 
+// agentTerminals zijn de terminals van de app; nil zonder worktrees of terminals.
+func (s *WorktreeService) agentTerminals() *TerminalService {
+	if s == nil {
+		return nil
+	}
+
+	return s.terminals
+}
+
+// deliver geeft de agent in dir een opdracht. Draait hij in een terminal van de app, dan dient de app haar daar in;
+// anders, of als Claude Code haar niet aannam, is er alleen de opdracht voor het klembord. prompt maakt de tekst: met een
+// kenmerk, waaraan de terminal de echo herkent ("<kind> <kenmerk>"), en zonder voor het klembord. s mag nil zijn.
+func (s *TerminalService) deliver(dir, kind string, prompt func(id string) string) FeedbackDelivery {
+	delivery := FeedbackDelivery{Prompt: prompt("")}
+	if s == nil {
+		return delivery
+	}
+
+	id := feedbackID()
+	terminal, sent := s.submit(dir, prompt(id), kind+" "+id)
+	delivery.Terminal, delivery.Sent = terminal.ID, sent
+
+	return delivery
+}
+
 // SendFeedback geeft de agent in de worktree op path de opdracht om te herstellen wat de wachtrij
 // vond. Draait die agent in een terminal van de app, dan dient de app de opdracht daar in, zoals
 // de gebruiker hem zou plakken en met Enter versturen. Anders, of als Claude Code hem niet
@@ -387,16 +414,14 @@ func (q *MergeQueue) SendFeedback(ctx context.Context, root, path string) (Feedb
 		return FeedbackDelivery{}, &Error{Code: CodeNoQueueFeedback, Detail: item.Branch}
 	}
 
-	delivery := FeedbackDelivery{Prompt: item.Feedback}
-	if q.worktrees == nil || q.worktrees.terminals == nil {
-		return delivery, nil
-	}
+	return q.worktrees.agentTerminals().deliver(item.Path, "request", func(id string) string {
+		// Voor het klembord de tekst die de kaart toont.
+		if id == "" {
+			return item.Feedback
+		}
 
-	id := feedbackID()
-	terminal, sent := q.worktrees.terminals.submit(item.Path, feedbackPrompt(item, list.Base, id), "request "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
+		return feedbackPrompt(item, list.Base, id)
+	}), nil
 }
 
 func findItem(items []QueueItem, path string) (QueueItem, bool) {
@@ -446,7 +471,7 @@ func (a *AgentQueue) Feedback(ctx context.Context, path string) (AgentFeedback, 
 	}
 	root, worktree := a.queue.workspace.worktreeOf(ctx, path)
 	if root == "" {
-		return AgentFeedback{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+		return AgentFeedback{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
 
 	list, err := a.queue.List(ctx, root)

@@ -217,7 +217,7 @@ type routineView struct {
 // List geeft de routines van de repository in root. De ingebouwde staan erbij, behalve die de gebruiker schrapte (die staan in Removed). Heeft een
 // routine drie afwijzingen achter elkaar, dan pauzeert List hem (en onthoudt dat).
 func (s *RoutineService) List(ctx context.Context, root string) (RoutineList, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return RoutineList{}, err
 	}
@@ -237,7 +237,7 @@ func (s *RoutineService) List(ctx context.Context, root string) (RoutineList, er
 // CodeRoutineBlocked als de routine gepauzeerd is, zijn vorige branch nog open staat, of de
 // repository al het maximum aan open routine-branches heeft.
 func (s *RoutineService) Run(ctx context.Context, root, id string) (StartedTask, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return StartedTask{}, err
 	}
@@ -341,7 +341,7 @@ func (s *RoutineService) Add(ctx context.Context, root, title, task, schedule st
 // Remove schrapt een routine. Een ingebouwde komt niet meer terug in de lijst tot Restore hem terugzet.
 // Een routine met een open branch is niet te schrappen: eerst de branch mergen of afwijzen.
 func (s *RoutineService) Remove(ctx context.Context, root, id string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -522,7 +522,7 @@ const routineTaskReserve = 2000
 
 // update past de set van root aan onder het slot.
 func (s *RoutineService) update(ctx context.Context, root string, edit func(*settings.RoutineSet) error) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -871,21 +871,4 @@ func (s *RoutineService) prompt(_ context.Context, main, task string) (string, e
 // routineName is de naam van de worktree van een run: routine-<id>-<datum en tijd>.
 func routineName(id string, at time.Time) string {
 	return "routine-" + id + "-" + at.UTC().Format("20060102-150405")
-}
-
-// mainOf geeft de hoofdwerkmap van de repository van root: daaronder staan de routines.
-func (s *RoutineService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeInternal, Detail: "git listed no worktrees"}
-	}
-
-	return worktrees[0].Path, nil
 }

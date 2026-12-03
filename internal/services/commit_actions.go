@@ -72,7 +72,7 @@ func (s *OperationService) commitSubject(ctx context.Context, root, hash string)
 		return text
 	}
 
-	return shortHash(hash)
+	return git.ShortHash(hash)
 }
 
 // requireSingleParent controleert dat hash een commit is met hoogstens één ouder.
@@ -154,7 +154,7 @@ func (s *BranchService) Reset(ctx context.Context, root, hash string, mode Reset
 
 	s.workspace.record(ctx, root, undoRecord{
 		Kind:   UndoReset,
-		Title:  "Reset " + headLabel(before) + " to " + shortHash(hash) + " (" + string(mode) + ")",
+		Title:  "Reset " + headLabel(before) + " to " + git.ShortHash(hash) + " (" + string(mode) + ")",
 		Branch: before.Branch,
 		Before: before.Commit,
 		After:  after.Commit,

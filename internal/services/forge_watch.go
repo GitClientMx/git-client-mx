@@ -129,9 +129,7 @@ func (s *ForgeService) watchLoop(ctx context.Context, root string, watch *activi
 
 		if err == nil && (!have || !reflect.DeepEqual(last, activity)) {
 			last, have = activity, true
-			if s.notifier != nil {
-				s.notifier.Emit(EventForgeChanged, ForgeChanged{Root: root})
-			}
+			s.notifier.Emit(EventForgeChanged, ForgeChanged{Root: root})
 		}
 
 		timer := time.NewTimer(s.pause(watch, activity))

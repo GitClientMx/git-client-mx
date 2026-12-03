@@ -53,15 +53,7 @@ func cloneGroups(groups []RepositoryGroup) []RepositoryGroup {
 
 // RepositoryGroups geeft de groepen, in de volgorde waarin ze gemaakt zijn.
 func (s *Store) RepositoryGroups() ([]RepositoryGroup, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return cloneGroups(d.RepositoryGroups), nil
+	return read(s, func(d data) []RepositoryGroup { return cloneGroups(d.RepositoryGroups) })
 }
 
 // changeGroups laat change de groepen aanpassen en bewaart het resultaat.

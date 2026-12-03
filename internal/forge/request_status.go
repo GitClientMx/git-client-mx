@@ -454,14 +454,16 @@ func (f *ForgejoAdapter) ReadPullRequest(ctx context.Context, head string) (Requ
 		status.Reviewers = addVerdict(status.Reviewers, reviewer.Login, VerdictPending)
 	}
 
-	var reviews []struct {
+	type verdict struct {
 		User struct {
 			Login string `json:"login"`
 		} `json:"user"`
 		State     string `json:"state"`
 		Dismissed bool   `json:"dismissed"`
 	}
-	if err := f.Client.getJSON(ctx, fmt.Sprintf("%s/pulls/%d/reviews", base, chosen.Number), nil, &reviews); err == nil {
+	// Van oud naar nieuw, dus alle pagina's: bij afkappen vallen juist de laatste oordelen weg.
+	reviews, err := pagedJSON[verdict](ctx, f.Client, fmt.Sprintf("%s/pulls/%d/reviews?limit=%d", base, chosen.Number, listPageSize), nil, listPageSize)
+	if err == nil {
 		replies := make([]reviewReply, 0, len(reviews))
 		for _, review := range reviews {
 			replies = append(replies, reviewReply{User: review.User.Login, State: review.State, Dismissed: review.Dismissed})

@@ -37,9 +37,7 @@ func (g *GitHubAdapter) SetPullRequestBody(ctx context.Context, number int, body
 }
 
 func (g *GitHubAdapter) editPullRequest(ctx context.Context, number int, fields map[string]any) error {
-	target := fmt.Sprintf("%s/repos/%s/%s/pulls/%d", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo), number)
-
-	return g.Client.sendAction(ctx, http.MethodPatch, target, githubHeader, fields, nil)
+	return g.style().editPullRequest(ctx, number, fields)
 }
 
 // RetargetPullRequest zet de basis van een pull request op Forgejo of Gitea om (PATCH op de pull request).
@@ -53,9 +51,7 @@ func (f *ForgejoAdapter) SetPullRequestBody(ctx context.Context, number int, bod
 }
 
 func (f *ForgejoAdapter) editPullRequest(ctx context.Context, number int, fields map[string]any) error {
-	target := fmt.Sprintf("%s/repos/%s/%s/pulls/%d", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo), number)
-
-	return f.Client.sendAction(ctx, http.MethodPatch, target, nil, fields, nil)
+	return f.style().editPullRequest(ctx, number, fields)
 }
 
 // RetargetPullRequest zet het doel van een merge request op GitLab om (PUT met target_branch).

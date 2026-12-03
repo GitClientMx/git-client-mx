@@ -26,26 +26,12 @@ type IssueCreator interface {
 
 // CreateIssue maakt een issue op GitHub of GitHub Enterprise Server.
 func (g *GitHubAdapter) CreateIssue(ctx context.Context, req IssueRequest) (Issue, error) {
-	var reply githubStyleIssue
-
-	target := fmt.Sprintf("%s/repos/%s/%s/issues", g.API, url.PathEscape(g.Owner), url.PathEscape(g.Repo))
-	if err := g.Client.postJSON(ctx, target, githubHeader, map[string]any{"title": req.Title, "body": req.Body}, &reply); err != nil {
-		return Issue{}, err
-	}
-
-	return reply.issue(), nil
+	return g.style().createIssue(ctx, req)
 }
 
 // CreateIssue maakt een issue op Forgejo, Gitea of Codeberg.
 func (f *ForgejoAdapter) CreateIssue(ctx context.Context, req IssueRequest) (Issue, error) {
-	var reply githubStyleIssue
-
-	target := fmt.Sprintf("%s/repos/%s/%s/issues", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo))
-	if err := f.Client.postJSON(ctx, target, nil, map[string]any{"title": req.Title, "body": req.Body}, &reply); err != nil {
-		return Issue{}, err
-	}
-
-	return reply.issue(), nil
+	return f.style().createIssue(ctx, req)
 }
 
 // CreateIssue maakt een issue op GitLab.

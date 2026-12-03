@@ -2,10 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"unicode/utf8"
@@ -77,36 +73,21 @@ func (s *KeptOutService) Set(ctx context.Context, root, filePath string, kept bo
 		file.Paths = slices.Delete(file.Paths, index, index+1)
 	}
 
-	return writeJSONFile(place, file)
+	return writeJSONState(place.path, file)
 }
 
 // readLocked leest de lijst; zonder bestand is hij leeg. s.mu is al genomen.
 func (s *KeptOutService) readLocked(ctx context.Context, root string) (keptOutFile, reviewPlace, error) {
-	if err := s.workspace.require(root); err != nil {
+	path, err := s.workspace.statePath(ctx, root, "kept-out.json")
+	if err != nil {
 		return keptOutFile{}, reviewPlace{}, err
 	}
 
-	_, common, err := s.workspace.git.GitDirs(ctx, root)
-	if err != nil {
-		return keptOutFile{}, reviewPlace{}, toError(err)
-	}
-
-	place := reviewPlace{path: filepath.Join(common, "git-client-mx", "kept-out.json")}
-	file := keptOutFile{Paths: []string{}}
-
-	data, err := os.ReadFile(place.path)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return file, place, nil
-	case err != nil:
-		return file, place, &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	// Een stuk bestand is geen reden het dossier te weigeren; de gebruiker begint opnieuw.
-	if err := json.Unmarshal(data, &file); err != nil || file.Paths == nil {
-		file = keptOutFile{Paths: []string{}}
+	file, err := readJSONState(path, func() keptOutFile { return keptOutFile{Paths: []string{}} })
+	if file.Paths == nil {
+		file.Paths = []string{}
 	}
 	slices.Sort(file.Paths)
 
-	return file, place, nil
+	return file, reviewPlace{path: path}, err
 }

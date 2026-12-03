@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"path/filepath"
+
+	"git-client-mx/internal/textutil"
 )
 
 // AgentDossier geeft agents het merge-dossier van hun eigen branch: de MCP-tool get_merge_dossier.
@@ -26,7 +28,7 @@ func (a *AgentDossier) Dossier(ctx context.Context, path string) (MergeDossier, 
 
 	root, worktree := a.dossiers.workspace.worktreeOf(ctx, path)
 	if root == "" {
-		return MergeDossier{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+		return MergeDossier{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
 
 	return a.dossiers.Dossier(ctx, root, worktree)

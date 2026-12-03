@@ -635,7 +635,7 @@ func (s *BackportService) branches(ctx context.Context, root string) ([]git.Bran
 func (s *BackportService) branchName(ctx context.Context, root string, req BackportRequest, target git.Branch, first string) (string, error) {
 	name := req.Name
 	if name == "" {
-		name = shortHash(first)
+		name = git.ShortHash(first)
 	}
 	if !backportName.MatchString(name) {
 		return "", &Error{Code: CodeInvalidBranch, Detail: name}

@@ -2,13 +2,7 @@ package services
 
 import (
 	"context"
-	"crypto/sha1" //nolint:gosec // Geen beveiliging: alleen een kort kenmerk voor een bestandsnaam.
-	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -229,7 +223,7 @@ func (s *ReadOrderService) SetRead(ctx context.Context, root, branch, filePath, 
 		delete(file.Marks, filePath)
 	}
 
-	return writeJSONFile(place, file)
+	return writeJSONState(place.path, file)
 }
 
 // readLocked leest het bestand van branch; een branch zonder bestand heeft geen vinkjes. s.mu is al genomen.
@@ -241,53 +235,15 @@ func (s *ReadOrderService) readLocked(ctx context.Context, root, branch string) 
 		return readFile{}, reviewPlace{}, toError(err)
 	}
 
-	_, common, err := s.workspace.git.GitDirs(ctx, root)
+	path, err := s.workspace.statePath(ctx, root, "read", branchFileName(branch))
 	if err != nil {
-		return readFile{}, reviewPlace{}, toError(err)
+		return readFile{}, reviewPlace{}, err
 	}
 
-	// De naam: zoals bij de lokale review, met een kenmerk van de echte naam tegen botsingen.
-	sum := sha1.Sum([]byte(branch)) //nolint:gosec // Zie de import.
-	name := unsafeFileChars.ReplaceAllString(branch, "-") + "-" + hex.EncodeToString(sum[:4]) + ".json"
-	place := reviewPlace{path: filepath.Join(common, "git-client-mx", "read", name)}
-
-	file := readFile{Marks: map[string]string{}}
-	data, err := os.ReadFile(place.path)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return file, place, nil
-	case err != nil:
-		return file, place, &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := json.Unmarshal(data, &file); err != nil {
-		// Een stuk bestand is geen reden de branch onbruikbaar te maken; de gebruiker begint opnieuw.
-		return readFile{Marks: map[string]string{}}, place, nil //nolint:nilerr // Zie hierboven.
-	}
+	file, err := readJSONState(path, func() readFile { return readFile{Marks: map[string]string{}} })
 	if file.Marks == nil {
 		file.Marks = map[string]string{}
 	}
 
-	return file, place, nil
-}
-
-// writeJSONFile schrijft het bestand in één keer weg, zodat een afgebroken schrijfactie het oude laat staan. Ook de
-// lijst van kept_out.go gebruikt het.
-func writeJSONFile(place reviewPlace, value any) error {
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.MkdirAll(filepath.Dir(place.path), 0o700); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	temp := place.path + ".tmp"
-	if err := os.WriteFile(temp, data, 0o600); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-	if err := os.Rename(temp, place.path); err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	return nil
+	return file, reviewPlace{path: path}, err
 }

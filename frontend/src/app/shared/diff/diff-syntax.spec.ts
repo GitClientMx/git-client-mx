@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
+import { HEAVY_TEST_TIMEOUT } from '../../testing/heavy-spec';
 import { MAX_COLORED_LINES, diffTokens, mergePieces } from './diff-syntax';
 import { lineSegments } from './word-diff';
 
@@ -95,7 +96,9 @@ describe('diffTokens', () => {
     expect(tokens.has(`${MAX_COLORED_LINES / lines.length - 1}:49`)).toBe(true);
     expect(tokens.has(`${MAX_COLORED_LINES / lines.length}:0`)).toBe(false);
     expect(fastest).toBeLessThan(2000);
-  });
+    // Drie pogingen van elk meer dan 2000 ms passen niet in de 5 s van Vitest: dan viel de test om op de tijdgrens, juist op de
+    // hapering die hij met die pogingen wil opvangen. De eis aan de snelheid staat hierboven en wordt hier niet ruimer van.
+  }, HEAVY_TEST_TIMEOUT);
 
   it('slaat een hunk met een enorme regel over (geminificeerd)', () => {
 

@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -15,6 +14,7 @@ import (
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Suggest rules (docs/ONTWIKKELEN.md, 62): Claude leest de gebeurtenissen die zich herhalen (de
@@ -208,13 +208,13 @@ func rulesParts(groups []services.LessonCandidate, events []settings.LessonEvent
 	}
 
 	if strings.TrimSpace(current) != "" {
-		parts = append(parts, newPart("claude_md", RulesFile, "Current CLAUDE.md:\n"+cut(current, maxRulesFile), true))
+		parts = append(parts, newPart("claude_md", RulesFile, "Current CLAUDE.md:\n"+textutil.Cut(current, maxRulesFile), true))
 	} else {
 		parts = append(parts, newPart("claude_md", RulesFile, "The repository has no CLAUDE.md yet.", false))
 	}
 
 	if strings.TrimSpace(local) != "" {
-		parts = append(parts, newPart("claude_rules", localRulesDir, "Rules the repository already has in "+localRulesDir+":\n"+cut(local, maxRulesFile), true))
+		parts = append(parts, newPart("claude_rules", localRulesDir, "Rules the repository already has in "+localRulesDir+":\n"+textutil.Cut(local, maxRulesFile), true))
 	}
 
 	return parts, valid
@@ -249,22 +249,10 @@ func describeGroup(group services.LessonCandidate) string {
 // MinLessonEvents verschillende gebeurtenissen noemt die bestaan: dat de prompt het vraagt, is geen
 // garantie. Lege of te lange regels, en dubbele, vallen weg.
 func parseRules(answer string, valid map[string]bool) ([]SuggestedRule, error) {
-	answer = strings.TrimSpace(answer)
-	if strings.HasPrefix(answer, "```") {
-		answer = strings.TrimPrefix(answer, "```")
-		if newline := strings.IndexByte(answer, '\n'); newline >= 0 {
-			answer = answer[newline+1:]
-		}
-		answer = strings.TrimSuffix(strings.TrimSpace(answer), "```")
-	}
-	if start, end := strings.IndexByte(answer, '{'), strings.LastIndexByte(answer, '}'); start >= 0 && end > start {
-		answer = answer[start : end+1]
-	}
-
 	var raw struct {
 		Rules []SuggestedRule `json:"rules"`
 	}
-	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
+	if err := decodeAnswer(answer, &raw); err != nil {
 		return nil, problemError{ProblemAPI}
 	}
 

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // Het merge-dossier voor agents (roadmap 24): wat de gebruiker te zien krijgt voor hij de branch
@@ -75,12 +77,12 @@ func dossierText(d services.MergeDossier) string {
 	writeDossierCommits(&b, d)
 	writeDossierRequests(&b, d)
 
-	fmt.Fprintf(&b, "\nChange: %d %s, +%d −%d.\n", d.Files, plural(d.Files, "file", "files"), d.Insertions, d.Deletions)
+	fmt.Fprintf(&b, "\nChange: %d %s, +%d −%d.\n", d.Files, textutil.Plural(d.Files, "file", "files"), d.Insertions, d.Deletions)
 
 	if d.Status != nil {
 		fmt.Fprintf(&b, "Your last report_status: %s", d.Status.State)
 		if d.Status.Message != "" {
-			fmt.Fprintf(&b, " — %s", cut(d.Status.Message, 300))
+			fmt.Fprintf(&b, " — %s", textutil.Cut(d.Status.Message, 300))
 		}
 		b.WriteString(".\n")
 	} else {
@@ -90,7 +92,7 @@ func dossierText(d services.MergeDossier) string {
 	writeDossierQueue(&b, d.Queue)
 
 	if d.Message != "" {
-		fmt.Fprintf(&b, "\nMerge commit message:\n%s\n", cut(d.Message, dossierMaxMessage))
+		fmt.Fprintf(&b, "\nMerge commit message:\n%s\n", textutil.Cut(d.Message, dossierMaxMessage))
 	}
 
 	return b.String()
@@ -111,7 +113,7 @@ func writeDossierCommits(b *strings.Builder, d services.MergeDossier) {
 			withoutIntent++
 		}
 		if i < dossierMaxCommits {
-			fmt.Fprintf(b, "- %s %s%s\n", shortHash(commit.Hash), cut(commit.Subject, 120), map[bool]string{true: "", false: " (no record_intent)"}[commit.Intent])
+			fmt.Fprintf(b, "- %s %s%s\n", git.ShortHash(commit.Hash), textutil.Cut(commit.Subject, 120), map[bool]string{true: "", false: " (no record_intent)"}[commit.Intent])
 		}
 	}
 	if len(d.Commits) > dossierMaxCommits {
@@ -132,9 +134,9 @@ func writeDossierRequests(b *strings.Builder, d services.MergeDossier) {
 
 	b.WriteString("\nQuestions you worked on:\n")
 	for _, request := range d.Requests {
-		fmt.Fprintf(b, "- %s (%d %s)\n", cut(request.Request, 300), len(request.Commits), plural(len(request.Commits), "commit", "commits"))
+		fmt.Fprintf(b, "- %s (%d %s)\n", textutil.Cut(request.Request, 300), len(request.Commits), textutil.Plural(len(request.Commits), "commit", "commits"))
 		for _, approach := range request.Approaches {
-			fmt.Fprintf(b, "    approach: %s\n", cut(approach, 300))
+			fmt.Fprintf(b, "    approach: %s\n", textutil.Cut(approach, 300))
 		}
 	}
 }
@@ -156,11 +158,11 @@ func writeDossierQueue(b *strings.Builder, item *services.QueueItem) {
 		}
 		switch {
 		case item.Test.Passed:
-			fmt.Fprintf(b, "Tests (%s) passed%s.\n", cut(item.Test.Command, 120), where)
+			fmt.Fprintf(b, "Tests (%s) passed%s.\n", textutil.Cut(item.Test.Command, 120), where)
 		case item.Test.TimedOut:
-			fmt.Fprintf(b, "Tests (%s) timed out%s.\n", cut(item.Test.Command, 120), where)
+			fmt.Fprintf(b, "Tests (%s) timed out%s.\n", textutil.Cut(item.Test.Command, 120), where)
 		default:
-			fmt.Fprintf(b, "Tests (%s) failed%s with exit code %d. End of the output:\n%s\n", cut(item.Test.Command, 120), where, item.Test.ExitCode, lastLines(item.Test.Output, dossierMaxTestLines))
+			fmt.Fprintf(b, "Tests (%s) failed%s with exit code %d. End of the output:\n%s\n", textutil.Cut(item.Test.Command, 120), where, item.Test.ExitCode, lastLines(item.Test.Output, dossierMaxTestLines))
 		}
 	}
 
@@ -170,7 +172,7 @@ func writeDossierQueue(b *strings.Builder, item *services.QueueItem) {
 
 	if item.Review != nil {
 		if item.Review.Summary != "" {
-			fmt.Fprintf(b, "Review of Claude: %s\n", cut(item.Review.Summary, 500))
+			fmt.Fprintf(b, "Review of Claude: %s\n", textutil.Cut(item.Review.Summary, 500))
 		}
 		for i, finding := range item.Review.Findings {
 			if i == dossierMaxFindings {
@@ -178,21 +180,21 @@ func writeDossierQueue(b *strings.Builder, item *services.QueueItem) {
 
 				break
 			}
-			fmt.Fprintf(b, "- %s %s: %s\n", finding.Severity, findingPlace(finding), cut(finding.Message, 300))
+			fmt.Fprintf(b, "- %s %s: %s\n", finding.Severity, findingPlace(finding), textutil.Cut(finding.Message, 300))
 		}
 	}
 
 	if len(item.Smells) > 0 {
-		fmt.Fprintf(b, "%d %s that your branch skips tests or silences checks:\n", len(item.Smells), plural(len(item.Smells), "place", "places"))
+		fmt.Fprintf(b, "%d %s that your branch skips tests or silences checks:\n", len(item.Smells), textutil.Plural(len(item.Smells), "place", "places"))
 		for i, smell := range item.Smells {
 			if i == dossierMaxSmells {
 				fmt.Fprintf(b, "- … and %d more\n", len(item.Smells)-i)
 
 				break
 			}
-			fmt.Fprintf(b, "- %s %s %s\n", smell.Kind, smell.File, cut(smell.Pattern, 80))
+			fmt.Fprintf(b, "- %s %s %s\n", smell.Kind, smell.File, textutil.Cut(smell.Pattern, 80))
 			if verdict := smellVerdict(item, i); verdict != nil {
-				fmt.Fprintf(b, "  Claude: %s. %s\n", verdictWord(verdict.Warranted), cut(verdict.Reason, 300))
+				fmt.Fprintf(b, "  Claude: %s. %s\n", verdictWord(verdict.Warranted), textutil.Cut(verdict.Reason, 300))
 			}
 		}
 	}
@@ -240,14 +242,6 @@ func lastLines(text string, n int) string {
 	}
 
 	return strings.Join(lines, "\n")
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-
-	return many
 }
 
 // smellVerdict is wat Claude van de smell op plek index van item.Smells vond; nil als er geen oordeel is.

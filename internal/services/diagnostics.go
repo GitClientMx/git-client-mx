@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Diagnosepakket (roadmap 60): één tekst met wat iemand nodig heeft om een fout te begrijpen, die de gebruiker zelf leest
@@ -98,7 +99,7 @@ func (s *DiagnosticsService) Report(ctx context.Context, root string) (string, e
 
 		fmt.Fprintf(&out, "%s  exit %d  %d ms  git %s\n", entry.Start.Format("2006-01-02 15:04:05"), entry.ExitCode, entry.DurationMs, entry.Command)
 		if text := strings.TrimSpace(entry.Output); text != "" {
-			out.WriteString("    " + strings.ReplaceAll(cutText(text, maxDiagnosticOutput), "\n", "\n    ") + "\n")
+			out.WriteString("    " + strings.ReplaceAll(textutil.Clip(text, maxDiagnosticOutput), "\n", "\n    ") + "\n")
 		}
 	}
 	if failures == 0 {

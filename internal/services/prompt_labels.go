@@ -8,6 +8,7 @@ import (
 
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Labels per opdracht (docs/ONTWIKKELEN.md, 64): de gebruiker geeft een opdracht een soort taak
@@ -62,12 +63,12 @@ type PromptSuggestion struct {
 func NormalizeLabel(label string) string {
 	label = strings.ToLower(strings.Join(strings.Fields(label), " "))
 
-	return strings.TrimSpace(clipText(redact.Secrets(label), MaxPromptLabel))
+	return strings.TrimSpace(textutil.Cut(redact.Secrets(label), MaxPromptLabel))
 }
 
 // SetLabel geeft de opdracht met id een ander label; een leeg label haalt het weg.
 func (s *PromptService) SetLabel(ctx context.Context, root, id, label string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}

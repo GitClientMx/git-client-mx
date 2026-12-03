@@ -153,7 +153,7 @@ func (s *SecretService) FindBranchInHistory(ctx context.Context, root, path, key
 // Dismiss zet de meldingen voor de regels met deze sleutels af, voor deze repository. Het is geen blokkade die
 // terugkomt: de regel blijft uit de scan tot RestoreDismissed.
 func (s *SecretService) Dismiss(ctx context.Context, root string, keys []string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -180,7 +180,7 @@ func (s *SecretService) Dismiss(ctx context.Context, root string, keys []string)
 
 // RestoreDismissed haalt alle afgezette meldingen van deze repository terug.
 func (s *SecretService) RestoreDismissed(ctx context.Context, root string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -248,7 +248,7 @@ func (s *SecretService) historyOf(ctx context.Context, root string, matches []se
 
 // matches geeft de vondsten in de gestagede diff, met de hoofdwerkmap van de repository voor de instellingen.
 func (s *SecretService) matches(ctx context.Context, root string) (string, []secretscan.Match, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return "", nil, err
 	}
@@ -294,21 +294,4 @@ func (s *SecretService) branchMatches(ctx context.Context, root, path string) ([
 	}
 
 	return secretscan.ScanDiff(string(diff)), nil
-}
-
-// mainOf geeft de hoofdwerkmap van de repository van root: de instellingen gelden voor de hele repository, niet
-// voor één worktree.
-func (s *SecretService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	return worktrees[0].Path, nil
 }

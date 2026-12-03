@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // De vraag achter een commit van een agent (ROADMAP 18). De agent geeft na het committen via MCP
@@ -44,7 +45,7 @@ func (r *AgentReporter) RecordIntent(ctx context.Context, path, commit, request,
 
 	root, worktree := r.workspace.worktreeOf(ctx, path)
 	if root == "" {
-		return RecordedIntent{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+		return RecordedIntent{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
 
 	commit = strings.TrimSpace(commit)

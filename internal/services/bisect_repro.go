@@ -97,6 +97,7 @@ type BisectRepro struct {
 // BisectReproService zoekt met `git bisect run` de commit die een probleem veroorzaakte, met een
 // script van de gebruiker, in een wegwerp-worktree.
 type BisectReproService struct {
+	notifier  Notifier
 	workspace *Workspace
 	queue     *MergeQueue
 
@@ -113,11 +114,19 @@ type reproRun struct {
 	done chan struct{}
 }
 
+// EventBisectRepro meldt dat de stand van de zoektocht met een script veranderde; de data is de root van de repository.
+const EventBisectRepro = "bisect:repro"
+
+// changed meldt de frontend dat de stand van de zoektocht van root veranderde.
+func (s *BisectReproService) changed(root string) {
+	s.notifier.Emit(EventBisectRepro, root)
+}
+
 // NewBisectReproService maakt een BisectReproService. queue levert de shell waarin scripts draaien
 // (in de desktop-app met een Job object, zodat afbreken ook stopt wat het script startte) en de map
 // voor wegwerp-worktrees.
-func NewBisectReproService(workspace *Workspace, queue *MergeQueue) *BisectReproService {
-	return &BisectReproService{workspace: workspace, queue: queue, runs: map[string]*reproRun{}}
+func NewBisectReproService(workspace *Workspace, queue *MergeQueue, notifier Notifier) *BisectReproService {
+	return &BisectReproService{notifier: notifierOrSilent(notifier), workspace: workspace, queue: queue, runs: map[string]*reproRun{}}
 }
 
 // Status geeft de zoektocht van root die loopt of het laatst liep; nil als er geen is.
@@ -199,6 +208,7 @@ func (s *BisectReproService) Run(ctx context.Context, root, script, bad, good st
 	s.mu.Lock()
 	r.state.Snapshot = snapshot
 	s.mu.Unlock()
+	s.changed(root)
 
 	go s.search(runCtx, root, r, keep)
 
@@ -226,10 +236,14 @@ func (s *BisectReproService) Cancel(ctx context.Context, root string) error {
 // Dismiss vergeet de uitkomst van de laatste zoektocht; een zoektocht die nog loopt blijft staan.
 func (s *BisectReproService) Dismiss(_ context.Context, root string) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if r := s.runs[root]; r != nil && !r.state.Running {
+	r := s.runs[root]
+	finished := r != nil && !r.state.Running
+	if finished {
 		delete(s.runs, root)
+	}
+	s.mu.Unlock()
+	if finished {
+		s.changed(root)
 	}
 
 	return nil
@@ -270,7 +284,7 @@ func (s *BisectReproService) search(ctx context.Context, root string, r *reproRu
 	if err != nil {
 		problem = "Could not prepare the search: " + err.Error()
 	} else {
-		problem, culprit = s.runSteps(ctx, worktree, script, r)
+		problem, culprit = s.runSteps(ctx, root, worktree, script, r)
 	}
 
 	// Het eindoordeel, voordat het script weggaat: de intent-gegevens komen uit de echte repository.
@@ -281,6 +295,8 @@ func (s *BisectReproService) search(ctx context.Context, root string, r *reproRu
 
 	cleanup()
 
+	// Na het slot, en vóór done sluit: wie op Cancel wacht, krijgt de melding niet na zijn antwoord.
+	defer s.changed(root)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r.state.Running = false
@@ -305,14 +321,14 @@ func (s *BisectReproService) search(ctx context.Context, root string, r *reproRu
 
 // runSteps controleert het script op de foute en de goede commit en laat dan `git bisect run`
 // zoeken. Het geeft een probleem, of de hash van de eerste foute commit.
-func (s *BisectReproService) runSteps(ctx context.Context, worktree, script string, r *reproRun) (problem, culprit string) {
+func (s *BisectReproService) runSteps(ctx context.Context, root, worktree, script string, r *reproRun) (problem, culprit string) {
 	runner := s.workspace.git
 	command, err := scriptCommand(runner, script)
 	if err != nil {
 		return err.Error(), ""
 	}
 
-	stop := s.reportOutput(r)
+	stop := s.reportOutput(root, r)
 	defer stop()
 
 	// Eerst de foute en dan de goede kant: een reproductie die niet doet wat de gebruiker denkt,
@@ -325,7 +341,7 @@ func (s *BisectReproService) runSteps(ctx context.Context, worktree, script stri
 		if err := runner.CheckoutDetached(ctx, worktree, side.hash); err != nil {
 			return "Could not check out the " + side.heading + " commit: " + toError(err).Error(), ""
 		}
-		fmt.Fprintf(r.out, "== Checking the script on the %s commit %s ==\n", side.heading, shortHash(side.hash))
+		fmt.Fprintf(r.out, "== Checking the script on the %s commit %s ==\n", side.heading, git.ShortHash(side.hash))
 		code, err := s.queue.run(ctx, worktree, command, r.out)
 		if ctx.Err() != nil {
 			return "", ""
@@ -334,7 +350,7 @@ func (s *BisectReproService) runSteps(ctx context.Context, worktree, script stri
 			return "The script could not run: " + err.Error(), ""
 		}
 		if side.good && code != 0 {
-			return fmt.Sprintf("The script fails on the good commit %s (exit code %d). Pick a commit where the problem isn't there yet, or fix the script.", shortHash(side.hash), code), ""
+			return fmt.Sprintf("The script fails on the good commit %s (exit code %d). Pick a commit where the problem isn't there yet, or fix the script.", git.ShortHash(side.hash), code), ""
 		}
 		if !side.good && (code == 0 || code == bisectSkipCode || code >= 128) {
 			return reproBadSideProblem(side.hash, code), ""
@@ -348,6 +364,7 @@ func (s *BisectReproService) runSteps(ctx context.Context, worktree, script stri
 	s.mu.Lock()
 	r.state.Phase = ReproSearching
 	s.mu.Unlock()
+	s.changed(root)
 
 	if err := runner.BisectStart(ctx, worktree, r.state.Bad, r.state.Good); err != nil {
 		return "Could not start the bisect: " + toError(err).Error(), ""
@@ -379,11 +396,11 @@ func (s *BisectReproService) runSteps(ctx context.Context, worktree, script stri
 func reproBadSideProblem(hash string, code int) string {
 	switch code {
 	case 0:
-		return fmt.Sprintf("The script succeeds on the bad commit %s, so it doesn't reproduce the problem there. Fix the script, or pick another bad commit.", shortHash(hash))
+		return fmt.Sprintf("The script succeeds on the bad commit %s, so it doesn't reproduce the problem there. Fix the script, or pick another bad commit.", git.ShortHash(hash))
 	case bisectSkipCode:
-		return fmt.Sprintf("The script exits with 125 on the bad commit %s, which means: can't test this commit.", shortHash(hash))
+		return fmt.Sprintf("The script exits with 125 on the bad commit %s, which means: can't test this commit.", git.ShortHash(hash))
 	default:
-		return fmt.Sprintf("The script ended with exit code %d on the bad commit %s. Like git bisect run, codes from 128 up mean the script itself failed.", code, shortHash(hash))
+		return fmt.Sprintf("The script ended with exit code %d on the bad commit %s. Like git bisect run, codes from 128 up mean the script itself failed.", code, git.ShortHash(hash))
 	}
 }
 
@@ -461,9 +478,9 @@ func (s *BisectReproService) resolve(ctx context.Context, root, rev string) (str
 	return hash, toError(err)
 }
 
-// reportOutput houdt de zichtbare stand bij zolang de zoektocht loopt; stop het met de teruggegeven
-// functie. De frontend vraagt de stand zelf op (Status), dus hier is geen event nodig.
-func (s *BisectReproService) reportOutput(r *reproRun) func() {
+// reportOutput houdt de zichtbare stand bij zolang de zoektocht loopt, en meldt het als die veranderde; stop het met de
+// teruggegeven functie.
+func (s *BisectReproService) reportOutput(root string, r *reproRun) func() {
 	done := make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -476,9 +493,14 @@ func (s *BisectReproService) reportOutput(r *reproRun) func() {
 				return
 			case <-ticker.C:
 				s.mu.Lock()
-				r.state.Output = r.out.String()
-				r.state.Tested, r.state.StepsLeft = r.out.progress()
+				output := r.out.String()
+				tested, left := r.out.progress()
+				grew := output != r.state.Output || tested != r.state.Tested || left != r.state.StepsLeft
+				r.state.Output, r.state.Tested, r.state.StepsLeft = output, tested, left
 				s.mu.Unlock()
+				if grew {
+					s.changed(root)
+				}
 			}
 		}
 	})

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Workspace weet welke repositories open zijn. Services die in een repository werken, accepteren
@@ -155,6 +156,48 @@ func (w *Workspace) roots() []string {
 	slices.Sort(roots)
 
 	return roots
+}
+
+// mainWorktree is de hoofdwerkmap van de repository in root. Daar horen de instellingen en wat de app per repository
+// onthoudt bij: alle worktrees delen ze.
+func (w *Workspace) mainWorktree(ctx context.Context, root string) (string, error) {
+	if err := w.require(root); err != nil {
+		return "", err
+	}
+
+	worktrees, err := w.git.Worktrees(ctx, root)
+	if err != nil {
+		return "", toError(err)
+	}
+	if len(worktrees) == 0 {
+		return "", &Error{Code: CodeNotFound, Detail: root}
+	}
+
+	return worktrees[0].Path, nil
+}
+
+// mainOrRoot is mainWorktree voor een keuze die zonder hoofdwerkmap bij root zelf hoort.
+func (w *Workspace) mainOrRoot(ctx context.Context, root string) string {
+	if worktrees, err := w.git.Worktrees(ctx, root); err == nil && len(worktrees) > 0 {
+		return worktrees[0].Path
+	}
+
+	return root
+}
+
+// liveWorktree zoekt path onder de worktrees die er echt zijn: niet bare en niet prunable.
+func liveWorktree(worktrees []git.Worktree, path string) (git.Worktree, bool) {
+	i := slices.IndexFunc(worktrees, func(wt git.Worktree) bool { return !wt.Bare && !wt.Prunable && samePath(wt.Path, path) })
+	if i < 0 {
+		return git.Worktree{}, false
+	}
+
+	return worktrees[i], true
+}
+
+// notAWorktree is de fout voor een pad dat geen worktree van de repository is.
+func notAWorktree(path string) error {
+	return invalidArgument("not a worktree of this repository: " + textutil.Clip(path, 200))
 }
 
 // worktreeOf zoekt in de open repositories de worktree waar path in ligt: de diepste, want een

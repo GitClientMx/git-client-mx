@@ -1,14 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
-import { Poller } from '../../core/state/poller';
+import { Latest } from '../../core/state/latest';
 import { Backend, MutationRun } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mutation-check-text';
 import { ChangedText } from '../../shared/ui/field-events';
-
-/** Hoe vaak de stand van een lopende check wordt opgehaald. */
-const POLL_MS = 1000;
 
 /**
  * De sectie "Check the tests" van het merge-dossier (nice 69): draait de Go-tests opnieuw met een
@@ -66,14 +63,20 @@ export class MutationCheckSection {
     return run.running ? `trying ${run.results.length + 1} of ${run.planned}…` : mutationSummary(run);
   });
 
-  private readonly timer = new Poller();
-  private destroyed = false;
+  private readonly request = new Latest();
 
   constructor() {
 
+    // De backend meldt met `mutation:changed` dat de stand veranderde.
+    const stop = this.backend.onMutationCheck((root) => {
+      if (root === this.root()) {
+        void this.refresh();
+      }
+    });
+
     inject(DestroyRef).onDestroy(() => {
-      this.destroyed = true;
-      this.stopPolling();
+      stop();
+      this.request.invalidate();
     });
     queueMicrotask(() => void this.refresh());
   }
@@ -115,36 +118,19 @@ export class MutationCheckSection {
 
   private async refresh(): Promise<void> {
 
+    const isCurrent = this.request.next();
+
     try {
       const run = await this.backend.mutationStatus(this.root());
 
-      // Een antwoord dat na het opruimen binnenkomt, mag de poll niet opnieuw starten.
-      if (this.destroyed) {
-        return;
-      }
-
-      this.state.set(run);
-
-      if (run?.running) {
-        this.startPolling();
-      } else {
-        this.stopPolling();
+      // Een ouder antwoord, of een dat na het opruimen binnenkomt, telt niet.
+      if (isCurrent()) {
+        this.state.set(run);
       }
     } catch (error) {
-      this.stopPolling();
-      this.problem.set(describeCaught(error));
+      if (isCurrent()) {
+        this.problem.set(describeCaught(error));
+      }
     }
-  }
-
-  private startPolling(): void {
-
-    if (!this.destroyed && !this.timer.active) {
-      this.timer.every(POLL_MS, () => this.refresh());
-    }
-  }
-
-  private stopPolling(): void {
-
-    this.timer.stop();
   }
 }

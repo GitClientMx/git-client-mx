@@ -11,6 +11,7 @@ import (
 	"git-client-mx/internal/forge"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Issues koppelen (roadmap 56): een verwijzing als #123 of PROJ-45 in een commitbericht is een link naar de issue. De
@@ -74,7 +75,7 @@ func NewIssueService(workspace *Workspace, forge *ForgeService, store IssueTrack
 
 // Links geeft de sjablonen voor de repository in root: voor #123 de issues van de forge, en de ingestelde trackers.
 func (s *IssueService) Links(ctx context.Context, root string) (IssueLinks, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return IssueLinks{}, err
 	}
@@ -102,7 +103,7 @@ func (s *IssueService) Links(ctx context.Context, root string) (IssueLinks, erro
 // SaveTrackers bewaart de trackers van de repository in deze volgorde en geeft de lijst terug. Lege regels vallen weg.
 // Een voorvoegsel is hoofdletters en cijfers (PROJ), uniek, en de URL is http of https en bevat {id}.
 func (s *IssueService) SaveTrackers(ctx context.Context, root string, trackers []IssueTracker) ([]IssueTracker, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -246,22 +247,6 @@ func connection(saved *settings.IssueTracker, tracker IssueTracker) (string, err
 	return host, nil
 }
 
-// mainOf geeft de hoofdwerkmap van de repository van root: de plek waar de instellingen bij horen.
-func (s *IssueService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	return worktrees[0].Path, nil
-}
-
 // maxIssueBody is hoeveel tekens van de beschrijving van een issue meekomen.
 const (
 	maxIssueBody   = 20000
@@ -304,7 +289,7 @@ func (s *IssueService) TrackerDetails(ctx context.Context, root, key string) (Is
 		return IssueDetails{}, invalidArgument("an issue key looks like PROJ-45")
 	}
 
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return IssueDetails{}, err
 	}
@@ -359,8 +344,8 @@ func (s *IssueService) TrackerDetails(ctx context.Context, root, key string) (Is
 	}
 
 	return IssueDetails{
-		Supported: true, Found: true, Key: key, URL: link, Title: cutText(redact.Secrets(issue.Title), 300),
-		Body: cutText(redact.Secrets(issue.Body), maxIssueBody), State: state, Status: cutText(issue.Status, 100),
+		Supported: true, Found: true, Key: key, URL: link, Title: textutil.Clip(redact.Secrets(issue.Title), 300),
+		Body: textutil.Clip(redact.Secrets(issue.Body), maxIssueBody), State: state, Status: textutil.Clip(issue.Status, 100),
 	}, nil
 }
 
@@ -399,7 +384,7 @@ func (s *IssueService) Details(ctx context.Context, root string, number int) (Is
 	}
 
 	return IssueDetails{
-		Supported: true, Found: true, Number: issue.Number, URL: issue.URL, Title: cutText(issue.Title, 300),
-		Body: cutText(issue.Body, maxIssueBody), State: string(issue.State), Author: issue.Author,
+		Supported: true, Found: true, Number: issue.Number, URL: issue.URL, Title: textutil.Clip(issue.Title, 300),
+		Body: textutil.Clip(issue.Body, maxIssueBody), State: string(issue.State), Author: issue.Author,
 	}, nil
 }

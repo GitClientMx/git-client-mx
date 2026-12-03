@@ -51,7 +51,7 @@ func TestReproWriterReturnsTheScriptTheAgentWrote(t *testing.T) {
 	}
 
 	// Een done-melding van de schrijver komt niet in de merge-wachtrij.
-	if !e.writer.owns(started.Paths[0]) {
+	if !e.writer.agents.owns(started.Paths[0]) {
 		t.Error("de worktree van de schrijver is niet van de service")
 	}
 	if !e.queue.skip(started.Paths[0]) {

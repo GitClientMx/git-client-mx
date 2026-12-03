@@ -33,15 +33,8 @@ func (s *WorktreeService) Answer(ctx context.Context, root, path, answer string)
 		}
 	}
 
-	delivery := FeedbackDelivery{Prompt: answerPrompt(question, answer, "")}
-	if s.terminals == nil {
-		return delivery, nil
-	}
-
-	id := feedbackID()
-	terminal, sent := s.terminals.submit(wt.Path, answerPrompt(question, answer, id), "answer "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-	if sent && s.statuses != nil {
+	delivery := s.terminals.deliver(wt.Path, "answer", func(id string) string { return answerPrompt(question, answer, id) })
+	if delivery.Sent && s.statuses != nil {
 		s.statuses.set(wt.Path, AgentWorking, "Got your answer")
 	}
 

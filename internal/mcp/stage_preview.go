@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De tekst van de bevestiging bij het stagen of unstagen van regels (docs/ONTWIKKELEN.md, "De bevestiging"): welke regels, met de
@@ -107,7 +108,7 @@ func buildStagePreviewOf(unstage, newFile bool, path string, diff services.FileD
 	if unstage {
 		verb = "Unstage"
 	}
-	preview.Title = fmt.Sprintf("%s %d changed %s in %s", verb, preview.Selected, plural(preview.Selected, "line", "lines"), safeText(path))
+	preview.Title = fmt.Sprintf("%s %d changed %s in %s", verb, preview.Selected, textutil.Plural(preview.Selected, "line", "lines"), safeText(path))
 	preview.Details = details
 
 	return preview, nil
@@ -257,12 +258,12 @@ func remainingText(unstage bool, preview stagePreview) string {
 		return "No other staged changes are left in this file."
 	case unstage:
 		return fmt.Sprintf("Not unstaged: %d other staged %s in %d %s of this file stay staged.",
-			preview.Remaining, plural(preview.Remaining, "line", "lines"), preview.RemainingHunks, plural(preview.RemainingHunks, "hunk", "hunks"))
+			preview.Remaining, textutil.Plural(preview.Remaining, "line", "lines"), preview.RemainingHunks, textutil.Plural(preview.RemainingHunks, "hunk", "hunks"))
 	case preview.Remaining == 0:
 		return "No other changes are left in this file: this stages all of it."
 	default:
 		return fmt.Sprintf("Not staged: %d other changed %s in %d %s of this file stay unstaged.",
-			preview.Remaining, plural(preview.Remaining, "line", "lines"), preview.RemainingHunks, plural(preview.RemainingHunks, "hunk", "hunks"))
+			preview.Remaining, textutil.Plural(preview.Remaining, "line", "lines"), preview.RemainingHunks, textutil.Plural(preview.RemainingHunks, "hunk", "hunks"))
 	}
 }
 

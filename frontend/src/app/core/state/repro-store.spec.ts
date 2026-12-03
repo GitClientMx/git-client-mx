@@ -23,36 +23,22 @@ describe('ReproStore', () => {
     return TestBed.inject(ReproStore);
   }
 
-  describe('met een nepklok', () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
+  it('haalt de stand opnieuw op als de backend meldt dat hij veranderde, alleen voor de eigen repository', async () => {
+    backend.reproStatus.mockResolvedValue(reproState());
+    const store = await open();
 
-    it('vraagt de stand van een lopende zoektocht steeds opnieuw op, tot hij klaar is', async () => {
-      backend.reproStatus.mockResolvedValue(reproState());
-      const store = await open();
+    await store.load();
+    expect(store.running()).toBe(true);
 
-      // De klok pas nu nep: de poll begint zodra de lopende stand geladen is.
-      vi.useFakeTimers();
-      await store.load();
-      TestBed.tick();
-      expect(store.running()).toBe(true);
+    const calls = backend.reproStatus.mock.calls.length;
 
-      const calls = backend.reproStatus.mock.calls.length;
+    backend.emitRepro('/een/andere');
+    expect(backend.reproStatus.mock.calls.length).toBe(calls);
 
-      await vi.advanceTimersByTimeAsync(3000);
-      expect(backend.reproStatus.mock.calls.length).toBe(calls + 3);
+    backend.reproStatus.mockResolvedValue(reproState({ running: false, phase: ReproPhase.ReproCancelled }));
+    backend.emitRepro(REPOSITORY.root);
 
-      backend.reproStatus.mockResolvedValue(reproState({ running: false, phase: ReproPhase.ReproCancelled }));
-      await vi.advanceTimersByTimeAsync(1000);
-      TestBed.tick();
-      expect(store.running()).toBe(false);
-
-      const settled = backend.reproStatus.mock.calls.length;
-
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(backend.reproStatus.mock.calls.length).toBe(settled);
-    });
+    await vi.waitFor(() => expect(store.running()).toBe(false));
   });
 
   it('start met bevestiging en laadt daarna de stand', async () => {

@@ -111,7 +111,7 @@ type GroupService struct {
 
 // NewGroupService maakt een GroupService. notifier mag nil zijn; dan is er geen voortgang.
 func NewGroupService(workspace *Workspace, store GroupStore, sync *SyncService, notifier Notifier) *GroupService {
-	return &GroupService{workspace: workspace, store: store, sync: sync, notifier: notifier}
+	return &GroupService{workspace: workspace, store: store, sync: sync, notifier: notifierOrSilent(notifier)}
 }
 
 // Groups geeft de groepen met per map of hij nog een repository is. Een map die verdwenen is, blijft in de groep staan met
@@ -240,9 +240,7 @@ func (s *GroupService) Fetch(ctx context.Context, name string) (GroupFetch, erro
 		progress := GroupFetchProgress{Group: group, Path: paths[index], Name: filepath.Base(paths[index]), State: state, Detail: detail, Done: done, Total: len(paths)}
 		mu.Unlock()
 
-		if s.notifier != nil {
-			s.notifier.Emit(EventGroupFetch, progress)
-		}
+		s.notifier.Emit(EventGroupFetch, progress)
 	}
 
 	for index, path := range paths {

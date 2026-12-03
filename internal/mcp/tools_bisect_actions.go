@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De acties van een bisect: bisect_start, bisect_mark, bisect_run en bisect_stop, en het logboek (get_bisect_log). Samen de groep Bisect, standaard uit.
@@ -201,10 +203,10 @@ func describeCommit(name string, commit services.BisectCommit) string {
 		subject = "(no subject)"
 	}
 	if name == "" || strings.HasPrefix(commit.Hash, name) {
-		return fmt.Sprintf("%s %s", shortHash(commit.Hash), subject)
+		return fmt.Sprintf("%s %s", git.ShortHash(commit.Hash), subject)
 	}
 
-	return fmt.Sprintf("%s (%s %s)", safeText(name), shortHash(commit.Hash), subject)
+	return fmt.Sprintf("%s (%s %s)", safeText(name), git.ShortHash(commit.Hash), subject)
 }
 
 // bisectProgress zegt in een zin waar de bisect is, voor het antwoord van een actie.
@@ -234,7 +236,7 @@ func backTo(status services.Status) string {
 		return status.Head.Branch
 	}
 
-	return shortHash(status.Head.Commit)
+	return git.ShortHash(status.Head.Commit)
 }
 
 // --- bisect_start
@@ -395,7 +397,7 @@ func (t *Tools) bisectMark(ctx context.Context, c call) (any, error) {
 		details = append(details, "Git then checks out the next commit to test, or tells which commit is the first bad one. The files in the working tree change with it.")
 	}
 
-	request := ConfirmRequest{Title: fmt.Sprintf("Mark %s as %s in the bisect", shortHash(target.Hash), bisectVerdictWord(state, verdict)), Details: details}
+	request := ConfirmRequest{Title: fmt.Sprintf("Mark %s as %s in the bisect", git.ShortHash(target.Hash), bisectVerdictWord(state, verdict)), Details: details}
 
 	return t.actGuarded(ctx, c, groupBisect, "bisect_mark", request, t.bisectGuard(c.root, state), func() (any, error) {
 		if err := t.bisectActor().Mark(ctx, c.root, verdict, target.Hash); err != nil {
@@ -407,7 +409,7 @@ func (t *Tools) bisectMark(ctx context.Context, c call) (any, error) {
 			return nil, err
 		}
 
-		return fmt.Sprintf("Marked %s as %s. %s", shortHash(target.Hash), bisectVerdictWord(state, verdict), bisectProgress(after)), nil
+		return fmt.Sprintf("Marked %s as %s. %s", git.ShortHash(target.Hash), bisectVerdictWord(state, verdict), bisectProgress(after)), nil
 	})
 }
 
@@ -462,7 +464,7 @@ func (t *Tools) bisectRun(ctx context.Context, c call) (any, error) {
 		where = "in a temporary copy of each commit: the working tree stays as it is."
 	}
 	details := []string{
-		"Test command: " + safeText(cut(redact.Secrets(state.TestCommand), maxRunCommandShown)),
+		"Test command: " + safeText(textutil.Cut(redact.Secrets(state.TestCommand), maxRunCommandShown)),
 		"",
 		fmt.Sprintf("It runs on about %d commits, one after the other, %s", state.StepsLeft, where),
 		"The code of those commits runs on this machine, like the test command of the merge queue does.",
@@ -553,7 +555,7 @@ func (t *Tools) getBisectLog(ctx context.Context, c call) (any, error) {
 	log = redact.Secrets(log)
 	result := bisectLogResult{Log: log}
 	if len(log) > maxBisectLog {
-		result.Log, result.Cut = cut(log, maxBisectLog), true
+		result.Log, result.Cut = textutil.Cut(log, maxBisectLog), true
 	}
 
 	return result, nil

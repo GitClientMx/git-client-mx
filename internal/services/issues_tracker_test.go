@@ -323,7 +323,7 @@ func TestLinearAlwaysUsesTheFixedEndpoint(t *testing.T) {
 
 	// Via de instellingen zelf (het bestand is te bewerken) komt een Base er wel in; de koppeling negeert hem.
 	store := te.service.store.(*memoryTrackers)
-	main, err := te.service.mainOf(context.Background(), te.e.root)
+	main, err := te.service.workspace.mainWorktree(context.Background(), te.e.root)
 	if err != nil {
 		t.Fatal(err)
 	}

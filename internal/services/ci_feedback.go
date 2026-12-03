@@ -64,16 +64,14 @@ func (s *CIFeedbackService) Send(ctx context.Context, root, path string) (Feedba
 		return FeedbackDelivery{}, err
 	}
 
-	delivery := FeedbackDelivery{Prompt: report.Prompt}
-	if s.worktrees == nil || s.worktrees.terminals == nil {
-		return delivery, nil
-	}
+	return s.worktrees.agentTerminals().deliver(worktree, "request", func(id string) string {
+		// Zonder kenmerk de tekst van het verslag, die de gebruiker al zag.
+		if id == "" {
+			return report.Prompt
+		}
 
-	id := feedbackID()
-	terminal, sent := s.worktrees.terminals.submit(worktree, ciPrompt(report, log, id), "request "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
+		return ciPrompt(report, log, id)
+	}), nil
 }
 
 // report bouwt het verslag voor de worktree op path. Het geeft ook het stuk log dat in de opdracht
@@ -87,14 +85,11 @@ func (s *CIFeedbackService) report(ctx context.Context, root, path string) (repo
 	if err != nil {
 		return CIFailureReport{}, "", "", toError(err)
 	}
-	for _, wt := range worktrees {
-		if !wt.Bare && !wt.Prunable && samePath(wt.Path, path) {
-			worktree = wt.Path
-		}
+	wt, ok := liveWorktree(worktrees, path)
+	if !ok {
+		return CIFailureReport{}, "", "", notAWorktree(path)
 	}
-	if worktree == "" {
-		return CIFailureReport{}, "", "", invalidArgument("not a worktree of this repository: " + cutText(path, 200))
-	}
+	worktree = wt.Path
 
 	head, err := s.workspace.git.Head(ctx, worktree)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // Kleine lijsten om te lezen: remotes, submodules, tags en de stand van de merge-wachtrij. Ze veranderen niets, dus geen groep en geen
@@ -242,7 +243,7 @@ func (t *Tools) getMergeQueue(ctx context.Context, c call) (any, error) {
 	for i, item := range queue.Items {
 		shown := queueItemResult{
 			Position: i + 1, Branch: item.Branch, Name: item.Name, State: item.State, Conflicts: item.Conflicts,
-			ReviewState: item.ReviewState, Smells: len(item.Smells), Rounds: item.Rounds, QueuedAt: item.QueuedAt, Error: cut(item.Error, 300),
+			ReviewState: item.ReviewState, Smells: len(item.Smells), Rounds: item.Rounds, QueuedAt: item.QueuedAt, Error: textutil.Cut(item.Error, 300),
 		}
 		if shown.Conflicts == nil {
 			shown.Conflicts = []string{}
