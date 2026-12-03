@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -260,19 +259,13 @@ func CompleteStory(ctx context.Context, runner *git.Runner, prompt Prompt, key s
 
 // checkStory leest het JSON-antwoord van Claude en houdt alleen zinnen over met minstens één commit uit sent.
 func checkStory(ctx context.Context, runner *git.Runner, root, text string, sent []string) (Story, bool) {
-	start := strings.Index(text, "{")
-	if start < 0 {
-		return Story{}, false
-	}
-
 	var in struct {
 		Sentences []struct {
 			Text    string   `json:"text"`
 			Commits []string `json:"commits"`
 		} `json:"sentences"`
 	}
-	// Het eerste JSON-object; wat erna komt (een opmerking, nog een accolade) telt niet.
-	if err := json.NewDecoder(strings.NewReader(text[start:])).Decode(&in); err != nil {
+	if err := decodeAnswer(text, &in); err != nil {
 		return Story{}, false
 	}
 

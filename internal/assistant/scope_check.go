@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -121,17 +120,8 @@ type scopeAnswer struct {
 // één keer, en wat Claude in beide lijsten zette telt als "belongs": zonder reden voor "outside"
 // geen label. Een bestand dat Claude niet noemde, staat in geen van beide lijsten.
 func parseScopeCheck(text string, paths []string) (services.ScopeCheck, error) {
-	text = strings.TrimSpace(text)
-	if strings.HasPrefix(text, "```") {
-		text = strings.TrimPrefix(text, "```")
-		if newline := strings.IndexByte(text, '\n'); newline >= 0 {
-			text = text[newline+1:]
-		}
-		text = strings.TrimSuffix(strings.TrimSpace(text), "```")
-	}
-
 	var answer scopeAnswer
-	if err := json.Unmarshal([]byte(text), &answer); err != nil {
+	if err := decodeAnswer(text, &answer); err != nil {
 		return services.ScopeCheck{}, problemError{ProblemAPI}
 	}
 
@@ -166,13 +156,13 @@ func parseScopeCheck(text string, paths []string) (services.ScopeCheck, error) {
 // (services.ScopeChecker). De opdracht en de diff, door redact.Secrets, gaan daarvoor naar
 // Anthropic. Zonder API-sleutel geeft het een fout.
 func (s *Service) CheckScope(ctx context.Context, root string, dossier services.MergeDossier) (services.ScopeCheck, error) {
-	if !s.options.IsOpen(root) {
-		return services.ScopeCheck{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return services.ScopeCheck{}, err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return services.ScopeCheck{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return services.ScopeCheck{}, err
 	}
 
 	prompt, err := BuildScopePrompt(ctx, s.options.Runner, root, dossier, s.currentModel())

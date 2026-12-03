@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -250,22 +249,10 @@ func describeGroup(group services.LessonCandidate) string {
 // MinLessonEvents verschillende gebeurtenissen noemt die bestaan: dat de prompt het vraagt, is geen
 // garantie. Lege of te lange regels, en dubbele, vallen weg.
 func parseRules(answer string, valid map[string]bool) ([]SuggestedRule, error) {
-	answer = strings.TrimSpace(answer)
-	if strings.HasPrefix(answer, "```") {
-		answer = strings.TrimPrefix(answer, "```")
-		if newline := strings.IndexByte(answer, '\n'); newline >= 0 {
-			answer = answer[newline+1:]
-		}
-		answer = strings.TrimSuffix(strings.TrimSpace(answer), "```")
-	}
-	if start, end := strings.IndexByte(answer, '{'), strings.LastIndexByte(answer, '}'); start >= 0 && end > start {
-		answer = answer[start : end+1]
-	}
-
 	var raw struct {
 		Rules []SuggestedRule `json:"rules"`
 	}
-	if err := json.Unmarshal([]byte(answer), &raw); err != nil {
+	if err := decodeAnswer(answer, &raw); err != nil {
 		return nil, problemError{ProblemAPI}
 	}
 

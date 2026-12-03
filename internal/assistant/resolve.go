@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -214,19 +213,10 @@ func countConflicts(text string) int {
 // parseResolution leest het JSON-antwoord en controleert het: precies één voorstel per blok, en
 // geen markeringen erin.
 func parseResolution(answer string, blocks int) ([]BlockResolution, error) {
-	answer = strings.TrimSpace(answer)
-	if strings.HasPrefix(answer, "```") {
-		answer = strings.TrimPrefix(answer, "```")
-		if newline := strings.IndexByte(answer, '\n'); newline >= 0 {
-			answer = answer[newline+1:]
-		}
-		answer = strings.TrimSuffix(strings.TrimSpace(answer), "```")
-	}
-
 	var parsed struct {
 		Blocks []BlockResolution `json:"blocks"`
 	}
-	if err := json.Unmarshal([]byte(answer), &parsed); err != nil || len(parsed.Blocks) != blocks {
+	if err := decodeAnswer(answer, &parsed); err != nil || len(parsed.Blocks) != blocks {
 		return nil, problemError{ProblemAPI}
 	}
 

@@ -211,8 +211,8 @@ func (s *Service) SaveModel(ctx context.Context, model string) (Status, error) {
 
 // Start begint een gesprek over root, eventueel vanuit een fout, en geeft het id.
 func (s *Service) Start(_ context.Context, root string, trouble Trouble) (string, error) {
-	if !s.options.IsOpen(root) {
-		return "", &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return "", err
 	}
 
 	return s.manager.Start(root, trouble), nil
@@ -244,8 +244,8 @@ func (s *Service) Close(_ context.Context, id string) {
 // 72), dan weigert dit met CodeConfirmRequired: de frontend gaat dan via PreviewCommitMessage en
 // SendCommitMessage, zodat de gebruiker de tekst eerst ziet.
 func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (CommitMessage, error) {
-	if !s.options.IsOpen(root) {
-		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return CommitMessage{}, err
 	}
 
 	local := s.providerFor(FuncCommitMessage) == ProviderLocal
@@ -270,7 +270,7 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 
 	message, err := SuggestCommitMessage(ctx, s.options.Runner, root, key, s.options.Client...)
 
-	return message, commitMessageError(err)
+	return message, aiError(err)
 }
 
 // smallThings leest de keuze voor de kleine dingen; zonder instelling is het Claude.
@@ -367,12 +367,12 @@ func (s *Service) SaveSmallThings(ctx context.Context, provider, endpoint, model
 func (s *Service) buildCommitPrompt(ctx context.Context, root string) (Prompt, error) {
 	prompt, err := BuildCommitMessagePrompt(ctx, s.options.Runner, root)
 	if err != nil {
-		return Prompt{}, commitMessageError(err)
+		return Prompt{}, aiError(err)
 	}
 
 	prompt, err = s.aim(prompt, FuncCommitMessage)
 	if err != nil {
-		return Prompt{}, commitMessageError(err)
+		return Prompt{}, aiError(err)
 	}
 
 	return prompt, nil
@@ -384,7 +384,7 @@ func (s *Service) sendCommitPrompt(ctx context.Context, prompt Prompt, key strin
 	if prompt.Provider != ProviderLocal {
 		message, err := CompleteCommitMessage(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
 
-		return message, commitMessageError(err)
+		return message, aiError(err)
 	}
 
 	target, err := s.localTarget()
@@ -392,19 +392,19 @@ func (s *Service) sendCommitPrompt(ctx context.Context, prompt Prompt, key strin
 		err = errEndpointChanged
 	}
 	if err != nil {
-		return CommitMessage{}, commitMessageError(err)
+		return CommitMessage{}, aiError(err)
 	}
 
 	message, err := CompleteCommitMessageLocal(ctx, s.options.Runner, prompt, target, excluded, s.smallStream(prompt.Dir, FuncCommitMessage))
 
-	return message, commitMessageError(err)
+	return message, aiError(err)
 }
 
 // PreviewCommitMessage bouwt de tekst die naar Claude zou gaan voor een commitbericht, en bewaart hem onder een
 // id. SendCommitMessage verstuurt precies dit object; er wordt niets opnieuw opgebouwd.
 func (s *Service) PreviewCommitMessage(ctx context.Context, root string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 
 	prompt, err := s.buildCommitPrompt(ctx, root)
@@ -420,8 +420,8 @@ func (s *Service) PreviewCommitMessage(ctx context.Context, root string) (Prompt
 // SendCommitMessage verstuurt de Prompt van PreviewCommitMessage, zonder de stukken in excluded, en geeft het
 // voorgestelde bericht. Wat er verstuurd is, komt in het commandolog.
 func (s *Service) SendCommitMessage(ctx context.Context, root, id string, excluded []string) (CommitMessage, error) {
-	if !s.options.IsOpen(root) {
-		return CommitMessage{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return CommitMessage{}, err
 	}
 
 	prompt, ok := s.takePrompt(id, root)
@@ -521,8 +521,8 @@ func (s *Service) takePrompt(id, root string) (Prompt, bool) {
 	return prompt, true
 }
 
-// commitMessageError vertaalt de fouten van een commitbericht naar die van de service.
-func commitMessageError(err error) error {
+// aiError vertaalt de fouten van een aanroep van een model naar die van de service.
+func aiError(err error) error {
 	// Een fout van de service zelf (geen sleutel, een taak zonder tekst) blijft zoals hij was.
 	if serviceErr, ok := errors.AsType[*services.Error](err); ok {
 		return serviceErr
@@ -552,13 +552,13 @@ func commitMessageError(err error) error {
 // de merge-editor het toont voor path. ours en theirs zijn de namen van de kanten. De tekst gaat
 // daarvoor naar Anthropic.
 func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours, theirs string) ([]BlockResolution, error) {
-	if !s.options.IsOpen(root) {
-		return nil, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return nil, err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return nil, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return nil, err
 	}
 
 	if err := s.refuseWhileConfirming(root, "conflict suggestion"); err != nil {
@@ -619,8 +619,8 @@ const maxHistoryQuestion = 1000
 // alleen, en het antwoord komt met de commits die hij gebruikte; zonder commit als bron is de fout CodeNoSources. Wat hij
 // leest (commitberichten, diffs, notes) gaat naar Anthropic, zonder wachtwoorden en tokens.
 func (s *Service) AskHistory(ctx context.Context, root, question string) (HistoryAnswer, error) {
-	if !s.options.IsOpen(root) {
-		return HistoryAnswer{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return HistoryAnswer{}, err
 	}
 
 	question = strings.TrimSpace(question)
@@ -631,9 +631,9 @@ func (s *Service) AskHistory(ctx context.Context, root, question string) (Histor
 		return HistoryAnswer{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "the question is too long"}
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return HistoryAnswer{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return HistoryAnswer{}, err
 	}
 
 	// Claude leest hier zelf, via git-commando's: wat er gaat bestaat pas tijdens het gesprek. Met bevestiging vooraf aan
@@ -662,13 +662,13 @@ func (s *Service) AskHistory(ctx context.Context, root, question string) (Histor
 // ReviewStaged laat Claude de gestagede wijzigingen in root nakijken. De diff gaat daarvoor naar
 // Anthropic.
 func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error) {
-	if !s.options.IsOpen(root) {
-		return Review{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return Review{}, err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return Review{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return Review{}, err
 	}
 
 	if err := s.refuseWhileConfirming(root, "review"); err != nil {
@@ -685,13 +685,13 @@ func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error)
 // (genummerd, hoogstens maxReviewSmells), waarbij Claude per teken zegt of het terecht is. Zonder
 // API-sleutel geeft het een fout, en slaat de wachtrij de review over.
 func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch string, smells []services.QueueSmell) (services.QueueReview, error) {
-	if !s.options.IsOpen(root) {
-		return services.QueueReview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return services.QueueReview{}, err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return services.QueueReview{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return services.QueueReview{}, err
 	}
 
 	notes := make([]SmellNote, 0, len(smells))
@@ -740,13 +740,13 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 // daarvoor naar Anthropic, niet de diff. Zonder API-sleutel geeft het een fout; dan geldt het
 // sjabloon.
 func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier services.MergeDossier) (string, error) {
-	if !s.options.IsOpen(root) {
-		return "", &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return "", err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return "", &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return "", err
 	}
 
 	prompt, err := BuildMergeMessagePrompt(ctx, s.options.Runner, root, dossier)
@@ -771,16 +771,16 @@ func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier se
 // gebeurtenis gaan daarvoor, door redact, naar Anthropic, met de bestaande CLAUDE.md; zonder groep
 // van drie gebeurtenissen gaat er niets weg. De app schrijft het bestand nooit zelf.
 func (s *Service) SuggestRules(ctx context.Context, root string) (RuleSuggestion, error) {
-	if !s.options.IsOpen(root) {
-		return RuleSuggestion{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return RuleSuggestion{}, err
 	}
 	if s.options.Lessons == nil {
 		return RuleSuggestion{}, &services.Error{Code: services.CodeUnsupported, Detail: "suggesting rules is only possible in the desktop app"}
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return RuleSuggestion{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return RuleSuggestion{}, err
 	}
 
 	if err := s.refuseWhileConfirming(root, "suggest rules"); err != nil {
@@ -804,8 +804,8 @@ func (s *Service) SuggestRules(ctx context.Context, root string) (RuleSuggestion
 
 // RestorePoints zijn de herstelpunten van root, het nieuwste eerst.
 func (s *Service) RestorePoints(ctx context.Context, root string) ([]RestorePoint, error) {
-	if !s.options.IsOpen(root) {
-		return nil, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return nil, err
 	}
 
 	points, err := RestorePoints(ctx, s.options.Runner, root)
@@ -818,8 +818,8 @@ func (s *Service) RestorePoints(ctx context.Context, root string) ([]RestorePoin
 
 // Restore zet root terug naar een herstelpunt.
 func (s *Service) Restore(ctx context.Context, root, id string) error {
-	if !s.options.IsOpen(root) {
-		return &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return err
 	}
 	if err := Restore(ctx, s.options.Runner, root, id); err != nil {
 		if errors.Is(err, ErrNoRestorePoint) {
@@ -830,6 +830,25 @@ func (s *Service) Restore(ctx context.Context, root, id string) error {
 	}
 
 	return nil
+}
+
+// requireOpen weigert een repository die niet geopend is: de assistent werkt alleen daar.
+func (s *Service) requireOpen(root string) error {
+	if !s.options.IsOpen(root) {
+		return &services.Error{Code: services.CodeNotOpen, Detail: root}
+	}
+
+	return nil
+}
+
+// requireKey geeft de API-sleutel, of de fout dat er geen is.
+func (s *Service) requireKey() (string, error) {
+	key := s.currentKey()
+	if key == "" {
+		return "", &services.Error{Code: CodeNoKey}
+	}
+
+	return key, nil
 }
 
 func (s *Service) currentKey() string {

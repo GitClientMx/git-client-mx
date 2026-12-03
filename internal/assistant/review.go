@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -228,17 +227,8 @@ func CompleteReview(ctx context.Context, runner *git.Runner, prompt Prompt, key 
 // parseReview leest het JSON-antwoord, laat onbekende zwaartes en lege meldingen weg, en zet de
 // zwaarste bevindingen bovenaan.
 func parseReview(answer string) (Review, error) {
-	answer = strings.TrimSpace(answer)
-	if strings.HasPrefix(answer, "```") {
-		answer = strings.TrimPrefix(answer, "```")
-		if newline := strings.IndexByte(answer, '\n'); newline >= 0 {
-			answer = answer[newline+1:]
-		}
-		answer = strings.TrimSuffix(strings.TrimSpace(answer), "```")
-	}
-
 	var review Review
-	if err := json.Unmarshal([]byte(answer), &review); err != nil {
+	if err := decodeAnswer(answer, &review); err != nil {
 		return Review{}, problemError{ProblemAPI}
 	}
 

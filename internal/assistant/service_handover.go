@@ -39,13 +39,13 @@ func (s *Service) SendHandoverSummary(ctx context.Context, root, id string, excl
 // Vraagt de repository om bevestiging vooraf (roadmap 72), dan weigert dit met CodeConfirmRequired: de frontend gaat dan
 // via PreviewHandoverSummary en SendHandoverSummary.
 func (s *Service) SummarizeHandover(ctx context.Context, root, path string) (HandoverSummary, error) {
-	if !s.options.IsOpen(root) {
-		return HandoverSummary{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return HandoverSummary{}, err
 	}
 
-	key := s.currentKey()
-	if key == "" {
-		return HandoverSummary{}, &services.Error{Code: CodeNoKey}
+	key, err := s.requireKey()
+	if err != nil {
+		return HandoverSummary{}, err
 	}
 
 	if err := s.refuseWhileConfirming(root, "summarize a handover"); err != nil {
@@ -64,8 +64,8 @@ func (s *Service) SummarizeHandover(ctx context.Context, root, path string) (Han
 
 // handoverPrompt haalt de notitie op en bouwt er de Prompt van.
 func (s *Service) handoverPrompt(ctx context.Context, root, path string) (Prompt, error) {
-	if !s.options.IsOpen(root) {
-		return Prompt{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return Prompt{}, err
 	}
 	if s.options.Handover == nil {
 		return Prompt{}, &services.Error{Code: services.CodeUnsupported, Detail: "summarizing a handover is not available here"}

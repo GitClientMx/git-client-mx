@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -103,14 +102,8 @@ func CompleteHandoverSummary(ctx context.Context, runner *git.Runner, prompt Pro
 // parseHandoverSummary leest het JSON-antwoord. Een punt is één regel, ingekort, en elk punt komt één keer voor; elke
 // lijst houdt hoogstens maxHandoverSummaryItems punten. Zonder punten is er niets te tonen.
 func parseHandoverSummary(text string) (HandoverSummary, bool) {
-	start := strings.Index(text, "{")
-	if start < 0 {
-		return HandoverSummary{}, false
-	}
-
 	var in HandoverSummary
-	// Het eerste JSON-object; wat erna komt (een opmerking, nog een accolade) telt niet.
-	if err := json.NewDecoder(strings.NewReader(text[start:])).Decode(&in); err != nil {
+	if err := decodeAnswer(text, &in); err != nil {
 		return HandoverSummary{}, false
 	}
 

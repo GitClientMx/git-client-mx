@@ -13,8 +13,8 @@ const CodeNoTour = "assistant_no_tour"
 // PreviewTour bouwt de tekst die naar Claude zou gaan voor de samenvatting van de Repository tour (roadmap 79, via de
 // preview van 72), en bewaart hem onder een id. SendTour verstuurt precies dit object.
 func (s *Service) PreviewTour(ctx context.Context, root string) (PromptPreview, error) {
-	if !s.options.IsOpen(root) {
-		return PromptPreview{}, &services.Error{Code: services.CodeNotOpen, Detail: root}
+	if err := s.requireOpen(root); err != nil {
+		return PromptPreview{}, err
 	}
 	if s.options.Tour == nil {
 		return PromptPreview{}, &services.Error{Code: services.CodeUnsupported, Detail: "summarizing the tour is not available here"}

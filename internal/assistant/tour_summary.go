@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -176,14 +175,8 @@ func CompleteTour(ctx context.Context, runner *git.Runner, prompt Prompt, key st
 // checkTourSummary leest het JSON-antwoord. Het overzicht blijft als het niet leeg is; een map blijft als hij in sent
 // staat en een zin heeft. Zonder overzicht en zonder map is er niets te tonen.
 func checkTourSummary(text string, sent map[string]bool) (TourSummary, bool) {
-	start := strings.Index(text, "{")
-	if start < 0 {
-		return TourSummary{}, false
-	}
-
 	var in TourSummary
-	// Het eerste JSON-object; wat erna komt (een opmerking, nog een accolade) telt niet.
-	if err := json.NewDecoder(strings.NewReader(text[start:])).Decode(&in); err != nil {
+	if err := decodeAnswer(text, &in); err != nil {
 		return TourSummary{}, false
 	}
 
