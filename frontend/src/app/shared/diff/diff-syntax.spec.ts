@@ -79,13 +79,22 @@ describe('diffTokens', () => {
     const lines = Array.from({ length: 50 }, (_, i) => add(`const n${i} = ${i}; // regel`));
     const hunks = Array.from({ length: (MAX_COLORED_LINES * 3) / lines.length }, () => lines);
     const diff = diffOf('big.ts', hunks);
-    const started = performance.now();
-    const tokens = diffTokens(diff);
+    let tokens = new Map<string, unknown>();
+    // De snelste van drie: een hapering van een drukke testmachine (2055 ms in de merge-wachtrij, hier 10 ms) telt zo niet, code
+    // die echt traag is wel, want die is dat elke keer.
+    let fastest = Infinity;
+
+    for (let attempt = 0; attempt < 3 && fastest >= 2000; attempt++) {
+      const started = performance.now();
+
+      tokens = diffTokens(diff);
+      fastest = Math.min(fastest, performance.now() - started);
+    }
 
     expect(tokens.size).toBe(MAX_COLORED_LINES);
     expect(tokens.has(`${MAX_COLORED_LINES / lines.length - 1}:49`)).toBe(true);
     expect(tokens.has(`${MAX_COLORED_LINES / lines.length}:0`)).toBe(false);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(fastest).toBeLessThan(2000);
   });
 
   it('slaat een hunk met een enorme regel over (geminificeerd)', () => {
