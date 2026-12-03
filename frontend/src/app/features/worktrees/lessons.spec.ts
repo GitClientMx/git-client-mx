@@ -137,14 +137,21 @@ describe('Leerlus op de worktrees-pagina', () => {
 
     await openBoard(root, 'Lessons');
     await vi.waitFor(() => expect(root.querySelector('app-lessons')).not.toBeNull());
-    expect(texts(root, '.lessons__candidate')).toEqual(['Same sign: skipped test3 timesenough for a rule', 'Same file: a.go2 times']);
-    expect(texts(root, '.lessons__kind')).toEqual(['Rejected', 'Correction', 'Rejected']);
-    expect(root.querySelector('.lessons__note')?.textContent).toBe('Note 3');
-    expect(button(root, 'Suggest rules…')?.disabled).toBe(false);
+    expect(root.querySelector('.lessons__lead')?.textContent).toContain('3 times you turned back or corrected an agent. 1 pattern came back often enough');
+    expect(texts(root, '.pattern__what')).toEqual(['Skips tests to get a branch through', 'a.go']);
+    expect(texts(root, '.pattern__count')).toEqual(['3 notes', '2 notes']);
+    expect(texts(root, '.pattern__ready')).toEqual(['✦ ready for a rule']);
+    expect(texts(root, '.pattern__sign')).toEqual(['sign: skipped test']);
+    expect(texts(root, '.pattern__need')).toEqual(['one more']);
+    expect(texts(root, '.note__kind')).toEqual(['Rejected', 'Correction', 'Rejected']);
+    expect(root.querySelector('.note__text')?.textContent).toBe('Note 3');
+    expect(texts(root, '.note__detail')[0]).toBe('signs: skipped test');
+    expect(button(root, 'Suggest rules from 1 pattern…')?.disabled).toBe(false);
 
-    // Een kandidaat aanklikken laat alleen zijn gebeurtenissen zien.
-    root.querySelectorAll<HTMLButtonElement>('.lessons__candidate')[1].click();
-    await vi.waitFor(() => expect(texts(root, '.lessons__kind')).toEqual(['Correction', 'Rejected']));
+    // Een patroon aanklikken laat alleen zijn notities zien, met een filter dat het weer weghaalt.
+    root.querySelectorAll<HTMLButtonElement>('.pattern')[1].click();
+    await vi.waitFor(() => expect(texts(root, '.note__kind')).toEqual(['Correction', 'Rejected']));
+    expect(root.querySelector('.caps__count')?.textContent?.trim()).toBe('2 of 3');
 
     // Vergeten.
     button(root, 'Forget')?.click();
@@ -159,6 +166,26 @@ describe('Leerlus op de worktrees-pagina', () => {
     await openBoard(root, 'Lessons');
     await vi.waitFor(() => expect(root.querySelector('app-lessons')).not.toBeNull());
     expect(button(root, 'Suggest rules…')?.disabled).toBe(true);
+    expect(root.querySelector('.lessons__lead')?.textContent).toContain('Nothing came back 3 times yet');
+  });
+
+  it('zegt bij een notitie zonder tekst waar hij vandaan komt, en vouwt bestanden na de vijfde in', async () => {
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name): LessonCandidate => ({ ...FILE_GROUP, key: `file:${name}.go`, label: `${name}.go` }));
+
+    backend.lessons.mockResolvedValue(lessonList([lessonEvent('2', { kind: 'smell', note: '', smells: ['suppressed'], files: ['a.go', 'b.go'] }), lessonEvent('1')], files));
+
+    const root = await render();
+
+    await openBoard(root, 'Lessons');
+    await vi.waitFor(() => expect(root.querySelector('app-lessons')).not.toBeNull());
+    expect(texts(root, '.note__kind')[0]).toBe('Merged with signs');
+    expect(texts(root, '.note__text')[0]).toBe('No text: you merged it while the queue saw suppressed warning.');
+    expect(texts(root, '.note__detail')[0]).toBe('2 files · signs: suppressed warning');
+    expect(root.querySelectorAll('.pattern')).toHaveLength(5);
+
+    button(root, '2 more files')?.click();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.pattern')).toHaveLength(7));
   });
 
   it('toont het voorstel van Claude als diff, en kopieert hem zonder iets te schrijven', async () => {
@@ -174,12 +201,12 @@ describe('Leerlus op de worktrees-pagina', () => {
     const root = await render();
 
     await openBoard(root, 'Lessons');
-    await vi.waitFor(() => expect(button(root, 'Suggest rules…')?.disabled).toBe(false));
-    button(root, 'Suggest rules…')?.click();
+    await vi.waitFor(() => expect(button(root, 'Suggest rules from 1 pattern…')?.disabled).toBe(false));
+    button(root, 'Suggest rules from 1 pattern…')?.click();
     await vi.waitFor(() => expect(root.querySelector('.lessons__diff')).not.toBeNull());
 
     expect(backend.suggestRules).toHaveBeenCalledWith(REPOSITORY.root);
-    expect(root.querySelector('.lessons__suggestion')?.textContent).toContain('Never skip a test to make it pass. from 3 notes');
+    expect(texts(root, '.proposal__rule')).toEqual(['Never skip a test to make it pass. from 3 notes']);
     expect(root.querySelector('.lessons__diff')?.textContent).toContain('+- Never skip a test');
     expect(root.querySelector('.lessons__suggestion')?.textContent).toContain('does not change CLAUDE.md');
 

@@ -1,6 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { LessonStore } from '../../core/state/lesson-store';
@@ -8,20 +8,24 @@ import { LessonCandidate, LessonEvent } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { sentGate } from '../assistant/sent-dialog';
+import { eventDetail, eventKind, habitOf, lessonSentence, READY_AT, silentText, stillNeeded } from './lessons-text';
 import { smellKindName } from './merge-queue-text';
 
-/** Zoveel gebeurtenissen toont de lijst; de rest op verzoek. */
+/** Zoveel notities toont de lijst; de rest op verzoek. */
 const SHOWN_EVENTS = 5;
+/** Zoveel bestanden toont de lijst van patronen; de rest op verzoek. */
+const SHOWN_FILES = 5;
 
 /**
- * De leerlus onder de merge-wachtrij (docs/ONTWIKKELEN.md, 62): de afwijzingen en herstelrondes die
- * de gebruiker noteerde, en de kandidaat-regels daaruit: gebeurtenissen met dezelfde smell of hetzelfde
- * bestand. Suggest rules vraagt Claude om regels voor CLAUDE.md uit wat zich minstens drie keer
- * herhaalt, en toont de diff. De app past hem nooit toe; de gebruiker neemt hem zelf over.
+ * De leerlus als bord in Worktrees (docs/ONTWIKKELEN.md, 62; canvas D31). Bovenaan één zin en in drie stappen hoe het werkt:
+ * de gebruiker stuurt werk terug, de app ziet wat terugkomt (dezelfde smell of hetzelfde bestand), en Claude stelt regels voor
+ * CLAUDE.md voor uit wat minstens drie keer terugkwam. Links de patronen (smells als gewoontes in gewone woorden, dan de
+ * bestanden) met hoe dicht ze bij een regel zijn, rechts de notities erachter als kaarten, of het voorstel van Claude als diff.
+ * De app past die nooit toe; de gebruiker neemt hem zelf over.
  */
 @Component({
   selector: 'app-lessons',
-  imports: [DatePipe, Icon],
+  imports: [DatePipe, Icon, NgTemplateOutlet],
   templateUrl: './lessons.html',
   styleUrl: './lessons.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,10 +38,32 @@ export class Lessons {
 
   protected readonly plural = plural;
   protected readonly smellKindName = smellKindName;
+  protected readonly habitOf = habitOf;
+  protected readonly eventKind = eventKind;
+  protected readonly eventDetail = eventDetail;
+  protected readonly silentText = silentText;
+  protected readonly stillNeeded = stillNeeded;
+  protected readonly readyAt = READY_AT;
   protected readonly allEvents = signal(false);
+  protected readonly allFiles = signal(false);
   /** De kandidaat die de gebruiker aanklikte: de lijst toont dan alleen zijn gebeurtenissen. */
   protected readonly focus = signal<LessonCandidate | null>(null);
   protected readonly copied = signal(false);
+
+  /** De patronen uit de wachtrij: dezelfde smell in meer notities. */
+  protected readonly habits = computed(() => this.lessons.candidates().filter((candidate) => candidate.kind === 'smell'));
+  /** De bestanden die in meer notities terugkomen. */
+  protected readonly files = computed(() => this.lessons.candidates().filter((candidate) => candidate.kind !== 'smell'));
+  protected readonly shownFiles = computed(() => (this.allFiles() ? this.files() : this.files().slice(0, SHOWN_FILES)));
+  /** Hoeveel patronen klaar zijn voor een regel: daaruit vraagt Suggest rules. */
+  protected readonly ready = computed(() => this.lessons.candidates().filter((candidate) => candidate.enough).length);
+  protected readonly sentence = computed(() => lessonSentence(this.lessons.events().length, this.ready()));
+  /** Hoeveel notities de rechterkolom toont van hoeveel. */
+  protected readonly total = computed(() => {
+    const focus = this.focus();
+
+    return this.lessons.events().filter((event) => focus === null || focus.eventIds.includes(event.id)).length;
+  });
 
   /** De gebeurtenissen die de lijst toont: die van de gekozen kandidaat, anders de nieuwste. */
   protected readonly events = computed<LessonEvent[]>(() => {
@@ -46,35 +72,24 @@ export class Lessons {
 
     return this.allEvents() ? events : events.slice(0, SHOWN_EVENTS);
   });
-  protected readonly hiddenEvents = computed(() => {
-    const focus = this.focus();
-    const total = this.lessons.events().filter((event) => focus === null || focus.eventIds.includes(event.id)).length;
+  protected readonly hiddenEvents = computed(() => Math.max(0, this.total() - this.events().length));
 
-    return Math.max(0, total - this.events().length);
-  });
-
-  /** Wat een groep gemeen heeft, voor de gebruiker. */
+  /** Wat een patroon gemeen heeft, voor de gebruiker: de gewoonte, of het bestand. */
   protected label(candidate: LessonCandidate): string {
 
-    return candidate.kind === 'smell' ? `Same sign: ${smellKindName(candidate.label)}` : `Same file: ${candidate.label}`;
+    return candidate.kind === 'smell' ? habitOf(candidate.label) : candidate.label;
+  }
+
+  /** De stipjes voor een patroon dat nog niet klaar is: gevuld wat er is, leeg wat nog nodig is. */
+  protected dots(candidate: LessonCandidate): boolean[] {
+
+    return Array.from({ length: READY_AT }, (_, index) => index < candidate.count);
   }
 
   protected toggleFocus(candidate: LessonCandidate): void {
 
     this.focus.update((current) => (current?.key === candidate.key ? null : candidate));
     this.allEvents.set(false);
-  }
-
-  protected kindText(event: LessonEvent): string {
-
-    switch (event.kind) {
-      case 'rejected':
-        return 'Rejected';
-      case 'scope':
-        return 'Outside the request';
-      default:
-        return 'Correction';
-    }
   }
 
   protected async suggest(): Promise<void> {

@@ -34,13 +34,26 @@ Both open a free text box. Each note also remembers which files the branch chang
 
 ## From notes to rules
 
-Under **Lessons** the app lists what comes back. **Candidate rules** are groups of notes that share a kind of smell (say,
-*skipped test*) or the same file. A group appears from two notes, and from three it says **enough for a rule**. Click a group
-to read the notes behind it, and **Forget** a note that is not worth keeping.
+Open **Lessons** on the Worktrees page. At the top it says in one sentence how often you turned work back and how many
+patterns are ready for a rule, with the three steps of how it works under it.
 
-Press **Suggest rules…** to have Claude write rules for `CLAUDE.md`. Only groups with at least three notes are used, and
+On the left, **What keeps coming back** lists the patterns: notes that share a kind of smell, or the same file.
+
+- **Habits the queue caught** names a smell as what the agent did, such as *Skips tests to get a branch through* (with
+  *sign: skipped test* under it).
+- **Files that keep needing a correction** lists the files; after the first five, *N more files* shows the rest. A file
+  that is simply changed a lot shows up here too, and that is only a rule if your notes say what went wrong in it.
+
+A pattern appears from two notes; it shows dots and *one more* until it has three, and then **ready for a rule**. Click a
+pattern to see only its notes on the right, and the ✕ on the filter to see all of them again.
+
+On the right, each note is a card: what happened (**Rejected**, **Correction**, **Comment**, **Merged with signs** or
+**Outside the request**), the branch, the date, your text, and the files and smells of that branch. **Forget** removes a note
+that is not worth keeping.
+
+Press **Suggest rules from N patterns…** to have Claude write rules for `CLAUDE.md`. Only patterns with at least three notes are used, and
 the notes go to Anthropic without secrets (and you can read them first, see [Show what is sent](../what-claude-sees/#show-what-is-sent)). Claude
-also sees your current `CLAUDE.md`, so it does not repeat what is there. What you get is:
+also sees your current `CLAUDE.md`, so it does not repeat what is there. What you get takes the place of the notes on the right:
 
 - the **suggested rules**, each with *from N notes* behind it. A rule with fewer than three notes behind it is dropped;
 - a **diff** against `CLAUDE.md`, made by the app, not by Claude.
@@ -136,7 +149,7 @@ When you press **Start new agent**, the app first saves a [snapshot](../lost-and
 ## When it goes wrong
 
 - **There are no Lessons or Prompt library.** The prompt library only appears once the app has recorded a task; Lessons need notes from **Note…** or **Reject…**.
-- **Suggest rules is grey.** No group has three notes yet.
+- **Suggest rules is grey.** No pattern has three notes yet; the sentence at the top says so too.
 - **The model says unknown.** Claude Code did not report its model to the app. Only agents started with **Start in app** do.
 - **A routine says "Cannot run now".** It has an open branch, a limit was reached, or it is paused; the line gives the reason.
 - **Hand over has an empty note.** The app has nothing recorded for the agent yet: no task, commits, changes or prompts.

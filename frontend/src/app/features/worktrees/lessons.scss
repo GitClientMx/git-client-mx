@@ -1,119 +1,125 @@
-// De leerlus onder de merge-wachtrij: kandidaat-regels, een voorstel van Claude en de laatste notities.
+// De leerlus als bord in Worktrees (canvas D31): een kop met één zin, hoe het werkt in drie stappen, links wat terugkomt en
+// rechts de notities erachter of het voorstel van Claude. Alleen de twee kolommen scrollen.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .lessons {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--color-bg);
 
-  &__title {
-    display: flex;
-    flex-wrap: wrap;
+  &__head {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: var(--space-3);
     align-items: center;
-    gap: var(--space-2);
-    margin: 0 0 var(--space-2);
-    font-size: var(--font-size-md);
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--color-border);
   }
 
-  &__subtitle {
-    margin: var(--space-2) 0 var(--space-1);
-    font-size: var(--font-size-sm);
+  &__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+    color: var(--graph-4);
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
   }
 
-  &__hint,
-  &__count,
-  &__empty {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    font-weight: normal;
-  }
-
-  &__empty {
-    margin: 0;
-  }
-
-  &__list {
+  &__headline {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  &__title {
     margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--font-size-sm);
-  }
-
-  &__candidate {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-
-    &[aria-pressed='true'] {
-      font-weight: 600;
-    }
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-
-  &__enough {
-    color: var(--color-warning);
-  }
-
-  &__event {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2);
-    overflow-wrap: anywhere;
-  }
-
-  &__kind {
+    font-size: 16px;
     font-weight: 600;
   }
 
-  &__note {
-    flex-basis: 100%;
-    padding-left: var(--space-3);
+  &__lead {
+    color: var(--color-text-muted);
   }
 
-  &__suggestion {
-    margin-top: var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg-subtle);
+  &__ask {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
   }
 
-  &__diff {
-    max-height: 240px;
-    margin: var(--space-2) 0;
-    padding: var(--space-2);
-    overflow: auto;
-    border-radius: var(--radius-sm);
-    background: var(--color-bg-sunken);
-    font-family: var(--font-mono);
+  &__hint,
+  &__foot {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__empty {
+    margin: 0;
+    color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 
-  &__actions {
-    display: flex;
-    gap: var(--space-2);
+  &__cols {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    min-height: 0;
   }
 
-  &__remove,
-  &__more {
+  &__left,
+  &__right {
+    min-width: 0;
+    padding: 16px 20px 20px;
+  }
+
+  &__left {
+    border-right: 1px solid var(--color-border);
+  }
+
+  &__right {
+    background: var(--color-bg-subtle);
+  }
+
+  &__group {
+    margin: 4px 0 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  &__sep {
+    height: 1px;
+    margin: 14px 0 12px;
+    border: 0;
+    background: var(--color-border);
+  }
+
+  &__foot {
+    margin: 10px 0 0;
+    line-height: 1.5;
+  }
+
+  &__link {
     padding: 0;
     border: 0;
     background: none;
     color: var(--color-accent);
     font: inherit;
     font-size: var(--font-size-sm);
+    font-weight: 500;
     cursor: pointer;
 
     &:hover {
@@ -122,6 +128,353 @@
   }
 
   &__more {
-    margin-top: var(--space-1);
+    margin: 8px 10px 0;
+  }
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin: 14px 20px 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg-subtle);
+  list-style: none;
+
+  &__step {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 2px 10px;
+    padding: 11px 14px;
+
+    & + & {
+      border-left: 1px solid var(--color-border);
+    }
+  }
+
+  &__number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    color: var(--color-accent);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__text {
+    grid-column: 2;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+}
+
+.caps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &__hint {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 0.8;
+  }
+
+  &__count {
+    margin-left: auto;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  &--claude {
+    color: var(--graph-4);
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+}
+
+// Een patroon: wat terugkomt, hoeveel notities, en hoe dicht het bij een regel is.
+.pattern {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 2px 14px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+
+  &[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  &__what {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.mono {
+      font-size: 12.5px;
+      font-weight: 400;
+    }
+  }
+
+  &__count,
+  &__sign {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  &__sign {
+    grid-column: 1;
+  }
+
+  &__ready {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+    color: var(--graph-4);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  &__need {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-border);
+
+    &--full {
+      background: var(--graph-4);
+    }
+  }
+}
+
+.filter {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  padding: 11px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-bg);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__kind {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+
+    &--rejected {
+      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--correction {
+      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+      color: var(--color-warning);
+    }
+
+    &--comment {
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+    }
+
+    &--scope {
+      background: color-mix(in srgb, var(--graph-4) 14%, transparent);
+      color: var(--graph-4);
+    }
+  }
+
+  &__branch {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__date {
+    flex: none;
+  }
+
+  &__forget {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--color-danger);
+      text-decoration: underline;
+    }
+  }
+
+  &__text {
+    margin: 6px 0 0;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+
+    &--quote {
+      padding-left: 10px;
+      border-left: 3px solid var(--color-border);
+    }
+
+    &--silent {
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__detail {
+    margin: 6px 0 0;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+}
+
+// Het voorstel van Claude: een regel per bullet met de notities erachter, de diff, en Copy diff.
+.proposal {
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--graph-4) 35%, var(--color-border));
+  border-radius: 10px;
+  background: var(--color-bg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--graph-4) 8%, transparent);
+
+  &__rules {
+    margin: 0;
+    padding: 0 0 0 18px;
+  }
+
+  &__rule {
+    padding: 6px 0;
+    line-height: 1.45;
+
+    &::marker {
+      color: var(--graph-4);
+    }
+  }
+
+  &__from {
+    margin-left: var(--space-2);
+    color: var(--graph-4);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  &__diff {
+    max-height: 260px;
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--color-bg-sunken);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    white-space: pre;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-top: 12px;
+  }
+
+  &__hint {
+    flex: 1;
+    min-width: 200px;
   }
 }
