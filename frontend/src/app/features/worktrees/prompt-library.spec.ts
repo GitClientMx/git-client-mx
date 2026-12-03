@@ -12,7 +12,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
-import { outcomeOf, outcomeText, promptFields, promptParts } from './prompt-library-text';
+import { librarySentence, outcomeOf, outcomeText, promptFields, promptParts } from './prompt-library-text';
 import { WorktreesPage } from './worktrees-page';
 
 function record(id: string, overrides: Partial<PromptRecord> = {}): PromptRecord {
@@ -36,14 +36,27 @@ function record(id: string, overrides: Partial<PromptRecord> = {}): PromptRecord
 
 describe('Teksten van de promptbibliotheek', () => {
   it('noemt de uitkomst in woorden', () => {
-    expect(outcomeText(record('a', { outcome: 'merged' }))).toBe('Merged without a repair round');
-    expect(outcomeText(record('a', { outcome: 'merged', rounds: 1 }))).toBe('Merged after 1 round');
-    expect(outcomeText(record('a', { outcome: 'merged', rounds: 3 }))).toBe('Merged after 3 rounds');
+    expect(outcomeText(record('a', { outcome: 'merged' }))).toBe('Landed clean');
+    expect(outcomeText(record('a', { outcome: 'merged', rounds: 1 }))).toBe('After 1 round');
+    expect(outcomeText(record('a', { outcome: 'merged', rounds: 3 }))).toBe('After 3 rounds');
     expect(outcomeText(record('a', { outcome: 'rejected' }))).toBe('Rejected');
     expect(outcomeText(record('a'))).toBe('Open');
     expect(outcomeOf(record('a', { outcome: 'merged', rounds: 2 }))).toBe('repaired');
     expect(outcomeOf(record('a', { outcome: 'merged', outside: true }))).toBe('outside');
     expect(outcomeText(record('a', { outcome: 'merged', outside: true }))).toBe('Merged outside the queue');
+  });
+
+  it('zegt in één zin hoeveel opdrachten, hoe ze afliepen, en of een soort genoeg heeft om te vergelijken', () => {
+    const counts = { open: 46, clean: 31, repaired: 17, rejected: 0, outside: 6 };
+    const kind = { label: 'refactor', total: 11, open: 3, clean: 5, repaired: 3, rejected: 0, outside: 0, finished: 8, enough: true, models: [] };
+
+    expect(librarySentence(100, counts, [])).toBe(
+      '100 tasks you gave agents here. 31 landed without a repair round, 17 needed rounds and 46 are still open. Give a task a kind to compare tasks of the same kind.',
+    );
+    expect(librarySentence(100, counts, [kind, { ...kind, label: 'docs', enough: false }])).toContain('Of the 2 kinds, refactor has enough finished tasks to compare.');
+    expect(librarySentence(1, { ...counts, open: 1, clean: 0, repaired: 0 }, [{ ...kind, enough: false }])).toBe(
+      '1 task you gave agents here. 1 is still open. None of the 1 kind has enough finished tasks to compare yet.',
+    );
   });
 
   it('markeert de plaatsvelden en telt ze één keer', () => {
@@ -109,9 +122,9 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelector('.prompt-library')).not.toBeNull());
-    expect(root.querySelector('.prompt-library')?.textContent).toContain('Too little data');
-    expect(root.querySelector('.prompt-library')?.textContent).toContain('2 of 5 finished');
-    expect(texts(root, '.prompt-library__outcome')).toEqual(['Merged after 2 rounds', 'Merged without a repair round']);
+    expect(root.querySelector('.prompt-library__kinds')?.textContent).toContain('No kinds yet.');
+    expect(root.querySelector('.prompt-library__kinds')?.textContent?.replace(/\s+/g, ' ')).toContain('2 of 5 tasks finished so far');
+    expect(texts(root, '.prompt-library__outcome')).toEqual(['After 2 rounds', 'Landed clean']);
     expect(root.querySelector('.prompt-library')?.textContent).not.toMatch(/best/i);
   });
 
@@ -130,10 +143,12 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelector('.prompt-library')).not.toBeNull());
-    expect(texts(root, '.prompt-library__filter')).toEqual(['All 6', 'No repair round 3', 'With rounds 1', 'Outside the queue 0', 'Rejected 1', 'Open 1']);
-    expect(root.querySelector('.prompt-library')?.textContent).not.toContain('Too little data');
+    expect(texts(root, '.prompt-library__filter')).toEqual(['All 6', 'Landed clean 3', 'After rounds 1', 'Outside the queue 0', 'Rejected 1', 'Open 1']);
+    expect(root.querySelector('.prompt-library__filter--zero')?.textContent).toContain('Outside the queue');
     expect(root.querySelectorAll('.prompt-library__item')).toHaveLength(6);
-    expect(texts(root, '.prompt-library__meta')[4]).toContain('model unknown');
+    // Zonder bekend model staat er geen model, in plaats van "model unknown".
+    expect(texts(root, '.prompt-library__meta')[4]).not.toContain('model');
+    expect(texts(root, '.prompt-library__meta')[3]).toContain('claude-opus-4');
 
     root.querySelectorAll<HTMLButtonElement>('.prompt-library__filter')[4].click();
     await vi.waitFor(() => expect(root.querySelectorAll('.prompt-library__item')).toHaveLength(1));
@@ -149,6 +164,7 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
     expect(texts(root, '.prompt-library__field')).toEqual(['{bug}', '{file}']);
 
     root.querySelector<HTMLButtonElement>('.prompt-library__action')?.click();
+    expect(root.querySelector('.prompt-library__action')?.textContent?.trim()).toBe('Use as template');
     await vi.waitFor(() => expect(document.querySelector('form.new-agent')).not.toBeNull());
 
     const form = document.querySelector('form.new-agent') as HTMLFormElement;
@@ -185,11 +201,10 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
 
     await vi.waitFor(() => expect(root.querySelector('.prompt-library__kinds')).not.toBeNull());
     expect(texts(root, '.prompt-library__label')).toEqual(['refactor', 'docs']);
-    expect(texts(root, '.prompt-library__kind > .prompt-library__hint')).toEqual([
-      '6 tasks, 4 of 6 finished landed without a repair round',
-      '2 tasks, too little data (2 of 5 finished)',
-    ]);
-    expect(texts(root, '.prompt-library__models li')).toEqual(['opus: 4 of 5 without a repair round', 'sonnet: too little data (1 of 5 finished)']);
+    expect(texts(root, '.prompt-library__line')).toEqual(['4 of 6 finished landed clean · 6 tasks', '2 of 5 finished · too early']);
+    expect(root.querySelectorAll('.prompt-library__bar')).toHaveLength(1);
+    expect(root.querySelectorAll('.prompt-library__dot--full')).toHaveLength(2);
+    expect(texts(root, '.prompt-library__models')).toEqual(['opus: 4 of 5 · sonnet: too little data']);
     expect(root.querySelector('.prompt-library__kinds')?.textContent).not.toMatch(/best/i);
   });
 
@@ -241,14 +256,16 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
     const root = await render();
 
     await vi.waitFor(() => expect(root.querySelector('.prompt-library__add')).not.toBeNull());
+    root.querySelector<HTMLButtonElement>('.prompt-library__open-add')?.click();
+    await vi.waitFor(() => expect(root.querySelectorAll('.prompt-library__add input')).toHaveLength(2));
 
     const [branch, kind] = Array.from(root.querySelectorAll<HTMLInputElement>('.prompt-library__add input'));
 
     branch.value = ' by-hand ';
     kind.value = ' Refactor ';
-    root.querySelector<HTMLButtonElement>('.prompt-library__add button')?.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.prompt-library__add button')].find((b) => b.textContent?.trim() === 'Add branch')?.click();
     await vi.waitFor(() => expect(backend.addPromptBranch).toHaveBeenCalledWith(REPOSITORY.root, 'by-hand', 'refactor'));
-    await vi.waitFor(() => expect(branch.value).toBe(''));
+    await vi.waitFor(() => expect(root.querySelector('.prompt-library__open-add')).not.toBeNull());
   });
 
   it('vergeet een opdracht', async () => {
@@ -258,9 +275,17 @@ describe('Promptbibliotheek op de worktrees-pagina', () => {
 
     await vi.waitFor(() => expect(root.querySelector('.prompt-library')).not.toBeNull());
 
-    const forget = [...root.querySelectorAll<HTMLButtonElement>('.prompt-library__action')].find((b) => b.textContent?.trim() === 'Forget');
+    root.querySelector<HTMLButtonElement>('[aria-label="More for agent/a"]')?.click();
 
-    forget?.click();
+    const forget = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find((b) => b.textContent?.trim() === 'Forget');
+
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+
+    forget.click();
     await vi.waitFor(() => expect(backend.removePrompt).toHaveBeenCalledWith(REPOSITORY.root, 'a'));
   });
 });

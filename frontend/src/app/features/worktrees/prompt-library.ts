@@ -1,3 +1,4 @@
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
@@ -8,13 +9,15 @@ import { inputValue, plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import {
+  labelLine,
   labelOptions,
-  labelSummary,
-  modelSummary,
+  librarySentence,
+  modelLine,
   normalizeLabel,
   outcomeFilterName,
   outcomeOf,
   outcomeText,
+  outcomeTitle,
   PromptOutcome,
   promptParts,
 } from './prompt-library-text';
@@ -27,15 +30,15 @@ const SHOWN = 8;
 const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired', 'outside', 'rejected', 'open'];
 
 /**
- * De promptbibliotheek (docs/ONTWIKKELEN.md, 63 en 64): de opdrachten van de agents van deze repository,
- * met hoe het ervan afliep, het aantal herstelrondes en het model. Alleen tellen en tonen: er staat
- * nergens welke opdracht "de beste" is, en onder een kleine drempel zegt de lijst dat er te weinig
- * gegevens zijn. Een opdracht is met één klik het begin van een nieuwe agent; `{plaats}`-velden blijven
- * staan, gemarkeerd, om in te vullen.
+ * De promptbibliotheek (docs/ONTWIKKELEN.md, 63 en 64; canvas D32): de opdrachten van de agents van deze repository,
+ * met hoe het ervan afliep, het aantal herstelrondes en het model. Bovenaan één zin en in drie stappen hoe het werkt
+ * (bewaren, een soort geven, zien wat werkt); links de opdrachten als kaarten, rechts per soort hoe vaak hij schoon
+ * landde of hoe ver hij nog van de drempel is. Alleen tellen en tonen: er staat nergens welke opdracht "de beste" is.
+ * Een opdracht is met één klik het begin van een nieuwe agent; `{plaats}`-velden blijven staan, gemarkeerd, om in te vullen.
  */
 @Component({
   selector: 'app-prompt-library',
-  imports: [DatePipe, ErrorBanner, Icon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, ErrorBanner, Icon],
   templateUrl: './prompt-library.html',
   styleUrl: './prompt-library.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,9 +52,15 @@ export class PromptLibrary {
   protected readonly plural = plural;
   protected readonly filterName = outcomeFilterName;
   protected readonly outcomeText = outcomeText;
+  protected readonly outcomeTitle = outcomeTitle;
   protected readonly parts = promptParts;
-  protected readonly labelSummary = labelSummary;
-  protected readonly modelSummary = modelSummary;
+  protected readonly labelLine = labelLine;
+  protected readonly modelLine = modelLine;
+  protected readonly sentence = computed(() => librarySentence(this.prompts.records().length, this.prompts.counts(), this.prompts.labels()));
+  /** Hoeveel opdrachten nog geen soort hebben. */
+  protected readonly unlabelled = computed(() => this.prompts.records().filter((record) => record.label === '').length);
+  /** Het formulier voor een branch van buiten de app staat open. */
+  protected readonly adding = signal(false);
   protected readonly options = computed(() => labelOptions(this.prompts.labels()));
   protected readonly filters = FILTERS;
   protected readonly filter = signal<PromptOutcome | 'all'>('all');
@@ -66,10 +75,11 @@ export class PromptLibrary {
   protected readonly shown = computed(() => (this.all() ? this.matching() : this.matching().slice(0, SHOWN)));
   protected readonly hidden = computed(() => this.matching().length - this.shown().length);
 
-  /** De stapjes tot er genoeg is om te vergelijken: gevuld wat al afliep. */
-  protected readonly progress = computed(() =>
-    Array.from({ length: this.prompts.minSample() }, (_, i) => i < this.prompts.finished()),
-  );
+  /** De stipjes van een soort tot de drempel: gevuld wat al afliep. */
+  protected dots(finished: number): boolean[] {
+
+    return Array.from({ length: this.prompts.minSample() }, (_, index) => index < finished);
+  }
 
   /** Bewaart de drempel die de gebruiker typte; leeg of 0 zet hem terug op de standaard. */
   protected changeMinSample(event: Event): void {
@@ -89,6 +99,7 @@ export class PromptLibrary {
     if (await this.prompts.addBranch(branch.value.trim(), normalizeLabel(label.value))) {
       branch.value = '';
       label.value = '';
+      this.adding.set(false);
     }
   }
 

@@ -1,4 +1,5 @@
-import { PromptLabel, PromptLabelModel, PromptRecord, PromptSuggestion } from '../../core/wails/backend';
+import { PromptCounts, PromptLabel, PromptLabelModel, PromptRecord, PromptSuggestion } from '../../core/wails/backend';
+import { listText, plural } from '../../shared/format';
 
 /** De uitkomsten waarop de bibliotheek filtert; `all` toont alles. */
 export type PromptOutcome = 'open' | 'clean' | 'repaired' | 'rejected' | 'outside';
@@ -30,14 +31,14 @@ export function outcomeOf(record: PromptRecord): PromptOutcome {
   return 'open';
 }
 
-/** De uitkomst in woorden voor de gebruiker. */
+/** De uitkomst in woorden voor de gebruiker, kort als label (canvas D32). */
 export function outcomeText(record: PromptRecord): string {
 
   switch (outcomeOf(record)) {
     case 'clean':
-      return 'Merged without a repair round';
+      return 'Landed clean';
     case 'repaired':
-      return `Merged after ${record.rounds} ${record.rounds === 1 ? 'round' : 'rounds'}`;
+      return `After ${record.rounds} ${record.rounds === 1 ? 'round' : 'rounds'}`;
     case 'rejected':
       return 'Rejected';
     case 'outside':
@@ -47,14 +48,31 @@ export function outcomeText(record: PromptRecord): string {
   }
 }
 
-/** De naam van een filter, met de aantallen erbij als de aanroeper die meegeeft. */
+/** Wat een uitkomst betekent, voluit: de uitleg bij het label. */
+export function outcomeTitle(record: PromptRecord): string {
+
+  switch (outcomeOf(record)) {
+    case 'clean':
+      return 'Merged from the merge queue without a repair round';
+    case 'repaired':
+      return `Merged from the merge queue after ${plural(record.rounds, 'repair round')}`;
+    case 'rejected':
+      return 'Rejected in the merge queue';
+    case 'outside':
+      return 'Merged, but not through the merge queue: the number of repair rounds is not known';
+    default:
+      return 'Not merged or rejected yet';
+  }
+}
+
+/** De naam van een filter. */
 export function outcomeFilterName(outcome: PromptOutcome | 'all'): string {
 
   switch (outcome) {
     case 'clean':
-      return 'No repair round';
+      return 'Landed clean';
     case 'repaired':
-      return 'With rounds';
+      return 'After rounds';
     case 'rejected':
       return 'Rejected';
     case 'outside':
@@ -115,24 +133,51 @@ export function suggestionText(suggestion: PromptSuggestion): string {
   return `For ${suggestion.label}, ${suggestion.model} landed without a repair round in ${suggestion.clean} of ${suggestion.finished}.`;
 }
 
-/** Wat het overzicht over één label zegt; onder de drempel alleen dat er te weinig gegevens zijn. */
-export function labelSummary(label: PromptLabel, minSample: number): string {
+/**
+ * De zin bovenaan de bibliotheek: hoeveel opdrachten, hoe ze afliepen, en of een soort genoeg heeft om te vergelijken. Alleen
+ * tellen: nergens staat welke opdracht beter is.
+ */
+export function librarySentence(total: number, counts: PromptCounts, labels: readonly PromptLabel[]): string {
 
-  const total = `${label.total} ${label.total === 1 ? 'task' : 'tasks'}`;
+  const ended = [
+    counts.clean > 0 ? `${counts.clean} landed without a repair round` : '',
+    counts.repaired > 0 ? `${counts.repaired} needed rounds` : '',
+    counts.rejected > 0 ? `${counts.rejected} ${counts.rejected === 1 ? 'was' : 'were'} rejected` : '',
+    counts.open > 0 ? `${counts.open} ${counts.open === 1 ? 'is' : 'are'} still open` : '',
+  ].filter((part) => part !== '');
+  const first = `${plural(total, 'task')} you gave agents here.${ended.length > 0 ? ` ${capitalize(listText(ended))}.` : ''}`;
+  const enough = labels.filter((label) => label.enough).map((label) => label.label);
 
-  if (!label.enough) {
-    return `${total}, too little data (${label.finished} of ${minSample} finished)`;
+  if (labels.length === 0) {
+
+    return `${first} Give a task a kind to compare tasks of the same kind.`;
   }
 
-  return `${total}, ${label.clean} of ${label.finished} finished landed without a repair round`;
+  if (enough.length === 0) {
+
+    return `${first} None of the ${plural(labels.length, 'kind')} has enough finished tasks to compare yet.`;
+  }
+
+  return `${first} Of the ${plural(labels.length, 'kind')}, ${listText(enough)} ${enough.length === 1 ? 'has' : 'have'} enough finished tasks to compare.`;
 }
 
-/** Wat het overzicht over één model binnen een label zegt. */
-export function modelSummary(model: PromptLabelModel, minSample: number): string {
+function capitalize(text: string): string {
 
-  if (!model.enough) {
-    return `${model.model}: too little data (${model.finished} of ${minSample} finished)`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** De regel onder een soort in het overzicht: hoe vaak hij schoon landde, of hoe ver hij nog van de drempel is. */
+export function labelLine(label: PromptLabel, minSample: number): string {
+
+  if (!label.enough) {
+    return `${label.finished} of ${minSample} finished · too early`;
   }
 
-  return `${model.model}: ${model.clean} of ${model.finished} without a repair round`;
+  return `${label.clean} of ${label.finished} finished landed clean · ${plural(label.total, 'task')}`;
+}
+
+/** De modellen onder een soort, op één regel: "opus: 4 of 5 · sonnet: too little data". */
+export function modelLine(models: readonly PromptLabelModel[]): string {
+
+  return models.map((model) => (model.enough ? `${model.model}: ${model.clean} of ${model.finished}` : `${model.model}: too little data`)).join(' · ');
 }

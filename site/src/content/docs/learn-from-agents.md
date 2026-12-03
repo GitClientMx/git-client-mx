@@ -78,37 +78,47 @@ write to the `.claude/` folder, or suggest rules by itself after a merge. You as
 
 Some tasks work every time ("add a test that fails first, then the fix"), others end in repair rounds. Once you start agents
 with **New agent…** or from the [task queue](../agent-cockpit/#queue-tasks-for-later), the app keeps the task, at most 2000 characters and
-with secrets removed. The **Prompt library** shows them, with how each one ended:
+with secrets removed. The **Prompt library** on the Worktrees page shows them. At the top it says in one sentence how many
+tasks there are, how they ended and whether a kind of task has enough to compare, with the three steps of how it works under
+it: every task is kept, give it a kind, see what works and reuse what did.
 
-- **Open**: not finished, or merged outside the queue (those stay *Open*);
-- **Merged without a repair round**;
-- **Merged after N rounds**;
-- **Rejected**.
+Each task is a card with the task in two lines and a label for how it ended:
 
-The filters **All**, **No repair round**, **With rounds**, **Rejected** and **Open** show their numbers. Each task shows the
-branch, the model that the agent used (*model unknown* when Claude Code did not report it) and the date. **Forget** removes a task.
+- **Landed clean**: merged from the merge queue without a repair round;
+- **After N rounds**: merged after repair rounds;
+- **Merged outside the queue**: merged, but not through the queue, so the rounds are not known;
+- **Rejected**;
+- **Open**: not finished yet.
+
+The filters **All**, **Landed clean**, **After rounds**, **Outside the queue**, **Rejected** and **Open** show their numbers;
+one with nothing in it is faded. A card also shows the branch, the date, the model the agent used (only when Claude Code reported
+it) and the kind of task. **Forget**, under **⋯**, removes a task.
 
 **Use as template** opens **New agent…** with that task filled in. Words in curly braces, such as `{place}`, are
 marked in the list, and the dialog says *Fill in before you create the agent* and names them. Replace them before you start.
 
-The library keeps 200 tasks per repository. It shows numbers and makes no claim: below five finished tasks it
-says *Too little data to say anything yet*, and it never tells you which task is "best". It cannot yet rewrite a task for you.
+The library keeps 200 tasks per repository. It shows numbers and makes no claim: below five finished tasks of a kind
+it says *too early*, and it never tells you which task is "best". It cannot yet rewrite a task for you.
 
 ### Kind of task: which work goes well, and with which model
 
 Not every task is equally easy for an agent: a small refactor may land cleanly while a database migration keeps needing a
 repair round. To see that in your own numbers, give a task a label. In **New agent…** **Kind of task** (optional) offers chips:
 the labels you used before, then `refactor`, `test`, `ui`, `migration`, `bugfix` and `docs`, one at a time. **+ your own** opens a small
-field for a label of your own, up to 30 characters, and the app keeps it in lower case. You can change the label later in the field **Kind of task** on each task in the library. The app never guesses a label for you.
+field for a label of your own, up to 30 characters, and the app keeps it in lower case. You can change the label later on each task in the library: click the purple label, or the dashed **+ kind** when it has none. The app never guesses a label for you.
 
-Once tasks have labels, the library has a section **By kind of task**. For each label it shows how many tasks there are, how many of the
-finished ones landed **without a repair round**, and the same per model. Under five finished tasks (for a label, or for a model within it) it says
-*too little data* and the count, for example *3 of 5 finished*, instead of a percentage.
+On the right, **What it tells you so far** has a card **By kind of task**. Once a label has five finished tasks, it shows a green
+bar and how many of them landed **without a repair round**, for example *5 of 8 finished landed clean · 11 tasks*, with the same per
+model under it. Below five it shows dots up to five and *too early*, for example *2 of 5 finished · too early*, instead of a
+percentage. At the bottom of that card you can change the number in **Compare from … finished tasks of a kind** (empty goes back
+to five), and it says how many tasks have no kind yet.
+
+Work you did without an agent can count too: under **A branch you made yourself**, **+ Add a branch…** asks for a local branch
+and a kind, and the commit messages of that branch become the task.
 
 When you choose a label in **New agent…** and there is enough data, a line below the chips says something like *For migration, opus landed
 without a repair round in 4 of 5.* It is always shown with its numbers, it is only a hint and never an instruction, and without enough data
-(or without a model that did better than the others) there is no line at all. It cannot yet propose a label itself, and the threshold of five
-cannot be changed.
+(or without a model that did better than the others) there is no line at all. It cannot yet propose a label itself.
 
 ## Routines: an agent that only proposes
 

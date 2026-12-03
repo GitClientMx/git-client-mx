@@ -1,28 +1,48 @@
 @if (prompts.records().length > 0) {
-  <section class="prompt-library" aria-label="Prompt library">
+  <section class="prompt-library" aria-labelledby="prompt-library-title">
     <header class="prompt-library__head">
-      <span class="prompt-library__tile" aria-hidden="true"><app-icon name="book" [size]="15" /></span>
+      <span class="prompt-library__tile" aria-hidden="true"><app-icon name="book" [size]="17" /></span>
       <span class="prompt-library__intro">
-        <h2 class="prompt-library__title">Prompt library</h2>
-        <span class="prompt-library__hint">
-          Every task you gave an agent here ({{ prompts.records().length }}), and how it ended. Kept on this computer. Start a new agent from one with Use as
-          template.
-        </span>
+        <h2 id="prompt-library-title" class="prompt-library__title">Prompt library</h2>
+        <span class="prompt-library__lead">{{ sentence() }}</span>
       </span>
-      <span class="prompt-library__filters view-switch" role="radiogroup" aria-label="How it ended">
-        @for (item of filters; track item) {
-          <button
-            type="button"
-            role="radio"
-            class="view-switch__option view-switch__option--text prompt-library__filter"
-            [attr.aria-checked]="filter() === item"
-            (click)="setFilter(item)"
-          >
-            {{ filterName(item) }} <span class="prompt-library__count">{{ count(item) }}</span>
-          </button>
-        }
-      </span>
+      <span class="prompt-library__hint">kept on this computer</span>
     </header>
+
+    <ol class="steps" aria-label="How it works">
+      <li class="steps__step">
+        <span class="steps__number" aria-hidden="true">1</span>
+        <strong class="steps__title">Every task is kept</strong>
+        <span class="steps__text">What you asked in New agent, with the branch, the model and how it ended: merged, after repair rounds, rejected, or still open.</span>
+      </li>
+      <li class="steps__step">
+        <span class="steps__number" aria-hidden="true">2</span>
+        <strong class="steps__title">Give it a kind</strong>
+        <span class="steps__text">refactor, bugfix, test… Tasks of the same kind can then be compared. You can also pick the kind in New agent.</span>
+      </li>
+      <li class="steps__step">
+        <span class="steps__number" aria-hidden="true">3</span>
+        <strong class="steps__title">See what works, reuse what did</strong>
+        <span class="steps__text">
+          From {{ prompts.minSample() }} finished tasks of a kind you see how often it landed clean. Use as template starts a new agent from a task.
+        </span>
+      </li>
+    </ol>
+
+    <span class="prompt-library__filters view-switch" role="radiogroup" aria-label="How it ended">
+      @for (item of filters; track item) {
+        <button
+          type="button"
+          role="radio"
+          class="view-switch__option view-switch__option--text prompt-library__filter"
+          [class.prompt-library__filter--zero]="count(item) === 0"
+          [attr.aria-checked]="filter() === item"
+          (click)="setFilter(item)"
+        >
+          {{ filterName(item) }}&ngsp;<span class="prompt-library__count">{{ count(item) }}</span>
+        </button>
+      }
+    </span>
 
     @if (prompts.error(); as error) {
       <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="prompts.dismissError()" />
@@ -38,44 +58,51 @@
       <ul class="prompt-library__list" aria-label="Tasks">
         @for (record of shown(); track record.id) {
           <li class="prompt-library__item">
-            <span class="prompt-library__text">
-              <p class="prompt-library__task selectable">
-                @for (part of parts(record.task); track $index) {
-                  @if (part.field) {
-                    <mark class="prompt-library__field">{{ part.text }}</mark>
-                  } @else {
-                    {{ part.text }}
-                  }
+            <p class="prompt-library__task selectable">
+              @for (part of parts(record.task); track $index) {
+                @if (part.field) {
+                  <mark class="prompt-library__field">{{ part.text }}</mark>
+                } @else {
+                  {{ part.text }}
                 }
-              </p>
-              <span class="prompt-library__meta">
-                <span class="prompt-library__outcome" [class]="outcomeClass(record)">{{ outcomeText(record) }}</span>
-                <span class="mono">{{ record.branch }}</span>
-                <span>{{ record.model || 'model unknown' }}</span>
-                <span>{{ record.created | date: 'mediumDate' }}</span>
-                <input
-                  class="prompt-library__label-input"
-                  [class.prompt-library__label-input--empty]="!record.label"
-                  list="prompt-library-labels"
-                  placeholder="+ kind"
-                  aria-label="Kind of task"
-                  title="The kind of task, so tasks of the same kind can be compared"
-                  maxlength="30"
-                  spellcheck="false"
-                  autocomplete="off"
-                  [value]="record.label"
-                  [disabled]="prompts.busy()"
-                  (change)="changeLabel(record, $event)"
-                />
-              </span>
-            </span>
+              }
+            </p>
             <span class="prompt-library__actions">
               <button type="button" class="button button--small prompt-library__action" title="Start a new agent with this task as a template" (click)="useAsTemplate(record)">
-                Use as template
+                <app-icon name="redo" [size]="12" /> Use as template
               </button>
-              <button type="button" class="quiet quiet--danger prompt-library__action" title="Forget this task: it leaves this list only" [disabled]="prompts.busy()" (click)="prompts.remove(record)">
-                Forget
+              <button
+                type="button"
+                class="quiet prompt-library__more-button"
+                [attr.aria-label]="'More for ' + record.branch"
+                title="Forget"
+                [cdkMenuTriggerFor]="more"
+                [cdkMenuTriggerData]="{ $implicit: record }"
+              >
+                <app-icon name="more" [size]="14" />
               </button>
+            </span>
+            <span class="prompt-library__meta">
+              <span class="prompt-library__outcome" [class]="outcomeClass(record)" [title]="outcomeTitle(record)">{{ outcomeText(record) }}</span>
+              <span class="mono">{{ record.branch }}</span>
+              <span>{{ record.created | date: 'd MMM' }}</span>
+              @if (record.model) {
+                <span>{{ record.model }}</span>
+              }
+              <input
+                class="prompt-library__label-input"
+                [class.prompt-library__label-input--empty]="!record.label"
+                list="prompt-library-labels"
+                placeholder="+ kind"
+                aria-label="Kind of task"
+                title="The kind of task, so tasks of the same kind can be compared"
+                maxlength="30"
+                spellcheck="false"
+                autocomplete="off"
+                [value]="record.label"
+                [disabled]="prompts.busy()"
+                (change)="changeLabel(record, $event)"
+              />
             </span>
           </li>
         } @empty {
@@ -86,50 +113,44 @@
         }
       </ul>
 
-      <aside class="prompt-library__aside" aria-label="What it tells you">
-        <h3 class="prompt-library__aside-title">What it tells you</h3>
+      <aside class="prompt-library__aside" aria-labelledby="prompt-library-aside">
+        <h3 id="prompt-library-aside" class="caps">What it tells you so far</h3>
 
-        @if (!prompts.enough()) {
-          <div class="prompt-library__card">
-            <span class="prompt-library__card-title">Too early to compare</span>
-            <span class="prompt-library__hint">
-              Too little data to compare yet: {{ prompts.finished() }} of {{ prompts.minSample() }} finished. From {{ prompts.minSample() }} on, you see per kind
-              of task how often an agent finished without a repair round.
-            </span>
-            <span class="prompt-library__progress" aria-hidden="true">
-              @for (step of progress(); track $index) {
-                <span class="prompt-library__step" [class.prompt-library__step--done]="step"></span>
-              }
-            </span>
-          </div>
-        }
-
-        @if (prompts.labels().length > 0) {
-          <div class="prompt-library__card prompt-library__kinds" aria-label="By kind of task">
-            <h4 class="prompt-library__subtitle">By kind of task</h4>
+        <div class="prompt-library__card prompt-library__kinds" aria-label="By kind of task">
+          <h4 class="caps caps--small">By kind of task <span class="caps__hint">landed without a repair round</span></h4>
+          @if (prompts.labels().length > 0) {
             <ul class="prompt-library__kind-list">
               @for (label of prompts.labels(); track label.label) {
                 <li class="prompt-library__kind">
                   <span class="prompt-library__label">{{ label.label }}</span>
-                  <span class="prompt-library__hint">{{ labelSummary(label, prompts.minSample()) }}</span>
+                  @if (label.enough) {
+                    <span class="prompt-library__bar" aria-hidden="true">
+                      <span class="prompt-library__bar-fill" [style.width.%]="label.finished === 0 ? 0 : (label.clean / label.finished) * 100"></span>
+                    </span>
+                    <span class="prompt-library__line">{{ labelLine(label, prompts.minSample()) }}</span>
+                  } @else {
+                    <span class="prompt-library__line prompt-library__line--early">
+                      <span class="prompt-library__dots" aria-hidden="true">
+                        @for (full of dots(label.finished); track $index) {
+                          <span class="prompt-library__dot" [class.prompt-library__dot--full]="full"></span>
+                        }
+                      </span>
+                      {{ labelLine(label, prompts.minSample()) }}
+                    </span>
+                  }
                   @if (label.models.length > 0) {
-                    <ul class="prompt-library__models">
-                      @for (model of label.models; track model.model) {
-                        <li class="prompt-library__hint">{{ modelSummary(model, prompts.minSample()) }}</li>
-                      }
-                    </ul>
+                    <span class="prompt-library__models">{{ modelLine(label.models) }}</span>
                   }
                 </li>
               }
             </ul>
-          </div>
-        } @else {
-          <p class="prompt-library__hint">Give a task a kind with + kind, so tasks of the same kind can be compared later.</p>
-        }
-
-        <div class="prompt-library__card prompt-library__settings">
-          <h4 class="prompt-library__subtitle">Threshold</h4>
-          <label class="prompt-library__hint">
+          } @else {
+            <p class="prompt-library__hint">
+              No kinds yet. Give a task a kind with + kind, so tasks of the same kind can be compared. {{ prompts.finished() }} of
+              {{ prompts.minSample() }} tasks finished so far.
+            </p>
+          }
+          <label class="prompt-library__hint prompt-library__settings">
             Compare from
             <input
               class="prompt-library__number"
@@ -137,20 +158,31 @@
               min="1"
               max="100"
               aria-label="Finished tasks needed before the counts say something"
+              title="Empty goes back to the default"
               [value]="prompts.minSample()"
               [disabled]="prompts.busy()"
               (change)="changeMinSample($event)"
             />
-            finished tasks. Empty goes back to the default.
+            finished tasks of a kind.
+            @if (unlabelled() > 0) {
+              {{ plural(unlabelled(), 'task') }} {{ unlabelled() === 1 ? 'has' : 'have' }} no kind yet.
+            }
           </label>
         </div>
 
         <div class="prompt-library__card prompt-library__add">
-          <h4 class="prompt-library__subtitle">A branch from outside the app</h4>
-          <span class="prompt-library__hint">Add a local branch you made yourself, with a kind, so it counts too. Its commit messages become the task.</span>
-          <input #branch class="prompt-library__label-input" placeholder="branch" aria-label="Branch name" spellcheck="false" autocomplete="off" />
-          <input #kind class="prompt-library__label-input" list="prompt-library-labels" placeholder="+ kind" aria-label="Kind of task for this branch" maxlength="30" spellcheck="false" autocomplete="off" />
-          <button type="button" class="button button--small" [disabled]="prompts.busy()" (click)="addBranch(branch, kind)">Add branch</button>
+          <h4 class="caps caps--small">A branch you made yourself</h4>
+          <span class="prompt-library__hint">Work you did without an agent counts too: add the branch with a kind, and its commit messages become the task.</span>
+          @if (adding()) {
+            <input #branch class="prompt-library__field-input" placeholder="branch" aria-label="Branch name" spellcheck="false" autocomplete="off" />
+            <input #kind class="prompt-library__field-input" list="prompt-library-labels" placeholder="kind" aria-label="Kind of task for this branch" maxlength="30" spellcheck="false" autocomplete="off" />
+            <span class="prompt-library__add-actions">
+              <button type="button" class="button button--small" (click)="adding.set(false)">Cancel</button>
+              <button type="button" class="button button--small button--primary" [disabled]="prompts.busy()" (click)="addBranch(branch, kind)">Add branch</button>
+            </span>
+          } @else {
+            <button type="button" class="link prompt-library__open-add" (click)="adding.set(true)">+ Add a branch…</button>
+          }
         </div>
 
         <p class="prompt-library__hint">Nothing here says which task is better: it only counts how tasks ended.</p>
@@ -158,3 +190,18 @@
     </div>
   </section>
 }
+
+<ng-template #more let-record>
+  <div class="menu" cdkMenu>
+    <button
+      type="button"
+      class="menu__item"
+      cdkMenuItem
+      title="Forget this task: it leaves this list only"
+      [disabled]="prompts.busy()"
+      (cdkMenuItemTriggered)="prompts.remove(record)"
+    >
+      <span>Forget</span>
+    </button>
+  </div>
+</ng-template>
