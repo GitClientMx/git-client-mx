@@ -28,6 +28,6 @@ export const LOOKUPS: readonly LookupEntry[] = [
   { path: 'browse', label: 'Browse files', icon: 'folder', hint: 'The files at any commit', everyday: true, pinned: false },
   { path: 'compare', label: 'Compare', icon: 'compare', hint: 'Two branches, tags or commits', everyday: true, pinned: false },
   { path: 'repository', label: 'Repository', icon: 'repository', hint: 'Latest CI runs, open issues and pull requests', everyday: false, pinned: true },
-  { path: 'lost-found', label: 'Lost & found', icon: 'lifebuoy', hint: 'The whole reflog, and rewinding a worktree', everyday: false, pinned: false },
+  { path: 'lost-found', label: 'Lost & found', icon: 'lifebuoy', hint: 'The whole reflog, and rewinding a worktree', everyday: true, pinned: false },
   { path: 'command-log', label: 'Command log', icon: 'terminal', hint: 'Every git command the app ran', everyday: false, pinned: false },
 ];
