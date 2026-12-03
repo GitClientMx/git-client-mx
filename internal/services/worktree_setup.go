@@ -152,17 +152,10 @@ func (s *WorktreeService) copyIntoNew(main, path string) {
 
 func (s *WorktreeService) setupOf(ctx context.Context, root string) (WorktreeSetups, string, settings.WorktreeSetup, error) {
 	none := settings.WorktreeSetup{Files: []string{}}
-	if err := s.workspace.require(root); err != nil {
+	main, err := s.workspace.mainWorktree(ctx, root)
+	if err != nil {
 		return nil, "", none, err
 	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return nil, "", none, toError(err)
-	}
-	if len(worktrees) == 0 {
-		return nil, "", none, &Error{Code: CodeInternal, Detail: "git listed no worktrees"}
-	}
-	main := worktrees[0].Path
 
 	s.mu.Lock()
 	store := s.setups

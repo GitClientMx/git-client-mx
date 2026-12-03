@@ -145,12 +145,8 @@ func (s *StackService) chain(ctx context.Context, root, path string) (branches [
 	if err != nil {
 		return nil, "", toError(err)
 	}
-	var top string
-	for _, wt := range worktrees {
-		if !wt.Bare && !wt.Prunable && samePath(wt.Path, path) {
-			top = wt.Branch
-		}
-	}
+	wt, _ := liveWorktree(worktrees, path)
+	top := wt.Branch
 	if top == "" {
 		return nil, "", invalidArgument("not a worktree of this repository, or it has no branch: " + cutText(path, 200))
 	}

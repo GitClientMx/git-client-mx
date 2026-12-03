@@ -370,6 +370,31 @@ type FeedbackDelivery struct {
 	Prompt string `json:"prompt"`
 }
 
+// agentTerminals zijn de terminals van de app; nil zonder worktrees of terminals.
+func (s *WorktreeService) agentTerminals() *TerminalService {
+	if s == nil {
+		return nil
+	}
+
+	return s.terminals
+}
+
+// deliver geeft de agent in dir een opdracht. Draait hij in een terminal van de app, dan dient de app haar daar in;
+// anders, of als Claude Code haar niet aannam, is er alleen de opdracht voor het klembord. prompt maakt de tekst: met een
+// kenmerk, waaraan de terminal de echo herkent ("<kind> <kenmerk>"), en zonder voor het klembord. s mag nil zijn.
+func (s *TerminalService) deliver(dir, kind string, prompt func(id string) string) FeedbackDelivery {
+	delivery := FeedbackDelivery{Prompt: prompt("")}
+	if s == nil {
+		return delivery
+	}
+
+	id := feedbackID()
+	terminal, sent := s.submit(dir, prompt(id), kind+" "+id)
+	delivery.Terminal, delivery.Sent = terminal.ID, sent
+
+	return delivery
+}
+
 // SendFeedback geeft de agent in de worktree op path de opdracht om te herstellen wat de wachtrij
 // vond. Draait die agent in een terminal van de app, dan dient de app de opdracht daar in, zoals
 // de gebruiker hem zou plakken en met Enter versturen. Anders, of als Claude Code hem niet
@@ -387,16 +412,14 @@ func (q *MergeQueue) SendFeedback(ctx context.Context, root, path string) (Feedb
 		return FeedbackDelivery{}, &Error{Code: CodeNoQueueFeedback, Detail: item.Branch}
 	}
 
-	delivery := FeedbackDelivery{Prompt: item.Feedback}
-	if q.worktrees == nil || q.worktrees.terminals == nil {
-		return delivery, nil
-	}
+	return q.worktrees.agentTerminals().deliver(item.Path, "request", func(id string) string {
+		// Voor het klembord de tekst die de kaart toont.
+		if id == "" {
+			return item.Feedback
+		}
 
-	id := feedbackID()
-	terminal, sent := q.worktrees.terminals.submit(item.Path, feedbackPrompt(item, list.Base, id), "request "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
+		return feedbackPrompt(item, list.Base, id)
+	}), nil
 }
 
 func findItem(items []QueueItem, path string) (QueueItem, bool) {

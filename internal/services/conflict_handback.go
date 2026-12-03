@@ -59,16 +59,9 @@ func (s *ConflictHandBackService) HandBack(ctx context.Context, root string) (Fe
 		return FeedbackDelivery{}, invalidArgument("there are no files with a conflict")
 	}
 
-	delivery := FeedbackDelivery{Prompt: handBackPrompt(op, status.Head.Branch, files, "")}
-	if s.worktrees == nil || s.worktrees.terminals == nil {
-		return delivery, nil
-	}
-
-	id := feedbackID()
-	terminal, sent := s.worktrees.terminals.submit(root, handBackPrompt(op, status.Head.Branch, files, id), "conflict "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
+	return s.worktrees.agentTerminals().deliver(root, "conflict", func(id string) string {
+		return handBackPrompt(op, status.Head.Branch, files, id)
+	}), nil
 }
 
 // handBackPrompt is de opdracht: wat stopte, in welke bestanden, en hoe het af te maken. id is een kenmerk in de eerste

@@ -141,7 +141,7 @@ func (s *ForgeService) requestThreads(ctx context.Context, root, branch string) 
 // per bestand en regel. Draait die agent in een terminal van de app, dan dient de app de opdracht daar in; anders, of als
 // Claude Code hem niet aannam, is er alleen de opdracht, voor het klembord. ids zijn de kenmerken uit Threads.
 func (s *ReviewFeedbackService) Send(ctx context.Context, root, path string, ids []string) (FeedbackDelivery, error) {
-	worktree, branch, err := s.worktreeOf(ctx, root, path)
+	worktree, branch, err := s.workspace.branchWorktree(ctx, root, path)
 	if err != nil {
 		return FeedbackDelivery{}, err
 	}
@@ -171,21 +171,9 @@ func (s *ReviewFeedbackService) Send(ctx context.Context, root, path string, ids
 		return FeedbackDelivery{}, &Error{Code: CodeNotFound, Detail: "the chosen comments are no longer on the request; refresh the list"}
 	}
 
-	delivery := FeedbackDelivery{Prompt: reviewPrompt(found, branch, chosen, "")}
-	if s.worktrees == nil || s.worktrees.terminals == nil {
-		return delivery, nil
-	}
-
-	id := feedbackID()
-	terminal, sent := s.worktrees.terminals.submit(worktree, reviewPrompt(found, branch, chosen, id), "request "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
-}
-
-// worktreeOf geeft de worktree op path zoals git hem kent, en zijn branch.
-func (s *ReviewFeedbackService) worktreeOf(ctx context.Context, root, path string) (worktree, branch string, err error) {
-	return s.workspace.branchWorktree(ctx, root, path)
+	return s.worktrees.agentTerminals().deliver(worktree, "request", func(id string) string {
+		return reviewPrompt(found, branch, chosen, id)
+	}), nil
 }
 
 // branchWorktree geeft de worktree op path zoals git hem kent, en zijn branch.
@@ -198,14 +186,11 @@ func (w *Workspace) branchWorktree(ctx context.Context, root, path string) (work
 	if err != nil {
 		return "", "", toError(err)
 	}
-	for _, wt := range worktrees {
-		if !wt.Bare && !wt.Prunable && samePath(wt.Path, path) {
-			worktree = wt.Path
-		}
+	wt, ok := liveWorktree(worktrees, path)
+	if !ok {
+		return "", "", notAWorktree(path)
 	}
-	if worktree == "" {
-		return "", "", invalidArgument("not a worktree of this repository: " + cutText(path, 200))
-	}
+	worktree = wt.Path
 
 	head, err := w.git.Head(ctx, worktree)
 	if err != nil {

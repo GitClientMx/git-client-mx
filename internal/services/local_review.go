@@ -277,16 +277,9 @@ func (s *LocalReviewService) Send(ctx context.Context, root, path string, ids []
 
 	s.noteComments(ctx, root, branch, chosen)
 
-	delivery := FeedbackDelivery{Prompt: localReviewPrompt(branch, chosen, "")}
-	if s.worktrees == nil || s.worktrees.terminals == nil {
-		return delivery, nil
-	}
-
-	id := feedbackID()
-	terminal, sent := s.worktrees.terminals.submit(worktree, localReviewPrompt(branch, chosen, id), "review "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-
-	return delivery, nil
+	return s.worktrees.agentTerminals().deliver(worktree, "review", func(id string) string {
+		return localReviewPrompt(branch, chosen, id)
+	}), nil
 }
 
 // RecordReviewLessons laat de opmerkingen die met Send to agent gaan een gebeurtenis worden in de leerlus
@@ -319,7 +312,7 @@ func (s *LocalReviewService) noteComments(ctx context.Context, root, branch stri
 		return
 	}
 
-	main, err := s.lessons.mainOf(ctx, root)
+	main, err := s.lessons.workspace.mainWorktree(ctx, root)
 	if err == nil {
 		err = s.lessons.record(main, settings.LessonEvent{
 			Kind: LessonComment, Branch: branch, Note: strings.Join(notes, "\n\n"), Files: files, Smells: []string{},

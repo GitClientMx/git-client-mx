@@ -95,15 +95,8 @@ func (s *WorktreeService) SendChecks(ctx context.Context, root, path string, fai
 		}
 	}
 
-	delivery := FeedbackDelivery{Prompt: checksPrompt(failed, "")}
-	if s.terminals == nil {
-		return delivery, nil
-	}
-
-	id := feedbackID()
-	terminal, sent := s.terminals.submit(wt.Path, checksPrompt(failed, id), "checks "+id)
-	delivery.Terminal, delivery.Sent = terminal.ID, sent
-	if sent && s.statuses != nil {
+	delivery := s.terminals.deliver(wt.Path, "checks", func(id string) string { return checksPrompt(failed, id) })
+	if delivery.Sent && s.statuses != nil {
 		s.statuses.set(wt.Path, AgentWorking, "Got the failed checks")
 	}
 

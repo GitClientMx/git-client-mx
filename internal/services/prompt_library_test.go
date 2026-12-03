@@ -196,7 +196,7 @@ func TestPromptRecordTaskCapsLengthAndCount(t *testing.T) {
 	w := newWorktreeEnv(t)
 	s := &PromptService{workspace: w.workspace, store: store}
 	ctx := context.Background()
-	main, err := s.mainOf(ctx, w.root)
+	main, err := s.workspace.mainWorktree(ctx, w.root)
 	if err != nil {
 		t.Fatal(err)
 	}

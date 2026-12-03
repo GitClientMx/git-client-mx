@@ -72,13 +72,11 @@ func (s *WorktreeService) chainRebasePlan(ctx context.Context, root, path string
 	var found chainRebaseContext
 	var branch string
 	var locked bool
-	for _, wt := range worktrees {
-		if !wt.Bare && !wt.Prunable && samePath(wt.Path, path) {
-			found.worktree, branch, locked = wt.Path, wt.Branch, wt.Locked
-		}
+	if wt, ok := liveWorktree(worktrees, path); ok {
+		found.worktree, branch, locked = wt.Path, wt.Branch, wt.Locked
 	}
 	if found.worktree == "" {
-		return chainRebaseContext{}, invalidArgument("not a worktree of this repository: " + cutText(path, 200))
+		return chainRebaseContext{}, notAWorktree(path)
 	}
 	// Midden in een rebase staat HEAD los; de branch die hij opbouwt staat dan in de rebase zelf.
 	op, opErr := s.workspace.operation(ctx, found.worktree)

@@ -679,22 +679,15 @@ func (q *MergeQueue) agentDone(path string) {
 
 // queueOf is de wachtrij van de repository in root, en de HEAD van root.
 func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.Head, error) {
-	if err := q.workspace.require(root); err != nil {
-		return nil, git.Head{}, err
-	}
-	worktrees, err := q.workspace.git.Worktrees(ctx, root)
+	main, err := q.workspace.mainWorktree(ctx, root)
 	if err != nil {
-		return nil, git.Head{}, toError(err)
-	}
-	if len(worktrees) == 0 {
-		return nil, git.Head{}, &Error{Code: CodeNotFound, Detail: root}
+		return nil, git.Head{}, err
 	}
 	head, err := q.workspace.git.Head(ctx, root)
 	if err != nil {
 		return nil, git.Head{}, toError(err)
 	}
 
-	main := worktrees[0].Path
 	key := pathKey(main)
 
 	q.mu.Lock()
@@ -922,15 +915,10 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 // testCommit draait het testcommando van de repository op commit, voor de testronde van een backport (roadmap 86):
 // dezelfde omgeving, dezelfde time-out en dezelfde uitslag als bij een proef-merge. Geen testcommando geeft nil.
 func (q *MergeQueue) testCommit(ctx context.Context, root, commit string) (*QueueTest, error) {
-	worktrees, err := q.workspace.git.Worktrees(ctx, root)
+	main, err := q.workspace.mainWorktree(ctx, root)
 	if err != nil {
-		return nil, toError(err)
+		return nil, err
 	}
-	if len(worktrees) == 0 {
-		return nil, &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	main := worktrees[0].Path
 	command, err := q.testCommand(main)
 	if err != nil {
 		return nil, toError(err)

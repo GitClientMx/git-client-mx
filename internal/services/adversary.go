@@ -155,10 +155,8 @@ type AdversaryState struct {
 
 // adversaryRun is een ronde in het geheugen.
 type adversaryRun struct {
-	root    string
+	disposableAgent
 	target  string
-	path    string
-	branch  string
 	phase   string
 	started time.Time
 	// targetBranch is de agent-branch die aangevallen wordt; proposal de voorstel-branch als de gebruiker er een maakte.
@@ -167,8 +165,6 @@ type adversaryRun struct {
 	// waar hij van de basis afsplitste.
 	head, base string
 	result     *AdversaryResult
-	// report is het laatste wat de tegenspeler meldde, ook als hij nog niet done was.
-	report *AgentStatus
 }
 
 // AdversaryService start en controleert tegenspelers. Zie de uitleg bovenaan.
@@ -182,9 +178,9 @@ type AdversaryService struct {
 	now func() time.Time
 
 	mu sync.Mutex
-	// byTarget: de ronde per worktree van de branch; byPath: dezelfde, op de worktree van de tegenspeler.
+	// byTarget: de ronde per worktree van de branch; agents: dezelfde, op de worktree van de tegenspeler.
 	byTarget map[string]*adversaryRun
-	byPath   map[string]*adversaryRun
+	agents   disposableAgents
 }
 
 // NewAdversaryService maakt een AdversaryService. boundaries mag nil zijn: dan noemt de opdracht geen
@@ -193,40 +189,18 @@ type AdversaryService struct {
 func NewAdversaryService(workspace *Workspace, worktrees *WorktreeService, statuses *AgentStatuses, boundaries BoundaryStore, queue *MergeQueue, run CommandRunner) *AdversaryService {
 	s := &AdversaryService{
 		workspace: workspace, worktrees: worktrees, statuses: statuses, boundaries: boundaries, run: run,
-		now: time.Now, byTarget: map[string]*adversaryRun{}, byPath: map[string]*adversaryRun{},
+		now: time.Now, byTarget: map[string]*adversaryRun{},
 	}
+	s.agents.mu = &s.mu
 	if queue != nil {
-		queue.skip = s.owns
+		queue.skip = s.agents.owns
 		queue.adversary = s.gate
 	}
 	if statuses != nil {
-		statuses.observe(s.observe)
+		statuses.observe(s.agents.observe)
 	}
 
 	return s
-}
-
-// owns zegt of path de worktree van een tegenspeler is.
-func (s *AdversaryService) owns(path string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.byPath[pathKey(path)] != nil
-}
-
-// observe onthoudt wat de tegenspeler meldt, en controleert hem als hij done meldt.
-func (s *AdversaryService) observe(path string, status AgentStatus) {
-	s.mu.Lock()
-	run := s.byPath[pathKey(path)]
-	if run != nil {
-		status.Message = redact.Secrets(status.Message)
-		run.report = &status
-	}
-	s.mu.Unlock()
-
-	if run != nil && status.State == AgentDone {
-		go s.autoFinish(run)
-	}
 }
 
 // autoFinish controleert een tegenspeler die done meldde, op de achtergrond.
@@ -280,7 +254,7 @@ func (s *AdversaryService) Start(ctx context.Context, root, path string) (Starte
 		return StartedTask{}, invalidArgument("an adversary is already working on this branch")
 	}
 
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return StartedTask{}, err
 	}
@@ -296,14 +270,16 @@ func (s *AdversaryService) Start(ctx context.Context, root, path string) (Starte
 	}
 
 	run := &adversaryRun{
-		root: root, target: wt.Path, path: paths[0], branch: agentBranchPrefix + name, targetBranch: wt.Branch,
+		disposableAgent: disposableAgent{root: root, path: paths[0], branch: agentBranchPrefix + name},
+		target:          wt.Path, targetBranch: wt.Branch,
 		phase: AdversaryRunning, started: s.now().UTC(), head: wt.Head, base: base,
 	}
 	if old := s.byTarget[pathKey(wt.Path)]; old != nil {
-		delete(s.byPath, pathKey(old.path))
+		s.agents.drop(&old.disposableAgent)
 	}
+	run.finish = func() { s.autoFinish(run) }
 	s.byTarget[pathKey(wt.Path)] = run
-	s.byPath[pathKey(run.path)] = run
+	s.agents.add(&run.disposableAgent)
 
 	return StartedTask{Paths: paths, Name: name, Task: task}, nil
 }
@@ -408,12 +384,12 @@ func (s *AdversaryService) Finish(ctx context.Context, root, path string) (Adver
 	s.statuses.changed(run.path)
 
 	result := s.check(ctx, run)
-	s.cleanup(run)
+	s.agents.discard(s.worktrees, s.statuses, &run.disposableAgent, "tegenspeler")
 
 	s.mu.Lock()
 	run.result = &result
 	run.phase = AdversaryFinished
-	delete(s.byPath, pathKey(run.path))
+	s.agents.drop(&run.disposableAgent)
 	s.mu.Unlock()
 	s.saveRun(ctx, run)
 	s.statuses.changed(run.path)
@@ -440,13 +416,13 @@ func (s *AdversaryService) Discard(ctx context.Context, root, path string) error
 	}
 	wasRunning := run.phase == AdversaryRunning
 	delete(s.byTarget, pathKey(path))
-	delete(s.byPath, pathKey(run.path))
+	s.agents.drop(&run.disposableAgent)
 	s.mu.Unlock()
 
 	s.forgetSaved(ctx, root, path)
 
 	if wasRunning {
-		s.cleanup(run)
+		s.agents.discard(s.worktrees, s.statuses, &run.disposableAgent, "tegenspeler")
 	}
 	s.statuses.changed(run.path)
 
@@ -738,37 +714,4 @@ func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit 
 	res.BuildFailed = !res.Passed && plan.buildFailed.MatchString(res.Output)
 
 	return res
-}
-
-// cleanup stopt de tegenspeler en haalt zijn worktree en branch weg. Wat niet lukt, blijft staan
-// voor de gebruiker (de cockpit toont hem), met een regel in het log.
-func (s *AdversaryService) cleanup(run *adversaryRun) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-
-	runner := s.workspace.git
-	if s.worktrees.terminals != nil {
-		s.worktrees.terminals.closeIn(run.path)
-	}
-	// De lock van de app staat erop zolang Claude Code liep; zonder weigert git de verwijdering.
-	_ = runner.UnlockWorktree(ctx, run.root, run.path) //nolint:errcheck // Niet gelockt is ook goed.
-	removeTrialWorktree(runner, run.root, run.path)
-	s.statuses.forget(run.path)
-
-	if err := NewBranchService(s.workspace).Delete(ctx, run.root, run.branch, true); err != nil {
-		slog.Warn("tegenspeler: branch niet weggehaald", "branch", run.branch, "error", err)
-	}
-}
-
-// mainOf geeft de hoofdwerkmap van de repository van root.
-func (s *AdversaryService) mainOf(ctx context.Context, root string) (string, error) {
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeInternal, Detail: "git listed no worktrees"}
-	}
-
-	return worktrees[0].Path, nil
 }

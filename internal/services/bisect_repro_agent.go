@@ -87,15 +87,12 @@ type ReproWriterState struct {
 
 // reproWriterRun is een ronde in het geheugen.
 type reproWriterRun struct {
-	root      string
-	path      string
-	branch    string
+	disposableAgent
 	phase     string
 	started   time.Time
 	bad       string
 	good      string
 	result    *ReproWriterResult
-	report    *AgentStatus
 	finishing bool
 }
 
@@ -110,7 +107,7 @@ type ReproWriterService struct {
 
 	mu     sync.Mutex
 	byRoot map[string]*reproWriterRun
-	byPath map[string]*reproWriterRun
+	agents disposableAgents
 }
 
 // NewReproWriterService maakt een ReproWriterService. Een done-melding van zijn agent komt niet in de
@@ -118,43 +115,21 @@ type ReproWriterService struct {
 func NewReproWriterService(workspace *Workspace, worktrees *WorktreeService, statuses *AgentStatuses, queue *MergeQueue, repro *BisectReproService) *ReproWriterService {
 	s := &ReproWriterService{
 		workspace: workspace, worktrees: worktrees, statuses: statuses, repro: repro,
-		now: time.Now, byRoot: map[string]*reproWriterRun{}, byPath: map[string]*reproWriterRun{},
+		now: time.Now, byRoot: map[string]*reproWriterRun{},
 	}
+	s.agents.mu = &s.mu
 	if queue != nil {
 		// De tegenspeler (68) zet hier al zijn eigen test; die blijft gelden naast de mijne.
 		previous := queue.skip
 		queue.skip = func(path string) bool {
-			return s.owns(path) || (previous != nil && previous(path))
+			return s.agents.owns(path) || (previous != nil && previous(path))
 		}
 	}
 	if statuses != nil {
-		statuses.observe(s.observe)
+		statuses.observe(s.agents.observe)
 	}
 
 	return s
-}
-
-// owns zegt of path de worktree van een schrijver is.
-func (s *ReproWriterService) owns(path string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.byPath[pathKey(path)] != nil
-}
-
-// observe onthoudt wat de agent meldt, en leest zijn script als hij done meldt.
-func (s *ReproWriterService) observe(path string, status AgentStatus) {
-	s.mu.Lock()
-	run := s.byPath[pathKey(path)]
-	if run != nil {
-		status.Message = redact.Secrets(status.Message)
-		run.report = &status
-	}
-	s.mu.Unlock()
-
-	if run != nil && status.State == AgentDone {
-		go s.autoFinish(run)
-	}
 }
 
 func (s *ReproWriterService) autoFinish(run *reproWriterRun) {
@@ -221,14 +196,15 @@ func (s *ReproWriterService) Start(ctx context.Context, root, symptom, bad, good
 	}
 
 	run := &reproWriterRun{
-		root: root, path: paths[0], branch: agentBranchPrefix + name,
-		phase: ReproWriterRunning, started: s.now().UTC(), bad: badHash, good: goodHash,
+		disposableAgent: disposableAgent{root: root, path: paths[0], branch: agentBranchPrefix + name},
+		phase:           ReproWriterRunning, started: s.now().UTC(), bad: badHash, good: goodHash,
 	}
 	if old := s.byRoot[root]; old != nil {
-		delete(s.byPath, pathKey(old.path))
+		s.agents.drop(&old.disposableAgent)
 	}
+	run.finish = func() { s.autoFinish(run) }
 	s.byRoot[root] = run
-	s.byPath[pathKey(run.path)] = run
+	s.agents.add(&run.disposableAgent)
 
 	return StartedTask{Paths: paths, Name: name, Task: task}, nil
 }
@@ -281,13 +257,13 @@ func (s *ReproWriterService) Finish(ctx context.Context, root string) (ReproWrit
 	s.mu.Unlock()
 
 	result := s.collect(run)
-	s.cleanup(run)
+	s.agents.discard(s.worktrees, s.statuses, &run.disposableAgent, "reproductie-agent")
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	run.result = &result
 	run.phase = ReproWriterFinished
-	delete(s.byPath, pathKey(run.path))
+	s.agents.drop(&run.disposableAgent)
 	s.statuses.changed(run.path)
 
 	return s.stateLocked(root), nil
@@ -309,11 +285,11 @@ func (s *ReproWriterService) Discard(_ context.Context, root string) error {
 	}
 	wasRunning := run.phase == ReproWriterRunning
 	delete(s.byRoot, root)
-	delete(s.byPath, pathKey(run.path))
+	s.agents.drop(&run.disposableAgent)
 	s.mu.Unlock()
 
 	if wasRunning {
-		s.cleanup(run)
+		s.agents.discard(s.worktrees, s.statuses, &run.disposableAgent, "reproductie-agent")
 	}
 	s.statuses.changed(run.path)
 
@@ -369,23 +345,4 @@ func (s *ReproWriterService) collect(run *reproWriterRun) ReproWriterResult {
 	}
 
 	return result
-}
-
-// cleanup stopt de agent en haalt zijn worktree en branch weg. Wat niet lukt, blijft staan voor de
-// gebruiker (de cockpit toont hem), met een regel in het log.
-func (s *ReproWriterService) cleanup(run *reproWriterRun) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-
-	runner := s.workspace.git
-	if s.worktrees.terminals != nil {
-		s.worktrees.terminals.closeIn(run.path)
-	}
-	_ = runner.UnlockWorktree(ctx, run.root, run.path) //nolint:errcheck // Niet gelockt is ook goed.
-	removeTrialWorktree(runner, run.root, run.path)
-	s.statuses.forget(run.path)
-
-	if err := NewBranchService(s.workspace).Delete(ctx, run.root, run.branch, true); err != nil {
-		slog.Warn("reproductie-agent: branch niet weggehaald", "branch", run.branch, "error", err)
-	}
 }

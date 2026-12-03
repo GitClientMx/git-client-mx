@@ -220,7 +220,7 @@ func TestReconcileLeavesBranchesWithoutAKnownStartOpen(t *testing.T) {
 	if _, err := q.service.CreateAgents(ctx, q.root, NewAgents{Name: "legacy", Attempts: 1, Task: "Old record"}); err != nil {
 		t.Fatal(err)
 	}
-	main, err := prompts.mainOf(ctx, q.root)
+	main, err := prompts.workspace.mainWorktree(ctx, q.root)
 	if err != nil {
 		t.Fatal(err)
 	}

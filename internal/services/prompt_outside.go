@@ -98,7 +98,7 @@ func (s *PromptService) commitTime(ctx context.Context, root, commit string) (ti
 // branch (zonder wat al in HEAD zit; voor een gemergede branch het bericht van de tip). Staat de branch
 // er al in, dan krijgt die regel het label.
 func (s *PromptService) AddBranch(ctx context.Context, root, branch, label string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}

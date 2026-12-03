@@ -71,7 +71,7 @@ func NewBoundaryService(workspace *Workspace, store BoundaryStore, worktrees *Wo
 
 // List geeft de grenzen voor agents van de repository in root, in de volgorde van de gebruiker.
 func (s *BoundaryService) List(ctx context.Context, root string) ([]settings.AgentBoundary, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (s *BoundaryService) List(ctx context.Context, root string) ([]settings.Age
 // terug zoals ze bewaard zijn: zonder spaties aan begin en eind, en zonder lege regels. Een lege
 // lijst haalt ze weg. Ze gelden voor de hoofdwerkmap en al zijn worktrees.
 func (s *BoundaryService) Save(ctx context.Context, root string, boundaries []settings.AgentBoundary) ([]settings.AgentBoundary, error) {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -133,23 +133,6 @@ func cleanBoundaries(boundaries []settings.AgentBoundary) ([]settings.AgentBound
 	}
 
 	return clean, nil
-}
-
-// mainOf is de hoofdwerkmap van de repository in root: daar horen de grenzen bij, zoals het
-// testcommando van de merge-wachtrij.
-func (s *BoundaryService) mainOf(ctx context.Context, root string) (string, error) {
-	if err := s.workspace.require(root); err != nil {
-		return "", err
-	}
-	worktrees, err := s.workspace.git.Worktrees(ctx, root)
-	if err != nil {
-		return "", toError(err)
-	}
-	if len(worktrees) == 0 {
-		return "", &Error{Code: CodeNotFound, Detail: root}
-	}
-
-	return worktrees[0].Path, nil
 }
 
 // boundaryRule is een grens met zijn gecompileerde patroon.

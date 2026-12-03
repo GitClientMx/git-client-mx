@@ -67,7 +67,7 @@ func NormalizeLabel(label string) string {
 
 // SetLabel geeft de opdracht met id een ander label; een leeg label haalt het weg.
 func (s *PromptService) SetLabel(ctx context.Context, root, id, label string) error {
-	main, err := s.mainOf(ctx, root)
+	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
 	}

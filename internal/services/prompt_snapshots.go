@@ -82,11 +82,11 @@ func (s *SnapshotService) Rewind(ctx context.Context, root, worktree, hash strin
 	if err != nil {
 		return nil, toError(err)
 	}
-	i := slices.IndexFunc(worktrees, func(wt git.Worktree) bool { return !wt.Bare && !wt.Prunable && samePath(wt.Path, worktree) })
-	if i < 0 {
-		return nil, invalidArgument("not a worktree of this repository: " + cutText(worktree, 200))
+	found, ok := liveWorktree(worktrees, worktree)
+	if !ok {
+		return nil, notAWorktree(worktree)
 	}
-	worktree = worktrees[i].Path
+	worktree = found.Path
 
 	if op, err := s.workspace.operation(ctx, worktree); err != nil || op.Kind != git.OperationNone {
 		if err != nil {
