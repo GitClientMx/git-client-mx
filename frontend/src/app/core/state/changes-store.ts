@@ -2,12 +2,12 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 
 import { changedLinesBetween, changedLinesOfHunk, LineRange } from '../../shared/diff/diff-rows';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, IgnoreReason, IgnoreResult, IgnoreScope, ImagePair, FileStatus, Head, LineSelection, Status } from '../wails/backend';
+import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, IgnoreReason, IgnoreResult, IgnoreScope, FileStatus, Head, LineSelection, Status } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
-import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
-import { Latest } from './latest';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { ActionState } from './action-state';
 import { whenRepositoryChanged } from './when-repository-changed';
+import { DiffLoader, withImages } from './diff-loader';
 
 /** Wat er met gekozen regels kan. */
 export type LineAction = 'stage' | 'unstage' | 'discard';
@@ -39,11 +39,14 @@ export class ChangesStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
   private readonly selectionState = signal<Selection | null>(null);
-  private readonly diffState = signal<FileDiff | null>(null);
-  private readonly imagesState = signal<ImagePair | null>(null);
+  private readonly pane = new DiffLoader((next) => {
+
+    // Een verversing (focus, repo:changed) mag de gekozen regels niet weggooien zolang ze nog op dezelfde plek staan.
+    if (next === null || !sameShape(this.pane.diff(), next)) {
+      this.clearLines();
+    }
+  });
   private readonly preferences = inject(DiffPreferences);
-  private readonly diffLoadingState = signal(false);
-  private readonly diffErrorState = signal<AppError | null>(null);
   private readonly linesState = signal<ReadonlySet<string>>(new Set());
 
   /** De laatst aangeklikte regel, voor Shift-klik. */
@@ -54,7 +57,6 @@ export class ChangesStore {
 
   private pending: Promise<void> | null = null;
   private again = false;
-  private readonly diffRequest = new Latest();
 
   /** De laatst opgehaalde status, of `null` zolang er geen is. */
   readonly status = this.statusState.asReadonly();
@@ -65,11 +67,11 @@ export class ChangesStore {
   /** Of er een actie loopt. */
   readonly busy = this.action.busy;
   readonly selection = this.selectionState.asReadonly();
-  readonly diff = this.diffState.asReadonly();
+  readonly diff = this.pane.diff;
   /** Bij een gewijzigde afbeelding: voor en na. */
-  readonly images = this.imagesState.asReadonly();
-  readonly diffLoading = this.diffLoadingState.asReadonly();
-  readonly diffError = this.diffErrorState.asReadonly();
+  readonly images = this.pane.images;
+  readonly diffLoading = this.pane.loading;
+  readonly diffError = this.pane.error;
   /** Gekozen regels in de getoonde diff, als "hunk:regel". */
   readonly lines = this.linesState.asReadonly();
 
@@ -82,7 +84,7 @@ export class ChangesStore {
   readonly linesSelectable = computed(() => {
     const selection = this.selectionState();
     const file = this.selectedFile();
-    const diff = this.diffState();
+    const diff = this.pane.diff();
 
     if (selection === null || file === null || diff === null || selection.area === 'conflicted') {
       return false;
@@ -167,7 +169,7 @@ export class ChangesStore {
   /** Kiest een regel of haalt hem uit de keuze; met extend alle gewijzigde regels vanaf de vorige klik. */
   toggleLine(key: string, extend: boolean): void {
 
-    const diff = this.diffState();
+    const diff = this.pane.diff();
 
     if (diff === null || !this.linesSelectable()) {
       return;
@@ -201,7 +203,7 @@ export class ChangesStore {
   applyLines(action: LineAction, hunk?: number): Promise<boolean> {
 
     const file = this.selectedFile();
-    const diff = this.diffState();
+    const diff = this.pane.diff();
 
     if (file === null || diff === null) {
       return Promise.resolve(false);
@@ -324,9 +326,7 @@ export class ChangesStore {
     this.errorState.set(null);
     this.action.clear();
     this.selectionState.set(null);
-    this.diffState.set(null);
-    this.diffErrorState.set(null);
-    this.diffRequest.invalidate();
+    this.pane.clear();
 
     if (root !== null) {
       void this.refresh();
@@ -411,51 +411,24 @@ export class ChangesStore {
 
   private async loadDiff(): Promise<void> {
 
-    const isCurrent = this.diffRequest.next();
     const root = this.root();
     const selection = this.selectionState();
     const file = this.selectedFile();
 
     // Een bestand met een conflict krijgt geen diff maar de merge-editor; zie ConflictStore.
     if (root === null || selection === null || file === null || selection.area === 'conflicted') {
-      this.diffState.set(null);
-      this.diffErrorState.set(null);
-      this.diffLoadingState.set(false);
+      this.pane.clear();
 
       return;
     }
 
-    this.diffLoadingState.set(true);
-
-    try {
+    await this.pane.load(async () => {
       const origPath = selection.area === 'staged' ? file.origPath : '';
       const area = diffArea(file, selection.area);
       const diff = await this.backend.diff(root, file.path, origPath, area, this.preferences.ignoreWhitespace());
-      const images = (diff.binary || diff.lfs !== null) && isImagePath(file.path) ? await this.backend.images(root, file.path, origPath, area).catch(() => null) : null;
 
-      if (isCurrent()) {
-        // Een verversing (focus, repo:changed) mag de gekozen regels niet weggooien zolang ze nog
-        // op dezelfde plek staan.
-        if (!sameShape(this.diffState(), diff)) {
-          this.clearLines();
-        }
-
-        this.diffState.set(diff);
-        this.imagesState.set(images);
-        this.diffErrorState.set(null);
-      }
-    } catch (error) {
-      if (isCurrent()) {
-        this.clearLines();
-        this.diffState.set(null);
-        this.imagesState.set(null);
-        this.diffErrorState.set(toAppError(error));
-      }
-    } finally {
-      if (isCurrent()) {
-        this.diffLoadingState.set(false);
-      }
-    }
+      return withImages(diff, file.path, () => this.backend.images(root, file.path, origPath, area));
+    });
   }
 
   /**
