@@ -57,8 +57,8 @@
           class="mono compose__name-input"
           autocomplete="off"
           spellcheck="false"
-          placeholder="made from the task"
-          title="Made from the task; type to choose your own"
+          placeholder="name"
+          title="The kind of task and the date; type to choose your own"
           [value]="name()"
           (appInput)="ownName.set($event.trim() === '' ? null : $event)"
         />

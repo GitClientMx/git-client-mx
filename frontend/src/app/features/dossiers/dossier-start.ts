@@ -12,7 +12,7 @@ import { AgentStart, agentNameError, MAX_ATTEMPTS, taskError } from '../worktree
 import { labelOptions, normalizeLabel, promptFields, suggestionText } from '../worktrees/prompt-library-text';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { ContributionGraph } from './contribution-graph';
-import { nameFromTask } from './dossier-start-text';
+import { agentName } from './dossier-start-text';
 
 /** Zoveel soorten staan er als chip; de rest kan via de promptbibliotheek. */
 const SHOWN_KINDS = 6;
@@ -26,7 +26,7 @@ export interface StartDraft {
 
 /**
  * Nieuw werk beginnen vanaf Dossiers (canvas D33). De ruimte onder je beurt krijgt het vak van New
- * agent (opdracht, soort, pogingen, waar hij draait, de naam uit de opdracht) en ernaast je activiteit van het laatste jaar als
+ * agent (opdracht, soort, pogingen, waar hij draait, een naam uit de soort en de datum) en ernaast je activiteit van het laatste jaar als
  * raster. Ze staan er altijd, ook als er iets op je wacht: dan staan ze onder je beurt.
  */
 @Component({
@@ -59,7 +59,10 @@ export class DossierStart {
   protected readonly starting = signal(false);
 
   protected readonly base = this.worktreeActions.base;
-  protected readonly name = computed(() => this.ownName() ?? nameFromTask(this.task(), this.worktrees.worktrees().map((worktree) => worktree.name)));
+  /** De naam die de gebruiker typte, anders de soort en de datum; nooit uit de tekst van de opdracht. */
+  protected readonly name = computed(
+    () => this.ownName() ?? agentName(normalizeLabel(this.label()), new Date(), this.worktrees.worktrees().map((worktree) => worktree.name)),
+  );
   protected readonly kinds = computed(() => {
     const options = labelOptions(this.prompts.labels()).slice(0, SHOWN_KINDS);
     const chosen = normalizeLabel(this.label());

@@ -1,5 +1,5 @@
 import { file, HEAD, status } from '../../testing/fake-backend';
-import { allClearText, nameFromTask, planProgress } from './dossier-start-text';
+import { agentName, allClearText, planProgress } from './dossier-start-text';
 
 describe('dossier-start-text', () => {
   it('zegt in de groene regel hoe het ervoor staat', () => {
@@ -12,11 +12,13 @@ describe('dossier-start-text', () => {
     expect(allClearText(0, null)).toBe('No agent is running.');
   });
 
-  it('maakt een naam uit de opdracht, en een nummer als hij al bestaat', () => {
-    expect(nameFromTask('Fix the crash when a new empty repository is opened')).toBe('fix-crash-when-new');
-    expect(nameFromTask('Voeg één test toe aan de parser')).toBe('voeg-test-toe-aan');
-    expect(nameFromTask('Fix the crash', ['fix-crash', 'fix-crash-2'])).toBe('fix-crash-3');
-    expect(nameFromTask('   ')).toBe('');
+  it('maakt een naam uit de soort en de datum, niet uit de opdracht, en een nummer als hij al bestaat', () => {
+    const today = new Date(2026, 11, 3);
+
+    expect(agentName('bugfix', today)).toBe('bugfix-1203');
+    expect(agentName('new feature', today)).toBe('new-feature-1203');
+    expect(agentName('', today)).toBe('task-1203');
+    expect(agentName('test', today, ['test-1203', 'test-1203-2'])).toBe('test-1203-3');
   });
 
   it('leest de voortgang uit het plan van een agent', () => {

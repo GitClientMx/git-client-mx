@@ -29,19 +29,16 @@ export function allClearText(agents: number, status: Status | null): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
-/** Klein woordenlijstje dat niet in een branchnaam hoort. */
-const SKIP = new Set(['the', 'a', 'an', 'to', 'of', 'in', 'on', 'for', 'and', 'with', 'please', 'de', 'het', 'een', 'en', 'van', 'te', 'op', 'je', 'dat']);
-
 /**
- * Een naam voor de agent uit de opdracht: de eerste vier woorden die iets zeggen, klein en met streepjes, zonder accenten;
- * hoogstens 40 tekens. Bestaat hij al, dan komt er een nummer achter.
+ * Een naam voor de agent die niet uit de tekst van de opdracht komt: de soort taak (of "task") en de datum, zoals "bugfix-1203".
+ * De soort wordt klein en met streepjes ("new feature" wordt "new-feature"). Bestaat de naam al, dan komt er een nummer achter.
  */
-export function nameFromTask(task: string, taken: readonly string[] = []): string {
+export function agentName(kind: string, now: Date, taken: readonly string[] = []): string {
 
-  const words = task.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  const base = words.filter((word) => !SKIP.has(word)).slice(0, 4).join('-').slice(0, 40).replace(/-+$/, '');
+  const slug = kind.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  const base = `${slug || 'task'}-${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
 
-  if (base === '' || !taken.includes(base)) {
+  if (!taken.includes(base)) {
 
     return base;
   }

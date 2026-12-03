@@ -36,7 +36,10 @@ describe('DossierStart', () => {
     field.dispatchEvent(new Event('input'));
   }
 
-  it('start een agent uit het vak, met de naam uit de opdracht', async () => {
+  it('start een agent uit het vak, met een naam uit de soort en de datum', async () => {
+    const now = new Date();
+    const day = `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+
     const root = await render();
     const task = root.querySelector<HTMLTextAreaElement>('.compose__task') as HTMLTextAreaElement;
 
@@ -45,18 +48,19 @@ describe('DossierStart', () => {
     expect([...root.querySelectorAll('.compose__label')].map((label) => label.textContent?.trim())).toEqual(['Kind', 'Run', 'Branch']);
 
     type(task, 'Fix the crash on an empty repository');
-    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.compose__name-input')?.value).toBe('fix-crash-empty-repository'));
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.compose__name-input')?.value).toBe(`task-${day}`));
 
     const runs = root.querySelector<HTMLSelectElement>('.compose__select') as HTMLSelectElement;
 
     runs.value = 'none';
     runs.dispatchEvent(new Event('change'));
     button(root, 'bugfix')?.click();
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.compose__name-input')?.value).toBe(`bugfix-${day}`));
     await vi.waitFor(() => expect(button(root, 'Start agent')?.disabled).toBe(false));
     button(root, 'Start agent')?.click();
 
     await vi.waitFor(() =>
-      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix-crash-empty-repository', base: '', attempts: 1, task: 'Fix the crash on an empty repository', label: 'bugfix' }),
+      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `bugfix-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository', label: 'bugfix' }),
     );
     await vi.waitFor(() => expect(task.value).toBe(''));
     expect(backend.startTaskInApp).not.toHaveBeenCalled();
@@ -73,6 +77,9 @@ describe('DossierStart', () => {
   });
 
   it('zet een opdracht in de taakrij voor later', async () => {
+    const now = new Date();
+    const day = `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+
     backend.addTask.mockResolvedValue({ id: 't1', title: 'docs-parser', task: 'Write the docs for the parser', attempts: 1, created: new Date() });
 
     const root = await render();
@@ -81,7 +88,7 @@ describe('DossierStart', () => {
     await vi.waitFor(() => expect(button(root, 'Queue for later')?.disabled).toBe(false));
     button(root, 'Queue for later')?.click();
 
-    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: 'write-docs-parser', task: 'Write the docs for the parser', attempts: 1 }));
+    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: `task-${day}`, task: 'Write the docs for the parser', attempts: 1 }));
   });
 
   it('toont je activiteit van het laatste jaar, en telt opnieuw niet zonder reden', async () => {
