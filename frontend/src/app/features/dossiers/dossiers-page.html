@@ -37,21 +37,37 @@
   }
 
   @if (overview().working.length > 0) {
-    <h2 class="main__section">Agents working · nothing to do yet</h2>
+    <h2 class="main__section">Agents at work · {{ overview().working.length }}</h2>
     <ul class="working">
       @for (agent of overview().working; track agent.id) {
+        @let progress = planOf(agent);
         <li class="agent">
           <span class="agent__dot" [class]="'agent__dot--' + agent.tone" aria-hidden="true"></span>
           <span class="agent__text">
             <span class="agent__name">{{ agent.name }}</span>
             <span class="agent__detail">{{ agent.label }}@if (agent.detail) { · {{ agent.detail }}}</span>
+            @if (agent.commits > 0 || agent.changed > 0) {
+              <span class="agent__counts">{{ countsOf(agent) }}</span>
+            }
           </span>
+          @if (progress) {
+            <span class="agent__plan" [title]="agent.plan.join('\n')">
+              <span class="agent__step">step {{ progress.step }} of {{ progress.total }} · {{ progress.now }}</span>
+              <span class="agent__bar" aria-hidden="true">
+                @for (item of agent.plan; track $index) {
+                  <span class="agent__segment" [class.agent__segment--done]="$index + 1 < progress.step" [class.agent__segment--now]="$index + 1 === progress.step"></span>
+                }
+              </span>
+            </span>
+          }
           <span class="agent__since">{{ ago(agent.since) }}</span>
           <button type="button" class="button" [attr.aria-label]="'Open ' + agent.name" (click)="openAgent(agent.worktree)">Open</button>
         </li>
       }
     </ul>
   }
+
+  <app-dossier-start [compact]="overview().yourTurn.length > 0" />
 </section>
 
 <aside class="lookup" aria-labelledby="dossiers-look-up">

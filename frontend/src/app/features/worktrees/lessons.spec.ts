@@ -82,6 +82,18 @@ describe('Leerlus op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(document.querySelector('.prompt')).toBeNull());
   }
 
+  it('opent met ?show=lessons meteen het bord Lessons', async () => {
+    backend.lessons.mockResolvedValue(lessonList([lessonEvent('1')], []));
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(WorktreesPage);
+
+    fixture.componentRef.setInput('show', 'lessons');
+    await fixture.whenStable();
+
+    await vi.waitFor(() => expect((fixture.nativeElement as HTMLElement).querySelector('app-lessons')).not.toBeNull());
+  });
+
   it('toont niets zolang er geen gebeurtenissen zijn', async () => {
     const root = await render();
 

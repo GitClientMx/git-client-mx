@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { BoundaryStore } from '../../core/state/boundary-store';
 import { ForgeStore } from '../../core/state/forge-store';
@@ -39,6 +39,9 @@ import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Een bord rond de agents, rechts in plaats van een worktree. */
 export type BoardKey = 'queue' | 'tasks' | 'routines' | 'library' | 'lessons';
+
+/** De borden, voor `?show=` in de route. */
+const BOARDS: readonly BoardKey[] = ['queue', 'tasks', 'routines', 'library', 'lessons'];
 
 /** Een rij in de lijst: een worktree, of een opdracht met pogingen (Best-of-N) met die pogingen eronder. */
 interface ListRow {
@@ -130,6 +133,8 @@ export class WorktreesPage {
 
   /** Het bord dat rechts staat; `null` toont de gekozen worktree. */
   protected readonly board = signal<BoardKey | null>(null);
+  /** Een bord om mee te openen, uit `?show=` in de route (bijvoorbeeld vanaf Dossiers: `lessons`). */
+  readonly show = input<string>();
 
   /** De lijst in secties; een opdracht met pogingen staat in de sectie van de poging die het meest vraagt. */
   protected readonly sections = computed<ListSection[]>(() => {
@@ -244,6 +249,15 @@ export class WorktreesPage {
     destroyRef.onDestroy(this.store.watch());
     destroyRef.onDestroy(this.queue.watch());
     destroyRef.onDestroy(this.semantic.watch());
+
+    // Vanaf een andere pagina met ?show= meteen dat bord; daarna kiest de gebruiker zelf.
+    effect(() => {
+      const wanted = this.show();
+
+      if (wanted !== undefined && (BOARDS as readonly string[]).includes(wanted)) {
+        untracked(() => this.board.set(wanted as BoardKey));
+      }
+    });
   }
 
   /** Hoe lang geleden, gerekend vanaf het laatste laden van de lijst. */

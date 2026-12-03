@@ -63,6 +63,26 @@ The line at the bottom says which branch and folder are made, and the button how
 **Create 3 agents**. When the agent comes from an issue, the issue is shown at the top as a small card, with
 **Open issue ↗** to read it on the forge.
 
+### Start one from Dossiers
+
+When nothing needs you, the **Dossiers** tab has room for new work. Under the green line (how many agents work, and how your
+branch stands against its upstream) and **Agents at work** (each with the step of its plan, when it sent one) is
+**Start an agent**: the same task, kind, attempts and place to run as in **New agent…**, in one box. The name comes from the
+task, such as `agent/fix-crash-empty-repository`; type in the field to choose your own. **Start agent** makes it (`Ctrl+Enter`
+too), **Queue for later** puts it in the [task queue](#queue-tasks-for-later). With a kind chosen, the line at the bottom
+shows what the [prompt library](../learn-from-agents/) knows about that kind.
+
+Under the box:
+
+- **Ideas from this repository**: an open issue that has no agent yet (when the **Repository** tab already read the issues;
+  the Dossiers tab does not ask the forge itself), a routine that is due, notes in **Lessons** that are ready for a rule, and
+  the file with the highest risk hint. The button puts the idea in the box, runs the routine, or opens Lessons. Nothing
+  starts by itself.
+- **Start from a task that worked**: tasks from the prompt library that landed without a repair round, with **Use**.
+- **Today**: what you did in the app today, from the Undo list.
+
+When something does need you, *Your turn* stays first and the box folds to one line, **Start an agent…**, that opens it.
+
 The agent then appears in the list. Select it, and the bar at the bottom of its dossier holds what you can do:
 
 | Button | What it does |

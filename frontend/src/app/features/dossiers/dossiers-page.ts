@@ -12,7 +12,9 @@ import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { Lookup } from '../lookup/lookup';
 import { LOOKUPS } from '../lookup/lookups';
-import { buildDossiers, DossierTarget } from './dossier-list';
+import { buildDossiers, DossierTarget, WorkingAgent } from './dossier-list';
+import { DossierStart } from './dossier-start';
+import { allClearText, planProgress } from './dossier-start-text';
 
 /**
  * De werkbak (docs/ONTWIKKELEN.md, De werkbak): alle dossiers van deze repository. Bovenaan
@@ -25,7 +27,7 @@ import { buildDossiers, DossierTarget } from './dossier-list';
  */
 @Component({
   selector: 'app-dossiers-page',
-  imports: [DossierStepper, Icon, RouterLink],
+  imports: [DossierStart, DossierStepper, Icon, RouterLink],
   templateUrl: './dossiers-page.html',
   styleUrl: './dossiers-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,12 +54,9 @@ export class DossiersPage {
       landing: this.landing.landing(),
     }),
   );
-  /** Wat er wel loopt als niets op de gebruiker wacht. */
-  protected readonly quiet = computed(() => {
-    const working = this.overview().working.length;
-
-    return working === 0 ? 'Your work is committed and no agent is running.' : `${plural(working, 'agent')} working.`;
-  });
+  /** Wat er wel loopt als niets op de gebruiker wacht: de agents, en hoe de branch tegenover zijn upstream staat (canvas D33). */
+  protected readonly quiet = computed(() => allClearText(this.overview().working.length, this.changes.status()));
+  protected readonly planOf = (agent: WorkingAgent): ReturnType<typeof planProgress> => planProgress(agent.plan, agent.step);
 
   constructor() {
 
@@ -65,6 +64,12 @@ export class DossiersPage {
 
     destroyRef.onDestroy(this.worktrees.watch());
     destroyRef.onDestroy(this.queue.watch());
+  }
+
+  /** De regel met commits en bestanden van een agent: "3 commits · 14 files". */
+  protected countsOf(agent: WorkingAgent): string {
+
+    return [agent.commits > 0 ? plural(agent.commits, 'commit') : '', agent.changed > 0 ? `${plural(agent.changed, 'file')} changed` : ''].filter((part) => part !== '').join(' · ');
   }
 
   /** Hoe lang geleden, gerekend vanaf het laatste laden van de cockpit; leeg als het niet bekend is. */

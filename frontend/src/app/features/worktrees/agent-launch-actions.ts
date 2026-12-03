@@ -6,7 +6,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
+import { askNewAgent, NewAgentChoice, NewAgentInitial } from './new-agent-dialog';
 import { issueInitial, parseIssueKey, parseIssueNumber } from './issue-task';
 import { askHandover } from './handover-dialog';
 import { Backend, WorktreeInfo } from '../../core/wails/backend';
@@ -50,11 +50,30 @@ export class AgentLaunchActions {
       return;
     }
 
+    await this.start(choice, base);
+  }
+
+  /**
+   * Maakt de agents van een keuze (uit New agent, of uit het vak op Dossiers) vanaf `base` (leeg: de basis), en start Claude Code
+   * erin als de keuze dat vraagt. Geeft of de worktrees er zijn; een fout staat dan in een toast of in actionError.
+   */
+  async start(choice: NewAgentChoice, base = ''): Promise<boolean> {
+
+    if (base === '' && this.repositories.repository()?.head.unborn) {
+      this.toasts.error('This repository has no commits yet. Make a first commit: every agent starts on a new branch from it.');
+
+      return false;
+    }
+
     // De backend controleert alles nog eens; een fout komt in actionError.
     const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.label);
 
-    if (paths === null || choice.start === 'none') {
-      return;
+    if (paths === null) {
+      return false;
+    }
+
+    if (choice.start === 'none') {
+      return true;
     }
 
     const created = paths
@@ -65,6 +84,8 @@ export class AgentLaunchActions {
     for (const terminal of started) {
       this.terminals.add(terminal);
     }
+
+    return true;
   }
 
   /**

@@ -45,6 +45,12 @@ export interface WorkingAgent {
   tone: DossierTone;
   since: Date | null;
   worktree: string;
+  /** Het plan dat de agent meldde (report_status), en de stap waar hij is (vanaf 1); leeg en 0 zonder plan. */
+  plan: string[];
+  step: number;
+  /** Commits op zijn branch en gewijzigde bestanden in zijn worktree, voor de regel onder de naam. */
+  commits: number;
+  changed: number;
 }
 
 /** De werkbak: eerst wat de gebruiker moet doen, dan wat er loopt. */
@@ -284,6 +290,10 @@ function queuedAgent(item: QueueItem, worktree: WorktreeInfo | null, label: stri
     tone: 'accent',
     since: known(item.queuedAt),
     worktree: item.path,
+    plan: [],
+    step: 0,
+    commits: worktree?.ahead ?? 0,
+    changed: worktree?.changed ?? 0,
   };
 }
 
@@ -300,6 +310,10 @@ function workingAgent(worktree: WorktreeInfo, label: string): WorkingAgent {
     tone: label === 'Fixing failed tests' ? 'danger' : 'accent',
     since: known(worktree.status?.at) ?? known(worktree.lastActivity),
     worktree: worktree.path,
+    plan: worktree.status?.plan ?? [],
+    step: worktree.status?.step ?? 0,
+    commits: worktree.ahead,
+    changed: worktree.changed,
   };
 }
 
