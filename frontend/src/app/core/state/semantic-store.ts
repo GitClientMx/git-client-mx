@@ -1,10 +1,9 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 
-import { AppError, toAppError } from '../wails/app-error';
 import { Backend, FeedbackDelivery, SemanticReport, SemanticWarning, WorktreeInfo } from '../wails/backend';
 import { ActionState } from './action-state';
-import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { Resource } from './resource';
 import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
@@ -23,35 +22,31 @@ export class SemanticStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly reportState = signal<SemanticReport | null>(null, { equal: sameValue });
-  private readonly errorState = signal<AppError | null>(null);
+  private readonly report = new Resource<SemanticReport | null>(null, { equal: sameValue });
   private readonly action = ActionState.toasting(inject(ToastStore));
-  private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** Het controlecommando van deze repository; leeg betekent dat de controle uit staat. */
-  readonly command = computed(() => this.reportState()?.command ?? '');
+  readonly command = computed(() => this.report.value()?.command ?? '');
   /** Of de controle na het commando ook de tests van de merge-wachtrij draait. */
-  readonly withTests = computed(() => this.reportState()?.withTests ?? false);
+  readonly withTests = computed(() => this.report.value()?.withTests ?? false);
   /** Alle waarschuwingen van de repository. */
-  readonly warnings = computed(() => this.reportState()?.warnings ?? []);
+  readonly warnings = computed(() => this.report.value()?.warnings ?? []);
   /** Of er een paar gecontroleerd wordt, of er een wacht. */
-  readonly checking = computed(() => this.reportState()?.checking ?? false);
+  readonly checking = computed(() => this.report.value()?.checking ?? false);
   /** Hoeveel paren onder controle staan, en hoeveel er buiten de grens vielen. */
-  readonly pairs = computed(() => this.reportState()?.pairs ?? 0);
-  readonly skipped = computed(() => this.reportState()?.skipped ?? 0);
+  readonly pairs = computed(() => this.report.value()?.pairs ?? 0);
+  readonly skipped = computed(() => this.report.value()?.skipped ?? 0);
   /** Waarom de stand niet te laden was. */
-  readonly error = this.errorState.asReadonly();
+  readonly error = this.report.error;
   /** Of er een actie loopt, zoals een opdracht versturen. */
   readonly busy = this.action.busy;
 
   constructor() {
 
     onRepositoryChange(this.root, () => {
-      this.request.invalidate();
-      this.reportState.set(null);
-      this.errorState.set(null);
+      this.report.reset();
       this.action.reset();
 
       if (this.watching.active) {
@@ -86,23 +81,8 @@ export class SemanticStore {
 
     const root = this.root();
 
-    if (root === null) {
-      return;
-    }
-
-    const isCurrent = this.request.next();
-
-    try {
-      const report = await this.backend.semanticConflicts(root);
-
-      if (isCurrent()) {
-        this.reportState.set(report);
-        this.errorState.set(null);
-      }
-    } catch (error) {
-      if (isCurrent()) {
-        this.errorState.set(toAppError(error));
-      }
+    if (root !== null) {
+      await this.report.load(() => this.backend.semanticConflicts(root));
     }
   }
 

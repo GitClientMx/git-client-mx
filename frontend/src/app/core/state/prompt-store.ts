@@ -1,10 +1,10 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 
 import { Backend, PromptCounts, PromptLabel, PromptLibrary, PromptRecord, PromptSuggestion } from '../wails/backend';
 import { ActionState } from './action-state';
-import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { onRepositoryChange } from './on-repository-change';
+import { Resource } from './resource';
 
 /** De bibliotheek voordat er iets geladen is. */
 const EMPTY: PromptCounts = { open: 0, clean: 0, repaired: 0, rejected: 0, outside: 0 };
@@ -20,33 +20,31 @@ export class PromptStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly state = signal<PromptLibrary | null>(null);
+  private readonly library = new Resource<PromptLibrary | null>(null);
   private readonly action = new ActionState();
-  private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
   /** De opdrachten, de nieuwste eerst. */
-  readonly records = computed<PromptRecord[]>(() => this.state()?.records ?? []);
+  readonly records = computed<PromptRecord[]>(() => this.library.value()?.records ?? []);
   /** De aantallen per uitkomst. */
-  readonly counts = computed<PromptCounts>(() => this.state()?.counts ?? EMPTY);
+  readonly counts = computed<PromptCounts>(() => this.library.value()?.counts ?? EMPTY);
   /** Hoeveel opdrachten een uitkomst hebben (gemerged of afgewezen). */
-  readonly finished = computed(() => this.state()?.finished ?? 0);
+  readonly finished = computed(() => this.library.value()?.finished ?? 0);
   /** Vanaf hoeveel afgeronde opdrachten de aantallen iets zeggen. */
-  readonly minSample = computed(() => this.state()?.minSample ?? 0);
+  readonly minSample = computed(() => this.library.value()?.minSample ?? 0);
   /** Of er genoeg afgeronde opdrachten zijn; zo niet, dan zegt de lijst "too little data". */
-  readonly enough = computed(() => this.state()?.enough ?? false);
+  readonly enough = computed(() => this.library.value()?.enough ?? false);
   /** Het overzicht per soort taak (label), de meest gebruikte eerst. */
-  readonly labels = computed<PromptLabel[]>(() => this.state()?.labels ?? []);
+  readonly labels = computed<PromptLabel[]>(() => this.library.value()?.labels ?? []);
   /** Per label de suggestie voor New agent; alleen labels met genoeg gegevens staan erin. */
-  readonly suggestions = computed<PromptSuggestion[]>(() => this.state()?.suggestions ?? []);
+  readonly suggestions = computed<PromptSuggestion[]>(() => this.library.value()?.suggestions ?? []);
   readonly busy = this.action.busy;
   readonly error = this.action.error;
 
   constructor() {
 
     onRepositoryChange(this.root, () => {
-      this.request.invalidate();
-      this.state.set(null);
+      this.library.reset();
       this.action.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });
@@ -65,17 +63,8 @@ export class PromptStore {
       return;
     }
 
-    const isCurrent = this.request.next();
-
-    try {
-      const library = await this.backend.promptLibrary(root);
-
-      if (isCurrent()) {
-        this.state.set(library);
-      }
-    } catch {
-      // De bibliotheek is bijzaak; zonder lijst toont de pagina hem gewoon niet.
-    }
+    // De bibliotheek is bijzaak: een fout wordt niet getoond.
+    await this.library.load(() => this.backend.promptLibrary(root));
   }
 
   /** Geeft een opdracht een ander label; leeg haalt het weg. */

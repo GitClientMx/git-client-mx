@@ -2,8 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { AgentBoundary, Backend } from '../wails/backend';
-import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { Resource } from './resource';
 import { WorktreeStore } from './worktree-store';
 import { onRepositoryChange } from './on-repository-change';
 
@@ -21,21 +21,19 @@ export class BoundaryStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
 
-  private readonly listState = signal<AgentBoundary[]>([]);
+  private readonly list = new Resource<AgentBoundary[]>([], { clearOnError: true });
   private readonly busyState = signal(false);
-  private readonly request = new Latest();
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
   /** De grenzen, in de volgorde van de gebruiker. */
-  readonly boundaries = this.listState.asReadonly();
+  readonly boundaries = this.list.value;
   /** Of er net bewaard wordt. */
   readonly busy = this.busyState.asReadonly();
 
   constructor() {
 
     onRepositoryChange(this.root, () => {
-      this.request.invalidate();
-      this.listState.set([]);
+      this.list.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });
   }
@@ -48,20 +46,8 @@ export class BoundaryStore {
       return;
     }
 
-    const isCurrent = this.request.next();
-
-    try {
-      const list = await this.backend.agentBoundaries(root);
-
-      if (isCurrent()) {
-        this.listState.set(list);
-      }
-    } catch {
-      // Zonder grenzen werkt de cockpit gewoon; de knop zegt dan "No boundaries".
-      if (isCurrent()) {
-        this.listState.set([]);
-      }
-    }
+    // Zonder grenzen werkt de cockpit gewoon; de knop zegt dan "No boundaries".
+    await this.list.load(() => this.backend.agentBoundaries(root));
   }
 
   /**
@@ -80,10 +66,10 @@ export class BoundaryStore {
     }
 
     this.busyState.set(true);
-    this.request.invalidate();
+    this.list.invalidate();
 
     try {
-      this.listState.set(await this.backend.saveAgentBoundaries(root, boundaries));
+      this.list.set(await this.backend.saveAgentBoundaries(root, boundaries));
     } catch (error) {
       return toAppError(error);
     } finally {

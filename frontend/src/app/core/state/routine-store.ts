@@ -1,9 +1,8 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { AppError, toAppError } from '../wails/app-error';
 import { Backend, RemovedRoutine, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
-import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { Resource } from './resource';
 import { ToastStore } from './toast-store';
 
 /**
@@ -18,26 +17,23 @@ export class RoutineStore {
   private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly listState = signal<RoutineList | null>(null);
+  private readonly routines = new Resource<RoutineList | null>(null);
   private readonly busyState = signal(false);
-  private readonly errorState = signal<AppError | null>(null);
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  private readonly request = new Latest();
 
   /** De routines en hun grens; `null` zolang ze niet zijn opgehaald. */
-  readonly list = this.listState.asReadonly();
+  readonly list = this.routines.value;
   /** Er loopt een wijziging. */
   readonly busy = this.busyState.asReadonly();
   /** Waarom de lijst niet laadde; een routine starten of wijzigen die mislukt, komt als toast. */
-  readonly error = this.errorState.asReadonly();
+  readonly error = this.routines.error;
 
   constructor() {
 
     effect(() => {
       this.root();
       untracked(() => {
-        this.listState.set(null);
-        this.errorState.set(null);
+        this.routines.reset();
         void this.load();
       });
     });
@@ -47,23 +43,9 @@ export class RoutineStore {
   async load(): Promise<void> {
 
     const root = this.root();
-    const isCurrent = this.request.next();
 
-    if (root === null) {
-      return;
-    }
-
-    try {
-      const list = await this.backend.routines(root);
-
-      if (isCurrent()) {
-        this.listState.set(list);
-        this.errorState.set(null);
-      }
-    } catch (error) {
-      if (isCurrent()) {
-        this.errorState.set(toAppError(error));
-      }
+    if (root !== null) {
+      await this.routines.load(() => this.backend.routines(root));
     }
   }
 
@@ -143,7 +125,7 @@ export class RoutineStore {
   /** Sluit de foutmelding. */
   dismissError(): void {
 
-    this.errorState.set(null);
+    this.routines.clearError();
   }
 
   private async change(action: (root: string) => Promise<void>): Promise<boolean> {

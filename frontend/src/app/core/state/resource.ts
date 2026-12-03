@@ -82,6 +82,12 @@ export class Resource<T> {
     this.loadingState.set(false);
   }
 
+  /** Verbergt de fout van de laatste `load`; de waarde blijft. */
+  clearError(): void {
+
+    this.errorState.set(null);
+  }
+
   /** Terug naar het begin, bijvoorbeeld bij een andere repository. */
   reset(): void {
 

@@ -1,9 +1,8 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { AppError, toAppError } from '../wails/app-error';
 import { Backend, QueuedTask, StartedTask, TaskInput } from '../wails/backend';
-import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { Resource } from './resource';
 import { ToastStore } from './toast-store';
 
 /**
@@ -18,26 +17,23 @@ export class TaskQueueStore {
   private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly tasksState = signal<QueuedTask[]>([]);
+  private readonly queue = new Resource<QueuedTask[]>([]);
   private readonly busyState = signal(false);
-  private readonly errorState = signal<AppError | null>(null);
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  private readonly request = new Latest();
 
   /** De taken, de eerstvolgende eerst. */
-  readonly tasks = this.tasksState.asReadonly();
+  readonly tasks = this.queue.value;
   /** Er loopt een wijziging van de rij. */
   readonly busy = this.busyState.asReadonly();
   /** Waarom de rij niet laadde; een taak starten of wijzigen die mislukt, komt als toast. */
-  readonly error = this.errorState.asReadonly();
+  readonly error = this.queue.error;
 
   constructor() {
 
     effect(() => {
       this.root();
       untracked(() => {
-        this.tasksState.set([]);
-        this.errorState.set(null);
+        this.queue.reset();
         void this.load();
       });
     });
@@ -47,23 +43,9 @@ export class TaskQueueStore {
   async load(): Promise<void> {
 
     const root = this.root();
-    const isCurrent = this.request.next();
 
-    if (root === null) {
-      return;
-    }
-
-    try {
-      const tasks = await this.backend.taskQueue(root);
-
-      if (isCurrent()) {
-        this.tasksState.set(tasks);
-        this.errorState.set(null);
-      }
-    } catch (error) {
-      if (isCurrent()) {
-        this.errorState.set(toAppError(error));
-      }
+    if (root !== null) {
+      await this.queue.load(() => this.backend.taskQueue(root));
     }
   }
 
@@ -120,7 +102,7 @@ export class TaskQueueStore {
   /** Sluit de melding dat de rij niet laadde. */
   dismissError(): void {
 
-    this.errorState.set(null);
+    this.queue.clearError();
   }
 
   private async change(action: (root: string) => Promise<void>): Promise<boolean> {
