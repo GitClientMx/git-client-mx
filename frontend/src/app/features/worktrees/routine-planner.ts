@@ -4,7 +4,7 @@ import { Poller } from '../../core/state/poller';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { RoutineStore } from '../../core/state/routine-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { WorktreeActions } from './worktree-actions';
+import { TaskActions } from './task-actions';
 
 /** Hoe vaak de planner kijkt of een routine aan de beurt is. */
 const CHECK_EVERY_MS = 60_000;
@@ -23,7 +23,7 @@ export class RoutinePlanner {
   private readonly store = inject(RoutineStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly toasts = inject(ToastStore);
-  private readonly actions = inject(WorktreeActions);
+  private readonly taskActions = inject(TaskActions);
   private readonly poller = new Poller();
   private readonly tried = new Map<string, number>();
   private running = false;
@@ -60,7 +60,7 @@ export class RoutinePlanner {
     this.tried.set(key, now);
 
     try {
-      if (await this.actions.runRoutine(routine)) {
+      if (await this.taskActions.runRoutine(routine)) {
         this.toasts.success(`Started the routine "${routine.title}" (${describeSchedule(routine.schedule)}). Its branch comes to the merge queue if it finds something.`);
       }
     } finally {

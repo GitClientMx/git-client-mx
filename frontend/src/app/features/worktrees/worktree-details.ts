@@ -29,6 +29,9 @@ import { WorktreeActions } from './worktree-actions';
 import { rowLook } from './worktree-sections';
 import { worktreeState } from './worktree-text';
 import { CopyText } from '../../shared/ui/copy-text';
+import { QueueSettingsActions } from './queue-settings-actions';
+import { PullRequestActions } from './pull-request-actions';
+import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Wat de wachtrij doet, kort, voor de zin in de beslissing. */
 const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
@@ -59,6 +62,9 @@ export class WorktreeDetails {
 
   protected readonly store = inject(WorktreeStore);
   protected readonly actions = inject(WorktreeActions);
+  protected readonly queueSettings = inject(QueueSettingsActions);
+  protected readonly pullRequests = inject(PullRequestActions);
+  protected readonly agentLaunch = inject(AgentLaunchActions);
   protected readonly navigation = inject(FileNavigation);
   protected readonly copyText = inject(CopyText);
   protected readonly semantic = inject(SemanticStore);
@@ -209,7 +215,7 @@ export class WorktreeDetails {
   /** Use as template: een nieuwe agent met dezelfde opdracht. */
   protected useAsTemplate(): void {
 
-    void this.actions.newAgent(null, { name: '', task: this.asked() });
+    void this.agentLaunch.newAgent(null, { name: '', task: this.asked() });
   }
 
   /** De zware controles en de commits van het merge-dossier, alleen om te lezen. */

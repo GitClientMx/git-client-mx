@@ -5,7 +5,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { removedText, routineRhythm, routineStand, routineStatus, standText, whyNotRemove } from './routines-text';
-import { WorktreeActions } from './worktree-actions';
+import { TaskActions } from './task-actions';
 
 /** De grenzen van het aantal open routine-branches (zoals `MaxRoutineOpen` in de backend). */
 const LIMIT_MIN = 1;
@@ -36,7 +36,7 @@ const LIMIT_MAX = 20;
             <span class="routines__count">{{ list.maxOpen }}</span>
             <button type="button" class="routines__step" aria-label="One more" [disabled]="store.busy() || list.maxOpen >= limitMax" (click)="setLimit(list.maxOpen + 1)">+</button>
           </span>
-          <button type="button" class="button button--primary button--small" [disabled]="store.busy()" (click)="actions.addRoutine()">+ Add routine</button>
+          <button type="button" class="button button--primary button--small" [disabled]="store.busy()" (click)="taskActions.addRoutine()">+ Add routine</button>
         </h2>
 
         @if (store.error(); as error) {
@@ -70,12 +70,12 @@ const LIMIT_MAX = 20;
                 @if (stand === 'proposal') {
                   <button type="button" class="button button--primary button--small" (click)="review.emit()">Review in the queue</button>
                 } @else {
-                  <button type="button" class="button button--small" [disabled]="store.busy() || !routine.canRun" (click)="actions.runRoutine(routine)">
+                  <button type="button" class="button button--small" [disabled]="store.busy() || !routine.canRun" (click)="taskActions.runRoutine(routine)">
                     <app-icon name="send" [size]="14" />
                     Run now
                   </button>
                 }
-                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="actions.editRoutine(routine)">Edit…</button>
+                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.editRoutine(routine)">Edit…</button>
                 @if (routine.paused) {
                   <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.resume(routine)">Resume</button>
                 } @else {
@@ -87,7 +87,7 @@ const LIMIT_MAX = 20;
                     class="button button--small routine__trash"
                     aria-label="Remove routine"
                     [disabled]="store.busy() || whyNotRemove(routine) !== ''"
-                    (click)="actions.removeRoutine(routine)"
+                    (click)="taskActions.removeRoutine(routine)"
                   >
                     <app-icon name="trash" [size]="14" />
                   </button>
@@ -308,7 +308,7 @@ const LIMIT_MAX = 20;
 export class Routines {
 
   protected readonly store = inject(RoutineStore);
-  protected readonly actions = inject(WorktreeActions);
+  protected readonly taskActions = inject(TaskActions);
 
   /** De gebruiker wil het voorstel van een routine in de merge-wachtrij bekijken. */
   readonly review = output<void>();

@@ -130,7 +130,7 @@
             </span>
           }
           <span evidenceActions class="evidence__actions">
-            <button type="button" class="button button--small" [disabled]="semantic.busy()" (click)="actions.sendSemantic(warning)">
+            <button type="button" class="button button--small" [disabled]="semantic.busy()" (click)="queueSettings.sendSemantic(warning)">
               <app-icon name="send" [size]="14" />
               Send to both agents
             </button>
@@ -260,17 +260,17 @@
       <app-icon name="list" [size]="14" />
       <span>Add to merge queue</span>
     </button>
-    @if (actions.canPullRequest(m)) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.createPullRequest(m)">
+    @if (pullRequests.canPullRequest(m)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pullRequests.createPullRequest(m)">
         <app-icon name="merge" [size]="14" />
-        <span>Create {{ actions.requestName() }}…</span>
+        <span>Create {{ pullRequests.requestName() }}…</span>
         <span class="menu__hint">Push the branch and ask the forge for review</span>
       </button>
     }
-    @if (actions.canStack(m)) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.openStack(m)">
+    @if (pullRequests.canStack(m)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pullRequests.openStack(m)">
         <app-icon name="merge" [size]="14" />
-        <span>Open stacked {{ actions.requestName() }}s…</span>
+        <span>Open stacked {{ pullRequests.requestName() }}s…</span>
         <span class="menu__hint">One per branch of the chain, each on top of its parent</span>
       </button>
     }
@@ -298,14 +298,14 @@
     </button>
     <div class="menu__separator" role="separator"></div>
     @if (m.agent && m.branch) {
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="actions.newAgent(m)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="agentLaunch.newAgent(m)">
         <app-icon name="plus" [size]="14" />
         <span>New agent on top…</span>
         <span class="menu__hint">Builds on this branch before it is merged</span>
       </button>
     }
     @if (m.agent) {
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="actions.handOver(m)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="agentLaunch.handOver(m)">
         <app-icon name="send" [size]="14" />
         <span>Hand over…</span>
         <span class="menu__hint">What is known, for a new agent or a terminal</span>

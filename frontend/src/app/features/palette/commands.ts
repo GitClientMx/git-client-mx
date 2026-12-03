@@ -41,11 +41,11 @@ import { createAndOpen } from '../start/new-repository-dialog';
 import { stashChanges } from '../stash/stash-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
 import { TopBarMenus } from '../shell/top-bar-menus';
-import { WorktreeActions } from '../worktrees/worktree-actions';
 import { DossierTarget, buildDossiers } from '../dossiers/dossier-list';
 import { START_VIEW } from '../../core/start-view';
 import { Shortcuts } from './shortcuts';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
+import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
 
 /** Wat voor commando het is: de kleur van zijn tegeltje in de palette (canvas D21). */
 export type CommandKind = 'view' | 'sync' | 'agent' | 'repository' | 'branch' | 'plain';
@@ -129,7 +129,7 @@ export class Commands {
   private readonly assistant = inject(AssistantStore);
   private readonly theme = inject(ThemeService);
   private readonly diff = inject(DiffPreferences);
-  private readonly worktrees = inject(WorktreeActions);
+  private readonly agentLaunch = inject(AgentLaunchActions);
   private readonly submodules = inject(SubmoduleStore);
   private readonly lfsLocks = inject(LfsLockStore);
   private readonly worktreeStore = inject(WorktreeStore);
@@ -207,11 +207,11 @@ export class Commands {
         // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
         this.command('worktree.new', 'New agent worktree…', 'Worktrees', async () => {
           await this.router.navigateByUrl('/worktrees');
-          await this.worktrees.newAgent();
+          await this.agentLaunch.newAgent();
         }),
         this.command('worktree.newFromIssue', 'New agent from issue…', 'Worktrees', async () => {
           await this.router.navigateByUrl('/worktrees');
-          await this.worktrees.newAgentFromIssue();
+          await this.agentLaunch.newAgentFromIssue();
         }),
       );
 

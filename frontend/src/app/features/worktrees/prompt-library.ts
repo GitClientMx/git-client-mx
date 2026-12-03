@@ -21,8 +21,8 @@ import {
   PromptOutcome,
   promptParts,
 } from './prompt-library-text';
-import { WorktreeActions } from './worktree-actions';
 import { ChangedText } from '../../shared/ui/field-events';
+import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Zoveel opdrachten toont de lijst; de rest op verzoek. */
 const SHOWN = 8;
@@ -47,7 +47,7 @@ const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired',
 export class PromptLibrary {
 
   protected readonly prompts = inject(PromptStore);
-  private readonly actions = inject(WorktreeActions);
+  private readonly agentLaunch = inject(AgentLaunchActions);
 
   protected readonly describe = describeError;
   protected readonly plural = plural;
@@ -126,7 +126,7 @@ export class PromptLibrary {
   /** Opent New agent met de opdracht (en het label) al ingevuld; de naam kiest de gebruiker. */
   protected useAsTemplate(record: PromptRecord): void {
 
-    void this.actions.newAgent(null, { name: '', task: record.task, label: record.label });
+    void this.agentLaunch.newAgent(null, { name: '', task: record.task, label: record.label });
   }
 
   /** Bewaart het label dat de gebruiker in het veld van de opdracht typte of koos, als het veranderde. */

@@ -32,6 +32,10 @@ import { WorktreeDetails } from './worktree-details';
 import { RowLook, SECTION_ORDER, SECTION_TITLE, SECTION_TONE, SectionKey, groupLine, groupSection, rowLook, sectionOf } from './worktree-sections';
 import { readStored, writeStored } from '../../shared/storage';
 import { CopyText } from '../../shared/ui/copy-text';
+import { QueueSettingsActions } from './queue-settings-actions';
+import { TaskActions } from './task-actions';
+import { PullRequestActions } from './pull-request-actions';
+import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Een bord rond de agents, rechts in plaats van een worktree. */
 export type BoardKey = 'queue' | 'tasks' | 'routines' | 'library' | 'lessons';
@@ -111,6 +115,10 @@ export class WorktreesPage {
   protected readonly routines = inject(RoutineStore);
   protected readonly forge = inject(ForgeStore);
   protected readonly actions = inject(WorktreeActions);
+  protected readonly queueSettings = inject(QueueSettingsActions);
+  protected readonly taskActions = inject(TaskActions);
+  protected readonly pullRequests = inject(PullRequestActions);
+  protected readonly agentLaunch = inject(AgentLaunchActions);
   protected readonly operations = inject(OperationStore);
   protected readonly copyText = inject(CopyText);
   protected readonly boundaries = inject(BoundaryStore);

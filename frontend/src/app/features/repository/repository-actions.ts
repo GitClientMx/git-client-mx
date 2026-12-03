@@ -10,9 +10,9 @@ import { RepositoryActivityStore } from '../../core/state/repository-activity-st
 import { Backend, IssueDetails, IssueItem } from '../../core/wails/backend';
 import { issueInitial } from '../worktrees/issue-task';
 import { askPullRequest } from '../worktrees/pull-request-dialog';
-import { WorktreeActions } from '../worktrees/worktree-actions';
 import { askCloseIssue } from './issue-close-dialog';
 import { askIssue } from './issue-dialog';
+import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
 
 /** Wat de tab net op de forge deed, voor de bevestiging met een link. */
 export interface Done {
@@ -34,7 +34,7 @@ export class RepositoryActions {
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly issues = inject(IssueStore);
-  private readonly worktrees = inject(WorktreeActions);
+  private readonly agentLaunch = inject(AgentLaunchActions);
   private readonly branches = inject(BranchStore);
   private readonly landing = inject(LandingStore);
 
@@ -145,7 +145,7 @@ export class RepositoryActions {
   /** De dialoog New agent, met de issue als opdracht die de gebruiker nog kan lezen en aanpassen. */
   async newAgent(issue: IssueDetails): Promise<void> {
 
-    await this.worktrees.newAgent(null, issueInitial(issue));
+    await this.agentLaunch.newAgent(null, issueInitial(issue));
   }
 
   /** Opent iets op de forge. Een adres dat ontbreekt of niet opent is geen reden voor een foutbalk. */
