@@ -20,7 +20,9 @@ import { DossierStepper } from './dossier-stepper';
  * </app-dossier-layout>
  * ```
  *
- * De drie kolommen lopen door met `flex-wrap`, zodat ze in een smal venster onder elkaar komen.
+ * De drie kolommen lopen door met `flex-wrap`, zodat ze in een smal venster onder elkaar komen en
+ * samen schuiven. Passen ze naast elkaar, dan schuift elk vlak apart: wie bij het bewijs naar beneden
+ * gaat, houdt het materiaal in beeld.
  */
 @Component({
   selector: 'app-dossier-layout',
@@ -73,6 +75,7 @@ import { DossierStepper } from './dossier-stepper';
       height: 100%;
       min-height: 0;
       background: var(--color-bg-subtle);
+      container: dossier / inline-size;
     }
 
     .head {
@@ -203,6 +206,22 @@ import { DossierStepper } from './dossier-stepper';
       .evidence {
         max-width: none;
         border: 0;
+      }
+    }
+
+    // Vanaf hier passen de drie naast elkaar: de basisbreedtes 280 + 520 + 300. Het gaat om de breedte
+    // van het dossier, niet van het venster, want Worktrees heeft er een lijst naast.
+    @container dossier (min-width: 1100px) {
+      .body {
+        flex-wrap: nowrap;
+        overflow: hidden;
+      }
+
+      .order,
+      .material,
+      .evidence {
+        min-height: 0;
+        overflow: auto;
       }
     }
 
