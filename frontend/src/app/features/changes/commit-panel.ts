@@ -24,39 +24,13 @@ import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
 import { SecretWarning } from './secret-warning';
 import { InputText } from '../../shared/ui/field-events';
-import { readStoredJson, writeStoredJson } from '../../shared/storage';
+import { RECENT_CO_AUTHORS_LIMIT, loadRecentCoAuthors, saveRecentCoAuthors } from './recent-co-authors';
 
 /** Waar de gestagede wijzigingen heen gaan: een nieuwe commit, de vorige (amend), of eerdere (absorb of fixup). */
 export type CommitInto = 'new' | 'last' | 'earlier';
 
 /** Hoe ze bij Earlier… naar eerdere commits gaan: elke regel naar zijn eigen commit, of alles naar één. */
 export type EarlierHow = 'absorb' | 'fixup';
-
-const RECENT_CO_AUTHORS_KEY = 'commit.recentCoAuthors';
-const RECENT_CO_AUTHORS_LIMIT = 20;
-
-/** Eerder gekozen mede-auteurs, nieuwste eerst; leeg als de browseropslag niet werkt. */
-function loadRecentCoAuthors(): CoAuthorEntry[] {
-
-  try {
-    const parsed = readStoredJson(RECENT_CO_AUTHORS_KEY) as Partial<CoAuthorEntry>[] | null;
-
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return parsed
-      .filter((item): item is CoAuthorEntry => typeof item?.name === 'string' && typeof item?.email === 'string')
-      .map((item) => ({ name: item.name, email: item.email, commits: 0 }));
-  } catch {
-    return [];
-  }
-}
-
-function saveRecentCoAuthors(authors: readonly CoAuthorEntry[]): void {
-
-  writeStoredJson(RECENT_CO_AUTHORS_KEY, authors.slice(0, RECENT_CO_AUTHORS_LIMIT));
-}
 
 /** Een bevinding van Claude als bewijskaart. */
 interface FindingCard {
