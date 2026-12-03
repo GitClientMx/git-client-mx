@@ -82,6 +82,7 @@ import {
   CloneService,
   CoAuthor,
   CommitDetails,
+  Contributions,
   CommitFile,
   CommitService,
   CompareMode,
@@ -350,6 +351,7 @@ export type {
   CloneOptions,
   CoAuthor,
   CommitDetails,
+  Contributions,
   CommitFile,
   CompareSide,
   Comparison,
@@ -1441,6 +1443,12 @@ export class Backend {
   searchProgress(root: string): Promise<SearchProgress> {
 
     return call(() => HistoryService.SearchProgress(root));
+  }
+
+  /** De commits van de gebruiker per dag in het laatste jaar, voor de grafiek op Dossiers; lokaal, zonder de forge. */
+  contributions(root: string): Promise<Contributions> {
+
+    return call(() => HistoryService.Contributions(root));
   }
 
   /** Een commit met volledig bericht en gewijzigde bestanden. */

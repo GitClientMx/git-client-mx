@@ -1,0 +1,136 @@
+// De activiteit als raster van vakjes, zoals op een forge: een kolom per week, maandag bovenaan, hoe donkerder hoe meer.
+:host {
+  display: flex;
+  min-width: 0;
+}
+
+.graph {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 14px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+
+  &__title {
+    margin: 0 0 10px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__hint {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 0.8;
+  }
+
+  &__body {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 6px;
+    max-width: 900px;
+  }
+
+  // De namen van de dagen naast de rijen; ze staan onder de maanden, op de hoogte van het raster.
+  &__days {
+    display: grid;
+    grid-template-rows: repeat(7, 1fr);
+    gap: 3px;
+    margin-top: 18px;
+    color: var(--color-text-muted);
+    font-size: 10.5px;
+    line-height: 1;
+
+    span {
+      display: flex;
+      align-items: center;
+    }
+  }
+
+  &__grid-wrap {
+    min-width: 0;
+  }
+
+  &__months {
+    display: grid;
+    grid-template-columns: repeat(53, minmax(0, 1fr));
+    gap: 3px;
+    height: 14px;
+    margin-bottom: 4px;
+    color: var(--color-text-muted);
+    font-size: 10.5px;
+  }
+
+  &__month {
+    white-space: nowrap;
+  }
+
+  // Een kolom per week: het raster loopt eerst naar beneden (maandag tot en met zondag), dan naar rechts.
+  &__grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, auto);
+    grid-template-columns: repeat(53, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  &__day {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 2px;
+    background: var(--color-bg-sunken);
+
+    &--1 {
+      background: color-mix(in srgb, var(--color-success) 30%, var(--color-bg-sunken));
+    }
+
+    &--2 {
+      background: color-mix(in srgb, var(--color-success) 55%, var(--color-bg-sunken));
+    }
+
+    &--3 {
+      background: color-mix(in srgb, var(--color-success) 78%, var(--color-bg-sunken));
+    }
+
+    &--4 {
+      background: var(--color-success);
+    }
+
+    &--future {
+      visibility: hidden;
+    }
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 900px;
+    margin-top: auto;
+    padding-top: 8px;
+    padding-left: 34px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__summary {
+    flex: 1;
+  }
+
+  &__legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+
+    .graph__day {
+      width: 11px;
+    }
+  }
+}

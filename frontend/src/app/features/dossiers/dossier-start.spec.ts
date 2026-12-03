@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { createFakeBackend, FakeBackend, lessonList, promptLibrary, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { DossierStart } from './dossier-start';
 
 describe('DossierStart', () => {
@@ -16,11 +16,10 @@ describe('DossierStart', () => {
 
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
 
-  async function render(compact = false): Promise<HTMLElement> {
+  async function render(): Promise<HTMLElement> {
 
     const fixture = TestBed.createComponent(DossierStart);
 
-    fixture.componentRef.setInput('compact', compact);
     await fixture.whenStable();
 
     return fixture.nativeElement as HTMLElement;
@@ -83,35 +82,17 @@ describe('DossierStart', () => {
     await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: 'write-docs-parser', task: 'Write the docs for the parser', attempts: 1 }));
   });
 
-  it('zet een opdracht die werkte in het vak, en opent de lessen vanuit een idee', async () => {
-    const record = { id: 'a', branch: 'agent/a', path: '', task: 'Add a failing test first', label: 'test', model: '', created: new Date() };
+  it('toont je activiteit van het laatste jaar, en telt opnieuw niet zonder reden', async () => {
+    const today = new Date();
+    const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-    backend.promptLibrary.mockResolvedValue(promptLibrary([{ ...record, outcome: 'merged', rounds: 0, finished: new Date(), base: '', outside: false }]));
-    backend.lessons.mockResolvedValue(lessonList([], [{ key: 'smell:suppressed', kind: 'smell', label: 'suppressed', eventIds: ['1', '2', '3'], count: 3, enough: true }]));
+    backend.contributions.mockResolvedValue({ days: { [key]: 4 }, total: 4, email: 'me@example.test' });
 
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelector('.template__task')?.textContent).toBe('Add a failing test first'));
-    button(root, 'Use')?.click();
-    await vi.waitFor(() => expect(root.querySelector<HTMLTextAreaElement>('.compose__task')?.value).toBe('Add a failing test first'));
-    expect(button(root, 'test')?.getAttribute('aria-pressed')).toBe('true');
-
-    await vi.waitFor(() => expect(root.querySelector('.idea__title')?.textContent).toContain('ready for a rule'));
-    button(root, 'Open Lessons')?.click();
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/worktrees'], { queryParams: { show: 'lessons' } }));
-  });
-
-  it('is één regel als er iets op je wacht, en klapt open', async () => {
-    const root = await render(true);
-
-    expect(root.querySelector('.compose')).toBeNull();
-    expect(root.querySelector('.mini')?.textContent).toContain('Start an agent…');
-
-    root.querySelector<HTMLButtonElement>('.mini')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.compose')).not.toBeNull());
-
-    button(root, 'Close')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.compose')).toBeNull());
+    await vi.waitFor(() => expect(root.querySelector('.graph__summary')?.textContent).toBe('4 commits by you in the last 12 months'));
+    expect(root.querySelectorAll('.graph__grid .graph__day')).toHaveLength(53 * 7);
+    expect(root.querySelector('.graph__grid .graph__day--4')?.getAttribute('title')).toMatch(/^4 commits on /);
+    expect(backend.contributions).toHaveBeenCalledWith(REPOSITORY.root);
   });
 });

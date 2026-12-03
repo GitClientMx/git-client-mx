@@ -223,6 +223,7 @@ export {
     ConflictResolution,
     ConflictVersion,
     ContextLine,
+    Contributions,
     DiffArea,
     DiffHotspots,
     DiffLine,

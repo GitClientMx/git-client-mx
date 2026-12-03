@@ -65,23 +65,18 @@ The line at the bottom says which branch and folder are made, and the button how
 
 ### Start one from Dossiers
 
-When nothing needs you, the **Dossiers** tab has room for new work. Under the green line (how many agents work, and how your
+The **Dossiers** tab also has room for new work. Under the green line (how many agents work, and how your
 branch stands against its upstream) and **Agents at work** (each with the step of its plan, when it sent one) is
 **Start an agent**: the same task, kind, attempts and place to run as in **New agent…**, in one box. The name comes from the
 task, such as `agent/fix-crash-empty-repository`; type in the field to choose your own. **Start agent** makes it (`Ctrl+Enter`
 too), **Queue for later** puts it in the [task queue](#queue-tasks-for-later). With a kind chosen, the line at the bottom
 shows what the [prompt library](../learn-from-agents/) knows about that kind.
 
-Under the box:
+Next to the box is **Your activity**: your commits per day over the last year, as a grid of squares with a column per week
+(Monday on top); the darker, the more. Hover a square for the day and the number. It counts the commits without merges that
+carry your `user.email` on any branch, remote branch or tag of this repository, and nothing else: the forge is not asked.
 
-- **Ideas from this repository**: an open issue that has no agent yet (when the **Repository** tab already read the issues;
-  the Dossiers tab does not ask the forge itself), a routine that is due, notes in **Lessons** that are ready for a rule, and
-  the file with the highest risk hint. The button puts the idea in the box, runs the routine, or opens Lessons. Nothing
-  starts by itself.
-- **Start from a task that worked**: tasks from the prompt library that landed without a repair round, with **Use**.
-- **Today**: what you did in the app today, from the Undo list.
-
-When something does need you, *Your turn* stays first and the box folds to one line, **Start an agent…**, that opens it.
+The box and the activity stand side by side (in a narrow window under each other), and they are always there: when something needs you, they come under *Your turn*.
 
 The agent then appears in the list. Select it, and the bar at the bottom of its dossier holds what you can do:
 

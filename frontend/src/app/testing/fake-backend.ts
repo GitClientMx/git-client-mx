@@ -1586,6 +1586,7 @@ export function createFakeBackend(): FakeBackend {
     setGraphView: vi.fn<Backend['setGraphView']>().mockResolvedValue(undefined),
     log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
     commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
+    contributions: vi.fn<Backend['contributions']>().mockResolvedValue({ days: {}, total: 0, email: '' }),
     contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
     searchProgress: vi.fn<Backend['searchProgress']>().mockResolvedValue({ checked: 0, total: 0 }),
     commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),

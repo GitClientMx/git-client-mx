@@ -1,152 +1,81 @@
-@if (expanded()) {
-  <form class="compose" aria-labelledby="start-title" (submit)="startAgent($event)">
-    <header class="compose__head">
-      <span class="compose__tile" aria-hidden="true"><app-icon name="sparkles" [size]="15" /></span>
-      <h2 id="start-title" class="compose__title">Start an agent</h2>
-      <span class="compose__hint">· it works on its own branch from {{ base() }}; you review before anything lands</span>
-      @if (compact()) {
-        <button type="button" class="quiet compose__close" title="Fold it away" (click)="open.set(false)">Close</button>
+<form class="compose" aria-labelledby="start-title" (submit)="startAgent($event)">
+  <header class="compose__head">
+    <span class="compose__tile" aria-hidden="true"><app-icon name="sparkles" [size]="15" /></span>
+    <h2 id="start-title" class="compose__title">Start an agent</h2>
+    <span class="compose__hint">· it works on its own branch from {{ base() }}; you review before anything lands</span>
+  </header>
+
+  <textarea
+    #taskField
+    class="compose__task"
+    rows="3"
+    spellcheck="false"
+    aria-label="Task for the agent"
+    placeholder="Describe the task. It is the first prompt of Claude Code."
+    [value]="task()"
+    [attr.aria-invalid]="taskError() !== null"
+    (appInput)="task.set($event)"
+    (appCtrlEnter)="startAgent($event)"
+  ></textarea>
+  @if (taskError(); as error) {
+    <p class="compose__error">{{ error }}</p>
+  } @else if (fields().length > 0) {
+    <p class="compose__error">Fill in first: {{ fields().join(', ') }}</p>
+  }
+
+  <div class="compose__options">
+    <span class="compose__option" role="group" aria-label="Kind of task">
+      <span class="compose__label">Kind</span>
+      @for (kind of kinds(); track kind) {
+        <button type="button" class="chip" [attr.aria-pressed]="label() === kind" (click)="toggleKind(kind)">{{ kind }}</button>
       }
-    </header>
-
-    <textarea
-      #taskField
-      class="compose__task"
-      rows="3"
-      spellcheck="false"
-      aria-label="Task for the agent"
-      placeholder="Describe the task, or pick an idea below… It is the first prompt of Claude Code."
-      [value]="task()"
-      [attr.aria-invalid]="taskError() !== null"
-      (appInput)="task.set($event)"
-      (appCtrlEnter)="startAgent($event)"
-    ></textarea>
-    @if (taskError(); as error) {
-      <p class="compose__error">{{ error }}</p>
-    } @else if (fields().length > 0) {
-      <p class="compose__error">Fill in first: {{ fields().join(', ') }}</p>
-    }
-
-    <div class="compose__options">
-      <span class="compose__option" role="group" aria-label="Kind of task">
-        <span class="compose__label">Kind</span>
-        @for (kind of kinds(); track kind) {
-          <button type="button" class="chip" [attr.aria-pressed]="label() === kind" (click)="toggleKind(kind)">{{ kind }}</button>
-        }
-      </span>
-      <span class="compose__option">
-        <span id="start-attempts" class="compose__label">Attempts</span>
-        <span class="view-switch" role="radiogroup" aria-labelledby="start-attempts">
-          @for (count of counts; track count) {
-            <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="attempts() === count" (click)="attempts.set(count)">
-              {{ count }}
-            </button>
-          }
-        </span>
-      </span>
-      <label class="compose__option">
-        <span class="compose__label">Runs</span>
-        <select class="compose__select" [value]="start()" (change)="setStart($event)">
-          <option value="app" [selected]="start() === 'app'">In the app</option>
-          <option value="terminal" [selected]="start() === 'terminal'">In a terminal window</option>
-          <option value="none" [selected]="start() === 'none'">Do not start it</option>
-        </select>
-      </label>
-      <label class="compose__option">
-        <span class="compose__label">as</span>
-        <span class="compose__name" [class.compose__name--bad]="nameError() !== null">
-          <span class="mono compose__prefix" aria-hidden="true">agent/</span>
-          <input
-            class="mono compose__name-input"
-            aria-label="Name of the agent"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="from the task"
-            title="Made from the task; type to choose your own"
-            [value]="name()"
-            (appInput)="ownName.set($event.trim() === '' ? null : $event)"
-          />
-        </span>
-      </label>
-    </div>
-    @if (nameError(); as error) {
-      <p class="compose__error">{{ error }}</p>
-    }
-
-    <footer class="compose__foot">
-      <span class="compose__suggestion">{{ suggestion() ?? 'Ctrl + Enter starts it.' }}</span>
-      <button type="button" class="quiet" [disabled]="task().trim() === '' || taskError() !== null" (click)="queue()">Queue for later</button>
-      <button type="submit" class="button button--primary" [disabled]="!canStart()">
-        {{ starting() ? 'Starting…' : attempts() > 1 ? 'Start ' + attempts() + ' agents' : 'Start agent' }}
-      </button>
-    </footer>
-  </form>
-} @else {
-  <button type="button" class="mini" (click)="open.set(true)">
-    <app-icon name="sparkles" [size]="14" />
-    <span>Start an agent…</span>
-    <span class="mini__hint">
-      describe a task{{ ideas().length > 0 ? ', or pick from ' + plural(ideas().length, 'idea') : '' }}
     </span>
-  </button>
-}
-
-@if (expanded() && (ideas().length > 0 || templates().length > 0 || today().length > 0)) {
-  <div class="more">
-    <section class="card" aria-labelledby="ideas-title">
-      <h2 id="ideas-title" class="caps">Ideas from this repository <span class="caps__hint">· a button puts it in the box, or opens it</span></h2>
-      @if (ideas().length === 0) {
-        <p class="card__empty">No open issue, due routine, ready lesson or risky file right now.</p>
-      }
-      <ul class="ideas">
-        @for (idea of ideas(); track idea.id) {
-          <li class="idea">
-            <span class="idea__tile" [class]="'idea__tile idea__tile--' + idea.tone" aria-hidden="true"><app-icon [name]="idea.icon" [size]="14" /></span>
-            <span class="idea__title">{{ idea.title }}</span>
-            <button type="button" class="button button--small idea__action" (click)="useIdea(idea)">{{ idea.action }}</button>
-            <span class="idea__detail"><span class="idea__tag">{{ idea.tag }}</span>{{ idea.detail }}</span>
-          </li>
+    <span class="compose__option">
+      <span id="start-attempts" class="compose__label">Attempts</span>
+      <span class="view-switch" role="radiogroup" aria-labelledby="start-attempts">
+        @for (count of counts; track count) {
+          <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="attempts() === count" (click)="attempts.set(count)">
+            {{ count }}
+          </button>
         }
-      </ul>
-    </section>
-
-    <div class="more__side">
-      @if (templates().length > 0) {
-        <section class="card" aria-labelledby="templates-title">
-          <h2 id="templates-title" class="caps">
-            Start from a task that worked
-            <button type="button" class="link caps__link" (click)="openLibrary()">Prompt library</button>
-          </h2>
-          <ul class="templates">
-            @for (template of templates(); track template.task) {
-              <li class="template">
-                <span class="template__task">{{ template.task }}</span>
-                <button type="button" class="button button--small template__use" title="Put this task in the box" (click)="useTemplate(template)">Use</button>
-                <span class="template__meta">
-                  @if (template.label) {
-                    <span class="template__kind">{{ template.label }}</span>
-                  }
-                  <span class="template__clean">landed clean{{ template.clean > 1 ? ' ' + template.clean + '×' : '' }}</span>
-                </span>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-
-      @if (today().length > 0) {
-        <section class="card" aria-labelledby="today-title">
-          <h2 id="today-title" class="caps">Today <span class="caps__hint">· what you did in the app</span></h2>
-          <ul class="today">
-            @for (item of today(); track item.id) {
-              <li class="today__item">
-                <span class="today__time mono">{{ item.at.toTimeString().slice(0, 5) }}</span>
-                <span class="today__title">{{ item.title }}</span>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-    </div>
+      </span>
+    </span>
+    <label class="compose__option">
+      <span class="compose__label">Runs</span>
+      <select class="compose__select" [value]="start()" (change)="setStart($event)">
+        <option value="app" [selected]="start() === 'app'">In the app</option>
+        <option value="terminal" [selected]="start() === 'terminal'">In a terminal window</option>
+        <option value="none" [selected]="start() === 'none'">Do not start it</option>
+      </select>
+    </label>
+    <label class="compose__option">
+      <span class="compose__label">as</span>
+      <span class="compose__name" [class.compose__name--bad]="nameError() !== null">
+        <span class="mono compose__prefix" aria-hidden="true">agent/</span>
+        <input
+          class="mono compose__name-input"
+          aria-label="Name of the agent"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="from the task"
+          title="Made from the task; type to choose your own"
+          [value]="name()"
+          (appInput)="ownName.set($event.trim() === '' ? null : $event)"
+        />
+      </span>
+    </label>
   </div>
-}
+  @if (nameError(); as error) {
+    <p class="compose__error">{{ error }}</p>
+  }
+
+  <footer class="compose__foot">
+    <span class="compose__suggestion">{{ suggestion() ?? 'Ctrl + Enter starts it.' }}</span>
+    <button type="button" class="quiet" [disabled]="task().trim() === '' || taskError() !== null" (click)="queue()">Queue for later</button>
+    <button type="submit" class="button button--primary" [disabled]="!canStart()">
+      {{ starting() ? 'Starting…' : attempts() > 1 ? 'Start ' + attempts() + ' agents' : 'Start agent' }}
+    </button>
+  </footer>
+</form>
+
+<app-contribution-graph />

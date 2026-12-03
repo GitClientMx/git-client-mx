@@ -1,0 +1,39 @@
+<section class="graph" aria-labelledby="graph-title">
+  <h2 id="graph-title" class="graph__title">
+    Your activity <span class="graph__hint">· commits per day in this repository</span>
+  </h2>
+  <div class="graph__body">
+    <div class="graph__days" aria-hidden="true">
+      <span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span>
+    </div>
+    <div class="graph__grid-wrap">
+      <div class="graph__months" aria-hidden="true">
+        @for (month of grid().months; track month.column) {
+          <span class="graph__month" [style.grid-column]="month.column + 1">{{ month.label }}</span>
+        }
+      </div>
+      <div class="graph__grid" role="img" [attr.aria-label]="summary()">
+        @for (week of grid().weeks; track $index) {
+          @for (day of week; track day.date) {
+            <span
+              class="graph__day"
+              [class]="'graph__day graph__day--' + day.level"
+              [class.graph__day--future]="day.future"
+              [title]="day.future ? '' : title(day)"
+            ></span>
+          }
+        }
+      </div>
+    </div>
+  </div>
+  <div class="graph__foot">
+    <span class="graph__summary">{{ summary() }}</span>
+    <span class="graph__legend" aria-hidden="true">
+      Less
+      @for (level of levels; track level) {
+        <span class="graph__day graph__day--{{ level }}"></span>
+      }
+      More
+    </span>
+  </div>
+</section>
