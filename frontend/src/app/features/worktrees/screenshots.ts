@@ -48,12 +48,20 @@ export class ShotStates {
       <p id="shots-message" class="dialog__message">
         Before is {{ shots.baseBranch || 'the main folder' }} as your main folder is now, uncommitted changes included.
       </p>
-      <div class="shots__pair">
-        @for (side of sides; track side.name) {
+      <div class="shots__pair" [class.shots__pair--full]="full() !== null">
+        @for (side of visible(); track side.name) {
           <figure class="shots__side">
             <figcaption>{{ side.name }}</figcaption>
             @if (side.shot.image) {
-              <img class="shots__image" [src]="side.shot.image" [alt]="side.name + ' screenshot'" />
+              <button
+                type="button"
+                class="shots__zoom"
+                [attr.aria-pressed]="full() === side.name"
+                [title]="full() === null ? 'Show at full size' : 'Show both again'"
+                (click)="toggle(side.name)"
+              >
+                <img class="shots__image" [src]="side.shot.image" [alt]="side.name + ' screenshot'" />
+              </button>
             } @else {
               <p class="shots__problem selectable">{{ side.shot.problem }}</p>
               @if (side.shot.output) {
@@ -81,6 +89,29 @@ export class ShotStates {
         gap: var(--space-3);
       }
 
+      // Eén foto op ware grootte; wat niet past, schuift in het venster.
+      &__pair--full {
+        grid-template-columns: 1fr;
+        overflow: auto;
+
+        .shots__image {
+          max-width: none;
+        }
+
+        .shots__zoom {
+          cursor: zoom-out;
+        }
+      }
+
+      &__zoom {
+        align-self: flex-start;
+        max-width: 100%;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: zoom-in;
+      }
+
       &__side {
         display: flex;
         flex-direction: column;
@@ -90,6 +121,7 @@ export class ShotStates {
       }
 
       &__image {
+        display: block;
         max-width: 100%;
         border: 1px solid var(--color-border);
       }
@@ -114,10 +146,19 @@ export class ScreenshotsDialog {
   protected readonly shots = inject<Shots>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
 
-  protected readonly sides = [
+  private readonly sides = [
     { name: 'Before', shot: this.shots.before },
     { name: 'After', shot: this.shots.after },
   ];
+
+  /** De kant die op ware grootte staat; `null` is voor en na naast elkaar. */
+  protected readonly full = signal<string | null>(null);
+  protected readonly visible = computed(() => this.sides.filter((side) => this.full() === null || side.name === this.full()));
+
+  protected toggle(name: string): void {
+
+    this.full.update((current) => (current === null ? name : null));
+  }
 }
 
 /** Schermbewijs voor en na (ROADMAP 99): de app start voor en na, en fotografeert beide. */

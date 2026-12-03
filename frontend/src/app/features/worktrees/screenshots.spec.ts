@@ -1,8 +1,9 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { createFakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
-import { Screenshots } from './screenshots';
+import { Screenshots, ScreenshotsDialog } from './screenshots';
 import { WorktreeActions } from './worktree-actions';
 
 describe('Screenshots', () => {
@@ -47,6 +48,30 @@ describe('Screenshots', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('After failed'));
     expect(backend.worktreeScreenshots).toHaveBeenCalledWith(REPOSITORY.root, 'C:\\w', '/login');
     expect(root.querySelector('img')?.alt).toBe('Before');
+  });
+
+  it('toont na een klik alleen die foto op ware grootte, en na nog een klik weer beide', async () => {
+    const shot = { image: 'data:image/png;base64,AA==', problem: '', output: '' };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DIALOG_DATA, useValue: { before: shot, after: shot, basePath: '', baseBranch: 'main' } },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(ScreenshotsDialog);
+    const root = fixture.nativeElement as HTMLElement;
+    const shown = (): string[] => [...root.querySelectorAll('img')].map((image) => image.alt);
+
+    await fixture.whenStable();
+    root.querySelectorAll<HTMLButtonElement>('.shots__zoom')[1]?.click();
+    await fixture.whenStable();
+    expect(shown()).toEqual(['After screenshot']);
+
+    root.querySelector<HTMLButtonElement>('.shots__zoom')?.click();
+    await fixture.whenStable();
+    expect(shown()).toEqual(['Before screenshot', 'After screenshot']);
   });
 
   it('vraagt eerst om de instelling als er geen adres is', async () => {
