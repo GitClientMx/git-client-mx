@@ -308,4 +308,6 @@ if port := os.Getenv("DEBUG_PORT"); port != "" {
 Windows: application.WindowsOptions{AdditionalBrowserArgs: args},
 ```
 
-A debug port gives full control over the app, so open it only when the variable is set, never by default. Close your own copy first if the app allows one instance only. Build the front end as part of the run command, or you picture an old interface. A splash screen (a `data:` page, or a file with "splash" in its name) and empty windows are skipped; of the other windows the first is taken. The app gets five minutes to show a window.
+A debug port gives full control over the app, so open it only when the variable is set, never by default. Close your own copy first if the app allows one instance only. Build the front end as part of the run command, or you picture an old interface. A splash screen (a `data:` page, or a file with "splash" in its name) and empty windows are skipped; of the other windows the first is taken. The app gets five minutes to show a window. Once it is there the app waits five seconds before the picture (two for a web page); if your app is still loading then, raise **Seconds to wait before a screenshot** in the same dialog.
+
+When the branch misses commits of your main folder, a line above the pictures says how many: those can cause differences too.

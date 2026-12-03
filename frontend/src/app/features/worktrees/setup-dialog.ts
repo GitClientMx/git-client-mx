@@ -12,6 +12,7 @@ interface SetupForm {
   run: string;
   url: string;
   window: boolean;
+  wait: string;
 }
 
 /**
@@ -57,6 +58,11 @@ interface SetupForm {
           Wails needs a few lines of code first; see the guide. No address is needed.
         </p>
       }
+      <label class="field">
+        Seconds to wait before a screenshot
+        <input class="field__input" type="number" min="0" max="120" step="1" [placeholder]="form().window ? '5' : '2'" [value]="form().wait" (input)="set('wait', $event)" />
+      </label>
+      <p class="dialog__hint">Raise it if a picture shows your app still loading. Empty is the default.</p>
 
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
@@ -78,6 +84,7 @@ export class SetupDialog {
     run: this.current.run,
     url: this.current.url,
     window: this.current.window ?? false,
+    wait: this.current.wait ? String(this.current.wait) : '',
   });
 
   protected setWindow(event: Event): void {
@@ -98,10 +105,11 @@ export class SetupDialog {
 
     event.preventDefault();
 
-    const { files, command, run, url, window } = this.form();
+    const { files, command, run, url, window, wait } = this.form();
+    const seconds = Math.round(Number(wait)) || 0;
     const list = files.split('\n').map((file) => file.trim()).filter((file) => file !== '');
 
-    this.ref.close({ files: list, command, run, url, ...(window ? { window } : {}) });
+    this.ref.close({ files: list, command, run, url, ...(window ? { window } : {}), ...(seconds === 0 ? {} : { wait: seconds }) });
   }
 }
 

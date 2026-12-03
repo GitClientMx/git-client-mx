@@ -483,6 +483,12 @@ export class WorktreeSetup {
      */
     "window"?: boolean;
 
+    /**
+     * Wait is hoeveel seconden het schermbewijs na het eerste teken van leven wacht, zodat de app zijn
+     * gegevens kan laden; 0 is de standaard.
+     */
+    "wait"?: number;
+
     /** Creates a new WorktreeSetup instance. */
     constructor($$source: Partial<WorktreeSetup> = {}) {
         if (!("files" in $$source)) {
