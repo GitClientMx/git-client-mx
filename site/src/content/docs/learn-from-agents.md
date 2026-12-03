@@ -58,8 +58,18 @@ also sees your current `CLAUDE.md`, so it does not repeat what is there. What yo
 - the **suggested rules**, each with *from N notes* behind it. A rule with fewer than three notes behind it is dropped;
 - a **diff** against `CLAUDE.md`, made by the app, not by Claude.
 
-**Copy diff**, apply it yourself and read it in [Changes](../changes-and-commits/) before you commit. The app does not write to
-`CLAUDE.md`. If there is no pattern yet, it says *Claude found no rule with three notes behind it*.
+Nothing changes until you choose what to do with it:
+
+- **Add and commit** puts the rules at the end of `CLAUDE.md`, under *Rules from rejected agent work*, and commits only that
+  file on the branch you are on, as *Add rules from rejected agent work to CLAUDE.md*. A question says this first. If other
+  files are already staged, they would go into the same commit, so the app then only adds the rules and you commit in
+  [Changes](../changes-and-commits/) yourself.
+- **Add to CLAUDE.md** only adds the rules; read them in Changes and commit when you are happy.
+- **Copy the diff** puts the diff on the clipboard, to apply it somewhere else.
+
+Adding works like applying a patch: the app makes a restore point first, and **Undo** takes it back (and the commit too). If
+`CLAUDE.md` changed since Claude made the proposal, the diff no longer fits and nothing is written; ask again. If there is no
+pattern yet, it says *Claude found no rule with three notes behind it*.
 
 What it does not do: take a smell that you simply clicked away as a note, take a comment from **Send to agent** as a note,
 write to the `.claude/` folder, or suggest rules by itself after a merge. You ask for them.

@@ -3,16 +3,19 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { LessonCandidate, LessonEvent, QueueState } from '../../core/wails/backend';
+import { RULES_COMMIT_MESSAGE } from '../../core/state/lesson-store';
+import { ChangeKind, LessonCandidate, LessonEvent, QueueState } from '../../core/wails/backend';
 import {
   agentWorktree,
   createFakeBackend,
   FakeBackend,
+  file,
   lessonList,
   mergeQueueList,
   provideFakeBackend,
   queueItem,
   REPOSITORY,
+  status,
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
@@ -208,12 +211,74 @@ describe('Leerlus op de worktrees-pagina', () => {
     expect(backend.suggestRules).toHaveBeenCalledWith(REPOSITORY.root);
     expect(texts(root, '.proposal__rule')).toEqual(['Never skip a test to make it pass. from 3 notes']);
     expect(root.querySelector('.lessons__diff')?.textContent).toContain('+- Never skip a test');
-    expect(root.querySelector('.lessons__suggestion')?.textContent).toContain('does not change CLAUDE.md');
+    expect(root.querySelector('.lessons__suggestion')?.textContent).toContain('Nothing changes until you choose.');
+    expect(backend.applyPatch).not.toHaveBeenCalled();
 
-    button(root, 'Copy diff')?.click();
+    button(root, 'Copy the diff')?.click();
     expect(copy).toHaveBeenCalledWith(expect.stringContaining('+++ b/CLAUDE.md'));
 
     button(root, 'Close')?.click();
     await vi.waitFor(() => expect(root.querySelector('.lessons__suggestion')).toBeNull());
+  });
+
+  describe('de regels toevoegen', () => {
+    const DIFF = '--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -0,0 +1 @@\n+- Never skip a test to make it pass.\n';
+
+    async function propose(): Promise<HTMLElement> {
+
+      backend.lessons.mockResolvedValue(lessonList([lessonEvent('3'), lessonEvent('2'), lessonEvent('1')], [SMELL_GROUP]));
+      backend.suggestRules.mockResolvedValue({ file: 'CLAUDE.md', rules: [{ rule: 'Never skip a test to make it pass.', sources: ['1', '2', '3'] }], diff: DIFF });
+
+      const root = await render();
+
+      await openBoard(root, 'Lessons');
+      await vi.waitFor(() => expect(button(root, 'Suggest rules from 1 pattern…')?.disabled).toBe(false));
+      button(root, 'Suggest rules from 1 pattern…')?.click();
+      await vi.waitFor(() => expect(root.querySelector('.lessons__suggestion')).not.toBeNull());
+
+      return root;
+    }
+
+    async function answer(title: string, label: string): Promise<void> {
+
+      await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe(title));
+      button(document.querySelector('.confirm') as HTMLElement, label)?.click();
+    }
+
+    it('zet ze in CLAUDE.md en commit alleen dat bestand, na bevestiging', async () => {
+      const root = await propose();
+
+      button(root, 'Add and commit')?.click();
+      await answer('Add 1 rule to CLAUDE.md and commit?', 'Add and commit');
+
+      await vi.waitFor(() => expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, RULES_COMMIT_MESSAGE, false));
+      expect(backend.applyPatch).toHaveBeenCalledWith(REPOSITORY.root, { text: DIFF, file: '' }, { threeWay: false, commit: false });
+      expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['CLAUDE.md']);
+      await vi.waitFor(() => expect(root.querySelector('.lessons__suggestion')).toBeNull());
+    });
+
+    it('voegt ze alleen toe als er al iets anders gestaged is, want dat zou meegaan', async () => {
+      backend.status.mockResolvedValue(status([file('src/a.ts', { staged: ChangeKind.ChangeModified })]));
+
+      const root = await propose();
+
+      button(root, 'Add and commit')?.click();
+      await vi.waitFor(() => expect(document.querySelector('.confirm')?.textContent).toContain('1 other file is staged'));
+      await answer('Add 1 rule to CLAUDE.md?', 'Add to CLAUDE.md');
+
+      await vi.waitFor(() => expect(backend.applyPatch).toHaveBeenCalled());
+      expect(backend.commit).not.toHaveBeenCalled();
+    });
+
+    it('doet niets als de bevestiging wordt geannuleerd', async () => {
+      const root = await propose();
+
+      button(root, 'Add to CLAUDE.md')?.click();
+      await answer('Add 1 rule to CLAUDE.md?', 'Cancel');
+
+      await vi.waitFor(() => expect(document.querySelector('.confirm')).toBeNull());
+      expect(backend.applyPatch).not.toHaveBeenCalled();
+      expect(root.querySelector('.lessons__suggestion')).not.toBeNull();
+    });
   });
 });

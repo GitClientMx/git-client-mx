@@ -86,14 +86,19 @@
             </ul>
             <pre class="proposal__diff lessons__diff selectable">{{ suggestion.diff }}</pre>
           }
+          @if (suggestion.diff !== '') {
+            <p class="lessons__hint proposal__hint">
+              Nothing changes until you choose. Add puts the rules at the end of {{ suggestion.file }}, with a restore point first; Add and commit
+              also commits that one file.
+              <button type="button" class="lessons__link" (click)="copyDiff(suggestion.diff)">{{ copied() ? 'Copied' : 'Copy the diff' }}</button>
+            </p>
+          }
           <div class="proposal__actions">
+            <button type="button" class="button button--small" [disabled]="lessons.busy()" (click)="lessons.dismissSuggestion()">Close</button>
             @if (suggestion.diff !== '') {
-              <span class="lessons__hint proposal__hint">The app does not change {{ suggestion.file }}. Apply the diff yourself and review it in Changes before you commit.</span>
-            }
-            <button type="button" class="button button--small" (click)="lessons.dismissSuggestion()">Close</button>
-            @if (suggestion.diff !== '') {
-              <button type="button" class="button button--small button--primary" (click)="copyDiff(suggestion.diff)">
-                <app-icon name="copy" [size]="12" /> {{ copied() ? 'Copied' : 'Copy diff' }}
+              <button type="button" class="button button--small" [disabled]="lessons.busy()" (click)="addRules(false)">Add to {{ suggestion.file }}</button>
+              <button type="button" class="button button--small button--primary" [disabled]="lessons.busy()" (click)="addRules(true)">
+                <app-icon name="commit" [size]="12" /> Add and commit
               </button>
             }
           </div>

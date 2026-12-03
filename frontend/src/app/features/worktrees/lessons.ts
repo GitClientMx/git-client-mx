@@ -3,10 +3,11 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { LessonStore } from '../../core/state/lesson-store';
+import { LessonStore, RULES_COMMIT_MESSAGE } from '../../core/state/lesson-store';
 import { LessonCandidate, LessonEvent } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { sentGate } from '../assistant/sent-dialog';
 import { eventDetail, eventKind, habitOf, lessonSentence, READY_AT, silentText, stillNeeded } from './lessons-text';
 import { smellKindName } from './merge-queue-text';
@@ -96,6 +97,45 @@ export class Lessons {
 
     this.copied.set(false);
     await this.lessons.suggest(sentGate(this.dialog));
+  }
+
+  /**
+   * Zet de regels in CLAUDE.md, na een bevestiging die zegt wat er gebeurt. Met `commit` komt er een commit van alleen dat bestand;
+   * staat er al iets anders gestaged, dan zou dat meegaan, en dan voegt de app de regels alleen toe.
+   */
+  protected async addRules(commit: boolean): Promise<void> {
+
+    const suggestion = this.lessons.suggestion();
+    const target = commit ? await this.lessons.rulesTarget() : null;
+
+    if (suggestion === null || (commit && target === null)) {
+      return;
+    }
+
+    const file = suggestion.file;
+    const rules = plural(suggestion.rules.length, 'rule');
+    const others = target?.others ?? [];
+    const together = commit && others.length === 0;
+    const place = `They go at the end of ${file}, under "Rules from rejected agent work", with a restore point first.`;
+    let message = `${place} Nothing is committed: review the change in Changes.`;
+
+    if (together) {
+      message = `${place} Then the app commits only ${file}${target?.branch ? ` on ${target.branch}` : ''}: "${RULES_COMMIT_MESSAGE}". Undo takes it back.`;
+    } else if (commit) {
+      const staged = `${plural(others.length, 'other file')} ${others.length === 1 ? 'is' : 'are'} staged and would go into the same commit`;
+
+      message = `${staged}, so the app only adds the rules. ${place} Commit them yourself in Changes.`;
+    }
+
+    const ok = await confirm(this.dialog, {
+      title: together ? `Add ${rules} to ${file} and commit?` : `Add ${rules} to ${file}?`,
+      message,
+      confirm: together ? 'Add and commit' : `Add to ${file}`,
+    });
+
+    if (ok) {
+      await this.lessons.applySuggestion(together);
+    }
   }
 
   /** Zet de diff op het klembord, om hem zelf toe te passen op CLAUDE.md. */
