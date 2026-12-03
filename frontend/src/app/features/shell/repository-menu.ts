@@ -1,8 +1,9 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { listKeys } from '../../shared/ui/keys';
 import { ChangesStore } from '../../core/state/changes-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -17,7 +18,8 @@ import { Icon } from '../../shared/ui/icon';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { cloneSource, letterOf, looksLikeAddress, menuRecent, toneOf } from './repository-choices';
-import { TopBarMenus } from './top-bar-menus';
+import { TopBarMenus, whenAsked } from './top-bar-menus';
+import { InputText } from '../../shared/ui/field-events';
 
 export { menuRecent } from './repository-choices';
 
@@ -39,7 +41,7 @@ type Choice = { kind: 'recent'; repository: RecentRepository } | { kind: 'clone'
  */
 @Component({
   selector: 'app-repository-menu',
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, Icon],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, Icon, InputText],
   templateUrl: './repository-menu.html',
   styleUrls: ['./menu.scss', './panel.scss', './repository-menu.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,20 +97,10 @@ export class RepositoryMenu {
 
   constructor() {
 
-    const menus = inject(TopBarMenus);
-    let seen = untracked(menus.repository);
-
     // Ctrl+O of de palette: het paneel gaat open.
-    effect(() => {
-      const count = menus.repository();
-
-      if (count !== seen) {
-        seen = count;
-        untracked(() => {
-          if (!this.open() && !this.disabled()) {
-            this.toggle();
-          }
-        });
+    whenAsked(inject(TopBarMenus).repository, () => {
+      if (!this.open() && !this.disabled()) {
+        this.toggle();
       }
     });
   }
@@ -137,41 +129,27 @@ export class RepositoryMenu {
     this.input()?.nativeElement.focus();
   }
 
-  protected onInput(event: Event): void {
+  protected onInput(value: string): void {
 
-    this.filter.set((event.target as HTMLInputElement).value);
+    this.filter.set(value);
     this.active.set(0);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
 
-    const count = this.choices().length;
-
-    switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        this.moveTo(count === 0 ? 0 : (this.active() + 1) % count);
-        break;
-      case 'ArrowUp':
-        event.preventDefault();
-        this.moveTo(count === 0 ? 0 : (this.active() - 1 + count) % count);
-        break;
-      case 'Enter': {
-        event.preventDefault();
-
+    listKeys(event, {
+      count: this.choices().length,
+      active: this.active(),
+      move: (index) => this.moveTo(index),
+      enter: () => {
         const choice = this.chosen();
 
         if (choice !== null) {
           void this.choose(choice);
         }
-
-        break;
-      }
-      case 'Escape':
-        event.preventDefault();
-        this.close();
-        break;
-    }
+      },
+      escape: () => this.close(),
+    });
   }
 
   private moveTo(index: number): void {

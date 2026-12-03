@@ -63,7 +63,7 @@
                 <span class="commit__text">
                   <span class="commit__subject">{{ commit.subject }}</span>
                   <span class="commit__meta">
-                    <span class="mono commit__hash">{{ commit.hash.slice(0, 7) }}</span>
+                    <span class="mono commit__hash">{{ commit.hash | shortHash }}</span>
                     {{ commit.when | date: 'HH:mm' }}
                     @if (isMerge(commit)) {
                       <span class="tag tag--agent">Merge</span>
@@ -139,16 +139,16 @@
           <div class="card">
             <span class="caps">Push part of it</span>
             <span>Push the older commits now and keep the rest here. Pick where to stop, here or in the list:</span>
-            <select class="part__select" aria-label="Push up to this commit" (change)="onStop($event)">
+            <select class="part__select" aria-label="Push up to this commit" (appChange)="onStop($event)">
               <option value="" [selected]="stop() === null">Pick a commit…</option>
               @for (commit of commits(); track commit.hash) {
-                <option [value]="commit.hash" [selected]="stop() === commit.hash">{{ commit.hash.slice(0, 7) }} {{ commit.subject }}</option>
+                <option [value]="commit.hash" [selected]="stop() === commit.hash">{{ commit.hash | shortHash }} {{ commit.subject }}</option>
               }
             </select>
             @if (stop(); as hash) {
               <span class="card__hint">
                 {{ plural(partCount(), 'commit') }} {{ partCount() === 1 ? 'goes' : 'go' }} now, {{ commits().length - partCount() }} {{ commits().length - partCount() === 1 ? 'stays' : 'stay' }}.
-                <code class="mono">git push {{ out.remote }} {{ hash.slice(0, 7) }}:{{ remoteBranch() }}</code>
+                <code class="mono">git push {{ out.remote }} {{ hash | shortHash }}:{{ remoteBranch() }}</code>
               </span>
               <button type="button" class="button button--small part__push" [disabled]="sync.busy() || out.behind > 0" (click)="pushPart()">
                 Push {{ plural(partCount(), 'commit') }}

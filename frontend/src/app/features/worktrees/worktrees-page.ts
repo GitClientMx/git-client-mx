@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
@@ -16,7 +15,7 @@ import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { QueueState, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { plural, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
@@ -31,7 +30,12 @@ import { TaskQueue } from './task-queue';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
 import { RowLook, SECTION_ORDER, SECTION_TITLE, SECTION_TONE, SectionKey, groupLine, groupSection, rowLook, sectionOf } from './worktree-sections';
-import { timeAgo } from './worktree-text';
+import { readStored, writeStored } from '../../shared/storage';
+import { CopyText } from '../../shared/ui/copy-text';
+import { QueueSettingsActions } from './queue-settings-actions';
+import { TaskActions } from './task-actions';
+import { PullRequestActions } from './pull-request-actions';
+import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Een bord rond de agents, rechts in plaats van een worktree. */
 export type BoardKey = 'queue' | 'tasks' | 'routines' | 'library' | 'lessons';
@@ -111,13 +115,17 @@ export class WorktreesPage {
   protected readonly routines = inject(RoutineStore);
   protected readonly forge = inject(ForgeStore);
   protected readonly actions = inject(WorktreeActions);
+  protected readonly queueSettings = inject(QueueSettingsActions);
+  protected readonly taskActions = inject(TaskActions);
+  protected readonly pullRequests = inject(PullRequestActions);
+  protected readonly agentLaunch = inject(AgentLaunchActions);
   protected readonly operations = inject(OperationStore);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   protected readonly boundaries = inject(BoundaryStore);
   private readonly dialog = inject(Dialog);
 
   protected readonly describe = describeError;
-  protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 320);
+  protected readonly listWidth = signal(Number(readStored(LIST_WIDTH_KEY)) || 320);
   protected readonly errorMessage = errorText(this.store.error);
 
   /** Het bord dat rechts staat; `null` toont de gekozen worktree. */
@@ -278,7 +286,7 @@ export class WorktreesPage {
   protected setListWidth(width: number): void {
 
     this.listWidth.set(width);
-    write(LIST_WIDTH_KEY, String(width));
+    writeStored(LIST_WIDTH_KEY, String(width));
   }
 
   private row(worktree: WorktreeInfo, child: boolean): ListRow {
@@ -291,23 +299,5 @@ export class WorktreesPage {
       child,
       when: worktree.current ? 'this tab' : this.ago(worktree.status?.at ?? worktree.lastActivity),
     };
-  }
-}
-
-function read(key: string): string | null {
-
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Zonder opslag geldt de breedte alleen deze sessie.
   }
 }

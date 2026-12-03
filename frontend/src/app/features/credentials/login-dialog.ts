@@ -4,8 +4,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { ActionState } from '../../core/state/action-state';
 import { Backend, Operation } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog voor een login nodig heeft. */
 export interface LoginDialogData {
@@ -21,6 +21,7 @@ export interface LoginDialogData {
  */
 @Component({
   selector: 'app-login-dialog',
+  imports: [InputText],
   template: `
     <form class="dialog" (submit)="submit($event)">
       <h2 id="login-title" class="dialog__title">Add login</h2>
@@ -35,16 +36,16 @@ export interface LoginDialogData {
           cdkFocusInitial
           [value]="url()"
           [disabled]="busy()"
-          (input)="url.set(value($event))"
+          (appInput)="url.set($event)"
         />
       </label>
       <label class="field">
         <span>Username @if (secret() === '') {<span class="field__optional">(optional)</span>}</span>
-        <input class="field__input" autocomplete="off" spellcheck="false" [value]="username()" [disabled]="busy()" (input)="username.set(value($event))" />
+        <input class="field__input" autocomplete="off" spellcheck="false" [value]="username()" [disabled]="busy()" (appInput)="username.set($event)" />
       </label>
       <label class="field">
         <span>Password or token <span class="field__optional">(optional)</span></span>
-        <input class="field__input" type="password" autocomplete="off" [value]="secret()" [disabled]="busy()" (input)="secret.set(value($event))" />
+        <input class="field__input" type="password" autocomplete="off" [value]="secret()" [disabled]="busy()" (appInput)="secret.set($event)" />
       </label>
 
       <p class="dialog__hint">
@@ -110,7 +111,6 @@ export class LoginDialog {
     inject(DestroyRef).onDestroy(() => this.running?.cancel());
   }
 
-  protected readonly value = inputValue;
 
   protected async submit(event: Event): Promise<void> {
 

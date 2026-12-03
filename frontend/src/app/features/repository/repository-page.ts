@@ -14,6 +14,9 @@ import { editRemotes } from '../remotes/remotes-dialog';
 import { RepositoryActions } from './repository-actions';
 import { Chosen, RepositoryAside } from './repository-aside';
 import { CommitRuns, RunState, fixedBy, greenSince, groupRuns, lanesOf, shortTime } from './repository-runs';
+import { readStored, writeStored } from '../../shared/storage';
+import { shortHash } from '../../shared/format';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Welke lijsten links staan. */
 export type RepositoryView = 'everything' | 'issues' | 'requests' | 'runs';
@@ -34,7 +37,7 @@ const REASONS: Record<string, { title: string; text: string }> = {
  */
 @Component({
   selector: 'app-repository-page',
-  imports: [ErrorBanner, Icon, PluralPipe, RepositoryAside],
+  imports: [ErrorBanner, Icon, PluralPipe, RepositoryAside, ShortHashPipe],
   templateUrl: './repository-page.html',
   styleUrl: './repository-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,7 +127,7 @@ export class RepositoryPage {
 
     this.store.watch();
     inject(DestroyRef).onDestroy(() => this.store.unwatch());
-    effect(() => writeView(this.view()));
+    effect(() => writeStored(VIEW_KEY, this.view()));
   }
 
   protected setView(view: RepositoryView): void {
@@ -206,7 +209,7 @@ function laneText(base: string, commit: CommitRuns | null, since: string): strin
     case 'passed':
       return `${base} is green${since === '' ? '' : ` since ${shortTime(since)}`}`;
     case 'failed':
-      return `${base} is red: ${failed.join(', ')} failed on ${commit.sha.slice(0, 7)}`;
+      return `${base} is red: ${failed.join(', ')} failed on ${shortHash(commit.sha)}`;
     case 'running':
       return `CI is running on ${base}`;
     default:
@@ -242,20 +245,7 @@ function requestedView(route: ActivatedRoute): RepositoryView | null {
 
 function readView(): RepositoryView {
 
-  try {
-    const value = localStorage.getItem(VIEW_KEY);
+  const value = readStored(VIEW_KEY);
 
-    return value === 'issues' || value === 'requests' || value === 'runs' ? value : 'everything';
-  } catch {
-    return 'everything';
-  }
-}
-
-function writeView(view: RepositoryView): void {
-
-  try {
-    localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // Zonder opslag begint de tab weer bij Everything.
-  }
+  return value === 'issues' || value === 'requests' || value === 'runs' ? value : 'everything';
 }

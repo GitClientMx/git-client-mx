@@ -1,8 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { describeCaught } from '../../core/wails/error-messages';
-import { inputValue } from '../format';
 import { openDialog } from './open-dialog';
+import { ChangedChecked, ChangedText, InputText } from './field-events';
 
 /** Eén keuze in de keuzelijst van een invoerdialoog. */
 export interface PromptChoice {
@@ -54,6 +54,7 @@ export interface PromptResult {
  */
 @Component({
   selector: 'app-prompt-dialog',
+  imports: [InputText, ChangedText, ChangedChecked],
   template: `
     <form class="dialog prompt" [class.dialog--narrow]="!options.command" [class.dialog--wide]="options.command" (submit)="submit($event)">
       <h2 id="prompt-title" class="dialog__title">{{ options.title }}</h2>
@@ -67,7 +68,7 @@ export interface PromptResult {
           spellcheck="false"
           cdkFocusInitial
           [value]="value()"
-          (input)="input($event)"
+          (appInput)="input($event)"
           (keydown.enter)="submit($event)"
         ></textarea>
       } @else {
@@ -78,7 +79,7 @@ export interface PromptResult {
           spellcheck="false"
           cdkFocusInitial
           [value]="value()"
-          (input)="input($event)"
+          (appInput)="input($event)"
         />
       }
       @if (options.hint) {
@@ -96,13 +97,13 @@ export interface PromptResult {
       }
       @if (options.checkbox; as checkbox) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="checked()" (change)="checked.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="checked()" (appChecked)="checked.set($event)" />
           {{ checkbox.label }}
         </label>
       }
       @if (options.select; as select) {
         <label class="dialog__hint" for="prompt-select">{{ select.label }}</label>
-        <select id="prompt-select" class="field__input" [disabled]="select.whenChecked === true && !checked()" (change)="choose($event)">
+        <select id="prompt-select" class="field__input" [disabled]="select.whenChecked === true && !checked()" (appChange)="choose($event)">
           @for (choice of select.options; track choice.value) {
             <option [value]="choice.value" [selected]="choice.value === selected()">{{ choice.label }}</option>
           }
@@ -146,9 +147,7 @@ export class PromptDialog {
    * Een commando blijft één regel, zoals in een gewoon tekstveld: een regeleinde, ook uit geplakte
    * tekst, wordt een spatie. De backend weigert een commando met een regeleinde.
    */
-  protected input(event: Event): void {
-
-    const text = inputValue(event);
+  protected input(text: string): void {
 
     this.value.set(this.options.command ? text.replace(/\r?\n/g, ' ') : text);
   }
@@ -171,9 +170,9 @@ export class PromptDialog {
     }
   }
 
-  protected choose(event: Event): void {
+  protected choose(value: string): void {
 
-    this.selected.set((event.target as HTMLSelectElement).value);
+    this.selected.set(value);
   }
 
   protected submit(event: Event): void {

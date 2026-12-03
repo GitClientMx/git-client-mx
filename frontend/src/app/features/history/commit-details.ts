@@ -1,8 +1,8 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, inject, input, output, signal } from '@angular/core';
 
+import { tabKey } from '../../shared/ui/keys';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { ChangeKind, CommitDetails, CommitFile } from '../../core/wails/backend';
 import { fileBadge } from '../../shared/file-badge';
@@ -13,6 +13,8 @@ import { CommitTwins } from './commit-twins';
 import { originLabel } from './origin-mark';
 import { RefChips } from './ref-chips';
 import { SignatureDetails } from './signature-details';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** De tabbladen van de details: de gewijzigde bestanden (het eerste, dat open staat) en de gegevens van de commit. */
 type DetailsTab = 'files' | 'details';
@@ -31,7 +33,7 @@ const TABS: { id: DetailsTab; label: string }[] = [
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Files, Icon, LinkedText, RefChips, SignatureDetails],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Files, Icon, LinkedText, RefChips, SignatureDetails, ShortHashPipe],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,7 +51,7 @@ export class CommitDetailsView {
   /** Een ouder aangeklikt. */
   readonly selectCommit = output<string>();
 
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   protected readonly tabs = TABS;
   protected readonly originLabel = originLabel;
   /** Het open tabblad: de bestanden, tot de gebruiker de gegevens kiest; dat blijft zo bij een andere commit. */
@@ -97,20 +99,11 @@ export class CommitDetailsView {
   /** Pijltjes, Home en End wisselen van tabblad, zoals bij Instellingen. */
   protected onTabKey(event: KeyboardEvent): void {
 
-    const index = TABS.findIndex((item) => item.id === this.tab());
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
+    const next = tabKey(event, TABS.map((item) => item.id), this.tab(), (id) => `commit-tab-${id}`);
 
-    if (target === undefined) {
-
-      return;
+    if (next !== null) {
+      this.tab.set(next);
     }
-
-    event.preventDefault();
-
-    const next = TABS[(target + TABS.length) % TABS.length];
-
-    this.tab.set(next.id);
-    (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#commit-tab-${next.id}`)?.focus();
   }
 
   protected choose(file: CommitFile): void {

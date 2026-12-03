@@ -5,9 +5,9 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, StarterTemplates } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { defaultLocation, folderNameError, joinPath, rememberLocation } from './new-repository';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog nodig heeft: de map die vooraf ingevuld staat. */
 export interface NewRepositoryContext {
@@ -21,6 +21,7 @@ export interface NewRepositoryContext {
  */
 @Component({
   selector: 'app-new-repository-dialog',
+  imports: [InputText, ChangedText],
   template: `
     <form class="dialog new-repository" (submit)="submit($event)">
       <h2 id="new-repository-title" class="dialog__title">New repository</h2>
@@ -36,7 +37,7 @@ export interface NewRepositoryContext {
             placeholder="The folder the repository goes in"
             [value]="parent()"
             [disabled]="creating()"
-            (input)="parent.set(value($event))"
+            (appInput)="parent.set($event)"
           />
           <button type="button" class="button" [disabled]="creating()" (click)="choose()">Choose…</button>
         </div>
@@ -51,12 +52,13 @@ export interface NewRepositoryContext {
           cdkFocusInitial
           [value]="name()"
           [disabled]="creating()"
+          [attr.aria-describedby]="nameError() !== null ? 'new-repository-name-error' : null"
           [attr.aria-invalid]="nameError() !== null"
-          (input)="name.set(value($event))"
+          (appInput)="name.set($event)"
         />
       </label>
       @if (nameError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="new-repository-name-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <label class="field">
@@ -67,17 +69,18 @@ export interface NewRepositoryContext {
           spellcheck="false"
           [value]="branch()"
           [disabled]="creating()"
+          [attr.aria-describedby]="branchError() !== null ? 'new-repository-branch-error' : null"
           [attr.aria-invalid]="branchError() !== null"
-          (input)="customBranch.set(value($event))"
+          (appInput)="customBranch.set($event)"
         />
       </label>
       @if (branchError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="new-repository-branch-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <label class="field">
         .gitignore
-        <select class="field__input" [disabled]="creating()" (change)="gitignore.set(value($event))">
+        <select class="field__input" [disabled]="creating()" (appChange)="gitignore.set($event)">
           <option value="" [selected]="gitignore() === ''">None</option>
           @for (template of templates().gitignores; track template.id) {
             <option [value]="template.id" [selected]="gitignore() === template.id">{{ template.name }}</option>
@@ -87,7 +90,7 @@ export interface NewRepositoryContext {
 
       <label class="field">
         License
-        <select class="field__input" [disabled]="creating()" (change)="license.set(value($event))">
+        <select class="field__input" [disabled]="creating()" (appChange)="license.set($event)">
           <option value="" [selected]="license() === ''">None</option>
           @for (template of templates().licenses; track template.id) {
             <option [value]="template.id" [selected]="license() === template.id">{{ template.name }}</option>
@@ -105,17 +108,18 @@ export interface NewRepositoryContext {
               spellcheck="false"
               [value]="holder()"
               [disabled]="creating()"
+              [attr.aria-describedby]="holderError() !== null ? 'new-repository-holder-error' : null"
               [attr.aria-invalid]="holderError() !== null"
-              (input)="customHolder.set(value($event))"
+              (appInput)="customHolder.set($event)"
             />
           </label>
           <label class="field new-repository__year">
             Year
-            <input class="field__input" inputmode="numeric" autocomplete="off" [value]="year()" [disabled]="creating()" (input)="year.set(value($event))" />
+            <input class="field__input" inputmode="numeric" autocomplete="off" [value]="year()" [disabled]="creating()" (appInput)="year.set($event)" />
           </label>
         </div>
         @if (holderError(); as error) {
-          <p class="dialog__hint dialog__error">{{ error }}</p>
+          <p id="new-repository-holder-error" class="dialog__hint dialog__error">{{ error }}</p>
         }
       }
 
@@ -150,6 +154,8 @@ export interface NewRepositoryContext {
     </form>
   `,
   styles: `
+    @use '../../../styles/text';
+
     .new-repository {
       &__location {
         display: flex;
@@ -182,11 +188,7 @@ export interface NewRepositoryContext {
       }
 
       &__detail {
-        max-height: 120px;
-        overflow: auto;
-        color: var(--color-text-muted);
-        font-size: var(--font-size-sm);
-        white-space: pre-wrap;
+        @extend %detail-output;
       }
     }
   `,
@@ -196,7 +198,6 @@ export class NewRepositoryDialog {
 
   private readonly backend = inject(Backend);
   protected readonly ref = inject<DialogRef<string | null>>(DialogRef);
-  protected readonly value = inputValue;
 
   protected readonly parent = signal(inject<NewRepositoryContext>(DIALOG_DATA).location);
   protected readonly name = signal('');

@@ -1,3 +1,5 @@
+@use 'dossier';
+
 // Het question-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
 :host {
   display: block;
@@ -50,21 +52,7 @@
 }
 
 .asked {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-subtle);
-
-  &__label {
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
+  @include dossier.asked;
 }
 
 .material {
@@ -168,15 +156,7 @@
 }
 
 .evidence {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  &__title {
-    margin: 0;
-    font-size: var(--font-size-md);
-    font-weight: 600;
-  }
+  @include dossier.evidence;
 }
 
 // Het plan van de agent: klaar, nu, nog. De huidige stap valt op zonder alleen op kleur te leunen (het label staat erbij).
@@ -228,39 +208,13 @@
 }
 
 .decision {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  @include dossier.decision;
 
-  &__text {
-    color: var(--color-text-muted);
-  }
-
-  &__spacer {
-    flex: 1;
-  }
-
-  &__quiet {
-    border-color: transparent;
-    background: transparent;
-
-    &--danger {
-      color: var(--color-danger);
-    }
+  &__quiet--danger {
+    color: var(--color-danger);
   }
 }
 
 .gone {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-6);
-  color: var(--color-text-muted);
-
-  strong {
-    color: var(--color-text);
-  }
+  @extend %gone;
 }

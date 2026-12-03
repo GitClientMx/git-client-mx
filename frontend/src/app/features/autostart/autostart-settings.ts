@@ -5,6 +5,7 @@ import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AutostartStatus, Backend } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { inputChecked } from '../../shared/format';
 
 /** Bij Instellingen: de app met Windows laten starten, geminimaliseerd. Standaard uit. */
 @Component({
@@ -84,7 +85,7 @@ export class AutostartSettings implements OnInit {
 
   protected async onChange(event: Event): Promise<void> {
 
-    const enabled = (event.target as HTMLInputElement).checked;
+    const enabled = inputChecked(event);
 
     await this.action.run(async () => {
       try {

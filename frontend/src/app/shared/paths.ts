@@ -5,6 +5,32 @@ export interface SplitPath {
   dir: string;
 }
 
+/** De bestandsnaam van een git-pad (altijd met /): `src/app/main.go` is `main.go`. */
+export function baseName(path: string): string {
+
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+/**
+ * De naam van de laatste map of het bestand van een pad van het systeem, dat ook met een backslash geschreven kan zijn
+ * en op een scheidingsteken kan eindigen.
+ */
+export function folderName(path: string): string {
+
+  return path.split(/[\\/]/).filter((part) => part !== '').pop() ?? path;
+}
+
+/**
+ * Hoogstens drie bestandsnamen zonder map; zijn het er meer, dan de eerste twee en "N more". `total` telt ook wat niet
+ * in de lijst staat.
+ */
+export function shortNames(paths: readonly string[], total = paths.length): string[] {
+
+  const names = paths.map(baseName);
+
+  return total > 3 || total > names.length ? [...names.slice(0, 2), `${total - 2} more`] : names;
+}
+
 /**
  * Splitst een git-pad (altijd met / als scheidingsteken).
  */

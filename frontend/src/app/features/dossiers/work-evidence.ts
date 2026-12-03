@@ -3,6 +3,7 @@ import { ChangeKind, ConflictKind, OperationKind, RequestInfo, Stash, Status, Wo
 import { DossierStep, step } from '../../shared/dossier/dossier-step';
 import { listText, plural } from '../../shared/format';
 import { EvidenceItem } from './review-evidence';
+import { shortNames } from '../../shared/paths';
 
 /** Waar het Your work-dossier uit bestaat: de status van de werkmap, de worktree van de tab en de stashes. */
 export interface WorkSources {
@@ -237,12 +238,4 @@ export function workEvidence(sources: WorkSources): EvidenceItem[] {
   const order: Record<EvidenceItem['tone'], number> = { danger: 0, warning: 1, accent: 2, success: 3, muted: 4 };
 
   return items.sort((a, b) => order[a.tone] - order[b.tone]);
-}
-
-/** Hoogstens drie bestandsnamen zonder map, met "N more". */
-function shortNames(paths: readonly string[]): string[] {
-
-  const names = paths.map((path) => path.split('/').pop() ?? path);
-
-  return names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
 }

@@ -8,7 +8,7 @@
       @if (s.auto) {
         · at <span class="selectable">{{ s.message }}</span>
       }
-      · <span class="mono selectable">{{ s.hash.slice(0, 7) }}</span>
+      · <span class="mono selectable">{{ s.hash | shortHash }}</span>
     </p>
   </div>
   <div class="button-row">
@@ -65,7 +65,7 @@
       </button>
       <div class="menu__separator" role="separator"></div>
     }
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(file.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>

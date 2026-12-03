@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, GitFlowFinish, GitFlowSettings } from '../wails/backend';
@@ -6,6 +6,7 @@ import { BranchStore } from './branch-store';
 import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /**
  * De git-flow-configuratie van de geopende repository, en het starten en afronden van branches. Alles loopt over de
@@ -34,19 +35,10 @@ export class GitFlowStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.settingsState.set(null);
-          this.loadErrorState.set(null);
-          this.action.clear();
-        });
-      }
+    onRepositoryChange(this.root, () => {
+      this.settingsState.set(null);
+      this.loadErrorState.set(null);
+      this.action.reset();
     });
   }
 

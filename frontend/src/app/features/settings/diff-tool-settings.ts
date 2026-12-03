@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { CUSTOM_DIFF_TOOL, DIFF_TOOL_PRESETS, DiffToolPreference } from '../../core/state/diff-tool-preference';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Bij Instellingen: in welke tool "Open in diff tool" en "Open in merge tool" een bestand openen. */
 @Component({
   selector: 'app-diff-tool-settings',
+  imports: [InputText, ChangedText],
   template: `
     <label class="tool__field">
       Tool
-      <select [value]="preference.tool()" (change)="preference.tool.set($any($event.target).value)">
+      <select [value]="preference.tool()" (appChange)="preference.tool.set($event)">
         <option value="">None</option>
         @for (preset of presets; track preset.id) {
           <option [value]="preset.id">{{ preset.name }}</option>
@@ -25,7 +27,7 @@ import { CUSTOM_DIFF_TOOL, DIFF_TOOL_PRESETS, DiffToolPreference } from '../../c
           spellcheck="false"
           placeholder="meld {local} {remote}"
           [value]="preference.customDiff()"
-          (input)="preference.customDiff.set($any($event.target).value)"
+          (appInput)="preference.customDiff.set($event)"
         />
       </label>
       <label class="tool__field">
@@ -35,7 +37,7 @@ import { CUSTOM_DIFF_TOOL, DIFF_TOOL_PRESETS, DiffToolPreference } from '../../c
           spellcheck="false"
           placeholder="meld {local} {base} {remote} --output {merged}"
           [value]="preference.customMerge()"
-          (input)="preference.customMerge.set($any($event.target).value)"
+          (appInput)="preference.customMerge.set($event)"
         />
       </label>
     } @else if (preference.diffCommand()) {

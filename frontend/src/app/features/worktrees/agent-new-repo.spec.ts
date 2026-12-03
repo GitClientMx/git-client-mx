@@ -5,6 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { AgentLaunchActions } from './agent-launch-actions';
 import { WorktreeActions } from './worktree-actions';
 
 describe('Agents in een nieuwe repository', () => {
@@ -29,9 +30,9 @@ describe('Agents in een nieuwe repository', () => {
 
   it('zegt zonder commits meteen dat er eerst een commit nodig is, zonder de dialoog te openen', async () => {
     backend.openRepository.mockResolvedValue({ ...REPOSITORY, head: { ...REPOSITORY.head, unborn: true } });
-    const actions = await open();
+    await open();
 
-    await actions.newAgent();
+    await TestBed.inject(AgentLaunchActions).newAgent();
 
     expect(document.querySelector('.new-agent')).toBeNull();
     expect(TestBed.inject(ToastStore).toasts().map((toast) => toast.message).join()).toContain('no commits yet');

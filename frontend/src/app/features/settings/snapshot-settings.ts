@@ -5,6 +5,7 @@ import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { InputText } from '../../shared/ui/field-events';
 
 /** De grenzen van de backend (settings.Snapshots). */
 export const MAX_INTERVAL_MINUTES = 120;
@@ -13,16 +14,17 @@ export const MAX_KEEP_DAYS = 90;
 /** Bij Instellingen: hoe vaak de app een snapshot van ongecommit werk maakt en hoe lang hij hem bewaart. */
 @Component({
   selector: 'app-snapshot-settings',
+  imports: [InputText],
   template: `
     <div class="snapshots__row">
       <label class="snapshots__field">
         Take a snapshot every
-        <input type="number" min="1" [max]="maxInterval" [value]="interval()" (input)="interval.set($any($event.target).value)" />
+        <input type="number" min="1" [max]="maxInterval" [value]="interval()" (appInput)="interval.set($event)" />
         minutes
       </label>
       <label class="snapshots__field">
         Keep snapshots for
-        <input type="number" min="1" [max]="maxDays" [value]="days()" (input)="days.set($any($event.target).value)" />
+        <input type="number" min="1" [max]="maxDays" [value]="days()" (appInput)="days.set($event)" />
         days
       </label>
       <button type="button" class="button button--small" [disabled]="!valid() || !dirty() || busy()" (click)="save()">Save</button>

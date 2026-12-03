@@ -16,7 +16,7 @@
       spellcheck="false"
       cdkFocusInitial
       [value]="query()"
-      (input)="onInput($event)"
+      (appInput)="onInput($event)"
       (keydown)="onKeydown($event)"
     />
     <span class="palette__scopes" role="radiogroup" aria-label="Show">

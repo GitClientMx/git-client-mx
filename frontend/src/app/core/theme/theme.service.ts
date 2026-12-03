@@ -1,4 +1,5 @@
 import { DOCUMENT, Injectable, effect, inject, signal } from '@angular/core';
+import { readStored, writeStored } from '../../shared/storage';
 
 /** `system` volgt de instelling van het besturingssysteem. */
 export type Theme = 'system' | 'light' | 'dark';
@@ -31,7 +32,7 @@ export class ThemeService {
         root.dataset['theme'] = theme;
       }
 
-      storeTheme(theme);
+      writeStored(STORAGE_KEY, theme);
     });
   }
 
@@ -50,20 +51,7 @@ export class ThemeService {
 
 function readStoredTheme(): Theme {
 
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+  const stored = readStored(STORAGE_KEY);
 
-    return THEMES.includes(stored as Theme) ? (stored as Theme) : 'system';
-  } catch {
-    return 'system';
-  }
-}
-
-function storeTheme(theme: Theme): void {
-
-  try {
-    localStorage.setItem(STORAGE_KEY, theme);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return THEMES.includes(stored as Theme) ? (stored as Theme) : 'system';
 }

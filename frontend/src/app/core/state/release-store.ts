@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { Backend, ReleasePageInfo, ReleasePlan, ReleaseRequest, ReleaseResult } from '../wails/backend';
 import { ActionState } from './action-state';
@@ -6,6 +6,7 @@ import { CiProgress, isFinished, progressOfState } from './ci-progress';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Zo vaak vraagt de store de CI-status van de commit van een release. */
 export const RELEASE_POLL_MS = 20_000;
@@ -54,16 +55,7 @@ export class ReleaseStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.stop());
-      }
-    });
+    onRepositoryChange(this.root, () => this.stop());
   }
 
   /** Het plan voor de branch van de tab; `null` als het niet lukte (de fout staat in een toast). */

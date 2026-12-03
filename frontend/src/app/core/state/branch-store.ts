@@ -1,14 +1,16 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
-import { listText } from '../../shared/format';
+import { listText, shortHash } from '../../shared/format';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
+import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
@@ -53,24 +55,13 @@ export class BranchStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
+    onRepositoryChange(this.root, () => this.reset());
 
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset());
-      }
-    });
-
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root() && this.activated) {
+    whenRepositoryChanged(this.root, () => {
+      if (this.activated) {
         void this.load();
       }
     });
-
-    inject(DestroyRef).onDestroy(stopListening);
   }
 
   /** Laadt de branches als dat nog niet gebeurd is; de weergave roept dit aan bij het tonen. */
@@ -177,7 +168,7 @@ export class BranchStore {
   /** Zet HEAD los op een commit. */
   checkoutCommit(hash: string): Promise<boolean> {
 
-    return this.act((root) => this.backend.checkoutCommit(root, hash), `the checkout of ${hash.slice(0, 7)}`);
+    return this.act((root) => this.backend.checkoutCommit(root, hash), `the checkout of ${shortHash(hash)}`);
   }
 
   /** Zet de huidige branch op een commit. */
@@ -336,6 +327,6 @@ export class BranchStore {
     this.listState.set(null);
     this.tagSignatureState.set({});
     this.errorState.set(null);
-    this.action.clear();
+    this.action.reset();
   }
 }

@@ -1,6 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 import { EditorPreference } from '../../core/state/editor-preference';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { FileSearchStore, MatchRef, kindOf } from '../../core/state/file-search-store';
@@ -8,8 +9,9 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { timeAgo } from '../worktrees/worktree-text';
 import { TextPart, fileBadge, highlightParts, initials, splitFile } from './search-text';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { timeAgo } from '../../shared/format';
 
 /**
  * De gekozen treffer van Search in zijn bestand (canvas D18): de regels eromheen, wie de regel het laatst veranderde, en
@@ -17,6 +19,7 @@ import { TextPart, fileBadge, highlightParts, initials, splitFile } from './sear
  */
 @Component({
   selector: 'app-search-preview',
+  imports: [ShortHashPipe],
   templateUrl: './search-preview.html',
   styleUrl: './search-preview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,7 +41,8 @@ export class SearchPreview {
   protected readonly split = splitFile;
 
   /** Kort "Copied" bij de knop die net kopieerde. */
-  protected readonly copied = signal<'path' | 'line' | null>(null);
+  private readonly feedback = new CopiedFlag<'path' | 'line'>();
+  protected readonly copied = this.feedback.key;
 
   /** De positie van de gekozen treffer in zijn bestand: "Match 3 of 5". */
   protected readonly position = computed(() => {
@@ -112,8 +116,7 @@ export class SearchPreview {
     const match = this.store.selectedMatch();
 
     if (match !== null && this.clipboard.copy(what === 'path' ? match.path : match.text)) {
-      this.copied.set(what);
-      setTimeout(() => this.copied.update((current) => (current === what ? null : current)), 1500);
+      this.feedback.show(what);
     }
   }
 

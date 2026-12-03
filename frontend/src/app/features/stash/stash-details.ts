@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
@@ -16,6 +15,8 @@ import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { applyStash, dropStash } from './stash-actions';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /**
  * De gekozen stash: wanneer en waarop hij gemaakt is, toepassen en weggooien, de bestanden en de
@@ -23,7 +24,7 @@ import { PluralPipe } from '../../shared/ui/plural-pipe';
  */
 @Component({
   selector: 'app-stash-details',
-  imports: [PluralPipe, Files, CdkMenu, CdkMenuItem, DatePipe, DiffPanel, Icon, Splitter],
+  imports: [PluralPipe, Files, CdkMenu, CdkMenuItem, DatePipe, DiffPanel, Icon, Splitter, ShortHashPipe],
   templateUrl: './stash-details.html',
   styleUrl: './stash-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,7 +35,7 @@ export class StashDetails {
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   protected readonly navigation = inject(FileNavigation);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
 
   readonly stash = input.required<Stash>();
 

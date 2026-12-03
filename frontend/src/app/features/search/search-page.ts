@@ -1,15 +1,17 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenu, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, viewChild } from '@angular/core';
 
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 import { FileSearchStore, RecentSearch, SearchFile, kindOf } from '../../core/state/file-search-store';
 import { FileMatch } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { SearchPreview } from './search-preview';
 import { TextPart, fileBadge, highlightParts, splitFile } from './search-text';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Een uitweg als er niets gevonden is: wat de zoekopdracht beperkte, en de knop die het verruimt. */
 interface Widening {
@@ -24,7 +26,7 @@ interface Widening {
  */
 @Component({
   selector: 'app-search-page',
-  imports: [ErrorBanner, Icon, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, SearchPreview],
+  imports: [ErrorBanner, Icon, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, SearchPreview, InputText],
   templateUrl: './search-page.html',
   styleUrl: './search-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,7 +39,6 @@ export class SearchPage {
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly preview = viewChild(SearchPreview);
 
-  protected readonly value = inputValue;
   protected readonly plural = plural;
   protected readonly describe = describeError;
   protected readonly kindOf = kindOf;
@@ -45,7 +46,8 @@ export class SearchPage {
   protected readonly split = splitFile;
 
   /** Kort "Copied" bij Copy results. */
-  protected readonly copied = signal(false);
+  private readonly feedback = new CopiedFlag();
+  protected readonly copied = this.feedback.key;
 
   /** Wat de zoekopdracht beperkte, als er niets is: elk met een knop die het verruimt en opnieuw zoekt. */
   protected readonly widenings = computed<Widening[]>(() => {
@@ -74,21 +76,22 @@ export class SearchPage {
   @HostListener('document:keydown', ['$event'])
   protected onDocumentKey(event: KeyboardEvent): void {
 
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    // Met Shift is het een andere sneltoets (standaard fetch), en wat al afgehandeld is, is niet meer van deze pagina.
+    if (!event.defaultPrevented && !event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
       event.preventDefault();
       this.field()?.nativeElement.select();
     }
   }
 
-  protected onQuery(event: Event): void {
+  protected onQuery(value: string): void {
 
-    this.store.query.set(inputValue(event));
+    this.store.query.set(value);
     this.store.schedule();
   }
 
-  protected onPaths(event: Event): void {
+  protected onPaths(value: string): void {
 
-    this.store.paths.set(inputValue(event));
+    this.store.paths.set(value);
     this.store.schedule();
   }
 
@@ -190,8 +193,7 @@ export class SearchPage {
       .join('\n');
 
     if (text !== '' && this.clipboard.copy(text)) {
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 1500);
+      this.feedback.show(true);
     }
   }
 

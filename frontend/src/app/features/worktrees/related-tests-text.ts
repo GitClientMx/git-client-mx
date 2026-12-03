@@ -1,11 +1,6 @@
 import { RelatedTest, TestReason } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
-
-/** De bestandsnaam zonder map: de reden hoeft het pad niet te herhalen. */
-function baseName(file: string): string {
-
-  return file.split('/').pop() ?? file;
-}
+import { baseName } from '../../shared/paths';
 
 /** Eén reden in een paar woorden: "name matches parser.go", "changed with parser.go in 12 commits" of, per regel, "changed with the same lines of parser.go in 3 commits". */
 export function reasonText(reason: TestReason): string {

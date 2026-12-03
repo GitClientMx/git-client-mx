@@ -6,7 +6,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
-import { WorktreeActions } from './worktree-actions';
+import { TaskActions } from './task-actions';
 
 /** Hoeveel regels van een opdracht een kaart toont. */
 const PREVIEW_LINES = 2;
@@ -27,7 +27,7 @@ const PREVIEW_LINES = 2;
           Task queue
           <span class="tasks__hint">{{ plural(store.tasks().length, 'task') }} waiting; nothing starts until you press Start</span>
           @if (store.tasks()[0]; as next) {
-            <button type="button" class="button button--small" [disabled]="store.busy()" (click)="actions.startQueued(next)">
+            <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.startQueued(next)">
               <app-icon name="send" [size]="14" />
               Start next
             </button>
@@ -49,8 +49,8 @@ const PREVIEW_LINES = 2;
                 <span class="task__preview selectable">{{ preview(task) }}</span>
               </div>
               <div class="task__actions">
-                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="actions.startQueued(task)">Start</button>
-                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="actions.editTask(task)">Edit…</button>
+                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.startQueued(task)">Start</button>
+                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.editTask(task)">Edit…</button>
                 <button type="button" class="button button--small" [disabled]="store.busy() || first" aria-label="Move up" (click)="store.move(task, -1)">↑</button>
                 <button type="button" class="button button--small" [disabled]="store.busy() || last" aria-label="Move down" (click)="store.move(task, 1)">↓</button>
                 <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.remove(task)">Remove</button>
@@ -135,7 +135,7 @@ const PREVIEW_LINES = 2;
 export class TaskQueue {
 
   protected readonly store = inject(TaskQueueStore);
-  protected readonly actions = inject(WorktreeActions);
+  protected readonly taskActions = inject(TaskActions);
 
   protected readonly plural = plural;
   protected readonly describe = describeError;

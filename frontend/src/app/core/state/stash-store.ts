@@ -1,13 +1,16 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, FileDiff, OperationKind, Stash, StashFile } from '../wails/backend';
+import { Backend, OperationKind, Stash, StashFile } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
+import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
+import { DiffLoader } from './diff-loader';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -55,9 +58,7 @@ export class StashStore {
   private readonly filesState = signal<StashFile[] | null>(null);
   private readonly filesErrorState = signal<AppError | null>(null);
   private readonly selectedFileState = signal<StashFile | null>(null);
-  private readonly diffState = signal<FileDiff | null>(null);
-  private readonly diffLoadingState = signal(false);
-  private readonly diffErrorState = signal<AppError | null>(null);
+  private readonly pane = new DiffLoader();
   private readonly action = new ActionState();
   private readonly retryState = signal<Retry | null>(null);
   private readonly pendingState = signal<PendingStash | null>(null);
@@ -74,9 +75,9 @@ export class StashStore {
   readonly files = this.filesState.asReadonly();
   readonly filesError = this.filesErrorState.asReadonly();
   readonly selectedFile = this.selectedFileState.asReadonly();
-  readonly diff = this.diffState.asReadonly();
-  readonly diffLoading = this.diffLoadingState.asReadonly();
-  readonly diffError = this.diffErrorState.asReadonly();
+  readonly diff = this.pane.diff;
+  readonly diffLoading = this.pane.loading;
+  readonly diffError = this.pane.error;
   readonly busy = this.action.busy;
   /** Waarom de laatste actie mislukte. */
   readonly actionError = this.action.error;
@@ -101,31 +102,12 @@ export class StashStore {
       });
     });
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.reset();
-          void this.load();
-        });
-      }
-    });
-
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root()) {
-        void this.load();
-      }
-    });
-
-    inject(DestroyRef).onDestroy(stopListening);
-
-    if (lastRoot !== null) {
+    onRepositoryChange(this.root, () => {
+      this.reset();
       void this.load();
-    }
+    }, { whenOpen: () => void this.load() });
+
+    whenRepositoryChanged(this.root, () => this.load());
   }
 
   /** Haalt de lijst (opnieuw) op; de gekozen stash blijft gekozen als hij er nog is. */
@@ -175,8 +157,7 @@ export class StashStore {
     this.filesState.set(null);
     this.filesErrorState.set(null);
     this.selectedFileState.set(null);
-    this.diffState.set(null);
-    this.diffErrorState.set(null);
+    this.pane.clear();
 
     if (root === null || hash === null) {
       return;
@@ -205,31 +186,16 @@ export class StashStore {
 
     const root = this.root();
     const hash = this.selectedHash();
-    const isCurrent = this.detailRequest.current();
 
     this.selectedFileState.set(file);
-    this.diffLoadingState.set(true);
-    this.diffErrorState.set(null);
 
     if (root === null || hash === null) {
+      this.pane.clear();
+
       return;
     }
 
-    this.backend.stashDiff(root, hash, file.path, file.origPath, file.untracked, this.preferences.ignoreWhitespace()).then(
-      (diff) => {
-        if (isCurrent() && this.selectedFileState() === file) {
-          this.diffState.set(diff);
-          this.diffLoadingState.set(false);
-        }
-      },
-      (error: unknown) => {
-        if (isCurrent() && this.selectedFileState() === file) {
-          this.diffState.set(null);
-          this.diffErrorState.set(toAppError(error));
-          this.diffLoadingState.set(false);
-        }
-      },
-    );
+    void this.pane.load(async () => ({ diff: await this.backend.stashDiff(root, hash, file.path, file.origPath, file.untracked, this.preferences.ignoreWhitespace()), images: null }));
   }
 
   /** Bergt de lokale wijzigingen op; met untracked ook de niet-gevolgde bestanden. */
@@ -400,7 +366,7 @@ export class StashStore {
     this.request.invalidate();
     this.listState.set(null);
     this.errorState.set(null);
-    this.action.clear();
+    this.action.reset();
     this.retryState.set(null);
     this.pendingState.set(null);
     this.select(null);

@@ -29,6 +29,7 @@ import { LfsLockList } from '../submodules/lfs-lock-list';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { LfsNotice } from '../submodules/lfs-notice';
 import { SubmoduleList } from '../submodules/submodule-list';
+import { readStored, writeStored } from '../../shared/storage';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
 
@@ -72,7 +73,7 @@ export class ChangesPage {
   protected readonly lfsLocks = inject(LfsLockStore);
   private readonly repositories = inject(RepositoryStore);
 
-  protected readonly listWidth = signal(Number(read(LIST_WIDTH_KEY)) || 340);
+  protected readonly listWidth = signal(Number(readStored(LIST_WIDTH_KEY)) || 340);
 
   /** De repository gebruikt Git LFS en git-lfs is er: dan zijn er locks, en toont de pagina ze. */
   protected readonly lfsLocksAvailable = this.submodules.lfsAvailable;
@@ -230,7 +231,7 @@ export class ChangesPage {
 
   constructor() {
 
-    effect(() => write(LIST_WIDTH_KEY, String(this.listWidth())));
+    effect(() => writeStored(LIST_WIDTH_KEY, String(this.listWidth())));
 
     // De sloten vragen git-lfs en een server: pas als de repository LFS gebruikt, en met de root erbij,
     // zodat de sloten van een andere repository nooit blijven staan.
@@ -283,23 +284,5 @@ export class ChangesPage {
     }
 
     await this.store.applyLines(action, hunk);
-  }
-}
-
-function read(key: string): string | null {
-
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
   }
 }

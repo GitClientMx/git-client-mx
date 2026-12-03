@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
 import { toAppError } from '../wails/app-error';
 import { Backend, PromptState, Terminal, TerminalExit, TerminalPrompt } from '../wails/backend';
 import { ToastStore } from './toast-store';
+import { readStored, writeStored } from '../../shared/storage';
 
 const HEIGHT_KEY = 'git-client-mx.terminals.height';
 const DEFAULT_HEIGHT = 320;
@@ -60,11 +61,7 @@ export class TerminalStore {
     effect(() => {
       const height = this.height();
 
-      try {
-        localStorage.setItem(HEIGHT_KEY, String(height));
-      } catch {
-        // Zonder opslag is de hoogte er alleen tot de app sluit.
-      }
+      writeStored(HEIGHT_KEY, String(height));
     });
 
     void this.restore();
@@ -233,11 +230,7 @@ export class TerminalStore {
 
 function readHeight(): number {
 
-  try {
-    const stored = Number(localStorage.getItem(HEIGHT_KEY));
+  const stored = Number(readStored(HEIGHT_KEY));
 
-    return Number.isFinite(stored) && stored >= MIN_HEIGHT ? stored : DEFAULT_HEIGHT;
-  } catch {
-    return DEFAULT_HEIGHT;
-  }
+  return Number.isFinite(stored) && stored >= MIN_HEIGHT ? stored : DEFAULT_HEIGHT;
 }

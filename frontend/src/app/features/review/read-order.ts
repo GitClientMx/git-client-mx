@@ -10,6 +10,7 @@ import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
 import { showSent } from '../assistant/sent-dialog';
 import { readSections, readStat, readSummary } from './read-order-text';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** Waar de bestanden van de leesvolgorde vandaan komen: het afsplitspunt (dossier) of twee commits (Compare). */
 export type ReadSource = { kind: 'range'; base: string; head: string } | { kind: 'tree'; from: string; to: string };
@@ -23,7 +24,7 @@ export type ReadSource = { kind: 'range'; base: string; head: string } | { kind:
  */
 @Component({
   selector: 'app-read-order',
-  imports: [Icon],
+  imports: [Icon, ChangedChecked],
   templateUrl: './read-order.html',
   styleUrl: './read-order.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

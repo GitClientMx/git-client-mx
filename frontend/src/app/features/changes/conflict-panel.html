@@ -58,7 +58,7 @@
 }
 
 <label class="conflict__remember" title="Git then remembers how you resolve a conflict and applies it when the same conflict comes back, for example in a long rebase (git config rerere.enabled)">
-  <input type="checkbox" [checked]="store.remembering()" [disabled]="store.busy()" (change)="store.setRemember($any($event.target).checked)" />
+  <input type="checkbox" [checked]="store.remembering()" [disabled]="store.busy()" (appChecked)="store.setRemember($event)" />
   Remember how I resolve conflicts in this repository
 </label>
 

@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het gekozen ding van Repository (canvas D19) als dossier: een kop, kaartjes, en onderaan de knoppen met één hoofdknop.
 :host {
   display: flex;
@@ -125,11 +127,7 @@
 }
 
 .caps {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  @extend %caps;
 }
 
 .body {
@@ -195,16 +193,7 @@
 }
 
 .link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
+  @extend %link;
 }
 
 .actions {

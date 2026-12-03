@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 
 import { EditorPreference } from '../../core/state/editor-preference';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Bij Instellingen: in welke editor "Open in editor" een bestand opent. */
 @Component({
   selector: 'app-editor-settings',
+  imports: [InputText],
   template: `
     <div class="editor__row">
       <label class="editor__field">
         Editor command
-        <input type="text" spellcheck="false" placeholder="code" [value]="draft()" (input)="draft.set($any($event.target).value)" />
+        <input type="text" spellcheck="false" placeholder="code" [value]="draft()" (appInput)="draft.set($event)" />
       </label>
       <button type="button" class="button button--small" [disabled]="!dirty()" (click)="save()">Save</button>
     </div>

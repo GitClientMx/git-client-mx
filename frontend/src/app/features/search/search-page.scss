@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Search (canvas D18): één balk met het veld, In en het bereik, met daaronder de knoppen per map en soort. Links de
 // treffers per bestand, rechts de gekozen treffer in zijn bestand met wat je ermee kunt.
 :host {
@@ -386,16 +388,7 @@
 }
 
 .link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
+  @extend %link;
 }
 
 .match {
@@ -461,11 +454,7 @@
 }
 
 .caps {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  @extend %caps;
 }
 
 .start {

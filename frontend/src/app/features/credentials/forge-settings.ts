@@ -6,7 +6,7 @@ import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, ForgeAccount } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** De keuzes voor de forge van een host. Leeg is: de app herkent hem zelf. */
 const KINDS: { value: string; label: string }[] = [
@@ -31,6 +31,7 @@ const KIND_NAMES: Record<string, string> = {
  */
 @Component({
   selector: 'app-forge-settings',
+  imports: [InputText, ChangedText],
   template: `
     <p class="hint">
       The app asks the forge behind a remote for CI status, pull requests and more. For an HTTPS remote it uses the login git already has. Add a
@@ -60,7 +61,7 @@ const KIND_NAMES: Record<string, string> = {
                   class="field__input forge__kind"
                   [attr.aria-label]="'Forge of ' + account.host"
                   [disabled]="busy() || account.fixed"
-                  (change)="choose(account.host, value($event))"
+                  (appChange)="choose(account.host, $event)"
                 >
                   @for (kind of kinds; track kind.value) {
                     <option [value]="kind.value" [selected]="kind.value === selectedKind(account)">{{ kind.label }}</option>
@@ -74,7 +75,7 @@ const KIND_NAMES: Record<string, string> = {
                   [placeholder]="account.kind === 'bitbucket' ? 'email:API token' : 'Paste a token'"
                   [attr.aria-label]="'Token for ' + account.host"
                   [value]="draft(account.host)"
-                  (input)="type(account.host, value($event))"
+                  (appInput)="type(account.host, $event)"
                 />
                 <button type="button" class="button button--small" [disabled]="busy() || draft(account.host) === ''" (click)="save(account.host)">
                   Save token
@@ -107,12 +108,12 @@ const KIND_NAMES: Record<string, string> = {
           spellcheck="false"
           placeholder="git.example.org"
           [value]="newHost()"
-          (input)="newHost.set(value($event))"
+          (appInput)="newHost.set($event)"
         />
       </label>
       <label class="field">
         Forge
-        <select class="field__input" [disabled]="busy()" (change)="newKind.set(value($event))">
+        <select class="field__input" [disabled]="busy()" (appChange)="newKind.set($event)">
           @for (kind of kinds; track kind.value) {
             <option [value]="kind.value" [selected]="kind.value === newKind()">{{ kind.label }}</option>
           }
@@ -127,7 +128,7 @@ const KIND_NAMES: Record<string, string> = {
           autocomplete="off"
           spellcheck="false"
           [value]="newToken()"
-          (input)="newToken.set(value($event))"
+          (appInput)="newToken.set($event)"
         />
       </label>
       <button type="button" class="button" [disabled]="busy() || newHost().trim() === '' || (newKind() === '' && newToken() === '')" (click)="add()">
@@ -151,7 +152,6 @@ export class ForgeSettings {
   private readonly toasts = inject(ToastStore);
 
   protected readonly kinds = KINDS;
-  protected readonly value = inputValue;
 
   protected readonly accounts = signal<ForgeAccount[] | null>(null);
   private readonly action = new ActionState();

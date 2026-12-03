@@ -7,6 +7,55 @@ export function plural(count: number, word: string, many = `${word}s`): string {
   return `${count} ${count === 1 ? word : many}`;
 }
 
+/** De korte vorm van een commit-hash, zoals git hem toont: de eerste zeven tekens. */
+export function shortHash(hash: string): string {
+
+  return hash.slice(0, 7);
+}
+
+/** Verstreken seconden: "42 s" of "2 min 5 s". */
+export function formatSeconds(seconds: number): string {
+
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
+/** "Today" of "Yesterday" voor een dag van nu of gisteren, anders `null`: de aanroeper schrijft de datum op zijn manier. */
+export function nearDay(date: Date, now: Date): 'Today' | 'Yesterday' | null {
+
+  const start = (value: Date): number => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((start(now) - start(date)) / 86_400_000);
+
+  if (days === 0) {
+    return 'Today';
+  }
+
+  return days === 1 ? 'Yesterday' : null;
+}
+
+/** Hoe lang geleden, kort: "just now", "4 min ago", "2 h ago" of "3 days ago". */
+export function timeAgo(date: Date, now: Date = new Date()): string {
+
+  const seconds = Math.max(0, Math.round((now.getTime() - date.getTime()) / 1000));
+
+  if (seconds < 60) {
+    return 'just now';
+  }
+
+  const minutes = Math.floor(seconds / 60);
+
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) {
+    return `${hours} h ago`;
+  }
+
+  return plural(Math.floor(hours / 24), 'day') + ' ago';
+}
+
 /** Een opsomming in een zin: "a", "a and b" of "a, b and c". */
 export function listText(items: readonly string[]): string {
 
@@ -17,6 +66,12 @@ export function listText(items: readonly string[]): string {
 export function inputValue(event: Event): string {
 
   return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
+}
+
+/** Of het vinkje of keuzerondje waar een `change`-event vandaan komt aan staat. */
+export function inputChecked(event: Event): boolean {
+
+  return (event.target as HTMLInputElement).checked;
 }
 
 /** Een grootte in bytes zoals mensen hem lezen: "512 KB", "12.5 MB", "1.2 GB". */

@@ -30,10 +30,11 @@ import { openCompare } from '../compare/compare-link';
 import { StashRetry } from '../stash/stash-retry';
 import { SignatureMark } from '../history/signature-mark';
 import { ErrorBanner } from '../../shared/ui/error-banner';
-import { listText, plural } from '../../shared/format';
+import { listText, plural, shortHash, timeAgo } from '../../shared/format';
 import { CopyText } from '../../shared/ui/copy-text';
-import { timeAgo } from '../worktrees/worktree-text';
 import { BranchGroup, BranchRow, Chip, branchRows, chips, groupOf, summary } from './branch-rows';
+import { InputText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Een groep in de lijst, met wat erin staat. */
 interface Group {
@@ -61,7 +62,7 @@ interface PlaceView {
  */
 @Component({
   selector: 'app-branches-page',
-  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, AskClaude, Icon, SignatureMark, StashRetry],
+  imports: [ErrorBanner, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, AskClaude, Icon, SignatureMark, StashRetry, InputText, ShortHashPipe],
   templateUrl: './branches-page.html',
   styleUrl: './branches-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -214,7 +215,7 @@ export class BranchesPage {
   protected inText(row: BranchRow): string {
 
     const current = this.current();
-    const newest = row.newest.commit.slice(0, 7);
+    const newest = shortHash(row.newest.commit);
 
     switch (groupOf(row)) {
       case 'current': {
@@ -251,8 +252,8 @@ export class BranchesPage {
     } else {
       places.push(
         local.current
-          ? { where: 'here', state: `checked out, ${local.commit.slice(0, 7)}`, tone: 'plain', action: '', run: none }
-          : { where: 'here', state: local.commit.slice(0, 7), tone: 'plain', action: 'Switch', run: () => this.switchTo(local) },
+          ? { where: 'here', state: `checked out, ${shortHash(local.commit)}`, tone: 'plain', action: '', run: none }
+          : { where: 'here', state: shortHash(local.commit), tone: 'plain', action: 'Switch', run: () => this.switchTo(local) },
       );
     }
 
@@ -273,7 +274,7 @@ export class BranchesPage {
       } else if (local !== null && place.branch.commit === local.commit) {
         places.push({ where: remote, state: `the same commit${upstream ? ' (tracked)' : ''}`, tone: 'plain', action: '', run: none });
       } else {
-        places.push({ where: remote, state: place.branch.commit.slice(0, 7), tone: 'plain', action: '', run: none });
+        places.push({ where: remote, state: shortHash(place.branch.commit), tone: 'plain', action: '', run: none });
       }
     }
 
@@ -399,9 +400,9 @@ export class BranchesPage {
     }
   }
 
-  protected onFilter(event: Event): void {
+  protected onFilter(value: string): void {
 
-    this.filter.set((event.target as HTMLInputElement).value);
+    this.filter.set(value);
   }
 
   protected switchTo(branch: BranchInfo): void {
@@ -467,7 +468,7 @@ export class BranchesPage {
       return;
     }
 
-    const answer = await askCreateTag(this.dialog, { commit: hash.slice(0, 7) });
+    const answer = await askCreateTag(this.dialog, { commit: shortHash(hash) });
 
     if (answer !== null) {
       await this.store.createTag({ name: answer.name, hash, message: answer.message, sign: answer.sign });

@@ -1,6 +1,7 @@
 // Browse files (canvas D14): een kop met één zin over de commit, een balk met de weg en zoeken, links de mappen, in het
 // midden de map of het bestand, rechts het gekozen bestand of de map als dossier.
 @use '../../../styles/file-list';
+@use '../../../styles/text';
 :host {
   --dossier-width: 400px;
 
@@ -252,12 +253,7 @@
 }
 
 .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  @extend %visually-hidden;
 }
 
 .code {

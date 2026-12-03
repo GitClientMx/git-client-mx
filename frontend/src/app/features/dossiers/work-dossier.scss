@@ -1,3 +1,5 @@
+@use 'dossier';
+
 // Het Your work-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
 :host {
   display: block;
@@ -138,15 +140,7 @@
 }
 
 .evidence {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  &__title {
-    margin: 0;
-    font-size: var(--font-size-md);
-    font-weight: 600;
-  }
+  @include dossier.evidence;
 
   &__hint {
     margin: 0;
@@ -160,22 +154,5 @@
 }
 
 .decision {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-
-  &__text {
-    color: var(--color-text-muted);
-  }
-
-  &__spacer {
-    flex: 1;
-  }
-
-  &__quiet {
-    border-color: transparent;
-    background: transparent;
-  }
+  @include dossier.decision;
 }

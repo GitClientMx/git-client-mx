@@ -3,52 +3,38 @@ import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { ForgeStore } from '../../core/state/forge-store';
-import { IssueStore } from '../../core/state/issue-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
-import { RoutineStore } from '../../core/state/routine-store';
-import { SemanticStore } from '../../core/state/semantic-store';
-import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { askNewAgent, NewAgentInitial } from './new-agent-dialog';
-import { issueInitial, parseIssueKey, parseIssueNumber } from './issue-task';
-import { askRoutine } from './routine-dialog';
-import { askTask } from './task-dialog';
-import { askHandover } from './handover-dialog';
 import { askSetup } from './setup-dialog';
-import { AgentState, Backend, BoundaryFile, QueuedTask, QueueItem, RoutineInfo, RoutineSchedule, SemanticWarning, StartedTask, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { AgentState, Backend, BoundaryFile, QueueItem, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { toAppError } from '../../core/wails/app-error';
 import { confirmChainRebase } from './chain-rebase-dialog';
-import { openStack } from './stack-dialog';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { mergedBoundaryFiles } from './boundaries';
 import { MergeDossierChoice, confirmMergeDossier } from './merge-dossier-dialog';
 import { confirmRemove } from './remove-worktree-dialog';
-import { distroChoices, reviewRunning, smellsText } from './merge-queue-text';
+import { reviewRunning, smellsText } from './merge-queue-text';
 import { retestText } from './queue-card';
-import { askPullRequest } from './pull-request-dialog';
-import { requestText, withTemplate } from './pull-request-text';
 import { listText, plural } from '../../shared/format';
-import { CopyText } from '../../shared/ui/copy-text';
-
-/** Het aantal pogingen dat het veld voorstelt, en het hoogste dat Go toelaat (`MaxAutoFeedback`). */
-const DEFAULT_AUTO_FEEDBACK = 2;
-const MAX_AUTO_FEEDBACK = 10;
+import { QueueSettingsActions } from './queue-settings-actions';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
 /**
  * Wat er met een worktree kan in de cockpit, met de vragen eromheen: mergen in de basis (altijd
  * met een merge-commit), weghalen, als tab openen, Claude Code erin starten (in een terminal of
- * in Claude Desktop), en een nieuwe agent-worktree maken. De lijst en het detailpaneel gebruiken
+ * in Claude Desktop). Nieuwe agents, taken, pull requests en de instellingen van de wachtrij hebben elk hun eigen *Actions. De lijst en het detailpaneel gebruiken
  * dezelfde regels.
  */
 @Injectable({ providedIn: 'root' })
 export class WorktreeActions {
 
-  private readonly copyText = inject(CopyText);
+  private readonly agentDelivery = inject(AgentDelivery);
+  private readonly queueSettings = inject(QueueSettingsActions);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly store = inject(WorktreeStore);
@@ -57,11 +43,7 @@ export class WorktreeActions {
   private readonly repositories = inject(RepositoryStore);
   private readonly terminals = inject(TerminalStore);
   private readonly queue = inject(MergeQueueStore);
-  private readonly semantic = inject(SemanticStore);
   private readonly forge = inject(ForgeStore);
-  private readonly issues = inject(IssueStore);
-  private readonly taskQueue = inject(TaskQueueStore);
-  private readonly routines = inject(RoutineStore);
   private readonly backend = inject(Backend);
 
   /** De basis bij naam; HEAD als die detached is. */
@@ -227,24 +209,13 @@ export class WorktreeActions {
       return;
     }
 
-    if (delivery.terminal !== '') {
-      this.terminals.select(delivery.terminal);
-    }
-
-    if (delivery.sent) {
-      this.toasts.success(`Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`);
-
-      return;
-    }
-
-    this.copyText.copy(
-      delivery.prompt,
-      `the request for ${item.name}`,
-      delivery.terminal === ''
-        ? `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`
-        : `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
-          + 'if it is not in its input yet, paste it there when it is ready.',
-    );
+    this.agentDelivery.deliver(delivery, {
+      sent: `Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`,
+      what: `the request for ${item.name}`,
+      copied: `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`,
+      refused: `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
+        + 'if it is not in its input yet, paste it there when it is ready.',
+    });
   }
 
   /**
@@ -257,22 +228,6 @@ export class WorktreeActions {
 
     return !this.queue.busy() && head !== undefined && !head.detached && !head.unborn && !worktree.main && !worktree.current
       && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && !worktree.parentPending && this.queue.itemOf(worktree) === null;
-  }
-
-  /**
-   * Een pull of merge request kan als de forge achter de remote er een kent, voor een eigen branch
-   * met eigen commits. Wat de forge beslist, doet de gebruiker daar; de app pusht alleen.
-   */
-  canPullRequest(worktree: WorktreeInfo): boolean {
-
-    return this.forge.canRequest() && !this.forge.busy() && !worktree.main && !worktree.current && !worktree.prunable
-      && worktree.branch !== '' && worktree.ahead > 0;
-  }
-
-  /** Of de keten van deze agent als stapel pull requests te openen is: hij bouwt op een andere agent voort, en de forge kan requests. */
-  canStack(worktree: WorktreeInfo): boolean {
-
-    return worktree.parent !== '' && this.canPullRequest(worktree);
   }
 
   /** Of de CI van de branch van de agent in de worktree op de forge te herstellen is: een eigen branch, geen hoofdwerkmap. */
@@ -299,21 +254,11 @@ export class WorktreeActions {
       return;
     }
 
-    if (delivery.terminal !== '') {
-      this.terminals.select(delivery.terminal);
-    }
-
-    if (delivery.sent) {
-      this.toasts.success(`Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`);
-
-      return;
-    }
-
-    this.copyText.copy(
-      delivery.prompt,
-      `the failed CI job of ${worktree.branch}`,
-      `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`,
-    );
+    this.agentDelivery.deliver(delivery, {
+      sent: `Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`,
+      what: `the failed CI job of ${worktree.branch}`,
+      copied: `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`,
+    });
   }
 
   /**
@@ -365,243 +310,13 @@ export class WorktreeActions {
     await this.store.load(true);
   }
 
-  /** Zet een opdracht onderaan de taakrij; er start niets. */
-  async queueTask(): Promise<void> {
-
-    const choice = await askTask(this.dialog);
-
-    if (choice !== null && (await this.taskQueue.add(choice))) {
-      this.toasts.success(`Queued "${choice.title}". Start it from the task queue when you are ready.`);
-    }
-  }
-
-  /** Past een taak in de rij aan. */
-  async editTask(task: QueuedTask): Promise<void> {
-
-    const choice = await askTask(this.dialog, { title: task.title, task: task.task, attempts: task.attempts });
-
-    if (choice !== null) {
-      await this.taskQueue.edit(task, choice);
-    }
-  }
-
-  /**
-   * Start een taak uit de rij: maakt de agent-worktrees, haalt de taak uit de rij en begint Claude Code
-   * erin, in het terminalpaneel, zoals New agent met "in the app". Mislukt het maken (bijvoorbeeld door
-   * een naam die al bestaat), dan blijft de taak staan.
-   */
-  async startQueued(task: QueuedTask): Promise<void> {
-
-    const started = await this.taskQueue.start(task);
-
-    if (started !== null) {
-      await this.openStarted(started);
-    }
-  }
-
-  /**
-   * Draait een routine (80): maakt zijn worktree en begint Claude Code erin, zoals bij een taak uit de rij.
-   * De agent mag alleen een branch voorstellen; die komt in de merge-wachtrij als hij klaar meldt.
-   */
-  async runRoutine(routine: RoutineInfo): Promise<boolean> {
-
-    const started = await this.routines.run(routine);
-
-    if (started === null) {
-      return false;
-    }
-
-    await this.openStarted(started);
-
-    return true;
-  }
-
-  /** Past de titel en de opdracht van een routine aan. */
-  async editRoutine(routine: RoutineInfo): Promise<void> {
-
-    const choice = await askRoutine(this.dialog, { title: routine.title, task: routine.task, schedule: routine.schedule as RoutineSchedule });
-
-    if (choice !== null && (await this.routines.edit(routine, choice.title, choice.task)) && choice.schedule !== routine.schedule) {
-      await this.routines.setSchedule(routine, choice.schedule);
-    }
-  }
-
-  /** Voegt een eigen routine toe. */
-  async addRoutine(): Promise<void> {
-
-    const choice = await askRoutine(this.dialog, { title: '', task: '', schedule: '' }, true);
-
-    if (choice !== null) {
-      await this.routines.add(choice.title, choice.task, choice.schedule);
-    }
-  }
-
-  /** Schrapt een routine, na een vraag; een ingebouwde is later terug te zetten. */
-  async removeRoutine(routine: RoutineInfo): Promise<void> {
-
-    const ok = await confirm(this.dialog, {
-      title: 'Remove routine',
-      message: `Remove "${routine.title}"? Its earlier branches stay as they are.${routine.builtin ? ' You can add it back later.' : ''}`,
-      confirm: 'Remove',
-      danger: true,
-    });
-
-    if (ok) {
-      await this.routines.remove(routine);
-    }
-  }
-
-  /** Selecteert de nieuwe worktrees van een gestarte taak of routine en begint Claude Code erin, in het terminalpaneel. */
-  private async openStarted(started: StartedTask): Promise<void> {
-
-    await this.store.load(true);
-
-    const created = started.paths.map((path) => this.store.worktrees().find((worktree) => worktree.path === path)).filter((worktree) => worktree !== undefined);
-
-    if (started.paths.length === 1) {
-      this.store.select(started.paths[0]);
-    } else {
-      this.store.selectGroup(started.name);
-    }
-
-    for (const terminal of await this.store.startAgents(created, started.task, true)) {
-      this.terminals.add(terminal);
-    }
-  }
-
-  /** "pull request" of "merge request", zoals de forge het noemt. */
-  readonly requestName = this.forge.name;
-
-  /**
-   * Pusht de branch van de worktree en maakt er een pull of merge request van, met het merge-dossier
-   * als beschrijving om aan te passen. Daarna opent de pagina op de forge.
-   */
-  async createPullRequest(worktree: WorktreeInfo): Promise<void> {
-
-    const root = this.repositories.repository()?.root;
-    const support = this.forge.support();
-
-    if (root === undefined || support === null) {
-      return;
-    }
-
-    let text = requestText('', worktree.branch);
-
-    try {
-      text = requestText((await this.backend.mergeDossier(root, worktree.path)).message, worktree.branch);
-    } catch {
-      // Zonder dossier is de titel de branch en de beschrijving leeg: de gebruiker vult ze in.
-    }
-
-    try {
-      text.body = withTemplate(await this.backend.pullRequestTemplate(root, this.store.base()), text.body);
-    } catch {
-      // Een sjabloon dat niet te lezen is, is geen reden om de request te weigeren.
-    }
-
-    const choice = await askPullRequest(this.dialog, {
-      name: support.name,
-      host: support.host,
-      branch: worktree.branch,
-      base: this.store.base(),
-      title: text.title,
-      body: text.body,
-    });
-
-    if (choice === null) {
-      return;
-    }
-
-    const result = await this.forge.createRequest({
-      branch: worktree.branch,
-      base: choice.base,
-      title: choice.title,
-      body: choice.body,
-      draft: choice.draft,
-      labels: choice.labels,
-      reviewers: choice.reviewers,
-    });
-
-    if (result === null) {
-      return;
-    }
-
-    const verb = result.existing ? 'Opened the existing' : 'Created';
-
-    this.toasts.success([`${verb} ${result.name} #${result.number} for ${worktree.branch}.`, ...result.warnings].join(' '));
-    await this.backend.openUrl(result.url).catch(() => undefined);
-  }
-
-  /**
-   * Open stacked pull requests: een request per branch van de keten, elk met de ouder-branch als basis, en na het landen van
-   * een ouder de basis van het volgende omzetten naar de basis. Toont eerst het plan en wat er waar gebeurt; de dialoog
-   * voert het uit en laat de voortgang en de uitkomst zien.
-   */
-  async openStack(worktree: WorktreeInfo): Promise<void> {
-
-    const root = this.repositories.repository()?.root;
-
-    if (root === undefined) {
-      return;
-    }
-
-    const plan = await this.toasts.attempt(() => this.backend.stackPlan(root, worktree.path));
-
-    if (plan === null) {
-      return;
-    }
-
-    const outcome = await openStack(this.dialog, { plan, run: () => this.backend.applyStack(root, worktree.path, plan.key) });
-
-    if (outcome === null) {
-      return;
-    }
-
-    if (outcome.failed) {
-      this.toasts.error(outcome.message);
-    } else {
-      this.toasts.success(`Opened the stack of ${worktree.branch} on ${outcome.where}.`);
-    }
-  }
-
   /** Zet de worktree achteraan in de merge-wachtrij. */
   async queueMerge(worktree: WorktreeInfo): Promise<boolean> {
 
     // De eerste keer dat de wachtrij echt gaat testen, is het moment voor het aanbod (A2).
-    await this.offerWsl();
+    await this.queueSettings.offerWsl();
 
     return this.queue.enqueue(worktree);
-  }
-
-  /**
-   * Biedt één keer aan de tests van deze repository in WSL te draaien, want daar duurt de suite
-   * ruim twee minuten tegen veel langer in cmd.exe. Alleen op Windows, met een testcommando, als WSL
-   * bruikbaar is en de gebruiker er nog niet over besliste: Ja zet Run in WSL aan, Nee wordt onthouden.
-   * Er gebeurt nooit iets zonder klik.
-   */
-  private async offerWsl(): Promise<void> {
-
-    const environment = this.queue.testEnvironment();
-
-    if (!this.queue.wslSupported() || this.queue.testCommand() === '' || environment.wsl || environment.declined) {
-      return;
-    }
-
-    const wsl = await this.queue.wslDistributions();
-
-    if (wsl.error !== '' || wsl.distributions.length === 0) {
-      return;
-    }
-
-    const accepted = await confirm(this.dialog, {
-      title: 'Run tests in WSL (faster)?',
-      message: 'The test command of the merge queue runs in cmd.exe now. In WSL it runs on Linux, which is much faster for most test suites: '
-        + 'in a login shell of your default distribution, in a checkout with LF line endings and without your git config.\n\n'
-        + 'Cancel keeps cmd.exe and this question will not come back. You can still switch it on under Test command.',
-      confirm: 'Run in WSL',
-    });
-
-    await this.queue.setTestEnvironment(accepted ? { wsl: true, distro: '', declined: false } : { wsl: false, distro: '', declined: true });
   }
 
   /**
@@ -654,232 +369,6 @@ export class WorktreeActions {
     } else if (choice !== null && (await (found ? this.queue.landAnyway(item) : this.queue.land(item)))) {
       await this.store.load(true);
     }
-  }
-
-  /**
-   * Vraagt het testcommando van de merge-wachtrij voor deze repository. Is er nog geen, dan staat
-   * er een voorstel uit de projectbestanden in het veld; opslaan blijft aan de gebruiker. Op
-   * Windows kan het ook in WSL draaien, met een keuze voor de distributie; elders is die keuze er niet.
-   */
-  async editTestCommand(): Promise<void> {
-
-    const current = this.queue.testCommand();
-    const environment = this.queue.testEnvironment();
-    const wsl = this.queue.wslSupported() ? await this.queue.wslDistributions() : null;
-    const suggestion = current === '' ? await this.queue.suggestTestCommand() : null;
-    const suggested = suggestion?.command ? `Suggested from ${listText(suggestion.from)}: check it before you save. ` : '';
-    let wslHint = '';
-
-    if (wsl !== null) {
-      wslHint = 'With Run in WSL it runs on Linux instead of in cmd.exe: in a login shell (sh -l) of the distribution, '
-        + 'in a checkout with LF line endings and without your git config. '
-        + (wsl.error === '' ? '' : `WSL is not available now: ${wsl.error}. `);
-    }
-
-    const result = await prompt(this.dialog, {
-      title: 'Test command for the merge queue',
-      label: 'Command',
-      value: current || suggestion?.command,
-      confirm: 'Save',
-      command: true,
-      optional: true,
-      hint: suggested
-        + 'Runs in a fresh checkout of every trial merge, like CI, with CI=true: install dependencies first, for example "npm ci && npm test". '
-        + wslHint
-        + 'It is stored in the app, not in the repository. Leave it empty for no tests.',
-      checkbox: wsl === null ? undefined : { label: 'Run in WSL', value: environment.wsl },
-      select: wsl === null ? undefined : {
-        label: 'WSL distribution',
-        options: distroChoices(wsl.distributions, environment.distro),
-        value: environment.distro,
-        whenChecked: true,
-      },
-    });
-
-    if (result === null) {
-      return;
-    }
-
-    // Eerst waar het draait, dan het commando. Beide laten opnieuw beginnen wat klaarstond; een proef
-    // die tussendoor startte, telt niet (zie generation in merge_queue.go).
-    const chosen = { wsl: wsl !== null && result.checked, distro: wsl !== null && result.checked ? result.selected : '', declined: environment.declined && !(wsl !== null && result.checked) };
-
-    if (chosen.wsl !== environment.wsl || chosen.distro !== environment.distro) {
-      if (!(await this.queue.setTestEnvironment(chosen))) {
-        return;
-      }
-    }
-
-    if ((await this.queue.setTestCommand(result.value)) && wsl !== null && !result.checked && result.value.trim() !== '') {
-      await this.offerWsl();
-    }
-  }
-
-  /**
-   * Vraagt het controlecommando van de semantische controle (81): wat de app op de achtergrond draait
-   * op een proef-merge van twee agent-branches. Alleen bouwen of type-check, geen tests. Leeg zet de
-   * controle uit.
-   */
-  async editBuildCommand(): Promise<void> {
-
-    const current = this.semantic.command();
-    const suggestion = current === '' ? await this.semantic.suggestCommand() : '';
-    const suggested = suggestion === '' ? '' : 'Suggested from the project files: check it before you save. ';
-
-    const result = await prompt(this.dialog, {
-      title: 'Build check for pairs of agents',
-      label: 'Command',
-      value: current || suggestion,
-      confirm: 'Save',
-      command: true,
-      optional: true,
-      checkbox: { label: 'Also run the tests of the merge queue after it (slower)', value: this.semantic.withTests() },
-      hint: suggested + 'Runs in the background in a fresh checkout of a trial merge of two open agent branches that merge cleanly, '
-        + 'after a commit on one of them, to warn when they cannot build together. Use something fast that only builds or '
-        + 'type-checks, for example "go build ./..." or "npx tsc --noEmit". Tests are off by default: they make every pair slow, '
-        + 'and the box below adds the test command of the merge queue after it. Install dependencies first if it needs them. '
-        + 'It is stored in the app, not in the repository. Leave it empty to switch the check off.',
-    });
-
-    if (result !== null) {
-      await this.semantic.setCommand(result.value, result.checked);
-    }
-  }
-
-  /**
-   * Send to both agents bij een waarschuwing van de semantische controle: beide krijgen de opdracht
-   * de botsing te herstellen, in hun terminal in de app als ze daar draaien. Wat niet verstuurd is,
-   * gaat naar het klembord (van de laatste die er niet mee kon).
-   */
-  async sendSemantic(warning: SemanticWarning): Promise<void> {
-
-    const deliveries = await this.semantic.sendBoth(warning);
-
-    if (deliveries === null) {
-      return;
-    }
-
-    const unsent = deliveries.filter((delivery) => !delivery.sent);
-
-    if (unsent.length === 0) {
-      this.toasts.success(`Sent the build failure to Claude Code in ${warning.first.name} and ${warning.second.name}.`);
-
-      return;
-    }
-
-    const prompts = unsent.map((delivery) => delivery.prompt);
-
-    this.copyText.copy(
-      prompts.at(-1) ?? '',
-      'the request',
-      unsent.length === deliveries.length
-        ? `Copied the request for ${warning.second.name}: paste it into its Claude Code session. An agent in a terminal of the app gets it directly.`
-        : 'One agent did not take the request in its terminal; it is on the clipboard: paste it into its Claude Code session.',
-    );
-  }
-
-  /**
-   * Zet in of uit dat een klaar item na een Land niet opnieuw getest wordt, als zijn merge schoon op de nieuwe basis past en
-   * zijn bestanden niet overlappen met die van het gelande item. Aanzetten vraagt eerst een bevestiging: het breekt de
-   * belofte dat wat landt precies is wat getest is.
-   */
-  async toggleSkipRetest(): Promise<void> {
-
-    if (this.queue.skipRetest()) {
-      await this.queue.setSkipRetest(false);
-
-      return;
-    }
-
-    const ok = await confirm(this.dialog, {
-      title: 'Skip the retest after a merge?',
-      message: 'After a branch lands, the queue normally tests every ready branch again on the new base, so what lands is exactly what was tested. '
-        + 'With this on, a ready branch stays ready, marked "not retested", when it merges cleanly on the new base and shares no files with the branch that landed. '
-        + 'That is faster, but a clash between the two can slip through: one branch renames something the other calls.',
-      confirm: 'Skip the retest',
-      danger: true,
-    });
-
-    if (ok) {
-      await this.queue.setSkipRetest(true);
-    }
-  }
-
-  /**
-   * Zet in of uit dat de wachtrij de volgende branch al test op de proef-merge van de vorige (de merge-trein). Aanzetten vraagt
-   * eerst een bevestiging: het kost rekenkracht en geheugen, en een mislukte voorganger gooit de proef erachter weg.
-   */
-  async toggleSpeculative(): Promise<void> {
-
-    if (this.queue.speculativeDepth() > 1) {
-      await this.queue.setSpeculativeDepth(1);
-
-      return;
-    }
-
-    const ok = await confirm(this.dialog, {
-      title: 'Test the next branch ahead?',
-      message: 'The queue normally tests one branch at a time. With this on, the next branch is already tested on top of the one before it, '
-        + 'while that one still tests. When the first one lands, the second is ready at once, without another round. '
-        + 'Two test rounds then run side by side, so they need twice the processors and memory, and when the first one fails, '
-        + 'the second is tested again from scratch. A branch tested on top of another cannot land before that one has. '
-        + 'The test command must be able to run twice at the same time: one that uses a single shared container, port or database would break.',
-      confirm: 'Test ahead',
-    });
-
-    if (ok) {
-      await this.queue.setSpeculativeDepth(2);
-    }
-  }
-
-  /**
-   * Zet de smell "possible secret" van de wachtrij aan of uit. Uitzetten vraagt niets: de scan van het dossier en van
-   * Changes blijft, en de smell was een waarschuwing, geen blokkade.
-   */
-  async toggleSecretSmell(): Promise<void> {
-
-    await this.queue.setSecretSmell(!this.queue.secretSmell());
-  }
-
-  /**
-   * Zet de snelle ronde van de wachtrij aan of uit: eerst de Go-tests die bij de wijziging horen, en pas daarna het volledige
-   * testcommando. Faalt de snelle ronde, dan loopt de volledige niet; slaagt hij, dan blijft de volledige ronde de laatste poort.
-   */
-  async toggleQuickRound(): Promise<void> {
-
-    await this.queue.setQuickRound(!this.queue.quickRound());
-  }
-
-  /**
-   * Vraagt hoe vaak de wachtrij een fout (een falende test of een conflict) vanzelf aan de agent
-   * doorgeeft, voordat de gebruiker het zelf overneemt. 0 zet het uit.
-   */
-  async editAutoFeedback(): Promise<void> {
-
-    const current = this.queue.autoFeedback();
-    const result = await prompt(this.dialog, {
-      title: 'Send errors to the agent automatically',
-      label: 'Attempts per branch (0 is off)',
-      value: String(current === 0 ? DEFAULT_AUTO_FEEDBACK : current),
-      confirm: 'Save',
-      hint: 'When the tests fail or the branch conflicts, the queue sends the agent what it found, in its terminal in this app, '
-        + 'and tests again when the agent reports done. After this many attempts it stops and leaves it to you. '
-        + 'Only for tests and conflicts, not for review findings or lowered checks. 0 turns it off.',
-    });
-
-    if (result === null) {
-      return;
-    }
-
-    const attempts = Number(result.value.trim());
-
-    if (!Number.isInteger(attempts) || attempts < 0 || attempts > MAX_AUTO_FEEDBACK) {
-      this.toasts.error(`Enter a whole number from 0 to ${MAX_AUTO_FEEDBACK}.`);
-
-      return;
-    }
-
-    await this.queue.setAutoFeedback(attempts);
   }
 
   /**
@@ -949,143 +438,6 @@ export class WorktreeActions {
 
     if (again) {
       await this.store.deleteBranch(worktree.branch);
-    }
-  }
-
-  /**
-   * Vraagt naam, opdracht en aantal pogingen, en maakt de agent-worktrees vanaf de basis: één, of
-   * een groep pogingen van dezelfde opdracht (Best-of-N). Daarna desgewenst Claude Code erin, met
-   * de opdracht als eerste prompt.
-   */
-  async newAgent(onTopOf: WorktreeInfo | null = null, initial?: NewAgentInitial): Promise<void> {
-
-    // Een agent-branch begint op een commit: dat zeggen we vóór de dialoog, niet na het invullen.
-    if (onTopOf === null && this.repositories.repository()?.head.unborn) {
-      this.toasts.error('This repository has no commits yet. Make a first commit: every agent starts on a new branch from it.');
-
-      return;
-    }
-
-    // Op een andere agent: de nieuwe branch begint op de zijne, en bouwt dus voort op zijn werk.
-    const base = onTopOf?.branch ?? '';
-    const choice = await askNewAgent(this.dialog, base || this.base(), initial);
-
-    if (choice === null) {
-      return;
-    }
-
-    // De backend controleert alles nog eens; een fout komt in actionError.
-    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.label);
-
-    if (paths === null || choice.start === 'none') {
-      return;
-    }
-
-    const created = paths
-      .map((path) => this.store.worktrees().find((worktree) => worktree.path === path))
-      .filter((worktree) => worktree !== undefined);
-    const started = await this.store.startAgents(created, choice.task, choice.start === 'app');
-
-    for (const terminal of started) {
-      this.terminals.add(terminal);
-    }
-  }
-
-  /**
-   * Vraagt om een issue (nummer of adres) en zet de titel en de beschrijving als opdracht in de dialoog van een nieuwe
-   * agent, die `issue-<nummer>` heet. De tekst staat er om gelezen en aangepast te worden: hij komt van een derde. Werkt met
-   * de forge van de remote (GitHub, GitLab, Forgejo of Codeberg), of met een sleutel als PROJ-45 de tracker met een API-koppeling.
-   */
-  async newAgentFromIssue(): Promise<void> {
-
-    const answer = await prompt(this.dialog, {
-      title: 'New agent from issue',
-      label: 'Issue number or address',
-      confirm: 'Continue',
-      hint: 'The title and description of the issue become the task, which you can change before the agent starts.',
-    });
-
-    if (answer === null) {
-      return;
-    }
-
-    const key = parseIssueKey(answer.value);
-
-    // Een sleutel als PROJ-45 telt alleen bij een tracker met een API-koppeling; anders is het gewoon het eind van een adres.
-    if (key !== null && this.issues.readsTracker(key)) {
-      const found = await this.issues.trackerDetails(key);
-
-      if (found === null) {
-        this.toasts.error(`Issue ${key} could not be read: it does not exist, or the tracker refused the key. Check the key under Issue trackers.`);
-
-        return;
-      }
-
-      await this.newAgent(null, issueInitial(found));
-
-      return;
-    }
-
-    const number = parseIssueNumber(answer.value);
-
-    if (number === null) {
-      this.toasts.error('That is not an issue number. Type 12, #12, PROJ-45 or the address of the issue.');
-
-      return;
-    }
-
-    const details = await this.issues.details(number);
-
-    if (details === null) {
-      this.toasts.error(`Issue #${number} could not be read: it does not exist, or the forge of this repository cannot be read by the app.`);
-
-      return;
-    }
-
-    await this.newAgent(null, issueInitial(details));
-  }
-
-  /**
-   * Hand over… (ROADMAP 83): toont de overdrachtsnotitie, en start desgewenst een nieuwe agent met die
-   * notitie als eerste opdracht, langs dezelfde route als New agent en de taakrij: eerst de worktree
-   * (CreateAgents), dan Claude Code in het terminalpaneel.
-   */
-  async handOver(worktree: WorktreeInfo): Promise<void> {
-
-    const root = this.repositories.repository()?.root;
-
-    if (root === undefined) {
-      return;
-    }
-
-    const choice = await askHandover(this.dialog, { root, path: worktree.path, name: worktree.name, locked: worktree.locked });
-
-    if (choice === null) {
-      return;
-    }
-
-    // Eerst een snapshot van wat nog niet gecommit is: gaat de nieuwe agent er iets mee doen dat de
-    // gebruiker niet wil, dan kan het terug. Mislukt de snapshot, dan blijft het een overdracht: het
-    // werk zelf is niet verloren.
-    await this.backend.handoverSnapshot(root, worktree.path).catch(() => false);
-
-    let targets: WorktreeInfo[] = [worktree];
-
-    if (choice.target === 'new') {
-      // Op de branch van de oude agent: de nieuwe bouwt voort op wat die committe.
-      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch);
-
-      if (paths === null) {
-        return;
-      }
-
-      targets = paths
-        .map((path) => this.store.worktrees().find((found) => found.path === path))
-        .filter((found) => found !== undefined);
-    }
-
-    for (const terminal of await this.store.startAgents(targets, choice.note, true)) {
-      this.terminals.add(terminal);
     }
   }
 

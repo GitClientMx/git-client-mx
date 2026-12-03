@@ -1,6 +1,7 @@
 import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { Poller } from '../../core/state/poller';
 import { CommandLogStore, CommandShow } from '../../core/state/command-log-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { CommandEntry } from '../../core/wails/backend';
@@ -10,6 +11,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { CopyText } from '../../shared/ui/copy-text';
 import { CommandMoment, commandTitle, duration, groupMoments, isModel, kindText, subcommand, toneOf } from './command-moments';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Hoe vaak het log ververst terwijl de weergave open is. */
 const REFRESH_MS = 2000;
@@ -27,7 +29,7 @@ interface Selection {
  */
 @Component({
   selector: 'app-command-log-page',
-  imports: [DatePipe, ErrorBanner, Icon, NgTemplateOutlet],
+  imports: [DatePipe, ErrorBanner, Icon, NgTemplateOutlet, InputText],
   templateUrl: './command-log-page.html',
   styleUrl: './command-log-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,13 +103,12 @@ export class CommandLogPage {
   constructor() {
 
     void this.store.load();
-    const timer = setInterval(() => void this.store.load(), REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    new Poller().every(REFRESH_MS, () => this.store.load());
   }
 
-  protected onQuery(event: Event): void {
+  protected onQuery(value: string): void {
 
-    this.store.query.set((event.target as HTMLInputElement).value);
+    this.store.query.set(value);
   }
 
   protected select(entry: CommandEntry): void {

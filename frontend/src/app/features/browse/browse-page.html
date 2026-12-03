@@ -75,12 +75,12 @@
     <span class="search">
       <app-icon name="search" [size]="13" />
       @if (file() !== null) {
-        <input type="search" class="search__input" placeholder="Find in this file" aria-label="Find in this file" [value]="find()" (input)="onFind($event)" />
+        <input type="search" class="search__input" placeholder="Find in this file" aria-label="Find in this file" [value]="find()" (appInput)="onFind($event)" />
         @if (find().trim() !== '') {
           <span class="search__count">{{ matchCount() }}</span>
         }
       } @else {
-        <input type="search" class="search__input" placeholder="Filter this folder" aria-label="Filter this folder" [value]="filter()" (input)="onFilter($event)" />
+        <input type="search" class="search__input" placeholder="Filter this folder" aria-label="Filter this folder" [value]="filter()" (appInput)="onFilter($event)" />
       }
     </span>
   </div>

@@ -4,10 +4,10 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { IssueStore } from '../../core/state/issue-store';
 import { AppError } from '../../core/wails/app-error';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Een regel in de dialoog. `id` houdt de velden op hun plek als er een regel weggaat. */
 interface Row {
@@ -44,7 +44,7 @@ const CONNECTIONS = [
  */
 @Component({
   selector: 'app-issue-trackers-dialog',
-  imports: [Icon],
+  imports: [Icon, InputText, ChangedText, ChangedChecked],
   template: `
     <form class="dialog dialog--wide trackers" (submit)="save($event)">
       <h2 id="trackers-title" class="dialog__title">Issue trackers</h2>
@@ -67,7 +67,7 @@ const CONNECTIONS = [
             placeholder="PROJ"
             [attr.aria-label]="'Prefix ' + (index + 1)"
             [value]="row.prefix"
-            (input)="edit(row, 'prefix', $event)"
+            (appInput)="edit(row, 'prefix', $event)"
           />
           <input
             class="field__input"
@@ -76,9 +76,9 @@ const CONNECTIONS = [
             placeholder="https://jira.example.com/browse/&#123;id&#125;"
             [attr.aria-label]="'Address ' + (index + 1)"
             [value]="row.url"
-            (input)="edit(row, 'url', $event)"
+            (appInput)="edit(row, 'url', $event)"
           />
-          <select class="field__input" [attr.aria-label]="'Connection ' + (index + 1)" (change)="choose(row, $event)">
+          <select class="field__input" [attr.aria-label]="'Connection ' + (index + 1)" (appChange)="choose(row, $event)">
             @for (connection of connections; track connection.kind) {
               <option [value]="connection.kind" [selected]="connection.kind === row.kind">{{ connection.label }}</option>
             }
@@ -97,7 +97,7 @@ const CONNECTIONS = [
                 placeholder="https://acme.atlassian.net"
                 [attr.aria-label]="'Jira address ' + (index + 1)"
                 [value]="row.base"
-                (input)="edit(row, 'base', $event)"
+                (appInput)="edit(row, 'base', $event)"
               />
             }
             @if (row.kind === 'jira-cloud') {
@@ -109,7 +109,7 @@ const CONNECTIONS = [
                 placeholder="you@example.com"
                 [attr.aria-label]="'E-mail ' + (index + 1)"
                 [value]="row.email"
-                (input)="edit(row, 'email', $event)"
+                (appInput)="edit(row, 'email', $event)"
               />
             }
             <input
@@ -120,11 +120,11 @@ const CONNECTIONS = [
               [placeholder]="row.hasKey ? 'Saved: type to replace' : tokenHint(row.kind)"
               [attr.aria-label]="'Key ' + (index + 1)"
               [value]="row.key"
-              (input)="edit(row, 'key', $event)"
+              (appInput)="edit(row, 'key', $event)"
             />
             @if (row.kind !== 'linear') {
               <label class="trackers__private">
-                <input type="checkbox" [attr.aria-label]="'Own network ' + (index + 1)" [checked]="row.allowPrivate" (change)="allow(row, $event)" />
+                <input type="checkbox" [attr.aria-label]="'Own network ' + (index + 1)" [checked]="row.allowPrivate" (appChecked)="allow(row, $event)" />
                 This server is on my own network
               </label>
             }
@@ -206,19 +206,19 @@ export class IssueTrackersDialog {
     this.rows.update((rows) => rows.filter((other) => other.id !== row.id));
   }
 
-  protected edit(row: Row, field: TextField, event: Event): void {
+  protected edit(row: Row, field: TextField, value: string): void {
 
-    this.change(row, { [field]: inputValue(event) });
+    this.change(row, { [field]: value });
   }
 
-  protected choose(row: Row, event: Event): void {
+  protected choose(row: Row, value: string): void {
 
-    this.change(row, { kind: (event.target as HTMLSelectElement).value });
+    this.change(row, { kind: value });
   }
 
-  protected allow(row: Row, event: Event): void {
+  protected allow(row: Row, checked: boolean): void {
 
-    this.change(row, { allowPrivate: (event.target as HTMLInputElement).checked });
+    this.change(row, { allowPrivate: checked });
   }
 
   /** Wat de gebruiker in het veld van de sleutel ziet voor hij iets typt. */

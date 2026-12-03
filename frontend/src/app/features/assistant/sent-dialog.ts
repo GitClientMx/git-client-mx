@@ -6,6 +6,7 @@ import { PromptPart, PromptPreview } from '../../core/wails/backend';
 import { splitRedacted } from '../../shared/redacted-text';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { hasRemaining, keptText, lineId, partLines } from './struck';
+import { inputChecked } from '../../shared/format';
 
 /** Wat de dialoog aan de aanroeper geeft: wat Claude niet mag lezen. */
 export interface SentChoice {
@@ -275,7 +276,7 @@ export class SentDialog {
 
   protected async onConfirm(event: Event): Promise<void> {
 
-    const checked = (event.target as HTMLInputElement).checked;
+    const checked = inputChecked(event);
 
     this.confirm.set(checked);
     await this.data.setConfirm?.(checked);

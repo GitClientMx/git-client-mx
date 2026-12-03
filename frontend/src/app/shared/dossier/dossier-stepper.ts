@@ -45,6 +45,8 @@ const STATE_TEXT: Record<StepState, string> = {
     }
   `,
   styles: `
+    @use '../../../styles/text';
+
     :host {
       display: flex;
       flex-direction: column;
@@ -53,12 +55,7 @@ const STATE_TEXT: Record<StepState, string> = {
     }
 
     .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+      @extend %visually-hidden;
     }
 
     .steps {

@@ -38,7 +38,7 @@
       </button>
       <label class="toolbar__field">
         Ref
-        <select class="toolbar__select" aria-label="Filter by ref" (change)="onRef($event)">
+        <select class="toolbar__select" aria-label="Filter by ref" (appChange)="onRef($event)">
           <option value="" [selected]="store.ref() === ''">All refs</option>
           @for (ref of store.refs(); track ref) {
             <option [value]="ref" [selected]="ref === store.ref()">{{ ref }}</option>
@@ -125,7 +125,7 @@
                       </span>
                       &ngsp;
                       <span class="pick__meta entry__meta">
-                        <span class="mono">{{ entry.hash.slice(0, 7) }}</span>
+                        <span class="mono">{{ entry.hash | shortHash }}</span>
                         @if (isHead(entry)) {
                           · HEAD is here
                         }
@@ -222,7 +222,7 @@
 <!-- Een rechtsklik kiest de regel eerst: rechts staat dan zijn commit. -->
 <ng-template #entryMenu let-entry>
   <div class="menu" cdkMenu>
-    <div class="menu__heading" aria-hidden="true">Commit {{ entry.hash.slice(0, 7) }}</div>
+    <div class="menu__heading" aria-hidden="true">Commit {{ entry.hash | shortHash }}</div>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="restore(entry)">
       <app-icon name="branch" [size]="14" />
       <span>Restore as branch…</span>

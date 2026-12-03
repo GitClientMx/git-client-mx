@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 
 import { AuditEntry, MCPActions } from '../../core/wails/backend';
 import { ACTIONS, actionOf, timesOf } from './mcp-actions';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
+import { nearDay } from '../../shared/format';
 
 /** De uitkomsten van een aanvraag, in de volgorde van de samenvatting, met hun tekst voor de gebruiker (de Outcome-constanten in internal/mcp/state.go). */
 export const AUDIT_OUTCOMES: readonly { readonly key: string; readonly label: string }[] = [
@@ -16,22 +18,13 @@ export const AUDIT_OUTCOMES: readonly { readonly key: string; readonly label: st
 /** Hoeveel tools de hint over uitgezette groepen noemt. */
 const MOST_DISABLED = 3;
 
-const DAY = 24 * 60 * 60 * 1000;
-
 /** De naam van een dag boven een stuk van het log: "Today", "Yesterday", "27 Nov", of met het jaar als het een ander jaar is. */
 export function dayLabel(date: Date, now: Date): string {
 
-  const start = (value: Date): number => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const days = Math.round((start(now) - start(date)) / DAY);
+  const near = nearDay(date, now);
 
-  if (days === 0) {
-
-    return 'Today';
-  }
-
-  if (days === 1) {
-
-    return 'Yesterday';
+  if (near !== null) {
+    return near;
   }
 
   const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) };
@@ -54,7 +47,7 @@ function unique(values: readonly string[]): string[] {
  */
 @Component({
   selector: 'app-audit-log',
-  imports: [DatePipe],
+  imports: [DatePipe, InputText, ChangedText],
   templateUrl: './audit-log.html',
   styleUrl: './audit-log.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

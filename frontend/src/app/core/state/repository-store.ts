@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, Head, RecentRepository, Repository } from '../wails/backend';
 import { ToastStore } from './toast-store';
+import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
 const APP_TITLE = 'Git Client MX';
 
@@ -220,14 +221,10 @@ export class RepositoryStore {
 
   private save(): void {
 
-    try {
-      const open = this.tabsState().map((tab) => tab.root);
-      const saved: SavedTabs = { roots: [...open, ...this.unreachable.filter((root) => !open.includes(root))], active: this.activeRoot() };
+    const open = this.tabsState().map((tab) => tab.root);
+    const saved: SavedTabs = { roots: [...open, ...this.unreachable.filter((root) => !open.includes(root))], active: this.activeRoot() };
 
-      localStorage.setItem(TABS_KEY, JSON.stringify(saved));
-    } catch {
-      // Zonder opslag komen de tabs na een herstart niet terug.
-    }
+    writeStoredJson(TABS_KEY, saved);
   }
 
   private async updateWindowTitle(): Promise<void> {
@@ -248,17 +245,14 @@ export class RepositoryStore {
 
 function readTabs(): SavedTabs {
 
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null');
+  const parsed = readStoredJson(TABS_KEY);
 
-    if (typeof parsed === 'object' && parsed !== null && Array.isArray((parsed as SavedTabs).roots)) {
-      const { roots, active } = parsed as SavedTabs;
+  if (typeof parsed === 'object' && parsed !== null && Array.isArray((parsed as SavedTabs).roots)) {
+    const { roots, active } = parsed as SavedTabs;
 
-      return { roots: roots.filter((root): root is string => typeof root === 'string'), active: typeof active === 'string' ? active : null };
-    }
-  } catch {
-    // Kapot of niet te lezen: zonder tabs beginnen.
+    return { roots: roots.filter((root): root is string => typeof root === 'string'), active: typeof active === 'string' ? active : null };
   }
 
+  // Kapot of niet te lezen: zonder tabs beginnen.
   return { roots: [], active: null };
 }

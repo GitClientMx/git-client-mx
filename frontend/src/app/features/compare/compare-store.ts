@@ -1,9 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, CommitFile, CompareMode, Comparison, FileDiff, ImagePair, LogEntry } from '../../core/wails/backend';
-import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
+import { Backend, CommitFile, CompareMode, Comparison, LogEntry } from '../../core/wails/backend';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from '../../core/state/latest';
+import { DiffLoader, withImages } from '../../core/state/diff-loader';
 
 /** Hoeveel commits er per keer bij komen als een lijst naar het einde scrolt. */
 export const COMPARE_PAGE_SIZE = 200;
@@ -62,17 +63,13 @@ export class CompareStore {
   private readonly selectedFileState = signal<CommitFile | null>(null);
   private readonly commitState = signal<FocusedCommit | null>(null);
   private readonly commitLoadingState = signal(false);
-  private readonly diffState = signal<FileDiff | null>(null);
-  private readonly imagesState = signal<ImagePair | null>(null);
-  private readonly diffLoadingState = signal(false);
-  private readonly diffErrorState = signal<AppError | null>(null);
+  private readonly pane = new DiffLoader();
 
   /** De vergelijking die nu laadt, om hem af te breken; `null` als er niets laadt. */
   private inflight: AbortController | null = null;
   /** De tips waarvoor `refreshIfMoved` al ververst heeft; dezelfde tips nog eens geeft geen tweede verversing. */
   private movedKey: string | null = null;
   private readonly compareRequest = new Latest();
-  private readonly diffRequest = new Latest();
   private readonly commitRequest = new Latest();
 
   readonly request = this.requestState.asReadonly();
@@ -87,10 +84,10 @@ export class CompareStore {
   readonly commitLoading = this.commitLoadingState.asReadonly();
   /** De bestanden die nu in de lijst staan: van de gekozen commit, of van de hele vergelijking. */
   readonly files = computed(() => this.commitState()?.files ?? this.comparisonState()?.files ?? []);
-  readonly diff = this.diffState.asReadonly();
-  readonly images = this.imagesState.asReadonly();
-  readonly diffLoading = this.diffLoadingState.asReadonly();
-  readonly diffError = this.diffErrorState.asReadonly();
+  readonly diff = this.pane.diff;
+  readonly images = this.pane.images;
+  readonly diffLoading = this.pane.loading;
+  readonly diffError = this.pane.error;
 
   /** De commits in B die niet in A zitten, en andersom; zoveel als er geladen zijn. */
   readonly onlyB = computed(() => this.commitsState().onlyB.entries);
@@ -284,7 +281,7 @@ export class CompareStore {
       }
     } catch (error) {
       if (isCurrent()) {
-        this.diffErrorState.set(toAppError(error));
+        this.pane.fail(error);
       }
     } finally {
       if (isCurrent()) {
@@ -323,16 +320,12 @@ export class CompareStore {
 
   private async loadDiff(): Promise<void> {
 
-    const isCurrent = this.diffRequest.next();
     const request = this.requestState();
     const comparison = this.comparisonState();
     const file = this.selectedFileState();
 
     if (request === null || comparison === null || file === null) {
-      this.diffState.set(null);
-      this.imagesState.set(null);
-      this.diffErrorState.set(null);
-      this.diffLoadingState.set(false);
+      this.pane.clear();
 
       return;
     }
@@ -343,34 +336,16 @@ export class CompareStore {
     const commit = this.commitState();
     const ignoreWhitespace = this.preferences.ignoreWhitespace();
 
-    this.diffLoadingState.set(true);
-
-    try {
+    await this.pane.load(async () => {
       // Met een gekozen commit de diff van die commit, net als in Historie.
       const diff = commit === null
         ? await this.backend.compareDiff(root, from, to, file.path, file.origPath, ignoreWhitespace)
         : await this.backend.commitDiff(root, commit.hash, file.path, file.origPath, ignoreWhitespace);
-      const image = (diff.binary || diff.lfs !== null) && isImagePath(file.path);
-      const images = !image
-        ? null
-        : await (commit === null ? this.backend.compareImages(root, from, to, file.path, file.origPath) : this.backend.commitImages(root, commit.hash, file.path, file.origPath)).catch(() => null);
 
-      if (isCurrent()) {
-        this.diffState.set(diff);
-        this.imagesState.set(images);
-        this.diffErrorState.set(null);
-      }
-    } catch (error) {
-      if (isCurrent()) {
-        this.diffState.set(null);
-        this.imagesState.set(null);
-        this.diffErrorState.set(toAppError(error));
-      }
-    } finally {
-      if (isCurrent()) {
-        this.diffLoadingState.set(false);
-      }
-    }
+      return withImages(diff, file.path, () => commit === null
+        ? this.backend.compareImages(root, from, to, file.path, file.origPath)
+        : this.backend.commitImages(root, commit.hash, file.path, file.origPath));
+    });
   }
 }
 

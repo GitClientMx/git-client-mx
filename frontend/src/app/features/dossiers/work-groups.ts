@@ -1,4 +1,5 @@
 import { FileStatus } from '../../core/wails/backend';
+import { baseName } from '../../shared/paths';
 
 /** Een voorgestelde commit: bestanden die bij elkaar horen, met een naam die zegt waarom. */
 export interface WorkGroup {
@@ -14,11 +15,6 @@ const DEPENDENCY_FILES = new Set([
 
 /** Tests horen bij de code die ze testen: dezelfde map, dus dezelfde groep. */
 const TEST_SUFFIXES = ['_test.go', '.spec.ts', '.test.ts', 'Test.php'];
-
-function baseName(path: string): string {
-
-  return path.split('/').pop() ?? path;
-}
 
 function isDocs(path: string): boolean {
 

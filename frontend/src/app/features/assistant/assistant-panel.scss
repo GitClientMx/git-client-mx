@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het paneel van Claude: kop, het gesprek (scrollt), een fout, en het invoerveld onderaan.
 :host {
   display: flex;
@@ -104,11 +106,7 @@
   color: var(--color-danger);
 
   &__detail {
-    max-height: 120px;
-    overflow: auto;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    white-space: pre-wrap;
+    @extend %detail-output;
   }
 }
 

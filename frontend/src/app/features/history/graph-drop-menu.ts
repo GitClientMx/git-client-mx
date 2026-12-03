@@ -1,6 +1,7 @@
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, output } from '@angular/core';
 
+import { Dismiss } from '../../shared/ui/dismiss';
 import { DropAction, GraphDrop, dragLabel, dropChoices } from './graph-drop';
 
 /** Zo dicht bij de rand van het venster schuift het menu terug, in pixels. */
@@ -33,11 +34,11 @@ const EDGE = 8;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Een druk ernaast of Escape sluit het menu.
+  hostDirectives: [Dismiss],
   host: {
     '[style.--menu-x.px]': 'x()',
     '[style.--menu-y.px]': 'y()',
-    '(document:keydown.escape)': 'closed.emit()',
-    '(document:pointerdown)': 'onDocumentDown($event)',
     '(window:blur)': 'closed.emit()',
   },
 })
@@ -59,15 +60,9 @@ export class GraphDropMenu {
 
   constructor() {
 
+    inject(Dismiss).appDismiss.subscribe(() => this.closed.emit());
+
     // Het toetsenbord werkt meteen: de eerste keuze die kan, heeft de focus.
     afterNextRender(() => this.element.nativeElement.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
-  }
-
-  /** Een klik buiten het menu sluit het. */
-  protected onDocumentDown(event: Event): void {
-
-    if (!(event.target instanceof Node) || !this.element.nativeElement.contains(event.target)) {
-      this.closed.emit();
-    }
   }
 }

@@ -8,11 +8,10 @@ import { StashStore } from '../../core/state/stash-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { DossierStepper } from '../../shared/dossier/dossier-stepper';
 import { KIND_LOOK } from '../../shared/dossier/dossier-kind';
-import { plural } from '../../shared/format';
+import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { Lookup } from '../lookup/lookup';
 import { LOOKUPS } from '../lookup/lookups';
-import { timeAgo } from '../worktrees/worktree-text';
 import { buildDossiers, DossierTarget } from './dossier-list';
 
 /**

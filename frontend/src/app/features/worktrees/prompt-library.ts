@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { PromptStore } from '../../core/state/prompt-store';
 import { PromptRecord } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import {
@@ -21,7 +21,8 @@ import {
   PromptOutcome,
   promptParts,
 } from './prompt-library-text';
-import { WorktreeActions } from './worktree-actions';
+import { ChangedText } from '../../shared/ui/field-events';
+import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Zoveel opdrachten toont de lijst; de rest op verzoek. */
 const SHOWN = 8;
@@ -38,7 +39,7 @@ const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired',
  */
 @Component({
   selector: 'app-prompt-library',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, ErrorBanner, Icon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, ErrorBanner, Icon, ChangedText],
   templateUrl: './prompt-library.html',
   styleUrl: './prompt-library.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,7 +47,7 @@ const FILTERS: readonly (PromptOutcome | 'all')[] = ['all', 'clean', 'repaired',
 export class PromptLibrary {
 
   protected readonly prompts = inject(PromptStore);
-  private readonly actions = inject(WorktreeActions);
+  private readonly agentLaunch = inject(AgentLaunchActions);
 
   protected readonly describe = describeError;
   protected readonly plural = plural;
@@ -82,9 +83,9 @@ export class PromptLibrary {
   }
 
   /** Bewaart de drempel die de gebruiker typte; leeg of 0 zet hem terug op de standaard. */
-  protected changeMinSample(event: Event): void {
+  protected changeMinSample(value: string): void {
 
-    const n = Number.parseInt(inputValue(event), 10);
+    const n = Number.parseInt(value, 10);
 
     void this.prompts.setMinSample(Number.isFinite(n) ? n : 0);
   }
@@ -125,13 +126,13 @@ export class PromptLibrary {
   /** Opent New agent met de opdracht (en het label) al ingevuld; de naam kiest de gebruiker. */
   protected useAsTemplate(record: PromptRecord): void {
 
-    void this.actions.newAgent(null, { name: '', task: record.task, label: record.label });
+    void this.agentLaunch.newAgent(null, { name: '', task: record.task, label: record.label });
   }
 
   /** Bewaart het label dat de gebruiker in het veld van de opdracht typte of koos, als het veranderde. */
-  protected changeLabel(record: PromptRecord, event: Event): void {
+  protected changeLabel(record: PromptRecord, value: string): void {
 
-    const label = normalizeLabel(inputValue(event));
+    const label = normalizeLabel(value);
 
     if (label !== record.label) {
       void this.prompts.setLabel(record, label);

@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, SigningInfo, SigningMethod } from '../../core/wails/backend';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 
 /** Waar de tag op komt. */
 export interface CreateTagOptions {
@@ -36,18 +36,19 @@ export function canSignTags(info: SigningInfo): boolean {
  */
 @Component({
   selector: 'app-create-tag-dialog',
+  imports: [InputText, ChangedChecked],
   template: `
     <form class="dialog dialog--narrow" (submit)="submit($event)">
       <h2 id="create-tag-title" class="dialog__title">Create tag at {{ options.commit }}</h2>
       <label class="dialog__hint" for="tag-name">Name</label>
-      <input id="tag-name" class="field__input" autocomplete="off" spellcheck="false" cdkFocusInitial [value]="name()" (input)="name.set(text($event))" />
+      <input id="tag-name" class="field__input" autocomplete="off" spellcheck="false" cdkFocusInitial [value]="name()" (appInput)="name.set($event)" />
       <p class="dialog__hint">For example v1.2.0.</p>
       <label class="dialog__hint" for="tag-message">Message{{ sign() ? '' : ' (optional)' }}</label>
-      <textarea id="tag-message" class="field__input tag__message" rows="3" spellcheck="true" [value]="message()" (input)="message.set(text($event))"></textarea>
+      <textarea id="tag-message" class="field__input tag__message" rows="3" spellcheck="true" [value]="message()" (appInput)="message.set($event)"></textarea>
       <p class="dialog__hint">With a message the tag is annotated: it keeps who made it and when.</p>
       @if (canSign()) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="sign()" (change)="sign.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="sign()" (appChecked)="sign.set($event)" />
           {{ signLabel() }}
         </label>
       } @else if (signing() !== null) {
@@ -98,11 +99,6 @@ export class CreateTagDialog {
   constructor() {
 
     void this.loadSigning();
-  }
-
-  protected text(event: Event): string {
-
-    return inputValue(event);
   }
 
   protected submit(event: Event): void {

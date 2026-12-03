@@ -11,7 +11,7 @@
         spellcheck="false"
         autocomplete="off"
         [value]="store.query()"
-        (input)="onQuery($event)"
+        (appInput)="onQuery($event)"
         (keydown)="onKey($event)"
       />
       <button type="button" class="toggle" title="Match case" aria-label="Match case" [attr.aria-pressed]="store.caseSensitive()" (click)="toggle('caseSensitive')">Aa</button>
@@ -42,7 +42,7 @@
         spellcheck="false"
         autocomplete="off"
         [value]="store.paths()"
-        (input)="onPaths($event)"
+        (appInput)="onPaths($event)"
         (keydown)="onKey($event)"
       />
     </label>

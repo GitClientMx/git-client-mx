@@ -43,6 +43,7 @@ export class ConflictStore {
   private readonly drafts = new Map<string, Draft>();
   private readonly rememberState = signal(false);
   private readonly request = new Latest();
+  private readonly rememberRequest = new Latest();
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   /** Het pad van het gekozen bestand met een conflict, of `null`. */
@@ -102,16 +103,24 @@ export class ConflictStore {
 
   private async loadRemember(root: string | null): Promise<void> {
 
+    const isCurrent = this.rememberRequest.next();
+
     if (root === null) {
       this.rememberState.set(false);
 
       return;
     }
 
+    let remember = false;
+
     try {
-      this.rememberState.set(await this.backend.rememberResolutions(root));
+      remember = await this.backend.rememberResolutions(root);
     } catch {
-      this.rememberState.set(false);
+      // Niet te lezen telt als uit.
+    }
+
+    if (isCurrent()) {
+      this.rememberState.set(remember);
     }
   }
 
@@ -126,7 +135,7 @@ export class ConflictStore {
 
     const result = await this.action.run(() => this.backend.setRememberResolutions(root, enabled));
 
-    if (result.ok) {
+    if (result.ok && root === this.root()) {
       this.rememberState.set(enabled);
     }
   }

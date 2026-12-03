@@ -13,9 +13,11 @@ import {
   PendingBackport,
 } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { olderFirst } from '../compare/compare-link';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
+import { shortHash } from '../../shared/format';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Zo veel commits gaan er hoogstens in één backport; de backend weigert er meer. */
 export const MAX_BACKPORT_COMMITS = 50;
@@ -64,7 +66,7 @@ export function backportSlug(subject: string, hash: string): string {
     .slice(0, 30)
     .replace(/-+$/, '');
 
-  return slug === '' ? hash.slice(0, 7) : slug;
+  return slug === '' ? shortHash(hash) : slug;
 }
 
 /** Het bericht onder de uitkomst van een backport. */
@@ -75,7 +77,7 @@ export function describeBackport(result: BackportResult): string {
       return `Done: branch ${result.branch} is ready, on top of ${result.target}. ${result.target} itself and your working tree were not touched. `
         + 'Inspect the branch under Branches, then merge it into the target yourself.';
     case BackportStatus.BackportConflict:
-      return `Conflict in ${result.files.join(', ')} (commit ${result.failedCommit.slice(0, 7)}). The cherry-pick is stopped halfway in a temporary worktree, `
+      return `Conflict in ${result.files.join(', ')} (commit ${shortHash(result.failedCommit)}). The cherry-pick is stopped halfway in a temporary worktree, `
         + `on branch ${result.branch}. Resolve it in a new tab with the merge editor and continue the cherry-pick there, or abort this backport. `
         + `${result.target} and your working tree are not touched.`;
     default:
@@ -148,6 +150,7 @@ function samePath(a: string, b: string): boolean {
  */
 @Component({
   selector: 'app-backport-dialog',
+  imports: [InputText, ChangedText, ShortHashPipe],
   template: `
     <div class="dialog" role="group">
       <h2 id="backport-title" class="dialog__title">Backport {{ options.commits.length === 1 ? 'this commit' : options.commits.length + ' commits' }}</h2>
@@ -174,14 +177,14 @@ function samePath(a: string, b: string): boolean {
       }
       @if (result() === null) {
         <label class="dialog__hint" for="backport-target">Target branch</label>
-        <select id="backport-target" class="field__input" cdkFocusInitial [value]="target()" (change)="choose(text($event))">
+        <select id="backport-target" class="field__input" cdkFocusInitial [value]="target()" (appChange)="choose($event)">
           <option value="">Choose a branch…</option>
           @for (item of targets(); track item.name) {
             <option [value]="item.name">{{ item.name }}{{ item.release ? ' (release)' : '' }}</option>
           }
         </select>
         <label class="dialog__hint" for="backport-name">Branch name</label>
-        <input id="backport-name" class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (input)="name.set(text($event))" />
+        <input id="backport-name" class="field__input" autocomplete="off" spellcheck="false" [value]="name()" (appInput)="name.set($event)" />
         @if (otherTargets().length > 0) {
           <fieldset class="backport__more">
             <legend class="dialog__hint">Also backport to</legend>
@@ -213,7 +216,7 @@ function samePath(a: string, b: string): boolean {
           <ul class="backport__commits">
             @for (item of check()!.commits; track item.hash) {
               <li>
-                <code>{{ item.hash.slice(0, 7) }}</code> {{ item.subject }}
+                <code>{{ item.hash | shortHash }}</code> {{ item.subject }}
                 @if (item.alreadyThere) {
                   <strong class="backport__there">already in {{ check()!.target }} (same change)</strong>
                 } @else if (item.refs.length > 0) {
@@ -373,11 +376,6 @@ export class BackportDialog {
 
     void this.loadTargets();
     void this.loadPending();
-  }
-
-  protected text(event: Event): string {
-
-    return inputValue(event);
   }
 
   protected async choose(target: string): Promise<void> {

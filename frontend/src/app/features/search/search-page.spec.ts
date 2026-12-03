@@ -86,6 +86,18 @@ describe('SearchPage', () => {
     target?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, ...init }));
   }
 
+  it('pakt Ctrl+F voor het veld, maar laat Ctrl+Shift+F aan de app', async () => {
+    await render();
+    const press = (shiftKey: boolean): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, shiftKey, cancelable: true });
+
+      return !document.dispatchEvent(event);
+    };
+
+    expect(press(false)).toBe(true);
+    expect(press(true)).toBe(false);
+  });
+
   function button(root: HTMLElement, label: string): HTMLButtonElement {
 
     const found = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label);

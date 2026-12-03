@@ -1,6 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
+import { ToastStore } from '../../core/state/toast-store';
 import { Backend, SecretFinding, SecretHistory, SecretScan } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
@@ -35,6 +36,7 @@ export class BranchSecrets {
 
   private readonly backend = inject(Backend);
   private readonly clipboard = inject(Clipboard);
+  private readonly toasts = inject(ToastStore);
 
   protected readonly scan = signal<SecretScan | null>(null);
   protected readonly searched = signal<HistoryResult | null>(null);
@@ -115,7 +117,10 @@ export class BranchSecrets {
   /** Zet een commando op het klembord. */
   protected copy(command: string): void {
 
-    this.clipboard.copy(command);
-    this.copied.set(command);
+    if (this.clipboard.copy(command)) {
+      this.copied.set(command);
+    } else {
+      this.toasts.error('Could not copy the command to the clipboard.');
+    }
   }
 }

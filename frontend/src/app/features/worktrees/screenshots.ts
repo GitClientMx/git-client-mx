@@ -5,10 +5,11 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, Shots, WorktreeInfo, WorktreeSetup } from '../../core/wails/backend';
-import { inputValue, plural } from '../../shared/format';
+import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { WorktreeActions } from './worktree-actions';
+import { InputText } from '../../shared/ui/field-events';
 
 /** De foto's van een worktree: bezig, of het laatste resultaat. */
 interface ShotState {
@@ -189,7 +190,7 @@ export class ScreenshotsDialog {
 /** Schermbewijs voor en na (ROADMAP 99): de app start voor en na, en fotografeert beide. */
 @Component({
   selector: 'app-screenshots',
-  imports: [Icon],
+  imports: [Icon, InputText],
   template: `
     <section class="screens" aria-label="Screenshots">
       <h3 class="screens__title">Screenshots</h3>
@@ -209,7 +210,7 @@ export class ScreenshotsDialog {
       }
       <label class="field">
         Page (web pages only)
-        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="/login" [value]="state().page" (input)="setPage($event)" />
+        <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="/login" [value]="state().page" (appInput)="setPage($event)" />
       </label>
       <button type="button" class="button button--small" [disabled]="state().busy" title="Run your main folder and this worktree one after the other, and take a picture of each" (click)="take()">
         <app-icon name="terminal" [size]="12" />
@@ -284,9 +285,9 @@ export class Screenshots {
     return this.state().shots === null ? 'Take screenshots' : 'Take again';
   });
 
-  protected setPage(event: Event): void {
+  protected setPage(value: string): void {
 
-    this.states.patch(this.worktree().path, { page: inputValue(event) });
+    this.states.patch(this.worktree().path, { page: value });
   }
 
   protected show(): void {

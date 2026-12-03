@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
@@ -8,6 +7,7 @@ import { ChangeKind, ConflictKind, FileStatus } from '../../core/wails/backend';
 import { CONFLICT_BADGE, FileBadge, fileBadge } from '../../shared/file-badge';
 import { FileItem, Files, FileView } from '../../shared/files/files';
 import { Icon } from '../../shared/ui/icon';
+import { CopyText } from '../../shared/ui/copy-text';
 
 export type { FileView } from '../../shared/files/files';
 export { MAX_RENDERED } from '../../shared/files/files';
@@ -61,7 +61,7 @@ export class FileList {
   readonly ignore = output<string>();
 
   protected readonly navigation = inject(FileNavigation);
-  protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   protected readonly historyPath = historyPath;
 
   protected readonly items = computed<FileItem<FileStatus>[]>(() =>

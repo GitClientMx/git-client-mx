@@ -101,7 +101,7 @@
                 autocomplete="off"
                 [value]="record.label"
                 [disabled]="prompts.busy()"
-                (change)="changeLabel(record, $event)"
+                (appChange)="changeLabel(record, $event)"
               />
             </span>
           </li>
@@ -161,7 +161,7 @@
               title="Empty goes back to the default"
               [value]="prompts.minSample()"
               [disabled]="prompts.busy()"
-              (change)="changeMinSample($event)"
+              (appChange)="changeMinSample($event)"
             />
             finished tasks of a kind.
             @if (unlabelled() > 0) {

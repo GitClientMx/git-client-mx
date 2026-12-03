@@ -3,7 +3,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/d
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChildren } from '@angular/core';
 
 import { RebaseAction, RebasePlan, RebaseRequest } from '../../core/wails/backend';
-import { inputValue, plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import {
@@ -22,6 +22,7 @@ import {
   todoSummary,
   toRequest,
 } from './rebase-todo';
+import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /**
  * De editor van een interactieve rebase (ROADMAP 35): de commits van de gekozen commit tot HEAD,
@@ -34,7 +35,7 @@ import {
  */
 @Component({
   selector: 'app-rebase-editor',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, Icon],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, Icon, InputText, ChangedText, ChangedChecked],
   templateUrl: './rebase-editor.html',
   styleUrl: './rebase-editor.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,11 +88,11 @@ export class RebaseEditor {
 
     return count === 1 ? `1 of these commits is already on ${this.remote()}` : `${count} of these commits are already on ${this.remote()}`;
   });
-  protected readonly range = `${plural(this.plan.commits.length, 'commit')} from ${this.plan.commits[0]?.hash.slice(0, 7) ?? ''} to HEAD`;
+  protected readonly range = `${plural(this.plan.commits.length, 'commit')} from ${shortHash(this.plan.commits[0]?.hash ?? '')} to HEAD`;
 
   protected short(hash: string): string {
 
-    return hash.slice(0, 7);
+    return shortHash(hash);
   }
 
   protected quoted = quoted;
@@ -107,31 +108,28 @@ export class RebaseEditor {
     return groupMessage(this.items(), group, this.messages());
   }
 
-  protected setAction(index: number, event: Event): void {
+  protected setAction(index: number, value: string): void {
 
-    const action = inputValue(event) as RebaseAction;
+    const action = value as RebaseAction;
 
     this.items.update((items) => items.map((item, i) => (i === index ? { ...item, action } : item)));
   }
 
-  protected setMessage(index: number, event: Event): void {
-
-    const message = inputValue(event);
+  protected setMessage(index: number, message: string): void {
 
     this.items.update((items) => items.map((item, i) => (i === index ? { ...item, message } : item)));
   }
 
-  protected setGroupMessage(group: TodoGroup, event: Event): void {
+  protected setGroupMessage(group: TodoGroup, message: string): void {
 
     const hash = this.items()[group.head].commit.hash;
-    const message = inputValue(event);
 
     this.messages.update((messages) => ({ ...messages, [hash]: message }));
   }
 
-  protected setAllowPushed(event: Event): void {
+  protected setAllowPushed(checked: boolean): void {
 
-    this.allowPushed.set((event.target as HTMLInputElement).checked);
+    this.allowPushed.set(checked);
   }
 
   protected dropped(event: CdkDragDrop<TodoItem[]>): void {

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, stash, STASH_FILES } from '../../testing/fake-backend';
 import { AppError } from '../wails/app-error';
+import { FileDiff } from '../wails/backend';
 import { BranchStore } from './branch-store';
 import { OperationStore } from './operation-store';
 import { RepositoryStore } from './repository-store';
@@ -35,6 +36,23 @@ describe('StashStore', () => {
 
     store.selectFile(STASH_FILES[1]);
     expect(backend.stashDiff).toHaveBeenLastCalledWith(REPOSITORY.root, 'c'.repeat(40), 'nieuw.txt', '', true, false);
+  });
+
+  it('laat bij twee vragen voor hetzelfde bestand het oudste antwoord niet winnen', async () => {
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(STASH_FILES[0]));
+
+    const older = {} as FileDiff;
+    const newer = {} as FileDiff;
+    let answer: (diff: FileDiff) => void = () => undefined;
+
+    backend.stashDiff.mockReturnValueOnce(new Promise((resolve) => (answer = resolve))).mockResolvedValueOnce(newer);
+    store.selectFile(STASH_FILES[0]);
+    store.selectFile(STASH_FILES[0]);
+    await vi.waitFor(() => expect(store.diff()).toBe(newer));
+    answer(older);
+    await Promise.resolve();
+
+    expect(store.diff()).toBe(newer);
   });
 
   it('noemt een stash naar zijn bericht, of anders naar de branch', () => {

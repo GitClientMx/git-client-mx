@@ -5,6 +5,7 @@ import { encodeWav, isSilent, toBase64 } from '../voice/wav';
 import { Backend, VoiceStatus } from '../wails/backend';
 import { describeCaught } from '../wails/error-messages';
 import { ToastStore } from './toast-store';
+import { readStored, writeStored } from '../../shared/storage';
 
 /** Een opname langer dan dit stopt vanzelf: de backend neemt hooguit bijna vijf minuten aan. */
 export const MAX_RECORDING_MS = 240_000;
@@ -176,7 +177,7 @@ export class DictationStore {
   setLanguage(language: DictationLanguage): void {
 
     this.languageState.set(language);
-    writeLanguage(language);
+    writeStored(LANGUAGE_KEY, language);
   }
 
   /** Gaat naar de volgende taal van `DICTATION_LANGUAGES`; wat al loopt, houdt zijn taal. */
@@ -191,7 +192,7 @@ export class DictationStore {
   setQuality(quality: DictationQuality): void {
 
     this.qualityState.set(quality);
-    writeQuality(quality);
+    writeStored(QUALITY_KEY, quality);
   }
 
   /** Gaat naar de volgende kwaliteit van `DICTATION_QUALITIES`; wat al loopt, houdt zijn model. */
@@ -254,42 +255,16 @@ export class DictationStore {
 
 function readLanguage(): DictationLanguage {
 
-  try {
-    const stored = localStorage.getItem(LANGUAGE_KEY);
+  const stored = readStored(LANGUAGE_KEY);
 
-    return DICTATION_LANGUAGES.find((language) => language === stored) ?? 'nl';
-  } catch {
-    return 'nl';
-  }
-}
-
-function writeLanguage(language: DictationLanguage): void {
-
-  try {
-    localStorage.setItem(LANGUAGE_KEY, language);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return DICTATION_LANGUAGES.find((language) => language === stored) ?? 'nl';
 }
 
 function readQuality(): DictationQuality {
 
-  try {
-    const stored = localStorage.getItem(QUALITY_KEY);
+  const stored = readStored(QUALITY_KEY);
 
-    return DICTATION_QUALITIES.find((quality) => quality === stored) ?? 'fast';
-  } catch {
-    return 'fast';
-  }
-}
-
-function writeQuality(quality: DictationQuality): void {
-
-  try {
-    localStorage.setItem(QUALITY_KEY, quality);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return DICTATION_QUALITIES.find((quality) => quality === stored) ?? 'fast';
 }
 
 /** De melding bij een fout van de microfoon, of van de backend. */

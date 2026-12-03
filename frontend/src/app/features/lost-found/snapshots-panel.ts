@@ -13,6 +13,9 @@ import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CommitDetailsView } from '../history/commit-details';
 import { groupByDay } from './lost-found-days';
+import { shortHash } from '../../shared/format';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { baseName } from '../../shared/paths';
 
 /**
  * Het vangnet in Lost & found: links de snapshots van ongecommit werk (wanneer, waarom, van welke
@@ -25,7 +28,7 @@ import { groupByDay } from './lost-found-days';
  */
 @Component({
   selector: 'app-snapshots-panel',
-  imports: [CommitDetailsView, DatePipe, DiffPanel, Icon, Splitter],
+  imports: [CommitDetailsView, DatePipe, DiffPanel, Icon, Splitter, ShortHashPipe],
   templateUrl: './snapshots-panel.html',
   styleUrl: './snapshots-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,7 +52,7 @@ export class SnapshotsPanel {
   /** Tijdens een merge of rebase weigert de backend Restore; de knop dus ook. */
   protected readonly busy = computed(() => this.store.busy() || this.operations.busy() || this.operations.operation() !== null);
   protected readonly head = computed(() => this.changes.status()?.head ?? null);
-  protected readonly diffLabel = computed(() => this.store.details()?.hash.slice(0, 7) ?? '');
+  protected readonly diffLabel = computed(() => shortHash(this.store.details()?.hash ?? ''));
   /** De snapshots per dag, met een kop erboven: "Today", "Yesterday" of een datum. */
   protected readonly snapshotDays = computed(() => groupByDay(this.store.shown(), (snapshot) => snapshot.time));
   /** Wat de beslissing onderaan zegt, voordat er iets gebeurt. */
@@ -70,7 +73,7 @@ export class SnapshotsPanel {
     const ok = await confirm(this.dialog, {
       title: 'Delete snapshot',
       message:
-        `This deletes the snapshot of ${this.reason(snapshot).toLowerCase()}, taken ${snapshot.time.toLocaleString()}. ` +
+        `This deletes the snapshot of ${this.reason(snapshot).toLowerCase()}, taken ${snapshot.time.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. ` +
         'You can no longer restore these files from it. Your working tree and the other snapshots are not touched.',
       confirm: 'Delete',
       danger: true,
@@ -89,7 +92,7 @@ export class SnapshotsPanel {
   /** De bestanden van een snapshot in de lijst: de eerste paar, en hoeveel er nog meer zijn. */
   protected files(snapshot: Snapshot): string {
 
-    const shown = snapshot.files.slice(0, 3).map((path) => path.split('/').pop() ?? path);
+    const shown = snapshot.files.slice(0, 3).map(baseName);
     const more = snapshot.fileCount - shown.length;
 
     return more > 0 ? `${shown.join(', ')} +${more}` : shown.join(', ');

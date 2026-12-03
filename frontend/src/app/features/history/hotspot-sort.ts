@@ -12,12 +12,6 @@ export interface HotspotSort {
 /** De volgorde bij het openen: het hoogste risico eerst, de backend breekt gelijke scores op commits. */
 export const DEFAULT_HOTSPOT_SORT: HotspotSort = { column: 'risk', descending: true };
 
-/** De bestandsnaam van een pad: `src/app/main.go` is `main.go`. */
-export function fileName(path: string): string {
-
-  return path.slice(path.lastIndexOf('/') + 1);
-}
-
 /** De map van een pad, zonder slotstreep; leeg voor een bestand in de root. */
 export function fileDir(path: string): string {
 

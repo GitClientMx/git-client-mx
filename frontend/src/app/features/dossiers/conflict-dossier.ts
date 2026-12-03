@@ -6,7 +6,6 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { ConflictStore } from '../../core/state/conflict-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, OperationKind } from '../../core/wails/backend';
@@ -19,7 +18,7 @@ import { ConflictPanel } from '../changes/conflict-panel';
 import { FileList } from '../changes/file-list';
 import { operationTexts } from '../operation/operation-bar';
 import { conflictEvidence, conflictSteps, ConflictSources, sideWishes } from './conflict-evidence';
-import { CopyText } from '../../shared/ui/copy-text';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
 /**
  * Het conflict-dossier (docs/ONTWIKKELEN.md, Conflict): een merge, rebase, cherry-pick of
@@ -39,14 +38,13 @@ export class ConflictDossier {
 
   protected readonly changes = inject(ChangesStore);
   protected readonly operations = inject(OperationStore);
+  private readonly agentDelivery = inject(AgentDelivery);
   private readonly conflicts = inject(ConflictStore);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
-  private readonly terminals = inject(TerminalStore);
-  private readonly copyText = inject(CopyText);
   private readonly toasts = inject(ToastStore);
 
   /** De agent in de worktree van deze tab, of `null` als de conflicten niet in een agent-worktree zitten. */
@@ -133,21 +131,12 @@ export class ConflictDossier {
     try {
       const delivery = await this.backend.handBackConflict(root);
 
-      if (delivery.terminal !== '') {
-        this.terminals.select(delivery.terminal);
-      }
-
-      if (delivery.sent) {
-        this.toasts.success(`Sent the conflict to Claude Code in ${agent.name}.`);
-      } else {
-        this.copyText.copy(
-          delivery.prompt,
-          `the request for ${agent.name}`,
-          delivery.terminal === ''
-            ? `Copied the request for ${agent.name}: paste it into its Claude Code session.`
-            : `Claude Code in ${agent.name} did not take the request; it is on the clipboard.`,
-        );
-      }
+      this.agentDelivery.deliver(delivery, {
+        sent: `Sent the conflict to Claude Code in ${agent.name}.`,
+        what: `the request for ${agent.name}`,
+        copied: `Copied the request for ${agent.name}: paste it into its Claude Code session.`,
+        refused: `Claude Code in ${agent.name} did not take the request; it is on the clipboard.`,
+      });
     } catch (error) {
       this.toasts.failure(error);
     } finally {

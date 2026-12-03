@@ -7,8 +7,9 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, HistoryAnswer, HistorySource, Operation } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { InputText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /**
  * Vragen aan de geschiedenis (ROADMAP 61): één vraag, één antwoord, met de commits waarop het rust. Claude leest alleen
@@ -17,7 +18,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
  */
 @Component({
   selector: 'app-ask-dialog',
-  imports: [DatePipe],
+  imports: [DatePipe, InputText, ShortHashPipe],
   template: `
     <form class="dialog dialog--wide ask" (submit)="ask($event)">
       <h2 id="ask-title" class="dialog__title">Ask about this repository</h2>
@@ -35,7 +36,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
         aria-label="Question"
         [value]="question()"
         [disabled]="running()"
-        (input)="question.set(value($event))"
+        (appInput)="question.set($event)"
       />
       @if (error(); as failure) {
         <p class="dialog__error" role="alert">{{ describe(failure) }}</p>
@@ -50,8 +51,8 @@ import { openDialog } from '../../shared/ui/open-dialog';
           <ul class="ask__sources">
             @for (source of shown.sources; track source.hash) {
               <li>
-                <button type="button" class="ask__source" [title]="'Show ' + source.hash.slice(0, 7) + ' in History'" (click)="open(source)">
-                  <span class="ask__hash">{{ source.hash.slice(0, 7) }}</span>
+                <button type="button" class="ask__source" [title]="'Show ' + (source.hash | shortHash) + ' in History'" (click)="open(source)">
+                  <span class="ask__hash">{{ source.hash | shortHash }}</span>
                   <span class="ask__subject">{{ source.subject }}</span>
                   <span class="ask__meta">{{ source.author }}, {{ source.date | date: 'd MMM y' }}</span>
                   @if (source.note) {
@@ -133,7 +134,6 @@ export class AskDialog {
   protected readonly answer = signal<HistoryAnswer | null>(null);
   protected readonly error = signal<AppError | null>(null);
   protected readonly running = signal(false);
-  protected readonly value = inputValue;
   protected readonly describe = describeError;
 
   private current: Operation<HistoryAnswer> | null = null;

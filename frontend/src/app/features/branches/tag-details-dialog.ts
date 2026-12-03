@@ -8,6 +8,7 @@ import { describeCaught } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { SignatureMark, signatureLabel } from '../history/signature-mark';
 import { explanation } from '../history/signature-details';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Welke tag de dialoog toont. */
 export interface TagDetailsOptions {
@@ -27,7 +28,7 @@ function formatName(format: string): string {
  */
 @Component({
   selector: 'app-tag-details-dialog',
-  imports: [DatePipe, SignatureMark],
+  imports: [DatePipe, SignatureMark, ShortHashPipe],
   template: `
     <div class="dialog dialog--wide">
       <h2 id="tag-details-title" class="dialog__title">Tag {{ options.name }}</h2>
@@ -37,7 +38,7 @@ function formatName(format: string): string {
         <dl class="tag">
           <dt>Commit</dt>
           <dd>
-            <span class="mono selectable">{{ tag.commit.slice(0, 7) }}</span> {{ tag.subject }}
+            <span class="mono selectable">{{ tag.commit | shortHash }}</span> {{ tag.subject }}
           </dd>
           <dt>Type</dt>
           <dd>{{ tag.annotated ? 'Annotated' : 'Lightweight: no message and no tagger' }}</dd>

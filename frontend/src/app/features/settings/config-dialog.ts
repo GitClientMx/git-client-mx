@@ -6,6 +6,7 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, ConfigLine } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** De scopes in de volgorde waarin git ze leest: wat later komt, wint. */
 const SCOPES = ['system', 'global', 'local', 'worktree', 'command'] as const;
@@ -32,6 +33,7 @@ export function matchesConfig(line: ConfigLine, text: string, scope: string): bo
  */
 @Component({
   selector: 'app-config-dialog',
+  imports: [InputText, ChangedText],
   template: `
     <div class="dialog config">
       <h2 id="config-title" class="dialog__title">Git config</h2>
@@ -47,9 +49,9 @@ export function matchesConfig(line: ConfigLine, text: string, scope: string): bo
           placeholder="Filter by key, value or file"
           aria-label="Filter the settings"
           [value]="text()"
-          (input)="text.set($any($event.target).value)"
+          (appInput)="text.set($event)"
         />
-        <select class="field__input" aria-label="Scope" [value]="scope()" (change)="scope.set($any($event.target).value)">
+        <select class="field__input" aria-label="Scope" [value]="scope()" (appChange)="scope.set($event)">
           <option value="">All scopes</option>
           @for (item of scopes; track item) {
             <option [value]="item">{{ item }}</option>

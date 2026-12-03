@@ -8,6 +8,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { ConversationItem } from './conversation-item';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Vragen om mee te beginnen, als het gesprek nog leeg is. */
 const SUGGESTIONS = ['What is the state of this repository?', 'Why does my merge or rebase not work?', 'Tidy up my local changes.'];
@@ -21,7 +22,7 @@ const STICK_DISTANCE = 48;
  */
 @Component({
   selector: 'app-assistant-panel',
-  imports: [RouterLink, DecimalPipe, ConversationItem, DictateButton, Icon],
+  imports: [RouterLink, DecimalPipe, ConversationItem, DictateButton, Icon, InputText],
   templateUrl: './assistant-panel.html',
   styleUrl: './assistant-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,9 +67,9 @@ export class AssistantPanel {
     this.stick = log.scrollHeight - log.scrollTop - log.clientHeight < STICK_DISTANCE;
   }
 
-  protected onDraft(event: Event): void {
+  protected onDraft(value: string): void {
 
-    this.store.draft.set((event.target as HTMLTextAreaElement).value);
+    this.store.draft.set(value);
   }
 
   /** Enter verstuurt, Shift+Enter is een nieuwe regel. */

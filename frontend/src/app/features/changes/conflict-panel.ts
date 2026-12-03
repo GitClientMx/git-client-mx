@@ -11,6 +11,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { MergeEditor } from './merge-editor';
 import { AskClaude } from '../assistant/ask-claude';
 import { sentGate } from '../assistant/sent-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** Een knop om het hele bestand op te lossen. */
 interface WholeChoice {
@@ -25,7 +26,7 @@ interface WholeChoice {
  */
 @Component({
   selector: 'app-conflict-panel',
-  imports: [MergeEditor, AskClaude],
+  imports: [MergeEditor, AskClaude, ChangedChecked],
   templateUrl: './conflict-panel.html',
   styleUrl: './conflict-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

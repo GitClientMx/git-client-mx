@@ -70,12 +70,12 @@
     @if (action(module) || canOpen(module)) {
       <div class="menu__separator" role="separator"></div>
     }
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(module.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(module.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>
     @if (module.url) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(module.url)">
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(module.url, 'the URL')">
         <app-icon name="copy" [size]="14" />
         <span>Copy address</span>
       </button>

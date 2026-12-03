@@ -76,7 +76,7 @@
     aria-label="Question for Claude"
     [value]="store.draft()"
     [disabled]="!canAsk()"
-    (input)="onDraft($event)"
+    (appInput)="onDraft($event)"
     (keydown)="onKeydown($event)"
   ></textarea>
   <div class="composer__bar">

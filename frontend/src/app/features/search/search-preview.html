@@ -25,7 +25,7 @@
       <span class="avatar" aria-hidden="true">{{ last.initials }}</span>
       <span class="preview__who-text">
         Line {{ match.line }} last changed by <b>{{ last.author }}</b>, {{ last.ago }}, in
-        <span class="mono hash">{{ last.hash.slice(0, 7) }}</span> {{ last.summary }}
+        <span class="mono hash">{{ last.hash | shortHash }}</span> {{ last.summary }}
       </span>
     } @else if (store.matchContext()?.uncommitted) {
       <span class="preview__who-text">Line {{ match.line }} is not committed yet: you changed it in the working tree.</span>

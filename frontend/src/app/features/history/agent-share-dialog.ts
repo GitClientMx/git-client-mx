@@ -7,6 +7,7 @@ import { AgentShare, Backend, ShareRow } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** Het aandeel van `part` in `whole` als geheel getal in procenten; 0 bij een leeg geheel. */
 export function sharePercent(part: number, whole: number): number {
@@ -21,6 +22,7 @@ export function sharePercent(part: number, whole: number): number {
  */
 @Component({
   selector: 'app-agent-share-dialog',
+  imports: [ChangedChecked],
   template: `
     <div class="dialog dialog--wide share">
       <h2 id="share-title" class="dialog__title">Agent share</h2>
@@ -80,7 +82,7 @@ export function sharePercent(part: number, whole: number): number {
         }
       }
       <label class="dialog__option">
-        <input type="checkbox" [checked]="includeRequest()" (change)="setIncludeRequest($any($event.target).checked)" />
+        <input type="checkbox" [checked]="includeRequest()" (appChecked)="setIncludeRequest($event)" />
         Also keep the request to the agent in the origin of new commits
       </label>
       <p class="dialog__hint">Off by default: a request can be sensitive. When on, it goes through the secret filter first. Nothing here is ever pushed.</p>

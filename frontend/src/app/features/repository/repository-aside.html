@@ -52,7 +52,7 @@
           @for (entry of mentions(); track entry.hash) {
             <p class="line">
               Mentioned in
-              <button type="button" class="link mono" (click)="showCommit(entry.hash)">{{ entry.hash.slice(0, 7) }}</button>
+              <button type="button" class="link mono" (click)="showCommit(entry.hash)">{{ entry.hash | shortHash }}</button>
               {{ entry.subject }}
             </p>
           } @empty {
@@ -96,7 +96,7 @@
             @for (group of chosen.runs; track group.sha) {
               <p class="line">
                 <span class="state state--{{ group.state }}">{{ stateMark(group.state) }} {{ stateWord(group.state) }}</span>
-                <span class="mono hash">{{ group.sha.slice(0, 7) }}</span> {{ group.subject }}
+                <span class="mono hash">{{ group.sha | shortHash }}</span> {{ group.subject }}
               </p>
             } @empty {
               <p class="muted">No runs on this branch in the latest list.</p>
@@ -122,7 +122,7 @@
           <span class="head__text">
             <h2 class="head__title">{{ chosen.group.subject }}</h2>
             <span class="head__summary">
-              <span class="mono hash">{{ chosen.group.sha.slice(0, 7) }}</span>
+              <span class="mono hash">{{ chosen.group.sha | shortHash }}</span>
               @if (chosen.group.refs.length > 0) {
                 on {{ chosen.group.refs.join(', ') }}
               }
@@ -148,7 +148,7 @@
               <span class="state state--passed">✓</span>
               <span>
                 Fixed since: a later commit on {{ fixer.refs.join(', ') }},
-                <span class="mono hash">{{ fixer.sha.slice(0, 7) }}</span>, passed at {{ shortTime(fixer.started) }}.
+                <span class="mono hash">{{ fixer.sha | shortHash }}</span>, passed at {{ shortTime(fixer.started) }}.
               </span>
             </section>
           } @else if (chosen.group.state === 'failed') {
@@ -169,7 +169,7 @@
             <button type="button" class="button" (click)="showCommit(chosen.group.sha)">Show commit in History</button>
           }
           @if (chosen.fixedBy; as fixer) {
-            <button type="button" class="button" (click)="compare(chosen.group.sha, fixer.sha)">Compare with {{ fixer.sha.slice(0, 7) }}</button>
+            <button type="button" class="button" (click)="compare(chosen.group.sha, fixer.sha)">Compare with {{ fixer.sha | shortHash }}</button>
           }
           <span class="spacer"></span>
           @if (mainRun(); as run) {

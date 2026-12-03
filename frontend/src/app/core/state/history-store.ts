@@ -1,10 +1,14 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitDetails, CommitFile, FileDiff, ImagePair, HistoryQuery, LogEntry, LogPage, SearchProgress } from '../wails/backend';
+import { Backend, CommitDetails, CommitFile, HistoryQuery, LogEntry, LogPage, SearchProgress } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
-import { DiffPreferences, isImagePath } from '../../shared/diff/diff-preferences';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
+import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
+import { readStored, writeStored } from '../../shared/storage';
+import { DiffLoader, withImages } from './diff-loader';
 
 /** Hoeveel commits er per keer geladen worden. */
 export const PAGE_SIZE = 300;
@@ -44,11 +48,8 @@ export class HistoryStore {
   private readonly matchesState = signal<readonly string[]>([]);
   private readonly detailsErrorState = signal<AppError | null>(null);
   private readonly selectedFileState = signal<CommitFile | null>(null);
-  private readonly diffState = signal<FileDiff | null>(null);
-  private readonly imagesState = signal<ImagePair | null>(null);
+  private readonly pane = new DiffLoader();
   private readonly preferences = inject(DiffPreferences);
-  private readonly diffLoadingState = signal(false);
-  private readonly diffErrorState = signal<AppError | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
@@ -56,7 +57,6 @@ export class HistoryStore {
   private generation = 0;
   private readonly detailsRequest = new Latest();
   private readonly matchesRequest = new Latest();
-  private readonly diffRequest = new Latest();
   /** De pagina die nu laadt, om hem af te breken; `null` als er niets laadt. */
   private inflight: AbortController | null = null;
   /** Een verversing die tijdens het laden binnenkwam; die doen we na afloop alsnog. */
@@ -86,11 +86,11 @@ export class HistoryStore {
   readonly matches = this.matchesState.asReadonly();
   readonly detailsError = this.detailsErrorState.asReadonly();
   readonly selectedFile = this.selectedFileState.asReadonly();
-  readonly diff = this.diffState.asReadonly();
+  readonly diff = this.pane.diff;
   /** Bij een gewijzigde afbeelding: voor en na. */
-  readonly images = this.imagesState.asReadonly();
-  readonly diffLoading = this.diffLoadingState.asReadonly();
-  readonly diffError = this.diffErrorState.asReadonly();
+  readonly images = this.pane.images;
+  readonly diffLoading = this.pane.loading;
+  readonly diffError = this.pane.error;
 
   /** De breedste rij van de graph tot nu toe, in banen. */
   readonly graphWidth = computed(() => this.entriesState().reduce((widest, entry) => Math.max(widest, entry.graph.width), 1));
@@ -114,24 +114,13 @@ export class HistoryStore {
     // Alleen bij een andere repository opnieuw beginnen. De eerste keer dat dit effect draait,
     // is de root nog dezelfde als bij het maken van de store; een reset zou dan het laden afbreken
     // dat activate() net gestart heeft.
-    let lastRoot = untracked(this.root);
+    onRepositoryChange(this.root, (root) => this.reset(root));
 
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => this.reset(root));
-      }
-    });
-
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root() && this.activated) {
+    whenRepositoryChanged(this.root, () => {
+      if (this.activated) {
         void this.refresh();
       }
     });
-
-    inject(DestroyRef).onDestroy(stopListening);
   }
 
   /** Laadt de historie als dat nog niet gebeurd is; de weergave roept dit aan bij het tonen. */
@@ -154,7 +143,7 @@ export class HistoryStore {
     }
 
     this.queryState.set(next);
-    writeAll(next.all);
+    writeStored(ALL_KEY, String(next.all));
 
     // Een keuze van de gebruiker geldt, ook als de bewaarde nog niet geladen was.
     if (change.hiddenRefs !== undefined || change.pinnedRefs !== undefined || change.onlyRefs !== undefined) {
@@ -504,41 +493,21 @@ export class HistoryStore {
 
   private async loadDiff(): Promise<void> {
 
-    const isCurrent = this.diffRequest.next();
     const root = this.root();
     const hash = this.selectedState();
     const file = this.selectedFileState();
 
     if (root === null || hash === null || file === null) {
-      this.diffState.set(null);
-      this.diffErrorState.set(null);
-      this.diffLoadingState.set(false);
+      this.pane.clear();
 
       return;
     }
 
-    this.diffLoadingState.set(true);
-
-    try {
+    await this.pane.load(async () => {
       const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath, this.preferences.ignoreWhitespace());
-      const images = (diff.binary || diff.lfs !== null) && isImagePath(file.path) ? await this.backend.commitImages(root, hash, file.path, file.origPath).catch(() => null) : null;
 
-      if (isCurrent()) {
-        this.diffState.set(diff);
-        this.imagesState.set(images);
-        this.diffErrorState.set(null);
-      }
-    } catch (error) {
-      if (isCurrent()) {
-        this.diffState.set(null);
-        this.imagesState.set(null);
-        this.diffErrorState.set(toAppError(error));
-      }
-    } finally {
-      if (isCurrent()) {
-        this.diffLoadingState.set(false);
-      }
-    }
+      return withImages(diff, file.path, () => this.backend.commitImages(root, hash, file.path, file.origPath));
+    });
   }
 }
 
@@ -561,18 +530,5 @@ function sameEntry(a: LogEntry, b: LogEntry): boolean {
 
 function readAll(): boolean {
 
-  try {
-    return localStorage.getItem(ALL_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-function writeAll(all: boolean): void {
-
-  try {
-    localStorage.setItem(ALL_KEY, String(all));
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
-  }
+  return readStored(ALL_KEY) !== 'false';
 }

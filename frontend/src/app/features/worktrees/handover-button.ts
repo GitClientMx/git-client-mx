@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { WorktreeInfo } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
-import { WorktreeActions } from './worktree-actions';
+import { AgentLaunchActions } from './agent-launch-actions';
 
 /**
  * Hand over… bij een agent (ROADMAP 83): toont de overdrachtsnotitie, en start desgewenst een nieuwe
@@ -30,12 +30,12 @@ import { WorktreeActions } from './worktree-actions';
 export class HandoverButton {
 
   protected readonly store = inject(WorktreeStore);
-  private readonly actions = inject(WorktreeActions);
+  private readonly agentLaunch = inject(AgentLaunchActions);
 
   readonly worktree = input.required<WorktreeInfo>();
 
   protected handOver(): Promise<void> {
 
-    return this.actions.handOver(this.worktree());
+    return this.agentLaunch.handOver(this.worktree());
   }
 }

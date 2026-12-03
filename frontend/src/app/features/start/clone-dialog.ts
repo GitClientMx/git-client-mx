@@ -5,9 +5,9 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, ForgeRepository, Operation, SyncOperation, SyncProgress } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { cloneUrlError, defaultLocation, folderNameError, joinPath, rememberLocation, repositoryNameFromUrl } from './new-repository';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 
 /** Zoveel repositories toont de lijst; de rest vind je met het filter. */
 const MAX_SHOWN = 50;
@@ -31,6 +31,7 @@ export interface CloneContext {
  */
 @Component({
   selector: 'app-clone-dialog',
+  imports: [InputText, ChangedChecked],
   template: `
     <form class="dialog dialog--wide clone" (submit)="submit($event)">
       <h2 id="clone-title" class="dialog__title">Clone repository</h2>
@@ -45,12 +46,13 @@ export interface CloneContext {
           placeholder="https://host/owner/repository.git or git@host:owner/repository.git"
           [value]="url()"
           [disabled]="running()"
+          [attr.aria-describedby]="urlError() !== null ? 'clone-url-error' : null"
           [attr.aria-invalid]="urlError() !== null"
-          (input)="url.set(value($event))"
+          (appInput)="url.set($event)"
         />
       </label>
       @if (urlError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="clone-url-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <div class="clone__pick">
@@ -69,7 +71,7 @@ export interface CloneContext {
                 spellcheck="false"
                 placeholder="github.com"
                 [value]="host()"
-                (input)="host.set(value($event))"
+                (appInput)="host.set($event)"
               />
             </label>
             <button type="button" class="button" [disabled]="host().trim() === '' || loadingList()" (click)="loadList()">Load my repositories</button>
@@ -78,7 +80,7 @@ export interface CloneContext {
             <p class="dialog__error" role="alert">{{ text }}</p>
           }
           @if (repositories(); as all) {
-            <input class="field__input" aria-label="Filter repositories" placeholder="Filter" [value]="filter()" (input)="filter.set(value($event))" />
+            <input class="field__input" aria-label="Filter repositories" placeholder="Filter" [value]="filter()" (appInput)="filter.set($event)" />
             <ul class="clone__list" aria-label="Your repositories">
               @for (item of shown(); track item.name) {
                 <li class="clone__item">
@@ -115,7 +117,7 @@ export interface CloneContext {
             placeholder="The folder the repository goes in"
             [value]="parent()"
             [disabled]="running()"
-            (input)="parent.set(value($event))"
+            (appInput)="parent.set($event)"
           />
           <button type="button" class="button" [disabled]="running()" (click)="choose()">Choose…</button>
         </div>
@@ -129,23 +131,24 @@ export interface CloneContext {
           spellcheck="false"
           [value]="name()"
           [disabled]="running()"
+          [attr.aria-describedby]="nameError() !== null ? 'clone-name-error' : null"
           [attr.aria-invalid]="nameError() !== null"
-          (input)="customName.set(value($event))"
+          (appInput)="customName.set($event)"
         />
       </label>
       @if (nameError(); as error) {
-        <p class="dialog__hint dialog__error">{{ error }}</p>
+        <p id="clone-name-error" class="dialog__hint dialog__error">{{ error }}</p>
       }
 
       <label class="dialog__option">
-        <input type="checkbox" [checked]="submodules()" [disabled]="running()" (change)="submodules.set($any($event.target).checked)" />
+        <input type="checkbox" [checked]="submodules()" [disabled]="running()" (appChecked)="submodules.set($event)" />
         Include submodules
       </label>
 
       <fieldset class="clone__size">
         <legend class="dialog__hint">For large repositories</legend>
         <label class="dialog__option">
-          <input type="checkbox" [checked]="blobless()" [disabled]="running()" (change)="blobless.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="blobless()" [disabled]="running()" (appChecked)="blobless.set($event)" />
           Download file contents only when needed (partial clone)
         </label>
         @if (blobless()) {
@@ -155,7 +158,7 @@ export interface CloneContext {
           </p>
         }
         <label class="dialog__option">
-          <input type="checkbox" [checked]="shallow()" [disabled]="running()" (change)="shallow.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="shallow()" [disabled]="running()" (appChecked)="shallow.set($event)" />
           Only the most recent history (shallow clone)
         </label>
         @if (shallow()) {
@@ -168,12 +171,13 @@ export interface CloneContext {
               [max]="maxDepth"
               [value]="depth()"
               [disabled]="running()"
+              [attr.aria-describedby]="depthError() !== null ? 'clone-depth-error' : null"
               [attr.aria-invalid]="depthError() !== null"
-              (input)="depth.set(+value($event))"
+              (appInput)="depth.set(+$event)"
             />
           </label>
           @if (depthError(); as error) {
-            <p class="dialog__hint dialog__error">{{ error }}</p>
+            <p id="clone-depth-error" class="dialog__hint dialog__error">{{ error }}</p>
           } @else {
             <p class="dialog__hint">
               Only the last {{ depth() }} commits of one branch come along. Older History, Blame and comparing with old commits are limited, and you
@@ -227,6 +231,8 @@ export interface CloneContext {
     </form>
   `,
   styles: `
+    @use '../../../styles/text';
+
     .clone {
       &__size {
         display: flex;
@@ -345,11 +351,7 @@ export interface CloneContext {
       }
 
       &__detail {
-        max-height: 120px;
-        overflow: auto;
-        color: var(--color-text-muted);
-        font-size: var(--font-size-sm);
-        white-space: pre-wrap;
+        @extend %detail-output;
       }
     }
   `,
@@ -359,7 +361,6 @@ export class CloneDialog {
 
   private readonly backend = inject(Backend);
   protected readonly ref = inject<DialogRef<string | null>>(DialogRef);
-  protected readonly value = inputValue;
 
   protected readonly url = signal(inject<CloneContext>(DIALOG_DATA).url ?? '');
   protected readonly parent = signal(inject<CloneContext>(DIALOG_DATA).location);

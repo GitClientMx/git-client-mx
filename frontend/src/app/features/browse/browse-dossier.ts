@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
@@ -13,14 +12,15 @@ import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, Hotspot, PathCommit, RiskLevel } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { formatSize, plural } from '../../shared/format';
+import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { CopyText } from '../../shared/ui/copy-text';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { openAgentShare } from '../history/agent-share-dialog';
 import { showStory } from '../history/story-dialog';
-import { timeAgo } from '../worktrees/worktree-text';
 import { entryType } from './entry-list';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Wat rechts in Browse files staat: een bestand, een map, of de hele repository (`path` is dan `''`). */
 export interface DossierItem {
@@ -39,7 +39,7 @@ const HOTTEST = 3;
  */
 @Component({
   selector: 'app-browse-dossier',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon, ShortHashPipe],
   templateUrl: './browse-dossier.html',
   styleUrl: './browse-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,7 +51,7 @@ export class BrowseDossier {
   private readonly navigation = inject(FileNavigation);
   private readonly editor = inject(EditorPreference);
   private readonly dialog = inject(Dialog);
-  private readonly clipboard = inject(Clipboard);
+  private readonly copyText = inject(CopyText);
   private readonly router = inject(Router);
   private readonly hotspots = inject(HotspotStore);
   private readonly toasts = inject(ToastStore);
@@ -78,7 +78,7 @@ export class BrowseDossier {
 
   protected readonly isFolder = computed(() => ['directory', 'submodule', 'root'].includes(this.item().kind));
   protected readonly isFile = computed(() => this.item().kind === 'file' || this.item().kind === 'symlink');
-  protected readonly short = computed(() => this.rev().slice(0, 7));
+  protected readonly short = computed(() => shortHash(this.rev()));
   /** Een open bestand zonder tekst (binair of te groot): niets om te lezen in een editor of te kopiëren. */
   protected readonly textless = computed(() => this.isFile() && this.opened() && this.lines() === null);
 
@@ -292,8 +292,7 @@ export class BrowseDossier {
 
   protected copyPath(): void {
 
-    this.clipboard.copy(this.item().path);
-    this.toasts.success('Copied the path.');
+    this.copyText.copy(this.item().path, 'the path');
   }
 
   protected async copyContents(): Promise<void> {
@@ -307,8 +306,7 @@ export class BrowseDossier {
         return;
       }
 
-      this.clipboard.copy(file.text);
-      this.toasts.success(`Copied ${plural(file.text.split('\n').length, 'line')}.`);
+      this.copyText.copy(file.text, 'the file', `Copied ${plural(file.text.split('\n').length, 'line')}.`);
     });
   }
 
@@ -323,8 +321,7 @@ export class BrowseDossier {
         return;
       }
 
-      this.clipboard.copy(url);
-      this.toasts.success('Copied the link. It works once this commit is pushed.');
+      this.copyText.copy(url, 'the link', 'Copied the link. It works once this commit is pushed.');
     });
   }
 

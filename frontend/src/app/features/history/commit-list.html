@@ -35,7 +35,7 @@
     </span>
     <span class="commit__author" [title]="entry.authorEmail">{{ entry.authorName }}</span>
     <span class="commit__date">{{ entry.authorTime | date: 'd MMM y, HH:mm' }}</span>
-    <span class="commit__hash mono">{{ entry.hash.slice(0, 7) }}</span>
+    <span class="commit__hash mono">{{ entry.hash | shortHash }}</span>
   </div>
 </cdk-virtual-scroll-viewport>
 @if (drag(); as dragging) {

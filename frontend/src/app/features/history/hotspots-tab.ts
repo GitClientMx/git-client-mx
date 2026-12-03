@@ -4,9 +4,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { DEFAULT_HOTSPOT_THRESHOLDS, HOTSPOT_MONTHS, HotspotStore } from '../../core/state/hotspot-store';
 import { Hotspot, HotspotThresholds, RiskLevel } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
-import { formatSize, inputValue, plural } from '../../shared/format';
+import { formatSize, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
-import { DEFAULT_HOTSPOT_SORT, fileDir, fileName, HotspotColumn, HotspotSort, riskExplanation, riskLabel, sortHotspots, toggleSort } from './hotspot-sort';
+import { DEFAULT_HOTSPOT_SORT, fileDir, HotspotColumn, HotspotSort, riskExplanation, riskLabel, sortHotspots, toggleSort } from './hotspot-sort';
+import { ChangedChecked, ChangedText } from '../../shared/ui/field-events';
+import { baseName } from '../../shared/paths';
 
 /** Een kolom van de lijst, voor de koppen. `end`: rechts uitgelijnd, zoals getallen. */
 interface Column {
@@ -57,7 +59,7 @@ const COLUMNS: readonly Column[] = [
  */
 @Component({
   selector: 'app-hotspots',
-  imports: [DatePipe, Icon],
+  imports: [DatePipe, Icon, ChangedText, ChangedChecked],
   templateUrl: './hotspots-tab.html',
   styleUrl: './hotspots-tab.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -132,24 +134,24 @@ export class HotspotsTab {
     return sort.descending ? 'descending' : 'ascending';
   }
 
-  protected onMonths(event: Event): void {
+  protected onMonths(value: string): void {
 
-    this.store.setMonths(Number(inputValue(event)));
+    this.store.setMonths(Number(value));
   }
 
-  protected onFollowRenames(event: Event): void {
+  protected onFollowRenames(checked: boolean): void {
 
-    this.store.setFollowRenames((event.target as HTMLInputElement).checked);
+    this.store.setFollowRenames(checked);
   }
 
-  protected onAllBranches(event: Event): void {
+  protected onAllBranches(checked: boolean): void {
 
-    this.store.setAllBranches((event.target as HTMLInputElement).checked);
+    this.store.setAllBranches(checked);
   }
 
-  protected onThreshold(key: keyof HotspotThresholds, event: Event): void {
+  protected onThreshold(key: keyof HotspotThresholds, value: string): void {
 
-    this.store.setThreshold(key, Number(inputValue(event)));
+    this.store.setThreshold(key, Number(value));
   }
 
   protected label(file: Hotspot): string {
@@ -164,7 +166,7 @@ export class HotspotsTab {
 
   protected name(file: Hotspot): string {
 
-    return fileName(file.path);
+    return baseName(file.path);
   }
 
   protected dir(file: Hotspot): string {

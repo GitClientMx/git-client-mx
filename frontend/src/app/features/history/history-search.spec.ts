@@ -139,7 +139,7 @@ describe('HistoryPage, Search changes', () => {
     expect(root.querySelector('.search__filters')?.textContent?.trim()).toBe('Filters · 1');
 
     // Een klik buiten het zoekveld sluit het paneel; de chip blijft.
-    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     await vi.waitFor(() => expect(root.querySelector('.filters')).toBeNull());
     expect(root.querySelectorAll('.chip').length).toBe(1);
 

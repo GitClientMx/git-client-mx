@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { SyncStore } from '../../core/state/sync-store';
 import { PullStrategy } from '../../core/wails/backend';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** De keuze uit de dialoog. */
 export interface PullChoice {
@@ -21,6 +22,7 @@ interface PullContext {
  */
 @Component({
   selector: 'app-pull-strategy-dialog',
+  imports: [ChangedChecked],
   template: `
     <div class="dialog dialog--wide pull">
       <h2 id="pull-title" class="dialog__title">Your branch and the remote have diverged</h2>
@@ -36,7 +38,7 @@ interface PullContext {
         <li><strong>Rebase</strong>: your own commits go on top of the remote's; a straight history, but with new hashes.</li>
       </ul>
       <label class="dialog__option">
-        <input type="checkbox" [checked]="remember()" (change)="remember.set($any($event.target).checked)" />
+        <input type="checkbox" [checked]="remember()" (appChecked)="remember.set($event)" />
         Remember my choice for this repository (pull.rebase)
       </label>
       <div class="dialog__actions">

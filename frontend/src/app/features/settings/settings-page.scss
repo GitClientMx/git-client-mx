@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Links een zijbalk met de tabbladen, rechts het open tabblad in één kolom. Alleen de kolom rechts scrolt, zodat de
 // zijbalk altijd in beeld blijft. In een smal venster schuift de zijbalk als een rij tabbladen boven de inhoud.
 :host {
@@ -367,12 +369,7 @@
 }
 
 .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  @extend %visually-hidden;
 }
 
 // De stand van het endpoint op één regel: schakelaar, label met adres, en rechts de poort.

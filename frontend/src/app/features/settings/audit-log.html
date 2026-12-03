@@ -38,15 +38,15 @@
       placeholder="Search the log"
       aria-label="Search the audit log"
       [value]="text()"
-      (input)="text.set($any($event.target).value)"
+      (appInput)="text.set($event)"
     />
-    <select class="audit-log__select" aria-label="Tool" [value]="tool()" (change)="tool.set($any($event.target).value)">
+    <select class="audit-log__select" aria-label="Tool" [value]="tool()" (appChange)="tool.set($event)">
       <option value="">All tools</option>
       @for (name of tools(); track name) {
         <option [value]="name" [selected]="tool() === name">{{ name }}</option>
       }
     </select>
-    <select class="audit-log__select" aria-label="Client" [value]="client()" (change)="client.set($any($event.target).value)">
+    <select class="audit-log__select" aria-label="Client" [value]="client()" (appChange)="client.set($event)">
       <option value="">All clients</option>
       @for (name of clients(); track name) {
         <option [value]="name" [selected]="client() === name">{{ name || 'unknown' }}</option>

@@ -5,6 +5,7 @@ import { AbsorbPlan, Backend, FailedPick, FixupPlan, MergeOutlook, OperationKind
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
+import { shortHash } from '../../shared/format';
 
 /** Hoe een merge, rebase of voortzetting afliep. */
 export type OperationOutcome = 'done' | 'conflict' | 'failed';
@@ -217,13 +218,13 @@ export class OperationStore {
   /** Past een commit toe op de huidige branch. */
   cherryPick(hash: string): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.cherryPick(root, hash), `the cherry-pick of ${hash.slice(0, 7)}`);
+    return this.act((root) => this.backend.cherryPick(root, hash), `the cherry-pick of ${shortHash(hash)}`);
   }
 
   /** Maakt een commit die een commit terugdraait. */
   revert(hash: string): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.revert(root, hash), `the revert of ${hash.slice(0, 7)}`);
+    return this.act((root) => this.backend.revert(root, hash), `the revert of ${shortHash(hash)}`);
   }
 
   /** Zet de lopende bewerking voort (bij een merge: afronden). */

@@ -1,10 +1,11 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { IssueLinkConfig } from '../../shared/issue-links';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, IssueDetails, IssueTracker } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /**
  * De links van issues voor de repository in de tab (`IssueService` in Go): het sjabloon van de forge voor `#123` en de
@@ -33,27 +34,14 @@ export class IssueStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.request.invalidate();
-          this.cache.clear();
-          this.trackerCache.clear();
-          this.forgeUrlState.set('');
-          this.trackersState.set([]);
-          void this.load();
-        });
-      }
-    });
-
-    if (lastRoot !== null) {
+    onRepositoryChange(this.root, () => {
+      this.request.invalidate();
+      this.cache.clear();
+      this.trackerCache.clear();
+      this.forgeUrlState.set('');
+      this.trackersState.set([]);
       void this.load();
-    }
+    }, { whenOpen: () => void this.load() });
   }
 
   async load(): Promise<void> {

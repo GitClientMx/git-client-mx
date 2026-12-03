@@ -70,7 +70,7 @@
               {{ item.commit.subject }}
             </span>
             <span class="commit__meta">
-              <span class="commit__hash mono">{{ item.commit.hash.slice(0, 7) }}</span>
+              <span class="commit__hash mono">{{ item.commit.hash | shortHash }}</span>
               <span class="commit__author">{{ item.commit.authorName }}</span>
               <span class="commit__date">{{ item.commit.authorTime | date: 'd MMM y' }}</span>
             </span>

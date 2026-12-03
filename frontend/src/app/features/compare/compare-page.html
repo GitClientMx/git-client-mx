@@ -14,7 +14,7 @@
         spellcheck="false"
         autocomplete="off"
         [value]="a()"
-        (change)="setSide('a', $event)"
+        (appChange)="setSide('a', $event)"
       />
     </label>
     <button type="button" class="quiet quiet--icon" title="Swap From and To" aria-label="Swap From and To" [disabled]="!a() && !b()" (click)="swap()">
@@ -32,7 +32,7 @@
         spellcheck="false"
         autocomplete="off"
         [value]="b()"
-        (change)="setSide('b', $event)"
+        (appChange)="setSide('b', $event)"
       />
     </label>
   </span>
@@ -45,7 +45,7 @@
         {{ s.detail }}
         @if (s.splitAt; as hash) {
           · they split at
-          <button type="button" class="summary__hash mono" title="Show this commit in History" (click)="navigation.showCommit(hash)">{{ hash.slice(0, 7) }}</button>
+          <button type="button" class="summary__hash mono" title="Show this commit in History" (click)="navigation.showCommit(hash)">{{ hash | shortHash }}</button>
         }
       </span>
     }
@@ -196,7 +196,7 @@
         @if (store.commit(); as commit) {
           <div class="focus" role="status">
             <span class="focus__text">
-              Only commit <button type="button" class="focus__hash mono" title="Open this commit in History" (click)="navigation.showCommit(commit.hash)">{{ commit.hash.slice(0, 7) }}</button>
+              Only commit <button type="button" class="focus__hash mono" title="Open this commit in History" (click)="navigation.showCommit(commit.hash)">{{ commit.hash | shortHash }}</button>
               <span class="focus__subject" [title]="commit.subject">{{ commit.subject }}</span>
             </span>
             <button type="button" class="quiet" (click)="store.showAll(); selectedCommit.set(null)">Show all files</button>
@@ -288,7 +288,7 @@
       </button>
     }
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(file.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>
@@ -298,12 +298,12 @@
 <ng-template #commitMenu>
   @if (selectedCommit(); as hash) {
     <div class="menu" cdkMenu>
-      <div class="menu__heading" aria-hidden="true">Commit {{ hash.slice(0, 7) }}</div>
+      <div class="menu__heading" aria-hidden="true">Commit {{ hash | shortHash }}</div>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(hash)">
         <app-icon name="history" [size]="14" />
         <span>Open in History</span>
       </button>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(hash)">
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(hash, 'the commit hash')">
         <app-icon name="copy" [size]="14" />
         <span>Copy hash</span>
       </button>

@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
+import { Poller } from '../../core/state/poller';
 import { Backend, MutationRun } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mutation-check-text';
+import { ChangedText } from '../../shared/ui/field-events';
 
 /** Hoe vaak de stand van een lopende check wordt opgehaald. */
 const POLL_MS = 1000;
@@ -15,7 +17,7 @@ const POLL_MS = 1000;
  */
 @Component({
   selector: 'app-mutation-check',
-  imports: [DossierCheck],
+  imports: [DossierCheck, ChangedText],
   templateUrl: './mutation-check.html',
   styleUrl: './mutation-check.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,7 +66,7 @@ export class MutationCheckSection {
     return run.running ? `trying ${run.results.length + 1} of ${run.planned}…` : mutationSummary(run);
   });
 
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly timer = new Poller();
   private destroyed = false;
 
   constructor() {
@@ -82,9 +84,9 @@ export class MutationCheckSection {
     return run !== null && run.worktree === this.path();
   }
 
-  protected setLimit(event: Event): void {
+  protected setLimit(raw: string): void {
 
-    const value = Number((event.target as HTMLInputElement).value);
+    const value = Number(raw);
 
     this.limit.set(Number.isFinite(value) ? Math.min(50, Math.max(1, Math.round(value))) : 10);
   }
@@ -136,16 +138,13 @@ export class MutationCheckSection {
 
   private startPolling(): void {
 
-    if (!this.destroyed) {
-      this.timer ??= setInterval(() => void this.refresh(), POLL_MS);
+    if (!this.destroyed && !this.timer.active) {
+      this.timer.every(POLL_MS, () => this.refresh());
     }
   }
 
   private stopPolling(): void {
 
-    if (this.timer !== null) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
   }
 }

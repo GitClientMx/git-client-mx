@@ -1,9 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
+import { Poller } from './poller';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, FileMatch, FileSearch, Operation, SearchContext } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { readStoredJson, writeStoredJson } from '../../shared/storage';
+import { folderName } from '../../shared/paths';
 
 /** Hoe lang het typen stil moet zijn voordat de zoekopdracht vanzelf loopt. */
 export const SEARCH_DELAY = 250;
@@ -86,7 +89,7 @@ export class FileSearchStore {
   private readonly recentState = signal<RecentSearch[]>(readRecent());
   private readonly context = new Latest();
   private current: Operation<FileSearch> | null = null;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly timer = new Poller();
 
   /** De laatste uitslag, of `null` zolang er niet gezocht is. */
   readonly result = this.resultState.asReadonly();
@@ -118,7 +121,7 @@ export class FileSearchStore {
     for (const count of result.files ?? []) {
       const key = fileKey(count.repository, count.path);
 
-      files.set(key, { key, repository: count.repository, name: names.get(count.repository) ?? baseName(count.repository), path: count.path, count: count.count, matches: [] });
+      files.set(key, { key, repository: count.repository, name: names.get(count.repository) ?? folderName(count.repository), path: count.path, count: count.count, matches: [] });
     }
 
     for (const match of result.matches) {
@@ -188,17 +191,13 @@ export class FileSearchStore {
   /** Zoekt na een korte pauze in het typen; een volgende toets schuift het op. */
   schedule(): void {
 
-    this.clearTimer();
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      void this.run();
-    }, SEARCH_DELAY);
+    this.timer.once(SEARCH_DELAY, () => this.run());
   }
 
   /** Of er nog een zoekopdracht wacht op de pauze in het typen. */
   pending(): boolean {
 
-    return this.timer !== null;
+    return this.timer.active;
   }
 
   /** Zoekt wat in het veld staat. Een lopende zoekopdracht stopt eerst. Een leeg veld wist de uitslag. */
@@ -399,7 +398,7 @@ export class FileSearchStore {
     );
 
     this.recentState.set(list);
-    writeRecent(list);
+    writeStoredJson(RECENT_KEY, list);
   }
 
   /** Zet een recente zoekopdracht terug in het veld en zoekt. */
@@ -413,10 +412,7 @@ export class FileSearchStore {
 
   private clearTimer(): void {
 
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
   }
 }
 
@@ -484,29 +480,11 @@ function sameMatch(match: MatchRef, other: MatchRef): boolean {
   return match.repository === other.repository && match.path === other.path && match.line === other.line;
 }
 
-function baseName(path: string): string {
-
-  return path.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? path;
-}
-
 function readRecent(): RecentSearch[] {
 
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+  const parsed = readStoredJson(RECENT_KEY);
 
-    return Array.isArray(parsed) ? parsed.filter((item): item is RecentSearch => typeof (item as RecentSearch)?.query === 'string').slice(0, RECENT_LIMIT) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeRecent(list: readonly RecentSearch[]): void {
-
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-  } catch {
-    // Zonder opslag blijft Recent alleen voor deze sessie.
-  }
+  return Array.isArray(parsed) ? parsed.filter((item): item is RecentSearch => typeof (item as RecentSearch)?.query === 'string').slice(0, RECENT_LIMIT) : [];
 }
 
 /**

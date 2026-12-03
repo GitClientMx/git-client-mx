@@ -1,4 +1,5 @@
 import { RecentRepository } from '../../core/wails/backend';
+import { readStored, writeStored } from '../../shared/storage';
 
 /** Onder deze sleutel onthoudt de app waar de laatste nieuwe repository kwam. */
 const LOCATION_KEY = 'new-repository-location';
@@ -96,14 +97,10 @@ export function parentOf(path: string): string {
  */
 export function defaultLocation(recent: readonly RecentRepository[]): string {
 
-  try {
-    const saved = localStorage.getItem(LOCATION_KEY);
+  const saved = readStored(LOCATION_KEY);
 
-    if (saved !== null && saved !== '') {
-      return saved;
-    }
-  } catch {
-    // Zonder opslag: raden uit de recente lijst.
+  if (saved !== null && saved !== '') {
+    return saved;
   }
 
   const latest = recent.find((repository) => repository.exists);
@@ -114,11 +111,7 @@ export function defaultLocation(recent: readonly RecentRepository[]): string {
 /** Onthoudt waar een nieuwe repository kwam, voor de volgende keer. */
 export function rememberLocation(location: string): void {
 
-  try {
-    localStorage.setItem(LOCATION_KEY, location);
-  } catch {
-    // Dan begint de volgende keer bij de recente lijst.
-  }
+  writeStored(LOCATION_KEY, location);
 }
 
 function hasControlCharacter(text: string): boolean {

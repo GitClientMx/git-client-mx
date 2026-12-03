@@ -1,7 +1,8 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 import { ActionState } from '../../core/state/action-state';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
@@ -87,16 +88,14 @@ export class SshKeySettings {
 
   protected readonly busy = this.action.busy;
   protected readonly error = this.loadError.asReadonly();
-  protected readonly copied = signal<string | null>(null);
+  private readonly feedback = new CopiedFlag<string>(COPIED_DURATION);
+  protected readonly copied = this.feedback.key;
 
   protected readonly errorMessage = errorText(this.error, true);
-
-  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
 
     void this.load();
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.copiedTimer));
   }
 
   protected typeLabel(key: SSHKey): string {
@@ -116,9 +115,7 @@ export class SshKeySettings {
   protected copy(key: SSHKey): void {
 
     if (this.clipboard.copy(key.publicKey)) {
-      clearTimeout(this.copiedTimer);
-      this.copied.set(key.name);
-      this.copiedTimer = setTimeout(() => this.copied.set(null), COPIED_DURATION);
+      this.feedback.show(key.name);
     }
   }
 

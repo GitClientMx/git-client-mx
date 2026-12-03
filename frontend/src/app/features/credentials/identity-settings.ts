@@ -7,7 +7,8 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, IdentityInfo, IdentityScope } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { scopeText, validEmail } from './credential-text';
-import { inputValue } from '../../shared/format';
+import { inputChecked } from '../../shared/format';
+import { InputText } from '../../shared/ui/field-events';
 
 /**
  * Bij Instellingen: de naam en het e-mailadres in commits, globaal en eventueel anders in de
@@ -15,6 +16,7 @@ import { inputValue } from '../../shared/format';
  */
 @Component({
   selector: 'app-identity-settings',
+  imports: [InputText],
   template: `
     <p class="hint">
       Every commit records a name and an email address. GitHub, Codeberg and other hosts link your commits to your account by the email
@@ -29,7 +31,7 @@ import { inputValue } from '../../shared/format';
       <form class="row" aria-label="Global identity" (submit)="saveGlobal($event)">
         <label class="field">
           Name
-          <input class="field__input" autocomplete="name" spellcheck="false" [value]="name()" [disabled]="busy()" (input)="name.set(value($event))" />
+          <input class="field__input" autocomplete="name" spellcheck="false" [value]="name()" [disabled]="busy()" (appInput)="name.set($event)" />
         </label>
         <label class="field">
           Email address
@@ -41,7 +43,7 @@ import { inputValue } from '../../shared/format';
             [value]="email()"
             [attr.aria-invalid]="email() !== '' && !validEmail(email())"
             [disabled]="busy()"
-            (input)="email.set(value($event))"
+            (appInput)="email.set($event)"
           />
         </label>
         <button type="submit" class="button button--primary" [disabled]="busy() || !globalDirty() || !globalValid()">Save</button>
@@ -59,7 +61,7 @@ import { inputValue } from '../../shared/format';
           <form class="row" aria-label="Identity in this repository" (submit)="saveLocal($event)">
             <label class="field">
               Name
-              <input class="field__input" spellcheck="false" [value]="localName()" [disabled]="busy()" (input)="localName.set(value($event))" />
+              <input class="field__input" spellcheck="false" [value]="localName()" [disabled]="busy()" (appInput)="localName.set($event)" />
             </label>
             <label class="field">
               Email address
@@ -70,7 +72,7 @@ import { inputValue } from '../../shared/format';
                 [value]="localEmail()"
                 [attr.aria-invalid]="localEmail() !== '' && !validEmail(localEmail())"
                 [disabled]="busy()"
-                (input)="localEmail.set(value($event))"
+                (appInput)="localEmail.set($event)"
               />
             </label>
             <button type="submit" class="button button--primary" [disabled]="busy() || !localDirty() || !localValid()">Save</button>
@@ -146,7 +148,6 @@ export class IdentitySettings {
     });
   }
 
-  protected readonly value = inputValue;
 
   protected async saveGlobal(event: Event): Promise<void> {
 
@@ -169,7 +170,7 @@ export class IdentitySettings {
   /** Aanzetten toont de velden; uitzetten haalt een eigen identiteit meteen weg, zodat de globale weer geldt. */
   protected async onOwn(event: Event): Promise<void> {
 
-    const checked = (event.target as HTMLInputElement).checked;
+    const checked = inputChecked(event);
     const info = this.info();
 
     this.own.set(checked);

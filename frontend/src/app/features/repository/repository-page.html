@@ -87,7 +87,7 @@
             @for (workflow of lane.commit.workflows; track workflow.name) {
               {{ workflow.name }} {{ stateMark(workflow.state) }}{{ $last ? '' : ' · ' }}
             }
-            · {{ lane.commit.sha.slice(0, 7) }} · {{ shortTime(lane.commit.started) }}
+            · {{ lane.commit.sha | shortHash }} · {{ shortTime(lane.commit.started) }}
           </span>
         </button>
       }
@@ -179,7 +179,7 @@
               <span class="row__main">
                 <span class="row__title">{{ group.subject }}</span>
                 <span class="row__meta row__meta--chips">
-                  <span class="mono hash">{{ group.sha.slice(0, 7) }}</span>
+                  <span class="mono hash">{{ group.sha | shortHash }}</span>
                   <span>{{ group.refs.join(' · ') }}</span>
                   @for (workflow of group.workflows; track workflow.name) {
                     <span class="tag tag--{{ workflow.state }}">{{ stateMark(workflow.state) }} {{ workflow.name }}</span>

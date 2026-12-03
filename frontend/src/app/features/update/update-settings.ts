@@ -3,10 +3,12 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { UpdateStore } from '../../core/state/update-store';
 import { openUpdateDialog } from './update-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** Bij Instellingen: de versie, vanzelf zoeken aan of uit, en met de hand zoeken. */
 @Component({
   selector: 'app-update-settings',
+  imports: [ChangedChecked],
   template: `
     @if (updates.status(); as status) {
       <p>You have version <strong>{{ status.version }}</strong>.</p>
@@ -19,7 +21,7 @@ import { openUpdateDialog } from './update-dialog';
       } @else {
         <div class="updates__row">
           <label class="updates__toggle">
-            <input type="checkbox" [checked]="status.automatic" (change)="onAutomatic($event)" />
+            <input type="checkbox" [checked]="status.automatic" (appChecked)="onAutomatic($event)" />
             Check automatically, at startup and then every day
           </label>
           <button type="button" class="button button--small" [disabled]="updates.checking() || updates.installing()" (click)="updates.check(true)">
@@ -80,9 +82,9 @@ export class UpdateSettings {
   protected readonly updates = inject(UpdateStore);
   private readonly dialog = inject(Dialog);
 
-  protected onAutomatic(event: Event): void {
+  protected onAutomatic(checked: boolean): void {
 
-    void this.updates.setAutomatic((event.target as HTMLInputElement).checked);
+    void this.updates.setAutomatic(checked);
   }
 
   protected open(): void {

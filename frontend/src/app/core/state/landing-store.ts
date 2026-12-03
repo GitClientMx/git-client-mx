@@ -3,6 +3,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Backend, CompareMode, RequestInfo } from '../wails/backend';
 import { BranchStore } from './branch-store';
 import { ChangesStore } from './changes-store';
+import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 
 /** Waar eigen werk landt: de hoofdbranch van de repository, en hoeveel commits van de huidige branch daar nog niet in zitten. */
@@ -38,6 +39,7 @@ export class LandingStore {
   private readonly branches = inject(BranchStore);
 
   private readonly counted = signal<{ key: string; ahead: number; request: RequestInfo | null } | null>(null);
+  private readonly counting = new Latest();
 
   /** De hoofdbranch: `main` of `master` uit de lokale branches. */
   readonly base = computed(() => {
@@ -85,6 +87,9 @@ export class LandingStore {
 
   private async count(key: string): Promise<void> {
 
+    // Ook zonder iets te tellen: een telling die nog onderweg is, hoort bij een stand die voorbij is.
+    const isCurrent = this.counting.next();
+
     if (key === '') {
       return;
     }
@@ -99,7 +104,10 @@ export class LandingStore {
 
     const [ahead, request] = await Promise.all([this.ahead(root, base, branch), upstream === '' ? null : this.request(root, branch)]);
 
-    this.counted.set({ key, ahead, request });
+    // De forge kan traag zijn: het antwoord voor de vorige branch mag dat van de nieuwe niet overschrijven.
+    if (isCurrent()) {
+      this.counted.set({ key, ahead, request });
+    }
   }
 
   /** Commits die alleen op `branch` staan; lukt de vergelijking niet, dan 0 (de upstream telt nog wel). */

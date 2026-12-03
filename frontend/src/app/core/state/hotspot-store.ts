@@ -1,9 +1,11 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, DiffHotspots, HotspotReport, HotspotThresholds, Operation } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
+import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
 /** De vensters die de keuzelijst biedt, in maanden. 12 is de standaard van de backend (DefaultHotspotMonths). */
 export const HOTSPOT_MONTHS = [3, 6, 12, 24, 60] as const;
@@ -37,32 +39,28 @@ function readOptions(): StoredOptions {
 
   const options: StoredOptions = { followRenames: false, allBranches: false, thresholds: { ...NO_HOTSPOT_THRESHOLDS } };
 
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(HOTSPOT_OPTIONS_KEY) ?? 'null');
+  const stored = readStoredJson(HOTSPOT_OPTIONS_KEY);
 
-    if (typeof stored !== 'object' || stored === null) {
+  if (typeof stored !== 'object' || stored === null) {
 
-      return options;
-    }
+    return options;
+  }
 
-    const record = stored as Record<string, unknown>;
+  const record = stored as Record<string, unknown>;
 
-    options.followRenames = record['followRenames'] === true;
-    options.allBranches = record['allBranches'] === true;
+  options.followRenames = record['followRenames'] === true;
+  options.allBranches = record['allBranches'] === true;
 
-    const thresholds = record['thresholds'];
+  const thresholds = record['thresholds'];
 
-    if (typeof thresholds === 'object' && thresholds !== null) {
-      for (const key of Object.keys(NO_HOTSPOT_THRESHOLDS) as (keyof HotspotThresholds)[]) {
-        const value = (thresholds as Record<string, unknown>)[key];
+  if (typeof thresholds === 'object' && thresholds !== null) {
+    for (const key of Object.keys(NO_HOTSPOT_THRESHOLDS) as (keyof HotspotThresholds)[]) {
+      const value = (thresholds as Record<string, unknown>)[key];
 
-        if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
-          options.thresholds[key] = value;
-        }
+      if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+        options.thresholds[key] = value;
       }
     }
-  } catch {
-    // Niet te lezen: de standaard.
   }
 
   return options;
@@ -113,16 +111,7 @@ export class HotspotStore {
 
     // Een andere repository: het oude rapport en een lopende telling vervallen. De eerste run van het
     // effect telt niet, anders breekt hij een telling af die al gestart is.
-    let previous = untracked(() => this.root());
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== previous) {
-        previous = root;
-        untracked(() => this.reset());
-      }
-    });
+    onRepositoryChange(this.root, () => this.reset());
 
     inject(DestroyRef).onDestroy(() => this.running?.cancel());
   }
@@ -269,11 +258,7 @@ export class HotspotStore {
       thresholds: this.thresholdsState(),
     };
 
-    try {
-      localStorage.setItem(HOTSPOT_OPTIONS_KEY, JSON.stringify(options));
-    } catch {
-      // Niet te bewaren: de keuze geldt dan tot het einde van de sessie.
-    }
+    writeStoredJson(HOTSPOT_OPTIONS_KEY, options);
   }
 
   private reset(): void {

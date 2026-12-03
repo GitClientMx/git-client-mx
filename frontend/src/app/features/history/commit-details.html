@@ -111,7 +111,7 @@
             [cdkContextMenuTriggerData]="{ $implicit: parent }"
             (click)="selectCommit.emit(parent)"
           >
-            {{ parent.slice(0, 7) }}
+            {{ parent | shortHash }}
           </button>
         }
       </dd>
@@ -130,7 +130,7 @@
       <app-icon name="commit" [size]="14" />
       <span>Go to commit</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(parent)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(parent, 'the parent hash')">
       <app-icon name="copy" [size]="14" />
       <span>Copy hash</span>
     </button>
@@ -153,7 +153,7 @@
       <span>Browse files</span>
     </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(file.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(file.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>

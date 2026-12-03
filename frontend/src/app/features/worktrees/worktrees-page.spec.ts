@@ -21,8 +21,9 @@ import {
 } from '../../testing/fake-backend';
 import { lastErrorText, lastSuccessText, successToasts } from '../../testing/toasts';
 import { distroChoices, durationText, findingsText, queueState, smellLabel, smellLocation, smellsText, testText, wslLabel } from './merge-queue-text';
-import { divergenceText, editingText, timeAgo, worktreeState } from './worktree-text';
+import { divergenceText, editingText, worktreeState } from './worktree-text';
 import { WorktreesPage } from './worktrees-page';
+import { timeAgo } from '../../shared/format';
 
 describe('WorktreesPage', () => {
   let backend: FakeBackend;

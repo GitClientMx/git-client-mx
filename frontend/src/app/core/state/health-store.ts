@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { Poller } from './poller';
 import { healthSections } from '../../features/health/health-report';
 import { AutoHealth, Backend, Operation } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -29,7 +30,7 @@ export class HealthStore {
   private readonly findings = signal<HealthFinding[]>([]);
   /** De repositories die in deze sessie gecontroleerd zijn (of waar de controle mislukte). */
   private readonly checked = new Set<string>();
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer = new Poller();
   private running: Operation<AutoHealth> | null = null;
 
   /** Wat er bij de actieve repository gevonden is, en nog niet weggeklikt; `null` als er niets is. */
@@ -64,7 +65,7 @@ export class HealthStore {
       return;
     }
 
-    this.timer = setTimeout(() => void this.run(root), HEALTH_DELAY_MS);
+    this.timer.once(HEALTH_DELAY_MS, () => this.run(root));
   }
 
   private async run(root: string): Promise<void> {
@@ -104,8 +105,7 @@ export class HealthStore {
 
   private stop(): void {
 
-    clearTimeout(this.timer);
-    this.timer = undefined;
+    this.timer.stop();
 
     const running = this.running;
 

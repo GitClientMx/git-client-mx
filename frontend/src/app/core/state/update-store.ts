@@ -1,8 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
+import { Poller } from './poller';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, UpdateRelease, UpdateStatus } from '../wails/backend';
 import { ToastStore } from './toast-store';
+import { readStored, writeStored } from '../../shared/storage';
 
 /** Hoe lang na het starten de app voor het eerst zoekt: niet tijdens het openen zelf. */
 export const FIRST_CHECK_MS = 30_000;
@@ -32,9 +34,9 @@ export class UpdateStore {
   private readonly checkedState = signal(false);
   private readonly installingState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
-  private readonly dismissedState = signal(readDismissed());
+  private readonly dismissedState = signal(readStored(DISMISSED_KEY));
 
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly timer = new Poller();
 
   /** De versie, en of en hoe de app zoekt; `null` tot hij geladen is. */
   readonly status = this.statusState.asReadonly();
@@ -65,10 +67,7 @@ export class UpdateStore {
   /** Stopt het vanzelf zoeken. */
   stop(): void {
 
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
+    this.timer.stop();
   }
 
   /** Laadt de versie en de instelling (opnieuw). */
@@ -140,15 +139,8 @@ export class UpdateStore {
 
     this.dismissedState.set(version);
 
-    try {
-      if (version === null) {
-        localStorage.removeItem(DISMISSED_KEY);
-      } else {
-        localStorage.setItem(DISMISSED_KEY, version);
-      }
-    } catch {
-      // Zonder opslag komt de melding na een herstart terug.
-    }
+    // Zonder opslag komt de melding na een herstart terug.
+    writeStored(DISMISSED_KEY, version);
   }
 
   /** Opent de releasepagina in de browser. */
@@ -175,17 +167,6 @@ export class UpdateStore {
       return;
     }
 
-    this.timer = setTimeout(() => {
-      void this.check().then(() => this.schedule(CHECK_INTERVAL_MS));
-    }, delay);
-  }
-}
-
-function readDismissed(): string | null {
-
-  try {
-    return localStorage.getItem(DISMISSED_KEY);
-  } catch {
-    return null;
+    this.timer.once(delay, () => this.check().then(() => this.schedule(CHECK_INTERVAL_MS)));
   }
 }

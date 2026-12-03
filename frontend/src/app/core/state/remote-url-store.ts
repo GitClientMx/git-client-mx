@@ -1,8 +1,9 @@
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import { Backend } from '../wails/backend';
-import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { Resource } from './resource';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /**
  * Het adres van de remote van de actieve repository, voor de statusbalk: dat van de upstream van de
@@ -14,12 +15,10 @@ export class RemoteUrlStore {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly request = new Latest();
-
-  private readonly urlState = signal('');
+  private readonly address = new Resource('', { clearOnError: true });
 
   /** Het adres zonder wachtwoord of token; leeg zonder repository of zonder remote. */
-  readonly url = this.urlState.asReadonly();
+  readonly url = this.address.value;
 
   constructor() {
 
@@ -27,39 +26,19 @@ export class RemoteUrlStore {
       const root = this.repositories.repository()?.root ?? null;
 
       untracked(() => {
-        this.urlState.set('');
+        this.address.reset();
         void this.load(root);
       });
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.repositories.repository()?.root) {
-        void this.load(root);
-      }
-    });
-
-    inject(DestroyRef).onDestroy(stopListening);
+    whenRepositoryChanged(() => this.repositories.repository()?.root, (changed) => this.load(changed));
   }
 
   private async load(root: string | null): Promise<void> {
 
-    const isCurrent = this.request.next();
-
-    if (root === null) {
-      return;
-    }
-
-    try {
-      const url = await this.backend.remoteUrl(root);
-
-      if (isCurrent()) {
-        this.urlState.set(url);
-      }
-    } catch {
-      // Zonder adres is de statusbalk alleen minder informatief; een fout is hier ruis.
-      if (isCurrent()) {
-        this.urlState.set('');
-      }
+    if (root !== null) {
+      // Zonder adres is de statusbalk alleen minder informatief; een fout is hier ruis en wordt niet getoond.
+      await this.address.load(() => this.backend.remoteUrl(root));
     }
   }
 }

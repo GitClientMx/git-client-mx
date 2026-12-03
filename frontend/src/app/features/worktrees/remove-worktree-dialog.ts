@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { WorktreeInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { ChangedChecked } from '../../shared/ui/field-events';
 
 /** Wat de dialoog nodig heeft: de worktree en de branch waar hij tegen vergeleken wordt. */
 interface RemoveContext {
@@ -23,6 +24,7 @@ export interface RemoveChoice {
  */
 @Component({
   selector: 'app-remove-worktree-dialog',
+  imports: [ChangedChecked],
   template: `
     @let w = context.worktree;
     <div class="dialog remove">
@@ -37,7 +39,7 @@ export interface RemoveChoice {
       </div>
       @if (w.branch) {
         <label class="dialog__option">
-          <input type="checkbox" [checked]="deleteBranch()" (change)="deleteBranch.set($any($event.target).checked)" />
+          <input type="checkbox" [checked]="deleteBranch()" (appChecked)="deleteBranch.set($event)" />
           Also delete the branch {{ w.branch }}
         </label>
         @if (deleteBranch() && w.ahead > 0) {

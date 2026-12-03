@@ -6,7 +6,7 @@ import { AppError } from '../../core/wails/app-error';
 import { worktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktreeList } from '../../testing/fake-backend';
 import { lastErrorText } from '../../testing/toasts';
 import { WorktreesPage } from './worktrees-page';
-import { WorktreeActions } from './worktree-actions';
+import { AgentLaunchActions } from './agent-launch-actions';
 
 describe('New agent from issue', () => {
   let backend: FakeBackend;
@@ -50,7 +50,7 @@ describe('New agent from issue', () => {
 
   it('zet de titel en de beschrijving als opdracht in de dialoog, onder de naam issue-12', async () => {
     const root = await render();
-    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+    void TestBed.inject(AgentLaunchActions).newAgentFromIssue();
 
     await answer('#12');
 
@@ -65,7 +65,7 @@ describe('New agent from issue', () => {
 
   it('toont de issue als kaartje bovenaan, met Open issue naar de forge', async () => {
     await render();
-    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+    void TestBed.inject(AgentLaunchActions).newAgentFromIssue();
 
     await answer('12');
 
@@ -88,7 +88,7 @@ describe('New agent from issue', () => {
   it('meldt het als de issue niet te lezen is, en opent de dialoog niet', async () => {
     backend.issueDetails.mockResolvedValue({ supported: true, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '' });
     await render();
-    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+    void TestBed.inject(AgentLaunchActions).newAgentFromIssue();
 
     await answer('99');
 
@@ -106,7 +106,7 @@ describe('New agent from issue', () => {
       key: 'PROJ-45', status: 'In Progress',
     });
     await render();
-    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+    void TestBed.inject(AgentLaunchActions).newAgentFromIssue();
 
     await answer('proj-45');
 
@@ -125,7 +125,7 @@ describe('New agent from issue', () => {
     });
     backend.trackerDetails.mockRejectedValue(new AppError('forge_no_access', ''));
     await render();
-    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+    void TestBed.inject(AgentLaunchActions).newAgentFromIssue();
 
     await answer('PROJ-45');
 
@@ -135,7 +135,7 @@ describe('New agent from issue', () => {
 
   it('weigert iets wat geen nummer is, zonder de forge te vragen', async () => {
     await render();
-    void TestBed.inject(WorktreeActions).newAgentFromIssue();
+    void TestBed.inject(AgentLaunchActions).newAgentFromIssue();
 
     await answer('twelve');
 

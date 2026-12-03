@@ -1,5 +1,6 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { Poller } from './poller';
 import { AppError } from '../wails/app-error';
 import { Backend, UndoItem, UndoKind } from '../wails/backend';
 import { describeError } from '../wails/error-messages';
@@ -8,6 +9,7 @@ import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
 import { ToastStore } from './toast-store';
+import { whenRepositoryChanged } from './when-repository-changed';
 
 /** Zo lang staat het aanbod om de laatste actie ongedaan te maken in beeld. */
 const OFFER_MS = 30_000;
@@ -83,7 +85,7 @@ export class UndoStore {
   private known = new Set<string>();
   private primed = false;
   private readonly request = new Latest();
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer = new Poller();
 
   /** De acties, de nieuwste eerst. */
   readonly items = this.itemsState.asReadonly();
@@ -114,16 +116,7 @@ export class UndoStore {
       untracked(() => void this.load());
     });
 
-    const stopListening = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root()) {
-        void this.load();
-      }
-    });
-
-    inject(DestroyRef).onDestroy(() => {
-      stopListening();
-      clearTimeout(this.timer);
-    });
+    whenRepositoryChanged(this.root, () => this.load());
   }
 
   /** Haalt de lijst op, en biedt een nieuwe actie aan. */
@@ -219,12 +212,11 @@ export class UndoStore {
   private showOffer(item: UndoItem): void {
 
     this.offerState.set(item);
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
+    this.timer.once(OFFER_MS, () => {
       if (this.offerState()?.id === item.id) {
         this.offerState.set(null);
       }
-    }, OFFER_MS);
+    });
   }
 
   private reset(): void {

@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het gekozen bestand of de gekozen map rechts in Browse files (canvas D14): de kop, de knoppen, en kaarten.
 :host {
   display: flex;
@@ -103,11 +105,7 @@
 }
 
 .caps {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  @extend %caps;
 }
 
 .commit {

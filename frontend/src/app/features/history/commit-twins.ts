@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, output, sign
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, Twin } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Waar een tweeling staat, in een paar woorden: "on main, feature". */
 export function twinWhere(twin: Twin): string {
@@ -16,7 +17,7 @@ export function twinWhere(twin: Twin): string {
  */
 @Component({
   selector: 'app-commit-twins',
-  imports: [Icon],
+  imports: [Icon, ShortHashPipe],
   template: `
     @if (twins().length > 0) {
       <p class="twins__title">
@@ -26,7 +27,7 @@ export function twinWhere(twin: Twin): string {
       @for (twin of twins(); track twin.hash) {
         <p class="twins__line">
           <button type="button" class="twins__link mono" [title]="'Go to ' + twin.hash" (click)="selectCommit.emit(twin.hash)">
-            {{ twin.hash.slice(0, 7) }}
+            {{ twin.hash | shortHash }}
           </button>
           <span class="twins__muted">{{ where(twin) }}</span>
           {{ twin.subject }}

@@ -1,18 +1,18 @@
 <div class="bar" role="toolbar" aria-label="Hotspots">
   <label class="bar__field">
     <span>Period</span>
-    <select class="bar__select" aria-label="Period to count" title="Only commits from this period count" (change)="onMonths($event)">
+    <select class="bar__select" aria-label="Period to count" title="Only commits from this period count" (appChange)="onMonths($event)">
       @for (months of monthChoices; track months) {
         <option [value]="months" [selected]="months === store.months()">Last {{ months }} months</option>
       }
     </select>
   </label>
   <label class="bar__check" title="Count the history of a renamed file under its new name">
-    <input type="checkbox" [checked]="store.followRenames()" (change)="onFollowRenames($event)" />
+    <input type="checkbox" [checked]="store.followRenames()" (appChecked)="onFollowRenames($event)" />
     Follow renames
   </label>
   <label class="bar__check" title="Count the commits of all local branches, not only those of the current branch">
-    <input type="checkbox" [checked]="store.allBranches()" (change)="onAllBranches($event)" />
+    <input type="checkbox" [checked]="store.allBranches()" (appChecked)="onAllBranches($event)" />
     All branches
   </label>
   <button type="button" class="button button--small" title="Count again" [disabled]="store.loading()" (click)="store.refresh()">
@@ -46,7 +46,7 @@
           [attr.aria-label]="field.label"
           [placeholder]="field.fallback"
           [value]="store.thresholds()[field.key] || ''"
-          (change)="onThreshold(field.key, $event)"
+          (appChange)="onThreshold(field.key, $event)"
         />
       </label>
     }

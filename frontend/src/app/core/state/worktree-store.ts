@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitFile, FileDiff, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
+import { Backend, CommitFile, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
 import { listText } from '../../shared/format';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
@@ -10,6 +10,9 @@ import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { Watch } from './poller';
 import { sameValue } from './same-value';
+import { whenRepositoryChanged } from './when-repository-changed';
+import { onRepositoryChange } from './on-repository-change';
+import { DiffLoader } from './diff-loader';
 
 /**
  * Hoe vaak de cockpit opnieuw kijkt zolang hij open is, in milliseconden. Commits van agents
@@ -40,9 +43,7 @@ export class WorktreeStore {
   private readonly filesState = signal<CommitFile[] | null>(null);
   private readonly filesErrorState = signal<AppError | null>(null);
   private readonly selectedFileState = signal<CommitFile | null>(null);
-  private readonly diffState = signal<FileDiff | null>(null);
-  private readonly diffLoadingState = signal(false);
-  private readonly diffErrorState = signal<AppError | null>(null);
+  private readonly pane = new DiffLoader();
   private readonly action = ActionState.toasting(this.toasts);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
@@ -79,9 +80,9 @@ export class WorktreeStore {
   readonly files = this.filesState.asReadonly();
   readonly filesError = this.filesErrorState.asReadonly();
   readonly selectedFile = this.selectedFileState.asReadonly();
-  readonly diff = this.diffState.asReadonly();
-  readonly diffLoading = this.diffLoadingState.asReadonly();
-  readonly diffError = this.diffErrorState.asReadonly();
+  readonly diff = this.pane.diff;
+  readonly diffLoading = this.pane.loading;
+  readonly diffError = this.pane.error;
   /** Of er een actie loopt, zoals een worktree maken of weghalen. */
   readonly busy = this.action.busy;
 
@@ -99,37 +100,17 @@ export class WorktreeStore {
       });
     });
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.reset();
-          void this.load();
-        });
-      }
-    });
+    onRepositoryChange(this.root, () => {
+      this.reset();
+      void this.load();
+    }, { whenOpen: () => void this.load() });
 
     const destroyRef = inject(DestroyRef);
-    const stopChanged = this.backend.onRepositoryChanged((root) => {
-      if (root === this.root()) {
-        void this.load();
-      }
-    });
+    whenRepositoryChanged(this.root, () => this.load());
     // Een agent meldt zijn status: altijd opnieuw laden, de melding kan bij elke tab horen.
     const stopStatus = this.backend.onWorktreeStatus(() => void this.load());
 
-    destroyRef.onDestroy(() => {
-      stopChanged();
-      stopStatus();
-    });
-
-    if (lastRoot !== null) {
-      void this.load();
-    }
+    destroyRef.onDestroy(stopStatus);
   }
 
   /**
@@ -198,8 +179,7 @@ export class WorktreeStore {
     this.filesState.set(null);
     this.filesErrorState.set(null);
     this.selectedFileState.set(null);
-    this.diffState.set(null);
-    this.diffErrorState.set(null);
+    this.pane.clear();
     this.filesKey = worktree === null ? null : this.filesKeyOf(worktree);
 
     // De worktree van deze tab is de basis zelf; zonder commits valt er niets te vergelijken.
@@ -255,31 +235,16 @@ export class WorktreeStore {
 
     const root = this.root();
     const path = this.selectedPath();
-    const isCurrent = this.detailRequest.current();
 
     this.selectedFileState.set(file);
-    this.diffLoadingState.set(true);
-    this.diffErrorState.set(null);
 
     if (root === null || path === null) {
+      this.pane.clear();
+
       return;
     }
 
-    this.backend.worktreeDiff(root, path, file.path, file.origPath, this.preferences.ignoreWhitespace()).then(
-      (diff) => {
-        if (isCurrent() && this.selectedFileState() === file) {
-          this.diffState.set(diff);
-          this.diffLoadingState.set(false);
-        }
-      },
-      (error: unknown) => {
-        if (isCurrent() && this.selectedFileState() === file) {
-          this.diffState.set(null);
-          this.diffErrorState.set(toAppError(error));
-          this.diffLoadingState.set(false);
-        }
-      },
-    );
+    void this.pane.load(async () => ({ diff: await this.backend.worktreeDiff(root, path, file.path, file.origPath, this.preferences.ignoreWhitespace()), images: null }));
   }
 
   /**
@@ -571,7 +536,7 @@ export class WorktreeStore {
     this.loading = false;
     this.listState.set(null);
     this.errorState.set(null);
-    this.action.clear();
+    this.action.reset();
     this.select(null);
     this.selectedGroupName.set(null);
   }

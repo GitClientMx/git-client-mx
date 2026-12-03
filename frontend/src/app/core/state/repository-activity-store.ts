@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, RepositoryActivity, RunInfo } from '../wails/backend';
@@ -6,6 +6,8 @@ import { CiProgress, progressOfRun } from './ci-progress';
 import { sameFolder } from './command-log-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
+import { writeStored, writeStoredJson, readStoredJson } from '../../shared/storage';
 
 /** Zo lang wacht hij op een run bij een push voor hij opgeeft: veel repositories hebben geen CI. */
 export const FOLLOW_WAIT_LIMIT = 3 * 60_000;
@@ -120,24 +122,17 @@ export class RepositoryActivityStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
+    const opened = untracked(this.root);
 
-    if (lastRoot !== null) {
-      this.resume(lastRoot);
+    if (opened !== null) {
+      this.resume(opened);
     }
 
-    effect(() => {
-      const root = this.root();
+    onRepositoryChange(this.root, (root) => {
+      this.reset();
 
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.reset();
-
-          if (root !== null) {
-            this.resume(root);
-          }
-        });
+      if (root !== null) {
+        this.resume(root);
       }
     });
 
@@ -338,11 +333,8 @@ export class RepositoryActivityStore {
     this.finishedState.set(false);
     this.followedState.set(followed);
 
-    try {
-      localStorage.setItem(FOLLOW_KEY, JSON.stringify(followed));
-    } catch {
-      // Zonder opslag werkt het volgen nog, alleen overleeft het een herstart niet.
-    }
+    // Zonder opslag werkt het volgen nog, alleen overleeft het een herstart niet.
+    writeStoredJson(FOLLOW_KEY, followed);
   }
 
   private stopFollowing(): void {
@@ -357,18 +349,14 @@ export class RepositoryActivityStore {
 
   private forget(): void {
 
-    try {
-      localStorage.removeItem(FOLLOW_KEY);
-    } catch {
-      // Zie startFollowing.
-    }
+    writeStored(FOLLOW_KEY, null);
   }
 
   /** Pakt een push op die voor de herstart gevolgd werd, als hij bij deze repository hoort en nog jong is. */
   private resume(root: string): void {
 
     try {
-      const stored = JSON.parse(localStorage.getItem(FOLLOW_KEY) ?? 'null') as FollowedPush | null;
+      const stored = readStoredJson(FOLLOW_KEY) as FollowedPush | null;
 
       if (stored !== null && sameFolder(stored.root, root) && Date.now() - stored.at < FOLLOW_LIMIT) {
         this.startFollowing(stored);

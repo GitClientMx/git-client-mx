@@ -17,18 +17,21 @@ import { LineRange } from '../../shared/diff/diff-rows';
 import { MAX_COLORED_LINES } from '../../shared/diff/diff-syntax';
 import { functionLineAbove } from '../../shared/diff/function-line';
 import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
-import { plural } from '../../shared/format';
+import { plural, shortHash, timeAgo } from '../../shared/format';
 import { Token, canHighlight, highlightLines } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../../shared/ui/selection';
 import { Splitter } from '../../shared/ui/splitter';
 import { ViewportSize } from '../../shared/ui/viewport-size';
 import { OriginMark } from '../history/origin-mark';
-import { timeAgo } from '../worktrees/worktree-text';
 import { BlameAside } from './blame-aside';
 import { BlamePreferences } from './blame-preferences';
 import { BlameRow, ColorBy, commitColors } from './blame-summary';
 import { LineHistoryPanel } from './line-history-panel';
+import { InputText } from '../../shared/ui/field-events';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { baseName } from '../../shared/paths';
+import { CopyText } from '../../shared/ui/copy-text';
 
 /** De hash die git geeft voor regels die nog niet gecommit zijn. */
 const UNCOMMITTED = '0000000000000000000000000000000000000000';
@@ -92,6 +95,8 @@ const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
     Icon,
     Splitter,
     LineHistoryPanel,
+    InputText,
+    ShortHashPipe,
   ],
   templateUrl: './blame-page.html',
   styleUrl: './blame-page.scss',
@@ -110,6 +115,7 @@ export class BlamePage {
   private readonly route = inject(ActivatedRoute);
   protected readonly navigation = inject(FileNavigation);
   protected readonly clipboard = inject(Clipboard);
+  protected readonly copyText = inject(CopyText);
   protected readonly preferences = inject(BlamePreferences);
   protected readonly diffPreferences = inject(DiffPreferences);
 
@@ -171,7 +177,7 @@ export class BlamePage {
   });
 
   protected readonly repositoryName = computed(() => this.repositories.repository()?.name ?? '/');
-  protected readonly fileName = computed(() => this.path().split('/').pop() ?? this.path());
+  protected readonly fileName = computed(() => baseName(this.path()));
   protected readonly crumbs = computed(() => {
     const parts = this.path().split('/').filter((part) => part !== '');
 
@@ -184,8 +190,8 @@ export class BlamePage {
     const head = this.repositories.repository()?.head;
     const before = this.before();
     const where =
-      rev === '' ? 'In the working tree' : `As of ${rev.slice(0, 7)}${head !== undefined && head.commit === rev && head.branch !== '' ? ` on ${head.branch}` : ''}`;
-    const parts = [before === '' ? where : `${where}, the version before ${before.slice(0, 7)}`];
+      rev === '' ? 'In the working tree' : `As of ${shortHash(rev)}${head !== undefined && head.commit === rev && head.branch !== '' ? ` on ${head.branch}` : ''}`;
+    const parts = [before === '' ? where : `${where}, the version before ${shortHash(before)}`];
     const blame = this.blame();
 
     if (blame !== null) {
@@ -425,9 +431,9 @@ export class BlamePage {
     return this.colors().get(row.commit.hash) ?? 'var(--color-border)';
   }
 
-  protected onFind(event: Event): void {
+  protected onFind(value: string): void {
 
-    this.find.set((event.target as HTMLInputElement).value);
+    this.find.set(value);
   }
 
   /** Enter in het zoekveld: ":42" gaat naar regel 42, anders naar de volgende treffer na de gekozen regel. */

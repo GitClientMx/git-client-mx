@@ -18,11 +18,11 @@
     {{ checksLabel() }}
     <app-icon name="chevron" [size]="12" />
   </button>
-  <button type="button" class="quiet" [disabled]="!store.loaded()" title="Write a task now and start it later, for when you have more than the machine can run at once" (click)="actions.queueTask()">
+  <button type="button" class="quiet" [disabled]="!store.loaded()" title="Write a task now and start it later, for when you have more than the machine can run at once" (click)="taskActions.queueTask()">
     <app-icon name="list" [size]="14" />
     Queue task…
   </button>
-  <button type="button" class="button button--primary" [disabled]="store.busy() || !store.loaded()" (click)="actions.newAgent()">
+  <button type="button" class="button button--primary" [disabled]="store.busy() || !store.loaded()" (click)="agentLaunch.newAgent()">
     <app-icon name="plus" [size]="14" />
     New agent…
   </button>
@@ -173,37 +173,37 @@
 <!-- Checks: wat de merge-wachtrij controleert, elk met zijn stand. -->
 <ng-template #checksMenu>
   <div class="menu checks" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.editTestCommand()">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.editTestCommand()">
       <app-icon [name]="queue.testCommand() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Tests</span><span class="checks__value mono">{{ testsValue() }}</span></span>
       <span class="menu__hint">Run on every trial merge in the merge queue</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.editAutoFeedback()">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.editAutoFeedback()">
       <app-icon [name]="queue.autoFeedback() > 0 ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Auto-send to the agent</span><span class="checks__value">{{ queue.autoFeedback() > 0 ? queue.autoFeedback() + '×' : 'Off' }}</span></span>
       <span class="menu__hint">Send a failing test or a conflict back by itself</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.toggleSkipRetest()">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.toggleSkipRetest()">
       <app-icon [name]="queue.skipRetest() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Skip retest after a merge</span><span class="checks__value">{{ queue.skipRetest() ? 'On' : 'Off' }}</span></span>
       <span class="menu__hint">Keep a ready branch ready when it merges cleanly and shares no files</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.toggleSpeculative()">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.toggleSpeculative()">
       <app-icon [name]="queue.speculativeDepth() > 1 ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Test ahead</span><span class="checks__value">{{ queue.speculativeDepth() > 1 ? queue.speculativeDepth() + ' at a time' : 'Off' }}</span></span>
       <span class="menu__hint">Test the next branch on top of the one before it, while that one still tests</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.toggleSecretSmell()">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.toggleSecretSmell()">
       <app-icon [name]="queue.secretSmell() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Flag possible secrets</span><span class="checks__value">{{ queue.secretSmell() ? 'On' : 'Off' }}</span></span>
       <span class="menu__hint">Warn on a card when a branch adds what looks like a key or token</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="actions.toggleQuickRound()">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.toggleQuickRound()">
       <app-icon [name]="queue.quickRound() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Quick round first</span><span class="checks__value">{{ queue.quickRound() ? 'On' : 'Off' }}</span></span>
       <span class="menu__hint">Run the Go tests that belong to the change before the full test command; a failure stops early</span>
     </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="semantic.busy()" (cdkMenuItemTriggered)="actions.editBuildCommand()">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="semantic.busy()" (cdkMenuItemTriggered)="queueSettings.editBuildCommand()">
       <app-icon [name]="semantic.command() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Build together</span><span class="checks__value mono">{{ semantic.command() || 'Off' }}</span></span>
       <span class="menu__hint">Warn when two agents merge cleanly but do not build together</span>
@@ -250,17 +250,17 @@
       <app-icon name="list" [size]="14" />
       <span>Add to merge queue</span>
     </button>
-    @if (actions.canPullRequest(worktree)) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.createPullRequest(worktree)">
+    @if (pullRequests.canPullRequest(worktree)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pullRequests.createPullRequest(worktree)">
         <app-icon name="merge" [size]="14" />
-        <span>Create {{ actions.requestName() }}…</span>
+        <span>Create {{ pullRequests.requestName() }}…</span>
         <span class="menu__hint">Pushes the branch and asks the forge for review</span>
       </button>
     }
-    @if (actions.canStack(worktree)) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.openStack(worktree)">
+    @if (pullRequests.canStack(worktree)) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pullRequests.openStack(worktree)">
         <app-icon name="merge" [size]="14" />
-        <span>Open stacked {{ actions.requestName() }}s…</span>
+        <span>Open stacked {{ pullRequests.requestName() }}s…</span>
         <span class="menu__hint">One per branch of the chain, each on top of its parent</span>
       </button>
     }
@@ -285,7 +285,7 @@
       }
     </button>
     <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="clipboard.copy(worktree.path)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(worktree.path, 'the path')">
       <app-icon name="copy" [size]="14" />
       <span>Copy path</span>
     </button>

@@ -4,9 +4,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Backend, IdentityScope } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { validEmail } from './credential-text';
-import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { ActionState } from '../../core/state/action-state';
+import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog voor naam en e-mailadres nodig heeft. */
 export interface IdentityDialogData {
@@ -24,6 +24,7 @@ export interface IdentityDialogData {
  */
 @Component({
   selector: 'app-identity-dialog',
+  imports: [InputText],
   template: `
     <form class="dialog" (submit)="submit($event)">
       <h2 id="identity-title" class="dialog__title">Your name and email address</h2>
@@ -31,7 +32,7 @@ export interface IdentityDialogData {
 
       <label class="field">
         Name
-        <input class="field__input" autocomplete="name" spellcheck="false" cdkFocusInitial [value]="name()" [disabled]="busy()" (input)="name.set(value($event))" />
+        <input class="field__input" autocomplete="name" spellcheck="false" cdkFocusInitial [value]="name()" [disabled]="busy()" (appInput)="name.set($event)" />
       </label>
       <label class="field">
         Email address
@@ -43,7 +44,7 @@ export interface IdentityDialogData {
           [value]="email()"
           [attr.aria-invalid]="email() !== '' && !validEmail(email())"
           [disabled]="busy()"
-          (input)="email.set(value($event))"
+          (appInput)="email.set($event)"
         />
       </label>
 
@@ -90,7 +91,6 @@ export class IdentityDialog {
   protected readonly valid = computed(() => this.name().trim() !== '' && validEmail(this.email()));
   protected readonly errorMessage = errorText(this.error, true);
 
-  protected readonly value = inputValue;
 
   protected async submit(event: Event): Promise<void> {
 

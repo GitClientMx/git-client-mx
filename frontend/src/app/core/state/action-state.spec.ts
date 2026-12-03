@@ -37,6 +37,20 @@ describe('ActionState', () => {
     expect(action.error()).toBeNull();
   });
 
+  it('zet na reset de fout van een nog lopende actie niet meer neer', async () => {
+
+    const action = new ActionState();
+    let fail: (error: Error) => void = () => undefined;
+    const running = action.run(() => new Promise<void>((_resolve, reject) => (fail = reject)));
+
+    action.reset();
+    expect(action.busy()).toBe(false);
+    fail(new AppError('conflict', 'a.txt'));
+    await running;
+
+    expect(action.error()).toBeNull();
+  });
+
   it('zet de fout in een toast als hij een ToastStore heeft', async () => {
 
     const toasts = new ToastStore();

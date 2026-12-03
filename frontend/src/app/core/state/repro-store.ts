@@ -1,9 +1,11 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { Poller } from './poller';
 import { Backend, BisectRepro } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
+import { onRepositoryChange } from './on-repository-change';
 
 /** Hoe vaak de stand van een lopende zoektocht wordt opgevraagd, in milliseconden. */
 const POLL_MS = 1000;
@@ -37,27 +39,21 @@ export class ReproStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      if (root !== lastRoot) {
-        lastRoot = root;
-        untracked(() => {
-          this.request.invalidate();
-          this.loaded.set(null);
-          void this.load();
-        });
-      }
+    onRepositoryChange(this.root, () => {
+      this.request.invalidate();
+      this.action.reset();
+      this.loaded.set(null);
+      void this.load();
     });
 
     // Zolang de zoektocht loopt, de stand opvragen.
-    effect((onCleanup) => {
-      if (this.running()) {
-        const timer = setInterval(() => void this.load(), POLL_MS);
+    const poll = new Poller();
 
-        onCleanup(() => clearInterval(timer));
+    effect(() => {
+      if (this.running()) {
+        untracked(() => poll.every(POLL_MS, () => this.load()));
+      } else {
+        poll.stop();
       }
     });
 

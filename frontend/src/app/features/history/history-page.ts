@@ -48,6 +48,11 @@ import { askCreateTag } from './create-tag-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { CopyText } from '../../shared/ui/copy-text';
+import { InputText } from '../../shared/ui/field-events';
+import { Dismiss } from '../../shared/ui/dismiss';
+import { readStored, writeStored } from '../../shared/storage';
+import { shortHash, formatSeconds } from '../../shared/format';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -99,8 +104,24 @@ interface MenuCommit {
 @Component({
   selector: 'app-history-page',
   imports: [
-    AgentLaneToggles, GraphDropMenu, ErrorBanner, HotspotsTab, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, CommitDetailsView, DiffPanel, Icon, Splitter, AskClaude, StashRetry,
+    Dismiss,
+    AgentLaneToggles,
+    GraphDropMenu,
+    ErrorBanner,
+    HotspotsTab,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
+    CommitList,
+    CommitDetailsView,
+    DiffPanel,
+    Icon,
+    Splitter,
+    AskClaude,
+    StashRetry,
     FailedPickActions,
+    InputText,
+    ShortHashPipe,
   ],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
@@ -109,8 +130,6 @@ interface MenuCommit {
     '[style.--list-height.px]': 'shownListHeight()',
     '[style.--details-min-height.px]': 'minDetailsHeight',
     '[style.--details-width.px]': 'detailsWidth()',
-    '(document:mousedown)': 'onDocumentDown($event)',
-    '(document:keydown.escape)': 'filtersOpen.set(false)',
   },
 })
 export class HistoryPage {
@@ -135,8 +154,8 @@ export class HistoryPage {
   private readonly integrate = inject(IntegrateActions);
 
   /** De hoogte van de lijst die de gebruiker koos; past die niet, dan geldt shownListHeight. */
-  protected readonly listHeight = signal(Number(read(LIST_HEIGHT_KEY)) || 360);
-  protected readonly detailsWidth = signal(Number(read(DETAILS_WIDTH_KEY)) || 380);
+  protected readonly listHeight = signal(Number(readStored(LIST_HEIGHT_KEY)) || 360);
+  protected readonly detailsWidth = signal(Number(readStored(DETAILS_WIDTH_KEY)) || 380);
   protected readonly minListHeight = MIN_LIST_HEIGHT;
   protected readonly minDetailsHeight = MIN_DETAILS_HEIGHT;
 
@@ -166,7 +185,7 @@ export class HistoryPage {
     return hash === null ? null : { kind: 'commit', hash };
   });
 
-  protected readonly diffLabel = computed(() => this.store.selected()?.slice(0, 7) ?? '');
+  protected readonly diffLabel = computed(() => shortHash(this.store.selected() ?? ''));
 
   /** Blame op deze commit kan niet voor een bestand dat de commit verwijderde. */
   protected readonly canBlameFile = computed(() => {
@@ -336,8 +355,8 @@ export class HistoryPage {
 
     this.store.activate();
 
-    effect(() => write(LIST_HEIGHT_KEY, String(this.listHeight())));
-    effect(() => write(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
+    effect(() => writeStored(LIST_HEIGHT_KEY, String(this.listHeight())));
+    effect(() => writeStored(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
 
     // De klok loopt alleen tijdens het zoeken.
     effect((onCleanup) => {
@@ -405,14 +424,6 @@ export class HistoryPage {
     }
   }
 
-  /** Een klik buiten Filters sluit het paneel; een klik erin (of op de knop) niet. */
-  protected onDocumentDown(event: MouseEvent): void {
-
-    if (this.filtersOpen() && event.target instanceof Element && event.target.closest('.search') === null) {
-      this.filtersOpen.set(false);
-    }
-  }
-
   /** Haalt één filter weg, vanaf zijn chip. */
   protected clearFilter(key: FilterKey): void {
 
@@ -466,9 +477,9 @@ export class HistoryPage {
     void askHistory(this.dialog);
   }
 
-  protected onSearch(field: SearchField, event: Event): void {
+  protected onSearch(field: SearchField, raw: string): void {
 
-    const value = (event.target as HTMLInputElement).value.trim();
+    const value = raw.trim();
 
     clearTimeout(this.timers.get(field));
     this.timers.set(
@@ -537,7 +548,7 @@ export class HistoryPage {
   protected async createBranch(commit: MenuCommit): Promise<void> {
 
     const answer = await prompt(this.dialog, {
-      title: `Create branch at ${commit.hash.slice(0, 7)}`,
+      title: `Create branch at ${shortHash(commit.hash)}`,
       label: 'Name',
       confirm: 'Create',
       checkbox: { label: 'Switch to the new branch', value: true },
@@ -550,7 +561,7 @@ export class HistoryPage {
 
   protected async createTag(commit: MenuCommit): Promise<void> {
 
-    const answer = await askCreateTag(this.dialog, { commit: commit.hash.slice(0, 7) });
+    const answer = await askCreateTag(this.dialog, { commit: shortHash(commit.hash) });
 
     if (answer !== null) {
       await this.branches.createTag({ name: answer.name, hash: commit.hash, message: answer.message, sign: answer.sign });
@@ -577,7 +588,7 @@ export class HistoryPage {
   protected async checkout(commit: MenuCommit): Promise<void> {
 
     const ok = await confirm(this.dialog, {
-      title: `Check out ${commit.hash.slice(0, 7)}?`,
+      title: `Check out ${shortHash(commit.hash)}?`,
       message: 'HEAD will be detached, not on a branch. To keep working here, create a branch at this commit.',
       confirm: 'Check out',
     });
@@ -589,7 +600,7 @@ export class HistoryPage {
 
   protected async reset(commit: MenuCommit): Promise<void> {
 
-    const mode = await askReset(this.dialog, { branch: this.branchLabel(), commit: `${commit.hash.slice(0, 7)} "${commit.subject}"` });
+    const mode = await askReset(this.dialog, { branch: this.branchLabel(), commit: `${shortHash(commit.hash)} "${commit.subject}"` });
 
     if (mode !== null) {
       await this.branches.resetTo(commit.hash, mode);
@@ -660,28 +671,5 @@ export class HistoryPage {
   protected copyHash(commit: MenuCommit): void {
 
     this.copier.copy(commit.hash, 'the commit hash');
-  }
-}
-
-function formatSeconds(seconds: number): string {
-
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-}
-
-function read(key: string): string | null {
-
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Zonder opslag geldt de keuze alleen deze sessie.
   }
 }
