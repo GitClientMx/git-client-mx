@@ -21,74 +21,24 @@ import (
 // SecretDismissals zijn de sleutels van de regels waarvoor de geheimenscan van de repository met hoofdwerkmap
 // repository niet meer waarschuwt (roadmap 73).
 func (s *Store) SecretDismissals(repository string) ([]string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(d.SecretDismissals[repositoryKey(repository)]), nil
+	return read(s, func(d data) []string { return d.SecretDismissals[repositoryKey(repository)] })
 }
 
 // SetSecretDismissals bewaart de sleutels voor de repository; een lege lijst haalt ze weg.
 func (s *Store) SetSecretDismissals(repository string, keys []string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(keys) == 0 {
-		delete(d.SecretDismissals, key)
-	} else {
-		if d.SecretDismissals == nil {
-			d.SecretDismissals = map[string][]string{}
-		}
-		d.SecretDismissals[key] = slices.Clone(keys)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.SecretDismissals, repositoryKey(repository), keys, len(keys) == 0) })
 }
 
 // ConfirmBeforeSending zegt of de app, voordat er iets naar Claude gaat, eerst de tekst laat zien en om
 // bevestiging vraagt (roadmap 72), voor de repository met hoofdwerkmap repository. Standaard uit: de preview
 // is er dan op verzoek. Het staat in de instellingen van de app en niet in de repository.
 func (s *Store) ConfirmBeforeSending(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return false, err
-	}
-
-	return d.ConfirmSend[repositoryKey(repository)], nil
+	return read(s, func(d data) bool { return d.ConfirmSend[repositoryKey(repository)] })
 }
 
 // SetConfirmBeforeSending bewaart de keuze voor de repository; uit haalt hem weg.
 func (s *Store) SetConfirmBeforeSending(repository string, confirm bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if !confirm {
-		delete(d.ConfirmSend, key)
-	} else {
-		if d.ConfirmSend == nil {
-			d.ConfirmSend = map[string]bool{}
-		}
-		d.ConfirmSend[key] = true
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.ConfirmSend, repositoryKey(repository), true, !confirm) })
 }
 
 // MaxRecent is hoeveel recente repositories we onthouden.
@@ -204,37 +154,12 @@ type IssueTracker struct {
 
 // IssueTrackers zijn de trackers van de repository met hoofdwerkmap repository, in de volgorde van de gebruiker.
 func (s *Store) IssueTrackers(repository string) ([]IssueTracker, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(d.IssueTrackers[repositoryKey(repository)]), nil
+	return read(s, func(d data) []IssueTracker { return d.IssueTrackers[repositoryKey(repository)] })
 }
 
 // SetIssueTrackers bewaart de trackers van de repository; een lege lijst haalt ze weg.
 func (s *Store) SetIssueTrackers(repository string, trackers []IssueTracker) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(trackers) == 0 {
-		delete(d.IssueTrackers, key)
-	} else {
-		if d.IssueTrackers == nil {
-			d.IssueTrackers = map[string][]IssueTracker{}
-		}
-		d.IssueTrackers[key] = slices.Clone(trackers)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.IssueTrackers, repositoryKey(repository), trackers, len(trackers) == 0) })
 }
 
 // AgentBoundary is een grens voor agents: een patroon zoals in .gitignore (database/migrations/**,
@@ -253,37 +178,14 @@ type AgentBoundary struct {
 // het daar zelf versoepelen, en gold zijn versie in zijn worktree, en na een merge overal. Wat
 // hier staat, kan alleen de gebruiker veranderen.
 func (s *Store) AgentBoundaries(repository string) ([]AgentBoundary, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(d.AgentBoundaries[repositoryKey(repository)]), nil
+	return read(s, func(d data) []AgentBoundary { return d.AgentBoundaries[repositoryKey(repository)] })
 }
 
 // SetAgentBoundaries bewaart de grenzen voor agents van de repository; een lege lijst haalt ze weg.
 func (s *Store) SetAgentBoundaries(repository string, boundaries []AgentBoundary) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(boundaries) == 0 {
-		delete(d.AgentBoundaries, key)
-	} else {
-		if d.AgentBoundaries == nil {
-			d.AgentBoundaries = map[string][]AgentBoundary{}
-		}
-		d.AgentBoundaries[key] = slices.Clone(boundaries)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) {
+		setEntry(&d.AgentBoundaries, repositoryKey(repository), boundaries, len(boundaries) == 0)
+	})
 }
 
 // LessonEvent is een gebeurtenis die zegt "dit ging niet goed": een afgewezen branch uit de
@@ -305,72 +207,22 @@ type LessonEvent struct {
 
 // LessonEvents zijn de gebeurtenissen van de repository met hoofdwerkmap repository, de oudste eerst.
 func (s *Store) LessonEvents(repository string) ([]LessonEvent, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(d.Lessons[repositoryKey(repository)]), nil
+	return read(s, func(d data) []LessonEvent { return d.Lessons[repositoryKey(repository)] })
 }
 
 // SetLessonEvents bewaart de gebeurtenissen van de repository; een lege lijst haalt ze weg.
 func (s *Store) SetLessonEvents(repository string, events []LessonEvent) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(events) == 0 {
-		delete(d.Lessons, key)
-	} else {
-		if d.Lessons == nil {
-			d.Lessons = map[string][]LessonEvent{}
-		}
-		d.Lessons[key] = slices.Clone(events)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.Lessons, repositoryKey(repository), events, len(events) == 0) })
 }
 
 // ForgeKind geeft de forge die voor host onthouden is; leeg als er niets is.
 func (s *Store) ForgeKind(host string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return "", err
-	}
-
-	return d.Forges[strings.ToLower(host)], nil
+	return read(s, func(d data) string { return d.Forges[strings.ToLower(host)] })
 }
 
 // SetForgeKind onthoudt de forge van host; leeg haalt hem weg.
 func (s *Store) SetForgeKind(host, kind string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := strings.ToLower(host)
-	if kind == "" {
-		delete(d.Forges, key)
-	} else {
-		if d.Forges == nil {
-			d.Forges = map[string]string{}
-		}
-		d.Forges[key] = kind
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.Forges, strings.ToLower(host), kind, kind == "") })
 }
 
 // WorktreeSetup is hoe een worktree van een repository klaargezet en geprobeerd wordt.
@@ -392,74 +244,26 @@ type WorktreeSetup struct {
 
 // WorktreeSetup is de instelling voor de repository met hoofdwerkmap repository.
 func (s *Store) WorktreeSetup(repository string) (WorktreeSetup, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return WorktreeSetup{}, err
-	}
-
-	return d.WorktreeSetups[repositoryKey(repository)], nil
+	return read(s, func(d data) WorktreeSetup { return d.WorktreeSetups[repositoryKey(repository)] })
 }
 
 // SetWorktreeSetup bewaart de instelling; helemaal leeg haalt hem weg.
 func (s *Store) SetWorktreeSetup(repository string, setup WorktreeSetup) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	empty := len(setup.Files) == 0 && setup.Command == "" && setup.Run == "" && setup.URL == "" && !setup.Window && setup.Wait == 0
 
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(setup.Files) == 0 && setup.Command == "" && setup.Run == "" && setup.URL == "" && !setup.Window && setup.Wait == 0 {
-		delete(d.WorktreeSetups, key)
-	} else {
-		if d.WorktreeSetups == nil {
-			d.WorktreeSetups = map[string]WorktreeSetup{}
-		}
-		d.WorktreeSetups[key] = setup
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.WorktreeSetups, repositoryKey(repository), setup, empty) })
 }
 
 // TestCommand is het testcommando van de merge-wachtrij voor de repository met hoofdwerkmap
 // repository; leeg als er geen is. Het staat in de instellingen van de app en niet in de
 // repository: een repository die je kloont, kan zo niet bepalen wat er op je machine draait.
 func (s *Store) TestCommand(repository string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return "", err
-	}
-
-	return d.TestCommands[repositoryKey(repository)], nil
+	return read(s, func(d data) string { return d.TestCommands[repositoryKey(repository)] })
 }
 
 // SetTestCommand bewaart het testcommando voor de repository; leeg haalt het weg.
 func (s *Store) SetTestCommand(repository, command string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if command == "" {
-		delete(d.TestCommands, key)
-	} else {
-		if d.TestCommands == nil {
-			d.TestCommands = map[string]string{}
-		}
-		d.TestCommands[key] = command
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.TestCommands, repositoryKey(repository), command, command == "") })
 }
 
 // TestEnvironment is waar het testcommando van de merge-wachtrij draait. De nulwaarde is de shell
@@ -477,38 +281,15 @@ type TestEnvironment struct {
 // TestEnvironment is waar het testcommando van de repository met hoofdwerkmap repository draait;
 // de nulwaarde als er niets is ingesteld.
 func (s *Store) TestEnvironment(repository string) (TestEnvironment, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return TestEnvironment{}, err
-	}
-
-	return d.TestEnvironments[repositoryKey(repository)], nil
+	return read(s, func(d data) TestEnvironment { return d.TestEnvironments[repositoryKey(repository)] })
 }
 
 // SetTestEnvironment bewaart waar het testcommando van de repository draait; de nulwaarde haalt
 // de instelling weg, behalve dat het aanbod voor WSL is afgeslagen (Declined). Een distributie zonder WSL telt niet: die valt weg.
 func (s *Store) SetTestEnvironment(repository string, environment TestEnvironment) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if !environment.WSL && !environment.Declined {
-		delete(d.TestEnvironments, key)
-	} else {
-		if d.TestEnvironments == nil {
-			d.TestEnvironments = map[string]TestEnvironment{}
-		}
-		d.TestEnvironments[key] = environment
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) {
+		setEntry(&d.TestEnvironments, repositoryKey(repository), environment, !environment.WSL && !environment.Declined)
+	})
 }
 
 // BuildCommand is het snelle controlecommando (bouwen, type-check, linter; geen tests) waarmee de
@@ -516,290 +297,91 @@ func (s *Store) SetTestEnvironment(repository string, environment TestEnvironmen
 // repository; leeg als er geen is. Net als het testcommando staat het in de instellingen van de
 // app en niet in de repository.
 func (s *Store) BuildCommand(repository string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return "", err
-	}
-
-	return d.BuildCommands[repositoryKey(repository)], nil
+	return read(s, func(d data) string { return d.BuildCommands[repositoryKey(repository)] })
 }
 
 // SetBuildCommand bewaart het controlecommando voor de repository; leeg haalt het weg.
 func (s *Store) SetBuildCommand(repository, command string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if command == "" {
-		delete(d.BuildCommands, key)
-	} else {
-		if d.BuildCommands == nil {
-			d.BuildCommands = map[string]string{}
-		}
-		d.BuildCommands[key] = command
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.BuildCommands, repositoryKey(repository), command, command == "") })
 }
 
 // BuildWithTests zegt of de semantische controle van de repository met hoofdwerkmap repository na
 // het controlecommando ook het testcommando van de merge-wachtrij draait.
 func (s *Store) BuildWithTests(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return false, err
-	}
-
-	return d.BuildWithTests[repositoryKey(repository)], nil
+	return read(s, func(d data) bool { return d.BuildWithTests[repositoryKey(repository)] })
 }
 
 // SetBuildWithTests bewaart BuildWithTests; uit haalt de instelling weg.
 func (s *Store) SetBuildWithTests(repository string, enabled bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if !enabled {
-		delete(d.BuildWithTests, key)
-	} else {
-		if d.BuildWithTests == nil {
-			d.BuildWithTests = map[string]bool{}
-		}
-		d.BuildWithTests[key] = true
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.BuildWithTests, repositoryKey(repository), true, !enabled) })
 }
 
 // AutoFeedbackAttempts is hoe vaak de merge-wachtrij de agent van de repository met hoofdwerkmap
 // repository zijn fout vanzelf doorgeeft (roadmap 22); 0 is uit.
 func (s *Store) AutoFeedbackAttempts(repository string) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return 0, err
-	}
-
-	return d.AutoFeedback[repositoryKey(repository)], nil
+	return read(s, func(d data) int { return d.AutoFeedback[repositoryKey(repository)] })
 }
 
 // SetAutoFeedbackAttempts bewaart hoe vaak de wachtrij een fout vanzelf doorgeeft; 0 zet het uit.
 func (s *Store) SetAutoFeedbackAttempts(repository string, attempts int) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if attempts <= 0 {
-		delete(d.AutoFeedback, key)
-	} else {
-		if d.AutoFeedback == nil {
-			d.AutoFeedback = map[string]int{}
-		}
-		d.AutoFeedback[key] = attempts
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.AutoFeedback, repositoryKey(repository), attempts, attempts <= 0) })
 }
 
 // SkipRetest is of de merge-wachtrij van de repository met hoofdwerkmap repository na Land een
 // klaar item niet opnieuw test als het schoon past en niet overlapt; standaard niet.
 func (s *Store) SkipRetest(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return false, err
-	}
-
-	return d.SkipRetest[repositoryKey(repository)], nil
+	return read(s, func(d data) bool { return d.SkipRetest[repositoryKey(repository)] })
 }
 
 // SetSkipRetest bewaart die keuze; uit haalt hem weg.
 func (s *Store) SetSkipRetest(repository string, skip bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if !skip {
-		delete(d.SkipRetest, key)
-	} else {
-		if d.SkipRetest == nil {
-			d.SkipRetest = map[string]bool{}
-		}
-		d.SkipRetest[key] = true
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.SkipRetest, repositoryKey(repository), true, !skip) })
 }
 
 // SpeculativeDepth is hoeveel items de merge-wachtrij van de repository met hoofdwerkmap repository tegelijk test; standaard 1.
 func (s *Store) SpeculativeDepth(repository string) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	depth, err := read(s, func(d data) int { return d.SpeculativeDepth[repositoryKey(repository)] })
 
-	d, err := s.load()
-	if err != nil {
-		return 1, err
-	}
-	if depth := d.SpeculativeDepth[repositoryKey(repository)]; depth > 1 {
-		return depth, nil
-	}
-
-	return 1, nil
+	return max(depth, 1), err
 }
 
 // SetSpeculativeDepth bewaart de diepte; 1 haalt de instelling weg. Het hoogste getal bepaalt de wachtrij (MaxSpeculativeDepth).
 func (s *Store) SetSpeculativeDepth(repository string, depth int) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if depth <= 1 {
-		delete(d.SpeculativeDepth, key)
-	} else {
-		if d.SpeculativeDepth == nil {
-			d.SpeculativeDepth = map[string]int{}
-		}
-		d.SpeculativeDepth[key] = depth
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.SpeculativeDepth, repositoryKey(repository), depth, depth <= 1) })
 }
 
 // SecretSmell is of de merge-wachtrij van de repository met hoofdwerkmap repository de smell "possible
 // secret" meldt (nice 73); standaard wel.
 func (s *Store) SecretSmell(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	off, err := read(s, func(d data) bool { return d.SecretSmellOff[repositoryKey(repository)] })
 
-	d, err := s.load()
-	if err != nil {
-		return true, err
-	}
-
-	return !d.SecretSmellOff[repositoryKey(repository)], nil
+	return !off, err
 }
 
 // SetSecretSmell bewaart die keuze; aan haalt hem weg, want dat is de standaard.
 func (s *Store) SetSecretSmell(repository string, on bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if on {
-		delete(d.SecretSmellOff, key)
-	} else {
-		if d.SecretSmellOff == nil {
-			d.SecretSmellOff = map[string]bool{}
-		}
-		d.SecretSmellOff[key] = true
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.SecretSmellOff, repositoryKey(repository), true, on) })
 }
 
 // QuickRound is of de merge-wachtrij van de repository met hoofdwerkmap repository eerst een snelle ronde draait (nice 76); standaard niet.
 func (s *Store) QuickRound(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return false, err
-	}
-
-	return d.QuickRound[repositoryKey(repository)], nil
+	return read(s, func(d data) bool { return d.QuickRound[repositoryKey(repository)] })
 }
 
 // SetQuickRound bewaart die keuze; uit haalt hem weg, want dat is de standaard.
 func (s *Store) SetQuickRound(repository string, on bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if on {
-		if d.QuickRound == nil {
-			d.QuickRound = map[string]bool{}
-		}
-		d.QuickRound[key] = true
-	} else {
-		delete(d.QuickRound, key)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.QuickRound, repositoryKey(repository), true, !on) })
 }
 
 // NotesToAgents is of een nieuwe agent in de repository met gemeenschappelijke git-map repository de onderwerpen van het
 // gedeelde notitieblok in zijn eerste prompt krijgt (nice 82); standaard niet.
 func (s *Store) NotesToAgents(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return false, err
-	}
-
-	return d.NotesToAgents[repositoryKey(repository)], nil
+	return read(s, func(d data) bool { return d.NotesToAgents[repositoryKey(repository)] })
 }
 
 // SetNotesToAgents bewaart die keuze; uit haalt hem weg, want dat is de standaard.
 func (s *Store) SetNotesToAgents(repository string, on bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if on {
-		if d.NotesToAgents == nil {
-			d.NotesToAgents = map[string]bool{}
-		}
-		d.NotesToAgents[key] = true
-	} else {
-		delete(d.NotesToAgents, key)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.NotesToAgents, repositoryKey(repository), true, !on) })
 }
 
 // repositoryKey is de sleutel van een repository in de instellingen: het schone pad, op Windows
@@ -822,29 +404,12 @@ type Updates struct {
 
 // Updates geeft de instellingen voor het zoeken naar updates.
 func (s *Store) Updates() (Updates, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return Updates{}, err
-	}
-
-	return d.Updates, nil
+	return read(s, func(d data) Updates { return d.Updates })
 }
 
 // SetUpdatesManual zet het vanzelf zoeken naar updates uit (true) of aan (false).
 func (s *Store) SetUpdatesManual(manual bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	d.Updates.Manual = manual
-
-	return s.save(d)
+	return s.update(func(d *data) { d.Updates.Manual = manual })
 }
 
 // De standaardwaarden en grenzen van de snapshots van ongecommit werk.
@@ -878,15 +443,7 @@ func (s Snapshots) withDefaults() Snapshots {
 
 // Snapshots geeft de instellingen van de snapshots, met de standaard voor wat ontbreekt.
 func (s *Store) Snapshots() (Snapshots, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return Snapshots{}, err
-	}
-
-	return d.Snapshots.withDefaults(), nil
+	return read(s, func(d data) Snapshots { return d.Snapshots.withDefaults() })
 }
 
 // SetSnapshots bewaart het interval (1 tot 120 minuten) en de bewaartijd (1 tot 90 dagen); buiten
@@ -897,16 +454,7 @@ func (s *Store) SetSnapshots(snapshots Snapshots) error {
 		return ErrSnapshotRange
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	d.Snapshots = snapshots
-
-	return s.save(d)
+	return s.update(func(d *data) { d.Snapshots = snapshots })
 }
 
 // Assistant is de AI-assistent: het model. De sleutel staat niet hier maar versleuteld in
@@ -954,84 +502,34 @@ func (s *Store) AssistantActions() (MCPActions, error) {
 
 // SetAssistantActions bewaart de groepen acties die de assistent mag voorstellen.
 func (s *Store) SetAssistantActions(actions MCPActions) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	d.Assistant.Actions = &actions
-
-	return s.save(d)
+	return s.update(func(d *data) { d.Assistant.Actions = &actions })
 }
 
 // Assistant geeft de instellingen van de assistent.
 func (s *Store) Assistant() (Assistant, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return Assistant{}, err
-	}
-
-	return d.Assistant, nil
+	return read(s, func(d data) Assistant { return d.Assistant })
 }
 
 // SetAssistantModel bewaart het model van de assistent.
 func (s *Store) SetAssistantModel(model string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	d.Assistant.Model = model
-
-	return s.save(d)
+	return s.update(func(d *data) { d.Assistant.Model = model })
 }
 
 // SetSmallThings bewaart de provider voor de kleine dingen en het lokale eindpunt (roadmap 74). De
 // aanroeper heeft de waarden al gecontroleerd.
 func (s *Store) SetSmallThings(provider, endpoint, model, remoteAck string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	d.Assistant.SmallProvider = provider
-	d.Assistant.LocalEndpoint = endpoint
-	d.Assistant.LocalModel = model
-	d.Assistant.LocalRemoteAck = remoteAck
-
-	return s.save(d)
+	return s.update(func(d *data) {
+		d.Assistant.SmallProvider = provider
+		d.Assistant.LocalEndpoint = endpoint
+		d.Assistant.LocalModel = model
+		d.Assistant.LocalRemoteAck = remoteAck
+	})
 }
 
 // SetSmallFunction bewaart wie één kleine functie doet; een lege provider laat de functie de standaard volgen. De
 // aanroeper heeft de waarden al gecontroleerd.
 func (s *Store) SetSmallFunction(function, provider string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-
-	if provider == "" {
-		delete(d.Assistant.SmallFunctions, function)
-	} else {
-		if d.Assistant.SmallFunctions == nil {
-			d.Assistant.SmallFunctions = map[string]string{}
-		}
-		d.Assistant.SmallFunctions[function] = provider
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.Assistant.SmallFunctions, function, provider, provider == "") })
 }
 
 // DefaultMCPPort is de poort van het MCP-endpoint zolang de gebruiker geen andere kiest. Naast
@@ -1088,34 +586,22 @@ type MCPActions struct {
 
 // MCP geeft de instellingen van het MCP-endpoint, met de standaardpoort als er nog geen is.
 func (s *Store) MCP() (MCP, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return MCP{}, err
-	}
-
-	return withDefaults(d.MCP), nil
+	return read(s, func(d data) MCP { return withDefaults(d.MCP) })
 }
 
 // UpdateMCP past de instellingen van het MCP-endpoint aan en bewaart ze.
 func (s *Store) UpdateMCP(edit func(*MCP)) (MCP, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
+	var edited MCP
+	err := s.update(func(d *data) {
+		d.MCP = withDefaults(d.MCP)
+		edit(&d.MCP)
+		edited = d.MCP
+	})
 	if err != nil {
 		return MCP{}, err
 	}
 
-	d.MCP = withDefaults(d.MCP)
-	edit(&d.MCP)
-	if err := s.save(d); err != nil {
-		return MCP{}, err
-	}
-
-	return d.MCP, nil
+	return edited, nil
 }
 
 func withDefaults(m MCP) MCP {
@@ -1159,78 +645,60 @@ func DefaultPath() (string, error) {
 
 // Recent geeft de recente repositories, de laatst geopende eerst.
 func (s *Store) Recent() ([]Recent, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return d.Recent, nil
+	return read(s, func(d data) []Recent { return d.Recent })
 }
 
 // AddRecent zet path bovenaan de recente repositories.
 func (s *Store) AddRecent(path, name string, openedAt time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-
-	list := []Recent{{Path: path, Name: name, OpenedAt: openedAt.UTC()}}
-	for _, r := range d.Recent {
-		if !samePath(r.Path, path) {
-			list = append(list, r)
+	return s.update(func(d *data) {
+		list := []Recent{{Path: path, Name: name, OpenedAt: openedAt.UTC()}}
+		for _, r := range d.Recent {
+			if !samePath(r.Path, path) {
+				list = append(list, r)
+			}
 		}
-	}
-	if len(list) > MaxRecent {
-		list = list[:MaxRecent]
-	}
-	d.Recent = list
-
-	return s.save(d)
+		d.Recent = list[:min(len(list), MaxRecent)]
+	})
 }
 
 // RemoveRecent haalt path uit de recente repositories.
 func (s *Store) RemoveRecent(path string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-
-	list := d.Recent[:0]
-	for _, r := range d.Recent {
-		if !samePath(r.Path, path) {
-			list = append(list, r)
-		}
-	}
-	d.Recent = list
-
-	return s.save(d)
+	return s.update(func(d *data) {
+		d.Recent = slices.DeleteFunc(d.Recent, func(r Recent) bool { return samePath(r.Path, path) })
+	})
 }
 
 // ConfigTrust geeft de vingerafdruk van de risicovolle config die de gebruiker voor de repository met hoofdwerkmap
 // repository vertrouwt; leeg als hij niets vertrouwt.
 func (s *Store) ConfigTrust(repository string) (string, error) {
+	return read(s, func(d data) string { return d.ConfigTrust[repositoryKey(repository)] })
+}
+
+// SetConfigTrust bewaart de vertrouwde vingerafdruk voor de repository; leeg haalt het vertrouwen weg.
+func (s *Store) SetConfigTrust(repository, fingerprint string) error {
+	return s.update(func(d *data) { setEntry(&d.ConfigTrust, repositoryKey(repository), fingerprint, fingerprint == "") })
+}
+
+// Elke lezing haalt het bestand opnieuw van de schijf: wat een aanroeper krijgt, deelt hij met niemand, en wat hij
+// bewaart, houdt de Store niet vast.
+
+// read geeft wat pick uit de instellingen haalt; bij een fout de nulwaarde.
+func read[T any](s *Store, pick func(data) T) (T, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	d, err := s.load()
 	if err != nil {
-		return "", err
+		var zero T
+
+		return zero, err
 	}
 
-	return d.ConfigTrust[repositoryKey(repository)], nil
+	return pick(d), nil
 }
 
-// SetConfigTrust bewaart de vertrouwde vingerafdruk voor de repository; leeg haalt het vertrouwen weg.
-func (s *Store) SetConfigTrust(repository, fingerprint string) error {
+// update laat edit de instellingen aanpassen en bewaart ze.
+func (s *Store) update(edit func(*data)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -1238,17 +706,22 @@ func (s *Store) SetConfigTrust(repository, fingerprint string) error {
 	if err != nil {
 		return err
 	}
-	key := repositoryKey(repository)
-	if fingerprint == "" {
-		delete(d.ConfigTrust, key)
-	} else {
-		if d.ConfigTrust == nil {
-			d.ConfigTrust = map[string]string{}
-		}
-		d.ConfigTrust[key] = fingerprint
-	}
+	edit(&d)
 
 	return s.save(d)
+}
+
+// setEntry zet value onder key; is de waarde leeg, dan gaat de sleutel weg, want dat is hetzelfde als niet ingesteld.
+func setEntry[V any](entries *map[string]V, key string, value V, empty bool) {
+	if empty {
+		delete(*entries, key)
+
+		return
+	}
+	if *entries == nil {
+		*entries = map[string]V{}
+	}
+	(*entries)[key] = value
 }
 
 func (s *Store) load() (data, error) {
@@ -1352,71 +825,30 @@ type AgentGroup struct {
 
 // AgentGroups geeft de groepen pogingen van de repository met hoofdwerkmap repository.
 func (s *Store) AgentGroups(repository string) ([]AgentGroup, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return d.AgentGroups[repositoryKey(repository)], nil
+	return read(s, func(d data) []AgentGroup { return d.AgentGroups[repositoryKey(repository)] })
 }
 
 // SetAgentGroups bewaart de groepen pogingen van de repository; een lege lijst haalt ze weg.
 func (s *Store) SetAgentGroups(repository string, groups []AgentGroup) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(groups) == 0 {
-		delete(d.AgentGroups, key)
-	} else {
-		if d.AgentGroups == nil {
-			d.AgentGroups = map[string][]AgentGroup{}
-		}
-		d.AgentGroups[key] = groups
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.AgentGroups, repositoryKey(repository), groups, len(groups) == 0) })
 }
 
 // AgentParents geeft per agent-branch van de repository met hoofdwerkmap repository de branch waarop hij begon.
 func (s *Store) AgentParents(repository string) (map[string]string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return maps.Clone(d.AgentParents[repositoryKey(repository)]), nil
+	return read(s, func(d data) map[string]string { return d.AgentParents[repositoryKey(repository)] })
 }
 
 // SetAgentParent onthoudt dat de agent-branch branch begon op parent.
 func (s *Store) SetAgentParent(repository, branch, parent string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if d.AgentParents == nil {
-		d.AgentParents = map[string]map[string]string{}
-	}
-	if d.AgentParents[key] == nil {
-		d.AgentParents[key] = map[string]string{}
-	}
-	d.AgentParents[key][branch] = parent
-
-	return s.save(d)
+	return s.update(func(d *data) {
+		key := repositoryKey(repository)
+		parents := d.AgentParents[key]
+		if parents == nil {
+			parents = map[string]string{}
+		}
+		parents[branch] = parent
+		setEntry(&d.AgentParents, key, parents, false)
+	})
 }
 
 // QueuedTask is een opdracht die klaarstaat voor een agent: een plan, nog geen proces.
@@ -1433,155 +865,56 @@ type QueuedTask struct {
 
 // TaskQueue geeft de rij opdrachten van de repository met hoofdwerkmap repository, de eerstvolgende boven.
 func (s *Store) TaskQueue(repository string) ([]QueuedTask, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(d.TaskQueue[repositoryKey(repository)]), nil
+	return read(s, func(d data) []QueuedTask { return d.TaskQueue[repositoryKey(repository)] })
 }
 
 // SetTaskQueue bewaart de rij opdrachten van de repository; een lege lijst haalt ze weg.
 func (s *Store) SetTaskQueue(repository string, tasks []QueuedTask) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(tasks) == 0 {
-		delete(d.TaskQueue, key)
-	} else {
-		if d.TaskQueue == nil {
-			d.TaskQueue = map[string][]QueuedTask{}
-		}
-		d.TaskQueue[key] = tasks
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.TaskQueue, repositoryKey(repository), tasks, len(tasks) == 0) })
 }
 
 // ForgeHosts geeft de hosts waarvoor een forge onthouden is, gesorteerd.
 func (s *Store) ForgeHosts() ([]string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Sorted(maps.Keys(d.Forges)), nil
+	return read(s, func(d data) []string { return slices.Sorted(maps.Keys(d.Forges)) })
 }
 
 // ShareAgentNotes zegt of de app de notes van agents (de vragen, `refs/notes/agents`) meepusht bij een
 // release en in de release-notes zet, voor de repository met hoofdwerkmap repository. Standaard uit:
 // een vraag kan gevoelig zijn. Het staat in de instellingen van de app en niet in de repository.
 func (s *Store) ShareAgentNotes(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return false, err
-	}
-
-	return d.ShareNotes[repositoryKey(repository)], nil
+	return read(s, func(d data) bool { return d.ShareNotes[repositoryKey(repository)] })
 }
 
 // SetShareAgentNotes bewaart de keuze voor de repository; uit haalt hem weg.
 func (s *Store) SetShareAgentNotes(repository string, share bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if !share {
-		delete(d.ShareNotes, key)
-	} else {
-		if d.ShareNotes == nil {
-			d.ShareNotes = map[string]bool{}
-		}
-		d.ShareNotes[key] = true
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.ShareNotes, repositoryKey(repository), true, !share) })
 }
 
 // IncludeAgentRequest zegt of de herkomst van een commit (git note `refs/notes/agents-origin`) ook de opdracht
 // aan de agent bewaart, voor de repository met hoofdwerkmap repository. Standaard uit: een opdracht kan
 // gevoelig zijn, en dan bewaart de app alleen agent, model en tijd.
 func (s *Store) IncludeAgentRequest(repository string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return false, err
-	}
-
-	return d.OriginRequest[repositoryKey(repository)], nil
+	return read(s, func(d data) bool { return d.OriginRequest[repositoryKey(repository)] })
 }
 
 // SetIncludeAgentRequest bewaart de keuze voor de repository; uit haalt hem weg.
 func (s *Store) SetIncludeAgentRequest(repository string, include bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if !include {
-		delete(d.OriginRequest, key)
-	} else {
-		if d.OriginRequest == nil {
-			d.OriginRequest = map[string]bool{}
-		}
-		d.OriginRequest[key] = true
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.OriginRequest, repositoryKey(repository), true, !include) })
 }
 
 // MutedNotices geeft de soorten melding (asking, done, blocked, queue) die de gebruiker uitzette.
 func (s *Store) MutedNotices() ([]string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(d.MutedNotices), nil
+	return read(s, func(d data) []string { return d.MutedNotices })
 }
 
 // SetNoticeMuted zet een soort melding uit (muted) of aan.
 func (s *Store) SetNoticeMuted(kind string, muted bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-
-	d.MutedNotices = slices.DeleteFunc(d.MutedNotices, func(k string) bool { return k == kind })
-	if muted {
-		d.MutedNotices = append(d.MutedNotices, kind)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) {
+		d.MutedNotices = slices.DeleteFunc(d.MutedNotices, func(k string) bool { return k == kind })
+		if muted {
+			d.MutedNotices = append(d.MutedNotices, kind)
+		}
+	})
 }
 
 // Diagnostics beschrijft de instellingen voor het diagnosepakket: één regel per onderdeel, alleen schakelaars en

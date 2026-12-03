@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"slices"
 	"time"
 )
 
@@ -38,71 +37,21 @@ type PromptRecord struct {
 
 // PromptRecords zijn de opdrachten van de repository met hoofdwerkmap repository, de oudste eerst.
 func (s *Store) PromptRecords(repository string) ([]PromptRecord, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(d.Prompts[repositoryKey(repository)]), nil
+	return read(s, func(d data) []PromptRecord { return d.Prompts[repositoryKey(repository)] })
 }
 
 // SetPromptRecords bewaart de opdrachten van de repository; een lege lijst haalt ze weg.
 func (s *Store) SetPromptRecords(repository string, records []PromptRecord) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if len(records) == 0 {
-		delete(d.Prompts, key)
-	} else {
-		if d.Prompts == nil {
-			d.Prompts = map[string][]PromptRecord{}
-		}
-		d.Prompts[key] = slices.Clone(records)
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.Prompts, repositoryKey(repository), records, len(records) == 0) })
 }
 
 // PromptMinSample is de drempel van de promptbibliotheek van de repository; 0 als de gebruiker hem niet
 // instelde (dan geldt de standaard van de aanroeper).
 func (s *Store) PromptMinSample(repository string) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return 0, err
-	}
-
-	return d.PromptSamples[repositoryKey(repository)], nil
+	return read(s, func(d data) int { return d.PromptSamples[repositoryKey(repository)] })
 }
 
 // SetPromptMinSample bewaart de drempel van de repository; 0 haalt hem weg.
 func (s *Store) SetPromptMinSample(repository string, n int) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	d, err := s.load()
-	if err != nil {
-		return err
-	}
-	key := repositoryKey(repository)
-	if n <= 0 {
-		delete(d.PromptSamples, key)
-	} else {
-		if d.PromptSamples == nil {
-			d.PromptSamples = map[string]int{}
-		}
-		d.PromptSamples[key] = n
-	}
-
-	return s.save(d)
+	return s.update(func(d *data) { setEntry(&d.PromptSamples, repositoryKey(repository), n, n <= 0) })
 }
