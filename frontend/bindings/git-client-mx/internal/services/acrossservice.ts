@@ -15,6 +15,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * FetchRemote haalt remote name van één map van de groep op, zonder iets te vragen.
+ */
+export function FetchRemote(group: string, path: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(1903508930, group, path, name);
+}
+
+/**
  * Local geeft alleen de lokale stand van één map van de groep: de branch, de wijzigingen en hoe hij tot zijn upstream staat, of
  * wat er mis is met de map. Er gaat niets naar de forge; de pagina Repository groups laat er per groep mee zien hoe zijn
  * repositories erbij staan.
@@ -36,6 +43,15 @@ export function Members(name: string): $CancellablePromise<string[]> {
 }
 
 /**
+ * Remotes geeft de remotes van één map van de groep, op naam; leeg als de map er niet (meer) is of geen repository is.
+ */
+export function Remotes(group: string, path: string): $CancellablePromise<$models.Remote[]> {
+    return $Call.ByID(3502567099, group, path).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * Repository geeft de lokale stand en het forge-deel van één map van de groep (of van de open tabs, bij een lege naam). De
  * frontend vraagt ze allemaal tegelijk; de service laat er een paar tegelijk lopen. Met refresh vraagt hij de forge opnieuw in
  * plaats van de cache te gebruiken.
@@ -46,6 +62,15 @@ export function Repository(group: string, path: string, refresh: boolean): $Canc
     });
 }
 
+/**
+ * SetRemoteURL wijzigt het adres van remote name van één map van de groep. Een apart push-adres blijft zoals het was.
+ */
+export function SetRemoteURL(group: string, path: string, name: string, address: string): $CancellablePromise<void> {
+    return $Call.ByID(2704893387, group, path, name, address);
+}
+
 // Private type creation functions
 const $$createType0 = $models.AcrossRepository.createFrom;
 const $$createType1 = $Create.Array($Create.Any);
+const $$createType2 = $models.Remote.createFrom;
+const $$createType3 = $Create.Array($$createType2);

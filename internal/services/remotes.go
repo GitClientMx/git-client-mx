@@ -3,8 +3,11 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
 )
 
 // Remotes beheren (roadmap 48): de remotes van de repository met hun adressen, en toevoegen, hernoemen, het adres
@@ -57,6 +60,77 @@ func (s *RemoteService) SetURL(ctx context.Context, root, name, address string) 
 // Remove verwijdert een remote met zijn remote branches en de upstreams die erop wijzen. Op de server verandert niets.
 func (s *RemoteService) Remove(ctx context.Context, root, name string) ([]Remote, error) {
 	return s.change(ctx, root, func(runner *git.Runner) error { return runner.RemoveRemote(ctx, root, name) })
+}
+
+// SetPushURL geeft een remote een eigen adres om naartoe te pushen; leeg haalt het weg, zodat hij naar zijn gewone adres pusht.
+func (s *RemoteService) SetPushURL(ctx context.Context, root, name, address string) ([]Remote, error) {
+	return s.change(ctx, root, func(runner *git.Runner) error { return runner.SetRemotePushURL(ctx, root, name, address) })
+}
+
+// Follow laat lokale branch branch de remote branch upstream volgen (zoals "upstream/main"): na Add remote, om van het
+// origineel van een fork te pullen in plaats van van de fork.
+func (s *RemoteService) Follow(ctx context.Context, root, branch, upstream string) error {
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	return toError(s.workspace.git.SetUpstream(ctx, root, branch, upstream))
+}
+
+// RemoteCheck is wat de server achter een adres zegt, voor Add remote.
+type RemoteCheck struct {
+	// Reachable: de server antwoordde, zonder om een wachtwoord te vragen dat de app niet heeft.
+	Reachable bool `json:"reachable"`
+	// Branches is het aantal branches op de server.
+	Branches int `json:"branches"`
+	// DefaultBranch is de branch waar HEAD op de server naar wijst; leeg als de server het niet zegt.
+	DefaultBranch string `json:"defaultBranch"`
+	// Problem zegt in één regel waarom het niet lukte; leeg als het lukte.
+	Problem string `json:"problem"`
+}
+
+// checkTimeout is hoe lang Check op de server wacht.
+const checkTimeout = 20 * time.Second
+
+// Check vraagt de server achter address welke branches er zijn (git ls-remote), zonder iets toe te voegen of op te halen. Een
+// adres dat niet veilig is of een wachtwoord bevat, is een fout; een server die niet antwoordt niet: dan zegt Problem waarom.
+func (s *RemoteService) Check(ctx context.Context, root, address string) (RemoteCheck, error) {
+	if err := s.workspace.require(root); err != nil {
+		return RemoteCheck{}, err
+	}
+	if err := git.CheckRemoteURL(address); err != nil {
+		return RemoteCheck{}, remoteError(err)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+
+	probe, err := s.workspace.git.ProbeRemote(ctx, root, address)
+	if err != nil {
+		return RemoteCheck{Problem: checkProblem(ctx, err)}, nil
+	}
+
+	return RemoteCheck{Reachable: true, Branches: probe.Branches, DefaultBranch: probe.DefaultBranch}, nil
+}
+
+// checkProblem is de eerste regel die git over een mislukte ls-remote zei, zonder "fatal:" en zonder geheimen.
+func checkProblem(ctx context.Context, err error) string {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return "no answer within 20 seconds"
+	}
+
+	var gitErr *git.Error
+	if errors.As(err, &gitErr) {
+		for line := range strings.Lines(gitErr.Stderr) {
+			if text := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "fatal:")); text != "" {
+				return redact.Secrets(text)
+			}
+		}
+	}
+
+	return redact.Secrets(err.Error())
 }
 
 // change voert een wijziging uit onder het slot van de repository en geeft de lijst daarna.

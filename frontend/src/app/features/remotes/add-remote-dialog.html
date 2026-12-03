@@ -1,0 +1,93 @@
+<form class="dialog sheet" (submit)="submit($event)">
+  <header class="sheet__head">
+    <span class="sheet__tile" aria-hidden="true"><app-icon name="plus" [size]="15" /></span>
+    <span class="sheet__titles">
+      <h2 id="add-remote-title" class="dialog__title">Add a remote</h2>
+      <span id="add-remote-message" class="sheet__sub">Another copy of this repository on a server.</span>
+    </span>
+  </header>
+
+  <div class="sheet__body">
+    <div class="sheet__row">
+      <label class="sheet__label" for="add-remote-address">Address</label>
+      <input
+        id="add-remote-address"
+        class="field__input mono"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="https://codeberg.org/owner/project.git"
+        [value]="address()"
+        (appInput)="setAddress($event)"
+      />
+    </div>
+
+    @if (check().state !== 'idle') {
+      @let found = parsed();
+      <div class="found" [class.found--bad]="refused() !== null || result()?.reachable === false" aria-live="polite">
+        <span class="forge-tile forge-tile--{{ forge().tone }}" aria-hidden="true">{{ forge().letter }}</span>
+        <span>
+          @if (found.project !== '') {
+            <b>{{ found.project }}</b> on {{ forge().name }}
+          } @else {
+            <b>{{ address().trim() }}</b>
+          }
+        </span>
+        <span class="found__state">
+          @if (refused(); as text) {
+            ✕ Not a usable address: {{ text }}
+          } @else if (result(); as result) {
+            @if (result.reachable) {
+              ✓ Answers · {{ result.branches }} {{ result.branches === 1 ? 'branch' : 'branches' }}@if (result.defaultBranch !== '') {&ngsp;· default branch {{ result.defaultBranch }}}
+            } @else {
+              ✕ Did not answer: {{ result.problem }}. You can still add it.
+            }
+          } @else {
+            Checking that it answers…
+          }
+        </span>
+      </div>
+    }
+
+    <div class="sheet__row">
+      <label class="sheet__label" for="add-remote-name">Name</label>
+      <span class="sheet__name">
+        <input
+          id="add-remote-name"
+          class="field__input mono"
+          autocomplete="off"
+          spellcheck="false"
+          [placeholder]="suggestion().name"
+          [value]="typedName()"
+          (appInput)="typedName.set($event)"
+        />
+        @if (typedName().trim() === '') {
+          <span class="sheet__hint">suggested: {{ suggestion().reason }}</span>
+        }
+      </span>
+    </div>
+
+    <label class="sheet__check">
+      <input type="checkbox" [checked]="fetchNow()" (appChecked)="fetchNow.set($event)" />
+      Fetch its branches now
+    </label>
+    @if (fetchNow() && followTarget() !== '') {
+      <label class="sheet__check">
+        <input type="checkbox" [checked]="follow()" (appChecked)="follow.set($event)" />
+        <span>Let <span class="mono">{{ context.branch }}</span> follow <span class="mono">{{ followTarget() }}</span>&ngsp;<span class="sheet__hint">(Pull then takes its commits from here)</span></span>
+      </label>
+    }
+
+    <p class="sheet__hint">Put no password or token in the address: add a login with Manage logins instead. Reading a public project needs no login.</p>
+
+    @if (error(); as error) {
+      <p class="dialog__error" role="alert">{{ error }}</p>
+    }
+  </div>
+
+  <footer class="sheet__foot">
+    <span class="sheet__hint mono">{{ commands() }}</span>
+    <span class="sheet__spacer"></span>
+    <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+    <button type="submit" class="button button--primary" [disabled]="busy() || address().trim() === ''">{{ fetchNow() ? 'Add and fetch' : 'Add' }}</button>
+  </footer>
+</form>

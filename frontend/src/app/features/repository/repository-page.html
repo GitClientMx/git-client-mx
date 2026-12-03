@@ -8,7 +8,9 @@
       }
     </h1>
     <span class="head__summary" aria-live="polite">
-      @if (store.activity().supported && store.loaded()) {
+      @if (page() === 'remotes') {
+        {{ remoteModel.sentence() }}
+      } @else if (store.activity().supported && store.loaded()) {
         <span class="head__state head__state--{{ headline().state }}">{{ headline().text }}</span> · {{ headline().open }}
       } @else if (!store.loaded()) {
         Asking the forge…
@@ -17,7 +19,7 @@
       }
     </span>
   </span>
-  @if (store.activity().supported) {
+  @if (page() === 'activity' && store.activity().supported) {
     @if (store.activity().hasToken) {
       <span class="chip chip--ok" title="The app can {{ hasIssues() ? 'create and close issues and ' : '' }}open {{ requestName() }}s here">✓ Token</span>
     } @else {
@@ -25,6 +27,18 @@
     }
   }
   <span class="head__spacer"></span>
+  <span class="view-switch head__switch" role="radiogroup" aria-label="Page">
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="page() === 'activity'" (click)="setPage('activity')">Activity</button>
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="page() === 'remotes'" (click)="setPage('remotes')">
+      Remotes <span class="count">{{ remoteModel.remotes().length }}</span>
+    </button>
+  </span>
+  @if (page() === 'remotes') {
+    <button type="button" class="button" [disabled]="remoteModel.busy() || remoteModel.remotes().length === 0" (click)="remoteModel.fetchAll()">
+      <app-icon name="refresh" [size]="13" /> Fetch all
+    </button>
+    <button type="button" class="button button--primary" [disabled]="remoteModel.busy()" (click)="remoteModel.add()"><app-icon name="plus" [size]="12" /> Add remote…</button>
+  } @else {
   <button type="button" class="button head__refresh" [disabled]="store.loading()" (click)="refresh()"><app-icon name="refresh" [size]="13" /> Refresh</button>
   @if (store.activity().supported) {
     @if (hasIssues()) {
@@ -34,7 +48,12 @@
       <app-icon name="plus" [size]="12" /> New {{ requestName() }}…
     </button>
   }
+  }
 </header>
+
+@if (page() === 'remotes') {
+  <app-remotes-view />
+} @else {
 
 @if (errorMessage(); as message) {
   <app-error-banner [message]="message" [closable]="false" />
@@ -74,7 +93,7 @@
     <p>
       Runs, issues and {{ requestName() }}s come from the forge behind the remote. This repository has no remote on GitHub, GitLab, Bitbucket, Forgejo or Codeberg.
     </p>
-    <button type="button" class="button" (click)="remotes()">Remotes…</button>
+    <button type="button" class="button" (click)="setPage('remotes')">Remotes…</button>
   </div>
 } @else {
   @if (lanes().length > 0) {
@@ -197,4 +216,5 @@
 
     <app-repository-aside class="aside" [chosen]="chosen()" [forgeName]="forgeName()" />
   </div>
+}
 }

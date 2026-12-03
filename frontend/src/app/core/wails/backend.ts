@@ -167,6 +167,7 @@ import {
   IssueService,
   LaunchService,
   Remote,
+  RemoteCheck,
   RemoteService,
   IssueTracker,
   IdentityInfo,
@@ -423,6 +424,7 @@ export type {
   IssueLinks,
   IssueTracker,
   Remote,
+  RemoteCheck,
   IdentityInfo,
   ImagePair,
   LFSDiff,
@@ -1736,6 +1738,27 @@ export class Backend {
     return call(() => RemoteService.SetURL(root, name, address));
   }
 
+  /** Geeft een remote een eigen push-adres; leeg haalt het weg. Geeft de lijst daarna. */
+  setRemotePushUrl(root: string, name: string, address: string): Promise<Remote[]> {
+
+    return call(() => RemoteService.SetPushURL(root, name, address));
+  }
+
+  /**
+   * Vraagt de server achter een adres welke branches er zijn en welke de standaard is (git ls-remote), zonder iets toe te
+   * voegen of op te halen. Een server die niet antwoordt is geen fout: dan zegt `problem` waarom.
+   */
+  checkRemote(root: string, address: string): Promise<RemoteCheck> {
+
+    return call(() => RemoteService.Check(root, address));
+  }
+
+  /** Laat een lokale branch een remote branch volgen, zoals main → upstream/main. */
+  followRemote(root: string, branch: string, upstream: string): Promise<void> {
+
+    return call(() => RemoteService.Follow(root, branch, upstream));
+  }
+
   /** Verwijdert een remote met zijn remote branches en upstreams; geeft de lijst daarna. */
   removeRemote(root: string, name: string): Promise<Remote[]> {
 
@@ -2003,6 +2026,12 @@ export class Backend {
   fetch(root: string): Operation<void> {
 
     return operation(() => SyncService.Fetch(root));
+  }
+
+  /** Haalt één remote op; remote branches die op de server weg zijn, gaan hier ook weg. */
+  fetchRemote(root: string, remote: string): Operation<void> {
+
+    return operation(() => SyncService.FetchRemote(root, remote));
   }
 
   /**
@@ -3320,6 +3349,24 @@ export class Backend {
   acrossLocal(group: string, path: string): Promise<AcrossRepository> {
 
     return call(() => AcrossService.Local(group, path));
+  }
+
+  /** De remotes van één repository van de groep; leeg als de map geen repository (meer) is. */
+  acrossRemotes(group: string, path: string): Promise<Remote[]> {
+
+    return call(() => AcrossService.Remotes(group, path));
+  }
+
+  /** Wijzigt het adres van een remote van één repository van de groep. Er verandert niets op een forge. */
+  acrossSetRemoteUrl(group: string, path: string, name: string, address: string): Promise<void> {
+
+    return call(() => AcrossService.SetRemoteURL(group, path, name, address));
+  }
+
+  /** Haalt een remote van één repository van de groep op, zonder iets te vragen. */
+  acrossFetchRemote(group: string, path: string, name: string): Promise<void> {
+
+    return call(() => AcrossService.FetchRemote(group, path, name));
   }
 
   /** De groepen repositories, met per map of hij nog een repository is. Een map die verdwenen is, blijft staan met status `missing`. */

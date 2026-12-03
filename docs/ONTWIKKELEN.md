@@ -899,6 +899,7 @@ Wat per scherm vastligt (canvas-nummers staan in het code-commentaar):
 | Routines (D28) | `features/worktrees/routines` | Kaart met ritme, laatste run en stand; bij voorstel *Review in the queue*. Verwijderen uit bij open branch, met reden. |
 | Repository tour (D29) | `features/history/repo-tour-dialog` | *Where the work was* links; *In short, Changes together, ARCHITECTURE.md* rechts. Niets gaat weg zonder vragen. |
 | MCP en Audit log (D30) | `features/settings` | Aan/uit werkt meteen; acties in vier groepen met gebruik per week; audit log met totalen als filter. |
+| Remotes (D35) | `features/remotes`, `features/across/across-remotes` | *Activity \| Remotes* in de kop van Repository; kaart per remote (forge, adres, token, branches, wie volgt, alleen daar), rechts wijzigen. Add begint bij het adres (`git ls-remote`), Remove somt op wat meegaat. Across: tabel met filter op host, Change host en SSH altijd met voorbeeld. |
 
 ### Bij een nieuw scherm
 

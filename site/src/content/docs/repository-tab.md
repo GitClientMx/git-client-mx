@@ -118,6 +118,13 @@ so and creates nothing.
 
 **Refresh** in the header asks the forge now.
 
+## Remotes
+
+The switch **Activity | Remotes** in the header shows the remotes of the repository instead of what happens on the forge.
+Every remote is a card with its forge, address and what depends on it here; on the right you change the chosen one. The
+header then has **Fetch all** and **Add remote…**. See [Remotes](../getting-started/#remotes) for the details. The tab
+remembers which of the two you looked at last.
+
 ## Following a push
 
 After a successful **Push** (or **Publish**) the top bar, next to the sync buttons, follows the run that your commit
@@ -156,7 +163,7 @@ For an HTTPS remote the app uses the login git already has.
 The tab says why, in a note under the header with a way out, instead of showing a blank list:
 
 - **No forge**: the remote is not on a forge the app knows (for example a plain SSH server, or Azure DevOps). **Remotes…**
-  shows where the remotes point. Add the server under **Forge tokens** and pick its kind if it is your own GitHub,
+  switches to the Remotes view, which shows where the remotes point. Add the server under **Forge tokens** and pick its kind if it is your own GitHub,
   GitLab or Forgejo.
 - **The forge did not let the app in**: the repository is private and there is no token, or the token is missing a
   right. See [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server).

@@ -22,6 +22,13 @@ export function Fetch(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * FetchRemote haalt één remote op en ruimt zijn remote branches op die op de server weg zijn. Annuleren stopt git.
+ */
+export function FetchRemote(root: string, remote: string): $CancellablePromise<void> {
+    return $Call.ByID(3365230908, root, remote);
+}
+
+/**
  * FetchInBackground haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen, en zegt
  * wat er opgehaald is: zonder remotes doet hij niets. Elke remote gaat apart, zodat een server die
  * uit staat de andere niet tegenhoudt; zo'n remote komt in Offline, zonder fout. Loopt er al iets

@@ -182,3 +182,73 @@ func (r *Runner) requireRemote(ctx context.Context, root, name string, want bool
 
 	return nil
 }
+
+// SetRemotePushURL geeft een remote een eigen adres om naartoe te pushen; leeg haalt het weg, zodat hij weer naar zijn
+// gewone adres pusht.
+func (r *Runner) SetRemotePushURL(ctx context.Context, root, name, address string) error {
+	if err := CheckRemoteName(name); err != nil {
+		return err
+	}
+	if address != "" {
+		if err := CheckRemoteURL(address); err != nil {
+			return err
+		}
+	}
+	if err := r.requireRemote(ctx, root, name, true); err != nil {
+		return err
+	}
+
+	if address == "" {
+		// Exitcode 5: er was geen push-adres; dan is er niets te doen.
+		if _, err := r.Run(ctx, root, "config", "--unset-all", "remote."+name+".pushurl"); err != nil && !isExit(err, 5) {
+			return err
+		}
+
+		return nil
+	}
+
+	_, err := r.Run(ctx, root, "remote", "set-url", "--push", "--", name, address)
+
+	return err
+}
+
+// RemoteProbe is wat de server achter een adres zegt, zonder dat er iets opgehaald is.
+type RemoteProbe struct {
+	// Branches is het aantal branches op de server.
+	Branches int
+	// DefaultBranch is de branch waar HEAD op de server naar wijst; leeg als de server het niet zegt.
+	DefaultBranch string
+}
+
+// ProbeRemote vraagt de server achter address welke branches er zijn en welke de standaard is (git ls-remote). Er wordt niets
+// gevraagd: een server die een wachtwoord wil dat de app niet heeft, geeft een fout. Het adres gaat eerst door CheckRemoteURL.
+func (r *Runner) ProbeRemote(ctx context.Context, root, address string) (RemoteProbe, error) {
+	if err := CheckRemoteURL(address); err != nil {
+		return RemoteProbe{}, err
+	}
+
+	out, err := r.RunQuietly(ctx, root, "ls-remote", "--symref", "--end-of-options", address, "HEAD", "refs/heads/*")
+	if err != nil {
+		return RemoteProbe{}, err
+	}
+
+	return parseProbe(string(out)), nil
+}
+
+// parseProbe leest de uitvoer van ls-remote --symref: "ref: refs/heads/main<TAB>HEAD" en "<hash><TAB>refs/heads/<naam>".
+func parseProbe(out string) RemoteProbe {
+	var probe RemoteProbe
+
+	for line := range strings.Lines(out) {
+		left, ref, ok := strings.Cut(strings.TrimRight(line, "\r\n"), "\t")
+		switch {
+		case !ok:
+		case ref == "HEAD" && strings.HasPrefix(left, "ref: "):
+			probe.DefaultBranch = strings.TrimPrefix(strings.TrimPrefix(left, "ref: "), "refs/heads/")
+		case strings.HasPrefix(ref, "refs/heads/"):
+			probe.Branches++
+		}
+	}
+
+	return probe
+}

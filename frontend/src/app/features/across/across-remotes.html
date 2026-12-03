@@ -1,0 +1,62 @@
+<div class="bar">
+  <span class="bar__summary" aria-live="polite">{{ loading() ? 'Reading the remotes…' : summary() }}</span>
+  @if (hosts().length > 1) {
+    <span class="view-switch" role="radiogroup" aria-label="Host">
+      <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="host() === ''" (click)="chooseHost('')">All hosts</button>
+      @for (entry of hosts(); track entry.host) {
+        <button
+          type="button"
+          role="radio"
+          class="view-switch__option view-switch__option--text"
+          [attr.aria-checked]="host() === entry.host"
+          (click)="chooseHost(entry.host)"
+        >
+          {{ hostLabel(entry.host) }} <span class="count">{{ entry.count }}</span>
+        </button>
+      }
+    </span>
+  }
+</div>
+
+@if (!loading() && rows().length === 0) {
+  <p class="none">None of these repositories has a remote.</p>
+} @else {
+  <div class="grid" role="table" aria-label="Remotes">
+    <div class="grid__head" role="row">
+      <span role="columnheader">
+        <input type="checkbox" aria-label="Select all" [checked]="allChosen()" (appChecked)="toggleAll($event)" />
+      </span>
+      <span role="columnheader">Repository</span>
+      <span role="columnheader">Remote</span>
+      <span role="columnheader">Address</span>
+      <span role="columnheader">Protocol</span>
+      <span role="columnheader"></span>
+    </div>
+    @for (row of shown(); track row.key) {
+      @let state = stateOf(row);
+      <div class="grid__row" role="row" [class.grid__row--chosen]="selected().has(row.key)">
+        <span role="cell">
+          <input
+            type="checkbox"
+            [attr.aria-label]="'Select ' + row.remote.name + ' of ' + row.repository"
+            [checked]="selected().has(row.key)"
+            (appChecked)="toggle(row, $event)"
+          />
+        </span>
+        <span role="cell"><button type="button" class="grid__repo" [title]="'Open ' + row.path + ' on Remotes'" (click)="open(row)">{{ row.repository }}</button></span>
+        <span role="cell" class="mono">{{ row.remote.name }}</span>
+        <span role="cell" class="mono grid__address" [title]="row.remote.url">{{ row.remote.url }}</span>
+        <span role="cell"><span class="badge">{{ row.protocol === 'other' ? 'path' : row.protocol.toUpperCase() }}</span></span>
+        <span role="cell" class="grid__state grid__state--{{ state?.tone }}">{{ state?.text }}</span>
+      </div>
+    }
+  </div>
+
+  <div class="actions">
+    <b>{{ chosen().length === 0 ? 'Nothing selected' : chosen().length + ' selected' }}</b>
+    <button type="button" class="button button--small" [disabled]="busy() || chosen().length === 0" (click)="fetch()"><app-icon name="refresh" [size]="12" /> Fetch</button>
+    <button type="button" class="button button--small" [disabled]="busy() || chosen().length === 0" (click)="changeHost()">Change host…</button>
+    <button type="button" class="button button--small" [disabled]="busy() || chosen().length === 0" (click)="switchToSsh()">Switch to SSH…</button>
+    <span class="actions__hint">Both show every new address before anything changes. Change host only edits the address here; it does not create the repository on the new host.</span>
+  </div>
+}

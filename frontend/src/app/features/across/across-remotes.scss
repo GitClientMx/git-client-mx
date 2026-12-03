@@ -1,0 +1,142 @@
+// Across repositories → Remotes (canvas D35): een balk met het totaal en het filter op host, de tabel, en onderaan wat je met
+// de selectie kunt.
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: 14px var(--space-4) 0;
+
+  &__summary {
+    flex: 1 1 auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.count {
+  margin-left: 4px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.none {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.grid {
+  min-height: 0;
+  margin: 14px var(--space-4) 0;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 10px 10px 0 0;
+
+  &__head,
+  &__row {
+    display: grid;
+    grid-template-columns: 34px minmax(120px, 1fr) minmax(70px, 0.5fr) minmax(0, 2.2fr) 80px minmax(90px, 0.8fr);
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 12px;
+  }
+
+  &__head {
+    position: sticky;
+    top: 0;
+    height: 34px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__row {
+    min-height: 40px;
+    font-size: var(--font-size-sm);
+
+    & + & {
+      border-top: 1px solid var(--color-border);
+    }
+
+    &--chosen {
+      background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+    }
+  }
+
+  &__repo {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-accent);
+    }
+  }
+
+  &__address {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__state {
+    color: var(--color-text-muted);
+
+    &--ok {
+      color: var(--color-success);
+    }
+
+    &--bad {
+      color: var(--color-danger);
+    }
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 10px;
+  margin: 0 var(--space-4) var(--space-4);
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--color-bg-subtle);
+  font-size: var(--font-size-sm);
+
+  &__hint {
+    flex: 1 1 280px;
+    color: var(--color-text-muted);
+  }
+}

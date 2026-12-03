@@ -395,6 +395,7 @@ export {
     ReleaseRequest,
     ReleaseResult,
     Remote,
+    RemoteCheck,
     RemovedRoutine,
     Repository,
     RepositoryActivity,

@@ -1,0 +1,284 @@
+// Remotes (canvas D35): links de kaarten op een zachte achtergrond, rechts de gekozen remote om te wijzigen.
+:host {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-height: 0;
+}
+
+.message,
+.empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 560px;
+
+  p {
+    margin: 0;
+  }
+
+  &__title {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 22px 22px;
+  background: var(--color-bg-subtle);
+}
+
+.problem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+
+  &--chosen {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+
+  .forge-tile {
+    grid-row: 1 / 4;
+    width: 40px;
+    height: 40px;
+  }
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  // De naam kiest de kaart; zijn klikvlak beslaat de hele kaart, de knoppen liggen erboven.
+  &__pick {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      content: '';
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::after {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  &__actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    grid-row: 1 / 3;
+    grid-column: 3;
+    gap: 6px;
+  }
+
+  &__address {
+    grid-column: 2;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__facts {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2 / 4;
+    gap: 6px 14px;
+    margin-top: 6px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+
+    b {
+      color: var(--color-text);
+      font-weight: 500;
+    }
+  }
+
+  &__warn,
+  &__warn b {
+    color: var(--color-warning);
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &--ok {
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+  }
+
+  &--accent {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+  }
+
+  &--warning {
+    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+    color: var(--color-warning);
+  }
+}
+
+.tip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: 2px;
+  padding: 12px 14px;
+  border: 1px dashed color-mix(in srgb, var(--color-accent) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg));
+  font-size: var(--font-size-sm);
+
+  &__text {
+    flex: 1;
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 20px;
+  border-left: 1px solid var(--color-border);
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__remove {
+    color: var(--color-danger);
+  }
+}
+
+.caps {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  i {
+    color: var(--color-text-muted);
+    font-style: normal;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+
+  &__key {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__switch {
+    justify-self: start;
+  }
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.sep {
+  flex: none;
+  height: 1px;
+  margin: 16px 0;
+  background: var(--color-border);
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 0;
+  font-size: var(--font-size-sm);
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .hint {
+    margin: 0;
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+}

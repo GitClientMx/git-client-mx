@@ -36,6 +36,14 @@ not use the search API of any of them.
    - a pull request, an issue or the CI line opens that repository in the tab **Repository**, on the right list, with that item selected;
    - the local state opens **Changes** of that repository;
    - the name of the repository opens it on its usual first view.
+6. Switch to **Remotes** at the top for every remote of these repositories in one table: repository, remote, address and
+   protocol. Filter on a host, tick the rows you want, and:
+   - **Fetch** fetches them, without asking for a password: a remote that needs a login you have not stored says so on its line;
+   - **Change host…** moves them to another host with the same owner and project, for example from GitHub to Codeberg;
+   - **Switch to SSH…** writes the SSH form of each address.
+
+   Both of the last two show every new address before anything changes, and say why a remote stays as it is. They only change
+   the address here: the repository is not created on the new host. Click a repository's name to open it on **Remotes**.
 
 ![Across repositories for the group Harbour: the CI of main, the pull requests that wait for review, your own, and the issues assigned to you, per repository](../../assets/screenshots/across.png)
 

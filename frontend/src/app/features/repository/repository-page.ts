@@ -1,5 +1,5 @@
-import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
 import { ForgeStore } from '../../core/state/forge-store';
@@ -10,7 +10,8 @@ import { errorText } from '../../core/wails/error-messages';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
-import { editRemotes } from '../remotes/remotes-dialog';
+import { RemotesModel } from '../remotes/remotes-model';
+import { RemotesView } from '../remotes/remotes-view';
 import { RepositoryActions } from './repository-actions';
 import { Chosen, RepositoryAside } from './repository-aside';
 import { CommitRuns, RunState, fixedBy, greenSince, groupRuns, lanesOf, shortTime } from './repository-runs';
@@ -21,7 +22,11 @@ import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 /** Welke lijsten links staan. */
 export type RepositoryView = 'everything' | 'issues' | 'requests' | 'runs';
 
+/** Wat de tab laat zien: wat er op de forge gebeurt, of de remotes (canvas D35). */
+export type RepositoryPageView = 'activity' | 'remotes';
+
 const VIEW_KEY = 'repository-view';
+const PAGE_KEY = 'repository-page';
 
 /** Wat de tab zegt als de forge niet alles laat zien, per `reason` van de backend. */
 const REASONS: Record<string, { title: string; text: string }> = {
@@ -37,19 +42,19 @@ const REASONS: Record<string, { title: string; text: string }> = {
  */
 @Component({
   selector: 'app-repository-page',
-  imports: [ErrorBanner, Icon, PluralPipe, RepositoryAside, ShortHashPipe],
+  imports: [ErrorBanner, Icon, PluralPipe, RemotesView, RepositoryAside, ShortHashPipe],
   templateUrl: './repository-page.html',
   styleUrl: './repository-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [RepositoryActions],
+  providers: [RepositoryActions, RemotesModel],
 })
 export class RepositoryPage {
 
   protected readonly store = inject(RepositoryActivityStore);
   protected readonly actions = inject(RepositoryActions);
+  protected readonly remoteModel = inject(RemotesModel);
   private readonly forge = inject(ForgeStore);
   private readonly landing = inject(LandingStore);
-  private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
 
   protected readonly errorMessage = errorText(this.store.error);
@@ -57,6 +62,8 @@ export class RepositoryPage {
 
   private readonly route = inject(ActivatedRoute);
 
+  /** Activity of Remotes; `?view=remotes` (zoals het palet het vraagt) opent Remotes. */
+  protected readonly page = signal<RepositoryPageView>(this.route.snapshot.queryParamMap.get('view') === 'remotes' ? 'remotes' : readPage());
   /** Een klik op de pagina Across repositories opent de tab bij de juiste lijst (`?view=requests`) en het juiste ding (`&choose=request:12`). */
   protected readonly view = signal<RepositoryView>(requestedView(this.route) ?? readView());
   /** In Runs alleen de commits met een run die faalde. */
@@ -128,6 +135,23 @@ export class RepositoryPage {
     this.store.watch();
     inject(DestroyRef).onDestroy(() => this.store.unwatch());
     effect(() => writeStored(VIEW_KEY, this.view()));
+    effect(() => writeStored(PAGE_KEY, this.page()));
+
+    // Het palet kan Remotes vragen terwijl de tab al open is; dan maakt Angular de pagina niet opnieuw.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const view = params.get('view');
+
+      if (view === 'remotes') {
+        this.page.set('remotes');
+      } else if (view !== null) {
+        this.page.set('activity');
+      }
+    });
+  }
+
+  protected setPage(page: RepositoryPageView): void {
+
+    this.page.set(page);
   }
 
   protected setView(view: RepositoryView): void {
@@ -158,11 +182,6 @@ export class RepositoryPage {
   protected refresh(): void {
 
     void this.store.refreshNow();
-  }
-
-  protected remotes(): void {
-
-    void editRemotes(this.dialog);
   }
 
   protected stateMark(state: RunState): string {
@@ -233,6 +252,12 @@ function forgeName(host: string): string {
   }
 
   return 'the forge';
+}
+
+/** De pagina van de vorige keer; Activity als er niets bewaard is. */
+function readPage(): RepositoryPageView {
+
+  return readStored(PAGE_KEY) === 'remotes' ? 'remotes' : 'activity';
 }
 
 /** De lijst die een link vroeg met `?view=`; `null` zonder, of als de naam niet bestaat. */

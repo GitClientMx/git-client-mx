@@ -2,6 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
@@ -115,7 +116,7 @@ describe('RepositoryPage', () => {
 
     expect(texts(root, '.row__title')).toEqual(['Crash on start', 'Add tab Draft', 'Build and test', 'Release 1.0']);
     expect(texts(root, '.row .tag--failed')).toEqual(['✕ ci']);
-    expect(texts(root, '.view-switch__option')).toEqual(['Everything', 'Issues 1', 'Pull requests 1', 'Runs 2']);
+    expect(texts(root, '.list .view-switch__option')).toEqual(['Everything', 'Issues 1', 'Pull requests 1', 'Runs 2']);
 
     button(root, 'Runs 2').click();
     await stable();
@@ -146,7 +147,7 @@ describe('RepositoryPage', () => {
     const root = await render();
 
     expect(texts(root, '.head button')).toContain('New merge request…');
-    expect(texts(root, '.view-switch__option')).toContain('Merge requests 1');
+    expect(texts(root, '.list .view-switch__option')).toContain('Merge requests 1');
   });
 
   describe('Een issue', () => {
@@ -484,13 +485,44 @@ describe('RepositoryPage', () => {
   });
 
   it('opent bij de lijst en het ding uit een link van Across repositories', async () => {
-    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { queryParamMap: convertToParamMap({ view: 'requests', choose: 'request:12' }) } } });
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: { snapshot: { queryParamMap: convertToParamMap({ view: 'requests', choose: 'request:12' }) }, queryParamMap: of(convertToParamMap({ view: 'requests' })) },
+    });
 
     const root = await render();
 
-    expect(root.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain('Pull requests');
+    expect(root.querySelector('.list [role="radio"][aria-checked="true"]')?.textContent).toContain('Pull requests');
     await vi.waitFor(() => expect(aside(root).textContent).toContain('Add tab'));
     expect(root.querySelector('.row--chosen')?.textContent).toContain('Add tab');
     expect(texts(root, '#issues-heading')).toEqual([]);
+  });
+
+  it('wisselt naar Remotes: de remotes als kaarten, met Fetch all en Add remote… in de kop, en onthoudt dat', async () => {
+    backend.remotes.mockResolvedValue([{ name: 'origin', url: 'https://codeberg.org/me/demo.git', pushUrl: '' }]);
+    const root = await render();
+
+    expect(button(root.querySelector('.head') as HTMLElement, 'Remotes').textContent).toContain('1');
+    button(root.querySelector('.head') as HTMLElement, 'Remotes').click();
+    await vi.waitFor(() => expect(root.querySelector('app-remotes-view .card')).not.toBeNull());
+
+    expect(texts(root, '.head__summary')).toEqual(['1 remote: origin on Codeberg.']);
+    expect(button(root.querySelector('.head') as HTMLElement, 'Add remote…')).toBeTruthy();
+    expect(() => button(root.querySelector('.head') as HTMLElement, 'New pull request')).toThrow();
+    expect(root.querySelector('.row')).toBeNull();
+    expect(localStorage.getItem('repository-page')).toBe('remotes');
+
+    button(root.querySelector('.head') as HTMLElement, 'Activity').click();
+    await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
+  });
+
+  it('opent Remotes met ?view=remotes, zoals het palet vraagt', async () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { queryParamMap: convertToParamMap({ view: 'remotes' }) }, queryParamMap: of(convertToParamMap({ view: 'remotes' })) } });
+    await open();
+
+    const fixture = TestBed.createComponent(RepositoryPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.autoDetectChanges();
+    await vi.waitFor(() => expect(root.querySelector('app-remotes-view')).not.toBeNull());
   });
 });

@@ -136,3 +136,59 @@ func TestRemoveRemoteForgetsItsBranchesAndUpstreams(t *testing.T) {
 		t.Error("the upstream must be gone with the remote")
 	}
 }
+
+func TestSetRemotePushURLSetsAndClearsTheOwnPushAddress(t *testing.T) {
+	dir := newRepo(t)
+	runner := NewRunner()
+	ctx := context.Background()
+
+	git(t, dir, "remote", "add", "origin", "https://codeberg.org/me/app.git")
+
+	if err := runner.SetRemotePushURL(ctx, dir, "origin", "git@codeberg.org:me/app.git"); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := runner.RemoteList(ctx, dir); err != nil || list[0].PushURL != "git@codeberg.org:me/app.git" {
+		t.Fatalf("RemoteList = %+v, %v, want the push address", list, err)
+	}
+
+	for range 2 {
+		if err := runner.SetRemotePushURL(ctx, dir, "origin", ""); err != nil {
+			t.Fatalf("clearing: %v (twice is fine)", err)
+		}
+	}
+	if list, err := runner.RemoteList(ctx, dir); err != nil || list[0].PushURL != "" {
+		t.Errorf("RemoteList = %+v, %v, want no push address", list, err)
+	}
+	if err := runner.SetRemotePushURL(ctx, dir, "origin", "https://me:secret@codeberg.org/me/app.git"); !errors.Is(err, ErrCredentialsInURL) {
+		t.Errorf("a password in the push address: %v", err)
+	}
+}
+
+func TestProbeRemoteCountsBranchesAndFindsTheDefault(t *testing.T) {
+	server := newRepo(t)
+	commit(t, server, "a.txt", "a\n")
+	git(t, server, "branch", "feature/x")
+	git(t, server, "tag", "v1")
+	here := newRepo(t)
+
+	probe, err := NewRunner().ProbeRemote(context.Background(), here, server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if probe.Branches != 2 || probe.DefaultBranch != "main" {
+		t.Errorf("ProbeRemote = %+v, want 2 branches and main", probe)
+	}
+
+	if _, err := NewRunner().ProbeRemote(context.Background(), here, "ext::sh -c x"); !errors.Is(err, ErrUnsafeURL) {
+		t.Errorf("an unsafe address: %v", err)
+	}
+}
+
+func TestParseProbe(t *testing.T) {
+	t.Parallel()
+
+	probe := parseProbe("ref: refs/heads/trunk\tHEAD\r\nabc\tHEAD\nabc\trefs/heads/trunk\nabc\trefs/heads/a/b\n")
+	if probe.Branches != 2 || probe.DefaultBranch != "trunk" {
+		t.Errorf("parseProbe = %+v", probe)
+	}
+}

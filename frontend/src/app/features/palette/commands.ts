@@ -33,7 +33,6 @@ import { showDiagnostics } from '../diagnostics/diagnostics-dialog';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { editIssueTrackers } from '../issues/issue-trackers-dialog';
 import { publishRepository } from '../publish/publish-dialog';
-import { editRemotes } from '../remotes/remotes-dialog';
 import { GitFlowActions } from '../branches/gitflow-actions';
 import { flowBranchOf } from '../branches/gitflow-text';
 import { stashChanges } from '../stash/stash-dialog';
@@ -117,7 +116,7 @@ export class Commands {
         this.factory.command('view.search', 'Search in files…', 'View', () => this.router.navigateByUrl('/search')),
         this.factory.command('help.diagnostics', 'Copy diagnostics…', 'Help', () => showDiagnostics(this.dialog)),
         this.factory.command('issues.trackers', 'Issue trackers…', 'Repository', () => editIssueTrackers(this.dialog)),
-        this.factory.command('repository.remotes', 'Remotes…', 'Repository', () => editRemotes(this.dialog)),
+        this.factory.command('repository.remotes', 'Remotes…', 'Repository', () => this.router.navigate(['/repository'], { queryParams: { view: 'remotes' } })),
         ...this.publishCommands(onBranch, branch),
         {
           ...this.factory.command('view.compare', 'Compare branches, tags or commits…', 'View', () => openCompare(this.router, onBranch ? head.branch : 'HEAD')),

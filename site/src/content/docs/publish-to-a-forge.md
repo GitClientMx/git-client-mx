@@ -19,7 +19,7 @@ and whether everyone can read it.
 
 1. Open a repository that has a branch with at least one commit and no remote. You need a forge token for the host under
    **Settings → Credentials → Forge tokens**: the app only offers hosts it has a token for.
-2. Open the command palette (`Ctrl+K`) and choose **Publish to…**. You find it also under **Remotes…**, which shows a
+2. Open the command palette (`Ctrl+K`) and choose **Publish to…**. You find it also on **Repository → Remotes**, which shows a
    **Publish to…** button as long as the repository has no remotes. The command is hidden when there is a remote.
 3. Fill in the form:
    - **Host**: a host with a token. A host whose forge the app does not know is listed as *not supported*, with the reason.

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { START_VIEW } from '../../core/start-view';
@@ -11,6 +11,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { letterOf, toneOf } from '../shell/repository-choices';
 import { ciText, localText, problemText, reasonText } from './across-text';
+import { AcrossRemotes } from './across-remotes';
 import { ciTone, countsOf, hasItems, totalsOf, wantsYou } from './across-view';
 
 /** De lijst in de tab Repository waar een klik heen gaat. */
@@ -25,7 +26,7 @@ type Place = 'issues' | 'requests' | 'runs';
  */
 @Component({
   selector: 'app-across-page',
-  imports: [ErrorBanner, Icon],
+  imports: [AcrossRemotes, ErrorBanner, Icon],
   templateUrl: './across-page.html',
   styleUrl: './across-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +53,9 @@ export class AcrossPage {
   protected readonly plural = plural;
 
   protected readonly totals = computed(() => totalsOf(this.store.rows()));
+  /** Het overzicht, of de remotes van alle repositories (canvas D35); `?show=remotes` opent die. */
+  protected readonly show = signal<'overview' | 'remotes'>(this.route.snapshot.queryParamMap.get('show') === 'remotes' ? 'remotes' : 'overview');
+  private readonly remotes = viewChild(AcrossRemotes);
   /** De regels die de gebruiker open- of dichtklapte; zonder keuze staat een regel met iets voor jou open. */
   private readonly toggled = signal<ReadonlyMap<string, boolean>>(new Map());
 
@@ -70,6 +74,13 @@ export class AcrossPage {
   protected refresh(): void {
 
     void this.store.refresh();
+    this.remotes()?.refresh();
+  }
+
+  protected setShow(show: 'overview' | 'remotes'): void {
+
+    this.show.set(show);
+    void this.router.navigate([], { queryParams: { show: show === 'remotes' ? 'remotes' : null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected isOpen(row: AcrossRow): boolean {

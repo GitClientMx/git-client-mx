@@ -60,6 +60,14 @@ export class SyncStore {
     return this.run(SyncOperation.SyncFetch, (root) => this.backend.fetch(root), () => 'done');
   }
 
+  /** Haalt één remote op; zijn remote branches die op de server weg zijn, gaan hier ook weg. */
+  fetchRemote(remote: string): Promise<boolean> {
+
+    this.last = this.withRoot(() => this.fetchRemote(remote));
+
+    return this.run(SyncOperation.SyncFetch, (root) => this.backend.fetchRemote(root, remote), () => 'done');
+  }
+
   /**
    * Pullt de huidige branch.
    *

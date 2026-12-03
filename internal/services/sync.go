@@ -81,6 +81,21 @@ func (s *SyncService) Fetch(ctx context.Context, root string) error {
 	return toError(s.workspace.git.Fetch(ctx, root, s.progress(root, SyncFetch)))
 }
 
+// FetchRemote haalt één remote op en ruimt zijn remote branches op die op de server weg zijn. Annuleren stopt git.
+func (s *SyncService) FetchRemote(ctx context.Context, root, remote string) error {
+	if err := git.CheckRemoteName(remote); err != nil {
+		return invalidArgument(err.Error())
+	}
+
+	release, err := s.acquire(root)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	return toError(s.workspace.git.FetchRemote(ctx, root, remote, s.progress(root, SyncFetch)))
+}
+
 // Pull haalt de upstream op en brengt de huidige branch bij: vooruitzetten als dat kan, anders
 // mergen of rebasen volgens strategy. Met remember wordt de gekozen strategie als pull.rebase in
 // de config van de repository bewaard.

@@ -24,6 +24,22 @@ export function Add(root: string, name: string, address: string): $CancellablePr
 }
 
 /**
+ * Check vraagt de server achter address welke branches er zijn (git ls-remote), zonder iets toe te voegen of op te halen.
+ */
+export function Check(root: string, address: string): $CancellablePromise<$models.RemoteCheck> {
+    return $Call.ByID(777716761, root, address).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * Follow laat lokale branch branch de remote branch upstream volgen (zoals "upstream/main").
+ */
+export function Follow(root: string, branch: string, upstream: string): $CancellablePromise<void> {
+    return $Call.ByID(2907025882, root, branch, upstream);
+}
+
+/**
  * List geeft de remotes op naam.
  */
 export function List(root: string): $CancellablePromise<$models.Remote[]> {
@@ -51,6 +67,15 @@ export function Rename(root: string, oldName: string, newName: string): $Cancell
 }
 
 /**
+ * SetPushURL geeft een remote een eigen adres om naartoe te pushen; leeg haalt het weg, zodat hij naar zijn gewone adres pusht.
+ */
+export function SetPushURL(root: string, name: string, address: string): $CancellablePromise<$models.Remote[]> {
+    return $Call.ByID(355765774, root, name, address).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * SetURL wijzigt het adres van een remote. Een apart push-adres blijft zoals het was.
  */
 export function SetURL(root: string, name: string, address: string): $CancellablePromise<$models.Remote[]> {
@@ -62,3 +87,4 @@ export function SetURL(root: string, name: string, address: string): $Cancellabl
 // Private type creation functions
 const $$createType0 = $models.Remote.createFrom;
 const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.RemoteCheck.createFrom;

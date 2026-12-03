@@ -3,7 +3,9 @@
   <span class="head__text">
     <h1 class="head__title">Across repositories</h1>
     <span class="head__summary" aria-live="polite">
-      @if (store.loading()) {
+      @if (show() === 'remotes') {
+        Every remote of these repositories in one table; change many at once
+      } @else if (store.loading()) {
         Asking {{ store.rows().length }} repositories…
       } @else {
         CI of the main branch, what waits for you, and where each repository stands
@@ -27,6 +29,10 @@
     }
   </span>
   <span class="head__spacer"></span>
+  <span class="view-switch" role="radiogroup" aria-label="Page">
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="show() === 'overview'" (click)="setShow('overview')">Overview</button>
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="show() === 'remotes'" (click)="setShow('remotes')">Remotes</button>
+  </span>
   <button type="button" class="quiet" [disabled]="store.loading()" (click)="refresh()"><app-icon name="refresh" [size]="13" /> Refresh</button>
 </header>
 
@@ -47,6 +53,8 @@
       }
     </p>
   </div>
+} @else if (show() === 'remotes') {
+  <app-across-remotes [group]="store.group()" [repositoriesOf]="store.rows()" />
 } @else {
   @let total = totals();
   <div class="totals" aria-label="Over all repositories">

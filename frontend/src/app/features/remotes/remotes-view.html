@@ -1,0 +1,163 @@
+@if (!model.loaded()) {
+  <p class="message">Loading…</p>
+} @else if (model.remotes().length === 0) {
+  <div class="empty">
+    <p class="empty__title">No remotes yet</p>
+    <p>A remote is a copy of this repository on a server: you fetch from it and push to it. Add one by its address, or publish this repository to a forge.</p>
+    <span class="empty__actions">
+      <button type="button" class="button button--primary" (click)="model.add()"><app-icon name="plus" [size]="12" /> Add remote…</button>
+      <button type="button" class="button" [disabled]="model.currentBranch() === ''" (click)="model.publish()">Publish to…</button>
+    </span>
+  </div>
+} @else {
+  <div class="cards">
+    @if (model.error(); as error) {
+      <p class="problem" role="alert">
+        <span>{{ error }}</span>
+        <button type="button" class="quiet" (click)="model.dismissError()">Dismiss</button>
+      </p>
+    }
+
+    @for (remote of model.remotes(); track remote.name) {
+      @let facts = model.factsOf(remote.name);
+      @let forge = forgeOf(parse(remote.url).host);
+      @let access = accessOf(remote);
+      <article class="card" [class.card--chosen]="isChosen(remote)" [attr.aria-label]="remote.name">
+        <span class="forge-tile forge-tile--{{ forge.tone }}" aria-hidden="true">{{ forge.letter }}</span>
+        <span class="card__top">
+          <button type="button" class="card__pick" [attr.aria-pressed]="isChosen(remote)" (click)="choose(remote)">{{ remote.name }}</button>
+          @if (model.pushRemote() === remote.name) {
+            <span class="badge badge--accent" title="The current branch pushes and pulls here">you push here</span>
+          }
+          @if (access; as access) {
+            <span class="badge badge--{{ access.tone }}" [title]="access.title">{{ access.text }}</span>
+          }
+        </span>
+        <span class="card__actions">
+          <button type="button" class="button button--small" [disabled]="model.busy()" (click)="model.fetch(remote.name)"><app-icon name="refresh" [size]="12" /> Fetch</button>
+          @if (webAddress(remote.url) !== null) {
+            <button type="button" class="button button--small" [title]="'Open ' + webAddress(remote.url)" (click)="model.open(remote)">Open ↗</button>
+          }
+        </span>
+        <span class="card__address mono">{{ remote.url }}</span>
+        <span class="card__facts">
+          @if (model.branchesLoaded()) {
+            <span><b>{{ facts.branches }}</b> {{ facts.branches === 1 ? 'branch' : 'branches' }}</span>
+            @if (facts.newest; as newest) {
+              <span>newest commit <b>{{ timeAgo(newest) }}</b></span>
+            } @else {
+              <span class="card__warn">never fetched</span>
+            }
+            @if (facts.trackedBy.length > 0) {
+              <span>tracked by <b>{{ trackedNames(facts) }}</b></span>
+            } @else {
+              <span>tracked by nothing</span>
+            }
+            @if (facts.onlyHere.length > 0) {
+              <span class="card__warn" [title]="facts.onlyHere.join(', ')">
+                {{ plural(facts.onlyHere.length, 'branch', 'branches') }} only here: <b>{{ listText(shortList(facts.onlyHere)) }}</b>
+              </span>
+            }
+          }
+          @if (remote.pushUrl !== '') {
+            <span>pushes to <span class="mono">{{ remote.pushUrl }}</span></span>
+          }
+        </span>
+      </article>
+    }
+
+    @if (tip(); as tip) {
+      <div class="tip" role="note">
+        <span class="badge badge--accent">tip</span>
+        <span class="tip__text">{{ tip.text }}</span>
+        @if (tip.kind === 'fetch') {
+          <button type="button" class="button button--small" [disabled]="model.busy()" (click)="model.fetch(tip.remote)">Fetch {{ tip.remote }}</button>
+        } @else {
+          <button type="button" class="button button--small" (click)="addUpstream()">Add upstream…</button>
+          <button type="button" class="quiet tip__close" aria-label="Hide this tip" (click)="hideTip()"><app-icon name="close" [size]="12" /></button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (chosen(); as remote) {
+    @let facts = model.factsOf(remote.name);
+    <aside class="side" [attr.aria-label]="'Change ' + remote.name">
+      <h2 class="caps">{{ remote.name }} <i>· {{ forgeOf(parse(remote.url).host).name }}</i></h2>
+      <div class="kv">
+        <label class="kv__key" for="remote-name">Name</label>
+        <input id="remote-name" class="field__input mono" autocomplete="off" spellcheck="false" [value]="draftName()" (appInput)="draftName.set($event)" />
+        <label class="kv__key" for="remote-url">Fetch from</label>
+        <input id="remote-url" class="field__input mono" autocomplete="off" spellcheck="false" [value]="draftUrl()" (appInput)="draftUrl.set($event)" />
+        <label class="kv__key" for="remote-push">Push to</label>
+        <input
+          id="remote-push"
+          class="field__input mono"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="same address"
+          [value]="draftPush()"
+          (appInput)="draftPush.set($event)"
+        />
+        <span class="kv__key" id="remote-protocol">Protocol</span>
+        <span class="view-switch kv__switch" role="radiogroup" aria-labelledby="remote-protocol">
+          @for (option of protocols; track option) {
+            <button
+              type="button"
+              role="radio"
+              class="view-switch__option view-switch__option--text"
+              [attr.aria-checked]="protocol() === option"
+              [disabled]="protocol() !== option && otherAddress() === null"
+              (click)="useProtocol(option)"
+            >
+              {{ option.toUpperCase() }}
+            </button>
+          }
+        </span>
+      </div>
+      <p class="hint">
+        @if (otherAddress(); as other) {
+          Switching to {{ protocol() === 'ssh' ? 'HTTPS' : 'SSH' }} uses <span class="mono">{{ other }}</span>
+          {{ protocol() === 'ssh' ? 'and a login or token.' : 'and your SSH key.' }}
+        } @else {
+          This address has no HTTPS or SSH form to switch to.
+        }
+      </p>
+
+      <div class="sep"></div>
+      <h3 class="caps">Branches that track it</h3>
+      @if (model.branchesLoaded()) {
+        @for (branch of facts.trackedBy; track branch.name) {
+          @let state = trackText(branch);
+          <div class="track">
+            <span class="mono">{{ branch.name }}</span>
+            <span class="hint">→ {{ branch.upstream }}</span>
+            <span class="track__spacer"></span>
+            <span class="badge badge--{{ state.tone }}">{{ state.text }}</span>
+          </div>
+        } @empty {
+          <p class="hint">No local branch tracks {{ remote.name }}.</p>
+        }
+      }
+
+      <div class="sep"></div>
+      <div class="side__actions">
+        <button type="button" class="button button--small button--primary" [disabled]="!changed() || model.busy()" (click)="save(remote)">Save</button>
+        @if (changed()) {
+          <button type="button" class="quiet" (click)="reset()">Undo changes</button>
+        }
+        <button
+          type="button"
+          class="quiet"
+          [disabled]="model.busy()"
+          title="Fetches {{ remote.name }}: its branches that are gone on the server go here too"
+          (click)="model.fetch(remote.name)"
+        >
+          Prune old branches
+        </button>
+        <span class="track__spacer"></span>
+        <button type="button" class="quiet side__remove" [disabled]="model.busy()" (click)="remove(remote)">Remove…</button>
+      </div>
+    </aside>
+  }
+}

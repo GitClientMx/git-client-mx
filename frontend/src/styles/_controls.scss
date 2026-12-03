@@ -166,3 +166,43 @@
     opacity: 0.5;
   }
 }
+
+// De tegel van een forge (canvas D35): de eerste letter op de kleur van de forge, bij een remote of een adres.
+.forge-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+  font-size: 15px;
+  font-weight: 700;
+
+  &--gh {
+    background: #16181d;
+    color: #ffffff;
+  }
+
+  &--gl {
+    background: #fdeee6;
+    color: #e24329;
+  }
+
+  &--bb {
+    background: #e9f0fd;
+    color: #2684ff;
+  }
+
+  &--cb {
+    background: #e9f3fd;
+    color: #2185d0;
+  }
+
+  &--fj {
+    background: #fff0e6;
+    color: #d9541a;
+  }
+}

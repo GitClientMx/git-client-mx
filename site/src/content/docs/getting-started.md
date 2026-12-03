@@ -98,14 +98,24 @@ The `.gitignore` templates were written for this app and are free to use.
 
 ### Remotes
 
-A remote is a copy of the repository on a server. Run **Remotes…** from the command palette (`Ctrl+K`) to see them with their
-addresses, change an address, rename a remote, remove one, or add one. A fork usually has two: `origin` is your copy and
-`upstream` is the project you forked from; the dialog suggests `upstream` once `origin` exists.
+A remote is a copy of the repository on a server. Open the **Repository** tab and switch to **Remotes** (or run **Remotes…**
+from the command palette, `Ctrl+K`). Every remote is a card: its forge, its address, whether the app has a token for it, how
+many branches it has here, which of your branches track it, and branches that exist only there. A fork usually has two:
+`origin` is your copy and `upstream` is the project you forked from.
 
-Adding a remote does not fetch anything: press **Fetch** afterwards to get its branches. An address with a password or a
-token in it is refused, because git would keep it as plain text in `.git/config`; add a login under **Manage logins**
-instead. **Rename** moves the remote branches and the upstreams of your branches along. **Remove** deletes the remote
-branches in this repository and nothing on the server, and asks first.
+On the right you change the chosen remote: its name, the address to fetch from, a separate address to push to, and
+**HTTPS** or **SSH** (the app writes the other form of the address for you). **Save** does it; **Rename** moves the remote
+branches and the upstreams of your branches along. **Prune old branches** fetches it, so branches that are gone on the
+server go here too.
+
+**Add remote…** starts with the address. The app says which forge and project it is, checks that the server answers (how
+many branches, which is the default), and suggests a name: `origin` for the first, `upstream` for the original of a fork,
+the host otherwise. It can fetch the branches right away, and let your current branch follow the new remote. An address
+with a password or a token in it is refused, because git would keep it as plain text in `.git/config`; add a login under
+**Manage logins** instead.
+
+**Remove…** says first what goes with it: the remote branches here, the branches that exist only on that remote, and the
+branches that lose their upstream. Nothing on the server changes.
 
 ## Several repositories, and getting them back
 

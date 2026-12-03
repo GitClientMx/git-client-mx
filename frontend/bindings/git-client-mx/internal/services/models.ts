@@ -12995,6 +12995,57 @@ export class Remote {
 }
 
 /**
+ * RemoteCheck is wat de server achter een adres zegt, voor Add remote.
+ */
+export class RemoteCheck {
+    /**
+     * Reachable: de server antwoordde, zonder om een wachtwoord te vragen dat de app niet heeft.
+     */
+    "reachable": boolean;
+
+    /**
+     * Branches is het aantal branches op de server.
+     */
+    "branches": number;
+
+    /**
+     * DefaultBranch is de branch waar HEAD op de server naar wijst; leeg als de server het niet zegt.
+     */
+    "defaultBranch": string;
+
+    /**
+     * Problem zegt in één regel waarom het niet lukte; leeg als het lukte.
+     */
+    "problem": string;
+
+    /** Creates a new RemoteCheck instance. */
+    constructor($$source: Partial<RemoteCheck> = {}) {
+        if (!("reachable" in $$source)) {
+            this["reachable"] = false;
+        }
+        if (!("branches" in $$source)) {
+            this["branches"] = 0;
+        }
+        if (!("defaultBranch" in $$source)) {
+            this["defaultBranch"] = "";
+        }
+        if (!("problem" in $$source)) {
+            this["problem"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RemoteCheck instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RemoteCheck {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RemoteCheck($$parsedSource as Partial<RemoteCheck>);
+    }
+}
+
+/**
  * RemovedRoutine is een geschrapte ingebouwde routine.
  */
 export class RemovedRoutine {
