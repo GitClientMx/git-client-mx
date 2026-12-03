@@ -150,6 +150,7 @@
       }
 
       <app-check-steps [worktree]="w" />
+      <app-screenshots [worktree]="w" />
 
       @for (card of evidence(); track card.id) {
         <app-evidence-card [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">

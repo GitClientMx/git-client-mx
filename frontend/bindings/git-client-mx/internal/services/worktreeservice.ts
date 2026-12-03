@@ -157,6 +157,16 @@ export function Remove(root: string, path: string, removal: $models.WorktreeRemo
 }
 
 /**
+ * Screenshots fotografeert de hoofdwerkmap en de worktree op path, elk met het startcommando van de
+ * repository. page is een pad op de site, zoals "/login"; leeg is het adres uit de instellingen.
+ */
+export function Screenshots(root: string, path: string, page: string): $CancellablePromise<$models.Shots> {
+    return $Call.ByID(3814464205, root, path, page).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
  * SendChecks geeft de agent in de worktree op path de stappen die niet klopten.
  */
 export function SendChecks(root: string, path: string, failed: $models.FailedCheck[]): $CancellablePromise<$models.FeedbackDelivery> {
@@ -177,7 +187,7 @@ export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $Cancel
  */
 export function Setup(root: string): $CancellablePromise<settings$0.WorktreeSetup> {
     return $Call.ByID(1914933445, root).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -239,7 +249,7 @@ export function Try(root: string, path: string): $CancellablePromise<$models.Ter
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -252,6 +262,7 @@ const $$createType4 = $models.CommitFile.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = $models.WorktreeList.createFrom;
 const $$createType7 = $models.Terminal.createFrom;
-const $$createType8 = settings$0.WorktreeSetup.createFrom;
-const $$createType9 = $models.FileEditors.createFrom;
-const $$createType10 = $Create.Array($$createType9);
+const $$createType8 = $models.Shots.createFrom;
+const $$createType9 = settings$0.WorktreeSetup.createFrom;
+const $$createType10 = $models.FileEditors.createFrom;
+const $$createType11 = $Create.Array($$createType10);

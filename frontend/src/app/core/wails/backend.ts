@@ -304,7 +304,8 @@ import {
   WorktreeRemoval,
   WorktreeService,
 } from '@bindings/git-client-mx/internal/services';
-import type { FailedCheck } from '@bindings/git-client-mx/internal/services';
+import type { FailedCheck, Shots } from '@bindings/git-client-mx/internal/services';
+export type { Shots } from '@bindings/git-client-mx/internal/services';
 import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
@@ -3161,6 +3162,12 @@ export class Backend {
   tryWorktree(root: string, path: string): Promise<Terminal> {
 
     return call(() => WorktreeService.Try(root, path));
+  }
+
+  /** Schermbewijs: de hoofdwerkmap en de worktree op `path` draaien na elkaar en elk wordt gefotografeerd. */
+  worktreeScreenshots(root: string, path: string, page: string): Promise<Shots> {
+
+    return call(() => WorktreeService.Screenshots(root, path, page));
   }
 
   /** Geeft de agent de controlestappen die niet klopten, met de opmerkingen. */

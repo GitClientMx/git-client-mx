@@ -281,3 +281,13 @@ An agent that reports *done* through the MCP endpoint can give a few steps to tr
 ### New dependencies
 
 When a branch adds a package to `package.json`, `composer.json`, `go.mod` or a `requirements*.txt` file, the merge queue lists it as **new dependency** with the other smells, and the question at Merge names it. Check that the package exists and is the one you expect: an agent can make up a name that someone else then publishes. The app does not look anything up, and a new version of a package you already had is not listed. It does not block the merge.
+
+### Screenshots before and after
+
+**Take screenshots** in the dossier of an agent runs your run command in the main folder and then in the worktree of the agent, takes a picture of each with Edge or Chrome in the background, and stops them again. Click the pictures to see them side by side. It needs a run command and an address under **Setup and run commands…**; with **Page** you choose a path such as `/login`.
+
+- **Before** is your main folder as it is now, uncommitted changes included.
+- The browser starts with an empty profile: a page behind a sign-in shows the sign-in.
+- It pictures a web page. A Wails or Electron window is not a web page: without its back end the front end often looks different, unless your run command starts a version that works in a browser.
+- If something already answers at the address, stop it first.
+- The pictures are kept until you close the app and never go into the repository.

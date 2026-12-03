@@ -25,6 +25,7 @@ import { CheckSteps } from './check-steps';
 import { confirmMergeDossier, dossierSummary } from './merge-dossier-dialog';
 import { PromptTimeline } from './prompt-timeline';
 import { semanticTitle } from './semantic-text';
+import { Screenshots } from './screenshots';
 import { WorktreeActions } from './worktree-actions';
 import { rowLook } from './worktree-sections';
 import { worktreeState } from './worktree-text';
@@ -49,7 +50,7 @@ const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
  */
 @Component({
   selector: 'app-worktree-details',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PromptTimeline, RequestStatus],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PromptTimeline, RequestStatus, Screenshots],
   templateUrl: './worktree-details.html',
   styleUrl: './worktree-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

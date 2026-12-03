@@ -1031,6 +1031,7 @@ export function createFakeBackend(): FakeBackend {
     terminals: vi.fn<Backend['terminals']>().mockResolvedValue([]),
     sendChecks: vi.fn<Backend['sendChecks']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
     worktreeSetup: vi.fn<Backend['worktreeSetup']>().mockResolvedValue({ files: [], command: '', run: '', url: '' }),
+    worktreeScreenshots: vi.fn<Backend['worktreeScreenshots']>(),
     setWorktreeSetup: vi.fn<Backend['setWorktreeSetup']>().mockResolvedValue(undefined),
     prepareWorktree: vi.fn<Backend['prepareWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm ci' }))),
     tryWorktree: vi.fn<Backend['tryWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm start' }))),
