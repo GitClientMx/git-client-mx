@@ -10,6 +10,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Een overdracht tussen agents (roadmap 83). Loopt een agent vast, of raakt zijn context vol, dan
@@ -207,9 +208,9 @@ func commitsPart(dossier MergeDossier) string {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "On %s since %s (%s..%s):\n", oneLine(dossier.Branch, 100), oneLine(dossier.Base, 100), shortHash(dossier.BaseCommit), shortHash(dossier.Head))
+	fmt.Fprintf(&b, "On %s since %s (%s..%s):\n", oneLine(dossier.Branch, 100), oneLine(dossier.Base, 100), git.ShortHash(dossier.BaseCommit), git.ShortHash(dossier.Head))
 	writeList(&b, dossier.Commits, maxHandoverCommits, func(commit DossierCommit) string {
-		return shortHash(commit.Hash) + " " + oneLine(commit.Subject, maxSubject*2)
+		return git.ShortHash(commit.Hash) + " " + oneLine(commit.Subject, maxSubject*2)
 	})
 	if dossier.More > 0 {
 		fmt.Fprintf(&b, "- and %d older or further commits not listed\n", dossier.More)
@@ -378,7 +379,7 @@ func assembleHandover(branch string, dossier *MergeDossier, sections []handoverS
 		case size <= budget:
 			body[i], keep[i], budget = text, true, budget-size
 		case budget > 300:
-			body[i], keep[i], truncated = cutText(text, budget-2), true, true
+			body[i], keep[i], truncated = textutil.Clip(text, budget-2), true, true
 			budget = 0
 		default:
 			truncated = true

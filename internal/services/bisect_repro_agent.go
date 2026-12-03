@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 )
 
@@ -188,7 +189,7 @@ func (s *ReproWriterService) Start(ctx context.Context, root, symptom, bad, good
 		return StartedTask{}, invalidArgument("an agent is already writing a reproduction for this repository")
 	}
 
-	task := redact.Secrets(fmt.Sprintf(reproWriterTask, symptom, shortHash(badHash), shortHash(goodHash)))
+	task := redact.Secrets(fmt.Sprintf(reproWriterTask, symptom, git.ShortHash(badHash), git.ShortHash(goodHash)))
 	name := reproWriterName(s.now())
 	paths, err := s.worktrees.CreateAgents(ctx, root, NewAgents{Name: name, Attempts: 1, Task: task, Label: "repro"})
 	if err != nil {

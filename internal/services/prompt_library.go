@@ -11,6 +11,7 @@ import (
 
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Promptbibliotheek per repository (docs/ONTWIKKELEN.md, 63) met het model erbij (64, eerste stap).
@@ -235,7 +236,7 @@ func PromptLibraryWith(records []settings.PromptRecord, minSample int) PromptLib
 // recordTask bewaart de opdracht van de agent-branches met paden paths (in dezelfde volgorde): voor
 // elke poging een eigen regel. Een fout houdt het maken van de agent niet tegen; hij komt in het log.
 func (s *PromptService) recordTask(ctx context.Context, root, task, label string, branches, paths []string) {
-	task = clipText(redact.Secrets(strings.TrimSpace(task)), MaxPromptText)
+	task = textutil.Cut(redact.Secrets(strings.TrimSpace(task)), MaxPromptText)
 	label = NormalizeLabel(label)
 	if s == nil || task == "" {
 		return
@@ -291,7 +292,7 @@ func (s *PromptService) recordModel(path, model string) {
 
 	_ = s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) { //nolint:errcheck // Zonder model blijft de regel gewoon staan.
 		if i := lastOpen(records, func(r settings.PromptRecord) bool { return samePath(r.Path, worktree) }); i >= 0 {
-			records[i].Model = clipText(model, 100)
+			records[i].Model = textutil.Cut(model, 100)
 		}
 
 		return records, nil

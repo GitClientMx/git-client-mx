@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // stage_lines en unstage_lines: regels van een bestand in de index zetten of eruit halen (docs/ONTWIKKELEN.md). Het zijn acties in de groep
@@ -137,13 +138,13 @@ func doneText(unstage bool, path string, preview stagePreview) string {
 		verb, left = "Unstaged", "staged"
 	}
 
-	text := fmt.Sprintf("%s %d changed %s of %s.", verb, preview.Selected, plural(preview.Selected, "line", "lines"), path)
+	text := fmt.Sprintf("%s %d changed %s of %s.", verb, preview.Selected, textutil.Plural(preview.Selected, "line", "lines"), path)
 	if preview.Remaining == 0 {
 		return text + " No other changes are left in this file."
 	}
 
-	return text + fmt.Sprintf(" %d other changed %s in %d %s stay %s.", preview.Remaining, plural(preview.Remaining, "line", "lines"),
-		preview.RemainingHunks, plural(preview.RemainingHunks, "hunk", "hunks"), left)
+	return text + fmt.Sprintf(" %d other changed %s in %d %s stay %s.", preview.Remaining, textutil.Plural(preview.Remaining, "line", "lines"),
+		preview.RemainingHunks, textutil.Plural(preview.RemainingHunks, "hunk", "hunks"), left)
 }
 
 // selectionFingerprint is een SHA-256 over wat de gebruiker te zien kreeg van de keuze: het pad, het gebied (gestaged of niet) en per gekozen

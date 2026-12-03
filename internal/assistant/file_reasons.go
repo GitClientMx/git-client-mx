@@ -11,6 +11,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // Een zin per bestand bij de leesvolgorde (nice 70, tweede stap): Claude zegt bij elk gewijzigd bestand
@@ -117,7 +118,7 @@ func BuildFileReasonsPrompt(ctx context.Context, runner *git.Runner, root, branc
 			text = "(diff left out: the input was cut off)"
 		case len([]rune(text)) > min(budget, maxReasonDiff):
 			limit := min(budget, maxReasonDiff)
-			text = cut(text, limit) + "\n… (diff cut off)"
+			text = textutil.Cut(text, limit) + "\n… (diff cut off)"
 			budget -= limit
 		default:
 			budget -= len([]rune(text))
@@ -191,7 +192,7 @@ func parseFileReasons(text string, known []string) (FileReasons, error) {
 			continue
 		}
 		seen[item.File] = true
-		result.Reasons = append(result.Reasons, FileReason{File: item.File, Why: cut(why, maxReasonText)})
+		result.Reasons = append(result.Reasons, FileReason{File: item.File, Why: textutil.Cut(why, maxReasonText)})
 	}
 
 	if len(result.Reasons) == 0 {

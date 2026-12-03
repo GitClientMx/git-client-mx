@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"git-client-mx/internal/textutil"
 )
 
 // De wachtrij laat de agent zijn fout herstellen (roadmap 22). Faalt de proef-merge van een
@@ -329,7 +331,7 @@ func codeFence(text string) string {
 // oneLine maakt van text één regel van hoogstens n tekens, zonder stuurtekens en met enkele
 // spaties: voor gewone zinnen, zoals een bevinding van de review.
 func oneLine(text string, n int) string {
-	return cutText(strings.Join(strings.Fields(literalLine(text, -1)), " "), n)
+	return textutil.Clip(strings.Join(strings.Fields(literalLine(text, -1)), " "), n)
 }
 
 // literalLine is text zoals hij is, maar zonder stuurtekens (die worden een spatie) en hoogstens n
@@ -346,7 +348,7 @@ func literalLine(text string, n int) string {
 		return text
 	}
 
-	return cutText(text, n)
+	return textutil.Clip(text, n)
 }
 
 // feedbackID is een kort, willekeurig kenmerk voor een opdracht in de terminal.
@@ -469,7 +471,7 @@ func (a *AgentQueue) Feedback(ctx context.Context, path string) (AgentFeedback, 
 	}
 	root, worktree := a.queue.workspace.worktreeOf(ctx, path)
 	if root == "" {
-		return AgentFeedback{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+		return AgentFeedback{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
 
 	list, err := a.queue.List(ctx, root)

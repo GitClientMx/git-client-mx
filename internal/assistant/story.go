@@ -12,6 +12,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Het verhaal bij een bestand of een branch (roadmap 78): "hoe is dit bestand geworden wat het is?". Het is dezelfde
@@ -152,14 +153,10 @@ func BuildStoryPrompt(ctx context.Context, runner *git.Runner, root string, targ
 	// De log loopt van nieuw naar oud; het verhaal van oud naar nieuw.
 	for i := len(commits) - 1; i >= 0; i-- {
 		commit := commits[i]
-		prompt.Parts = append(prompt.Parts, newPart(storyPartPrefix+commit.hash, shortHash(commit.hash)+" "+cut(commit.subject, 80), commit.text(), true))
+		prompt.Parts = append(prompt.Parts, newPart(storyPartPrefix+commit.hash, git.ShortHash(commit.hash)+" "+textutil.Cut(commit.subject, 80), commit.text(), true))
 	}
 
 	return prompt, nil
-}
-
-func shortHash(hash string) string {
-	return cut(hash, 7)
 }
 
 // storyCommit is een commit uit de log, voor in de Prompt.
@@ -174,7 +171,7 @@ func (c storyCommit) text() string {
 
 	fmt.Fprintf(&b, "Commit %s\nDate: %s\nAuthor: %s\n%s", c.hash, c.date, c.author, c.subject)
 	if c.body != "" {
-		fmt.Fprintf(&b, "\n\n%s", cut(c.body, maxStoryBody))
+		fmt.Fprintf(&b, "\n\n%s", textutil.Cut(c.body, maxStoryBody))
 	}
 	if len(c.files) > 0 {
 		b.WriteString("\n\nChanged lines (added, removed, file):")
@@ -283,7 +280,7 @@ func checkStory(ctx context.Context, runner *git.Runner, root, text string, sent
 	var story Story
 
 	for _, item := range in.Sentences {
-		sentence := StorySentence{Text: cut(strings.TrimSpace(redact.Secrets(item.Text)), maxStorySentence)}
+		sentence := StorySentence{Text: textutil.Cut(strings.TrimSpace(redact.Secrets(item.Text)), maxStorySentence)}
 		if sentence.Text == "" {
 			continue
 		}

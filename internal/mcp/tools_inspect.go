@@ -447,7 +447,7 @@ func (t *Tools) getBlame(ctx context.Context, c call) (any, error) {
 	b.WriteString("\nCommits:\n")
 	for _, commit := range blame.Commits {
 		if used[commit.Hash] {
-			fmt.Fprintf(&b, "%s %s <%s>, %s: %s\n", shortHash(commit.Hash), commit.AuthorName, commit.AuthorEmail, commit.AuthorTime.Format("2006-01-02"), commit.Summary)
+			fmt.Fprintf(&b, "%s %s <%s>, %s: %s\n", git.ShortHash(commit.Hash), commit.AuthorName, commit.AuthorEmail, commit.AuthorTime.Format("2006-01-02"), commit.Summary)
 			// De vraag waarop een agent de commit schreef (record_intent), ingesprongen eronder.
 			if commit.Intent != "" {
 				fmt.Fprintf(&b, "  %s\n", strings.ReplaceAll(commit.Intent, "\n", "\n  "))
@@ -460,7 +460,7 @@ func (t *Tools) getBlame(ctx context.Context, c call) (any, error) {
 
 	b.WriteString("\nLines (hash, number, text):\n")
 	for _, line := range lines {
-		hash := shortHash(line.Commit)
+		hash := git.ShortHash(line.Commit)
 		if line.Commit == git.UncommittedHash {
 			hash = "uncommit"
 		}
@@ -526,7 +526,7 @@ func (t *Tools) diffStat(ctx context.Context, root string, staged bool, commit s
 			return nil, err
 		}
 
-		result.Area = "commit " + shortHash(details.Hash)
+		result.Area = "commit " + git.ShortHash(details.Hash)
 		for _, f := range details.Files {
 			entries = append(entries, statFile{Path: f.Path, OrigPath: f.OrigPath, Change: string(f.Change)})
 		}

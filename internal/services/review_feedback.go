@@ -9,6 +9,7 @@ import (
 
 	"git-client-mx/internal/forge"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // De opmerkingen op een pull of merge request (roadmap 55): de gesprekken op een regel van de diff en de opmerkingen onder
@@ -125,11 +126,11 @@ func (s *ForgeService) requestThreads(ctx context.Context, root, branch string) 
 
 	for _, thread := range threads {
 		shown := ReviewThread{
-			ID: thread.ID, Path: cutText(thread.Path, 500), Line: thread.Line, Side: string(thread.Side),
+			ID: thread.ID, Path: textutil.Clip(thread.Path, 500), Line: thread.Line, Side: string(thread.Side),
 			Resolved: thread.Resolved, Outdated: thread.Outdated, Comments: []ReviewComment{},
 		}
 		for _, comment := range thread.Comments {
-			shown.Comments = append(shown.Comments, ReviewComment{Author: comment.Author, Body: cutText(comment.Body, maxReviewBody*2), URL: comment.URL, Created: comment.Created})
+			shown.Comments = append(shown.Comments, ReviewComment{Author: comment.Author, Body: textutil.Clip(comment.Body, maxReviewBody*2), URL: comment.URL, Created: comment.Created})
 		}
 		result.Threads = append(result.Threads, shown)
 	}
@@ -227,7 +228,7 @@ func reviewPrompt(found ReviewThreads, branch string, threads []ReviewThread, id
 
 	prompt := b.String()
 	if len(prompt) > maxReviewPrompt {
-		prompt = cutText(prompt, maxReviewPrompt)
+		prompt = textutil.Clip(prompt, maxReviewPrompt)
 	}
 
 	return prompt
@@ -239,12 +240,12 @@ func writeReviewThreads(b *strings.Builder, threads []ReviewThread) {
 	for i, thread := range threads {
 		fmt.Fprintf(b, "\n%d. %s\n", i+1, threadPlace(thread))
 		if thread.Code != "" {
-			code := cutText(redact.Secrets(cleanTerminalText(thread.Code)), maxReviewBody)
+			code := textutil.Clip(redact.Secrets(cleanTerminalText(thread.Code)), maxReviewBody)
 			fence := codeFence(code)
 			fmt.Fprintf(b, "The code it is about:\n%s\n%s\n%s\n", fence, code, fence)
 		}
 		for _, comment := range thread.Comments {
-			text := cutText(redact.Secrets(cleanTerminalText(comment.Body)), maxReviewBody)
+			text := textutil.Clip(redact.Secrets(cleanTerminalText(comment.Body)), maxReviewBody)
 			fence := codeFence(text)
 			fmt.Fprintf(b, "%s wrote:\n%s\n%s\n%s\n", literalLine(comment.Author, 80), fence, text, fence)
 		}

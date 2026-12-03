@@ -9,6 +9,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Het gesprek en de vragen aan de geschiedenis lezen zelf, met git-commando's, in een lus (roadmap 72). Wat Claude straks
@@ -135,5 +136,5 @@ func (r round) approve(ctx context.Context, approver RoundApprover, log *git.Com
 
 // useLabel zegt waar de uitkomst van een tool-aanroep over gaat, voor de preview.
 func useLabel(use anthropic.BetaContentBlockUnion) string {
-	return "Output of " + use.Name + " " + clipText(strings.TrimSpace(string(use.Input)), 80)
+	return "Output of " + use.Name + " " + textutil.Clip(strings.TrimSpace(string(use.Input)), 80)
 }

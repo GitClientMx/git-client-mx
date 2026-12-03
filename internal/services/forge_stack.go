@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"git-client-mx/internal/forge"
+	"git-client-mx/internal/textutil"
 )
 
 // Gestapelde pull requests (H6): bij een keten van agents (agent_chains.go) krijgt elke branch een pull request met als basis
@@ -148,7 +149,7 @@ func (s *StackService) chain(ctx context.Context, root, path string) (branches [
 	wt, _ := liveWorktree(worktrees, path)
 	top := wt.Branch
 	if top == "" {
-		return nil, "", invalidArgument("not a worktree of this repository, or it has no branch: " + cutText(path, 200))
+		return nil, "", invalidArgument("not a worktree of this repository, or it has no branch: " + textutil.Clip(path, 200))
 	}
 
 	parents, err := s.worktrees.parents.AgentParents(worktrees[0].Path)
@@ -271,7 +272,7 @@ func (s *StackService) title(ctx context.Context, root, branch string) string {
 		return branch
 	}
 
-	return cutText(title, maxRequestTitle)
+	return textutil.Clip(title, maxRequestTitle)
 }
 
 // stackBody is de beschrijving van het request van step: de hele stapel met links, onderaan begonnen, en dit request vet.

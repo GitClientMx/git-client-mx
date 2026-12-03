@@ -11,8 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // De tools van het endpoint. Beschrijvingen en uitkomsten zijn voor een model en dus Engels; wat de
@@ -258,7 +260,7 @@ func (t *Tools) Call(ctx context.Context, client, name string, args json.RawMess
 func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.RawMessage) Outcome {
 	index := slices.IndexFunc(t.tools, func(item tool) bool { return item.Name == name && !item.assistantOnly })
 	if index < 0 {
-		return Outcome{Text: "Unknown tool: " + cut(name, 100), IsError: true}
+		return Outcome{Text: "Unknown tool: " + textutil.Cut(name, 100), IsError: true}
 	}
 
 	return t.callIn(ctx, t.app.State().Root, client, t.tools[index], args)
@@ -314,7 +316,7 @@ func (t *Tools) CallForAssistant(ctx context.Context, root, name string, args js
 		return item.Name == name && item.ReadOnly && item.group == "" && !notForAssistant[name]
 	})
 	if index < 0 {
-		return "Unknown tool: " + cut(name, 100), true
+		return "Unknown tool: " + textutil.Cut(name, 100), true
 	}
 
 	outcome := t.callIn(ctx, root, "assistant", t.tools[index], args)
@@ -342,7 +344,7 @@ func render(result any) string {
 	}
 
 	if len(text) > maxResult {
-		text = cut(text, maxResult) + "\n… (cut off: the result was too large)"
+		text = textutil.Cut(text, maxResult) + "\n… (cut off: the result was too large)"
 	}
 
 	return text
@@ -365,7 +367,7 @@ func describe(err error) string {
 		text += ": " + explanation
 	}
 	if serviceErr.Detail != "" {
-		text += "\n" + cut(serviceErr.Detail, 2000)
+		text += "\n" + textutil.Cut(serviceErr.Detail, 2000)
 	}
 
 	return text
@@ -870,7 +872,7 @@ func (t *Tools) getDiff(ctx context.Context, c call) (any, error) {
 		}
 		index := slices.IndexFunc(details.Files, func(f services.CommitFile) bool { return f.Path == in.Path })
 		if index < 0 {
-			return nil, toolError(fmt.Sprintf("Commit %s does not change %s; see get_commit for its files.", shortHash(details.Hash), in.Path))
+			return nil, toolError(fmt.Sprintf("Commit %s does not change %s; see get_commit for its files.", git.ShortHash(details.Hash), in.Path))
 		}
 		diff, err := t.services.History.CommitDiff(ctx, c.root, details.Hash, in.Path, details.Files[index].OrigPath, false)
 		if err != nil {
@@ -1176,7 +1178,7 @@ func (t *Tools) recordIntent(ctx context.Context, c call) (any, error) {
 	}
 
 	return fmt.Sprintf("Recorded the request for %s (%s) in %s; Blame and History in the app show it.",
-		shortHash(recorded.Commit), recorded.Subject, filepath.Base(recorded.Worktree)), nil
+		git.ShortHash(recorded.Commit), recorded.Subject, filepath.Base(recorded.Worktree)), nil
 }
 
 func (t *Tools) showFile(ctx context.Context, c call) (any, error) {
@@ -1223,12 +1225,12 @@ func (t *Tools) showCommit(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 	if in.Path != "" && !slices.ContainsFunc(details.Files, func(f services.CommitFile) bool { return f.Path == in.Path }) {
-		return nil, toolError(fmt.Sprintf("Commit %s does not change %s.", shortHash(details.Hash), in.Path))
+		return nil, toolError(fmt.Sprintf("Commit %s does not change %s.", git.ShortHash(details.Hash), in.Path))
 	}
 
 	t.app.Show(ShowRequest{Root: c.root, Kind: "commit", Hash: details.Hash, Path: in.Path})
 
-	return fmt.Sprintf("The app now shows commit %s %s.", shortHash(details.Hash), details.Subject), nil
+	return fmt.Sprintf("The app now shows commit %s %s.", git.ShortHash(details.Hash), details.Subject), nil
 }
 
 // --- Acties ---
@@ -1390,7 +1392,7 @@ func safeRequest(request ConfirmRequest) ConfirmRequest {
 }
 
 func (t *Tools) audit(entry AuditEntry, outcome, detail string) {
-	entry.At, entry.Outcome, entry.Detail = time.Now().UTC(), outcome, cut(detail, 1000)
+	entry.At, entry.Outcome, entry.Detail = time.Now().UTC(), outcome, textutil.Cut(detail, 1000)
 	t.app.Audit(entry)
 }
 
@@ -1739,12 +1741,4 @@ func (t *Tools) push(ctx context.Context, c call) (any, error) {
 
 		return "Pushed " + status.Head.Branch + ".", nil
 	})
-}
-
-func shortHash(hash string) string {
-	if len(hash) > 7 {
-		return hash[:7]
-	}
-
-	return hash
 }

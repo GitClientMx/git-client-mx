@@ -17,6 +17,7 @@ import (
 
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Een lokaal model voor de kleine dingen (roadmap 74): een HTTP-eindpunt dat het OpenAI-formaat
@@ -363,7 +364,7 @@ func (t LocalTarget) complete(ctx context.Context, system, user string, maxToken
 	case response.StatusCode != http.StatusOK:
 		raw, _ := io.ReadAll(io.LimitReader(response.Body, maxLocalResponse)) //nolint:errcheck // Een half antwoord is genoeg voor de melding.
 
-		return "", LocalError{LocalStatus, fmt.Sprintf("%d %s", response.StatusCode, clipText(t.scrub(strings.TrimSpace(string(raw))), 200))}
+		return "", LocalError{LocalStatus, fmt.Sprintf("%d %s", response.StatusCode, textutil.Clip(t.scrub(strings.TrimSpace(string(raw))), 200))}
 	}
 
 	var content string

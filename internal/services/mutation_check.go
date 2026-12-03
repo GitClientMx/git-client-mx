@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Mutatiecheck op nieuwe tests (nice 69): draait de tests van een agent-branch opnieuw op een kopie
@@ -365,7 +365,7 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 // try draait de tests van het pakket van site met de operator omgedraaid. De eerste keer per pakket
 // draaien ze eerst zonder mutatie: falen ze dan al, of zijn er geen, dan zegt een mutatie niets.
 func (s *MutationService) try(ctx context.Context, worktree string, site mutationSite, baselines map[string]string) MutationResult {
-	result := MutationResult{File: site.File, Line: site.Line, Original: shorten(site.Original, 60), Replacement: shorten(site.Replacement, 60), Snippet: site.Snippet}
+	result := MutationResult{File: site.File, Line: site.Line, Original: textutil.ClipBytes(site.Original, 60), Replacement: textutil.ClipBytes(site.Replacement, 60), Snippet: site.Snippet}
 
 	file := filepath.Join(worktree, filepath.FromSlash(site.File))
 	module, pkg, ok := goPackageOf(worktree, site.File)
@@ -503,17 +503,4 @@ func lineWith(text, needle string) string {
 	}
 
 	return ""
-}
-
-// shorten kort text in tot hoogstens limit bytes, op een tekengrens.
-func shorten(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	cut := limit
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-
-	return text[:cut] + "…"
 }

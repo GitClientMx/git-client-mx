@@ -9,6 +9,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // Een merge-commitbericht laten schrijven uit het merge-dossier van een agent-branch (ROADMAP 24):
@@ -114,7 +115,7 @@ func mergeMessageParts(ctx context.Context, runner *git.Runner, root string, dos
 				fmt.Fprintf(&b, "\n  Approach: %s", approach)
 			}
 		}
-		parts = append(parts, newPart("requests", "Requests to the agent", cut(b.String(), maxMergeInput/2), true))
+		parts = append(parts, newPart("requests", "Requests to the agent", textutil.Cut(b.String(), maxMergeInput/2), true))
 	} else {
 		parts = append(parts, newPart("requests", "Requests to the agent", "The agent recorded no requests for these commits.", false))
 	}
@@ -131,11 +132,11 @@ func mergeMessageParts(ctx context.Context, runner *git.Runner, root string, dos
 	if dossier.More > 0 {
 		fmt.Fprintf(&commits, "\n- … and %d more", dossier.More)
 	}
-	parts = append(parts, newPart("commits", "Commits on the branch", cut(commits.String(), maxMergeInput/2), true))
+	parts = append(parts, newPart("commits", "Commits on the branch", textutil.Cut(commits.String(), maxMergeInput/2), true))
 
 	changed := fmt.Sprintf("Changed: %d files, +%d -%d lines", dossier.Files, dossier.Insertions, dossier.Deletions)
 	if stat, err := runner.Exec(ctx, root, true, "diff", "--stat=200", "--no-color", "--find-renames", "--end-of-options", dossier.BaseCommit+"..."+dossier.Head, "--"); err == nil && stat.ExitCode == 0 {
-		changed += "\n" + cut(strings.TrimSpace(string(stat.Stdout)), maxMergeStat)
+		changed += "\n" + textutil.Cut(strings.TrimSpace(string(stat.Stdout)), maxMergeStat)
 	}
 	parts = append(parts, newPart("changed", "Changed files", changed, true))
 

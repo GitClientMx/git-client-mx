@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"git-client-mx/internal/git"
 )
 
 func TestBrowseInfoSaysWhereTheCommitStandsAndWhatHappenedToAPath(t *testing.T) {
@@ -65,7 +67,7 @@ func TestBrowseRestorePutsAVersionBackAndCanBeUndone(t *testing.T) {
 
 	undo := NewUndoService(e.workspace)
 	items, err := undo.List(ctx, e.root)
-	if err != nil || len(items) == 0 || items[0].Title != "Restored \"a.txt\" from "+shortHash(first) {
+	if err != nil || len(items) == 0 || items[0].Title != "Restored \"a.txt\" from "+git.ShortHash(first) {
 		t.Fatalf("undo list = %+v, %v", items, err)
 	}
 	if err := undo.Undo(ctx, e.root, items[0].ID); err != nil {

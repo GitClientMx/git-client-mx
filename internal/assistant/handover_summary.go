@@ -11,6 +11,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De samenvatting van een overdracht (roadmap 83, vervolg): de notitie van HandoverService.Note, door Claude
@@ -144,7 +145,7 @@ func cleanItems(items []string) []string {
 	seen := map[string]bool{}
 
 	for _, item := range items {
-		item = cut(oneLine(item), maxHandoverSummaryItem)
+		item = textutil.Cut(oneLine(item), maxHandoverSummaryItem)
 		if item == "" || seen[item] || len(clean) == maxHandoverSummaryItems {
 			continue
 		}

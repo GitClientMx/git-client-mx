@@ -188,7 +188,7 @@ func (s *BisectService) State(ctx context.Context, root string) (BisectState, er
 
 	state.Start = b.Start
 	if git.BisectBranch(b.Start) == "" {
-		state.Start = shortHash(b.Start)
+		state.Start = git.ShortHash(b.Start)
 	}
 	state.TermBad, state.TermGood = b.TermBad, b.TermGood
 	state.Bad = b.Bad
@@ -470,7 +470,7 @@ func (s *BisectService) steps(ctx context.Context, root string, r *bisectRun) st
 		if b.Current == "" || slices.Contains(b.Good, b.Current) || slices.Contains(b.Skipped, b.Current) || b.Current == b.Bad {
 			// Na een oordeel zet git een nieuwe commit klaar; lukte dat niet, dan zou de lus dezelfde
 			// commit steeds opnieuw testen.
-			return fmt.Sprintf("Git did not check out a next commit to test; HEAD is still at %s.", shortHash(b.Current))
+			return fmt.Sprintf("Git did not check out a next commit to test; HEAD is still at %s.", git.ShortHash(b.Current))
 		}
 
 		dir, cleanup, err := s.testDir(ctx, root, b)
@@ -479,7 +479,7 @@ func (s *BisectService) steps(ctx context.Context, root string, r *bisectRun) st
 				return ""
 			}
 
-			return "Could not make a copy of " + shortHash(b.Current) + " to test: " + err.Error()
+			return "Could not make a copy of " + git.ShortHash(b.Current) + " to test: " + err.Error()
 		}
 		verdict, problem := s.step(ctx, root, dir, r, s.commit(ctx, root, b.Current))
 		cleanup()
@@ -490,7 +490,7 @@ func (s *BisectService) steps(ctx context.Context, root string, r *bisectRun) st
 		// volgende commit; dan stoppen, met het oordeel nog niet gemarkeerd. In een kopie (--no-checkout)
 		// raakt het de werkmap niet.
 		if err := s.requireCleanUnlessCopy(ctx, root, b); err != nil {
-			return fmt.Sprintf("The test command changed tracked files at %s, so the next commit can't be checked out cleanly. Discard or stash the changes, then mark %s as %s or run again.", shortHash(b.Current), shortHash(b.Current), verdict)
+			return fmt.Sprintf("The test command changed tracked files at %s, so the next commit can't be checked out cleanly. Discard or stash the changes, then mark %s as %s or run again.", git.ShortHash(b.Current), git.ShortHash(b.Current), verdict)
 		}
 
 		term, err := bisectTerm(b, verdict)
@@ -524,7 +524,7 @@ func (s *BisectService) testDir(ctx context.Context, root string, b git.Bisect) 
 	}
 	cleanup = func() { _ = os.RemoveAll(temp) } //nolint:errcheck // Een tijdelijke map; wat blijft, ruimt het systeem op.
 
-	copyDir := filepath.Join(temp, shortHash(b.Current))
+	copyDir := filepath.Join(temp, git.ShortHash(b.Current))
 	if err := s.workspace.git.ExportCommit(ctx, root, b.Current, copyDir); err != nil {
 		cleanup()
 
@@ -548,7 +548,7 @@ func (s *BisectService) requireCleanUnlessCopy(ctx context.Context, root string,
 func (s *BisectService) step(ctx context.Context, root, dir string, r *bisectRun, commit BisectCommit) (BisectVerdict, string) {
 	out := &tailWriter{limit: maxBisectOutput}
 	if dir != root {
-		fmt.Fprintf(out, "Testing %s in a temporary copy: this bisect does not check commits out.\n\n", shortHash(commit.Hash))
+		fmt.Fprintf(out, "Testing %s in a temporary copy: this bisect does not check commits out.\n\n", git.ShortHash(commit.Hash))
 	}
 	s.mu.Lock()
 	r.run.Steps = append(r.run.Steps, BisectRunStep{Commit: commit.Hash, Subject: commit.Subject, ExitCode: -1})

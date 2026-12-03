@@ -11,6 +11,7 @@ import (
 	"git-client-mx/internal/forge"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Issues koppelen (roadmap 56): een verwijzing als #123 of PROJ-45 in een commitbericht is een link naar de issue. De
@@ -343,8 +344,8 @@ func (s *IssueService) TrackerDetails(ctx context.Context, root, key string) (Is
 	}
 
 	return IssueDetails{
-		Supported: true, Found: true, Key: key, URL: link, Title: cutText(redact.Secrets(issue.Title), 300),
-		Body: cutText(redact.Secrets(issue.Body), maxIssueBody), State: state, Status: cutText(issue.Status, 100),
+		Supported: true, Found: true, Key: key, URL: link, Title: textutil.Clip(redact.Secrets(issue.Title), 300),
+		Body: textutil.Clip(redact.Secrets(issue.Body), maxIssueBody), State: state, Status: textutil.Clip(issue.Status, 100),
 	}, nil
 }
 
@@ -383,7 +384,7 @@ func (s *IssueService) Details(ctx context.Context, root string, number int) (Is
 	}
 
 	return IssueDetails{
-		Supported: true, Found: true, Number: issue.Number, URL: issue.URL, Title: cutText(issue.Title, 300),
-		Body: cutText(issue.Body, maxIssueBody), State: string(issue.State), Author: issue.Author,
+		Supported: true, Found: true, Number: issue.Number, URL: issue.URL, Title: textutil.Clip(issue.Title, 300),
+		Body: textutil.Clip(issue.Body, maxIssueBody), State: string(issue.State), Author: issue.Author,
 	}, nil
 }

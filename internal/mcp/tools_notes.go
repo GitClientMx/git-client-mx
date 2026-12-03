@@ -7,6 +7,7 @@ import (
 
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // Het gedeelde geheugen voor agents (nice 82): remember schrijft een notitie in het notitieblok van de repository, recall en
@@ -95,9 +96,9 @@ func (t *Tools) remember(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	title := "Write a note: " + cut(topic, 60)
+	title := "Write a note: " + textutil.Cut(topic, 60)
 	if len(existing) == 1 && strings.EqualFold(existing[0].Topic, topic) {
-		title = "Replace the note: " + cut(topic, 60)
+		title = "Replace the note: " + textutil.Cut(topic, 60)
 	}
 	request := ConfirmRequest{Title: title, Details: strings.Split(text, "\n")}
 
@@ -162,7 +163,7 @@ func (t *Tools) listNotes(ctx context.Context, c call) (any, error) {
 	fmt.Fprintf(&b, "%s. %s\n", count, noteData)
 
 	for _, note := range notes {
-		fmt.Fprintf(&b, "\n- %s (%s): %s", note.Topic, noteOrigin(note), cut(strings.Join(strings.Fields(note.Text), " "), 80))
+		fmt.Fprintf(&b, "\n- %s (%s): %s", note.Topic, noteOrigin(note), textutil.Cut(strings.Join(strings.Fields(note.Text), " "), 80))
 	}
 
 	return b.String(), nil

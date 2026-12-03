@@ -144,7 +144,7 @@ func (s *BrowseService) Restore(ctx context.Context, root, hash, file string) er
 
 	if snapErr == nil {
 		s.workspace.afterSnapshot(ctx, root, files)
-		s.workspace.record(ctx, root, undoRecord{Kind: UndoDiscard, Title: "Restored \"" + file + "\" from " + shortHash(hash), Files: files})
+		s.workspace.record(ctx, root, undoRecord{Kind: UndoDiscard, Title: "Restored \"" + file + "\" from " + git.ShortHash(hash), Files: files})
 	}
 
 	return nil

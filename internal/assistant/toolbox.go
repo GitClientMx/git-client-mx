@@ -11,6 +11,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // De gereedschapskist: de tools van de app (die van het MCP-endpoint) naast `git` en `propose_plan`. Lezen kan altijd; een actie
@@ -218,7 +219,7 @@ func (m *Manager) playbookTool(c *conversation, input json.RawMessage) (string, 
 		return "Invalid input: give the name of a playbook, and its arguments as text.", true
 	}
 	if !slices.ContainsFunc(m.playbooks(), func(playbook Playbook) bool { return playbook.Name == in.Name }) {
-		return "Unknown playbook: " + cut(in.Name, 60), true
+		return "Unknown playbook: " + textutil.Cut(in.Name, 60), true
 	}
 
 	command := &Command{Tool: "playbook", Args: []string{string(input)}, Class: ClassRead}
@@ -234,7 +235,7 @@ func (m *Manager) playbookTool(c *conversation, input json.RawMessage) (string, 
 	command.Output = "Playbook loaded: " + in.Name
 	m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
 
-	return cut(redact.Secrets(text), maxToolOutput) + playbookNote, false
+	return textutil.Cut(redact.Secrets(text), maxToolOutput) + playbookNote, false
 }
 
 // canonical is de invoer van een tool in vaste vorm (gesorteerde sleutels, zonder witruimte): zo is "dezelfde invoer" een gelijke tekst.
@@ -283,8 +284,8 @@ func (m *Manager) appTool(ctx context.Context, c *conversation, name string, inp
 
 	command := &Command{Tool: name, Args: []string{string(input)}, Class: ClassRead}
 	text, isError = m.options.Toolbox.Call(ctx, c.root, name, input)
-	text = cut(redact.Secrets(text), maxToolOutput)
-	command.Output = cut(text, maxShownOutput)
+	text = textutil.Cut(redact.Secrets(text), maxToolOutput)
+	command.Output = textutil.Cut(text, maxShownOutput)
 	if isError {
 		command.ExitCode = 1
 	}
@@ -300,7 +301,7 @@ func (m *Manager) toolStep(ctx context.Context, c *conversation, name string, in
 	}
 	spec, found := m.specOf(name)
 	if !found || !spec.Action {
-		return PlanStep{}, fmt.Sprintf("%q is not an action you can propose; it is unknown, only reads, or turned off by the user", cut(name, 60))
+		return PlanStep{}, fmt.Sprintf("%q is not an action you can propose; it is unknown, only reads, or turned off by the user", textutil.Cut(name, 60))
 	}
 	canon, err := canonical(input)
 	if err != nil {
@@ -311,11 +312,11 @@ func (m *Manager) toolStep(ctx context.Context, c *conversation, name string, in
 	preview, problem := m.options.Toolbox.Preview(ctx, c.root, name, json.RawMessage(canon))
 	switch {
 	case problem != nil && !problem.Soft:
-		return PlanStep{}, cut(redact.Secrets(problem.Text), 600)
+		return PlanStep{}, textutil.Cut(redact.Secrets(problem.Text), 600)
 	case problem != nil:
-		step.Pending = "Cannot be shown yet, it depends on an earlier step: " + cut(redact.Secrets(problem.Text), 300)
+		step.Pending = "Cannot be shown yet, it depends on an earlier step: " + textutil.Cut(redact.Secrets(problem.Text), 300)
 	default:
-		step.Title, step.Details = cut(redact.Secrets(preview.Title), 300), preview.Details
+		step.Title, step.Details = textutil.Cut(redact.Secrets(preview.Title), 300), preview.Details
 	}
 
 	if spec.Destructive || preview.Danger {
@@ -375,7 +376,7 @@ func (m *Manager) actionTool(ctx context.Context, c *conversation, spec ToolSpec
 			if reason == "" {
 				reason = p.Title
 			}
-		case planned.Title != "" && (planned.Title != cut(redact.Secrets(p.Title), 300) || !slices.Equal(planned.Details, p.Details)):
+		case planned.Title != "" && (planned.Title != textutil.Cut(redact.Secrets(p.Title), 300) || !slices.Equal(planned.Details, p.Details)):
 			reason = "This is not what the plan showed for this step."
 		default:
 			return true, nil
@@ -393,8 +394,8 @@ func (m *Manager) actionTool(ctx context.Context, c *conversation, spec ToolSpec
 	}
 
 	text, isError := m.options.Toolbox.Perform(ctx, c.root, spec.Name, json.RawMessage(canon), confirm)
-	text = cut(redact.Secrets(text), maxToolOutput)
-	command.Output = cut(text, maxShownOutput)
+	text = textutil.Cut(redact.Secrets(text), maxToolOutput)
+	command.Output = textutil.Cut(text, maxShownOutput)
 	if isError {
 		command.ExitCode = 1
 	}

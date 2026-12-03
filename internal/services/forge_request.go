@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/forge"
+	"git-client-mx/internal/textutil"
 )
 
 // Een pull of merge request vanuit de app (roadmap 26, fase 2): de branch (van een agent-worktree)
@@ -185,11 +186,11 @@ func forgeRequestError(err error) error {
 	case errors.Is(err, forge.ErrRequestExists):
 		return &Error{Code: CodeForgeRequestExists}
 	case errors.As(err, &rejected):
-		return &Error{Code: CodeForgeRejected, Detail: cutText(rejected.Message, 500)}
+		return &Error{Code: CodeForgeRejected, Detail: textutil.Clip(rejected.Message, 500)}
 	case errors.As(err, &limit):
 		return &Error{Code: CodeForgeRejected, Detail: "the forge asks for a pause until " + limit.Until.Format("15:04")}
 	default:
-		return &Error{Code: CodeForgeRejected, Detail: cutText(err.Error(), 500)}
+		return &Error{Code: CodeForgeRejected, Detail: textutil.Clip(err.Error(), 500)}
 	}
 }
 
@@ -214,7 +215,7 @@ func cleanNames(names []string, what string, pattern *regexp.Regexp) ([]string, 
 		case name == "" || slices.Contains(clean, name):
 			continue
 		case !pattern.MatchString(name):
-			return nil, invalidArgument("not a valid " + what + ": " + cutText(name, 40))
+			return nil, invalidArgument("not a valid " + what + ": " + textutil.Clip(name, 40))
 		}
 		clean = append(clean, name)
 	}

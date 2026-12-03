@@ -11,6 +11,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // Intentie tegenover diff (ROADMAP 67, tweede stap): Claude legt de opdracht aan de agent naast wat
@@ -70,7 +71,7 @@ func BuildScopePrompt(ctx context.Context, runner *git.Runner, root string, doss
 		fmt.Fprintf(&requests, "- %s\n", strings.ReplaceAll(request.Request, "\n", "\n  "))
 	}
 
-	header := fmt.Sprintf("Branch: %s\n\nRequests to the agent, oldest first:\n%s", dossier.Branch, cut(strings.TrimRight(requests.String(), "\n"), maxScopeRequests))
+	header := fmt.Sprintf("Branch: %s\n\nRequests to the agent, oldest first:\n%s", dossier.Branch, textutil.Cut(strings.TrimRight(requests.String(), "\n"), maxScopeRequests))
 	parts, err := diffParts(ctx, runner, root, header, "Diff since the branch split off", dossier.BaseCommit+"..."+dossier.Head)
 	if err != nil {
 		return Prompt{}, err

@@ -15,6 +15,7 @@ import (
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Suggest rules (docs/ONTWIKKELEN.md, 62): Claude leest de gebeurtenissen die zich herhalen (de
@@ -208,13 +209,13 @@ func rulesParts(groups []services.LessonCandidate, events []settings.LessonEvent
 	}
 
 	if strings.TrimSpace(current) != "" {
-		parts = append(parts, newPart("claude_md", RulesFile, "Current CLAUDE.md:\n"+cut(current, maxRulesFile), true))
+		parts = append(parts, newPart("claude_md", RulesFile, "Current CLAUDE.md:\n"+textutil.Cut(current, maxRulesFile), true))
 	} else {
 		parts = append(parts, newPart("claude_md", RulesFile, "The repository has no CLAUDE.md yet.", false))
 	}
 
 	if strings.TrimSpace(local) != "" {
-		parts = append(parts, newPart("claude_rules", localRulesDir, "Rules the repository already has in "+localRulesDir+":\n"+cut(local, maxRulesFile), true))
+		parts = append(parts, newPart("claude_rules", localRulesDir, "Rules the repository already has in "+localRulesDir+":\n"+textutil.Cut(local, maxRulesFile), true))
 	}
 
 	return parts, valid

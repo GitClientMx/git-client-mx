@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Aanvullen van argumenten (completion/complete): een client die dat kan, stelt bij het typen van een argument van een prompt of een
@@ -156,15 +157,15 @@ func (p *Protocol) complete(ctx context.Context, id, params json.RawMessage, cli
 		kind, ref = "prompt", given.Ref.Name
 		item, found := p.findPrompt(ref)
 		if !found {
-			return errorBody(id, codeInvalidParams, "Unknown prompt: "+cut(ref, 100))
+			return errorBody(id, codeInvalidParams, "Unknown prompt: "+textutil.Cut(ref, 100))
 		}
 		if !hasArgument(item, given.Argument.Name) {
-			return errorBody(id, codeInvalidParams, "Unknown argument: "+cut(given.Argument.Name, 100))
+			return errorBody(id, codeInvalidParams, "Unknown argument: "+textutil.Cut(given.Argument.Name, 100))
 		}
 	case "ref/resource":
 		kind, ref = "resource", given.Ref.URI
 		if !p.hasResourceTemplate(ref) {
-			return errorBody(id, codeInvalidParams, "Unknown resource template: "+cut(ref, 100))
+			return errorBody(id, codeInvalidParams, "Unknown resource template: "+textutil.Cut(ref, 100))
 		}
 	default:
 		return errorBody(id, codeInvalidParams, "Invalid params: ref.type must be ref/prompt or ref/resource.")
@@ -206,7 +207,7 @@ func (p *Protocol) complete(ctx context.Context, id, params json.RawMessage, cli
 		}
 	}
 	if p.onCall != nil {
-		p.onCall(CallInfo{Tool: fmt.Sprintf("completion %s %s.%s", kind, cut(ref, 100), source.argument), Client: client, Took: p.now().Sub(started)})
+		p.onCall(CallInfo{Tool: fmt.Sprintf("completion %s %s.%s", kind, textutil.Cut(ref, 100), source.argument), Client: client, Took: p.now().Sub(started)})
 	}
 
 	return resultBody(id, completionBody(matching))

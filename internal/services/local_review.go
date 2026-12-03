@@ -15,6 +15,7 @@ import (
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Inline review op de diff van een agent-branch (nice 65): de gebruiker schrijft commentaar bij een regel, de app bewaart het
@@ -150,7 +151,7 @@ func (s *LocalReviewService) Add(ctx context.Context, root, branch, path string,
 
 	thread := LocalThread{
 		ID: feedbackID() + feedbackID(), Path: literalLine(path, maxLocalPath), Line: line, EndLine: endLine, Side: side,
-		Code: cutText(strings.ToValidUTF8(code, ""), maxLocalCode), Commit: tip, Body: body, Created: time.Now().UTC(),
+		Code: textutil.Clip(strings.ToValidUTF8(code, ""), maxLocalCode), Commit: tip, Body: body, Created: time.Now().UTC(),
 	}
 	file.Threads = append(file.Threads, thread)
 
@@ -174,7 +175,7 @@ func (s *LocalReviewService) Reply(ctx context.Context, path, id, body string) (
 
 	root, worktree := s.workspace.worktreeOf(ctx, path)
 	if root == "" {
-		return LocalThread{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+		return LocalThread{}, invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
 	_, branch, err := s.workspace.branchWorktree(ctx, root, worktree)
 	if err != nil {
@@ -358,7 +359,7 @@ func localReviewPrompt(branch string, threads []ReviewThread, id string) string 
 
 	prompt := b.String()
 	if len(prompt) > maxReviewPrompt {
-		prompt = cutText(prompt, maxReviewPrompt)
+		prompt = textutil.Clip(prompt, maxReviewPrompt)
 	}
 
 	return prompt

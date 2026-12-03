@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/secretscan"
+	"git-client-mx/internal/textutil"
 )
 
 // SmellKind is het soort teken dat een agent de lat lager legde om zijn tests groen te krijgen.
@@ -456,12 +456,7 @@ func changedLines(diff git.FileDiff) (added, deleted int, first *git.DiffLine) {
 // clipSmell is de regel zonder witruimte eromheen, en ingekort.
 func clipSmell(text string) string {
 	// Een regel met een teken kan ook een geheim bevatten; Text gaat naar de frontend en naar de agent.
-	text = strings.TrimSpace(redact.Secrets(text))
-	if utf8.RuneCountInString(text) <= maxSmellText {
-		return text
-	}
-
-	return string([]rune(text)[:maxSmellText]) + "…"
+	return textutil.Clip(strings.TrimSpace(redact.Secrets(text)), maxSmellText)
 }
 
 // scanned zegt of er voor een bestand op path een regel of controle is.

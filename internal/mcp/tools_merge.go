@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 )
 
@@ -132,7 +133,7 @@ func mergeDetails(trial services.MergeTrial, noFF bool) []string {
 		details = append(details, listPaths(trial.Outlook.Files)...)
 	}
 
-	return append(details, "", "Merges "+shortHash(trial.Ref.Hash)+" into "+shortHash(trial.Into.Hash)+".")
+	return append(details, "", "Merges "+git.ShortHash(trial.Ref.Hash)+" into "+git.ShortHash(trial.Into.Hash)+".")
 }
 
 // sameOutlook: dezelfde twee commits en dezelfde uitkomst, met dezelfde botsende bestanden.

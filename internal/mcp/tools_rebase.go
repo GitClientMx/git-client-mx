@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De groep rebase: wijzigingen in een eerdere commit opnemen (fixup en absorb) en een agent-branch opnieuw afspelen op de basis
@@ -183,7 +185,7 @@ func (t *Tools) fixup(ctx context.Context, c call) (any, error) {
 	}
 
 	request := ConfirmRequest{
-		Title:   fmt.Sprintf("Fold the staged changes into %s", shortHash(target.Hash)),
+		Title:   fmt.Sprintf("Fold the staged changes into %s", git.ShortHash(target.Hash)),
 		Details: append([]string{safeText(target.Subject), "", "The commits after it are rewritten.", "", countFiles(len(paths)) + " staged:"}, listPaths(paths)...),
 		Danger:  true,
 	}
@@ -193,7 +195,7 @@ func (t *Tools) fixup(ctx context.Context, c call) (any, error) {
 			return nil, err
 		}
 
-		return fmt.Sprintf("Done: folded the staged changes into %s. The user can undo it with undo_action.", shortHash(target.Hash)), nil
+		return fmt.Sprintf("Done: folded the staged changes into %s. The user can undo it with undo_action.", git.ShortHash(target.Hash)), nil
 	})
 }
 
@@ -262,7 +264,7 @@ func (t *Tools) absorb(ctx context.Context, c call) (any, error) {
 			continue
 		}
 		if hunk.Pushed {
-			return nil, toolError(pushedNote + " " + shortHash(hunk.Target) + " is one of them; unstage those hunks, or let the user do it.")
+			return nil, toolError(pushedNote + " " + git.ShortHash(hunk.Target) + " is one of them; unstage those hunks, or let the user do it.")
 		}
 		if !slices.Contains(order, hunk.Target) {
 			order = append(order, hunk.Target)
@@ -276,14 +278,14 @@ func (t *Tools) absorb(ctx context.Context, c call) (any, error) {
 
 	details := []string{"Every hunk goes into the commit that last changed its lines:", ""}
 	for _, target := range order {
-		details = append(details, fmt.Sprintf("%s %s (%s)", shortHash(target), safeText(subjects[target]), countHunks(counts[target])))
+		details = append(details, fmt.Sprintf("%s %s (%s)", git.ShortHash(target), safeText(subjects[target]), countHunks(counts[target])))
 	}
 	if left > 0 {
 		details = append(details, "", fmt.Sprintf("%s stay staged: they do not belong to one commit.", countHunks(left)))
 	}
 	details = append(details, "", "The commits after the oldest of these are rewritten.")
 
-	request := ConfirmRequest{Title: fmt.Sprintf("Absorb the staged changes into %d %s", len(order), plural(len(order), "commit", "commits")), Details: details, Danger: true}
+	request := ConfirmRequest{Title: fmt.Sprintf("Absorb the staged changes into %d %s", len(order), textutil.Plural(len(order), "commit", "commits")), Details: details, Danger: true}
 
 	return t.act(ctx, c, groupRebase, "absorb", request, func() (any, error) {
 		if err := t.services.Operations.Absorb(ctx, c.root, in.Head, false); err != nil {
@@ -291,7 +293,7 @@ func (t *Tools) absorb(ctx context.Context, c call) (any, error) {
 		}
 
 		return fmt.Sprintf("Done: absorbed %s into %d %s. The user can undo it with undo_action.",
-			countHunks(len(plan.Hunks)-left), len(order), plural(len(order), "commit", "commits")), nil
+			countHunks(len(plan.Hunks)-left), len(order), textutil.Plural(len(order), "commit", "commits")), nil
 	})
 }
 
@@ -340,13 +342,13 @@ func (t *Tools) chainRebase(ctx context.Context, c call) (any, error) {
 	}
 	for _, commit := range plan.Commits {
 		if commit.Pushed {
-			return nil, toolError(pushedNote + " " + shortHash(commit.Hash) + " is one of them.")
+			return nil, toolError(pushedNote + " " + git.ShortHash(commit.Hash) + " is one of them.")
 		}
 	}
 
 	details := []string{fmt.Sprintf("%s was built on %s, which is not in %s. Its own commits are replayed:", plan.Branch, plan.Parent, plan.Base), ""}
 	for _, commit := range plan.Commits {
-		details = append(details, shortHash(commit.Hash)+" "+safeText(commit.Subject))
+		details = append(details, git.ShortHash(commit.Hash)+" "+safeText(commit.Subject))
 	}
 	details = append(details, "", "The link with "+plan.Parent+" is removed afterwards.")
 

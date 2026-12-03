@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Prompts zijn opdrachten die de gebruiker zelf start (in Claude Code als slash-commando). Een
@@ -350,13 +351,13 @@ func (p *Protocol) promptsGet(params json.RawMessage) (map[string]any, string, e
 func buildPrompt(tools Toolset, name string, given map[string]string) (prompt, string, error) {
 	index := slices.IndexFunc(prompts, func(item prompt) bool { return item.Name == name && item.available(tools) })
 	if index < 0 {
-		return prompt{}, "", errPrompt("Unknown prompt: " + cut(name, 100))
+		return prompt{}, "", errPrompt("Unknown prompt: " + textutil.Cut(name, 100))
 	}
 	item := prompts[index]
 
 	for argName := range given {
 		if !slices.ContainsFunc(item.Args, func(arg promptArg) bool { return arg.Name == argName }) {
-			return prompt{}, "", errPrompt("Unknown argument: " + cut(argName, 100))
+			return prompt{}, "", errPrompt("Unknown argument: " + textutil.Cut(argName, 100))
 		}
 	}
 

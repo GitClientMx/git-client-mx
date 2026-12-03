@@ -10,6 +10,7 @@ import (
 
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Branches buiten de app (docs/ONTWIKKELEN.md, 63 en 64, vervolg). Twee gaten in de promptbibliotheek:
@@ -162,7 +163,7 @@ func (s *PromptService) branchTask(ctx context.Context, root, main, branch, tip 
 		subjects = []string{branch}
 	}
 
-	return clipText(redact.Secrets(strings.Join(subjects, "\n")), MaxPromptText)
+	return textutil.Cut(redact.Secrets(strings.Join(subjects, "\n")), MaxPromptText)
 }
 
 // nonEmptyLines zijn de regels van text die niet leeg zijn.

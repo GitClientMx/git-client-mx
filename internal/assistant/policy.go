@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"git-client-mx/internal/textutil"
 )
 
 // Class is wat een git-commando met de repository doet.
@@ -77,7 +79,7 @@ func Check(args []string) (Verdict, error) {
 	}
 	for _, arg := range args {
 		if len(arg) > maxArgLen || strings.ContainsAny(arg, "\x00\n\r") {
-			return Verdict{}, fmt.Errorf("an argument is too long or contains a line break: %q", cut(arg, 80))
+			return Verdict{}, fmt.Errorf("an argument is too long or contains a line break: %q", textutil.Cut(arg, 80))
 		}
 		for _, option := range forbiddenAnywhere {
 			// Ook varianten als --config-env en --exec-path, en afkortingen als --upload-p of --conte,
@@ -279,7 +281,7 @@ func checkConfig(rest []string) (Verdict, error) {
 func checkFetchTarget(sub string, rest []string) error {
 	for _, name := range positional(rest) {
 		if strings.Contains(name, "://") || strings.ContainsAny(name, ":\\") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/") {
-			return fmt.Errorf("%s takes the name of a remote of this repository, not a URL or path: %q", sub, cut(name, 80))
+			return fmt.Errorf("%s takes the name of a remote of this repository, not a URL or path: %q", sub, textutil.Cut(name, 80))
 		}
 	}
 
@@ -298,7 +300,7 @@ func checkRemote(rest []string) (Verdict, error) {
 		// `remote show host:pad` maakt verbinding met elke server, en kan zo gegevens wegsturen.
 		for _, name := range positional(rest[1:]) {
 			if strings.ContainsAny(name, ":/\\") || strings.HasPrefix(name, ".") {
-				return Verdict{}, fmt.Errorf("remote show takes the name of a remote of this repository, not a URL or path: %q", cut(name, 80))
+				return Verdict{}, fmt.Errorf("remote show takes the name of a remote of this repository, not a URL or path: %q", textutil.Cut(name, 80))
 			}
 		}
 
@@ -417,14 +419,4 @@ func positional(args []string) []string {
 	}
 
 	return list
-}
-
-// cut kort tekst in tot hooguit size tekens, zonder een teken door te knippen.
-func cut(text string, size int) string {
-	runes := []rune(text)
-	if len(runes) <= size {
-		return text
-	}
-
-	return string(runes[:size])
 }

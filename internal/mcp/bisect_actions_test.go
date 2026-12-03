@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
@@ -142,7 +143,7 @@ func TestBisectActionsRunABisectFromStartToStop(t *testing.T) {
 				verdict = "bad"
 			}
 		}
-		if text := r.ok("bisect_mark", fmt.Sprintf(`{"verdict":%q}`, verdict)); !strings.Contains(text, "Marked "+shortHash(state.Current.Hash)+" as "+verdict) {
+		if text := r.ok("bisect_mark", fmt.Sprintf(`{"verdict":%q}`, verdict)); !strings.Contains(text, "Marked "+git.ShortHash(state.Current.Hash)+" as "+verdict) {
 			t.Errorf("bisect_mark = %q", text)
 		}
 	}

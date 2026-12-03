@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Absorb: elke gestagede hunk gaat naar de commit die de regels het laatst veranderde. Voor elke
@@ -263,8 +264,8 @@ func (s *OperationService) Absorb(ctx context.Context, root, head string, allowP
 		}
 	}
 
-	title := fmt.Sprintf("Absorbed %d %s into %d %s", changes, plural(changes, "change", "changes"),
-		len(targets), plural(len(targets), "commit", "commits"))
+	title := fmt.Sprintf("Absorbed %d %s into %d %s", changes, textutil.Plural(changes, "change", "changes"),
+		len(targets), textutil.Plural(len(targets), "commit", "commits"))
 	if err := runner.MoveBranch(ctx, root, before.Branch, parent, before.Commit, "absorb: "+title); err != nil {
 		return toError(err)
 	}

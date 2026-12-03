@@ -11,6 +11,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Zoeken in bestanden (roadmap 52): "in welk van mijn projecten stond die functie ook al weer?" git grep in de
@@ -166,7 +167,7 @@ func (s *SearchService) Files(ctx context.Context, root string, options FileSear
 				Name:       repository.name,
 				Path:       match.Path,
 				Line:       match.Line,
-				Text:       cutText(match.Text, maxMatchText),
+				Text:       textutil.Clip(match.Text, maxMatchText),
 			})
 		}
 	}

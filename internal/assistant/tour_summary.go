@@ -12,6 +12,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De samenvatting van de Repository tour (roadmap 79, vervolg): de kaart van de mappen uit de geschiedenis, door
@@ -186,7 +187,7 @@ func checkTourSummary(text string, sent map[string]bool) (TourSummary, bool) {
 		return TourSummary{}, false
 	}
 
-	summary := TourSummary{Overview: cut(oneLine(in.Overview), maxTourOverview), Folders: []TourFolderNote{}}
+	summary := TourSummary{Overview: textutil.Cut(oneLine(in.Overview), maxTourOverview), Folders: []TourFolderNote{}}
 	seen := map[string]bool{}
 
 	for _, folder := range in.Folders {
@@ -194,7 +195,7 @@ func checkTourSummary(text string, sent map[string]bool) (TourSummary, bool) {
 		if path == "(root files)" {
 			path = git.RootDir
 		}
-		note := cut(oneLine(folder.Note), maxTourNote)
+		note := textutil.Cut(oneLine(folder.Note), maxTourNote)
 
 		if !sent[path] || seen[path] || note == "" {
 			continue

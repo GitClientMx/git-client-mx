@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De kleine dingen (roadmap 74): functies waarvan de code de deur niet uit hoeft. Elke functie heeft een eigen instelling
@@ -255,7 +256,7 @@ func (s *Service) buildTaskLabelPrompt(root, task string) (Prompt, error) {
 		return Prompt{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "no task to label"}
 	}
 
-	return s.smallPrompt(FuncTaskLabel, "task label", taskLabelPrompt, root, []PromptPart{newPart("task", "Task", "Task: "+cut(task, maxTaskText), false)})
+	return s.smallPrompt(FuncTaskLabel, "task label", taskLabelPrompt, root, []PromptPart{newPart("task", "Task", "Task: "+textutil.Cut(task, maxTaskText), false)})
 }
 
 // PreviewBranchTitle bouwt de tekst die naar het model zou gaan voor de titel van een branch, en bewaart hem onder een id.

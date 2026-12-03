@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"git-client-mx/internal/services"
+	"git-client-mx/internal/textutil"
 )
 
 // De merge-wachtrij voor agents (roadmap 22): meldt een agent done met report_status, dan test de
@@ -75,7 +76,7 @@ func (t *Tools) getQueueFeedback(ctx context.Context, c call) (any, error) {
 			"merges it; there is nothing for you to fix.", feedback.Branch, base), nil
 	case feedback.Error != "":
 		return fmt.Sprintf("The merge queue could not test your branch %s: %s. That is not something in your branch: tell the "+
-			"user, who can retry it in the app.", feedback.Branch, cut(feedback.Error, 500)), nil
+			"user, who can retry it in the app.", feedback.Branch, textutil.Cut(feedback.Error, 500)), nil
 	default:
 		return fmt.Sprintf("The merge queue could not test your branch %s; the test command did not start. That is not "+
 			"something in your branch: tell the user, who can retry it in the app.", feedback.Branch), nil

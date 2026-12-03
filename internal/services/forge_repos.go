@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/forge"
+	"git-client-mx/internal/textutil"
 )
 
 const (
@@ -65,7 +66,7 @@ func (s *ForgeService) Repositories(ctx context.Context, host string) ([]ForgeRe
 	repositories := make([]ForgeRepository, 0, len(listed))
 	for _, repository := range listed {
 		repositories = append(repositories, ForgeRepository{
-			Name: repository.FullName, Description: cutText(repository.Description, 300), Private: repository.Private, Fork: repository.Fork,
+			Name: repository.FullName, Description: textutil.Clip(repository.Description, 300), Private: repository.Private, Fork: repository.Fork,
 			Archived: repository.Archived, CloneURL: repository.CloneURL, SSHURL: repository.SSHURL, Updated: repository.Updated,
 		})
 	}

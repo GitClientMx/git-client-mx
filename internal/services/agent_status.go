@@ -10,6 +10,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"git-client-mx/internal/textutil"
 )
 
 // EventWorktreeStatus meldt dat een agent zijn status doorgaf; de data is het pad van de worktree.
@@ -208,7 +210,7 @@ func (r *AgentReporter) ReportPlan(ctx context.Context, path string, state Agent
 
 	_, best := r.workspace.worktreeOf(ctx, path)
 	if best == "" {
-		return "", invalidArgument("not a worktree of a repository that is open in Git Client MX: " + cutText(path, 200))
+		return "", invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
 
 	if step < 0 || step > MaxAgentPlanSteps {
@@ -282,7 +284,7 @@ func validAgentStatus(state AgentState, message string) error {
 	switch state {
 	case AgentWorking, AgentWaiting, AgentDone, AgentBlocked:
 	default:
-		return invalidArgument("unknown state: " + cutText(string(state), 40))
+		return invalidArgument("unknown state: " + textutil.Clip(string(state), 40))
 	}
 	if !utf8.ValidString(message) || utf8.RuneCountInString(message) > MaxAgentMessage {
 		return invalidArgument("the message must be valid text of at most 200 characters")
@@ -315,13 +317,4 @@ func insidePath(path, dir string) bool {
 	rel, err := filepath.Rel(pathKey(dir), pathKey(path))
 
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
-}
-
-// cutText kort een tekst in tot hoogstens n tekens, voor in een foutmelding.
-func cutText(text string, n int) string {
-	if utf8.RuneCountInString(text) <= n {
-		return text
-	}
-
-	return string([]rune(text)[:n]) + "…"
 }

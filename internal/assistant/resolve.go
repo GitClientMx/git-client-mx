@@ -12,6 +12,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Een conflict laten oplossen in de merge-editor: Claude krijgt het resultaat met de
@@ -177,7 +178,7 @@ func intentSection(intents ResolveIntents) string {
 	}{{"Ours", intents.Ours}, {"Theirs", intents.Theirs}} {
 		kept := 0
 		for _, line := range side.lines {
-			line = strings.TrimSpace(cut(redact.Secrets(line), maxIntentLine))
+			line = strings.TrimSpace(textutil.Cut(redact.Secrets(line), maxIntentLine))
 			if line == "" || kept == maxIntentLines {
 				continue
 			}

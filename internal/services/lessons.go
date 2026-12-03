@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Afwijzingen worden regels (docs/ONTWIKKELEN.md, 62): de app noteert wat de gebruiker niet goed
@@ -157,7 +157,7 @@ func (s *LessonService) Remove(ctx context.Context, root, id string) error {
 // record legt event vast voor de repository met hoofdwerkmap main. Hij maakt de ID en de tijd, kapt
 // de tekst in en houdt hoogstens MaxLessonEvents over.
 func (s *LessonService) record(main string, event settings.LessonEvent) error {
-	event.Note = clipText(strings.TrimSpace(event.Note), MaxLessonNote)
+	event.Note = textutil.Cut(strings.TrimSpace(event.Note), MaxLessonNote)
 	if len(event.Files) > maxLessonFiles {
 		event.Files = event.Files[:maxLessonFiles]
 	}
@@ -369,13 +369,4 @@ func lessonID() string {
 	_, _ = rand.Read(b[:])
 
 	return hex.EncodeToString(b[:])
-}
-
-// clipText kapt s af op max tekens, zonder een teken door te knippen.
-func clipText(s string, limit int) string {
-	if utf8.RuneCountInString(s) <= limit {
-		return s
-	}
-
-	return string([]rune(s)[:limit])
 }

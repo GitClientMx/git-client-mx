@@ -9,6 +9,7 @@ import (
 
 	"git-client-mx/internal/pathglob"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // Grenzen voor agents (roadmap 25): per repository paden waar een agent niet zonder akkoord van de
@@ -118,13 +119,13 @@ func cleanBoundaries(boundaries []settings.AgentBoundary) ([]settings.AgentBound
 		}
 
 		if _, err := pathglob.Compile(boundary.Pattern); err != nil {
-			return nil, invalidArgument(fmt.Sprintf("boundary %q: %v", cutText(boundary.Pattern, 100), err))
+			return nil, invalidArgument(fmt.Sprintf("boundary %q: %v", textutil.Clip(boundary.Pattern, 100), err))
 		}
 		if len(boundary.Reason) > MaxBoundaryReason {
-			return nil, invalidArgument(fmt.Sprintf("the reason for %q is longer than %d characters", cutText(boundary.Pattern, 100), MaxBoundaryReason))
+			return nil, invalidArgument(fmt.Sprintf("the reason for %q is longer than %d characters", textutil.Clip(boundary.Pattern, 100), MaxBoundaryReason))
 		}
 		if strings.ContainsFunc(boundary.Reason, unicode.IsControl) {
-			return nil, invalidArgument(fmt.Sprintf("the reason for %q must be one line", cutText(boundary.Pattern, 100)))
+			return nil, invalidArgument(fmt.Sprintf("the reason for %q must be one line", textutil.Clip(boundary.Pattern, 100)))
 		}
 		clean = append(clean, boundary)
 	}

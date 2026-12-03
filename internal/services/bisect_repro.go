@@ -341,7 +341,7 @@ func (s *BisectReproService) runSteps(ctx context.Context, root, worktree, scrip
 		if err := runner.CheckoutDetached(ctx, worktree, side.hash); err != nil {
 			return "Could not check out the " + side.heading + " commit: " + toError(err).Error(), ""
 		}
-		fmt.Fprintf(r.out, "== Checking the script on the %s commit %s ==\n", side.heading, shortHash(side.hash))
+		fmt.Fprintf(r.out, "== Checking the script on the %s commit %s ==\n", side.heading, git.ShortHash(side.hash))
 		code, err := s.queue.run(ctx, worktree, command, r.out)
 		if ctx.Err() != nil {
 			return "", ""
@@ -350,7 +350,7 @@ func (s *BisectReproService) runSteps(ctx context.Context, root, worktree, scrip
 			return "The script could not run: " + err.Error(), ""
 		}
 		if side.good && code != 0 {
-			return fmt.Sprintf("The script fails on the good commit %s (exit code %d). Pick a commit where the problem isn't there yet, or fix the script.", shortHash(side.hash), code), ""
+			return fmt.Sprintf("The script fails on the good commit %s (exit code %d). Pick a commit where the problem isn't there yet, or fix the script.", git.ShortHash(side.hash), code), ""
 		}
 		if !side.good && (code == 0 || code == bisectSkipCode || code >= 128) {
 			return reproBadSideProblem(side.hash, code), ""
@@ -396,11 +396,11 @@ func (s *BisectReproService) runSteps(ctx context.Context, root, worktree, scrip
 func reproBadSideProblem(hash string, code int) string {
 	switch code {
 	case 0:
-		return fmt.Sprintf("The script succeeds on the bad commit %s, so it doesn't reproduce the problem there. Fix the script, or pick another bad commit.", shortHash(hash))
+		return fmt.Sprintf("The script succeeds on the bad commit %s, so it doesn't reproduce the problem there. Fix the script, or pick another bad commit.", git.ShortHash(hash))
 	case bisectSkipCode:
-		return fmt.Sprintf("The script exits with 125 on the bad commit %s, which means: can't test this commit.", shortHash(hash))
+		return fmt.Sprintf("The script exits with 125 on the bad commit %s, which means: can't test this commit.", git.ShortHash(hash))
 	default:
-		return fmt.Sprintf("The script ended with exit code %d on the bad commit %s. Like git bisect run, codes from 128 up mean the script itself failed.", code, shortHash(hash))
+		return fmt.Sprintf("The script ended with exit code %d on the bad commit %s. Like git bisect run, codes from 128 up mean the script itself failed.", code, git.ShortHash(hash))
 	}
 }
 

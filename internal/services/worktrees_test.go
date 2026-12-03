@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"git-client-mx/internal/textutil"
 )
 
 // worktreeEnv is een open repository met een WorktreeService erop, met een nep-prullenbak en een
@@ -758,7 +760,7 @@ func TestValidAgentStatus(t *testing.T) {
 	}
 	for _, c := range cases {
 		if err := validAgentStatus(c.state, c.message); (err == nil) != c.ok {
-			t.Errorf("validAgentStatus(%q, %q) = %v", c.state, cutText(c.message, 20), err)
+			t.Errorf("validAgentStatus(%q, %q) = %v", c.state, textutil.Clip(c.message, 20), err)
 		}
 	}
 }

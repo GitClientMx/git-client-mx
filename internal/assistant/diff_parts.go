@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // diffParts bouwt de stukken voor een functie die een diff naar Claude stuurt (review, scope-check): de kop,
@@ -38,7 +39,7 @@ func diffParts(ctx context.Context, runner *git.Runner, root, header, diffLabel,
 		case budget <= 0:
 			text = fmt.Sprintf("(diff of %s left out: the diff was cut off after %d characters)", file.path, maxReviewDiff)
 		case len([]rune(text)) > budget:
-			text = cut(text, budget) + fmt.Sprintf("\n… (diff cut off after %d characters)", maxReviewDiff)
+			text = textutil.Cut(text, budget) + fmt.Sprintf("\n… (diff cut off after %d characters)", maxReviewDiff)
 			budget = 0
 		default:
 			budget -= len([]rune(text))

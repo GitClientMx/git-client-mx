@@ -247,7 +247,7 @@ func sideIntents(commits []git.Commit, notes map[string]string, task string) Sid
 			if slices.ContainsFunc(entries, func(e ConflictIntent) bool { return e.Text == in.request && e.Approach == in.approach }) {
 				continue
 			}
-			entries = append(entries, ConflictIntent{Source: IntentFromNote, Text: in.request, Approach: in.approach, Commit: shortHash(commit.Hash)})
+			entries = append(entries, ConflictIntent{Source: IntentFromNote, Text: in.request, Approach: in.approach, Commit: git.ShortHash(commit.Hash)})
 		}
 	}
 
@@ -258,7 +258,7 @@ func sideIntents(commits []git.Commit, notes map[string]string, task string) Sid
 	if len(entries) == 0 {
 		for _, commit := range commits {
 			if subject := strings.TrimSpace(commit.Subject); subject != "" {
-				entries = append(entries, ConflictIntent{Source: IntentFromMessage, Text: subject, Commit: shortHash(commit.Hash)})
+				entries = append(entries, ConflictIntent{Source: IntentFromMessage, Text: subject, Commit: git.ShortHash(commit.Hash)})
 			}
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Workspace weet welke repositories open zijn. Services die in een repository werken, accepteren
@@ -196,7 +197,7 @@ func liveWorktree(worktrees []git.Worktree, path string) (git.Worktree, bool) {
 
 // notAWorktree is de fout voor een pad dat geen worktree van de repository is.
 func notAWorktree(path string) error {
-	return invalidArgument("not a worktree of this repository: " + cutText(path, 200))
+	return invalidArgument("not a worktree of this repository: " + textutil.Clip(path, 200))
 }
 
 // worktreeOf zoekt in de open repositories de worktree waar path in ligt: de diepste, want een

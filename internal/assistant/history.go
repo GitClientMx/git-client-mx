@@ -13,6 +13,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/textutil"
 )
 
 // Vragen aan de geschiedenis (roadmap 61): "wanneer is de retry-logica hier veranderd, en waarom?" Claude zoekt het uit
@@ -191,7 +192,7 @@ func AskHistory(ctx context.Context, runner *git.Runner, root, question, model, 
 // historyTool voert een leescommando van Claude uit. Alles wat niet ClassRead is, wordt geweigerd.
 func historyTool(ctx context.Context, runner *git.Runner, root, name string, input json.RawMessage) (string, bool) {
 	if name != "git" {
-		return "Unknown tool: " + cut(name, 100), true
+		return "Unknown tool: " + textutil.Cut(name, 100), true
 	}
 
 	var in struct {
@@ -237,7 +238,7 @@ func historyAnswer(ctx context.Context, runner *git.Runner, root string, input j
 		return HistoryAnswer{}, ErrNoSources
 	}
 
-	answer := HistoryAnswer{Answer: cut(strings.TrimSpace(redact.Secrets(in.Answer)), maxHistoryAnswer)}
+	answer := HistoryAnswer{Answer: textutil.Cut(strings.TrimSpace(redact.Secrets(in.Answer)), maxHistoryAnswer)}
 	seen := map[string]bool{}
 	for _, commit := range in.Commits {
 		hash := strings.ToLower(strings.TrimSpace(commit.Hash))
@@ -250,7 +251,7 @@ func historyAnswer(ctx context.Context, runner *git.Runner, root string, input j
 		if !ok {
 			continue
 		}
-		source.Note = cut(strings.TrimSpace(redact.Secrets(commit.Note)), maxHistoryNote)
+		source.Note = textutil.Cut(strings.TrimSpace(redact.Secrets(commit.Note)), maxHistoryNote)
 		answer.Sources = append(answer.Sources, source)
 	}
 
@@ -275,5 +276,5 @@ func readCommit(ctx context.Context, runner *git.Runner, root, hash string) (His
 	date, _ := time.Parse(time.RFC3339, parts[3]) //nolint:errcheck // Een datum die niet te lezen is, blijft de nulwaarde.
 
 	// Ook wat uit git komt kan een token bevatten, in een commitbericht bijvoorbeeld.
-	return HistorySource{Hash: parts[0], Subject: cut(redact.Secrets(parts[1]), 200), Author: redact.Secrets(parts[2]), Date: date}, true
+	return HistorySource{Hash: parts[0], Subject: textutil.Cut(redact.Secrets(parts[1]), 200), Author: redact.Secrets(parts[2]), Date: date}, true
 }

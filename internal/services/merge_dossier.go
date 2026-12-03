@@ -9,6 +9,9 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Het merge-dossier van een agent-branch (ROADMAP 24): bij het mergen het hele verhaal in één
@@ -392,7 +395,7 @@ func mergeMessageTemplate(dossier MergeDossier) string {
 	if len(dossier.Requests) > 0 {
 		why, _, _ := strings.Cut(dossier.Requests[0].Request, "\n")
 		room := max(maxSubject-utf8.RuneCountInString(subject)-3, 24)
-		subject += ": " + cutText(strings.TrimSpace(why), room)
+		subject += ": " + textutil.Clip(strings.TrimSpace(why), room)
 	}
 	b.WriteString(subject)
 
@@ -401,7 +404,7 @@ func mergeMessageTemplate(dossier MergeDossier) string {
 		for _, request := range dossier.Requests[:min(len(dossier.Requests), maxTemplateRequests)] {
 			b.WriteString("\n- " + indentLines(request.Request))
 			for _, approach := range request.Approaches {
-				b.WriteString("\n  Approach: " + indentLines(cutText(approach, maxTemplateApproach)))
+				b.WriteString("\n  Approach: " + indentLines(textutil.Clip(approach, maxTemplateApproach)))
 			}
 		}
 		if rest := len(dossier.Requests) - maxTemplateRequests; rest > 0 {
@@ -416,7 +419,7 @@ func mergeMessageTemplate(dossier MergeDossier) string {
 	if total := len(dossier.Commits) + dossier.More; total > 0 {
 		fmt.Fprintf(&b, "\n\nCommits (%d):", total)
 		for _, commit := range dossier.Commits[:min(len(dossier.Commits), maxTemplateCommits)] {
-			fmt.Fprintf(&b, "\n- %s %s", shortHash(commit.Hash), commit.Subject)
+			fmt.Fprintf(&b, "\n- %s %s", git.ShortHash(commit.Hash), commit.Subject)
 		}
 		if rest := total - maxTemplateCommits; rest > 0 {
 			fmt.Fprintf(&b, "\n- … and %d more", rest)

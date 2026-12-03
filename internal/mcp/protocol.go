@@ -26,6 +26,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"git-client-mx/internal/textutil"
 )
 
 // Versions zijn de versies van het protocol die dit endpoint spreekt, de nieuwste eerst.
@@ -221,7 +223,7 @@ func (p *Protocol) Handle(ctx context.Context, body []byte, sessionID string) Re
 	case "completion/complete":
 		return Reply{Body: p.complete(ctx, id, message.Params, p.ClientOf(sessionID))}
 	default:
-		return Reply{Body: errorBody(id, codeMethodNotFound, "Method not found: "+cut(method, 100))}
+		return Reply{Body: errorBody(id, codeMethodNotFound, "Method not found: "+textutil.Cut(method, 100))}
 	}
 }
 
@@ -293,7 +295,7 @@ func ClientName(name string) string {
 		}
 	}
 
-	return cut(strings.TrimSpace(builder.String()), maxClientName)
+	return textutil.Cut(strings.TrimSpace(builder.String()), maxClientName)
 }
 
 func (p *Protocol) initialize(params json.RawMessage) map[string]any {
@@ -409,7 +411,7 @@ func (p *Protocol) call(ctx context.Context, id, params json.RawMessage, client 
 		return errorBody(id, codeInvalidParams, "Invalid params: expected a name and arguments.")
 	}
 	if !p.tools.Has(given.Name) {
-		return errorBody(id, codeInvalidParams, "Unknown tool: "+cut(given.Name, 100))
+		return errorBody(id, codeInvalidParams, "Unknown tool: "+textutil.Cut(given.Name, 100))
 	}
 
 	args := bytes.TrimSpace(given.Arguments)
@@ -522,18 +524,4 @@ func errTooLong(what string, text string, size int) error {
 	}
 
 	return toolError(fmt.Sprintf("%s is too long (%d characters, at most %d): the confirmation dialog must show all of it. Shorten it.", what, len([]rune(text)), size))
-}
-
-// cut kort tekst in tot hooguit size tekens, zonder een teken door te knippen.
-func cut(text string, size int) string {
-	if len(text) <= size {
-		return text
-	}
-
-	runes := []rune(text)
-	if len(runes) <= size {
-		return text
-	}
-
-	return string(runes[:size])
 }

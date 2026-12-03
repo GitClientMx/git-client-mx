@@ -9,6 +9,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Een commitbericht laten voorstellen: één aanroep, zonder tools, met de gestagede diff en de
@@ -134,7 +135,7 @@ func BuildCommitMessagePrompt(ctx context.Context, runner *git.Runner, root stri
 		case budget <= 0:
 			text = fmt.Sprintf("(diff of %s left out: the diff was cut off after %d characters)", file.path, maxMessageDiff)
 		case len([]rune(text)) > budget:
-			text = cut(text, budget) + fmt.Sprintf("\n… (diff cut off after %d characters)", maxMessageDiff)
+			text = textutil.Cut(text, budget) + fmt.Sprintf("\n… (diff cut off after %d characters)", maxMessageDiff)
 			budget = 0
 		default:
 			budget -= len([]rune(text))

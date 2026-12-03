@@ -8,6 +8,7 @@ import (
 
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
+	"git-client-mx/internal/textutil"
 )
 
 // EndpointStatus is wat Instellingen van het endpoint toont; nooit het token.
@@ -165,8 +166,8 @@ func (s *EndpointService) Answer(_ context.Context, id string, approved bool) {
 
 // ReportState is wat de gebruiker nu ziet; de frontend meldt het bij elke verandering.
 func (s *EndpointService) ReportState(_ context.Context, state GuiState) {
-	state.View = cut(state.View, 20)
-	state.Commit = cut(strings.TrimSpace(state.Commit), 64)
+	state.View = textutil.Cut(state.View, 20)
+	state.Commit = textutil.Cut(strings.TrimSpace(state.Commit), 64)
 	if state.File != nil && state.File.Path == "" {
 		state.File = nil
 	}

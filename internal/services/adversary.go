@@ -299,7 +299,7 @@ func adversaryName(target string, at time.Time) string {
 // de grenzen voor agents (25), zodat de tegenspeler ze kent voordat hij begint.
 func (s *AdversaryService) prompt(main, branch, base string, files []git.CommitFile) (string, error) {
 	var b strings.Builder
-	fmt.Fprintf(&b, adversaryTask, branch, shortHash(base), shortHash(base))
+	fmt.Fprintf(&b, adversaryTask, branch, git.ShortHash(base), git.ShortHash(base))
 
 	b.WriteString("\n\nThe branch changed these files: ")
 	for i, file := range files[:min(len(files), maxAdversaryFileList)] {
@@ -672,7 +672,7 @@ func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit 
 		err = s.workspace.git.AddDetachedWorktree(ctx, run.root, dir, commit)
 	}
 	if err != nil {
-		return fail("Could not check out " + shortHash(commit) + ": " + err.Error())
+		return fail("Could not check out " + git.ShortHash(commit) + ": " + err.Error())
 	}
 	var links []string
 	defer func() {
