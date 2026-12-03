@@ -51,6 +51,8 @@ func TestCaptureTakesTheWindowWithContent(t *testing.T) {
 	port := fakeApp(t, `[
 		{"type":"page","url":"devtools://x","webSocketDebuggerUrl":"ws://elders.example/devtools"},
 		{"type":"page","url":"about:blank","webSocketDebuggerUrl":"ws://elders.example/leeg"},
+		{"type":"page","url":"data:text/html,x","webSocketDebuggerUrl":"ws://elders.example/data"},
+		{"type":"page","url":"file:///C:/app/Splash.html?v=1","webSocketDebuggerUrl":"ws://elders.example/splash"},
 		{"type":"worker","url":"http://x","webSocketDebuggerUrl":"ws://elders.example/worker"},
 		{"type":"page","url":"http://wails.localhost/","webSocketDebuggerUrl":"ws://elders.example/venster"}
 	]`)
@@ -58,6 +60,16 @@ func TestCaptureTakesTheWindowWithContent(t *testing.T) {
 	got, err := Capture(context.Background(), port)
 	if err != nil || string(got) != "/venster" {
 		t.Errorf("Capture = %q, %v, want /venster", got, err)
+	}
+}
+
+// Alleen een splash screen is nog geen venster om op te wachten.
+func TestASplashScreenIsNotTheWindow(t *testing.T) {
+	t.Parallel()
+
+	port := fakeApp(t, `[{"type":"page","url":"data:text/html,x","webSocketDebuggerUrl":"ws://elders.example/data"}]`)
+	if Ready(context.Background(), port) {
+		t.Error("Ready = true with only a splash screen")
 	}
 }
 

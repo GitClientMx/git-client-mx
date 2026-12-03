@@ -296,7 +296,7 @@ When a branch adds a package to `package.json`, `composer.json`, `go.mod` or a `
 
 Tick **Screenshots are of a desktop window** under **Setup and run commands…**. `{port}` in the run command is then the DevTools port of your app: the app waits for a window on it, takes the picture and stops it. No address is needed and **Page** does not apply.
 
-- **Electron:** pass the port on, for example `npx electron . --remote-debugging-port={port}`.
+- **Electron:** pass the port on, for example `npm run build && npx electron . --remote-debugging-port={port}`.
 - **Wails v3** (on Windows): Wails clears the environment variable of WebView2, so your app opens the port itself. Run it with a command such as `set DEBUG_PORT={port}&& wails3 build && wails3 run`, with this in your app:
 
 ```go
@@ -308,4 +308,4 @@ if port := os.Getenv("DEBUG_PORT"); port != "" {
 Windows: application.WindowsOptions{AdditionalBrowserArgs: args},
 ```
 
-A debug port gives full control over the app, so open it only when the variable is set, never by default. Close your own copy first if the app allows one instance only. Build the front end as part of the run command, or you picture an old interface. With more than one window the first one with content is taken. The app gets five minutes to show a window.
+A debug port gives full control over the app, so open it only when the variable is set, never by default. Close your own copy first if the app allows one instance only. Build the front end as part of the run command, or you picture an old interface. A splash screen (a `data:` page, or a file with "splash" in its name) and empty windows are skipped; of the other windows the first is taken. The app gets five minutes to show a window.
