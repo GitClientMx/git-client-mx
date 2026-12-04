@@ -87,6 +87,20 @@ describe('TextMenu', () => {
     expect(items()).toHaveLength(0);
   });
 
+  it('blijft open als de knop pas daarna losgelaten wordt, zoals op Linux en macOS', () => {
+    const field = element<HTMLInputElement>('field');
+
+    rightClick(field, { button: 2 });
+    field.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 }));
+
+    expect(item('Select all')).toBeDefined();
+
+    // Een volgende klik ernaast sluit het wel.
+    element('text').click();
+
+    expect(items()).toHaveLength(0);
+  });
+
   it('laat een paneel met een eigen menu voorgaan', () => {
     const text = element('text');
 

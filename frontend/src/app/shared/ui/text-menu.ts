@@ -1,7 +1,8 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 
+import { openContextMenu } from './context-menu';
 import { Icon } from './icon';
 import { canReadClipboard, readClipboardText, selectedTextAt } from './selection';
 
@@ -35,7 +36,7 @@ interface Target {
   imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, Icon],
   template: `
     <!-- Leeg en zonder afmetingen: het menu opent vanuit onContextMenu op de plek van de muis. -->
-    <span [cdkContextMenuTriggerFor]="menu"></span>
+    <span #anchor [cdkContextMenuTriggerFor]="menu"></span>
 
     <ng-template #menu>
       <div class="menu text-menu" cdkMenu>
@@ -82,6 +83,7 @@ export class TextMenu {
   private readonly clipboard = inject(Clipboard);
   private readonly injector = inject(Injector);
   private readonly trigger = viewChild.required(CdkContextMenuTrigger);
+  private readonly anchor = viewChild.required<ElementRef<HTMLElement>>('anchor');
   private readonly menu = viewChild(CdkMenu);
 
   protected readonly target = signal<Target | null>(null);
@@ -123,7 +125,7 @@ export class TextMenu {
       void canReadClipboard().then((allowed) => this.pasteAllowed.set(allowed));
     }
 
-    this.trigger().open({ x: event.clientX, y: event.clientY });
+    openContextMenu(this.anchor().nativeElement, event);
     // Met de focus in het menu werken de pijltjes en Escape, zoals bij de andere menu's.
     afterNextRender(() => this.menu()?.focusFirstItem('mouse'), { injector: this.injector });
   }

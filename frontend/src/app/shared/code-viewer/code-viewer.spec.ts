@@ -157,6 +157,17 @@ describe('CodeViewer', () => {
     expect(copy).toHaveBeenCalledWith('regel');
   });
 
+  it('houdt het menu open als de rechterknop pas daarna losgelaten wordt, zoals op Linux en macOS', async () => {
+    await show('regel\n', 'a.txt');
+    const box = (fixture.nativeElement as HTMLElement).querySelector('.code-viewer__box') as HTMLElement;
+
+    box.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    box.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 }));
+    await fixture.whenStable();
+
+    expect(document.querySelector('.code-viewer__menu')).not.toBeNull();
+  });
+
   it('wisselt van thema met de app mee', async () => {
     document.documentElement.dataset['theme'] = 'light';
     await show('a\n', 'a.txt');
