@@ -25,6 +25,8 @@
 
   // De balk boven een paneel (de tabs van de commit-details, de kop van het diff-paneel): even hoog, zodat de lijn eronder doorloopt.
   --bar-height: 2.75rem;
+  // De geblokte achtergrond achter een afbeelding, zodat doorzichtige delen te zien zijn.
+  --checkerboard: repeating-conic-gradient(var(--color-bg-sunken) 0% 25%, var(--color-bg) 0% 50%) 0 0 / 16px 16px;
   --font-sans: #{tokens.$font-sans};
   --font-mono: #{tokens.$font-mono};
 

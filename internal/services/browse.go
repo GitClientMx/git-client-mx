@@ -47,6 +47,18 @@ type FileContent struct {
 	TooLarge bool `json:"tooLarge"`
 }
 
+// ImageContent is een afbeelding om te tonen, als data-URL.
+type ImageContent struct {
+	// DataURL is leeg als de afbeelding te groot is of niet gedownload.
+	DataURL string `json:"dataUrl"`
+	Mime    string `json:"mime"`
+	// Size is de grootte van het bestand in bytes; bij Git LFS die van het echte bestand.
+	Size     int64 `json:"size"`
+	TooLarge bool  `json:"tooLarge"`
+	// LFSMissing: de afbeelding staat in Git LFS en is niet gedownload.
+	LFSMissing bool `json:"lfsMissing"`
+}
+
 // BrowseService laat de boom van een commit zien.
 type BrowseService struct {
 	workspace *Workspace
@@ -131,6 +143,66 @@ func (s *BrowseService) File(ctx context.Context, root, hash, path string) (File
 		return content, nil
 	}
 	content.Text = strings.ToValidUTF8(string(data), "�")
+
+	return content, nil
+}
+
+// Image geeft de afbeelding path zoals die in commit hash stond. Alleen voor de soorten die
+// imageType kent; een bestand dat er niet is, geeft not_found.
+func (s *BrowseService) Image(ctx context.Context, root, hash, path string) (ImageContent, error) {
+	if err := s.workspace.require(root); err != nil {
+		return ImageContent{}, err
+	}
+	if !git.ValidHash(hash) {
+		return ImageContent{}, invalidArgument("invalid revision")
+	}
+	if err := validPath(path); err != nil {
+		return ImageContent{}, err
+	}
+	mime, ok := imageType(path)
+	if !ok {
+		return ImageContent{}, invalidArgument("not an image: " + path)
+	}
+
+	side, err := readImageBlob(ctx, s.workspace.git, root, hash+":"+path)
+
+	return imageContent(mime, path, side, err)
+}
+
+// WorkingImage geeft de afbeelding path zoals die nu in de werkmap staat. Net als WorkingFile alleen
+// voor een gewoon bestand dat git volgt, zonder link in het pad.
+func (s *BrowseService) WorkingImage(ctx context.Context, root, path string) (ImageContent, error) {
+	if err := s.workspace.require(root); err != nil {
+		return ImageContent{}, err
+	}
+	if err := validPath(path); err != nil {
+		return ImageContent{}, err
+	}
+	mime, ok := imageType(path)
+	if !ok {
+		return ImageContent{}, invalidArgument("not an image: " + path)
+	}
+	if _, _, err := s.editable(ctx, root, path); err != nil {
+		return ImageContent{}, err
+	}
+
+	side, err := readImageFile(ctx, s.workspace.git, root, path)
+
+	return imageContent(mime, path, side, err)
+}
+
+func imageContent(mime, path string, side imageSide, err error) (ImageContent, error) {
+	switch {
+	case err != nil:
+		return ImageContent{}, toError(err)
+	case side.missing:
+		return ImageContent{}, &Error{Code: CodeNotFound, Detail: path}
+	}
+
+	content := ImageContent{Mime: mime, Size: side.size, TooLarge: side.tooLarge, LFSMissing: side.lfsMissing}
+	if !side.tooLarge && !side.lfsMissing {
+		content.DataURL = dataURL(mime, side.content)
+	}
 
 	return content, nil
 }

@@ -83,6 +83,10 @@
       <dt>Path</dt>
       <dd class="mono selectable">{{ item().path }}</dd>
     }
+    @if (dimensions(); as size) {
+      <dt>Dimensions</dt>
+      <dd>{{ size.width }} × {{ size.height }}</dd>
+    }
     <dt>At commit</dt>
     <dd><span class="mono">{{ short() }}</span>{{ where() ? ' · ' + where() : '' }}</dd>
   </dl>

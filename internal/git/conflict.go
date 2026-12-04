@@ -203,15 +203,8 @@ func (r *Runner) BlobAt(ctx context.Context, root, spec string, limit int64) ([]
 		return nil, ErrInvalidRevision
 	}
 
-	out, err := r.Read(ctx, root, "cat-file", "-s", spec)
-	if isExit(err, 128) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	size, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
-	if err != nil {
+	size, found, err := r.BlobSize(ctx, root, spec)
+	if err != nil || !found {
 		return nil, err
 	}
 	if size > limit {
@@ -219,4 +212,26 @@ func (r *Runner) BlobAt(ctx context.Context, root, spec string, limit int64) ([]
 	}
 
 	return r.Read(ctx, root, "cat-file", "blob", spec)
+}
+
+// BlobSize geeft de grootte van spec zonder de inhoud te lezen; found is onwaar als dat object niet
+// bestaat.
+func (r *Runner) BlobSize(ctx context.Context, root, spec string) (size int64, found bool, err error) {
+	if strings.HasPrefix(spec, "-") {
+		return 0, false, ErrInvalidRevision
+	}
+
+	out, err := r.Read(ctx, root, "cat-file", "-s", spec)
+	if isExit(err, 128) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	size, err = strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
+	if err != nil {
+		return 0, false, err
+	}
+
+	return size, true, nil
 }

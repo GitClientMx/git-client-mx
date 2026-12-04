@@ -25,6 +25,16 @@ export function File(root: string, hash: string, path: string): $CancellableProm
 }
 
 /**
+ * Image geeft de afbeelding path zoals die in commit hash stond. Alleen voor de soorten die
+ * imageType kent; een bestand dat er niet is, geeft not_found.
+ */
+export function Image(root: string, hash: string, path: string): $CancellablePromise<$models.ImageContent> {
+    return $Call.ByID(1921562276, root, hash, path).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * Info zegt waar commit hash staat ten opzichte van HEAD, en wat er met item gebeurde (een bestand of map; "" is de hele boom): de laatste
  * commits tot en met hash, en wat er sindsdien veranderde.
  */
@@ -112,8 +122,19 @@ export function WorkingFile(root: string, path: string): $CancellablePromise<$mo
     });
 }
 
+/**
+ * WorkingImage geeft de afbeelding path zoals die nu in de werkmap staat. Net als WorkingFile alleen
+ * voor een gewoon bestand dat git volgt, zonder link in het pad.
+ */
+export function WorkingImage(root: string, path: string): $CancellablePromise<$models.ImageContent> {
+    return $Call.ByID(1107308187, root, path).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileContent.createFrom;
 const $$createType1 = $models.BrowseInfo.createFrom;
 const $$createType2 = $models.TreeListing.createFrom;
 const $$createType3 = $models.WorkingContent.createFrom;
+const $$createType4 = $models.ImageContent.createFrom;

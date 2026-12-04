@@ -72,17 +72,19 @@
       }
     </nav>
 
-    <span class="search">
-      <app-icon name="search" [size]="13" />
-      @if (file() !== null) {
-        <input type="search" class="search__input" placeholder="Find in this file" aria-label="Find in this file" [value]="find()" (appInput)="onFind($event)" />
-        @if (find().trim() !== '') {
-          <span class="search__count">{{ matchCount() }}</span>
+    @if (!showsImage()) {
+      <span class="search">
+        <app-icon name="search" [size]="13" />
+        @if (file() !== null) {
+          <input type="search" class="search__input" placeholder="Find in this file" aria-label="Find in this file" [value]="find()" (appInput)="onFind($event)" />
+          @if (find().trim() !== '') {
+            <span class="search__count">{{ matchCount() }}</span>
+          }
+        } @else {
+          <input type="search" class="search__input" placeholder="Filter this folder" aria-label="Filter this folder" [value]="filter()" (appInput)="onFilter($event)" />
         }
-      } @else {
-        <input type="search" class="search__input" placeholder="Filter this folder" aria-label="Filter this folder" [value]="filter()" (appInput)="onFilter($event)" />
-      }
-    </span>
+      </span>
+    }
   </div>
 
   <div class="explorer" [style.grid-template-columns]="treeWidth() + 'px 5px minmax(0, 1fr) var(--dossier-width)'">
@@ -146,32 +148,48 @@
           </div>
         }
       } @else if (file(); as shown) {
-        @if (shown.binary) {
+        @if (isImage() && textual()) {
+          <div class="viewbar">
+            <div class="view-switch" role="radiogroup" aria-label="Show as">
+              <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'image'" (click)="showImage()">Image</button>
+              <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'source'" (click)="view.set('source')">Source</button>
+            </div>
+          </div>
+        }
+        @if (draft()?.problem; as problem) {
+          <!-- Alleen als opslaan niet lukte: dan moet de gebruiker iets weten of kiezen. -->
+          <div class="editbar">
+            <span class="editbar__text" role="status">
+              <strong>Not saved.</strong> {{ problem.why }}
+              @if (problem.stale) {
+                Reloading loses what you typed; copy it first.
+              }
+            </span>
+            @if (problem.stale) {
+              <button type="button" class="button button--small" (click)="reload()">Reload file</button>
+            }
+          </div>
+        } @else if (draft() !== null) {
+          <!-- Opslaan gaat vanzelf; alleen een schermlezer hoort dat het gebeurt. -->
+          <span class="visually-hidden save-status" role="status">{{ dirty() ? 'Saving…' : 'Saved' }}</span>
+        } @else if (readOnlyReason()) {
+          <div class="editbar">
+            <span class="editbar__text" role="status">Read-only. {{ readOnlyReason() }}</span>
+          </div>
+        }
+        @if (showsImage()) {
+          @if (image(); as picture) {
+            <app-browse-image [image]="picture" [path]="shown.path" [dimensions]="dimensions()" (measured)="onMeasured($event)" />
+          } @else if (imageError(); as failure) {
+            <app-error-banner [message]="describe(failure)" [detail]="failure.detail" [closable]="false" />
+          } @else {
+            <p class="message" role="status">Loading…</p>
+          }
+        } @else if (shown.binary) {
           <p class="message">This is a binary file ({{ formatSize(shown.size) }}); it is not shown.</p>
         } @else if (shown.tooLarge) {
           <p class="message">This file is too large to show here.</p>
         } @else {
-          @if (draft()?.problem; as problem) {
-            <!-- Alleen als opslaan niet lukte: dan moet de gebruiker iets weten of kiezen. -->
-            <div class="editbar">
-              <span class="editbar__text" role="status">
-                <strong>Not saved.</strong> {{ problem.why }}
-                @if (problem.stale) {
-                  Reloading loses what you typed; copy it first.
-                }
-              </span>
-              @if (problem.stale) {
-                <button type="button" class="button button--small" (click)="reload()">Reload file</button>
-              }
-            </div>
-          } @else if (draft() !== null) {
-            <!-- Opslaan gaat vanzelf; alleen een schermlezer hoort dat het gebeurt. -->
-            <span class="visually-hidden save-status" role="status">{{ dirty() ? 'Saving…' : 'Saved' }}</span>
-          } @else if (readOnlyReason()) {
-            <div class="editbar">
-              <span class="editbar__text" role="status">Read-only. {{ readOnlyReason() }}</span>
-            </div>
-          }
           <app-code-viewer
             [text]="draft()?.text ?? shown.text"
             [path]="shown.path"
@@ -189,6 +207,8 @@
         [item]="dossierItem()"
         [opened]="file() !== null"
         [lines]="fileLines()"
+        [textless]="file() !== null && !textual()"
+        [dimensions]="dimensions()"
         [contents]="dossierContents()"
         (open)="openFromDossier($event)"
       />

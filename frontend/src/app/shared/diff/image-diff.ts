@@ -67,7 +67,7 @@ import { ImagePair } from '../../core/wails/backend';
       align-self: flex-start;
       max-width: 100%;
       border: 1px solid var(--color-border);
-      background: repeating-conic-gradient(var(--color-bg-sunken) 0% 25%, var(--color-bg) 0% 50%) 0 0 / 16px 16px;
+      background: var(--checkerboard);
     }
 
     .images__message {

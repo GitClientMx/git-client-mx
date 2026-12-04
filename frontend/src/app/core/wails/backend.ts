@@ -126,6 +126,7 @@ import {
   BrowseInfo,
   FileContent,
   WorkingContent,
+  ImageContent,
   FileSearchOptions,
   FailedPick,
   ForgeAccount,
@@ -381,6 +382,7 @@ export type {
   PathCommit,
   FileContent,
   WorkingContent,
+  ImageContent,
   FileSearchOptions,
   FileStatus,
   ForgeAccount,
@@ -1534,6 +1536,18 @@ export class Backend {
   workingFile(root: string, path: string): Promise<WorkingContent> {
 
     return call(() => BrowseService.WorkingFile(root, path));
+  }
+
+  /** Een afbeelding zoals ze in commit `hash` stond, als data-URL. */
+  browseImage(root: string, hash: string, path: string): Promise<ImageContent> {
+
+    return call(() => BrowseService.Image(root, hash, path));
+  }
+
+  /** Een afbeelding zoals ze nu in de werkmap staat, als data-URL. */
+  workingImage(root: string, path: string): Promise<ImageContent> {
+
+    return call(() => BrowseService.WorkingImage(root, path));
   }
 
   /** Schrijft `text` naar de werkmap, als het bestand nog `version` is; anders `stale_file`. */

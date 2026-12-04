@@ -6942,6 +6942,57 @@ export enum IgnoreScope {
 };
 
 /**
+ * ImageContent is een afbeelding om te tonen, als data-URL.
+ */
+export class ImageContent {
+    /**
+     * DataURL is leeg als de afbeelding te groot is of niet gedownload.
+     */
+    "dataUrl": string;
+    "mime": string;
+
+    /**
+     * Size is de grootte van het bestand in bytes; bij Git LFS die van het echte bestand.
+     */
+    "size": number;
+    "tooLarge": boolean;
+
+    /**
+     * LFSMissing: de afbeelding staat in Git LFS en is niet gedownload.
+     */
+    "lfsMissing": boolean;
+
+    /** Creates a new ImageContent instance. */
+    constructor($$source: Partial<ImageContent> = {}) {
+        if (!("dataUrl" in $$source)) {
+            this["dataUrl"] = "";
+        }
+        if (!("mime" in $$source)) {
+            this["mime"] = "";
+        }
+        if (!("size" in $$source)) {
+            this["size"] = 0;
+        }
+        if (!("tooLarge" in $$source)) {
+            this["tooLarge"] = false;
+        }
+        if (!("lfsMissing" in $$source)) {
+            this["lfsMissing"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ImageContent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ImageContent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ImageContent($$parsedSource as Partial<ImageContent>);
+    }
+}
+
+/**
  * ImagePair is een afbeelding voor en na een wijziging, als data-URL; leeg als die kant er niet
  * is. TooLarge: een van de twee is te groot om te tonen.
  */

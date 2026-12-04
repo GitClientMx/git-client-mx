@@ -280,6 +280,7 @@ export {
     IgnoreReason,
     IgnoreResult,
     IgnoreScope,
+    ImageContent,
     ImagePair,
     IssueDetails,
     IssueInput,

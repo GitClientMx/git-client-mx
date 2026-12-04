@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { EditorPreference } from '../../core/state/editor-preference';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { FileContent, RiskLevel, TreeListing } from '../../core/wails/backend';
+import { FileContent, ImageContent, RiskLevel, TreeListing } from '../../core/wails/backend';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hotspot, hotspotReport } from '../../testing/fake-hotspots';
@@ -566,5 +566,139 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(backend.fileUrl).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src/main.go', false));
     await vi.waitFor(() => expect(lastErrorText()).toContain('no link'));
     document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  /** Een afbeelding zoals de backend haar geeft. */
+  function picture(data = 'cGxhYXRqZQ==', extra: Partial<ImageContent> = {}): ImageContent {
+
+    return { dataUrl: `data:image/png;base64,${data}`, mime: 'image/png', size: 136_192, tooLarge: false, lfsMissing: false, ...extra };
+  }
+
+  /** Het open bestand is `path`; zonder tekst is het binair. */
+  function opening(path: string, text = ''): void {
+
+    backend.browseFile.mockResolvedValue({ hash: HASH, path, size: 136_192, text, binary: text === '', tooLarge: false });
+  }
+
+  /** Zoals de browser na het laden: de afmetingen staan in het element. */
+  function loaded(img: HTMLImageElement, width: number, height: number): void {
+
+    Object.defineProperties(img, { naturalWidth: { value: width, configurable: true }, naturalHeight: { value: height, configurable: true } });
+    img.dispatchEvent(new Event('load'));
+  }
+
+  /** Een oudere commit: wat er getoond wordt, komt uit die commit en niet uit de werkmap. */
+  function older(): void {
+
+    backend.browseInfo.mockResolvedValue({ latest: false, branch: 'main', behind: 2, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
+  }
+
+  const shownImage = (root: HTMLElement): HTMLImageElement | null => root.querySelector<HTMLImageElement>('app-browse-image img');
+
+  it('toont een png als afbeelding, met de afmetingen en 1:1 op verzoek', async () => {
+    older();
+    opening('art/logo.png');
+    backend.browseImage.mockResolvedValue(picture());
+    const root = await show(`?rev=${HASH}&path=art%2Flogo.png`);
+
+    await vi.waitFor(() => expect(shownImage(root)?.getAttribute('src')).toBe('data:image/png;base64,cGxhYXRqZQ=='));
+    expect(backend.browseImage).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'art/logo.png');
+    expect(shownImage(root)?.alt).toBe('logo.png');
+    expect(root.textContent).not.toContain('binary file');
+    expect(root.querySelector('.view-switch')).toBeNull();
+    expect(root.querySelector('[aria-label="Find in this file"]')).toBeNull();
+
+    loaded(shownImage(root)!, 640, 480);
+    await vi.waitFor(() => expect(root.querySelector('.foot__facts')?.textContent).toContain('640 × 480'));
+    expect(root.querySelector('app-browse-dossier .facts')?.textContent).toContain('640 × 480');
+    expect(root.querySelector('.dossier__sub')?.textContent).not.toContain('line');
+
+    const zoom = root.querySelector<HTMLButtonElement>('.foot button')!;
+
+    expect(zoom.textContent?.trim()).toBe('Actual size');
+    zoom.click();
+    await vi.waitFor(() => expect(root.querySelector('.stage--actual')).not.toBeNull());
+    expect(zoom.textContent?.trim()).toBe('Fit');
+  });
+
+  it('toont een svg als afbeelding, met een wissel naar de bron', async () => {
+    older();
+    const source = '<svg xmlns="http://www.w3.org/2000/svg"/>\n';
+
+    opening('icon.svg', source);
+    backend.browseImage.mockResolvedValue(picture('PHN2Zy8+', { dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+', mime: 'image/svg+xml' }));
+    const root = await show(`?rev=${HASH}&path=icon.svg`);
+
+    await vi.waitFor(() => expect(shownImage(root)?.getAttribute('src')).toBe('data:image/svg+xml;base64,PHN2Zy8+'));
+    expect(root.querySelector('app-code-viewer')).toBeNull();
+    expect(root.querySelector('svg[xmlns] , object')).toBeNull();
+    const choose = (label: string): void => {
+
+      Array.from(root.querySelectorAll<HTMLButtonElement>('.view-switch button')).find((b) => b.textContent?.trim() === label)!.click();
+    };
+
+    choose('Source');
+    await opened(source);
+    expect(shownImage(root)).toBeNull();
+    expect(root.querySelector('.dossier__sub')?.textContent).not.toContain('line');
+
+    choose('Image');
+    await vi.waitFor(() => expect(shownImage(root)).not.toBeNull());
+    expect(root.querySelector('app-code-viewer')).toBeNull();
+  });
+
+  it('houdt bij een zip de melding over een binair bestand', async () => {
+    opening('dist.zip');
+    const root = await show(`?rev=${HASH}&path=dist.zip`);
+
+    await vi.waitFor(() => expect(root.textContent).toContain('This is a binary file'));
+    expect(root.querySelector('app-browse-image')).toBeNull();
+    expect(backend.browseImage).not.toHaveBeenCalled();
+  });
+
+  it('zegt waarom een afbeelding er niet is: te groot, of niet uit Git LFS gehaald', async () => {
+    older();
+    opening('groot.png');
+    backend.browseImage.mockResolvedValue(picture('', { dataUrl: '', tooLarge: true }));
+    const large = await show(`?rev=${HASH}&path=groot.png`);
+
+    await vi.waitFor(() => expect(large.textContent).toContain('This image is too large to show here'));
+    expect(shownImage(large)).toBeNull();
+
+    opening('lfs.png');
+    backend.browseImage.mockResolvedValue(picture('', { dataUrl: '', lfsMissing: true }));
+    const lfs = await show(`?rev=${HASH}&path=lfs.png`);
+
+    await vi.waitFor(() => expect(lfs.textContent).toContain('Use Pull LFS files in Changes'));
+    expect(shownImage(lfs)).toBeNull();
+  });
+
+  it('laadt de afbeelding opnieuw bij een andere commit', async () => {
+    older();
+    const other = 'b'.repeat(40);
+
+    backend.browseFile.mockImplementation((_root, hash, path) => Promise.resolve({ hash, path, size: 7, text: '', binary: true, tooLarge: false }));
+    backend.browseImage.mockImplementation((_root, hash) => Promise.resolve(picture(hash === HASH ? 'ZWVu' : 'dHdlZQ==')));
+    const root = await show(`?rev=${HASH}&path=logo.png`);
+
+    await vi.waitFor(() => expect(shownImage(root)?.src).toContain('ZWVu'));
+    await show(`?rev=${other}&path=logo.png`);
+    await vi.waitFor(() => expect(shownImage(root)?.src).toContain('dHdlZQ=='));
+  });
+
+  it('toont op de nieuwste commit de afbeelding uit de werkmap, en volgt wat anderen eraan veranderen', async () => {
+    editable();
+    opening('logo.png');
+    backend.workingImage.mockResolvedValue(picture('ZWVu'));
+    const root = await show(`?rev=${HASH}&path=logo.png`);
+
+    await vi.waitFor(() => expect(shownImage(root)?.src).toContain('ZWVu'));
+    await vi.waitFor(() => expect(backend.watchFile).toHaveBeenCalledWith(REPOSITORY.root, 'logo.png'));
+
+    backend.workingImage.mockResolvedValue(picture('dHdlZQ=='));
+    backend.emitFileChanged(REPOSITORY.root, 'logo.png');
+    await vi.waitFor(() => expect(shownImage(root)?.src).toContain('dHdlZQ=='));
+    // Er is niets te bewerken.
+    expect(backend.workingFile).not.toHaveBeenCalled();
   });
 });

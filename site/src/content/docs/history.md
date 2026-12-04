@@ -283,6 +283,19 @@ The colours switch with the theme of the app. Long lines are not wrapped; scroll
 - **Find in this file**, in the bar, marks the lines that match and scrolls to the first one.
 - **Copy** with `Ctrl+C`, or right-click for **Copy** and **Select all**.
 
+### Look at an image
+
+A PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG file shows as the image itself, on a checkered background so you see
+which parts are transparent. It is made to fit and never shown larger than it is. Below it are its width and height and
+the size of the file; the dimensions are also under **Facts** on the right.
+
+- **Actual size** shows it 1:1, with scroll bars when it does not fit; **Fit** goes back.
+- **An SVG is text too**, so above it is a switch **Image | Source**. **Source** is the same view as any other text file,
+  so on the latest commit you can edit it there. Scripts in an SVG do not run.
+- On the latest commit you see the image as it is in your working tree, and it reloads when something else changes it.
+- An image over 8 MB is not shown. An image in Git LFS that has not been downloaded says so: use **Pull LFS files** in
+  Changes to get it.
+
 ### Edit a file
 
 On the latest commit, a file opens as it is in your working tree, so with the changes you have not committed yet, and
@@ -299,7 +312,7 @@ and when you switch to another window (`Ctrl+S` saves at once). The change shows
 - In a read-only file, **Tab** moves the focus out of the file, **Shift+Tab** back into it. The arrow keys move through
   the text; `Backspace`, `Alt+Left`, `Alt+Right` and `Alt+Up` still take you up, back and forward.
 
-A binary file or a file over 2 MB is not shown; the page says so.
+A binary file that is not an [image](#look-at-an-image), or a text file over 2 MB, is not shown; the page says so.
 
 **Open in editor** saves the file as it was in that commit to a temporary folder, read-only, and opens it in your editor.
 A change you make there goes nowhere. Choose the editor under **Settings → Editor and tools → Editor**: a command such as `code`

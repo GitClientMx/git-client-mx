@@ -21,6 +21,7 @@ import { openAgentShare } from '../history/agent-share-dialog';
 import { showStory } from '../history/story-dialog';
 import { entryType } from './entry-list';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { ImageDimensions } from './browse-image';
 
 /** Wat rechts in Browse files staat: een bestand, een map, of de hele repository (`path` is dan `''`). */
 export interface DossierItem {
@@ -61,8 +62,12 @@ export class BrowseDossier {
   readonly item = input.required<DossierItem>();
   /** Of het bestand in het midden open staat. */
   readonly opened = input(false);
-  /** Hoeveel regels het geopende bestand heeft; null als het niet open is of geen tekst heeft. */
+  /** Hoeveel regels het geopende bestand heeft; null als het niet open is, geen tekst heeft of een afbeelding is. */
   readonly lines = input<number | null>(null);
+  /** Of het geopende bestand geen tekst heeft: binair of te groot. */
+  readonly textless = input(false);
+  /** De afmetingen van de geopende afbeelding. */
+  readonly dimensions = input<ImageDimensions | null>(null);
   /** Wat er in de open map staat, zoals "2 folders, 5 files"; leeg voor een map die niet open is. */
   readonly contents = input('');
   /** Openen: een map in de lijst, een bestand in het midden. */
@@ -79,8 +84,6 @@ export class BrowseDossier {
   protected readonly isFolder = computed(() => ['directory', 'submodule', 'root'].includes(this.item().kind));
   protected readonly isFile = computed(() => this.item().kind === 'file' || this.item().kind === 'symlink');
   protected readonly short = computed(() => shortHash(this.rev()));
-  /** Een open bestand zonder tekst (binair of te groot): niets om te lezen in een editor of te kopiëren. */
-  protected readonly textless = computed(() => this.isFile() && this.opened() && this.lines() === null);
 
   /** De regel onder de naam: wat het is, hoe groot, en wat er sindsdien veranderde. */
   protected readonly sub = computed(() => {

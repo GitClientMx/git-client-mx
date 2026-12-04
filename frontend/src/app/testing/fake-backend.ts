@@ -1391,6 +1391,8 @@ export function createFakeBackend(): FakeBackend {
     saveFileCopy: vi.fn<Backend['saveFileCopy']>().mockResolvedValue(undefined),
     browseFile: vi.fn<Backend['browseFile']>().mockResolvedValue({ hash: '', path: '', size: 0, text: '', binary: false, tooLarge: false }),
     workingFile: vi.fn<Backend['workingFile']>().mockResolvedValue({ path: '', text: '', version: '', binary: false, tooLarge: false }),
+    browseImage: vi.fn<Backend['browseImage']>().mockResolvedValue({ dataUrl: '', mime: 'image/png', size: 0, tooLarge: false, lfsMissing: false }),
+    workingImage: vi.fn<Backend['workingImage']>().mockResolvedValue({ dataUrl: '', mime: 'image/png', size: 0, tooLarge: false, lfsMissing: false }),
     saveFile: vi.fn<Backend['saveFile']>().mockResolvedValue({ path: '', text: '', version: '', binary: false, tooLarge: false }),
     searchFiles: vi.fn<Backend['searchFiles']>(() => operation({ matches: [], files: [], searched: 1, skipped: [], truncated: false })),
     searchContext: vi.fn<Backend['searchContext']>().mockResolvedValue({ lines: [], last: null, uncommitted: false }),

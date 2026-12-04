@@ -8,10 +8,12 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { Resource } from '../../core/state/resource';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, BrowseInfo, FileContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
+import { Backend, BrowseInfo, FileContent, ImageContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
+import { isImagePath } from '../../shared/diff/diff-preferences';
 import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
@@ -19,6 +21,7 @@ import { Splitter } from '../../shared/ui/splitter';
 import { CopyText } from '../../shared/ui/copy-text';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { BrowseDossier, DossierItem } from './browse-dossier';
+import { BrowseImage, ImageDimensions } from './browse-image';
 import { BrowseTree } from './browse-tree';
 import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
 import { FileDraft, FileDrafts } from './file-drafts';
@@ -54,10 +57,11 @@ interface Place {
  * te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand kun je naar de
  * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit staat het bestand uit de werkmap er meteen om te bewerken;
  * Wat je typt, wordt vanzelf opgeslagen (`FileDrafts`), en wat anderen aan het bestand veranderen komt vanzelf in beeld.
+ * Een afbeelding staat als afbeelding in het midden (`BrowseImage`); een SVG is ook tekst, met een wissel naar de bron.
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [BrowseDossier, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, Splitter, InputText],
+  imports: [BrowseDossier, BrowseImage, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, Splitter, InputText],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,6 +111,34 @@ export class BrowsePage {
   /** Het pad van de regel die gekozen is in de lijst; leeg is niets. */
   protected readonly selected = signal('');
 
+  /** Het open bestand is een afbeelding. */
+  protected readonly isImage = computed(() => isImagePath(this.file()?.path ?? ''));
+  /** Of het open bestand tekst heeft om te lezen of te bewerken: bij afbeeldingen alleen een SVG. */
+  protected readonly textual = computed(() => {
+    const file = this.file();
+
+    return file !== null && hasText(file);
+  });
+  /** Wat een SVG laat zien: de afbeelding of de bron. */
+  protected readonly view = signal<'image' | 'source'>('image');
+  protected readonly showsImage = computed(() => this.isImage() && (!this.textual() || this.view() === 'image'));
+  private readonly picture = new Resource<{ key: string; content: ImageContent } | null>(null, { clearOnError: true });
+  /** De afbeelding van het open bestand; null zolang die er niet is. */
+  protected readonly image = computed(() => {
+    const file = this.file();
+    const loaded = this.picture.value();
+
+    return file !== null && loaded?.key === imageKey(file) ? loaded.content : null;
+  });
+  protected readonly imageError = this.picture.error;
+  private readonly measurement = signal<{ key: string; size: ImageDimensions } | null>(null);
+  protected readonly dimensions = computed(() => {
+    const file = this.file();
+    const measurement = this.measurement();
+
+    return file !== null && this.image()?.dataUrl && measurement?.key === imageKey(file) ? measurement.size : null;
+  });
+
   /** De regels van de map, in de volgorde van de kolomkop waarop gesorteerd is. */
   protected readonly entries = computed(() => {
     const filter = this.filter().trim().toLowerCase();
@@ -130,7 +162,8 @@ export class BrowsePage {
     const file = this.file();
 
     if (file !== null) {
-      return { name: baseName(file.path), path: file.path, kind: 'file', size: file.size };
+      // Bij een groot bestand kent File de grootte niet; de afbeelding wel.
+      return { name: baseName(file.path), path: file.path, kind: 'file', size: this.image()?.size ?? file.size };
     }
 
     const chosen = this.selectedItem();
@@ -158,11 +191,11 @@ export class BrowsePage {
 
     return draft !== null && draft.text !== draft.saved;
   });
-  /** Het pad om op schijf te volgen: een tekstbestand op de nieuwste commit; anders leeg. */
+  /** Het pad om op schijf te volgen: een tekstbestand of afbeelding op de nieuwste commit; anders leeg. */
   private readonly watched = computed(() => {
     const file = this.file();
 
-    return file !== null && !file.binary && !file.tooLarge && this.info()?.latest === true ? file.path : '';
+    return file !== null && (this.isImage() || this.textual()) && this.info()?.latest === true ? file.path : '';
   });
   /** Waarom een bestand op de nieuwste commit toch niet te bewerken is. */
   private readonly refusal = signal<{ path: string; why: string } | null>(null);
@@ -172,11 +205,11 @@ export class BrowsePage {
     return refusal !== null && refusal.path === this.file()?.path && this.info()?.latest === true ? refusal.why : '';
   });
 
-  /** Hoeveel regels het open bestand heeft; null zonder tekst. */
+  /** Hoeveel regels het open bestand heeft; null zonder tekst en bij een afbeelding. */
   protected readonly fileLines = computed(() => {
     const file = this.file();
 
-    if (file === null || file.binary || file.tooLarge) {
+    if (file === null || !this.textual() || this.isImage()) {
       return null;
     }
 
@@ -261,6 +294,7 @@ export class BrowsePage {
         this.selected.set('');
         this.filter.set('');
         this.find.set('');
+        this.view.set('image');
       });
     });
 
@@ -280,9 +314,19 @@ export class BrowsePage {
 
       this.changes.status();
 
-      if (latest && file !== null && !file.binary && !file.tooLarge) {
+      if (latest && file !== null && hasText(file)) {
         untracked(() => void this.openDraft(root, file.path));
       }
+    });
+
+    // Een afbeelding komt apart binnen: opnieuw bij een andere commit, en op de nieuwste commit bij een nieuwe status.
+    effect(() => {
+      this.repositoryRoot();
+      this.file();
+      this.info();
+      this.changes.status();
+
+      untracked(() => void this.loadImage());
     });
 
     // Terwijl het open staat, meldt de backend wat anderen eraan veranderen. Wie wegklikt, slaat meteen op.
@@ -304,7 +348,11 @@ export class BrowsePage {
 
     const stopListening = this.backend.onFileChanged(({ root, path }) => {
       if (root === this.repositoryRoot() && path === this.watched()) {
-        void this.openDraft(root, path);
+        void this.loadImage();
+
+        if (this.textual()) {
+          void this.openDraft(root, path);
+        }
       }
     });
 
@@ -326,6 +374,23 @@ export class BrowsePage {
     const high = hot.risk === RiskLevel.RiskHigh;
 
     return { label: high ? 'Hot' : 'Warm', high, why: hot.reasons.join(', ') };
+  }
+
+  protected onMeasured(size: ImageDimensions): void {
+
+    const file = this.file();
+
+    if (file !== null) {
+      this.measurement.set({ key: imageKey(file), size });
+    }
+  }
+
+  /** Terug naar de afbeelding van een SVG: eerst opslaan, zodat die laat zien wat er getypt is. */
+  protected async showImage(): Promise<void> {
+
+    this.view.set('image');
+    await this.save();
+    await this.loadImage();
   }
 
   protected onFilter(value: string): void {
@@ -367,6 +432,30 @@ export class BrowsePage {
       this.drafts.remove(root, path);
       await this.openDraft(root, path);
     }
+  }
+
+  /**
+   * Haalt de afbeelding van het open bestand: op de nieuwste commit uit de werkmap, anders uit de commit. Staat ze niet
+   * (meer) in de werkmap of volgt git haar niet, dan komt die van de commit.
+   */
+  private async loadImage(): Promise<void> {
+
+    const file = this.file();
+
+    if (file === null || !isImagePath(file.path)) {
+      this.picture.reset();
+
+      return;
+    }
+
+    const root = this.repositoryRoot();
+    const latest = this.info()?.latest === true && file.hash === this.rev();
+    const committed = (): Promise<ImageContent> => this.backend.browseImage(root, file.hash, file.path);
+
+    await this.picture.load(async () => ({
+      key: imageKey(file),
+      content: latest ? await this.backend.workingImage(root, file.path).catch(committed) : await committed(),
+    }));
   }
 
   /** Zet het bestand zoals het nu in de werkmap staat klaar om te bewerken; niet-opgeslagen tekst blijft staan. */
@@ -735,4 +824,15 @@ export class BrowsePage {
 
     return rev === this.rev() && dir === this.dir() && path === this.path();
   }
+}
+
+/** Een binair of te groot bestand heeft geen tekst; van de afbeeldingen is alleen een SVG tekst. */
+function hasText(file: FileContent): boolean {
+
+  return !file.binary && !file.tooLarge && (!isImagePath(file.path) || file.path.toLowerCase().endsWith('.svg'));
+}
+
+function imageKey(file: FileContent): string {
+
+  return `${file.hash}\n${file.path}`;
 }
