@@ -8,12 +8,10 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, FileContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
-import { confirm } from '../../shared/ui/confirm-dialog';
 import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
@@ -54,7 +52,8 @@ interface Place {
  * uit te checken. Links de boom met mappen, boven Terug, Vooruit, Omhoog en het pad, rechts de inhoud van de map als lijst
  * met kolommen die je sorteert, onderaan een statusbalk. Een klik kiest, dubbelklikken of Enter opent. De URL bepaalt wat er
  * te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand kun je naar de
- * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit staat het bestand uit de werkmap er meteen om te bewerken; Save schrijft het.
+ * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit staat het bestand uit de werkmap er meteen om te bewerken;
+ * Wat je typt, wordt vanzelf opgeslagen (`FileDrafts`), en wat anderen aan het bestand veranderen komt vanzelf in beeld.
  */
 @Component({
   selector: 'app-browse-page',
@@ -75,7 +74,6 @@ export class BrowsePage {
   private readonly hotspots = inject(HotspotStore);
   private readonly drafts = inject(FileDrafts);
   private readonly changes = inject(ChangesStore);
-  private readonly toasts = inject(ToastStore);
 
   private readonly params = toSignal(this.route.queryParamMap);
 
@@ -160,7 +158,12 @@ export class BrowsePage {
 
     return draft !== null && draft.text !== draft.saved;
   });
-  protected readonly saving = signal(false);
+  /** Het pad om op schijf te volgen: een tekstbestand op de nieuwste commit; anders leeg. */
+  private readonly watched = computed(() => {
+    const file = this.file();
+
+    return file !== null && !file.binary && !file.tooLarge && this.info()?.latest === true ? file.path : '';
+  });
   /** Waarom een bestand op de nieuwste commit toch niet te bewerken is. */
   private readonly refusal = signal<{ path: string; why: string } | null>(null);
   protected readonly readOnlyReason = computed(() => {
@@ -282,6 +285,31 @@ export class BrowsePage {
       }
     });
 
+    // Terwijl het open staat, meldt de backend wat anderen eraan veranderen. Wie wegklikt, slaat meteen op.
+    effect((onCleanup) => {
+      const root = this.repositoryRoot();
+      const path = this.watched();
+
+      if (path === '') {
+        return;
+      }
+
+      // Zonder watch blijft het bestand bijgewerkt worden bij een nieuwe status, zoals na focus.
+      untracked(() => void this.backend.watchFile(root, path).catch((error: unknown) => console.warn('The file is not watched', error)));
+      onCleanup(() => {
+        void this.drafts.save(root, path);
+        void this.backend.unwatchFile(root, path);
+      });
+    });
+
+    const stopListening = this.backend.onFileChanged(({ root, path }) => {
+      if (root === this.repositoryRoot() && path === this.watched()) {
+        void this.openDraft(root, path);
+      }
+    });
+
+    inject(DestroyRef).onDestroy(stopListening);
+
     this.hotspots.load();
     this.listenInViewer();
   }
@@ -312,59 +340,47 @@ export class BrowsePage {
 
   protected changed(text: string): void {
 
-    const root = this.repositoryRoot();
     const path = this.file()?.path;
-    const draft = this.draft();
 
-    if (path !== undefined && draft !== null) {
-      this.drafts.set(root, path, { ...draft, text });
+    if (path !== undefined && this.draft() !== null) {
+      this.drafts.edit(this.repositoryRoot(), path, text);
     }
   }
 
+  /** Slaat meteen op, zonder op de pauze na het typen te wachten (Ctrl+S). */
   protected async save(): Promise<void> {
+
+    const path = this.file()?.path;
+
+    if (path !== undefined && this.draft() !== null) {
+      await this.drafts.save(this.repositoryRoot(), path);
+    }
+  }
+
+  /** Gooit de getypte tekst weg en toont wat er nu op schijf staat. */
+  protected async reload(): Promise<void> {
 
     const root = this.repositoryRoot();
     const path = this.file()?.path;
-    const draft = this.draft();
 
-    if (path === undefined || draft === null || !this.dirty() || this.saving()) {
-      return;
-    }
-
-    this.saving.set(true);
-
-    try {
-      const written = await this.backend.saveFile(root, path, draft.text, draft.version);
-      // Tijdens het opslaan kan er verder getypt zijn: die tekst blijft staan.
-      const now = this.drafts.get(root, path);
-
-      if (now !== null) {
-        this.drafts.set(root, path, { text: now.text, saved: draft.text, version: written.version });
-      }
-
-      this.toasts.success(`Saved ${baseName(path)}. The change shows in Changes.`);
-      await this.changes.refresh();
-    } catch (error) {
-      if (toAppError(error).code === 'stale_file') {
-        await this.offerReload(root, path);
-      } else {
-        this.toasts.failure(error);
-      }
-    } finally {
-      this.saving.set(false);
+    if (path !== undefined) {
+      this.drafts.remove(root, path);
+      await this.openDraft(root, path);
     }
   }
 
   /** Zet het bestand zoals het nu in de werkmap staat klaar om te bewerken; niet-opgeslagen tekst blijft staan. */
   private async openDraft(root: string, path: string): Promise<void> {
 
-    const typed = (): boolean => {
+    const before = this.drafts.get(root, path)?.version;
+    // Intussen getypt of opgeslagen: wat er dan gelezen is, is niet meer van nu.
+    const overtaken = (): boolean => {
       const draft = this.drafts.get(root, path);
 
-      return draft !== null && draft.text !== draft.saved;
+      return draft?.version !== before || (draft !== null && draft.text !== draft.saved);
     };
 
-    if (typed()) {
+    if (overtaken()) {
       return;
     }
 
@@ -373,8 +389,7 @@ export class BrowsePage {
     try {
       const content = await this.backend.workingFile(root, path);
 
-      // Tijdens het lezen kan er getypt zijn.
-      if (typed()) {
+      if (overtaken()) {
         return;
       }
 
@@ -383,8 +398,8 @@ export class BrowsePage {
       } else if (content.tooLarge) {
         why = 'This file is too large to edit here.';
       } else {
-        if (this.drafts.get(root, path)?.version !== content.version) {
-          this.drafts.set(root, path, { text: content.text, saved: content.text, version: content.version });
+        if (before !== content.version) {
+          this.drafts.set(root, path, { text: content.text, saved: content.text, version: content.version, problem: null });
         }
 
         this.refusal.set(null);
@@ -392,7 +407,7 @@ export class BrowsePage {
         return;
       }
     } catch (error) {
-      if (typed()) {
+      if (overtaken()) {
         return;
       }
 
@@ -401,22 +416,6 @@ export class BrowsePage {
 
     this.drafts.remove(root, path);
     this.refusal.set({ path, why });
-  }
-
-  /** Het bestand op schijf is intussen anders: opnieuw laden kan, en kost de getypte tekst. */
-  private async offerReload(root: string, path: string): Promise<void> {
-
-    const reload = await confirm(this.dialog, {
-      title: 'The file changed on disk',
-      message: `${baseName(path)} changed after you opened it, so it was not saved. Reloading shows what is on disk now; what you typed is lost. Cancel to copy your text first.`,
-      confirm: 'Reload file',
-      danger: true,
-    });
-
-    if (reload) {
-      this.drafts.remove(root, path);
-      await this.openDraft(root, path);
-    }
   }
 
   /** Openen vanuit het dossier: een map in de lijst, een bestand in het midden; de hele repository is er al. */

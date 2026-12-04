@@ -66,7 +66,6 @@ export type IconName =
   | 'filter'
   | 'external'
   | 'activity'
-  | 'save'
   | 'cloud';
 
 /**
@@ -354,11 +353,6 @@ export type IconName =
           <svg:path d="M14 4h6v6" />
           <svg:path d="M20 4l-9 9" />
           <svg:path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
-        }
-        @case ('save') {
-          <!-- Een diskette. -->
-          <svg:path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
-          <svg:path d="M7 3v5h8V3M7 21v-7h10v7" />
         }
         @case ('activity') {
           <svg:path d="M3 12h4l3-8 4 16 3-8h4" />

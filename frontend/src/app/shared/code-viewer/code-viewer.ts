@@ -279,9 +279,13 @@ export class CodeViewer {
     const uri = view.monaco.Uri.from({ scheme: 'inmemory', authority: 'browse', path: `/${++models}/${path}` });
     const model = view.monaco.editor.createModel(text, languageForPath(path), uri);
 
+    // Hetzelfde bestand dat elders veranderde: de cursor en de plek in beeld blijven.
+    const place = path === this.shownPath ? view.editor.saveViewState() : null;
+
     model.onDidChangeContent(() => this.textChange.emit(model.getValue()));
     this.shownPath = path;
     view.editor.setModel(model);
+    view.editor.restoreViewState(place);
     view.editor.updateOptions({ ariaLabel: `Contents of ${path}` });
     previous?.dispose();
     this.model.set(model);

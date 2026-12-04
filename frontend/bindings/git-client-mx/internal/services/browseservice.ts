@@ -89,6 +89,21 @@ export function SaveFile(root: string, path: string, text: string, version: stri
 }
 
 /**
+ * UnwatchFile stopt met het volgen van path, als dat nog het gevolgde bestand is: een late afmelding van het vorige bestand
+ * mag het nieuwe niet loslaten.
+ */
+export function UnwatchFile(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1645121685, root, path);
+}
+
+/**
+ * WatchFile volgt bestand path in de werkmap van root; wat eerder gevolgd werd, vervalt. Er is één editor.
+ */
+export function WatchFile(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1532982896, root, path);
+}
+
+/**
  * WorkingFile geeft de tekst van bestand path uit de werkmap van root, om te bewerken.
  */
 export function WorkingFile(root: string, path: string): $CancellablePromise<$models.WorkingContent> {

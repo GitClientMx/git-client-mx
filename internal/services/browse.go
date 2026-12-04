@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/repo"
 )
 
 // Bladeren door de boom van een commit (roadmap 53): de mappen en bestanden zoals ze er op een commit stonden, zonder
@@ -49,6 +51,12 @@ type FileContent struct {
 type BrowseService struct {
 	workspace *Workspace
 	opener    FileOpener
+	notifier  Notifier
+
+	// Het ene bestand dat voor de editor gevolgd wordt; zie WatchFile.
+	watchMu sync.Mutex
+	watcher *repo.FileWatcher
+	watched FileChanged
 }
 
 // NewBrowseService maakt een BrowseService. opener opent een bestand in de editor van de gebruiker; nil (de servermodus) laat

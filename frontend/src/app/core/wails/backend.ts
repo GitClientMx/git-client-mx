@@ -21,6 +21,7 @@ import {
   TerminalOutput as TerminalOutputEvent,
   TerminalPrompt as TerminalPromptEvent,
   WorktreesStatus,
+  BrowseFileChanged,
 } from '@bindings/events';
 import {
   BlockResolution,
@@ -1539,6 +1540,23 @@ export class Backend {
   saveFile(root: string, path: string, text: string, version: string): Promise<WorkingContent> {
 
     return call(() => BrowseService.SaveFile(root, path, text, version));
+  }
+
+  /** Volgt een bestand in de werkmap, tot `unwatchFile` of een volgende `watchFile`; zie `onFileChanged`. */
+  watchFile(root: string, path: string): Promise<void> {
+
+    return call(() => BrowseService.WatchFile(root, path));
+  }
+
+  unwatchFile(root: string, path: string): Promise<void> {
+
+    return call(() => BrowseService.UnwatchFile(root, path));
+  }
+
+  /** Meldt dat het gevolgde bestand op schijf veranderde. Geeft de functie die het abonnement stopt. */
+  onFileChanged(handler: (changed: { root: string; path: string }) => void): () => void {
+
+    return Events.On(BrowseFileChanged, (event) => handler(event.data));
   }
 
   /**
