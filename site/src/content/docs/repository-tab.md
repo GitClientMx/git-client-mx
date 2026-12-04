@@ -77,6 +77,12 @@ same workflows (*Fixed since: a later commit on main, 54ca2c5, passed at 13:00*)
 **Open the failed log** opens the log of the workflow that failed; **Show commit in History** and **Compare with
 54ca2c5** (from the failed commit to the one that fixed it) stay in the app.
 
+While nothing has fixed a failed commit yet, **Fix with a new agent…** reads the failed job and the end of its log from
+the forge and opens **New agent** with them as the task. Nothing starts by itself: read the task first (the log is
+written by the build) and change it if you like, or use **Open job ↗** to see the whole job. Secrets are removed from the
+log. The agent starts on the branch that failed when you have it locally, and otherwise on your base branch. If the forge
+does not give the log (it may need a [token](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server)), the task holds the job and its link only.
+
 ![A failed run picked under Runs by commit: the workflow on the right, that nothing has fixed it yet, and the buttons Open the failed log and Show commit in History](../../assets/screenshots/repository-run.png)
 
 ## Closing an issue

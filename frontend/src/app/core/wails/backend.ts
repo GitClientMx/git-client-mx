@@ -109,6 +109,7 @@ import {
   MutationService,
   HandoverService,
   FeedbackDelivery,
+  CIFailureReport,
   Handover,
   DiagnosticsService,
   ForgeService,
@@ -368,6 +369,7 @@ export type {
   DiffStat,
   DossierCommit,
   DossierRequest,
+  CIFailureReport,
   FeedbackDelivery,
   Handover,
   FileDiff,
@@ -2941,6 +2943,15 @@ export class Backend {
   sendCiFailure(root: string, path: string): Promise<FeedbackDelivery> {
 
     return call(() => CIFeedbackService.Send(root, path));
+  }
+
+  /**
+   * Wat er faalde in de CI van `commit` (op de branch of tag `ref`), met in `prompt` de opdracht voor een nieuwe agent die
+   * het herstelt.
+   */
+  commitCiFailure(root: string, commit: string, ref: string): Promise<CIFailureReport> {
+
+    return call(() => CIFeedbackService.CommitFailure(root, commit, ref));
   }
 
   /** Zet de geteste proef-merge in de basis: precies de commit die getest is. */

@@ -85,6 +85,11 @@
       background: color-mix(in srgb, var(--graph-4) 14%, transparent);
       color: var(--graph-4);
     }
+
+    &--failed {
+      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+      color: var(--color-danger);
+    }
   }
 
   &__issue-title {

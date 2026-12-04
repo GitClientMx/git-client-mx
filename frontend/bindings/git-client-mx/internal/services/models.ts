@@ -2738,11 +2738,13 @@ export class BrowseInfo {
 }
 
 /**
- * CIFailureReport is wat de forge over de falende CI van een agent-branch zegt.
+ * CIFailureReport is wat de forge over een falende CI zegt: van de branch van een agent, of van een
+ * commit op de tab Repository.
  */
 export class CIFailureReport {
     /**
-     * Branch is de branch van de agent; Commit de commit waarvan de CI faalde.
+     * Branch is de branch waarop de CI liep (kan bij een commit leeg zijn); Commit de commit waarvan de
+     * CI faalde.
      */
     "branch": string;
     "commit": string;
