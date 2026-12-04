@@ -133,7 +133,7 @@ the value. The value itself is not shown in full. **Nothing is blocked**: you ca
 
 The scan reads the lines you **added** in the staged diff. It recognises private-key headers; tokens with a known
 prefix (GitHub, GitLab, Slack, Anthropic, AWS, Google, Stripe, npm); a password in a URL; `Authorization` headers; configuration
-keys that mention a password or token; an assignment such as `password = "..."` with a value that looks random; and a
+keys that mention a password or token (also after `export`, `set` or `ENV`); an assignment such as `password = "..."` with a value that looks random; and a
 whole `.env` file (but not `.env.example`). Obvious example values (`changeme`, `EXAMPLE`) are skipped, and a finding in
 documentation, tests or an examples folder is marked **probably an example**.
 In a source file the configuration-key rule only looks at text between quotes, so that code such as

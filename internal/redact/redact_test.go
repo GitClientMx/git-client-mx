@@ -151,3 +151,27 @@ func TestSecretsSecretscanForms(t *testing.T) {
 		}
 	}
 }
+
+// Een variabele in een script, Dockerfile of compose-lijst staat niet aan het begin van de regel.
+func TestSecretsHidesValuesSetByAScript(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]string{
+		"export DB_PASSWORD=hunter2":         "export DB_PASSWORD=<redacted>",
+		"+export DB_PASSWORD=hunter2":        "+export DB_PASSWORD=<redacted>",
+		"  declare -x API_TOKEN='abc'":       "  declare -x API_TOKEN=<redacted>",
+		"local secret=abc":                   "local secret=<redacted>",
+		"set PASSWORD=abc":                   "set PASSWORD=<redacted>",
+		"ENV NPM_TOKEN=abc123":               "ENV NPM_TOKEN=<redacted>",
+		"ARG apikey=abc123":                  "ARG apikey=<redacted>",
+		"+  - POSTGRES_PASSWORD=hunter2":     "+  - POSTGRES_PASSWORD=<redacted>",
+		"set password for the user":          "set password for the user",
+		"export the token before you start":  "export the token before you start",
+		"export PATH=/usr/bin":               "export PATH=/usr/bin",
+		"echo export DB_PASSWORD is not set": "echo export DB_PASSWORD is not set",
+	} {
+		if got := Secrets(in); got != want {
+			t.Errorf("Secrets(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
