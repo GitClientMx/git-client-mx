@@ -67,9 +67,9 @@
   border-radius: 10px;
   background: var(--color-bg);
 
+  // De gekozen kaart zonder blauwe rand: een zachte tint, zodat je ziet welke rechts staat.
   &--chosen {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 1px var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 5%, var(--color-bg));
   }
 
   .forge-tile {
