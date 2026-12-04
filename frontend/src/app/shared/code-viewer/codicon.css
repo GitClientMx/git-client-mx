@@ -1,0 +1,9 @@
+/*
+ * Het icoonfont van Monaco als bestand van de app. editor.main.css (zie angular.json) heeft het ook als data:-URL in zich; die
+ * staat de CSP niet toe, en `MonacoLoader` haalt hem eruit. De pijltjes van folding komen uit dit font.
+ */
+@font-face {
+  font-family: codicon;
+  font-display: block;
+  src: url('../../../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf') format('truetype');
+}

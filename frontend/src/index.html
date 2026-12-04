@@ -5,10 +5,12 @@
   <!--
     De bindings geven deze pagina toegang tot git op de schijf van de gebruiker, dus geen code
     van buiten. style-src heeft 'unsafe-inline' nodig omdat Angular componentstijlen als
-    <style> invoegt; ws: is voor live reload van de devserver.
+    <style> invoegt; ws: is voor live reload van de devserver. Monaco (Browse files) voegt ook
+    <style> in en valt daar onder. worker-src 'self': zijn workers zijn eigen bestanden van de app
+    (shared/code-viewer/monaco-setup.ts), dus blob: en 'unsafe-eval' zijn niet nodig.
   -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws:; object-src 'none'; base-uri 'self'; form-action 'none'">
+        content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Git Client MX</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">

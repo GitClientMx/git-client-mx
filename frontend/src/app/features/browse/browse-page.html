@@ -151,7 +151,7 @@
         } @else if (shown.tooLarge) {
           <p class="message">This file is too large to show here.</p>
         } @else {
-          <pre class="code selectable" tabindex="0" aria-label="Contents of {{ shown.path }}"><code>@for (line of lines(); track $index) {<span class="code__line" [class.code__line--match]="found().has($index)"><span class="code__number" aria-hidden="true">{{ $index + 1 }}</span>@for (token of line; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}<span>{{ '\n' }}</span></span>}</code></pre>
+          <app-code-viewer [text]="shown.text" [path]="shown.path" [found]="found()" />
         }
       }
     </section>

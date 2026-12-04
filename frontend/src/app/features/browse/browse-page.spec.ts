@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
@@ -6,11 +7,14 @@ import { EditorPreference } from '../../core/state/editor-preference';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { FileContent, RiskLevel, TreeListing } from '../../core/wails/backend';
+import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hotspot, hotspotReport } from '../../testing/fake-hotspots';
+import { createFakeMonaco, FakeMonaco, provideFakeMonaco } from '../../testing/fake-monaco';
 import { menuItem } from '../../testing/worktrees-page';
 import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { BrowsePage } from './browse-page';
+import { Commands } from '../palette/commands';
 
 const HASH = 'a'.repeat(40);
 
@@ -37,9 +41,11 @@ const FILE: FileContent = { hash: HASH, path: 'src/main.go', size: 30, text: 'pa
 describe('BrowsePage', () => {
   let backend: FakeBackend;
   let harness: RouterTestingHarness;
+  let monaco: FakeMonaco;
 
   beforeEach(async () => {
     backend = createFakeBackend();
+    monaco = createFakeMonaco();
     // De boom links vraagt per map; elke map geeft zijn eigen inhoud, en een map zonder inhoud is leeg.
     backend.browseTree.mockImplementation((_root, _rev, dir) => {
       const listing = dir === '' ? ROOT : dir === 'src' ? SRC : { hash: HASH, dir, entries: [] };
@@ -47,7 +53,7 @@ describe('BrowsePage', () => {
       return Promise.resolve(listing);
     });
     backend.browseFile.mockResolvedValue(FILE);
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'browse', component: BrowsePage }]), provideFakeBackend(backend)] });
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'browse', component: BrowsePage }]), provideFakeBackend(backend), provideFakeMonaco(monaco)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
     harness = await RouterTestingHarness.create();
   });
@@ -57,6 +63,18 @@ describe('BrowsePage', () => {
     await harness.navigateByUrl('/browse' + query);
 
     return harness.routeNativeElement as HTMLElement;
+  }
+
+  /** De inputs van de weergave van het bestand. */
+  function viewer(): CodeViewer {
+
+    return harness.fixture.debugElement.query(By.directive(CodeViewer)).componentInstance as CodeViewer;
+  }
+
+  /** Wacht tot de tekst van een bestand in de editor staat. */
+  async function opened(text = FILE.text): Promise<void> {
+
+    await vi.waitFor(() => expect(monaco.editors.at(-1)?.model?.value).toBe(text));
   }
 
   /** Een knop in het dossier rechts, op zijn tekst. */
@@ -101,7 +119,7 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
     // De toets gaat naar wat er nu staat: de lijst, of de tekst van een bestand dat open is.
     const press = (key: string, init: KeyboardEventInit = {}): void => {
-      root.querySelector<HTMLElement>('.list, .code')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+      root.querySelector<HTMLElement>('.list, .fake-monaco')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
     };
 
     press('ArrowDown');
@@ -113,7 +131,7 @@ describe('BrowsePage', () => {
 
     press('Enter');
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('path=src%2Fmain.go'));
-    await vi.waitFor(() => expect(root.querySelector('.code')).not.toBeNull());
+    await opened();
 
     press('Backspace');
     await vi.waitFor(() => expect(TestBed.inject(Router).url).not.toContain('path='));
@@ -189,14 +207,14 @@ describe('BrowsePage', () => {
     expect(root.querySelector('.tree__row--current')?.textContent).toContain('src');
   });
 
-  it('toont de tekst van een bestand met regelnummers, en gaat vandaar naar Blame op deze commit', async () => {
+  it('geeft de tekst en het pad van een bestand aan de editor, en gaat vandaar naar Blame op deze commit', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     navigate.mockResolvedValue(true);
     const root = await show(`?rev=${HASH}&path=src/main.go`);
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
-    expect(Array.from(root.querySelectorAll('.code__number')).map((e) => e.textContent)).toEqual(['1', '2', '3']);
-    expect(root.querySelector('.code')?.textContent).toContain('func main() {}');
+    await opened();
+    expect([viewer().text(), viewer().path(), viewer().found().size]).toEqual([FILE.text, 'src/main.go', 0]);
+    expect(root.textContent).toContain('3 lines');
     expect(root.querySelector('.crumbs__current')?.textContent).toBe('main.go');
 
     dossierButton(root, 'Blame')?.click();
@@ -210,7 +228,7 @@ describe('BrowsePage', () => {
   it('opent het verhaal van het bestand met de commit van deze weergave als einde', async () => {
     const root = await show(`?rev=${HASH}&path=src/main.go`);
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
+    await opened();
     root.querySelector<HTMLButtonElement>('.dossier__more')?.click();
     (await menuItem('Story')).click();
     await vi.waitFor(() => expect(document.querySelector('.story')).not.toBeNull());
@@ -219,24 +237,37 @@ describe('BrowsePage', () => {
     document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 
-  it('kleurt sleutelwoorden, tekst, getallen en commentaar, en laat de tekst zelf ongemoeid', async () => {
-    backend.browseFile.mockResolvedValue({ ...FILE, text: 'func f() {\n\treturn "a" // een 1\n}\n' });
-    const root = await show(`?rev=${HASH}&path=src/main.go`);
+  it('gaat met Backspace en Alt+pijl vanuit het bestand terug en omhoog, ook al houdt de editor de toets voor zich', async () => {
+    const root = await show(`?rev=${HASH}&dir=src`);
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
-    const kinds = (kind: string): string[] => Array.from(root.querySelectorAll(`.tok-${kind}`)).map((e) => e.textContent ?? '');
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    root.querySelectorAll<HTMLElement>('.entry')[1].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await opened();
+    const inside = root.querySelector<HTMLElement>('.fake-monaco')!;
+    // Zoals Monaco: een toets die hij kent, borrelt niet verder.
+    inside.addEventListener('keydown', (event) => event.stopPropagation());
+    const press = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
 
-    expect(kinds('keyword')).toEqual(['func', 'return']);
-    expect(kinds('string')).toEqual(['"a"']);
-    expect(kinds('comment')).toEqual(['// een 1']);
-    expect(root.querySelector('.code')?.textContent).toContain('return "a" // een 1');
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+
+      inside.dispatchEvent(event);
+
+      return event;
+    };
+
+    // De pijltjes zonder Alt zijn van de editor.
+    expect(press('ArrowDown').defaultPrevented).toBe(false);
+
+    expect(press('ArrowLeft', { altKey: true }).defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).not.toContain('path='));
+    expect(TestBed.inject(Router).url).toContain('dir=src');
   });
 
   it('opent het bestand van de commit in de editor uit de instellingen, en toont een fout erbij', async () => {
     TestBed.inject(EditorPreference).command.set('code --reuse-window');
     const root = await show(`?rev=${HASH}&path=src/main.go`);
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.code__line').length).toBe(3));
+    await opened();
     const open = (): HTMLButtonElement | undefined => dossierButton(root, 'Open in editor');
 
     open()?.click();
@@ -245,7 +276,7 @@ describe('BrowsePage', () => {
     backend.openInEditor.mockRejectedValue(new AppError('editor_not_found', 'code'));
     open()?.click();
     await vi.waitFor(() => expect(lastErrorText()).toContain('editor was not found'));
-    expect(root.querySelectorAll('.code__line').length).toBe(3);
+    expect(root.querySelector('app-code-viewer')).not.toBeNull();
   });
 
   it('biedt Open in editor niet aan voor een binair bestand', async () => {
@@ -263,11 +294,44 @@ describe('BrowsePage', () => {
     const binary = await show(`?rev=${HASH}&path=a.bin`);
 
     await vi.waitFor(() => expect(binary.textContent).toContain('binary file'));
+    expect(binary.querySelector('app-code-viewer')).toBeNull();
 
     backend.browseFile.mockResolvedValue({ ...FILE, text: '', tooLarge: true });
     const large = await show(`?rev=${HASH}&path=groot.txt`);
 
     await vi.waitFor(() => expect(large.textContent).toContain('too large'));
+    expect(large.querySelector('app-code-viewer')).toBeNull();
+    expect(monaco.editors).toHaveLength(0);
+  });
+
+  it('geeft een sneltoets van de app vanuit het bestand aan de app, en de rest aan de editor', async () => {
+    const root = await show(`?rev=${HASH}&path=src/main.go`);
+
+    await opened();
+    const handle = vi.spyOn(TestBed.inject(Commands), 'handleKey').mockImplementation((event) => event.key === 'k');
+    const inside = root.querySelector<HTMLElement>('.fake-monaco')!;
+    const reached: string[] = [];
+
+    inside.addEventListener('keydown', (event) => reached.push(event.key));
+
+    for (const key of ['k', 'c']) {
+      inside.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }));
+    }
+
+    expect(handle).toHaveBeenCalledTimes(2);
+    expect(reached).toEqual(['c']);
+  });
+
+  it('houdt bij een ander bestand dezelfde editor', async () => {
+    await show(`?rev=${HASH}&path=src/main.go`);
+    await opened();
+
+    backend.browseFile.mockResolvedValue({ ...FILE, path: 'README.md', text: '# Demo\n' });
+    await show(`?rev=${HASH}&path=README.md`);
+    await opened('# Demo\n');
+
+    expect(monaco.editors).toHaveLength(1);
+    expect(viewer().path()).toBe('README.md');
   });
 
   it('toont een fout in gewone woorden, en vraagt niets zonder commit', async () => {
@@ -330,12 +394,13 @@ describe('BrowsePage', () => {
 
     const file = await show(`?rev=${HASH}&path=src/main.go`);
 
-    await vi.waitFor(() => expect(file.querySelectorAll('.code__line').length).toBe(3));
+    await opened();
     const find = file.querySelector<HTMLInputElement>('input[aria-label="Find in this file"]')!;
 
     find.value = 'MAIN';
     find.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(file.querySelectorAll('.code__line--match').length).toBe(2));
+    await vi.waitFor(() => expect([...viewer().found()]).toEqual([0, 2]));
+    expect(monaco.editors.at(-1)?.decorations.map((decoration) => decoration.range.startLineNumber)).toEqual([1, 3]);
     expect(file.querySelector('.search__count')?.textContent).toContain('2 lines');
   });
 
