@@ -61,15 +61,32 @@ jobs:
       # ("conflicting options: custom host-to-IP mapping and the network mode", run 47). Dezelfde versie als
       # in de action (v1.13.0), gecontroleerd op een vaste SHA-256. Het token gaat via de omgeving, niet als
       # argument.
+      #
+      # Codeberg geeft af en toe een 503, ook bij het nagaan van het token (git-pages meldt dat als
+      # "unauthorized"). Daarom proberen download en publicatie het opnieuw. git-pages-cli zegt in zijn exitcode
+      # niet waarom het mislukt, dus ook een fout token wordt vijf keer geprobeerd.
       - name: Publiceren op Codeberg Pages
         if: ${{ forge.ref == 'refs/heads/main' }}
         env:
           GIT_PAGES_TOKEN: ${{ secrets.ACCESS_TOKEN }}
           GIT_PAGES_CLI_SHA256: dca13dee2bdc4b26d19840a25904c93d6514578688c78d54ddee61c00901cf37
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/git-pages-cli" \
+          curl -sSfL --retry 5 --retry-delay 30 --retry-connrefused -o "$RUNNER_TEMP/git-pages-cli" \
             https://codeberg.org/git-pages/git-pages-cli/releases/download/v1.13.0/git-pages-cli.linux-amd64
           echo "$GIT_PAGES_CLI_SHA256  $RUNNER_TEMP/git-pages-cli" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/git-pages-cli"
-          "$RUNNER_TEMP/git-pages-cli" https://martijnschimmel.codeberg.page/git-client-mx/ \
+
+          # Vijf pogingen, met 30, 60, 90 en 120 seconden ertussen: samen vijf minuten wachten.
+          poging=1
+          until "$RUNNER_TEMP/git-pages-cli" https://martijnschimmel.codeberg.page/git-client-mx/ \
             --parents --upload-dir=site/dist/ --comment="${{ forge.sha }}"
+          do
+            if [ "$poging" -ge 5 ]; then
+              echo "Publiceren is na $poging pogingen niet gelukt."
+              exit 1
+            fi
+            wacht=$((poging * 30))
+            echo "Poging $poging mislukt; over $wacht seconden opnieuw."
+            sleep "$wacht"
+            poging=$((poging + 1))
+          done
