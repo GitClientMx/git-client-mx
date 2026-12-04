@@ -54,7 +54,7 @@ interface Place {
  * uit te checken. Links de boom met mappen, boven Terug, Vooruit, Omhoog en het pad, rechts de inhoud van de map als lijst
  * met kolommen die je sorteert, onderaan een statusbalk. Een klik kiest, dubbelklikken of Enter opent. De URL bepaalt wat er
  * te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand kun je naar de
- * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit kun je het bestand uit de werkmap bewerken (Edit).
+ * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit staat het bestand uit de werkmap er meteen om te bewerken; Save schrijft het.
  */
 @Component({
   selector: 'app-browse-page',
@@ -160,12 +160,14 @@ export class BrowsePage {
 
     return draft !== null && draft.text !== draft.saved;
   });
-  protected readonly canEdit = computed(() => {
-    const file = this.file();
-
-    return file !== null && !file.binary && !file.tooLarge && this.info()?.latest === true && this.draft() === null;
-  });
   protected readonly saving = signal(false);
+  /** Waarom een bestand op de nieuwste commit toch niet te bewerken is. */
+  private readonly refusal = signal<{ path: string; why: string } | null>(null);
+  protected readonly readOnlyReason = computed(() => {
+    const refusal = this.refusal();
+
+    return refusal !== null && refusal.path === this.file()?.path && this.info()?.latest === true ? refusal.why : '';
+  });
 
   /** Hoeveel regels het open bestand heeft; null zonder tekst. */
   protected readonly fileLines = computed(() => {
@@ -266,6 +268,20 @@ export class BrowsePage {
       untracked(() => void this.loadInfo(root, rev));
     });
 
+    // Op de nieuwste commit is het bestand meteen te bewerken. Een nieuwe status (focus, opslaan elders, Ongedaan maken) leest
+    // het opnieuw van schijf, zolang er niets getypt is.
+    effect(() => {
+      const root = this.repositoryRoot();
+      const file = this.file();
+      const latest = this.info()?.latest === true;
+
+      this.changes.status();
+
+      if (latest && file !== null && !file.binary && !file.tooLarge) {
+        untracked(() => void this.openDraft(root, file.path));
+      }
+    });
+
     this.hotspots.load();
     this.listenInViewer();
   }
@@ -292,31 +308,6 @@ export class BrowsePage {
   protected onFind(value: string): void {
 
     this.find.set(value);
-  }
-
-  /** Opent het bestand zoals het nu in de werkmap staat; dat kan anders zijn dan in de commit. */
-  protected async edit(): Promise<void> {
-
-    const root = this.repositoryRoot();
-    const path = this.file()?.path;
-
-    if (path === undefined) {
-      return;
-    }
-
-    try {
-      const content = await this.backend.workingFile(root, path);
-
-      if (content.binary || content.tooLarge) {
-        this.toasts.error(content.binary ? 'This file is not UTF-8 text, so it cannot be edited here.' : 'This file is too large to edit here.');
-
-        return;
-      }
-
-      this.drafts.set(root, path, { text: content.text, saved: content.text, version: content.version });
-    } catch (error) {
-      this.toasts.failure(error);
-    }
   }
 
   protected changed(text: string): void {
@@ -354,33 +345,77 @@ export class BrowsePage {
       this.toasts.success(`Saved ${baseName(path)}. The change shows in Changes.`);
       await this.changes.refresh();
     } catch (error) {
-      this.toasts.failure(error);
+      if (toAppError(error).code === 'stale_file') {
+        await this.offerReload(root, path);
+      } else {
+        this.toasts.failure(error);
+      }
     } finally {
       this.saving.set(false);
     }
   }
 
-  /** Sluit de editor; niet-opgeslagen tekst gaat pas weg na een ja. */
-  protected async stopEditing(): Promise<void> {
+  /** Zet het bestand zoals het nu in de werkmap staat klaar om te bewerken; niet-opgeslagen tekst blijft staan. */
+  private async openDraft(root: string, path: string): Promise<void> {
 
-    const root = this.repositoryRoot();
-    const path = this.file()?.path;
+    const typed = (): boolean => {
+      const draft = this.drafts.get(root, path);
 
-    if (path === undefined) {
+      return draft !== null && draft.text !== draft.saved;
+    };
+
+    if (typed()) {
       return;
     }
 
-    const sure =
-      !this.dirty() ||
-      (await confirm(this.dialog, {
-        title: 'Discard your changes?',
-        message: `What you typed in ${baseName(path)} since the last save is lost.`,
-        confirm: 'Discard changes',
-        danger: true,
-      }));
+    let why: string;
 
-    if (sure) {
+    try {
+      const content = await this.backend.workingFile(root, path);
+
+      // Tijdens het lezen kan er getypt zijn.
+      if (typed()) {
+        return;
+      }
+
+      if (content.binary) {
+        why = 'This file is not UTF-8 text, so it cannot be edited here.';
+      } else if (content.tooLarge) {
+        why = 'This file is too large to edit here.';
+      } else {
+        if (this.drafts.get(root, path)?.version !== content.version) {
+          this.drafts.set(root, path, { text: content.text, saved: content.text, version: content.version });
+        }
+
+        this.refusal.set(null);
+
+        return;
+      }
+    } catch (error) {
+      if (typed()) {
+        return;
+      }
+
+      why = describeError(toAppError(error));
+    }
+
+    this.drafts.remove(root, path);
+    this.refusal.set({ path, why });
+  }
+
+  /** Het bestand op schijf is intussen anders: opnieuw laden kan, en kost de getypte tekst. */
+  private async offerReload(root: string, path: string): Promise<void> {
+
+    const reload = await confirm(this.dialog, {
+      title: 'The file changed on disk',
+      message: `${baseName(path)} changed after you opened it, so it was not saved. Reloading shows what is on disk now; what you typed is lost. Cancel to copy your text first.`,
+      confirm: 'Reload file',
+      danger: true,
+    });
+
+    if (reload) {
       this.drafts.remove(root, path);
+      await this.openDraft(root, path);
     }
   }
 
@@ -551,8 +586,8 @@ export class BrowsePage {
         return;
       }
 
-      // In de editor zijn Backspace en de pijlen om te typen.
-      if (event.shiftKey || editing) {
+      // Bij bewerken zijn Backspace (typen) en Alt+omhoog (regel verplaatsen) van de editor.
+      if (event.shiftKey || (editing && !(event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')))) {
         return;
       }
 

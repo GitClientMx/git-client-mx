@@ -159,13 +159,14 @@
                   · <strong>Unsaved changes</strong>
                 }
               </span>
-              <button type="button" class="button button--small button--primary" title="Save (Ctrl+S)" [disabled]="!dirty() || saving()" (click)="save()">Save</button>
-              <button type="button" class="button button--small" (click)="stopEditing()">Close editor</button>
+              <button type="button" class="button button--small button--primary" title="Save (Ctrl+S)" [disabled]="!dirty() || saving()" (click)="save()">
+                <app-icon name="save" [size]="13" />
+                Save
+              </button>
             </div>
-          } @else if (canEdit()) {
+          } @else if (readOnlyReason()) {
             <div class="editbar">
-              <span class="editbar__text">As it is in this commit</span>
-              <button type="button" class="button button--small" title="Edit the file as it is in your working tree" (click)="edit()">Edit</button>
+              <span class="editbar__text" role="status">Read-only. {{ readOnlyReason() }}</span>
             </div>
           }
           <app-code-viewer
