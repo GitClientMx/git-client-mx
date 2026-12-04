@@ -16,11 +16,11 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   await openLookup(page, 'Browse files');
   await expect(page).toHaveURL(/\/browse$/);
 
-  // Links de boom met alleen de mappen, rechts de lijst met de mappen eerst.
-  const tree = page.getByRole('tree', { name: 'Folders' });
+  // Links de boom met de mappen en bestanden, rechts de lijst met de mappen eerst.
+  const tree = page.getByRole('tree', { name: 'Files' });
   const list = page.getByRole('grid', { name: 'Files' });
 
-  await expect(tree.getByRole('treeitem')).toHaveCount(3);
+  await expect(tree.getByRole('treeitem')).toHaveCount(6);
   await expect(list.getByRole('row')).toHaveCount(6);
   // Rechts de repository zelf, zolang er niets gekozen is.
   await expect(page.getByRole('complementary', { name: 'Chosen item' })).toContainText('The whole repository');
@@ -137,6 +137,14 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   await tree.getByRole('treeitem').filter({ hasText: 'docs' }).click();
   await expect(page).toHaveURL(/dir=docs$/);
   await expect(list.getByRole('row', { name: /gids\.md/ })).toBeVisible();
+
+  // En met een klik van bestand naar bestand.
+  await tree.getByRole('treeitem', { name: 'data.json' }).click();
+  await expect(page).toHaveURL(/path=data\.json$/);
+  await expect(viewer.getByRole('textbox', { name: 'Contents of data.json' })).toBeAttached();
+  await tree.getByRole('treeitem', { name: 'web.ts' }).click();
+  await expect(lines.first()).toContainText('import');
+  await expect(tree.getByRole('treeitem', { selected: true })).toContainText('web.ts');
 });
 
 test('toont een bestand van een ouder commit alleen-lezen, waar Tab en Backspace niet typen', async ({ page }) => {

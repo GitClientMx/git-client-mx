@@ -52,7 +52,7 @@ interface Place {
  * De weergave Browse (ROADMAP 53, canvas D14). Boven een zin over welke commit je bekijkt, met de keuze van de commit; dan
  * Terug, Vooruit, Omhoog, het pad en zoeken in de map of het bestand. Rechts het gekozen bestand of de map als dossier, met
  * alles wat je ermee kunt (`BrowseDossier`). Verder ingericht zoals Verkenner: de mappen en bestanden zoals ze op een commit stonden, zonder
- * uit te checken. Links de boom met mappen, boven Terug, Vooruit, Omhoog en het pad, rechts de inhoud van de map als lijst
+ * uit te checken. Links de boom met mappen en bestanden, boven Terug, Vooruit, Omhoog en het pad, rechts de inhoud van de map als lijst
  * met kolommen die je sorteert, onderaan een statusbalk. Een klik kiest, dubbelklikken of Enter opent. De URL bepaalt wat er
  * te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand kun je naar de
  * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit staat het bestand uit de werkmap er meteen om te bewerken;
@@ -745,8 +745,14 @@ export class BrowsePage {
     if (item.kind === 'directory') {
       await this.go({ dir: item.path, path: null });
     } else if (item.kind === 'file' || item.kind === 'symlink') {
-      await this.go({ dir: null, path: item.path });
+      await this.openFile(item.path);
     }
+  }
+
+  /** Een bestand in het midden, in dezelfde commit. */
+  protected async openFile(path: string): Promise<void> {
+
+    await this.go({ dir: null, path });
   }
 
   /** Naar een map in het pad boven in beeld; `''` is de root. */

@@ -15,6 +15,7 @@ import { menuItem } from '../../testing/worktrees-page';
 import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { BrowsePage } from './browse-page';
 import { Commands } from '../palette/commands';
+import { SAVE_DELAY } from './file-drafts';
 
 const HASH = 'a'.repeat(40);
 
@@ -267,17 +268,17 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).not.toContain('dir='));
   });
 
-  it('toont links een boom met alleen de mappen, die opengaat en naar een map leidt', async () => {
+  it('toont links een boom met mappen en bestanden, die opengaat en naar een map leidt', async () => {
     const root = await show(`?rev=${HASH}`);
 
-    await vi.waitFor(() => expect(root.querySelectorAll('[role=treeitem]').length).toBe(2));
+    await vi.waitFor(() => expect(root.querySelectorAll('[role=treeitem]').length).toBe(3));
     const rows = (): string[] => Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim() ?? '');
 
-    // De repository bovenaan en de map src; README.md is geen map en staat er niet in.
-    expect(rows()).toEqual(['demo', 'src']);
+    // De repository bovenaan, dan de map src en het bestand.
+    expect(rows()).toEqual(['demo', 'src', 'README.md']);
 
     root.querySelector<HTMLButtonElement>('[aria-label="Expand src"]')?.click();
-    await vi.waitFor(() => expect(rows()).toEqual(['demo', 'src', 'inner']));
+    await vi.waitFor(() => expect(rows()).toEqual(['demo', 'src', 'inner', 'main.go', 'README.md']));
     expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'src');
 
     root.querySelectorAll<HTMLElement>('[role=treeitem]')[1].click();
@@ -288,8 +289,51 @@ describe('BrowsePage', () => {
   it('klapt de mappen boven de map open waar de pagina staat', async () => {
     const root = await show(`?rev=${HASH}&dir=src`);
 
-    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim())).toEqual(['demo', 'src', 'inner']));
+    await vi.waitFor(() => expect(Array.from(root.querySelectorAll('[role=treeitem]')).map((row) => row.textContent?.trim())).toEqual(['demo', 'src', 'inner', 'main.go', 'README.md']));
     expect(root.querySelector('.tree__row--current')?.textContent).toContain('src');
+  });
+
+  /** Een regel van de boom links, op zijn naam. */
+  function treeRow(root: HTMLElement, name: string): HTMLElement | undefined {
+
+    return Array.from(root.querySelectorAll<HTMLElement>('[role=treeitem]')).find((row) => row.textContent?.trim() === name);
+  }
+
+  it('opent een bestand met een klik in de boom, en zet het in de URL', async () => {
+    const root = await show(`?rev=${HASH}&dir=src`);
+
+    await vi.waitFor(() => expect(treeRow(root, 'main.go')).toBeDefined());
+    treeRow(root, 'main.go')!.click();
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('path=src%2Fmain.go'));
+    expect(TestBed.inject(Router).url).not.toContain('dir=');
+    await opened();
+    await vi.waitFor(() => expect(treeRow(root, 'main.go')?.getAttribute('aria-selected')).toBe('true'));
+    expect(treeRow(root, 'src')?.getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('klapt de boom open tot het bestand uit de URL', async () => {
+    const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
+
+    await vi.waitFor(() => expect(treeRow(root, 'main.go')?.getAttribute('aria-selected')).toBe('true'));
+    expect(treeRow(root, 'src')?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('slaat op wat getypt is als je in de boom een ander bestand kiest', async () => {
+    editable();
+    const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
+
+    await opened('op schijf\n');
+    await vi.waitFor(() => expect(treeRow(root, 'README.md')).toBeDefined());
+    monaco.editors.at(-1)!.model!.type('getypt\n');
+    backend.browseFile.mockResolvedValue({ ...FILE, path: 'README.md', text: '# Demo\n' });
+    backend.workingFile.mockResolvedValue({ path: 'README.md', text: '# Demo\n', version: 'r1', binary: false, tooLarge: false });
+    treeRow(root, 'README.md')!.click();
+
+    // Korter dan de pauze na het typen: het is het wisselen dat opslaat.
+    await vi.waitFor(() => expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'getypt\n', 'v1'), { timeout: SAVE_DELAY / 2 });
+    await opened('# Demo\n');
+    expect(backend.saveFile).toHaveBeenCalledTimes(1);
   });
 
   it('geeft de tekst en het pad van een bestand aan de editor, en gaat vandaar naar Blame op deze commit', async () => {

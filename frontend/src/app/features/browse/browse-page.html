@@ -88,8 +88,16 @@
   </div>
 
   <div class="explorer" [style.grid-template-columns]="treeWidth() + 'px 5px minmax(0, 1fr) var(--dossier-width)'">
-    <aside class="explorer__tree" aria-label="Folders">
-      <app-browse-tree [root]="repositoryRoot()" [rev]="rev()" [current]="shownDir()" [label]="repositoryName()" (navigate)="goTo($event)" />
+    <aside class="explorer__tree" aria-label="Files">
+      <app-browse-tree
+        [root]="repositoryRoot()"
+        [rev]="rev()"
+        [current]="shownDir()"
+        [file]="path()"
+        [label]="repositoryName()"
+        (navigate)="goTo($event)"
+        (openFile)="openFile($event)"
+      />
     </aside>
 
     <div class="splitter" appSplitter [(size)]="treeWidth" [min]="140" [max]="520" aria-label="Width of the folder tree"></div>

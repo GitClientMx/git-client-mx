@@ -262,8 +262,12 @@ in its details) and choose **Browse files**.
   latest**. **Tour of the repository** is on the right.
 - **The bar** has **Back**, **Forward** and **Up** (`Alt+Left`, `Alt+Right` and `Backspace`), the path, where every part is
   a button, and **Filter this folder** (or **Find in this file** when a file is open, which marks the lines that match).
-- **On the left** the folder tree: only the folders of the commit. Open a folder with its arrow, click it to go there.
-  Drag the line next to it to make it wider or narrower.
+- **On the left** the tree **Files**: the folders of the commit and then its files, both by name. Open a folder with its
+  arrow, click it to go there; click a file to open it in the middle, so you go from file to file with one click. The open
+  file is marked and its folders are open, also when you got there from a link. With the keyboard: the up and down arrows
+  walk the lines, `Right` opens a folder, `Left` closes it or goes to the folder above, and `Enter` opens. A folder with
+  more than 500 entries shows the first 500 and a line **and N more: open the folder**. Drag the line next to the tree to
+  make it wider or narrower.
 - **In the middle** the folder, with **Name** and **Size** (click a header to sort, click again to reverse; folders stay
   on top) and a **Warm** or **Hot** chip for a [hotspot](../repository-insights/). Click a line to select it, double-click
   it (or press `Enter`) to open it. The arrow keys, `Home` and `End` move the selection.
