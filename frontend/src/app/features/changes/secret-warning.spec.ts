@@ -8,7 +8,7 @@ import { SecretWarning } from './secret-warning';
 
 function finding(overrides: Partial<SecretFinding> = {}): SecretFinding {
 
-  return { path: 'config/app.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, ...overrides };
+  return { path: 'config/app.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, commit: '', ...overrides };
 }
 
 describe('SecretWarning', () => {
@@ -46,7 +46,7 @@ describe('SecretWarning', () => {
   });
 
   it('toont bestand, regel, soort en gemaskeerd begin, en zegt dat het eruit moet', async () => {
-    backend.scanSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
+    backend.scanSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0, partial: false });
 
     const root = await render();
 
@@ -58,7 +58,7 @@ describe('SecretWarning', () => {
   });
 
   it('haalt het bestand uit de index', async () => {
-    backend.scanSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
+    backend.scanSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0, partial: false });
 
     const root = await render();
 
@@ -68,7 +68,7 @@ describe('SecretWarning', () => {
   });
 
   it('voegt een nieuw bestand aan .gitignore toe en haalt het uit de index, maar biedt dat niet aan bij een gewijzigd bestand', async () => {
-    backend.scanSecrets.mockResolvedValue({ findings: [finding(), finding({ path: 'b.txt', key: 'k2' })], dismissed: 0 });
+    backend.scanSecrets.mockResolvedValue({ findings: [finding(), finding({ path: 'b.txt', key: 'k2' })], dismissed: 0, partial: false });
     backend.ignoreFile.mockResolvedValue({ pattern: '/config/app.go', added: true, tracked: ['config/app.go'] });
 
     const root = await render();
@@ -82,7 +82,7 @@ describe('SecretWarning', () => {
   });
 
   it('zet een regel af en scant opnieuw', async () => {
-    backend.scanSecrets.mockResolvedValueOnce({ findings: [finding()], dismissed: 0 }).mockResolvedValue({ findings: [], dismissed: 1 });
+    backend.scanSecrets.mockResolvedValueOnce({ findings: [finding()], dismissed: 0, partial: false }).mockResolvedValue({ findings: [], dismissed: 1, partial: false });
 
     const root = await render();
 
@@ -98,7 +98,7 @@ describe('SecretWarning', () => {
   });
 
   it('zoekt in de historie en zegt dat het geheim eerst geroteerd moet worden', async () => {
-    backend.scanSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
+    backend.scanSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0, partial: false });
     backend.findSecretInHistory.mockResolvedValue({ commits: [{ hash: 'abcdef0123456789', subject: 'Add config', date: new Date('2026-11-01T10:00:00Z') }], truncated: false });
 
     const root = await render();
@@ -113,7 +113,7 @@ describe('SecretWarning', () => {
   });
 
   it('biedt geen zoekopdracht voor een .env-bestand als geheel', async () => {
-    backend.scanSecrets.mockResolvedValue({ findings: [finding({ path: '.env', line: 0, kind: '.env file with values', masked: '', searchable: false })], dismissed: 0 });
+    backend.scanSecrets.mockResolvedValue({ findings: [finding({ path: '.env', line: 0, kind: '.env file with values', masked: '', searchable: false })], dismissed: 0, partial: false });
 
     const root = await render();
 

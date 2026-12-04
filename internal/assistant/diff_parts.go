@@ -45,7 +45,7 @@ func diffParts(ctx context.Context, runner *git.Runner, root, header, diffLabel,
 			budget -= len([]rune(text))
 		}
 
-		parts = append(parts, newPart(fmt.Sprintf("file:%d", i), file.path, text, true))
+		parts = append(parts, newDiffPart(fmt.Sprintf("file:%d", i), file.path, text, file, true))
 	}
 
 	return parts, nil

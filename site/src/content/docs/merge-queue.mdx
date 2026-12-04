@@ -158,7 +158,7 @@ If a repository keeps lines that only look like secrets (test fixtures, say), tu
 cards and in the dossier straight away; turning it on again shows it from the next trial merge of a branch. Only this
 smell goes away: the **Scan** below and the warning in Changes stay.
 
-The dossier also has the check **Secrets** with **Scan**, which checks everything the branch added on demand.
+The dossier also has the check **Secrets** with **Scan**, which checks everything the branch added on demand, including lines that a later commit removed again.
 
 When Claude reviews the branch, it also gets the smells (the first 50) and says for each one whether it is
 warranted. Under the smell you read, for example, *Claude: a real concern. The skip hides a failing assertion.*

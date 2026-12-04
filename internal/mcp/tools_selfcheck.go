@@ -10,20 +10,24 @@ import (
 )
 
 // Waarmee een agent zijn eigen werk nakijkt: de opmerkingen die de gebruiker hem stuurde (get_review_comments), waarop
-// eerder werk werd afgewezen (get_lessons) en of er geheimen in staan (scan_secrets). Alle drie lezen alleen, dus geen groep
-// en geen bevestiging.
+// eerder werk werd afgewezen (get_lessons), of er geheimen in staan (scan_secrets) en wat er met een push meegaat
+// (get_outgoing). Ze lezen alleen, dus geen groep en geen bevestiging.
 //
 // Besluiten:
 //   - get_review_comments geeft alleen wat met Send to agent verstuurd is; een niet verstuurde opmerking is nog een concept.
 //   - get_lessons geeft de tekst van de gebruiker als achtergrond, niet als opdracht.
 //   - scan_secrets geeft nooit de waarde zelf, alleen het gemaskeerde begin, zoals de app toont. Het zet niets af: dat
 //     blijft aan de gebruiker.
+//   - De scans van commits (get_outgoing en scan_secrets met worktree) zien ook wat een latere commit weer weghaalde,
+//     want dat gaat met de historie mee; de vondst noemt dan de commit.
 
 // Hoeveel tekst deze tools hoogstens geven.
 const (
 	maxLessonsShown     = 30
 	maxLessonFilesShown = 10
 	maxFindingsShown    = 100
+	// maxOutgoingFilesShown is hoeveel bestanden get_outgoing noemt.
+	maxOutgoingFilesShown = 200
 	// maxCommentCode en maxCommentText begrenzen de regels en de tekst van een opmerking, in tekens.
 	maxCommentCode = 1500
 	maxCommentText = 4000
@@ -86,6 +90,8 @@ type secretsResult struct {
 	More int `json:"more,omitempty"`
 	// Dismissed is hoeveel vondsten de gebruiker eerder afzette; alleen zonder worktree.
 	Dismissed int `json:"dismissed,omitempty"`
+	// Partial: niet elke commit is apart nagelopen, alleen het eindresultaat en de nieuwste.
+	Partial bool `json:"partial,omitempty"`
 }
 
 type secretFinding struct {
@@ -98,6 +104,102 @@ type secretFinding struct {
 	LikelyExample bool `json:"likelyExample,omitempty"`
 	// Where is "staged" of "committed".
 	Where string `json:"where"`
+	// Commit is de commit die de regel toevoegde, als de waarde nu niet meer in het bestand staat maar wel in de historie.
+	Commit string `json:"commit,omitempty"`
+}
+
+type outgoingResult struct {
+	Branch   string `json:"branch"`
+	Upstream string `json:"upstream,omitempty"`
+	// Behind is hoeveel commits de upstream heeft die de branch niet heeft.
+	Behind    int              `json:"behind"`
+	Commits   []outgoingCommit `json:"commits"`
+	Truncated bool             `json:"truncated,omitempty"`
+	Files     []outgoingFile   `json:"files"`
+	MoreFiles int              `json:"moreFiles,omitempty"`
+	Added     int              `json:"added"`
+	Deleted   int              `json:"deleted"`
+	Secrets   secretsResult    `json:"secrets"`
+	// Note zegt wat de lijsten niet vertellen: geen upstream, of een push die geweigerd gaat worden.
+	Note string `json:"note,omitempty"`
+}
+
+type outgoingCommit struct {
+	Hash    string    `json:"hash"`
+	Subject string    `json:"subject"`
+	Author  string    `json:"author"`
+	Date    time.Time `json:"date"`
+	Added   int       `json:"added"`
+	Deleted int       `json:"deleted"`
+	Signed  bool      `json:"signed,omitempty"`
+	// Agent is waar als een agent de commit schreef.
+	Agent bool `json:"agent,omitempty"`
+}
+
+type outgoingFile struct {
+	Path    string `json:"path"`
+	Added   int    `json:"added"`
+	Deleted int    `json:"deleted"`
+	Binary  bool   `json:"binary,omitempty"`
+}
+
+func (t *Tools) outgoingTool() tool {
+	return tool{
+		Tool: Tool{
+			Name: "get_outgoing",
+			Description: "What a push of the current branch would send: the commits ahead of its upstream (newest first), the files they change, " +
+				"how far behind the upstream is, and what looks like a secret in the added lines. Read it before you ask for push. A finding with " +
+				"a commit was removed again later but is still pushed with the history: taking the line out is not enough. partial under " +
+				"secrets means that not every commit was checked one by one. Changes nothing and " +
+				"does not fetch.",
+			InputSchema: schema(nil),
+			ReadOnly:    true,
+		},
+		run:    t.getOutgoing,
+		output: outgoingResult{},
+	}
+}
+
+func (t *Tools) getOutgoing(ctx context.Context, c call) (any, error) {
+	if err := decode(c.args, &struct{}{}); err != nil {
+		return nil, err
+	}
+
+	out, err := t.services.Sync.Outgoing(ctx, c.root)
+	if err != nil {
+		return nil, err
+	}
+
+	result := outgoingResult{
+		Branch: out.Branch, Upstream: out.Upstream, Behind: out.Behind, Truncated: out.Truncated, Added: out.Added, Deleted: out.Deleted,
+		Commits: make([]outgoingCommit, 0, len(out.Commits)), Files: []outgoingFile{}, Secrets: secretsResult{Findings: []secretFinding{}},
+	}
+	for _, commit := range out.Commits {
+		result.Commits = append(result.Commits, outgoingCommit{
+			Hash: commit.Hash, Subject: commit.Subject, Author: commit.AuthorName, Date: commit.When,
+			Added: commit.Added, Deleted: commit.Deleted, Signed: commit.Signed, Agent: commit.Agent,
+		})
+	}
+	for _, file := range out.Files {
+		if len(result.Files) == maxOutgoingFilesShown {
+			result.MoreFiles++
+
+			continue
+		}
+		result.Files = append(result.Files, outgoingFile{Path: file.Path, Added: file.Added, Deleted: file.Deleted, Binary: file.Binary})
+	}
+	result.Secrets.add(out.Secrets, "committed")
+	result.Secrets.Partial = out.SecretsPartial
+
+	switch {
+	case out.Upstream == "":
+		result.Note = "The branch has no upstream, so nothing is listed: a push publishes the whole branch. Use get_log to see its commits, " +
+			"and nothing has been checked for secrets."
+	case out.Behind > 0:
+		result.Note = "The upstream has commits that are not here: the push is refused until you pull."
+	}
+
+	return result, nil
 }
 
 // reviewCommentsTool hoort bij reply_to_comment: er alleen met Services.Reviews.
@@ -148,7 +250,8 @@ func (t *Tools) secretTools() []tool {
 				Name: "scan_secrets",
 				Description: "Look for recognisable secrets (keys, tokens, passwords, .env files) before they spread. Without worktree: the " +
 					"staged changes of the open repository. With worktree: what the branch of that worktree added in commits, and what is " +
-					"staged there. Unstaged and untracked files are not looked at, so stage first. Use it before you commit and before " +
+					"staged there. Unstaged and untracked files are not looked at, so stage first. A finding with a commit was removed again later but " +
+					"stays in the history. partial means that not every commit was checked one by one. Use it before you commit and before " +
 					"report_status with done. It gives file, line, kind and a masked start, never the value. No findings is not proof that " +
 					"there is no secret. Changes nothing.",
 				InputSchema: schema(map[string]any{
@@ -253,6 +356,7 @@ func (t *Tools) scanSecrets(ctx context.Context, c call) (any, error) {
 	}
 	result.add(found.Staged, "staged")
 	result.add(found.Committed, "committed")
+	result.Partial = found.Partial
 
 	return result, nil
 }
@@ -266,7 +370,7 @@ func (r *secretsResult) add(findings []services.SecretFinding, where string) {
 			continue
 		}
 		r.Findings = append(r.Findings, secretFinding{
-			Path: found.Path, Line: found.Line, Kind: found.Kind, Masked: found.Masked, LikelyExample: found.Low, Where: where,
+			Path: found.Path, Line: found.Line, Kind: found.Kind, Masked: found.Masked, LikelyExample: found.Low, Where: where, Commit: found.Commit,
 		})
 	}
 }

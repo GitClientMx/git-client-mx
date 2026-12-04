@@ -109,6 +109,7 @@ describe('SyncBar', () => {
       added: 3,
       deleted: 1,
       secrets: [],
+      secretsPartial: false,
     });
     const root = await render();
 

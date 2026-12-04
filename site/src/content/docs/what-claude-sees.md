@@ -21,6 +21,10 @@ text that the suggestion would send, and shows it first, in a dialog called **Wh
 - The **instructions** to Claude are in a folded part at the top, with the name of the model.
 - Below that the text is split in **parts**, one per file. Passwords and tokens that the app recognised are already
   replaced by `<redacted>`, highlighted, and a part says how many were hidden.
+  In the diff of a source file (such as `.go`, `.ts` or `.py`) only text between quotes after a name like `password` or
+  `token` is hidden, so that ordinary code about secrets stays readable. A password there without quotes, or one that is
+  only passed as an argument, is not recognised unless it looks like a known token. Config files, shell scripts and all
+  other files are treated more strictly.
 - Untick a file to **strike** it: that part is left out. Under a file, **Strike single lines** opens the lines of that part, each with a tick box;
   untick a line and only that line is left out. A part with every line struck is left out as a whole, and **Send to Claude** stays grey while nothing is
   left to send. **Send to Claude** sends exactly what you see, and nothing else.
@@ -132,6 +136,8 @@ prefix (GitHub, GitLab, Slack, Anthropic, AWS, Google, Stripe, npm); a password 
 keys that mention a password or token; an assignment such as `password = "..."` with a value that looks random; and a
 whole `.env` file (but not `.env.example`). Obvious example values (`changeme`, `EXAMPLE`) are skipped, and a finding in
 documentation, tests or an examples folder is marked **probably an example**.
+In a source file the configuration-key rule only looks at text between quotes, so that code such as
+`secrets := load()` is not reported.
 
 Per finding you can choose:
 

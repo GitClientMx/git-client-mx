@@ -58,6 +58,8 @@ func ReviewCommentsFor(ctx context.Context, s *LocalReviewService, path string) 
 type WorktreeSecrets struct {
 	Committed []SecretFinding
 	Staged    []SecretFinding
+	// Partial: niet elke commit is apart nagelopen.
+	Partial bool
 }
 
 // ScanWorktreeSecrets zoekt geheimen in de worktree op path van de repository in root. Net als ScanBranch houdt het geen
@@ -77,7 +79,7 @@ func ScanWorktreeSecrets(ctx context.Context, s *SecretService, root, path strin
 		return WorktreeSecrets{}, err
 	}
 
-	return WorktreeSecrets{Committed: committed.Findings, Staged: presentSecrets(staged, nil).Findings}, nil
+	return WorktreeSecrets{Committed: committed.Findings, Staged: presentSecrets(staged, nil).Findings, Partial: committed.Partial}, nil
 }
 
 // liveWorktreePath is de worktree op path zoals git hem kent; een andere map is een fout.

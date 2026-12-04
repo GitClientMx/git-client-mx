@@ -43,6 +43,7 @@ var outputExamples = map[string]func(r *repo) string{
 	"get_ci_failure":     func(*repo) string { return `{}` },
 	"get_lessons":        func(*repo) string { return `{}` },
 	"scan_secrets":       func(*repo) string { return `{}` },
+	"get_outgoing":       func(*repo) string { return `{}` },
 	"get_review_comments": func(r *repo) string {
 		raw, err := json.Marshal(map[string]string{"worktree": r.dir})
 		if err != nil {

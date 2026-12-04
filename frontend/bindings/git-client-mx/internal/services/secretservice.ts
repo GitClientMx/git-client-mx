@@ -62,7 +62,7 @@ export function Scan(root: string): $CancellablePromise<$models.SecretScan> {
 
 /**
  * ScanBranch zoekt geheimen in wat de branch van de worktree op path sinds de basis (HEAD van root) toevoegde:
- * de toegevoegde regels van base...head. Het wijzigt niets en houdt geen rekening met wat de gebruiker in
+ * de toegevoegde regels van base...head, en wat alleen onderweg in een commit stond (zie rangeMatches). Het wijzigt niets en houdt geen rekening met wat de gebruiker in
  * Changes afzette: dit is een controle van de hele branch, geen werklijst.
  */
 export function ScanBranch(root: string, path: string): $CancellablePromise<$models.SecretScan> {

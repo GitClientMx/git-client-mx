@@ -456,9 +456,9 @@ describe('CommitPanel: waar het heen gaat', () => {
   });
 
   it('houdt de commit tegen bij een zeker geheim, maar niet bij een voorbeeld', async () => {
-    const secret = { path: 'a.txt', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true };
+    const secret = { path: 'a.txt', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, commit: '' };
 
-    backend.scanSecrets.mockResolvedValue({ findings: [secret], dismissed: 0 });
+    backend.scanSecrets.mockResolvedValue({ findings: [secret], dismissed: 0, partial: false });
 
     const root = await render();
 
@@ -468,7 +468,7 @@ describe('CommitPanel: waar het heen gaat', () => {
     expect(root.querySelector<HTMLButtonElement>('.commit__button')?.disabled).toBe(true);
 
     // Een nieuwe status (zoals na elke verversing in de app) laat de scan opnieuw lopen.
-    backend.scanSecrets.mockResolvedValue({ findings: [{ ...secret, low: true }], dismissed: 0 });
+    backend.scanSecrets.mockResolvedValue({ findings: [{ ...secret, low: true }], dismissed: 0, partial: false });
     backend.status.mockResolvedValue(status([file('a.txt', { staged: ChangeKind.ChangeModified }), file('b.txt', { staged: ChangeKind.ChangeAdded })]));
     await TestBed.inject(ChangesStore).refresh();
 

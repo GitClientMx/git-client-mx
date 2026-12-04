@@ -62,7 +62,7 @@ export class BranchSecrets {
     }
 
     if (scan.findings.length === 0) {
-      return 'ok';
+      return scan.partial ? 'warn' : 'ok';
     }
 
     return scan.findings.some((finding) => !finding.low) ? 'bad' : 'warn';
@@ -80,7 +80,7 @@ export class BranchSecrets {
     }
 
     if (scan.findings.length === 0) {
-      return 'nothing recognisable in the added lines';
+      return scan.partial ? 'nothing found, but not every commit was checked' : 'nothing recognisable in the added lines';
     }
 
     return scan.findings.length === 1 ? 'a possible secret in the added lines' : `${scan.findings.length} possible secrets in the added lines`;

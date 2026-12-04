@@ -146,3 +146,27 @@ func TestKeyIsStableAndHidesSecret(t *testing.T) {
 		t.Error("sleutel bevat het geheim")
 	}
 }
+
+// Argumenten achter een naam als maxSecretCommits zijn geen waarde: de wachtrij meldde zo'n regel als geheim.
+func TestScanDiffSourceCodeAboutSecretsIsNoFinding(t *testing.T) {
+	line := `"--max-count="+strconv.Itoa(maxSecretCommits), "--diff-merges=remerge", "--format=%x01%H",`
+	if got := ScanDiff(diffOf("a.go", line)); len(got) != 0 {
+		t.Errorf("broncode = %+v, want niets", got)
+	}
+	// In een script is dezelfde vorm niet te onderscheiden van een waarde; daar blijft de strenge regel.
+	if got := ScanDiff(diffOf("deploy.sh", "DB_PASSWORD=Zk8r3Qm7Xv2Lp9")); len(got) != 1 {
+		t.Errorf("script = %+v, want een vondst", got)
+	}
+}
+
+// Meer vervangingen op een regel zijn aparte waarden: samen lazen twee voorbeelden in commentaar als een lang geheim.
+func TestScanDiffJudgesEveryRemovedValueByItself(t *testing.T) {
+	if got := ScanDiff(diffOf("a.go", `// password = "…", token: '…', env["TOKEN"] == "…".`)); len(got) != 0 {
+		t.Errorf("voorbeelden = %+v, want niets", got)
+	}
+	// Een echte waarde achter een korte wordt nog gevonden.
+	got := ScanDiff(diffOf("a.go", `password = "…"; token = "Zk8r3Qm7Xv2Lp9"`))
+	if len(got) != 1 || got[0].Value != "Zk8r3Qm7Xv2Lp9" {
+		t.Errorf("tweede waarde = %+v, want een vondst", got)
+	}
+}

@@ -10261,9 +10261,14 @@ export class Outgoing {
     "deleted": number;
 
     /**
-     * Secrets zijn wat op een sleutel of token lijkt in de regels die erbij komen.
+     * Secrets zijn wat op een sleutel of token lijkt in de regels die erbij komen, ook als alleen een commit onderweg ze had.
      */
     "secrets": SecretFinding[];
+
+    /**
+     * SecretsPartial is waar als niet elke commit apart op geheimen is nagelopen (zie SecretScan.Partial).
+     */
+    "secretsPartial": boolean;
 
     /** Creates a new Outgoing instance. */
     constructor($$source: Partial<Outgoing> = {}) {
@@ -10299,6 +10304,9 @@ export class Outgoing {
         }
         if (!("secrets" in $$source)) {
             this["secrets"] = [];
+        }
+        if (!("secretsPartial" in $$source)) {
+            this["secretsPartial"] = false;
         }
 
         Object.assign(this, $$source);
@@ -15083,6 +15091,12 @@ export class SecretFinding {
      */
     "searchable": boolean;
 
+    /**
+     * Commit is de commit die de regel toevoegde, als de waarde in het eindresultaat niet meer staat maar wel in de
+     * historie; Line is dan het regelnummer in die commit. Anders leeg.
+     */
+    "commit": string;
+
     /** Creates a new SecretFinding instance. */
     constructor($$source: Partial<SecretFinding> = {}) {
         if (!("path" in $$source)) {
@@ -15105,6 +15119,9 @@ export class SecretFinding {
         }
         if (!("searchable" in $$source)) {
             this["searchable"] = false;
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
         }
 
         Object.assign(this, $$source);
@@ -15169,6 +15186,12 @@ export class SecretScan {
      */
     "dismissed": number;
 
+    /**
+     * Partial is waar als een scan van commits niet elke commit apart naliep (meer dan maxSecretCommits): wat een
+     * oudere commit toevoegde en weer weghaalde, kan dan ontbreken.
+     */
+    "partial": boolean;
+
     /** Creates a new SecretScan instance. */
     constructor($$source: Partial<SecretScan> = {}) {
         if (!("findings" in $$source)) {
@@ -15176,6 +15199,9 @@ export class SecretScan {
         }
         if (!("dismissed" in $$source)) {
             this["dismissed"] = 0;
+        }
+        if (!("partial" in $$source)) {
+            this["partial"] = false;
         }
 
         Object.assign(this, $$source);

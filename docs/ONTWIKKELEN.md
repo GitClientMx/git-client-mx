@@ -273,7 +273,7 @@ De bindings geven JavaScript in het venster feitelijk toegang tot git op de schi
 - Services valideren in Go; de frontend is geen vertrouwde partij.
 - Een geheim komt nooit terug uit een aanroep; wachtwoorden gaan via stdin naar git. Tokens en sleutels staan met DPAPI versleuteld naast `settings.json`.
 - **Assistent** (`internal/assistant/policy.go`): "lezen" is streng, want een prompt-injectie in een commit of bestand kan Claude commando's laten draaien. Geweigerd of niet als lezen geteld zijn onder meer `grep -O` en `-f` (programma starten, bestand van buiten lezen), `blame --contents`/`-S`/`--ignore-revs-file`, `config --file`/`--blob`, `remote show <adres>`, `reflog write`, en `clean`/`branch`/`tag` in vormen die stil toch wijzigen. Git leest afgekorte en samengevoegde opties als de hele: `Runner.Exec` zet `GIT_TEST_DISALLOW_ABBREVIATED_OPTIONS` (geldt ook voor hooks) en `Check` herkent ze zelf. Houd daar rekening mee bij elke uitbreiding.
-- `internal/redact` haalt wachtwoorden en tokens uit URL's, Authorization-headers en configregels vóór iets naar Anthropic gaat.
+- `internal/redact` haalt wachtwoorden en tokens uit URL's, Authorization-headers en configregels vóór iets naar Anthropic gaat. Een diff van broncode gaat door `redact.File`: daar vervalt de configregel (die van `secrets := load()` een kapotte regel maakte) en gaat elke letterlijke tekst achter zo'n naam weg. Onbekende extensies, config en shell houden de strenge regel.
 - **MCP**: alleen 127.0.0.1, `Host` moet kloppen (tegen DNS-rebinding), een verzoek met `Origin` wordt geweigerd, Bearer-token in vaste tijd vergeleken, hooguit 1 MB.
 - **Servermodus**: alleen dezelfde origin komt bij de bindings.
 - **Credentials**: loginadressen met stuurtekens worden geweigerd (CVE-2024-52006); oude git zonder bescherming van het credential-protocol geeft een waarschuwing; SSH-sleutelnamen die Windows-apparaten zijn (`NUL`) worden geweigerd.
@@ -462,7 +462,7 @@ Een **M die een commit-graph is**: twee witte banen die bovenaan elk in een merg
 
 ## MCP
 
-Het MCP-endpoint (`internal/mcp`) is dezelfde app van buiten: Claude Code en andere clients op deze computer lezen de repository die open is, laten de app iets tonen en vragen om acties. Er zijn 79 tools, waarvan 30 acties in groepen, plus 10 prompts en resources. De gebruikerskant staat op de gidspagina `site/src/content/docs/mcp.md`.
+Het MCP-endpoint (`internal/mcp`) is dezelfde app van buiten: Claude Code en andere clients op deze computer lezen de repository die open is, laten de app iets tonen en vragen om acties. Er zijn 80 tools, waarvan 30 acties in groepen, plus 10 prompts en resources. De gebruikerskant staat op de gidspagina `site/src/content/docs/mcp.md`.
 
 ### Opbouw en protocol
 
@@ -637,7 +637,7 @@ Force-push is geen harde weigering: `git push --force` is `danger`; de grens is 
 
 `assistant` kan `mcp` niet importeren (`mcp` importeert `services`, die `assistant` importeert). Daarom de interface `assistant.Toolbox` (`toolbox.go`) met de adapter `endpointToolbox` (`assistant_toolbox.go`); de mcp-kant staat in `assistant_actions.go`. Niets wordt dubbel gebouwd: dezelfde schema's, bewakingen en vingerafdrukken, en één auditlog met client `assistant`. Aanroepen draaien in de repository van het gesprek, niet die van de GUI (`callIn`).
 
-- **Lezen:** elke `ReadOnly`-tool zonder groep, zonder vragen, behalve `notForAssistant` (`get_state`, `show_file`, `show_commit`: over de GUI; `get_queue_feedback`, `get_merge_dossier`: voor een agent in een worktree). Elk antwoord gaat opnieuw door `redact.Secrets`, ook als de tool dat al deed.
+- **Lezen:** elke `ReadOnly`-tool zonder groep, zonder vragen, behalve `notForAssistant` (`get_state`, `show_file`, `show_commit`: over de GUI; `get_queue_feedback`, `get_merge_dossier`, `get_review_comments`: voor een agent in een worktree). Elk antwoord gaat opnieuw door `redact.Secrets`, ook als de tool dat al deed.
 - **Acties:** alleen als planstap, uit de groepen van `settings.Assistant.Actions`. Die staan los van de MCP-groepen: de MCP-schakelaars zijn voor clients die de gebruiker niet ziet. Standaard (`DefaultAssistantActions`) alles aan behalve forge, issues en bisect (gaan naar buiten of draaien code); sync staat aan omdat push elke keer vraagt.
 - **Proefaanroep** (`PreviewForAssistant`): de tool loopt tot aan zijn vraag in `actGuarded` en geeft titel en regels terug zonder uit te voeren, zodat het plan toont wat de tool zou vragen. Een voorwaarde die een eerdere stap kan vervullen (`preconditionError`, `CodeNothingToCommit`, `CodeNothingToStash`) maakt de stap zacht (zonder voorbeeld, met nota); elke andere fout weigert het plan.
 - **Uitvoeren** (`actionTool`): een gewone stap die vraagt wat het plan toonde gaat door; een gevaarlijke (`Destructive`/`Danger`) of afwijkende vraag gaat naar de gebruiker.

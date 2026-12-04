@@ -11,12 +11,13 @@ const PATH = `${REPOSITORY.root}\\.claude\\worktrees\\one`;
 
 function finding(overrides: Partial<SecretFinding> = {}): SecretFinding {
 
-  return { path: 'src/conf.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, ...overrides };
+  return { path: 'src/conf.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, commit: '', ...overrides };
 }
 
 describe('branch-secrets-text', () => {
   it('names the place with the line when there is one', () => {
     expect(secretPlace(finding())).toBe('src/conf.go:3');
+    expect(secretPlace(finding({ commit: '0123456789abcdef' }))).toBe('src/conf.go:3 in commit 01234567, removed later');
     expect(secretPlace(finding({ line: 0, path: '.env' }))).toBe('.env');
   });
 
@@ -59,7 +60,7 @@ describe('BranchSecrets', () => {
   }
 
   it('scans only on request and shows masked findings', async () => {
-    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
+    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0, partial: false });
 
     const host = await open();
 
@@ -80,7 +81,7 @@ describe('BranchSecrets', () => {
   });
 
   it('shows the checklist with a command to copy when the value is in the history, and runs nothing', async () => {
-    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
+    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0, partial: false });
     backend.findBranchSecretInHistory.mockResolvedValue({ commits: [{ hash: 'abcdef0123456789', subject: 'add token', date: new Date(0) }], truncated: false });
 
     const host = await open();

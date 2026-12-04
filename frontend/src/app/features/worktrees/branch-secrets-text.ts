@@ -1,9 +1,11 @@
 import { SecretFinding } from '../../core/wails/backend';
 
-/** De plek van een vondst in woorden: het bestand, met de regel als die er is. */
+/** De plek van een vondst in woorden: het bestand, met de regel als die er is, en de commit als hij daar alleen nog staat. */
 export function secretPlace(finding: SecretFinding): string {
 
-  return finding.line > 0 ? `${finding.path}:${finding.line}` : finding.path;
+  const place = finding.line > 0 ? `${finding.path}:${finding.line}` : finding.path;
+
+  return finding.commit ? `${place} in commit ${finding.commit.slice(0, 8)}, removed later` : place;
 }
 
 /** Zet een tekst tussen enkele aanhalingstekens voor een shell; een aanhalingsteken erin wordt '\'' . */

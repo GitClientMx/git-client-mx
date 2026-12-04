@@ -27,6 +27,7 @@ function outgoing(extra: Partial<Outgoing> = {}): Outgoing {
     added: 502,
     deleted: 31,
     secrets: [],
+    secretsPartial: false,
     ...extra,
   };
 }
@@ -61,7 +62,7 @@ describe('outgoing-summary', () => {
     const list = checks(
       outgoing({
         behind: 2,
-        secrets: [{ path: 'config.go', line: 4, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k', searchable: true }],
+        secrets: [{ path: 'config.go', line: 4, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k', searchable: true, commit: '' }],
       }),
       [],
     );
@@ -70,6 +71,12 @@ describe('outgoing-summary', () => {
     expect(list[1]).toMatchObject({ kind: 'danger', title: '1 possible secret' });
     expect(list[1].detail).toContain('GitHub token in config.go:4');
     expect(worst(list)).toBe('danger');
+  });
+
+  it('geeft geen vinkje als niet elke commit op geheimen is nagelopen', () => {
+    const check = checks(outgoing({ secretsPartial: true }), [])[1];
+
+    expect(check).toMatchObject({ kind: 'warn', title: 'Not all commits checked for secrets' });
   });
 
   it('zet de commits per dag', () => {

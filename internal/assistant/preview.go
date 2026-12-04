@@ -71,8 +71,15 @@ type Prompt struct {
 
 // newPart maakt een stuk van tekst; het redigeert en telt.
 func newPart(id, label, text string, optional bool) PromptPart {
-	text = redact.Secrets(text)
+	return redactedPart(id, label, redact.Secrets(text), optional)
+}
 
+// newDiffPart is newPart voor de diff van één bestand: broncode houdt zo zijn gewone regels (zie redact.File).
+func newDiffPart(id, label, text string, file fileDiff, optional bool) PromptPart {
+	return redactedPart(id, label, redact.File(text, file.paths()...), optional)
+}
+
+func redactedPart(id, label, text string, optional bool) PromptPart {
 	return PromptPart{ID: id, Label: label, Text: text, Optional: optional, Redactions: strings.Count(text, redact.Marker)}
 }
 
