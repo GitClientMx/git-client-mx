@@ -266,3 +266,55 @@ func TestSelfCheckToolsForTheAssistant(t *testing.T) {
 		t.Errorf("get_lessons %v, scan_secrets %v, get_review_comments %v", offered["get_lessons"], offered["scan_secrets"], offered["get_review_comments"])
 	}
 }
+
+func TestGetOutgoing(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	read := func() outgoingResult {
+		t.Helper()
+
+		text := r.ok("get_outgoing", `{}`)
+		if strings.Contains(text, fakeToken()) {
+			t.Fatalf("de waarde staat in het antwoord: %s", text)
+		}
+		var result outgoingResult
+		if err := json.Unmarshal([]byte(text), &result); err != nil {
+			t.Fatal(err)
+		}
+
+		return result
+	}
+
+	if none := read(); none.Upstream != "" || !strings.Contains(none.Note, "no upstream") {
+		t.Fatalf("zonder upstream = %+v", none)
+	}
+
+	remote := t.TempDir()
+	r.git("init", "--quiet", "--bare", remote)
+	r.git("remote", "add", "origin", remote)
+	r.git("push", "--quiet", "--set-upstream", "origin", "main")
+
+	if empty := read(); empty.Upstream != "origin/main" || len(empty.Commits) != 0 || empty.Note != "" {
+		t.Fatalf("niets te pushen = %+v", empty)
+	}
+
+	r.write("conf.go", "package x\n\nvar token = \""+fakeToken()+"\"\n")
+	r.git("add", "conf.go")
+	r.git("commit", "--quiet", "-m", "Met geheim")
+
+	ahead := read()
+	if len(ahead.Commits) != 1 || ahead.Commits[0].Subject != "Met geheim" || len(ahead.Files) != 1 || ahead.Files[0].Path != "conf.go" {
+		t.Fatalf("een commit voor = %+v", ahead)
+	}
+	if len(ahead.Secrets.Findings) != 1 || ahead.Secrets.Findings[0].Path != "conf.go" || ahead.Secrets.Findings[0].Line != 3 {
+		t.Errorf("secrets = %+v", ahead.Secrets)
+	}
+
+	// Achter op de upstream: de push gaat geweigerd worden.
+	r.git("push", "--quiet", "origin", "main")
+	r.git("reset", "--quiet", "--soft", "HEAD~1")
+	if behind := read(); behind.Behind != 1 || !strings.Contains(behind.Note, "refused") {
+		t.Errorf("achter = %+v", behind)
+	}
+}

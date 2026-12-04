@@ -10,20 +10,24 @@ import (
 )
 
 // Waarmee een agent zijn eigen werk nakijkt: de opmerkingen die de gebruiker hem stuurde (get_review_comments), waarop
-// eerder werk werd afgewezen (get_lessons) en of er geheimen in staan (scan_secrets). Alle drie lezen alleen, dus geen groep
-// en geen bevestiging.
+// eerder werk werd afgewezen (get_lessons), of er geheimen in staan (scan_secrets) en wat er met een push meegaat
+// (get_outgoing). Ze lezen alleen, dus geen groep en geen bevestiging.
 //
 // Besluiten:
 //   - get_review_comments geeft alleen wat met Send to agent verstuurd is; een niet verstuurde opmerking is nog een concept.
 //   - get_lessons geeft de tekst van de gebruiker als achtergrond, niet als opdracht.
 //   - scan_secrets geeft nooit de waarde zelf, alleen het gemaskeerde begin, zoals de app toont. Het zet niets af: dat
 //     blijft aan de gebruiker.
+//   - De scans van commits (get_outgoing en scan_secrets met worktree) zien het netto verschil. Een geheim dat een latere
+//     commit weer weghaalt, vinden ze niet, terwijl het wel in de historie meegaat; de beschrijvingen zeggen dat.
 
 // Hoeveel tekst deze tools hoogstens geven.
 const (
 	maxLessonsShown     = 30
 	maxLessonFilesShown = 10
 	maxFindingsShown    = 100
+	// maxOutgoingFilesShown is hoeveel bestanden get_outgoing noemt.
+	maxOutgoingFilesShown = 200
 	// maxCommentCode en maxCommentText begrenzen de regels en de tekst van een opmerking, in tekens.
 	maxCommentCode = 1500
 	maxCommentText = 4000
@@ -100,6 +104,98 @@ type secretFinding struct {
 	Where string `json:"where"`
 }
 
+type outgoingResult struct {
+	Branch   string `json:"branch"`
+	Upstream string `json:"upstream,omitempty"`
+	// Behind is hoeveel commits de upstream heeft die de branch niet heeft.
+	Behind    int              `json:"behind"`
+	Commits   []outgoingCommit `json:"commits"`
+	Truncated bool             `json:"truncated,omitempty"`
+	Files     []outgoingFile   `json:"files"`
+	MoreFiles int              `json:"moreFiles,omitempty"`
+	Added     int              `json:"added"`
+	Deleted   int              `json:"deleted"`
+	Secrets   secretsResult    `json:"secrets"`
+	// Note zegt wat de lijsten niet vertellen: geen upstream, of een push die geweigerd gaat worden.
+	Note string `json:"note,omitempty"`
+}
+
+type outgoingCommit struct {
+	Hash    string    `json:"hash"`
+	Subject string    `json:"subject"`
+	Author  string    `json:"author"`
+	Date    time.Time `json:"date"`
+	Added   int       `json:"added"`
+	Deleted int       `json:"deleted"`
+	Signed  bool      `json:"signed,omitempty"`
+	// Agent is waar als een agent de commit schreef.
+	Agent bool `json:"agent,omitempty"`
+}
+
+type outgoingFile struct {
+	Path    string `json:"path"`
+	Added   int    `json:"added"`
+	Deleted int    `json:"deleted"`
+	Binary  bool   `json:"binary,omitempty"`
+}
+
+func (t *Tools) outgoingTool() tool {
+	return tool{
+		Tool: Tool{
+			Name: "get_outgoing",
+			Description: "What a push of the current branch would send: the commits ahead of its upstream (newest first), the files they change, " +
+				"how far behind the upstream is, and what looks like a secret in the added lines. Read it before you ask for push. The secret " +
+				"check compares the end result with the upstream: a secret that one commit adds and a later one removes is not found, although " +
+				"it is pushed with the history. Changes nothing and does not fetch.",
+			InputSchema: schema(nil),
+			ReadOnly:    true,
+		},
+		run:    t.getOutgoing,
+		output: outgoingResult{},
+	}
+}
+
+func (t *Tools) getOutgoing(ctx context.Context, c call) (any, error) {
+	if err := decode(c.args, &struct{}{}); err != nil {
+		return nil, err
+	}
+
+	out, err := t.services.Sync.Outgoing(ctx, c.root)
+	if err != nil {
+		return nil, err
+	}
+
+	result := outgoingResult{
+		Branch: out.Branch, Upstream: out.Upstream, Behind: out.Behind, Truncated: out.Truncated, Added: out.Added, Deleted: out.Deleted,
+		Commits: make([]outgoingCommit, 0, len(out.Commits)), Files: []outgoingFile{}, Secrets: secretsResult{Findings: []secretFinding{}},
+	}
+	for _, commit := range out.Commits {
+		result.Commits = append(result.Commits, outgoingCommit{
+			Hash: commit.Hash, Subject: commit.Subject, Author: commit.AuthorName, Date: commit.When,
+			Added: commit.Added, Deleted: commit.Deleted, Signed: commit.Signed, Agent: commit.Agent,
+		})
+	}
+	for _, file := range out.Files {
+		if len(result.Files) == maxOutgoingFilesShown {
+			result.MoreFiles++
+
+			continue
+		}
+		result.Files = append(result.Files, outgoingFile{Path: file.Path, Added: file.Added, Deleted: file.Deleted, Binary: file.Binary})
+	}
+	result.Secrets.add(out.Secrets, "committed")
+
+	switch {
+	case out.Upstream == "":
+		result.Note = "The branch has no upstream, so nothing is listed: a push publishes the whole branch. Use get_log to see its commits, " +
+			"and nothing has been checked for secrets."
+	case out.Behind > 0:
+		result.Note = "The upstream has commits that are not here: the push is refused until you pull."
+	}
+
+	return result, nil
+}
+
 // reviewCommentsTool hoort bij reply_to_comment: er alleen met Services.Reviews.
 func (t *Tools) reviewCommentsTool() tool {
 	return tool{
@@ -148,7 +244,8 @@ func (t *Tools) secretTools() []tool {
 				Name: "scan_secrets",
 				Description: "Look for recognisable secrets (keys, tokens, passwords, .env files) before they spread. Without worktree: the " +
 					"staged changes of the open repository. With worktree: what the branch of that worktree added in commits, and what is " +
-					"staged there. Unstaged and untracked files are not looked at, so stage first. Use it before you commit and before " +
+					"staged there. Unstaged and untracked files are not looked at, so stage first. Of commits it sees the end result: a secret that a " +
+					"later commit removed again is not found, although it stays in the history. Use it before you commit and before " +
 					"report_status with done. It gives file, line, kind and a masked start, never the value. No findings is not proof that " +
 					"there is no secret. Changes nothing.",
 				InputSchema: schema(map[string]any{

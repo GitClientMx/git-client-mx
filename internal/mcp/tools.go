@@ -150,6 +150,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.rebaseTools()...)
 	t.tools = append(t.tools, t.mergeTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
+	t.tools = append(t.tools, t.outgoingTool())
 	t.tools = append(t.tools, t.compareSnapshotTools()...)
 	if svc.Agents != nil {
 		t.tools = append(t.tools, t.agentTools()...)
