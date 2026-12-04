@@ -1,6 +1,6 @@
 ---
-title: Runs, issues and pull requests (Repository tab)
-description: The Repository tab lists the latest CI runs, the open pull requests and the open issues of the forge, and the top bar follows the run of every push.
+title: "The Repository tab: CI, issues, pull requests and remotes"
+description: The Repository tab lists the latest CI runs, the open pull requests and the open issues of the forge, manages the remotes, and the top bar follows the run of every push.
 ---
 
 ## The problem
@@ -11,8 +11,14 @@ and clicking through to the right page.
 
 ## What it shows
 
-Open the **Repository** tab: it is always there, next to **History**. It reads from the forge behind the remote
-of the active repository: GitHub, GitLab, Bitbucket Cloud, Forgejo or Codeberg.
+Open the **Repository** tab: it is always there, next to **History**. The switch **Activity | Remotes** in its header
+picks what you see:
+
+- **Activity**: what happens on the forge behind the remote of the active repository (GitHub, GitLab, Bitbucket Cloud,
+  Forgejo or Codeberg). Most of this page is about it.
+- **Remotes**: where this repository fetches from and pushes to. See [Remotes](#remotes).
+
+The tab remembers which of the two you looked at last.
 
 - **The header** names the repository and the forge, and says in one line how things stand: *main is green since
   13:00 · 2 open issues · no open pull requests*, or *main is red: CI failed on c1fa3b9*. A chip says whether the
@@ -29,7 +35,7 @@ of the active repository: GitHub, GitLab, Bitbucket Cloud, Forgejo or Codeberg.
 - **On the right** what you picked, with what you can do with it. When you pick nothing, it shows the first item
   of the list.
 
-![The Repository tab with the header sentence, CI per branch, the open issues and the runs by commit on the left, and an issue on the right](../../assets/screenshots/repository-tab.png)
+![The Repository tab: the header sentence, CI per branch, on the left the open issues, pull requests and runs by commit, and on the right issue #31 with its description and the buttons New agent on #31…, Close issue…, Copy link and Copy as task](../../assets/screenshots/repository-tab.png)
 
 You can't comment on or merge a pull request from here, but you can create and close issues and create pull requests.
 All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg).
@@ -44,8 +50,6 @@ Pick an issue and the right side shows it: the title and number, whether it is o
 it has, and the description. The description is read from the forge when you pick the issue, so it is the current
 text. Headings, lists, code and **bold** are shown as such; anything else (images, links, HTML) stays plain text.
 Below it, **In this repository** lists the commits whose message mentions the issue (`#12`).
-
-![Issue #31 in the Repository tab: open, by jo, 4 comments, the description, the commits that mention it, and the buttons New agent on #31…, Close issue…, Copy link and Copy as task](../../assets/screenshots/repository-issue.png)
 
 - **New agent on #12…** opens the New agent dialog with the name `issue-12` and the title, description and address
   of the issue as the task, just like **New agent from issue…** in the command palette (see [History](../history/)).
@@ -73,6 +77,8 @@ same workflows (*Fixed since: a later commit on main, 54ca2c5, passed at 13:00*)
 **Open the failed log** opens the log of the workflow that failed; **Show commit in History** and **Compare with
 54ca2c5** (from the failed commit to the one that fixed it) stay in the app.
 
+![A failed run picked under Runs by commit: the workflow on the right, that nothing has fixed it yet, and the buttons Open the failed log and Show commit in History](../../assets/screenshots/repository-run.png)
+
 ## Closing an issue
 
 **Close issue…** asks you to confirm, and lets you add a comment, for example why the issue is closed or in which
@@ -86,7 +92,7 @@ forge: open the issue there and press **Reopen**.
 
 ## Creating a pull request
 
-**New pull request…** in the top bar (on GitLab **New merge request…**) creates a request for any local branch, not
+**New pull request…** in the header (on GitLab **New merge request…**) creates a request for any local branch, not
 only for an agent's worktree:
 
 1. **From branch** lists your local branches except the base. The branch you are on is chosen already.
@@ -103,7 +109,7 @@ is an open request for the branch and base, the tab says so and links to that on
 
 ## Creating an issue
 
-**New issue…** in the top bar asks for a title and an optional description (Ctrl+Enter in the description confirms).
+**New issue…** in the header asks for a title and an optional description (Ctrl+Enter in the description confirms).
 The app creates the issue on the forge (GitHub, GitLab, Forgejo, Gitea or Codeberg), shows its number with a link to
 open it, and refreshes the list. Labels, assignees and milestones stay on the forge, where they belong.
 
@@ -120,10 +126,58 @@ so and creates nothing.
 
 ## Remotes
 
-The switch **Activity | Remotes** in the header shows the remotes of the repository instead of what happens on the forge.
-Every remote is a card with its forge, address and what depends on it here; on the right you change the chosen one. The
-header then has **Fetch all** and **Add remote…**. See [Remotes](../getting-started/#remotes) for the details. The tab
-remembers which of the two you looked at last.
+A remote is a copy of the repository on a server. Switch to **Remotes** in the header (or run **Remotes…** from the
+command palette, `Ctrl+K`). The number next to the word is how many there are. A fork usually has two: `origin` is your
+copy and `upstream` is the project you forked from. The line under the name of the repository says where you push.
+
+![The Remotes view of the Repository tab: a card for origin on Codeberg and one for upstream on GitHub, and on the right the name, addresses, protocol, default switch and tracking branches of origin](../../assets/screenshots/repository-remotes.png)
+
+Every remote is a card with its forge and address, and:
+
+- **default** and **you push here**, when that is so;
+- **✓ token** or **no token** for an HTTPS address (whether the app can open pull requests and issues there), **SSH** for
+  an SSH address;
+- how many branches it has here, how old the newest commit is, which of your branches track it, and branches that exist
+  only on that remote.
+
+**Fetch** on a card fetches that one, **Open ↗** opens the project in your browser. **Fetch all** and **Add remote…** are
+in the header. A tip under the cards offers to fetch a remote that was never fetched, or, with a single remote, to add the
+original of a fork as `upstream`. A repository without a remote offers **Add remote…** and **Publish to…**
+(see [Publish to a forge](../publish-to-a-forge/)).
+
+### Changing a remote
+
+Pick a card and change it on the right: its **Name**, the address to **Fetch from**, a separate address to **Push to**,
+and **HTTPS** or **SSH** (the app writes the other form of the address for you). Nothing happens until you press
+**Save**; **Undo changes** puts the fields back. A new name takes the remote branches and the upstreams of your branches
+along. Below, **Branches that track it** says for each how it stands against the remote.
+
+**Prune old branches** fetches the remote, so branches that are gone on the server go here too.
+
+**Default for new branches** makes one remote the default: Push sends a branch without an upstream there (and makes it
+the upstream), and checking out a remote branch picks it. It is plain git config (`remote.pushDefault` and
+`checkout.defaultRemote`), so the command line follows it too. A branch that already has an upstream keeps going where
+it goes.
+
+### Adding, removing and moving
+
+**Add remote…** starts with the address. The app says which forge and project it is, checks that the server answers
+(how many branches, which is the default), and suggests a name: `origin` for the first, `upstream` for the original of a
+fork, the host otherwise. It can fetch the branches right away, and let your current branch follow the new remote. An
+address with a password or a token in it is refused, because git would keep it as plain text in `.git/config`; add a
+login under **Manage logins** instead.
+
+**Remove…** says first what goes with it: the remote branches here, the branches that exist only on that remote, and the
+branches that lose their upstream. Nothing on the server changes.
+
+**Move to another host…** moves a remote, for example from GitHub to Codeberg. Pick the host and the owner; the dialog
+shows the new address. By default it creates the repository there (with your forge token for that host; private unless
+you choose public), pushes every branch and tag, and keeps the old address as a second remote named after its host. Only
+once the push worked does the address change. It never forces: if a branch on the new host differs from yours, that
+remote stops and keeps its address, and the dialog says which branches. A repository that is already there is not
+created again; the app pushes what is missing.
+
+To do this for several repositories at once, use [Across repositories](../across-repositories/).
 
 ## Following a push
 
@@ -174,6 +228,17 @@ The tab says why, in a note under the header with a way out, instead of showing 
 
 ## What the app does
 
-Everything goes through the forge's web API, with the same login or token as pull requests and CI status. There
-is no `git` command in this tab, so nothing shows in the [Command log](../command-log/).
+**Activity** goes through the forge's web API, with the same login or token as pull requests and CI status. It runs no
+`git` command, except the push before a pull request. **Remotes** is plain git, so these show in the
+[Command log](../command-log/):
+
+| What you do | Command |
+| --- | --- |
+| Add a remote | `git remote add` (the check before it is `git ls-remote`) |
+| Rename | `git remote rename` |
+| Change an address | `git remote set-url`, with `--push` for the push address |
+| Remove | `git remote remove` |
+| Default for new branches | `git config` with `remote.pushDefault` and `checkout.defaultRemote` |
+| Move to another host | `git push` of every branch and tag, then `git remote set-url` |
+
 The tab never stores anything on your computer, except the commit of the push it is following.

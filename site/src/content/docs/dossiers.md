@@ -1,0 +1,149 @@
+---
+title: "Dossiers: what is waiting for you"
+description: The Dossiers tab lists what needs you, in order, and opens each item as one page with the material, the evidence and the decision.
+---
+
+## The problem
+
+An agent asks a question, another one is done, your own changes are not committed yet and a merge stopped on a
+conflict. Each of those lives in a different view. You have to go and look to find out that someone is waiting for
+you, and then collect what you need to decide.
+
+## The idea
+
+The **Dossiers** tab is your inbox for the repository. It lists what needs you, and each item opens as a **dossier**:
+one page with everything for that one decision, and the buttons that make it. The number on the tab is how many items
+wait for you.
+
+![The Dossiers tab: under Your turn an agent that needs an answer, an agent to review and your own work, below it an agent at work with its plan, the box Start an agent, your activity, and the list Look up on the right](../../assets/screenshots/dossiers.png)
+
+## Your turn
+
+Each row has a title, one line about what is going on, sometimes a warning (*Overlaps with api-docs*, *Agent is
+paused*), small bars for the steps, and how long it has been like this. Click a row to open its dossier.
+
+The rows are ordered by how much other work is waiting on them:
+
+| Order | Row | Appears when |
+| --- | --- | --- |
+| 1 | *… is stuck* | an agent reports that it cannot go on |
+| 2 | *… needs an answer* | an agent waits for an answer or an approval |
+| 3 | *Merging …*, *… can't enter main* | an operation of your own is in progress, or the [merge queue](../merge-queue/) hit a conflict |
+| 4 | *Review …* | an agent has commits to review, or the queue is done with it (passed or failed) |
+| 5 | *Your work on …* | your own changes are not committed, not pushed, in an open pull request or not in the main branch yet |
+
+Within one group the oldest comes first. A [bisect](../bisect/) is not listed: it has its own bar.
+
+When nothing needs you, the page says **Nothing needs you**, with one line about how many agents work and how your
+branch stands against its upstream.
+
+**Agents at work** lists the agents you don't have to do anything for: working, or waiting and testing in the merge
+queue. An agent that reported its plan shows *step 2 of 4* and what that step is. **Open** goes to that agent in
+[Worktrees](../agent-cockpit/).
+
+## Look up
+
+On the right are the views that are not tasks: **Branches**, **Parked work**, **Search**, **Browse files**,
+**Compare** and **Lost & found**. Each opens as a tab next to the fixed ones (**Dossiers**, **Worktrees**,
+**Changes**, **History** and [**Repository**](../repository-tab/)). The menu **Look up** in the tab row has the same
+list, plus the [Command log](../command-log/). Below the list is **Get something back** (see
+[below](#get-something-back)).
+
+## Start an agent
+
+Under your turn is **Start an agent**: the same task, kind, attempts and place to run as in
+[**New agent…**](../agent-cockpit/#start-an-agent), in one box.
+
+The branch name comes from the kind of task and the date, such as `agent/bugfix-1203` (`task-1203` without a kind),
+never from the text of the task; type in the field to choose your own. **Start agent** makes it (`Ctrl+Enter` too),
+**Queue for later** puts it in the [task queue](../agent-cockpit/#queue-tasks-for-later). With a kind chosen, the line
+at the bottom shows what the [prompt library](../learn-from-agents/) knows about that kind.
+
+Next to the box is **Your activity**: your commits per day over the last year, as a grid of squares with a column per
+week (Monday on top); the darker, the more. Hover a square for the day and the number. It counts the commits without
+merges that carry your `user.email` on any branch, remote branch or tag of this repository, and nothing else: the forge
+is not asked.
+
+The box and the activity stand side by side (in a narrow window under each other), and they are always there: when
+something needs you, they come under *Your turn*.
+
+## Inside a dossier
+
+Every dossier has the same shape. At the top: what it is and its steps. Below that, from left to right: the order to
+go through it, the material, and the evidence that says what to watch out for. At the bottom: the decision.
+**Dossiers** at the top left takes you back.
+
+### Review an agent
+
+Steps: *Asked, Built, Tested, You review, Merged*. A step that did not happen is skipped, and says why when you hover
+it.
+
+![A review dossier: the reading order with a checkbox per file on the left, the diff in the middle, the evidence on the right, and Remove, Add to merge queue and Merge into main at the bottom](../../assets/screenshots/dossier-review.png)
+
+- **Reading order** on the left lists the changed files, grouped. Read a file and press **Mark as read**: the next
+  unread one opens. The marks are remembered for this branch on this computer, and a file that changed afterwards says
+  **Changed since you read it**. Below the list is **What you asked**.
+- **Changed since last round** shows what the agent changed since you last sent it comments.
+- **Evidence** lists what holds you back first (conflicts, failed tests, review remarks, files outside the request),
+  then what is fine. **More checks…** shows the commits, related tests and the other checks of the
+  [merge dossier](../merge-queue/#the-merge-dossier).
+- **At the bottom**: **Remove…**, **Add to merge queue** and **Merge into main…**. When the branch is in the queue
+  these become **Reject…**, **Send back to** the agent (after a failed test or a conflict) and **Land in main…**.
+
+Commenting on lines and sending them back is explained in [Review an agent's work](../review-agent-work/).
+
+### Answer a question
+
+Steps: *Working, Asks you, Continues, You review*. An agent that reports through the app's [MCP endpoint](../mcp/)
+can say that it waits, with the answers it proposes.
+
+![A question dossier: the plan of the agent on the left with the step it waits at, the question with two proposed answers and room for your own in the middle, and Stop the agent, Open in Worktrees and Copy answer at the bottom](../../assets/screenshots/dossier-question.png)
+
+Pick one of the answers or write your own. When Claude Code runs in a terminal of the app, **Send answer** types it
+there. Otherwise the button says **Copy answer**, and you paste it into its session yourself. **Stop the agent…** is
+only available for an agent in a terminal of the app; uncommitted work stays in its worktree.
+
+### Your own work
+
+Steps: *Changed, Staged, Committed, Pushed*, and on a branch of your own *In main*.
+
+![The dossier Your work on main: the changed files and the commit message on the left, the diff in the middle, what to know before you commit on the right](../../assets/screenshots/dossier-work.png)
+
+The decision at the bottom follows how far you are: **Commit** (with **Park everything…** and **Line by line in
+Changes**), then **Push** or **Publish**, then on your own branch **Merge into main…** or creating a pull request, and
+**Open pull request** when there already is one. The grouping of files into suggested commits is explained under
+[Your work in the Dossiers tab](../changes-and-commits/#your-work-in-the-dossiers-tab).
+
+### Resolve a conflict
+
+Steps: *Started, Resolve, Finish*. This is for a merge, rebase, cherry-pick or revert in progress in your own folder.
+
+![A conflict dossier: the file with a conflict on the left with what each side wanted, the merge editor in the middle, the evidence on the right, and Abort and Complete merge at the bottom](../../assets/screenshots/dossier-conflict.png)
+
+The middle is the [merge editor](../merge-conflicts/). **What each side wanted** shows, when the app knows it, what
+was asked or written on both sides. At the bottom: **Abort**, **Skip this commit…** where git allows it, **Hand back
+to** the agent when this tab is the worktree of an agent, and **Complete merge** or **Continue** once no conflict is left.
+For `git am` the dossier says to finish or abort in a terminal.
+
+A conflict that the **merge queue** found is not in your folder; its row opens the review dossier of that agent.
+
+### Get something back
+
+Steps: *Find, Compare, Restore*. Open it with **Get something back** in the list **Look up**.
+
+![The dossier Get something back: a timeline of actions, snapshots and lost commits on the left, what comes back in the middle, and what restoring does on the right](../../assets/screenshots/dossier-restore.png)
+
+It puts Undo, the snapshots of uncommitted work and lost commits on one timeline. How to search it and restore a
+single file is in [Lost & found](../lost-and-found/#get-something-back-on-one-page).
+
+## When a notification brings you here
+
+Click a notification of the system and the app comes forward on the dossier that fits that agent: the question for one
+that waits or is stuck, the review for one that is done or in the merge queue. Otherwise it opens **Worktrees** with
+that agent selected.
+
+## Under the hood
+
+The list is built from what the app already knows: the worktrees, the reports of the agents, the merge queue and the
+status of your own folder. Nothing is saved for it, and the forge is only asked for the open pull request of your own
+branch.

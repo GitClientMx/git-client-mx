@@ -98,35 +98,8 @@ The `.gitignore` templates were written for this app and are free to use.
 
 ### Remotes
 
-A remote is a copy of the repository on a server. Open the **Repository** tab and switch to **Remotes** (or run **Remotes…**
-from the command palette, `Ctrl+K`). Every remote is a card: its forge, its address, whether the app has a token for it, how
-many branches it has here, which of your branches track it, and branches that exist only there. A fork usually has two:
-`origin` is your copy and `upstream` is the project you forked from.
-
-On the right you change the chosen remote: its name, the address to fetch from, a separate address to push to, and
-**HTTPS** or **SSH** (the app writes the other form of the address for you). **Save** does it; **Rename** moves the remote
-branches and the upstreams of your branches along. **Prune old branches** fetches it, so branches that are gone on the
-server go here too.
-
-**Add remote…** starts with the address. The app says which forge and project it is, checks that the server answers (how
-many branches, which is the default), and suggests a name: `origin` for the first, `upstream` for the original of a fork,
-the host otherwise. It can fetch the branches right away, and let your current branch follow the new remote. An address
-with a password or a token in it is refused, because git would keep it as plain text in `.git/config`; add a login under
-**Manage logins** instead.
-
-**Remove…** says first what goes with it: the remote branches here, the branches that exist only on that remote, and the
-branches that lose their upstream. Nothing on the server changes.
-
-**Default for new branches** makes one remote the default: Push sends a branch without an upstream there (and makes it the
-upstream), and checking out a remote branch picks it. It is plain git config (`remote.pushDefault` and
-`checkout.defaultRemote`), so the command line follows it too. A branch that already has an upstream keeps going where it goes.
-
-**Move to another host…** moves a remote, for example from GitHub to Codeberg. Pick the host and the owner; the dialog shows the
-new address. By default it creates the repository there (with your forge token for that host; private unless you choose
-public), pushes every branch and tag, and keeps the old address as a second remote named after its host. Only once the push
-worked does the address change. It never forces: if a branch on the new host differs from yours, that remote stops and keeps
-its address, and the dialog says which branches. A repository that is already there is not created again; the app pushes what
-is missing.
+A remote is a copy of the repository on a server: you fetch from it and push to it. Adding, changing, removing and
+moving remotes is done in the [Repository tab](../repository-tab/#remotes), under **Remotes**.
 
 ## Several repositories, and getting them back
 

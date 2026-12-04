@@ -133,6 +133,10 @@ app offers an MCP endpoint so Claude Code can read the repository you have open.
 changes something is off by default and asks you first.
  See [Let Claude Code read your repository](../mcp/).
 
+### Dossier
+One page for one decision, with the order to go through it, the material, the evidence and the buttons: a review, a
+question, a conflict, your own work, or getting something back. See [Dossiers](../dossiers/).
+
 ### Merge dossier
 The dialog that tells the whole story of an agent's branch before you merge it: what was asked, what was done, the tests, and the tools to review it.
 See [Review an agent's work](../review-agent-work/).

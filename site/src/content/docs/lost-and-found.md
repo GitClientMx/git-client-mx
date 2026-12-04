@@ -57,7 +57,7 @@ not touched. Git removes the files themselves a little later, when it next clean
 
 ## Get something back, on one page
 
-Under **Dossiers** → **Get something back** the same safety nets, Undo and the snapshots, are on one timeline per day. Above it:
+Under [**Dossiers**](../dossiers/#get-something-back) → **Get something back** the same safety nets, Undo and the snapshots, are on one timeline per day. Above it:
 
 - **Search** finds a moment by file name or by message. Every word you type must occur: in the title, in the names of the files a snapshot saved
   (the first ones it lists), in what the agent was asked then, or, for a lost commit, in its hash and message. Capitals do not matter.

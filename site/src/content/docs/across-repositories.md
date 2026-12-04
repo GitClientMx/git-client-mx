@@ -40,7 +40,7 @@ not use the search API of any of them.
    protocol. Filter on a host, tick the rows you want, and:
    - **Fetch** fetches them, without asking for a password: a remote that needs a login you have not stored says so on its line;
    - **Move to another host…** moves them, for example from GitHub to Codeberg: it creates each repository there, pushes every
-     branch and tag, and switches the address only when that worked (see [Remotes](../getting-started/#remotes));
+     branch and tag, and switches the address only when that worked (see [Remotes](../repository-tab/#remotes));
    - **Switch to SSH…** writes the SSH form of each address;
    - **Make default** makes the ticked remote the default of its repository (one per repository).
 
