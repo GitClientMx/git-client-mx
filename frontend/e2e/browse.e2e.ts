@@ -199,7 +199,11 @@ test('bewerkt een bestand in de editor en slaat het op in de werkmap', async ({ 
   // Sleutelwoord, type, tekst en een gewone naam hebben elk hun eigen kleur.
   await expect.poll(async () => new Set(await Promise.all(['class', 'App', 'demo', 'name'].map(colorOf))).size).toBe(4);
 
-  await expect(page.locator('.editbar')).toContainText('Saved automatically');
+  // Zolang opslaan lukt is er geen balk; alleen een schermlezer hoort de stand.
+  const saveStatus = page.locator('.save-status');
+
+  await expect(saveStatus).toHaveText('Saved');
+  await expect(page.locator('.editbar')).toHaveCount(0);
 
   await lines.nth(1).click();
   await page.keyboard.press('End');
@@ -209,7 +213,8 @@ test('bewerkt een bestand in de editor en slaat het op in de werkmap', async ({ 
 
   // Zonder iets in te drukken staat het op schijf.
   await expect.poll(() => repository.git('diff', '--stat')).toContain('app.ts');
-  await expect(page.locator('.editbar')).toContainText('Saved automatically');
+  await expect(saveStatus).toHaveText('Saved');
+  await expect(page.locator('.editbar')).toHaveCount(0);
   expect(repository.git('diff')).toContain('+  name: string = "demo"; // nieu');
 
   // Wat buiten de app verandert, komt vanzelf in de editor.
