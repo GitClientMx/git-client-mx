@@ -59,6 +59,8 @@ type Outgoing struct {
 	Deleted int            `json:"deleted"`
 	// Secrets zijn wat op een sleutel of token lijkt in de regels die erbij komen, ook als alleen een commit onderweg ze had.
 	Secrets []SecretFinding `json:"secrets"`
+	// SecretsPartial is waar als niet elke commit apart op geheimen is nagelopen (zie SecretScan.Partial).
+	SecretsPartial bool `json:"secretsPartial"`
 }
 
 // Outgoing zegt wat er met een push van de huidige branch meegaat. Zonder upstream zijn de lijsten leeg.
@@ -118,11 +120,12 @@ func (s *SyncService) Outgoing(ctx context.Context, root string) (Outgoing, erro
 	}
 
 	// Vanaf de upstream, niet vanaf base: alleen de commits die echt meegaan.
-	matches, err := rangeMatches(ctx, runner, root, upstreamHash, head.Commit)
+	matches, partial, err := rangeMatches(ctx, runner, root, upstreamHash, head.Commit, maxSecretCommits)
 	if err != nil {
 		return Outgoing{}, err
 	}
 	result.Secrets = presentSecrets(matches, nil).Findings
+	result.SecretsPartial = partial
 
 	return result, nil
 }

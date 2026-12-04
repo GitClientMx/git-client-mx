@@ -136,6 +136,8 @@ prefix (GitHub, GitLab, Slack, Anthropic, AWS, Google, Stripe, npm); a password 
 keys that mention a password or token; an assignment such as `password = "..."` with a value that looks random; and a
 whole `.env` file (but not `.env.example`). Obvious example values (`changeme`, `EXAMPLE`) are skipped, and a finding in
 documentation, tests or an examples folder is marked **probably an example**.
+In a source file the configuration-key rule only looks at text between quotes, so that code such as
+`secrets := load()` is not reported.
 
 Per finding you can choose:
 

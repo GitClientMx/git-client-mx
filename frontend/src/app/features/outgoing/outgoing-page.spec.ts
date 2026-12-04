@@ -29,6 +29,7 @@ const OUT: Outgoing = {
   added: 8,
   deleted: 1,
   secrets: [],
+  secretsPartial: false,
 };
 
 describe('OutgoingPage', () => {

@@ -201,9 +201,10 @@ func scanLine(file string, line int, text string) []Match {
 	}
 
 	// De patronen van redact: wat daar weggepoetst wordt, is een wachtwoord in een URL, een header of een
-	// config-waarde. De waarde is het stuk dat verdwijnt. Wat al gevonden is, telt niet dubbel.
-	if cleaned := redact.Secrets(text); cleaned != text {
-		value := strings.Trim(removedPart(text, cleaned), `"'= `)
+	// config-waarde; in broncode (redact.File) een letterlijke tekst achter zo'n naam, niet de rest van de regel. De waarde is
+	// elk stuk dat verdwijnt. Wat al gevonden is, telt niet dubbel.
+	for _, removed := range removedParts(text, redact.File(text, file)) {
+		value := strings.Trim(removed, `"'= `)
 		generic := !strings.Contains(text, "://") && !strings.Contains(strings.ToLower(text), "authorization")
 
 		switch {
@@ -230,20 +231,32 @@ func containsSeen(value string, seen map[string]bool) bool {
 	return false
 }
 
-// removedPart geeft het stuk van text dat redact.Secrets vervangen heeft door de markering: wat tussen het
-// gemeenschappelijke begin en eind van de twee overblijft.
-func removedPart(text, cleaned string) string {
-	start := 0
-	for start < len(text) && start < len(cleaned) && text[start] == cleaned[start] {
-		start++
-	}
-	endText, endCleaned := len(text), len(cleaned)
-	for endText > start && endCleaned > start && text[endText-1] == cleaned[endCleaned-1] {
-		endText--
-		endCleaned--
+// removedParts geeft de stukken van text die de redactie door de markering verving, van links naar rechts: wat tussen de
+// stukken van cleaned die bleven staan overblijft. Broncode kan er meer op een regel hebben.
+func removedParts(text, cleaned string) []string {
+	kept := strings.Split(cleaned, redact.Marker)
+	rest, ok := strings.CutPrefix(text, kept[0])
+	if !ok {
+		return nil
 	}
 
-	return strings.TrimSpace(text[start:endText])
+	var parts []string
+	for i, next := range kept[1:] {
+		end := strings.Index(rest, next)
+		if i == len(kept)-2 { // Het laatste stuk dat bleef is het eind van de regel.
+			end = -1
+			if strings.HasSuffix(rest, next) {
+				end = len(rest) - len(next)
+			}
+		}
+		if end < 0 {
+			break
+		}
+		parts = append(parts, strings.TrimSpace(rest[:end]))
+		rest = rest[end+len(next):]
+	}
+
+	return parts
 }
 
 // placeholder zegt of een waarde een plaatsvervanger of voorbeeld is: een bekend voorbeeldwoord, een reeks van

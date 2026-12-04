@@ -67,6 +67,22 @@ export function hotFiles(outgoing: Outgoing, hotspots: readonly Hotspot[]): Hots
   return hotspots.filter((hot) => paths.has(hot.path) && hot.risk !== RiskLevel.RiskLow);
 }
 
+/** De controle op geheimen. "Niets gevonden" geldt niet als vinkje als niet elke commit is nagelopen. */
+function secretsCheck(outgoing: Outgoing, secrets: Outgoing['secrets']): Check {
+
+  const skipped = outgoing.secretsPartial ? ' Not every commit was checked one by one: only the newest and the end result.' : '';
+
+  if (secrets.length > 0) {
+    const found = listText(secrets.slice(0, 3).map((secret) => `${secret.kind} in ${secretPlace(secret)}`));
+
+    return { kind: 'danger', title: plural(secrets.length, 'possible secret'), detail: `${found}. Once pushed, it is out.${skipped}` };
+  }
+
+  const detail = `Nothing that looks like a key or token in the ${plural(outgoing.files.length, 'changed file')}.`;
+
+  return outgoing.secretsPartial ? { kind: 'warn', title: 'Not all commits checked for secrets', detail: detail + skipped } : { kind: 'ok', title: 'No secrets', detail };
+}
+
 /** De controles voor je pusht: overschrijven, geheimen, binaire bestanden, hotspots, agents en handtekeningen. */
 export function checks(outgoing: Outgoing, hot: readonly Hotspot[]): Check[] {
 
@@ -86,15 +102,7 @@ export function checks(outgoing: Outgoing, hot: readonly Hotspot[]): Check[] {
 
   const secrets = outgoing.secrets.filter((secret) => !secret.low);
 
-  result.push(
-    secrets.length === 0
-      ? { kind: 'ok', title: 'No secrets', detail: `Nothing that looks like a key or token in the ${plural(outgoing.files.length, 'changed file')}.` }
-      : {
-          kind: 'danger',
-          title: `${plural(secrets.length, 'possible secret')}`,
-          detail: listText(secrets.slice(0, 3).map((secret) => `${secret.kind} in ${secretPlace(secret)}`)) + '. Once pushed, it is out.',
-        },
-  );
+  result.push(secretsCheck(outgoing, secrets));
 
   const binaries = outgoing.files.filter((file) => file.binary);
 

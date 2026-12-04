@@ -90,6 +90,8 @@ type secretsResult struct {
 	More int `json:"more,omitempty"`
 	// Dismissed is hoeveel vondsten de gebruiker eerder afzette; alleen zonder worktree.
 	Dismissed int `json:"dismissed,omitempty"`
+	// Partial: niet elke commit is apart nagelopen, alleen het eindresultaat en de nieuwste.
+	Partial bool `json:"partial,omitempty"`
 }
 
 type secretFinding struct {
@@ -147,7 +149,8 @@ func (t *Tools) outgoingTool() tool {
 			Name: "get_outgoing",
 			Description: "What a push of the current branch would send: the commits ahead of its upstream (newest first), the files they change, " +
 				"how far behind the upstream is, and what looks like a secret in the added lines. Read it before you ask for push. A finding with " +
-				"a commit was removed again later but is still pushed with the history: taking the line out is not enough. Changes nothing and " +
+				"a commit was removed again later but is still pushed with the history: taking the line out is not enough. partial under " +
+				"secrets means that not every commit was checked one by one. Changes nothing and " +
 				"does not fetch.",
 			InputSchema: schema(nil),
 			ReadOnly:    true,
@@ -186,6 +189,7 @@ func (t *Tools) getOutgoing(ctx context.Context, c call) (any, error) {
 		result.Files = append(result.Files, outgoingFile{Path: file.Path, Added: file.Added, Deleted: file.Deleted, Binary: file.Binary})
 	}
 	result.Secrets.add(out.Secrets, "committed")
+	result.Secrets.Partial = out.SecretsPartial
 
 	switch {
 	case out.Upstream == "":
@@ -247,7 +251,7 @@ func (t *Tools) secretTools() []tool {
 				Description: "Look for recognisable secrets (keys, tokens, passwords, .env files) before they spread. Without worktree: the " +
 					"staged changes of the open repository. With worktree: what the branch of that worktree added in commits, and what is " +
 					"staged there. Unstaged and untracked files are not looked at, so stage first. A finding with a commit was removed again later but " +
-					"stays in the history. Use it before you commit and before " +
+					"stays in the history. partial means that not every commit was checked one by one. Use it before you commit and before " +
 					"report_status with done. It gives file, line, kind and a masked start, never the value. No findings is not proof that " +
 					"there is no secret. Changes nothing.",
 				InputSchema: schema(map[string]any{
@@ -352,6 +356,7 @@ func (t *Tools) scanSecrets(ctx context.Context, c call) (any, error) {
 	}
 	result.add(found.Staged, "staged")
 	result.add(found.Committed, "committed")
+	result.Partial = found.Partial
 
 	return result, nil
 }

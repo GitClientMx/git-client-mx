@@ -53,6 +53,9 @@ type SecretScan struct {
 	Findings []SecretFinding `json:"findings"`
 	// Dismissed is hoeveel vondsten de gebruiker eerder afzette en dus ontbreken.
 	Dismissed int `json:"dismissed"`
+	// Partial is waar als een scan van commits niet elke commit apart naliep (meer dan maxSecretCommits): wat een
+	// oudere commit toevoegde en weer weghaalde, kan dan ontbreken.
+	Partial bool `json:"partial"`
 }
 
 // SecretCommit is een commit waarin dezelfde waarde voorkwam of verdween.
@@ -133,19 +136,22 @@ func presentSecrets(matches []secretscan.Match, dismissed []string) SecretScan {
 // de toegevoegde regels van base...head, en wat alleen onderweg in een commit stond (zie rangeMatches). Het wijzigt niets en houdt geen rekening met wat de gebruiker in
 // Changes afzette: dit is een controle van de hele branch, geen werklijst.
 func (s *SecretService) ScanBranch(ctx context.Context, root, path string) (SecretScan, error) {
-	matches, err := s.branchMatches(ctx, root, path)
+	matches, partial, err := s.branchMatches(ctx, root, path)
 	if err != nil {
 		return SecretScan{}, err
 	}
 
-	return presentSecrets(matches, nil), nil
+	result := presentSecrets(matches, nil)
+	result.Partial = partial
+
+	return result, nil
 }
 
 // FindBranchInHistory is FindInHistory voor een vondst van ScanBranch: de commits (over alle branches, remotes en
 // tags) waarin de waarde voorkwam of verdween. Voor een geheim dat in de branch zelf staat, zijn dat meestal de
 // commits van de branch; staat het ook in de historie van main of een remote, dan is het al gelekt.
 func (s *SecretService) FindBranchInHistory(ctx context.Context, root, path, key string) (SecretHistory, error) {
-	matches, err := s.branchMatches(ctx, root, path)
+	matches, _, err := s.branchMatches(ctx, root, path)
 	if err != nil {
 		return SecretHistory{}, err
 	}
@@ -265,13 +271,13 @@ func (s *SecretService) matches(ctx context.Context, root string) (string, []sec
 }
 
 // branchMatches geeft de vondsten in de commits van de branch van de worktree op path, tegenover HEAD van root.
-func (s *SecretService) branchMatches(ctx context.Context, root, path string) ([]secretscan.Match, error) {
+func (s *SecretService) branchMatches(ctx context.Context, root, path string) ([]secretscan.Match, bool, error) {
 	if err := s.workspace.require(root); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	worktrees, err := s.workspace.git.Worktrees(ctx, root)
 	if err != nil {
-		return nil, toError(err)
+		return nil, false, toError(err)
 	}
 
 	var head string
@@ -282,11 +288,11 @@ func (s *SecretService) branchMatches(ctx context.Context, root, path string) ([
 	}
 	base, err := s.workspace.git.Head(ctx, root)
 	if err != nil {
-		return nil, toError(err)
+		return nil, false, toError(err)
 	}
 	if head == "" || base.Commit == "" {
-		return nil, &Error{Code: CodeNotFound, Detail: path}
+		return nil, false, &Error{Code: CodeNotFound, Detail: path}
 	}
 
-	return rangeMatches(ctx, s.workspace.git, root, base.Commit, head)
+	return rangeMatches(ctx, s.workspace.git, root, base.Commit, head, maxSecretCommits)
 }

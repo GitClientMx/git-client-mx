@@ -60,7 +60,7 @@ describe('BranchSecrets', () => {
   }
 
   it('scans only on request and shows masked findings', async () => {
-    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
+    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0, partial: false });
 
     const host = await open();
 
@@ -81,7 +81,7 @@ describe('BranchSecrets', () => {
   });
 
   it('shows the checklist with a command to copy when the value is in the history, and runs nothing', async () => {
-    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0 });
+    backend.scanBranchSecrets.mockResolvedValue({ findings: [finding()], dismissed: 0, partial: false });
     backend.findBranchSecretInHistory.mockResolvedValue({ commits: [{ hash: 'abcdef0123456789', subject: 'add token', date: new Date(0) }], truncated: false });
 
     const host = await open();

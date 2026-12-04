@@ -69,7 +69,7 @@ func TestSecretScanOfAMergeSeesOnlyTheResolution(t *testing.T) {
 
 	// De merge van main brengt het geheim van main mee: dat was er al.
 	e.git("merge", "--quiet", "--no-edit", "main")
-	matches, err := rangeMatches(context.Background(), e.workspace.git, e.root, from, e.revParse("HEAD"))
+	matches, _, err := rangeMatches(context.Background(), e.workspace.git, e.root, from, e.revParse("HEAD"), maxSecretCommits)
 	if err != nil || len(matches) != 0 {
 		t.Fatalf("na een schone merge = %+v, %v; hoort leeg", matches, err)
 	}
@@ -82,8 +82,31 @@ func TestSecretScanOfAMergeSeesOnlyTheResolution(t *testing.T) {
 	e.git("rm", "--quiet", "evil.go")
 	e.git("commit", "--quiet", "-m", "weg")
 
-	matches, err = rangeMatches(context.Background(), e.workspace.git, e.root, from, e.revParse("HEAD"))
+	matches, _, err = rangeMatches(context.Background(), e.workspace.git, e.root, from, e.revParse("HEAD"), maxSecretCommits)
 	if err != nil || len(matches) != 1 || matches[0].Path != "evil.go" || matches[0].Commit != merge {
 		t.Errorf("na een merge met eigen toevoeging = %+v, %v", matches, err)
+	}
+}
+
+// Boven de grens kijkt de scan niet naar elke commit, en dat zegt hij: anders leest "niets gevonden" als zekerheid.
+func TestSecretScanSaysWhenCommitsAreSkipped(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+	from := e.revParse("HEAD")
+	e.commit("conf.go", "package x\n\nvar token = \""+secretToken+"\"\n")
+	e.commit("conf.go", "package x\n")
+	to := e.revParse("HEAD")
+
+	for limit, want := range map[int]bool{1: true, 2: false} {
+		matches, partial, err := rangeMatches(context.Background(), e.workspace.git, e.root, from, to, limit)
+		if err != nil || partial != want {
+			t.Fatalf("limit %d: partial = %v, %v; want %v", limit, partial, err, want)
+		}
+		// Met een grens van een zit alleen de nieuwste erin, die het geheim weghaalde.
+		if want == (len(matches) != 0) {
+			t.Errorf("limit %d: matches = %+v", limit, matches)
+		}
 	}
 }
