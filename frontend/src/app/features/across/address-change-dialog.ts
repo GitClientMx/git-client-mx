@@ -1,9 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { InputText } from '../../shared/ui/field-events';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { parseAddress, sshAddress, withHost } from '../remotes/remote-text';
+import { parseAddress, sshAddress } from '../remotes/remote-text';
 
 /** Een remote die van adres kan veranderen. */
 export interface AddressItem {
@@ -13,9 +12,8 @@ export interface AddressItem {
   url: string;
 }
 
-/** Wat er verandert: een andere host (GitHub → Codeberg) of van HTTPS naar SSH. */
+/** De remotes die van HTTPS naar SSH gaan. */
 export interface AddressChange {
-  mode: 'host' | 'ssh';
   items: readonly AddressItem[];
 }
 
@@ -26,36 +24,15 @@ export interface AddressUpdate {
 }
 
 /**
- * Change host… en Switch to SSH op Across repositories → Remotes (canvas D35): elk nieuw adres staat er voordat er iets
- * verandert, en wat niet kan staat erbij met de reden. Alleen het adres hier verandert; op de nieuwe forge wordt niets aangemaakt.
+ * Switch to SSH op Across repositories → Remotes (canvas D35): elk nieuw adres staat er voordat er iets verandert, en wat niet
+ * kan staat erbij met de reden. Naar een andere host verhuizen doet Move (canvas D36).
  */
 @Component({
   selector: 'app-address-change-dialog',
-  imports: [InputText],
   template: `
     <div class="dialog dialog--wide change">
-      <h2 id="address-change-title" class="dialog__title">{{ data.mode === 'host' ? 'Change host' : 'Switch to SSH' }}</h2>
-      <p id="address-change-message" class="dialog__message">
-        @if (data.mode === 'host') {
-          The same projects on another server, for example after moving from GitHub to Codeberg. Only the addresses here change: the
-          repositories are not created on the new host.
-        } @else {
-          Fetching and pushing then use your SSH key instead of a login or token.
-        }
-      </p>
-      @if (data.mode === 'host') {
-        <label class="change__host">
-          <span>New host</span>
-          <input
-            class="field__input mono"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="codeberg.org"
-            [value]="host()"
-            (appInput)="host.set($event)"
-          />
-        </label>
-      }
+      <h2 id="address-change-title" class="dialog__title">Switch to SSH</h2>
+      <p id="address-change-message" class="dialog__message">Fetching and pushing then use your SSH key instead of a login or token.</p>
       <ul class="change__list" aria-label="Preview">
         @for (line of preview(); track line.key) {
           <li class="change__item" [class.change__item--same]="line.to === null">
@@ -78,15 +55,6 @@ export interface AddressUpdate {
     </div>
   `,
   styles: `
-    .change__host {
-      display: grid;
-      grid-template-columns: 72px minmax(0, 1fr);
-      align-items: center;
-      gap: var(--space-3);
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
     .change__list {
       display: flex;
       flex-direction: column;
@@ -133,8 +101,6 @@ export class AddressChangeDialog {
   protected readonly data = inject<AddressChange>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<AddressUpdate[] | null>>(DialogRef);
 
-  protected readonly host = signal('');
-
   protected readonly preview = computed(() => this.data.items.map((item) => ({ ...item, ...this.next(item) })));
   protected readonly updates = computed<AddressUpdate[]>(() =>
     this.preview().flatMap((line) => (line.to === null ? [] : [{ key: line.key, url: line.to }])),
@@ -142,18 +108,7 @@ export class AddressChangeDialog {
 
   private next(item: AddressItem): { to: string | null; why: string } {
 
-    const address = parseAddress(item.url);
-
-    if (this.data.mode === 'ssh') {
-      const to = sshAddress(item.url);
-
-      return { to, why: address.protocol === 'ssh' ? 'already SSH' : 'no SSH form of this address' };
-    }
-
-    const host = this.host().trim();
-    const to = withHost(item.url, host);
-
-    return { to, why: host === '' ? 'type the new host above' : address.host === host.toLowerCase() ? 'already on this host' : 'no host to change' };
+    return { to: sshAddress(item.url), why: parseAddress(item.url).protocol === 'ssh' ? 'already SSH' : 'no SSH form of this address' };
   }
 }
 

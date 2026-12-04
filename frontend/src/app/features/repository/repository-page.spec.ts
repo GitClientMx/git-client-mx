@@ -498,7 +498,7 @@ describe('RepositoryPage', () => {
   });
 
   it('wisselt naar Remotes: de remotes als kaarten, met Fetch all en Add remote… in de kop, en onthoudt dat', async () => {
-    backend.remotes.mockResolvedValue([{ name: 'origin', url: 'https://codeberg.org/me/demo.git', pushUrl: '' }]);
+    backend.remotes.mockResolvedValue([{ name: 'origin', url: 'https://codeberg.org/me/demo.git', pushUrl: '', default: false }]);
     const root = await render();
 
     expect(button(root.querySelector('.head') as HTMLElement, 'Remotes').textContent).toContain('1');

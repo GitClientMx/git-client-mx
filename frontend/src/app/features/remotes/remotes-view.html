@@ -26,6 +26,9 @@
         <span class="forge-tile forge-tile--{{ forge.tone }}" aria-hidden="true">{{ forge.letter }}</span>
         <span class="card__top">
           <button type="button" class="card__pick" [attr.aria-pressed]="isChosen(remote)" (click)="choose(remote)">{{ remote.name }}</button>
+          @if (remote.default) {
+            <span class="badge badge--accent" title="Push and Pull use it for a branch without an upstream">default</span>
+          }
           @if (model.pushRemote() === remote.name) {
             <span class="badge badge--accent" title="The current branch pushes and pulls here">you push here</span>
           }
@@ -125,6 +128,29 @@
       </p>
 
       <div class="sep"></div>
+      <div class="default">
+        <span class="default__text">
+          <span class="default__title" id="remote-default">Default for new branches</span>
+          <span class="hint">Push and Pull use {{ remote.name }} for a branch without an upstream, and Push makes it the upstream.</span>
+        </span>
+        <span class="switch">
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch__input"
+            aria-labelledby="remote-default"
+            [checked]="remote.default"
+            [disabled]="model.busy()"
+            (appChecked)="model.setDefault(remote, $event)"
+          />
+          <span class="switch__track" aria-hidden="true"></span>
+        </span>
+      </div>
+      @if (remote.default) {
+        <p class="hint mono">remote.pushDefault = {{ remote.name }} · checkout.defaultRemote = {{ remote.name }}</p>
+      }
+
+      <div class="sep"></div>
       <h3 class="caps">Branches that track it</h3>
       @if (model.branchesLoaded()) {
         @for (branch of facts.trackedBy; track branch.name) {
@@ -146,6 +172,7 @@
         @if (changed()) {
           <button type="button" class="quiet" (click)="reset()">Undo changes</button>
         }
+        <button type="button" class="quiet" [disabled]="model.busy() || changed()" (click)="model.move(remote)">Move to another host…</button>
         <button
           type="button"
           class="quiet"

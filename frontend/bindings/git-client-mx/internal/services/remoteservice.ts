@@ -24,7 +24,8 @@ export function Add(root: string, name: string, address: string): $CancellablePr
 }
 
 /**
- * Check vraagt de server achter address welke branches er zijn (git ls-remote), zonder iets toe te voegen of op te halen.
+ * Check vraagt de server achter address welke branches er zijn (git ls-remote), zonder iets toe te voegen of op te halen. Een
+ * adres dat niet veilig is of een wachtwoord bevat, is een fout; een server die niet antwoordt niet: dan zegt Problem waarom.
  */
 export function Check(root: string, address: string): $CancellablePromise<$models.RemoteCheck> {
     return $Call.ByID(777716761, root, address).then(($result: any) => {
@@ -33,7 +34,8 @@ export function Check(root: string, address: string): $CancellablePromise<$model
 }
 
 /**
- * Follow laat lokale branch branch de remote branch upstream volgen (zoals "upstream/main").
+ * Follow laat lokale branch branch de remote branch upstream volgen (zoals "upstream/main"): na Add remote, om van het
+ * origineel van een fork te pullen in plaats van van de fork.
  */
 export function Follow(root: string, branch: string, upstream: string): $CancellablePromise<void> {
     return $Call.ByID(2907025882, root, branch, upstream);
@@ -62,6 +64,16 @@ export function Remove(root: string, name: string): $CancellablePromise<$models.
  */
 export function Rename(root: string, oldName: string, newName: string): $CancellablePromise<$models.Remote[]> {
     return $Call.ByID(990831949, root, oldName, newName).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * SetDefault maakt name de standaard-remote van de repository: Push en het uitchecken van een remote branch gaan daarheen
+ * voor een branch zonder upstream (remote.pushDefault en checkout.defaultRemote). Leeg haalt de standaard weg.
+ */
+export function SetDefault(root: string, name: string): $CancellablePromise<$models.Remote[]> {
+    return $Call.ByID(2186472902, root, name).then(($result: any) => {
         return $$createType1($result);
     });
 }

@@ -9,6 +9,7 @@ import { Backend, Remote } from '../../core/wails/backend';
 import { listText, plural } from '../../shared/format';
 import { ChangedChecked } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
+import { moveRemotes } from '../remotes/move-remote-dialog';
 import { forgeOf, parseAddress } from '../remotes/remote-text';
 import { AddressUpdate, changeAddresses } from './address-change-dialog';
 
@@ -145,14 +146,39 @@ export class AcrossRemotes {
     await this.each(this.chosen(), 'Fetching…', (row) => this.backend.acrossFetchRemote(this.group(), row.path, row.remote.name), 'Fetched');
   }
 
-  protected async changeHost(): Promise<void> {
+  /** Of Make default kan: één remote per repository, want een repository heeft er maar één. */
+  protected readonly canMakeDefault = computed(() => {
+    const chosen = this.chosen();
 
-    await this.change('host');
+    return chosen.length > 0 && new Set(chosen.map((row) => row.path)).size === chosen.length;
+  });
+
+  /** Verhuist de gekozen remotes naar een andere host: aanmaken, pushen en omzetten, per remote met de uitkomst. */
+  protected async move(): Promise<void> {
+
+    const rows = this.chosen();
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    const moved = await moveRemotes(this.dialog, {
+      items: rows.map((row) => ({ key: row.key, repository: row.repository, remote: row.remote.name, url: row.remote.url })),
+      run: (item, input) => this.backend.acrossMoveRemote(this.group(), byKey.get(item.key)?.path ?? '', input),
+    });
+
+    if (moved) {
+      await this.reload(rows);
+    }
+  }
+
+  protected async makeDefault(): Promise<void> {
+
+    const rows = this.chosen();
+
+    await this.each(rows, 'Setting…', (row) => this.backend.acrossSetDefaultRemote(this.group(), row.path, row.remote.name), 'Default now');
+    await this.reload(rows);
   }
 
   protected async switchToSsh(): Promise<void> {
 
-    await this.change('ssh');
+    await this.change();
   }
 
   /** Opent de repository in een tab, op Remotes. */
@@ -163,11 +189,10 @@ export class AcrossRemotes {
     }
   }
 
-  private async change(mode: 'host' | 'ssh'): Promise<void> {
+  private async change(): Promise<void> {
 
     const rows = this.chosen();
     const updates = await changeAddresses(this.dialog, {
-      mode,
       items: rows.map((row) => ({ key: row.key, repository: row.repository, remote: row.remote.name, url: row.remote.url })),
     });
 

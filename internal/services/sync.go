@@ -235,7 +235,7 @@ func errorCode(err error) string {
 	return ""
 }
 
-// Push pusht de huidige branch. Zonder upstream gaat hij naar origin (of de enige remote) en
+// Push pusht de huidige branch. Zonder upstream gaat hij naar de standaard-remote, anders origin (of de enige remote), en
 // wordt daar de upstream.
 func (s *SyncService) Push(ctx context.Context, root string) error {
 	release, err := s.acquire(root)
@@ -258,8 +258,16 @@ func (s *SyncService) Push(ctx context.Context, root string) error {
 		return toError(err)
 	}
 
+	// De standaard-remote eerst (remote.pushDefault), dan origin, dan de enige.
+	standard, err := runner.DefaultRemote(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+
 	var remote string
 	switch {
+	case standard != "" && slices.Contains(remotes, standard):
+		remote = standard
 	case slices.Contains(remotes, "origin"):
 		remote = "origin"
 	case len(remotes) == 1:

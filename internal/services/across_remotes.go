@@ -30,7 +30,7 @@ func (s *AcrossService) Remotes(ctx context.Context, group, path string) ([]Remo
 
 	list := make([]Remote, 0, len(infos))
 	for _, info := range infos {
-		list = append(list, Remote{Name: info.Name, URL: info.URL, PushURL: info.PushURL})
+		list = append(list, remoteFromInfo(info))
 	}
 
 	return list, nil
@@ -45,6 +45,28 @@ func (s *AcrossService) SetRemoteURL(ctx context.Context, group, path, name, add
 	defer release()
 
 	return remoteError(s.workspace.git.SetRemoteURL(ctx, root, name, address))
+}
+
+// SetDefaultRemote maakt name de standaard-remote van één map van de groep; leeg haalt de standaard weg.
+func (s *AcrossService) SetDefaultRemote(ctx context.Context, group, path, name string) error {
+	root, release, err := s.member(ctx, group, path)
+	if err != nil {
+		return err
+	}
+	defer release()
+
+	return remoteError(s.workspace.git.SetDefaultRemote(ctx, root, name))
+}
+
+// MoveRemote verhuist remote input.Remote van één map van de groep naar een andere host (zie ForgeService.MoveRemote).
+func (s *AcrossService) MoveRemote(ctx context.Context, group, path string, input MoveInput) (MoveResult, error) {
+	root, release, err := s.member(ctx, group, path)
+	if err != nil {
+		return MoveResult{}, err
+	}
+	defer release()
+
+	return s.forges.moveRemote(ctx, root, input)
 }
 
 // FetchRemote haalt remote name van één map van de groep op, zonder iets te vragen: wil de server een wachtwoord dat de app

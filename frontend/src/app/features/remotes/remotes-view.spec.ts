@@ -7,8 +7,8 @@ import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSIT
 import { RemotesModel } from './remotes-model';
 import { RemotesView } from './remotes-view';
 
-const ORIGIN: Remote = { name: 'origin', url: 'https://codeberg.org/me/app.git', pushUrl: '' };
-const GITHUB: Remote = { name: 'github', url: 'https://github.com/me/app.git', pushUrl: '' };
+const ORIGIN: Remote = { name: 'origin', url: 'https://codeberg.org/me/app.git', pushUrl: '', default: false };
+const GITHUB: Remote = { name: 'github', url: 'https://github.com/me/app.git', pushUrl: '', default: false };
 
 function branches(): BranchInfo[] {
 
@@ -90,8 +90,8 @@ describe('RemotesView', () => {
 
   it('wijzigt de gekozen remote: SSH, een eigen push-adres en een nieuwe naam', async () => {
     backend.setRemoteUrl.mockResolvedValue([GITHUB, { ...ORIGIN, url: 'git@codeberg.org:me/app.git' }]);
-    backend.setRemotePushUrl.mockResolvedValue([GITHUB, { ...ORIGIN, url: 'git@codeberg.org:me/app.git', pushUrl: 'git@codeberg.org:me/fork.git' }]);
-    backend.renameRemote.mockResolvedValue([GITHUB, { name: 'codeberg', url: 'git@codeberg.org:me/app.git', pushUrl: 'git@codeberg.org:me/fork.git' }]);
+    backend.setRemotePushUrl.mockResolvedValue([GITHUB, { ...ORIGIN, url: 'git@codeberg.org:me/app.git', pushUrl: 'git@codeberg.org:me/fork.git', default: false }]);
+    backend.renameRemote.mockResolvedValue([GITHUB, { name: 'codeberg', url: 'git@codeberg.org:me/app.git', pushUrl: 'git@codeberg.org:me/fork.git', default: false }]);
     const root = await render();
 
     button(root.querySelector('.cards') as HTMLElement, 'origin').click();
@@ -177,5 +177,48 @@ describe('RemotesView', () => {
     type(address, 'https://example.org/x/y.git');
     await vi.waitFor(() => expect(document.querySelector('.found--bad')?.textContent).toContain('Did not answer: repository not found'), { timeout: 3000 });
     expect(button(document.querySelector('.cdk-dialog-container') as HTMLElement, 'Add and fetch').disabled).toBe(false);
+  });
+
+  it('maakt de gekozen remote de standaard, en zegt dat op de kaart', async () => {
+    backend.setDefaultRemote.mockResolvedValue([{ ...GITHUB, default: true }, ORIGIN]);
+    const root = await render();
+
+    const toggle = root.querySelector<HTMLInputElement>('.side input[role="switch"]') as HTMLInputElement;
+
+    expect(toggle.checked).toBe(false);
+    toggle.click();
+
+    await vi.waitFor(() => expect(backend.setDefaultRemote).toHaveBeenCalledWith(REPOSITORY.root, 'github'));
+    await vi.waitFor(() => expect(root.querySelector('.card')?.textContent).toContain('default'));
+    expect(root.querySelector('.side')?.textContent).toContain('remote.pushDefault = github');
+  });
+
+  it('verhuist de gekozen remote via Move to another host', async () => {
+    backend.publishHosts.mockResolvedValue([{ host: 'codeberg.org', kind: 'forgejo', supported: false, ownerName: 'organization', note: '' }]);
+    const root = await render();
+
+    button(root.querySelector('.side') as HTMLElement, 'Move to another host').click();
+    const host = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLInputElement>('#move-host');
+
+      expect(found).not.toBeNull();
+
+      return found as HTMLInputElement;
+    });
+    const sheet = document.querySelector('.cdk-dialog-container') as HTMLElement;
+
+    type(host, 'gitlab.com');
+    await stable();
+
+    expect(sheet.textContent).toContain('Move github to GitLab');
+    expect(sheet.querySelector<HTMLInputElement>('.sheet__option input')?.disabled).toBe(true);
+    expect(sheet.textContent).toContain('push · switch');
+    expect(sheet.textContent).toContain('→ https://gitlab.com/me/app.git');
+
+    button(sheet, 'Move').click();
+    await vi.waitFor(() => expect(backend.moveRemote).toHaveBeenCalledWith(REPOSITORY.root, {
+      host: 'gitlab.com', owner: 'me', private: true, create: false, push: true, remote: 'github', keep: 'github-old',
+    }));
+    await vi.waitFor(() => expect(sheet.textContent).toContain('Moved 1 remote'));
   });
 });

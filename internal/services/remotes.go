@@ -21,6 +21,8 @@ type Remote struct {
 	URL string `json:"url"`
 	// PushURL is het adres om naartoe te pushen als dat een ander is; anders leeg.
 	PushURL string `json:"pushUrl"`
+	// Default: de standaard-remote, waar push en checkout heen gaan voor een branch zonder upstream.
+	Default bool `json:"default"`
 }
 
 // RemoteService beheert de remotes van een repository.
@@ -60,6 +62,12 @@ func (s *RemoteService) SetURL(ctx context.Context, root, name, address string) 
 // Remove verwijdert een remote met zijn remote branches en de upstreams die erop wijzen. Op de server verandert niets.
 func (s *RemoteService) Remove(ctx context.Context, root, name string) ([]Remote, error) {
 	return s.change(ctx, root, func(runner *git.Runner) error { return runner.RemoveRemote(ctx, root, name) })
+}
+
+// SetDefault maakt name de standaard-remote van de repository: Push en het uitchecken van een remote branch gaan daarheen
+// voor een branch zonder upstream (remote.pushDefault en checkout.defaultRemote). Leeg haalt de standaard weg.
+func (s *RemoteService) SetDefault(ctx context.Context, root, name string) ([]Remote, error) {
+	return s.change(ctx, root, func(runner *git.Runner) error { return runner.SetDefaultRemote(ctx, root, name) })
 }
 
 // SetPushURL geeft een remote een eigen adres om naartoe te pushen; leeg haalt het weg, zodat hij naar zijn gewone adres pusht.
@@ -156,10 +164,15 @@ func (s *RemoteService) list(ctx context.Context, root string) ([]Remote, error)
 
 	list := make([]Remote, 0, len(infos))
 	for _, info := range infos {
-		list = append(list, Remote{Name: info.Name, URL: info.URL, PushURL: info.PushURL})
+		list = append(list, remoteFromInfo(info))
 	}
 
 	return list, nil
+}
+
+// remoteFromInfo zet een remote van git om voor de frontend.
+func remoteFromInfo(info git.RemoteInfo) Remote {
+	return Remote{Name: info.Name, URL: info.URL, PushURL: info.PushURL, Default: info.Default}
 }
 
 // remoteError zet wat git weigert om in een melding die zegt wat er mis is.

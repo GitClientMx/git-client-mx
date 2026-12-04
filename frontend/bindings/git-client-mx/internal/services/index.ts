@@ -327,6 +327,8 @@ export {
     MergeQueueList,
     MergeToolResult,
     MergeTrial,
+    MoveInput,
+    MoveResult,
     MutationResult,
     MutationRun,
     NewAgents,

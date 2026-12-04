@@ -117,6 +117,17 @@ with a password or a token in it is refused, because git would keep it as plain 
 **Remove…** says first what goes with it: the remote branches here, the branches that exist only on that remote, and the
 branches that lose their upstream. Nothing on the server changes.
 
+**Default for new branches** makes one remote the default: Push sends a branch without an upstream there (and makes it the
+upstream), and checking out a remote branch picks it. It is plain git config (`remote.pushDefault` and
+`checkout.defaultRemote`), so the command line follows it too. A branch that already has an upstream keeps going where it goes.
+
+**Move to another host…** moves a remote, for example from GitHub to Codeberg. Pick the host and the owner; the dialog shows the
+new address. By default it creates the repository there (with your forge token for that host; private unless you choose
+public), pushes every branch and tag, and keeps the old address as a second remote named after its host. Only once the push
+worked does the address change. It never forces: if a branch on the new host differs from yours, that remote stops and keeps
+its address, and the dialog says which branches. A repository that is already there is not created again; the app pushes what
+is missing.
+
 ## Several repositories, and getting them back
 
 Every repository you open gets its own tab. Tabs appear above the top bar as soon as two are open.

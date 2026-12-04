@@ -282,3 +282,23 @@
     flex: 1;
   }
 }
+
+.default {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+
+    .hint {
+      margin: 2px 0 0;
+    }
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+}

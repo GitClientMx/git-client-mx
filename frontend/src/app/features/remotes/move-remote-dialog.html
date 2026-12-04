@@ -1,0 +1,121 @@
+<div class="dialog sheet sheet--move">
+  <header class="sheet__head">
+    @if (phase() === 'done') {
+      <span class="sheet__tile sheet__tile--ok" aria-hidden="true"><app-icon name="check" [size]="15" /></span>
+    } @else {
+      <span class="sheet__tile" aria-hidden="true"><app-icon name="publish" [size]="15" /></span>
+    }
+    <span class="sheet__titles">
+      <h2 id="move-remote-title" class="dialog__title">{{ phase() === 'done' ? doneTitle() : title() }}</h2>
+      <span id="move-remote-message" class="sheet__sub">
+        @if (phase() === 'done') {
+          Nothing was forced; a remote that stopped says why.
+        } @else {
+          From {{ from() }}. The copies there stay as they are.
+        }
+      </span>
+    </span>
+  </header>
+
+  <div class="sheet__body">
+    @if (phase() === 'form') {
+      <div class="sheet__row">
+        <label class="sheet__label" for="move-host">New host</label>
+        <span class="sheet__name">
+          <input
+            id="move-host"
+            class="field__input mono"
+            autocomplete="off"
+            spellcheck="false"
+            list="move-hosts"
+            placeholder="codeberg.org"
+            [value]="host()"
+            (appInput)="host.set($event)"
+          />
+          <datalist id="move-hosts">
+            @for (choice of hosts(); track choice.host) {
+              <option [value]="choice.host"></option>
+            }
+          </datalist>
+          @if (tokenHost()) {
+            <span class="badge badge--ok">✓ token</span>
+          } @else if (host().trim() !== '') {
+            <span class="badge">no token</span>
+          }
+        </span>
+      </div>
+      <div class="sheet__row">
+        <label class="sheet__label" for="move-owner">Owner</label>
+        <span class="sheet__name">
+          @if (owners().length > 0) {
+            <select id="move-owner" class="field__input" [value]="owner()" (appChange)="owner.set($event)">
+              @for (choice of owners(); track choice.path) {
+                <option [value]="choice.path">{{ choice.path }}</option>
+              }
+            </select>
+          } @else {
+            <input id="move-owner" class="field__input mono" autocomplete="off" spellcheck="false" [placeholder]="oldOwner" [value]="owner()" (appInput)="owner.set($event)" />
+          }
+          <span class="sheet__hint">yourself, or an organization</span>
+        </span>
+      </div>
+      <div class="sheet__row">
+        <span class="sheet__label" id="move-visibility">Visibility</span>
+        <span class="view-switch sheet__switch" role="radiogroup" aria-labelledby="move-visibility">
+          <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="isPrivate()" (click)="isPrivate.set(true)">Private</button>
+          <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="!isPrivate()" (click)="isPrivate.set(false)">Public</button>
+        </span>
+      </div>
+
+      <label class="sheet__option">
+        <input type="checkbox" [checked]="create() && canCreate()" [disabled]="!canCreate()" (appChecked)="create.set($event)" />
+        <span>Create the {{ context.items.length === 1 ? 'repository' : 'repositories' }} on {{ forge().name }}</span>
+        <span class="sheet__hint">
+          @if (canCreate()) {
+            Skipped where one with that name is already there.
+          } @else {
+            Needs a token for this host under Settings → Credentials → Forge tokens; without one the repository must already exist.
+          }
+        </span>
+      </label>
+      <label class="sheet__option">
+        <input type="checkbox" [checked]="push()" (appChecked)="push.set($event)" />
+        <span>Push every branch and tag to it</span>
+        <span class="sheet__hint">Without this the new remote stays as empty as it is, and the next fetch finds nothing.</span>
+      </label>
+      <label class="sheet__option">
+        <input type="checkbox" [checked]="keep()" (appChecked)="keep.set($event)" />
+        <span>Keep the old address as a second remote</span>
+        <span class="sheet__hint">Named after its host, such as <span class="mono">{{ keepName(context.items[0]) }}</span>. Otherwise the old address is gone from the repository.</span>
+      </label>
+    }
+
+    <ul class="moves" aria-label="What happens">
+      @for (line of preview(); track line.key) {
+        @let outcome = outcomeOf(line.key);
+        <li class="moves__item">
+          <span class="moves__who"><b>{{ line.repository }}</b> · <span class="mono">{{ line.remote }}</span></span>
+          @if (outcome; as outcome) {
+            <span class="moves__state moves__state--{{ outcome.tone }}">{{ outcome.tone === 'bad' ? '! ' : outcome.tone === 'ok' ? '✓ ' : '' }}{{ outcome.text }}</span>
+          } @else {
+            <span class="badge badge--accent">{{ steps() }}</span>
+          }
+          <span class="moves__address mono">{{ line.url }} → {{ line.to ?? '…' }}</span>
+        </li>
+      }
+    </ul>
+  </div>
+
+  <footer class="sheet__foot">
+    <span class="sheet__hint">Never forces a push: a branch that differs there stops that remote, and it keeps its address.</span>
+    <span class="sheet__spacer"></span>
+    @if (phase() === 'done') {
+      <button type="button" class="button button--primary" (click)="ref.close(true)">Done</button>
+    } @else {
+      <button type="button" class="button" [disabled]="phase() === 'running'" (click)="ref.close(false)">Cancel</button>
+      <button type="button" class="button button--primary" [disabled]="!ready() || phase() === 'running'" (click)="move()">
+        {{ phase() === 'running' ? 'Moving…' : context.items.length === 1 ? 'Move' : 'Move ' + context.items.length + ' remotes' }}
+      </button>
+    }
+  </footer>
+</div>

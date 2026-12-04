@@ -15,7 +15,8 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * FetchRemote haalt remote name van één map van de groep op, zonder iets te vragen.
+ * FetchRemote haalt remote name van één map van de groep op, zonder iets te vragen: wil de server een wachtwoord dat de app
+ * niet heeft, dan is het een fout.
  */
 export function FetchRemote(group: string, path: string, name: string): $CancellablePromise<void> {
     return $Call.ByID(1903508930, group, path, name);
@@ -43,11 +44,20 @@ export function Members(name: string): $CancellablePromise<string[]> {
 }
 
 /**
+ * MoveRemote verhuist remote input.Remote van één map van de groep naar een andere host (zie ForgeService.MoveRemote).
+ */
+export function MoveRemote(group: string, path: string, input: $models.MoveInput): $CancellablePromise<$models.MoveResult> {
+    return $Call.ByID(2866042127, group, path, input).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Remotes geeft de remotes van één map van de groep, op naam; leeg als de map er niet (meer) is of geen repository is.
  */
 export function Remotes(group: string, path: string): $CancellablePromise<$models.Remote[]> {
     return $Call.ByID(3502567099, group, path).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -63,6 +73,13 @@ export function Repository(group: string, path: string, refresh: boolean): $Canc
 }
 
 /**
+ * SetDefaultRemote maakt name de standaard-remote van één map van de groep; leeg haalt de standaard weg.
+ */
+export function SetDefaultRemote(group: string, path: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(3148811759, group, path, name);
+}
+
+/**
  * SetRemoteURL wijzigt het adres van remote name van één map van de groep. Een apart push-adres blijft zoals het was.
  */
 export function SetRemoteURL(group: string, path: string, name: string, address: string): $CancellablePromise<void> {
@@ -72,5 +89,6 @@ export function SetRemoteURL(group: string, path: string, name: string, address:
 // Private type creation functions
 const $$createType0 = $models.AcrossRepository.createFrom;
 const $$createType1 = $Create.Array($Create.Any);
-const $$createType2 = $models.Remote.createFrom;
-const $$createType3 = $Create.Array($$createType2);
+const $$createType2 = $models.MoveResult.createFrom;
+const $$createType3 = $models.Remote.createFrom;
+const $$createType4 = $Create.Array($$createType3);

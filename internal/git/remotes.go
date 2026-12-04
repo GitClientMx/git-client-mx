@@ -35,6 +35,8 @@ type RemoteInfo struct {
 	URL string
 	// PushURL is het adres om naartoe te pushen als dat een ander is; anders leeg.
 	PushURL string
+	// Default: dit is de standaard-remote (remote.pushDefault).
+	Default bool
 }
 
 // CheckRemoteName weigert een naam die geen gewone remote-naam is.
@@ -76,6 +78,11 @@ func (r *Runner) RemoteList(ctx context.Context, root string) ([]RemoteInfo, err
 
 	slices.Sort(names)
 
+	standard, err := r.DefaultRemote(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
 	list := make([]RemoteInfo, 0, len(names))
 	for _, name := range names {
 		fetch, err := r.Read(ctx, root, "remote", "get-url", "--", name)
@@ -87,7 +94,7 @@ func (r *Runner) RemoteList(ctx context.Context, root string) ([]RemoteInfo, err
 			return nil, err
 		}
 
-		info := RemoteInfo{Name: name, URL: StripCredentials(strings.TrimSpace(string(fetch)))}
+		info := RemoteInfo{Name: name, URL: StripCredentials(strings.TrimSpace(string(fetch))), Default: name == standard}
 		if pushURL := StripCredentials(strings.TrimSpace(string(push))); pushURL != info.URL {
 			info.PushURL = pushURL
 		}
@@ -129,9 +136,21 @@ func (r *Runner) RenameRemote(ctx context.Context, root, oldName, newName string
 		return err
 	}
 
-	_, err := r.Run(ctx, root, "remote", "rename", "--", oldName, newName)
+	standard, err := r.DefaultRemote(ctx, root)
+	if err != nil {
+		return err
+	}
 
-	return err
+	if _, err := r.Run(ctx, root, "remote", "rename", "--", oldName, newName); err != nil {
+		return err
+	}
+
+	// De standaard verhuist mee: niet elke git doet dat, en checkout.defaultRemote doet hij nooit.
+	if standard == oldName {
+		return r.SetDefaultRemote(ctx, root, newName)
+	}
+
+	return nil
 }
 
 // SetRemoteURL wijzigt het adres van een remote om van op te halen (en te pushen, als er geen eigen push-adres is).
@@ -161,9 +180,21 @@ func (r *Runner) RemoveRemote(ctx context.Context, root, name string) error {
 		return err
 	}
 
-	_, err := r.Run(ctx, root, "remote", "remove", "--", name)
+	standard, err := r.DefaultRemote(ctx, root)
+	if err != nil {
+		return err
+	}
 
-	return err
+	if _, err := r.Run(ctx, root, "remote", "remove", "--", name); err != nil {
+		return err
+	}
+
+	// Een standaard die er niet meer is, laat push en checkout naar een remote zoeken die weg is.
+	if standard == name {
+		return r.SetDefaultRemote(ctx, root, "")
+	}
+
+	return nil
 }
 
 // requireRemote controleert dat de remote er is (want) of niet is (!want).
@@ -251,4 +282,90 @@ func parseProbe(out string) RemoteProbe {
 	}
 
 	return probe
+}
+
+// DefaultRemote geeft de standaard-remote van de repository (remote.pushDefault); leeg als er geen is.
+func (r *Runner) DefaultRemote(ctx context.Context, root string) (string, error) {
+	out, err := r.Read(ctx, root, "config", "--get", "remote.pushDefault")
+	if isExit(err, 1) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+
+	return strings.TrimSpace(string(out)), nil
+}
+
+// SetDefaultRemote maakt name de standaard-remote: waar push en checkout heen gaan voor een branch zonder upstream
+// (remote.pushDefault en checkout.defaultRemote, in de config van de repository). Leeg haalt de standaard weg.
+func (r *Runner) SetDefaultRemote(ctx context.Context, root, name string) error {
+	if name != "" {
+		if err := CheckRemoteName(name); err != nil {
+			return err
+		}
+		if err := r.requireRemote(ctx, root, name, true); err != nil {
+			return err
+		}
+	}
+
+	for _, key := range []string{"remote.pushDefault", "checkout.defaultRemote"} {
+		if err := r.SetScopedConfig(ctx, root, "local", key, name); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// PushAllResult is wat PushAll deed.
+type PushAllResult struct {
+	// Branches en Tags tellen wat er nu op de server staat zoals hier: nieuw gepusht, vooruitgezet of al gelijk.
+	Branches int
+	Tags     int
+	// Rejected zijn de branches en tags die de server weigerde, meestal omdat ze daar anders zijn; nooit geforceerd.
+	Rejected []string
+}
+
+// PushAll pusht elke branch en tag naar address, zonder te forceren en zonder iets op de server weg te halen: om een
+// repository naar een andere host te verhuizen. Een ref die daar anders is, staat in Rejected; dat is geen fout.
+func (r *Runner) PushAll(ctx context.Context, root, address string) (PushAllResult, error) {
+	if err := CheckRemoteURL(address); err != nil {
+		return PushAllResult{}, err
+	}
+
+	out, err := r.Run(ctx, root, "push", "--porcelain", "--end-of-options", address, "refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*")
+	result := parsePushAll(string(out))
+	if len(result.Rejected) > 0 {
+		return result, nil
+	}
+
+	return result, err
+}
+
+// parsePushAll leest de regels van push --porcelain: "<teken>\t<van>:<naar>\t<samenvatting>". "!" is geweigerd; " ", "*" en
+// "=" betekenen dat de ref er nu staat.
+func parsePushAll(out string) PushAllResult {
+	var result PushAllResult
+
+	for line := range strings.Lines(out) {
+		fields := strings.Split(strings.TrimRight(line, "\r\n"), "\t")
+		if len(fields) < 2 || len(fields[0]) != 1 {
+			continue
+		}
+
+		_, to, _ := strings.Cut(fields[1], ":")
+		switch fields[0] {
+		case "!":
+			result.Rejected = append(result.Rejected, strings.TrimPrefix(strings.TrimPrefix(to, "refs/heads/"), "refs/tags/"))
+		case " ", "*", "=", "+":
+			if strings.HasPrefix(to, "refs/tags/") {
+				result.Tags++
+			} else if strings.HasPrefix(to, "refs/heads/") {
+				result.Branches++
+			}
+		}
+	}
+
+	return result
 }

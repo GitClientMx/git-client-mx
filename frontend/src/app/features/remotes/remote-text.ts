@@ -193,13 +193,14 @@ export function factsOf(name: string, branches: readonly BranchInfo[], remoteNam
   };
 }
 
-/** De remote waar de huidige branch naartoe pusht: die van zijn upstream, anders origin, anders de enige. */
+/** De remote waar de huidige branch naartoe pusht: die van zijn upstream, anders de standaard, anders origin, anders de enige. */
 export function pushRemoteOf(remotes: readonly Remote[], branches: readonly BranchInfo[]): string | null {
 
   const upstream = branches.find((branch) => branch.current && !branch.remote)?.upstream ?? '';
   const fromUpstream = remotes.find((remote) => upstream.startsWith(`${remote.name}/`));
+  const fallback = remotes.find((remote) => remote.default) ?? remotes.find((remote) => remote.name === 'origin');
 
-  return fromUpstream?.name ?? remotes.find((remote) => remote.name === 'origin')?.name ?? (remotes.length === 1 ? remotes[0].name : null);
+  return fromUpstream?.name ?? fallback?.name ?? (remotes.length === 1 ? remotes[0].name : null);
 }
 
 /** De zin onder de naam: "2 remotes: you push to origin on Codeberg, and fetch from github too." */
@@ -211,18 +212,21 @@ export function remotesSentence(remotes: readonly Remote[], pushRemote: string |
 
   const where = (remote: Remote): string => `${remote.name} on ${forgeOf(parseAddress(remote.url).host).name}`;
 
+  const standard = remotes.find((remote) => remote.default);
+  const tail = standard === undefined ? '' : ` New branches go to ${standard.name}.`;
+
   if (remotes.length === 1) {
-    return `1 remote: ${where(remotes[0])}.`;
+    return `1 remote: ${where(remotes[0])}.${tail}`;
   }
 
   const pushed = remotes.find((remote) => remote.name === pushRemote);
   const others = remotes.filter((remote) => remote !== pushed).map((remote) => remote.name);
 
   if (pushed === undefined) {
-    return `${remotes.length} remotes: ${listText(remotes.map((remote) => remote.name))}.`;
+    return `${remotes.length} remotes: ${listText(remotes.map((remote) => remote.name))}.${tail}`;
   }
 
-  return `${remotes.length} remotes: you push to ${where(pushed)}, and fetch from ${listText(others)} too.`;
+  return `${remotes.length} remotes: you push to ${where(pushed)}, and fetch from ${listText(others)} too.${tail}`;
 }
 
 /** Hoe een lokale branch tot zijn upstream staat, voor de chip: up to date, 2 to push, 1 to pull, gone on the server. */

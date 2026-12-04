@@ -22,13 +22,6 @@ export function Fetch(root: string): $CancellablePromise<void> {
 }
 
 /**
- * FetchRemote haalt één remote op en ruimt zijn remote branches op die op de server weg zijn. Annuleren stopt git.
- */
-export function FetchRemote(root: string, remote: string): $CancellablePromise<void> {
-    return $Call.ByID(3365230908, root, remote);
-}
-
-/**
  * FetchInBackground haalt alle remotes op zonder iets te vragen, voor vanzelf ophalen, en zegt
  * wat er opgehaald is: zonder remotes doet hij niets. Elke remote gaat apart, zodat een server die
  * uit staat de andere niet tegenhoudt; zo'n remote komt in Offline, zonder fout. Loopt er al iets
@@ -39,6 +32,13 @@ export function FetchInBackground(root: string): $CancellablePromise<$models.Bac
     return $Call.ByID(1651568081, root).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * FetchRemote haalt één remote op en ruimt zijn remote branches op die op de server weg zijn. Annuleren stopt git.
+ */
+export function FetchRemote(root: string, remote: string): $CancellablePromise<void> {
+    return $Call.ByID(3365230908, root, remote);
 }
 
 /**
@@ -60,7 +60,7 @@ export function Pull(root: string, strategy: $models.PullStrategy, remember: boo
 }
 
 /**
- * Push pusht de huidige branch. Zonder upstream gaat hij naar origin (of de enige remote) en
+ * Push pusht de huidige branch. Zonder upstream gaat hij naar de standaard-remote, anders origin (of de enige remote), en
  * wordt daar de upstream.
  */
 export function Push(root: string): $CancellablePromise<void> {

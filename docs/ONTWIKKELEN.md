@@ -900,6 +900,7 @@ Wat per scherm vastligt (canvas-nummers staan in het code-commentaar):
 | Repository tour (D29) | `features/history/repo-tour-dialog` | *Where the work was* links; *In short, Changes together, ARCHITECTURE.md* rechts. Niets gaat weg zonder vragen. |
 | MCP en Audit log (D30) | `features/settings` | Aan/uit werkt meteen; acties in vier groepen met gebruik per week; audit log met totalen als filter. |
 | Remotes (D35) | `features/remotes`, `features/across/across-remotes` | *Activity \| Remotes* in de kop van Repository; kaart per remote (forge, adres, token, branches, wie volgt, alleen daar), rechts wijzigen. Add begint bij het adres (`git ls-remote`), Remove somt op wat meegaat. Across: tabel met filter op host, Change host en SSH altijd met voorbeeld. |
+| Remotes verhuizen (D36) | `features/remotes/move-remote-dialog` | Move: aanmaken (token), alles pushen zonder forceren, dan pas omzetten; oud adres als tweede remote. Standaard-remote is `remote.pushDefault` + `checkout.defaultRemote`; Push zonder upstream volgt hem. |
 
 ### Bij een nieuw scherm
 

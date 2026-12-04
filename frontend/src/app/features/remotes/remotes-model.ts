@@ -10,6 +10,7 @@ import { Backend, Remote } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { publishRepository } from '../publish/publish-dialog';
 import { addRemote } from './add-remote-dialog';
+import { moveRemotes } from './move-remote-dialog';
 import { confirmRemoveRemote } from './remove-remote-dialog';
 import { RemoteFacts, factsOf, forgeOf, parseAddress, pushRemoteOf, removeImpact, remotesSentence, webAddress } from './remote-text';
 
@@ -178,6 +179,33 @@ export class RemotesModel {
 
       return list;
     });
+  }
+
+  /** Maakt de remote de standaard voor nieuwe branches; met `false` is er geen standaard meer. */
+  async setDefault(remote: Remote, on: boolean): Promise<boolean> {
+
+    const root = this.root();
+
+    return root !== null && this.run(() => this.backend.setDefaultRemote(root, on ? remote.name : ''));
+  }
+
+  /** Opent Move to another host voor deze remote; ververst daarna de lijst en de branches. */
+  async move(remote: Remote): Promise<void> {
+
+    const repository = this.repositories.repository();
+
+    if (repository === null) {
+      return;
+    }
+
+    const root = repository.root;
+    const item = { key: remote.name, repository: repository.name, remote: remote.name, url: remote.url };
+    const moved = await moveRemotes(this.dialog, { items: [item], run: (_item, input) => this.backend.moveRemote(root, input) });
+
+    if (moved) {
+      await this.load(root);
+      void this.branchStore.load();
+    }
   }
 
   /** Vraagt eerst wat Remove meeneemt; `true` als de remote weg is. */

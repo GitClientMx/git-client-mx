@@ -5,15 +5,15 @@ import { provideRouter } from '@angular/router';
 import { AcrossRow } from '../../core/state/across-store';
 import { AppError } from '../../core/wails/app-error';
 import { Remote } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { createFakeBackend, FakeBackend, MOVED, provideFakeBackend } from '../../testing/fake-backend';
 import { AcrossRemotes } from './across-remotes';
 
 const REMOTES: Record<string, Remote[]> = {
   'C:\\r\\app': [
-    { name: 'github', url: 'https://github.com/me/app.git', pushUrl: '' },
-    { name: 'origin', url: 'https://codeberg.org/me/app.git', pushUrl: '' },
+    { name: 'github', url: 'https://github.com/me/app.git', pushUrl: '', default: false },
+    { name: 'origin', url: 'https://codeberg.org/me/app.git', pushUrl: '', default: false },
   ],
-  'C:\\r\\tool': [{ name: 'origin', url: 'git@github.com:me/tool.git', pushUrl: '' }],
+  'C:\\r\\tool': [{ name: 'origin', url: 'git@github.com:me/tool.git', pushUrl: '', default: false }],
 };
 
 function row(path: string, name: string): AcrossRow {
@@ -103,26 +103,53 @@ describe('AcrossRemotes', () => {
     expect(backend.acrossSetRemoteUrl).toHaveBeenCalledTimes(1);
   });
 
-  it('verhuist naar een andere host, en verandert niets zolang er geen host getypt is', async () => {
+  it('verhuist de gekozen remotes naar een andere host en zegt per remote hoe het ging', async () => {
+    backend.publishHosts.mockResolvedValue([{ host: 'codeberg.org', kind: 'forgejo', supported: true, ownerName: 'organization', note: '' }]);
+    backend.publishOwners.mockResolvedValue([{ path: 'me', group: false }]);
+    backend.acrossMoveRemote.mockImplementation((_group, path) =>
+      Promise.resolve(path === 'C:\\r\\tool'
+        ? { ...MOVED, address: 'git@codeberg.org:me/tool.git', switched: false, rejected: ['main'], problem: '1 on codeberg.org differ from here (main)' }
+        : MOVED),
+    );
     const root = await render();
 
     select(root, 0, 2);
     await stable();
-    button(root, 'Change host').click();
+    button(root, 'Move to another host').click();
 
-    const confirmButton = await vi.waitFor(() => button(document.querySelector('.cdk-dialog-container') as HTMLElement, 'Change 0 addresses'));
+    const sheet = await vi.waitFor(() => {
+      const found = document.querySelector('.cdk-dialog-container') as HTMLElement;
 
-    expect(confirmButton.disabled).toBe(true);
+      expect(found.textContent).toContain('→ git@codeberg.org:me/tool.git');
 
-    const input = document.querySelector<HTMLInputElement>('.change__host input') as HTMLInputElement;
+      return found;
+    });
 
-    input.value = 'codeberg.org';
-    input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => button(document.querySelector('.cdk-dialog-container') as HTMLElement, 'Change 2 addresses').click());
+    expect(sheet.textContent).toContain('Move 2 remotes to Codeberg');
+    expect(sheet.textContent).toContain('create · push · switch');
+    button(sheet, 'Move 2 remotes').click();
 
-    await vi.waitFor(() => expect(backend.acrossSetRemoteUrl).toHaveBeenCalledTimes(2));
-    expect(backend.acrossSetRemoteUrl).toHaveBeenCalledWith('work', 'C:\\r\\tool', 'origin', 'git@codeberg.org:me/tool.git');
-    expect(backend.acrossSetRemoteUrl).toHaveBeenCalledWith('work', 'C:\\r\\app', 'github', 'https://codeberg.org/me/app.git');
+    await vi.waitFor(() => expect(sheet.textContent).toContain('Moved 1 of 2'));
+    expect(backend.acrossMoveRemote).toHaveBeenCalledWith('work', 'C:\\r\\app', {
+      host: 'codeberg.org', owner: 'me', private: true, create: true, push: true, remote: 'github', keep: 'github-old',
+    });
+    expect(sheet.textContent).toContain('✓ created · 2 branches, 1 tag · switched');
+    expect(sheet.textContent).toContain('! 1 on codeberg.org differ from here (main)');
+  });
+
+  it('maakt per repository één remote de standaard', async () => {
+    const root = await render();
+
+    select(root, 0, 1);
+    await stable();
+    expect(button(root, 'Make default').disabled).toBe(true);
+
+    select(root, 1, 2);
+    await stable();
+    button(root, 'Make default').click();
+
+    await vi.waitFor(() => expect(backend.acrossSetDefaultRemote).toHaveBeenCalledWith('work', 'C:\\r\\tool', 'origin'));
+    expect(backend.acrossSetDefaultRemote).toHaveBeenCalledWith('work', 'C:\\r\\app', 'github');
   });
 
   it('haalt de gekozen remotes op en zegt per regel hoe het ging', async () => {

@@ -192,3 +192,69 @@ func TestParseProbe(t *testing.T) {
 		t.Errorf("parseProbe = %+v", probe)
 	}
 }
+
+func TestDefaultRemoteFollowsRenameAndGoesWithRemove(t *testing.T) {
+	dir := newRepo(t)
+	runner := NewRunner()
+	ctx := context.Background()
+
+	git(t, dir, "remote", "add", "origin", "https://codeberg.org/me/app.git")
+	git(t, dir, "remote", "add", "github", "https://github.com/me/app.git")
+
+	if err := runner.SetDefaultRemote(ctx, dir, "nope"); !errors.Is(err, ErrNoSuchRemote) {
+		t.Errorf("a default that does not exist: %v", err)
+	}
+	if err := runner.SetDefaultRemote(ctx, dir, "github"); err != nil {
+		t.Fatal(err)
+	}
+	if out := trim(git(t, dir, "config", "--get", "checkout.defaultRemote")); out != "github" {
+		t.Errorf("checkout.defaultRemote = %q", out)
+	}
+
+	list, err := runner.RemoteList(ctx, dir)
+	if err != nil || !list[0].Default || list[1].Default {
+		t.Fatalf("RemoteList = %+v, %v, want github as the default", list, err)
+	}
+
+	if err := runner.RenameRemote(ctx, dir, "github", "gh"); err != nil {
+		t.Fatal(err)
+	}
+	if name, _ := runner.DefaultRemote(ctx, dir); name != "gh" {
+		t.Errorf("default after rename = %q, want gh", name)
+	}
+
+	if err := runner.RemoveRemote(ctx, dir, "gh"); err != nil {
+		t.Fatal(err)
+	}
+	if name, err := runner.DefaultRemote(ctx, dir); name != "" || err != nil {
+		t.Errorf("default after remove = %q, %v, want none", name, err)
+	}
+}
+
+func TestPushAllPushesEveryBranchAndTagAndNeverForces(t *testing.T) {
+	here := newRepo(t)
+	commit(t, here, "a.txt", "a\n")
+	git(t, here, "branch", "feature")
+	git(t, here, "tag", "v1")
+	server := t.TempDir()
+	git(t, server, "init", "--quiet", "--bare", "--initial-branch=main")
+	runner := NewRunner()
+	ctx := context.Background()
+
+	result, err := runner.PushAll(ctx, here, server)
+	if err != nil || result.Branches != 2 || result.Tags != 1 || len(result.Rejected) != 0 {
+		t.Fatalf("PushAll = %+v, %v, want 2 branches and 1 tag", result, err)
+	}
+
+	// Iemand anders zet main op de server verder; dan weigert de server main, en de rest staat er al.
+	other := t.TempDir()
+	git(t, other, "clone", "--quiet", server, ".")
+	commit(t, other, "b.txt", "b\n")
+	git(t, other, "push", "--quiet", "origin", "main")
+	commit(t, here, "c.txt", "c\n")
+
+	result, err = runner.PushAll(ctx, here, server)
+	if err != nil || len(result.Rejected) != 1 || result.Rejected[0] != "main" || result.Branches != 1 || result.Tags != 1 {
+		t.Errorf("PushAll after the server moved on = %+v, %v, want main rejected", result, err)
+	}
+}

@@ -54,6 +54,7 @@ import {
   RoundSource,
   MergeOutlookKind,
   MergeQueueList,
+  MoveResult,
   Operation,
   OperationKind,
   OperationState,
@@ -379,6 +380,11 @@ export const GIT_INFO: GitInfo = { path: 'C:\\Program Files\\Git\\cmd\\git.exe',
 
 /** HEAD op branch main. */
 export const HEAD: Head = { branch: 'main', commit: '0123456789abcdef0123456789abcdef01234567', detached: false, unborn: false };
+
+/** Een geslaagde verhuizing van een remote. */
+export const MOVED: MoveResult = {
+  address: 'https://codeberg.org/me/app.git', created: true, existed: false, branches: 2, tags: 1, rejected: [], switched: true, problem: '',
+};
 
 /** Een repository op branch main. */
 export const REPOSITORY: Repository = { root: 'C:\\projects\\demo', name: 'demo', head: HEAD, untrustedConfig: [] };
@@ -1169,6 +1175,8 @@ export function createFakeBackend(): FakeBackend {
     acrossRemotes: vi.fn<Backend['acrossRemotes']>().mockResolvedValue([]),
     acrossSetRemoteUrl: vi.fn<Backend['acrossSetRemoteUrl']>().mockResolvedValue(undefined),
     acrossFetchRemote: vi.fn<Backend['acrossFetchRemote']>().mockResolvedValue(undefined),
+    acrossSetDefaultRemote: vi.fn<Backend['acrossSetDefaultRemote']>().mockResolvedValue(undefined),
+    acrossMoveRemote: vi.fn<Backend['acrossMoveRemote']>().mockResolvedValue(MOVED),
     groups: vi.fn<Backend['groups']>().mockResolvedValue([]),
     createGroup: vi.fn<Backend['createGroup']>().mockResolvedValue(undefined),
     renameGroup: vi.fn<Backend['renameGroup']>().mockResolvedValue(undefined),
@@ -1527,6 +1535,8 @@ export function createFakeBackend(): FakeBackend {
     setRemotePushUrl: vi.fn<Backend['setRemotePushUrl']>().mockResolvedValue([]),
     checkRemote: vi.fn<Backend['checkRemote']>().mockResolvedValue({ reachable: true, branches: 3, defaultBranch: 'main', problem: '' }),
     followRemote: vi.fn<Backend['followRemote']>().mockResolvedValue(undefined),
+    setDefaultRemote: vi.fn<Backend['setDefaultRemote']>().mockResolvedValue([]),
+    moveRemote: vi.fn<Backend['moveRemote']>().mockResolvedValue(MOVED),
     issueDetails: vi.fn<Backend['issueDetails']>().mockResolvedValue({
       supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
     }),

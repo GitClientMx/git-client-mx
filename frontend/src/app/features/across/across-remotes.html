@@ -30,6 +30,7 @@
       <span role="columnheader">Remote</span>
       <span role="columnheader">Address</span>
       <span role="columnheader">Protocol</span>
+      <span role="columnheader">Default</span>
       <span role="columnheader"></span>
     </div>
     @for (row of shown(); track row.key) {
@@ -47,6 +48,11 @@
         <span role="cell" class="mono">{{ row.remote.name }}</span>
         <span role="cell" class="mono grid__address" [title]="row.remote.url">{{ row.remote.url }}</span>
         <span role="cell"><span class="badge">{{ row.protocol === 'other' ? 'path' : row.protocol.toUpperCase() }}</span></span>
+        <span role="cell">
+          @if (row.remote.default) {
+            <span class="badge badge--accent">default</span>
+          }
+        </span>
         <span role="cell" class="grid__state grid__state--{{ state?.tone }}">{{ state?.text }}</span>
       </div>
     }
@@ -55,8 +61,17 @@
   <div class="actions">
     <b>{{ chosen().length === 0 ? 'Nothing selected' : chosen().length + ' selected' }}</b>
     <button type="button" class="button button--small" [disabled]="busy() || chosen().length === 0" (click)="fetch()"><app-icon name="refresh" [size]="12" /> Fetch</button>
-    <button type="button" class="button button--small" [disabled]="busy() || chosen().length === 0" (click)="changeHost()">Change host…</button>
+    <button type="button" class="button button--small" [disabled]="busy() || chosen().length === 0" (click)="move()">Move to another host…</button>
     <button type="button" class="button button--small" [disabled]="busy() || chosen().length === 0" (click)="switchToSsh()">Switch to SSH…</button>
-    <span class="actions__hint">Both show every new address before anything changes. Change host only edits the address here; it does not create the repository on the new host.</span>
+    <button
+      type="button"
+      class="button button--small"
+      [disabled]="busy() || !canMakeDefault()"
+      title="Push and Pull use it for a branch without an upstream; one per repository"
+      (click)="makeDefault()"
+    >
+      Make default
+    </button>
+    <span class="actions__hint">Move and Switch to SSH show every new address before anything changes; Move never forces a push.</span>
   </div>
 }

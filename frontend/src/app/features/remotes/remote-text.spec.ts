@@ -16,8 +16,8 @@ import {
   withHost,
 } from './remote-text';
 
-const ORIGIN: Remote = { name: 'origin', url: 'https://codeberg.org/me/app.git', pushUrl: '' };
-const GITHUB: Remote = { name: 'github', url: 'https://github.com/me/app.git', pushUrl: '' };
+const ORIGIN: Remote = { name: 'origin', url: 'https://codeberg.org/me/app.git', pushUrl: '', default: false };
+const GITHUB: Remote = { name: 'github', url: 'https://github.com/me/app.git', pushUrl: '', default: false };
 
 function branch(name: string, extra: Partial<BranchInfo> = {}): BranchInfo {
 
@@ -75,12 +75,14 @@ describe('remote-text', () => {
     expect(factsOf('origin', branches, ['origin', 'github']).trackedBy.map((b) => b.name)).toEqual(['main']);
     expect(factsOf('none', [], ['none']).newest).toBeNull();
     expect(pushRemoteOf([GITHUB, ORIGIN], branches)).toBe('origin');
+    expect(pushRemoteOf([{ ...GITHUB, default: true }, ORIGIN], [])).toBe('github');
   });
 
   it('zegt in één zin waar je naartoe pusht en waar je van ophaalt', () => {
     expect(remotesSentence([], null)).toContain('No remotes yet');
     expect(remotesSentence([ORIGIN], 'origin')).toBe('1 remote: origin on Codeberg.');
     expect(remotesSentence([GITHUB, ORIGIN], 'origin')).toBe('2 remotes: you push to origin on Codeberg, and fetch from github too.');
+    expect(remotesSentence([{ ...GITHUB, default: true }, ORIGIN], 'origin')).toContain('too. New branches go to github.');
   });
 
   it('zegt hoe een branch tot zijn upstream staat', () => {

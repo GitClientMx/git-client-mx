@@ -168,6 +168,8 @@ import {
   LaunchService,
   Remote,
   RemoteCheck,
+  MoveInput,
+  MoveResult,
   RemoteService,
   IssueTracker,
   IdentityInfo,
@@ -425,6 +427,8 @@ export type {
   IssueTracker,
   Remote,
   RemoteCheck,
+  MoveInput,
+  MoveResult,
   IdentityInfo,
   ImagePair,
   LFSDiff,
@@ -1736,6 +1740,21 @@ export class Backend {
   setRemoteUrl(root: string, name: string, address: string): Promise<Remote[]> {
 
     return call(() => RemoteService.SetURL(root, name, address));
+  }
+
+  /** Maakt een remote de standaard voor branches zonder upstream; leeg haalt de standaard weg. Geeft de lijst daarna. */
+  setDefaultRemote(root: string, name: string): Promise<Remote[]> {
+
+    return call(() => RemoteService.SetDefault(root, name));
+  }
+
+  /**
+   * Verhuist een remote naar een andere host: aanmaken (met het token), alles pushen zonder te forceren, en pas dan het adres
+   * omzetten. Wat onderweg misgaat staat in `problem`, met wat er al gebeurd was.
+   */
+  moveRemote(root: string, input: MoveInput): Promise<MoveResult> {
+
+    return call(() => ForgeService.MoveRemote(root, input));
   }
 
   /** Geeft een remote een eigen push-adres; leeg haalt het weg. Geeft de lijst daarna. */
@@ -3361,6 +3380,18 @@ export class Backend {
   acrossSetRemoteUrl(group: string, path: string, name: string, address: string): Promise<void> {
 
     return call(() => AcrossService.SetRemoteURL(group, path, name, address));
+  }
+
+  /** Maakt een remote de standaard van één repository van de groep; leeg haalt de standaard weg. */
+  acrossSetDefaultRemote(group: string, path: string, name: string): Promise<void> {
+
+    return call(() => AcrossService.SetDefaultRemote(group, path, name));
+  }
+
+  /** Verhuist een remote van één repository van de groep naar een andere host, zoals `moveRemote`. */
+  acrossMoveRemote(group: string, path: string, input: MoveInput): Promise<MoveResult> {
+
+    return call(() => AcrossService.MoveRemote(group, path, input));
   }
 
   /** Haalt een remote van één repository van de groep op, zonder iets te vragen. */

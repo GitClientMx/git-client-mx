@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { Remote } from '../../core/wails/backend';
 import { listText, plural, timeAgo } from '../../shared/format';
 import { readStored, writeStored } from '../../shared/storage';
-import { InputText } from '../../shared/ui/field-events';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { RemotesModel } from './remotes-model';
 import { RemoteFacts, forgeOf, httpsAddress, parseAddress, shortList, sshAddress, trackText, webAddress } from './remote-text';
@@ -19,7 +19,7 @@ const UPSTREAM_TIP_KEY = 'remotes-upstream-tip';
  */
 @Component({
   selector: 'app-remotes-view',
-  imports: [Icon, InputText],
+  imports: [ChangedChecked, Icon, InputText],
   templateUrl: './remotes-view.html',
   styleUrl: './remotes-view.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,7 +44,7 @@ export class RemotesView {
   /** De gekozen remote, of anders de eerste. Een herladen lijst met dezelfde remote telt niet als een andere keuze. */
   protected readonly chosen = computed<Remote | null>(
     () => this.model.remotes().find((remote) => remote.name === this.chosenName()) ?? this.model.remotes().at(0) ?? null,
-    { equal: (a, b) => a?.name === b?.name && a?.url === b?.url && a?.pushUrl === b?.pushUrl },
+    { equal: (a, b) => a?.name === b?.name && a?.url === b?.url && a?.pushUrl === b?.pushUrl && a?.default === b?.default },
   );
 
   protected readonly draftName = signal('');

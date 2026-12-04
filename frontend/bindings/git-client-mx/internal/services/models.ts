@@ -9381,6 +9381,160 @@ export class MergeTrial {
 }
 
 /**
+ * MoveInput is een verhuizing van één remote.
+ */
+export class MoveInput {
+    /**
+     * Remote is de naam van de remote die verhuist.
+     */
+    "remote": string;
+
+    /**
+     * Host is de nieuwe host, zoals codeberg.org.
+     */
+    "host": string;
+
+    /**
+     * Owner is de gebruiker, organisatie of groep op de nieuwe host.
+     */
+    "owner": string;
+
+    /**
+     * Private: een nieuwe repository is niet voor iedereen te lezen.
+     */
+    "private": boolean;
+
+    /**
+     * Create: de repository aanmaken als hij er nog niet is. Daarvoor is een token voor de host nodig.
+     */
+    "create": boolean;
+
+    /**
+     * Push: elke branch en tag erheen pushen voor het adres omgaat.
+     */
+    "push": boolean;
+
+    /**
+     * Keep is de naam van een remote die het oude adres houdt; leeg vervangt het adres.
+     */
+    "keep": string;
+
+    /** Creates a new MoveInput instance. */
+    constructor($$source: Partial<MoveInput> = {}) {
+        if (!("remote" in $$source)) {
+            this["remote"] = "";
+        }
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("owner" in $$source)) {
+            this["owner"] = "";
+        }
+        if (!("private" in $$source)) {
+            this["private"] = false;
+        }
+        if (!("create" in $$source)) {
+            this["create"] = false;
+        }
+        if (!("push" in $$source)) {
+            this["push"] = false;
+        }
+        if (!("keep" in $$source)) {
+            this["keep"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MoveInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MoveInput {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MoveInput($$parsedSource as Partial<MoveInput>);
+    }
+}
+
+/**
+ * MoveResult is wat een verhuizing deed.
+ */
+export class MoveResult {
+    /**
+     * Address is het nieuwe adres.
+     */
+    "address": string;
+
+    /**
+     * Created: de app maakte de repository aan. Existed: hij was er al.
+     */
+    "created": boolean;
+    "existed": boolean;
+
+    /**
+     * Branches en Tags tellen wat er nu op de nieuwe host staat.
+     */
+    "branches": number;
+    "tags": number;
+
+    /**
+     * Rejected zijn de branches en tags die daar anders zijn; dan is het adres niet omgezet.
+     */
+    "rejected": string[];
+
+    /**
+     * Switched: het adres van de remote wijst nu naar de nieuwe host.
+     */
+    "switched": boolean;
+
+    /**
+     * Problem zegt in één zin waarom het stopte; leeg als alles lukte.
+     */
+    "problem": string;
+
+    /** Creates a new MoveResult instance. */
+    constructor($$source: Partial<MoveResult> = {}) {
+        if (!("address" in $$source)) {
+            this["address"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = false;
+        }
+        if (!("existed" in $$source)) {
+            this["existed"] = false;
+        }
+        if (!("branches" in $$source)) {
+            this["branches"] = 0;
+        }
+        if (!("tags" in $$source)) {
+            this["tags"] = 0;
+        }
+        if (!("rejected" in $$source)) {
+            this["rejected"] = [];
+        }
+        if (!("switched" in $$source)) {
+            this["switched"] = false;
+        }
+        if (!("problem" in $$source)) {
+            this["problem"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MoveResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MoveResult {
+        const $$createField5_0 = $$createType15;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("rejected" in $$parsedSource) {
+            $$parsedSource["rejected"] = $$createField5_0($$parsedSource["rejected"]);
+        }
+        return new MoveResult($$parsedSource as Partial<MoveResult>);
+    }
+}
+
+/**
  * MutationResult is wat er met één mutatie gebeurde.
  */
 export class MutationResult {
@@ -12970,6 +13124,11 @@ export class Remote {
      */
     "pushUrl": string;
 
+    /**
+     * Default: de standaard-remote, waar push en checkout heen gaan voor een branch zonder upstream.
+     */
+    "default": boolean;
+
     /** Creates a new Remote instance. */
     constructor($$source: Partial<Remote> = {}) {
         if (!("name" in $$source)) {
@@ -12980,6 +13139,9 @@ export class Remote {
         }
         if (!("pushUrl" in $$source)) {
             this["pushUrl"] = "";
+        }
+        if (!("default" in $$source)) {
+            this["default"] = false;
         }
 
         Object.assign(this, $$source);

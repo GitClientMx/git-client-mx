@@ -39,11 +39,13 @@ not use the search API of any of them.
 6. Switch to **Remotes** at the top for every remote of these repositories in one table: repository, remote, address and
    protocol. Filter on a host, tick the rows you want, and:
    - **Fetch** fetches them, without asking for a password: a remote that needs a login you have not stored says so on its line;
-   - **Change host…** moves them to another host with the same owner and project, for example from GitHub to Codeberg;
-   - **Switch to SSH…** writes the SSH form of each address.
+   - **Move to another host…** moves them, for example from GitHub to Codeberg: it creates each repository there, pushes every
+     branch and tag, and switches the address only when that worked (see [Remotes](../getting-started/#remotes));
+   - **Switch to SSH…** writes the SSH form of each address;
+   - **Make default** makes the ticked remote the default of its repository (one per repository).
 
-   Both of the last two show every new address before anything changes, and say why a remote stays as it is. They only change
-   the address here: the repository is not created on the new host. Click a repository's name to open it on **Remotes**.
+   Move and Switch to SSH show every new address first, and say per remote what happened or why it stayed. Click a repository's
+   name to open it on **Remotes**.
 
 ![Across repositories for the group Harbour: the CI of main, the pull requests that wait for review, your own, and the issues assigned to you, per repository](../../assets/screenshots/across.png)
 
