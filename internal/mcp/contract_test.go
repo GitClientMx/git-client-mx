@@ -44,7 +44,9 @@ func fullRepo(t *testing.T) *repo {
 	svc.Snapshots = services.NewSnapshotService(r.workspace, nil)
 	svc.Queue = &services.AgentQueue{}
 	svc.Dossier = &services.AgentDossier{}
-	svc.Reviews = &services.LocalReviewService{}
+	svc.Reviews = services.NewLocalReviewService(r.workspace, nil)
+	svc.Lessons = fakeLessons{}
+	svc.Secrets = services.NewSecretService(r.workspace, &dismissals{})
 	svc.Notes = &services.AgentNotes{}
 	svc.Issues = &fakeForge{}
 	svc.PullRequests, svc.Threads, svc.CI = reader, reader, reader

@@ -41,6 +41,16 @@ var outputExamples = map[string]func(r *repo) string{
 	"get_fixup_plan":     func(*repo) string { return `{}` },
 	"get_absorb_plan":    func(*repo) string { return `{}` },
 	"get_ci_failure":     func(*repo) string { return `{}` },
+	"get_lessons":        func(*repo) string { return `{}` },
+	"scan_secrets":       func(*repo) string { return `{}` },
+	"get_review_comments": func(r *repo) string {
+		raw, err := json.Marshal(map[string]string{"worktree": r.dir})
+		if err != nil {
+			r.t.Fatal(err)
+		}
+
+		return string(raw)
+	},
 }
 
 // ownRepoExamples zijn de tools die een toestand nodig hebben die de gedeelde repository zou verstoren (een lopende merge, een snapshot): elk
