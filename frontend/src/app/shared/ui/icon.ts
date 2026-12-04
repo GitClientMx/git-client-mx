@@ -63,7 +63,10 @@ export type IconName =
   | 'message'
   | 'arrow-left'
   | 'more'
-  | 'filter';
+  | 'filter'
+  | 'external'
+  | 'activity'
+  | 'cloud';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -345,6 +348,17 @@ export type IconName =
         }
         @case ('arrow-left') {
           <svg:path d="M19 12H5M12 19l-7-7 7-7" />
+        }
+        @case ('external') {
+          <svg:path d="M14 4h6v6" />
+          <svg:path d="M20 4l-9 9" />
+          <svg:path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+        }
+        @case ('activity') {
+          <svg:path d="M3 12h4l3-8 4 16 3-8h4" />
+        }
+        @case ('cloud') {
+          <svg:path d="M7 19a5 5 0 0 1-.7-9.95A6.5 6.5 0 0 1 18.5 9a4.5 4.5 0 0 1-.5 10z" />
         }
       }
     </svg>

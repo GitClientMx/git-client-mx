@@ -17,7 +17,7 @@
           </span>
         </span>
         <span class="spacer"></span>
-        <button type="button" class="quiet" (click)="actions.open(issue.url)">Open on {{ forgeName() }}</button>
+        <button type="button" class="quiet" (click)="actions.open(issue.url)"><app-icon name="external" [size]="12" /> Open on {{ forgeName() }}</button>
       </div>
 
       <div class="cards">
@@ -62,13 +62,13 @@
       </div>
 
       <div class="actions">
-        <button type="button" class="button button--primary" [disabled]="details() === undefined" (click)="actions.newAgent(issue)">New agent on #{{ issue.number }}…</button>
+        <button type="button" class="button button--primary" [disabled]="details() === undefined" (click)="actions.newAgent(issue)"><app-icon name="sparkles" [size]="12" /> New agent on #{{ issue.number }}…</button>
         @if (issue.state !== 'closed') {
-          <button type="button" class="button" [disabled]="actions.busy()" (click)="actions.closeIssue(item)">Close issue…</button>
+          <button type="button" class="button" [disabled]="actions.busy()" (click)="actions.closeIssue(item)"><app-icon name="check" [size]="12" /> Close issue…</button>
         }
         <span class="spacer"></span>
-        <button type="button" class="quiet" (click)="copy(issue.url)">{{ copied() ? 'Copied' : 'Copy link' }}</button>
-        <button type="button" class="quiet" (click)="copyTask(issue)">Copy as task</button>
+        <button type="button" class="quiet" (click)="copy(issue.url)"><app-icon [name]="copied() ? 'check' : 'copy'" [size]="12" /> {{ copied() ? 'Copied' : 'Copy link' }}</button>
+        <button type="button" class="quiet" (click)="copyTask(issue)"><app-icon name="copy" [size]="12" /> Copy as task</button>
       </div>
     }
     }
@@ -105,10 +105,10 @@
         </div>
 
         <div class="actions">
-          <button type="button" class="button button--primary" (click)="actions.open(chosen.item.url)">Open on {{ forgeName() }}</button>
-          <button type="button" class="button" (click)="compare(chosen.item.base, chosen.item.head)">Compare {{ chosen.item.head }} with {{ chosen.item.base }}</button>
+          <button type="button" class="button button--primary" (click)="actions.open(chosen.item.url)"><app-icon name="external" [size]="12" /> Open on {{ forgeName() }}</button>
+          <button type="button" class="button" (click)="compare(chosen.item.base, chosen.item.head)"><app-icon name="compare" [size]="12" /> Compare {{ chosen.item.head }} with {{ chosen.item.base }}</button>
           <span class="spacer"></span>
-          <button type="button" class="quiet" (click)="copy(chosen.item.url)">{{ copied() ? 'Copied' : 'Copy link' }}</button>
+          <button type="button" class="quiet" (click)="copy(chosen.item.url)"><app-icon [name]="copied() ? 'check' : 'copy'" [size]="12" /> {{ copied() ? 'Copied' : 'Copy link' }}</button>
         </div>
       }
     }
@@ -162,23 +162,25 @@
         <div class="actions">
           @if (mainRun(); as run) {
             <button type="button" class="button button--primary" (click)="actions.open(run.url)">
+              <app-icon name="external" [size]="12" />
               {{ chosen.group.state === 'failed' ? 'Open the failed log' : 'Open on ' + forgeName() }}
             </button>
           }
           @if (chosen.group.state === 'failed' && !chosen.fixedBy && chosen.group.sha) {
-            <button type="button" class="button" [disabled]="actions.readingFailure()" (click)="actions.fixFailure(chosen.group)">
+            <button type="button" class="button button--go" [disabled]="actions.readingFailure()" (click)="actions.fixFailure(chosen.group)">
+              <app-icon name="sparkles" [size]="12" />
               {{ actions.readingFailure() ? 'Reading the log…' : 'Fix with a new agent…' }}
             </button>
           }
           @if (chosen.group.sha) {
-            <button type="button" class="button" (click)="showCommit(chosen.group.sha)">Show commit in History</button>
+            <button type="button" class="button" (click)="showCommit(chosen.group.sha)"><app-icon name="history" [size]="12" /> Show commit in History</button>
           }
           @if (chosen.fixedBy; as fixer) {
-            <button type="button" class="button" (click)="compare(chosen.group.sha, fixer.sha)">Compare with {{ fixer.sha | shortHash }}</button>
+            <button type="button" class="button" (click)="compare(chosen.group.sha, fixer.sha)"><app-icon name="compare" [size]="12" /> Compare with {{ fixer.sha | shortHash }}</button>
           }
           <span class="spacer"></span>
           @if (mainRun(); as run) {
-            <button type="button" class="quiet" (click)="copy(run.url)">{{ copied() ? 'Copied' : 'Copy link' }}</button>
+            <button type="button" class="quiet" (click)="copy(run.url)"><app-icon [name]="copied() ? 'check' : 'copy'" [size]="12" /> {{ copied() ? 'Copied' : 'Copy link' }}</button>
           }
         </div>
       }

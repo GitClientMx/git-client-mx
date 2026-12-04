@@ -28,9 +28,9 @@
   }
   <span class="head__spacer"></span>
   <span class="view-switch head__switch" role="radiogroup" aria-label="Page">
-    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="page() === 'activity'" (click)="setPage('activity')">Activity</button>
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="page() === 'activity'" (click)="setPage('activity')"><app-icon name="activity" [size]="13" /> Activity</button>
     <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="page() === 'remotes'" (click)="setPage('remotes')">
-      Remotes <span class="count">{{ remoteModel.remotes().length }}</span>
+      <app-icon name="cloud" [size]="13" /> Remotes <span class="count">{{ remoteModel.remotes().length }}</span>
     </button>
   </span>
   @if (page() === 'remotes') {
@@ -67,19 +67,19 @@
           To {{ hasIssues() ? 'create or close issues and to ' : '' }}open {{ requestName() }}s from here, the app needs a token for <b>{{ host() }}</b>. Reading works without
           one.
         </span>
-        <button type="button" class="button button--small" (click)="actions.addToken()">Add a token…</button>
+        <button type="button" class="button button--small" (click)="actions.addToken()"><app-icon name="key" [size]="12" /> Add a token…</button>
       </p>
     }
     @if (actions.done(); as done) {
       <p class="note note--ok" role="status">
         <span>{{ done.text }}</span>
-        <button type="button" class="button button--small" (click)="actions.open(done.url)">Open it on {{ forgeName() }}</button>
+        <button type="button" class="button button--small" (click)="actions.open(done.url)"><app-icon name="external" [size]="12" /> Open it on {{ forgeName() }}</button>
       </p>
     }
     @if (reason(); as reason) {
       <p class="note note--warning" role="status">
         <span><b>{{ reason.title === 'did not answer' ? host() + ' did not answer' : reason.title }}.</b> {{ reason.text }}</span>
-        <button type="button" class="button button--small" [disabled]="store.loading()" (click)="refresh()">Try again</button>
+        <button type="button" class="button button--small" [disabled]="store.loading()" (click)="refresh()"><app-icon name="refresh" [size]="12" /> Try again</button>
       </p>
     }
   </div>
@@ -93,7 +93,7 @@
     <p>
       Runs, issues and {{ requestName() }}s come from the forge behind the remote. This repository has no remote on GitHub, GitLab, Bitbucket, Forgejo or Codeberg.
     </p>
-    <button type="button" class="button" (click)="setPage('remotes')">Remotes…</button>
+    <button type="button" class="button" (click)="setPage('remotes')"><app-icon name="cloud" [size]="13" /> Remotes…</button>
   </div>
 } @else {
   @if (lanes().length > 0) {
@@ -116,17 +116,17 @@
   <div class="body">
     <div class="list">
       <span class="view-switch" role="radiogroup" aria-label="Show">
-        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'everything'" (click)="setView('everything')">Everything</button>
+        <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'everything'" (click)="setView('everything')"><app-icon name="list" [size]="12" /> Everything</button>
         @if (hasIssues()) {
           <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'issues'" (click)="setView('issues')">
-            Issues <span class="count">{{ store.issues().length }}</span>
+            <app-icon name="inbox" [size]="12" /> Issues <span class="count">{{ store.issues().length }}</span>
           </button>
         }
         <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'requests'" (click)="setView('requests')">
-          {{ requestsLabel() }} <span class="count">{{ store.requests().length }}</span>
+          <app-icon name="merge" [size]="12" /> {{ requestsLabel() }} <span class="count">{{ store.requests().length }}</span>
         </button>
         <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="shownView() === 'runs'" (click)="setView('runs')">
-          Runs <span class="count">{{ store.runs().length }}</span>
+          <app-icon name="terminal" [size]="12" /> Runs <span class="count">{{ store.runs().length }}</span>
         </button>
       </span>
 

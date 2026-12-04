@@ -205,3 +205,20 @@
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
 }
+
+// Een agent starten bij een mislukte run: groen met witte tekst, zoals Refresh in de kop. Een vaste kleur, zodat hij in licht en
+// donker hetzelfde groen is.
+.button--go {
+  border-color: #2da44e;
+  background: #2da44e;
+  color: #ffffff;
+
+  app-icon[data-icon] {
+    color: inherit;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: #2c974b;
+    background: #2c974b;
+  }
+}

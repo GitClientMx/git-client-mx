@@ -6,7 +6,7 @@
     <p>A remote is a copy of this repository on a server: you fetch from it and push to it. Add one by its address, or publish this repository to a forge.</p>
     <span class="empty__actions">
       <button type="button" class="button button--primary" (click)="model.add()"><app-icon name="plus" [size]="12" /> Add remote…</button>
-      <button type="button" class="button" [disabled]="model.currentBranch() === ''" (click)="model.publish()">Publish to…</button>
+      <button type="button" class="button" [disabled]="model.currentBranch() === ''" (click)="model.publish()"><app-icon name="publish" [size]="12" /> Publish to…</button>
     </span>
   </div>
 } @else {
@@ -14,7 +14,7 @@
     @if (model.error(); as error) {
       <p class="problem" role="alert">
         <span>{{ error }}</span>
-        <button type="button" class="quiet" (click)="model.dismissError()">Dismiss</button>
+        <button type="button" class="quiet" (click)="model.dismissError()"><app-icon name="close" [size]="12" /> Dismiss</button>
       </p>
     }
 
@@ -39,7 +39,7 @@
         <span class="card__actions">
           <button type="button" class="button button--small" [disabled]="model.busy()" (click)="model.fetch(remote.name)"><app-icon name="refresh" [size]="12" /> Fetch</button>
           @if (webAddress(remote.url) !== null) {
-            <button type="button" class="button button--small" [title]="'Open ' + webAddress(remote.url)" (click)="model.open(remote)">Open ↗</button>
+            <button type="button" class="button button--small" [title]="'Open ' + webAddress(remote.url)" (click)="model.open(remote)"><app-icon name="external" [size]="12" /> Open</button>
           }
         </span>
         <span class="card__address mono">{{ remote.url }}</span>
@@ -74,9 +74,9 @@
         <span class="badge badge--accent">tip</span>
         <span class="tip__text">{{ tip.text }}</span>
         @if (tip.kind === 'fetch') {
-          <button type="button" class="button button--small" [disabled]="model.busy()" (click)="model.fetch(tip.remote)">Fetch {{ tip.remote }}</button>
+          <button type="button" class="button button--small" [disabled]="model.busy()" (click)="model.fetch(tip.remote)"><app-icon name="refresh" [size]="12" /> Fetch {{ tip.remote }}</button>
         } @else {
-          <button type="button" class="button button--small" (click)="addUpstream()">Add upstream…</button>
+          <button type="button" class="button button--small" (click)="addUpstream()"><app-icon name="plus" [size]="12" /> Add upstream…</button>
           <button type="button" class="quiet tip__close" aria-label="Hide this tip" (click)="hideTip()"><app-icon name="close" [size]="12" /></button>
         }
       </div>
@@ -168,11 +168,11 @@
 
       <div class="sep"></div>
       <div class="side__actions">
-        <button type="button" class="button button--small button--primary" [disabled]="!changed() || model.busy()" (click)="save(remote)">Save</button>
+        <button type="button" class="button button--small button--primary" [disabled]="!changed() || model.busy()" (click)="save(remote)"><app-icon name="check" [size]="12" /> Save</button>
         @if (changed()) {
-          <button type="button" class="quiet" (click)="reset()">Undo changes</button>
+          <button type="button" class="quiet" (click)="reset()"><app-icon name="undo" [size]="12" /> Undo changes</button>
         }
-        <button type="button" class="quiet" [disabled]="model.busy() || changed()" (click)="model.move(remote)">Move to another host…</button>
+        <button type="button" class="quiet" [disabled]="model.busy() || changed()" (click)="model.move(remote)"><app-icon name="publish" [size]="12" /> Move to another host…</button>
         <button
           type="button"
           class="quiet"
@@ -180,10 +180,10 @@
           title="Fetches {{ remote.name }}: its branches that are gone on the server go here too"
           (click)="model.fetch(remote.name)"
         >
-          Prune old branches
+          <app-icon name="refresh" [size]="12" /> Prune old branches
         </button>
         <span class="track__spacer"></span>
-        <button type="button" class="quiet side__remove" [disabled]="model.busy()" (click)="remove(remote)">Remove…</button>
+        <button type="button" class="quiet side__remove" [disabled]="model.busy()" (click)="remove(remote)"><app-icon name="trash" [size]="12" /> Remove…</button>
       </div>
     </aside>
   }
