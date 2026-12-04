@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -10,9 +10,9 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, FileContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
-import { Token, highlight } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CopyText } from '../../shared/ui/copy-text';
@@ -20,6 +20,7 @@ import { showRepoTour } from '../history/repo-tour-dialog';
 import { BrowseDossier, DossierItem } from './browse-dossier';
 import { BrowseTree } from './browse-tree';
 import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
+import { Commands } from '../palette/commands';
 import { InputText } from '../../shared/ui/field-events';
 import { baseName } from '../../shared/paths';
 
@@ -53,7 +54,7 @@ interface Place {
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [BrowseDossier, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, ErrorBanner, Icon, Splitter, InputText],
+  imports: [BrowseDossier, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, Splitter, InputText],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,7 +146,12 @@ export class BrowsePage {
   protected readonly fileLines = computed(() => {
     const file = this.file();
 
-    return file === null || file.binary || file.tooLarge ? null : this.lines().length;
+    if (file === null || file.binary || file.tooLarge) {
+      return null;
+    }
+
+    // Het regeleinde achter de laatste regel begint geen nieuwe regel.
+    return file.text === '' ? 0 : file.text.replace(/\n$/, '').split('\n').length;
   });
 
   /** De regels van het open bestand waarin de zoektekst staat. */
@@ -196,16 +202,6 @@ export class BrowsePage {
     return parts.map((name, index) => ({ name, dir: parts.slice(0, index + 1).join('/') }));
   });
 
-  /**
-   * De regels van het geopende bestand, in stukken met een soort voor de kleur (commentaar, tekst, getal, sleutelwoord); een
-   * bestand dat de kleurder niet kent, komt per regel als één stuk. Een lege tekst is nul regels.
-   */
-  protected readonly lines = computed<Token[][]>(() => {
-    const file = this.file();
-
-    return file === null ? [] : highlight(file.text, file.path);
-  });
-
   constructor() {
 
     effect(() => {
@@ -246,6 +242,7 @@ export class BrowsePage {
     });
 
     this.hotspots.load();
+    this.listenInViewer();
   }
 
   /** De chip van een bestand dat een hotspot is (medium of hoog); null voor de rest. */
@@ -362,8 +359,8 @@ export class BrowsePage {
   /** Toetsen in de lijst: pijlen kiezen, Enter opent, Backspace gaat omhoog, Alt+links en Alt+rechts Terug en Vooruit. */
   protected async key(event: KeyboardEvent): Promise<void> {
 
-    // Alleen toetsen uit de lijst of het bestand: een knop in de boom die Enter krijgt, doet zijn eigen ding.
-    if (!(event.target as Element).closest('.list, .code')) {
+    // Alleen toetsen uit de lijst: een knop in de boom die Enter krijgt, doet zijn eigen ding. Het bestand: listenInViewer.
+    if (!(event.target as Element).closest('.list')) {
 
       return;
     }
@@ -403,6 +400,55 @@ export class BrowsePage {
       event.preventDefault();
       await this.open(this.selectedItem() as TreeItem);
     }
+  }
+
+  /**
+   * Terug, Vooruit, Omhoog en de sneltoetsen van de app vanuit het bestand. Monaco houdt toetsen die het zelf kent voor zich
+   * (Backspace, en Ctrl+K als begin van een akkoord), dus de pagina pakt ze al op de weg erheen (capture). Wat geen
+   * sneltoets van de app is, zoals de pijltjes en Ctrl+C, gaat door naar de editor.
+   */
+  private listenInViewer(): void {
+
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const commands = inject(Commands);
+    const onKeydown = (event: KeyboardEvent): void => {
+
+      if (!(event.target as Element).closest('app-code-viewer')) {
+        return;
+      }
+
+      if (event.ctrlKey || event.metaKey) {
+        if (commands.handleKey(event)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+
+        return;
+      }
+
+      if (event.shiftKey) {
+        return;
+      }
+
+      let action: (() => Promise<void>) | null = null;
+
+      if (event.altKey && event.key === 'ArrowLeft') {
+        action = () => this.back();
+      } else if (event.altKey && event.key === 'ArrowRight') {
+        action = () => this.forward();
+      } else if ((!event.altKey && event.key === 'Backspace') || (event.altKey && event.key === 'ArrowUp')) {
+        action = () => this.up();
+      }
+
+      if (action !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+        void action();
+      }
+    };
+
+    host.addEventListener('keydown', onKeydown, true);
+    inject(DestroyRef).onDestroy(() => host.removeEventListener('keydown', onKeydown, true));
   }
 
   /** Zet een plek in het spoor, tenzij het de plek is waar het spoor al staat (na Terug of Vooruit); een andere commit begint opnieuw. */
