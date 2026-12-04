@@ -456,7 +456,7 @@ describe('CommitPanel: waar het heen gaat', () => {
   });
 
   it('houdt de commit tegen bij een zeker geheim, maar niet bij een voorbeeld', async () => {
-    const secret = { path: 'a.txt', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true };
+    const secret = { path: 'a.txt', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, commit: '' };
 
     backend.scanSecrets.mockResolvedValue({ findings: [secret], dismissed: 0 });
 
