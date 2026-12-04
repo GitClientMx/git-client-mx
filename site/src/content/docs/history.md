@@ -285,15 +285,17 @@ The colours switch with the theme of the app. Long lines are not wrapped; scroll
 
 ### Edit a file
 
-On the latest commit, **Edit** above the file opens it as it is in your working tree, so with the changes you have not
-committed yet. Type, then **Save** (`Ctrl+S`); the change shows in Changes like any other, and **Undo** takes the save
-back. **Close editor** shows the file of the commit again.
+On the latest commit, a file opens as it is in your working tree, so with the changes you have not committed yet, and
+you can type in it right away. **Save** (`Ctrl+S`) writes it; the change shows in Changes like any other, and **Undo**
+takes the save back.
 
 - Text you have not saved stays when you click away and come back. It is lost when you quit the app.
-- When the file changed on disk after you opened it, the app does not save over it.
+- When the file changed on disk after you opened it, the app does not save over it; it offers to reload the file.
 - Only files that git tracks, as UTF-8 text up to 2 MB, can be edited. Older commits are read-only.
-- **Tab** moves the focus out of the file, **Shift+Tab** back into it. The arrow keys move through the text;
-  `Backspace`, `Alt+Left`, `Alt+Right` and `Alt+Up` still take you up, back and forward.
+- In a file you can edit, **Tab** types a tab (`Ctrl+M` switches it to moving the focus), and `Alt+Left` and `Alt+Right`
+  still take you back and forward.
+- In a read-only file, **Tab** moves the focus out of the file, **Shift+Tab** back into it. The arrow keys move through
+  the text; `Backspace`, `Alt+Left`, `Alt+Right` and `Alt+Up` still take you up, back and forward.
 
 A binary file or a file over 2 MB is not shown; the page says so.
 

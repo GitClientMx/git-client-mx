@@ -86,23 +86,11 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   await page.keyboard.press('Control+C');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('func main() {}');
 
-  // Tab gaat de editor in en er weer uit, en typt niets.
-  const focused = (): Promise<boolean> => viewer.evaluate((element) => element.contains(document.activeElement));
-
-  await lines.first().click();
-  await expect.poll(focused).toBe(true);
-  await page.keyboard.press('Tab');
-  await expect.poll(focused).toBe(false);
-  await page.keyboard.press('Shift+Tab');
-  await expect.poll(focused).toBe(true);
-  await expect(lines.first()).toHaveText(/package\s+main/);
-  await expect(page.locator('app-code-viewer')).toHaveCount(1);
-
   await page.screenshot({ path: test.info().outputPath('browse-file.png') });
 
-  // Backspace vanuit de editor gaat omhoog.
+  // Het bestand is te bewerken: Alt+links gaat vanuit de editor terug.
   await lines.first().click();
-  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Alt+ArrowLeft');
   await expect(page).toHaveURL(/dir=src$/);
   expect(problems).toEqual([]);
   await expect(list.getByRole('row')).toHaveCount(3);
@@ -151,6 +139,49 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   await expect(list.getByRole('row', { name: /gids\.md/ })).toBeVisible();
 });
 
+test('toont een bestand van een ouder commit alleen-lezen, waar Tab en Backspace niet typen', async ({ page }) => {
+  const repository = createRepository('alleen-lezen', { 'main.go': 'package main\n\nfunc main() {}\n' });
+  const older = repository.git('rev-parse', 'HEAD').trim();
+  const problems: string[] = [];
+
+  repository.commit('Later', { 'later.txt': 'later' });
+  await openRepositories(page, repository);
+  await openLookup(page, 'Browse files');
+  await expect(page).toHaveURL(/\/browse$/);
+  page.on('console', (message) => {
+
+    if (message.type() === 'error' || message.type() === 'warning') {
+      problems.push(message.text());
+    }
+  });
+  page.on('pageerror', (error) => problems.push(error.message));
+  await page.goto(`${page.url()}?rev=${older}&path=main.go`);
+
+  const viewer = page.locator('app-code-viewer');
+  const lines = viewer.locator('.view-line');
+
+  await expect(lines.first()).toHaveText(/package\s+main/);
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+
+  // Tab gaat de editor in en er weer uit, en typt niets.
+  const focused = (): Promise<boolean> => viewer.evaluate((element) => element.contains(document.activeElement));
+
+  await lines.first().click();
+  await expect.poll(focused).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect.poll(focused).toBe(false);
+  await page.keyboard.press('Shift+Tab');
+  await expect.poll(focused).toBe(true);
+  await expect(lines.first()).toHaveText(/package\s+main/);
+  await expect(page.locator('app-code-viewer')).toHaveCount(1);
+
+  // Backspace vanuit de editor gaat omhoog.
+  await lines.first().click();
+  await page.keyboard.press('Backspace');
+  await expect(page).not.toHaveURL(/path=/);
+  expect(problems).toEqual([]);
+});
+
 test('bewerkt een bestand in de editor en slaat het op in de werkmap', async ({ page }) => {
   const repository = createRepository('bewerken', { 'app.ts': 'export class App {\n  name: string = "demo";\n}\n' });
   const problems: string[] = [];
@@ -168,7 +199,6 @@ test('bewerkt een bestand in de editor en slaat het op in de werkmap', async ({ 
   // Sleutelwoord, type, tekst en een gewone naam hebben elk hun eigen kleur.
   await expect.poll(async () => new Set(await Promise.all(['class', 'App', 'demo', 'name'].map(colorOf))).size).toBe(4);
 
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 
   await lines.nth(1).click();

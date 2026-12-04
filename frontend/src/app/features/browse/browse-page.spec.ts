@@ -53,6 +53,8 @@ describe('BrowsePage', () => {
       return Promise.resolve(listing);
     });
     backend.browseFile.mockResolvedValue(FILE);
+    // Standaard niet te bewerken: dan staat de tekst van de commit er, alleen-lezen.
+    backend.workingFile.mockRejectedValue(new AppError('not_found', FILE.path));
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'browse', component: BrowsePage }]), provideFakeBackend(backend), provideFakeMonaco(monaco)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
     harness = await RouterTestingHarness.create();
@@ -90,11 +92,8 @@ describe('BrowsePage', () => {
     const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
     const button = (label: string): HTMLButtonElement | undefined => Array.from(root.querySelectorAll<HTMLButtonElement>('.editbar button')).find((b) => b.textContent?.trim() === label);
 
-    await opened();
-    await vi.waitFor(() => expect(button('Edit')).toBeDefined());
-    button('Edit')!.click();
     await opened('op schijf\n');
-    expect(monaco.editors.at(-1)?.options['readOnly']).toBe(false);
+    await vi.waitFor(() => expect(monaco.editors.at(-1)?.options['readOnly']).toBe(false));
     expect(button('Save')?.disabled).toBe(true);
 
     const model = monaco.editors.at(-1)!.model!;
@@ -117,8 +116,6 @@ describe('BrowsePage', () => {
     backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'op schijf\n', version: 'v1', binary: false, tooLarge: false });
     const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
 
-    await vi.waitFor(() => expect(root.querySelector('.editbar button')).not.toBeNull());
-    root.querySelector<HTMLButtonElement>('.editbar button')!.click();
     await opened('op schijf\n');
     monaco.editors.at(-1)!.model!.type('half werk\n');
 
@@ -128,6 +125,24 @@ describe('BrowsePage', () => {
 
     await opened('half werk\n');
     await vi.waitFor(() => expect(root.querySelector('.editbar')?.textContent ?? '').toContain('Unsaved changes'));
+  });
+
+  it('biedt opnieuw laden aan als het bestand op schijf intussen anders is', async () => {
+    backend.browseInfo.mockResolvedValue({ latest: true, branch: 'main', behind: 0, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
+    backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'op schijf\n', version: 'v1', binary: false, tooLarge: false });
+    backend.saveFile.mockRejectedValue(new AppError('stale_file', FILE.path));
+    const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
+
+    await opened('op schijf\n');
+    monaco.editors.at(-1)!.model!.type('eigen werk\n');
+    backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'van elders\n', version: 'v2', binary: false, tooLarge: false });
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('.editbar button')?.disabled).toBe(false));
+    root.querySelector<HTMLButtonElement>('.editbar button')!.click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('changed on disk'));
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Reload file')?.click();
+
+    await opened('van elders\n');
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 
   it('toont de map van de commit, met de mappen eerst zoals de backend ze geeft', async () => {
