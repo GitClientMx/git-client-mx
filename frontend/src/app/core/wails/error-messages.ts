@@ -19,6 +19,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   push_rejected: 'The remote has commits you do not have yet. Pull first.',
   conflict: 'There are conflicts. Resolve them in Changes, then continue from the bar at the top.',
   busy: 'A sync, merge or rebase is already running for this repository.',
+  stale_file: 'The file changed on disk after you opened it, so it was not saved. Copy your changes, close the editor and open it again.',
   stale_diff: 'The file has changed in the meantime. The diff has been refreshed; select the lines again.',
   partial_not_supported: 'This file can only be handled as a whole (binary, renamed or conflicted).',
   operation_in_progress: 'A merge, rebase, cherry-pick, revert or bisect is already in progress. Finish or abort it first.',

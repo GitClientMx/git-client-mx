@@ -275,14 +275,23 @@ folder changed after this commit, the first button is **Changes since then**, wh
 **Restore this version…**, **Save a copy…**, **Story**, **Who wrote what**, **Copy path**, **Copy contents** and **Copy
 link to this version**.
 
-Open a file to read it with line numbers, in the code view that editors such as VS Code use. You cannot change anything
-in it. The colours follow the file extension (Go, TypeScript and JavaScript, Python, Rust, Java, C and C++, C#, CSS and
+Open a file to read it with line numbers, in the code view that editors such as VS Code use. The colours follow the file extension (Go, TypeScript and JavaScript, Python, Rust, Java, C and C++, C#, CSS and
 SCSS, HTML, XML, JSON, Markdown, shell, PowerShell, YAML, SQL, PHP, Ruby and more); an unknown extension stays plain text.
 The colours switch with the theme of the app. Long lines are not wrapped; scroll sideways.
 
 - **Fold** a block with the arrow that shows next to the line numbers when you point at them.
 - **Find in this file**, in the bar, marks the lines that match and scrolls to the first one.
 - **Copy** with `Ctrl+C`, or right-click for **Copy** and **Select all**.
+
+### Edit a file
+
+On the latest commit, **Edit** above the file opens it as it is in your working tree, so with the changes you have not
+committed yet. Type, then **Save** (`Ctrl+S`); the change shows in Changes like any other, and **Undo** takes the save
+back. **Close editor** shows the file of the commit again.
+
+- Text you have not saved stays when you click away and come back. It is lost when you quit the app.
+- When the file changed on disk after you opened it, the app does not save over it.
+- Only files that git tracks, as UTF-8 text up to 2 MB, can be edited. Older commits are read-only.
 - **Tab** moves the focus out of the file, **Shift+Tab** back into it. The arrow keys move through the text;
   `Backspace`, `Alt+Left`, `Alt+Right` and `Alt+Up` still take you up, back and forward.
 

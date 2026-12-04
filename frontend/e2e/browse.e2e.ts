@@ -49,7 +49,7 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   const lines = viewer.locator('.view-line');
 
   await expect(lines).toHaveCount(5);
-  await expect(viewer.locator('.line-numbers').first()).toHaveText('1');
+  await expect(viewer.locator('.margin-view-overlays .line-numbers').first()).toHaveText('1');
   await expect.poll(() => viewer.locator('.minimap').evaluateAll((maps) => maps.every((map) => map.clientWidth === 0))).toBe(true);
   await expect(viewer.getByRole('textbox', { name: 'Contents of src/main.go' })).toBeAttached();
   await expect(page.getByRole('complementary', { name: 'Chosen item' })).toContainText('4 lines');
@@ -149,4 +149,39 @@ test('bladert door de bestanden van een commit zoals in Verkenner, en opent een 
   await tree.getByRole('treeitem').filter({ hasText: 'docs' }).click();
   await expect(page).toHaveURL(/dir=docs$/);
   await expect(list.getByRole('row', { name: /gids\.md/ })).toBeVisible();
+});
+
+test('bewerkt een bestand in de editor en slaat het op in de werkmap', async ({ page }) => {
+  const repository = createRepository('bewerken', { 'app.ts': 'export class App {\n  name: string = "demo";\n}\n' });
+  const problems: string[] = [];
+
+  page.on('pageerror', (error) => problems.push(error.message));
+  await openRepositories(page, repository);
+  await openLookup(page, 'Browse files');
+  await page.getByRole('grid', { name: 'Files' }).getByRole('row', { name: /app\.ts/ }).dblclick();
+
+  const viewer = page.locator('app-code-viewer');
+  const lines = viewer.locator('.view-line');
+  const colorOf = (text: string): Promise<string> =>
+    viewer.locator('.view-line span span', { hasText: text }).first().evaluate((element) => getComputedStyle(element).color);
+
+  // Sleutelwoord, type, tekst en een gewone naam hebben elk hun eigen kleur.
+  await expect.poll(async () => new Set(await Promise.all(['class', 'App', 'demo', 'name'].map(colorOf))).size).toBe(4);
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+
+  await lines.nth(1).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' // nieuw');
+  await page.keyboard.press('Backspace');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  await page.screenshot({ path: test.info().outputPath('browse-edit.png') });
+  await page.keyboard.press('Control+S');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+
+  // De knop staat ook uit terwijl er geschreven wordt: wacht op het bestand zelf.
+  await expect.poll(() => repository.git('diff', '--stat')).toContain('app.ts');
+  expect(repository.git('diff')).toContain('+  name: string = "demo"; // nieu');
+  expect(problems).toEqual([]);
 });

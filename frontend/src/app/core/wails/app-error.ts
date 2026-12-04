@@ -20,6 +20,7 @@ export type ErrorCode =
   | 'conflict'
   | 'busy'
   | 'stale_diff'
+  | 'stale_file'
   | 'partial_not_supported'
   | 'operation_in_progress'
   | 'no_operation'
@@ -146,6 +147,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'conflict',
   'busy',
   'stale_diff',
+  'stale_file',
   'partial_not_supported',
   'operation_in_progress',
   'no_operation',

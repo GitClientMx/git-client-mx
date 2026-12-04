@@ -36,6 +36,8 @@ const (
 	CodeBusy            = "busy"
 	CodeStaleDiff       = "stale_diff"
 	CodePartial         = "partial_not_supported"
+	// CodeStaleFile: het bestand is op schijf veranderd sinds de editor het las.
+	CodeStaleFile = "stale_file"
 	// CodeOperationInProgress: er loopt al een merge, rebase, cherry-pick of revert.
 	CodeOperationInProgress = "operation_in_progress"
 	CodeNoOperation         = "no_operation"

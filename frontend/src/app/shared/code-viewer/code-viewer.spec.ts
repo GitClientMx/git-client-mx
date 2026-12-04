@@ -47,7 +47,7 @@ describe('withoutEmbeddedFonts', () => {
 });
 
 describe('viewerTheme', () => {
-  const tokens: Record<string, string> = { '--color-bg': ' #fff', '--color-text': '#1f2328', '--color-accent': '#2f6fde', '--color-diff-syntax-keyword': '#82071e' };
+  const tokens: Record<string, string> = { '--color-bg': ' #fff', '--color-text': '#1f2328', '--color-accent': '#2f6fde', '--color-syntax-keyword': '#cf222e' };
 
   it('neemt de kleuren uit de CSS-tokens, en slaat over wat ontbreekt', () => {
     const theme = viewerTheme((name) => tokens[name] ?? '', false);
@@ -56,7 +56,7 @@ describe('viewerTheme', () => {
     expect(theme.colors['editor.background']).toBe('#ffffff');
     expect(theme.colors['editor.selectionBackground']).toBe('#2f6fde40');
     expect(theme.colors['editorLineNumber.foreground']).toBeUndefined();
-    expect(theme.rules).toContainEqual({ token: 'keyword', foreground: '82071e', fontStyle: 'bold' });
+    expect(theme.rules).toContainEqual({ token: 'keyword', foreground: 'cf222e', fontStyle: 'bold' });
     expect(theme.rules.some((rule) => rule.token === 'comment')).toBe(false);
     expect(viewerTheme(() => '', true).base).toBe('vs-dark');
   });

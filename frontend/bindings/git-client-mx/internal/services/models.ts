@@ -19149,6 +19149,58 @@ export class VoiceStatus {
 }
 
 /**
+ * WorkingContent is een bestand zoals het nu in de werkmap staat.
+ */
+export class WorkingContent {
+    "path": string;
+
+    /**
+     * Text is de inhoud zonder BOM; leeg als het bestand niet te bewerken is.
+     */
+    "text": string;
+
+    /**
+     * Version hoort bij deze inhoud; Save wil hem terug.
+     */
+    "version": string;
+
+    /**
+     * Binary (ook: geen geldige UTF-8) en TooLarge leggen uit waarom er niets te bewerken is.
+     */
+    "binary": boolean;
+    "tooLarge": boolean;
+
+    /** Creates a new WorkingContent instance. */
+    constructor($$source: Partial<WorkingContent> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("version" in $$source)) {
+            this["version"] = "";
+        }
+        if (!("binary" in $$source)) {
+            this["binary"] = false;
+        }
+        if (!("tooLarge" in $$source)) {
+            this["tooLarge"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorkingContent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorkingContent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new WorkingContent($$parsedSource as Partial<WorkingContent>);
+    }
+}
+
+/**
  * WorktreeGroup zijn de pogingen van één opdracht in de cockpit (WorktreeList.Groups).
  */
 export class WorktreeGroup {

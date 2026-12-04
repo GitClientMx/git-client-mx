@@ -16,7 +16,7 @@ export function hexColor(value: string): string | null {
  * Het thema van Monaco uit de CSS-tokens van de app. Monaco kent geen `var(--…)`, dus de waarden worden hier uitgelezen, en bij
  * een ander thema opnieuw. `read` geeft de waarde van een custom property zoals die nu geldt.
  *
- * Alleen de vier soorten van `styles/_syntax.scss` krijgen kleur (`inherit: false`): anders brengt het basisthema van Monaco
+ * Alleen de soorten hieronder krijgen kleur (`inherit: false`): anders brengt het basisthema van Monaco
  * zijn eigen kleuren mee die niet bij de app horen.
  */
 export function viewerTheme(read: (name: string) => string, dark: boolean): Monaco.editor.IStandaloneThemeData {
@@ -60,12 +60,23 @@ export function viewerTheme(read: (name: string) => string, dark: boolean): Mona
     inherit: false,
     rules: [
       ...rule('', '--color-text'),
-      ...rule('comment', '--color-diff-syntax-comment', 'italic'),
-      ...rule('string', '--color-diff-syntax-string'),
+      ...rule('comment', '--color-text-muted', 'italic'),
+      ...rule('string', '--color-syntax-string'),
       // Een waarde van een attribuut in HTML en XML is ook tekst.
-      ...rule('attribute.value', '--color-diff-syntax-string'),
-      ...rule('number', '--color-diff-syntax-number'),
-      ...rule('keyword', '--color-diff-syntax-keyword', 'bold'),
+      ...rule('attribute.value', '--color-syntax-string'),
+      ...rule('regexp', '--color-syntax-string'),
+      ...rule('constant', '--color-syntax-number'),
+      ...rule('type', '--color-syntax-type'),
+      ...rule('variable', '--color-syntax-type'),
+      ...rule('predefined', '--color-syntax-type'),
+      ...rule('tag', '--color-syntax-tag'),
+      ...rule('metatag', '--color-syntax-tag'),
+      ...rule('attribute.name', '--color-syntax-attribute'),
+      ...rule('annotation', '--color-syntax-attribute'),
+      // De namen in JSON; de waarden vallen onder `string`.
+      ...rule('string.key', '--color-syntax-attribute'),
+      ...rule('number', '--color-syntax-number'),
+      ...rule('keyword', '--color-syntax-keyword', 'bold'),
     ],
     colors,
   };

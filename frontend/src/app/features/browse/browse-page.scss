@@ -198,6 +198,23 @@
   }
 }
 
+// Boven het bestand: Edit, of Save en Close editor.
+.editbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-text-muted);
+  }
+}
+
 .message {
   padding: var(--space-3);
   color: var(--color-text-muted);

@@ -36,8 +36,8 @@ interface View {
 let models = 0;
 
 /**
- * Een bestand alleen-lezen in Monaco: regelnummers, kleur naar de extensie, folding. Er is één editor; een ander bestand of een
- * andere commit vervangt alleen het model. `found` zijn de regels (vanaf 0) die gemarkeerd worden; de eerste komt in beeld.
+ * Een bestand in Monaco: regelnummers, kleur naar de extensie, folding. Alleen-lezen, tot `editable` aanstaat; dan meldt
+ * `textChange` elke wijziging. Er is één editor; een ander bestand of een andere tekst vervangt alleen het model. `found` zijn de regels (vanaf 0) die gemarkeerd worden; de eerste komt in beeld.
  * `lineClick` geeft de regel (vanaf 1) waarop geklikt is.
  *
  * Monaco tekent zijn eigen selectie, die het contextmenu van de app niet ziet; daarom staat hier een eigen Copy.
@@ -109,6 +109,10 @@ export class CodeViewer {
   readonly path = input.required<string>();
   /** De te markeren regels, geteld vanaf 0. */
   readonly found = input<ReadonlySet<number>>(new Set());
+  /** Of er in het bestand getypt kan worden. */
+  readonly editable = input(false);
+  /** De hele tekst, na elke wijziging door de gebruiker. */
+  readonly textChange = output<string>();
   /** De regel waarop geklikt is, geteld vanaf 1. */
   readonly lineClick = output<number>();
 
@@ -126,6 +130,7 @@ export class CodeViewer {
   protected readonly failed = signal(false);
   protected readonly selectedText = signal('');
   private destroyed = false;
+  private shownPath = '';
   private stopWatchingTheme = (): void => undefined;
 
   constructor() {
@@ -140,6 +145,14 @@ export class CodeViewer {
       if (view !== null) {
         untracked(() => this.show(view, text, path));
       }
+    });
+
+    effect(() => {
+      const view = this.view();
+      const editable = this.editable();
+
+      // Alleen-lezen gaat Tab de editor in en er weer uit; bij bewerken typt het een tab (Ctrl+M wisselt).
+      view?.editor.updateOptions({ readOnly: !editable, domReadOnly: !editable, tabFocusMode: !editable });
     });
 
     effect(() => {
@@ -219,8 +232,9 @@ export class CodeViewer {
       model: null,
       readOnly: true,
       domReadOnly: true,
-      // Tab gaat de editor in en er weer uit, in plaats van een tab te typen.
       tabFocusMode: true,
+      // Met een gewoon tekstvak ziet de app dat de focus in een editor staat, en doen haar sneltoetsen daar niets.
+      editContext: false,
       automaticLayout: true,
       lineNumbers: 'on',
       minimap: { enabled: false },
@@ -256,9 +270,17 @@ export class CodeViewer {
   private show(view: View, text: string, path: string): void {
 
     const previous = this.model();
+
+    // De eigen wijziging die als invoer terugkomt: een nieuw model zou de cursor en Ctrl+Z kwijtraken.
+    if (previous !== null && path === this.shownPath && previous.getValue() === text) {
+      return;
+    }
+
     const uri = view.monaco.Uri.from({ scheme: 'inmemory', authority: 'browse', path: `/${++models}/${path}` });
     const model = view.monaco.editor.createModel(text, languageForPath(path), uri);
 
+    model.onDidChangeContent(() => this.textChange.emit(model.getValue()));
+    this.shownPath = path;
     view.editor.setModel(model);
     view.editor.updateOptions({ ariaLabel: `Contents of ${path}` });
     previous?.dispose();
