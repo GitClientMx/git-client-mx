@@ -2,6 +2,7 @@ package forge
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -96,7 +97,7 @@ func TestForgejoCountsOnlyTheNewestAttemptOfAJob(t *testing.T) {
 	if err != nil || state != CIPassed {
 		t.Errorf("actionsState = %q, %v, want passed", state, err)
 	}
-	if _, err := adapter.failedAction(context.Background(), "aaa"); err != ErrNoFailure {
+	if _, err := adapter.failedAction(context.Background(), "aaa"); !errors.Is(err, ErrNoFailure) {
 		t.Errorf("failedAction = %v, want ErrNoFailure", err)
 	}
 }
