@@ -193,6 +193,38 @@ func (w *Workspace) record(ctx context.Context, root string, rec undoRecord) {
 	_ = writeUndo(gitDir, records)
 }
 
+// editRun is hoe lang na de vorige keer opslaan een volgende nog bij dezelfde bewerking hoort.
+const editRun = 5 * time.Minute
+
+// recordEdit legt het opslaan van een bestand uit de editor vast. De editor slaat vanzelf op, dus elke keer een eigen actie
+// zou de lijst vullen: volgt rec direct op de vorige keer (dezelfde titel, niets ertussen op schijf), dan loopt die actie
+// door en zet Ongedaan maken het bestand terug zoals het voor de hele reeks was.
+func (w *Workspace) recordEdit(ctx context.Context, root string, rec undoRecord) {
+	gitDir, err := w.gitDir(ctx, root)
+	if err != nil {
+		return
+	}
+
+	w.undo.mu.Lock()
+	records := readUndo(gitDir)
+	if len(records) > 0 && continuesEdit(records[0], rec) {
+		records[0].Files[0].After = rec.Files[0].After
+		records[0].At = time.Now()
+		_ = writeUndo(gitDir, records)
+		w.undo.mu.Unlock()
+
+		return
+	}
+	w.undo.mu.Unlock()
+
+	w.record(ctx, root, rec)
+}
+
+func continuesEdit(last, next undoRecord) bool {
+	return last.Kind == next.Kind && last.Title == next.Title && len(last.Files) == 1 && len(next.Files) == 1 &&
+		last.Files[0].After == next.Files[0].Before && time.Since(last.At) < editRun
+}
+
 // startPending onthoudt een merge, rebase of pull die voor conflicten stopte.
 func (w *Workspace) startPending(root string, rec undoRecord) {
 	w.undo.mu.Lock()

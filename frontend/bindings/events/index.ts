@@ -34,6 +34,11 @@ export const BisectRepro = "bisect:repro";
 export const BisectRun = "bisect:run";
 
 /**
+ * Name of the custom event "browse:file-changed".
+ */
+export const BrowseFileChanged = "browse:file-changed";
+
+/**
  * Name of the custom event "forge:changed".
  */
 export const ForgeChanged = "forge:changed";

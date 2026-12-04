@@ -4641,6 +4641,34 @@ export class FeedbackDelivery {
 }
 
 /**
+ * FileChanged zegt welk bestand veranderde.
+ */
+export class FileChanged {
+    "root": string;
+    "path": string;
+
+    /** Creates a new FileChanged instance. */
+    constructor($$source: Partial<FileChanged> = {}) {
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileChanged instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileChanged {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileChanged($$parsedSource as Partial<FileChanged>);
+    }
+}
+
+/**
  * FileContent is een bestand zoals het in een commit stond.
  */
 export class FileContent {

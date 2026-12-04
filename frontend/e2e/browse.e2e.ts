@@ -161,7 +161,7 @@ test('toont een bestand van een ouder commit alleen-lezen, waar Tab en Backspace
   const lines = viewer.locator('.view-line');
 
   await expect(lines.first()).toHaveText(/package\s+main/);
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+  await expect(page.locator('.editbar')).toHaveCount(0);
 
   // Tab gaat de editor in en er weer uit, en typt niets.
   const focused = (): Promise<boolean> => viewer.evaluate((element) => element.contains(document.activeElement));
@@ -199,19 +199,21 @@ test('bewerkt een bestand in de editor en slaat het op in de werkmap', async ({ 
   // Sleutelwoord, type, tekst en een gewone naam hebben elk hun eigen kleur.
   await expect.poll(async () => new Set(await Promise.all(['class', 'App', 'demo', 'name'].map(colorOf))).size).toBe(4);
 
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(page.locator('.editbar')).toContainText('Saved automatically');
 
   await lines.nth(1).click();
   await page.keyboard.press('End');
   await page.keyboard.type(' // nieuw');
   await page.keyboard.press('Backspace');
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   await page.screenshot({ path: test.info().outputPath('browse-edit.png') });
-  await page.keyboard.press('Control+S');
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 
-  // De knop staat ook uit terwijl er geschreven wordt: wacht op het bestand zelf.
+  // Zonder iets in te drukken staat het op schijf.
   await expect.poll(() => repository.git('diff', '--stat')).toContain('app.ts');
+  await expect(page.locator('.editbar')).toContainText('Saved automatically');
   expect(repository.git('diff')).toContain('+  name: string = "demo"; // nieu');
+
+  // Wat buiten de app verandert, komt vanzelf in de editor.
+  repository.git('checkout', '--', 'app.ts');
+  await expect(lines.nth(1)).not.toContainText('nieu');
   expect(problems).toEqual([]);
 });

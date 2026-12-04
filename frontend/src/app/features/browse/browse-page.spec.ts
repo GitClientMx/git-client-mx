@@ -85,64 +85,87 @@ describe('BrowsePage', () => {
     return Array.from(root.querySelectorAll<HTMLButtonElement>('app-browse-dossier .dossier__actions button')).find((b) => b.textContent?.trim() === label);
   }
 
-  it('bewerkt het bestand uit de werkmap op de nieuwste commit, en slaat op met Ctrl+S', async () => {
+  /** Het bestand op de nieuwste commit, zoals het in de werkmap staat. */
+  function editable(): void {
+
     backend.browseInfo.mockResolvedValue({ latest: true, branch: 'main', behind: 0, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
     backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'op schijf\n', version: 'v1', binary: false, tooLarge: false });
-    backend.saveFile.mockResolvedValue({ path: FILE.path, text: 'nieuw\n', version: 'v2', binary: false, tooLarge: false });
+    backend.saveFile.mockResolvedValue({ path: FILE.path, text: '', version: 'v2', binary: false, tooLarge: false });
+  }
+
+  /** De balk boven de editor. */
+  function editbar(root: HTMLElement): string {
+
+    return root.querySelector('.editbar')?.textContent ?? '';
+  }
+
+  it('bewerkt het bestand uit de werkmap op de nieuwste commit, en slaat vanzelf op', async () => {
+    editable();
     const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
-    const button = (label: string): HTMLButtonElement | undefined => Array.from(root.querySelectorAll<HTMLButtonElement>('.editbar button')).find((b) => b.textContent?.trim() === label);
 
     await opened('op schijf\n');
     await vi.waitFor(() => expect(monaco.editors.at(-1)?.options['readOnly']).toBe(false));
-    expect(button('Save')?.disabled).toBe(true);
+    await vi.waitFor(() => expect(backend.watchFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go'));
 
     const model = monaco.editors.at(-1)!.model!;
 
     model.type('nieuw\n');
-    await vi.waitFor(() => expect(button('Save')?.disabled).toBe(false));
+    await vi.waitFor(() => expect(editbar(root)).toContain('Saving'));
     // Backspace is hier om te typen, niet om een map omhoog te gaan.
     root.querySelector('.fake-monaco')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
-    root.querySelector('.fake-monaco')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(backend.saveFile).not.toHaveBeenCalled();
 
-    await vi.waitFor(() => expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'nieuw\n', 'v1'));
-    await vi.waitFor(() => expect(button('Save')?.disabled).toBe(true));
+    await vi.waitFor(() => expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'nieuw\n', 'v1'), { timeout: 3000 });
+    await vi.waitFor(() => expect(editbar(root)).toContain('Saved automatically'));
     // Hetzelfde model: de cursor en Ctrl+Z blijven.
     expect(monaco.editors.at(-1)?.model).toBe(model);
     expect(TestBed.inject(Router).url).toContain('path=');
   });
 
-  it('bewaart niet-opgeslagen tekst als je wegklikt en terugkomt', async () => {
-    backend.browseInfo.mockResolvedValue({ latest: true, branch: 'main', behind: 0, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
-    backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'op schijf\n', version: 'v1', binary: false, tooLarge: false });
+  it('slaat meteen op met Ctrl+S en als je wegklikt', async () => {
+    editable();
     const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
 
     await opened('op schijf\n');
-    monaco.editors.at(-1)!.model!.type('half werk\n');
+    monaco.editors.at(-1)!.model!.type('een\n');
+    root.querySelector('.fake-monaco')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'een\n', 'v1');
+    await vi.waitFor(() => expect(editbar(root)).toContain('Saved automatically'));
 
+    monaco.editors.at(-1)!.model!.type('twee\n');
     await show(`?rev=${HASH}&dir=src`);
-    await vi.waitFor(() => expect(root.querySelector('app-code-viewer')).toBeNull());
-    await show(`?rev=${HASH}&path=src%2Fmain.go`);
-
-    await opened('half werk\n');
-    await vi.waitFor(() => expect(root.querySelector('.editbar')?.textContent ?? '').toContain('Unsaved changes'));
+    await vi.waitFor(() => expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'twee\n', 'v2'));
+    await vi.waitFor(() => expect(backend.unwatchFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go'));
   });
 
-  it('biedt opnieuw laden aan als het bestand op schijf intussen anders is', async () => {
-    backend.browseInfo.mockResolvedValue({ latest: true, branch: 'main', behind: 0, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
-    backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'op schijf\n', version: 'v1', binary: false, tooLarge: false });
+  it('toont wat anderen aan het open bestand veranderen', async () => {
+    editable();
+    await show(`?rev=${HASH}&path=src%2Fmain.go`);
+
+    await opened('op schijf\n');
+    await vi.waitFor(() => expect(backend.watchFile).toHaveBeenCalled());
+    backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'van elders\n', version: 'v9', binary: false, tooLarge: false });
+    backend.emitFileChanged(REPOSITORY.root, 'src/main.go');
+
+    await opened('van elders\n');
+    expect(backend.saveFile).not.toHaveBeenCalled();
+  });
+
+  it('overschrijft niet wat op schijf intussen anders is, en biedt opnieuw laden aan', async () => {
+    editable();
     backend.saveFile.mockRejectedValue(new AppError('stale_file', FILE.path));
     const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
 
     await opened('op schijf\n');
     monaco.editors.at(-1)!.model!.type('eigen werk\n');
     backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'van elders\n', version: 'v2', binary: false, tooLarge: false });
-    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('.editbar button')?.disabled).toBe(false));
+    await vi.waitFor(() => expect(editbar(root)).toContain('Not saved'), { timeout: 3000 });
+    // De eigen tekst blijft staan tot de gebruiker kiest.
+    await opened('eigen werk\n');
     root.querySelector<HTMLButtonElement>('.editbar button')!.click();
-    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('changed on disk'));
-    Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Reload file')?.click();
 
     await opened('van elders\n');
-    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+    expect(backend.saveFile).toHaveBeenCalledTimes(1);
   });
 
   it('toont de map van de commit, met de mappen eerst zoals de backend ze geeft', async () => {

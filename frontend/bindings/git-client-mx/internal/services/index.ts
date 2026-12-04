@@ -237,6 +237,7 @@ export {
     FailedPick,
     FailedPickKind,
     FeedbackDelivery,
+    FileChanged,
     FileContent,
     FileCount,
     FileDiff,

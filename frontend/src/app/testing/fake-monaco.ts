@@ -105,6 +105,8 @@ export function createFakeMonaco(): FakeMonaco {
         view.textContent = model.value;
       },
       getModel: () => editor.model,
+      saveViewState: () => null,
+      restoreViewState: () => undefined,
       getSelection: () => RANGE,
       setSelection: () => {
         editor.selected = editor.model?.value ?? '';

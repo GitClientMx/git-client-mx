@@ -286,11 +286,13 @@ The colours switch with the theme of the app. Long lines are not wrapped; scroll
 ### Edit a file
 
 On the latest commit, a file opens as it is in your working tree, so with the changes you have not committed yet, and
-you can type in it right away. **Save** (`Ctrl+S`) writes it; the change shows in Changes like any other, and **Undo**
-takes the save back.
+you can type in it right away. There is no Save button: what you type is saved when you pause, when you leave the file
+and when you switch to another window (`Ctrl+S` saves at once). The change shows in Changes like any other, and
+**Undo** takes back the whole run of saves.
 
-- Text you have not saved stays when you click away and come back. It is lost when you quit the app.
-- When the file changed on disk after you opened it, the app does not save over it; it offers to reload the file.
+- A change made elsewhere, in another editor, a terminal or by an agent, shows in the open file right away.
+- When the file changed on disk while you had text that was not saved yet, the app does not save over it. It says
+  **Not saved** above the file and offers **Reload file**; copy your text first if you want to keep it.
 - Only files that git tracks, as UTF-8 text up to 2 MB, can be edited. Older commits are read-only.
 - In a file you can edit, **Tab** types a tab (`Ctrl+M` switches it to moving the focus), and `Alt+Left` and `Alt+Right`
   still take you back and forward.

@@ -23,6 +23,7 @@ declare module "@wailsio/runtime" {
             "attention:open": string;
             "bisect:repro": string;
             "bisect:run": services$0.BisectRunEvent;
+            "browse:file-changed": services$0.FileChanged;
             "forge:changed": services$0.ForgeChanged;
             "group:fetch": services$0.GroupFetchProgress;
             "launch:open": string;

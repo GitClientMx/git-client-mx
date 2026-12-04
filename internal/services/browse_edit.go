@@ -10,11 +10,71 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/repo"
 )
 
 // Een bestand uit de werkmap bewerken in Browse files. Alleen een gewoon bestand dat git volgt: zo komt er niets in .git
 // terecht, en niets via een link buiten de repository. Opslaan weigert als het bestand intussen anders is, en kan met
-// Ongedaan maken terug.
+// Ongedaan maken terug. De editor slaat vanzelf op; WatchFile meldt wat anderen intussen aan het open bestand doen.
+
+// EventFileChanged meldt dat het bestand dat met WatchFile gevolgd wordt, op schijf veranderde. De data is een FileChanged.
+const EventFileChanged = "browse:file-changed"
+
+// FileChanged zegt welk bestand veranderde.
+type FileChanged struct {
+	Root string `json:"root"`
+	Path string `json:"path"`
+}
+
+// WatchFilesWith laat browse met notifier melden dat een gevolgd bestand veranderde.
+func WatchFilesWith(browse *BrowseService, notifier Notifier) {
+	browse.notifier = notifier
+}
+
+// WatchFile volgt bestand path in de werkmap van root; wat eerder gevolgd werd, vervalt. Er is één editor.
+func (s *BrowseService) WatchFile(ctx context.Context, root, path string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+	full, _, err := s.editable(ctx, root, path)
+	if err != nil {
+		return err
+	}
+
+	notifier := notifierOrSilent(s.notifier)
+	watcher, err := repo.WatchFile(full, repo.DefaultDebounce, func() {
+		notifier.Emit(EventFileChanged, FileChanged{Root: root, Path: path})
+	})
+	if err != nil {
+		return toError(err)
+	}
+
+	s.swapWatch(root, path, watcher)
+
+	return nil
+}
+
+// UnwatchFile stopt met het volgen van path, als dat nog het gevolgde bestand is: een late afmelding van het vorige bestand
+// mag het nieuwe niet loslaten.
+func (s *BrowseService) UnwatchFile(root, path string) {
+	s.watchMu.Lock()
+	var previous *repo.FileWatcher
+	if s.watched == (FileChanged{Root: root, Path: path}) {
+		previous, s.watcher, s.watched = s.watcher, nil, FileChanged{}
+	}
+	s.watchMu.Unlock()
+
+	previous.Close()
+}
+
+func (s *BrowseService) swapWatch(root, path string, watcher *repo.FileWatcher) {
+	s.watchMu.Lock()
+	previous := s.watcher
+	s.watcher, s.watched = watcher, FileChanged{Root: root, Path: path}
+	s.watchMu.Unlock()
+
+	previous.Close()
+}
 
 // utf8BOM staat voor sommige bestanden; de editor ziet hem niet, opslaan zet hem terug.
 const utf8BOM = "\ufeff"
@@ -100,7 +160,7 @@ func (s *BrowseService) SaveFile(ctx context.Context, root, path, text, version 
 	}
 	if undoErr == nil {
 		s.workspace.afterSnapshot(ctx, root, files)
-		s.workspace.record(ctx, root, undoRecord{Kind: UndoRestoreSnapshot, Title: "Edited \"" + path + "\"", Files: files})
+		s.workspace.recordEdit(ctx, root, undoRecord{Kind: UndoRestoreSnapshot, Title: "Edited \"" + path + "\"", Files: files})
 	}
 
 	return WorkingContent{Path: path, Text: text, Version: contentVersion(data)}, nil

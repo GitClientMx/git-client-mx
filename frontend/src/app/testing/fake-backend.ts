@@ -99,6 +99,8 @@ type Mocked = { [K in keyof Backend]: Mock<Backend[K]> };
 export type FakeBackend = Mocked & {
   /** Doet alsof de Go-kant `repo:changed` meldt. */
   emitRepositoryChanged(root: string): void;
+  /** Speelt na dat het gevolgde bestand op schijf veranderde. */
+  emitFileChanged(root: string, path: string): void;
   /** Doet alsof de Go-kant `forge:changed` meldt. */
   emitForgeChanged(root: string): void;
   /** Doet alsof de Go-kant `group:fetch` meldt. */
@@ -898,6 +900,7 @@ function cleanBackport(target: string): Awaited<ReturnType<Backend['backportRun'
 export function createFakeBackend(): FakeBackend {
 
   const listeners = new Set<(root: string) => void>();
+  const fileListeners = new Set<Parameters<Backend['onFileChanged']>[0]>();
   const progressListeners = new Set<(progress: SyncProgress) => void>();
   const forgeListeners = new Set<(root: string) => void>();
   const groupFetchListeners = new Set<(progress: GroupFetchProgress) => void>();
@@ -1730,6 +1733,19 @@ export function createFakeBackend(): FakeBackend {
 
       return () => listeners.delete(handler);
     }),
+    watchFile: vi.fn<Backend['watchFile']>().mockResolvedValue(undefined),
+    unwatchFile: vi.fn<Backend['unwatchFile']>().mockResolvedValue(undefined),
+    onFileChanged: vi.fn<Backend['onFileChanged']>((handler) => {
+      fileListeners.add(handler);
+
+      return () => fileListeners.delete(handler);
+    }),
+    emitFileChanged(root: string, path: string): void {
+
+      for (const listener of fileListeners) {
+        listener({ root, path });
+      }
+    },
     emitRepositoryChanged(root: string): void {
 
       for (const listener of listeners) {

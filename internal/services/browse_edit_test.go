@@ -30,9 +30,14 @@ func TestBrowseSaveFileWritesTheWorkingTreeAndCanBeUndone(t *testing.T) {
 	assertCode(t, err, CodeStaleFile)
 	e.assertContent("a.txt", utf8BOM+"twee\r\n")
 
+	// Meteen nog eens opslaan hoort bij dezelfde bewerking.
+	if _, err := service.SaveFile(ctx, e.root, "a.txt", "vier\r\n", saved.Version); err != nil {
+		t.Fatal(err)
+	}
+
 	undo := NewUndoService(e.workspace)
 	items, err := undo.List(ctx, e.root)
-	if err != nil || len(items) == 0 || items[0].Title != "Edited \"a.txt\"" {
+	if err != nil || len(items) != 1 || items[0].Title != "Edited \"a.txt\"" {
 		t.Fatalf("undo list = %+v, %v", items, err)
 	}
 	if err := undo.Undo(ctx, e.root, items[0].ID); err != nil {

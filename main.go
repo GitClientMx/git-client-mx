@@ -73,6 +73,7 @@ func init() {
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 	application.RegisterEvent[string](services.EventBisectRepro)
 	application.RegisterEvent[string](services.EventMutationCheck)
+	application.RegisterEvent[services.FileChanged](services.EventFileChanged)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -484,6 +485,10 @@ func main() {
 	updates := newUpdateService(store, func() { app.Quit() })
 	dictation := newVoiceService(filepath.Dir(settingsPath))
 
+	// Het bestand dat in Browse files open staat, wordt op schijf gevolgd.
+	browse := services.NewBrowseService(workspace, desktop.OpenFile)
+	services.WatchFilesWith(browse, notifier)
+
 	app = application.New(application.Options{
 		Name:        "Git Client MX",
 		Description: "Desktop GUI for Git",
@@ -521,7 +526,7 @@ func main() {
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewConfigService(workspace)),
 			application.NewService(search),
-			application.NewService(services.NewBrowseService(workspace, desktop.OpenFile)),
+			application.NewService(browse),
 			application.NewService(services.NewDiffToolService(workspace, toolServices.Conflicts, desktop.RunTool)),
 			application.NewService(issues),
 			application.NewService(remotes),
