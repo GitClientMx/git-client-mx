@@ -15,6 +15,17 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * CommitFailure haalt op wat er faalde in de CI van commit, voor een nieuwe agent die het gaat
+ * herstellen: Prompt is zijn opdracht, niet langer dan een opdracht mag zijn. ref is de branch of tag
+ * waarop de forge de run noemt, en mag leeg zijn. De fouten zijn die van Failure.
+ */
+export function CommitFailure(root: string, commit: string, ref: string): $CancellablePromise<$models.CIFailureReport> {
+    return $Call.ByID(2454948131, root, commit, ref).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Failure haalt op wat er faalde in de CI van de commit waar de worktree op path nu op staat. Is er
  * geen falende job, dan is de fout CodeNoCIFailure; kent de app de forge niet, dan
  * CodeForgeUnsupported; weigert de forge de app, dan CodeForgeNoAccess.

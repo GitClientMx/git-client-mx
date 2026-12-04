@@ -7,7 +7,11 @@ import { ForgeStore } from '../../core/state/forge-store';
 import { IssueStore } from '../../core/state/issue-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { Backend, IssueDetails, IssueItem } from '../../core/wails/backend';
+import { shortHash } from '../../shared/format';
+import { CommitRuns } from './repository-runs';
 import { issueInitial } from '../worktrees/issue-task';
 import { askPullRequest } from '../worktrees/pull-request-dialog';
 import { askCloseIssue } from './issue-close-dialog';
@@ -37,10 +41,14 @@ export class RepositoryActions {
   private readonly agentLaunch = inject(AgentLaunchActions);
   private readonly branches = inject(BranchStore);
   private readonly landing = inject(LandingStore);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
 
   /** Wat de tab net maakte of sloot. */
   readonly done = signal<Done | null>(null);
   readonly busy = this.forge.busy;
+  /** De log van een mislukte job wordt opgehaald, of de dialoog die erop volgt staat open. */
+  readonly readingFailure = signal(false);
   /** De gebruiker wilde iets op de forge veranderen zonder token. */
   private readonly askedWithoutToken = signal(false);
   /**
@@ -146,6 +154,46 @@ export class RepositoryActions {
   async newAgent(issue: IssueDetails): Promise<void> {
 
     await this.agentLaunch.newAgent(null, issueInitial(issue));
+  }
+
+  /**
+   * Haalt van de forge wat er faalde op de commit van `group`, en opent daarmee New agent: de gebruiker leest de log in de
+   * opdracht voor er een agent start (hij komt van een build, dus van een derde). De agent begint op de branch waarop het
+   * faalde als die hier lokaal bestaat, anders op de basis.
+   */
+  async fixFailure(group: CommitRuns): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || this.readingFailure()) {
+      return;
+    }
+
+    this.readingFailure.set(true);
+
+    try {
+      await this.branches.load();
+
+      const current = this.repositories.repository()?.head.branch ?? '';
+      const local = this.branches.local().map((branch) => branch.name);
+      // Staat de tab zelf op een van de refs, dan is leeg (de basis) genoeg.
+      const base = group.refs.includes(current) ? '' : (group.refs.find((ref) => local.includes(ref)) ?? '');
+      const ref = base || (group.refs.includes(current) ? current : (group.refs.at(0) ?? ''));
+      const report = await this.toasts.attempt(() => this.backend.commitCiFailure(root, group.sha, ref));
+
+      // Intussen een andere tab: dan hoort de log niet bij wat de gebruiker nu ziet.
+      if (report === null || this.repositories.repository()?.root !== root) {
+        return;
+      }
+
+      await this.agentLaunch.newAgentOn(base, {
+        name: `fix-ci-${shortHash(group.sha)}`,
+        task: report.prompt,
+        failure: { job: report.job, url: report.url, hasLog: report.hasLog },
+      });
+    } finally {
+      this.readingFailure.set(false);
+    }
   }
 
   /** Opent iets op de forge. Een adres dat ontbreekt of niet opent is geen reden voor een foutbalk. */

@@ -982,6 +982,7 @@ export function createFakeBackend(): FakeBackend {
     startQueuedTask: vi.fn<Backend['startQueuedTask']>().mockRejectedValue(new Error('startQueuedTask is not mocked')),
     rewindSnapshot: vi.fn<Backend['rewindSnapshot']>().mockResolvedValue([]),
     sendCiFailure: vi.fn<Backend['sendCiFailure']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    commitCiFailure: vi.fn<Backend['commitCiFailure']>().mockRejectedValue(new Error('commitCiFailure is not mocked')),
     sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     answerAgent: vi.fn<Backend['answerAgent']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),

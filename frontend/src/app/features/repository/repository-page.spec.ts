@@ -111,6 +111,52 @@ describe('RepositoryPage', () => {
     expect(texts(root, '.lane__text')[0]).toContain('ci ✕ · abcdef1');
   });
 
+  it('zet van een mislukte run de log van de forge als opdracht in New agent', async () => {
+    backend.commitCiFailure.mockResolvedValue({
+      branch: 'main', commit: FAILED, job: 'test', url: 'https://forge/job/9', hasLog: true, prompt: 'Git Client MX CI: FAIL TestThing',
+    });
+
+    const root = await render();
+
+    button(root, 'Build and test').click();
+    await stable();
+    button(aside(root), 'Fix with a new agent…').click();
+
+    await vi.waitFor(async () => {
+      await stable();
+      expect(document.querySelector<HTMLTextAreaElement>('#new-agent-task')?.value).toBe('Git Client MX CI: FAIL TestThing');
+    });
+    expect(backend.commitCiFailure).toHaveBeenCalledWith(REPOSITORY.root, FAILED, 'main');
+    expect(document.querySelector<HTMLInputElement>('#new-agent-name')?.value).toBe('fix-ci-abcdef1');
+    expect(texts(document, '.new-agent__issue')[0]).toContain('test the end of its log is in the task');
+
+    button(document, 'Open job').click();
+    expect(backend.openUrl).toHaveBeenCalledWith('https://forge/job/9');
+    button(document, 'Cancel').click();
+  });
+
+  it('meldt dat de forge geen mislukte job kent, en opent dan geen dialoog', async () => {
+    backend.commitCiFailure.mockRejectedValue(new AppError('no_ci_failure', ''));
+
+    const root = await render();
+
+    button(root, 'Build and test').click();
+    await stable();
+    button(aside(root), 'Fix with a new agent…').click();
+
+    await vi.waitFor(() => expect(lastErrorText()).toContain('no failed CI job'));
+    expect(document.querySelector('#new-agent-task')).toBeNull();
+  });
+
+  it('biedt geen agent aan bij een geslaagde run', async () => {
+    const root = await render();
+
+    button(root, 'Release 1.0').click();
+    await stable();
+
+    expect(texts(aside(root), '.actions button').join(' ')).not.toContain('Fix with a new agent');
+  });
+
   it('toont de issues, de pull requests en de runs per commit, en wisselt naar één soort', async () => {
     const root = await render();
 

@@ -43,7 +43,12 @@ export class AgentLaunchActions {
     }
 
     // Op een andere agent: de nieuwe branch begint op de zijne, en bouwt dus voort op zijn werk.
-    const base = onTopOf?.branch ?? '';
+    await this.newAgentOn(onTopOf?.branch ?? '', initial);
+  }
+
+  /** Als `newAgent`, met een nieuwe branch die op de lokale branch `base` begint (leeg: de basis). */
+  async newAgentOn(base: string, initial?: NewAgentInitial): Promise<void> {
+
     const choice = await askNewAgent(this.dialog, base || this.worktreeActions.base(), initial);
 
     if (choice === null) {

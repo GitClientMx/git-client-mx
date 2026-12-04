@@ -47,6 +47,17 @@ export interface NewAgentInitial {
   task: string;
   label?: string;
   issue?: NewAgentIssue;
+  failure?: NewAgentFailure;
+}
+
+/** De mislukte CI-job waar een agent vandaan komt: staat als kaartje bovenaan de dialoog. */
+export interface NewAgentFailure {
+  /** De naam van de job op de forge; kan leeg zijn. */
+  job: string;
+  /** De pagina van de job; leeg als de forge er geen geeft. */
+  url: string;
+  /** Onwaar als de forge de log niet gaf: dan staat die niet in de opdracht. */
+  hasLog: boolean;
 }
 
 /** Wat de dialoog nodig heeft: de branch waar de worktrees vanaf beginnen, en eventueel wat al ingevuld staat. */
@@ -134,7 +145,19 @@ export function taskError(task: string): string | null {
             <span class="new-agent__state" [class.new-agent__state--closed]="from.state === 'closed'">{{ stateText(from.state) }}</span>
             <span class="new-agent__issue-title" [title]="from.title"><b>{{ from.key ?? '#' + from.number }}</b> {{ from.title }}</span>
             @if (from.url !== '') {
-              <button type="button" class="quiet new-agent__open" (click)="openIssue(from.url)">Open issue ↗</button>
+              <button type="button" class="quiet new-agent__open" (click)="openPage(from.url)">Open issue ↗</button>
+            }
+          </div>
+        }
+
+        @if (failure; as failed) {
+          <div class="new-agent__issue">
+            <span class="new-agent__state new-agent__state--failed">Failed</span>
+            <span class="new-agent__issue-title" [title]="failed.job">
+              <b>{{ failed.job || 'CI' }}</b> {{ failed.hasLog ? 'the end of its log is in the task' : 'the forge did not give the log' }}
+            </span>
+            @if (failed.url !== '') {
+              <button type="button" class="quiet new-agent__open" (click)="openPage(failed.url)">Open job ↗</button>
             }
           </div>
         }
@@ -273,6 +296,7 @@ export class NewAgentDialog {
   protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
   protected readonly starts = STARTS;
   protected readonly issue = this.context.initial?.issue ?? null;
+  protected readonly failure = this.context.initial?.failure ?? null;
 
   protected readonly name = signal(this.context.initial?.name ?? '');
   protected readonly task = signal(this.context.initial?.task ?? '');
@@ -334,8 +358,8 @@ export class NewAgentDialog {
     return state === '' ? 'Issue' : state.charAt(0).toUpperCase() + state.slice(1);
   }
 
-  /** Opent de issue in de browser. Een adres dat niet opent is geen reden voor een foutbalk. */
-  protected openIssue(url: string): void {
+  /** Opent de issue of de job in de browser. Een adres dat niet opent is geen reden voor een foutbalk. */
+  protected openPage(url: string): void {
 
     void this.backend.openUrl(url).catch(() => undefined);
   }

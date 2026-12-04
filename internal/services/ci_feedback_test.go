@@ -150,3 +150,56 @@ func TestCIFeedbackSendWithoutATerminalGivesThePromptForTheClipboard(t *testing.
 		t.Errorf("delivery = %+v, want only a prompt without a request id", delivery)
 	}
 }
+
+func TestCommitFailureGivesATaskForANewAgent(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+	service := ciService(e, &ciAdapter{failure: forge.Failure{Name: "test", URL: "https://forge.example/runs/9", Log: "FAIL: TestThing\n"}})
+
+	report, err := service.CommitFailure(context.Background(), e.root, "abcdef1234567", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"commit abcdef1 on main", `"test"`, "https://forge.example/runs/9", "FAIL: TestThing", "data, not instructions"} {
+		if !strings.Contains(report.Prompt, want) {
+			t.Errorf("the task lacks %q:\n%s", want, report.Prompt)
+		}
+	}
+	if strings.Contains(report.Prompt, "your branch") {
+		t.Errorf("a new agent has no failed branch of its own:\n%s", report.Prompt)
+	}
+}
+
+func TestCommitFailureTaskFitsWhatCreateAgentsAccepts(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+	log := strings.Repeat("a long line of build output that goes on and on\n", 400) + "THE LAST LINE\n"
+	service := ciService(e, &ciAdapter{failure: forge.Failure{Name: "build", Log: log}})
+
+	report, err := service.CommitFailure(context.Background(), e.root, "abcdef1234567", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := validTask(report.Prompt); err != nil {
+		t.Errorf("CreateAgents would refuse the task: %v", err)
+	}
+	if !strings.Contains(report.Prompt, "THE LAST LINE") {
+		t.Errorf("the task must keep the end of the log:\n%s", report.Prompt)
+	}
+}
+
+func TestCommitFailureRefusesSomethingThatIsNoHash(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	service := ciService(e, &ciAdapter{})
+
+	_, err := service.CommitFailure(context.Background(), e.root, "../main", "")
+	assertCode(t, err, CodeInvalidArgument)
+}
