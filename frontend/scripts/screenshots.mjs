@@ -39,6 +39,8 @@ const unhealthy = join(root, 'health', 'tidewatch');
 const home = join(root, 'home');
 const unpublished = join(root, 'publish', 'tidewatch');
 const flow = join(root, 'flow', 'tidewatch');
+// Een kopie met een origin en een upstream op een forge, voor de weergave Remotes.
+const forked = join(root, 'remotes', 'tidewatch');
 // De groep Harbour (Repository groups): een repository waarvan de remote niet bestaat, en een map die verdwenen is.
 const unreachable = join(root, 'group', 'harbour-lights');
 const vanished = join(root, 'group', 'old-charts');
@@ -436,6 +438,20 @@ function buildUnpublished() {
   commit(unpublished, 'Start the tide tables', { 'README.md': readme(''), 'src/tides.ts': tides() }, { who: 'sam', daysAgo: 1, hour: 9 });
 }
 
+/**
+ * Een kopie zoals een fork eruitziet: origin op Codeberg, upstream op GitHub. De adressen bestaan niet en er gaat niets het
+ * net op (de app krijgt in de handleidingsmodus een dode HTTPS-proxy); de remote-branches zijn die van de lokale origin.
+ */
+function buildRemotes() {
+
+  mkdirSync(dirname(forked), { recursive: true });
+  git(dirname(forked), ['clone', '--quiet', origin, 'tidewatch']);
+  git(forked, ['remote', 'set-url', 'origin', 'https://codeberg.org/sam/tidewatch.git']);
+  git(forked, ['remote', 'add', 'upstream', 'https://github.com/tidewatch/tidewatch.git']);
+  git(forked, ['update-ref', 'refs/remotes/upstream/main', 'refs/remotes/origin/main']);
+  git(forked, ['branch', '--quiet', 'feature/next-tide']);
+}
+
 /** Een repository met main, develop en een release-branch, nog zonder git-flow-configuratie. */
 function buildFlow() {
 
@@ -745,9 +761,13 @@ if (guide) {
   buildGroup();
   buildUnpublished();
   buildFlow();
+  buildRemotes();
 }
 
-const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port), ...(guide ? { HOME: home, USERPROFILE: home } : {}) };
+// Geen verkeer naar de verzonnen adressen van de fork, ook niet door automatisch fetchen.
+const offline = guide ? { HTTPS_PROXY: 'http://127.0.0.1:9' } : {};
+
+const env = { ...baseEnv, GIT_CLIENT_MX_SETTINGS: join(root, 'settings.json'), WAILS_SERVER_PORT: String(port), ...(guide ? { HOME: home, USERPROFILE: home } : {}), ...offline };
 
 writeFileSync(
   join(root, 'settings.json'),
@@ -1108,9 +1128,17 @@ async function guideShots() {
   await shot(page, 'shortcut-settings');
   await page.context().close();
 
-  // De tab Repository. De demo heeft geen forge, dus het antwoord van de forge wordt hier verzonnen:
-  // de aanroep RepositoryActivity (methode 2341415131) krijgt vaste runs, pull requests en issues.
-  page = await open(demo);
+  await repositoryShots();
+  await dossierShots();
+}
+
+/**
+ * De tab Repository. De demo heeft geen forge, dus het antwoord van de forge wordt hier verzonnen: de aanroep
+ * RepositoryActivity (methode 2341415131) krijgt vaste runs, pull requests en issues. Daarna Remotes, op de fork.
+ */
+async function repositoryShots() {
+
+  let page = await open(demo);
   await fakeForge(page);
   await page.evaluate((path) => {
     // Een push van een paar minuten terug waarvan de run nog loopt: de balk bovenin volgt hem.
@@ -1120,19 +1148,164 @@ async function guideShots() {
   await page.getByRole('navigation', { name: 'Views' }).waitFor();
   await goTo(page, 'Repository');
   await page.getByText('Add the Scheveningen station').first().waitFor();
+  // De zin onder de naam heeft de hoofdbranch uit de branches nodig, die iets later binnen zijn.
+  await page.getByText('CI is running on main').waitFor();
   await shot(page, 'repository-tab');
 
-  // Een issue lezen in de app, met de knop om er een agent op te zetten.
-  await page.getByText('Tide table is one hour off after the clocks change').first().click();
-  await page.getByText('which works in UTC').first().waitFor();
-  await shot(page, 'repository-issue');
-  await page.keyboard.press('Escape');
+  // Een mislukte run: wat er rechts staat als je een commit onder Runs by commit kiest.
+  await page.locator('.row', { hasText: 'Fix the harmonic offset for Den Helder' }).click();
+  await page.getByRole('button', { name: 'Open the failed log' }).waitFor();
+  await shot(page, 'repository-run');
 
   // Een pull request van een lokale branch, uit de tab. De demo staat op main; feature/station-search is de keuze.
   await page.getByRole('button', { name: 'New pull request…' }).click();
   await page.locator('#pr-branch').selectOption('feature/station-search');
   await page.locator('#pr-title').click();
   await shot(page, 'repository-pull-request');
+  await page.context().close();
+
+  page = await open(forked);
+  await goTo(page, 'Repository');
+  await page.getByRole('radio', { name: /^Remotes/ }).click();
+  await page.getByRole('heading', { name: 'Branches that track it' }).waitFor();
+  await shot(page, 'repository-remotes');
+  await page.context().close();
+}
+
+/**
+ * Geeft agents een melding zoals report_status die zou sturen. De meldingen leven alleen in het geheugen van de app, dus
+ * komen ze hier in het antwoord van de lijst met worktrees (methode 2382043776).
+ */
+async function fakeAgentStatuses(page) {
+
+  const at = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const statuses = {
+    'agent/rate-limit': {
+      state: 'waiting',
+      message: 'The limiter keeps its counters in memory, so every instance of the API counts for itself. Is that enough?',
+      options: ['Yes, we run one instance', 'No, keep the counters in a shared store'],
+      plan: ['Add a rate limiter', 'Reject clients over the limit', 'Decide where the counters live', 'Add tests'],
+      step: 3,
+      checks: [],
+      at: at(6),
+    },
+    'agent/station-names': {
+      state: 'working',
+      message: 'Matching station names without accents',
+      options: [],
+      plan: ['Read how stations are searched', 'Normalise the names', 'Add tests', 'Update the README'],
+      step: 2,
+      checks: [],
+      at: at(2),
+    },
+  };
+
+  await page.route('**/wails/runtime', async (route) => {
+
+    const body = JSON.parse(route.request().postData() ?? '{}');
+
+    if (body.object !== 0 || body.args?.methodID !== 2382043776) {
+      await route.fallback();
+
+      return;
+    }
+
+    try {
+      const response = await route.fetch();
+      const list = await response.json();
+
+      for (const worktree of list.worktrees ?? []) {
+        if (statuses[worktree.branch] !== undefined) {
+          worktree.status = statuses[worktree.branch];
+        }
+      }
+
+      await route.fulfill({ response, json: list });
+    } catch {
+      // De pagina sloot terwijl de lijst nog onderweg was.
+    }
+  });
+
+  // De pagina vroeg de lijst al voordat de route er was: opnieuw laden.
+  await page.reload();
+  await page.getByRole('navigation', { name: 'Views' }).waitFor();
+
+  // De melding over regeleinden komt na het herladen terug.
+  const dismiss = page.locator('app-health-notice').getByRole('button', { name: 'Dismiss' });
+
+  if (await dismiss.first().waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+
+    await dismiss.first().click();
+  }
+}
+
+/** Opent Dossiers en daarin de rij met `title`. */
+async function openDossier(page, title) {
+
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Dossiers/ }).click();
+  await page.locator('.turn', { hasText: title }).first().click();
+  await page.locator('app-dossier-layout').waitFor();
+  await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+}
+
+/** De dossiers: de lijst, en van elke soort er een. */
+async function dossierShots() {
+
+  // Een derde agent die aan het werk is; pas hier, zodat de eerdere plaatjes er twee houden.
+  const names = join(demo, '.claude', 'worktrees', 'station-names');
+
+  if (!existsSync(names)) {
+    git(demo, ['worktree', 'add', '--quiet', '-b', 'agent/station-names', names, 'main']);
+    write(names, { 'src/names.ts': 'export const plain = (name: string) => name.normalize("NFD");\n' });
+    git(demo, ['worktree', 'lock', names]);
+  }
+
+  let page = await open(demo, { height: 1100 });
+  await fakeAgentStatuses(page);
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Dossiers/ }).click();
+  await page.locator('.turn', { hasText: 'needs an answer' }).waitFor();
+  await page.locator('.agent__plan').first().waitFor();
+  await page.locator('.graph__day').first().waitFor();
+  await shot(page, 'dossiers');
+  await page.setViewportSize({ width: 1400, height: 860 });
+
+  await openDossier(page, 'Review api-docs');
+  await page.locator('app-diff-viewer').first().waitFor();
+  await shot(page, 'dossier-review');
+
+  await openDossier(page, 'rate-limit needs an answer');
+  await page.getByRole('radio').first().check();
+  // De commits komen uit het merge-dossier, dat na de vraag zelf laadt.
+  await page.locator('.order__commit').first().waitFor();
+  await shot(page, 'dossier-question');
+
+  // Hoger: de lijst met bestanden en het commitbericht staan onder elkaar.
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await openDossier(page, 'Your work on main');
+  await page.locator('app-dossier-layout [data-path="src/tides.ts"]').first().click();
+  await page.locator('app-diff-viewer .tok-keyword').first().waitFor();
+  await shot(page, 'dossier-work');
+  await page.context().close();
+
+  page = await open(conflict);
+  await openDossier(page, 'Merging');
+  await page.locator('.merge-editor__toolbar').waitFor();
+  await shot(page, 'dossier-conflict');
+  await page.context().close();
+
+  // Get something back: een snapshot van het ongecommitte werk, naast de verloren commits.
+  page = await open(lost);
+  await goTo(page, 'Lost & found');
+  await page.getByRole('tab', { name: /Saved work/ }).click();
+  await page.getByRole('button', { name: 'Take snapshot' }).click();
+  await page.locator('.snapshot').first().waitFor();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Dossiers/ }).click();
+  await page.getByRole('link', { name: /Get something back/ }).click();
+  await page.locator('.moment', { hasText: /snapshot|Saved/i }).first().click();
+  await page.locator('.files__tab').first().click();
+  await page.locator('app-diff-viewer').first().waitFor();
+  await shot(page, 'dossier-restore');
   await page.context().close();
 }
 
@@ -1293,7 +1466,14 @@ try {
 
   const flowOnly = guide && only.length > 0 && only.every((name) => name.startsWith('gitflow-'));
 
-  await (stackOnly ? stackShots() : flowOnly ? flowShots() : guide ? guideShots() : readmeShots());
+  const pagesOnly = guide && only.length > 0 && only.every((name) => name.startsWith('dossier') || name.startsWith('repository-'));
+  const pages = async () => {
+
+    await repositoryShots();
+    await dossierShots();
+  };
+
+  await (stackOnly ? stackShots() : flowOnly ? flowShots() : pagesOnly ? pages() : guide ? guideShots() : readmeShots());
 } finally {
   await browser.close();
   app.kill();
