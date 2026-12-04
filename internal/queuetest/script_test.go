@@ -125,6 +125,12 @@ func (p *project) run(extraEnv ...string) (output string, calls []string, err er
 	return p.runScript("queue-test.sh", extraEnv...)
 }
 
+// ownEnv is de omgeving van de test zonder de QUEUE_-instellingen. Draait de queue zelf deze tests lokaal (de terugval van queue-remote.sh), dan staan
+// QUEUE_SLOTS, QUEUE_MEMORY en de rest erin, en zouden de scripts onder test die overnemen. Wat een test nodig heeft, geeft hij zelf mee.
+func ownEnv() []string {
+	return slices.DeleteFunc(os.Environ(), func(entry string) bool { return strings.HasPrefix(entry, "QUEUE_") })
+}
+
 // runScript draait een script uit scripts/ van het project.
 func (p *project) runScript(script string, extraEnv ...string) (output string, calls []string, err error) {
 	p.t.Helper()
@@ -134,13 +140,12 @@ func (p *project) runScript(script string, extraEnv ...string) (output string, c
 	}
 
 	cmd := exec.CommandContext(p.t.Context(), "bash", filepath.Join(p.dir, "scripts", script))
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(ownEnv(),
 		"PATH="+filepath.Join(p.dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"QT_CALLS="+p.calls,
 		"XDG_CACHE_HOME="+p.cache,
 		"QT_FAIL=",
 		"QT_OUTPUT=",
-		"QUEUE_FULL=",
 	)
 	cmd.Env = append(cmd.Env, extraEnv...)
 

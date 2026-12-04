@@ -379,6 +379,21 @@ func TestItWaitsForAQuietServerButNotForever(t *testing.T) {
 	}
 }
 
+// De instellingen waarmee de queue zelf draait, komen niet bij de scripts onder test. Niet parallel: Setenv geldt voor het hele proces.
+func TestTheSettingsOfTheRunningQueueDoNotReachTheScripts(t *testing.T) {
+	t.Setenv("QUEUE_SLOTS", "2")
+	t.Setenv("QUEUE_MEMORY", "12g")
+	t.Setenv("QUEUE_CPUS", "2")
+
+	_, calls, err := newRemote(t).run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasCall(calls, "--cpus 8 --memory 10g --memory-swap 10g") {
+		t.Errorf("de instellingen van buiten komen door: %q", calls)
+	}
+}
+
 // De grenzen en de tijd zijn aan te passen zonder het script te wijzigen.
 func TestTheLimitsCanBeChanged(t *testing.T) {
 	t.Parallel()
