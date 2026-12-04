@@ -154,8 +154,16 @@ func TestScanDiffSourceCodeAboutSecretsIsNoFinding(t *testing.T) {
 		t.Errorf("broncode = %+v, want niets", got)
 	}
 	// In een script is dezelfde vorm niet te onderscheiden van een waarde; daar blijft de strenge regel.
-	if got := ScanDiff(diffOf("deploy.sh", "DB_PASSWORD=Zk8r3Qm7Xv2Lp9")); len(got) != 1 {
-		t.Errorf("script = %+v, want een vondst", got)
+	for _, set := range []string{"DB_PASSWORD=", "export DB_PASSWORD="} {
+		if got := ScanDiff(diffOf("deploy.sh", set+"Zk8r3Qm7Xv2Lp9")); len(got) != 1 {
+			t.Errorf("script %q = %+v, want een vondst", set, got)
+		}
+	}
+	// Een verwijzing of een opdracht is geen waarde.
+	for _, value := range []string{"$OTHER_TOKEN_9x", "$(gh auth token)"} {
+		if got := ScanDiff(diffOf("deploy.sh", "export GH_TOKEN="+value)); len(got) != 0 {
+			t.Errorf("%q = %+v, want niets", value, got)
+		}
 	}
 }
 

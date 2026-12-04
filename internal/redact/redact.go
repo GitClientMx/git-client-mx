@@ -11,6 +11,9 @@ const Marker = "<redacted>"
 
 const redacted = Marker
 
+// secretWords zijn de namen waaraan een sleutel als geheim te herkennen is.
+const secretWords = `(?:extraheader|password|passwd|token|secret|apikey|api-key)`
+
 var (
 	// Een wachtwoord of token in een URL: "https://jan:ghp_…@github.com". Het deel na de dubbele
 	// punt gaat weg; de gebruikersnaam blijft, die helpt bij het zoeken naar de oorzaak.
@@ -32,7 +35,10 @@ var (
 	// regel: password = "…", "api_key": "…". Alleen de waarde gaat weg.
 	assignment = regexp.MustCompile(`(?i)((?:password|passwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|token)["']?\s*[:=]\s*["'])[^"'\s]{12,}(["'])`)
 	// Witruimte en een diff-teken (+ of -) voor de sleutel horen erbij: "+    password = …".
-	secretKey = regexp.MustCompile(`(?im)^([ \t]*[+-]?[ \t]*\S*(?:extraheader|password|passwd|token|secret|apikey|api-key)\S*?)([=\s])\S.*$`)
+	secretKey = regexp.MustCompile(`(?im)^([ \t]*[+-]?[ \t]*\S*` + secretWords + `\S*?)([=\s])\S.*$`)
+	// Hetzelfde achter een woord dat een variabele zet, in een script, Dockerfile of compose-lijst: "export DB_PASSWORD=…",
+	// "ENV API_TOKEN=…". Alleen met "=", zodat een zin als "set password for …" blijft staan.
+	setVariable = regexp.MustCompile(`(?im)^([ \t]*[+-]?[ \t]*(?:-[ \t]+)?(?:(?:export|set|env|arg|declare|typeset|local|readonly)[ \t]+(?:-[a-z]+[ \t]+)*)?\S*` + secretWords + `\S*?)(=)\S.*$`)
 	// Wat achter zo'n sleutel code is en geen waarde. Bewust smal, want te weinig weghalen is een lek:
 	// een aanroep zonder argumenten ("s.currentSecret()"), na ":=" een veld ("env.token", zonder cijfers,
 	// zodat een JWT in een Makefile niet meetelt), en na een spatie een Go-type, met hooguit een struct-tag.
@@ -54,8 +60,13 @@ var tokenPrefixes = []string{"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat
 // config die naar een geheim klinken (http.extraHeader). Een gewone gebruikersnaam als "git" in
 // ssh://git@github.com blijft staan.
 func Secrets(text string) string {
-	return secretKey.ReplaceAllStringFunc(recognised(text), func(match string) string {
-		parts := secretKey.FindStringSubmatch(match)
+	return hideValues(setVariable, hideValues(secretKey, recognised(text)))
+}
+
+// hideValues vervangt wat na de sleutel van pattern staat, tenzij dat code of een zin is.
+func hideValues(pattern *regexp.Regexp, text string) string {
+	return pattern.ReplaceAllStringFunc(text, func(match string) string {
+		parts := pattern.FindStringSubmatch(match)
 		rest := match[len(parts[1])+len(parts[2]):]
 		if isCode(parts[2], rest) || (parts[2] == " " && quotedKey.MatchString(parts[1]) && phrase.MatchString(rest)) {
 			return match
