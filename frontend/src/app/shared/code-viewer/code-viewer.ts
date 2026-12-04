@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
+import { openContextMenu } from '../ui/context-menu';
 import { Icon } from '../ui/icon';
 import { matchDecorations } from './decorations';
 import { languageForPath } from './languages';
@@ -54,7 +55,7 @@ let models = 0;
     }
     <div #box class="code-viewer__box" (contextmenu)="openMenu($event)"></div>
     <!-- Leeg en zonder afmetingen: het menu opent vanuit openMenu op de plek van de muis. -->
-    <span [cdkContextMenuTriggerFor]="menu"></span>
+    <span #anchor [cdkContextMenuTriggerFor]="menu"></span>
 
     <ng-template #menu>
       <div class="menu code-viewer__menu" cdkMenu>
@@ -121,7 +122,7 @@ export class CodeViewer {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
-  private readonly trigger = viewChild.required(CdkContextMenuTrigger);
+  private readonly anchor = viewChild.required<ElementRef<HTMLElement>>('anchor');
   private readonly menu = viewChild(CdkMenu);
 
   private readonly view = signal<View | null>(null);
@@ -186,7 +187,7 @@ export class CodeViewer {
     }
 
     this.selectedText.set(editor.getModel()?.getValueInRange(selection) ?? '');
-    this.trigger().open({ x: event.clientX, y: event.clientY });
+    openContextMenu(this.anchor().nativeElement, event);
     afterNextRender(() => this.menu()?.focusFirstItem('mouse'), { injector: this.injector });
   }
 
