@@ -141,7 +141,7 @@ func BuildCommitMessagePrompt(ctx context.Context, runner *git.Runner, root stri
 			budget -= len([]rune(text))
 		}
 
-		prompt.Parts = append(prompt.Parts, newPart(fmt.Sprintf("file:%d", i), file.path, text, true))
+		prompt.Parts = append(prompt.Parts, newDiffPart(fmt.Sprintf("file:%d", i), file.path, text, file, true))
 	}
 
 	return prompt, nil
@@ -151,6 +151,23 @@ func BuildCommitMessagePrompt(ctx context.Context, runner *git.Runner, root stri
 type fileDiff struct {
 	path string
 	text string
+}
+
+// paths zijn de namen van het bestand in de diff: bij een hernoeming of kopie ook de oude, uit de kop.
+func (f fileDiff) paths() []string {
+	names := []string{f.path}
+	for line := range strings.SplitSeq(f.text, "\n") {
+		if strings.HasPrefix(line, "@@") {
+			break
+		}
+		for _, prefix := range []string{"rename from ", "copy from "} {
+			if old, ok := strings.CutPrefix(strings.TrimSuffix(line, "\r"), prefix); ok {
+				names = append(names, old)
+			}
+		}
+	}
+
+	return names
 }
 
 // splitDiff knipt een diff op de regels "diff --git" in een stuk per bestand.

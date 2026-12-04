@@ -54,6 +54,19 @@ var tokenPrefixes = []string{"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat
 // config die naar een geheim klinken (http.extraHeader). Een gewone gebruikersnaam als "git" in
 // ssh://git@github.com blijft staan.
 func Secrets(text string) string {
+	return secretKey.ReplaceAllStringFunc(recognised(text), func(match string) string {
+		parts := secretKey.FindStringSubmatch(match)
+		rest := match[len(parts[1])+len(parts[2]):]
+		if isCode(parts[2], rest) || (parts[2] == " " && quotedKey.MatchString(parts[1]) && phrase.MatchString(rest)) {
+			return match
+		}
+
+		return parts[1] + parts[2] + redacted
+	})
+}
+
+// recognised haalt weg wat overal een geheim is: in config, uitvoer en broncode.
+func recognised(text string) string {
 	text = urlPassword.ReplaceAllString(text, "$1:"+redacted+"@")
 	text = urlTokenUser.ReplaceAllStringFunc(text, func(match string) string {
 		parts := urlTokenUser.FindStringSubmatch(match)
@@ -67,17 +80,8 @@ func Secrets(text string) string {
 
 	text = privateKey.ReplaceAllString(text, redacted)
 	text = bareToken.ReplaceAllString(text, redacted)
-	text = assignment.ReplaceAllString(text, "${1}"+redacted+"${2}")
 
-	return secretKey.ReplaceAllStringFunc(text, func(match string) string {
-		parts := secretKey.FindStringSubmatch(match)
-		rest := match[len(parts[1])+len(parts[2]):]
-		if isCode(parts[2], rest) || (parts[2] == " " && quotedKey.MatchString(parts[1]) && phrase.MatchString(rest)) {
-			return match
-		}
-
-		return parts[1] + parts[2] + redacted
-	})
+	return assignment.ReplaceAllString(text, "${1}"+redacted+"${2}")
 }
 
 // isCode zegt of rest, wat na de sleutel en separator staat, code is in plaats van een waarde.

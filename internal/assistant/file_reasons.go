@@ -124,7 +124,7 @@ func BuildFileReasonsPrompt(ctx context.Context, runner *git.Runner, root, branc
 		}
 
 		head := fmt.Sprintf("File: %s (+%d −%d)\n", file.path, added, deleted)
-		prompt.Parts = append(prompt.Parts, newPart("file:"+file.path, file.path, head+text, true))
+		prompt.Parts = append(prompt.Parts, newDiffPart("file:"+file.path, file.path, head+text, file, true))
 	}
 
 	return prompt, nil
