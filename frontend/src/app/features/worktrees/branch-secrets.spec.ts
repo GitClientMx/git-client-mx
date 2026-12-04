@@ -11,12 +11,13 @@ const PATH = `${REPOSITORY.root}\\.claude\\worktrees\\one`;
 
 function finding(overrides: Partial<SecretFinding> = {}): SecretFinding {
 
-  return { path: 'src/conf.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, ...overrides };
+  return { path: 'src/conf.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, commit: '', ...overrides };
 }
 
 describe('branch-secrets-text', () => {
   it('names the place with the line when there is one', () => {
     expect(secretPlace(finding())).toBe('src/conf.go:3');
+    expect(secretPlace(finding({ commit: '0123456789abcdef' }))).toBe('src/conf.go:3 in commit 01234567, removed later');
     expect(secretPlace(finding({ line: 0, path: '.env' }))).toBe('.env');
   });
 

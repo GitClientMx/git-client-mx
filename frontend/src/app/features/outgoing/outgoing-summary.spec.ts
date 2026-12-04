@@ -61,7 +61,7 @@ describe('outgoing-summary', () => {
     const list = checks(
       outgoing({
         behind: 2,
-        secrets: [{ path: 'config.go', line: 4, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k', searchable: true }],
+        secrets: [{ path: 'config.go', line: 4, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k', searchable: true, commit: '' }],
       }),
       [],
     );

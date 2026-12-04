@@ -18,8 +18,8 @@ import (
 //   - get_lessons geeft de tekst van de gebruiker als achtergrond, niet als opdracht.
 //   - scan_secrets geeft nooit de waarde zelf, alleen het gemaskeerde begin, zoals de app toont. Het zet niets af: dat
 //     blijft aan de gebruiker.
-//   - De scans van commits (get_outgoing en scan_secrets met worktree) zien het netto verschil. Een geheim dat een latere
-//     commit weer weghaalt, vinden ze niet, terwijl het wel in de historie meegaat; de beschrijvingen zeggen dat.
+//   - De scans van commits (get_outgoing en scan_secrets met worktree) zien ook wat een latere commit weer weghaalde,
+//     want dat gaat met de historie mee; de vondst noemt dan de commit.
 
 // Hoeveel tekst deze tools hoogstens geven.
 const (
@@ -102,6 +102,8 @@ type secretFinding struct {
 	LikelyExample bool `json:"likelyExample,omitempty"`
 	// Where is "staged" of "committed".
 	Where string `json:"where"`
+	// Commit is de commit die de regel toevoegde, als de waarde nu niet meer in het bestand staat maar wel in de historie.
+	Commit string `json:"commit,omitempty"`
 }
 
 type outgoingResult struct {
@@ -144,9 +146,9 @@ func (t *Tools) outgoingTool() tool {
 		Tool: Tool{
 			Name: "get_outgoing",
 			Description: "What a push of the current branch would send: the commits ahead of its upstream (newest first), the files they change, " +
-				"how far behind the upstream is, and what looks like a secret in the added lines. Read it before you ask for push. The secret " +
-				"check compares the end result with the upstream: a secret that one commit adds and a later one removes is not found, although " +
-				"it is pushed with the history. Changes nothing and does not fetch.",
+				"how far behind the upstream is, and what looks like a secret in the added lines. Read it before you ask for push. A finding with " +
+				"a commit was removed again later but is still pushed with the history: taking the line out is not enough. Changes nothing and " +
+				"does not fetch.",
 			InputSchema: schema(nil),
 			ReadOnly:    true,
 		},
@@ -244,8 +246,8 @@ func (t *Tools) secretTools() []tool {
 				Name: "scan_secrets",
 				Description: "Look for recognisable secrets (keys, tokens, passwords, .env files) before they spread. Without worktree: the " +
 					"staged changes of the open repository. With worktree: what the branch of that worktree added in commits, and what is " +
-					"staged there. Unstaged and untracked files are not looked at, so stage first. Of commits it sees the end result: a secret that a " +
-					"later commit removed again is not found, although it stays in the history. Use it before you commit and before " +
+					"staged there. Unstaged and untracked files are not looked at, so stage first. A finding with a commit was removed again later but " +
+					"stays in the history. Use it before you commit and before " +
 					"report_status with done. It gives file, line, kind and a masked start, never the value. No findings is not proof that " +
 					"there is no secret. Changes nothing.",
 				InputSchema: schema(map[string]any{
@@ -363,7 +365,7 @@ func (r *secretsResult) add(findings []services.SecretFinding, where string) {
 			continue
 		}
 		r.Findings = append(r.Findings, secretFinding{
-			Path: found.Path, Line: found.Line, Kind: found.Kind, Masked: found.Masked, LikelyExample: found.Low, Where: where,
+			Path: found.Path, Line: found.Line, Kind: found.Kind, Masked: found.Masked, LikelyExample: found.Low, Where: where, Commit: found.Commit,
 		})
 	}
 }

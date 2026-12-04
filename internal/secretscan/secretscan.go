@@ -62,6 +62,9 @@ type Finding struct {
 	// Key kenmerkt de regel, voor het afzetten van een melding: een hash van pad en inhoud, niet het nummer, dat
 	// verschuift. Hij bevat het geheim niet.
 	Key string `json:"key"`
+	// Commit is de commit die de regel toevoegde, als de waarde in het eindresultaat niet meer staat. ScanDiff laat hem
+	// leeg; wie commit voor commit scant, vult hem.
+	Commit string `json:"commit,omitempty"`
 }
 
 // Match is een vondst met de waarde erbij, voor de zoekopdracht in de historie. Die waarde mag nergens getoond worden.

@@ -3,6 +3,7 @@ import { formatDate } from '@angular/common';
 import { Hotspot, Outgoing, OutgoingCommit, OutgoingFile, RiskLevel } from '../../core/wails/backend';
 import { listText, plural } from '../../shared/format';
 import { baseName } from '../../shared/paths';
+import { secretPlace } from '../worktrees/branch-secrets-text';
 
 /**
  * Wat er met een push meegaat, samengevat (canvas D16): de mappen waar het landt, de controles voor je pusht, en de
@@ -91,7 +92,7 @@ export function checks(outgoing: Outgoing, hot: readonly Hotspot[]): Check[] {
       : {
           kind: 'danger',
           title: `${plural(secrets.length, 'possible secret')}`,
-          detail: listText(secrets.slice(0, 3).map((secret) => `${secret.kind} in ${secret.path}${secret.line > 0 ? `:${secret.line}` : ''}`)) + '. Once pushed, it is out.',
+          detail: listText(secrets.slice(0, 3).map((secret) => `${secret.kind} in ${secretPlace(secret)}`)) + '. Once pushed, it is out.',
         },
   );
 

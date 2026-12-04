@@ -42,6 +42,9 @@ type SecretFinding struct {
 	Key string `json:"key"`
 	// Searchable is waar als er een waarde is om in de historie te zoeken (niet bij een .env-bestand als geheel).
 	Searchable bool `json:"searchable"`
+	// Commit is de commit die de regel toevoegde, als de waarde in het eindresultaat niet meer staat maar wel in de
+	// historie; Line is dan het regelnummer in die commit. Anders leeg.
+	Commit string `json:"commit"`
 }
 
 // SecretScan is de uitkomst van Scan.
@@ -106,7 +109,7 @@ func presentSecrets(matches []secretscan.Match, dismissed []string) SecretScan {
 		}
 		result.Findings = append(result.Findings, SecretFinding{
 			Path: m.Path, Line: m.Line, Kind: m.Kind, Masked: m.Masked, Low: m.Confidence == secretscan.ConfidenceLow,
-			Key: m.Key, Searchable: m.Value != "",
+			Key: m.Key, Searchable: m.Value != "", Commit: m.Commit,
 		})
 	}
 
@@ -127,7 +130,7 @@ func presentSecrets(matches []secretscan.Match, dismissed []string) SecretScan {
 }
 
 // ScanBranch zoekt geheimen in wat de branch van de worktree op path sinds de basis (HEAD van root) toevoegde:
-// de toegevoegde regels van base...head. Het wijzigt niets en houdt geen rekening met wat de gebruiker in
+// de toegevoegde regels van base...head, en wat alleen onderweg in een commit stond (zie rangeMatches). Het wijzigt niets en houdt geen rekening met wat de gebruiker in
 // Changes afzette: dit is een controle van de hele branch, geen werklijst.
 func (s *SecretService) ScanBranch(ctx context.Context, root, path string) (SecretScan, error) {
 	matches, err := s.branchMatches(ctx, root, path)
@@ -261,8 +264,7 @@ func (s *SecretService) matches(ctx context.Context, root string) (string, []sec
 	return main, matches, nil
 }
 
-// branchMatches geeft de vondsten in de toegevoegde regels van de branch van de worktree op path, tegenover HEAD
-// van root (base...head).
+// branchMatches geeft de vondsten in de commits van de branch van de worktree op path, tegenover HEAD van root.
 func (s *SecretService) branchMatches(ctx context.Context, root, path string) ([]secretscan.Match, error) {
 	if err := s.workspace.require(root); err != nil {
 		return nil, err
@@ -286,11 +288,5 @@ func (s *SecretService) branchMatches(ctx context.Context, root, path string) ([
 		return nil, &Error{Code: CodeNotFound, Detail: path}
 	}
 
-	diff, err := s.workspace.git.Read(ctx, root, "-c", "core.quotepath=false", "diff", "-U0",
-		"--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", base.Commit+"..."+head)
-	if err != nil {
-		return nil, toError(err)
-	}
-
-	return secretscan.ScanDiff(string(diff)), nil
+	return rangeMatches(ctx, s.workspace.git, root, base.Commit, head)
 }

@@ -229,6 +229,8 @@ The Outgoing page has three parts:
   to show it in History. At the bottom, the upstream: *already there*.
 - **Before you push**: whether it is a fast-forward or the remote has commits you don't have, possible secrets,
   binary files, hotspots you touch, work of others or agents that goes along, and whether the commits are signed.
+  A secret that one commit adds and a later one removes is reported too, with that commit: it is still pushed with
+  the history.
 
 **Push part of it** sends the older commits now and keeps the rest here. Pick where to stop, in the list or by
 clicking a commit; the card shows the `git push` it will run. Pushing is disabled while the remote has commits you

@@ -8,7 +8,7 @@ import { SecretWarning } from './secret-warning';
 
 function finding(overrides: Partial<SecretFinding> = {}): SecretFinding {
 
-  return { path: 'config/app.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, ...overrides };
+  return { path: 'config/app.go', line: 3, kind: 'GitHub token', masked: 'ghp_••••', low: false, key: 'k1', searchable: true, commit: '', ...overrides };
 }
 
 describe('SecretWarning', () => {

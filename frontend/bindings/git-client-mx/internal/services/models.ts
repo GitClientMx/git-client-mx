@@ -10261,7 +10261,7 @@ export class Outgoing {
     "deleted": number;
 
     /**
-     * Secrets zijn wat op een sleutel of token lijkt in de regels die erbij komen.
+     * Secrets zijn wat op een sleutel of token lijkt in de regels die erbij komen, ook als alleen een commit onderweg ze had.
      */
     "secrets": SecretFinding[];
 
@@ -15083,6 +15083,12 @@ export class SecretFinding {
      */
     "searchable": boolean;
 
+    /**
+     * Commit is de commit die de regel toevoegde, als de waarde in het eindresultaat niet meer staat maar wel in de
+     * historie; Line is dan het regelnummer in die commit. Anders leeg.
+     */
+    "commit": string;
+
     /** Creates a new SecretFinding instance. */
     constructor($$source: Partial<SecretFinding> = {}) {
         if (!("path" in $$source)) {
@@ -15105,6 +15111,9 @@ export class SecretFinding {
         }
         if (!("searchable" in $$source)) {
             this["searchable"] = false;
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
         }
 
         Object.assign(this, $$source);

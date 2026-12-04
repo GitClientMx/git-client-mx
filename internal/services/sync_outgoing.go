@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
-	"git-client-mx/internal/secretscan"
 )
 
 // Wat er met een push meegaat (canvas D16): de commits die de branch voor loopt op zijn upstream, wat ze veranderen,
@@ -58,7 +57,7 @@ type Outgoing struct {
 	Files   []OutgoingFile `json:"files"`
 	Added   int            `json:"added"`
 	Deleted int            `json:"deleted"`
-	// Secrets zijn wat op een sleutel of token lijkt in de regels die erbij komen.
+	// Secrets zijn wat op een sleutel of token lijkt in de regels die erbij komen, ook als alleen een commit onderweg ze had.
 	Secrets []SecretFinding `json:"secrets"`
 }
 
@@ -118,12 +117,12 @@ func (s *SyncService) Outgoing(ctx context.Context, root string) (Outgoing, erro
 		return Outgoing{}, err
 	}
 
-	diff, err := runner.Read(ctx, root, "-c", "core.quotepath=false", "diff", "-U0",
-		"--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--end-of-options", base, head.Commit)
+	// Vanaf de upstream, niet vanaf base: alleen de commits die echt meegaan.
+	matches, err := rangeMatches(ctx, runner, root, upstreamHash, head.Commit)
 	if err != nil {
-		return Outgoing{}, toError(err)
+		return Outgoing{}, err
 	}
-	result.Secrets = presentSecrets(secretscan.ScanDiff(string(diff)), nil).Findings
+	result.Secrets = presentSecrets(matches, nil).Findings
 
 	return result, nil
 }
