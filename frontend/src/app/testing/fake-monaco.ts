@@ -9,6 +9,10 @@ export interface FakeModel {
   language: string;
   uri: string;
   disposed: boolean;
+  getValue: () => string;
+  onDidChangeContent: (listener: () => void) => void;
+  /** Speelt na dat de gebruiker de tekst wijzigt. */
+  type: (value: string) => void;
   getValueInRange: () => string;
   getFullModelRange: () => Monaco.IRange;
   dispose: () => void;
@@ -48,7 +52,16 @@ export function createFakeMonaco(): FakeMonaco {
 
   const createModel = (value: string, language: string, uri: { path: string }): FakeModel => {
 
+    let changed: () => void = () => undefined;
     const model: FakeModel = {
+      getValue: () => model.value,
+      onDidChangeContent: (listener) => {
+        changed = listener;
+      },
+      type: (next) => {
+        model.value = next;
+        changed();
+      },
       value,
       language,
       uri: uri.path,

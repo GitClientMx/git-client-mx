@@ -516,6 +516,7 @@ export {
     UndoKind,
     UpdateStatus,
     VoiceStatus,
+    WorkingContent,
     WorktreeGroup,
     WorktreeInfo,
     WorktreeList,

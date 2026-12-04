@@ -156,7 +156,7 @@ func TestWriteIgnoreFileReplacesALinkInsteadOfFollowingIt(t *testing.T) {
 		t.Skipf("symlinks are not available here: %v", err)
 	}
 
-	if err := writeIgnoreFile(full, []byte("*.log\n")); err != nil {
+	if err := replaceFile(full, []byte("*.log\n")); err != nil {
 		t.Fatal(err)
 	}
 

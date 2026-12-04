@@ -151,7 +151,30 @@
         } @else if (shown.tooLarge) {
           <p class="message">This file is too large to show here.</p>
         } @else {
-          <app-code-viewer [text]="shown.text" [path]="shown.path" [found]="found()" />
+          @if (draft()) {
+            <div class="editbar">
+              <span class="editbar__text" role="status">
+                Editing the file in your working tree
+                @if (dirty()) {
+                  · <strong>Unsaved changes</strong>
+                }
+              </span>
+              <button type="button" class="button button--small button--primary" title="Save (Ctrl+S)" [disabled]="!dirty() || saving()" (click)="save()">Save</button>
+              <button type="button" class="button button--small" (click)="stopEditing()">Close editor</button>
+            </div>
+          } @else if (canEdit()) {
+            <div class="editbar">
+              <span class="editbar__text">As it is in this commit</span>
+              <button type="button" class="button button--small" title="Edit the file as it is in your working tree" (click)="edit()">Edit</button>
+            </div>
+          }
+          <app-code-viewer
+            [text]="draft()?.text ?? shown.text"
+            [path]="shown.path"
+            [found]="found()"
+            [editable]="draft() !== null"
+            (textChange)="changed($event)"
+          />
         }
       }
     </section>

@@ -144,7 +144,7 @@ func (s *ChangesService) Ignore(ctx context.Context, root, file string, scope Ig
 		text += newline
 	}
 	text += pattern + newline
-	if err := writeIgnoreFile(full, []byte(text)); err != nil {
+	if err := replaceFile(full, []byte(text)); err != nil {
 		return IgnoreResult{}, toError(err)
 	}
 
@@ -190,15 +190,15 @@ func readIgnoreFile(full string) ([]byte, error) {
 	return content, nil
 }
 
-// writeIgnoreFile schrijft .gitignore via een tempbestand naast hem en een rename. Een link die er ondanks de
-// controle in readIgnoreFile tussenin komt, wordt zo vervangen en niet gevolgd.
-func writeIgnoreFile(full string, data []byte) error {
+// replaceFile schrijft full via een tempbestand ernaast en een rename, met behoud van de rechten. Een link die er
+// ondanks een controle vooraf tussenin komt, wordt zo vervangen en niet gevolgd.
+func replaceFile(full string, data []byte) error {
 	mode := os.FileMode(0o644)
 	if info, err := os.Lstat(full); err == nil && info.Mode().IsRegular() {
 		mode = info.Mode().Perm()
 	}
 
-	temp, err := os.CreateTemp(filepath.Dir(full), ".gitignore-*.tmp")
+	temp, err := os.CreateTemp(filepath.Dir(full), "."+strings.TrimPrefix(filepath.Base(full), ".")+"-*.tmp")
 	if err != nil {
 		return err
 	}

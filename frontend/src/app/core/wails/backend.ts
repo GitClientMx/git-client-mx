@@ -124,6 +124,7 @@ import {
   FileSearch,
   BrowseInfo,
   FileContent,
+  WorkingContent,
   FileSearchOptions,
   FailedPick,
   ForgeAccount,
@@ -378,6 +379,7 @@ export type {
   BrowseInfo,
   PathCommit,
   FileContent,
+  WorkingContent,
   FileSearchOptions,
   FileStatus,
   ForgeAccount,
@@ -1525,6 +1527,18 @@ export class Backend {
   browseFile(root: string, hash: string, path: string): Promise<FileContent> {
 
     return call(() => BrowseService.File(root, hash, path));
+  }
+
+  /** Een bestand zoals het nu in de werkmap staat, om te bewerken. */
+  workingFile(root: string, path: string): Promise<WorkingContent> {
+
+    return call(() => BrowseService.WorkingFile(root, path));
+  }
+
+  /** Schrijft `text` naar de werkmap, als het bestand nog `version` is; anders `stale_file`. */
+  saveFile(root: string, path: string, text: string, version: string): Promise<WorkingContent> {
+
+    return call(() => BrowseService.SaveFile(root, path, text, version));
   }
 
   /**

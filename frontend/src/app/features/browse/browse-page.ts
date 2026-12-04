@@ -4,13 +4,16 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { ChangesStore } from '../../core/state/changes-store';
 import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, FileContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
@@ -20,6 +23,7 @@ import { showRepoTour } from '../history/repo-tour-dialog';
 import { BrowseDossier, DossierItem } from './browse-dossier';
 import { BrowseTree } from './browse-tree';
 import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
+import { FileDraft, FileDrafts } from './file-drafts';
 import { Commands } from '../palette/commands';
 import { InputText } from '../../shared/ui/field-events';
 import { baseName } from '../../shared/paths';
@@ -50,7 +54,7 @@ interface Place {
  * uit te checken. Links de boom met mappen, boven Terug, Vooruit, Omhoog en het pad, rechts de inhoud van de map als lijst
  * met kolommen die je sorteert, onderaan een statusbalk. Een klik kiest, dubbelklikken of Enter opent. De URL bepaalt wat er
  * te zien is: `rev` (een volledige hash), `dir` (een map) of `path` (een bestand). Vanuit een bestand kun je naar de
- * geschiedenis ervan of naar Blame op deze commit.
+ * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit kun je het bestand uit de werkmap bewerken (Edit).
  */
 @Component({
   selector: 'app-browse-page',
@@ -69,6 +73,9 @@ export class BrowsePage {
   private readonly dialog = inject(Dialog);
   private readonly copier = inject(CopyText);
   private readonly hotspots = inject(HotspotStore);
+  private readonly drafts = inject(FileDrafts);
+  private readonly changes = inject(ChangesStore);
+  private readonly toasts = inject(ToastStore);
 
   private readonly params = toSignal(this.route.queryParamMap);
 
@@ -142,6 +149,24 @@ export class BrowsePage {
   /** Wat er in de open map staat, alleen als het dossier over die map gaat. */
   protected readonly dossierContents = computed(() => (this.file() === null && this.selectedItem() === null ? this.contents() : ''));
 
+  /** De bewerking van het open bestand; alleen op de nieuwste commit, want opslaan gaat naar de werkmap. */
+  protected readonly draft = computed<FileDraft | null>(() => {
+    const path = this.file()?.path;
+
+    return path === undefined || this.info()?.latest !== true ? null : this.drafts.get(this.repositoryRoot(), path);
+  });
+  protected readonly dirty = computed(() => {
+    const draft = this.draft();
+
+    return draft !== null && draft.text !== draft.saved;
+  });
+  protected readonly canEdit = computed(() => {
+    const file = this.file();
+
+    return file !== null && !file.binary && !file.tooLarge && this.info()?.latest === true && this.draft() === null;
+  });
+  protected readonly saving = signal(false);
+
   /** Hoeveel regels het open bestand heeft; null zonder tekst. */
   protected readonly fileLines = computed(() => {
     const file = this.file();
@@ -157,7 +182,7 @@ export class BrowsePage {
   /** De regels van het open bestand waarin de zoektekst staat. */
   protected readonly found = computed<ReadonlySet<number>>(() => {
     const needle = this.find().trim().toLowerCase();
-    const text = this.file()?.text ?? '';
+    const text = this.draft()?.text ?? this.file()?.text ?? '';
 
     if (needle === '' || text === '') {
       return new Set();
@@ -267,6 +292,96 @@ export class BrowsePage {
   protected onFind(value: string): void {
 
     this.find.set(value);
+  }
+
+  /** Opent het bestand zoals het nu in de werkmap staat; dat kan anders zijn dan in de commit. */
+  protected async edit(): Promise<void> {
+
+    const root = this.repositoryRoot();
+    const path = this.file()?.path;
+
+    if (path === undefined) {
+      return;
+    }
+
+    try {
+      const content = await this.backend.workingFile(root, path);
+
+      if (content.binary || content.tooLarge) {
+        this.toasts.error(content.binary ? 'This file is not UTF-8 text, so it cannot be edited here.' : 'This file is too large to edit here.');
+
+        return;
+      }
+
+      this.drafts.set(root, path, { text: content.text, saved: content.text, version: content.version });
+    } catch (error) {
+      this.toasts.failure(error);
+    }
+  }
+
+  protected changed(text: string): void {
+
+    const root = this.repositoryRoot();
+    const path = this.file()?.path;
+    const draft = this.draft();
+
+    if (path !== undefined && draft !== null) {
+      this.drafts.set(root, path, { ...draft, text });
+    }
+  }
+
+  protected async save(): Promise<void> {
+
+    const root = this.repositoryRoot();
+    const path = this.file()?.path;
+    const draft = this.draft();
+
+    if (path === undefined || draft === null || !this.dirty() || this.saving()) {
+      return;
+    }
+
+    this.saving.set(true);
+
+    try {
+      const written = await this.backend.saveFile(root, path, draft.text, draft.version);
+      // Tijdens het opslaan kan er verder getypt zijn: die tekst blijft staan.
+      const now = this.drafts.get(root, path);
+
+      if (now !== null) {
+        this.drafts.set(root, path, { text: now.text, saved: draft.text, version: written.version });
+      }
+
+      this.toasts.success(`Saved ${baseName(path)}. The change shows in Changes.`);
+      await this.changes.refresh();
+    } catch (error) {
+      this.toasts.failure(error);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /** Sluit de editor; niet-opgeslagen tekst gaat pas weg na een ja. */
+  protected async stopEditing(): Promise<void> {
+
+    const root = this.repositoryRoot();
+    const path = this.file()?.path;
+
+    if (path === undefined) {
+      return;
+    }
+
+    const sure =
+      !this.dirty() ||
+      (await confirm(this.dialog, {
+        title: 'Discard your changes?',
+        message: `What you typed in ${baseName(path)} since the last save is lost.`,
+        confirm: 'Discard changes',
+        danger: true,
+      }));
+
+    if (sure) {
+      this.drafts.remove(root, path);
+    }
   }
 
   /** Openen vanuit het dossier: een map in de lijst, een bestand in het midden; de hele repository is er al. */
@@ -417,6 +532,16 @@ export class BrowsePage {
         return;
       }
 
+      const editing = this.draft() !== null;
+
+      if (editing && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        event.stopPropagation();
+        void this.save();
+
+        return;
+      }
+
       if (event.ctrlKey || event.metaKey) {
         if (commands.handleKey(event)) {
           event.preventDefault();
@@ -426,7 +551,8 @@ export class BrowsePage {
         return;
       }
 
-      if (event.shiftKey) {
+      // In de editor zijn Backspace en de pijlen om te typen.
+      if (event.shiftKey || editing) {
         return;
       }
 

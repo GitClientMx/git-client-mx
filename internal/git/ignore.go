@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -51,6 +52,17 @@ func (r *Runner) IsTracked(ctx context.Context, root, path string) (bool, error)
 	}
 
 	return len(out) > 0, nil
+}
+
+// TrackedExactly zegt of path zelf een bestand in de index is; IsTracked is ook waar voor een map met gevolgde
+// bestanden.
+func (r *Runner) TrackedExactly(ctx context.Context, root, path string) (bool, error) {
+	out, err := r.Read(ctx, root, "ls-files", "-z", "--end-of-options", path)
+	if err != nil {
+		return false, err
+	}
+
+	return slices.Contains(strings.Split(string(out), "\x00"), path), nil
 }
 
 // IgnoredButTracked geeft de bestanden die in de index zitten en die een regel in .gitignore (of een ander

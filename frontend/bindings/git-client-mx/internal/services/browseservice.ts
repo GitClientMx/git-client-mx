@@ -78,7 +78,27 @@ export function SaveCopy(root: string, hash: string, file: string, target: strin
     return $Call.ByID(3370020119, root, hash, file, target);
 }
 
+/**
+ * SaveFile schrijft text naar bestand path in de werkmap. version is die van WorkingFile (of van de vorige SaveFile); staat
+ * er intussen iets anders, dan blijft het bestand zoals het is (stale_file). Het resultaat is de nieuwe inhoud.
+ */
+export function SaveFile(root: string, path: string, text: string, version: string): $CancellablePromise<$models.WorkingContent> {
+    return $Call.ByID(921991244, root, path, text, version).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * WorkingFile geeft de tekst van bestand path uit de werkmap van root, om te bewerken.
+ */
+export function WorkingFile(root: string, path: string): $CancellablePromise<$models.WorkingContent> {
+    return $Call.ByID(707664816, root, path).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileContent.createFrom;
 const $$createType1 = $models.BrowseInfo.createFrom;
 const $$createType2 = $models.TreeListing.createFrom;
+const $$createType3 = $models.WorkingContent.createFrom;
