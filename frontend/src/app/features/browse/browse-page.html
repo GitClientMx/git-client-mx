@@ -151,23 +151,22 @@
         } @else if (shown.tooLarge) {
           <p class="message">This file is too large to show here.</p>
         } @else {
-          @if (draft(); as editing) {
+          @if (draft()?.problem; as problem) {
+            <!-- Alleen als opslaan niet lukte: dan moet de gebruiker iets weten of kiezen. -->
             <div class="editbar">
               <span class="editbar__text" role="status">
-                Editing the file in your working tree
-                @if (editing.problem; as problem) {
-                  · <strong>Not saved.</strong> {{ problem.why }}
-                  @if (problem.stale) {
-                    Reloading loses what you typed; copy it first.
-                  }
-                } @else {
-                  · {{ dirty() ? 'Saving…' : 'Saved automatically' }}
+                <strong>Not saved.</strong> {{ problem.why }}
+                @if (problem.stale) {
+                  Reloading loses what you typed; copy it first.
                 }
               </span>
-              @if (editing.problem?.stale) {
+              @if (problem.stale) {
                 <button type="button" class="button button--small" (click)="reload()">Reload file</button>
               }
             </div>
+          } @else if (draft() !== null) {
+            <!-- Opslaan gaat vanzelf; alleen een schermlezer hoort dat het gebeurt. -->
+            <span class="visually-hidden save-status" role="status">{{ dirty() ? 'Saving…' : 'Saved' }}</span>
           } @else if (readOnlyReason()) {
             <div class="editbar">
               <span class="editbar__text" role="status">Read-only. {{ readOnlyReason() }}</span>

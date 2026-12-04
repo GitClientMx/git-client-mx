@@ -93,10 +93,10 @@ describe('BrowsePage', () => {
     backend.saveFile.mockResolvedValue({ path: FILE.path, text: '', version: 'v2', binary: false, tooLarge: false });
   }
 
-  /** De balk boven de editor. */
+  /** De balk boven de editor als opslaan niet lukte, en anders de stand voor een schermlezer. */
   function editbar(root: HTMLElement): string {
 
-    return root.querySelector('.editbar')?.textContent ?? '';
+    return root.querySelector('.editbar, .save-status')?.textContent ?? '';
   }
 
   it('bewerkt het bestand uit de werkmap op de nieuwste commit, en slaat vanzelf op', async () => {
@@ -116,7 +116,7 @@ describe('BrowsePage', () => {
     expect(backend.saveFile).not.toHaveBeenCalled();
 
     await vi.waitFor(() => expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'nieuw\n', 'v1'), { timeout: 3000 });
-    await vi.waitFor(() => expect(editbar(root)).toContain('Saved automatically'));
+    await vi.waitFor(() => expect(editbar(root)).toBe('Saved'));
     // Hetzelfde model: de cursor en Ctrl+Z blijven.
     expect(monaco.editors.at(-1)?.model).toBe(model);
     expect(TestBed.inject(Router).url).toContain('path=');
@@ -130,7 +130,7 @@ describe('BrowsePage', () => {
     monaco.editors.at(-1)!.model!.type('een\n');
     root.querySelector('.fake-monaco')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
     expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'een\n', 'v1');
-    await vi.waitFor(() => expect(editbar(root)).toContain('Saved automatically'));
+    await vi.waitFor(() => expect(editbar(root)).toBe('Saved'));
 
     monaco.editors.at(-1)!.model!.type('twee\n');
     await show(`?rev=${HASH}&dir=src`);
