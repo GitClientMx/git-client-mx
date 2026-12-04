@@ -276,8 +276,16 @@
   align-self: flex-start;
 }
 
+// Activity | Remotes even hoog als de knoppen ernaast: dezelfde opvulling en rand, min de 2px rand van de wissel.
 .head__switch {
   align-self: center;
+
+  .view-switch__option {
+    height: auto;
+    padding-block: calc(var(--space-1) - 2px);
+    border: 1px solid transparent;
+    line-height: calc(var(--font-size-md) * 1.4);
+  }
 }
 
 .count {

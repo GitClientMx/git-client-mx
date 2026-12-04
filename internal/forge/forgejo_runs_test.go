@@ -74,3 +74,29 @@ func TestForgejoIsARunLister(t *testing.T) {
 
 	var _ RunLister = (*ForgejoAdapter)(nil)
 }
+
+func TestForgejoCountsOnlyTheNewestAttemptOfAJob(t *testing.T) {
+	t.Parallel()
+
+	// site.yml faalde, en Re-run slaagde: de nieuwe poging staat bovenaan, de oude blijft in de lijst.
+	adapter := runsAdapter(t, map[string]string{"/repos/o/r/actions/tasks": `{"workflow_runs":[` +
+		`{"name":"publish","status":"success","head_sha":"aaa","url":"https://f/o/r/actions/runs/40","workflow_id":"site.yml"},` +
+		`{"name":"publish","status":"failure","head_sha":"aaa","url":"https://f/o/r/actions/runs/40","workflow_id":"site.yml"},` +
+		`{"name":"test","status":"success","head_sha":"aaa","url":"https://f/o/r/actions/runs/39","workflow_id":"ci.yml"}]}`})
+
+	runs, err := adapter.ListRuns(context.Background(), DefaultRunLimit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 2 || runs[0].State != CIPassed {
+		t.Errorf("runs = %+v, want site.yml passed after its re-run", runs)
+	}
+
+	state, err := adapter.actionsState(context.Background(), "aaa")
+	if err != nil || state != CIPassed {
+		t.Errorf("actionsState = %q, %v, want passed", state, err)
+	}
+	if _, err := adapter.failedAction(context.Background(), "aaa"); err != ErrNoFailure {
+		t.Errorf("failedAction = %v, want ErrNoFailure", err)
+	}
+}

@@ -18,9 +18,10 @@ func (f *ForgejoAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error)
 	base := fmt.Sprintf("%s/repos/%s/%s/actions/tasks", f.API, url.PathEscape(f.Owner), url.PathEscape(f.Repo))
 
 	var (
-		runs  []Run
-		index = map[string]int{}
-		state = map[string][]CIState{}
+		runs     []Run
+		index    = map[string]int{}
+		state    = map[string][]CIState{}
+		attempts = map[string]bool{}
 	)
 
 	for page := 1; page <= maxActionPages && len(runs) <= limit; page++ {
@@ -36,6 +37,16 @@ func (f *ForgejoAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error)
 		}
 
 		for _, task := range reply.Tasks {
+			// Na Re-run staat een job twee keer in de lijst: de nieuwe poging bovenaan. Alleen die telt, anders blijft een
+			// run rood terwijl hij op de forge allang groen is.
+			// Een taak zonder naam is altijd een eigen job.
+			if task.Name != "" {
+				if attempts[task.jobKey()] {
+					continue
+				}
+				attempts[task.jobKey()] = true
+			}
+
 			key := task.runKey()
 			if at, seen := index[key]; seen {
 				state[key] = append(state[key], actionState(task.Status))
@@ -60,6 +71,11 @@ func (f *ForgejoAdapter) ListRuns(ctx context.Context, limit int) ([]Run, error)
 	}
 
 	return runs, nil
+}
+
+// jobKey is waaraan pogingen van dezelfde job te herkennen zijn: de run en de naam van de job.
+func (t actionTask) jobKey() string {
+	return t.runKey() + "\x00" + t.Name
 }
 
 // runKey is waaraan taken van dezelfde run te herkennen zijn: de pagina van de run, anders commit en workflow.

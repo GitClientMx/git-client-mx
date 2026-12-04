@@ -88,7 +88,7 @@ func (f *ForgejoAdapter) actionsState(ctx context.Context, sha string) (CIState,
 	}
 
 	states := make([]CIState, 0, len(tasks))
-	for _, task := range tasks {
+	for _, task := range latestAttempts(tasks) {
 		states = append(states, actionState(task.Status))
 	}
 
@@ -103,7 +103,7 @@ func (f *ForgejoAdapter) failedAction(ctx context.Context, sha string) (Failure,
 		return Failure{}, err
 	}
 
-	for _, task := range tasks {
+	for _, task := range latestAttempts(tasks) {
 		if task.Status == "failure" {
 			summary := strings.TrimSpace(task.DisplayTitle)
 			if task.WorkflowID != "" {
@@ -115,4 +115,23 @@ func (f *ForgejoAdapter) failedAction(ctx context.Context, sha string) (Failure,
 	}
 
 	return Failure{}, ErrNoFailure
+}
+
+// latestAttempts laat van elke job alleen de nieuwste poging over: na Re-run staat een job meer dan eens in de lijst, de
+// nieuwste vooraan. Een taak zonder naam blijft altijd staan.
+func latestAttempts(tasks []actionTask) []actionTask {
+	seen := map[string]bool{}
+	latest := make([]actionTask, 0, len(tasks))
+
+	for _, task := range tasks {
+		if task.Name != "" {
+			if seen[task.jobKey()] {
+				continue
+			}
+			seen[task.jobKey()] = true
+		}
+		latest = append(latest, task)
+	}
+
+	return latest
 }
