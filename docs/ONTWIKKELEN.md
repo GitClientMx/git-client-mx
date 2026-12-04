@@ -462,7 +462,7 @@ Een **M die een commit-graph is**: twee witte banen die bovenaan elk in een merg
 
 ## MCP
 
-Het MCP-endpoint (`internal/mcp`) is dezelfde app van buiten: Claude Code en andere clients op deze computer lezen de repository die open is, laten de app iets tonen en vragen om acties. Er zijn 76 tools, waarvan 30 acties in groepen, plus 10 prompts en resources. De gebruikerskant staat op de gidspagina `site/src/content/docs/mcp.md`.
+Het MCP-endpoint (`internal/mcp`) is dezelfde app van buiten: Claude Code en andere clients op deze computer lezen de repository die open is, laten de app iets tonen en vragen om acties. Er zijn 79 tools, waarvan 30 acties in groepen, plus 10 prompts en resources. De gebruikerskant staat op de gidspagina `site/src/content/docs/mcp.md`.
 
 ### Opbouw en protocol
 

@@ -91,6 +91,9 @@ type Services struct {
 	Bisect BisectReader
 	// QueueOps zet een agent-branch in de merge-wachtrij (queue_branch, alleen voor de assistent); zonder ontbreekt die tool.
 	QueueOps QueueEnqueuer
+	// Lessons geeft get_lessons (waarop eerder werk van agents werd afgewezen) en Secrets scan_secrets; zonder ontbreekt de bijbehorende tool.
+	Lessons LessonReader
+	Secrets *services.SecretService
 }
 
 // toolError is een fout voor het model, geen fout van de app.
@@ -159,6 +162,13 @@ func NewTools(app App, svc Services) *Tools {
 	}
 	if svc.Reviews != nil {
 		t.tools = append(t.tools, t.reviewTools()...)
+		t.tools = append(t.tools, t.reviewCommentsTool())
+	}
+	if svc.Lessons != nil {
+		t.tools = append(t.tools, t.lessonTools()...)
+	}
+	if svc.Secrets != nil {
+		t.tools = append(t.tools, t.secretTools()...)
 	}
 	if svc.Notes != nil {
 		t.tools = append(t.tools, t.noteTools()...)
@@ -291,9 +301,10 @@ func (t *Tools) callIn(ctx context.Context, root, client string, item tool, args
 }
 
 // notForAssistant zijn de leestools die de assistent in de app niet krijgt: ze gaan over de GUI zelf (get_state, show_*), of
-// zijn voor een agent in een worktree (de wachtrij en het dossier van de eigen branch).
+// zijn voor een agent in een worktree (de wachtrij, het dossier en de opmerkingen van de eigen branch).
 var notForAssistant = map[string]bool{
 	"get_state": true, "show_file": true, "show_commit": true, "get_queue_feedback": true, "get_merge_dossier": true,
+	"get_review_comments": true,
 }
 
 // ForAssistant zijn de tools die de assistent in de app aan Claude aanbiedt: alleen lezen, en zonder de tools hierboven.

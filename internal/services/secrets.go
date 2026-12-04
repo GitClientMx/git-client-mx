@@ -253,13 +253,12 @@ func (s *SecretService) matches(ctx context.Context, root string) (string, []sec
 		return "", nil, err
 	}
 
-	diff, err := s.workspace.git.Read(ctx, root, "-c", "core.quotepath=false", "diff", "--cached", "-U0",
-		"--no-color", "--no-ext-diff", "--no-textconv", "--no-renames")
+	matches, err := s.stagedMatches(ctx, root)
 	if err != nil {
-		return "", nil, toError(err)
+		return "", nil, err
 	}
 
-	return main, secretscan.ScanDiff(string(diff)), nil
+	return main, matches, nil
 }
 
 // branchMatches geeft de vondsten in de toegevoegde regels van de branch van de worktree op path, tegenover HEAD

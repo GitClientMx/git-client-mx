@@ -352,6 +352,10 @@ func main() {
 	semantic := services.NewSemanticService(workspace, worktrees, store, runShell, notifier)
 	lessons = services.NewLessonService(workspace, store, queue)
 	services.RecordReviewLessons(localReviews, lessons)
+	// get_lessons en scan_secrets lezen dezelfde gebeurtenissen en dezelfde afgezette meldingen als de GUI.
+	options.Services.Lessons = lessons
+	secrets := services.NewSecretService(workspace, store)
+	options.Services.Secrets = secrets
 	// De promptbibliotheek: opdracht, model en uitkomst van elke agent-branch, lokaal per repository.
 	prompts := services.NewPromptService(workspace, store, worktrees, queue)
 	services.RecordModels(terminals, prompts)
@@ -559,7 +563,7 @@ func main() {
 			application.NewService(services.NewReadOrderService(workspace)),
 			application.NewService(services.NewKeptOutService(workspace)),
 			application.NewService(services.NewConflictHandBackService(workspace, worktrees)),
-			application.NewService(services.NewSecretService(workspace, store)),
+			application.NewService(secrets),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
 			application.NewService(updates),
