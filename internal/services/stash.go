@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -193,6 +194,45 @@ func (s *StashService) PushPaths(ctx context.Context, root, message string, path
 	defer release()
 
 	hash, err := s.workspace.git.PushStashPaths(ctx, root, message, paths)
+	if err != nil {
+		return Stash{}, toError(err)
+	}
+
+	return s.pushed(ctx, root, hash)
+}
+
+// PushLines bergt alleen de gekozen ongestagede regels van path op; de index en de rest van de
+// werkmap blijven staan. Bouwen de regels voort op gestagede wijzigingen, dan is de fout
+// stash_needs_staged.
+func (s *StashService) PushLines(ctx context.Context, root, message, path string, selection []LineSelection) (Stash, error) {
+	message = strings.TrimSpace(message)
+	if strings.ContainsRune(message, 0) || len(message) > maxStashMessage {
+		return Stash{}, invalidArgument("invalid stash message")
+	}
+	if err := validPaths([]string{path}); err != nil {
+		return Stash{}, err
+	}
+
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return Stash{}, err
+	}
+	defer release()
+
+	status, err := s.workspace.git.Status(ctx, root)
+	if err != nil {
+		return Stash{}, toError(err)
+	}
+	at := slices.IndexFunc(status.Files, func(f git.FileStatus) bool { return f.Path == path && f.Unstaged != git.ChangeNone })
+	if at < 0 {
+		return Stash{}, invalidArgument("no unstaged changes: " + path)
+	}
+	// Van een nieuw bestand, een submodule of een conflict zijn geen losse regels op te bergen.
+	if f := status.Files[at]; f.Unstaged != git.ChangeModified || f.Submodule || f.Conflict != git.ConflictNone {
+		return Stash{}, &Error{Code: CodePartial}
+	}
+
+	hash, err := s.workspace.git.PushStashLines(ctx, root, message, path, toGitSelection(selection))
 	if err != nil {
 		return Stash{}, toError(err)
 	}

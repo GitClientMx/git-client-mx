@@ -2547,6 +2547,12 @@ export class Backend {
     return call(() => StashService.Push(root, message, untracked));
   }
 
+  /** Bergt alleen de gekozen ongestagede regels van `path` op. */
+  stashPushLines(root: string, message: string, path: string, selection: LineSelection[]): Promise<Stash> {
+
+    return call(() => StashService.PushLines(root, message, path, selection));
+  }
+
   /** Bergt alleen de wijzigingen van `paths` op. */
   stashPushPaths(root: string, message: string, paths: string[]): Promise<Stash> {
 

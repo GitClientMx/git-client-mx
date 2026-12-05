@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, OperationKind, Stash, StashFile } from '../wails/backend';
+import { Backend, LineSelection, OperationKind, Stash, StashFile } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
@@ -208,6 +208,12 @@ export class StashStore {
   async pushPaths(message: string, paths: string[]): Promise<Stash | null> {
 
     return this.stashed((root) => this.backend.stashPushPaths(root, message, paths));
+  }
+
+  /** Bergt alleen de gekozen ongestagede regels van `path` op. */
+  async pushLines(message: string, path: string, selection: LineSelection[]): Promise<Stash | null> {
+
+    return this.stashed((root) => this.backend.stashPushLines(root, message, path, selection));
   }
 
   /** Doet een stash-actie en kiest de nieuwe stash. */

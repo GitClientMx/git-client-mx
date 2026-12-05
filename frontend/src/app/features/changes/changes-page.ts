@@ -5,6 +5,7 @@ import { ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { LfsLockStore } from '../../core/state/lfs-lock-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { StashStore } from '../../core/state/stash-store';
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { ChangeKind, SubmoduleState } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
@@ -31,6 +32,7 @@ import { LfsNotice } from '../submodules/lfs-notice';
 import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
 import { SubmoduleList } from '../submodules/submodule-list';
 import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
+import { stashLines } from '../stash/stash-dialog';
 import { readStored, writeStored } from '../../shared/storage';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
@@ -74,6 +76,7 @@ export class ChangesPage {
   protected readonly submodules = inject(SubmoduleStore);
   protected readonly lfsLocks = inject(LfsLockStore);
   private readonly repositories = inject(RepositoryStore);
+  private readonly stash = inject(StashStore);
 
   protected readonly listWidth = signal(Number(readStored(LIST_WIDTH_KEY)) || 340);
 
@@ -105,6 +108,11 @@ export class ChangesPage {
     return area === undefined || area === 'conflicted' ? null : { kind: 'worktree', staged: area === 'staged' };
   });
 
+  /** Losse regels stashen kan alleen bij ongestagede wijzigingen in een bestaand, gevolgd bestand. */
+  protected readonly linesStashable = computed(
+    () => this.store.linesSelectable() && this.store.selection()?.area === 'unstaged' && this.store.selectedFile()?.unstaged === ChangeKind.ChangeModified,
+  );
+
   /** De knoppen per hunk: wat er met de wijzigingen van die hunk kan. */
   protected readonly hunkActions = computed<HunkAction[]>(() => {
     if (!this.store.linesSelectable()) {
@@ -116,6 +124,7 @@ export class ChangesPage {
       : [
           { id: 'stage', label: 'Stage hunk', icon: 'plus' },
           { id: 'discard', label: 'Discard hunk', icon: 'undo' },
+          ...(this.linesStashable() ? [{ id: 'stash', label: 'Stash hunk…', icon: 'stash' } as const] : []),
         ];
   });
   /** De bestanden van de wijziging, voor het label bij hotspots; alleen een andere lijst telt als verandering. */
@@ -143,6 +152,10 @@ export class ChangesPage {
       } else {
         lines.push({ label: 'Stage selected lines', icon: 'plus', disabled: busy, run: () => void this.applyLines('stage') });
         lines.push({ label: 'Discard selected lines', icon: 'undo', disabled: busy, run: () => void this.applyLines('discard') });
+
+        if (this.linesStashable()) {
+          lines.push({ label: 'Stash selected lines…', icon: 'stash', disabled: busy, run: () => void this.stashLines() });
+        }
       }
 
       lines.push({ label: 'Clear selection', icon: 'close', run: () => this.store.clearLines() });
@@ -275,7 +288,28 @@ export class ChangesPage {
 
   protected onHunkAction(event: { hunk: number; action: string }): void {
 
+    if (event.action === 'stash') {
+      void this.stashLines(event.hunk);
+
+      return;
+    }
+
     void this.applyLines(event.action as LineAction, event.hunk);
+  }
+
+  /** Bergt de gekozen regels op, of met `hunk` die hele hunk. */
+  protected async stashLines(hunk?: number): Promise<void> {
+
+    const file = this.store.selectedFile();
+    const selection = this.store.lineSelection(hunk);
+
+    if (file === null || selection.length === 0) {
+      return;
+    }
+
+    if (await stashLines(this.dialog, this.stash, this.store, file.path, selection)) {
+      this.store.clearLines();
+    }
   }
 
   /** Voert een actie uit op de gekozen regels, of met `hunk` op een hele hunk. Weggooien vraagt eerst. */

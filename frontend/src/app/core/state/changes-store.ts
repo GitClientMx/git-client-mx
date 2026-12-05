@@ -196,6 +196,18 @@ export class ChangesStore {
     this.linesState.set(new Set());
   }
 
+  /** De gekozen regels als aanvraag voor de backend, of met `hunk` alle wijzigingen van die hunk. */
+  lineSelection(hunk?: number): LineSelection[] {
+
+    const diff = this.pane.diff();
+
+    if (diff === null) {
+      return [];
+    }
+
+    return toSelection(diff, hunk === undefined ? [...this.linesState()] : changedLinesOfHunk(diff, hunk));
+  }
+
   /**
    * Staget, unstaget of gooit de gekozen regels weg; met `hunk` alle wijzigingen van die hunk.
    * Bij weggooien gaat de huidige versie van het bestand eerst naar de prullenbak.
@@ -203,16 +215,9 @@ export class ChangesStore {
   applyLines(action: LineAction, hunk?: number): Promise<boolean> {
 
     const file = this.selectedFile();
-    const diff = this.pane.diff();
+    const selection = this.lineSelection(hunk);
 
-    if (file === null || diff === null) {
-      return Promise.resolve(false);
-    }
-
-    const keys = hunk === undefined ? [...this.linesState()] : changedLinesOfHunk(diff, hunk);
-    const selection = toSelection(diff, keys);
-
-    if (selection.length === 0) {
+    if (file === null || selection.length === 0) {
       return Promise.resolve(false);
     }
 

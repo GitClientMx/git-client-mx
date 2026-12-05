@@ -38,6 +38,7 @@ export type ErrorCode =
   | 'markers_remaining'
   | 'local_changes'
   | 'nothing_to_stash'
+  | 'stash_needs_staged'
   | 'stale_stash'
   | 'invalid_regex'
   | 'undo_blocked'
@@ -172,6 +173,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'markers_remaining',
   'local_changes',
   'nothing_to_stash',
+  'stash_needs_staged',
   'stale_stash',
   'invalid_regex',
   'undo_blocked',
