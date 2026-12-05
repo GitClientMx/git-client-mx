@@ -34,10 +34,11 @@ func (t *Tools) stashActionTools() []tool {
 		{
 			Tool: Tool{
 				Name:        "stash_push",
-				Description: "Put the staged and unstaged changes away in a new stash, which leaves the working tree clean. Untracked files stay unless untracked is true." + confirmNote2,
+				Description: "Put the staged and unstaged changes away in a new stash, which leaves the working tree clean. Untracked files stay unless untracked is true. With paths only those files go into the stash, untracked ones included, and everything else stays as it is." + confirmNote2,
 				InputSchema: schema(map[string]any{
 					"message":   stringProperty("A message for the stash; git makes one if left out"),
-					"untracked": map[string]any{"type": "boolean", "description": "Put untracked files in the stash too"},
+					"untracked": map[string]any{"type": "boolean", "description": "Put untracked files in the stash too; ignored with paths"},
+					"paths":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Stash only these files, as get_status names them"},
 				}),
 			},
 			group: groupStash,
@@ -129,8 +130,9 @@ func (t *Tools) undoTools() []tool {
 
 func (t *Tools) stashPush(ctx context.Context, c call) (any, error) {
 	var in struct {
-		Message   string `json:"message"`
-		Untracked bool   `json:"untracked"`
+		Message   string   `json:"message"`
+		Untracked bool     `json:"untracked"`
+		Paths     []string `json:"paths"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
@@ -148,14 +150,25 @@ func (t *Tools) stashPush(ctx context.Context, c call) (any, error) {
 		return nil, toolError(fmt.Sprintf("A %s is in progress; the user continues it in the app.", status.Operation.Kind))
 	}
 
+	selected := make(map[string]bool, len(in.Paths))
+	for _, p := range in.Paths {
+		selected[p] = true
+	}
+	untracked := in.Untracked || len(in.Paths) > 0
+
 	var paths []string
 	seen := map[string]bool{}
 	for _, f := range append(staged, unstaged...) {
-		if (f.Change == string(services.ChangeUntracked) && !in.Untracked) || seen[f.Path] {
+		if (f.Change == string(services.ChangeUntracked) && !untracked) || seen[f.Path] || (len(selected) > 0 && !selected[f.Path]) {
 			continue
 		}
 		seen[f.Path] = true
 		paths = append(paths, f.Path)
+	}
+	for _, p := range in.Paths {
+		if !seen[p] {
+			return nil, toolError(fmt.Sprintf("%q has no changes; see get_status.", p))
+		}
 	}
 	if len(paths) == 0 {
 		return nil, toolError("There is nothing to stash; see get_status.")
@@ -166,8 +179,15 @@ func (t *Tools) stashPush(ctx context.Context, c call) (any, error) {
 		request.Details = append([]string{message, ""}, request.Details...)
 	}
 
-	return t.actGuarded(ctx, c, groupStash, "stash_push", request, t.stateGuard(c.root, stashFingerprint(in.Untracked), status), func() (any, error) {
-		stash, err := t.services.Stashes.Push(ctx, c.root, in.Message, in.Untracked)
+	return t.actGuarded(ctx, c, groupStash, "stash_push", request, t.stateGuard(c.root, stashFingerprint(untracked), status), func() (any, error) {
+		push := func() (services.Stash, error) {
+			if len(selected) > 0 {
+				return t.services.Stashes.PushPaths(ctx, c.root, in.Message, paths)
+			}
+
+			return t.services.Stashes.Push(ctx, c.root, in.Message, in.Untracked)
+		}
+		stash, err := push()
 		if err != nil {
 			return nil, err
 		}

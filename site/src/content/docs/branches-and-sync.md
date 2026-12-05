@@ -316,6 +316,17 @@ and the stash is kept until you drop it.
 
 **Drop** says it can't be undone, but `Ctrl+Shift+Z` does bring a dropped stash back.
 
+### Stash only some files
+
+You don't have to park everything. In Changes, right-click a file and choose **Stash file…**, or a folder in
+the tree view and **Stash folder…**. For any other set, stage those files first, then right-click in **In the
+commit** and choose **Stash these files…**.
+
+A chosen file goes into the stash as a whole: its staged and unstaged changes, and the file itself when git
+did not know it yet. All other changes stay where they are. Popping the stash brings the files back as they
+were, staged parts included. Stashing is not possible while there are unresolved conflicts, and not for a
+submodule.
+
 ### Stash and retry
 
 Git refuses to switch branches, merge, rebase, pull, cherry-pick or revert when it would overwrite changes you

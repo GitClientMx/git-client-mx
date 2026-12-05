@@ -62,6 +62,8 @@
       [view]="view()"
       [selected]="selected('staged')"
       [busy]="store.busy()"
+      [canStash]="canStash()"
+      (stash)="stashSelection($event)"
       (selectFile)="select('staged', $event)"
       (toggleStaged)="unstage($event)"
     />
@@ -93,6 +95,8 @@
       [view]="view()"
       [selected]="selected('unstaged')"
       [busy]="store.busy()"
+      [canStash]="canStash()"
+      (stash)="stashSelection($event)"
       (selectFile)="select('unstaged', $event)"
       (toggleStaged)="stage($event)"
       (discard)="discard($event)"
@@ -112,6 +116,10 @@
     <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0 || store.busy()" (cdkMenuItemTriggered)="unstageAll()">
       <app-icon name="minus" [size]="14" />
       <span>Unstage all</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0 || store.busy() || !canStash()" (cdkMenuItemTriggered)="stashStaged()">
+      <app-icon name="stash" [size]="14" />
+      <span>Stash these files…</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="store.staged().length === 0" (cdkMenuItemTriggered)="patches.copy(stagedPatch())">
       <app-icon name="copy" [size]="14" />

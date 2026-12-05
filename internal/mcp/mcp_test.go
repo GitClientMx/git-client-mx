@@ -1052,3 +1052,26 @@ func TestReportStatusWithAPlan(t *testing.T) {
 		t.Errorf("een stap buiten het plan lukte: %s", text)
 	}
 }
+
+func TestStashPushOfSomeFiles(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	r.app.actions = settings.MCPActions{Stash: true}
+	r.app.approve = true
+	for _, name := range []string{"deze.txt", "andere.txt"} {
+		if err := os.WriteFile(filepath.Join(r.dir, name), []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if text, failed := r.call("stash_push", `{"paths":["bestaat-niet.txt"]}`); !failed || !strings.Contains(text, "has no changes") {
+		t.Errorf("stash of an unchanged file: %v, %q", failed, text)
+	}
+
+	// Een gekozen niet-gevolgd bestand gaat mee, ook zonder untracked.
+	r.ok("stash_push", `{"paths":["deze.txt"]}`)
+	if status := r.git("status", "--porcelain"); strings.Contains(status, "deze.txt") || !strings.Contains(status, "andere.txt") {
+		t.Errorf("status after stashing one file: %q", status)
+	}
+}
