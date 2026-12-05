@@ -162,12 +162,11 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 
 ### Ontbrekende git-features (G1-G16)
 
-Nagekeken op 5 dec. 2026 met grep in de code. G1 (force push met lease) is gebouwd: Outgoing, de foutbalk na een geweigerde push en het palet; niet in de draaiende app geprobeerd. G2 (tags pushen en verwijderen, ook op de remote) is gebouwd, in het tagmenu; niet in de draaiende app geprobeerd. G3 (`continue_operation`, `skip_commit`, `abort_operation`, eigen MCP-groep) is gebouwd; niet met een echte client geprobeerd. G4 voor bestanden (menu in Changes, `paths` bij `stash_push`) is gebouwd; niet in de draaiende app geprobeerd.
+Nagekeken op 5 dec. 2026 met grep in de code. G1 (force push met lease) is gebouwd: Outgoing, de foutbalk na een geweigerde push en het palet; niet in de draaiende app geprobeerd. G2 (tags pushen en verwijderen, ook op de remote) is gebouwd, in het tagmenu; niet in de draaiende app geprobeerd. G3 (`continue_operation`, `skip_commit`, `abort_operation`, eigen MCP-groep) is gebouwd; niet met een echte client geprobeerd. G4 voor bestanden (menu in Changes, `paths` bij `stash_push`) is gebouwd; niet in de draaiende app geprobeerd. G5 (squash merge in de merge-dialoog en `squash` bij MCP `merge`) is gebouwd, alleen zonder conflicten; niet in de draaiende app geprobeerd.
 
 Vaak nodig, in deze volgorde:
 
 - **G4 Stash van een selectie: hunks** (bestanden zijn gebouwd).
-- **G5 Squash merge** in de app.
 - **G6 Merge-commit reverten en cherry-picken** (`-m`); nu geweigerd (`requireSingleParent`).
 
 Af en toe nodig:

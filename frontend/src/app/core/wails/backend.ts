@@ -2187,6 +2187,18 @@ export class Backend {
     return call(() => OperationService.Merge(root, ref, noFF));
   }
 
+  /** Het voorgestelde bericht voor een squash merge van `ref` in `into`; leeg als er niets te mergen is. */
+  squashMessage(root: string, ref: string, into: string): Promise<string> {
+
+    return call(() => OperationService.SquashMessage(root, ref, into));
+  }
+
+  /** Zet alles van `ref` als één commit op de huidige branch. */
+  squashMerge(root: string, ref: string, message: string): Promise<void> {
+
+    return call(() => OperationService.SquashMerge(root, ref, message));
+  }
+
   /** De commits waar de gestagede wijzigingen in kunnen opgaan, met de suggestie uit blame. */
   fixupPlan(root: string): Promise<FixupPlan> {
 

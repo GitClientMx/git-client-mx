@@ -76,6 +76,7 @@ export type ErrorCode =
   | 'tool_failed'
   | 'claude_script'
   | 'nothing_to_merge'
+  | 'squash_conflict'
   | 'queue_not_ready'
   | 'queue_stale'
   | 'queue_adversary'
@@ -207,6 +208,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'tool_failed',
   'claude_script',
   'nothing_to_merge',
+  'squash_conflict',
   'queue_not_ready',
   'queue_stale',
   'queue_adversary',

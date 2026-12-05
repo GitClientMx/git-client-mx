@@ -27,7 +27,7 @@ export class IntegrateActions {
     const choice = await confirmMerge(this.dialog, source, into, outlook);
 
     if (choice !== null) {
-      await this.afterOperation(await this.operations.merge(source, choice.noFF));
+      await this.afterOperation(await this.operations.mergeAs(source, choice));
     }
   }
 

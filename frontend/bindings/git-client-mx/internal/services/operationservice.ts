@@ -211,6 +211,24 @@ export function SplitPlan(root: string, $from: string): $CancellablePromise<$mod
 }
 
 /**
+ * SquashMerge zet alles van ref als één commit met message op de huidige branch. Het is alles of
+ * niets: bij conflicten (squash_conflict), niets te mergen of een mislukte commit, zoals door een
+ * hook, is de repository daarna zoals ervoor. Wat al gestaged is, zou in de commit belanden; dan
+ * is de fout local_changes.
+ */
+export function SquashMerge(root: string, ref: string, message: string): $CancellablePromise<void> {
+    return $Call.ByID(1654207343, root, ref, message);
+}
+
+/**
+ * SquashMessage is het voorgestelde bericht voor SquashMerge van ref in into (een branch; leeg is
+ * de huidige). Leeg als er niets te mergen is.
+ */
+export function SquashMessage(root: string, ref: string, into: string): $CancellablePromise<string> {
+    return $Call.ByID(1968410828, root, ref, into);
+}
+
+/**
  * StagedConflictMarkers geeft de gestagede bestanden die nog conflictmarkeringen toevoegen.
  */
 export function StagedConflictMarkers(root: string): $CancellablePromise<string[]> {

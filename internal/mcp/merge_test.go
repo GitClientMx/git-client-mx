@@ -176,3 +176,28 @@ func TestMergeStopsWhenTheOutcomeChangesWhileAsking(t *testing.T) {
 		t.Errorf("HEAD verschoof toch: %s", got)
 	}
 }
+
+func TestMergeSquash(t *testing.T) {
+	t.Parallel()
+
+	r := mergeRepo(t)
+	r.branchWith("ahead", "f.txt", "f\n")
+	before := r.git("rev-parse", "HEAD")
+
+	for _, args := range []string{`{"ref":"ahead","squash":true,"no_ff":true}`, `{"ref":"ahead","message":"x"}`} {
+		if text, failed := r.call("merge", args); !failed || !strings.Contains(text, "squash") {
+			t.Errorf("merge %s: %v, %q", args, failed, text)
+		}
+	}
+
+	if text := r.ok("merge", `{"ref":"ahead","squash":true}`); !strings.Contains(text, "one commit") {
+		t.Errorf("squash = %s", text)
+	}
+	question := r.app.asked[len(r.app.asked)-1]
+	if !strings.HasPrefix(question.Title, "Squash merge ahead into ") {
+		t.Errorf("vraag = %+v", question)
+	}
+	if parents := strings.Fields(r.git("rev-list", "--parents", "-n", "1", "HEAD")); len(parents) != 2 || parents[1] != strings.TrimSpace(before) {
+		t.Errorf("de squash hoort één gewone commit te zijn: %v", parents)
+	}
+}
