@@ -35,6 +35,16 @@ export function Commit(root: string, message: string, amend: boolean): $Cancella
 }
 
 /**
+ * CommitSignedOff is CommitWithCoAuthors met onder het bericht de regel Signed-off-by van de
+ * gebruiker (git commit --signoff).
+ */
+export function CommitSignedOff(root: string, message: string, amend: boolean, skipHooks: boolean, coAuthors: $models.CoAuthor[]): $CancellablePromise<$models.Head> {
+    return $Call.ByID(2990092478, root, message, amend, skipHooks, coAuthors).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * CommitSkippingHooks is Commit zonder de hooks pre-commit en commit-msg (git commit --no-verify): voor
  * een commit die een hook tegenhield en die de gebruiker toch wil maken, na een bevestiging van de gebruiker.
  */
