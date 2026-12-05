@@ -1,12 +1,12 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { MergeChoice } from '../../core/state/operation-store';
+import { MergeChoice, MergeSide } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, MergeOutlook, MergeOutlookKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { ChangedChecked, InputText } from '../../shared/ui/field-events';
+import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Wat er gemerged wordt, en waarin. */
 interface MergeContext {
@@ -23,7 +23,7 @@ export type { MergeChoice } from '../../core/state/operation-store';
  */
 @Component({
   selector: 'app-merge-dialog',
-  imports: [ChangedChecked, InputText],
+  imports: [ChangedChecked, ChangedText, InputText],
   template: `
     <div class="dialog merge">
       <h2 id="merge-title" class="dialog__title">Merge {{ context.source }} into {{ context.target }}?</h2>
@@ -82,6 +82,17 @@ export type { MergeChoice } from '../../core/state/operation-store';
           Always create a merge commit (--no-ff)
         </label>
         <p class="dialog__hint">Without this, git simply fast-forwards {{ context.target }} when it can (unless merge.ff in your config says otherwise).</p>
+        <label class="dialog__hint" for="merge-favor">Where both changed the same lines</label>
+        <select id="merge-favor" class="field__input" (appChange)="setFavor($event)">
+          <option value="">Stop, so I can resolve it</option>
+          <option value="ours">Keep the lines of {{ context.target }} (-X ours)</option>
+          <option value="theirs">Keep the lines of {{ context.source }} (-X theirs)</option>
+        </select>
+        @if (favor()) {
+          <p class="dialog__hint merge__favor-warning" role="note">
+            The other lines are dropped without being shown. A file that one side deleted or renamed can still stop the merge.
+          </p>
+        }
       }
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
@@ -99,6 +110,10 @@ export type { MergeChoice } from '../../core/state/operation-store';
       &--conflict {
         color: var(--color-warning);
       }
+    }
+
+    .merge__favor-warning {
+      color: var(--color-warning);
     }
 
     .merge__message {
@@ -123,6 +138,8 @@ export class MergeDialog {
   protected readonly ref = inject<DialogRef<MergeChoice | null>>(DialogRef);
   protected readonly noFF = signal(false);
   protected readonly squash = signal(false);
+  /** De kant die wint bij botsende regels; zonder stopt de merge. */
+  protected readonly favor = signal<MergeSide | undefined>(undefined);
   /** Het bericht van de squash-commit, of `null` zolang het voorstel laadt. */
   protected readonly message = signal<string | null>(null);
   protected readonly error = signal('');
@@ -153,9 +170,22 @@ export class MergeDialog {
     }
   }
 
+  protected setFavor(value: string): void {
+
+    this.favor.set(value === 'ours' || value === 'theirs' ? value : undefined);
+  }
+
   protected confirm(): void {
 
-    this.ref.close(this.squash() ? { squash: { message: this.message() ?? '' } } : { noFF: this.noFF() });
+    if (this.squash()) {
+      this.ref.close({ squash: { message: this.message() ?? '' } });
+
+      return;
+    }
+
+    const favor = this.favor();
+
+    this.ref.close(favor === undefined ? { noFF: this.noFF() } : { noFF: this.noFF(), favor });
   }
 }
 

@@ -1378,6 +1378,7 @@ export function createFakeBackend(): FakeBackend {
     shallow: () => vi.fn<Backend['shallow']>().mockResolvedValue(false),
     deepen: () => vi.fn<Backend['deepen']>(() => operation(undefined)),
     commitSignedOff: () => vi.fn<Backend['commitSignedOff']>().mockResolvedValue(REPOSITORY.head),
+    mergeFavoring: () => vi.fn<Backend['mergeFavoring']>().mockResolvedValue(undefined),
     syncSubmodules: () => vi.fn<Backend['syncSubmodules']>().mockResolvedValue(undefined),
     lfsUnlock: () => vi.fn<Backend['lfsUnlock']>().mockResolvedValue(undefined),
     status: () => vi.fn<Backend['status']>().mockResolvedValue(status([])),

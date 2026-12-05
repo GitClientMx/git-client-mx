@@ -163,6 +163,12 @@ Without squash there is one more option: **Always create a merge commit (--no-ff
 (a [fast-forward](../glossary/#fast-forward)) when it can, unless `merge.ff` in your git config says
 otherwise. With it you always get a merge commit, which keeps a visible trace that a branch existed.
 
+**Where both changed the same lines** normally says *Stop, so I can resolve it*. You can instead keep the lines
+of one side: your branch (`-X ours`) or the branch you merge (`-X theirs`). The other lines are dropped without
+being shown, so use it only when you know that side is right, for example for a generated file. Changes that do
+not touch the same lines are merged from both sides as always. A file that one side deleted or renamed can
+still stop the merge.
+
 **Merge into…** and **Rebase … onto this…** are disabled on the branch you are on, in a repository without
 commits, and while another operation is running. The rebase dialog warns that your commits get new hashes, and
 that if they are already on the remote you will need a [force push](#force-push) afterwards.
@@ -359,7 +365,7 @@ stays.
   --force`.
 - Tags: `git push` of `refs/tags/<name>`; delete on a remote with `git ls-remote` and then `git push
   --force-with-lease=refs/tags/<name>:<what it found> <remote> :refs/tags/<name>`; delete here: `git tag --delete`.
-- Merge: `git merge --no-edit`, with `--no-ff` if ticked. Squash: `git merge --squash --ff`, then `git commit`;
+- Merge: `git merge --no-edit`, with `--no-ff` if ticked and `-X ours` or `-X theirs` if chosen. Squash: `git merge --squash --ff`, then `git commit`;
   `git reset --merge HEAD` if that fails.
 - Fetch: `git fetch --all --prune`. Pull fetches the upstream's remote, then does `git merge --ff-only`, or
   merge, or rebase, depending on the situation. Push: `git push --porcelain`; a new branch gets

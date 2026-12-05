@@ -125,6 +125,22 @@ func NewOperationService(workspace *Workspace) *OperationService {
 // altijd een merge-commit. Stopt git voor conflicten, dan is de fout conflict en loopt de merge
 // nog; zie ChangesService.Status.
 func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF bool) error {
+	return s.merge(ctx, root, ref, func() error { return s.workspace.git.Merge(ctx, root, ref, noFF) })
+}
+
+// MergeFavoring is Merge waarbij botsende regels van side komen: "ours" (de huidige branch) of
+// "theirs" (ref). Conflicten die niet over regels gaan, houden de merge nog steeds op.
+func (s *OperationService) MergeFavoring(ctx context.Context, root, ref string, noFF bool, side string) error {
+	favored := git.MergeSide(side)
+	if favored != git.MergeOurs && favored != git.MergeTheirs {
+		return invalidArgument("side must be ours or theirs")
+	}
+
+	return s.merge(ctx, root, ref, func() error { return s.workspace.git.MergeFavoring(ctx, root, ref, noFF, favored) })
+}
+
+// merge doet de controles en het bijhouden rond een merge van ref; run voert hem uit.
+func (s *OperationService) merge(ctx context.Context, root, ref string, run func() error) error {
 	if s.mergeGuard != nil {
 		if err := s.mergeGuard(ctx, root, ref); err != nil {
 			return err
@@ -138,7 +154,7 @@ func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF boo
 	defer release()
 
 	before, _ := s.workspace.git.Head(ctx, root)
-	err = s.workspace.conflictOr(ctx, root, s.workspace.git.Merge(ctx, root, ref, noFF))
+	err = s.workspace.conflictOr(ctx, root, run())
 	s.workspace.afterOperation(ctx, root, UndoMerge, "Merged \""+ref+"\" into "+headLabel(before), before, err)
 
 	return err

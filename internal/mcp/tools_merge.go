@@ -41,6 +41,8 @@ func (t *Tools) mergeTools() []tool {
 				"squash": map[string]any{"type": "boolean", "description": "Put all changes in one ordinary commit instead (git merge --squash). " +
 					"All or nothing: with conflicts or staged changes nothing happens. Git does not see the branch as merged afterwards"},
 				"message": stringProperty("The commit message for squash; made from the commits if left out"),
+				"favor": map[string]any{"type": "string", "enum": []string{"ours", "theirs"}, "description": "Where both sides changed the same lines, take them " +
+					"from the current branch (ours) or from ref (theirs) instead of stopping (-X). The other side's lines are dropped. Not with squash"},
 			}, "ref"),
 			Destructive: true,
 		},
@@ -55,6 +57,7 @@ func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 		NoFF    bool   `json:"no_ff"`
 		Squash  bool   `json:"squash"`
 		Message string `json:"message"`
+		Favor   string `json:"favor"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
@@ -89,6 +92,10 @@ func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 
 	message := strings.TrimSpace(in.Message)
 	switch {
+	case in.Favor != "" && in.Favor != "ours" && in.Favor != "theirs":
+		return nil, toolError("favor must be ours or theirs.")
+	case in.Favor != "" && in.Squash:
+		return nil, toolError("favor and squash exclude each other.")
 	case in.Squash && in.NoFF:
 		return nil, toolError("squash and no_ff exclude each other: a squash is one ordinary commit.")
 	case !in.Squash && message != "":
@@ -120,6 +127,20 @@ func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 		return nil
 	}
 
+	if in.Favor != "" {
+		side := into
+		if in.Favor == "theirs" {
+			side = safeText(ref)
+		}
+		request.Title = fmt.Sprintf("Merge %s into %s, taking %s where they conflict", safeText(ref), into, side)
+		if kind == services.MergeConflicts {
+			// De proefmerge kent -X niet: de lijst zijn de bestanden waar het om gaat.
+			request.Details = append([]string{"Where both changed the same lines, the lines of " + side + " are kept and the others are dropped.",
+				"A file that one side deleted or renamed can still stop the merge.", "", "Without this choice the merge would conflict in:"},
+				listPaths(trial.Outlook.Files)...)
+		}
+	}
+
 	if in.Squash {
 		request.Title = fmt.Sprintf("Squash merge %s into %s", safeText(ref), into)
 		request.Details = append([]string{"One commit with all changes, with this message:"}, strings.Split(message, "\n")...)
@@ -134,7 +155,13 @@ func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 			return fmt.Sprintf("Done: squash merged %s into %s as one commit. The user can undo it with undo_action.", safeText(ref), into), nil
 		}
 
-		if err := t.services.Operations.Merge(ctx, c.root, ref, in.NoFF); err != nil {
+		var err error
+		if in.Favor == "" {
+			err = t.services.Operations.Merge(ctx, c.root, ref, in.NoFF)
+		} else {
+			err = t.services.Operations.MergeFavoring(ctx, c.root, ref, in.NoFF, in.Favor)
+		}
+		if err != nil {
 			return nil, err
 		}
 
