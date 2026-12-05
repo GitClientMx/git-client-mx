@@ -500,6 +500,8 @@ export {
     SubmoduleRange,
     SubmoduleRequest,
     SubmoduleState,
+    SubtreeAction,
+    SubtreeRequest,
     SyncOperation,
     SyncProgress,
     TagDetails,

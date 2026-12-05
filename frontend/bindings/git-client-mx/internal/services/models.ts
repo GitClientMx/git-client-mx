@@ -18346,6 +18346,76 @@ export enum SubmoduleState {
 };
 
 /**
+ * SubtreeAction is wat SyncService.Subtree doet.
+ */
+export enum SubtreeAction {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    SubtreeAdd = "add",
+    SubtreePull = "pull",
+    SubtreePush = "push",
+};
+
+/**
+ * SubtreeRequest is een map in deze repository met de repository waar hij bij hoort.
+ */
+export class SubtreeRequest {
+    "action": SubtreeAction;
+
+    /**
+     * Prefix is de map, vanaf de hoofdmap van de repository.
+     */
+    "prefix": string;
+
+    /**
+     * Repository is een remote of een adres.
+     */
+    "repository": string;
+
+    /**
+     * Ref is de branch of tag daar; bij push de branch die de commits krijgt.
+     */
+    "ref": string;
+
+    /**
+     * Squash haalt de geschiedenis van de ander als één commit binnen; telt niet bij push.
+     */
+    "squash": boolean;
+
+    /** Creates a new SubtreeRequest instance. */
+    constructor($$source: Partial<SubtreeRequest> = {}) {
+        if (!("action" in $$source)) {
+            this["action"] = SubtreeAction.$zero;
+        }
+        if (!("prefix" in $$source)) {
+            this["prefix"] = "";
+        }
+        if (!("repository" in $$source)) {
+            this["repository"] = "";
+        }
+        if (!("ref" in $$source)) {
+            this["ref"] = "";
+        }
+        if (!("squash" in $$source)) {
+            this["squash"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SubtreeRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SubtreeRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SubtreeRequest($$parsedSource as Partial<SubtreeRequest>);
+    }
+}
+
+/**
  * SyncOperation is wat er gesynchroniseerd wordt.
  */
 export enum SyncOperation {
@@ -18370,6 +18440,11 @@ export enum SyncOperation {
      * SyncSubmodules is het ophalen en bijwerken van submodules (SubmoduleService.Update).
      */
     SyncSubmodules = "submodules",
+
+    /**
+     * SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree).
+     */
+    SyncSubtree = "subtree",
 };
 
 /**

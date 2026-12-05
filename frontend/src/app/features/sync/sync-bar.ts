@@ -22,6 +22,7 @@ const RUNNING_TEXT: Record<SyncOperation, string> = {
   // Een clone loopt in zijn eigen dialoog, nooit in deze balk.
   [SyncOperation.SyncClone]: 'Cloning…',
   [SyncOperation.SyncSubmodules]: 'Updating submodules…',
+  [SyncOperation.SyncSubtree]: 'Running git subtree…',
 };
 
 const CI_TEXT: Record<FollowState, string> = {
@@ -174,6 +175,13 @@ export function resultText(result: SyncResult): string {
     case PullOutcome.PullFastForward:
       return 'Updated';
     default:
-      return { [SyncOperation.SyncFetch]: 'Fetched', [SyncOperation.SyncPush]: 'Pushed', [SyncOperation.SyncSubmodules]: 'Submodules updated' }[result.operation as string] ?? 'Done';
+      return (
+        {
+          [SyncOperation.SyncFetch]: 'Fetched',
+          [SyncOperation.SyncPush]: 'Pushed',
+          [SyncOperation.SyncSubmodules]: 'Submodules updated',
+          [SyncOperation.SyncSubtree]: 'Subtree done',
+        }[result.operation as string] ?? 'Done'
+      );
   }
 }

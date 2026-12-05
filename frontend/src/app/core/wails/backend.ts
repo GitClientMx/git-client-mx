@@ -268,6 +268,7 @@ import {
   Submodule,
   SubmoduleRange,
   SubmoduleRequest,
+  SubtreeRequest,
   SubmoduleService,
   Status,
   SyncProgress,
@@ -560,6 +561,7 @@ export type {
   SubmoduleDiff,
   SubmoduleRange,
   SubmoduleRequest,
+  SubtreeRequest,
   SyncProgress,
   TagDetails,
   TagOnRemote,
@@ -712,6 +714,7 @@ export {
   SmellKind,
   SnapshotReason,
   SubmoduleState,
+  SubtreeAction,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -1270,6 +1273,12 @@ export class Backend {
   addSubmodule(root: string, request: SubmoduleRequest): Operation<void> {
 
     return operation(() => SubmoduleService.Add(root, request));
+  }
+
+  /** Voegt een repository als map toe, haalt zijn wijzigingen op of stuurt ze terug (git subtree). */
+  subtree(root: string, request: SubtreeRequest): Operation<void> {
+
+    return operation(() => SyncService.Subtree(root, request));
   }
 
   /** Haalt de submodule op `path` weg en zet dat klaar om te committen; zijn repository blijft in `.git/modules`. */
