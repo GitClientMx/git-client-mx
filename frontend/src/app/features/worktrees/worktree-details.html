@@ -320,6 +320,10 @@
       <span>Copy path</span>
     </button>
     <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canRemove(m) || m.prunable" (cdkMenuItemTriggered)="actions.move(m)">
+      <app-icon name="worktree" [size]="14" />
+      <span>Move…</span>
+    </button>
     <button type="button" class="menu__item menu__item--danger" cdkMenuItem [disabled]="!actions.canRemove(m)" (cdkMenuItemTriggered)="actions.remove(m)">
       <app-icon name="trash" [size]="14" />
       <span>Remove…</span>

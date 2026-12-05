@@ -2829,6 +2829,18 @@ export class Backend {
     return call(() => WorktreeService.Prune(root));
   }
 
+  /** Verplaatst een gekoppelde werkmap naar een map die nog niet bestaat. */
+  moveWorktree(root: string, path: string, to: string): Promise<void> {
+
+    return call(() => WorktreeService.Move(root, path, to));
+  }
+
+  /** Herstelt de verwijzingen van de werkmappen; `moved` is de nieuwe plek van een verplaatste, of leeg. */
+  repairWorktrees(root: string, moved: string): Promise<void> {
+
+    return call(() => WorktreeService.Repair(root, moved));
+  }
+
   /** Wat Rebase onto voor de agent-worktree op `path` zou doen, en of het nu kan. */
   chainRebasePlan(root: string, path: string): Promise<ChainRebasePlan> {
 

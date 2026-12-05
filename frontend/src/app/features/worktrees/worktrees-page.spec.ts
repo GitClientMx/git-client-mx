@@ -264,6 +264,32 @@ describe('WorktreesPage', () => {
     expect(successToasts()).toEqual([]);
   });
 
+  it('verplaatst een worktree naar de gekozen map', async () => {
+    const one = agentWorktree('one');
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    (await fromMenu(root, 'More actions', 'Move…')).click();
+
+    const input = () => document.querySelector<HTMLTextAreaElement | HTMLInputElement>('app-prompt-dialog .field__input');
+
+    await vi.waitFor(() => expect(input()?.value).toBe(one.path));
+
+    const field = input();
+
+    if (field !== null) {
+      field.value = 'C:/elders/one';
+      field.dispatchEvent(new Event('input'));
+    }
+
+    await vi.waitFor(() => expect(button(document.querySelector('app-prompt-dialog') as HTMLElement, 'Move')?.disabled).toBe(false));
+    button(document.querySelector('app-prompt-dialog') as HTMLElement, 'Move')?.click();
+
+    await vi.waitFor(() => expect(backend.moveWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, 'C:/elders/one'));
+  });
+
   it('laat een worktree staan waar een agent in draait', async () => {
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { locked: true })]));
 

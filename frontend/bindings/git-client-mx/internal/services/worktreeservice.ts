@@ -105,6 +105,14 @@ export function List(root: string): $CancellablePromise<$models.WorktreeList> {
 }
 
 /**
+ * Move verplaatst de gekoppelde werkmap path naar de map to, die nog niet bestaat (git worktree
+ * move). Niet de hoofdwerkmap, niet een die als tab open is en niet een met een lock.
+ */
+export function Move(root: string, path: string, to: string): $CancellablePromise<void> {
+    return $Call.ByID(2612891845, root, path, to);
+}
+
+/**
  * OpenInClaudeDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op
  * path; Claude Desktop vraagt eerst of de gebruiker de map vertrouwt. Anders dan bij StartAgent
  * is die sessie geen proces van de app: de worktree krijgt geen lock, en de cockpit ziet niet of
@@ -154,6 +162,14 @@ export function Prune(root: string): $CancellablePromise<void> {
  */
 export function Remove(root: string, path: string, removal: $models.WorktreeRemoval): $CancellablePromise<void> {
     return $Call.ByID(3931682720, root, path, removal);
+}
+
+/**
+ * Repair herstelt de verwijzingen van de werkmappen (git worktree repair). moved is de map waar een
+ * met de hand verplaatste werkmap nu staat; leeg herstelt wat git zelf kan vinden.
+ */
+export function Repair(root: string, moved: string): $CancellablePromise<void> {
+    return $Call.ByID(2707772157, root, moved);
 }
 
 /**

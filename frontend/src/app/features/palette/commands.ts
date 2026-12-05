@@ -41,6 +41,7 @@ import { DossierTarget, buildDossiers } from '../dossiers/dossier-list';
 import { Shortcuts } from './shortcuts';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
+import { WorktreeActions } from '../worktrees/worktree-actions';
 import { Command, CommandFactory, CommandKind, VIEW_IDS, sectionOf } from './command';
 import { closest } from './command-search';
 import { RepositoryCommands } from './repository-commands';
@@ -73,6 +74,7 @@ export class Commands {
   private readonly theme = inject(ThemeService);
   private readonly diff = inject(DiffPreferences);
   private readonly agentLaunch = inject(AgentLaunchActions);
+  private readonly worktreeActions = inject(WorktreeActions);
   private readonly submodules = inject(SubmoduleStore);
   private readonly lfsLocks = inject(LfsLockStore);
   private readonly worktreeStore = inject(WorktreeStore);
@@ -177,6 +179,10 @@ export class Commands {
         this.factory.command('worktree.newFromIssue', 'New agent from issue…', 'Worktrees', async () => {
           await this.router.navigateByUrl('/worktrees');
           await this.agentLaunch.newAgentFromIssue();
+        }),
+        this.factory.command('worktree.repair', 'Repair worktree links…', 'Worktrees', async () => {
+          await this.router.navigateByUrl('/worktrees');
+          await this.worktreeActions.repair();
         }),
       );
 

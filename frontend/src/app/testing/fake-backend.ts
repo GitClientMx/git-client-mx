@@ -1026,6 +1026,8 @@ export function createFakeBackend(): FakeBackend {
     createWorktree: () => vi.fn<Backend['createWorktree']>((_root, name) => Promise.resolve(`${REPOSITORY.root}\\.claude\\worktrees\\${name}`)),
     removeWorktree: () => vi.fn<Backend['removeWorktree']>().mockResolvedValue(undefined),
     pruneWorktrees: () => vi.fn<Backend['pruneWorktrees']>().mockResolvedValue(undefined),
+    moveWorktree: () => vi.fn<Backend['moveWorktree']>().mockResolvedValue(undefined),
+    repairWorktrees: () => vi.fn<Backend['repairWorktrees']>().mockResolvedValue(undefined),
     startAgent: () => vi.fn<Backend['startAgent']>().mockResolvedValue(undefined),
     openInClaudeDesktop: () => vi.fn<Backend['openInClaudeDesktop']>().mockResolvedValue(undefined),
     onWorktreeStatus: () => vi.fn<Backend['onWorktreeStatus']>((handler) => {

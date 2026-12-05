@@ -159,6 +159,39 @@ export class WorktreeActions {
     return this.store.prune();
   }
 
+  /** Vraagt de nieuwe map en verplaatst de worktree daarheen. */
+  async move(worktree: WorktreeInfo): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: `Move ${worktree.name}`,
+      label: 'New folder (it must not exist yet)',
+      value: worktree.path,
+      confirm: 'Move',
+      command: true,
+    });
+
+    if (answer !== null && answer.value !== worktree.path && (await this.store.move(worktree, answer.value))) {
+      this.toasts.success(`Moved ${worktree.name} to ${answer.value}.`);
+    }
+  }
+
+  /** Herstelt de verwijzingen nadat een werkmap of de repository met de hand verplaatst is. */
+  async repair(): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: 'Repair worktree links',
+      label: 'Folder a worktree was moved to by hand (optional)',
+      hint: 'Leave it empty after moving the repository itself.',
+      confirm: 'Repair',
+      command: true,
+      optional: true,
+    });
+
+    if (answer !== null && (await this.store.repair(answer.value))) {
+      this.toasts.success('Repaired the worktree links.');
+    }
+  }
+
   /**
    * Reject op een kaart in de merge-wachtrij: de branch gaat uit de rij, en wat de gebruiker ervan
    * vond wordt een gebeurtenis van de leerlus. De reden mag leeg blijven. De branch en de worktree

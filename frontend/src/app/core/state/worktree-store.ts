@@ -402,6 +402,16 @@ export class WorktreeStore {
     return this.act((root) => this.backend.pruneWorktrees(root));
   }
 
+  move(worktree: WorktreeInfo, to: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.moveWorktree(root, worktree.path, to));
+  }
+
+  repair(moved: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.repairWorktrees(root, moved));
+  }
+
   /** Opent een terminal met Claude Code in de worktree. */
   async startAgent(worktree: WorktreeInfo): Promise<boolean> {
 
