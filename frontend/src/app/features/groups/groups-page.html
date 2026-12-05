@@ -85,6 +85,7 @@
         <ul class="folders">
           @for (folder of group.folders; track folder.path) {
             @let state = stateOf(folder);
+            @let progress = fetchOf(group)?.rows?.[folder.path];
             <li class="folder" [class.folder--problem]="folder.status !== 'ok'">
               <button type="button" class="folder__open" [disabled]="folder.status !== 'ok'" [title]="'Open ' + folder.name + ' as a tab'" (click)="openFolder(folder)">
                 <span class="folder__tile" [class]="'folder__tile folder__tile--' + toneOf(folder.name)" aria-hidden="true">{{ letterOf(folder.name) }}</span>
@@ -94,9 +95,12 @@
                   @if (folderProblem(folder); as problem) {
                     <span class="folder__problem">{{ problem }}</span>
                   }
+                  @if (folder.status === 'ok' && progress?.detail) {
+                    <span class="folder__detail folder__detail--{{ progress?.state }}">{{ progress?.detail }}</span>
+                  }
                 </span>
                 <span class="folder__state">
-                  @if (fetchOf(group)?.rows?.[folder.path]; as progress) {
+                  @if (progress) {
                     <span class="chip folder__fetch folder__fetch--{{ progress.state }}">{{ fetchLabel(progress) }}</span>
                   } @else if (state !== null) {
                     @for (chip of stateChips(state); track chip.text) {

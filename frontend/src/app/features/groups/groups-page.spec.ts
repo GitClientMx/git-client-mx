@@ -193,7 +193,7 @@ describe('GroupsPage', () => {
     button(root, 'Fetch all')?.click();
     await vi.waitFor(() => expect(button(root, 'Stop fetching')).toBeDefined());
 
-    backend.emitGroupFetch({ group: 'Work', path: REPOSITORY.root, name: 'demo', state: 'done', detail: '', done: 1, total: 2 });
+    backend.emitGroupFetch({ group: 'Work', path: REPOSITORY.root, name: 'demo', state: 'done', detail: 'no answer from upstream', done: 1, total: 2 });
     await vi.waitFor(() => expect(root.querySelector('.fetch')?.textContent).toContain('1 of 2 done'));
     await vi.waitFor(() => expect(root.querySelector('.folder__fetch--done')?.textContent).toBe('Fetched'));
 
@@ -201,17 +201,20 @@ describe('GroupsPage', () => {
     finish();
 
     await vi.waitFor(() => expect(root.querySelector('.fetch')?.textContent).toContain('1 fetched · 1 skipped'));
-    expect(root.querySelector('.folder__fetch--skipped')?.textContent).toBe('Skipped: the folder is gone');
+    expect(root.querySelector('.folder__fetch--skipped')?.textContent).toBe('Skipped');
+    // Bij de verdwenen map zegt de rij al waarom; de reden staat er niet nog eens.
+    expect([...root.querySelectorAll('.folder__detail')].map((detail) => detail.textContent)).toEqual(['no answer from upstream']);
   });
 
-  it('toont een mislukking in één repository naast de rest', async () => {
+  it('toont een mislukking in één repository naast de rest, met de hele uitvoer van git onder het pad', async () => {
     const root = await render();
+    const detail = "fatal: 'C:/remotes/nergens.git' does not appear to be a git repository\nfatal: Could not read from remote repository.";
 
     backend.fetchGroup.mockReturnValue({
       result: Promise.resolve({
         group: 'Work',
         results: [
-          { path: REPOSITORY.root, name: 'demo', state: 'failed', detail: 'the server did not answer', offline: [] },
+          { path: REPOSITORY.root, name: 'demo', state: 'failed', detail, offline: [] },
           { path: 'C:\\projects\\gone', name: 'gone', state: 'done', detail: '', offline: [] },
         ],
         fetched: 1,
@@ -222,10 +225,11 @@ describe('GroupsPage', () => {
     });
 
     button(root, 'Fetch all')?.click();
-    backend.emitGroupFetch({ group: 'Work', path: REPOSITORY.root, name: 'demo', state: 'failed', detail: 'the server did not answer', done: 1, total: 2 });
+    backend.emitGroupFetch({ group: 'Work', path: REPOSITORY.root, name: 'demo', state: 'failed', detail, done: 1, total: 2 });
 
     await vi.waitFor(() => expect(root.querySelector('.fetch')?.textContent).toContain('1 fetched · 1 failed'));
-    expect(root.querySelector('.folder__fetch--failed')?.textContent).toBe('Failed: the server did not answer');
+    expect(root.querySelector('.folder__fetch--failed')?.textContent).toBe('Failed');
+    expect(root.querySelector('.folder__text .folder__detail')?.textContent).toBe(detail);
   });
 
   it('opent Across repositories voor de groep en voor de open tabs', async () => {
