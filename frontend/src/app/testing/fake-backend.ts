@@ -1301,6 +1301,8 @@ export function createFakeBackend(): FakeBackend {
     whyIgnored: () => vi.fn<Backend['whyIgnored']>().mockResolvedValue({ ignored: false, source: '', line: 0, pattern: '', tracked: false }),
     commitSkippingHooks: () => vi.fn<Backend['commitSkippingHooks']>().mockResolvedValue(HEAD),
     getPatch: () => vi.fn<Backend['getPatch']>().mockResolvedValue({ text: 'diff --git a/a b/a\n', lossy: false, name: 'x.patch', empty: false }),
+    saveArchive: () => vi.fn<Backend['saveArchive']>().mockResolvedValue(undefined),
+    saveBundle: () => vi.fn<Backend['saveBundle']>().mockResolvedValue(undefined),
     savePatch: () => vi.fn<Backend['savePatch']>().mockResolvedValue(undefined),
     chooseOpenFile: () => vi.fn<Backend['chooseOpenFile']>().mockResolvedValue(null),
     previewPatch: () => vi.fn<Backend['previewPatch']>().mockResolvedValue({

@@ -173,6 +173,16 @@ still stop the merge.
 commits, and while another operation is running. The rebase dialog warns that your commits get new hashes, and
 that if they are already on the remote you will need a [force push](#force-push) afterwards.
 
+### Hand over files or history without a remote
+
+**Export as archive…** on a commit (in History) or on a branch or tag (in Branches) saves the files of that commit as a
+`.zip`, `.tar` or `.tar.gz`, depending on the name you give it (`git archive`). There is no history in it, and files
+that `.gitattributes` marks `export-ignore` are left out.
+
+**Save as bundle…** on a branch or tag saves its history in one `.bundle` file (`git bundle`). **Save repository as
+bundle…** in the command palette takes every local branch and tag. The other person gets it with **Clone**, giving the
+path of the file as the address. Uncommitted work, stashes and settings are not in it.
+
 ### Start a branch without history
 
 For something that has nothing to do with your code, such as a branch that only holds a website, open the command

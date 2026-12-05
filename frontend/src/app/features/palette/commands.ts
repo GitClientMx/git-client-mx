@@ -156,6 +156,18 @@ export class Commands {
           detail: 'A branch without any history, such as for a documentation site',
           reason: 'There are no commits yet',
         },
+        {
+          ...this.factory.command('export.archive', 'Export files as archive…', 'Repository', () => this.patches.archive('HEAD', '')),
+          disabled: head?.unborn !== false,
+          detail: 'The files of the current commit as a zip or tar, without history',
+          reason: 'There are no commits yet',
+        },
+        {
+          ...this.factory.command('export.bundle', 'Save repository as bundle…', 'Repository', () => this.patches.bundle('', '')),
+          disabled: head?.unborn !== false,
+          detail: 'Every branch and tag in one file that you can clone',
+          reason: 'There are no commits yet',
+        },
         ...this.gitFlowCommands(head?.unborn !== false, branch),
         // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
         this.factory.command('worktree.new', 'New agent worktree…', 'Worktrees', async () => {

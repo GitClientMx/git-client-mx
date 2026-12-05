@@ -26,6 +26,14 @@ export function stagedPatch(): PatchSource {
   return { kind: PatchKind.PatchStaged, from: '', to: '' };
 }
 
+/** `<map van de repository>-<label>.<ext>`, zonder tekens die niet in een bestandsnaam mogen. */
+export function exportName(root: string, label: string, extension: string): string {
+
+  const folder = root.split(/[\\/]/).filter((part) => part !== '').pop() ?? 'repository';
+
+  return `${label === '' ? folder : `${folder}-${label}`}.${extension}`.replace(/[\\/:*?"<>|]+/g, '-');
+}
+
 /**
  * Een wijziging als tekst of als bestand delen (ROADMAP 49): kopiëren naar het klembord, of opslaan met de
  * opslaan-dialoog van het systeem. Opslaan schrijft de bytes zoals git ze gaf; kopiëren kan een byte veranderen als
@@ -103,6 +111,38 @@ export class PatchActions {
       }
     } catch (error) {
       this.toasts.failure(error, 'Could not save the patch');
+    }
+  }
+
+  /** De bestanden van `rev` als archief (git archive); `label` komt in de voorgestelde naam. */
+  archive(rev: string, label: string): Promise<void> {
+
+    return this.export('Export as archive', label, 'zip', (root, file) => this.backend.saveArchive(root, rev, file));
+  }
+
+  /** Geschiedenis als één bestand (git bundle); een lege `ref` is alle branches en tags. */
+  bundle(ref: string, label: string): Promise<void> {
+
+    return this.export('Save as bundle', label, 'bundle', (root, file) => this.backend.saveBundle(root, ref, file));
+  }
+
+  private async export(title: string, label: string, extension: string, save: (root: string, file: string) => Promise<void>): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    try {
+      const file = await this.backend.chooseSaveFile(title, exportName(root, label, extension));
+
+      if (file !== null) {
+        await save(root, file);
+        this.toasts.success(`Saved ${file}.`);
+      }
+    } catch (error) {
+      this.toasts.failure(error, 'Could not save the file');
     }
   }
 
