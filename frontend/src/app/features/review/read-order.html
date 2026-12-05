@@ -44,9 +44,19 @@
               />
               <span class="read__badge" [title]="badge(entry.change, entry.origPath).title">{{ badge(entry.change, entry.origPath).letter }}</span>
               @if (openable()) {
-                <button type="button" class="read__name read__name--link mono" title="Show the diff of this file" [attr.aria-current]="entry.path === selected() ? 'true' : null" (click)="openFile.emit(entry.path)">{{ entry.path }}</button>
+                <button
+                  type="button"
+                  class="read__name read__name--link"
+                  [title]="'Show the diff of ' + entry.path"
+                  [attr.aria-current]="entry.path === selected() ? 'true' : null"
+                  (click)="openFile.emit(entry.path)"
+                >
+                  <ng-container [ngTemplateOutlet]="name" [ngTemplateOutletContext]="{ $implicit: entry.path }" />
+                </button>
               } @else {
-                <span class="read__name mono" [title]="entry.path">{{ entry.path }}</span>
+                <span class="read__name" [title]="entry.path">
+                  <ng-container [ngTemplateOutlet]="name" [ngTemplateOutletContext]="{ $implicit: entry.path }" />
+                </span>
               }
               <span class="read__stat">{{ stat(entry) }}</span>
               @if (entry.changed) {
@@ -67,3 +77,12 @@
     }
   }
 }
+
+<!-- De bestandsnaam vooraan en de map eronder: in een smalle kolom blijft de naam leesbaar. -->
+<ng-template #name let-path>
+  @let parts = split(path);
+  <span class="read__base">{{ parts.name }}</span>
+  @if (parts.dir) {
+    <span class="read__folder">{{ parts.dir }}</span>
+  }
+</ng-template>

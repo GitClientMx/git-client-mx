@@ -1,4 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { AssistantStore } from '../../core/state/assistant-store';
@@ -7,6 +8,7 @@ import { ToastStore } from '../../core/state/toast-store';
 import { Backend, ReadEntry, ReadOrder } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { fileBadge } from '../../shared/file-badge';
+import { splitPath } from '../../shared/paths';
 import { Icon } from '../../shared/ui/icon';
 import { showSent } from '../assistant/sent-dialog';
 import { readSections, readStat, readSummary } from './read-order-text';
@@ -24,7 +26,7 @@ export type ReadSource = { kind: 'range'; base: string; head: string } | { kind:
  */
 @Component({
   selector: 'app-read-order',
-  imports: [Icon, ChangedChecked],
+  imports: [ChangedChecked, Icon, NgTemplateOutlet],
   templateUrl: './read-order.html',
   styleUrl: './read-order.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,6 +68,7 @@ export class ReadOrderList {
   });
   protected readonly stat = readStat;
   protected readonly badge = fileBadge;
+  protected readonly split = splitPath;
 
   constructor() {
 

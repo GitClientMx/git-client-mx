@@ -42,13 +42,20 @@
     list-style: none;
   }
 
+  // Eén regel per bestand: vinkje, letter, naam (met de map eronder) en de regels rechts. Wat Claude zegt en "changed since"
+  // staan eronder, onder de naam.
   &__file {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 16px 14px minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-2);
-    padding: 2px 0;
+    gap: 2px var(--space-2);
+    padding: 5px 6px;
+    border-radius: var(--radius-sm);
     font-size: var(--font-size-sm);
+
+    input {
+      margin: 0;
+    }
 
     &--read {
       color: var(--color-text-muted);
@@ -67,15 +74,15 @@
   }
 
   &__name {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     padding: 0;
-    overflow: hidden;
     border: 0;
     background: none;
     color: inherit;
+    font: inherit;
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     cursor: default;
 
     &--link {
@@ -88,14 +95,31 @@
     }
   }
 
+  &__base,
+  &__folder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__base {
+    font-family: var(--font-mono);
+  }
+
+  &__folder {
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+
   &__stat {
-    margin-left: auto;
     color: var(--color-text-muted);
     font-family: var(--font-mono);
     white-space: nowrap;
   }
 
   &__changed {
+    grid-column: 3 / -1;
+    justify-self: start;
     padding: 0 var(--space-1);
     border: 1px solid var(--color-warning);
     border-radius: var(--radius-sm);
@@ -104,8 +128,7 @@
   }
 
   &__why {
-    flex-basis: 100%;
-    padding-left: var(--space-4);
+    grid-column: 3 / -1;
     color: var(--color-text-muted);
     font-style: italic;
     overflow-wrap: anywhere;
