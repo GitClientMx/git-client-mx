@@ -30,7 +30,7 @@ export function File(root: string, hash: string, path: string): $CancellableProm
  */
 export function Image(root: string, hash: string, path: string): $CancellablePromise<$models.ImageContent> {
     return $Call.ByID(1921562276, root, hash, path).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType1($result);
     });
 }
 
@@ -40,7 +40,7 @@ export function Image(root: string, hash: string, path: string): $CancellablePro
  */
 export function Info(root: string, hash: string, item: string): $CancellablePromise<$models.BrowseInfo> {
     return $Call.ByID(2292697195, root, hash, item).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -50,7 +50,7 @@ export function Info(root: string, hash: string, item: string): $CancellableProm
  */
 export function List(root: string, hash: string, dir: string): $CancellablePromise<$models.TreeListing> {
     return $Call.ByID(3492789511, root, hash, dir).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -94,7 +94,7 @@ export function SaveCopy(root: string, hash: string, file: string, target: strin
  */
 export function SaveFile(root: string, path: string, text: string, version: string): $CancellablePromise<$models.WorkingContent> {
     return $Call.ByID(921991244, root, path, text, version).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -118,7 +118,7 @@ export function WatchFile(root: string, path: string): $CancellablePromise<void>
  */
 export function WorkingFile(root: string, path: string): $CancellablePromise<$models.WorkingContent> {
     return $Call.ByID(707664816, root, path).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -128,13 +128,13 @@ export function WorkingFile(root: string, path: string): $CancellablePromise<$mo
  */
 export function WorkingImage(root: string, path: string): $CancellablePromise<$models.ImageContent> {
     return $Call.ByID(1107308187, root, path).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType1($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = $models.FileContent.createFrom;
-const $$createType1 = $models.BrowseInfo.createFrom;
-const $$createType2 = $models.TreeListing.createFrom;
-const $$createType3 = $models.WorkingContent.createFrom;
-const $$createType4 = $models.ImageContent.createFrom;
+const $$createType1 = $models.ImageContent.createFrom;
+const $$createType2 = $models.BrowseInfo.createFrom;
+const $$createType3 = $models.TreeListing.createFrom;
+const $$createType4 = $models.WorkingContent.createFrom;
