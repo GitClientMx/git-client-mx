@@ -32,10 +32,14 @@ const (
 	CodeDetached        = "detached"
 	CodeNeedsStrategy   = "needs_strategy"
 	CodePushRejected    = "push_rejected"
-	CodeConflict        = "conflict"
-	CodeBusy            = "busy"
-	CodeStaleDiff       = "stale_diff"
-	CodePartial         = "partial_not_supported"
+	// CodeStalePush: de lokale of de remote branch is veranderd sinds het voorbeeld van de force push.
+	CodeStalePush = "stale_push"
+	// CodePushElsewhere: een gewone push gaat niet naar de upstream, dus forceren daarheen mag niet.
+	CodePushElsewhere = "push_elsewhere"
+	CodeConflict      = "conflict"
+	CodeBusy          = "busy"
+	CodeStaleDiff     = "stale_diff"
+	CodePartial       = "partial_not_supported"
 	// CodeStaleFile: het bestand is op schijf veranderd sinds de editor het las.
 	CodeStaleFile = "stale_file"
 	// CodeOperationInProgress: er loopt al een merge, rebase, cherry-pick of revert.

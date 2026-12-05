@@ -1,10 +1,13 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
+import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { errorText } from '../../core/wails/error-messages';
 import { AskClaude } from '../assistant/ask-claude';
 import { AuthRetry } from '../credentials/auth-retry';
 import { StashRetry } from '../stash/stash-retry';
+import { forcePushWithPreview } from './force-push-dialog';
 
 /**
  * De fout van de laatste fetch, pull of push, als balk onder de top bar: daar is ruimte voor de
@@ -23,6 +26,9 @@ import { StashRetry } from '../stash/stash-retry';
           }
         </div>
         <div class="button-row">
+          @if (sync.error()?.code === 'push_rejected') {
+            <button type="button" class="button button--small" (click)="forcePush()">Force push…</button>
+          }
           <app-stash-retry [error]="sync.error()" />
           <app-auth-retry [error]="sync.error()" />
           <app-ask-claude [error]="sync.error()" />
@@ -63,4 +69,15 @@ export class SyncError {
 
   protected readonly sync = inject(SyncStore);
   protected readonly message = errorText(this.sync.error);
+  private readonly dialog = inject(Dialog);
+  private readonly repositories = inject(RepositoryStore);
+
+  protected forcePush(): void {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root !== undefined) {
+      void forcePushWithPreview(this.dialog, this.sync, root);
+    }
+  }
 }

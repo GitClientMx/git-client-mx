@@ -115,6 +115,17 @@ export class SyncStore {
     return this.run(SyncOperation.SyncPush, (root) => this.backend.pushTo(root, remote), () => 'done');
   }
 
+  /**
+   * Zet de upstream op `head`, als de remote branch nog op `expect` staat. Niet voor `retry`: na een fout is eerst een
+   * nieuw voorbeeld nodig.
+   */
+  forcePush(head: string, expect: string): Promise<boolean> {
+
+    this.last = null;
+
+    return this.run(SyncOperation.SyncPush, (root) => this.backend.forcePush(root, head, expect), () => 'done');
+  }
+
   /** Pusht de huidige branch tot en met commit `hash`; de commits erna blijven hier. */
   pushUpTo(hash: string): Promise<boolean> {
 

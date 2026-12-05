@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { SyncStore } from '../../core/state/sync-store';
 import { plural } from '../../shared/format';
+import { forcePushWithPreview } from '../sync/force-push-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
 import { Command, CommandFactory } from './command';
 
@@ -49,6 +50,16 @@ export class SyncCommands {
       disabled: busy || !onBranch,
       detail,
       reason: busy ? 'Wait for the running fetch, pull or push' : 'Not on a branch',
+    };
+  }
+
+  forcePush(busy: boolean, root: string, upstream: string): Command {
+
+    return {
+      ...this.factory.command('sync.forcePush', 'Force push…', 'Sync', () => forcePushWithPreview(this.dialog, this.sync, root)),
+      disabled: busy || upstream === '',
+      detail: 'After a rebase or amend: shows what would disappear first',
+      reason: busy ? 'Wait for the running fetch, pull or push' : 'The branch has no upstream',
     };
   }
 }

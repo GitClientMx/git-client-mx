@@ -42,11 +42,28 @@ export function FetchRemote(root: string, remote: string): $CancellablePromise<v
 }
 
 /**
+ * ForcePush zet de upstream van de huidige branch op head, alleen als de branch op de remote nog op expect staat. head
+ * en expect komen uit ForcePushPlan: is de lokale of de remote branch sindsdien veranderd, dan is de fout stale_push.
+ */
+export function ForcePush(root: string, head: string, expect: string): $CancellablePromise<void> {
+    return $Call.ByID(1413250145, root, head, expect);
+}
+
+/**
+ * ForcePushPlan haalt de remote van de upstream op en zegt wat een force push zou weggooien. Annuleren stopt git.
+ */
+export function ForcePushPlan(root: string): $CancellablePromise<$models.ForcePushPlan> {
+    return $Call.ByID(2991901166, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Outgoing zegt wat er met een push van de huidige branch meegaat. Zonder upstream zijn de lijsten leeg.
  */
 export function Outgoing(root: string): $CancellablePromise<$models.Outgoing> {
     return $Call.ByID(1570549052, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -85,4 +102,5 @@ export function PushUpTo(root: string, hash: string): $CancellablePromise<void> 
 
 // Private type creation functions
 const $$createType0 = $models.BackgroundFetch.createFrom;
-const $$createType1 = $models.Outgoing.createFrom;
+const $$createType1 = $models.ForcePushPlan.createFrom;
+const $$createType2 = $models.Outgoing.createFrom;

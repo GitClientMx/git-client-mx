@@ -17,6 +17,8 @@ export type ErrorCode =
   | 'detached'
   | 'needs_strategy'
   | 'push_rejected'
+  | 'stale_push'
+  | 'push_elsewhere'
   | 'conflict'
   | 'busy'
   | 'stale_diff'
@@ -144,6 +146,8 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'detached',
   'needs_strategy',
   'push_rejected',
+  'stale_push',
+  'push_elsewhere',
   'conflict',
   'busy',
   'stale_diff',
