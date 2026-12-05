@@ -12,6 +12,8 @@ export function rebaseCommit(overrides: Partial<RebaseCommit> = {}): RebaseCommi
     author: 'Jan',
     date: new Date('2026-11-19T09:00:00Z'),
     pushed: false,
+    branches: [],
+    held: [],
     ...overrides,
   };
 }

@@ -379,7 +379,7 @@ Tab **Snapshots** in Lost & found: ook `reset --hard`, `checkout -- .` en `clean
 
 ## Interactieve rebase
 
-`git rebase -i --no-rebase-merges --no-update-refs --no-autosquash --no-autostash <basis>`. De app is zelf `GIT_SEQUENCE_EDITOR` en `GIT_EDITOR` (`internal/rebaseedit`); alles gaat via bestanden. De sequence editor controleert dat git dezelfde commits voorstelt als de gebruiker zag. Berichten staan in `rebase-merge/git-client-mx-messages.json`; de app kiest een `core.commentChar` waarmee geen regel begint. Merge-commits in het bereik: geweigerd. Gepushte commits herschrijven vraagt een vinkje, en de backend weigert anders (`pushed_commits`). Wie de rebase in de terminal voortzet, krijgt zijn eigen editor. Hoogstens 500 commits.
+`git rebase -i --no-rebase-merges --no-update-refs --no-autosquash --no-autostash <basis>`. De app is zelf `GIT_SEQUENCE_EDITOR` en `GIT_EDITOR` (`internal/rebaseedit`); alles gaat via bestanden. Met `MoveBranches` (G12) wordt het `--update-refs` en zet de app zelf de `update-ref`-regels in de lijst, na de hele squash-groep van hun commit; Undo zet die branches ook terug. De sequence editor controleert dat git dezelfde commits voorstelt als de gebruiker zag. Berichten staan in `rebase-merge/git-client-mx-messages.json`; de app kiest een `core.commentChar` waarmee geen regel begint. Merge-commits in het bereik: geweigerd. Gepushte commits herschrijven vraagt een vinkje, en de backend weigert anders (`pushed_commits`). Wie de rebase in de terminal voortzet, krijgt zijn eigen editor. Hoogstens 500 commits.
 
 ## Bisect
 

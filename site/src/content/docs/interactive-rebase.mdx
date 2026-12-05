@@ -55,6 +55,18 @@ You can also change the order by dragging the commits up or down.
 4. If git stops because of a conflict, the bar at the top takes over and you resolve it in the
    [merge editor](../merge-conflicts/). Afterwards, **Undo** puts the branch back exactly as it was.
 
+## Take the branches underneath with you
+
+If you work in a stack, each part has its own branch on one of the commits you are about to rewrite. A rebase gives
+those commits new hashes, and the branches would stay behind on the old ones. The list shows the name of a branch on
+its commit, and under the list you can tick **Move … along (--update-refs)**. Each branch then follows its commit,
+also to a new place in the list. A branch on a commit that you squash into another gets the combined commit.
+
+It is off unless you tick it. A branch that is checked out in another worktree (such as the branch of an agent) stays
+where it is; the dialog names it. A moved branch that you had already pushed needs a [force
+push](../branches-and-sync/#force-push). **Undo** puts the moved branches back too, and is not offered once one of them
+has moved again.
+
 ## Split one big commit into several
 
 An agent often hands in one large commit, or a string of `wip` commits. Right-click the oldest commit you want to
@@ -97,7 +109,8 @@ before the rebase.
 ## Under the hood
 
 The app runs `git rebase -i`, but supplies the todo file itself through `GIT_SEQUENCE_EDITOR`
-instead of opening an editor, and the new messages through `GIT_EDITOR`.
+instead of opening an editor, and the new messages through `GIT_EDITOR`. It runs with `--no-update-refs` unless you
+ticked the box; then with `--update-refs` and one `update-ref` line for each branch.
 
 ## When it goes wrong
 

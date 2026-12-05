@@ -146,6 +146,8 @@ type Editor struct {
 	// CommentChar is core.commentChar voor deze rebase: git haalt regels die ermee beginnen uit
 	// een bericht. Leeg laat de instelling van de gebruiker staan.
 	CommentChar string
+	// UpdateRefs laat de rebase andere branches verplaatsen zoals de todo-lijst zegt (git 2.38).
+	UpdateRefs bool
 }
 
 // args zet het commentaarteken voor het subcommando.
@@ -161,10 +163,15 @@ func (e Editor) args(args ...string) []string {
 // volgens de todo-lijst die de editor geeft. Een lege base is vanaf de eerste commit (`--root`).
 //
 // Altijd een rechte lijn, zonder wat de config van de gebruiker eraan toevoegt: geen merges
-// opnieuw opbouwen, geen andere branches mee verplaatsen, geen fixup!-commits verschuiven en
+// opnieuw opbouwen, andere branches alleen mee verplaatsen met UpdateRefs, geen fixup!-commits verschuiven en
 // geen wijzigingen vanzelf opbergen.
 func (r *Runner) InteractiveRebase(ctx context.Context, root, base string, editor Editor) error {
-	args := editor.args("rebase", "--interactive", "--no-rebase-merges", "--no-update-refs", "--no-autosquash", "--no-autostash")
+	// Alleen met het plan mee: de update-ref-regels daarin bepalen welke branches verschuiven.
+	refs := "--no-update-refs"
+	if editor.UpdateRefs {
+		refs = "--update-refs"
+	}
+	args := editor.args("rebase", "--interactive", "--no-rebase-merges", refs, "--no-autosquash", "--no-autostash")
 	switch {
 	case base == "":
 		args = append(args, "--root")

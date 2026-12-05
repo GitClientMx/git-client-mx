@@ -3,7 +3,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/d
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChildren } from '@angular/core';
 
 import { RebaseAction, RebasePlan, RebaseRequest } from '../../core/wails/backend';
-import { plural, shortHash } from '../../shared/format';
+import { listText, plural, shortHash } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import {
@@ -12,7 +12,9 @@ import {
   TodoGroup,
   TodoItem,
   groupMessage,
+  heldBranches,
   initialTodo,
+  movableBranches,
   moveItem,
   quoted,
   rewrittenPushed,
@@ -58,6 +60,12 @@ export class RebaseEditor {
   /** De berichten die de gebruiker voor samengevoegde commits typte, per hash van de bovenste. */
   protected readonly messages = signal<GroupMessages>({});
   protected readonly allowPushed = signal(false);
+  /** Of de andere branches op deze commits meeverschuiven (--update-refs); standaard niet. */
+  protected readonly updateRefs = signal(false);
+  private readonly movable = movableBranches(this.plan);
+  protected readonly movableText = this.movable.length === 0 ? '' : listText(this.movable);
+  private readonly held = heldBranches(this.plan);
+  protected readonly heldText = this.held.length === 0 ? '' : listText(this.held);
   /** Wat een schermlezer hoort na verplaatsen met het toetsenbord. */
   protected readonly announcement = signal('');
 
@@ -127,6 +135,11 @@ export class RebaseEditor {
     this.messages.update((messages) => ({ ...messages, [hash]: message }));
   }
 
+  protected setUpdateRefs(checked: boolean): void {
+
+    this.updateRefs.set(checked);
+  }
+
   protected setAllowPushed(checked: boolean): void {
 
     this.allowPushed.set(checked);
@@ -175,7 +188,9 @@ export class RebaseEditor {
   protected start(): void {
 
     if (this.canStart()) {
-      this.ref.close(toRequest(this.plan, this.items(), this.messages(), this.allowPushed()));
+      const moveBranches = this.updateRefs() ? this.movable : [];
+
+      this.ref.close(toRequest(this.plan, this.items(), this.messages(), this.allowPushed(), moveBranches));
     }
   }
 }
