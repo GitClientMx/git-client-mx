@@ -13,7 +13,7 @@ import { openAgentShare } from './agent-share-dialog';
 import { askHistory } from './ask-dialog';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
-import { OperationStore } from '../../core/state/operation-store';
+import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
 import { BisectVerdict, ChangeKind, HistoryQuery, RefKind } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
@@ -45,6 +45,7 @@ import { GraphViewStore, branchRef } from './graph-view-store';
 import { askBackport, backportRange } from './backport-dialog';
 import { showRepoTour } from './repo-tour-dialog';
 import { askCreateTag } from './create-tag-dialog';
+import { MergeParentContext, askMergeParent } from './merge-parent-dialog';
 import { askReset } from './reset-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { CopyText } from '../../shared/ui/copy-text';
@@ -570,7 +571,21 @@ export class HistoryPage {
 
   protected async cherryPick(commit: MenuCommit): Promise<void> {
 
-    await this.integrate.cherryPick(commit.hash);
+    if (!this.isMerge(commit)) {
+      await this.integrate.cherryPick(commit.hash);
+
+      return;
+    }
+
+    const mainline = await this.chooseParent(commit, {
+      title: `Cherry-pick merge ${shortHash(commit.hash)}?`,
+      message: `A merge has more than one side. The new commit on ${this.branchLabel()} holds what the merge changed compared with the parent you choose.`,
+      confirm: 'Cherry-pick',
+    });
+
+    if (mainline !== null) {
+      await this.afterPick(await this.operations.cherryPickMerge(commit.hash, mainline));
+    }
   }
 
   protected async backport(commit: MenuCommit): Promise<void> {
@@ -580,7 +595,37 @@ export class HistoryPage {
 
   protected async revert(commit: MenuCommit): Promise<void> {
 
-    if ((await this.operations.revert(commit.hash)) === 'conflict') {
+    if (!this.isMerge(commit)) {
+      await this.afterPick(await this.operations.revert(commit.hash));
+
+      return;
+    }
+
+    const mainline = await this.chooseParent(commit, {
+      title: `Revert merge ${shortHash(commit.hash)}?`,
+      message:
+        'The new commit takes out what the merge changed compared with the parent you choose. Git still counts the merged commits as merged: ' +
+        'merging that branch again will not bring them back, revert this revert for that.',
+      confirm: 'Revert',
+    });
+
+    if (mainline !== null) {
+      await this.afterPick(await this.operations.revertMerge(commit.hash, mainline));
+    }
+  }
+
+  /** Haalt de ouders van een merge-commit op en vraagt tegenover welke; `null` bij annuleren of een fout. */
+  private async chooseParent(commit: MenuCommit, context: Omit<MergeParentContext, 'parents'>): Promise<number | null> {
+
+    const parents = await this.operations.mergeParents(commit.hash);
+
+    return parents === null ? null : askMergeParent(this.dialog, { ...context, parents });
+  }
+
+  /** Bij conflicten naar Wijzigingen, waar ze op te lossen zijn. */
+  private async afterPick(outcome: OperationOutcome): Promise<void> {
+
+    if (outcome === 'conflict') {
       await this.router.navigateByUrl('/changes');
     }
   }

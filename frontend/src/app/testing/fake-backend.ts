@@ -1097,6 +1097,13 @@ export function createFakeBackend(): FakeBackend {
     ),
     cherryPick: () => vi.fn<Backend['cherryPick']>().mockResolvedValue(undefined),
     revert: () => vi.fn<Backend['revert']>().mockResolvedValue(undefined),
+    mergeParents: () =>
+      vi.fn<Backend['mergeParents']>().mockResolvedValue([
+        { number: 1, hash: 'a'.repeat(40), subject: 'Op main' },
+        { number: 2, hash: 'b'.repeat(40), subject: 'Op feature' },
+      ]),
+    cherryPickMerge: () => vi.fn<Backend['cherryPickMerge']>().mockResolvedValue(undefined),
+    revertMerge: () => vi.fn<Backend['revertMerge']>().mockResolvedValue(undefined),
     failedPick: () => vi.fn<Backend['failedPick']>().mockResolvedValue(failedPick()),
     discardFailedPick: () => vi.fn<Backend['discardFailedPick']>().mockResolvedValue(undefined),
     retryFailedPick: () => vi.fn<Backend['retryFailedPick']>().mockResolvedValue(undefined),

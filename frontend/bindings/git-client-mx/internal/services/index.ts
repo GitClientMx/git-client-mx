@@ -328,6 +328,7 @@ export {
     MergeOutcome,
     MergeOutlook,
     MergeOutlookKind,
+    MergeParent,
     MergeQueueList,
     MergeToolResult,
     MergeTrial,

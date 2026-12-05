@@ -38,6 +38,8 @@ type failedPick struct {
 	FailedPick
 	// head is waar HEAD stond; staat hij er niet meer, dan is er intussen iets anders gebeurd.
 	head string
+	// mainline is de gekozen ouder bij een merge-commit, anders 0.
+	mainline int
 }
 
 // failedPicks onthoudt per repository de laatste mislukte ondertekening. Alleen in het geheugen: na
@@ -105,6 +107,7 @@ func (s *OperationService) rememberFailedPick(
 	root string,
 	kind FailedPickKind,
 	hash string,
+	mainline int,
 	before git.Head,
 	cleanBefore bool,
 	err error,
@@ -125,6 +128,7 @@ func (s *OperationService) rememberFailedPick(
 	s.failed.set(root, failedPick{
 		FailedPick: FailedPick{Kind: kind, Hash: hash, Subject: subject(s.commitSubject(ctx, root, hash))},
 		head:       before.Commit,
+		mainline:   mainline,
 	})
 }
 
@@ -223,9 +227,5 @@ func (s *OperationService) RetryFailedPick(ctx context.Context, root string) err
 		return err
 	}
 
-	if pick.Kind == FailedPickRevert {
-		return s.Revert(ctx, root, pick.Hash)
-	}
-
-	return s.CherryPick(ctx, root, pick.Hash)
+	return s.commitAction(ctx, root, pick.Hash, pick.mainline, pick.Kind)
 }

@@ -54,6 +54,14 @@ export function CherryPick(root: string, hash: string): $CancellablePromise<void
 }
 
 /**
+ * CherryPickMerge past toe wat merge-commit hash bracht tegenover ouder mainline. Bij conflicten
+ * loopt de cherry-pick nog.
+ */
+export function CherryPickMerge(root: string, hash: string, mainline: number): $CancellablePromise<void> {
+    return $Call.ByID(1843325552, root, hash, mainline);
+}
+
+/**
  * Continue zet de lopende bewerking voort: een merge wordt afgerond met het voorgestelde bericht,
  * een rebase gaat naar de volgende commit. Zijn er nog conflicten, dan is de fout conflict; levert
  * de huidige stap niets meer op, dan empty_step (overslaan is dan de weg).
@@ -135,6 +143,15 @@ export function Merge(root: string, ref: string, noFF: boolean): $CancellablePro
 }
 
 /**
+ * MergeParents zijn de ouders van merge-commit hash, op volgorde.
+ */
+export function MergeParents(root: string, hash: string): $CancellablePromise<$models.MergeParent[]> {
+    return $Call.ByID(1403182337, root, hash).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * MergeWithMessage merget ref in de huidige branch met een merge-commit met message als bericht,
  * zoals Merge into in de cockpit met het bericht uit het dossier. Stopt git voor conflicten, dan
  * is de fout conflict en loopt de merge nog, met message klaar voor het afronden.
@@ -151,7 +168,7 @@ export function MergeWithMessage(root: string, ref: string, message: string): $C
  */
 export function PredictMerge(root: string, ref: string): $CancellablePromise<$models.MergeOutlook> {
     return $Call.ByID(4193422923, root, ref).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType6($result);
     });
 }
 
@@ -177,6 +194,14 @@ export function RetryFailedPick(root: string): $CancellablePromise<void> {
  */
 export function Revert(root: string, hash: string): $CancellablePromise<void> {
     return $Call.ByID(393193554, root, hash);
+}
+
+/**
+ * RevertMerge maakt een commit die terugdraait wat merge-commit hash bracht tegenover ouder
+ * mainline. Git ziet de gemergede branch daarna nog als gemerged.
+ */
+export function RevertMerge(root: string, hash: string, mainline: number): $CancellablePromise<void> {
+    return $Call.ByID(3215197658, root, hash, mainline);
 }
 
 /**
@@ -206,7 +231,7 @@ export function SplitCommits(root: string, request: $models.SplitRequest): $Canc
  */
 export function SplitPlan(root: string, $from: string): $CancellablePromise<$models.SplitPlan> {
     return $Call.ByID(1814735647, root, $from).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType7($result);
     });
 }
 
@@ -233,7 +258,7 @@ export function SquashMessage(root: string, ref: string, into: string): $Cancell
  */
 export function StagedConflictMarkers(root: string): $CancellablePromise<string[]> {
     return $Call.ByID(2025082187, root).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType8($result);
     });
 }
 
@@ -242,6 +267,8 @@ const $$createType0 = $models.AbsorbPlan.createFrom;
 const $$createType1 = $models.FailedPick.createFrom;
 const $$createType2 = $models.FixupPlan.createFrom;
 const $$createType3 = $models.RebasePlan.createFrom;
-const $$createType4 = $models.MergeOutlook.createFrom;
-const $$createType5 = $models.SplitPlan.createFrom;
-const $$createType6 = $Create.Array($Create.Any);
+const $$createType4 = $models.MergeParent.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = $models.MergeOutlook.createFrom;
+const $$createType7 = $models.SplitPlan.createFrom;
+const $$createType8 = $Create.Array($Create.Any);

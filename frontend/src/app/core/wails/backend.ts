@@ -208,6 +208,7 @@ import {
   MergeOptionsInfo,
   MergeOutcome,
   MergeOutlook,
+  MergeParent,
   MergeQueueList,
   ApplyOptions,
   ApplyPreview,
@@ -475,6 +476,7 @@ export type {
   MergeOptionsInfo,
   MergeOutcome,
   MergeOutlook,
+  MergeParent,
   ApplyOptions,
   ApplyPreview,
   ApplyResult,
@@ -2245,6 +2247,24 @@ export class Backend {
   revert(root: string, hash: string): Promise<void> {
 
     return call(() => OperationService.Revert(root, hash));
+  }
+
+  /** De ouders van een merge-commit, om er een te kiezen. */
+  mergeParents(root: string, hash: string): Promise<MergeParent[]> {
+
+    return call(() => OperationService.MergeParents(root, hash));
+  }
+
+  /** Past toe wat een merge-commit bracht tegenover ouder `mainline` (vanaf 1). */
+  cherryPickMerge(root: string, hash: string, mainline: number): Promise<void> {
+
+    return call(() => OperationService.CherryPickMerge(root, hash, mainline));
+  }
+
+  /** Draait terug wat een merge-commit bracht tegenover ouder `mainline`. */
+  revertMerge(root: string, hash: string, mainline: number): Promise<void> {
+
+    return call(() => OperationService.RevertMerge(root, hash, mainline));
   }
 
   /** De revert waarvan de ondertekening net mislukte en die gestaged staat; `hash` is leeg als er geen is. */
