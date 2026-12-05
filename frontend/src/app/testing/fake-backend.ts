@@ -88,6 +88,7 @@ import { noBisect } from './bisect-fixture';
 import { healthReport, maintenanceStatus, sparseTree } from './fake-health';
 import { diffHotspots, hotspotReport } from './fake-hotspots';
 import { tour, tourMapStatus, tourProposal } from './fake-tour';
+import { lazyMocks } from './lazy-mocks';
 import { signingInfo, signingPlan } from './fake-signing';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 import { noStructure } from './structure-fixture';
@@ -96,7 +97,10 @@ import { noStructure } from './structure-fixture';
 type Mocked = { [K in keyof Backend]: Mock<Backend[K]> };
 
 /** Een Backend waarvan elke methode een vi.fn() is, plus een manier om events te sturen. */
-export type FakeBackend = Mocked & {
+export type FakeBackend = Mocked & Emitters;
+
+/** De events die een test zelf kan sturen. */
+type Emitters = {
   /** Doet alsof de Go-kant `repo:changed` meldt. */
   emitRepositoryChanged(root: string): void;
   /** Speelt na dat het gevolgde bestand op schijf veranderde. */
@@ -920,165 +924,757 @@ export function createFakeBackend(): FakeBackend {
   const reproListeners = new Set<(root: string) => void>();
   const mutationListeners = new Set<(root: string) => void>();
 
-  return {
-    mergeQueue: vi.fn<Backend['mergeQueue']>(() => Promise.resolve(mergeQueueList())),
-    enqueueMerge: vi.fn<Backend['enqueueMerge']>().mockResolvedValue(undefined),
-    dequeueMerge: vi.fn<Backend['dequeueMerge']>().mockResolvedValue(undefined),
-    rejectMerge: vi.fn<Backend['rejectMerge']>().mockResolvedValue(undefined),
-    noteQueueRound: vi.fn<Backend['noteQueueRound']>().mockResolvedValue(undefined),
-    lessons: vi.fn<Backend['lessons']>(() => Promise.resolve(lessonList())),
-    removeLesson: vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
-    promptLibrary: vi.fn<Backend['promptLibrary']>(() => Promise.resolve(promptLibrary())),
-    removePrompt: vi.fn<Backend['removePrompt']>().mockResolvedValue(undefined),
-    setPromptMinSample: vi.fn<Backend['setPromptMinSample']>().mockResolvedValue(undefined),
-    addPromptBranch: vi.fn<Backend['addPromptBranch']>().mockResolvedValue(undefined),
-    setPromptLabel: vi.fn<Backend['setPromptLabel']>().mockResolvedValue(undefined),
-    suggestRules: vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
-    retryMerge: vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
-    landMergeAnyway: vi.fn<Backend['landMergeAnyway']>().mockResolvedValue(undefined),
-    landMerge: vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
-    setMergeMessage: vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
-    mergeDossier: vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
-    handoverNote: vi.fn<Backend['handoverNote']>((_root, path) => Promise.resolve(handover(path))),
-    handoverSnapshot: vi.fn<Backend['handoverSnapshot']>().mockResolvedValue(true),
-    suggestMergeMessage: vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
-    savedDossierScope: vi.fn<Backend['savedDossierScope']>().mockResolvedValue(null),
-    noteScopeRejection: vi.fn<Backend['noteScopeRejection']>().mockResolvedValue(undefined),
-    checkDossierScope: vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
-    testsForFile: vi.fn<Backend['testsForFile']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
-    relatedTests: vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
-    runRelatedTests: vi.fn<Backend['runRelatedTests']>().mockRejectedValue(new Error('runRelatedTests is not mocked')),
-    onMutationCheck: vi.fn<Backend['onMutationCheck']>((handler) => {
+  return lazyMocks<Mocked, Emitters>({
+    mergeQueue: () => vi.fn<Backend['mergeQueue']>(() => Promise.resolve(mergeQueueList())),
+    enqueueMerge: () => vi.fn<Backend['enqueueMerge']>().mockResolvedValue(undefined),
+    dequeueMerge: () => vi.fn<Backend['dequeueMerge']>().mockResolvedValue(undefined),
+    rejectMerge: () => vi.fn<Backend['rejectMerge']>().mockResolvedValue(undefined),
+    noteQueueRound: () => vi.fn<Backend['noteQueueRound']>().mockResolvedValue(undefined),
+    lessons: () => vi.fn<Backend['lessons']>(() => Promise.resolve(lessonList())),
+    removeLesson: () => vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
+    promptLibrary: () => vi.fn<Backend['promptLibrary']>(() => Promise.resolve(promptLibrary())),
+    removePrompt: () => vi.fn<Backend['removePrompt']>().mockResolvedValue(undefined),
+    setPromptMinSample: () => vi.fn<Backend['setPromptMinSample']>().mockResolvedValue(undefined),
+    addPromptBranch: () => vi.fn<Backend['addPromptBranch']>().mockResolvedValue(undefined),
+    setPromptLabel: () => vi.fn<Backend['setPromptLabel']>().mockResolvedValue(undefined),
+    suggestRules: () => vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
+    retryMerge: () => vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
+    landMergeAnyway: () => vi.fn<Backend['landMergeAnyway']>().mockResolvedValue(undefined),
+    landMerge: () => vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
+    setMergeMessage: () => vi.fn<Backend['setMergeMessage']>().mockResolvedValue(undefined),
+    mergeDossier: () => vi.fn<Backend['mergeDossier']>((_root, path) => Promise.resolve(mergeDossier(path.split('\\').pop() ?? path))),
+    handoverNote: () => vi.fn<Backend['handoverNote']>((_root, path) => Promise.resolve(handover(path))),
+    handoverSnapshot: () => vi.fn<Backend['handoverSnapshot']>().mockResolvedValue(true),
+    suggestMergeMessage: () => vi.fn<Backend['suggestMergeMessage']>().mockResolvedValue("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."),
+    savedDossierScope: () => vi.fn<Backend['savedDossierScope']>().mockResolvedValue(null),
+    noteScopeRejection: () => vi.fn<Backend['noteScopeRejection']>().mockResolvedValue(undefined),
+    checkDossierScope: () => vi.fn<Backend['checkDossierScope']>().mockResolvedValue({ summary: 'Stays within the request.', belongs: [], outside: [] }),
+    testsForFile: () => vi.fn<Backend['testsForFile']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
+    relatedTests: () => vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
+    runRelatedTests: () => vi.fn<Backend['runRelatedTests']>().mockRejectedValue(new Error('runRelatedTests is not mocked')),
+    onMutationCheck: () => vi.fn<Backend['onMutationCheck']>((handler) => {
       mutationListeners.add(handler);
 
       return () => mutationListeners.delete(handler);
     }),
-    emitMutationCheck(root: string): void {
-
-      mutationListeners.forEach((listener) => listener(root));
-    },
-    mutationStatus: vi.fn<Backend['mutationStatus']>().mockResolvedValue(null),
-    startMutationCheck: vi.fn<Backend['startMutationCheck']>().mockResolvedValue(undefined),
-    cancelMutationCheck: vi.fn<Backend['cancelMutationCheck']>().mockResolvedValue(undefined),
-    startAdversary: vi.fn<Backend['startAdversary']>().mockRejectedValue(new Error('startAdversary is not mocked')),
-    adversaryState: vi.fn<Backend['adversaryState']>().mockResolvedValue({
+    mutationStatus: () => vi.fn<Backend['mutationStatus']>().mockResolvedValue(null),
+    startMutationCheck: () => vi.fn<Backend['startMutationCheck']>().mockResolvedValue(undefined),
+    cancelMutationCheck: () => vi.fn<Backend['cancelMutationCheck']>().mockResolvedValue(undefined),
+    startAdversary: () => vi.fn<Backend['startAdversary']>().mockRejectedValue(new Error('startAdversary is not mocked')),
+    adversaryState: () => vi.fn<Backend['adversaryState']>().mockResolvedValue({
       phase: 'idle', started: new Date(0), status: null, result: null, restored: false, head: '', current: false, proposal: '',
     }),
-    proposeAdversaryTest: vi.fn<Backend['proposeAdversaryTest']>().mockResolvedValue({ branch: 'adversary/one', commit: 'c'.repeat(40) }),
-    finishAdversary: vi.fn<Backend['finishAdversary']>().mockRejectedValue(new Error('finishAdversary is not mocked')),
-    discardAdversary: vi.fn<Backend['discardAdversary']>().mockResolvedValue(undefined),
-    routines: vi.fn<Backend['routines']>().mockResolvedValue({ routines: [], maxOpen: 3, open: 0, removed: [] }),
-    runRoutine: vi.fn<Backend['runRoutine']>().mockRejectedValue(new Error('runRoutine is not mocked')),
-    editRoutine: vi.fn<Backend['editRoutine']>().mockResolvedValue(undefined),
-    pauseRoutine: vi.fn<Backend['pauseRoutine']>().mockResolvedValue(undefined),
-    resumeRoutine: vi.fn<Backend['resumeRoutine']>().mockResolvedValue(undefined),
-    addRoutine: vi.fn<Backend['addRoutine']>().mockResolvedValue('r1'),
-    removeRoutine: vi.fn<Backend['removeRoutine']>().mockResolvedValue(undefined),
-    restoreRoutine: vi.fn<Backend['restoreRoutine']>().mockResolvedValue(undefined),
-    setRoutineSchedule: vi.fn<Backend['setRoutineSchedule']>().mockResolvedValue(undefined),
-    setRoutineLimit: vi.fn<Backend['setRoutineLimit']>().mockResolvedValue(undefined),
-    taskQueue: vi.fn<Backend['taskQueue']>().mockResolvedValue([]),
-    addTask: vi.fn<Backend['addTask']>().mockRejectedValue(new Error('addTask is not mocked')),
-    editTask: vi.fn<Backend['editTask']>().mockResolvedValue(undefined),
-    removeTask: vi.fn<Backend['removeTask']>().mockResolvedValue(undefined),
-    moveTask: vi.fn<Backend['moveTask']>().mockResolvedValue(undefined),
-    startQueuedTask: vi.fn<Backend['startQueuedTask']>().mockRejectedValue(new Error('startQueuedTask is not mocked')),
-    rewindSnapshot: vi.fn<Backend['rewindSnapshot']>().mockResolvedValue([]),
-    sendCiFailure: vi.fn<Backend['sendCiFailure']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
-    commitCiFailure: vi.fn<Backend['commitCiFailure']>().mockRejectedValue(new Error('commitCiFailure is not mocked')),
-    sendQueueFeedback: vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
-    answerAgent: vi.fn<Backend['answerAgent']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
-    setTestCommand: vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
-    setAutoFeedback: vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
-    setSkipRetest: vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
-    setSpeculativeDepth: vi.fn<Backend['setSpeculativeDepth']>().mockResolvedValue(undefined),
-    setSecretSmell: vi.fn<Backend['setSecretSmell']>().mockResolvedValue(undefined),
-    setQuickRound: vi.fn<Backend['setQuickRound']>().mockResolvedValue(undefined),
-    setTestEnvironment: vi.fn<Backend['setTestEnvironment']>().mockResolvedValue(undefined),
-    wslDistributions: vi.fn<Backend['wslDistributions']>().mockResolvedValue([]),
-    suggestTestCommand: vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
-    agentBoundaries: vi.fn<Backend['agentBoundaries']>().mockResolvedValue([]),
-    saveAgentBoundaries: vi.fn<Backend['saveAgentBoundaries']>((_root, boundaries) => Promise.resolve(boundaries)),
-    onMergeQueue: vi.fn<Backend['onMergeQueue']>((handler) => {
+    proposeAdversaryTest: () => vi.fn<Backend['proposeAdversaryTest']>().mockResolvedValue({ branch: 'adversary/one', commit: 'c'.repeat(40) }),
+    finishAdversary: () => vi.fn<Backend['finishAdversary']>().mockRejectedValue(new Error('finishAdversary is not mocked')),
+    discardAdversary: () => vi.fn<Backend['discardAdversary']>().mockResolvedValue(undefined),
+    routines: () => vi.fn<Backend['routines']>().mockResolvedValue({ routines: [], maxOpen: 3, open: 0, removed: [] }),
+    runRoutine: () => vi.fn<Backend['runRoutine']>().mockRejectedValue(new Error('runRoutine is not mocked')),
+    editRoutine: () => vi.fn<Backend['editRoutine']>().mockResolvedValue(undefined),
+    pauseRoutine: () => vi.fn<Backend['pauseRoutine']>().mockResolvedValue(undefined),
+    resumeRoutine: () => vi.fn<Backend['resumeRoutine']>().mockResolvedValue(undefined),
+    addRoutine: () => vi.fn<Backend['addRoutine']>().mockResolvedValue('r1'),
+    removeRoutine: () => vi.fn<Backend['removeRoutine']>().mockResolvedValue(undefined),
+    restoreRoutine: () => vi.fn<Backend['restoreRoutine']>().mockResolvedValue(undefined),
+    setRoutineSchedule: () => vi.fn<Backend['setRoutineSchedule']>().mockResolvedValue(undefined),
+    setRoutineLimit: () => vi.fn<Backend['setRoutineLimit']>().mockResolvedValue(undefined),
+    taskQueue: () => vi.fn<Backend['taskQueue']>().mockResolvedValue([]),
+    addTask: () => vi.fn<Backend['addTask']>().mockRejectedValue(new Error('addTask is not mocked')),
+    editTask: () => vi.fn<Backend['editTask']>().mockResolvedValue(undefined),
+    removeTask: () => vi.fn<Backend['removeTask']>().mockResolvedValue(undefined),
+    moveTask: () => vi.fn<Backend['moveTask']>().mockResolvedValue(undefined),
+    startQueuedTask: () => vi.fn<Backend['startQueuedTask']>().mockRejectedValue(new Error('startQueuedTask is not mocked')),
+    rewindSnapshot: () => vi.fn<Backend['rewindSnapshot']>().mockResolvedValue([]),
+    sendCiFailure: () => vi.fn<Backend['sendCiFailure']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    commitCiFailure: () => vi.fn<Backend['commitCiFailure']>().mockRejectedValue(new Error('commitCiFailure is not mocked')),
+    sendQueueFeedback: () => vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    answerAgent: () => vi.fn<Backend['answerAgent']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    setTestCommand: () => vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
+    setAutoFeedback: () => vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
+    setSkipRetest: () => vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
+    setSpeculativeDepth: () => vi.fn<Backend['setSpeculativeDepth']>().mockResolvedValue(undefined),
+    setSecretSmell: () => vi.fn<Backend['setSecretSmell']>().mockResolvedValue(undefined),
+    setQuickRound: () => vi.fn<Backend['setQuickRound']>().mockResolvedValue(undefined),
+    setTestEnvironment: () => vi.fn<Backend['setTestEnvironment']>().mockResolvedValue(undefined),
+    wslDistributions: () => vi.fn<Backend['wslDistributions']>().mockResolvedValue([]),
+    suggestTestCommand: () => vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
+    agentBoundaries: () => vi.fn<Backend['agentBoundaries']>().mockResolvedValue([]),
+    saveAgentBoundaries: () => vi.fn<Backend['saveAgentBoundaries']>((_root, boundaries) => Promise.resolve(boundaries)),
+    onMergeQueue: () => vi.fn<Backend['onMergeQueue']>((handler) => {
       queueListeners.add(handler);
 
       return () => queueListeners.delete(handler);
     }),
-    emitMergeQueue(main: string): void {
-
-      queueListeners.forEach((listener) => listener(main));
-    },
-    semanticConflicts: vi.fn<Backend['semanticConflicts']>().mockResolvedValue({ command: '', withTests: false, warnings: [], checking: false, pairs: 0, skipped: 0 }),
-    sendSemanticFeedback: vi.fn<Backend['sendSemanticFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
-    stopSemanticCheck: vi.fn<Backend['stopSemanticCheck']>().mockResolvedValue(undefined),
-    buildCommand: vi.fn<Backend['buildCommand']>().mockResolvedValue(''),
-    setBuildCommand: vi.fn<Backend['setBuildCommand']>().mockResolvedValue(undefined),
-    suggestBuildCommand: vi.fn<Backend['suggestBuildCommand']>().mockResolvedValue(''),
-    setBuildWithTests: vi.fn<Backend['setBuildWithTests']>().mockResolvedValue(undefined),
-    onSemanticConflicts: vi.fn<Backend['onSemanticConflicts']>((handler) => {
+    semanticConflicts: () => vi.fn<Backend['semanticConflicts']>().mockResolvedValue({ command: '', withTests: false, warnings: [], checking: false, pairs: 0, skipped: 0 }),
+    sendSemanticFeedback: () => vi.fn<Backend['sendSemanticFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    stopSemanticCheck: () => vi.fn<Backend['stopSemanticCheck']>().mockResolvedValue(undefined),
+    buildCommand: () => vi.fn<Backend['buildCommand']>().mockResolvedValue(''),
+    setBuildCommand: () => vi.fn<Backend['setBuildCommand']>().mockResolvedValue(undefined),
+    suggestBuildCommand: () => vi.fn<Backend['suggestBuildCommand']>().mockResolvedValue(''),
+    setBuildWithTests: () => vi.fn<Backend['setBuildWithTests']>().mockResolvedValue(undefined),
+    onSemanticConflicts: () => vi.fn<Backend['onSemanticConflicts']>((handler) => {
       semanticListeners.add(handler);
 
       return () => semanticListeners.delete(handler);
     }),
-    emitSemantic(main: string): void {
-
-      semanticListeners.forEach((listener) => listener(main));
-    },
-    worktrees: vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
-    worktreeFiles: vi.fn<Backend['worktreeFiles']>().mockResolvedValue([]),
-    worktreeDiff: vi.fn<Backend['worktreeDiff']>().mockResolvedValue(EMPTY_DIFF),
-    createWorktree: vi.fn<Backend['createWorktree']>((_root, name) => Promise.resolve(`${REPOSITORY.root}\\.claude\\worktrees\\${name}`)),
-    removeWorktree: vi.fn<Backend['removeWorktree']>().mockResolvedValue(undefined),
-    pruneWorktrees: vi.fn<Backend['pruneWorktrees']>().mockResolvedValue(undefined),
-    startAgent: vi.fn<Backend['startAgent']>().mockResolvedValue(undefined),
-    openInClaudeDesktop: vi.fn<Backend['openInClaudeDesktop']>().mockResolvedValue(undefined),
-    onWorktreeStatus: vi.fn<Backend['onWorktreeStatus']>((handler) => {
+    worktrees: () => vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
+    worktreeFiles: () => vi.fn<Backend['worktreeFiles']>().mockResolvedValue([]),
+    worktreeDiff: () => vi.fn<Backend['worktreeDiff']>().mockResolvedValue(EMPTY_DIFF),
+    createWorktree: () => vi.fn<Backend['createWorktree']>((_root, name) => Promise.resolve(`${REPOSITORY.root}\\.claude\\worktrees\\${name}`)),
+    removeWorktree: () => vi.fn<Backend['removeWorktree']>().mockResolvedValue(undefined),
+    pruneWorktrees: () => vi.fn<Backend['pruneWorktrees']>().mockResolvedValue(undefined),
+    startAgent: () => vi.fn<Backend['startAgent']>().mockResolvedValue(undefined),
+    openInClaudeDesktop: () => vi.fn<Backend['openInClaudeDesktop']>().mockResolvedValue(undefined),
+    onWorktreeStatus: () => vi.fn<Backend['onWorktreeStatus']>((handler) => {
       worktreeListeners.add(handler);
 
       return () => worktreeListeners.delete(handler);
     }),
-    emitWorktreeStatus(path: string): void {
-
-      worktreeListeners.forEach((listener) => listener(path));
-    },
-    startAgentInApp: vi.fn<Backend['startAgentInApp']>((_root, path) => Promise.resolve(terminal({ path, title: path.split('\\').pop() ?? path }))),
-    createAgents: vi.fn<Backend['createAgents']>((_root, request) => Promise.resolve(request.attempts === 1
+    startAgentInApp: () => vi.fn<Backend['startAgentInApp']>((_root, path) => Promise.resolve(terminal({ path, title: path.split('\\').pop() ?? path }))),
+    createAgents: () => vi.fn<Backend['createAgents']>((_root, request) => Promise.resolve(request.attempts === 1
       ? [`${REPOSITORY.root}\\.claude\\worktrees\\${request.name}`]
       : Array.from({ length: request.attempts }, (_, index) => `${REPOSITORY.root}\\.claude\\worktrees\\${request.name}-${index + 1}`))),
-    startTask: vi.fn<Backend['startTask']>().mockResolvedValue(undefined),
+    startTask: () => vi.fn<Backend['startTask']>().mockResolvedValue(undefined),
     // Een eigen id per worktree: met meer pogingen start de app meer terminals tegelijk.
-    startTaskInApp: vi.fn<Backend['startTaskInApp']>((_root, path) => {
+    startTaskInApp: () => vi.fn<Backend['startTaskInApp']>((_root, path) => {
       const title = path.split('\\').pop() ?? path;
 
       return Promise.resolve(terminal({ id: `terminal-${title}`, path, title }));
     }),
-    pickAttempt: vi.fn<Backend['pickAttempt']>().mockResolvedValue([]),
-    terminals: vi.fn<Backend['terminals']>().mockResolvedValue([]),
-    sendChecks: vi.fn<Backend['sendChecks']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
-    worktreeSetup: vi.fn<Backend['worktreeSetup']>().mockResolvedValue({ files: [], command: '', run: '', url: '' }),
-    worktreeScreenshots: vi.fn<Backend['worktreeScreenshots']>(),
-    setWorktreeSetup: vi.fn<Backend['setWorktreeSetup']>().mockResolvedValue(undefined),
-    prepareWorktree: vi.fn<Backend['prepareWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm ci' }))),
-    tryWorktree: vi.fn<Backend['tryWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm start' }))),
-    terminalBacklog: vi.fn<Backend['terminalBacklog']>().mockResolvedValue(new Uint8Array()),
-    writeTerminal: vi.fn<Backend['writeTerminal']>().mockResolvedValue(undefined),
-    resizeTerminal: vi.fn<Backend['resizeTerminal']>().mockResolvedValue(undefined),
-    closeTerminal: vi.fn<Backend['closeTerminal']>().mockResolvedValue(undefined),
-    onTerminalOutput: vi.fn<Backend['onTerminalOutput']>((handler) => {
+    pickAttempt: () => vi.fn<Backend['pickAttempt']>().mockResolvedValue([]),
+    terminals: () => vi.fn<Backend['terminals']>().mockResolvedValue([]),
+    sendChecks: () => vi.fn<Backend['sendChecks']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
+    worktreeSetup: () => vi.fn<Backend['worktreeSetup']>().mockResolvedValue({ files: [], command: '', run: '', url: '' }),
+    worktreeScreenshots: () => vi.fn<Backend['worktreeScreenshots']>(),
+    setWorktreeSetup: () => vi.fn<Backend['setWorktreeSetup']>().mockResolvedValue(undefined),
+    prepareWorktree: () => vi.fn<Backend['prepareWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm ci' }))),
+    tryWorktree: () => vi.fn<Backend['tryWorktree']>((_root, path) => Promise.resolve(terminal({ path, command: 'npm start' }))),
+    terminalBacklog: () => vi.fn<Backend['terminalBacklog']>().mockResolvedValue(new Uint8Array()),
+    writeTerminal: () => vi.fn<Backend['writeTerminal']>().mockResolvedValue(undefined),
+    resizeTerminal: () => vi.fn<Backend['resizeTerminal']>().mockResolvedValue(undefined),
+    closeTerminal: () => vi.fn<Backend['closeTerminal']>().mockResolvedValue(undefined),
+    onTerminalOutput: () => vi.fn<Backend['onTerminalOutput']>((handler) => {
       outputListeners.add(handler);
 
       return () => outputListeners.delete(handler);
     }),
-    onTerminalExited: vi.fn<Backend['onTerminalExited']>((handler) => {
+    onTerminalExited: () => vi.fn<Backend['onTerminalExited']>((handler) => {
       exitListeners.add(handler);
 
       return () => exitListeners.delete(handler);
     }),
-    onTerminalPrompt: vi.fn<Backend['onTerminalPrompt']>((handler) => {
+    onTerminalPrompt: () => vi.fn<Backend['onTerminalPrompt']>((handler) => {
       promptListeners.add(handler);
 
       return () => promptListeners.delete(handler);
     }),
+    branches: () => vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
+    switchBranch: () => vi.fn<Backend['switchBranch']>().mockResolvedValue(undefined),
+    checkoutRemote: () => vi.fn<Backend['checkoutRemote']>((_root, remote) => Promise.resolve(remote.split('/').slice(1).join('/'))),
+    createBranch: () => vi.fn<Backend['createBranch']>().mockResolvedValue(undefined),
+    renameBranch: () => vi.fn<Backend['renameBranch']>().mockResolvedValue(undefined),
+    checkoutCommit: () => vi.fn<Backend['checkoutCommit']>().mockResolvedValue(undefined),
+    reset: () => vi.fn<Backend['reset']>().mockResolvedValue(undefined),
+    createTag: () => vi.fn<Backend['createTag']>().mockResolvedValue(undefined),
+    signTag: () => vi.fn<Backend['signTag']>().mockResolvedValue(undefined),
+    tagDetails: () => vi.fn<Backend['tagDetails']>((_root, name) =>
+      Promise.resolve({
+        name,
+        commit: 'b'.repeat(40),
+        subject: 'Release',
+        annotated: false,
+        signed: '',
+        message: '',
+        taggerName: '',
+        taggerEmail: '',
+        taggerTime: new Date(0),
+      }),
+    ),
+    cherryPick: () => vi.fn<Backend['cherryPick']>().mockResolvedValue(undefined),
+    revert: () => vi.fn<Backend['revert']>().mockResolvedValue(undefined),
+    failedPick: () => vi.fn<Backend['failedPick']>().mockResolvedValue(failedPick()),
+    discardFailedPick: () => vi.fn<Backend['discardFailedPick']>().mockResolvedValue(undefined),
+    retryFailedPick: () => vi.fn<Backend['retryFailedPick']>().mockResolvedValue(undefined),
+    deleteBranch: () => vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
+    deleteRemoteBranch: () => vi.fn<Backend['deleteRemoteBranch']>().mockResolvedValue(undefined),
+    cleanupPlan: () => vi.fn<Backend['cleanupPlan']>().mockResolvedValue({ base: 'main', branches: [], inWorktrees: 0 }),
+    deleteBranches: () => vi.fn<Backend['deleteBranches']>().mockResolvedValue({ deleted: [], failed: [] }),
+    fetch: () => vi.fn<Backend['fetch']>(() => operation(undefined)),
+    fetchRemote: () => vi.fn<Backend['fetchRemote']>(() => operation(undefined)),
+    fetchInBackground: () => vi.fn<Backend['fetchInBackground']>().mockResolvedValue({ fetched: true, offline: [], untrusted: false }),
+    pull: () => vi.fn<Backend['pull']>(() => operation(PullOutcome.PullFastForward)),
+    push: () => vi.fn<Backend['push']>(() => operation(undefined)),
+    outgoing: () => vi.fn<Backend['outgoing']>().mockResolvedValue({
+      branch: 'main',
+      upstream: 'origin/main',
+      remote: 'origin',
+      base: '',
+      behind: 0,
+      commits: [],
+      truncated: false,
+      files: [],
+      added: 0,
+      deleted: 0,
+      secrets: [],
+      secretsPartial: false,
+    }),
+    pushUpTo: () => vi.fn<Backend['pushUpTo']>(() => operation(undefined)),
+    pushTo: () => vi.fn<Backend['pushTo']>(() => operation(undefined)),
+    answerAskpass: () => vi.fn<Backend['answerAskpass']>().mockResolvedValue(undefined),
+    logins: () => vi.fn<Backend['logins']>(() => Promise.resolve(logins())),
+    saveLogin: () => vi.fn<Backend['saveLogin']>().mockResolvedValue(undefined),
+    signIn: () => vi.fn<Backend['signIn']>(() => operation('jan')),
+    removeLogin: () => vi.fn<Backend['removeLogin']>().mockResolvedValue(undefined),
+    forgetLogin: () => vi.fn<Backend['forgetLogin']>().mockResolvedValue(undefined),
+    identity: () => vi.fn<Backend['identity']>(() => Promise.resolve(identityInfo())),
+    setIdentity: () => vi.fn<Backend['setIdentity']>(() => Promise.resolve(identityInfo())),
+    sshKeys: () => vi.fn<Backend['sshKeys']>(() => Promise.resolve(sshKeys())),
+    generateSshKey: () => vi.fn<Backend['generateSshKey']>((name, comment) => Promise.resolve(sshKey({ name, comment, default: false }))),
+    removeSshKey: () => vi.fn<Backend['removeSshKey']>().mockResolvedValue(undefined),
+    onSyncProgress: () => vi.fn<Backend['onSyncProgress']>((handler) => {
+      progressListeners.add(handler);
+
+      return () => progressListeners.delete(handler);
+    }),
+    onAskpassRequest: () => vi.fn<Backend['onAskpassRequest']>((handler) => {
+      askpassListeners.add(handler);
+
+      return () => askpassListeners.delete(handler);
+    }),
+    watchActivity: () => vi.fn<Backend['watchActivity']>().mockResolvedValue(undefined),
+    unwatchActivity: () => vi.fn<Backend['unwatchActivity']>().mockResolvedValue(undefined),
+    boostActivity: () => vi.fn<Backend['boostActivity']>().mockResolvedValue(undefined),
+    onForgeChanged: () => vi.fn<Backend['onForgeChanged']>((handler) => {
+      forgeListeners.add(handler);
+
+      return () => forgeListeners.delete(handler);
+    }),
+    acrossMembers: () => vi.fn<Backend['acrossMembers']>().mockResolvedValue([]),
+    acrossRepository: () => vi.fn<Backend['acrossRepository']>((_group, path) => Promise.resolve(acrossRepository(path))),
+    acrossLocal: () => vi.fn<Backend['acrossLocal']>((_group, path) => Promise.resolve(acrossRepository(path))),
+    acrossRemotes: () => vi.fn<Backend['acrossRemotes']>().mockResolvedValue([]),
+    acrossSetRemoteUrl: () => vi.fn<Backend['acrossSetRemoteUrl']>().mockResolvedValue(undefined),
+    acrossFetchRemote: () => vi.fn<Backend['acrossFetchRemote']>().mockResolvedValue(undefined),
+    acrossSetDefaultRemote: () => vi.fn<Backend['acrossSetDefaultRemote']>().mockResolvedValue(undefined),
+    acrossMoveRemote: () => vi.fn<Backend['acrossMoveRemote']>().mockResolvedValue(MOVED),
+    groups: () => vi.fn<Backend['groups']>().mockResolvedValue([]),
+    createGroup: () => vi.fn<Backend['createGroup']>().mockResolvedValue(undefined),
+    renameGroup: () => vi.fn<Backend['renameGroup']>().mockResolvedValue(undefined),
+    deleteGroup: () => vi.fn<Backend['deleteGroup']>().mockResolvedValue(undefined),
+    addGroupFolder: () => vi.fn<Backend['addGroupFolder']>().mockResolvedValue(undefined),
+    removeGroupFolder: () => vi.fn<Backend['removeGroupFolder']>().mockResolvedValue(undefined),
+    fetchGroup: () => vi.fn<Backend['fetchGroup']>((name) => operation({ group: name, results: [], fetched: 0, failed: 0, skipped: 0 })),
+    onGroupFetch: () => vi.fn<Backend['onGroupFetch']>((handler) => {
+      groupFetchListeners.add(handler);
+
+      return () => groupFetchListeners.delete(handler);
+    }),
+    mcpStatus: () => vi.fn<Backend['mcpStatus']>(() => Promise.resolve(endpointStatus())),
+    saveMcp: () => vi.fn<Backend['saveMcp']>((enabled, port) => Promise.resolve(endpointStatus({ enabled, running: enabled, port, url: `http://127.0.0.1:${port}/mcp` }))),
+    saveMcpActions: () => vi.fn<Backend['saveMcpActions']>((actions) => Promise.resolve(endpointStatus({ actions }))),
+    renewMcpToken: () => vi.fn<Backend['renewMcpToken']>(() => Promise.resolve(endpointStatus())),
+    copyMcpConfig: () => vi.fn<Backend['copyMcpConfig']>().mockResolvedValue(undefined),
+    mcpAuditLog: () => vi.fn<Backend['mcpAuditLog']>().mockResolvedValue([]),
+    answerMcp: () => vi.fn<Backend['answerMcp']>().mockResolvedValue(undefined),
+    reportGuiState: () => vi.fn<Backend['reportGuiState']>().mockResolvedValue(undefined),
+    onMcpConfirm: () => vi.fn<Backend['onMcpConfirm']>((handler) => {
+      confirmListeners.add(handler);
+
+      return () => confirmListeners.delete(handler);
+    }),
+    onMcpConfirmClosed: () => vi.fn<Backend['onMcpConfirmClosed']>((handler) => {
+      closedListeners.add(handler);
+
+      return () => closedListeners.delete(handler);
+    }),
+    onMcpShow: () => vi.fn<Backend['onMcpShow']>((handler) => {
+      showListeners.add(handler);
+
+      return () => showListeners.delete(handler);
+    }),
+    onMcpActivity: () => vi.fn<Backend['onMcpActivity']>((handler) => {
+      activityListeners.add(handler);
+
+      return () => activityListeners.delete(handler);
+    }),
+    assistantStatus: () => vi.fn<Backend['assistantStatus']>(() => Promise.resolve(assistantStatus())),
+    saveAssistantKey: () => vi.fn<Backend['saveAssistantKey']>(() => Promise.resolve(assistantStatus())),
+    removeAssistantKey: () => vi.fn<Backend['removeAssistantKey']>(() => Promise.resolve(assistantStatus({ hasKey: false }))),
+    saveAssistantModel: () => vi.fn<Backend['saveAssistantModel']>((model) => Promise.resolve(assistantStatus({ model }))),
+    saveAssistantActions: () => vi.fn<Backend['saveAssistantActions']>((actions) => Promise.resolve(assistantStatus({ actions }))),
+    startAssistant: () => vi.fn<Backend['startAssistant']>().mockResolvedValue('gesprek-1'),
+    askAssistant: () => vi.fn<Backend['askAssistant']>().mockResolvedValue(undefined),
+    decideAssistant: () => vi.fn<Backend['decideAssistant']>().mockResolvedValue(undefined),
+    stopAssistant: () => vi.fn<Backend['stopAssistant']>().mockResolvedValue(undefined),
+    closeAssistant: () => vi.fn<Backend['closeAssistant']>().mockResolvedValue(undefined),
+    restorePoints: () => vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
+    suggestResolution: () => vi.fn<Backend['suggestResolution']>().mockResolvedValue([]),
+    reviewStaged: () => vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
+    saveSmallThings: () => vi.fn<Backend['saveSmallThings']>((provider, endpoint, model, confirmRemote) =>
+      Promise.resolve(
+        assistantStatus({ smallThings: smallThings({ provider, endpoint, model, remoteConfirmed: confirmRemote, host: endpoint.replace(/^https?:\/\//, '') }) }),
+      ),
+    ),
+    saveSmallFunction: () => vi.fn<Backend['saveSmallFunction']>((name, provider) => {
+      const base = smallThings();
+
+      return Promise.resolve(
+        assistantStatus({
+          smallThings: { ...base, functions: base.functions.map((f) => (f.name === name ? { ...f, provider: provider || base.provider } : f)) },
+        }),
+      );
+    }),
+    saveLocalKey: () => vi.fn<Backend['saveLocalKey']>((key) => Promise.resolve(assistantStatus({ smallThings: smallThings({ hasKey: key !== '' }) }))),
+    resolveApproval: () => vi.fn<Backend['resolveApproval']>().mockResolvedValue(undefined),
+    suggestBranchTitle: () => vi.fn<Backend['suggestBranchTitle']>().mockResolvedValue({ title: 'Fix the retry logic', slug: 'fix-the-retry-logic', provider: 'claude', model: 'claude-haiku-5-5' }),
+    previewBranchTitle: () => vi.fn<Backend['previewBranchTitle']>().mockResolvedValue(fakePreview('p6', 'branch_title', 'branch title')),
+    sendBranchTitle: () => vi.fn<Backend['sendBranchTitle']>().mockResolvedValue({ title: 'Fix the retry logic', slug: 'fix-the-retry-logic', provider: 'claude', model: 'claude-haiku-5-5' }),
+    suggestTaskLabel: () => vi.fn<Backend['suggestTaskLabel']>().mockResolvedValue({ label: 'Remember the session', provider: 'claude', model: 'claude-haiku-5-5' }),
+    previewTaskLabel: () => vi.fn<Backend['previewTaskLabel']>().mockResolvedValue(fakePreview('p7', 'task_label', 'task label')),
+    sendTaskLabel: () => vi.fn<Backend['sendTaskLabel']>().mockResolvedValue({ label: 'Remember the session', provider: 'claude', model: 'claude-haiku-5-5' }),
+    suggestCommitMessage: () => vi.fn<Backend['suggestCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '', provider: 'claude', model: 'claude-haiku-5-5' }),
+    previewCommitMessage: () => vi.fn<Backend['previewCommitMessage']>().mockResolvedValue({
+      prompt: {
+        id: 'p1', function: 'commit_message', label: 'commit message', model: 'claude-haiku-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false,
+        system: 'Write a message.', parts: [],
+      },
+      confirm: false,
+    }),
+    sendCommitMessage: () => vi.fn<Backend['sendCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '', provider: 'claude', model: 'claude-haiku-5-5' }),
+    previewFileReasons: () => vi.fn<Backend['previewFileReasons']>().mockResolvedValue({
+      prompt: {
+        id: 'p2', function: 'file_reasons', label: 'why each file is in the diff', model: 'claude-haiku-5-5',
+        provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Say why.', parts: [],
+      },
+      confirm: false,
+    }),
+    sendFileReasons: () => vi.fn<Backend['sendFileReasons']>().mockResolvedValue({ reasons: [] }),
+    previewReview: () => vi.fn<Backend['previewReview']>().mockResolvedValue(fakePreview('p3', 'review', 'review of the staged changes')),
+    sendReview: () => vi.fn<Backend['sendReview']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
+    previewResolution: () => vi.fn<Backend['previewResolution']>().mockResolvedValue(fakePreview('p4', 'resolve', 'conflict resolution')),
+    sendResolution: () => vi.fn<Backend['sendResolution']>().mockResolvedValue([]),
+    previewRules: () => vi.fn<Backend['previewRules']>().mockResolvedValue(fakePreview('p5', 'rules', 'rules for CLAUDE.md')),
+    sendRules: () => vi.fn<Backend['sendRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
+    discardPreview: () => vi.fn<Backend['discardPreview']>().mockResolvedValue(undefined),
+    confirmBeforeSending: () => vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
+    setConfirmBeforeSending: () => vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),
+    restore: () => vi.fn<Backend['restore']>().mockResolvedValue(undefined),
+    onAssistantEvent: () => vi.fn<Backend['onAssistantEvent']>((handler) => {
+      assistantListeners.add(handler);
+
+      return () => assistantListeners.delete(handler);
+    }),
+    gitInfo: () => vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
+    notices: () => vi.fn<Backend['notices']>().mockResolvedValue([]),
+    setNotice: () => vi.fn<Backend['setNotice']>().mockResolvedValue(undefined),
+    takeLaunchPath: () => vi.fn<Backend['takeLaunchPath']>().mockResolvedValue(''),
+    onLaunchOpen: () => vi.fn<Backend['onLaunchOpen']>(() => () => undefined),
+    onAttentionOpen: () => vi.fn<Backend['onAttentionOpen']>(() => () => undefined),
+    ignorePattern: () => vi.fn<Backend['ignorePattern']>((path, scope) => Promise.resolve(`${scope}:${path}`)),
+    ignoreFile: () => vi.fn<Backend['ignoreFile']>((_root, _path, scope) => Promise.resolve({ pattern: `${scope}`, added: true, tracked: [] })),
+    stopTracking: () => vi.fn<Backend['stopTracking']>().mockResolvedValue(undefined),
+    whyIgnored: () => vi.fn<Backend['whyIgnored']>().mockResolvedValue({ ignored: false, source: '', line: 0, pattern: '', tracked: false }),
+    commitSkippingHooks: () => vi.fn<Backend['commitSkippingHooks']>().mockResolvedValue(HEAD),
+    getPatch: () => vi.fn<Backend['getPatch']>().mockResolvedValue({ text: 'diff --git a/a b/a\n', lossy: false, name: 'x.patch', empty: false }),
+    savePatch: () => vi.fn<Backend['savePatch']>().mockResolvedValue(undefined),
+    chooseOpenFile: () => vi.fn<Backend['chooseOpenFile']>().mockResolvedValue(null),
+    previewPatch: () => vi.fn<Backend['previewPatch']>().mockResolvedValue({
+      files: [{ path: 'a.txt', oldPath: '', added: 2, deleted: 1, binary: false }],
+      added: 2,
+      deleted: 1,
+      mailbox: false,
+      subject: '',
+      author: '',
+      applies: true,
+      canThreeWay: false,
+      problem: '',
+    }),
+    applyPatch: () => vi.fn<Backend['applyPatch']>().mockResolvedValue({ files: [], committed: false, conflicts: [] }),
+    listConfig: () => vi.fn<Backend['listConfig']>().mockResolvedValue({ lines: [] }),
+    chooseSaveFile: () => vi.fn<Backend['chooseSaveFile']>().mockResolvedValue(null),
+    rememberResolutions: () => vi.fn<Backend['rememberResolutions']>().mockResolvedValue(false),
+    setRememberResolutions: () => vi.fn<Backend['setRememberResolutions']>().mockResolvedValue(undefined),
+    forgetResolution: () => vi.fn<Backend['forgetResolution']>().mockResolvedValue(undefined),
+    browseTree: () => vi.fn<Backend['browseTree']>().mockResolvedValue({ hash: '', dir: '', entries: [] }),
+    openInEditor: () => vi.fn<Backend['openInEditor']>().mockResolvedValue(undefined),
+    openWorkingFile: () => vi.fn<Backend['openWorkingFile']>().mockResolvedValue(undefined),
+    openDiffTool: () => vi.fn<Backend['openDiffTool']>().mockResolvedValue(undefined),
+    openMergeTool: () => vi.fn<Backend['openMergeTool']>().mockResolvedValue({ changed: false, text: '', markersLeft: false }),
+    browseInfo: () => vi.fn<Backend['browseInfo']>().mockResolvedValue({
+      latest: true,
+      branch: 'main',
+      behind: 0,
+      commit: { hash: '', subject: '', when: new Date('2026-11-20T10:00:00Z') },
+      commits: [],
+      total: 0,
+      since: 0,
+      added: 0,
+      deleted: 0,
+    }),
+    restoreFile: () => vi.fn<Backend['restoreFile']>().mockResolvedValue(undefined),
+    saveFileCopy: () => vi.fn<Backend['saveFileCopy']>().mockResolvedValue(undefined),
+    browseFile: () => vi.fn<Backend['browseFile']>().mockResolvedValue({ hash: '', path: '', size: 0, text: '', binary: false, tooLarge: false }),
+    workingFile: () => vi.fn<Backend['workingFile']>().mockResolvedValue({ path: '', text: '', version: '', binary: false, tooLarge: false }),
+    browseImage: () => vi.fn<Backend['browseImage']>().mockResolvedValue({ dataUrl: '', mime: 'image/png', size: 0, tooLarge: false, lfsMissing: false }),
+    workingImage: () => vi.fn<Backend['workingImage']>().mockResolvedValue({ dataUrl: '', mime: 'image/png', size: 0, tooLarge: false, lfsMissing: false }),
+    saveFile: () => vi.fn<Backend['saveFile']>().mockResolvedValue({ path: '', text: '', version: '', binary: false, tooLarge: false }),
+    searchFiles: () => vi.fn<Backend['searchFiles']>(() => operation({ matches: [], files: [], searched: 1, skipped: [], truncated: false })),
+    searchContext: () => vi.fn<Backend['searchContext']>().mockResolvedValue({ lines: [], last: null, uncommitted: false }),
+    commandLog: () => vi.fn<Backend['commandLog']>().mockResolvedValue([]),
+    clearCommandLog: () => vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),
+    configRisks: () => vi.fn<Backend['configRisks']>().mockResolvedValue([]),
+    trustConfig: () => vi.fn<Backend['trustConfig']>().mockResolvedValue(undefined),
+    openRepository: () => vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),
+    closeRepository: () => vi.fn<Backend['closeRepository']>().mockResolvedValue(undefined),
+    remoteUrl: () => vi.fn<Backend['remoteUrl']>().mockResolvedValue(''),
+    recentRepositories: () => vi.fn<Backend['recentRepositories']>().mockResolvedValue([]),
+    forgetRecentRepository: () => vi.fn<Backend['forgetRecentRepository']>().mockResolvedValue(undefined),
+    cloneRepository: () => vi.fn<Backend['cloneRepository']>((_url, parent, name) => operation(`${parent}\\${name}`)),
+    initRepository: () => vi.fn<Backend['initRepository']>((parent, name) => Promise.resolve(`${parent}\\${name}`)),
+    defaultBranch: () => vi.fn<Backend['defaultBranch']>().mockResolvedValue('main'),
+    starterTemplates: () => vi.fn<Backend['starterTemplates']>().mockResolvedValue({
+      gitignores: [{ id: 'Go', name: 'Go' }, { id: 'Node', name: 'Node' }],
+      licenses: [{ id: 'MIT', name: 'MIT' }, { id: 'GPL-3.0', name: 'GPL 3.0' }],
+      holder: 'Ann Example',
+    }),
+    submodules: () => vi.fn<Backend['submodules']>().mockResolvedValue([]),
+    submoduleRange: () => vi.fn<Backend['submoduleRange']>().mockResolvedValue({ missing: false, added: [], addedMore: false, removed: [], removedMore: false }),
+    updateSubmodules: () => vi.fn<Backend['updateSubmodules']>(() => operation(undefined)),
+    lfsStatus: () => vi.fn<Backend['lfsStatus']>().mockResolvedValue({ used: false, installed: true, version: 'git-lfs/3.7.1' }),
+    lfsLocks: () => vi.fn<Backend['lfsLocks']>().mockResolvedValue({ locks: [], ownershipKnown: true }),
+    lfsLock: () => vi.fn<Backend['lfsLock']>().mockResolvedValue(undefined),
+    lfsPush: () => vi.fn<Backend['lfsPush']>().mockResolvedValue(undefined),
+    lfsLockable: () => vi.fn<Backend['lfsLockable']>().mockResolvedValue({ files: [], truncated: false }),
+    syncSubmodules: () => vi.fn<Backend['syncSubmodules']>().mockResolvedValue(undefined),
+    lfsUnlock: () => vi.fn<Backend['lfsUnlock']>().mockResolvedValue(undefined),
+    status: () => vi.fn<Backend['status']>().mockResolvedValue(status([])),
+    stage: () => vi.fn<Backend['stage']>().mockResolvedValue(undefined),
+    unstage: () => vi.fn<Backend['unstage']>().mockResolvedValue(undefined),
+    discard: () => vi.fn<Backend['discard']>().mockResolvedValue(undefined),
+    stageLines: () => vi.fn<Backend['stageLines']>().mockResolvedValue(undefined),
+    unstageLines: () => vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
+    discardLines: () => vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
+    merge: () => vi.fn<Backend['merge']>().mockResolvedValue(undefined),
+    gitFlowConfig: () => vi.fn<Backend['gitFlowConfig']>().mockResolvedValue(gitFlowSettings()),
+    gitFlowInit: () => vi.fn<Backend['gitFlowInit']>().mockResolvedValue(undefined),
+    gitFlowStart: () => vi.fn<Backend['gitFlowStart']>((_root, kind, name) => Promise.resolve(`${kind}/${name}`)),
+    gitFlowFinish: () => vi.fn<Backend['gitFlowFinish']>().mockResolvedValue({ conflict: false, done: [], remaining: [] }),
+    fixupPlan: () => vi.fn<Backend['fixupPlan']>().mockResolvedValue({ head: 'h'.repeat(40), candidates: [], suggested: '' }),
+    fixup: () => vi.fn<Backend['fixup']>().mockResolvedValue(undefined),
+    absorbPlan: () => vi.fn<Backend['absorbPlan']>().mockResolvedValue({ head: 'h'.repeat(40), hunks: [] }),
+    absorb: () => vi.fn<Backend['absorb']>().mockResolvedValue(undefined),
+    chainRebasePlan: () => vi.fn<Backend['chainRebasePlan']>().mockResolvedValue({
+      branch: 'agent/b', parent: 'agent/a', base: 'main', head: 'h'.repeat(40), commits: [], blockers: [],
+    }),
+    chainRebase: () => vi.fn<Backend['chainRebase']>().mockResolvedValue(undefined),
+    stackPlan: () => vi.fn<Backend['stackPlan']>().mockResolvedValue({
+      supported: true, hasToken: true, name: 'pull request', where: 'codeberg.org/team/app', main: 'main', mode: 'Ordinary pull requests.', steps: [], blockers: [], key: '',
+    }),
+    applyStack: () => vi.fn<Backend['applyStack']>().mockResolvedValue({ name: 'pull request', where: 'codeberg.org/team/app', steps: [], failed: false, message: '', warnings: [] }),
+    predictMerge: () => vi.fn<Backend['predictMerge']>().mockResolvedValue({ kind: MergeOutlookKind.MergeClean, files: [] }),
+    mergeWithMessage: () => vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
+    rebase: () => vi.fn<Backend['rebase']>().mockResolvedValue(undefined),
+    continueOperation: () => vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
+    abortOperation: () => vi.fn<Backend['abortOperation']>().mockResolvedValue(undefined),
+    skipOperation: () => vi.fn<Backend['skipOperation']>().mockResolvedValue(undefined),
+    rebasePlan: () => vi.fn<Backend['rebasePlan']>((_root, from) => Promise.resolve(rebasePlan({ commits: [rebaseCommit({ hash: from })] }))),
+    interactiveRebase: () => vi.fn<Backend['interactiveRebase']>().mockResolvedValue(undefined),
+    splitPlan: () => vi.fn<Backend['splitPlan']>().mockRejectedValue(new Error('splitPlan is not mocked')),
+    splitCommits: () => vi.fn<Backend['splitCommits']>().mockResolvedValue(undefined),
+    bisectState: () => vi.fn<Backend['bisectState']>(() => Promise.resolve(noBisect())),
+    startBisect: () => vi.fn<Backend['startBisect']>().mockResolvedValue(undefined),
+    markBisect: () => vi.fn<Backend['markBisect']>().mockResolvedValue(undefined),
+    runBisect: () => vi.fn<Backend['runBisect']>().mockResolvedValue(undefined),
+    cancelBisectRun: () => vi.fn<Backend['cancelBisectRun']>().mockResolvedValue(undefined),
+    stopBisect: () => vi.fn<Backend['stopBisect']>().mockResolvedValue(undefined),
+    bisectLog: () => vi.fn<Backend['bisectLog']>().mockResolvedValue('git bisect start'),
+    replayBisect: () => vi.fn<Backend['replayBisect']>().mockResolvedValue(undefined),
+    onRepro: () => vi.fn<Backend['onRepro']>((handler) => {
+      reproListeners.add(handler);
+
+      return () => reproListeners.delete(handler);
+    }),
+    reproStatus: () => vi.fn<Backend['reproStatus']>().mockResolvedValue(null),
+    runRepro: () => vi.fn<Backend['runRepro']>().mockResolvedValue(undefined),
+    cancelRepro: () => vi.fn<Backend['cancelRepro']>().mockResolvedValue(undefined),
+    dismissRepro: () => vi.fn<Backend['dismissRepro']>().mockResolvedValue(undefined),
+    startReproWriter: () => vi.fn<Backend['startReproWriter']>().mockRejectedValue(new Error('startReproWriter is not mocked')),
+    reproWriterState: () => vi.fn<Backend['reproWriterState']>().mockResolvedValue({ phase: 'idle', started: new Date(0), bad: '', good: '', status: null, result: null }),
+    finishReproWriter: () => vi.fn<Backend['finishReproWriter']>().mockRejectedValue(new Error('finishReproWriter is not mocked')),
+    discardReproWriter: () => vi.fn<Backend['discardReproWriter']>().mockResolvedValue(undefined),
+    onBisectRun: () => vi.fn<Backend['onBisectRun']>((handler) => {
+      bisectListeners.add(handler);
+
+      return () => bisectListeners.delete(handler);
+    }),
+    undoList: () => vi.fn<Backend['undoList']>().mockResolvedValue([]),
+    undo: () => vi.fn<Backend['undo']>().mockResolvedValue(undefined),
+    stashes: () => vi.fn<Backend['stashes']>().mockResolvedValue([]),
+    stashFiles: () => vi.fn<Backend['stashFiles']>().mockResolvedValue(STASH_FILES),
+    stashDiff: () => vi.fn<Backend['stashDiff']>().mockResolvedValue(EMPTY_DIFF),
+    stashPush: () => vi.fn<Backend['stashPush']>((_root, message) => Promise.resolve(stash({ message }))),
+    stashApply: () => vi.fn<Backend['stashApply']>().mockResolvedValue(undefined),
+    stashDrop: () => vi.fn<Backend['stashDrop']>().mockResolvedValue(undefined),
+    conflictFile: () => vi.fn<Backend['conflictFile']>((_root, path) => Promise.resolve(conflictFile(path))),
+    conflictIntents: () => vi.fn<Backend['conflictIntents']>().mockResolvedValue(noIntents()),
+    resolveConflict: () => vi.fn<Backend['resolveConflict']>().mockResolvedValue(undefined),
+    saveConflict: () => vi.fn<Backend['saveConflict']>().mockResolvedValue(undefined),
+    markResolved: () => vi.fn<Backend['markResolved']>().mockResolvedValue(undefined),
+    diff: () => vi.fn<Backend['diff']>().mockResolvedValue(EMPTY_DIFF),
+    releasePlan: () => vi.fn<Backend['releasePlan']>().mockResolvedValue({
+      branch: 'main',
+      commit: 'a'.repeat(40),
+      previous: 'v1.0.0',
+      since: 2,
+      options: [
+        { bump: ReleaseBump.BumpPatch, tag: 'v1.0.1' },
+        { bump: ReleaseBump.BumpMinor, tag: 'v1.1.0' },
+        { bump: ReleaseBump.BumpMajor, tag: 'v2.0.0' },
+      ],
+      notes: 'Wat er veranderd is sinds v1.0.0:\n\n- Add retries\n',
+      notesWithQuestions: 'Wat er veranderd is sinds v1.0.0:\n\n- Add retries\n',
+      questions: 0,
+      shareNotes: false,
+      published: true,
+      ci: 'passed',
+      dirty: false,
+      remote: 'origin',
+    }),
+    createRelease: () => vi.fn<Backend['createRelease']>().mockResolvedValue({ tag: 'v1.1.0', commit: 'a'.repeat(40), remote: 'origin', warnings: [] }),
+    provenanceRequestIncluded: () => vi.fn<Backend['provenanceRequestIncluded']>().mockResolvedValue(false),
+    setProvenanceRequestIncluded: () => vi.fn<Backend['setProvenanceRequestIncluded']>().mockResolvedValue(undefined),
+    agentShare: () => vi.fn<Backend['agentShare']>().mockResolvedValue({ dir: '', rows: [], lines: 0, agentLines: 0, written: 0, commits: 0, truncated: false }),
+    askHistory: () => vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
+    previewStory: () => vi.fn<Backend['previewStory']>().mockResolvedValue({
+      prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell a story.', parts: [] },
+      confirm: false,
+    }),
+    sendStory: () => vi.fn<Backend['sendStory']>(() => operation({ sentences: [] })),
+    diagnostics: () => vi.fn<Backend['diagnostics']>().mockResolvedValue('Git Client MX diagnostics'),
+    issueLinks: () => vi.fn<Backend['issueLinks']>().mockResolvedValue({ forgeUrl: '', trackers: [] }),
+    remotes: () => vi.fn<Backend['remotes']>().mockResolvedValue([]),
+    addRemote: () => vi.fn<Backend['addRemote']>().mockResolvedValue([]),
+    renameRemote: () => vi.fn<Backend['renameRemote']>().mockResolvedValue([]),
+    setRemoteUrl: () => vi.fn<Backend['setRemoteUrl']>().mockResolvedValue([]),
+    removeRemote: () => vi.fn<Backend['removeRemote']>().mockResolvedValue([]),
+    setRemotePushUrl: () => vi.fn<Backend['setRemotePushUrl']>().mockResolvedValue([]),
+    checkRemote: () => vi.fn<Backend['checkRemote']>().mockResolvedValue({ reachable: true, branches: 3, defaultBranch: 'main', problem: '' }),
+    followRemote: () => vi.fn<Backend['followRemote']>().mockResolvedValue(undefined),
+    setDefaultRemote: () => vi.fn<Backend['setDefaultRemote']>().mockResolvedValue([]),
+    moveRemote: () => vi.fn<Backend['moveRemote']>().mockResolvedValue(MOVED),
+    issueDetails: () => vi.fn<Backend['issueDetails']>().mockResolvedValue({
+      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
+    }),
+    trackerDetails: () => vi.fn<Backend['trackerDetails']>().mockResolvedValue({
+      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
+    }),
+    saveIssueTrackers: () => vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
+    pullRequestStatus: () => vi.fn<Backend['pullRequestStatus']>().mockResolvedValue(requestInfo()),
+    mergeOptions: () => vi.fn<Backend['mergeOptions']>().mockResolvedValue({ supported: false, name: 'pull request', where: '', hasToken: false, methods: [], default: '', note: '' }),
+    mergeRequest: () => vi.fn<Backend['mergeRequest']>().mockResolvedValue({ merged: true, sha: '', name: 'pull request' }),
+    requestAbilities: () => vi.fn<Backend['requestAbilities']>().mockResolvedValue(requestAbilities()),
+    commentOnRequest: () => vi.fn<Backend['commentOnRequest']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
+    replyToThread: () => vi.fn<Backend['replyToThread']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
+    reviewRequest: () => vi.fn<Backend['reviewRequest']>().mockResolvedValue({ verdict: 'approve', name: 'pull request', note: '' }),
+    commentOnLine: () => vi.fn<Backend['commentOnLine']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
+    deleteRequestBranch: () => vi.fn<Backend['deleteRequestBranch']>().mockResolvedValue(undefined),
+    repositoryActivity: () => vi.fn<Backend['repositoryActivity']>().mockResolvedValue({
+      supported: false, name: 'pull request', runs: [], issues: [], requests: [], reason: 'no-forge', running: false, host: '', hasToken: false, noIssues: false,
+    }),
+    reviewThreads: () => vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
+    sendReviewComments: () => vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    agentNotes: () => vi.fn<Backend['agentNotes']>().mockResolvedValue([]),
+    agentNotesShared: () => vi.fn<Backend['agentNotesShared']>().mockResolvedValue(false),
+    setAgentNotesShared: () => vi.fn<Backend['setAgentNotesShared']>().mockResolvedValue(undefined),
+    addAgentNote: () => vi.fn<Backend['addAgentNote']>().mockResolvedValue(agentNote()),
+    importClaudeMd: () => vi.fn<Backend['importClaudeMd']>().mockResolvedValue(agentNote()),
+    updateAgentNote: () => vi.fn<Backend['updateAgentNote']>().mockResolvedValue(agentNote()),
+    deleteAgentNote: () => vi.fn<Backend['deleteAgentNote']>().mockResolvedValue(undefined),
+    localReviewThreads: () => vi.fn<Backend['localReviewThreads']>().mockResolvedValue([]),
+    addLocalReviewComment: () => vi.fn<Backend['addLocalReviewComment']>().mockResolvedValue(localThread()),
+    deleteLocalReviewComment: () => vi.fn<Backend['deleteLocalReviewComment']>().mockResolvedValue(undefined),
+    sendLocalReview: () => vi.fn<Backend['sendLocalReview']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
+    localReviewStatuses: () => vi.fn<Backend['localReviewStatuses']>().mockResolvedValue([]),
+    markLocalReview: () => vi.fn<Backend['markLocalReview']>().mockResolvedValue(undefined),
+    roundDiff: () => vi.fn<Backend['roundDiff']>().mockResolvedValue(noRound()),
+    roundDiffAgainst: () => vi.fn<Backend['roundDiffAgainst']>().mockResolvedValue(noRound()),
+    compareTips: () => vi.fn<Backend['compareTips']>().mockResolvedValue(noRound()),
+    readOrderOfRange: () => vi.fn<Backend['readOrderOfRange']>().mockResolvedValue({ entries: [], unread: 0 }),
+    readOrderOfTree: () => vi.fn<Backend['readOrderOfTree']>().mockResolvedValue({ entries: [], unread: 0 }),
+    setFileRead: () => vi.fn<Backend['setFileRead']>().mockResolvedValue(undefined),
+    handBackConflict: () => vi.fn<Backend['handBackConflict']>().mockResolvedValue({ sent: false, terminal: '', prompt: 'Resolve the conflicts' }),
+    keptOut: () => vi.fn<Backend['keptOut']>().mockResolvedValue([]),
+    setKeptOut: () => vi.fn<Backend['setKeptOut']>().mockResolvedValue(undefined),
+    scanSecrets: () => vi.fn<Backend['scanSecrets']>().mockResolvedValue({ findings: [], dismissed: 0, partial: false }),
+    dismissSecrets: () => vi.fn<Backend['dismissSecrets']>().mockResolvedValue(undefined),
+    restoreDismissedSecrets: () => vi.fn<Backend['restoreDismissedSecrets']>().mockResolvedValue(undefined),
+    findSecretInHistory: () => vi.fn<Backend['findSecretInHistory']>().mockResolvedValue({ commits: [], truncated: false }),
+    scanBranchSecrets: () => vi.fn<Backend['scanBranchSecrets']>().mockResolvedValue({ findings: [], dismissed: 0, partial: false }),
+    findBranchSecretInHistory: () => vi.fn<Backend['findBranchSecretInHistory']>().mockResolvedValue({ commits: [], truncated: false }),
+    pullRequestTemplate: () => vi.fn<Backend['pullRequestTemplate']>().mockResolvedValue(''),
+    pullRequestSupport: () => vi.fn<Backend['pullRequestSupport']>().mockResolvedValue({ supported: false, name: 'pull request', host: '', hasToken: false }),
+    createPullRequest: () => vi.fn<Backend['createPullRequest']>().mockResolvedValue({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request', existing: false, warnings: [] }),
+    createIssue: () => vi.fn<Backend['createIssue']>().mockResolvedValue({ url: 'https://forge.example/issues/8', number: 8 }),
+    closeIssue: () => vi.fn<Backend['closeIssue']>().mockImplementation((_root, number) => Promise.resolve({ url: `https://forge.example/issues/${number}`, number })),
+    lfsPull: () => vi.fn<Backend['lfsPull']>().mockResolvedValue(undefined),
+    images: () => vi.fn<Backend['images']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),
+    commitImages: () => vi.fn<Backend['commitImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),
+    commit: () => vi.fn<Backend['commit']>().mockResolvedValue(HEAD),
+    commitWithCoAuthors: () => vi.fn<Backend['commitWithCoAuthors']>().mockResolvedValue(HEAD),
+    coAuthorSuggestions: () => vi.fn<Backend['coAuthorSuggestions']>().mockResolvedValue([]),
+    commitTemplate: () => vi.fn<Backend['commitTemplate']>().mockResolvedValue(''),
+    lastCommitMessage: () => vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
+    graphView: () => vi.fn<Backend['graphView']>().mockResolvedValue({ hidden: [], pinned: [], only: [] }),
+    setGraphView: () => vi.fn<Backend['setGraphView']>().mockResolvedValue(undefined),
+    log: () => vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
+    commitDetails: () => vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
+    contributions: () => vi.fn<Backend['contributions']>().mockResolvedValue({ days: {}, total: 0, email: '' }),
+    contentMatches: () => vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
+    searchProgress: () => vi.fn<Backend['searchProgress']>().mockResolvedValue({ checked: 0, total: 0 }),
+    commitDiff: () => vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
+    compare: () => vi.fn<Backend['compare']>((_root, a, b, mode) => {
+      const fixture = comparison();
+
+      return Promise.resolve(comparison({ a: { ...fixture.a, rev: a }, b: { ...fixture.b, rev: b }, mode }));
+    }),
+    compareCommits: () => vi.fn<Backend['compareCommits']>().mockResolvedValue({ entries: [], hasMore: false, graph: false }),
+    compareDiff: () => vi.fn<Backend['compareDiff']>().mockResolvedValue(EMPTY_DIFF),
+    compareImages: () => vi.fn<Backend['compareImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),
+    ciStatuses: () => vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
+    ciCommitUrl: () => vi.fn<Backend['ciCommitUrl']>().mockResolvedValue(''),
+    fileUrl: () => vi.fn<Backend['fileUrl']>().mockResolvedValue(''),
+    signatures: () => vi.fn<Backend['signatures']>().mockResolvedValue({}),
+    tagSignatures: () => vi.fn<Backend['tagSignatures']>().mockResolvedValue({}),
+    signing: () => vi.fn<Backend['signing']>(() => Promise.resolve(signingInfo())),
+    planSigning: () => vi.fn<Backend['planSigning']>(() => Promise.resolve(signingPlan())),
+    applySigning: () => vi.fn<Backend['applySigning']>(() => Promise.resolve(signingInfo())),
+    gpgKeys: () => vi.fn<Backend['gpgKeys']>().mockResolvedValue([]),
+    signingKeySupport: () => vi.fn<Backend['signingKeySupport']>().mockResolvedValue({ supported: false, host: '', hasToken: false, page: '' }),
+    addSigningKey: () => vi.fn<Backend['addSigningKey']>().mockResolvedValue({ host: 'git.example.org', existing: false, page: '' }),
+    releasePage: () => vi.fn<Backend['releasePage']>().mockResolvedValue({ found: false, url: '', name: '', assets: 0, draft: false, prerelease: false }),
+    forgeRepositories: () => vi.fn<Backend['forgeRepositories']>().mockResolvedValue([]),
+    publishHosts: () => vi.fn<Backend['publishHosts']>().mockResolvedValue([]),
+    publishOwners: () => vi.fn<Backend['publishOwners']>().mockResolvedValue([]),
+    publishRepository: () => vi.fn<Backend['publishRepository']>().mockResolvedValue({
+      name: 'me/app',
+      url: 'https://forge.example/me/app',
+      remoteUrl: 'https://forge.example/me/app.git',
+      private: true,
+      branch: 'main',
+      created: true,
+      pushed: true,
+      pushError: '',
+    }),
+    forgeAccounts: () => vi.fn<Backend['forgeAccounts']>().mockResolvedValue([]),
+    chooseForge: () => vi.fn<Backend['chooseForge']>().mockResolvedValue(undefined),
+    setForgeToken: () => vi.fn<Backend['setForgeToken']>().mockResolvedValue(undefined),
+    blame: () => vi.fn<Backend['blame']>((_root, path, rev) =>
+      Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
+    ),
+    lineHistoryProgress: () => vi.fn<Backend['lineHistoryProgress']>().mockResolvedValue({ found: 0 }),
+    lineHistory: () => vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
+    indexLinesAtHead: () => vi.fn<Backend['indexLinesAtHead']>((_root, _path, start, end) => Promise.resolve({ start, end })),
+    reflog: () => vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),
+    checkHealth: () => vi.fn<Backend['checkHealth']>(() => Promise.resolve(healthReport())),
+    enableLongPaths: () => vi.fn<Backend['enableLongPaths']>().mockResolvedValue(undefined),
+    maintenanceStatus: () => vi.fn<Backend['maintenanceStatus']>(() => Promise.resolve(maintenanceStatus())),
+    setFSMonitor: () => vi.fn<Backend['setFSMonitor']>().mockResolvedValue(undefined),
+    setUntrackedCache: () => vi.fn<Backend['setUntrackedCache']>().mockResolvedValue(undefined),
+    startMaintenance: () => vi.fn<Backend['startMaintenance']>().mockResolvedValue(undefined),
+    stopMaintenance: () => vi.fn<Backend['stopMaintenance']>().mockResolvedValue(undefined),
+    optimise: () => vi.fn<Backend['optimise']>(() => operation(undefined)),
+    sparseTree: () => vi.fn<Backend['sparseTree']>(() => operation(sparseTree())),
+    setSparse: () => vi.fn<Backend['setSparse']>(() => operation(undefined)),
+    disableSparse: () => vi.fn<Backend['disableSparse']>(() => operation(undefined)),
+    isPartialClone: () => vi.fn<Backend['isPartialClone']>().mockResolvedValue(false),
+    writeGitattributes: () => vi.fn<Backend['writeGitattributes']>().mockResolvedValue(undefined),
+    autoCheckHealth: () => vi.fn<Backend['autoCheckHealth']>(() => operation({ skipped: false, report: healthReport() })),
+    hotspots: () => vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
+    diffHotspots: () => vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
+    repositoryTour: () => vi.fn<Backend['repositoryTour']>(() => operation(tour())),
+    tourMapStatus: () => vi.fn<Backend['tourMapStatus']>().mockResolvedValue(tourMapStatus()),
+    proposeTourMap: () => vi.fn<Backend['proposeTourMap']>(() => operation(tourProposal())),
+    fileCoChange: () => vi.fn<Backend['fileCoChange']>().mockResolvedValue([]),
+    previewTour: () => vi.fn<Backend['previewTour']>().mockResolvedValue({
+      prompt: { id: 'p3', function: 'tour', label: 'tour', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Orient.', parts: [] },
+      confirm: false,
+    }),
+    sendTour: () => vi.fn<Backend['sendTour']>(() => operation({ overview: '', folders: [] })),
+    previewHandoverSummary: () => vi.fn<Backend['previewHandoverSummary']>().mockResolvedValue({
+      prompt: {
+        id: 'p4',
+        function: 'handover',
+        label: 'handover summary',
+        model: 'claude-opus-5-5',
+        provider: 'claude',
+        destination: 'api.anthropic.com',
+        remote: false,
+        system: 'Summarize.',
+        parts: [],
+      },
+      confirm: false,
+    }),
+    sendHandoverSummary: () => vi.fn<Backend['sendHandoverSummary']>().mockResolvedValue(handoverSummary()),
+    summarizeHandover: () => vi.fn<Backend['summarizeHandover']>().mockResolvedValue(handoverSummary()),
+    commitTwins: () => vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
+    backportTargets: () => vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
+    backportCheck: () => vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),
+    backportRun: () => vi.fn<Backend['backportRun']>((_root, request) => Promise.resolve(cleanBackport(request.target))),
+    backportRunMany: () => vi.fn<Backend['backportRunMany']>((_root, request) => Promise.resolve(request.targets.map(cleanBackport))),
+    backportPending: () => vi.fn<Backend['backportPending']>().mockResolvedValue([]),
+    backportFinish: () => vi.fn<Backend['backportFinish']>().mockResolvedValue(undefined),
+    backportAbort: () => vi.fn<Backend['backportAbort']>().mockResolvedValue(undefined),
+    structureWorktree: () => vi.fn<Backend['structureWorktree']>(() => Promise.resolve(noStructure())),
+    structureRange: () => vi.fn<Backend['structureRange']>(() => Promise.resolve(noStructure())),
+    structureCommit: () => vi.fn<Backend['structureCommit']>(() => Promise.resolve(noStructure())),
+    renormalize: () => vi.fn<Backend['renormalize']>().mockResolvedValue(0),
+    snapshots: () => vi.fn<Backend['snapshots']>().mockResolvedValue([]),
+    takeSnapshot: () => vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),
+    restoreSnapshot: () => vi.fn<Backend['restoreSnapshot']>().mockResolvedValue([]),
+    deleteSnapshot: () => vi.fn<Backend['deleteSnapshot']>().mockResolvedValue(undefined),
+    autostartStatus: () => vi.fn<Backend['autostartStatus']>(() => Promise.resolve({ supported: true, enabled: false })),
+    snapshotSettings: () => vi.fn<Backend['snapshotSettings']>(() => Promise.resolve({ intervalMinutes: 10, keepDays: 7 })),
+    setSnapshotSettings: () => vi.fn<Backend['setSnapshotSettings']>().mockResolvedValue(undefined),
+    setAutostart: () => vi.fn<Backend['setAutostart']>().mockResolvedValue(undefined),
+    updateStatus: () => vi.fn<Backend['updateStatus']>(() => Promise.resolve(updateStatus())),
+    setAutomaticUpdates: () => vi.fn<Backend['setAutomaticUpdates']>().mockResolvedValue(undefined),
+    checkForUpdate: () => vi.fn<Backend['checkForUpdate']>().mockResolvedValue(null),
+    installUpdate: () => vi.fn<Backend['installUpdate']>().mockResolvedValue(undefined),
+    voiceStatus: () => vi.fn<Backend['voiceStatus']>(() => Promise.resolve(voiceStatus())),
+    installVoice: () => vi.fn<Backend['installVoice']>().mockResolvedValue(undefined),
+    removeVoice: () => vi.fn<Backend['removeVoice']>().mockResolvedValue(undefined),
+    transcribe: () => vi.fn<Backend['transcribe']>().mockResolvedValue(''),
+    openUrl: () => vi.fn<Backend['openUrl']>().mockResolvedValue(undefined),
+    chooseDirectory: () => vi.fn<Backend['chooseDirectory']>().mockResolvedValue(null),
+    setWindowTitle: () => vi.fn<Backend['setWindowTitle']>().mockResolvedValue(undefined),
+    onRepositoryChanged: () => vi.fn<Backend['onRepositoryChanged']>((handler) => {
+      listeners.add(handler);
+
+      return () => listeners.delete(handler);
+    }),
+    watchFile: () => vi.fn<Backend['watchFile']>().mockResolvedValue(undefined),
+    unwatchFile: () => vi.fn<Backend['unwatchFile']>().mockResolvedValue(undefined),
+    onFileChanged: () => vi.fn<Backend['onFileChanged']>((handler) => {
+      fileListeners.add(handler);
+
+      return () => fileListeners.delete(handler);
+    }),
+  }, {
+    emitMutationCheck(root: string): void {
+
+      mutationListeners.forEach((listener) => listener(root));
+    },
+    emitMergeQueue(main: string): void {
+
+      queueListeners.forEach((listener) => listener(main));
+    },
+    emitSemantic(main: string): void {
+
+      semanticListeners.forEach((listener) => listener(main));
+    },
+    emitWorktreeStatus(path: string): void {
+
+      worktreeListeners.forEach((listener) => listener(path));
+    },
     emitTerminalPrompt(change: TerminalPrompt): void {
 
       promptListeners.forEach((listener) => listener(change));
@@ -1093,107 +1689,6 @@ export function createFakeBackend(): FakeBackend {
 
       exitListeners.forEach((listener) => listener(exit));
     },
-    branches: vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
-    switchBranch: vi.fn<Backend['switchBranch']>().mockResolvedValue(undefined),
-    checkoutRemote: vi.fn<Backend['checkoutRemote']>((_root, remote) => Promise.resolve(remote.split('/').slice(1).join('/'))),
-    createBranch: vi.fn<Backend['createBranch']>().mockResolvedValue(undefined),
-    renameBranch: vi.fn<Backend['renameBranch']>().mockResolvedValue(undefined),
-    checkoutCommit: vi.fn<Backend['checkoutCommit']>().mockResolvedValue(undefined),
-    reset: vi.fn<Backend['reset']>().mockResolvedValue(undefined),
-    createTag: vi.fn<Backend['createTag']>().mockResolvedValue(undefined),
-    signTag: vi.fn<Backend['signTag']>().mockResolvedValue(undefined),
-    tagDetails: vi.fn<Backend['tagDetails']>((_root, name) =>
-      Promise.resolve({
-        name,
-        commit: 'b'.repeat(40),
-        subject: 'Release',
-        annotated: false,
-        signed: '',
-        message: '',
-        taggerName: '',
-        taggerEmail: '',
-        taggerTime: new Date(0),
-      }),
-    ),
-    cherryPick: vi.fn<Backend['cherryPick']>().mockResolvedValue(undefined),
-    revert: vi.fn<Backend['revert']>().mockResolvedValue(undefined),
-    failedPick: vi.fn<Backend['failedPick']>().mockResolvedValue(failedPick()),
-    discardFailedPick: vi.fn<Backend['discardFailedPick']>().mockResolvedValue(undefined),
-    retryFailedPick: vi.fn<Backend['retryFailedPick']>().mockResolvedValue(undefined),
-    deleteBranch: vi.fn<Backend['deleteBranch']>().mockResolvedValue(undefined),
-    deleteRemoteBranch: vi.fn<Backend['deleteRemoteBranch']>().mockResolvedValue(undefined),
-    cleanupPlan: vi.fn<Backend['cleanupPlan']>().mockResolvedValue({ base: 'main', branches: [], inWorktrees: 0 }),
-    deleteBranches: vi.fn<Backend['deleteBranches']>().mockResolvedValue({ deleted: [], failed: [] }),
-    fetch: vi.fn<Backend['fetch']>(() => operation(undefined)),
-    fetchRemote: vi.fn<Backend['fetchRemote']>(() => operation(undefined)),
-    fetchInBackground: vi.fn<Backend['fetchInBackground']>().mockResolvedValue({ fetched: true, offline: [], untrusted: false }),
-    pull: vi.fn<Backend['pull']>(() => operation(PullOutcome.PullFastForward)),
-    push: vi.fn<Backend['push']>(() => operation(undefined)),
-    outgoing: vi.fn<Backend['outgoing']>().mockResolvedValue({
-      branch: 'main',
-      upstream: 'origin/main',
-      remote: 'origin',
-      base: '',
-      behind: 0,
-      commits: [],
-      truncated: false,
-      files: [],
-      added: 0,
-      deleted: 0,
-      secrets: [],
-      secretsPartial: false,
-    }),
-    pushUpTo: vi.fn<Backend['pushUpTo']>(() => operation(undefined)),
-    pushTo: vi.fn<Backend['pushTo']>(() => operation(undefined)),
-    answerAskpass: vi.fn<Backend['answerAskpass']>().mockResolvedValue(undefined),
-    logins: vi.fn<Backend['logins']>(() => Promise.resolve(logins())),
-    saveLogin: vi.fn<Backend['saveLogin']>().mockResolvedValue(undefined),
-    signIn: vi.fn<Backend['signIn']>(() => operation('jan')),
-    removeLogin: vi.fn<Backend['removeLogin']>().mockResolvedValue(undefined),
-    forgetLogin: vi.fn<Backend['forgetLogin']>().mockResolvedValue(undefined),
-    identity: vi.fn<Backend['identity']>(() => Promise.resolve(identityInfo())),
-    setIdentity: vi.fn<Backend['setIdentity']>(() => Promise.resolve(identityInfo())),
-    sshKeys: vi.fn<Backend['sshKeys']>(() => Promise.resolve(sshKeys())),
-    generateSshKey: vi.fn<Backend['generateSshKey']>((name, comment) => Promise.resolve(sshKey({ name, comment, default: false }))),
-    removeSshKey: vi.fn<Backend['removeSshKey']>().mockResolvedValue(undefined),
-    onSyncProgress: vi.fn<Backend['onSyncProgress']>((handler) => {
-      progressListeners.add(handler);
-
-      return () => progressListeners.delete(handler);
-    }),
-    onAskpassRequest: vi.fn<Backend['onAskpassRequest']>((handler) => {
-      askpassListeners.add(handler);
-
-      return () => askpassListeners.delete(handler);
-    }),
-    watchActivity: vi.fn<Backend['watchActivity']>().mockResolvedValue(undefined),
-    unwatchActivity: vi.fn<Backend['unwatchActivity']>().mockResolvedValue(undefined),
-    boostActivity: vi.fn<Backend['boostActivity']>().mockResolvedValue(undefined),
-    onForgeChanged: vi.fn<Backend['onForgeChanged']>((handler) => {
-      forgeListeners.add(handler);
-
-      return () => forgeListeners.delete(handler);
-    }),
-    acrossMembers: vi.fn<Backend['acrossMembers']>().mockResolvedValue([]),
-    acrossRepository: vi.fn<Backend['acrossRepository']>((_group, path) => Promise.resolve(acrossRepository(path))),
-    acrossLocal: vi.fn<Backend['acrossLocal']>((_group, path) => Promise.resolve(acrossRepository(path))),
-    acrossRemotes: vi.fn<Backend['acrossRemotes']>().mockResolvedValue([]),
-    acrossSetRemoteUrl: vi.fn<Backend['acrossSetRemoteUrl']>().mockResolvedValue(undefined),
-    acrossFetchRemote: vi.fn<Backend['acrossFetchRemote']>().mockResolvedValue(undefined),
-    acrossSetDefaultRemote: vi.fn<Backend['acrossSetDefaultRemote']>().mockResolvedValue(undefined),
-    acrossMoveRemote: vi.fn<Backend['acrossMoveRemote']>().mockResolvedValue(MOVED),
-    groups: vi.fn<Backend['groups']>().mockResolvedValue([]),
-    createGroup: vi.fn<Backend['createGroup']>().mockResolvedValue(undefined),
-    renameGroup: vi.fn<Backend['renameGroup']>().mockResolvedValue(undefined),
-    deleteGroup: vi.fn<Backend['deleteGroup']>().mockResolvedValue(undefined),
-    addGroupFolder: vi.fn<Backend['addGroupFolder']>().mockResolvedValue(undefined),
-    removeGroupFolder: vi.fn<Backend['removeGroupFolder']>().mockResolvedValue(undefined),
-    fetchGroup: vi.fn<Backend['fetchGroup']>((name) => operation({ group: name, results: [], fetched: 0, failed: 0, skipped: 0 })),
-    onGroupFetch: vi.fn<Backend['onGroupFetch']>((handler) => {
-      groupFetchListeners.add(handler);
-
-      return () => groupFetchListeners.delete(handler);
-    }),
     emitGroupFetch(progress: GroupFetchProgress): void {
 
       groupFetchListeners.forEach((listener) => listener(progress));
@@ -1210,34 +1705,6 @@ export function createFakeBackend(): FakeBackend {
 
       askpassListeners.forEach((listener) => listener(request));
     },
-    mcpStatus: vi.fn<Backend['mcpStatus']>(() => Promise.resolve(endpointStatus())),
-    saveMcp: vi.fn<Backend['saveMcp']>((enabled, port) => Promise.resolve(endpointStatus({ enabled, running: enabled, port, url: `http://127.0.0.1:${port}/mcp` }))),
-    saveMcpActions: vi.fn<Backend['saveMcpActions']>((actions) => Promise.resolve(endpointStatus({ actions }))),
-    renewMcpToken: vi.fn<Backend['renewMcpToken']>(() => Promise.resolve(endpointStatus())),
-    copyMcpConfig: vi.fn<Backend['copyMcpConfig']>().mockResolvedValue(undefined),
-    mcpAuditLog: vi.fn<Backend['mcpAuditLog']>().mockResolvedValue([]),
-    answerMcp: vi.fn<Backend['answerMcp']>().mockResolvedValue(undefined),
-    reportGuiState: vi.fn<Backend['reportGuiState']>().mockResolvedValue(undefined),
-    onMcpConfirm: vi.fn<Backend['onMcpConfirm']>((handler) => {
-      confirmListeners.add(handler);
-
-      return () => confirmListeners.delete(handler);
-    }),
-    onMcpConfirmClosed: vi.fn<Backend['onMcpConfirmClosed']>((handler) => {
-      closedListeners.add(handler);
-
-      return () => closedListeners.delete(handler);
-    }),
-    onMcpShow: vi.fn<Backend['onMcpShow']>((handler) => {
-      showListeners.add(handler);
-
-      return () => showListeners.delete(handler);
-    }),
-    onMcpActivity: vi.fn<Backend['onMcpActivity']>((handler) => {
-      activityListeners.add(handler);
-
-      return () => activityListeners.delete(handler);
-    }),
     emitMcpConfirm(request: ConfirmRequest): void {
 
       confirmListeners.forEach((listener) => listener(request));
@@ -1254,73 +1721,6 @@ export function createFakeBackend(): FakeBackend {
 
       activityListeners.forEach((listener) => listener(call));
     },
-    assistantStatus: vi.fn<Backend['assistantStatus']>(() => Promise.resolve(assistantStatus())),
-    saveAssistantKey: vi.fn<Backend['saveAssistantKey']>(() => Promise.resolve(assistantStatus())),
-    removeAssistantKey: vi.fn<Backend['removeAssistantKey']>(() => Promise.resolve(assistantStatus({ hasKey: false }))),
-    saveAssistantModel: vi.fn<Backend['saveAssistantModel']>((model) => Promise.resolve(assistantStatus({ model }))),
-    saveAssistantActions: vi.fn<Backend['saveAssistantActions']>((actions) => Promise.resolve(assistantStatus({ actions }))),
-    startAssistant: vi.fn<Backend['startAssistant']>().mockResolvedValue('gesprek-1'),
-    askAssistant: vi.fn<Backend['askAssistant']>().mockResolvedValue(undefined),
-    decideAssistant: vi.fn<Backend['decideAssistant']>().mockResolvedValue(undefined),
-    stopAssistant: vi.fn<Backend['stopAssistant']>().mockResolvedValue(undefined),
-    closeAssistant: vi.fn<Backend['closeAssistant']>().mockResolvedValue(undefined),
-    restorePoints: vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
-    suggestResolution: vi.fn<Backend['suggestResolution']>().mockResolvedValue([]),
-    reviewStaged: vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
-    saveSmallThings: vi.fn<Backend['saveSmallThings']>((provider, endpoint, model, confirmRemote) =>
-      Promise.resolve(
-        assistantStatus({ smallThings: smallThings({ provider, endpoint, model, remoteConfirmed: confirmRemote, host: endpoint.replace(/^https?:\/\//, '') }) }),
-      ),
-    ),
-    saveSmallFunction: vi.fn<Backend['saveSmallFunction']>((name, provider) => {
-      const base = smallThings();
-
-      return Promise.resolve(
-        assistantStatus({
-          smallThings: { ...base, functions: base.functions.map((f) => (f.name === name ? { ...f, provider: provider || base.provider } : f)) },
-        }),
-      );
-    }),
-    saveLocalKey: vi.fn<Backend['saveLocalKey']>((key) => Promise.resolve(assistantStatus({ smallThings: smallThings({ hasKey: key !== '' }) }))),
-    resolveApproval: vi.fn<Backend['resolveApproval']>().mockResolvedValue(undefined),
-    suggestBranchTitle: vi.fn<Backend['suggestBranchTitle']>().mockResolvedValue({ title: 'Fix the retry logic', slug: 'fix-the-retry-logic', provider: 'claude', model: 'claude-haiku-5-5' }),
-    previewBranchTitle: vi.fn<Backend['previewBranchTitle']>().mockResolvedValue(fakePreview('p6', 'branch_title', 'branch title')),
-    sendBranchTitle: vi.fn<Backend['sendBranchTitle']>().mockResolvedValue({ title: 'Fix the retry logic', slug: 'fix-the-retry-logic', provider: 'claude', model: 'claude-haiku-5-5' }),
-    suggestTaskLabel: vi.fn<Backend['suggestTaskLabel']>().mockResolvedValue({ label: 'Remember the session', provider: 'claude', model: 'claude-haiku-5-5' }),
-    previewTaskLabel: vi.fn<Backend['previewTaskLabel']>().mockResolvedValue(fakePreview('p7', 'task_label', 'task label')),
-    sendTaskLabel: vi.fn<Backend['sendTaskLabel']>().mockResolvedValue({ label: 'Remember the session', provider: 'claude', model: 'claude-haiku-5-5' }),
-    suggestCommitMessage: vi.fn<Backend['suggestCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '', provider: 'claude', model: 'claude-haiku-5-5' }),
-    previewCommitMessage: vi.fn<Backend['previewCommitMessage']>().mockResolvedValue({
-      prompt: {
-        id: 'p1', function: 'commit_message', label: 'commit message', model: 'claude-haiku-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false,
-        system: 'Write a message.', parts: [],
-      },
-      confirm: false,
-    }),
-    sendCommitMessage: vi.fn<Backend['sendCommitMessage']>().mockResolvedValue({ summary: 'Voorstel', description: '', provider: 'claude', model: 'claude-haiku-5-5' }),
-    previewFileReasons: vi.fn<Backend['previewFileReasons']>().mockResolvedValue({
-      prompt: {
-        id: 'p2', function: 'file_reasons', label: 'why each file is in the diff', model: 'claude-haiku-5-5',
-        provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Say why.', parts: [],
-      },
-      confirm: false,
-    }),
-    sendFileReasons: vi.fn<Backend['sendFileReasons']>().mockResolvedValue({ reasons: [] }),
-    previewReview: vi.fn<Backend['previewReview']>().mockResolvedValue(fakePreview('p3', 'review', 'review of the staged changes')),
-    sendReview: vi.fn<Backend['sendReview']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
-    previewResolution: vi.fn<Backend['previewResolution']>().mockResolvedValue(fakePreview('p4', 'resolve', 'conflict resolution')),
-    sendResolution: vi.fn<Backend['sendResolution']>().mockResolvedValue([]),
-    previewRules: vi.fn<Backend['previewRules']>().mockResolvedValue(fakePreview('p5', 'rules', 'rules for CLAUDE.md')),
-    sendRules: vi.fn<Backend['sendRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
-    discardPreview: vi.fn<Backend['discardPreview']>().mockResolvedValue(undefined),
-    confirmBeforeSending: vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
-    setConfirmBeforeSending: vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),
-    restore: vi.fn<Backend['restore']>().mockResolvedValue(undefined),
-    onAssistantEvent: vi.fn<Backend['onAssistantEvent']>((handler) => {
-      assistantListeners.add(handler);
-
-      return () => assistantListeners.delete(handler);
-    }),
     emitAssistantEvent(event): void {
 
       const full: AssistantEventData = {
@@ -1340,409 +1740,14 @@ export function createFakeBackend(): FakeBackend {
 
       assistantListeners.forEach((listener) => listener(full));
     },
-    gitInfo: vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
-    notices: vi.fn<Backend['notices']>().mockResolvedValue([]),
-    setNotice: vi.fn<Backend['setNotice']>().mockResolvedValue(undefined),
-    takeLaunchPath: vi.fn<Backend['takeLaunchPath']>().mockResolvedValue(''),
-    onLaunchOpen: vi.fn<Backend['onLaunchOpen']>(() => () => undefined),
-    onAttentionOpen: vi.fn<Backend['onAttentionOpen']>(() => () => undefined),
-    ignorePattern: vi.fn<Backend['ignorePattern']>((path, scope) => Promise.resolve(`${scope}:${path}`)),
-    ignoreFile: vi.fn<Backend['ignoreFile']>((_root, _path, scope) => Promise.resolve({ pattern: `${scope}`, added: true, tracked: [] })),
-    stopTracking: vi.fn<Backend['stopTracking']>().mockResolvedValue(undefined),
-    whyIgnored: vi.fn<Backend['whyIgnored']>().mockResolvedValue({ ignored: false, source: '', line: 0, pattern: '', tracked: false }),
-    commitSkippingHooks: vi.fn<Backend['commitSkippingHooks']>().mockResolvedValue(HEAD),
-    getPatch: vi.fn<Backend['getPatch']>().mockResolvedValue({ text: 'diff --git a/a b/a\n', lossy: false, name: 'x.patch', empty: false }),
-    savePatch: vi.fn<Backend['savePatch']>().mockResolvedValue(undefined),
-    chooseOpenFile: vi.fn<Backend['chooseOpenFile']>().mockResolvedValue(null),
-    previewPatch: vi.fn<Backend['previewPatch']>().mockResolvedValue({
-      files: [{ path: 'a.txt', oldPath: '', added: 2, deleted: 1, binary: false }],
-      added: 2,
-      deleted: 1,
-      mailbox: false,
-      subject: '',
-      author: '',
-      applies: true,
-      canThreeWay: false,
-      problem: '',
-    }),
-    applyPatch: vi.fn<Backend['applyPatch']>().mockResolvedValue({ files: [], committed: false, conflicts: [] }),
-    listConfig: vi.fn<Backend['listConfig']>().mockResolvedValue({ lines: [] }),
-    chooseSaveFile: vi.fn<Backend['chooseSaveFile']>().mockResolvedValue(null),
-    rememberResolutions: vi.fn<Backend['rememberResolutions']>().mockResolvedValue(false),
-    setRememberResolutions: vi.fn<Backend['setRememberResolutions']>().mockResolvedValue(undefined),
-    forgetResolution: vi.fn<Backend['forgetResolution']>().mockResolvedValue(undefined),
-    browseTree: vi.fn<Backend['browseTree']>().mockResolvedValue({ hash: '', dir: '', entries: [] }),
-    openInEditor: vi.fn<Backend['openInEditor']>().mockResolvedValue(undefined),
-    openWorkingFile: vi.fn<Backend['openWorkingFile']>().mockResolvedValue(undefined),
-    openDiffTool: vi.fn<Backend['openDiffTool']>().mockResolvedValue(undefined),
-    openMergeTool: vi.fn<Backend['openMergeTool']>().mockResolvedValue({ changed: false, text: '', markersLeft: false }),
-    browseInfo: vi.fn<Backend['browseInfo']>().mockResolvedValue({
-      latest: true,
-      branch: 'main',
-      behind: 0,
-      commit: { hash: '', subject: '', when: new Date('2026-11-20T10:00:00Z') },
-      commits: [],
-      total: 0,
-      since: 0,
-      added: 0,
-      deleted: 0,
-    }),
-    restoreFile: vi.fn<Backend['restoreFile']>().mockResolvedValue(undefined),
-    saveFileCopy: vi.fn<Backend['saveFileCopy']>().mockResolvedValue(undefined),
-    browseFile: vi.fn<Backend['browseFile']>().mockResolvedValue({ hash: '', path: '', size: 0, text: '', binary: false, tooLarge: false }),
-    workingFile: vi.fn<Backend['workingFile']>().mockResolvedValue({ path: '', text: '', version: '', binary: false, tooLarge: false }),
-    browseImage: vi.fn<Backend['browseImage']>().mockResolvedValue({ dataUrl: '', mime: 'image/png', size: 0, tooLarge: false, lfsMissing: false }),
-    workingImage: vi.fn<Backend['workingImage']>().mockResolvedValue({ dataUrl: '', mime: 'image/png', size: 0, tooLarge: false, lfsMissing: false }),
-    saveFile: vi.fn<Backend['saveFile']>().mockResolvedValue({ path: '', text: '', version: '', binary: false, tooLarge: false }),
-    searchFiles: vi.fn<Backend['searchFiles']>(() => operation({ matches: [], files: [], searched: 1, skipped: [], truncated: false })),
-    searchContext: vi.fn<Backend['searchContext']>().mockResolvedValue({ lines: [], last: null, uncommitted: false }),
-    commandLog: vi.fn<Backend['commandLog']>().mockResolvedValue([]),
-    clearCommandLog: vi.fn<Backend['clearCommandLog']>().mockResolvedValue(undefined),
-    configRisks: vi.fn<Backend['configRisks']>().mockResolvedValue([]),
-    trustConfig: vi.fn<Backend['trustConfig']>().mockResolvedValue(undefined),
-    openRepository: vi.fn<Backend['openRepository']>().mockResolvedValue(REPOSITORY),
-    closeRepository: vi.fn<Backend['closeRepository']>().mockResolvedValue(undefined),
-    remoteUrl: vi.fn<Backend['remoteUrl']>().mockResolvedValue(''),
-    recentRepositories: vi.fn<Backend['recentRepositories']>().mockResolvedValue([]),
-    forgetRecentRepository: vi.fn<Backend['forgetRecentRepository']>().mockResolvedValue(undefined),
-    cloneRepository: vi.fn<Backend['cloneRepository']>((_url, parent, name) => operation(`${parent}\\${name}`)),
-    initRepository: vi.fn<Backend['initRepository']>((parent, name) => Promise.resolve(`${parent}\\${name}`)),
-    defaultBranch: vi.fn<Backend['defaultBranch']>().mockResolvedValue('main'),
-    starterTemplates: vi.fn<Backend['starterTemplates']>().mockResolvedValue({
-      gitignores: [{ id: 'Go', name: 'Go' }, { id: 'Node', name: 'Node' }],
-      licenses: [{ id: 'MIT', name: 'MIT' }, { id: 'GPL-3.0', name: 'GPL 3.0' }],
-      holder: 'Ann Example',
-    }),
-    submodules: vi.fn<Backend['submodules']>().mockResolvedValue([]),
-    submoduleRange: vi.fn<Backend['submoduleRange']>().mockResolvedValue({ missing: false, added: [], addedMore: false, removed: [], removedMore: false }),
-    updateSubmodules: vi.fn<Backend['updateSubmodules']>(() => operation(undefined)),
-    lfsStatus: vi.fn<Backend['lfsStatus']>().mockResolvedValue({ used: false, installed: true, version: 'git-lfs/3.7.1' }),
-    lfsLocks: vi.fn<Backend['lfsLocks']>().mockResolvedValue({ locks: [], ownershipKnown: true }),
-    lfsLock: vi.fn<Backend['lfsLock']>().mockResolvedValue(undefined),
-    lfsPush: vi.fn<Backend['lfsPush']>().mockResolvedValue(undefined),
-    lfsLockable: vi.fn<Backend['lfsLockable']>().mockResolvedValue({ files: [], truncated: false }),
-    syncSubmodules: vi.fn<Backend['syncSubmodules']>().mockResolvedValue(undefined),
-    lfsUnlock: vi.fn<Backend['lfsUnlock']>().mockResolvedValue(undefined),
-    status: vi.fn<Backend['status']>().mockResolvedValue(status([])),
-    stage: vi.fn<Backend['stage']>().mockResolvedValue(undefined),
-    unstage: vi.fn<Backend['unstage']>().mockResolvedValue(undefined),
-    discard: vi.fn<Backend['discard']>().mockResolvedValue(undefined),
-    stageLines: vi.fn<Backend['stageLines']>().mockResolvedValue(undefined),
-    unstageLines: vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
-    discardLines: vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
-    merge: vi.fn<Backend['merge']>().mockResolvedValue(undefined),
-    gitFlowConfig: vi.fn<Backend['gitFlowConfig']>().mockResolvedValue(gitFlowSettings()),
-    gitFlowInit: vi.fn<Backend['gitFlowInit']>().mockResolvedValue(undefined),
-    gitFlowStart: vi.fn<Backend['gitFlowStart']>((_root, kind, name) => Promise.resolve(`${kind}/${name}`)),
-    gitFlowFinish: vi.fn<Backend['gitFlowFinish']>().mockResolvedValue({ conflict: false, done: [], remaining: [] }),
-    fixupPlan: vi.fn<Backend['fixupPlan']>().mockResolvedValue({ head: 'h'.repeat(40), candidates: [], suggested: '' }),
-    fixup: vi.fn<Backend['fixup']>().mockResolvedValue(undefined),
-    absorbPlan: vi.fn<Backend['absorbPlan']>().mockResolvedValue({ head: 'h'.repeat(40), hunks: [] }),
-    absorb: vi.fn<Backend['absorb']>().mockResolvedValue(undefined),
-    chainRebasePlan: vi.fn<Backend['chainRebasePlan']>().mockResolvedValue({
-      branch: 'agent/b', parent: 'agent/a', base: 'main', head: 'h'.repeat(40), commits: [], blockers: [],
-    }),
-    chainRebase: vi.fn<Backend['chainRebase']>().mockResolvedValue(undefined),
-    stackPlan: vi.fn<Backend['stackPlan']>().mockResolvedValue({
-      supported: true, hasToken: true, name: 'pull request', where: 'codeberg.org/team/app', main: 'main', mode: 'Ordinary pull requests.', steps: [], blockers: [], key: '',
-    }),
-    applyStack: vi.fn<Backend['applyStack']>().mockResolvedValue({ name: 'pull request', where: 'codeberg.org/team/app', steps: [], failed: false, message: '', warnings: [] }),
-    predictMerge: vi.fn<Backend['predictMerge']>().mockResolvedValue({ kind: MergeOutlookKind.MergeClean, files: [] }),
-    mergeWithMessage: vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
-    rebase: vi.fn<Backend['rebase']>().mockResolvedValue(undefined),
-    continueOperation: vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
-    abortOperation: vi.fn<Backend['abortOperation']>().mockResolvedValue(undefined),
-    skipOperation: vi.fn<Backend['skipOperation']>().mockResolvedValue(undefined),
-    rebasePlan: vi.fn<Backend['rebasePlan']>((_root, from) => Promise.resolve(rebasePlan({ commits: [rebaseCommit({ hash: from })] }))),
-    interactiveRebase: vi.fn<Backend['interactiveRebase']>().mockResolvedValue(undefined),
-    splitPlan: vi.fn<Backend['splitPlan']>().mockRejectedValue(new Error('splitPlan is not mocked')),
-    splitCommits: vi.fn<Backend['splitCommits']>().mockResolvedValue(undefined),
-    bisectState: vi.fn<Backend['bisectState']>(() => Promise.resolve(noBisect())),
-    startBisect: vi.fn<Backend['startBisect']>().mockResolvedValue(undefined),
-    markBisect: vi.fn<Backend['markBisect']>().mockResolvedValue(undefined),
-    runBisect: vi.fn<Backend['runBisect']>().mockResolvedValue(undefined),
-    cancelBisectRun: vi.fn<Backend['cancelBisectRun']>().mockResolvedValue(undefined),
-    stopBisect: vi.fn<Backend['stopBisect']>().mockResolvedValue(undefined),
-    bisectLog: vi.fn<Backend['bisectLog']>().mockResolvedValue('git bisect start'),
-    replayBisect: vi.fn<Backend['replayBisect']>().mockResolvedValue(undefined),
-    onRepro: vi.fn<Backend['onRepro']>((handler) => {
-      reproListeners.add(handler);
-
-      return () => reproListeners.delete(handler);
-    }),
     emitRepro(root: string): void {
 
       reproListeners.forEach((listener) => listener(root));
     },
-    reproStatus: vi.fn<Backend['reproStatus']>().mockResolvedValue(null),
-    runRepro: vi.fn<Backend['runRepro']>().mockResolvedValue(undefined),
-    cancelRepro: vi.fn<Backend['cancelRepro']>().mockResolvedValue(undefined),
-    dismissRepro: vi.fn<Backend['dismissRepro']>().mockResolvedValue(undefined),
-    startReproWriter: vi.fn<Backend['startReproWriter']>().mockRejectedValue(new Error('startReproWriter is not mocked')),
-    reproWriterState: vi.fn<Backend['reproWriterState']>().mockResolvedValue({ phase: 'idle', started: new Date(0), bad: '', good: '', status: null, result: null }),
-    finishReproWriter: vi.fn<Backend['finishReproWriter']>().mockRejectedValue(new Error('finishReproWriter is not mocked')),
-    discardReproWriter: vi.fn<Backend['discardReproWriter']>().mockResolvedValue(undefined),
-    onBisectRun: vi.fn<Backend['onBisectRun']>((handler) => {
-      bisectListeners.add(handler);
-
-      return () => bisectListeners.delete(handler);
-    }),
     emitBisectRun(root: string, run: BisectRun): void {
 
       bisectListeners.forEach((listener) => listener(root, run));
     },
-    undoList: vi.fn<Backend['undoList']>().mockResolvedValue([]),
-    undo: vi.fn<Backend['undo']>().mockResolvedValue(undefined),
-    stashes: vi.fn<Backend['stashes']>().mockResolvedValue([]),
-    stashFiles: vi.fn<Backend['stashFiles']>().mockResolvedValue(STASH_FILES),
-    stashDiff: vi.fn<Backend['stashDiff']>().mockResolvedValue(EMPTY_DIFF),
-    stashPush: vi.fn<Backend['stashPush']>((_root, message) => Promise.resolve(stash({ message }))),
-    stashApply: vi.fn<Backend['stashApply']>().mockResolvedValue(undefined),
-    stashDrop: vi.fn<Backend['stashDrop']>().mockResolvedValue(undefined),
-    conflictFile: vi.fn<Backend['conflictFile']>((_root, path) => Promise.resolve(conflictFile(path))),
-    conflictIntents: vi.fn<Backend['conflictIntents']>().mockResolvedValue(noIntents()),
-    resolveConflict: vi.fn<Backend['resolveConflict']>().mockResolvedValue(undefined),
-    saveConflict: vi.fn<Backend['saveConflict']>().mockResolvedValue(undefined),
-    markResolved: vi.fn<Backend['markResolved']>().mockResolvedValue(undefined),
-    diff: vi.fn<Backend['diff']>().mockResolvedValue(EMPTY_DIFF),
-    releasePlan: vi.fn<Backend['releasePlan']>().mockResolvedValue({
-      branch: 'main',
-      commit: 'a'.repeat(40),
-      previous: 'v1.0.0',
-      since: 2,
-      options: [
-        { bump: ReleaseBump.BumpPatch, tag: 'v1.0.1' },
-        { bump: ReleaseBump.BumpMinor, tag: 'v1.1.0' },
-        { bump: ReleaseBump.BumpMajor, tag: 'v2.0.0' },
-      ],
-      notes: 'Wat er veranderd is sinds v1.0.0:\n\n- Add retries\n',
-      notesWithQuestions: 'Wat er veranderd is sinds v1.0.0:\n\n- Add retries\n',
-      questions: 0,
-      shareNotes: false,
-      published: true,
-      ci: 'passed',
-      dirty: false,
-      remote: 'origin',
-    }),
-    createRelease: vi.fn<Backend['createRelease']>().mockResolvedValue({ tag: 'v1.1.0', commit: 'a'.repeat(40), remote: 'origin', warnings: [] }),
-    provenanceRequestIncluded: vi.fn<Backend['provenanceRequestIncluded']>().mockResolvedValue(false),
-    setProvenanceRequestIncluded: vi.fn<Backend['setProvenanceRequestIncluded']>().mockResolvedValue(undefined),
-    agentShare: vi.fn<Backend['agentShare']>().mockResolvedValue({ dir: '', rows: [], lines: 0, agentLines: 0, written: 0, commits: 0, truncated: false }),
-    askHistory: vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
-    previewStory: vi.fn<Backend['previewStory']>().mockResolvedValue({
-      prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell a story.', parts: [] },
-      confirm: false,
-    }),
-    sendStory: vi.fn<Backend['sendStory']>(() => operation({ sentences: [] })),
-    diagnostics: vi.fn<Backend['diagnostics']>().mockResolvedValue('Git Client MX diagnostics'),
-    issueLinks: vi.fn<Backend['issueLinks']>().mockResolvedValue({ forgeUrl: '', trackers: [] }),
-    remotes: vi.fn<Backend['remotes']>().mockResolvedValue([]),
-    addRemote: vi.fn<Backend['addRemote']>().mockResolvedValue([]),
-    renameRemote: vi.fn<Backend['renameRemote']>().mockResolvedValue([]),
-    setRemoteUrl: vi.fn<Backend['setRemoteUrl']>().mockResolvedValue([]),
-    removeRemote: vi.fn<Backend['removeRemote']>().mockResolvedValue([]),
-    setRemotePushUrl: vi.fn<Backend['setRemotePushUrl']>().mockResolvedValue([]),
-    checkRemote: vi.fn<Backend['checkRemote']>().mockResolvedValue({ reachable: true, branches: 3, defaultBranch: 'main', problem: '' }),
-    followRemote: vi.fn<Backend['followRemote']>().mockResolvedValue(undefined),
-    setDefaultRemote: vi.fn<Backend['setDefaultRemote']>().mockResolvedValue([]),
-    moveRemote: vi.fn<Backend['moveRemote']>().mockResolvedValue(MOVED),
-    issueDetails: vi.fn<Backend['issueDetails']>().mockResolvedValue({
-      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
-    }),
-    trackerDetails: vi.fn<Backend['trackerDetails']>().mockResolvedValue({
-      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
-    }),
-    saveIssueTrackers: vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
-    pullRequestStatus: vi.fn<Backend['pullRequestStatus']>().mockResolvedValue(requestInfo()),
-    mergeOptions: vi.fn<Backend['mergeOptions']>().mockResolvedValue({ supported: false, name: 'pull request', where: '', hasToken: false, methods: [], default: '', note: '' }),
-    mergeRequest: vi.fn<Backend['mergeRequest']>().mockResolvedValue({ merged: true, sha: '', name: 'pull request' }),
-    requestAbilities: vi.fn<Backend['requestAbilities']>().mockResolvedValue(requestAbilities()),
-    commentOnRequest: vi.fn<Backend['commentOnRequest']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
-    replyToThread: vi.fn<Backend['replyToThread']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
-    reviewRequest: vi.fn<Backend['reviewRequest']>().mockResolvedValue({ verdict: 'approve', name: 'pull request', note: '' }),
-    commentOnLine: vi.fn<Backend['commentOnLine']>().mockResolvedValue({ id: '1', url: '', author: 'me', body: '', name: 'pull request' }),
-    deleteRequestBranch: vi.fn<Backend['deleteRequestBranch']>().mockResolvedValue(undefined),
-    repositoryActivity: vi.fn<Backend['repositoryActivity']>().mockResolvedValue({
-      supported: false, name: 'pull request', runs: [], issues: [], requests: [], reason: 'no-forge', running: false, host: '', hasToken: false, noIssues: false,
-    }),
-    reviewThreads: vi.fn<Backend['reviewThreads']>().mockResolvedValue({ supported: false, found: false, number: 0, url: '', name: 'pull request', threads: [] }),
-    sendReviewComments: vi.fn<Backend['sendReviewComments']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
-    agentNotes: vi.fn<Backend['agentNotes']>().mockResolvedValue([]),
-    agentNotesShared: vi.fn<Backend['agentNotesShared']>().mockResolvedValue(false),
-    setAgentNotesShared: vi.fn<Backend['setAgentNotesShared']>().mockResolvedValue(undefined),
-    addAgentNote: vi.fn<Backend['addAgentNote']>().mockResolvedValue(agentNote()),
-    importClaudeMd: vi.fn<Backend['importClaudeMd']>().mockResolvedValue(agentNote()),
-    updateAgentNote: vi.fn<Backend['updateAgentNote']>().mockResolvedValue(agentNote()),
-    deleteAgentNote: vi.fn<Backend['deleteAgentNote']>().mockResolvedValue(undefined),
-    localReviewThreads: vi.fn<Backend['localReviewThreads']>().mockResolvedValue([]),
-    addLocalReviewComment: vi.fn<Backend['addLocalReviewComment']>().mockResolvedValue(localThread()),
-    deleteLocalReviewComment: vi.fn<Backend['deleteLocalReviewComment']>().mockResolvedValue(undefined),
-    sendLocalReview: vi.fn<Backend['sendLocalReview']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
-    localReviewStatuses: vi.fn<Backend['localReviewStatuses']>().mockResolvedValue([]),
-    markLocalReview: vi.fn<Backend['markLocalReview']>().mockResolvedValue(undefined),
-    roundDiff: vi.fn<Backend['roundDiff']>().mockResolvedValue(noRound()),
-    roundDiffAgainst: vi.fn<Backend['roundDiffAgainst']>().mockResolvedValue(noRound()),
-    compareTips: vi.fn<Backend['compareTips']>().mockResolvedValue(noRound()),
-    readOrderOfRange: vi.fn<Backend['readOrderOfRange']>().mockResolvedValue({ entries: [], unread: 0 }),
-    readOrderOfTree: vi.fn<Backend['readOrderOfTree']>().mockResolvedValue({ entries: [], unread: 0 }),
-    setFileRead: vi.fn<Backend['setFileRead']>().mockResolvedValue(undefined),
-    handBackConflict: vi.fn<Backend['handBackConflict']>().mockResolvedValue({ sent: false, terminal: '', prompt: 'Resolve the conflicts' }),
-    keptOut: vi.fn<Backend['keptOut']>().mockResolvedValue([]),
-    setKeptOut: vi.fn<Backend['setKeptOut']>().mockResolvedValue(undefined),
-    scanSecrets: vi.fn<Backend['scanSecrets']>().mockResolvedValue({ findings: [], dismissed: 0, partial: false }),
-    dismissSecrets: vi.fn<Backend['dismissSecrets']>().mockResolvedValue(undefined),
-    restoreDismissedSecrets: vi.fn<Backend['restoreDismissedSecrets']>().mockResolvedValue(undefined),
-    findSecretInHistory: vi.fn<Backend['findSecretInHistory']>().mockResolvedValue({ commits: [], truncated: false }),
-    scanBranchSecrets: vi.fn<Backend['scanBranchSecrets']>().mockResolvedValue({ findings: [], dismissed: 0, partial: false }),
-    findBranchSecretInHistory: vi.fn<Backend['findBranchSecretInHistory']>().mockResolvedValue({ commits: [], truncated: false }),
-    pullRequestTemplate: vi.fn<Backend['pullRequestTemplate']>().mockResolvedValue(''),
-    pullRequestSupport: vi.fn<Backend['pullRequestSupport']>().mockResolvedValue({ supported: false, name: 'pull request', host: '', hasToken: false }),
-    createPullRequest: vi.fn<Backend['createPullRequest']>().mockResolvedValue({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request', existing: false, warnings: [] }),
-    createIssue: vi.fn<Backend['createIssue']>().mockResolvedValue({ url: 'https://forge.example/issues/8', number: 8 }),
-    closeIssue: vi.fn<Backend['closeIssue']>().mockImplementation((_root, number) => Promise.resolve({ url: `https://forge.example/issues/${number}`, number })),
-    lfsPull: vi.fn<Backend['lfsPull']>().mockResolvedValue(undefined),
-    images: vi.fn<Backend['images']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),
-    commitImages: vi.fn<Backend['commitImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),
-    commit: vi.fn<Backend['commit']>().mockResolvedValue(HEAD),
-    commitWithCoAuthors: vi.fn<Backend['commitWithCoAuthors']>().mockResolvedValue(HEAD),
-    coAuthorSuggestions: vi.fn<Backend['coAuthorSuggestions']>().mockResolvedValue([]),
-    commitTemplate: vi.fn<Backend['commitTemplate']>().mockResolvedValue(''),
-    lastCommitMessage: vi.fn<Backend['lastCommitMessage']>().mockResolvedValue(''),
-    graphView: vi.fn<Backend['graphView']>().mockResolvedValue({ hidden: [], pinned: [], only: [] }),
-    setGraphView: vi.fn<Backend['setGraphView']>().mockResolvedValue(undefined),
-    log: vi.fn<Backend['log']>().mockResolvedValue({ entries: [], hasMore: false, graph: true }),
-    commitDetails: vi.fn<Backend['commitDetails']>((_root, hash) => Promise.resolve(details(hash))),
-    contributions: vi.fn<Backend['contributions']>().mockResolvedValue({ days: {}, total: 0, email: '' }),
-    contentMatches: vi.fn<Backend['contentMatches']>().mockResolvedValue([]),
-    searchProgress: vi.fn<Backend['searchProgress']>().mockResolvedValue({ checked: 0, total: 0 }),
-    commitDiff: vi.fn<Backend['commitDiff']>().mockResolvedValue(EMPTY_DIFF),
-    compare: vi.fn<Backend['compare']>((_root, a, b, mode) => {
-      const fixture = comparison();
-
-      return Promise.resolve(comparison({ a: { ...fixture.a, rev: a }, b: { ...fixture.b, rev: b }, mode }));
-    }),
-    compareCommits: vi.fn<Backend['compareCommits']>().mockResolvedValue({ entries: [], hasMore: false, graph: false }),
-    compareDiff: vi.fn<Backend['compareDiff']>().mockResolvedValue(EMPTY_DIFF),
-    compareImages: vi.fn<Backend['compareImages']>().mockResolvedValue({ before: '', after: '', tooLarge: false, lfsMissing: false }),
-    ciStatuses: vi.fn<Backend['ciStatuses']>().mockResolvedValue({}),
-    ciCommitUrl: vi.fn<Backend['ciCommitUrl']>().mockResolvedValue(''),
-    fileUrl: vi.fn<Backend['fileUrl']>().mockResolvedValue(''),
-    signatures: vi.fn<Backend['signatures']>().mockResolvedValue({}),
-    tagSignatures: vi.fn<Backend['tagSignatures']>().mockResolvedValue({}),
-    signing: vi.fn<Backend['signing']>(() => Promise.resolve(signingInfo())),
-    planSigning: vi.fn<Backend['planSigning']>(() => Promise.resolve(signingPlan())),
-    applySigning: vi.fn<Backend['applySigning']>(() => Promise.resolve(signingInfo())),
-    gpgKeys: vi.fn<Backend['gpgKeys']>().mockResolvedValue([]),
-    signingKeySupport: vi.fn<Backend['signingKeySupport']>().mockResolvedValue({ supported: false, host: '', hasToken: false, page: '' }),
-    addSigningKey: vi.fn<Backend['addSigningKey']>().mockResolvedValue({ host: 'git.example.org', existing: false, page: '' }),
-    releasePage: vi.fn<Backend['releasePage']>().mockResolvedValue({ found: false, url: '', name: '', assets: 0, draft: false, prerelease: false }),
-    forgeRepositories: vi.fn<Backend['forgeRepositories']>().mockResolvedValue([]),
-    publishHosts: vi.fn<Backend['publishHosts']>().mockResolvedValue([]),
-    publishOwners: vi.fn<Backend['publishOwners']>().mockResolvedValue([]),
-    publishRepository: vi.fn<Backend['publishRepository']>().mockResolvedValue({
-      name: 'me/app',
-      url: 'https://forge.example/me/app',
-      remoteUrl: 'https://forge.example/me/app.git',
-      private: true,
-      branch: 'main',
-      created: true,
-      pushed: true,
-      pushError: '',
-    }),
-    forgeAccounts: vi.fn<Backend['forgeAccounts']>().mockResolvedValue([]),
-    chooseForge: vi.fn<Backend['chooseForge']>().mockResolvedValue(undefined),
-    setForgeToken: vi.fn<Backend['setForgeToken']>().mockResolvedValue(undefined),
-    blame: vi.fn<Backend['blame']>((_root, path, rev) =>
-      Promise.resolve({ path, rev, lines: [], commits: [], ignoreRevsFile: false, ignoredRevs: false, ignoreRevsProblem: '' }),
-    ),
-    lineHistoryProgress: vi.fn<Backend['lineHistoryProgress']>().mockResolvedValue({ found: 0 }),
-    lineHistory: vi.fn<Backend['lineHistory']>(() => operation({ start: 0, end: 0, commits: [], more: false, uncommitted: false })),
-    indexLinesAtHead: vi.fn<Backend['indexLinesAtHead']>((_root, _path, start, end) => Promise.resolve({ start, end })),
-    reflog: vi.fn<Backend['reflog']>().mockResolvedValue({ entries: [], limited: false }),
-    checkHealth: vi.fn<Backend['checkHealth']>(() => Promise.resolve(healthReport())),
-    enableLongPaths: vi.fn<Backend['enableLongPaths']>().mockResolvedValue(undefined),
-    maintenanceStatus: vi.fn<Backend['maintenanceStatus']>(() => Promise.resolve(maintenanceStatus())),
-    setFSMonitor: vi.fn<Backend['setFSMonitor']>().mockResolvedValue(undefined),
-    setUntrackedCache: vi.fn<Backend['setUntrackedCache']>().mockResolvedValue(undefined),
-    startMaintenance: vi.fn<Backend['startMaintenance']>().mockResolvedValue(undefined),
-    stopMaintenance: vi.fn<Backend['stopMaintenance']>().mockResolvedValue(undefined),
-    optimise: vi.fn<Backend['optimise']>(() => operation(undefined)),
-    sparseTree: vi.fn<Backend['sparseTree']>(() => operation(sparseTree())),
-    setSparse: vi.fn<Backend['setSparse']>(() => operation(undefined)),
-    disableSparse: vi.fn<Backend['disableSparse']>(() => operation(undefined)),
-    isPartialClone: vi.fn<Backend['isPartialClone']>().mockResolvedValue(false),
-    writeGitattributes: vi.fn<Backend['writeGitattributes']>().mockResolvedValue(undefined),
-    autoCheckHealth: vi.fn<Backend['autoCheckHealth']>(() => operation({ skipped: false, report: healthReport() })),
-    hotspots: vi.fn<Backend['hotspots']>(() => operation(hotspotReport())),
-    diffHotspots: vi.fn<Backend['diffHotspots']>(() => Promise.resolve(diffHotspots())),
-    repositoryTour: vi.fn<Backend['repositoryTour']>(() => operation(tour())),
-    tourMapStatus: vi.fn<Backend['tourMapStatus']>().mockResolvedValue(tourMapStatus()),
-    proposeTourMap: vi.fn<Backend['proposeTourMap']>(() => operation(tourProposal())),
-    fileCoChange: vi.fn<Backend['fileCoChange']>().mockResolvedValue([]),
-    previewTour: vi.fn<Backend['previewTour']>().mockResolvedValue({
-      prompt: { id: 'p3', function: 'tour', label: 'tour', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Orient.', parts: [] },
-      confirm: false,
-    }),
-    sendTour: vi.fn<Backend['sendTour']>(() => operation({ overview: '', folders: [] })),
-    previewHandoverSummary: vi.fn<Backend['previewHandoverSummary']>().mockResolvedValue({
-      prompt: {
-        id: 'p4',
-        function: 'handover',
-        label: 'handover summary',
-        model: 'claude-opus-5-5',
-        provider: 'claude',
-        destination: 'api.anthropic.com',
-        remote: false,
-        system: 'Summarize.',
-        parts: [],
-      },
-      confirm: false,
-    }),
-    sendHandoverSummary: vi.fn<Backend['sendHandoverSummary']>().mockResolvedValue(handoverSummary()),
-    summarizeHandover: vi.fn<Backend['summarizeHandover']>().mockResolvedValue(handoverSummary()),
-    commitTwins: vi.fn<Backend['commitTwins']>().mockResolvedValue([]),
-    backportTargets: vi.fn<Backend['backportTargets']>().mockResolvedValue([]),
-    backportCheck: vi.fn<Backend['backportCheck']>((_root, target) => Promise.resolve({ target, commits: [] })),
-    backportRun: vi.fn<Backend['backportRun']>((_root, request) => Promise.resolve(cleanBackport(request.target))),
-    backportRunMany: vi.fn<Backend['backportRunMany']>((_root, request) => Promise.resolve(request.targets.map(cleanBackport))),
-    backportPending: vi.fn<Backend['backportPending']>().mockResolvedValue([]),
-    backportFinish: vi.fn<Backend['backportFinish']>().mockResolvedValue(undefined),
-    backportAbort: vi.fn<Backend['backportAbort']>().mockResolvedValue(undefined),
-    structureWorktree: vi.fn<Backend['structureWorktree']>(() => Promise.resolve(noStructure())),
-    structureRange: vi.fn<Backend['structureRange']>(() => Promise.resolve(noStructure())),
-    structureCommit: vi.fn<Backend['structureCommit']>(() => Promise.resolve(noStructure())),
-    renormalize: vi.fn<Backend['renormalize']>().mockResolvedValue(0),
-    snapshots: vi.fn<Backend['snapshots']>().mockResolvedValue([]),
-    takeSnapshot: vi.fn<Backend['takeSnapshot']>().mockResolvedValue(true),
-    restoreSnapshot: vi.fn<Backend['restoreSnapshot']>().mockResolvedValue([]),
-    deleteSnapshot: vi.fn<Backend['deleteSnapshot']>().mockResolvedValue(undefined),
-    autostartStatus: vi.fn<Backend['autostartStatus']>(() => Promise.resolve({ supported: true, enabled: false })),
-    snapshotSettings: vi.fn<Backend['snapshotSettings']>(() => Promise.resolve({ intervalMinutes: 10, keepDays: 7 })),
-    setSnapshotSettings: vi.fn<Backend['setSnapshotSettings']>().mockResolvedValue(undefined),
-    setAutostart: vi.fn<Backend['setAutostart']>().mockResolvedValue(undefined),
-    updateStatus: vi.fn<Backend['updateStatus']>(() => Promise.resolve(updateStatus())),
-    setAutomaticUpdates: vi.fn<Backend['setAutomaticUpdates']>().mockResolvedValue(undefined),
-    checkForUpdate: vi.fn<Backend['checkForUpdate']>().mockResolvedValue(null),
-    installUpdate: vi.fn<Backend['installUpdate']>().mockResolvedValue(undefined),
-    voiceStatus: vi.fn<Backend['voiceStatus']>(() => Promise.resolve(voiceStatus())),
-    installVoice: vi.fn<Backend['installVoice']>().mockResolvedValue(undefined),
-    removeVoice: vi.fn<Backend['removeVoice']>().mockResolvedValue(undefined),
-    transcribe: vi.fn<Backend['transcribe']>().mockResolvedValue(''),
-    openUrl: vi.fn<Backend['openUrl']>().mockResolvedValue(undefined),
-    chooseDirectory: vi.fn<Backend['chooseDirectory']>().mockResolvedValue(null),
-    setWindowTitle: vi.fn<Backend['setWindowTitle']>().mockResolvedValue(undefined),
-    onRepositoryChanged: vi.fn<Backend['onRepositoryChanged']>((handler) => {
-      listeners.add(handler);
-
-      return () => listeners.delete(handler);
-    }),
-    watchFile: vi.fn<Backend['watchFile']>().mockResolvedValue(undefined),
-    unwatchFile: vi.fn<Backend['unwatchFile']>().mockResolvedValue(undefined),
-    onFileChanged: vi.fn<Backend['onFileChanged']>((handler) => {
-      fileListeners.add(handler);
-
-      return () => fileListeners.delete(handler);
-    }),
     emitFileChanged(root: string, path: string): void {
 
       for (const listener of fileListeners) {
@@ -1755,7 +1760,7 @@ export function createFakeBackend(): FakeBackend {
         listener(root);
       }
     },
-  };
+  });
 }
 
 /** Een provider die de echte Backend door `fake` vervangt. */

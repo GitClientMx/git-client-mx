@@ -221,6 +221,21 @@ describe('HistoryStore, zoeken in de wijzigingen', () => {
     expect(backend.searchProgress.mock.calls.length).toBe(calls);
   });
 
+  it('stopt met de voortgang vragen als de store wordt opgeruimd', async () => {
+    slowLog();
+    backend.searchProgress.mockResolvedValue({ checked: 1, total: 2 });
+
+    store.setQuery({ content: 'alpha' });
+    await vi.waitFor(() => expect(backend.searchProgress).toHaveBeenCalled());
+
+    TestBed.resetTestingModule();
+
+    const calls = backend.searchProgress.mock.calls.length;
+
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_INTERVAL * 2));
+    expect(backend.searchProgress.mock.calls.length).toBe(calls);
+  });
+
   it('toont geen voortgang zolang de backend het totaal nog niet weet, en ook niet zonder zoekterm', async () => {
     backend.searchProgress.mockResolvedValue({ checked: 0, total: 0 });
     slowLog();
