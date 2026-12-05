@@ -9392,6 +9392,42 @@ export enum MergeOutlookKind {
 };
 
 /**
+ * MergeParent is een ouder van een merge-commit: de kant die als basis kan dienen bij het
+ * cherry-picken of reverten ervan.
+ */
+export class MergeParent {
+    /**
+     * Number telt vanaf 1, zoals git cherry-pick -m; 1 is de branch waarin gemerged werd.
+     */
+    "number": number;
+    "hash": string;
+    "subject": string;
+
+    /** Creates a new MergeParent instance. */
+    constructor($$source: Partial<MergeParent> = {}) {
+        if (!("number" in $$source)) {
+            this["number"] = 0;
+        }
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MergeParent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MergeParent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MergeParent($$parsedSource as Partial<MergeParent>);
+    }
+}
+
+/**
  * MergeQueueList is de merge-wachtrij van een repository.
  */
 export class MergeQueueList {

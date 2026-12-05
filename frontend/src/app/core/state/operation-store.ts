@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { AbsorbPlan, Backend, FailedPick, FixupPlan, MergeOutlook, OperationKind, OperationState, RebasePlan, RebaseRequest, SplitPlan, SplitRequest } from '../wails/backend';
+import { AbsorbPlan, Backend, FailedPick, FixupPlan, MergeOutlook, MergeParent, OperationKind, OperationState, RebasePlan, RebaseRequest, SplitPlan, SplitRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
@@ -240,6 +240,38 @@ export class OperationStore {
   revert(hash: string): Promise<OperationOutcome> {
 
     return this.act((root) => this.backend.revert(root, hash), `the revert of ${shortHash(hash)}`);
+  }
+
+  /** De ouders van een merge-commit, of `null` als dat niet lukt; de reden staat dan in `error`. */
+  async mergeParents(hash: string): Promise<MergeParent[] | null> {
+
+    const root = this.root();
+
+    if (root === null || this.busyState()) {
+      return null;
+    }
+
+    this.errorState.set(null);
+
+    try {
+      return await this.backend.mergeParents(root, hash);
+    } catch (error) {
+      this.errorState.set(toAppError(error));
+
+      return null;
+    }
+  }
+
+  /** Past toe wat een merge-commit bracht tegenover ouder `mainline`. */
+  cherryPickMerge(hash: string, mainline: number): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.cherryPickMerge(root, hash, mainline), `the cherry-pick of ${shortHash(hash)}`);
+  }
+
+  /** Draait terug wat een merge-commit bracht tegenover ouder `mainline`. */
+  revertMerge(hash: string, mainline: number): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.revertMerge(root, hash, mainline), `the revert of ${shortHash(hash)}`);
   }
 
   /** Zet de lopende bewerking voort (bij een merge: afronden). */

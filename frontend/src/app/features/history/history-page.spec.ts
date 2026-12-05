@@ -325,16 +325,45 @@ describe('HistoryPage', () => {
     expect(document.querySelector('#rebase-title')).toBeNull();
   });
 
-  it('kan een merge-commit niet cherry-picken of reverten', async () => {
+  it('vraagt bij een merge-commit tegenover welke ouder gereverted wordt', async () => {
     backend.log.mockResolvedValue(page([entry('ccccccc3', { subject: 'Merge', parents: ['aaaaaaa1', 'bbbbbbb2'] })]));
 
     const root = await render();
 
     await openMenu(root, 'ccccccc3');
+    menuItem('Revert merge')?.click();
+    await vi.waitFor(() => expect(document.querySelector('#merge-parent-title')).not.toBeNull());
 
-    expect(menuItem('Cherry-pick')?.disabled).toBe(true);
-    expect(menuItem('Revert')?.disabled).toBe(true);
-    expect(menuItem('Create branch here')?.disabled).toBe(false);
+    const radios = document.querySelectorAll<HTMLInputElement>('.cdk-overlay-container input[type="radio"]');
+
+    expect(radios).toHaveLength(2);
+    expect(radios[0].checked).toBe(true);
+    radios[1].click();
+    document.querySelector<HTMLButtonElement>('.cdk-overlay-container button.button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.revertMerge).toHaveBeenCalledWith(expect.any(String), 'ccccccc3', 2));
+    expect(backend.revert).not.toHaveBeenCalled();
+  });
+
+  it('cherry-pickt een merge-commit tegenover de eerste ouder, en niet na annuleren', async () => {
+    backend.log.mockResolvedValue(page([entry('ccccccc3', { subject: 'Merge', parents: ['aaaaaaa1', 'bbbbbbb2'] })]));
+
+    const root = await render();
+    const dialogButton = (selector: string) => document.querySelector<HTMLButtonElement>(`.cdk-overlay-container .dialog__actions ${selector}`);
+
+    await openMenu(root, 'ccccccc3');
+    menuItem('Cherry-pick merge')?.click();
+    await vi.waitFor(() => expect(dialogButton('button')).not.toBeNull());
+    dialogButton('button:not(.button--primary)')?.click();
+    await vi.waitFor(() => expect(document.querySelector('#merge-parent-title')).toBeNull());
+    expect(backend.cherryPickMerge).not.toHaveBeenCalled();
+
+    await openMenu(root, 'ccccccc3');
+    menuItem('Cherry-pick merge')?.click();
+    await vi.waitFor(() => expect(dialogButton('button.button--primary')).not.toBeNull());
+    dialogButton('button.button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.cherryPickMerge).toHaveBeenCalledWith(expect.any(String), 'ccccccc3', 1));
   });
 
   /** De gekozen rijen in de lijst met commits. */

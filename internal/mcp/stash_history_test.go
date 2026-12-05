@@ -167,6 +167,16 @@ func TestHistoryActions(t *testing.T) {
 	if text, failed := r.call("revert", `{"hash":"`+strings.TrimSpace(r.git("rev-parse", "HEAD"))+`"}`); !failed || !strings.Contains(text, "merge commit") {
 		t.Errorf("revert of a merge commit: %v, %q", failed, text)
 	}
+	// Met de ouder erbij kan het wel, en zonder merge-commit hoort mainline er niet.
+	merge := strings.TrimSpace(r.git("rev-parse", "HEAD"))
+	r.ok("revert", `{"hash":"`+merge+`","mainline":1}`)
+	if question := r.app.asked[len(r.app.asked)-1]; !strings.HasPrefix(question.Title, "Revert merge ") {
+		t.Errorf("vraag = %+v", question)
+	}
+	head := strings.TrimSpace(r.git("rev-parse", "HEAD"))
+	if text, failed := r.call("revert", `{"hash":"`+head+`","mainline":1}`); !failed || !strings.Contains(text, "only for a merge commit") {
+		t.Errorf("mainline op een gewone commit: %v, %q", failed, text)
+	}
 
 	// Zonder de services zijn de tools er niet.
 	bare := NewTools(r.app, Services{})

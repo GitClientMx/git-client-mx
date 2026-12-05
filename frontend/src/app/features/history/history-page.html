@@ -327,9 +327,9 @@
         <span>Create tag here…</span>
       </button>
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c) || isHead(c)" (cdkMenuItemTriggered)="cherryPick(c)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="cherryPick(c)">
         <app-icon name="cherry-pick" [size]="14" />
-        <span>Cherry-pick onto {{ branchLabel() }}</span>
+        <span>Cherry-pick {{ isMerge(c) ? 'merge ' : '' }}onto {{ branchLabel() }}{{ isMerge(c) ? '…' : '' }}</span>
         <span class="menu__hint">Add these changes as a new commit</span>
       </button>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || (backportSelection() === null ? isMerge(c) : backportSelection()!.commits.length === 0)" (cdkMenuItemTriggered)="backport(c)">
@@ -342,9 +342,9 @@
           <span class="menu__hint">Copy this change to a release branch, on a new branch. Ctrl+click a second commit for a range</span>
         }
       </button>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isMerge(c)" (cdkMenuItemTriggered)="revert(c)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy()" (cdkMenuItemTriggered)="revert(c)">
         <app-icon name="undo" [size]="14" />
-        <span>Revert</span>
+        <span>{{ isMerge(c) ? 'Revert merge…' : 'Revert' }}</span>
         <span class="menu__hint">A new commit that undoes this one</span>
       </button>
       <div class="menu__separator" role="separator"></div>

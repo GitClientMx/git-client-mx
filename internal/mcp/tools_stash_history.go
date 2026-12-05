@@ -74,7 +74,10 @@ func (t *Tools) historyActionTools() []tool {
 		return nil
 	}
 	note := confirmNote2 + " On conflicts the operation stays in progress; resolve it in the app, or in the files followed by stage_files and continue_operation."
-	hash := map[string]any{"hash": stringProperty("The commit hash; not a merge commit")}
+	hash := map[string]any{
+		"hash":     stringProperty("The commit hash"),
+		"mainline": map[string]any{"type": "integer", "minimum": 1, "description": "Only for a merge commit, and required there: the parent to compare with; 1 is the branch it was merged into"},
+	}
 
 	return []tool{
 		{
@@ -273,9 +276,16 @@ func (t *Tools) stashDrop(ctx context.Context, c call) (any, error) {
 // --- Geschiedenis ---
 
 // historyAction is de gedeelde kant van cherry_pick en revert.
-func (t *Tools) historyAction(ctx context.Context, c call, toolName, verb string, run func(ctx context.Context, root, hash string) error) (any, error) {
+func (t *Tools) historyAction(
+	ctx context.Context,
+	c call,
+	toolName, verb string,
+	run func(ctx context.Context, root, hash string) error,
+	runMerge func(ctx context.Context, root, hash string, mainline int) error,
+) (any, error) {
 	var in struct {
-		Hash string `json:"hash"`
+		Hash     string `json:"hash"`
+		Mainline int    `json:"mainline"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
@@ -285,8 +295,11 @@ func (t *Tools) historyAction(ctx context.Context, c call, toolName, verb string
 	if err != nil {
 		return nil, err
 	}
-	if len(details.Parents) > 1 {
-		return nil, toolError("That is a merge commit; " + toolName + " does not take those.")
+	switch merge := len(details.Parents) > 1; {
+	case merge && (in.Mainline < 1 || in.Mainline > len(details.Parents)):
+		return nil, toolError(fmt.Sprintf("That is a merge commit: give mainline, 1 to %d, the parent to compare with (1 is the branch it was merged into).", len(details.Parents)))
+	case !merge && in.Mainline != 0:
+		return nil, toolError("mainline is only for a merge commit.")
 	}
 
 	status, err := t.services.Changes.Status(ctx, c.root)
@@ -310,9 +323,20 @@ func (t *Tools) historyAction(ctx context.Context, c call, toolName, verb string
 		Title:   fmt.Sprintf("%s %s on %s", verb, git.ShortHash(details.Hash), target),
 		Details: append([]string{details.Subject, "", countFiles(len(paths)) + ":"}, listPaths(paths)...),
 	}
+	if in.Mainline > 0 {
+		request.Title = fmt.Sprintf("%s merge %s on %s", verb, git.ShortHash(details.Hash), target)
+		parent := fmt.Sprintf("Compared with parent %d, %s", in.Mainline, git.ShortHash(details.Parents[in.Mainline-1]))
+		request.Details = append([]string{parent}, request.Details...)
+	}
 
 	return t.actGuarded(ctx, c, groupHistory, toolName, request, t.stateGuard(c.root, syncFingerprint(false), status), func() (any, error) {
-		if err := run(ctx, c.root, details.Hash); err != nil {
+		var err error
+		if in.Mainline > 0 {
+			err = runMerge(ctx, c.root, details.Hash, in.Mainline)
+		} else {
+			err = run(ctx, c.root, details.Hash)
+		}
+		if err != nil {
 			return nil, err
 		}
 
@@ -321,11 +345,11 @@ func (t *Tools) historyAction(ctx context.Context, c call, toolName, verb string
 }
 
 func (t *Tools) cherryPick(ctx context.Context, c call) (any, error) {
-	return t.historyAction(ctx, c, "cherry_pick", "Cherry-pick", t.services.Operations.CherryPick)
+	return t.historyAction(ctx, c, "cherry_pick", "Cherry-pick", t.services.Operations.CherryPick, t.services.Operations.CherryPickMerge)
 }
 
 func (t *Tools) revert(ctx context.Context, c call) (any, error) {
-	return t.historyAction(ctx, c, "revert", "Revert", t.services.Operations.Revert)
+	return t.historyAction(ctx, c, "revert", "Revert", t.services.Operations.Revert, t.services.Operations.RevertMerge)
 }
 
 // --- Ongedaan maken ---

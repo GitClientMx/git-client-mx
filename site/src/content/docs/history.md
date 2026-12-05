@@ -88,7 +88,7 @@ Letting go does nothing by itself. A small menu opens at the mouse with what is 
 
 - **Merge A into B** for a branch dropped on a branch.
 - **Rebase A onto B** for a branch dropped on a branch. The rebase happens on A, so the app checks out A first. Remote branches can't be rebased, and are greyed out.
-- **Cherry-pick abc1234 onto B** for a commit dropped on a branch. A merge commit can't be cherry-picked.
+- **Cherry-pick abc1234 onto B** for a commit dropped on a branch. A merge commit can't be dragged; use its menu.
 
 ![The menu after dropping feature/station-search on main: Merge feature/station-search into main, or Rebase feature/station-search onto main](../../assets/screenshots/history-drag-menu.png)
 
@@ -336,6 +336,15 @@ step through the matches.
 
 Right-click a commit for branch, tag, cherry-pick, **Backport to…**, revert, reset, interactive rebase and bisect actions. **Backport to…** can send the commits to several target branches at once (**Also backport to**), shows which other branches already have the same change under another hash, and can run the repository's tests on each result. See
 [Actions on a commit](../history-actions/).
+
+### Cherry-pick or revert a merge commit
+
+A merge commit has more than one side, so git needs to know which one to compare with. Choose **Cherry-pick
+merge onto …** or **Revert merge…** and pick a parent. **Parent 1** is the branch that was merged into, which
+is what you want nearly always: it stands for everything the merged branch brought.
+
+After reverting a merge, git still counts the merged commits as merged. Merging that branch again does not
+bring them back; revert the revert for that.
 
 ### Ask, Story and the tour
 
