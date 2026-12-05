@@ -1375,6 +1375,8 @@ export function createFakeBackend(): FakeBackend {
     lfsPatterns: () => vi.fn<Backend['lfsPatterns']>().mockResolvedValue([]),
     lfsTrack: () => vi.fn<Backend['lfsTrack']>().mockResolvedValue(undefined),
     lfsUntrack: () => vi.fn<Backend['lfsUntrack']>().mockResolvedValue(undefined),
+    shallow: () => vi.fn<Backend['shallow']>().mockResolvedValue(false),
+    deepen: () => vi.fn<Backend['deepen']>(() => operation(undefined)),
     syncSubmodules: () => vi.fn<Backend['syncSubmodules']>().mockResolvedValue(undefined),
     lfsUnlock: () => vi.fn<Backend['lfsUnlock']>().mockResolvedValue(undefined),
     status: () => vi.fn<Backend['status']>().mockResolvedValue(status([])),

@@ -193,6 +193,7 @@
 <div class="commits" [hidden]="view() !== 'commits'">
 <!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
 <div class="alert">
+  <app-shallow-notice />
   @if (actionErrorMessage(); as message) {
     <app-error-banner [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
       <app-stash-retry [error]="actionError()" />

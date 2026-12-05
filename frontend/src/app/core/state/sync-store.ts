@@ -60,6 +60,14 @@ export class SyncStore {
     return this.run(SyncOperation.SyncFetch, (root) => this.backend.fetch(root), () => 'done');
   }
 
+  /** Haalt bij een shallow clone `depth` commits meer historie op, of met 0 alles. */
+  deepen(depth: number): Promise<boolean> {
+
+    this.last = this.withRoot(() => this.deepen(depth));
+
+    return this.run(SyncOperation.SyncFetch, (root) => this.backend.deepen(root, depth), () => 'done');
+  }
+
   /** Haalt één remote op; zijn remote branches die op de server weg zijn, gaan hier ook weg. */
   fetchRemote(remote: string): Promise<boolean> {
 
