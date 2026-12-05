@@ -5,7 +5,7 @@ description: What you need to run Git Client MX, how to open, clone or create a 
 
 ## What you need
 
-- **Windows.** The installer builds from the releases on Codeberg are for Windows, and only those builds check for updates.
+- **Windows.** Download the latest installer for [x64](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/git-client-mx-amd64-installer.exe) or [ARM64](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/git-client-mx-arm64-installer.exe). Only these release builds check for updates.
 - **Git, version 2.40 or newer.** The app runs the `git` it finds on your `PATH`. It does not bundle its own copy.
 
 The start screen has a **Git** line at the bottom, with a green dot. It shows the version and the full path of the

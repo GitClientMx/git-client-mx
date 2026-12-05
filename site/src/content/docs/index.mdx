@@ -3,22 +3,72 @@ title: Git Client MX
 description: A fast desktop git client built for working with Claude Code. This guide explains what each feature does and why you would want it.
 template: splash
 hero:
-  tagline: A fast desktop git client built for working with Claude Code. This guide explains what each feature does, in plain words, and the git command underneath.
+  tagline: Your agents write the code. You stay in charge of what lands. A fast, free and open source git client for Windows, built for working with Claude Code.
   image:
     file: ../../assets/logo.svg
   actions:
+    - text: Download free for Windows
+      link: https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/git-client-mx-amd64-installer.exe
+      icon: download
     - text: Get started
       link: ./getting-started/
       icon: right-arrow
-    - text: Find the commit that broke it
-      link: ./bisect/
       variant: secondary
-    - text: Glossary
-      link: ./glossary/
-      variant: minimal
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
+import changes from '../../assets/screenshots/changes.png';
+import { Image } from 'astro:assets';
+
+**Free. It costs nothing.** No paid tier, no trial period, no account to create. The source is open
+under the [MIT license](https://codeberg.org/MartijnSchimmel/git-client-mx/src/branch/main/LICENSE).
+
+The download is the latest release, for Windows 10 and 11 on x64. On an ARM PC, take the
+[ARM64 installer](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/git-client-mx-arm64-installer.exe). You also need
+[git](https://git-scm.com/downloads) 2.40 or newer. The installer needs no administrator rights, and
+the app tells you when there is a newer version.
+[Release notes](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/latest) ·
+[Checksums](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/SHA256SUMS)
+
+<Image src={changes} alt="The Changes view: staged and unstaged files on the left, the diff of the selected file on the right" />
+
+## Why try it?
+
+- **Stop juggling terminals.** See every agent at once: who is working, who is waiting for you, and
+  which two are about to [run into each other](./agent-cockpit/).
+- **Merge agent work without crossing your fingers.** The [merge queue](./merge-queue/) runs your
+  tests on a trial merge first, and flags skipped tests and silenced linters.
+- **Experiment without fear.** Dropped the wrong stash, regret that merge? `Ctrl+Shift+Z` brings it
+  [back](./history-actions/).
+- **Nothing to migrate.** It drives your own `git`, so your config, hooks, SSH keys and logins work
+  as they do in the terminal. Don't like it? Uninstall it; your repositories are still plain git.
+- **Private by design.** [No telemetry](./logins-and-privacy/), no usage statistics, and the app
+  stores no passwords.
+- **Your forge, your choice.** GitHub, GitLab, Bitbucket Cloud, Forgejo, Gitea and Codeberg.
+
+The app is free. The optional [Claude panel](./claude-in-the-app/) uses your own Anthropic API key,
+which Anthropic bills to you. Everyday git works without it.
+
+## What you get
+
+<CardGrid>
+  <Card title="Everyday git, precise" icon="pencil">
+    Stage whole files, hunks or [single lines](./changes-and-commits/), and read a
+    [history](./history/) with a commit graph. It runs the `git` you already have.
+  </Card>
+  <Card title="Built for agents" icon="rocket">
+    Run several Claude Code agents side by side in [the cockpit](./agent-cockpit/). [The merge
+    queue](./merge-queue/) tests their work before it lands.
+  </Card>
+  <Card title="A safety net" icon="approve-check">
+    `Ctrl+Shift+Z` undoes a commit or a merge, and [Lost & found](./lost-and-found/) brings back
+    what is on no branch anymore.
+  </Card>
+  <Card title="Your forge in the app" icon="external">
+    CI runs, pull requests and issues in the [Repository tab](./repository-tab/), recognised from
+    your remote.
+  </Card>
+</CardGrid>
 
 ## Pick what you need
 
@@ -43,9 +93,8 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     [The merge editor](./merge-conflicts/) shows your version, the original and theirs, so you can see
     what each side did.
   </Card>
-  <Card title="Several Claude Code agents at once" icon="rocket">
-    [The cockpit](./agent-cockpit/) follows every agent, and [the merge queue](./merge-queue/) checks
-    their work before it lands. [Review an agent's work](./review-agent-work/) line by line, and
+  <Card title="Can I trust what the agent wrote?" icon="open-book">
+    [Review an agent's work](./review-agent-work/) line by line, and
     [see what is sent to Claude](./what-claude-sees/).
   </Card>
 </CardGrid>
@@ -56,3 +105,9 @@ It assumes you know the basics of git: commits, branches and merges. Every page 
 pattern: the problem in everyday words, how to do it in the app, the `git` command that runs
 underneath, and what to do when it goes wrong. A word you don't know is explained in the
 [glossary](./glossary/).
+
+## Try it on your next merge
+
+It takes one installer and no administrator rights.
+[**Download Git Client MX for free**](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/git-client-mx-amd64-installer.exe),
+open a repository you already have, and see for yourself.
