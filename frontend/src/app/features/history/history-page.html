@@ -103,11 +103,11 @@
         } @else if (store.loading()) {
           Loading…
         } @else if (store.cancelled()) {
-          Search canceled: {{ store.entries().length }} commits found so far
+          Search canceled: {{ countText() }} found so far
         } @else if (store.filtered()) {
-          {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits · no graph while filtered
+          {{ countText() }} · no graph while filtered
         } @else {
-          {{ store.entries().length }}{{ store.hasMore() ? '+' : '' }} commits
+          {{ countText() }}
         }
       </span>
       @if (store.searching()) {
