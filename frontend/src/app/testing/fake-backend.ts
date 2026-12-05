@@ -1450,6 +1450,7 @@ export function createFakeBackend(): FakeBackend {
     stashDiff: () => vi.fn<Backend['stashDiff']>().mockResolvedValue(EMPTY_DIFF),
     stashPush: () => vi.fn<Backend['stashPush']>((_root, message) => Promise.resolve(stash({ message }))),
     stashPushPaths: () => vi.fn<Backend['stashPushPaths']>((_root, message) => Promise.resolve(stash({ message }))),
+    stashPushLines: () => vi.fn<Backend['stashPushLines']>((_root, message) => Promise.resolve(stash({ message }))),
     stashApply: () => vi.fn<Backend['stashApply']>().mockResolvedValue(undefined),
     stashDrop: () => vi.fn<Backend['stashDrop']>().mockResolvedValue(undefined),
     conflictFile: () => vi.fn<Backend['conflictFile']>((_root, path) => Promise.resolve(conflictFile(path))),

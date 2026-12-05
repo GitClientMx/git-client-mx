@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { StashStore } from '../../core/state/stash-store';
-import { ChangeKind } from '../../core/wails/backend';
+import { ChangeKind, LineSelection } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { prompt } from '../../shared/ui/prompt-dialog';
 
@@ -54,4 +54,33 @@ export async function stashFiles(dialog: Dialog, stash: StashStore, changes: Cha
   }
 
   return (await stash.pushPaths(answer.value, paths)) !== null;
+}
+
+/**
+ * Vraagt een omschrijving en bergt alleen de gekozen ongestagede regels van `path` op.
+ *
+ * @returns of er opgeborgen is.
+ */
+export async function stashLines(
+  dialog: Dialog,
+  stash: StashStore,
+  changes: ChangesStore,
+  path: string,
+  selection: LineSelection[],
+): Promise<boolean> {
+
+  const branch = changes.status()?.head.branch;
+  const answer = await prompt(dialog, {
+    title: 'Stash lines',
+    label: 'Message',
+    value: branch ? `Work on ${branch}` : 'Stashed work',
+    confirm: 'Stash',
+    hint: `Only the chosen changes in ${path} go into a stash. Everything else stays as it is. To put them back, the file must not have other uncommitted changes.`,
+  });
+
+  if (answer === null) {
+    return false;
+  }
+
+  return (await stash.pushLines(answer.value, path, selection)) !== null;
 }

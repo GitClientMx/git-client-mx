@@ -39,6 +39,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   markers_remaining: 'The file still contains conflict markers.',
   local_changes: 'Your local changes are in the way: git would overwrite them.',
   nothing_to_stash: 'There are no local changes to stash.',
+  stash_needs_staged: 'These lines build on staged changes, so they cannot be stashed on their own. Unstage first, or stash the whole file.',
   stale_stash: 'The list of stashes has changed in the meantime. Choose the stash again.',
   invalid_regex: 'That is not a valid regular expression. Fix it, or search for the text as it is.',
   undo_blocked: 'This can no longer be undone.',

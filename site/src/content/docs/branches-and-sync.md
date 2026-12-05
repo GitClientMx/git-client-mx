@@ -340,6 +340,15 @@ did not know it yet. All other changes stay where they are. Popping the stash br
 were, staged parts included. Stashing is not possible while there are unresolved conflicts, and not for a
 submodule.
 
+### Stash only some lines
+
+To park one part of a file, use **Stash hunk…** on that block in the diff, or click line numbers and choose
+**Stash…**. Only those changes leave the file; your staged changes and everything else stay. This works for
+unstaged changes in a file git already tracks, not for a new file. If the lines build on changes you already
+staged, the app says so and stashes nothing.
+
+Git will only put such a stash back when the file has no other uncommitted changes. So commit what is left first.
+
 ### Stash and retry
 
 Git refuses to switch branches, merge, rebase, pull, cherry-pick or revert when it would overwrite changes you

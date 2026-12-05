@@ -170,18 +170,9 @@ func (r *Runner) buildStash(ctx context.Context, root string, head Head, message
 		return "", "", err
 	}
 
-	branch := head.Branch
-	if branch == "" {
-		branch = "(no branch)"
-	}
-	out, err := r.Read(ctx, root, "log", "-1", "--format=%h %s", head.Commit)
+	base, subject, err := r.stashNames(ctx, root, head, message)
 	if err != nil {
 		return "", "", err
-	}
-	base := branch + ": " + strings.TrimSpace(string(out))
-	subject = "WIP on " + base
-	if message != "" {
-		subject = "On " + branch + ": " + message
 	}
 
 	indexCommit, err := r.commitStashTree(ctx, root, indexTree, "index on "+base, head.Commit)
@@ -201,6 +192,25 @@ func (r *Runner) buildStash(ctx context.Context, root string, head Head, message
 	hash, err = r.commitStashTree(ctx, root, worktreeTree, subject, parents...)
 
 	return hash, subject, err
+}
+
+// stashNames geeft wat git in de berichten van een stash zet: base ("<branch>: <hash> <onderwerp>")
+// en de regel voor de lijst.
+func (r *Runner) stashNames(ctx context.Context, root string, head Head, message string) (base, subject string, err error) {
+	branch := head.Branch
+	if branch == "" {
+		branch = "(no branch)"
+	}
+	out, err := r.Read(ctx, root, "log", "-1", "--format=%h %s", head.Commit)
+	if err != nil {
+		return "", "", err
+	}
+	base = branch + ": " + strings.TrimSpace(string(out))
+	if message != "" {
+		return base, "On " + branch + ": " + message, nil
+	}
+
+	return base, "WIP on " + base, nil
 }
 
 // stashIndexTree is HEAD met daarop de gestagede wijzigingen van paths, in de index van env.

@@ -58,6 +58,8 @@ const (
 	// (StashService.Push) en opnieuw proberen lost het op.
 	CodeLocalChanges   = "local_changes"
 	CodeNothingToStash = "nothing_to_stash"
+	// CodeStashNeedsStaged: de gekozen regels bouwen voort op gestagede wijzigingen.
+	CodeStashNeedsStaged = "stash_needs_staged"
 	// CodeStaleStash: de lijst met stashes is intussen veranderd; laad hem opnieuw.
 	CodeStaleStash  = "stale_stash"
 	CodeGitFailed   = "git_failed"
@@ -253,6 +255,8 @@ func convertError(err error) error {
 		return &Error{Code: CodeNotConflicted}
 	case errors.Is(err, git.ErrNothingToStash):
 		return &Error{Code: CodeNothingToStash}
+	case errors.Is(err, git.ErrStashNeedsStaged):
+		return &Error{Code: CodeStashNeedsStaged}
 	case errors.Is(err, git.ErrConflictedFiles):
 		return &Error{Code: CodeConflict}
 	case errors.Is(err, git.ErrSubmodulePath), errors.Is(err, git.ErrUnchangedPath):

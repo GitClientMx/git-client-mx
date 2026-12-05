@@ -70,6 +70,17 @@ export function Push(root: string, message: string, untracked: boolean): $Cancel
 }
 
 /**
+ * PushLines bergt alleen de gekozen ongestagede regels van path op; de index en de rest van de
+ * werkmap blijven staan. Bouwen de regels voort op gestagede wijzigingen, dan is de fout
+ * stash_needs_staged.
+ */
+export function PushLines(root: string, message: string, path: string, selection: $models.LineSelection[]): $CancellablePromise<$models.Stash> {
+    return $Call.ByID(795255171, root, message, path, selection).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * PushPaths bergt alleen de wijzigingen van paths op, gestaged en niet gestaged; een gekozen
  * niet-gevolgd bestand gaat mee. De rest van de werkmap en de index blijft zoals hij is.
  */

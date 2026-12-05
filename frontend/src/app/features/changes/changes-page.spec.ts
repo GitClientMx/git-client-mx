@@ -234,6 +234,7 @@ describe('ChangesPage', () => {
         'Copy',
         'Stage hunk',
         'Discard hunk',
+        'Stash hunk…',
         'History of this line',
         'History of a function…',
         'History',
@@ -279,6 +280,25 @@ describe('ChangesPage', () => {
       expect(menuItem('Discard selected lines')).toBeDefined();
       menuItem('Clear selection')?.click();
 
+      await vi.waitFor(() => expect(root.querySelector('.lines__count')).toBeNull());
+    });
+
+    it('bergt gekozen regels op met een omschrijving', async () => {
+      const root = await renderDiff();
+
+      root.querySelector<HTMLElement>('[data-line-key="1:1"]')?.click();
+      await vi.waitFor(() => expect(button(root, 'Stash…')).toBeDefined());
+      button(root, 'Stash…')?.click();
+
+      const confirmButton = () => button(document.querySelector('.cdk-overlay-container') ?? document, 'Stash');
+
+      await vi.waitFor(() => expect(confirmButton()).toBeDefined());
+      expect(backend.stashPushLines).not.toHaveBeenCalled();
+      confirmButton()?.click();
+
+      await vi.waitFor(() =>
+        expect(backend.stashPushLines).toHaveBeenCalledWith(REPOSITORY.root, expect.any(String), 'src/a.ts', [{ hunk: 1, header: '@@ -20,2 +20,3 @@', lines: [1] }]),
+      );
       await vi.waitFor(() => expect(root.querySelector('.lines__count')).toBeNull());
     });
 
