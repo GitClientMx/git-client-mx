@@ -2456,6 +2456,12 @@ export class Backend {
     return call(() => StashService.Push(root, message, untracked));
   }
 
+  /** Bergt alleen de wijzigingen van `paths` op. */
+  stashPushPaths(root: string, message: string, paths: string[]): Promise<Stash> {
+
+    return call(() => StashService.PushPaths(root, message, paths));
+  }
+
   /** Zet een stash terug; met pop wordt hij daarna weggegooid (niet bij conflicten). */
   stashApply(root: string, index: number, hash: string, pop: boolean): Promise<void> {
 

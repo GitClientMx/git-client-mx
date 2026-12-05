@@ -3,6 +3,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangesStore } from '../../core/state/changes-store';
 import { StashStore } from '../../core/state/stash-store';
 import { ChangeKind } from '../../core/wails/backend';
+import { plural } from '../../shared/format';
 import { prompt } from '../../shared/ui/prompt-dialog';
 
 /**
@@ -30,4 +31,27 @@ export async function stashChanges(dialog: Dialog, stash: StashStore, changes: C
   }
 
   return (await stash.push(answer.value, answer.checked)) !== null;
+}
+
+/**
+ * Vraagt een omschrijving en bergt alleen de wijzigingen van `paths` op, gestaged en niet gestaged.
+ *
+ * @returns of er opgeborgen is.
+ */
+export async function stashFiles(dialog: Dialog, stash: StashStore, changes: ChangesStore, paths: string[]): Promise<boolean> {
+
+  const branch = changes.status()?.head.branch;
+  const answer = await prompt(dialog, {
+    title: paths.length === 1 ? 'Stash file' : `Stash ${plural(paths.length, 'file')}`,
+    label: 'Message',
+    value: branch ? `Work on ${branch}` : 'Stashed work',
+    confirm: 'Stash',
+    hint: `${paths.length === 1 ? `${paths[0]} goes` : 'The selected files go'} into a stash, staged and unstaged changes alike. Everything else stays as it is.`,
+  });
+
+  if (answer === null) {
+    return false;
+  }
+
+  return (await stash.pushPaths(answer.value, paths)) !== null;
 }

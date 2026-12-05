@@ -201,10 +201,22 @@ export class StashStore {
   /** Bergt de lokale wijzigingen op; met untracked ook de niet-gevolgde bestanden. */
   async push(message: string, untrackedFiles: boolean): Promise<Stash | null> {
 
+    return this.stashed((root) => this.backend.stashPush(root, message, untrackedFiles));
+  }
+
+  /** Bergt alleen de wijzigingen van `paths` op; de rest blijft staan. */
+  async pushPaths(message: string, paths: string[]): Promise<Stash | null> {
+
+    return this.stashed((root) => this.backend.stashPushPaths(root, message, paths));
+  }
+
+  /** Doet een stash-actie en kiest de nieuwe stash. */
+  private async stashed(push: (root: string) => Promise<Stash>): Promise<Stash | null> {
+
     const result: { stash: Stash | null } = { stash: null };
 
     await this.act(async (root) => {
-      result.stash = await this.backend.stashPush(root, message, untrackedFiles);
+      result.stash = await push(root);
     });
 
     if (result.stash !== null) {

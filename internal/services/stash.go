@@ -172,6 +172,36 @@ func (s *StashService) Push(ctx context.Context, root, message string, untracked
 		return Stash{}, toError(err)
 	}
 
+	return s.pushed(ctx, root, hash)
+}
+
+// PushPaths bergt alleen de wijzigingen van paths op, gestaged en niet gestaged; een gekozen
+// niet-gevolgd bestand gaat mee. De rest van de werkmap en de index blijft zoals hij is.
+func (s *StashService) PushPaths(ctx context.Context, root, message string, paths []string) (Stash, error) {
+	message = strings.TrimSpace(message)
+	if strings.ContainsRune(message, 0) || len(message) > maxStashMessage {
+		return Stash{}, invalidArgument("invalid stash message")
+	}
+	if err := validPaths(paths); err != nil {
+		return Stash{}, err
+	}
+
+	release, err := s.workspace.acquire(root)
+	if err != nil {
+		return Stash{}, err
+	}
+	defer release()
+
+	hash, err := s.workspace.git.PushStashPaths(ctx, root, message, paths)
+	if err != nil {
+		return Stash{}, toError(err)
+	}
+
+	return s.pushed(ctx, root, hash)
+}
+
+// pushed is de nieuwe stash hash zoals hij in de lijst staat.
+func (s *StashService) pushed(ctx context.Context, root, hash string) (Stash, error) {
 	stashes, err := s.List(ctx, root)
 	if err != nil {
 		return Stash{}, err

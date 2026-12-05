@@ -8,7 +8,7 @@ import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { PatchActions, stagedPatch } from '../patches/patch-actions';
-import { stashChanges } from '../stash/stash-dialog';
+import { stashChanges, stashFiles } from '../stash/stash-dialog';
 import { FileList, FileView } from './file-list';
 import { askIgnore } from './ignore-dialog';
 import { readStored, writeStored } from '../../shared/storage';
@@ -73,6 +73,18 @@ export class ChangeGroups {
   protected stashChanges(): void {
 
     void stashChanges(this.dialog, this.stash, this.store);
+  }
+
+  /** Bergt alleen deze bestanden op. */
+  protected stashSelection(paths: string[]): void {
+
+    void stashFiles(this.dialog, this.stash, this.store, paths);
+  }
+
+  /** Bergt de bestanden van "In the commit" op; zo is elke selectie te maken door te stagen. */
+  protected stashStaged(): void {
+
+    this.stashSelection(this.store.staged().map((file) => file.path));
   }
 
   protected selected(area: Area): string | null {

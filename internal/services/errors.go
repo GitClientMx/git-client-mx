@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"strings"
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
@@ -246,6 +247,10 @@ func convertError(err error) error {
 		return &Error{Code: CodeNotConflicted}
 	case errors.Is(err, git.ErrNothingToStash):
 		return &Error{Code: CodeNothingToStash}
+	case errors.Is(err, git.ErrConflictedFiles):
+		return &Error{Code: CodeConflict}
+	case errors.Is(err, git.ErrSubmodulePath), errors.Is(err, git.ErrUnchangedPath):
+		return &Error{Code: CodeInvalidArgument, Detail: strings.TrimPrefix(err.Error(), "git: ")}
 	case errors.Is(err, git.ErrStaleStash):
 		return &Error{Code: CodeStaleStash}
 	case errors.As(err, &regexErr):

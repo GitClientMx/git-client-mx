@@ -69,6 +69,16 @@ export function Push(root: string, message: string, untracked: boolean): $Cancel
     });
 }
 
+/**
+ * PushPaths bergt alleen de wijzigingen van paths op, gestaged en niet gestaged; een gekozen
+ * niet-gevolgd bestand gaat mee. De rest van de werkmap en de index blijft zoals hij is.
+ */
+export function PushPaths(root: string, message: string, paths: string[]): $CancellablePromise<$models.Stash> {
+    return $Call.ByID(3923655956, root, message, paths).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.FileDiff.createFrom;
 const $$createType1 = $models.StashFile.createFrom;

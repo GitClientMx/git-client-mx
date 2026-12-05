@@ -173,8 +173,21 @@ func (r *Runner) ApplyStashCommit(ctx context.Context, root, hash string) error 
 }
 
 // applyWithIndex probeert `stash <command> --index`; kan dat niet en is er nog niets veranderd,
-// dan zonder --index: de wijzigingen komen dan ongestaged terug.
+// dan zonder --index: de wijzigingen komen dan ongestaged terug. Staat er al iets gestaged, dan
+// gaat het anders (zie stagedToRestore).
 func (r *Runner) applyWithIndex(ctx context.Context, root, command, target string) error {
+	staged, err := r.stagedToRestore(ctx, root, target)
+	if err != nil {
+		return err
+	}
+	if len(staged) > 0 {
+		if err := r.runStash(ctx, root, command, target); err != nil {
+			return err
+		}
+
+		return r.restoreStaged(ctx, root, staged)
+	}
+
 	before, err := r.Read(ctx, root, "status", "--porcelain=v2", "-z", "--untracked-files=all")
 	if err != nil {
 		return err

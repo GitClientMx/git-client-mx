@@ -49,6 +49,8 @@ export class FileList {
   /** Het pad van het geselecteerde bestand in deze lijst, of `null`. */
   readonly selected = input<string | null>(null);
   readonly busy = input(false);
+  /** Of stashen nu kan: niet bij conflicten of terwijl een stash-actie loopt. */
+  readonly canStash = input(false);
   readonly label = input.required<string>();
 
   /** De gebruiker koos een bestand. */
@@ -57,6 +59,8 @@ export class FileList {
   readonly toggleStaged = output<string[]>();
   /** Wijzigingen weggooien; alleen in de ongestagede lijst. */
   readonly discard = output<string[]>();
+  /** Deze bestanden opbergen in een stash. */
+  readonly stash = output<string[]>();
   /** De gebruiker wil dit bestand negeren (.gitignore). */
   readonly ignore = output<string>();
 

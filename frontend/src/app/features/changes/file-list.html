@@ -28,6 +28,12 @@
         <span>Discard changes…</span>
       </button>
     }
+    @if (canToggle() && !file.submodule) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy() || !canStash()" (cdkMenuItemTriggered)="stash.emit([file.path])">
+        <app-icon name="stash" [size]="14" />
+        <span>Stash file…</span>
+      </button>
+    }
     @if (canDiscard()) {
       <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="ignore.emit(file.path)">
         <app-icon name="close" [size]="14" />
@@ -63,6 +69,12 @@
       <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="toggleStaged.emit(folder.paths)">
         <app-icon [name]="area() === 'staged' ? 'minus' : 'plus'" [size]="14" />
         <span>{{ toggleLabel() }} folder</span>
+      </button>
+    }
+    @if (canToggle()) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy() || !canStash()" (cdkMenuItemTriggered)="stash.emit(folder.paths)">
+        <app-icon name="stash" [size]="14" />
+        <span>Stash folder…</span>
       </button>
     }
     @if (canDiscard()) {

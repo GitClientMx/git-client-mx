@@ -102,11 +102,25 @@ describe('ChangesPage', () => {
     await vi.waitFor(() => expect(menuItem('Stage')).toBeDefined());
 
     // Een nieuw bestand heeft nog geen historie.
-    expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Ignore…', 'Copy path']);
+    expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Stash file…', 'Ignore…', 'Copy path']);
     await vi.waitFor(() => expect(backend.diff).toHaveBeenLastCalledWith(REPOSITORY.root, 'nieuw.txt', '', 'untracked', false));
 
     menuItem('Stage')?.click();
     await vi.waitFor(() => expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['nieuw.txt']));
+  });
+
+  it('bergt vanuit het menu alleen dat bestand op, met het ingevulde bericht', async () => {
+    const root = await render();
+
+    rightClick(root.querySelector('[data-path="nieuw.txt"]'));
+    await vi.waitFor(() => expect(menuItem('Stash file…')).toBeDefined());
+    menuItem('Stash file…')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container form')?.textContent).toContain('nieuw.txt goes into a stash'));
+    document.querySelector<HTMLButtonElement>('.cdk-overlay-container button.button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.stashPushPaths).toHaveBeenCalledWith(REPOSITORY.root, expect.stringContaining('Work on'), ['nieuw.txt']));
+    expect(backend.stashPush).not.toHaveBeenCalled();
   });
 
   it('negeert een bestand met een regel in .gitignore, en biedt aan gevolgde bestanden uit de index te halen', async () => {
@@ -140,12 +154,25 @@ describe('ChangesPage', () => {
     const root = await render();
 
     rightClick(root.querySelector('[data-path="src/a.ts"]'));
-    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Ignore…', 'History', 'Blame', 'Copy path']));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Stash file…', 'Ignore…', 'History', 'Blame', 'Copy path']));
 
     rightClick(root.querySelector('[data-path="README.md"]'));
-    await vi.waitFor(() => expect(menuLabels()).toEqual(['Unstage', 'History', 'Blame', 'Copy path']));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Unstage', 'Stash file…', 'History', 'Blame', 'Copy path']));
     menuItem('Unstage')?.click();
     await vi.waitFor(() => expect(backend.unstage).toHaveBeenCalledWith(REPOSITORY.root, ['README.md']));
+  });
+
+  it('biedt naast de gestagede bestanden aan alleen die op te bergen', async () => {
+    const root = await render();
+    const staged = [...root.querySelectorAll('.change-group__header')].find((header) => header.textContent?.includes('In the commit'));
+
+    rightClick(staged);
+    await vi.waitFor(() => expect(menuItem('Stash these files…')).toBeDefined());
+    menuItem('Stash these files…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container button.button--primary')).not.toBeNull());
+    document.querySelector<HTMLButtonElement>('.cdk-overlay-container button.button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.stashPushPaths).toHaveBeenCalledWith(REPOSITORY.root, expect.any(String), ['README.md']));
   });
 
   it('staget met een rechtsklik naast de bestanden de hele groep', async () => {
