@@ -268,6 +268,19 @@ describe('HistoryPage, slepen in de graph', () => {
     expect(backend.cherryPick).not.toHaveBeenCalled();
   });
 
+  it('sluit het menu met Escape op de keuze die de focus heeft', async () => {
+    await render();
+    drag(chip('feature'), chip('main'));
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuItem('Merge feature into main')));
+
+    // cdkMenu leest `keyCode`; zonder die laat hij de toets ongemoeid en test dit niets.
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+
+    await vi.waitFor(() => expect(menu()).toBeNull());
+    expect(backend.merge).not.toHaveBeenCalled();
+    expect(backend.switchBranch).not.toHaveBeenCalled();
+  });
+
   it('laat de keuzes van de rechtsklik staan: het menu van een branch heeft nog Hide en Pin', async () => {
     await render();
     chip('feature').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
