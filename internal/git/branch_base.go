@@ -18,8 +18,11 @@ type BaseCount struct {
 // Zonder commits op HEAD is het resultaat leeg.
 func (r *Runner) AgainstHead(ctx context.Context, root string) (map[string]BaseCount, error) {
 	head, err := r.Head(ctx, root)
-	if err != nil || head.Commit == "" {
+	if err != nil {
 		return map[string]BaseCount{}, err
+	}
+	if head.Commit == "" {
+		return r.againstNothing(ctx, root)
 	}
 
 	out, err := r.Read(ctx, root, "for-each-ref", "--format=%(refname)%00%(ahead-behind:HEAD)", "refs/heads", "refs/remotes")
@@ -43,6 +46,28 @@ func (r *Runner) AgainstHead(ctx context.Context, root string) (map[string]BaseC
 			continue
 		}
 		counts[shortRef(ref)] = BaseCount{Ahead: ahead, Behind: behind}
+	}
+
+	return counts, nil
+}
+
+// againstNothing is AgainstHead op een branch zonder commits (een lege of orphan branch): HEAD heeft
+// niets, dus elke commit van een andere branch ontbreekt er. Zonder telling zou alles "gemerged" lijken.
+func (r *Runner) againstNothing(ctx context.Context, root string) (map[string]BaseCount, error) {
+	branches, err := r.Branches(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	counts := map[string]BaseCount{}
+	for _, branch := range branches {
+		out, err := r.Read(ctx, root, "rev-list", "--count", "--end-of-options", branch.Commit)
+		if err != nil {
+			continue
+		}
+		if ahead, err := strconv.Atoi(strings.TrimSpace(string(out))); err == nil {
+			counts[branch.Name] = BaseCount{Ahead: ahead}
+		}
 	}
 
 	return counts, nil

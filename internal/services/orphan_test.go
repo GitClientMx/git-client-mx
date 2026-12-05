@@ -30,6 +30,16 @@ func TestOrphanBranchStartsWithoutHistoryAndLetsYouGoBack(t *testing.T) {
 		t.Errorf("a.txt hoort weg te zijn: %v", err)
 	}
 
+	// main zit niet in een branch zonder commits: hij mag niet als gemerged gelden, en niet zomaar weg.
+	list, err := service.List(ctx, e.root)
+	if err != nil || len(list.Branches) != 1 || list.Branches[0].BaseAhead != 1 {
+		t.Errorf("branches = %+v, %v", list.Branches, err)
+	}
+	assertCode(t, service.Delete(ctx, e.root, "main", false), CodeNotMerged)
+	if n, err := e.workspace.git.UniqueCommits(ctx, e.root, "main"); err != nil || n != 1 {
+		t.Errorf("UniqueCommits = %d, %v", n, err)
+	}
+
 	// Terug moet gewoon kunnen, ook zonder commit op de nieuwe branch.
 	if err := service.Switch(ctx, e.root, "main"); err != nil {
 		t.Fatal(err)

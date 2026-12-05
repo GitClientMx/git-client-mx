@@ -81,6 +81,10 @@ export function lfsPatternFor(file: string): string {
         flex-direction: column;
         align-items: stretch;
         gap: var(--space-1);
+
+        .button {
+          align-self: flex-start;
+        }
       }
     }
   `,

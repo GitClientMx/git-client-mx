@@ -4180,7 +4180,7 @@ export class Backend {
     return call(() => PatchService.Get(root, source));
   }
 
-  /** Schrijft de patch byte voor byte naar `file` (uit de opslaan-dialoog). */
+  /** De bestanden van `rev` als archief; de extensie van `file` bepaalt het formaat. */
   saveArchive(root: string, rev: string, file: string): Promise<void> {
 
     return call(() => PatchService.SaveArchive(root, rev, file));
@@ -4192,6 +4192,7 @@ export class Backend {
     return call(() => PatchService.SaveBundle(root, ref, file));
   }
 
+  /** Schrijft de patch byte voor byte naar `file` (uit de opslaan-dialoog). */
   savePatch(root: string, source: PatchSource, file: string): Promise<void> {
 
     return call(() => PatchService.Save(root, source, file));

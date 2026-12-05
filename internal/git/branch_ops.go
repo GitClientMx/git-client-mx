@@ -75,7 +75,15 @@ func (r *Runner) DeleteBranch(ctx context.Context, root, name string, force bool
 
 // IsMergedSomewhere zegt of de commits van lokale branch name ook in HEAD of zijn upstream staan.
 func (r *Runner) IsMergedSomewhere(ctx context.Context, root, name string) (bool, error) {
-	targets := []string{"HEAD"}
+	// Op een branch zonder commits (orphan) is er geen HEAD om in te zitten.
+	head, err := r.Head(ctx, root)
+	if err != nil {
+		return false, err
+	}
+	var targets []string
+	if head.Commit != "" {
+		targets = append(targets, "HEAD")
+	}
 
 	upstream, err := r.upstreamOf(ctx, root, name)
 	if err != nil {
@@ -101,7 +109,16 @@ func (r *Runner) IsMergedSomewhere(ctx context.Context, root, name string) (bool
 // UniqueCommits telt de commits van lokale branch name die nergens anders staan: niet in HEAD en niet
 // op een remote branch. Is dat nul, dan verliest het verwijderen van de branch geen commits.
 func (r *Runner) UniqueCommits(ctx context.Context, root, name string) (int, error) {
-	out, err := r.Read(ctx, root, "rev-list", "--count", "refs/heads/"+name, "--not", "HEAD", "--remotes")
+	head, err := r.Head(ctx, root)
+	if err != nil {
+		return 0, err
+	}
+	args := []string{"rev-list", "--count", "refs/heads/" + name, "--not", "--remotes"}
+	if head.Commit != "" {
+		args = append(args, "HEAD")
+	}
+
+	out, err := r.Read(ctx, root, args...)
 	if err != nil {
 		return 0, err
 	}
