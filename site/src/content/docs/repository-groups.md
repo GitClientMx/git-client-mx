@@ -38,11 +38,11 @@ The state comes from git on your computer only; this page asks no forge anything
 ## Fetch all
 
 **Fetch all** fetches every remote of every repository in the group, three repositories at a time. The page shows how many are done
-while it runs, and a line per repository when it is finished:
+while it runs, and a label per repository when it is finished:
 
 - **Fetched**: all remotes answered.
-- **Failed**: the reason follows. A repository that fails does **not** stop the others.
-- **Skipped**: the app did not try, and the reason follows: the folder is gone, it is no longer a repository, it has no remotes,
+- **Failed**: the whole message of git is under the path. A repository that fails does **not** stop the others.
+- **Skipped**: the app did not try, and the reason is under the path: the folder is gone, it is no longer a repository, it has no remotes,
   something else is running in it, or its configuration is not trusted yet (open the repository once to decide).
 
 Like automatic fetching, **Fetch all** never asks for a password: a remote that wants one fails with its reason. **Stop fetching** cancels

@@ -1,6 +1,6 @@
 import { GroupFetch, GroupFetchProgress, GroupFolder } from '../../core/wails/backend';
 
-/** De regel onder een map met wat het ophalen deed; leeg zolang er niets gemeld is. */
+/** Het korte label van een map met wat het ophalen deed; leeg zolang er niets gemeld is. De uitleg staat in `detail`, onder het pad. */
 export function fetchLabel(progress: GroupFetchProgress | undefined): string {
 
   if (progress === undefined) {
@@ -13,11 +13,11 @@ export function fetchLabel(progress: GroupFetchProgress | undefined): string {
     case 'fetching':
       return 'Fetching…';
     case 'done':
-      return progress.detail === '' ? 'Fetched' : `Fetched (${progress.detail})`;
+      return 'Fetched';
     case 'failed':
-      return `Failed: ${progress.detail}`;
+      return 'Failed';
     default:
-      return `Skipped: ${progress.detail}`;
+      return 'Skipped';
   }
 }
 

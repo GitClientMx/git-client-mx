@@ -227,6 +227,18 @@
     font-size: var(--font-size-sm);
   }
 
+  // De reden van het ophalen, zo lang als git hem geeft: eigen regels onder het pad, ook midden in een lang pad of adres afgebroken.
+  &__detail {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+
+    &--failed {
+      color: var(--color-danger);
+    }
+  }
+
   &__state {
     display: flex;
     flex-wrap: wrap;
