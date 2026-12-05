@@ -18134,6 +18134,46 @@ export class SubmoduleRange {
 }
 
 /**
+ * SubmoduleRequest is wat Add toevoegt.
+ */
+export class SubmoduleRequest {
+    "url": string;
+
+    /**
+     * Path is de nieuwe map, vanaf de root, met "/".
+     */
+    "path": string;
+
+    /**
+     * Branch is de branch om uit te checken; leeg is die van de remote.
+     */
+    "branch": string;
+
+    /** Creates a new SubmoduleRequest instance. */
+    constructor($$source: Partial<SubmoduleRequest> = {}) {
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SubmoduleRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SubmoduleRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SubmoduleRequest($$parsedSource as Partial<SubmoduleRequest>);
+    }
+}
+
+/**
  * SubmoduleState is hoe een submodule erbij staat; zie git.SubmoduleState.
  */
 export enum SubmoduleState {

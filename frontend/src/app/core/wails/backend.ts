@@ -265,6 +265,7 @@ import {
   StashService,
   Submodule,
   SubmoduleRange,
+  SubmoduleRequest,
   SubmoduleService,
   Status,
   SyncProgress,
@@ -554,6 +555,7 @@ export type {
   Submodule,
   SubmoduleDiff,
   SubmoduleRange,
+  SubmoduleRequest,
   SyncProgress,
   TagDetails,
   TagOnRemote,
@@ -1249,6 +1251,21 @@ export class Backend {
   updateSubmodules(root: string, paths: string[]): Operation<void> {
 
     return operation(() => SubmoduleService.Update(root, paths));
+  }
+
+  /**
+   * Voegt een submodule toe en zet die met `.gitmodules` klaar om te committen. De voortgang komt via
+   * `onSyncProgress`, met operatie submodules.
+   */
+  addSubmodule(root: string, request: SubmoduleRequest): Operation<void> {
+
+    return operation(() => SubmoduleService.Add(root, request));
+  }
+
+  /** Haalt de submodule op `path` weg en zet dat klaar om te committen; zijn repository blijft in `.git/modules`. */
+  removeSubmodule(root: string, path: string): Promise<void> {
+
+    return call(() => SubmoduleService.Remove(root, path));
   }
 
   /**

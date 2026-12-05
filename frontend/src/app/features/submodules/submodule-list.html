@@ -80,5 +80,12 @@
         <span>Copy address</span>
       </button>
     }
+    @if (canRemove(module)) {
+      <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy() || store.removing()" (cdkMenuItemTriggered)="remove(module)">
+        <app-icon name="trash" [size]="14" />
+        <span>Remove submodule…</span>
+      </button>
+    }
   </div>
 </ng-template>

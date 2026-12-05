@@ -26,6 +26,9 @@
         <div class="change-group__header">
           <h2 class="change-group__title">Submodules <span class="change-group__count">{{ submodules.list().length }}</span></h2>
           <div class="change-group__actions">
+            <button type="button" class="button button--small" title="Add another repository as a submodule" [disabled]="submodules.busy()" (click)="addSubmodule()">
+              Add…
+            </button>
             <button
               type="button"
               class="button button--small"

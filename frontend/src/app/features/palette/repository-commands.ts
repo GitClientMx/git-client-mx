@@ -3,8 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { SubmoduleStore } from '../../core/state/submodule-store';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
+import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
 import { TopBarMenus } from '../shell/top-bar-menus';
 import { START_VIEW } from '../../core/start-view';
 import { Command, CommandFactory } from './command';
@@ -18,12 +20,19 @@ export class RepositoryCommands {
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
   private readonly menus = inject(TopBarMenus);
+  private readonly submodules = inject(SubmoduleStore);
 
   /** Wat er met de open repository en zijn tabs kan. */
   open(syncBusy: boolean): Command[] {
 
     const commands: Command[] = [
       this.command('repository.close', 'Close repository', 'Repository', () => this.closeRepository()),
+      {
+        ...this.command('repository.addSubmodule', 'Add submodule…', 'Repository', () => addSubmoduleWithDialog(this.dialog, this.submodules)),
+        detail: 'Clone another repository into a folder of this one',
+        disabled: syncBusy,
+        reason: 'Wait for the running fetch, pull or push',
+      },
     ];
     const tabs = this.repositories.tabs();
 
