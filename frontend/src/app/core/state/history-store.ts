@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, HistoryQuery, LogEntry, LogPage, SearchProgress } from '../wails/backend';
@@ -104,6 +104,9 @@ export class HistoryStore {
   readonly searching = computed(() => this.loadingState() && this.queryState().content !== '');
 
   constructor() {
+
+    // Zonder dit tikt de voortgang van een lopende zoekopdracht door nadat de app is opgeruimd.
+    inject(DestroyRef).onDestroy(() => this.stopProgress());
 
     // Witruimte negeren aan of uit: de diff opnieuw.
     effect(() => {
