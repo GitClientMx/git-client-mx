@@ -38,6 +38,9 @@ func (t *Tools) mergeTools() []tool {
 			InputSchema: schema(map[string]any{
 				"ref":   stringProperty("The branch, remote branch or tag to merge into the current branch"),
 				"no_ff": map[string]any{"type": "boolean", "description": "Always make a merge commit, even when a fast-forward is possible"},
+				"squash": map[string]any{"type": "boolean", "description": "Put all changes in one ordinary commit instead (git merge --squash). " +
+					"All or nothing: with conflicts or staged changes nothing happens. Git does not see the branch as merged afterwards"},
+				"message": stringProperty("The commit message for squash; made from the commits if left out"),
 			}, "ref"),
 			Destructive: true,
 		},
@@ -48,8 +51,10 @@ func (t *Tools) mergeTools() []tool {
 
 func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 	var in struct {
-		Ref  string `json:"ref"`
-		NoFF bool   `json:"no_ff"`
+		Ref     string `json:"ref"`
+		NoFF    bool   `json:"no_ff"`
+		Squash  bool   `json:"squash"`
+		Message string `json:"message"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
@@ -82,6 +87,20 @@ func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 		return nil, toolError(fmt.Sprintf("Nothing to merge: %s already holds everything of %s.", into, ref))
 	}
 
+	message := strings.TrimSpace(in.Message)
+	switch {
+	case in.Squash && in.NoFF:
+		return nil, toolError("squash and no_ff exclude each other: a squash is one ordinary commit.")
+	case !in.Squash && message != "":
+		return nil, toolError("message is only for squash.")
+	case in.Squash && kind == services.MergeConflicts:
+		return nil, toolError("The squash merge would conflict; merge without squash, or bring the branch up to date first.")
+	case in.Squash && message == "":
+		if message, err = t.services.Operations.SquashMessage(ctx, c.root, ref, ""); err != nil {
+			return nil, err
+		}
+	}
+
 	request := ConfirmRequest{
 		Title:   fmt.Sprintf("Merge %s into %s", safeText(ref), into),
 		Details: mergeDetails(trial, in.NoFF),
@@ -101,7 +120,20 @@ func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 		return nil
 	}
 
+	if in.Squash {
+		request.Title = fmt.Sprintf("Squash merge %s into %s", safeText(ref), into)
+		request.Details = append([]string{"One commit with all changes, with this message:"}, strings.Split(message, "\n")...)
+	}
+
 	return t.actGuarded(ctx, c, groupMerge, "merge", request, guard, func() (any, error) {
+		if in.Squash {
+			if err := t.services.Operations.SquashMerge(ctx, c.root, ref, message); err != nil {
+				return nil, err
+			}
+
+			return fmt.Sprintf("Done: squash merged %s into %s as one commit. The user can undo it with undo_action.", safeText(ref), into), nil
+		}
+
 		if err := t.services.Operations.Merge(ctx, c.root, ref, in.NoFF); err != nil {
 			return nil, err
 		}

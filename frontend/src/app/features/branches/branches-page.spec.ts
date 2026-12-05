@@ -238,7 +238,7 @@ describe('BranchesPage', () => {
 
     item(await openMenu(root, 'feature'), 'Merge into main…').click();
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('Merge feature into main?'));
-    dialog()?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    dialog()?.querySelector<HTMLInputElement>('.merge__no-ff')?.click();
     button(dialog() ?? document, 'Merge').click();
 
     await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(ROOT, 'feature', true));
@@ -266,6 +266,39 @@ describe('BranchesPage', () => {
     expect(dialog()?.querySelector('.merge__outlook')).toBeNull();
     button(dialog() ?? document, 'Merge').click();
     await vi.waitFor(() => expect(backend.merge).toHaveBeenCalledWith(ROOT, 'feature', false));
+  });
+
+  it('squasht tot één commit met het voorgestelde, aan te passen bericht', async () => {
+    backend.squashMessage.mockResolvedValueOnce('Squash merge feature');
+    const root = await render();
+
+    item(await openMenu(root, 'feature'), 'Merge into main…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Merge feature into main?'));
+    dialog()?.querySelector<HTMLInputElement>('.merge__squash')?.click();
+    await vi.waitFor(() => expect(dialog()?.querySelector('textarea')?.value).toBe('Squash merge feature'));
+    expect(backend.squashMessage).toHaveBeenCalledWith(ROOT, 'feature', 'main');
+
+    const message = dialog()?.querySelector('textarea');
+
+    if (message) {
+      message.value = 'Alles in een';
+      message.dispatchEvent(new Event('input'));
+    }
+
+    button(dialog() ?? document, 'Squash and commit').click();
+
+    await vi.waitFor(() => expect(backend.squashMerge).toHaveBeenCalledWith(ROOT, 'feature', 'Alles in een'));
+    expect(backend.merge).not.toHaveBeenCalled();
+  });
+
+  it('biedt squashen niet aan als de merge zou conflicteren', async () => {
+    backend.predictMerge.mockResolvedValueOnce({ kind: MergeOutlookKind.MergeConflicts, files: ['src/a.ts'] });
+    const root = await render();
+
+    item(await openMenu(root, 'feature'), 'Merge into main…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('will conflict'));
+
+    expect(dialog()?.querySelector<HTMLInputElement>('.merge__squash')?.disabled).toBe(true);
   });
 
   it('rebaset na bevestiging, met een waarschuwing over de upstream', async () => {

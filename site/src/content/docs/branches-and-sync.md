@@ -152,7 +152,14 @@ The prediction is made with `git merge-tree`, which does not touch your working 
 writes the result as a loose object that git cleans up later. If the prediction fails, the dialog still works,
 just without the line.
 
-It has one option: **Always create a merge commit (--no-ff)**. Without it, git just moves your branch forward
+**Squash into one commit (--squash)** puts everything the other branch changed into one ordinary commit on
+yours. The dialog proposes a message (the commit's own message, or a list of the subjects) that you can edit,
+and **Squash and commit** does it in one step. It is all or nothing: if it would conflict, if there is nothing
+to merge, or if a commit hook refuses, your repository stays as it was. It is not possible while something is
+staged, because that would end up in the same commit. Git does not see the other branch as merged afterwards,
+so deleting it asks for confirmation. **Undo** takes the commit back.
+
+Without squash there is one more option: **Always create a merge commit (--no-ff)**. Without it, git just moves your branch forward
 (a [fast-forward](../glossary/#fast-forward)) when it can, unless `merge.ff` in your git config says
 otherwise. With it you always get a merge commit, which keeps a visible trace that a branch existed.
 
@@ -352,7 +359,8 @@ stays.
   --force`.
 - Tags: `git push` of `refs/tags/<name>`; delete on a remote with `git ls-remote` and then `git push
   --force-with-lease=refs/tags/<name>:<what it found> <remote> :refs/tags/<name>`; delete here: `git tag --delete`.
-- Merge: `git merge --no-edit`, with `--no-ff` if ticked.
+- Merge: `git merge --no-edit`, with `--no-ff` if ticked. Squash: `git merge --squash --ff`, then `git commit`;
+  `git reset --merge HEAD` if that fails.
 - Fetch: `git fetch --all --prune`. Pull fetches the upstream's remote, then does `git merge --ff-only`, or
   merge, or rebase, depending on the situation. Push: `git push --porcelain`; a new branch gets
   `--set-upstream`. Force push: `git push --porcelain --force-with-lease=<remote ref>:<the commit you saw>

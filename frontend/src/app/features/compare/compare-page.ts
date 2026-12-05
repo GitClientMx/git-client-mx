@@ -505,7 +505,7 @@ export class ComparePage {
 
     try {
       if (this.isCurrent(into) || (await this.branches.switchTo(into))) {
-        await this.operations.merge(from, choice.noFF);
+        await this.operations.mergeAs(from, choice);
       }
     } finally {
       this.merging.set(false);

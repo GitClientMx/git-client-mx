@@ -398,7 +398,7 @@ export class WorkDossier {
 
     try {
       if (await this.branches.switchTo(base)) {
-        await this.operations.merge(branch, choice.noFF);
+        await this.operations.mergeAs(branch, choice);
       }
     } finally {
       this.merging.set(false);

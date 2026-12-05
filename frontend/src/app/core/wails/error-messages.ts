@@ -80,6 +80,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   claude_script:
     'Claude Code is installed as a script (claude.cmd) that the app cannot pass a task to safely. Install Claude Code with the native installer, or start it without a task.',
   nothing_to_merge: 'This branch has no commits that are not in the base branch yet: there is nothing to merge.',
+  squash_conflict:
+    'The squash merge would conflict, so nothing was changed. Merge the other way first (or rebase the branch) to resolve the conflicts, then squash.',
   queue_not_ready: 'This branch is not ready to merge yet: wait until its trial merge is tested, or try again.',
   queue_stale: 'The base branch or this branch moved since the test. The merge queue tests it again; merge it once it is ready.',
   queue_adversary:

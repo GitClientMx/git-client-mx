@@ -1371,6 +1371,8 @@ export function createFakeBackend(): FakeBackend {
     unstageLines: () => vi.fn<Backend['unstageLines']>().mockResolvedValue(undefined),
     discardLines: () => vi.fn<Backend['discardLines']>().mockResolvedValue(undefined),
     merge: () => vi.fn<Backend['merge']>().mockResolvedValue(undefined),
+    squashMessage: () => vi.fn<Backend['squashMessage']>().mockResolvedValue('Squash merge feature'),
+    squashMerge: () => vi.fn<Backend['squashMerge']>().mockResolvedValue(undefined),
     gitFlowConfig: () => vi.fn<Backend['gitFlowConfig']>().mockResolvedValue(gitFlowSettings()),
     gitFlowInit: () => vi.fn<Backend['gitFlowInit']>().mockResolvedValue(undefined),
     gitFlowStart: () => vi.fn<Backend['gitFlowStart']>((_root, kind, name) => Promise.resolve(`${kind}/${name}`)),

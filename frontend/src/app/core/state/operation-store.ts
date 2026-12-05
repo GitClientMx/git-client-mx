@@ -7,6 +7,9 @@ import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 import { shortHash } from '../../shared/format';
 
+/** De keuze uit de merge-dialoog: gewoon mergen, of alles als één commit met dit bericht. */
+export type MergeChoice = { noFF: boolean; squash?: undefined } | { squash: { message: string } };
+
 /** Hoe een merge, rebase of voortzetting afliep. */
 export type OperationOutcome = 'done' | 'conflict' | 'failed';
 
@@ -143,6 +146,18 @@ export class OperationStore {
   merge(ref: string, noFF: boolean): Promise<OperationOutcome> {
 
     return this.act((root) => this.backend.merge(root, ref, noFF), `the merge of ${ref}`);
+  }
+
+  /** Merget zoals in de merge-dialoog gekozen. */
+  mergeAs(ref: string, choice: MergeChoice): Promise<OperationOutcome> {
+
+    return choice.squash === undefined ? this.merge(ref, choice.noFF) : this.squashMerge(ref, choice.squash.message);
+  }
+
+  /** Zet alles van een branch als één commit op de huidige branch. */
+  squashMerge(ref: string, message: string): Promise<OperationOutcome> {
+
+    return this.act((root) => this.backend.squashMerge(root, ref, message), `the squash merge of ${ref}`);
   }
 
   /** Merget een branch in de huidige branch, altijd met een merge-commit met dit bericht. */
