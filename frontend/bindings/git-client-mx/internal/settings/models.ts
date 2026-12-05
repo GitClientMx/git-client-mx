@@ -183,6 +183,12 @@ export class MCPActions {
     "operation": boolean;
 
     /**
+     * Refs: een tag maken en een lokale branch hernoemen of verwijderen (create_tag, rename_branch, delete_branch). Verwijderen forceert
+     * nooit.
+     */
+    "refs": boolean;
+
+    /**
      * Forge: een pull of merge request openen en erop reageren (create_pull_request, comment_on_pull_request), met het token uit de kluis van de app.
      * Mergen, goedkeuren, labels en reviewers blijven bij de gebruiker.
      */
@@ -240,6 +246,9 @@ export class MCPActions {
         }
         if (!("operation" in $$source)) {
             this["operation"] = false;
+        }
+        if (!("refs" in $$source)) {
+            this["refs"] = false;
         }
         if (!("forge" in $$source)) {
             this["forge"] = false;

@@ -576,6 +576,9 @@ type MCPActions struct {
 	// Operation: een lopende merge, rebase, cherry-pick of revert voortzetten, een commit overslaan of afbreken (continue_operation,
 	// skip_commit, abort_operation). De bewerking kan ook van de gebruiker zijn.
 	Operation bool `json:"operation"`
+	// Refs: een tag maken en een lokale branch hernoemen of verwijderen (create_tag, rename_branch, delete_branch). Verwijderen forceert
+	// nooit.
+	Refs bool `json:"refs"`
 	// Forge: een pull of merge request openen en erop reageren (create_pull_request, comment_on_pull_request), met het token uit de kluis van de app.
 	// Mergen, goedkeuren, labels en reviewers blijven bij de gebruiker.
 	Forge bool `json:"forge"`

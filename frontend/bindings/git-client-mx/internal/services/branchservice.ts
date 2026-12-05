@@ -42,6 +42,14 @@ export function CleanupPlan(root: string): $CancellablePromise<$models.CleanupPl
 }
 
 /**
+ * CommitOf is de volledige hash van de commit die rev aanduidt: een (verkorte) hash, of de naam van
+ * een branch, remote branch of tag. Leeg is HEAD.
+ */
+export function CommitOf(root: string, rev: string): $CancellablePromise<string> {
+    return $Call.ByID(3323494589, root, rev);
+}
+
+/**
  * Create maakt een nieuwe branch op startPoint (een branch of hash; leeg is HEAD), en wisselt er
  * met checkout direct naartoe.
  */
@@ -107,6 +115,14 @@ export function List(root: string): $CancellablePromise<$models.BranchList> {
     return $Call.ByID(2684823745, root).then(($result: any) => {
         return $$createType2($result);
     });
+}
+
+/**
+ * Merged zegt of de commits van lokale branch name ook elders staan (HEAD of zijn upstream), zodat
+ * Delete hem zonder force verwijdert.
+ */
+export function Merged(root: string, name: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1175233209, root, name);
 }
 
 /**

@@ -57,7 +57,7 @@ func (r *Runner) RenameBranch(ctx context.Context, root, from, to string) error 
 // in zijn upstream staan; anders is de fout ErrNotMerged.
 func (r *Runner) DeleteBranch(ctx context.Context, root, name string, force bool) error {
 	if !force {
-		merged, err := r.isMergedSomewhere(ctx, root, name)
+		merged, err := r.IsMergedSomewhere(ctx, root, name)
 		if err != nil {
 			return err
 		}
@@ -73,7 +73,8 @@ func (r *Runner) DeleteBranch(ctx context.Context, root, name string, force bool
 	return err
 }
 
-func (r *Runner) isMergedSomewhere(ctx context.Context, root, name string) (bool, error) {
+// IsMergedSomewhere zegt of de commits van lokale branch name ook in HEAD of zijn upstream staan.
+func (r *Runner) IsMergedSomewhere(ctx context.Context, root, name string) (bool, error) {
 	targets := []string{"HEAD"}
 
 	upstream, err := r.upstreamOf(ctx, root, name)

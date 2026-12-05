@@ -173,6 +173,7 @@ describe('SettingsPage', () => {
       rebase: false,
       merge: false,
       operation: false,
+      refs: false,
       forge: false,
       bisect: false,
       agents: false,
@@ -213,7 +214,7 @@ describe('SettingsPage', () => {
 
     const root = await render();
 
-    expect(root.querySelector('#actions-title')?.textContent).toContain('1 of 15 on');
+    expect(root.querySelector('#actions-title')?.textContent).toContain('1 of 16 on');
 
     button(root, 'Read only')?.click();
 
@@ -223,7 +224,7 @@ describe('SettingsPage', () => {
     await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Allow every action?'));
     button(document.querySelector('.confirm') ?? document, 'Allow all')?.click();
 
-    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenLastCalledWith(expect.objectContaining({ commit: true, bisect: true, operation: true, issues: true, agents: true })));
+    await vi.waitFor(() => expect(backend.saveMcpActions).toHaveBeenLastCalledWith(expect.objectContaining({ commit: true, bisect: true, operation: true, refs: true, issues: true, agents: true })));
   });
 
   it('zegt per actie hoe vaak hij deze week gevraagd werd, en in amber als hij uit stond', async () => {

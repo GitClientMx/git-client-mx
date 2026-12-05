@@ -150,6 +150,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.rebaseTools()...)
 	t.tools = append(t.tools, t.mergeTools()...)
 	t.tools = append(t.tools, t.operationTools()...)
+	t.tools = append(t.tools, t.refTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
 	t.tools = append(t.tools, t.outgoingTool())
 	t.tools = append(t.tools, t.compareSnapshotTools()...)
@@ -1415,6 +1416,7 @@ var groupLabels = map[string]string{
 	groupRebase:    "Fold into earlier commits and rebase",
 	groupMerge:     "Merge into the current branch",
 	groupOperation: "Continue or abort a merge or rebase",
+	groupRefs:      "Tag, rename and delete branches",
 	groupBisect:    "Bisect: search for the commit that broke something",
 	groupForge:     "Pull requests and comments",
 	groupUndo:      "Undo",
@@ -1448,6 +1450,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Merge
 	case groupOperation:
 		return actions.Operation
+	case groupRefs:
+		return actions.Refs
 	case groupBisect:
 		return actions.Bisect
 	case groupForge:
