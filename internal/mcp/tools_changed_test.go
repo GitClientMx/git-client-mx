@@ -81,7 +81,7 @@ func TestOnlyActionsOfGroupsThatAreOnAreOffered(t *testing.T) {
 func allActionsOn() settings.MCPActions {
 	return settings.MCPActions{
 		Stage: true, Commit: true, Branches: true, Sync: true, Stash: true, History: true, Undo: true, Snapshots: true, Notes: true, Issues: true,
-		Rebase: true, Merge: true, Forge: true, Bisect: true,
+		Rebase: true, Merge: true, Operation: true, Forge: true, Bisect: true,
 	}
 }
 

@@ -33,7 +33,7 @@ func (t *Tools) mergeTools() []tool {
 			Name: "merge",
 			Description: "Merge a branch, remote branch or tag into the current branch. It starts with a trial merge, like predict_merge, and the user sees the outcome " +
 				"(fast-forward, clean, or the files that would conflict) in the question; if the outcome changes before they answer, nothing is done. " +
-				"Nothing to merge is an error. With conflicts the merge stays in progress and the user resolves them in the app. " +
+				"Nothing to merge is an error. With conflicts the merge stays in progress; resolve them in the app, or in the files followed by stage_files and continue_operation. " +
 				"Needs the user's approval in the app, and must be turned on in its settings.",
 			InputSchema: schema(map[string]any{
 				"ref":   stringProperty("The branch, remote branch or tag to merge into the current branch"),

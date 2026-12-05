@@ -21,6 +21,7 @@ export const ACTIONS: readonly ActionOption[] = [
   { key: 'issues', label: 'Create and close issues', hint: 'Let agents create or close an issue on the forge, using the token you stored in this app. They never see the token.' },
   { key: 'rebase', label: 'Fold into earlier commits and rebase', hint: 'Let agents fold staged changes into earlier commits or rebase agent branches. Pushed commits are never rewritten.' },
   { key: 'merge', label: 'Merge into the current branch', hint: 'Let agents merge a branch or tag into the current branch. You see a trial merge first, and conflicts stay yours.' },
+  { key: 'operation', label: 'Continue or abort a merge or rebase', hint: 'Let agents continue, skip or abort what is in progress, after resolving conflicts. It may be one you started yourself.' },
   { key: 'forge', label: 'Pull requests and comments', hint: 'Let agents open a pull request (it pushes the branch, never forced) or comment on one, with your stored token.' },
   { key: 'bisect', label: 'Bisect: search for the commit that broke something', hint: 'Let agents start, mark, run and stop a bisect. It checks out other commits and runs your tests on old code.' },
 ];
@@ -37,7 +38,7 @@ export const ASSISTANT_ONLY_ACTIONS: readonly ActionOption[] = [
 /** De acties op het tabblad MCP endpoint in vier groepen (canvas D30), in twee kolommen: eigen werk en branches naast elkaar, dan remote en agents. */
 export const ACTION_GROUPS: readonly { readonly label: string; readonly keys: readonly (keyof MCPActions)[] }[] = [
   { label: 'Your work', keys: ['stage', 'commit', 'stash', 'snapshots', 'undo'] },
-  { label: 'Branches and history', keys: ['branches', 'history', 'merge', 'rebase', 'bisect'] },
+  { label: 'Branches and history', keys: ['branches', 'history', 'merge', 'rebase', 'operation', 'bisect'] },
   { label: 'Remote and forge', keys: ['sync', 'issues', 'forge'] },
   { label: 'Agents', keys: ['notes'] },
 ];

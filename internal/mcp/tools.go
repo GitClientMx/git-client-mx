@@ -149,6 +149,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.historyActionTools()...)
 	t.tools = append(t.tools, t.rebaseTools()...)
 	t.tools = append(t.tools, t.mergeTools()...)
+	t.tools = append(t.tools, t.operationTools()...)
 	t.tools = append(t.tools, t.undoTools()...)
 	t.tools = append(t.tools, t.outgoingTool())
 	t.tools = append(t.tools, t.compareSnapshotTools()...)
@@ -394,7 +395,7 @@ var explanations = map[string]string{
 	services.CodeDetached:            "HEAD is detached; switch to a branch first",
 	services.CodeNeedsStrategy:       "the branch and its upstream have diverged; call pull again with strategy merge or rebase (ask the user which)",
 	services.CodePushRejected:        "the remote has commits that are not here; pull first",
-	services.CodeConflict:            "there are conflicts; the user resolves them in the app",
+	services.CodeConflict:            "there are conflicts; resolve them (in the app, or in the files followed by stage_files and continue_operation)",
 	services.CodeBusy:                "a sync, merge or rebase is already running in this repository",
 	services.CodeOperationInProgress: "a merge, rebase, cherry-pick or revert is in progress",
 	services.CodeNotConflicted:       "this file has no conflict",
@@ -1413,6 +1414,7 @@ var groupLabels = map[string]string{
 	groupHistory:   "Cherry-pick and revert",
 	groupRebase:    "Fold into earlier commits and rebase",
 	groupMerge:     "Merge into the current branch",
+	groupOperation: "Continue or abort a merge or rebase",
 	groupBisect:    "Bisect: search for the commit that broke something",
 	groupForge:     "Pull requests and comments",
 	groupUndo:      "Undo",
@@ -1444,6 +1446,8 @@ func allowed(actions settings.MCPActions, group string) bool {
 		return actions.Rebase
 	case groupMerge:
 		return actions.Merge
+	case groupOperation:
+		return actions.Operation
 	case groupBisect:
 		return actions.Bisect
 	case groupForge:

@@ -16511,6 +16511,11 @@ export enum SnapshotReason {
      * SnapshotMergeTool: vlak voordat een conflict naar een externe merge-tool gaat (zie DiffToolService.OpenMerge).
      */
     SnapshotMergeTool = "mergeTool",
+
+    /**
+     * SnapshotAbort: voor het afbreken van een merge, rebase, cherry-pick of revert.
+     */
+    SnapshotAbort = "abort",
 };
 
 /**

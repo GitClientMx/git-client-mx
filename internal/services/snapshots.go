@@ -59,6 +59,8 @@ const (
 	SnapshotHandover SnapshotReason = "handover"
 	// SnapshotMergeTool: vlak voordat een conflict naar een externe merge-tool gaat (zie DiffToolService.OpenMerge).
 	SnapshotMergeTool SnapshotReason = "mergeTool"
+	// SnapshotAbort: voor het afbreken van een merge, rebase, cherry-pick of revert.
+	SnapshotAbort SnapshotReason = "abort"
 )
 
 // Hoeveel de lijst er hoogstens toont, en hoe groot een niet-gevolgd bestand mag zijn om mee te
@@ -643,6 +645,7 @@ var snapshotSubjects = map[SnapshotReason]string{
 	SnapshotReset:          "Snapshot before a hard reset",
 	SnapshotDiscard:        "Snapshot before discarding changes",
 	SnapshotSwitch:         "Snapshot before switching",
+	SnapshotAbort:          "Snapshot before aborting",
 	SnapshotRebase:         "Snapshot before an interactive rebase",
 	SnapshotRestore:        "Snapshot before restoring another snapshot",
 	SnapshotRemoveWorktree: "Snapshot before removing the worktree",
