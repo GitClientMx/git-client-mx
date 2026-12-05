@@ -22,6 +22,7 @@ const BLOCKED: Record<string, string> = {
   stash_back: 'The stash is already back.',
   worktree_changed: 'The working tree has new changes since then.',
   tag_moved: 'The tag is gone or now points to a different commit.',
+  tag_exists: 'There is a tag with that name again.',
   config_changed: 'The setting has been changed again since then.',
 };
 

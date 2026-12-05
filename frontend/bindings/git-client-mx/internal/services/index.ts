@@ -497,6 +497,7 @@ export {
     SyncProgress,
     TagDetails,
     TagInfo,
+    TagOnRemote,
     TagRequest,
     TaskInput,
     Terminal,

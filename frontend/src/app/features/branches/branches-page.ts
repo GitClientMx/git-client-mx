@@ -4,6 +4,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { ToastStore } from '../../core/state/toast-store';
 import { BranchStore } from '../../core/state/branch-store';
 import { GitFlowStore } from '../../core/state/gitflow-store';
 import { FileNavigation } from '../../core/state/file-navigation';
@@ -77,6 +78,7 @@ export class BranchesPage {
   private readonly copier = inject(CopyText);
   private readonly router = inject(Router);
   private readonly backend = inject(Backend);
+  private readonly toasts = inject(ToastStore);
   private readonly integrate = inject(IntegrateActions);
   protected readonly gitFlow = inject(GitFlowStore);
   private readonly gitFlowActions = inject(GitFlowActions);
@@ -494,11 +496,59 @@ export class BranchesPage {
       value: tag.annotated ? tag.subject : tag.name,
       confirm: 'Sign',
       hint: 'The tag is replaced by a signed one on the same commit, with your signing key from Settings. '
-        + 'The app does not push tags: if this one is already on a remote, that one stays as it was until you push yourself. Undo puts the old tag back.',
+        + 'A copy that is already on a remote stays as it was: delete it there and push this one. Undo puts the old tag back.',
     });
 
     if (result !== null) {
       await this.store.signTag(tag.name, result.value);
+    }
+  }
+
+  protected pushTag(tag: TagInfo, remote: string): void {
+
+    void this.store.pushTag(remote, tag.name);
+  }
+
+  protected async deleteTag(tag: TagInfo): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: `Delete tag ${tag.name} here?`,
+      message: 'A copy on a remote stays, and the next fetch can bring it back: delete it there first if it should be gone. Undo puts the tag back.',
+      confirm: 'Delete',
+      danger: true,
+    });
+
+    if (ok) {
+      await this.store.deleteTag(tag.name);
+    }
+  }
+
+  /** Kijkt eerst waar de tag op de remote staat, en vraagt dan om bevestiging met wat daar echt staat. */
+  protected async deleteRemoteTag(tag: TagInfo, remote: string): Promise<void> {
+
+    const there = await this.store.remoteTag(remote, tag.name);
+
+    if (there === null) {
+      return;
+    }
+
+    if (there.object === '') {
+      this.toasts.error(`${remote} has no tag ${tag.name}.`);
+
+      return;
+    }
+
+    const ok = await confirm(this.dialog, {
+      title: `Delete tag ${tag.name} on ${remote}?`,
+      message:
+        (there.same ? '' : `The tag on ${remote} differs from yours: it points to ${shortHash(there.commit)}. You can't get it back from here.\n`)
+        + 'Others who already fetched it keep their copy.',
+      confirm: 'Delete on remote',
+      danger: true,
+    });
+
+    if (ok) {
+      await this.store.deleteRemoteTag(remote, tag.name, there.object);
     }
   }
 

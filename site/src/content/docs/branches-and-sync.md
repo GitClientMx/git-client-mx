@@ -94,6 +94,11 @@ has **Since this tag**, and the commits **Up to this tag**.
 - **New tag…**, at the top of Tags, creates a tag on the commit you are on; **Create tag here…** in a local
   branch's menu tags the tip of that branch. Both open the same dialog as in History: name, an optional
   message and, with a signing key, a tick to sign it.
+- A tag's menu has **Push to** and **Delete on** for each remote, and **Delete here…**. A push never replaces a
+  different tag with the same name. **Delete on** first asks the remote where the tag is, warns when that differs
+  from yours, and only deletes if it is still there. **Delete here…** keeps the copies on the remotes, so the next
+  fetch can bring the tag back: delete it on the remote first. **Undo** restores a tag deleted here, not one
+  deleted on a remote.
 - **Switch** in a local branch's menu, or a click in the top bar list, moves you to it. On a remote branch,
   **Check out** creates a local branch that tracks it and switches to it.
 - **Rename…** renames a local branch.
@@ -334,6 +339,8 @@ stays.
   <remote branch>`. New branch: `git branch <name>`, or `git switch --create <name> --no-track` when you
   switch to it. Rename: `git branch --move`. Delete: checked by the app first, then `git branch --delete
   --force`.
+- Tags: `git push` of `refs/tags/<name>`; delete on a remote with `git ls-remote` and then `git push
+  --force-with-lease=refs/tags/<name>:<what it found> <remote> :refs/tags/<name>`; delete here: `git tag --delete`.
 - Merge: `git merge --no-edit`, with `--no-ff` if ticked.
 - Fetch: `git fetch --all --prune`. Pull fetches the upstream's remote, then does `git merge --ff-only`, or
   merge, or rebase, depending on the situation. Push: `git push --porcelain`; a new branch gets

@@ -381,6 +381,42 @@ describe('BranchesPage', () => {
     await vi.waitFor(() => expect(backend.signTag).toHaveBeenCalledWith(expect.any(String), 'v1.0', 'Release 1.0'));
   });
 
+  it('pusht een tag naar een remote', async () => {
+    const root = await render();
+
+    await showTags(root);
+    item(await openMenu(root, 'v1.0'), 'Push to origin').click();
+    await vi.waitFor(() => expect(backend.pushTag).toHaveBeenCalledWith(ROOT, 'origin', 'v1.0'));
+    await vi.waitFor(() => expect(lastSuccessText()?.trim()).toBe('Tag v1.0 is on origin.'));
+  });
+
+  it('verwijdert een tag op de remote pas na bevestiging, met wat daar staat', async () => {
+    backend.remoteTag.mockResolvedValue({ object: 'e'.repeat(40), commit: 'f'.repeat(40), same: false });
+
+    const root = await render();
+
+    await showTags(root);
+    item(await openMenu(root, 'v1.0'), 'Delete on origin…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('differs from yours: it points to fffffff'));
+    expect(backend.deleteRemoteTag).not.toHaveBeenCalled();
+
+    button(dialog() as HTMLElement, 'Delete on remote').click();
+    await vi.waitFor(() => expect(backend.deleteRemoteTag).toHaveBeenCalledWith(ROOT, 'origin', 'v1.0', 'e'.repeat(40)));
+  });
+
+  it('verwijdert een tag hier na bevestiging', async () => {
+    const root = await render();
+
+    await showTags(root);
+    item(await openMenu(root, 'v1.0'), 'Delete here…').click();
+
+    const confirmButton = await vi.waitFor(() => button(dialog() as HTMLElement, 'Delete'));
+
+    expect(backend.deleteTag).not.toHaveBeenCalled();
+    confirmButton.click();
+    await vi.waitFor(() => expect(backend.deleteTag).toHaveBeenCalledWith(ROOT, 'v1.0'));
+  });
+
   it('toont een schildje bij een ondertekende tag, met wat de controle zei', async () => {
     const release = { commit: 'b'.repeat(40), subject: 'Release', commitTime: new Date('2026-11-13T12:00:00Z'), annotated: true };
 

@@ -36,10 +36,14 @@ const (
 	CodeStalePush = "stale_push"
 	// CodePushElsewhere: een gewone push gaat niet naar de upstream, dus forceren daarheen mag niet.
 	CodePushElsewhere = "push_elsewhere"
-	CodeConflict      = "conflict"
-	CodeBusy          = "busy"
-	CodeStaleDiff     = "stale_diff"
-	CodePartial       = "partial_not_supported"
+	// CodeTagOnRemote: de remote heeft onder die naam al een andere tag. CodeTagRejected: de remote weigerde de tag of
+	// het verwijderen ervan, zoals bij een beschermde tag.
+	CodeTagOnRemote = "tag_on_remote"
+	CodeTagRejected = "tag_rejected"
+	CodeConflict    = "conflict"
+	CodeBusy        = "busy"
+	CodeStaleDiff   = "stale_diff"
+	CodePartial     = "partial_not_supported"
 	// CodeStaleFile: het bestand is op schijf veranderd sinds de editor het las.
 	CodeStaleFile = "stale_file"
 	// CodeOperationInProgress: er loopt al een merge, rebase, cherry-pick of revert.

@@ -150,8 +150,8 @@ the same commit, but the name now points to a signed version of it. The dialog s
 message (a light tag gets its name), which you can change.
 
 Two things to know. A tag can't be edited, so this *replaces* the tag. If you had already pushed the old one,
-the remote keeps it until you push the new one yourself; the app never pushes tags. And **Undo** puts the old
-tag back. If signing fails, the tag is left exactly as it was.
+the remote keeps it: choose **Delete on** that remote in the tag's menu and then **Push to** it. And **Undo** puts
+the old tag back. If signing fails, the tag is left exactly as it was.
 
 ### Where you see a signed tag
 

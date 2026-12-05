@@ -57,7 +57,7 @@ export class SyncCommands {
 
     return {
       ...this.factory.command('sync.forcePush', 'Force push…', 'Sync', () => forcePushWithPreview(this.dialog, this.sync, root)),
-      disabled: busy || upstream === '',
+      disabled: busy || root === '' || upstream === '',
       detail: 'After a rebase or amend: shows what would disappear first',
       reason: busy ? 'Wait for the running fetch, pull or push' : 'The branch has no upstream',
     };

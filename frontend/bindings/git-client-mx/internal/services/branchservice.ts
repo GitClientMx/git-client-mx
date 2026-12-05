@@ -86,11 +86,43 @@ export function DeleteRemote(root: string, remote: string, name: string): $Cance
 }
 
 /**
+ * DeleteRemoteTag verwijdert tag name op remote, alleen als hij daar nog naar expect wijst (uit RemoteTag); anders is
+ * de fout stale_push. De lokale tag blijft.
+ */
+export function DeleteRemoteTag(root: string, remote: string, name: string, expect: string): $CancellablePromise<void> {
+    return $Call.ByID(1290422048, root, remote, name, expect);
+}
+
+/**
+ * DeleteTag verwijdert de lokale tag name; op de remotes blijft hij staan. Ongedaan maken zet hetzelfde object terug.
+ */
+export function DeleteTag(root: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(1542825490, root, name);
+}
+
+/**
  * List geeft de branches, tags en remotes.
  */
 export function List(root: string): $CancellablePromise<$models.BranchList> {
     return $Call.ByID(2684823745, root).then(($result: any) => {
         return $$createType2($result);
+    });
+}
+
+/**
+ * PushTag pusht de lokale tag name naar remote, zonder te forceren. Heeft de remote onder die naam een andere tag, dan
+ * is de fout tag_on_remote; heeft hij precies deze al, dan gebeurt er niets.
+ */
+export function PushTag(root: string, remote: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(38256923, root, remote, name);
+}
+
+/**
+ * RemoteTag vraagt de remote waar tag name daar staat.
+ */
+export function RemoteTag(root: string, remote: string, name: string): $CancellablePromise<$models.TagOnRemote> {
+    return $Call.ByID(1596614289, root, remote, name).then(($result: any) => {
+        return $$createType3($result);
     });
 }
 
@@ -137,7 +169,7 @@ export function Switch(root: string, name: string): $CancellablePromise<void> {
  */
 export function TagDetails(root: string, name: string): $CancellablePromise<$models.TagDetails> {
     return $Call.ByID(898644899, root, name).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -145,4 +177,5 @@ export function TagDetails(root: string, name: string): $CancellablePromise<$mod
 const $$createType0 = $models.CleanupPlan.createFrom;
 const $$createType1 = $models.CleanupResult.createFrom;
 const $$createType2 = $models.BranchList.createFrom;
-const $$createType3 = $models.TagDetails.createFrom;
+const $$createType3 = $models.TagOnRemote.createFrom;
+const $$createType4 = $models.TagDetails.createFrom;
