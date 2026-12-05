@@ -15,9 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * Refresh herschrijft de opdracht als autostart aan staat maar naar een ander pad wijst, bijvoorbeeld
- * omdat de app verplaatst is. Staat het uit, dan gebeurt er niets. Fouten zijn niet erg: de app
- * werkt zonder.
+ * Refresh herschrijft de opdracht als autostart aan staat maar naar een binary wijst die niet meer
+ * bruikbaar is, bijvoorbeeld omdat de app verplaatst is. Staat het uit, dan gebeurt er niets. Fouten
+ * zijn niet erg: de app werkt zonder.
  */
 export function Refresh(): $CancellablePromise<void> {
     return $Call.ByID(1017467519);
