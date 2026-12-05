@@ -12488,6 +12488,16 @@ export class RebaseCommit {
      */
     "pushed": boolean;
 
+    /**
+     * Branches zijn andere lokale branches die op deze commit staan en mee kunnen verschuiven.
+     */
+    "branches": string[];
+
+    /**
+     * Held zijn branches op deze commit die in een worktree uitgecheckt staan en dus blijven.
+     */
+    "held": string[];
+
     /** Creates a new RebaseCommit instance. */
     constructor($$source: Partial<RebaseCommit> = {}) {
         if (!("hash" in $$source)) {
@@ -12508,6 +12518,12 @@ export class RebaseCommit {
         if (!("pushed" in $$source)) {
             this["pushed"] = false;
         }
+        if (!("branches" in $$source)) {
+            this["branches"] = [];
+        }
+        if (!("held" in $$source)) {
+            this["held"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -12517,9 +12533,17 @@ export class RebaseCommit {
      */
     static createFrom($$source: any = {}): RebaseCommit {
         const $$createField4_0 = $Create.DateFromTime;
+        const $$createField6_0 = $$createType15;
+        const $$createField7_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("date" in $$parsedSource) {
             $$parsedSource["date"] = $$createField4_0($$parsedSource["date"]);
+        }
+        if ("branches" in $$parsedSource) {
+            $$parsedSource["branches"] = $$createField6_0($$parsedSource["branches"]);
+        }
+        if ("held" in $$parsedSource) {
+            $$parsedSource["held"] = $$createField7_0($$parsedSource["held"]);
         }
         return new RebaseCommit($$parsedSource as Partial<RebaseCommit>);
     }
@@ -12614,6 +12638,12 @@ export class RebaseRequest {
      */
     "allowPushed": boolean;
 
+    /**
+     * MoveBranches zijn de branches uit het plan die met hun commit mee moeten verschuiven
+     * (--update-refs); leeg laat elke andere branch staan.
+     */
+    "moveBranches": string[];
+
     /** Creates a new RebaseRequest instance. */
     constructor($$source: Partial<RebaseRequest> = {}) {
         if (!("from" in $$source)) {
@@ -12628,6 +12658,9 @@ export class RebaseRequest {
         if (!("allowPushed" in $$source)) {
             this["allowPushed"] = false;
         }
+        if (!("moveBranches" in $$source)) {
+            this["moveBranches"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -12637,9 +12670,13 @@ export class RebaseRequest {
      */
     static createFrom($$source: any = {}): RebaseRequest {
         const $$createField2_0 = $$createType190;
+        const $$createField4_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField2_0($$parsedSource["steps"]);
+        }
+        if ("moveBranches" in $$parsedSource) {
+            $$parsedSource["moveBranches"] = $$createField4_0($$parsedSource["moveBranches"]);
         }
         return new RebaseRequest($$parsedSource as Partial<RebaseRequest>);
     }

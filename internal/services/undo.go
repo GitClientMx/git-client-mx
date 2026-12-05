@@ -133,6 +133,8 @@ type undoRecord struct {
 	// de app schreef (zie gitattributesHash).
 	Text    string `json:"text,omitempty"`
 	Existed bool   `json:"existed,omitempty"`
+	// Refs: de branches die een rebase meeverplaatste.
+	Refs []undoRef `json:"refs,omitempty"`
 }
 
 // undoFile is een bestand in de werkmap voor en na het weggooien: de hash van de inhoud, of leeg
@@ -259,6 +261,7 @@ func (w *Workspace) finishPending(ctx context.Context, root string) {
 		return
 	}
 	rec.After = head.Commit
+	rec.Refs = w.movedRefs(ctx, root, rec.Refs)
 	w.record(ctx, root, rec)
 }
 
@@ -438,6 +441,9 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 		if err != nil || head.Commit != rec.After || head.Branch != rec.Branch {
 			return BlockedHeadMoved
 		}
+		if !s.workspace.refsUnmoved(ctx, root, rec.Refs) {
+			return BlockedHeadMoved
+		}
 		// Een harde reset terugdraaien zet de werkmap terug; wat er sindsdien veranderde, zou weg zijn.
 		// Bij merge, rebase, pull, cherry-pick en revert draait `reset --merge`: wat sindsdien gestaged is
 		// gaat terug naar het doel, en er is geen snapshot als vangnet.
@@ -520,7 +526,16 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 		// De wijzigingen van de commit blijven gestaged; de commit zelf staat nog in de reflog.
 		return runner.ResetSoft(ctx, root, rec.Before)
 	case UndoMerge, UndoRebase, UndoPull, UndoCherryPick, UndoRevert:
-		return runner.ResetMerge(ctx, root, rec.Before)
+		if err := runner.ResetMerge(ctx, root, rec.Before); err != nil {
+			return err
+		}
+		for _, ref := range rec.Refs {
+			if err := runner.MoveBranch(ctx, root, ref.Name, ref.Before, ref.After, "undo: "+rec.Title); err != nil {
+				return err
+			}
+		}
+
+		return nil
 	case UndoReset:
 		return s.undoReset(ctx, root, rec)
 	case UndoCreateTag:

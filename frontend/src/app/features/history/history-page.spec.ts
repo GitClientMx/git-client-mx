@@ -305,6 +305,7 @@ describe('HistoryPage', () => {
         from: 'bbbbbbb2',
         head: 'aaaaaaa1',
         allowPushed: false,
+        moveBranches: [],
         steps: [
           { hash: 'bbbbbbb2', action: RebaseAction.RebasePick, message: '' },
           { hash: 'aaaaaaa1', action: RebaseAction.RebaseDrop, message: '' },

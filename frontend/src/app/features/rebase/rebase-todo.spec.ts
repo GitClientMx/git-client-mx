@@ -60,6 +60,7 @@ describe('rebase-todo', () => {
       from: one,
       head: three,
       allowPushed: false,
+      moveBranches: [],
       steps: [
         // Een reword bovenaan een squash wordt een pick: het bericht van het geheel vervangt het toch.
         { hash: one, action: pick, message: '' },

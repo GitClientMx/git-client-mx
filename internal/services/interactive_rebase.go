@@ -68,6 +68,10 @@ type RebaseCommit struct {
 	Date    time.Time `json:"date"`
 	// Pushed betekent dat de commit al op een remote branch staat.
 	Pushed bool `json:"pushed"`
+	// Branches zijn andere lokale branches die op deze commit staan en mee kunnen verschuiven.
+	Branches []string `json:"branches"`
+	// Held zijn branches op deze commit die in een worktree uitgecheckt staan en dus blijven.
+	Held []string `json:"held"`
 }
 
 // RebasePlan is wat een interactieve rebase vanaf een commit zou herschrijven.
@@ -105,6 +109,9 @@ type RebaseRequest struct {
 	// AllowPushed betekent dat de gebruiker weet dat gepushte commits herschreven worden en dat
 	// de branch daarna geforceerd gepusht moet worden.
 	AllowPushed bool `json:"allowPushed"`
+	// MoveBranches zijn de branches uit het plan die met hun commit mee moeten verschuiven
+	// (--update-refs); leeg laat elke andere branch staan.
+	MoveBranches []string `json:"moveBranches"`
 }
 
 // InteractiveRebasePlan geeft de commits van from tot HEAD, de oudste eerst, om in de editor te
@@ -125,18 +132,35 @@ func (s *OperationService) InteractiveRebasePlan(ctx context.Context, root, from
 		return RebasePlan{}, rebaseError(err)
 	}
 
+	branches, err := s.rangeBranches(ctx, root, rng)
+	if err != nil {
+		return RebasePlan{}, err
+	}
+
 	plan := RebasePlan{Branch: head.Branch, Head: rng.Head, Base: rng.Base, Commits: make([]RebaseCommit, 0, len(rng.Commits))}
 	// Zonder upstream waarschuwt de editor algemener ("een remote").
 	plan.Upstream, _, _ = runner.Upstream(ctx, root)
 	for _, c := range rng.Commits {
-		plan.Commits = append(plan.Commits, RebaseCommit{
-			Hash:    c.Hash,
-			Subject: c.Subject,
-			Message: c.Message,
-			Author:  c.AuthorName,
-			Date:    c.AuthorTime,
-			Pushed:  c.Pushed,
-		})
+		commit := RebaseCommit{
+			Branches: []string{},
+			Held:     []string{},
+			Hash:     c.Hash,
+			Subject:  c.Subject,
+			Message:  c.Message,
+			Author:   c.AuthorName,
+			Date:     c.AuthorTime,
+			Pushed:   c.Pushed,
+		}
+		for _, b := range branches {
+			switch {
+			case b.Commit != c.Hash:
+			case b.CheckedOut:
+				commit.Held = append(commit.Held, b.Name)
+			default:
+				commit.Branches = append(commit.Branches, b.Name)
+			}
+		}
+		plan.Commits = append(plan.Commits, commit)
 	}
 
 	return plan, nil
@@ -180,6 +204,17 @@ func (s *OperationService) InteractiveRebase(ctx context.Context, root string, r
 		return err
 	}
 
+	var refs []undoRef
+	if len(request.MoveBranches) > 0 {
+		branches, err := s.rangeBranches(ctx, root, rng)
+		if err != nil {
+			return err
+		}
+		if refs, err = moveAlong(&plan, branches, request.MoveBranches); err != nil {
+			return err
+		}
+	}
+
 	// git weigert zelf ook, maar pas met een melding die de app moet raden; zo krijgt de
 	// gebruiker meteen Opbergen en opnieuw proberen.
 	if dirty, err := s.workspace.hasTrackedChanges(ctx, root); err != nil || dirty {
@@ -209,17 +244,24 @@ func (s *OperationService) InteractiveRebase(ctx context.Context, root string, r
 	editor := git.Editor{
 		Env:         rebaseedit.Env(helper, planPath, filepath.Join(gitDir, "rebase-merge")),
 		CommentChar: plan.CommentChar,
+		UpdateRefs:  len(refs) > 0,
 	}
 	err = s.workspace.conflictOr(ctx, root, runner.InteractiveRebase(ctx, root, rng.Base, editor))
 
 	title := "Interactive rebase of " + headLabel(before)
 	if op, opErr := s.workspace.operation(ctx, root); opErr == nil && op.Kind == git.OperationRebase {
 		// Gestopt (conflict, edit, of een bericht dat niet lukte): Undo pas als hij af is.
-		s.workspace.startPending(root, undoRecord{Kind: UndoRebase, Title: title, Branch: before.Branch, Before: before.Commit})
+		s.workspace.startPending(root, undoRecord{Kind: UndoRebase, Title: title, Branch: before.Branch, Before: before.Commit, Refs: refs})
 
 		return err
 	}
-	s.workspace.afterOperation(ctx, root, UndoRebase, title, before, err)
+	if err == nil {
+		head, headErr := s.workspace.git.Head(ctx, root)
+		if headErr == nil && head.Commit != "" && head.Commit != before.Commit {
+			s.workspace.record(ctx, root, undoRecord{Kind: UndoRebase, Title: title, Branch: before.Branch, Before: before.Commit, After: head.Commit,
+				Refs: s.workspace.movedRefs(ctx, root, refs)})
+		}
+	}
 
 	return err
 }

@@ -210,4 +210,32 @@ describe('RebaseEditor', () => {
       expect(document.querySelector('.rebase__warning')?.textContent).toContain('2 of these commits are already on a remote.');
     });
   });
+
+  it('verplaatst andere branches alleen mee als dat aangevinkt is', async () => {
+    const commits = [
+      rebaseCommit({ hash: one, subject: 'one', branches: ['onderste'] }),
+      rebaseCommit({ hash: two, subject: 'two', held: ['agent/werk'] }),
+      rebaseCommit({ hash: three, subject: 'three' }),
+    ];
+    const { request } = await open(rebasePlan({ commits }));
+
+    expect(document.querySelector('.rebase__refs')?.textContent).toContain('Move onderste along (--update-refs)');
+    expect(document.querySelector('.rebase__held')?.textContent).toContain('agent/werk');
+
+    document.querySelector<HTMLInputElement>('.rebase__refs input')?.click();
+    await choose(2, RebaseAction.RebaseDrop);
+    button('Start rebase')?.click();
+
+    expect((await request)?.moveBranches).toEqual(['onderste']);
+  });
+
+  it('laat andere branches staan zolang het niet aangevinkt is', async () => {
+    const commits = [rebaseCommit({ hash: one, branches: ['onderste'] }), rebaseCommit({ hash: two, subject: 'two' })];
+    const { request } = await open(rebasePlan({ commits }));
+
+    await choose(1, RebaseAction.RebaseDrop);
+    button('Start rebase')?.click();
+
+    expect((await request)?.moveBranches).toEqual([]);
+  });
 });

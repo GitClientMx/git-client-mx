@@ -16,7 +16,7 @@ function plan(overrides: Partial<SplitPlan> = {}): SplitPlan {
     branch: 'agent/one',
     head: HEAD,
     base: 'b'.repeat(40),
-    commits: [{ hash: OLDEST, subject: 'wip: alles tegelijk', message: 'wip: alles tegelijk', author: 'Test', date: when, pushed: false }],
+    commits: [{ hash: OLDEST, subject: 'wip: alles tegelijk', message: 'wip: alles tegelijk', author: 'Test', date: when, pushed: false, branches: [], held: [] }],
     files: [
       {
         path: 'a.txt',

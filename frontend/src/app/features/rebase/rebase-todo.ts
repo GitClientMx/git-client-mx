@@ -214,7 +214,13 @@ export function todoSummary(plan: RebasePlan, items: readonly TodoItem[]): strin
  * van de groep: daar vraagt git erom. Een reword bovenaan een groep met squash wordt een pick, want
  * het bericht van het geheel vervangt het toch.
  */
-export function toRequest(plan: RebasePlan, items: readonly TodoItem[], messages: GroupMessages, allowPushed: boolean): RebaseRequest {
+export function toRequest(
+  plan: RebasePlan,
+  items: readonly TodoItem[],
+  messages: GroupMessages,
+  allowPushed: boolean,
+  moveBranches: string[] = [],
+): RebaseRequest {
 
   const steps: RebaseStep[] = items.map((item) => ({
     hash: item.commit.hash,
@@ -236,5 +242,17 @@ export function toRequest(plan: RebasePlan, items: readonly TodoItem[], messages
     steps[group.members[group.members.length - 1]].message = groupMessage(items, group, messages);
   }
 
-  return { from: plan.commits[0].hash, head: plan.head, steps, allowPushed };
+  return { from: plan.commits[0].hash, head: plan.head, steps, allowPushed, moveBranches };
+}
+
+/** De andere branches op de commits van het plan die met hun commit mee kunnen verschuiven. */
+export function movableBranches(plan: RebasePlan): string[] {
+
+  return plan.commits.flatMap((commit) => commit.branches ?? []);
+}
+
+/** De branches op de commits van het plan die blijven staan, omdat een worktree ze uitgecheckt heeft. */
+export function heldBranches(plan: RebasePlan): string[] {
+
+  return plan.commits.flatMap((commit) => commit.held ?? []);
 }

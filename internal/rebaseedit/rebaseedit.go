@@ -83,6 +83,8 @@ type Step struct {
 	// Message is het bericht dat git bij deze stap in de editor krijgt: bij reword het nieuwe
 	// bericht, bij de laatste stap van een groep met squash dat van de samengevoegde commit.
 	Message string `json:"message,omitempty"`
+	// Branches zijn andere branches die met deze commit meegaan (update-ref).
+	Branches []string `json:"branches,omitempty"`
 }
 
 // Plan is wat de app git laat doen.
@@ -97,11 +99,28 @@ type Plan struct {
 // Todo is de todo-lijst voor git.
 func (p Plan) Todo() string {
 	var b strings.Builder
-	for _, step := range p.Steps {
+	var branches []string
+	for i, step := range p.Steps {
 		b.WriteString(string(step.Action) + " " + step.Commit + "\n")
+
+		// Een branch komt pas na de hele groep: tussen een pick en zijn squash zou hij naar de
+		// versie zonder die squash wijzen.
+		branches = append(branches, step.Branches...)
+		if i+1 < len(p.Steps) && joins(p.Steps[i+1].Action) {
+			continue
+		}
+		for _, name := range branches {
+			b.WriteString("update-ref refs/heads/" + name + "\n")
+		}
+		branches = nil
 	}
 
 	return b.String()
+}
+
+// joins zegt of een stap bij de commit ervoor hoort: hij maakt zelf geen nieuwe.
+func joins(action Action) bool {
+	return action == Squash || action == Fixup || action == Drop
 }
 
 // messages is wat de editor later nodig heeft.
