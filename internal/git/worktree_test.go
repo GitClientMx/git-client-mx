@@ -449,6 +449,55 @@ func TestWorktreesRetriesWhenALockVanishesWhileGitReadsIt(t *testing.T) {
 	}
 }
 
+// halfAddedWorktree maakt de administratie van een werkmap zoals `git worktree add` die even achterlaat: met een
+// commondir dat nog leeg is. Geeft de repository en dat bestand.
+func halfAddedWorktree(t *testing.T) (dir, commondir string) {
+	t.Helper()
+
+	dir = newRepo(t)
+	commit(t, dir, "a.txt", "a\n")
+
+	admin := filepath.Join(dir, ".git", "worktrees", "half")
+	if err := os.MkdirAll(admin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	commondir = filepath.Join(admin, "commondir")
+	for path, content := range map[string]string{
+		filepath.Join(admin, "gitdir"): filepath.ToSlash(filepath.Join(t.TempDir(), ".git")) + "\n",
+		filepath.Join(admin, "HEAD"):   "ref: refs/heads/half\n",
+		commondir:                      "",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return dir, commondir
+}
+
+func TestWorktreesRetriesWhileAWorktreeIsBeingAdded(t *testing.T) {
+	t.Parallel()
+
+	dir, commondir := halfAddedWorktree(t)
+
+	waits := 0
+	r := NewRunner()
+	// Tijdens het wachten komt git klaar met schrijven.
+	r.pause = func(context.Context, time.Duration) error {
+		waits++
+
+		return os.WriteFile(commondir, []byte("../..\n"), 0o600)
+	}
+
+	list, err := r.Worktrees(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || waits != 1 {
+		t.Errorf("Worktrees = %+v na %d keer wachten", list, waits)
+	}
+}
+
 func TestWorktreesGivesUpOnALockItCannotRead(t *testing.T) {
 	t.Parallel()
 
@@ -464,7 +513,7 @@ func TestWorktreesGivesUpOnALockItCannotRead(t *testing.T) {
 
 	_, err := r.Worktrees(context.Background(), dir)
 	var gitErr *Error
-	if !errors.As(err, &gitErr) || !lockVanished(err) {
+	if !errors.As(err, &gitErr) || !listRaced(err) {
 		t.Fatalf("Worktrees = %v, want de fout van git over de lock", err)
 	}
 	if waits != worktreeListAttempts-1 {
@@ -527,6 +576,7 @@ func TestLockVanished(t *testing.T) {
 		{"lock verdwenen", vanished, true},
 		{"verpakt", fmt.Errorf("worktrees: %w", vanished), true},
 		{"lock is een map, op Linux", gitErr(128, "fatal: failed to read '/repo/.git/worktrees/a/locked': Is a directory"), true},
+		{"commondir nog leeg", gitErr(128, "fatal: failed to read .git/worktrees/persist-1-s1/commondir: Success"), true},
 		{"ander bestand", gitErr(128, "fatal: failed to read '.git/worktrees/a/gitdir': No such file or directory"), false},
 		{"andere exitcode", gitErr(1, "fatal: failed to read '.git/worktrees/a/locked': No such file or directory"), false},
 		{"geen repository", gitErr(128, "fatal: not a git repository (or any of the parent directories): .git"), false},
@@ -534,8 +584,8 @@ func TestLockVanished(t *testing.T) {
 		{"geen fout", nil, false},
 	}
 	for _, tt := range tests {
-		if got := lockVanished(tt.err); got != tt.want {
-			t.Errorf("%s: lockVanished = %v, want %v", tt.name, got, tt.want)
+		if got := listRaced(tt.err); got != tt.want {
+			t.Errorf("%s: listRaced = %v, want %v", tt.name, got, tt.want)
 		}
 	}
 }

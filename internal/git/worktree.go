@@ -32,8 +32,8 @@ type Worktree struct {
 	PrunableReason string
 }
 
-// worktreeListAttempts is hoe vaak Worktrees `git worktree list` probeert als git een lock-bestand
-// zag verdwijnen (zie lockVanished). Tussen de pogingen wacht het 20 ms, 40 ms, enzovoort.
+// worktreeListAttempts is hoe vaak Worktrees `git worktree list` probeert als een werkmap
+// onder het lezen veranderde (zie listRaced). Tussen de pogingen wacht het 20 ms, 40 ms, enzovoort.
 const worktreeListAttempts = 5
 
 // Worktrees geeft de werkmappen van de repository waar root in ligt; de hoofdwerkmap eerst.
@@ -43,7 +43,7 @@ func (r *Runner) Worktrees(ctx context.Context, root string) ([]Worktree, error)
 		if err == nil {
 			return ParseWorktrees(out)
 		}
-		if attempt == worktreeListAttempts || !lockVanished(err) {
+		if attempt == worktreeListAttempts || !listRaced(err) {
 			return nil, err
 		}
 
@@ -53,17 +53,23 @@ func (r *Runner) Worktrees(ctx context.Context, root string) ([]Worktree, error)
 	}
 }
 
-// lockVanished zegt of `git worktree list` stopte omdat het lock-bestand van een werkmap verdween
-// terwijl git het las. `git worktree add` zet tijdens het aanmaken een lock ("initializing") en
-// haalt die daarna weg. List kijkt eerst of `worktrees/<id>/locked` bestaat en leest het daarna;
-// valt het weghalen daartussen, dan stopt git met "fatal: failed to read '…/locked'". Een paar
-// milliseconden later is de lock weg en lukt list gewoon. De merge-wachtrij maakt zulke werkmappen
-// om te testen, terwijl de cockpit de lijst steeds opnieuw leest.
-func lockVanished(err error) bool {
+// listRaced zegt of `git worktree list` stopte omdat een werkmap veranderde terwijl git hem las. `git worktree add`
+// schrijft de administratie in `worktrees/<id>` niet in één keer:
+//
+//   - Het zet tijdens het aanmaken een lock ("initializing") en haalt die daarna weg. List kijkt eerst of
+//     `<id>/locked` bestaat en leest het daarna; valt het weghalen daartussen, dan stopt git met
+//     "fatal: failed to read '…/locked'".
+//   - `<id>/commondir` bestaat even voor het gevuld is; git stopt dan met "fatal: failed to read …/commondir: Success".
+//
+// Een paar milliseconden later lukt list gewoon. De merge-wachtrij maakt zulke werkmappen om te testen, terwijl de
+// cockpit de lijst steeds opnieuw leest en Land er de werkmap van de agent in opzoekt.
+func listRaced(err error) bool {
 	var gitErr *Error
+	if !errors.As(err, &gitErr) || gitErr.ExitCode != 128 || !strings.Contains(gitErr.Stderr, "failed to read ") {
+		return false
+	}
 
-	return errors.As(err, &gitErr) && gitErr.ExitCode == 128 &&
-		strings.Contains(gitErr.Stderr, "failed to read '") && strings.Contains(gitErr.Stderr, "/locked'")
+	return strings.Contains(gitErr.Stderr, "/locked'") || strings.Contains(gitErr.Stderr, "/commondir")
 }
 
 // ParseWorktrees leest `git worktree list --porcelain -z`: per werkmap regels als "worktree <pad>"
