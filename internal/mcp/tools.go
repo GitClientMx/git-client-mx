@@ -550,7 +550,7 @@ func (t *Tools) actionTools() []tool {
 		{
 			Tool: Tool{
 				Name:        "stage_files",
-				Description: "Stage whole files (changed, new or deleted) in the open repository." + confirmNote,
+				Description: "Stage whole files (changed, new or deleted) in the open repository. A file with a conflict is marked as resolved, so edit it first." + confirmNote,
 				InputSchema: schema(map[string]any{"paths": paths}, "paths"),
 			},
 			group: groupStage,
@@ -1489,26 +1489,32 @@ func countFiles(n int) string {
 }
 
 // requirePaths controleert dat elk pad in de gegeven lijst van de status staat, zodat de
-// bevestiging laat zien wat er echt gebeurt.
-func (t *Tools) requirePaths(ctx context.Context, root string, paths []string, staged bool) error {
+// bevestiging laat zien wat er echt gebeurt. Bij stagen telt een conflict mee: dat markeert het als
+// opgelost, en de paden daarvan komen terug in resolved.
+func (t *Tools) requirePaths(ctx context.Context, root string, paths []string, staged bool) (resolved []string, err error) {
 	if len(paths) == 0 || len(paths) > maxPaths {
-		return toolError(fmt.Sprintf("Give 1 to %d paths.", maxPaths))
+		return nil, toolError(fmt.Sprintf("Give 1 to %d paths.", maxPaths))
 	}
 
 	status, err := t.services.Changes.Status(ctx, root)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	stagedFiles, unstagedFiles, _ := split(status.Files)
-	list := unstagedFiles
+	stagedFiles, unstagedFiles, conflicted := split(status.Files)
+	list := slices.Concat(unstagedFiles, conflicted)
 	if staged {
 		list = stagedFiles
+		conflicted = nil
 	}
 
 	var missing []string
 	for _, path := range paths {
-		if !slices.ContainsFunc(list, func(f fileChange) bool { return f.Path == path }) {
+		named := func(f fileChange) bool { return f.Path == path }
+		switch {
+		case !slices.ContainsFunc(list, named):
 			missing = append(missing, path)
+		case slices.ContainsFunc(conflicted, named):
+			resolved = append(resolved, path)
 		}
 	}
 	if len(missing) > 0 {
@@ -1517,10 +1523,10 @@ func (t *Tools) requirePaths(ctx context.Context, root string, paths []string, s
 			which = "staged"
 		}
 
-		return toolError(fmt.Sprintf("These paths have no %s changes (see get_status): %s", which, strings.Join(missing, ", ")))
+		return nil, toolError(fmt.Sprintf("These paths have no %s changes (see get_status): %s", which, strings.Join(missing, ", ")))
 	}
 
-	return nil
+	return resolved, nil
 }
 
 func (t *Tools) stageFiles(ctx context.Context, c call) (any, error) {
@@ -1530,11 +1536,17 @@ func (t *Tools) stageFiles(ctx context.Context, c call) (any, error) {
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
 	}
-	if err := t.requirePaths(ctx, c.root, in.Paths, false); err != nil {
+	resolved, err := t.requirePaths(ctx, c.root, in.Paths, false)
+	if err != nil {
 		return nil, err
 	}
 
-	request := ConfirmRequest{Title: "Stage " + countFiles(len(in.Paths)), Details: listPaths(in.Paths)}
+	details := listPaths(in.Paths)
+	if len(resolved) > 0 {
+		details = append(details, "", "Marks "+countFiles(len(resolved))+" with a conflict as resolved:")
+		details = append(details, listPaths(resolved)...)
+	}
+	request := ConfirmRequest{Title: "Stage " + countFiles(len(in.Paths)), Details: details}
 
 	return t.act(ctx, c, groupStage, "stage_files", request, func() (any, error) {
 		if err := t.services.Changes.Stage(ctx, c.root, in.Paths); err != nil {
@@ -1552,7 +1564,7 @@ func (t *Tools) unstageFiles(ctx context.Context, c call) (any, error) {
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
 	}
-	if err := t.requirePaths(ctx, c.root, in.Paths, true); err != nil {
+	if _, err := t.requirePaths(ctx, c.root, in.Paths, true); err != nil {
 		return nil, err
 	}
 
@@ -1602,6 +1614,13 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 	case len(staged) == 0 && kind != services.OperationMerge:
 		return nil, preconditionError{"Nothing is staged."}
 	}
+	// Een merge afronden mag niet met achtergebleven conflictmarkeringen, net als bij continue_operation.
+	finishing := kind == services.OperationMerge && t.services.Operations != nil
+	if finishing {
+		if err := t.requireNoMarkers(ctx, c.root); err != nil {
+			return nil, err
+		}
+	}
 
 	target := status.Head.Branch
 	if target == "" {
@@ -1624,6 +1643,12 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 	guard := t.stateGuard(c.root, stagedFingerprint, status)
 
 	return t.actGuarded(ctx, c, groupCommit, "commit", request, guard, func() (any, error) {
+		// Nog eens vlak voor het uitvoeren: de inhoud van een gestaged bestand zit niet in de vingerafdruk.
+		if finishing {
+			if err := t.requireNoMarkers(ctx, c.root); err != nil {
+				return nil, err
+			}
+		}
 		head, err := t.services.Commits.Commit(ctx, c.root, message, false)
 		if err != nil {
 			return nil, err
