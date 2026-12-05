@@ -134,6 +134,14 @@ Type `Name <email@example.org>` or pick someone from the list and press **Add**.
 you chose before, then the authors of the last 500 commits (the same list as `git shortlog -sne`), without
 yourself. The field is empty again after the commit.
 
+### Sign off
+
+Some projects ask every commit for a `Signed-off-by` line, with which you state that you may
+contribute the change (the Developer Certificate of Origin). Tick **Sign off** under the co-authors
+and the app commits with `git commit --signoff`, adding your name and email below the message. The
+choice is remembered per repository. Commits that agents make through MCP do not get the line: it is
+your statement, not theirs.
+
 ### Fix up an earlier commit
 
 You see a typo in a commit from three steps back. The tidy way is a `fixup!` commit and an autosquash

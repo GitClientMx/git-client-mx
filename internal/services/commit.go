@@ -21,7 +21,7 @@ func NewCommitService(workspace *Workspace) *CommitService {
 // Commit maakt een commit van wat gestaged is, of past met amend de laatste commit aan. Het
 // resultaat is de nieuwe HEAD.
 func (s *CommitService) Commit(ctx context.Context, root, message string, amend bool) (Head, error) {
-	return s.commit(ctx, root, message, amend, false, nil)
+	return s.commit(ctx, root, message, amend, false, false, nil)
 }
 
 // CoAuthor is iemand die mee aan een commit werkte, voor de trailer Co-authored-by.
@@ -35,13 +35,23 @@ type CoAuthor struct {
 // CommitWithCoAuthors is Commit (met skipHooks: zonder hooks) waarbij elke mede-auteur als trailer
 // "Co-authored-by: Naam <e-mail>" onder het bericht komt.
 func (s *CommitService) CommitWithCoAuthors(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor) (Head, error) {
+	return s.commit(ctx, root, message, amend, skipHooks, false, gitCoAuthors(coAuthors))
+}
+
+// CommitSignedOff is CommitWithCoAuthors met onder het bericht de regel Signed-off-by van de
+// gebruiker (git commit --signoff).
+func (s *CommitService) CommitSignedOff(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor) (Head, error) {
+	return s.commit(ctx, root, message, amend, skipHooks, true, gitCoAuthors(coAuthors))
+}
+
+func gitCoAuthors(coAuthors []CoAuthor) []git.CoAuthor {
 	converted := make([]git.CoAuthor, 0, len(coAuthors))
 
 	for _, coAuthor := range coAuthors {
 		converted = append(converted, git.CoAuthor{Name: coAuthor.Name, Email: coAuthor.Email})
 	}
 
-	return s.commit(ctx, root, message, amend, skipHooks, converted)
+	return converted
 }
 
 // recentCoAuthorHistory is hoeveel commits terug de suggesties voor mede-auteurs kijken.
@@ -89,10 +99,10 @@ func (s *CommitService) Template(ctx context.Context, root string) (string, erro
 // CommitSkippingHooks is Commit zonder de hooks pre-commit en commit-msg (git commit --no-verify): voor
 // een commit die een hook tegenhield en die de gebruiker toch wil maken, na een bevestiging van de gebruiker.
 func (s *CommitService) CommitSkippingHooks(ctx context.Context, root, message string, amend bool) (Head, error) {
-	return s.commit(ctx, root, message, amend, true, nil)
+	return s.commit(ctx, root, message, amend, true, false, nil)
 }
 
-func (s *CommitService) commit(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []git.CoAuthor) (Head, error) {
+func (s *CommitService) commit(ctx context.Context, root, message string, amend, skipHooks, signoff bool, coAuthors []git.CoAuthor) (Head, error) {
 	if err := s.workspace.require(root); err != nil {
 		return Head{}, err
 	}
@@ -111,7 +121,11 @@ func (s *CommitService) commit(ctx context.Context, root, message string, amend,
 	before, _ := s.workspace.git.Head(ctx, root)
 	op, _ := s.workspace.operation(ctx, root)
 
-	if err := s.workspace.git.CommitWithCoAuthors(ctx, root, message, amend, skipHooks, coAuthors); err != nil {
+	create := s.workspace.git.CommitWithCoAuthors
+	if signoff {
+		create = s.workspace.git.CommitSignedOff
+	}
+	if err := create(ctx, root, message, amend, skipHooks, coAuthors); err != nil {
 		return Head{}, s.hookFailure(ctx, root, toError(err))
 	}
 

@@ -1447,6 +1447,12 @@ export class Backend {
     return call(() => CommitService.CommitWithCoAuthors(root, message, amend, skipHooks, coAuthors));
   }
 
+  /** Als commitWithCoAuthors, met de regel Signed-off-by van de gebruiker (--signoff). */
+  commitSignedOff(root: string, message: string, amend: boolean, skipHooks: boolean, coAuthors: CoAuthor[]): Promise<Head> {
+
+    return call(() => CommitService.CommitSignedOff(root, message, amend, skipHooks, coAuthors));
+  }
+
   /** De auteurs uit de recente geschiedenis (git shortlog -sne), zonder de gebruiker zelf, als suggestie voor mede-auteurs. */
   coAuthorSuggestions(root: string): Promise<CoAuthor[]> {
 

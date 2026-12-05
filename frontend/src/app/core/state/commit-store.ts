@@ -1,10 +1,17 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { readStored, writeStored } from '../../shared/storage';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CoAuthor, CommitMessage, Head, PromptPreview, Review } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
+
+/** Waaronder bewaard staat of commits in `root` een Signed-off-by krijgen. */
+function signoffKey(root: string): string {
+
+  return `commit-signoff:${root}`;
+}
 
 /**
  * Commits maken in de geopende repository.
@@ -22,6 +29,16 @@ export class CommitStore {
   private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly reviewingState = signal(false);
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly signoffChanges = signal(0);
+
+  /** Of commits in de geopende repository een Signed-off-by-regel krijgen. */
+  readonly signoff = computed(() => {
+    // localStorage is geen signal; setSignoff telt dit op.
+    this.signoffChanges();
+    const root = this.root();
+
+    return root !== null && readStored(signoffKey(root)) === 'true';
+  });
 
   /** Of er nu een commit gemaakt wordt; hooks kunnen even duren. */
   readonly committing = this.committingState.asReadonly();
@@ -91,7 +108,22 @@ export class CommitStore {
     }
   }
 
+  /** Zet Signed-off-by aan of uit voor de geopende repository; de keuze blijft bewaard. */
+  setSignoff(on: boolean): void {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root !== undefined) {
+      writeStored(signoffKey(root), String(on));
+      this.signoffChanges.update((count) => count + 1);
+    }
+  }
+
   private send(root: string, message: string, amend: boolean, skipHooks: boolean, coAuthors: CoAuthor[]): Promise<Head> {
+
+    if (readStored(signoffKey(root)) === 'true') {
+      return this.backend.commitSignedOff(root, message, amend, skipHooks, coAuthors);
+    }
 
     if (coAuthors.length > 0) {
       return this.backend.commitWithCoAuthors(root, message, amend, skipHooks, coAuthors);

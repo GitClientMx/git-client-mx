@@ -108,8 +108,36 @@ func (r *Runner) CommitSkippingHooks(ctx context.Context, root, message string, 
 	return r.commit(ctx, root, message, amend, true, nil)
 }
 
-func (r *Runner) commit(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor) error {
-	args := []string{"commit", "--quiet", "--file=-"}
+// CommitSignedOff is CommitWithCoAuthors met de trailer Signed-off-by van de committer (--signoff).
+// Staat die regel al in het bericht, dan komt hij er niet nog een keer bij: git zelf kijkt alleen
+// naar de laatste regel, en na een Co-authored-by zou een amend hem verdubbelen.
+func (r *Runner) CommitSignedOff(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor) error {
+	if r.signedOffByCommitter(ctx, root, message) {
+		return r.commit(ctx, root, message, amend, skipHooks, coAuthors)
+	}
+
+	return r.commit(ctx, root, message, amend, skipHooks, coAuthors, "--signoff")
+}
+
+// signedOffByCommitter zegt of message al de Signed-off-by-regel van de committer heeft. Zonder
+// identiteit niet; de commit zelf meldt dan wat er ontbreekt.
+func (r *Runner) signedOffByCommitter(ctx context.Context, root, message string) bool {
+	out, err := r.Read(ctx, root, "var", "GIT_COMMITTER_IDENT")
+	if err != nil {
+		return false
+	}
+	// "Naam <e-mail> tijd zone"
+	end := strings.LastIndex(string(out), ">")
+	if end < 0 {
+		return false
+	}
+	line := "Signed-off-by: " + string(out[:end+1])
+
+	return slices.ContainsFunc(strings.Split(message, "\n"), func(found string) bool { return strings.TrimSpace(found) == line })
+}
+
+func (r *Runner) commit(ctx context.Context, root, message string, amend, skipHooks bool, coAuthors []CoAuthor, extra ...string) error {
+	args := append([]string{"commit", "--quiet", "--file=-"}, extra...)
 	for _, coAuthor := range coAuthors {
 		trailer, err := coAuthor.Trailer()
 		if err != nil {

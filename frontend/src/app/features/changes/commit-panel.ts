@@ -23,7 +23,7 @@ import { IdentityFix } from '../credentials/identity-fix';
 import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
 import { SecretWarning } from './secret-warning';
-import { InputText } from '../../shared/ui/field-events';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 import { RECENT_CO_AUTHORS_LIMIT, loadRecentCoAuthors, saveRecentCoAuthors } from './recent-co-authors';
 
 /** Waar de gestagede wijzigingen heen gaan: een nieuwe commit, de vorige (amend), of eerdere (absorb of fixup). */
@@ -65,7 +65,7 @@ const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent:
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [CtrlEnter, AskClaude, DictateButton, EvidenceCard, IdentityFix, Icon, SecretWarning, InputText],
+  imports: [ChangedChecked, CtrlEnter, AskClaude, DictateButton, EvidenceCard, IdentityFix, Icon, SecretWarning, InputText],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

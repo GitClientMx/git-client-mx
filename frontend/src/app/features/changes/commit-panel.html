@@ -130,6 +130,11 @@
         } @else if (coAuthors().length > 0) {
           <p class="commit__hint">Added to the message as Co-authored-by lines.</p>
         }
+
+        <label class="commit__signoff" title="Adds a Signed-off-by line with your name and email, as some projects require (git commit --signoff). Remembered for this repository.">
+          <input type="checkbox" [checked]="commits.signoff()" (appChecked)="commits.setSignoff($event)" />
+          Sign off
+        </label>
       </section>
     }
 
