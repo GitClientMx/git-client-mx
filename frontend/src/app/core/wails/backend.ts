@@ -293,6 +293,7 @@ import {
   ReadOrder,
   RoundDiffResult,
   SecretHistory,
+  ForcePushPlan,
   Outgoing,
   SecretScan,
   TagDetails,
@@ -585,6 +586,8 @@ export type {
   ReadEntry,
   ReadOrder,
   RoundDiffResult,
+  ForcePushCommit,
+  ForcePushPlan,
   Outgoing,
   OutgoingCommit,
   OutgoingFile,
@@ -2132,6 +2135,18 @@ export class Backend {
   pushTo(root: string, remote: string): Operation<void> {
 
     return operation(() => SyncService.PushTo(root, remote));
+  }
+
+  /** Haalt de remote op en zegt wat een force push van de huidige branch zou weggooien. */
+  forcePushPlan(root: string): Operation<ForcePushPlan> {
+
+    return operation(() => SyncService.ForcePushPlan(root));
+  }
+
+  /** Forceert de upstream naar `head`, alleen als de remote branch nog op `expect` staat. */
+  forcePush(root: string, head: string, expect: string): Operation<void> {
+
+    return operation(() => SyncService.ForcePush(root, head, expect));
   }
 
   /** Pusht de huidige branch tot en met commit `hash`; de commits erna blijven hier. */

@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 
 import { FileNavigation } from '../../core/state/file-navigation';
+import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { OutgoingCommit } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -11,6 +12,7 @@ import { plural, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { showStory } from '../history/story-dialog';
+import { forcePushWithPreview } from '../sync/force-push-dialog';
 import { Area, isMerge } from './outgoing-summary';
 import { OutgoingStore } from './outgoing-store';
 import { ChangedText } from '../../shared/ui/field-events';
@@ -35,6 +37,7 @@ export class OutgoingPage {
   protected readonly store = inject(OutgoingStore);
   protected readonly sync = inject(SyncStore);
   private readonly router = inject(Router);
+  private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
   protected readonly navigation = inject(FileNavigation);
 
@@ -169,6 +172,17 @@ export class OutgoingPage {
     const stop = this.stop();
 
     if (stop !== null && (await this.sync.pushUpTo(stop))) {
+      this.stop.set(null);
+    }
+
+    await this.store.load();
+  }
+
+  protected async forcePush(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root !== undefined && (await forcePushWithPreview(this.dialog, this.sync, root))) {
       this.stop.set(null);
     }
 

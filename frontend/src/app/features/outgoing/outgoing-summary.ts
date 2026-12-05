@@ -96,7 +96,7 @@ export function checks(outgoing: Outgoing, hot: readonly Hotspot[]): Check[] {
       : {
           kind: 'danger',
           title: `${upstream} has ${plural(outgoing.behind, 'commit')} you don't have`,
-          detail: 'The remote refuses this push. Pull first, then push.',
+          detail: 'The remote refuses this push. Pull first, then push. After a rebase or amend: Force push.',
         },
   );
 

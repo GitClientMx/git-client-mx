@@ -249,6 +249,8 @@ export {
     FileStatus,
     FixupCandidate,
     FixupPlan,
+    ForcePushCommit,
+    ForcePushPlan,
     ForgeAccount,
     ForgeChanged,
     ForgeRepository,

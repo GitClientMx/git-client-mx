@@ -125,6 +125,7 @@ export class Commands {
         this.syncCommands.fetch(syncBusy, upstream),
         this.syncCommands.pull(syncBusy, onBranch, branch, upstream, status?.ahead ?? 0, status?.behind ?? 0),
         this.syncCommands.push(syncBusy, onBranch, branch, upstream, status?.ahead ?? 0),
+        this.syncCommands.forcePush(syncBusy || !onBranch, this.repositories.repository()?.root ?? '', upstream),
         {
           ...this.factory.command('changes.stageAll', 'Stage all', 'Changes', () => this.changes.stage(this.changes.unstaged().map((file) => file.path))),
           disabled: this.changes.unstaged().length === 0,

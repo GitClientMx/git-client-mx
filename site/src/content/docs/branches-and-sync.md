@@ -153,7 +153,7 @@ otherwise. With it you always get a merge commit, which keeps a visible trace th
 
 **Merge into…** and **Rebase … onto this…** are disabled on the branch you are on, in a repository without
 commits, and while another operation is running. The rebase dialog warns that your commits get new hashes, and
-that if they are already on the remote you will need a force push, which the app can't do yet.
+that if they are already on the remote you will need a [force push](#force-push) afterwards.
 
 ### Release a version
 
@@ -242,6 +242,23 @@ A branch with no upstream shows **Publish** instead of **Push**. It pushes the b
 only remote if you have just one, and sets that as the branch's upstream. With several remotes and none called
 `origin`, the app can't choose and tells you there is no remote to use.
 
+### Force push
+
+After a rebase or an amend of commits that were already pushed, a normal push is rejected: the remote still has
+the old commits. **Force push…** replaces them. You find it on the **Outgoing** page when the upstream has commits
+you don't have, in the error bar after a rejected push, and in the command palette.
+
+The app first fetches the remote and shows every commit that would disappear from the upstream. **Rewritten in your
+branch** means your branch has a commit with the same change. **Not in your branch** means that work would be gone:
+a colleague's commit, or one you changed while resolving a conflict. In that case, and for the default branch of
+the remote, you have to tick a box before the button works.
+
+The push only happens if the remote branch is still on the commit the dialog showed. If somebody pushed in the
+meantime, or your own branch moved, nothing is pushed and you look again.
+
+There is no force push when a normal push of the branch would go somewhere else than its upstream, for example
+with a separate `pushRemote`, or when the upstream has another name than your branch.
+
 ### When pull needs a decision
 
 If you have commits the remote doesn't have, and the remote has commits you don't have, the branches have
@@ -320,13 +337,15 @@ stays.
 - Merge: `git merge --no-edit`, with `--no-ff` if ticked.
 - Fetch: `git fetch --all --prune`. Pull fetches the upstream's remote, then does `git merge --ff-only`, or
   merge, or rebase, depending on the situation. Push: `git push --porcelain`; a new branch gets
-  `--set-upstream`.
+  `--set-upstream`. Force push: `git push --porcelain --force-with-lease=<remote ref>:<the commit you saw>
+  <remote> <your commit>:<remote ref>`.
 - Stash: `git stash push` (with `--include-untracked` and `--message`), `git stash apply --index` or `pop
   --index`, and `git stash drop`.
 
 ## When it goes wrong
 
-- **Push rejected.** Someone pushed to the branch first. Pull, resolve anything that comes up, and push again.
+- **Push rejected.** Someone pushed to the branch first. Pull, resolve anything that comes up, and push again. If
+  you rewrote pushed commits yourself, use [force push](#force-push).
 - **A pull ends in conflicts.** The app takes you to Changes. See [Merge conflicts](../merge-conflicts/). `Ctrl+Shift+Z`
   undoes the pull as long as you haven't gone further.
 - **Asked for a password, or "authentication failed".** See [Logins and privacy](../logins-and-privacy/).

@@ -146,7 +146,6 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 
 ### Git en interface
 
-- Force push (`--force-with-lease`) kan niet vanuit de app, terwijl de rebase-editor zegt dat het daarna nodig is.
 - Regels stagen kiezen kan alleen met de muis; met het toetsenbord zijn alleen de hunk-knoppen bereikbaar.
 - Historie: niet zoeken op hash, geen relatieve datums.
 - Merge-editor zonder syntax highlighting (de diff heeft die wel).
@@ -160,6 +159,36 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 - Niet visueel nagekeken: merge-dossier met echte data, resultaatstanden van backport/repro/clone/new-repository, voortgang van update.
 - Geen conditionele verzoeken (ETag/If-None-Match); anoniem GitHub is snel rate-limited.
 - Rate limits per forge niet bevestigd; basis is alleen `RateLimitError.Until`.
+
+### Ontbrekende git-features (G1-G16)
+
+Nagekeken op 5 dec. 2026 met grep in de code. G1 (force push met lease) is gebouwd: Outgoing, de foutbalk na een geweigerde push en het palet; niet in de draaiende app geprobeerd.
+
+Vaak nodig, in deze volgorde:
+
+- **G2 Tags:** verwijderen (lokaal en op de remote) en een losse tag pushen. `DeleteTag` en `PushTag` bestaan al, alleen Undo en Release gebruiken ze.
+- **G3 MCP: een operatie afronden:** abort, continue en skip van merge, rebase en cherry-pick. Nu kan een agent na een conflict via MCP niet verder.
+- **G4 Stash van een selectie** (bestanden, later hunks).
+- **G5 Squash merge** in de app.
+- **G6 Merge-commit reverten en cherry-picken** (`-m`); nu geweigerd (`requireSingleParent`).
+
+Af en toe nodig:
+
+- **G7** Submodule toevoegen en verwijderen.
+- **G8** `git lfs track` en `untrack`.
+- **G9** Shallow clone verdiepen (`fetch --unshallow`).
+- **G10** `commit --signoff`.
+- **G11** Merge-strategie kiezen (`-X ours`/`theirs`).
+- **G12** `rebase --update-refs`; nu bewust uit in de rebase-editor, eerst vergelijken met de stack-functie (26).
+- **G13** MCP: tag maken, branch hernoemen en verwijderen, gewone rebase van de huidige branch.
+
+Config bewerken (48), zoeken op hash en reageren op een regel via MCP staan elders onder Open.
+
+Niche, alleen bij een aanleiding:
+
+- **G14** `stash branch` en orphan branch.
+- **G15** `git archive` en `git bundle`.
+- **G16** `skip-worktree`, `worktree move`/`repair`, `subtree`, `replace`, `fsck`.
 
 ### Handleiding
 

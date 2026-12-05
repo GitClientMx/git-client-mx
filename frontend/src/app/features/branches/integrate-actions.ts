@@ -40,7 +40,7 @@ export class IntegrateActions {
       title: `Rebase ${branch} onto ${onto}?`,
       message:
         `The commits that are only on ${branch} are reapplied on top of ${onto} and get new hashes.` +
-        (pushed ? `\nIf they're already on ${info.upstream}, you'll need a force push afterwards; the app can't do that yet.` : ''),
+        (pushed ? `\nIf they're already on ${info.upstream}, you'll need a force push afterwards: Outgoing has Force push….` : ''),
       confirm: 'Rebase',
     });
 
