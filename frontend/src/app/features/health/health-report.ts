@@ -45,6 +45,55 @@ export function isHealthy(sections: readonly HealthSection[]): boolean {
   return sections.every((section) => section.tone !== 'warning');
 }
 
+/** De korte naam van een controle, voor een chip als hij in orde is. */
+const SHORT_TITLES: Record<HealthCheckId, string> = {
+  longPaths: 'Long paths',
+  caseCollisions: 'Case',
+  normalization: 'Unicode form',
+  reservedNames: 'Windows names',
+  lineEndings: 'Line endings',
+  largeFiles: 'Large files',
+  lfs: 'Git LFS',
+};
+
+/** De korte naam van controle `id`, zoals "Case" voor namen die alleen in hoofdletters verschillen. */
+export function shortTitle(id: HealthCheckId): string {
+
+  return SHORT_TITLES[id];
+}
+
+/** Het getal of de instelling achter een controle, rechts op zijn regel: de grens, of waar core.autocrlf staat. */
+export function sectionMeta(id: HealthCheckId, report: HealthReport): string {
+
+  switch (id) {
+    case 'longPaths':
+      return `limit ${report.longPaths.fileLimit} characters`;
+    case 'lineEndings': {
+      const { autoCrlf, autoCrlfScope } = report.lineEndings;
+
+      return autoCrlf === '' ? 'core.autocrlf not set' : `core.autocrlf = ${autoCrlf}${autoCrlfScope === '' ? '' : ` · ${autoCrlfScope}`}`;
+    }
+    case 'largeFiles':
+      return `limit ${formatSize(report.largeFiles.threshold)}`;
+    case 'lfs':
+      return report.lfs.used ? report.lfs.version : 'not used';
+    default:
+      return '';
+  }
+}
+
+/** Het oordeel bovenaan, in één zin: alles goed, of hoeveel er iemand tegenhoudt. */
+export function verdictText(sections: readonly HealthSection[], name: string): string {
+
+  const problems = sections.filter((section) => section.tone === 'warning').length;
+
+  if (problems === 0) {
+    return `${name} checks out well on Windows, macOS and Linux.`;
+  }
+
+  return `${problems === 1 ? '1 thing stops' : `${problems} things stop`} ${name} from checking out well everywhere.`;
+}
+
 /** Waar core.autocrlf staat, in een zin: "core.autocrlf is true (system config)". */
 export function autoCrlfText(report: HealthReport): string {
 

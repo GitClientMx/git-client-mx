@@ -26,174 +26,8 @@ const OPTIMISE_STEPS: Record<string, string> = {
  */
 @Component({
   selector: 'app-maintenance-panel',
-  template: `
-    <section class="maintenance" aria-labelledby="maintenance-title">
-      <h3 id="maintenance-title" class="maintenance__title">Speed and upkeep</h3>
-
-      @if (status(); as status) {
-        <ul class="maintenance__list">
-          <li class="item" data-item="objects">
-            <h4 class="item__title">Objects</h4>
-            <p class="item__summary">{{ objectsText() }}</p>
-            @if (status.objects.garbage > 0) {
-              <p class="item__explanation">
-                {{ plural(status.objects.garbage, 'file') }} ({{ size(status.objects.garbageBytes) }}) in the object folder {{ status.objects.garbage === 1 ? 'is' : 'are' }} not git
-                objects. They are usually leftovers of an interrupted command.
-              </p>
-            }
-            @if (status.objects.loose >= manyLoose) {
-              <p class="item__explanation">Many loose objects slow git down. Optimise puts them together.</p>
-            }
-          </li>
-
-          <li class="item" data-item="fsmonitor">
-            <h4 class="item__title">File system monitor <span class="mono">core.fsmonitor</span></h4>
-            <p class="item__summary">{{ switchText(status.fsmonitor.enabled, status.fsmonitor.custom) }}</p>
-            <p class="item__explanation">
-              Git keeps a background process that watches your working folder, so "git status" does not have to walk every folder. It helps most in
-              big repositories. It only changes this repository. The app itself always runs git with the monitor off, for safety; your terminal and
-              other tools do use it.
-            </p>
-            @if (!status.fsmonitor.supported) {
-              <p class="item__explanation">Git only has its own file system monitor on Windows and macOS.</p>
-            } @else if (status.fsmonitor.custom === '') {
-              <div class="button-row">
-                <button type="button" class="button button--small" [disabled]="busy()" (click)="setFSMonitor(!status.fsmonitor.enabled)">
-                  {{ status.fsmonitor.enabled ? 'Turn off' : 'Turn on' }}
-                </button>
-              </div>
-            }
-          </li>
-
-          <li class="item" data-item="untrackedCache">
-            <h4 class="item__title">Untracked cache <span class="mono">core.untrackedCache</span></h4>
-            <p class="item__summary">{{ switchText(status.untrackedCache.enabled, status.untrackedCache.custom) }}</p>
-            <p class="item__explanation">
-              Git remembers which files each folder had that it does not track, so "git status" can skip folders that did not change. It only
-              changes this repository.
-            </p>
-            @if (status.untrackedCache.custom === '') {
-              <div class="button-row">
-                <button type="button" class="button button--small" [disabled]="busy()" (click)="setUntrackedCache(!status.untrackedCache.enabled)">
-                  {{ status.untrackedCache.enabled ? 'Turn off' : 'Turn on' }}
-                </button>
-              </div>
-            }
-          </li>
-
-          <li class="item" data-item="background">
-            <h4 class="item__title">Maintenance in the background <span class="mono">git maintenance</span></h4>
-            <p class="item__summary">{{ status.background.registered ? 'On for this repository.' : 'Off for this repository.' }}</p>
-            <p class="item__explanation">
-              Git does the same upkeep as Optimise on a schedule: every hour, day and week. To do that it sets up {{ status.background.scheduler }}, for
-              every repository that has maintenance, not just this one. On Windows that is a scheduled task: it shows in Task Scheduler and keeps
-              running when this app is closed. Stopping removes this repository from it, and the scheduled task as well when no other repository is left.
-            </p>
-            <div class="button-row">
-              @if (status.background.registered) {
-                <button type="button" class="button button--small" [disabled]="busy()" (click)="stopMaintenance()">Stop maintenance</button>
-              } @else {
-                <button type="button" class="button button--small" [disabled]="busy()" (click)="startMaintenance(status)">Start maintenance…</button>
-              }
-            </div>
-          </li>
-
-          <li class="item" data-item="optimise">
-            <h4 class="item__title">Optimise</h4>
-            <p class="item__summary">Runs the upkeep once, now.</p>
-            <p class="item__explanation">
-              {{ optimiseText(status) }} Nothing is deleted and nothing goes over the network: your files, branches and history stay as they are, so
-              there is nothing to undo. On a big repository it can take minutes; you can stop it.
-            </p>
-            <div class="button-row">
-              @if (optimising()) {
-                <button type="button" class="button button--small" (click)="stopOptimise()">Stop</button>
-              } @else {
-                <button type="button" class="button button--small" [disabled]="busy()" (click)="optimise()">Optimise</button>
-              }
-            </div>
-          </li>
-
-          <li class="item" data-item="sparse">
-            <h4 class="item__title">Sparse checkout</h4>
-            <p class="item__summary">Only have the folders you work in on your disk.</p>
-            @if (status.partial) {
-              <p class="item__explanation">
-                This is a partial clone: git fetches files from the remote when it needs them, also for a blame or a diff. That is waiting, not an error.
-              </p>
-            }
-            <div class="button-row">
-              <button type="button" class="button button--small" [disabled]="busy()" (click)="chooseFolders()">Choose folders…</button>
-            </div>
-          </li>
-        </ul>
-      } @else if (loadError() === null) {
-        <p class="dialog__message" role="status">Reading the repository…</p>
-      }
-
-      @if (optimising()) {
-        <p class="dialog__message" role="status">Optimising. This can take a while for a big repository.</p>
-      }
-      @if (notice(); as text) {
-        <p class="maintenance__notice" role="status">{{ text }}</p>
-      }
-      @if (problem(); as text) {
-        <div role="alert">
-          <p class="dialog__error">{{ text }}</p>
-          @if (error()?.detail; as detail) {
-            <p class="maintenance__detail mono selectable">{{ detail }}</p>
-          }
-        </div>
-      }
-    </section>
-  `,
-  styles: `
-    @use '../../../styles/text';
-
-    .maintenance {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-
-      &__title {
-        font-size: var(--font-size-md);
-        font-weight: 600;
-      }
-
-      &__list {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-3);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      &__notice {
-        color: var(--color-success);
-      }
-
-      &__detail {
-        @extend %detail-output;
-      }
-    }
-
-    .item {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-      padding-bottom: var(--space-3);
-      border-bottom: 1px solid var(--color-border);
-
-      &__title {
-        font-weight: 600;
-      }
-
-      &__explanation {
-        color: var(--color-text-muted);
-      }
-    }
-  `,
+  templateUrl: './maintenance-panel.html',
+  styleUrl: './maintenance-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MaintenancePanel implements OnInit {
@@ -239,6 +73,43 @@ export class MaintenancePanel implements OnInit {
     return formatSize(bytes);
   }
 
+  /** Hoeveel procent van de objecten (in bytes) los ligt, voor de balk. */
+  protected loosePercent(status: MaintenanceStatus): number {
+
+    const total = status.objects.looseBytes + status.objects.packBytes;
+
+    return total === 0 ? 0 : Math.max(status.objects.looseBytes > 0 ? 2 : 0, Math.round((status.objects.looseBytes / total) * 100));
+  }
+
+  protected totalSize(status: MaintenanceStatus): string {
+
+    return formatSize(status.objects.looseBytes + status.objects.packBytes);
+  }
+
+  /**
+   * Een schakelaar: zet hem eerst terug zoals hij stond, en laat de status hem omzetten als het gelukt is. Zo blijft hij niet
+   * aan staan na Cancel of een fout.
+   */
+  protected async flip(event: Event, kind: 'fsmonitor' | 'untrackedCache' | 'background', status: MaintenanceStatus): Promise<void> {
+
+    const box = event.target as HTMLInputElement;
+    const on = box.checked;
+
+    box.checked = !on;
+
+    switch (kind) {
+      case 'fsmonitor':
+        await this.setFSMonitor(on);
+        break;
+      case 'untrackedCache':
+        await this.setUntrackedCache(on);
+        break;
+      case 'background':
+        await (on ? this.startMaintenance(status) : this.stopMaintenance());
+        break;
+    }
+  }
+
   protected objectsText(): string {
 
     const objects = this.status()?.objects;
@@ -259,14 +130,14 @@ export class MaintenancePanel implements OnInit {
       return `Set to "${custom}", a program of your own. The app leaves it alone.`;
     }
 
-    return enabled ? 'On for this repository.' : 'Off.';
+    return enabled ? 'On for this repository.' : 'Off for this repository.';
   }
 
   protected optimiseText(status: MaintenanceStatus): string {
 
     const steps = status.optimiseTasks.map((task) => OPTIMISE_STEPS[task] ?? task);
 
-    return `It ${steps.join(', ')}.`.replace(/, ([^,]*)\.$/, ' and $1.');
+    return `${steps.join(', ')}.`.replace(/, ([^,]*)\.$/, ' and $1.');
   }
 
   protected async setFSMonitor(on: boolean): Promise<void> {

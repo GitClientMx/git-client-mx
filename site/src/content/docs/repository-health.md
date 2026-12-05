@@ -37,11 +37,16 @@ or the check fails, it stays silent.
 
 1. Open the command palette (`Ctrl+K`) and choose **Repository health…**. (The command
    palette has it too.) You need an open repository.
-2. Wait for "Checking the repository…". The dialog says how many files it checked, and "Everything
-   looks fine." if nothing needs a fix.
-3. Read the checks. Under each that has findings you get the paths, up to 200 per check, with "And
-   N more." for the rest.
-4. Use a fix button where there is one, or fix it yourself and press **Check again**.
+2. Wait for "Checking the repository…". The header then gives the answer in one sentence, such as
+   "git-client-mx checks out well on Windows, macOS and Linux", or how many things stop it, with the
+   number of files it checked.
+3. The checks are on the left. When all pass, they are one quiet list with a tick and the setting
+   behind them (the length limit, where `core.autocrlf` is set, the Git LFS version). When something
+   needs a fix, it comes first under **To fix**, open, with the paths (up to 200 per check, with "And
+   N more." for the rest) and the button that fixes it; the checks that pass shrink to green chips.
+4. Use a fix button where there is one, or fix it yourself and press **Check again** in the header.
+
+**Speed and upkeep** is on the right; see below.
 
 ![The Repository health dialog with findings: a long path, names that differ in case, a reserved name and a missing line-ending rule](../../assets/screenshots/health.png)
 
@@ -53,7 +58,7 @@ It warns that git cannot check such paths out, change or delete them. On Windows
 **Fix**, a button **Turn on long paths** appears. It sets `core.longpaths=true` in the config of
 this repository only, not in your global config, and it does not ask first: it is one click, and
 the dialog confirms with "Turned on core.longpaths for this repository." That helps git; Explorer
-and some other programs may still fail on those paths. With it on, the check turns into a **Note**.
+and some other programs may still fail on those paths. With it on, the check becomes a note (an "i" instead of a tick).
 On Linux and macOS there is no button, only the advice that Windows colleagues need `core.longpaths`,
 or shorter names.
 
@@ -113,11 +118,12 @@ A **Note** is by definition fine to leave. The app never changes anything on its
 
 ## Speed and upkeep
 
-Under the checks, **Speed and upkeep** is for big repositories. Nothing here is a problem to fix; they are
-choices. Each one explains itself in the dialog.
+On the right, **Speed and upkeep** is for big repositories. Nothing here is a problem to fix; they are
+choices. The three settings are switches; each one explains itself in one line.
 
-- **Objects** shows what `git count-objects -vH` says: how many loose objects and pack files there are, and
-  how much disk they take. Many loose objects slow git down.
+- **Objects** shows what `git count-objects -vH` says as one bar: packed objects in blue, loose objects in
+  amber, with their numbers and how much disk they take. Many loose objects slow git down. **Optimise** sits
+  on this card; while it runs, the bar shows that it is busy and the button becomes **Stop**.
 - **File system monitor** (`core.fsmonitor`) lets git watch your working folder, so `git status` does not walk
   every folder. Git only has its own monitor on Windows and macOS. The app itself always runs git with the
   monitor off, for safety (a setting like this can be a program that a repository tells git to run), so your
@@ -127,9 +133,9 @@ choices. Each one explains itself in the dialog.
 - **Maintenance in the background** (`git maintenance start` and `stop`) lets git do upkeep every hour, day
   and week. To do that, git sets up a schedule for **every** repository that has maintenance: on Windows a
   **scheduled task** in Task Scheduler that keeps running when the app is closed, on macOS launchd agents, on
-  Linux a systemd timer or a crontab entry. The app asks first. **Stop** takes only this repository out; the
-  scheduled task goes away when no other repository is left.
-- **Optimise** runs that upkeep once, now: it writes the commit graph (faster log and graph), puts loose
+  Linux a systemd timer or a crontab entry. Turning the switch on asks first; Cancel leaves it off. Turning it
+  off takes only this repository out; the scheduled task goes away when no other repository is left.
+- **Optimise** (on the Objects card) runs that upkeep once, now: it writes the commit graph (faster log and graph), puts loose
   objects together in a pack file, and merges small pack files into bigger ones. Nothing is deleted and
   nothing goes over the network. On a big repository it can take minutes; you can stop it.
 - **Sparse checkout** opens a tree of the repository's folders with a checkbox each. A checked folder is
@@ -154,7 +160,7 @@ is not in the list: it only changes the staging area, so unstage the files if yo
 
 The settings under **Speed and upkeep** are in the list too: the file system monitor and the untracked
 cache go back to what they were, **Choose folders** and **Turn off sparse checkout** go back to the
-folders you had (or to off), and **Start** and **Stop maintenance** undo each other. **Optimise** is not
+folders you had (or to off), and turning maintenance on and off undo each other. **Optimise** is not
 in the list: it deletes nothing, so there is nothing to put back.
 
 ## Under the hood

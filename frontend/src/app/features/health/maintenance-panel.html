@@ -1,0 +1,144 @@
+<section class="maintenance" aria-labelledby="maintenance-title">
+  <h3 id="maintenance-title" class="maintenance__title">Speed and upkeep</h3>
+
+  @if (status(); as status) {
+    <div class="card" data-item="objects">
+      <div class="card__head">
+        <h4 class="card__title">Objects</h4>
+        <span class="card__hint">{{ optimising() ? 'Optimising…' : totalSize(status) + ' in total' }}</span>
+        <span class="card__spacer"></span>
+        @if (optimising()) {
+          <button type="button" class="button button--small" (click)="stopOptimise()">Stop</button>
+        } @else {
+          <button type="button" class="button button--small" [disabled]="busy()" (click)="optimise()">Optimise</button>
+        }
+      </div>
+      @if (optimising()) {
+        <div class="bar bar--running" role="progressbar" aria-label="Optimising"><i></i></div>
+        <p class="card__hint">This can take a while for a big repository. Nothing is deleted.</p>
+      } @else {
+        <div class="bar" aria-hidden="true">
+          <i class="bar__packed" [style.width.%]="100 - loosePercent(status)"></i>
+          <i class="bar__loose" [style.width.%]="loosePercent(status)"></i>
+        </div>
+        <p class="legend">
+          <span><span class="legend__dot legend__dot--packed"></span>{{ plural(status.objects.packed, 'object') }} in {{ plural(status.objects.packs, 'pack file') }} · {{ size(status.objects.packBytes) }}</span>
+          <span><span class="legend__dot legend__dot--loose"></span>{{ plural(status.objects.loose, 'loose object') }} · {{ size(status.objects.looseBytes) }}</span>
+        </p>
+        <p class="card__hint">
+          @if (status.objects.loose >= manyLoose) {
+            Many loose objects slow git down.
+          }
+          Optimise {{ optimiseText(status) }} Nothing is deleted and nothing goes over the network, so there is nothing to undo.
+        </p>
+      }
+      @if (status.objects.garbage > 0) {
+        <p class="card__hint">
+          {{ plural(status.objects.garbage, 'file') }} ({{ size(status.objects.garbageBytes) }}) in the object folder {{ status.objects.garbage === 1 ? 'is' : 'are' }} not git
+          objects. They are usually leftovers of an interrupted command.
+        </p>
+      }
+    </div>
+
+    <div class="card card--switches">
+      <div class="switch-row" data-item="fsmonitor">
+        <span class="switch-row__title" id="switch-fsmonitor">File system monitor <span class="mono">core.fsmonitor</span></span>
+        @if (status.fsmonitor.supported && status.fsmonitor.custom === '') {
+          <span class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              class="switch__input"
+              aria-labelledby="switch-fsmonitor"
+              [checked]="status.fsmonitor.enabled"
+              [disabled]="busy()"
+              (change)="flip($event, 'fsmonitor', status)"
+            />
+            <span class="switch__track" aria-hidden="true"></span>
+          </span>
+        }
+        <span class="switch-row__text">
+          @if (!status.fsmonitor.supported) {
+            Git only has its own file system monitor on Windows and macOS.
+          } @else if (status.fsmonitor.custom !== '') {
+            {{ switchText(true, status.fsmonitor.custom) }}
+          } @else {
+            "git status" asks a watcher instead of walking every folder; it helps most in big repositories. The app itself always runs git with the
+            monitor off; your terminal and other tools use it.
+          }
+        </span>
+      </div>
+
+      <div class="switch-row" data-item="untrackedCache">
+        <span class="switch-row__title" id="switch-untracked">Untracked cache <span class="mono">core.untrackedCache</span></span>
+        @if (status.untrackedCache.custom === '') {
+          <span class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              class="switch__input"
+              aria-labelledby="switch-untracked"
+              [checked]="status.untrackedCache.enabled"
+              [disabled]="busy()"
+              (change)="flip($event, 'untrackedCache', status)"
+            />
+            <span class="switch__track" aria-hidden="true"></span>
+          </span>
+        }
+        <span class="switch-row__text">
+          @if (status.untrackedCache.custom !== '') {
+            {{ switchText(true, status.untrackedCache.custom) }}
+          } @else {
+            "git status" skips folders whose untracked files did not change.
+          }
+        </span>
+      </div>
+
+      <div class="switch-row" data-item="background">
+        <span class="switch-row__title" id="switch-background">Maintenance in the background <span class="mono">git maintenance</span></span>
+        <span class="switch">
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch__input"
+            aria-labelledby="switch-background"
+            [checked]="status.background.registered"
+            [disabled]="busy()"
+            (change)="flip($event, 'background', status)"
+          />
+          <span class="switch__track" aria-hidden="true"></span>
+        </span>
+        <span class="switch-row__text">
+          Does the same as Optimise every hour, day and week, through {{ status.background.scheduler }}, also when the app is closed.
+        </span>
+      </div>
+    </div>
+
+    <div class="card card--line" data-item="sparse">
+      <span class="card__text">
+        <h4 class="card__title">Sparse checkout</h4>
+        <span class="card__hint">
+          Only have the folders you work in on your disk.
+          @if (status.partial) {
+            This is a partial clone: git fetches files from the remote when it needs them, also for a blame or a diff. That is waiting, not an error.
+          }
+        </span>
+      </span>
+      <button type="button" class="button button--small" [disabled]="busy()" (click)="chooseFolders()">Choose folders…</button>
+    </div>
+  } @else if (loadError() === null) {
+    <p class="card__hint" role="status">Reading the repository…</p>
+  }
+
+  @if (notice(); as text) {
+    <p class="maintenance__notice" role="status">{{ text }}</p>
+  }
+  @if (problem(); as text) {
+    <div role="alert">
+      <p class="dialog__error">{{ text }}</p>
+      @if (error()?.detail; as detail) {
+        <p class="maintenance__detail mono selectable">{{ detail }}</p>
+      }
+    </div>
+  }
+</section>

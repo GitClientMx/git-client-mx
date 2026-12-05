@@ -1,0 +1,191 @@
+<div class="dialog health">
+  <header class="health__head">
+    <span class="health__tile" [class.health__tile--warning]="report() !== null && !healthy()" aria-hidden="true">
+      @if (report() !== null && !healthy()) {
+        !
+      } @else {
+        <app-icon name="check" [size]="16" />
+      }
+    </span>
+    <span class="health__titles">
+      <h2 id="health-title" class="dialog__title">Repository health</h2>
+      <span class="health__verdict" role="status">
+        @if (report(); as report) {
+          <b class="health__answer" [class.health__answer--warning]="!healthy()">{{ verdict() }}</b>
+          {{ report.files }} {{ report.files === 1 ? 'file' : 'files' }} checked.
+        } @else if (busy()) {
+          Checking the repository…
+        }
+      </span>
+    </span>
+    <button type="button" class="button" [disabled]="busy()" (click)="check()">
+      <app-icon name="refresh" [size]="13" />
+      {{ busy() && report() !== null ? 'Checking…' : 'Check again' }}
+    </button>
+  </header>
+
+  <div class="health__columns">
+    <section class="health__column" aria-labelledby="health-checks">
+      <h3 class="caps" id="health-checks">
+        Checks out everywhere
+        @if (report() !== null) {
+          <i>· {{ fine().length + notes().length }} of {{ sections().length }} fine</i>
+        }
+      </h3>
+
+      @if (report(); as report) {
+        @if (toFix().length > 0) {
+          <h4 class="caps caps--small">To fix · {{ toFix().length }}</h4>
+          <ul class="health__checks health__checks--fix">
+            @for (section of toFix(); track section.id) {
+              <li class="check check--fix" [attr.data-check]="section.id">
+                <div class="check__head">
+                  <span class="check__badge check__badge--warning">Fix</span>
+                  <h4 class="check__title">{{ section.title }}</h4>
+                </div>
+                <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: section, report: report }" />
+              </li>
+            }
+          </ul>
+        }
+
+        <ul class="health__checks" [class.health__checks--rows]="toFix().length === 0">
+          @for (section of notes(); track section.id) {
+            <li class="check check--row" [attr.data-check]="section.id">
+              <span class="check__mark check__badge check__badge--info" aria-label="Note">{{ mark(section) }}</span>
+              <span class="check__title">{{ section.title }}</span>
+              <span class="check__meta" [title]="section.id === 'lineEndings' ? autoCrlf() : ''">{{ meta(section) }}</span>
+              <div class="check__body">
+                <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: section, report: report }" />
+              </div>
+            </li>
+          }
+          @if (toFix().length === 0) {
+            @for (section of fine(); track section.id) {
+              <li class="check check--row" [attr.data-check]="section.id">
+                <span class="check__mark check__badge check__badge--ok" aria-label="Fine">{{ mark(section) }}</span>
+                <span class="check__title">{{ section.title }}</span>
+                <span class="check__meta" [title]="section.id === 'lineEndings' ? autoCrlf() : ''">{{ meta(section) }}</span>
+                <p class="check__summary">{{ section.summary }}</p>
+              </li>
+            }
+          }
+        </ul>
+
+        @if (toFix().length > 0 && fine().length > 0) {
+          <h4 class="caps caps--small">Fine · {{ fine().length }}</h4>
+          <ul class="health__chips">
+            @for (section of fine(); track section.id) {
+              <li class="check check--chip" [attr.data-check]="section.id" [title]="section.summary">
+                <span class="check__badge check__badge--ok" aria-hidden="true">✓</span>
+                {{ shortTitle(section.id) }}
+              </li>
+            }
+          </ul>
+        }
+      }
+
+      @if (notice(); as text) {
+        <p class="health__notice" role="status">{{ text }}</p>
+      }
+      @if (problem(); as text) {
+        <div class="health__problem" role="alert">
+          <p class="dialog__error">{{ text }}</p>
+          @if (error()?.detail; as detail) {
+            <p class="health__detail mono selectable">{{ detail }}</p>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="health__column health__column--upkeep">
+      <app-maintenance-panel [root]="context.root" [name]="context.name" />
+    </section>
+  </div>
+
+  <footer class="health__foot">
+    <span class="health__hint">Fixes and settings change only this repository; nothing is committed for you.</span>
+    <span class="health__spacer"></span>
+    <button type="button" class="button button--primary" cdkFocusInitial (click)="ref.close()">Close</button>
+  </footer>
+</div>
+
+<!-- Wat een controle zegt en wat je eraan doet: voor wat opgelost moet worden, en voor iets om te weten. -->
+<ng-template #details let-section let-report="report">
+  <p class="check__summary">{{ section.summary }}</p>
+  @if (section.explanation) {
+    <p class="check__explanation">{{ section.explanation }}</p>
+  }
+  @if (section.items.length > 0) {
+    <ul class="check__items">
+      @for (item of section.items; track $index) {
+        <li class="check__item">
+          <span class="check__paths">
+            @for (path of item.paths; track path) {
+              <span class="mono selectable">{{ path }}</span>
+            }
+          </span>
+          @if (item.detail) {
+            <span class="check__detail">{{ item.detail }}</span>
+          }
+        </li>
+      }
+    </ul>
+    @if (section.more > 0) {
+      <p class="check__explanation">And {{ section.more }} more.</p>
+    }
+  }
+  @if (section.id === 'lineEndings') {
+    <p class="check__explanation">{{ autoCrlf() }}</p>
+  }
+  @if (section.id === 'longPaths' && canEnableLongPaths()) {
+    <div class="button-row">
+      <button
+        type="button"
+        class="button button--small button--primary"
+        title="Sets core.longpaths=true in the config of this repository only"
+        [disabled]="busy()"
+        (click)="enableLongPaths()"
+      >
+        Turn on long paths
+      </button>
+    </div>
+  }
+  @if (section.id === 'lineEndings' && canRenormalize()) {
+    <div class="button-row">
+      <button
+        type="button"
+        class="button button--small"
+        title="Runs git add --renormalize . : stages the line endings the rules in .gitattributes ask for; nothing is committed"
+        [disabled]="busy()"
+        (click)="renormalize()"
+      >
+        Renormalize files…
+      </button>
+    </div>
+  }
+  @if (section.id === 'lineEndings' && report.lineEndings.proposal !== '') {
+    @if (reviewing()) {
+      <p class="check__explanation">
+        @if (report.lineEndings.gitattributes === '') {
+          A new .gitattributes in the root of the repository:
+        } @else {
+          The .gitattributes in the root of the repository, with the new rules first. Your existing rules stay at the end, where they win:
+        }
+      </p>
+      <pre class="check__proposal mono selectable" aria-label="Proposed .gitattributes">{{ report.lineEndings.proposal }}</pre>
+      <p class="check__explanation">
+        The app writes the file but does not commit it: commit it in Changes. Files already committed with CRLF stay that way until you run
+        "Renormalize files" (after you wrote .gitattributes) and commit.
+      </p>
+      <div class="button-row">
+        <button type="button" class="button button--small button--primary" [disabled]="busy()" (click)="writeGitattributes()">Write .gitattributes</button>
+        <button type="button" class="button button--small" [disabled]="busy()" (click)="reviewing.set(false)">Cancel</button>
+      </div>
+    } @else {
+      <div class="button-row">
+        <button type="button" class="button button--small" [disabled]="busy()" (click)="reviewing.set(true)">Review .gitattributes…</button>
+      </div>
+    }
+  }
+</ng-template>

@@ -358,6 +358,20 @@
     }
   }
 
+  // Repository health opent een dialoog: een knop die eruitziet als de link erboven.
+  &__back--button {
+    width: 100%;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+
   &__back-text {
     display: flex;
     flex-direction: column;

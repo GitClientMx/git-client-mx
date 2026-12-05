@@ -1,0 +1,183 @@
+@use '../../../styles/text';
+
+// Snelheid en onderhoud (canvas D37): de objecten als één balk met Optimise, de instellingen als schakelaars, de sparse
+// checkout als één regel.
+.maintenance {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__title {
+    margin: 0 0 2px;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__notice {
+    margin: 0;
+    color: var(--color-success);
+  }
+
+  &__detail {
+    @extend %detail-output;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+
+  &--switches {
+    gap: 0;
+    padding: 4px 16px;
+  }
+
+  &--line {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+}
+
+.bar {
+  display: flex;
+  height: 10px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--color-bg-sunken);
+
+  i {
+    display: block;
+    height: 100%;
+  }
+
+  &__packed {
+    background: var(--color-accent);
+  }
+
+  &__loose {
+    background: var(--color-warning);
+  }
+
+  // Optimise zegt niet hoe ver het is: een blok dat heen en weer gaat.
+  &--running i {
+    width: 30%;
+    background: var(--color-accent);
+    animation: sweep 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(233%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar--running i {
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+
+  &__dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 2px;
+
+    &--packed {
+      background: var(--color-accent);
+    }
+
+    &--loose {
+      background: var(--color-warning);
+    }
+  }
+}
+
+.switch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 11px 0;
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__title {
+    font-weight: 600;
+
+    .mono {
+      margin-left: 6px;
+      color: var(--color-text-muted);
+      font-size: 11px;
+      font-weight: 400;
+    }
+  }
+
+  .switch {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  &__text {
+    grid-column: 1;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}

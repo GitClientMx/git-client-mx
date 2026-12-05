@@ -70,7 +70,8 @@ describe('HealthDialog', () => {
     const { closed } = await open();
 
     expect(backend.checkHealth).toHaveBeenCalledWith(ROOT);
-    expect(text()).toContain('Everything looks fine. Checked 12 files.');
+    expect(text()).toContain('repo checks out well on Windows, macOS and Linux. 12 files checked.');
+    expect(check('lineEndings')?.textContent).toContain('core.autocrlf = true · system');
     expect(dialog()?.querySelectorAll('.check')).toHaveLength(7);
     expect(dialog()?.querySelectorAll('.check__badge--ok')).toHaveLength(7);
     // Wat in orde is, heeft geen lijst en geen knoppen.
@@ -89,13 +90,14 @@ describe('HealthDialog', () => {
 
     await open();
 
-    expect(text()).not.toContain('Everything looks fine');
+    expect(text()).toContain('2 things stop repo from checking out well everywhere.');
     expect(check('caseCollisions')?.textContent).toContain('Docs/');
     expect(check('caseCollisions')?.textContent).toContain('docs/');
     expect(check('caseCollisions')?.querySelector('.check__badge--warning')).not.toBeNull();
     expect(check('largeFiles')?.textContent).toContain('50 MB, binary');
     expect(check('largeFiles')?.textContent).toContain('Git LFS');
-    expect(check('lineEndings')?.textContent).toContain('core.autocrlf is true (system config).');
+    // Wat in orde is, krimpt tot een chip zolang er iets op te lossen is.
+    expect(check('lineEndings')?.classList).toContain('check--chip');
   });
 
   it('zet core.longpaths met één klik aan en controleert opnieuw', async () => {
@@ -193,7 +195,7 @@ describe('HealthDialog', () => {
 
     await click('Check again');
 
-    await vi.waitFor(() => expect(text()).toContain('Everything looks fine'));
+    await vi.waitFor(() => expect(text()).toContain('checks out well on Windows'));
     expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
   });
 

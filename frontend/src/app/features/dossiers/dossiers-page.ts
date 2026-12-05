@@ -1,15 +1,18 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
+import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { DossierStepper } from '../../shared/dossier/dossier-stepper';
 import { KIND_LOOK } from '../../shared/dossier/dossier-kind';
 import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
+import { checkHealth } from '../health/health-dialog';
 import { Lookup } from '../lookup/lookup';
 import { LOOKUPS } from '../lookup/lookups';
 import { buildDossiers, DossierTarget, WorkingAgent } from './dossier-list';
@@ -39,6 +42,8 @@ export class DossiersPage {
   private readonly landing = inject(LandingStore);
   private readonly changes = inject(ChangesStore);
   private readonly router = inject(Router);
+  private readonly dialog = inject(Dialog);
+  private readonly repositories = inject(RepositoryStore);
   protected readonly stashes = inject(StashStore);
   protected readonly lookup = inject(Lookup);
   /** De rustige lijst rechts: wat je vaak opzoekt, zonder Worktrees, Changes, History en Repository (die zijn tabs); alles staat in het menu van Look up. */
@@ -67,6 +72,18 @@ export class DossiersPage {
   }
 
   /** De regel met commits en bestanden van een agent: "3 commits · 14 files". */
+  protected readonly hasRepository = computed(() => this.repositories.repository() !== null);
+
+  /** Opent Repository health voor de repository in de tab. */
+  protected async health(): Promise<void> {
+
+    const repository = this.repositories.repository();
+
+    if (repository !== null) {
+      await checkHealth(this.dialog, { root: repository.root, name: repository.name });
+    }
+  }
+
   protected countsOf(agent: WorkingAgent): string {
 
     return [agent.commits > 0 ? plural(agent.commits, 'commit') : '', agent.changed > 0 ? `${plural(agent.changed, 'file')} changed` : ''].filter((part) => part !== '').join(' · ');

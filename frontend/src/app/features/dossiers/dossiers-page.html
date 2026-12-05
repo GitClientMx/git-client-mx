@@ -93,4 +93,12 @@
       <span class="lookup__hint">Undo, lost commits and snapshots</span>
     </span>
   </a>
+
+  <button type="button" class="lookup__back lookup__back--button" [disabled]="!hasRepository()" (click)="health()">
+    <app-icon name="shield" />
+    <span class="lookup__back-text">
+      <span>Repository health</span>
+      <span class="lookup__hint">Whether it checks out well everywhere, and is fast</span>
+    </span>
+  </button>
 </aside>
