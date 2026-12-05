@@ -37,8 +37,9 @@ export interface ForcePushChoice {
             <p class="dialog__message">{{ plan.upstream }} has nothing that {{ plan.branch }} lacks. A normal push is enough.</p>
           } @else {
             <p class="dialog__message">
-              {{ plan.upstream }} gets {{ plural(plan.ahead, 'commit') }} from {{ plan.branch }}. These
-              {{ plural(plan.dropped.length, 'commit') }} disappear from it{{ plan.truncated ? ' (and older ones)' : '' }}:
+              {{ plan.upstream }} gets {{ plural(plan.ahead, 'commit') }} from {{ plan.branch }}.
+              {{ plan.dropped.length === 1 ? 'This commit disappears' : 'These ' + plural(plan.dropped.length, 'commit') + ' disappear' }}
+              from it{{ plan.truncated ? ' (and older ones)' : '' }}:
             </p>
             <ul class="force__commits">
               @for (commit of plan.dropped; track commit.hash) {
