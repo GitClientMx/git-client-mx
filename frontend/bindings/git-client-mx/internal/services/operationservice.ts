@@ -210,6 +210,15 @@ export function SplitPlan(root: string, $from: string): $CancellablePromise<$mod
     });
 }
 
+/**
+ * StagedConflictMarkers geeft de gestagede bestanden die nog conflictmarkeringen toevoegen.
+ */
+export function StagedConflictMarkers(root: string): $CancellablePromise<string[]> {
+    return $Call.ByID(2025082187, root).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.AbsorbPlan.createFrom;
 const $$createType1 = $models.FailedPick.createFrom;
@@ -217,3 +226,4 @@ const $$createType2 = $models.FixupPlan.createFrom;
 const $$createType3 = $models.RebasePlan.createFrom;
 const $$createType4 = $models.MergeOutlook.createFrom;
 const $$createType5 = $models.SplitPlan.createFrom;
+const $$createType6 = $Create.Array($Create.Any);

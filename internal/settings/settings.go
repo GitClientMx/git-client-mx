@@ -573,6 +573,9 @@ type MCPActions struct {
 	Rebase bool `json:"rebase"`
 	// Merge: een branch, remote branch of tag in de huidige branch mergen (merge), na een proefmerge waarvan de uitkomst in de vraag staat.
 	Merge bool `json:"merge"`
+	// Operation: een lopende merge, rebase, cherry-pick of revert voortzetten, een commit overslaan of afbreken (continue_operation,
+	// skip_commit, abort_operation). De bewerking kan ook van de gebruiker zijn.
+	Operation bool `json:"operation"`
 	// Forge: een pull of merge request openen en erop reageren (create_pull_request, comment_on_pull_request), met het token uit de kluis van de app.
 	// Mergen, goedkeuren, labels en reviewers blijven bij de gebruiker.
 	Forge bool `json:"forge"`

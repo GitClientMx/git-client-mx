@@ -177,6 +177,12 @@ export class MCPActions {
     "merge": boolean;
 
     /**
+     * Operation: een lopende merge, rebase, cherry-pick of revert voortzetten, een commit overslaan of afbreken (continue_operation,
+     * skip_commit, abort_operation). De bewerking kan ook van de gebruiker zijn.
+     */
+    "operation": boolean;
+
+    /**
      * Forge: een pull of merge request openen en erop reageren (create_pull_request, comment_on_pull_request), met het token uit de kluis van de app.
      * Mergen, goedkeuren, labels en reviewers blijven bij de gebruiker.
      */
@@ -231,6 +237,9 @@ export class MCPActions {
         }
         if (!("merge" in $$source)) {
             this["merge"] = false;
+        }
+        if (!("operation" in $$source)) {
+            this["operation"] = false;
         }
         if (!("forge" in $$source)) {
             this["forge"] = false;

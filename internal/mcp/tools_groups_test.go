@@ -26,6 +26,7 @@ func TestGroupsNameTheActionGroupOfEachChangingTool(t *testing.T) {
 		"push":          groupSync,
 		"cherry_pick":   groupHistory,
 		"remember":      groupNotes,
+		"skip_commit":   groupOperation,
 		"start_agent":   groupAgents,
 	} {
 		if groups[tool] != group {

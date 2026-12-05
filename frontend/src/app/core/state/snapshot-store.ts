@@ -25,6 +25,7 @@ const REASONS: Record<SnapshotReason, string> = {
   [SnapshotReason.SnapshotReset]: 'Before a hard reset',
   [SnapshotReason.SnapshotDiscard]: 'Before discarding changes',
   [SnapshotReason.SnapshotSwitch]: 'Before switching',
+  [SnapshotReason.SnapshotAbort]: 'Before aborting a merge or rebase',
   [SnapshotReason.SnapshotRebase]: 'Before an interactive rebase',
   [SnapshotReason.SnapshotRestore]: 'Before restoring a snapshot',
   [SnapshotReason.SnapshotRemoveWorktree]: 'Before removing the worktree',

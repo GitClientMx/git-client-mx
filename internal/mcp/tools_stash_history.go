@@ -72,7 +72,7 @@ func (t *Tools) historyActionTools() []tool {
 	if t.services.Operations == nil {
 		return nil
 	}
-	note := confirmNote2 + " On conflicts the operation stays in progress and the user resolves it in the app."
+	note := confirmNote2 + " On conflicts the operation stays in progress; resolve it in the app, or in the files followed by stage_files and continue_operation."
 	hash := map[string]any{"hash": stringProperty("The commit hash; not a merge commit")}
 
 	return []tool{

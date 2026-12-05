@@ -238,6 +238,9 @@ func (s *OperationService) Abort(ctx context.Context, root string) error {
 	}
 	defer release()
 
+	// Afbreken gooit oplossingen van conflicten weg.
+	s.workspace.safetySnapshot(ctx, root, SnapshotAbort)
+
 	if err := s.workspace.git.AbortOperation(ctx, root, op.Kind); err != nil {
 		return toError(err)
 	}
