@@ -53,7 +53,7 @@ import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
 import { Dismiss } from '../../shared/ui/dismiss';
 import { readStored, writeStored } from '../../shared/storage';
-import { shortHash, formatSeconds } from '../../shared/format';
+import { shortHash, formatSeconds, plural } from '../../shared/format';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
@@ -178,6 +178,14 @@ export class HistoryPage {
    * de gekozen hoogte niet meer past; die blijft bewaard voor als het venster weer groter wordt.
    */
   protected readonly shownListHeight = computed(() => Math.min(this.listHeight(), this.maxListHeight()));
+
+  /** Het aantal geladen commits; met meer op de server een plus, en dan is het altijd meervoud. */
+  protected readonly countText = computed(() => {
+
+    const count = this.store.entries().length;
+
+    return this.store.hasMore() ? `${count}+ commits` : plural(count, 'commit');
+  });
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly detailsErrorMessage = errorText(this.store.detailsError);

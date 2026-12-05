@@ -54,6 +54,14 @@ describe('HistoryPage', () => {
     expect(root.textContent).toContain('2 commits');
   });
 
+  it('telt een enkele commit in het enkelvoud', async () => {
+    backend.log.mockResolvedValue(page([entry('aaaaaaa1', { subject: 'Eerste' })]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.toolbar__status')?.textContent?.trim()).toBe('1 commit'));
+  });
+
   it('toont de CI-status bij commits en tags in beeld, en niets zonder status', async () => {
     backend.log.mockResolvedValue(
       page([
