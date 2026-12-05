@@ -5,23 +5,20 @@ Opgesteld op 5 december 2026. Er is niets getagd, gepusht of gepubliceerd.
 - Versie: **v0.50.0** (minor, want er zijn nieuwe functies)
 - Vorige tag: v0.49.0 (`1376e7f6`)
 - Te taggen commit: `83e00cd6c51bc79c24e5e8bd1ec747dba23dcab1` (`main`, gelijk aan `origin/main`)
-- CI op die commit: **pending** om 09:52 (run 299, commit-status-API van de eigen Forgejo): Prestaties is
-  geslaagd, Go, Frontend en End-to-end zijn nog niet klaar. Niets is mislukt.
+- CI op die commit: **groen** om 09:56, 4 van 4 geslaagd (run 299, commit-status-API van de eigen Forgejo)
 - Codeberg: `main` staat daar nog op `cd827443`. De API heeft voor `83e00cd6` geen statussen.
 
 ## Eerst nakijken
 
-1. **Tag pas als CI groen is.** Nakijken:
-   `curl -s http://192.168.1.16:3000/api/v1/repos/Martijn/git-client-mx/commits/83e00cd6c51bc79c24e5e8bd1ec747dba23dcab1/status`
-2. De gegenereerde notes lezen niet goed (zie hieronder): een regel staat dubbel, "releasevoorstel" zegt gebruikers
+1. De gegenereerde notes lezen niet goed (zie hieronder): een regel staat dubbel, "releasevoorstel" zegt gebruikers
    niets, en de secretscan en de redactie van broncode ontbreken. Ze worden openbaar op Codeberg en GitHub.
-3. `frontend/package.json` heeft nog de regel `"auhtor": "M.Schimmel"` (ook gemeld bij v0.49.0). Haal je hem eerst
+2. `frontend/package.json` heeft nog de regel `"auhtor": "M.Schimmel"` (ook gemeld bij v0.49.0). Haal je hem eerst
    weg, dan verandert de te taggen commit en moet CI opnieuw groen zijn.
-4. Het pushen van de tag naar `origin` start `release.yml`, en die publiceert vanzelf op Forgejo, Codeberg en GitHub.
+3. Het pushen van de tag naar `origin` start `release.yml`, en die publiceert vanzelf op Forgejo, Codeberg en GitHub.
 
 ## Commando's
 
-Voer ze uit als CI groen is. De tag noemt de commit uitdrukkelijk, zodat een latere merge op `main` (bijvoorbeeld
+De tag noemt de commit uitdrukkelijk, zodat een latere merge op `main` (bijvoorbeeld
 van dit voorstel) niet verandert wat je tagt.
 
 ```sh
