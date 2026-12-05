@@ -366,6 +366,16 @@
       </button>
     }
     <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.archive(branch.commit, branch.name)">
+      <app-icon name="folder" [size]="14" />
+      <span>Export as archive…</span>
+      <span class="menu__hint">Its files as a zip or tar, without history</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.bundle('refs/heads/' + branch.name, branch.name)">
+      <app-icon name="apply" [size]="14" />
+      <span>Save as bundle…</span>
+      <span class="menu__hint">Its history in one file that you can clone</span>
+    </button>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">
       <app-icon name="copy" [size]="14" />
       <span>Copy name</span>
@@ -403,6 +413,16 @@
       <span class="menu__hint">Commits and changes between this branch and another one</span>
     </button>
     <div class="menu__separator" role="separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.archive(branch.commit, branch.name)">
+      <app-icon name="folder" [size]="14" />
+      <span>Export as archive…</span>
+      <span class="menu__hint">Its files as a zip or tar, without history</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.bundle('refs/remotes/' + branch.name, branch.name)">
+      <app-icon name="apply" [size]="14" />
+      <span>Save as bundle…</span>
+      <span class="menu__hint">Its history in one file that you can clone</span>
+    </button>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(branch)">
       <app-icon name="copy" [size]="14" />
       <span>Copy name</span>
@@ -435,6 +455,16 @@
       <app-icon name="compare" [size]="14" />
       <span>Compare with…</span>
       <span class="menu__hint">What this tag has that the previous one doesn't</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.archive(tag.commit, tag.name)">
+      <app-icon name="folder" [size]="14" />
+      <span>Export as archive…</span>
+      <span class="menu__hint">Its files as a zip or tar, without history</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.bundle('refs/tags/' + tag.name, tag.name)">
+      <app-icon name="apply" [size]="14" />
+      <span>Save as bundle…</span>
+      <span class="menu__hint">Its history in one file that you can clone</span>
     </button>
     @if (tag.signed === '') {
       <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="signTag(tag)">

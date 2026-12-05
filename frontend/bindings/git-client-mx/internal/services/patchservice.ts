@@ -51,6 +51,22 @@ export function Save(root: string, source: $models.PatchSource, file: string): $
     return $Call.ByID(4232743954, root, source, file);
 }
 
+/**
+ * SaveArchive schrijft de bestanden van rev (een hash, branch of tag) naar file; de extensie bepaalt het
+ * formaat: .zip, .tar, .tar.gz of .tgz.
+ */
+export function SaveArchive(root: string, rev: string, file: string): $CancellablePromise<void> {
+    return $Call.ByID(2853709928, root, rev, file);
+}
+
+/**
+ * SaveBundle schrijft een bundle naar file (.bundle): met een lege ref alle lokale branches en tags,
+ * anders alleen die ref, voluit (refs/heads/…, refs/tags/… of refs/remotes/…).
+ */
+export function SaveBundle(root: string, ref: string, file: string): $CancellablePromise<void> {
+    return $Call.ByID(3418473770, root, ref, file);
+}
+
 // Private type creation functions
 const $$createType0 = $models.ApplyResult.createFrom;
 const $$createType1 = $models.Patch.createFrom;

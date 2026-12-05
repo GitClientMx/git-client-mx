@@ -97,17 +97,11 @@ func (s *PatchService) Save(ctx context.Context, root string, source PatchSource
 
 // validPatchFile controleert het doelbestand van Save.
 func validPatchFile(file string) error {
-	switch {
-	case file == "" || strings.ContainsRune(file, 0) || !filepath.IsAbs(file):
-		return invalidArgument("choose an absolute file path")
-	case !slicesContainsFold([]string{".patch", ".diff", ".mbox"}, filepath.Ext(file)):
-		return invalidArgument("a patch file ends in .patch, .diff or .mbox")
+	if err := validExportFile(file); err != nil {
+		return err
 	}
-
-	for _, part := range strings.Split(filepath.ToSlash(filepath.Dir(file)), "/") {
-		if strings.EqualFold(part, ".git") {
-			return invalidArgument("do not save a patch inside a .git folder")
-		}
+	if !slicesContainsFold([]string{".patch", ".diff", ".mbox"}, filepath.Ext(file)) {
+		return invalidArgument("a patch file ends in .patch, .diff or .mbox")
 	}
 
 	return nil

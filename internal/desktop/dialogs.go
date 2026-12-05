@@ -3,6 +3,9 @@
 package desktop
 
 import (
+	"path/filepath"
+	"strings"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -34,6 +37,20 @@ func (s *DialogService) ChooseDirectory(title string) (string, error) {
 	return path, err
 }
 
+// saveFilter is het filter van de opslaan-dialoog bij de voorgestelde naam.
+func saveFilter(name string) (label, pattern string) {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".zip", ".tar", ".gz", ".tgz":
+		return "Archives", "*.zip;*.tar;*.tar.gz;*.tgz"
+	case ".bundle":
+		return "Git bundles", "*.bundle"
+	case ".patch", ".diff", ".mbox":
+		return "Patch files", "*.patch;*.diff;*.mbox"
+	default:
+		return "All files", "*.*"
+	}
+}
+
 // ChooseSaveFile toont de opslaan-dialoog, met name als voorgestelde bestandsnaam. Het geeft het gekozen pad, of een
 // lege string als de gebruiker annuleerde. De dialoog vraagt zelf of een bestaand bestand overschreven mag worden.
 func (s *DialogService) ChooseSaveFile(title, name string) (string, error) {
@@ -42,7 +59,7 @@ func (s *DialogService) ChooseSaveFile(title, name string) (string, error) {
 		SetMessage(title).
 		SetFilename(name).
 		CanCreateDirectories(true).
-		AddFilter("Patch files", "*.patch;*.diff;*.mbox")
+		AddFilter(saveFilter(name))
 
 	// Aan het venster vastgemaakt blijft de dialoog erboven en blokkeert hij dat venster.
 	if window := app.Window.Current(); window != nil {

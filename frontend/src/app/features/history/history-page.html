@@ -425,6 +425,11 @@
         <app-icon name="apply" [size]="14" />
         <span>Save as patch…</span>
       </button>
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="patches.archive(c.hash, c.hash.slice(0, 7))">
+        <app-icon name="folder" [size]="14" />
+        <span>Export as archive…</span>
+        <span class="menu__hint">The files of this commit as a zip or tar, without history</span>
+      </button>
     </div>
   }
 </ng-template>

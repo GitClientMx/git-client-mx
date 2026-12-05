@@ -4181,6 +4181,17 @@ export class Backend {
   }
 
   /** Schrijft de patch byte voor byte naar `file` (uit de opslaan-dialoog). */
+  saveArchive(root: string, rev: string, file: string): Promise<void> {
+
+    return call(() => PatchService.SaveArchive(root, rev, file));
+  }
+
+  /** Geschiedenis als één bestand; een lege `ref` is alle branches en tags. */
+  saveBundle(root: string, ref: string, file: string): Promise<void> {
+
+    return call(() => PatchService.SaveBundle(root, ref, file));
+  }
+
   savePatch(root: string, source: PatchSource, file: string): Promise<void> {
 
     return call(() => PatchService.Save(root, source, file));

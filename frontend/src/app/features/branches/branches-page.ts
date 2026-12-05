@@ -36,6 +36,7 @@ import { CopyText } from '../../shared/ui/copy-text';
 import { BranchGroup, BranchRow, Chip, branchRows, chips, groupOf, summary } from './branch-rows';
 import { InputText } from '../../shared/ui/field-events';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { PatchActions } from '../patches/patch-actions';
 
 /** Een groep in de lijst, met wat erin staat. */
 interface Group {
@@ -73,6 +74,7 @@ export class BranchesPage {
   protected readonly store = inject(BranchStore);
   protected readonly operations = inject(OperationStore);
   protected readonly releases = inject(ReleaseStore);
+  protected readonly patches = inject(PatchActions);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
   private readonly copier = inject(CopyText);
