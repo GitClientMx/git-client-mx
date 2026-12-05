@@ -162,7 +162,7 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 
 ### Ontbrekende git-features (G1-G16)
 
-Nagekeken op 5 dec. 2026 met grep in de code. G1 (force push met lease) is gebouwd: Outgoing, de foutbalk na een geweigerde push en het palet; niet in de draaiende app geprobeerd. G2 (tags pushen en verwijderen, ook op de remote) is gebouwd, in het tagmenu; niet in de draaiende app geprobeerd. G3 (`continue_operation`, `skip_commit`, `abort_operation`, eigen MCP-groep) is gebouwd; niet met een echte client geprobeerd. G4 voor bestanden (menu in Changes, `paths` bij `stash_push`) is gebouwd; niet in de draaiende app geprobeerd. G5 (squash merge in de merge-dialoog en `squash` bij MCP `merge`) is gebouwd, alleen zonder conflicten; niet in de draaiende app geprobeerd. G6 (merge-commits reverten en cherry-picken met een gekozen ouder, in Historie en via `mainline` bij MCP) is gebouwd; niet in de draaiende app geprobeerd. Slepen en backport slaan merges nog over.
+Nagekeken op 5 dec. 2026 met grep in de code. G1 (force push met lease) is gebouwd: Outgoing, de foutbalk na een geweigerde push en het palet; niet in de draaiende app geprobeerd. G2 (tags pushen en verwijderen, ook op de remote) is gebouwd, in het tagmenu; niet in de draaiende app geprobeerd. G3 (`continue_operation`, `skip_commit`, `abort_operation`, eigen MCP-groep) is gebouwd; niet met een echte client geprobeerd. G4 voor bestanden (menu in Changes, `paths` bij `stash_push`) is gebouwd; niet in de draaiende app geprobeerd. G5 (squash merge in de merge-dialoog en `squash` bij MCP `merge`) is gebouwd, alleen zonder conflicten; niet in de draaiende app geprobeerd. G6 (merge-commits reverten en cherry-picken met een gekozen ouder, in Historie en via `mainline` bij MCP) is gebouwd; niet in de draaiende app geprobeerd. Slepen en backport slaan merges nog over. G13 (`create_tag`, `rename_branch`, `delete_branch` in een eigen MCP-groep; `rebase` in de rebase-groep) is gebouwd; niet met een echte client geprobeerd.
 
 Vaak nodig, in deze volgorde:
 
@@ -176,7 +176,6 @@ Af en toe nodig:
 - **G10** `commit --signoff`.
 - **G11** Merge-strategie kiezen (`-X ours`/`theirs`).
 - **G12** `rebase --update-refs`; nu bewust uit in de rebase-editor, eerst vergelijken met de stack-functie (26).
-- **G13** MCP: tag maken, branch hernoemen en verwijderen, gewone rebase van de huidige branch.
 
 Config bewerken (48), zoeken op hash en reageren op een regel via MCP staan elders onder Open.
 
