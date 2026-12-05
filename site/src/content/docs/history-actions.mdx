@@ -54,6 +54,11 @@ folder nor the release branch is touched.
    so it works after a rebase or an earlier cherry-pick. For a commit that is not there, the dialog says which branches contain it.
 4. Check the **Branch name** (the result is `backport/<target>/<name>`) and press **Backport**.
 
+Does the fix belong in more branches? Tick them under **Also backport to** (at most eight targets in total). Each target gets its own
+branch and its own outcome, one after the other; a target that fails does not stop the rest. With **Run the tests of this repository on
+each clean result**, the app runs your test command on every new branch, in the same environment as the
+[merge queue](../merge-queue/) (WSL too). A branch whose tests fail is kept, and the dialog says so.
+
 The app makes a temporary worktree on a new branch that starts at the target, and cherry-picks with `-x`, which adds a line to the
 message saying which commit it came from. The outcome is one of:
 
@@ -84,7 +89,7 @@ A fix is often more than one commit. Click the first commit, then **Ctrl+click**
 cannot be cherry-picked, and more than 50 commits are refused. The selection follows the order of the list, so on a branchy history a commit from a side branch
 can be in between: the dialog checks each commit, so you can see which ones the target already has.
 
-For now one target branch at a time. It does not yet run tests on the result, put the backport in the merge queue, or finish from the tab of the worktree itself.
+A backport is not put in the merge queue, and you finish it from the dialog, not from the tab of the worktree itself.
 
 ## Revert: undo a commit, safely
 

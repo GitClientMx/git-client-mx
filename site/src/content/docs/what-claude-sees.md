@@ -129,7 +129,8 @@ to the local model.
 
 When something staged looks like a secret, a box appears above the commit panel: **A possible secret is staged**
 (or *N possible secrets are staged*). For each finding it shows the file and line, the kind, and the first characters of
-the value. The value itself is not shown in full. **Nothing is blocked**: you can still commit.
+the value. The value itself is not shown in full. **The commit button stays disabled** until you take the finding out of
+the commit or mark the line as not a secret. When every finding is **probably an example**, you can still commit.
 
 The scan reads the lines you **added** in the staged diff. It recognises private-key headers; tokens with a known
 prefix (GitHub, GitLab, Slack, Anthropic, AWS, Google, Stripe, npm); a password in a URL; `Authorization` headers; configuration
