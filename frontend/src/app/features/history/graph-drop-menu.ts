@@ -39,6 +39,8 @@ const EDGE = 8;
   host: {
     '[style.--menu-x.px]': 'x()',
     '[style.--menu-y.px]': 'y()',
+    // Met de focus in het menu handelt cdkMenu Escape al af (preventDefault), en dan doet Dismiss niets.
+    '(keydown.escape)': 'closed.emit()',
     '(window:blur)': 'closed.emit()',
   },
 })
