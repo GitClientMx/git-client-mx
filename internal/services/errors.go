@@ -131,6 +131,8 @@ const (
 	CodeSquashConflict = "squash_conflict"
 	// CodeSubmoduleRefused: een submodule is niet toegevoegd of verwijderd; Detail zegt waarom.
 	CodeSubmoduleRefused = "submodule_refused"
+	// CodeLFSRefused: Git LFS veranderde niet wat het bewaart; Detail zegt waarom.
+	CodeLFSRefused = "lfs_refused"
 	// CodeQueueNotReady: de branch staat in de merge-wachtrij, maar is nog niet klaar om te mergen.
 	CodeQueueNotReady = "queue_not_ready"
 	// CodeQueueStale: de basis of de branch verschoof sinds de test; de wachtrij test opnieuw.

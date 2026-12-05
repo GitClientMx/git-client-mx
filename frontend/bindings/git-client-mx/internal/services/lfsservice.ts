@@ -46,6 +46,16 @@ export function Locks(root: string): $CancellablePromise<$models.LFSLocks> {
 }
 
 /**
+ * Patterns geeft de patronen die .gitattributes in de root aan Git LFS geeft. Dat werkt ook zonder
+ * git-lfs.
+ */
+export function Patterns(root: string): $CancellablePromise<string[]> {
+    return $Call.ByID(3474311045, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Pull haalt de LFS-bestanden van de huidige commit op en zet ze in de werkmap, in plaats van de
  * pointers (`git lfs pull`): voor wie zonder ze klonen of een branch wisselde, of een repository
  * zonder git-lfs opende. Wat al lokaal is, wordt niet nog eens opgehaald. De logins zijn die van
@@ -72,8 +82,17 @@ export function Push(root: string): $CancellablePromise<void> {
  */
 export function Status(root: string): $CancellablePromise<$models.LFSStatus> {
     return $Call.ByID(3810088552, root).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
+}
+
+/**
+ * Track laat Git LFS pattern bewaren; met literal is het een bestandsnaam. Alleen .gitattributes
+ * verandert, niet gestaged. Zonder git-lfs is de fout lfs_missing; zonder het filter in de config
+ * lfs_refused, want dan zou het patroon niets doen.
+ */
+export function Track(root: string, pattern: string, literal: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4254705909, root, pattern, literal);
 }
 
 /**
@@ -91,7 +110,16 @@ export function Unlock(root: string, id: string, force: boolean): $CancellablePr
     return $Call.ByID(977138818, root, id, force);
 }
 
+/**
+ * Untrack haalt pattern, zoals Patterns het noemt, uit .gitattributes, ook zonder git-lfs. Wat al in
+ * Git LFS gecommit is, blijft zo tot het opnieuw gestaged wordt.
+ */
+export function Untrack(root: string, pattern: string): $CancellablePromise<void> {
+    return $Call.ByID(3025623420, root, pattern);
+}
+
 // Private type creation functions
 const $$createType0 = $models.LFSLockable.createFrom;
 const $$createType1 = $models.LFSLocks.createFrom;
-const $$createType2 = $models.LFSStatus.createFrom;
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = $models.LFSStatus.createFrom;

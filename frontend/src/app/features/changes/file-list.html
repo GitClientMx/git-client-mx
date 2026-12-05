@@ -40,6 +40,12 @@
         <span>Ignore…</span>
       </button>
     }
+    @if (canDiscard() && canTrackLfs() && !file.submodule) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="trackLfs.emit(file.path)">
+        <app-icon name="plus" [size]="14" />
+        <span>Track with Git LFS…</span>
+      </button>
+    }
     @if (historyPath(file); as path) {
       @if (canToggle() || canDiscard()) {
         <div class="menu__separator" role="separator"></div>

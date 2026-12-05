@@ -1292,6 +1292,24 @@ export class Backend {
     return call(() => LFSService.Pull(root));
   }
 
+  /** De patronen die .gitattributes in de root aan Git LFS geeft. */
+  lfsPatterns(root: string): Promise<string[]> {
+
+    return call(() => LFSService.Patterns(root));
+  }
+
+  /** `git lfs track`; met `literal` is `pattern` een bestandsnaam. */
+  lfsTrack(root: string, pattern: string, literal: boolean): Promise<void> {
+
+    return call(() => LFSService.Track(root, pattern, literal));
+  }
+
+  /** Haalt `pattern` uit .gitattributes. */
+  lfsUntrack(root: string, pattern: string): Promise<void> {
+
+    return call(() => LFSService.Untrack(root, pattern));
+  }
+
   /**
    * Stuurt de LFS-objecten van de huidige branch naar de LFS-server van zijn remote
    * (`git lfs push`). Dat is een aanroep over het netwerk en kan lang duren.

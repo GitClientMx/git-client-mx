@@ -49,7 +49,7 @@ export function Range(root: string, path: string, oldCommit: string, newCommit: 
 /**
  * Remove haalt de submodule op path weg en zet dat klaar om te committen. Alleen op het eerste
  * niveau (een geneste hoort bij de repository erboven), en niet met niet-gecommit werk erin
- * (local_changes). Zijn repository blijft in .git/modules staan.
+ * (submodule_refused). Zijn repository blijft in .git/modules staan.
  */
 export function Remove(root: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(440788075, root, path);

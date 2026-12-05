@@ -146,6 +146,22 @@ An LFS file that is an image (PNG, JPEG, SVG and so on) shows as the image itsel
 side by side, the same as an image that is not in LFS. That works as soon as the file has been downloaded. If
 it has not, the pane says so and points to **Pull LFS files**.
 
+### Choose what goes into LFS
+
+Open **Git LFS patterns** from the command palette (`Ctrl+K`), with **Patterns…** on the LFS locks
+group, or, in a repository that already uses LFS, with **Track with Git LFS…** on a file in
+**Changes**. The dialog lists the patterns in the `.gitattributes` at the top of your repository.
+
+- **Track** adds a pattern, such as `*.psd`. Opened from a file, the field proposes its extension;
+  type the file's full path to track only that file.
+- **Untrack** removes a pattern.
+
+Only `.gitattributes` changes; commit it together with the files. A file goes into LFS when you
+stage it after tracking. A file that was already committed stays in git until you change and stage
+it again, and its older versions stay in the history. The first **Track** also lets git-lfs install
+its hooks in the repository. Tracking needs `git lfs install` to have been run once; without it
+git would store the whole file anyway, so the app refuses.
+
 ### Download the files: Pull LFS files
 
 After a clone without Git LFS, or on a branch you have not used yet, the files in your working tree can still be
@@ -228,6 +244,9 @@ With a repository that has submodules or uses LFS, the command palette (`Ctrl+K`
   --name-only` and `git check-attr -z --stdin lockable`.
 - **Initialize**, **Update** and **Update all**: `git -c protocol.ext.allow=never submodule update
   --init --progress -- <paths>`. Not recursive.
+- Track: `git lfs track -- <pattern>`, with `--filename` for a single file. Untrack: the app
+  removes the pattern's lines from `.gitattributes` itself, because `git lfs untrack` finds no
+  pattern with a backslash on Windows.
 - Clone with submodules: `git -c protocol.ext.allow=never clone --progress --recurse-submodules`.
 - LFS detection: `git lfs version`, and a look at `.gitattributes`.
 
