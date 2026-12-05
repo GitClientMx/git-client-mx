@@ -444,6 +444,21 @@
       </button>
     }
     <div class="menu__separator" role="separator"></div>
+    @for (remote of store.remotes(); track remote) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="pushTag(tag, remote)">
+        <app-icon name="push" [size]="14" />
+        <span>Push to {{ remote }}</span>
+      </button>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="deleteRemoteTag(tag, remote)">
+        <app-icon name="trash" [size]="14" />
+        <span>Delete on {{ remote }}…</span>
+      </button>
+    }
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="deleteTag(tag)">
+      <app-icon name="trash" [size]="14" />
+      <span>Delete here…</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
     <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyName(tag)">
       <app-icon name="copy" [size]="14" />
       <span>Copy name</span>

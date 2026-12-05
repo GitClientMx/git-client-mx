@@ -297,6 +297,7 @@ import {
   Outgoing,
   SecretScan,
   TagDetails,
+  TagOnRemote,
   TagRequest,
   Terminal,
   TerminalPrompt,
@@ -553,6 +554,7 @@ export type {
   SubmoduleRange,
   SyncProgress,
   TagDetails,
+  TagOnRemote,
   TagInfo,
   ReleasePageInfo,
   ReleasePlan,
@@ -2048,6 +2050,30 @@ export class Backend {
   createTag(root: string, request: TagRequest): Promise<void> {
 
     return call(() => BranchService.CreateTag(root, request));
+  }
+
+  /** Verwijdert de lokale tag; op de remotes blijft hij staan. */
+  deleteTag(root: string, name: string): Promise<void> {
+
+    return call(() => BranchService.DeleteTag(root, name));
+  }
+
+  /** Pusht een tag naar `remote`, zonder een andere tag met die naam te overschrijven. */
+  pushTag(root: string, remote: string, name: string): Promise<void> {
+
+    return call(() => BranchService.PushTag(root, remote, name));
+  }
+
+  /** Vraagt `remote` waar de tag daar staat. */
+  remoteTag(root: string, remote: string, name: string): Promise<TagOnRemote> {
+
+    return call(() => BranchService.RemoteTag(root, remote, name));
+  }
+
+  /** Verwijdert de tag op `remote`, alleen als hij daar nog naar `expect` wijst. */
+  deleteRemoteTag(root: string, remote: string, name: string, expect: string): Promise<void> {
+
+    return call(() => BranchService.DeleteRemoteTag(root, remote, name, expect));
   }
 
   /** De details van een tag: commit, bericht en tagger. De handtekening staat bij tagSignatures. */

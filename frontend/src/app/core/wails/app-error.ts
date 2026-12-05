@@ -19,6 +19,8 @@ export type ErrorCode =
   | 'push_rejected'
   | 'stale_push'
   | 'push_elsewhere'
+  | 'tag_on_remote'
+  | 'tag_rejected'
   | 'conflict'
   | 'busy'
   | 'stale_diff'
@@ -148,6 +150,8 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'push_rejected',
   'stale_push',
   'push_elsewhere',
+  'tag_on_remote',
+  'tag_rejected',
   'conflict',
   'busy',
   'stale_diff',

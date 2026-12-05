@@ -68,6 +68,8 @@ const (
 	// UndoBackport verwijdert de branch die een backport maakte (zie BackportService.Run). De doeltak
 	// en de werkmap zijn nooit veranderd, dus er is niets anders terug te zetten.
 	UndoBackport UndoKind = "backport"
+	// UndoDeleteTag zet een verwijderde tag terug op hetzelfde object (zie BranchService.DeleteTag).
+	UndoDeleteTag UndoKind = "deleteTag"
 )
 
 // Waarom ongedaan maken niet (meer) kan.
@@ -86,6 +88,8 @@ const (
 	BlockedWorktreeChanged = "worktree_changed"
 	// BlockedTagMoved: de tag is weg of wijst intussen naar een andere commit.
 	BlockedTagMoved = "tag_moved"
+	// BlockedTagExists: er is weer een tag met die naam.
+	BlockedTagExists = "tag_exists"
 	// BlockedConfigChanged: de instelling in de config is sindsdien weer veranderd.
 	BlockedConfigChanged = "config_changed"
 )
@@ -446,6 +450,10 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 		if !runner.TagPointsTo(ctx, root, rec.Name, rec.Hash) {
 			return BlockedTagMoved
 		}
+	case UndoDeleteTag:
+		if object, err := runner.TagObject(ctx, root, rec.Name); err != nil || object != "" {
+			return BlockedTagExists
+		}
 	case UndoSignTag:
 		if object, err := runner.TagObject(ctx, root, rec.Name); err != nil || object != rec.After {
 			return BlockedTagMoved
@@ -517,6 +525,8 @@ func (s *UndoService) apply(ctx context.Context, root string, rec undoRecord) er
 		return s.undoReset(ctx, root, rec)
 	case UndoCreateTag:
 		return runner.DeleteTag(ctx, root, rec.Name)
+	case UndoDeleteTag:
+		return runner.RestoreTag(ctx, root, rec.Name, rec.Before)
 	case UndoSignTag:
 		return runner.SetTagObject(ctx, root, rec.Name, rec.Before, rec.After)
 	case UndoLongPaths, UndoRepoConfig:

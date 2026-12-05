@@ -18235,6 +18235,49 @@ export class TagInfo {
 }
 
 /**
+ * TagOnRemote is waar een tag op een remote staat.
+ */
+export class TagOnRemote {
+    /**
+     * Object is wat refs/tags/<naam> daar bevat; leeg als de remote de tag niet heeft. DeleteRemoteTag krijgt het terug.
+     */
+    "object": string;
+
+    /**
+     * Commit is de commit waar hij daar naar wijst.
+     */
+    "commit": string;
+
+    /**
+     * Same is waar als de lokale tag hetzelfde object is.
+     */
+    "same": boolean;
+
+    /** Creates a new TagOnRemote instance. */
+    constructor($$source: Partial<TagOnRemote> = {}) {
+        if (!("object" in $$source)) {
+            this["object"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("same" in $$source)) {
+            this["same"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TagOnRemote instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TagOnRemote {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TagOnRemote($$parsedSource as Partial<TagOnRemote>);
+    }
+}
+
+/**
  * TagRequest is een tag die de app maakt.
  */
 export class TagRequest {
@@ -19265,6 +19308,11 @@ export enum UndoKind {
      * en de werkmap zijn nooit veranderd, dus er is niets anders terug te zetten.
      */
     UndoBackport = "backport",
+
+    /**
+     * UndoDeleteTag zet een verwijderde tag terug op hetzelfde object (zie BranchService.DeleteTag).
+     */
+    UndoDeleteTag = "deleteTag",
 };
 
 /**

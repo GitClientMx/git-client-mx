@@ -6,6 +6,7 @@ import { SyncStore } from '../../core/state/sync-store';
 import { errorText } from '../../core/wails/error-messages';
 import { AskClaude } from '../assistant/ask-claude';
 import { AuthRetry } from '../credentials/auth-retry';
+import { OutgoingStore } from '../outgoing/outgoing-store';
 import { StashRetry } from '../stash/stash-retry';
 import { forcePushWithPreview } from './force-push-dialog';
 
@@ -71,13 +72,19 @@ export class SyncError {
   protected readonly message = errorText(this.sync.error);
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
+  private readonly outgoing = inject(OutgoingStore);
 
   protected forcePush(): void {
 
     const root = this.repositories.repository()?.root;
 
     if (root !== undefined) {
-      void forcePushWithPreview(this.dialog, this.sync, root);
+      void forcePushWithPreview(this.dialog, this.sync, root).then(async (pushed) => {
+        // De pagina Outgoing kan open staan: die moet de nieuwe stand tonen.
+        if (pushed) {
+          await this.outgoing.load();
+        }
+      });
     }
   }
 }

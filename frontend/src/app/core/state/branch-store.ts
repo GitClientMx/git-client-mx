@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagRequest } from '../wails/backend';
+import { Backend, BranchInfo, BranchList, CleanupPlan, ResetMode, Signatures, TagInfo, TagOnRemote, TagRequest } from '../wails/backend';
 import { listText, shortHash } from '../../shared/format';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
@@ -187,6 +187,46 @@ export class BranchStore {
   signTag(name: string, message: string): Promise<boolean> {
 
     return this.act((root) => this.backend.signTag(root, name, message));
+  }
+
+  /** Verwijdert een lokale tag. */
+  async deleteTag(name: string): Promise<void> {
+
+    if (await this.act((root) => this.backend.deleteTag(root, name))) {
+      this.toasts.success(`Deleted tag ${name} here.`);
+    }
+  }
+
+  /** Pusht een tag naar `remote`. */
+  async pushTag(remote: string, name: string): Promise<void> {
+
+    if (await this.act((root) => this.backend.pushTag(root, remote, name))) {
+      this.toasts.success(`Tag ${name} is on ${remote}.`);
+    }
+  }
+
+  /**
+   * Vraagt `remote` waar tag `name` daar staat.
+   *
+   * @returns `null` als het opvragen mislukte; de fout staat dan bij `actionError`.
+   */
+  async remoteTag(remote: string, name: string): Promise<TagOnRemote | null> {
+
+    let there: TagOnRemote | null = null;
+
+    await this.act(async (root) => {
+      there = await this.backend.remoteTag(root, remote, name);
+    });
+
+    return there;
+  }
+
+  /** Verwijdert een tag op `remote`, als hij daar nog naar `expect` wijst. */
+  async deleteRemoteTag(remote: string, name: string, expect: string): Promise<void> {
+
+    if (await this.act((root) => this.backend.deleteRemoteTag(root, remote, name, expect))) {
+      this.toasts.success(`Deleted tag ${name} on ${remote}.`);
+    }
   }
 
   /** Hernoemt een lokale branch. */

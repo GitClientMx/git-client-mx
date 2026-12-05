@@ -1076,6 +1076,10 @@ export function createFakeBackend(): FakeBackend {
     reset: () => vi.fn<Backend['reset']>().mockResolvedValue(undefined),
     createTag: () => vi.fn<Backend['createTag']>().mockResolvedValue(undefined),
     signTag: () => vi.fn<Backend['signTag']>().mockResolvedValue(undefined),
+    deleteTag: () => vi.fn<Backend['deleteTag']>().mockResolvedValue(undefined),
+    pushTag: () => vi.fn<Backend['pushTag']>().mockResolvedValue(undefined),
+    remoteTag: () => vi.fn<Backend['remoteTag']>().mockResolvedValue({ object: 'c'.repeat(40), commit: 'c'.repeat(40), same: true }),
+    deleteRemoteTag: () => vi.fn<Backend['deleteRemoteTag']>().mockResolvedValue(undefined),
     tagDetails: () => vi.fn<Backend['tagDetails']>((_root, name) =>
       Promise.resolve({
         name,
