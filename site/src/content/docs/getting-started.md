@@ -118,14 +118,15 @@ no longer exists is dropped from the set.
 
 ## Your first commit
 
-1. Open **Changes** (`Ctrl+1`). Changed files are listed under **Unstaged**. Click one to see what
+1. Open **Changes** (`Ctrl+1`). The files you changed are listed under **Changes**. Click one to see what
    changed on the right.
-2. Click the **+** at the end of a file's row to move it to **Staged**. **Stage all** moves everything.
-   The staged files are what the commit will contain.
-3. Type a one-line **Summary** in the box under the lists. Add a **Description** if you want to say more.
-4. Press the **Commit to `<branch>`** button, or press `Ctrl+Enter` in the summary or description box.
+2. Click the **+** at the end of a file's row to move it to **In the commit**. **Stage all** moves everything.
+   The files under **In the commit** are what the commit will contain.
+3. Under **Message**, answer *What does this commit do?* in one line. The box below it is for the why,
+   if that line does not say it.
+4. Press the **Commit to `<branch>`** button, or press `Ctrl+Enter` in one of the two boxes.
 
-The staged list is now empty and your commit is on the branch. If you didn't mean it, `Ctrl+Shift+Z`
+**In the commit** is now empty and your commit is on the branch. If you didn't mean it, `Ctrl+Shift+Z`
 undoes it. [Stage and commit exactly what you mean](../changes-and-commits/) covers staging single
 hunks and lines, discarding, the diff view and amending.
 
