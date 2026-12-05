@@ -31,7 +31,8 @@ That explains the two strange things:
 ### Where you see them
 
 When a repository has submodules, **Changes** gets an extra group called **Submodules**, with the
-number of submodules next to it. The group only appears when there are any. Each row shows:
+number of submodules next to it. The group only appears when there are any (to add the first one,
+see [Adding and removing](#adding-and-removing)). Each row shows:
 
 - the folder path and a state: **Not initialized**, **Up to date**, **Different commit**,
   **Modified**, **Conflict** or **Not in the index**,
@@ -49,6 +50,21 @@ went away (when the checkout moved back, or the two commits went different ways)
 short hash, the subject and the author, and a list stops at 50 commits (it then says "50+ commits").
 If the submodule isn't checked out, or hasn't fetched one of the two commits yet, the app says that
 instead. Nothing is downloaded to build the list.
+
+### Adding and removing
+
+- **Add a submodule**: press `Ctrl+K` and choose **Add submodule…**, or use **Add…** above the
+  Submodules group. Give the address and, if you like, the folder and a branch. The app clones it
+  and stages the submodule and `.gitmodules`; commit to record it. When it fails, nothing is left
+  behind.
+- **Remove a submodule**: right-click its row and choose **Remove submodule…**. The folder and its
+  entry in `.gitmodules` go, staged for you to commit. The app refuses while the submodule has
+  uncommitted changes or new files; ignored files in the folder are lost. A nested submodule is
+  removed from the repository it belongs to: open that one as a tab.
+
+Removing keeps the submodule's own repository in `.git/modules`, so commits you never pushed are
+still there. Adding the same address to the same folder again reuses it. For another address, pick
+another folder, or delete that directory under `.git/modules` if you need nothing from it.
 
 ### The actions
 

@@ -15,6 +15,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Add voegt een submodule toe en zet .gitmodules en de submodule klaar om te committen. Het adres
+ * gaat door dezelfde controle als bij Update. Voortgang komt zoals bij Update.
+ */
+export function Add(root: string, req: $models.SubmoduleRequest): $CancellablePromise<void> {
+    return $Call.ByID(1849291698, root, req);
+}
+
+/**
  * List geeft de submodules van root, en wat daaronder staat, op pad: met de vastgelegde en de echte
  * commit en de toestand. Een geneste submodule staat na zijn bovenliggende, met zijn pad vanaf root
  * en Parent en Depth. Zonder .gitmodules is de lijst leeg (en draait git niet).
@@ -36,6 +44,15 @@ export function Range(root: string, path: string, oldCommit: string, newCommit: 
     return $Call.ByID(609412988, root, path, oldCommit, newCommit).then(($result: any) => {
         return $$createType2($result);
     });
+}
+
+/**
+ * Remove haalt de submodule op path weg en zet dat klaar om te committen. Alleen op het eerste
+ * niveau (een geneste hoort bij de repository erboven), en niet met niet-gecommit werk erin
+ * (local_changes). Zijn repository blijft in .git/modules staan.
+ */
+export function Remove(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(440788075, root, path);
 }
 
 /**

@@ -4,6 +4,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { AppError } from '../../core/wails/app-error';
 import { Submodule, SubmoduleState, SyncOperation } from '../../core/wails/backend';
+import { folderOfUrl } from './add-submodule-dialog';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hash, submodule } from '../../testing/fake-submodules';
 import { lastErrorText } from '../../testing/toasts';
@@ -179,6 +180,45 @@ describe('SubmoduleList', () => {
 
     const labels = [...document.querySelectorAll('.cdk-overlay-container .menu__item span')].map((span) => span.textContent?.trim());
 
-    expect(labels).toEqual(['Update', 'Open as tab', 'Copy path', 'Copy address']);
+    expect(labels).toEqual(['Update', 'Open as tab', 'Copy path', 'Copy address', 'Remove submodule…']);
+  });
+
+  async function menuItem(root: HTMLElement, path: string, label: string): Promise<HTMLButtonElement | undefined> {
+
+    row(root, path).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+    await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container .menu')).not.toBeNull());
+
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find((item) => item.textContent?.includes(label));
+  }
+
+  it('verwijdert pas na bevestiging', async () => {
+    const root = await render([submodule()]);
+
+    (await menuItem(root, 'sub/lib', 'Remove submodule'))?.click();
+    const confirmButton = () => [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find((b) => b.textContent?.trim() === 'Remove submodule');
+
+    await vi.waitFor(() => expect(confirmButton()).toBeDefined());
+    expect(backend.removeSubmodule).not.toHaveBeenCalled();
+
+    confirmButton()?.click();
+    await vi.waitFor(() => expect(backend.removeSubmodule).toHaveBeenCalledWith(REPOSITORY.root, 'sub/lib'));
+  });
+
+  it('biedt verwijderen niet aan voor een geneste submodule', async () => {
+    const root = await render([
+      submodule({ nested: true }),
+      submodule({ name: 'deps/inner', path: 'sub/lib/deps/inner', parent: 'sub/lib', depth: 1 }),
+    ]);
+
+    expect(await menuItem(root, 'sub/lib/deps/inner', 'Remove submodule')).toBeUndefined();
+  });
+});
+
+describe('folderOfUrl', () => {
+  it('neemt het laatste deel van het adres, zonder .git', () => {
+    expect(folderOfUrl('https://example.com/team/lib.git')).toBe('lib');
+    expect(folderOfUrl('git@example.com:lib.git')).toBe('lib');
+    expect(folderOfUrl('C:\\repos\\lib\\')).toBe('lib');
+    expect(folderOfUrl('')).toBe('');
   });
 });

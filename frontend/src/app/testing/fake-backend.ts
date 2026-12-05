@@ -1370,6 +1370,8 @@ export function createFakeBackend(): FakeBackend {
     lfsLock: () => vi.fn<Backend['lfsLock']>().mockResolvedValue(undefined),
     lfsPush: () => vi.fn<Backend['lfsPush']>().mockResolvedValue(undefined),
     lfsLockable: () => vi.fn<Backend['lfsLockable']>().mockResolvedValue({ files: [], truncated: false }),
+    addSubmodule: () => vi.fn<Backend['addSubmodule']>(() => operation(undefined)),
+    removeSubmodule: () => vi.fn<Backend['removeSubmodule']>().mockResolvedValue(undefined),
     syncSubmodules: () => vi.fn<Backend['syncSubmodules']>().mockResolvedValue(undefined),
     lfsUnlock: () => vi.fn<Backend['lfsUnlock']>().mockResolvedValue(undefined),
     status: () => vi.fn<Backend['status']>().mockResolvedValue(status([])),

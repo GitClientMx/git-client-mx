@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import { ActionState } from './action-state';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, LFSStatus, Submodule } from '../wails/backend';
+import { Backend, LFSStatus, Submodule, SubmoduleRequest } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -31,6 +31,7 @@ export class SubmoduleStore {
   private readonly listRequest = new Latest();
   private readonly lfsRequest = new Latest();
   private readonly syncAction = ActionState.toasting(inject(ToastStore));
+  private readonly removeAction = ActionState.toasting(inject(ToastStore));
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
@@ -58,6 +59,8 @@ export class SubmoduleStore {
   readonly busy = this.sync.busy;
   /** Of `submodule sync` loopt. */
   readonly syncingUrls = this.syncAction.busy;
+  /** Of er een submodule verwijderd wordt. */
+  readonly removing = this.removeAction.busy;
 
   constructor() {
 
@@ -69,6 +72,7 @@ export class SubmoduleStore {
         this.errorState.set(null);
         this.lfsState.set(null);
         this.syncAction.clear();
+        this.removeAction.clear();
         void this.checkLfs(root);
       });
     });
@@ -116,6 +120,26 @@ export class SubmoduleStore {
 
     // Na afloop ververst de status, en daarmee deze lijst.
     return this.sync.updateSubmodules(paths);
+  }
+
+  /** Voegt een submodule toe; voortgang en fouten staan in de balk bovenaan. */
+  add(request: SubmoduleRequest): Promise<boolean> {
+
+    return this.sync.addSubmodule(request);
+  }
+
+  /** Haalt de submodule op `path` weg, klaar om te committen. */
+  async remove(path: string): Promise<boolean> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return false;
+    }
+
+    const result = await this.removeAction.run(() => this.backend.removeSubmodule(root, path), { after: () => this.changes.refresh() });
+
+    return result.ok;
   }
 
   /**

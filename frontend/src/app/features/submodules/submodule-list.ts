@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
@@ -5,6 +6,7 @@ import { SubmoduleStore } from '../../core/state/submodule-store';
 import { Submodule, SubmoduleState } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
 import { CopyText } from '../../shared/ui/copy-text';
+import { confirm } from '../../shared/ui/confirm-dialog';
 
 /** Hoeveel tekens van een commit de lijst toont. */
 const SHORT = 7;
@@ -114,6 +116,8 @@ export class SubmoduleList {
 
   readonly modules = input.required<Submodule[]>();
 
+  private readonly dialog = inject(Dialog);
+
   protected readonly store = inject(SubmoduleStore);
   protected readonly copyText = inject(CopyText);
 
@@ -149,6 +153,28 @@ export class SubmoduleList {
   protected syncUrl(module: Submodule): void {
 
     void this.store.syncUrls([module.path]);
+  }
+
+  /** Verwijderen kan op het eerste niveau; een geneste submodule hoort bij de repository erboven. */
+  protected canRemove(module: Submodule): boolean {
+
+    return module.parent === '' && module.state !== SubmoduleState.SubmoduleConflict && module.state !== SubmoduleState.SubmoduleMissing;
+  }
+
+  protected async remove(module: Submodule): Promise<void> {
+
+    const confirmed = await confirm(this.dialog, {
+      title: `Remove submodule ${module.path}?`,
+      message:
+        'Its folder and its entry in .gitmodules are removed, ready to commit. Ignored files in the folder are lost.\n' +
+        'Its repository stays in .git/modules, with any commits you did not push.',
+      confirm: 'Remove submodule',
+      danger: true,
+    });
+
+    if (confirmed) {
+      await this.store.remove(module.path);
+    }
   }
 
   protected open(module: Submodule): void {

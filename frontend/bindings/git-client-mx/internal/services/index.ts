@@ -495,6 +495,7 @@ export {
     Submodule,
     SubmoduleDiff,
     SubmoduleRange,
+    SubmoduleRequest,
     SubmoduleState,
     SyncOperation,
     SyncProgress,

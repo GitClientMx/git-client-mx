@@ -29,6 +29,7 @@ import { LfsLockList } from '../submodules/lfs-lock-list';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { LfsNotice } from '../submodules/lfs-notice';
 import { SubmoduleList } from '../submodules/submodule-list';
+import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
 import { readStored, writeStored } from '../../shared/storage';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
@@ -248,6 +249,11 @@ export class ChangesPage {
   protected async lockFile(): Promise<void> {
 
     await lockFileWithPrompt(this.dialog, this.lfsLocks);
+  }
+
+  protected addSubmodule(): void {
+
+    void addSubmoduleWithDialog(this.dialog, this.submodules);
   }
 
   /** Haalt submodules op en zet ze op de vastgelegde commit; een lege lijst is allemaal. */

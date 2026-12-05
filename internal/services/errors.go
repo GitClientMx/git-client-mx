@@ -129,6 +129,8 @@ const (
 	CodeNothingToMerge = "nothing_to_merge"
 	// CodeSquashConflict: de squash merge zou conflicten geven; er is niets veranderd.
 	CodeSquashConflict = "squash_conflict"
+	// CodeSubmoduleRefused: een submodule is niet toegevoegd of verwijderd; Detail zegt waarom.
+	CodeSubmoduleRefused = "submodule_refused"
 	// CodeQueueNotReady: de branch staat in de merge-wachtrij, maar is nog niet klaar om te mergen.
 	CodeQueueNotReady = "queue_not_ready"
 	// CodeQueueStale: de basis of de branch verschoof sinds de test; de wachtrij test opnieuw.

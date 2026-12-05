@@ -89,7 +89,7 @@ func (r *Runner) Submodules(ctx context.Context, root string) ([]Submodule, erro
 	list := make([]Submodule, 0, len(modules))
 	for name, values := range modules {
 		p := strings.TrimSuffix(values["path"], "/")
-		if !validSubmodulePath(p) {
+		if !ValidSubmodulePath(p) {
 			// Git weigert zo'n pad ook; het hoort niet in de lijst.
 			continue
 		}
@@ -143,8 +143,8 @@ func (r *Runner) submoduleConfig(ctx context.Context, root string, options ...st
 	return result, nil
 }
 
-// validSubmodulePath zegt of p een pad binnen de werkmap is: relatief, zonder "..", en geen .git.
-func validSubmodulePath(p string) bool {
+// ValidSubmodulePath zegt of p een pad binnen de werkmap is: relatief, zonder "..", en geen .git.
+func ValidSubmodulePath(p string) bool {
 	if p == "" || strings.ContainsRune(p, '\\') || strings.IndexFunc(p, unicode.IsControl) >= 0 {
 		return false
 	}
