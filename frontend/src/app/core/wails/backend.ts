@@ -137,6 +137,7 @@ import {
   AutoHealth,
   HealthReport,
   HealthService,
+  IntegrityReport,
   MaintenanceStatus,
   SparseTree,
   DiffHotspots,
@@ -398,6 +399,7 @@ export type {
   Head,
   AutoHealth,
   HealthReport,
+  IntegrityReport,
   MaintenanceStatus,
   SparseTree,
   DiffHotspots,
@@ -1007,6 +1009,12 @@ export class Backend {
   defaultBranch(): Promise<string> {
 
     return call(() => CloneService.DefaultBranch());
+  }
+
+  /** Controleert met git fsck of alle objecten er zijn en kloppen; kan minuten duren. */
+  checkIntegrity(root: string): Operation<IntegrityReport> {
+
+    return operation(() => HealthService.CheckIntegrity(root));
   }
 
   /**

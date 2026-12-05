@@ -284,6 +284,7 @@ export {
     IgnoreScope,
     ImageContent,
     ImagePair,
+    IntegrityReport,
     IssueDetails,
     IssueInput,
     IssueItem,

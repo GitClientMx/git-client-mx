@@ -29,6 +29,7 @@ import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { checkHealth } from '../health/health-dialog';
 import { PatchActions } from '../patches/patch-actions';
 import { showConfig } from '../settings/config-dialog';
+import { openIntegrityCheck } from '../health/integrity-dialog';
 import { showDiagnostics } from '../diagnostics/diagnostics-dialog';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { editIssueTrackers } from '../issues/issue-trackers-dialog';
@@ -221,6 +222,7 @@ export class Commands {
       commands.push(
         this.factory.command('claude.toggle', this.assistant.open() ? 'Close Claude panel' : 'Open Claude panel', 'Claude', () => this.assistant.toggle()),
         this.factory.command('repository.health', 'Repository health…', 'Repository', () => this.checkHealth()),
+        this.factory.command('repository.integrity', 'Check repository integrity…', 'Repository', () => openIntegrityCheck(this.dialog)),
         this.factory.command('repository.config', 'Git config with origin…', 'Repository', () => showConfig(this.dialog)),
       );
 

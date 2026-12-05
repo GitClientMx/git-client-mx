@@ -7156,6 +7156,53 @@ export class ImagePair {
 }
 
 /**
+ * IntegrityReport is de uitkomst van git fsck.
+ */
+export class IntegrityReport {
+    /**
+     * OK betekent dat fsck geen fouten vond; Lines kan dan nog waarschuwingen hebben.
+     */
+    "ok": boolean;
+
+    /**
+     * Lines is wat git zei, regel voor regel.
+     */
+    "lines": string[];
+
+    /**
+     * Truncated: er waren meer regels dan er in Lines staan.
+     */
+    "truncated": boolean;
+
+    /** Creates a new IntegrityReport instance. */
+    constructor($$source: Partial<IntegrityReport> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+        if (!("lines" in $$source)) {
+            this["lines"] = [];
+        }
+        if (!("truncated" in $$source)) {
+            this["truncated"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IntegrityReport instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IntegrityReport {
+        const $$createField1_0 = $$createType15;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("lines" in $$parsedSource) {
+            $$parsedSource["lines"] = $$createField1_0($$parsedSource["lines"]);
+        }
+        return new IntegrityReport($$parsedSource as Partial<IntegrityReport>);
+    }
+}
+
+/**
  * IssueDetails is een issue zoals de forge hem geeft (roadmap 56): voor de tooltip bij #123 en voor New agent from issue.
  */
 export class IssueDetails {

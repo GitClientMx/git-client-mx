@@ -1380,6 +1380,7 @@ export function createFakeBackend(): FakeBackend {
     addSubmodule: () => vi.fn<Backend['addSubmodule']>(() => operation(undefined)),
     removeSubmodule: () => vi.fn<Backend['removeSubmodule']>().mockResolvedValue(undefined),
     lfsPatterns: () => vi.fn<Backend['lfsPatterns']>().mockResolvedValue([]),
+    checkIntegrity: () => vi.fn<Backend['checkIntegrity']>(() => operation({ ok: true, lines: [], truncated: false })),
     lfsTrack: () => vi.fn<Backend['lfsTrack']>().mockResolvedValue(undefined),
     lfsUntrack: () => vi.fn<Backend['lfsUntrack']>().mockResolvedValue(undefined),
     shallow: () => vi.fn<Backend['shallow']>().mockResolvedValue(false),
