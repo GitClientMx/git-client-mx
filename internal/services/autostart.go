@@ -26,16 +26,18 @@ type AutostartService struct {
 	run Run
 	// command is wat er in de Run-sleutel hoort te staan; leeg als dit niet kan.
 	command string
+	// replaceable zegt of Refresh een andere opdracht in de Run-sleutel mag overschrijven.
+	replaceable func(current string) bool
 }
 
 // NewAutostartService maakt een AutostartService. Met een lege command, of een nil run, is
 // autostart niet beschikbaar.
-func NewAutostartService(run Run, command string) *AutostartService {
+func NewAutostartService(run Run, command string, replaceable func(current string) bool) *AutostartService {
 	if run == nil {
 		command = ""
 	}
 
-	return &AutostartService{run: run, command: command}
+	return &AutostartService{run: run, command: command, replaceable: replaceable}
 }
 
 // Status zegt of autostart kan en of het aan staat.
@@ -65,16 +67,16 @@ func (s *AutostartService) SetEnabled(_ context.Context, enabled bool) error {
 	return toError(s.run.Remove())
 }
 
-// Refresh herschrijft de opdracht als autostart aan staat maar naar een ander pad wijst, bijvoorbeeld
-// omdat de app verplaatst is. Staat het uit, dan gebeurt er niets. Fouten zijn niet erg: de app
-// werkt zonder.
+// Refresh herschrijft de opdracht als autostart aan staat maar naar een binary wijst die niet meer
+// bruikbaar is, bijvoorbeeld omdat de app verplaatst is. Staat het uit, dan gebeurt er niets. Fouten
+// zijn niet erg: de app werkt zonder.
 func (s *AutostartService) Refresh() error {
 	if s.command == "" {
 		return nil
 	}
 
 	current, enabled, err := s.run.Command()
-	if err != nil || !enabled || current == s.command {
+	if err != nil || !enabled || current == s.command || !s.replaceable(current) {
 		return err
 	}
 

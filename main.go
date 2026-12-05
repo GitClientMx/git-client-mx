@@ -678,17 +678,21 @@ func singleInstance(onSecond func(), onLaunch func(path string)) *application.Si
 // kan dat; elders (en in de servermodus) meldt hij dat het niet beschikbaar is.
 func newAutostartService() *services.AutostartService {
 	if serverMode || runtime.GOOS != "windows" {
-		return services.NewAutostartService(nil, "")
+		return services.NewAutostartService(nil, "", nil)
 	}
 
 	executable, err := os.Executable()
 	if err != nil {
 		slog.Warn("autostart executable", "error", err)
 
-		return services.NewAutostartService(nil, "")
+		return services.NewAutostartService(nil, "", nil)
+	}
+	// Een build van `go run` verdwijnt weer: die laat de Run-sleutel met rust.
+	if desktop.Temporary(executable) {
+		return services.NewAutostartService(nil, "", nil)
 	}
 
-	return services.NewAutostartService(desktop.DefaultRunKey, desktop.AutostartCommand(executable))
+	return services.NewAutostartService(desktop.DefaultRunKey, desktop.AutostartCommand(executable), desktop.AutostartReplaceable)
 }
 
 // newVoiceService maakt de VoiceService voor dicteren. Het programma en het model komen na een
