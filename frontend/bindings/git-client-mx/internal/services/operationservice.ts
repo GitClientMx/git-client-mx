@@ -143,6 +143,14 @@ export function Merge(root: string, ref: string, noFF: boolean): $CancellablePro
 }
 
 /**
+ * MergeFavoring is Merge waarbij botsende regels van side komen: "ours" (de huidige branch) of
+ * "theirs" (ref). Conflicten die niet over regels gaan, houden de merge nog steeds op.
+ */
+export function MergeFavoring(root: string, ref: string, noFF: boolean, side: string): $CancellablePromise<void> {
+    return $Call.ByID(3483478276, root, ref, noFF, side);
+}
+
+/**
  * MergeParents zijn de ouders van merge-commit hash, op volgorde.
  */
 export function MergeParents(root: string, hash: string): $CancellablePromise<$models.MergeParent[]> {

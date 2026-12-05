@@ -193,7 +193,30 @@ func (r *Runner) FastForward(ctx context.Context, root, upstream string) error {
 // altijd een merge-commit, ook als een fast-forward kan; anders beslist git (en merge.ff in de
 // config). Bij conflicten stopt git halverwege; Operation meldt dan de merge.
 func (r *Runner) Merge(ctx context.Context, root, rev string, noFF bool) error {
-	args := []string{"merge", "--no-edit"}
+	return r.merge(ctx, root, rev, noFF)
+}
+
+// MergeSide is de kant die wint waar beide branches dezelfde regels veranderden.
+type MergeSide string
+
+// De kanten van MergeFavoring: de huidige branch, of de branch die erin gaat.
+const (
+	MergeOurs   MergeSide = "ours"
+	MergeTheirs MergeSide = "theirs"
+)
+
+// MergeFavoring is Merge waarbij botsende regels van side komen (-X ours of -X theirs). Andere
+// conflicten, zoals verwijderd tegen gewijzigd, houden de merge nog steeds op.
+func (r *Runner) MergeFavoring(ctx context.Context, root, rev string, noFF bool, side MergeSide) error {
+	if side != MergeOurs && side != MergeTheirs {
+		return fmt.Errorf("git merge: unknown side %q", side)
+	}
+
+	return r.merge(ctx, root, rev, noFF, "-X", string(side))
+}
+
+func (r *Runner) merge(ctx context.Context, root, rev string, noFF bool, extra ...string) error {
+	args := append([]string{"merge", "--no-edit"}, extra...)
 	if noFF {
 		args = append(args, "--no-ff")
 	}

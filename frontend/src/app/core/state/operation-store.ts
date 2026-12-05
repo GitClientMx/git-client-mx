@@ -8,7 +8,10 @@ import { StashStore } from './stash-store';
 import { shortHash } from '../../shared/format';
 
 /** De keuze uit de merge-dialoog: gewoon mergen, of alles als één commit met dit bericht. */
-export type MergeChoice = { noFF: boolean; squash?: undefined } | { squash: { message: string } };
+export type MergeChoice = { noFF: boolean; favor?: MergeSide; squash?: undefined } | { squash: { message: string } };
+
+/** De kant die wint waar beide branches dezelfde regels veranderden: de huidige (ours) of de gemergede (theirs). */
+export type MergeSide = 'ours' | 'theirs';
 
 /** Hoe een merge, rebase of voortzetting afliep. */
 export type OperationOutcome = 'done' | 'conflict' | 'failed';
@@ -143,15 +146,18 @@ export class OperationStore {
   }
 
   /** Merget een branch, remote branch of tag in de huidige branch. */
-  merge(ref: string, noFF: boolean): Promise<OperationOutcome> {
+  merge(ref: string, noFF: boolean, favor?: MergeSide): Promise<OperationOutcome> {
 
-    return this.act((root) => this.backend.merge(root, ref, noFF), `the merge of ${ref}`);
+    return this.act(
+      (root) => (favor === undefined ? this.backend.merge(root, ref, noFF) : this.backend.mergeFavoring(root, ref, noFF, favor)),
+      `the merge of ${ref}`,
+    );
   }
 
   /** Merget zoals in de merge-dialoog gekozen. */
   mergeAs(ref: string, choice: MergeChoice): Promise<OperationOutcome> {
 
-    return choice.squash === undefined ? this.merge(ref, choice.noFF) : this.squashMerge(ref, choice.squash.message);
+    return choice.squash === undefined ? this.merge(ref, choice.noFF, choice.favor) : this.squashMerge(ref, choice.squash.message);
   }
 
   /** Zet alles van een branch als één commit op de huidige branch. */

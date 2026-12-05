@@ -2242,6 +2242,12 @@ export class Backend {
     return call(() => OperationService.Merge(root, ref, noFF));
   }
 
+  /** Als merge, waarbij botsende regels van `side` komen: "ours" of "theirs" (-X). */
+  mergeFavoring(root: string, ref: string, noFF: boolean, side: string): Promise<void> {
+
+    return call(() => OperationService.MergeFavoring(root, ref, noFF, side));
+  }
+
   /** Het voorgestelde bericht voor een squash merge van `ref` in `into`; leeg als er niets te mergen is. */
   squashMessage(root: string, ref: string, into: string): Promise<string> {
 
