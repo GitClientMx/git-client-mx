@@ -185,6 +185,14 @@ Clicking a notification brings the app forward and opens the dossier that fits t
 turned off under **Settings → General → Notifications**. The same question reported twice, by the hook and by the agent, gives one
 notification. The app registers itself with Windows to show them, which is a few entries under your own user in the registry.
 
+## Move a worktree, or repair its links
+
+In the **⋯** menu of a worktree, **Move…** moves its folder to a new path that does not exist yet. The main folder, a
+locked worktree and a worktree that is open or has an agent in it cannot be moved.
+
+Moved a folder by hand? Git then loses the link. Choose **Repair worktree links…** in the command palette and enter the
+new folder (`git worktree repair`). Leave the field empty if you moved the repository itself.
+
 ## Review on the forge instead of merging here
 
 Not every team merges on one laptop. If the remote is on GitHub, GitLab, Bitbucket Cloud, Forgejo or Gitea (Codeberg), a
