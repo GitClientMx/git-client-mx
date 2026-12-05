@@ -72,7 +72,7 @@ nothing else happens. Links such as `gcmx://open?repo=…`, which could come fro
     fetches. A server that does not support this simply sends everything.
   - **Only the most recent history (shallow clone)** runs `git clone --depth N`, with the number of commits you choose (50 to
     start with, 100 000 at most). Only that many commits of one branch come along. Older History, Blame and comparisons with
-    old commits are limited, and git can fetch more history later (`git fetch --deepen` or `--unshallow`).
+    old commits are limited, and you can fetch more history later: **History** then says it is a shallow clone, with **Fetch 500 more** and **Fetch all history** (`git fetch --deepen` or `--unshallow`). A shallow clone follows one branch; deepening does not add the others.
 
 The dialog shows where it will clone to. While it runs, you see git's progress and a **Cancel
 clone** button; if you cancel, the app removes what it had cloned so far. If the host asks for a

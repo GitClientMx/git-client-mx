@@ -47,6 +47,7 @@ import { showRepoTour } from './repo-tour-dialog';
 import { askCreateTag } from './create-tag-dialog';
 import { MergeParentContext, askMergeParent } from './merge-parent-dialog';
 import { askReset } from './reset-dialog';
+import { ShallowNotice } from './shallow-notice';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
@@ -109,6 +110,7 @@ interface MenuCommit {
     AgentLaneToggles,
     GraphDropMenu,
     ErrorBanner,
+    ShallowNotice,
     HotspotsTab,
     CdkMenu,
     CdkMenuItem,

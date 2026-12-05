@@ -2161,6 +2161,18 @@ export class Backend {
     return operation(() => SyncService.Fetch(root));
   }
 
+  /** Of `root` een shallow clone is. */
+  shallow(root: string): Promise<boolean> {
+
+    return call(() => SyncService.Shallow(root));
+  }
+
+  /** Haalt `depth` commits meer historie op, of met 0 alles. De voortgang is die van een fetch. */
+  deepen(root: string, depth: number): Operation<void> {
+
+    return operation(() => SyncService.Deepen(root, depth));
+  }
+
   /** Haalt één remote op; remote branches die op de server weg zijn, gaan hier ook weg. */
   fetchRemote(root: string, remote: string): Operation<void> {
 

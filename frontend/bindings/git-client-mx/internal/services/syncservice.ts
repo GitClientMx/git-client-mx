@@ -15,6 +15,15 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Deepen haalt depth commits meer historie op, of met depth 0 alles, van de remote van de huidige
+ * branch (anders origin). Is de historie al compleet, dan gebeurt er niets. Voortgang en annuleren
+ * gaan zoals bij Fetch.
+ */
+export function Deepen(root: string, depth: number): $CancellablePromise<void> {
+    return $Call.ByID(2119389723, root, depth);
+}
+
+/**
  * Fetch haalt alle remotes op. Annuleren (via de context) stopt git.
  */
 export function Fetch(root: string): $CancellablePromise<void> {
@@ -98,6 +107,13 @@ export function PushTo(root: string, remote: string): $CancellablePromise<void> 
  */
 export function PushUpTo(root: string, hash: string): $CancellablePromise<void> {
     return $Call.ByID(1859237698, root, hash);
+}
+
+/**
+ * Shallow zegt of root een shallow clone is.
+ */
+export function Shallow(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(515008846, root);
 }
 
 // Private type creation functions
