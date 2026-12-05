@@ -7,6 +7,7 @@ import { SubmoduleStore } from '../../core/state/submodule-store';
 import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
+import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
 import { TopBarMenus } from '../shell/top-bar-menus';
 import { START_VIEW } from '../../core/start-view';
 import { Command, CommandFactory } from './command';
@@ -32,6 +33,10 @@ export class RepositoryCommands {
         detail: 'Clone another repository into a folder of this one',
         disabled: syncBusy,
         reason: 'Wait for the running fetch, pull or push',
+      },
+      {
+        ...this.command('repository.lfsPatterns', 'Git LFS patterns…', 'Repository', () => openLfsPatterns(this.dialog)),
+        detail: 'Which files are kept in Git LFS',
       },
     ];
     const tabs = this.repositories.tabs();

@@ -78,6 +78,7 @@ export type ErrorCode =
   | 'nothing_to_merge'
   | 'squash_conflict'
   | 'submodule_refused'
+  | 'lfs_refused'
   | 'queue_not_ready'
   | 'queue_stale'
   | 'queue_adversary'
@@ -211,6 +212,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'nothing_to_merge',
   'squash_conflict',
   'submodule_refused',
+  'lfs_refused',
   'queue_not_ready',
   'queue_stale',
   'queue_adversary',

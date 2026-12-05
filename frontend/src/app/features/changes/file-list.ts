@@ -63,6 +63,10 @@ export class FileList {
   readonly stash = output<string[]>();
   /** De gebruiker wil dit bestand negeren (.gitignore). */
   readonly ignore = output<string>();
+  /** De repository gebruikt Git LFS en git-lfs is er. */
+  readonly canTrackLfs = input(false);
+  /** De gebruiker wil dit bestand, of bestanden zoals dit, in Git LFS. */
+  readonly trackLfs = output<string>();
 
   protected readonly navigation = inject(FileNavigation);
   protected readonly copyText = inject(CopyText);

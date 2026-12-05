@@ -4,11 +4,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 
 import { Area, ChangesStore } from '../../core/state/changes-store';
 import { StashStore } from '../../core/state/stash-store';
+import { SubmoduleStore } from '../../core/state/submodule-store';
 import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { PatchActions, stagedPatch } from '../patches/patch-actions';
 import { stashChanges, stashFiles } from '../stash/stash-dialog';
+import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
 import { FileList, FileView } from './file-list';
 import { askIgnore } from './ignore-dialog';
 import { readStored, writeStored } from '../../shared/storage';
@@ -42,6 +44,7 @@ export class ChangeGroups {
   protected readonly stash = inject(StashStore);
   protected readonly patches = inject(PatchActions);
   protected readonly stagedPatch = stagedPatch;
+  protected readonly submodules = inject(SubmoduleStore);
   private readonly dialog = inject(Dialog);
 
   /** List of Tree; dezelfde keuze in Changes en in het dossier. */
@@ -82,6 +85,11 @@ export class ChangeGroups {
   }
 
   /** Bergt de bestanden van "In the commit" op; zo is elke selectie te maken door te stagen. */
+  protected trackLfs(path: string): void {
+
+    openLfsPatterns(this.dialog, path);
+  }
+
   protected stashStaged(): void {
 
     this.stashSelection(this.store.staged().map((file) => file.path));

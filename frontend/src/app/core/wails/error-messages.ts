@@ -63,7 +63,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   unsafe_url:
     'A submodule has an address the app does not fetch from, such as ext::, which can run any command. ' +
     'Check .gitmodules and .git/config; if you trust the address, fetch it in a terminal.',
-  lfs_missing: 'Git LFS is not installed, so locks are not available. Install git-lfs and check again.',
+  lfs_missing: 'Git LFS is not installed. Install git-lfs and check again.',
   lfs_locks_failed: 'Git LFS could not read or change the locks. The remote may have no LFS server, or no lock support, or you are not signed in.',
   lfs_unlock_refused: 'The LFS server did not unlock this file. The lock may belong to someone else.',
   lfs_push_failed: 'Git LFS could not send the files to the LFS server. Check the connection and your login, and try again.',
@@ -83,6 +83,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   squash_conflict:
     'The squash merge would conflict, so nothing was changed. Merge the other way first (or rebase the branch) to resolve the conflicts, then squash.',
   submodule_refused: 'The submodule was not changed.',
+  lfs_refused: 'What Git LFS tracks was not changed.',
   queue_not_ready: 'This branch is not ready to merge yet: wait until its trial merge is tested, or try again.',
   queue_stale: 'The base branch or this branch moved since the test. The merge queue tests it again; merge it once it is ready.',
   queue_adversary:

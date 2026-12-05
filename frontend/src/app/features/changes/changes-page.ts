@@ -28,6 +28,7 @@ import { HotspotHint } from '../history/hotspot-hint';
 import { LfsLockList } from '../submodules/lfs-lock-list';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { LfsNotice } from '../submodules/lfs-notice';
+import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
 import { SubmoduleList } from '../submodules/submodule-list';
 import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
 import { readStored, writeStored } from '../../shared/storage';
@@ -249,6 +250,11 @@ export class ChangesPage {
   protected async lockFile(): Promise<void> {
 
     await lockFileWithPrompt(this.dialog, this.lfsLocks);
+  }
+
+  protected lfsPatterns(): void {
+
+    openLfsPatterns(this.dialog);
   }
 
   protected addSubmodule(): void {
