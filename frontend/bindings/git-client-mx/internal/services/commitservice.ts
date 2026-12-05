@@ -73,6 +73,30 @@ export function LastMessage(root: string): $CancellablePromise<string> {
 }
 
 /**
+ * RemoveReplacement haalt de vervanging van original weg; git leest daarna weer de commit zelf.
+ */
+export function RemoveReplacement(root: string, original: string): $CancellablePromise<void> {
+    return $Call.ByID(3342007944, root, original);
+}
+
+/**
+ * Replace laat git de commit replacement tonen waar original staat. Beide zijn een hash, branch of
+ * tag. De geschiedenis zelf verandert niet, en de vervanging wordt niet gepusht.
+ */
+export function Replace(root: string, original: string, replacement: string): $CancellablePromise<void> {
+    return $Call.ByID(2397414356, root, original, replacement);
+}
+
+/**
+ * Replacements geeft de vervangingen (refs/replace) van de repository.
+ */
+export function Replacements(root: string): $CancellablePromise<$models.ReplacementInfo[]> {
+    return $Call.ByID(3976544113, root).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * Template geeft het commitsjabloon (commit.template) om een leeg bericht mee te vullen; leeg als er
  * geen is of het bestand niet bruikbaar is (geen gewoon bestand, of groter dan 64 KiB). De regels met
  * het commentteken blijven staan: ze gaan er bij het committen af, zoals git dat doet.
@@ -85,3 +109,5 @@ export function Template(root: string): $CancellablePromise<string> {
 const $$createType0 = $models.CoAuthor.createFrom;
 const $$createType1 = $Create.Array($$createType0);
 const $$createType2 = $models.Head.createFrom;
+const $$createType3 = $models.ReplacementInfo.createFrom;
+const $$createType4 = $Create.Array($$createType3);

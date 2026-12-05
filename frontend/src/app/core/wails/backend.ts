@@ -138,6 +138,7 @@ import {
   HealthReport,
   HealthService,
   IntegrityReport,
+  ReplacementInfo,
   MaintenanceStatus,
   SparseTree,
   DiffHotspots,
@@ -400,6 +401,7 @@ export type {
   AutoHealth,
   HealthReport,
   IntegrityReport,
+  ReplacementInfo,
   MaintenanceStatus,
   SparseTree,
   DiffHotspots,
@@ -1423,6 +1425,24 @@ export class Backend {
   ignoreFile(root: string, path: string, scope: IgnoreScope): Promise<IgnoreResult> {
 
     return call(() => ChangesService.Ignore(root, path, scope));
+  }
+
+  /** De vervangingen van commits (refs/replace). */
+  replacements(root: string): Promise<ReplacementInfo[]> {
+
+    return call(() => CommitService.Replacements(root));
+  }
+
+  /** Laat git de commit `replacement` tonen waar `original` staat. */
+  replaceCommit(root: string, original: string, replacement: string): Promise<void> {
+
+    return call(() => CommitService.Replace(root, original, replacement));
+  }
+
+  /** Haalt de vervanging van `original` weg. */
+  removeReplacement(root: string, original: string): Promise<void> {
+
+    return call(() => CommitService.RemoveReplacement(root, original));
   }
 
   /** Haalt bestanden uit de index zonder ze te verwijderen (git rm --cached). */

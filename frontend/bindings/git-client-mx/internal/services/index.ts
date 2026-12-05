@@ -405,6 +405,8 @@ export {
     Remote,
     RemoteCheck,
     RemovedRoutine,
+    ReplacedCommit,
+    ReplacementInfo,
     ReplayCommit,
     ReplayPlan,
     Repository,
