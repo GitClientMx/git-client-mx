@@ -1423,6 +1423,24 @@ export class Backend {
     return call(() => ChangesService.StopTracking(root, paths));
   }
 
+  /** Negeert lokale wijzigingen in gevolgde bestanden (skip-worktree). */
+  skipWorktree(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.SkipWorktree(root, paths));
+  }
+
+  /** Laat git de wijzigingen in deze bestanden weer zien. */
+  trackAgain(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.TrackAgain(root, paths));
+  }
+
+  /** De bestanden waarvan git de lokale wijzigingen nu negeert. */
+  skippedFiles(root: string): Promise<string[]> {
+
+    return call(() => ChangesService.SkippedFiles(root));
+  }
+
   /** Welke regel uit welk bestand `path` negeert (git check-ignore -v), en of het bestand toch gevolgd wordt. */
   whyIgnored(root: string, path: string): Promise<IgnoreReason> {
 

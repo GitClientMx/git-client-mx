@@ -8,6 +8,7 @@ import { cloneAndOpen } from '../start/clone-dialog';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
 import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
+import { openSkippedFiles } from '../changes/skipped-files-dialog';
 import { TopBarMenus } from '../shell/top-bar-menus';
 import { START_VIEW } from '../../core/start-view';
 import { Command, CommandFactory } from './command';
@@ -37,6 +38,10 @@ export class RepositoryCommands {
       {
         ...this.command('repository.lfsPatterns', 'Git LFS patterns…', 'Repository', () => openLfsPatterns(this.dialog)),
         detail: 'Which files are kept in Git LFS',
+      },
+      {
+        ...this.command('repository.skippedFiles', 'Files with ignored changes…', 'Repository', () => openSkippedFiles(this.dialog)),
+        detail: 'Local changes git ignores (skip-worktree)',
       },
     ];
     const tabs = this.repositories.tabs();

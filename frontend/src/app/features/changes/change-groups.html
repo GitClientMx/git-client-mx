@@ -101,6 +101,7 @@
       (toggleStaged)="stage($event)"
       (discard)="discard($event)"
       (ignore)="ignore($event)"
+      (skip)="skipLocalChanges($event)"
       [canTrackLfs]="submodules.lfsAvailable()"
       (trackLfs)="trackLfs($event)"
     />

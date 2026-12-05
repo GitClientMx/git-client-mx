@@ -154,12 +154,26 @@ describe('ChangesPage', () => {
     const root = await render();
 
     rightClick(root.querySelector('[data-path="src/a.ts"]'));
-    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Stash file…', 'Ignore…', 'History', 'Blame', 'Copy path']));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Stage', 'Discard changes…', 'Stash file…', 'Ignore…', 'Ignore local changes…', 'History', 'Blame', 'Copy path']));
 
     rightClick(root.querySelector('[data-path="README.md"]'));
     await vi.waitFor(() => expect(menuLabels()).toEqual(['Unstage', 'Stash file…', 'History', 'Blame', 'Copy path']));
     menuItem('Unstage')?.click();
     await vi.waitFor(() => expect(backend.unstage).toHaveBeenCalledWith(REPOSITORY.root, ['README.md']));
+  });
+
+  it('negeert lokale wijzigingen pas na bevestiging', async () => {
+    const root = await render();
+
+    rightClick(root.querySelector('[data-path="src/a.ts"]'));
+    await vi.waitFor(() => expect(menuItem('Ignore local changes…')).toBeDefined());
+    menuItem('Ignore local changes…')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container button.button--primary')).not.toBeNull());
+    expect(backend.skipWorktree).not.toHaveBeenCalled();
+
+    document.querySelector<HTMLButtonElement>('.cdk-overlay-container button.button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.skipWorktree).toHaveBeenCalledWith(REPOSITORY.root, ['src/a.ts']));
   });
 
   it('biedt naast de gestagede bestanden aan alleen die op te bergen', async () => {

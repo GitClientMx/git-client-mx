@@ -293,6 +293,16 @@ export class ChangesStore {
     return this.act((root) => this.backend.stopTracking(root, paths));
   }
 
+  skipWorktree(paths: string[]): Promise<boolean> {
+
+    return this.act((root) => this.backend.skipWorktree(root, paths));
+  }
+
+  trackAgain(paths: string[]): Promise<boolean> {
+
+    return this.act((root) => this.backend.trackAgain(root, paths));
+  }
+
   /** Welke regel `path` negeert, of `null` als het opvragen niet lukte. */
   async whyIgnored(path: string): Promise<IgnoreReason | null> {
 

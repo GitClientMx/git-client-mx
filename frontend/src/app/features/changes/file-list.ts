@@ -63,6 +63,8 @@ export class FileList {
   readonly stash = output<string[]>();
   /** De gebruiker wil dit bestand negeren (.gitignore). */
   readonly ignore = output<string>();
+  /** De gebruiker wil dat git de lokale wijzigingen in dit bestand negeert (skip-worktree). */
+  readonly skip = output<string>();
   /** De repository gebruikt Git LFS en git-lfs is er. */
   readonly canTrackLfs = input(false);
   /** De gebruiker wil dit bestand, of bestanden zoals dit, in Git LFS. */
@@ -71,6 +73,7 @@ export class FileList {
   protected readonly navigation = inject(FileNavigation);
   protected readonly copyText = inject(CopyText);
   protected readonly historyPath = historyPath;
+  protected readonly modified = ChangeKind.ChangeModified;
 
   protected readonly items = computed<FileItem<FileStatus>[]>(() =>
     this.files().map((file) => ({

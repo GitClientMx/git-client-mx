@@ -40,6 +40,12 @@
         <span>Ignore…</span>
       </button>
     }
+    @if (canDiscard() && file.unstaged === modified && !file.submodule) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="skip.emit(file.path)">
+        <app-icon name="close" [size]="14" />
+        <span>Ignore local changes…</span>
+      </button>
+    }
     @if (canDiscard() && canTrackLfs() && !file.submodule) {
       <button type="button" class="menu__item" cdkMenuItem [disabled]="busy()" (cdkMenuItemTriggered)="trackLfs.emit(file.path)">
         <app-icon name="plus" [size]="14" />
