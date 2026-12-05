@@ -145,11 +145,17 @@ export class Commands {
         },
         {
           ...this.factory.command('branch.menu', 'Switch branch…', 'Branches', () => this.menus.openBranch()),
-          disabled: head?.unborn !== false,
+          disabled: head === undefined || (head.unborn && this.branches.local().length === 0),
           detail: 'Every branch with where it lives, and what switching does to your changes',
           reason: 'There are no commits yet',
         },
         this.factory.command('branch.create', 'New branch…', 'Branches', () => this.createBranch()),
+        {
+          ...this.factory.command('branch.orphan', 'New orphan branch…', 'Branches', () => this.createOrphanBranch()),
+          disabled: head?.unborn !== false,
+          detail: 'A branch without any history, such as for a documentation site',
+          reason: 'There are no commits yet',
+        },
         ...this.gitFlowCommands(head?.unborn !== false, branch),
         // Eerst naar de cockpit: daar staat de nieuwe worktree, met wat er gebeurt.
         this.factory.command('worktree.new', 'New agent worktree…', 'Worktrees', async () => {
@@ -515,6 +521,22 @@ export class Commands {
 
     if (answer !== null) {
       await this.branches.create(answer.value.trim(), '', answer.checked);
+    }
+  }
+
+  private async createOrphanBranch(): Promise<void> {
+
+    const answer = await prompt(this.dialog, {
+      title: 'New orphan branch',
+      label: 'Name',
+      confirm: 'Create',
+      checkbox: { label: 'Keep the current files, staged for the first commit', value: false },
+      hint: 'The branch has no history. Without the box ticked the tracked files are removed from the folder; '
+        + 'they stay on the branch you are on now. The branch appears in the list after its first commit.',
+    });
+
+    if (answer !== null) {
+      await this.branches.createOrphan(answer.value.trim(), answer.checked);
     }
   }
 

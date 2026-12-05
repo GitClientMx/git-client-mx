@@ -5,6 +5,7 @@ import { StashStore, stashTitle } from '../../core/state/stash-store';
 import { Stash } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { prompt } from '../../shared/ui/prompt-dialog';
 
 /**
  * Zet een stash terug; met `pop` wordt hij daarna weggegooid. Bij een conflict gaat de app naar
@@ -31,5 +32,20 @@ export async function dropStash(dialog: Dialog, store: StashStore, stash: Stash,
 
   if (ok) {
     await store.drop(stash);
+  }
+}
+
+/** Vraagt een naam en maakt van de stash een branch; lukt dat, dan staat Wijzigingen open. */
+export async function branchFromStash(dialog: Dialog, store: StashStore, router: Router, stash: Stash): Promise<void> {
+
+  const answer = await prompt(dialog, {
+    title: 'Create branch from stash',
+    label: 'Branch name',
+    confirm: 'Create branch',
+    hint: `The new branch starts at the commit "${stashTitle(stash)}" was made on, with its changes. The stash is then removed.`,
+  });
+
+  if (answer !== null && (await store.branchFrom(stash, answer.value.trim()))) {
+    await router.navigateByUrl('/changes');
   }
 }

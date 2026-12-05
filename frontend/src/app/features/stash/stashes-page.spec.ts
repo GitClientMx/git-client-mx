@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -95,7 +95,7 @@ describe('StashesPage', () => {
     const older = [...root.querySelectorAll('.pick')].find((s) => s.textContent?.includes('Ouder werk'));
 
     rightClick(older);
-    await vi.waitFor(() => expect(menuLabels()).toEqual(['Pop', 'Apply', 'Drop…']));
+    await vi.waitFor(() => expect(menuLabels()).toEqual(['Pop', 'Apply', 'Create branch…', 'Drop…']));
     await vi.waitFor(() => expect(root.querySelector('.pick--selected')?.textContent).toContain('Ouder werk'));
 
     menuItem('Apply')?.click();
@@ -109,6 +109,29 @@ describe('StashesPage', () => {
     button(document.querySelector('.confirm') as HTMLElement, 'Drop')?.click();
 
     await vi.waitFor(() => expect(backend.stashDrop).toHaveBeenCalledWith(REPOSITORY.root, 1, 'd'.repeat(40)));
+  });
+
+  it('maakt van een stash een branch met de opgegeven naam', async () => {
+    backend.stashes.mockResolvedValue([stash()]);
+
+    // De testrouter kent geen routes; we willen alleen weten dat de app erheen gaat.
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const root = await render();
+
+    rightClick(root.querySelector('.pick'));
+    await vi.waitFor(() => expect(menuItem('Create branch…')?.disabled).toBe(false));
+    menuItem('Create branch…')?.click();
+    await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Create branch')).toBeDefined());
+
+    const input = document.querySelector<HTMLInputElement>('#prompt-input') as HTMLInputElement;
+
+    input.value = ' uit-stash ';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(document.querySelector('.prompt') as HTMLElement, 'Create branch')?.disabled).toBe(false));
+    button(document.querySelector('.prompt') as HTMLElement, 'Create branch')?.click();
+
+    await vi.waitFor(() => expect(backend.stashBranch).toHaveBeenCalledWith(REPOSITORY.root, 0, 'c'.repeat(40), 'uit-stash'));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
   });
 
   it('bergt de wijzigingen op met een omschrijving', async () => {

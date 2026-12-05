@@ -244,6 +244,12 @@ export class StashStore {
     return outcome;
   }
 
+  /** Maakt een branch van de stash en gaat erheen; de stash verdwijnt dan uit de lijst. */
+  branchFrom(stash: Stash, name: string): Promise<boolean> {
+
+    return this.act((root) => this.backend.stashBranch(root, stash.index, stash.hash, name));
+  }
+
   /** Gooit een stash weg. */
   drop(stash: Stash): Promise<boolean> {
 

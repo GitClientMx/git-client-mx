@@ -23,6 +23,15 @@ export function Apply(root: string, index: number, hash: string, pop: boolean): 
 }
 
 /**
+ * Branch maakt een branch op de commit waarop de stash gemaakt is, gaat erheen, zet de stash daar
+ * terug en gooit hem weg (git stash branch). Zo komt een stash die niet meer past toch terug. Dat
+ * kan alleen zonder wijzigingen in gevolgde bestanden (local_changes).
+ */
+export function Branch(root: string, index: number, hash: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(4238296180, root, index, hash, name);
+}
+
+/**
  * Diff geeft de diff van één bestand in een stash; met untracked van een niet-gevolgd bestand, en
  * met ignoreWhitespace zonder verschillen in witruimte.
  */

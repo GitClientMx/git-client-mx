@@ -79,8 +79,15 @@ export class BranchMenu {
 
     return head === undefined ? '' : headLabel(head);
   });
-  /** Wisselen kan niet zonder commits, en niet midden in een merge of rebase. */
-  protected readonly disabled = computed(() => this.repositories.repository()?.head.unborn !== false || this.operations.operation() !== null);
+  /**
+   * Wisselen kan niet midden in een merge of rebase, en niet als er nog geen enkele branch is. Op een
+   * branch zonder commits (orphan) zijn die er wel, en moet je terug kunnen.
+   */
+  protected readonly disabled = computed(() => {
+    const head = this.repositories.repository()?.head;
+
+    return head === undefined || (head.unborn && this.store.local().length === 0) || this.operations.operation() !== null;
+  });
   private readonly current = computed(() => {
     const head = this.repositories.repository()?.head;
 
@@ -136,6 +143,13 @@ export class BranchMenu {
   private readonly changedPaths = computed(() => (this.changes.status()?.files ?? []).map((file) => file.path));
 
   constructor() {
+
+    // Op een branch zonder commits hangt het van de andere branches af of er iets te wisselen valt.
+    effect(() => {
+      if (this.repositories.repository()?.head.unborn === true) {
+        untracked(() => this.store.activate());
+      }
+    });
 
     // Ctrl+B of de palette: het paneel gaat open, als wisselen nu kan.
     whenAsked(inject(TopBarMenus).branch, () => {
