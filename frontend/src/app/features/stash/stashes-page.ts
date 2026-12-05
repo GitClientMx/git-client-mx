@@ -10,7 +10,7 @@ import { Stash } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
-import { applyStash, dropStash } from './stash-actions';
+import { applyStash, branchFromStash, dropStash } from './stash-actions';
 import { stashChanges } from './stash-dialog';
 import { StashDetails } from './stash-details';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
@@ -55,6 +55,11 @@ export class StashesPage {
   protected apply(stash: Stash, pop: boolean): void {
 
     void applyStash(this.store, this.router, stash, pop);
+  }
+
+  protected branch(stash: Stash): void {
+
+    void branchFromStash(this.dialog, this.store, this.router, stash);
   }
 
   protected drop(stash: Stash): void {

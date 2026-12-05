@@ -58,6 +58,15 @@ export function Create(root: string, name: string, startPoint: string, checkout:
 }
 
 /**
+ * CreateOrphan maakt een branch zonder geschiedenis en gaat erheen. Met keepFiles blijven de bestanden
+ * gestaged staan; anders gaan de gevolgde bestanden uit de werkmap, en dat kan alleen zonder
+ * wijzigingen daarin (local_changes). De vorige branch blijft zoals hij was.
+ */
+export function CreateOrphan(root: string, name: string, keepFiles: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4176457715, root, name, keepFiles);
+}
+
+/**
  * CreateTag maakt een tag op een commit: licht, geannoteerd of ondertekend. Bij een ondertekende
  * tag kan git om de passphrase van de sleutel vragen (askpass), en een mislukte ondertekening krijgt
  * dezelfde foutcodes als bij een commit (signing_passphrase en de andere).

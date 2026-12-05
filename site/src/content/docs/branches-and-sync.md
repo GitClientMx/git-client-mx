@@ -173,6 +173,14 @@ still stop the merge.
 commits, and while another operation is running. The rebase dialog warns that your commits get new hashes, and
 that if they are already on the remote you will need a [force push](#force-push) afterwards.
 
+### Start a branch without history
+
+For something that has nothing to do with your code, such as a branch that only holds a website, open the command
+palette and choose **New orphan branch…** (`git switch --orphan`). The tracked files leave the folder; they stay on
+the branch you came from. Tick **Keep the current files** to start the new history with them, staged
+(`git checkout --orphan`). The branch appears in the lists after its first commit, and until then you can simply
+switch back.
+
 ### Release a version
 
 When you are on a branch and want to ship a version, switch to **Tags** at the top of **Branches** and press
@@ -328,6 +336,12 @@ If the changes conflict with what is in your working tree now, the app takes you
 and the stash is kept until you drop it.
 
 **Drop** says it can't be undone, but `Ctrl+Shift+Z` does bring a dropped stash back.
+
+### Turn a stash into a branch
+
+If a stash no longer applies because the branch moved on, right-click it and choose **Create branch…**. The app makes
+a branch on the commit the stash was made on, puts the changes there and removes the stash (`git stash branch`). This
+needs a working tree without changes in tracked files.
 
 ### Stash only some files
 

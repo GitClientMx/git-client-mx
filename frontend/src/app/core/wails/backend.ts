@@ -2547,6 +2547,18 @@ export class Backend {
     return call(() => StashService.Push(root, message, untracked));
   }
 
+  /** Een branch op de commit waarop de stash gemaakt is, met de stash erin; die verdwijnt uit de lijst. */
+  stashBranch(root: string, index: number, hash: string, name: string): Promise<void> {
+
+    return call(() => StashService.Branch(root, index, hash, name));
+  }
+
+  /** Een branch zonder geschiedenis; met `keepFiles` blijven de bestanden gestaged staan. */
+  createOrphanBranch(root: string, name: string, keepFiles: boolean): Promise<void> {
+
+    return call(() => BranchService.CreateOrphan(root, name, keepFiles));
+  }
+
   /** Bergt alleen de gekozen ongestagede regels van `path` op. */
   stashPushLines(root: string, message: string, path: string, selection: LineSelection[]): Promise<Stash> {
 

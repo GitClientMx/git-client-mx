@@ -339,6 +339,12 @@ export class BranchStore {
     this.action.clear();
   }
 
+  /** Maakt een branch zonder geschiedenis en gaat erheen. */
+  createOrphan(name: string, keepFiles: boolean): Promise<boolean> {
+
+    return this.act((root) => this.backend.createOrphanBranch(root, name, keepFiles), `starting ${name}`);
+  }
+
   /**
    * Voert een actie uit. Met `label` kan hij na opbergen opnieuw (zie StashStore) als lokale
    * wijzigingen in de weg stonden.
