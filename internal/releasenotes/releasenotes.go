@@ -224,11 +224,29 @@ func whyEntry(item logEntry) Entry {
 	paragraph, _, _ := strings.Cut(strings.ReplaceAll(strings.TrimSpace(item.body), "\r\n", "\n"), "\n\n")
 	paragraph = strings.Join(strings.Fields(paragraph), " ")
 
-	if paragraph != "" && len(paragraph) <= maxDetail && !structured.MatchString(paragraph) {
-		entry.Detail = paragraph
+	if paragraph != "" && !structured.MatchString(paragraph) {
+		entry.Detail = leadingSentences(paragraph, maxDetail)
 	}
 
 	return entry
+}
+
+// leadingSentences geeft de eerste hele zinnen van text die samen niet langer zijn dan limit. Past al de eerste
+// zin niet, dan is er geen korte uitleg en blijft het leeg.
+func leadingSentences(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+
+	end := 0
+
+	for index := 0; index+1 < len(text) && index < limit; index++ {
+		if text[index] == '.' && text[index+1] == ' ' {
+			end = index + 1
+		}
+	}
+
+	return text[:end]
 }
 
 // parseLog leest de uitvoer van `git log --format=%H%x00%P%x00%s%x00%b%x1e`.

@@ -415,3 +415,29 @@ func TestLongQuestionsAreCut(t *testing.T) {
 		}
 	}
 }
+
+func TestLeadingSentences(t *testing.T) {
+	t.Parallel()
+
+	long := "Eerste zin. Tweede zin. " + strings.Repeat("woord ", 20) + "Laatste zin."
+
+	cases := []struct {
+		name, text string
+		limit      int
+		want       string
+	}{
+		{"past", "Kort verhaal.", 50, "Kort verhaal."},
+		{"kapt op zinsgrens", long, 30, "Eerste zin. Tweede zin."},
+		{"eerste zin te lang", strings.Repeat("woord ", 20) + "einde.", 30, ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := leadingSentences(tc.text, tc.limit); got != tc.want {
+				t.Errorf("leadingSentences = %q; wil %q", got, tc.want)
+			}
+		})
+	}
+}
