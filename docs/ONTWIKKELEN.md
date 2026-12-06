@@ -902,6 +902,7 @@ Wat per scherm vastligt (canvas-nummers staan in het code-commentaar):
 | Remotes (D35) | `features/remotes`, `features/across/across-remotes` | *Activity \| Remotes* in de kop van Repository; kaart per remote (forge, adres, token, branches, wie volgt, alleen daar), rechts wijzigen. Add begint bij het adres (`git ls-remote`), Remove somt op wat meegaat. Across: tabel met filter op host, Change host en SSH altijd met voorbeeld. |
 | Remotes verhuizen (D36) | `features/remotes/move-remote-dialog` | Move: aanmaken (token), alles pushen zonder forceren, dan pas omzetten; oud adres als tweede remote. Standaard-remote is `remote.pushDefault` + `checkout.defaultRemote`; Push zonder upstream volgt hem. |
 | Repository health (D37) | `features/health` | Oordeel in één zin in de kop met Check again; links de controles (stil lijstje, of To fix open en de rest als chips), rechts Speed and upkeep: objecten als balk met Optimise, instellingen als schakelaars. 980 px breed. |
+| Voortgang naast Push (D38, B) | `features/sync/sync-status` | Eén vak: bovenaan wat git doet met stap en percentage, eronder vier streepjes (de stappen van git); daarna de uitkomst met duur, dan CI met één streepje per workflow. Niets knippert. |
 
 ### Bij een nieuw scherm
 

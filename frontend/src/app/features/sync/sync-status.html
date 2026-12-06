@@ -1,0 +1,61 @@
+@if (progress(); as busy) {
+  <div class="status" aria-live="polite" [title]="busy.title">
+    <span class="status__top">
+      <b>{{ busy.text }}</b>
+      @if (busy.step !== null) {
+        <span class="status__muted">&ngsp;· step {{ busy.step }} of {{ stepCount }}</span>
+      }
+    </span>
+    <span class="status__pct">{{ busy.percent === null ? '' : busy.percent + ' %' }}</span>
+    <button type="button" class="status__cancel" title="Cancel" aria-label="Cancel" (click)="sync.cancel()">
+      <app-icon name="close" [size]="12" />
+    </button>
+    <span class="status__steps" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="busy.percent" aria-valuemin="0" aria-valuemax="100">
+      @for (segment of busy.segments; track $index) {
+        <i class="seg seg--{{ segment.tone }}"><i class="seg__fill" [class.seg__fill--unknown]="segment.fill === null" [style.width.%]="segment.fill === null ? null : segment.fill * 100"></i></i>
+      }
+    </span>
+  </div>
+} @else if (sync.error() !== null) {
+  <div class="status status--failed" role="status">
+    <span class="status__top"><b class="status__failed">✕ {{ failed() }}</b><span class="status__muted">&ngsp;· see below</span></span>
+    <span class="status__steps" aria-hidden="true">
+      @for (segment of failedSegments; track $index) {
+        <i class="seg seg--{{ segment.tone }}"></i>
+      }
+    </span>
+  </div>
+} @else if (finished(); as result) {
+  <div class="status status--passed" aria-live="polite">
+    <span class="status__top"><b class="status__result">✓ {{ result.text }}</b><span class="status__muted">&ngsp;· {{ result.time }}</span></span>
+    <span class="status__steps" aria-hidden="true">
+      @for (segment of done; track $index) {
+        <i class="seg seg--{{ segment.tone }}"></i>
+      }
+    </span>
+  </div>
+} @else if (ci(); as ci) {
+  <div class="status status--{{ ci.tone }}" aria-live="polite">
+    <button type="button" class="status__top status__open" title="Open the Repository tab" (click)="openCi()">
+      @switch (ci.tone) {
+        @case ('passed') {
+          <b class="status__result">✓ {{ ci.text }}</b>
+        }
+        @case ('failed') {
+          <b class="status__failed">✕ {{ ci.text }}</b>
+        }
+        @default {
+          <b>{{ ci.text }}</b>
+        }
+      }
+    </button>
+    @if (ci.failed; as run) {
+      <button type="button" class="status__link" title="Open the log of {{ run.name }} on the forge" (click)="openLog(run)">Open log</button>
+    }
+    <span class="status__steps" aria-hidden="true">
+      @for (segment of ci.segments; track $index) {
+        <i class="seg seg--{{ segment.tone }}"><i class="seg__fill" [class.seg__fill--unknown]="segment.fill === null" [style.width.%]="segment.fill === null ? null : segment.fill * 100"></i></i>
+      }
+    </span>
+  </div>
+}

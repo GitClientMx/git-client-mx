@@ -196,10 +196,11 @@ What it asks: one request to the release server (`/api/v1/repos/<owner>/<repo>/r
 
 If a newer version exists, the status bar says **Version *x.y.z* is available**. Nothing is downloaded yet. Click it to read the release notes. **Later** hides that version in the status bar, **View release** opens the release page, and **Update** does the following:
 
-1. Downloads the checksum list `SHA256SUMS` and the installer of your architecture, from the same server as the check. Any file from another server is refused.
-2. Computes the SHA-256 of the installer and compares it with the list. On a mismatch, the installer is deleted and the update stops with an error. The app then closes, runs the installer, and the installer starts the app again at the end.
+1. Downloads the checksum list `SHA256SUMS`, its signature `SHA256SUMS.sig` and the installer of your architecture, from the same server as the check. Any file from another server is refused.
+2. Verifies the signature (ed25519) with the public key that is built into the app, and checks that the version named in the signed list is the one offered and is newer than yours. Without a valid signature nothing is installed.
+3. Computes the SHA-256 of the installer and compares it with the list. On a mismatch, the installer is deleted and the update stops with an error. The app then closes, runs the installer, and the installer starts the app again at the end.
 
-Be clear about what this check proves: that the download is complete and matches the checksum published with the release. It does not use a code signature, so it protects against a corrupted or swapped download, not against a release that was itself published by someone else.
+Be clear about what this check proves: that the installer is the one listed by whoever holds the project's signing key. Someone who can only replace the files of a release cannot make the app install their installer. It does not protect against a stolen signing key, and it is not the same as a Windows code signature, which is what Windows itself looks at.
 
 To switch it off, untick **Check automatically, at startup and then every day** in **Settings**, **General**, **Updates**. You can still use **Check now**.
 

@@ -15,6 +15,7 @@ often a few sentences. Typing them breaks your flow.
 - **Claude in the app**: next to Ask, in the box for your question.
 - **Terminals**: in the bar of the terminals at the bottom. What you say is typed into the
   active Claude Code, without Enter, so you can read it first.
+- **New agent**: next to the task you give the agent.
 
 Click the microphone, speak, click again to stop. The button pulses red while it records. A
 recording stops by itself after four minutes.
@@ -24,14 +25,18 @@ recording stops by itself after four minutes.
 The app turns speech into text with [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a
 speech recognition program that runs locally. Nothing is sent to a server, not even the text.
 
-The first click asks to download it once: the program (9 MB) and a model (190 MB), into the
-folder `voice` next to your settings. Both are checked against a fixed SHA-256 checksum; a file that
-does not match is thrown away and never started.
+The first click asks to download it once: the program (9 MB) and a model, into the folder `voice`
+next to your settings. Both are checked against a fixed SHA-256 checksum; a file that does not match
+is thrown away and never started.
 
-## Language
+## Language and model
 
-The language is detected from what you say, so Dutch and English both work. A very short
-sentence can be detected wrongly; say a few words more and try again.
+Next to the microphone are two small buttons. Click one to change it; the app remembers your choice.
+
+- **Language**: **NL** (Dutch, the default), **EN** (English) or **AUTO**, which detects it from what
+  you say. Detection often goes wrong on a short recording, so pick your language if you can.
+- **Model**: **fast** (the default, 190 MB) or **best** (574 MB, much better at Dutch and about four
+  times slower). Each model is downloaded the first time you use it.
 
 ## When it does not work
 

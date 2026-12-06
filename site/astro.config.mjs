@@ -26,7 +26,7 @@ export default defineConfig({
       // Een screenshot is verkleind tot de breedte van de pagina; met een klik wordt hij groot.
       plugins: [starlightImageZoom(), starlightLinksValidator({ errorOnRelativeLinks: false })],
       sidebar: [
-        { label: 'Start here', items: [{ slug: 'getting-started' }, { slug: 'dossiers' }] },
+        { label: 'Start here', items: [{ slug: 'getting-started' }, { slug: 'dossiers' }, { slug: 'features' }] },
         {
           label: 'Everyday work',
           items: [
