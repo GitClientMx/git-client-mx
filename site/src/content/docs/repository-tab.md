@@ -187,14 +187,16 @@ To do this for several repositories at once, use [Across repositories](../across
 
 ## Following a push
 
-After a successful **Push** (or **Publish**) the top bar, next to the sync buttons, follows the run that your commit
-starts on the forge:
+After a successful **Push** (or **Publish**) the box next to the sync buttons follows the runs that your commit
+starts on the forge, with one short bar per workflow (green when it passed, red when it failed, blue while it runs):
 
-1. **Waiting for CI…**: the forge has not started a run for this commit yet. The app asks every few seconds.
-2. **CI running…**: the run is going. The app asks every 15 seconds.
-3. **CI passed** or **CI failed**: the run is done. The note stays for half a minute, or until you click it.
+1. **CI starting…**: the forge has not started a run for this commit yet. The app asks every few seconds.
+2. **CI 1/2 · site running 1:12**: how many workflows are done, and which one is running for how long. The app asks
+   every 15 seconds.
+3. **✓ CI passed · ci, site** or **✕ site failed**: all runs are done. A failure has **Open log**, which opens the log of
+   that workflow on the forge. The note stays for half a minute, or until you click it.
 
-Click the note to open the **Repository** tab, where the commit is listed under **Runs by commit**. This works with the tab closed, and
+Click the text to open the **Repository** tab, where the commit is listed under **Runs by commit**. This works with the tab closed, and
 nothing else on your screen changes. Press it once the run is done to dismiss it.
 
 Some things to know:

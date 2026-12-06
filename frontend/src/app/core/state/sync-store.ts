@@ -7,6 +7,15 @@ import { RepositoryActivityStore } from './repository-activity-store';
 import { RepositoryStore } from './repository-store';
 import { StashStore } from './stash-store';
 
+/** Hoe de laatste synchronisatie begon: wat, wanneer, en bij een push wat er meeging en waarheen. */
+export interface SyncStart {
+  operation: SyncOperation;
+  /** Tijdstip in ms. */
+  at: number;
+  ahead: number;
+  upstream: string;
+}
+
 /** Wat een afgeronde synchronisatie opleverde, voor een korte melding. */
 export type SyncResult = { operation: SyncOperation; outcome: PullOutcome | 'done' };
 
@@ -27,6 +36,7 @@ export class SyncStore {
   private readonly progressState = signal<SyncProgress | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly resultState = signal<SyncResult | null>(null);
+  private readonly startState = signal<SyncStart | null>(null);
 
   private current: Operation<unknown> | null = null;
   /** De laatste fetch, pull of push met de repository waarvoor hij startte, om na bijvoorbeeld opnieuw aanmelden te herhalen. */
@@ -39,6 +49,8 @@ export class SyncStore {
   readonly error = this.errorState.asReadonly();
   /** De uitkomst van de laatste geslaagde operatie. */
   readonly result = this.resultState.asReadonly();
+  /** Hoe de laatste begon; blijft staan na afloop, voor "Pushed 4 commits" en "Push failed". */
+  readonly started = this.startState.asReadonly();
   readonly busy = computed(() => this.runningState() !== null);
 
   constructor() {
@@ -214,6 +226,9 @@ export class SyncStore {
       return false;
     }
 
+    const status = this.changes.status();
+
+    this.startState.set({ operation, at: Date.now(), ahead: status?.ahead ?? 0, upstream: status?.upstream ?? '' });
     this.runningState.set(operation);
     this.progressState.set(null);
     this.errorState.set(null);

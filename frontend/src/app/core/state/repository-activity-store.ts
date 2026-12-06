@@ -93,19 +93,21 @@ export class RepositoryActivityStore {
 
     return followed === null ? null : (this.runs().find((run) => sameCommit(run.sha, followed.sha)) ?? null);
   });
-  /** Hoe het ervoor staat met de run van de gevolgde push; null als er geen push gevolgd wordt. */
+  /** Alle runs bij de gevolgde push, één per workflow, de oudste eerst. */
+  readonly followedRuns = computed<RunInfo[]>(() => {
+    const followed = this.followedState();
+
+    return followed === null ? [] : this.runs().filter((run) => sameCommit(run.sha, followed.sha)).reverse();
+  });
+  /** Hoe het ervoor staat met de runs van de gevolgde push; null als er geen push gevolgd wordt. */
   readonly followState = computed<FollowState | null>(() => {
     if (this.followedState() === null) {
       return null;
     }
 
-    const run = this.followedRun();
+    const runs = this.followedRuns();
 
-    if (run === null) {
-      return 'waiting';
-    }
-
-    return progressOfRun(run.state) ?? 'none';
+    return runs.length === 0 ? 'waiting' : combinedProgress(runs);
   });
 
   private watchers = 0;
@@ -295,9 +297,9 @@ export class RepositoryActivityStore {
     }
 
     const age = Date.now() - followed.at;
-    const run = this.followedRun();
+    const runs = this.followedRuns();
 
-    if (run === null) {
+    if (runs.length === 0) {
       // Geen run voor deze commit: of er is geen CI, of de forge is nog niet zover.
       if (age > FOLLOW_WAIT_LIMIT || (this.loadedState() && !this.activityState().supported)) {
         this.stopFollowing();
@@ -308,7 +310,7 @@ export class RepositoryActivityStore {
       return;
     }
 
-    if (run.state !== 'running') {
+    if (combinedProgress(runs) !== 'running') {
       this.finishedState.set(true);
       this.forget();
       this.deadlineTimer.stop();
@@ -394,4 +396,20 @@ export class RepositoryActivityStore {
 export function sameCommit(a: string, b: string): boolean {
 
   return a !== '' && b !== '' && (a.startsWith(b) || b.startsWith(a));
+}
+
+/** De stand van alle runs van één commit samen: zolang er één loopt loopt hij, anders faalt hij als er één faalde. */
+function combinedProgress(runs: readonly RunInfo[]): FollowState {
+
+  const states = runs.map((run) => progressOfRun(run.state));
+
+  if (states.includes('running')) {
+    return 'running';
+  }
+
+  if (states.includes('failed')) {
+    return 'failed';
+  }
+
+  return states.includes('passed') ? 'passed' : 'none';
 }

@@ -4,7 +4,8 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { PullOutcome, PullStrategy, SyncOperation } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
-import { resultText, SyncBar } from './sync-bar';
+import { SyncBar } from './sync-bar';
+import { resultText } from './sync-steps';
 import { SyncError } from './sync-error';
 
 const ROOT = REPOSITORY.root;
@@ -74,7 +75,7 @@ describe('SyncBar', () => {
 
     button(root, 'Push').click();
 
-    await vi.waitFor(() => expect(root.querySelector('.sync__failed')?.textContent).toBe('Failed'));
+    await vi.waitFor(() => expect(root.querySelector('.status__failed')?.textContent).toBe('✕ Push failed'));
     await banner.whenStable();
 
     const element = banner.nativeElement as HTMLElement;
@@ -84,7 +85,16 @@ describe('SyncBar', () => {
 
     button(element, 'Close').click();
     await vi.waitFor(() => expect(element.querySelector('.sync-error')).toBeNull());
-    expect(root.querySelector('.sync__failed')).toBeNull();
+    expect(root.querySelector('.status__failed')).toBeNull();
+  });
+
+  it('zegt na een push wat er meeging en waarheen, met de streepjes van git vol', async () => {
+    const root = await render();
+
+    button(root, 'Push').click();
+
+    await vi.waitFor(() => expect(root.querySelector('.status__result')?.textContent).toBe('✓ Pushed 1 commit to origin/main'));
+    expect(root.querySelectorAll('.status--passed .seg--passed')).toHaveLength(4);
   });
 
   it('heeft een korte melding per uitkomst', () => {

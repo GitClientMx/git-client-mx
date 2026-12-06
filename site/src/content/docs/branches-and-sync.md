@@ -242,12 +242,15 @@ The top bar has three buttons. They work on all remotes (fetch) or on your branc
 - **Push** sends your commits to the upstream. When there is something to push, the button has a second part
   with the number of commits; see [What goes out](#what-goes-out).
 
-Shortcuts: `Ctrl+Shift+F` fetch, `Ctrl+Shift+L` pull, `Ctrl+Shift+P` push. While one runs you see git's
-progress and a cancel button; afterwards a short note such as "Up to date", "Updated", "Merged", "Rebased",
-"Fetched" or "Pushed" appears for a few seconds.
+Shortcuts: `Ctrl+Shift+F` fetch, `Ctrl+Shift+L` pull, `Ctrl+Shift+P` push. While one runs, the box to the right of
+the buttons says what git does and how far it is ("Writing objects · step 3 of 4 · 62 %"), with four short bars
+below: one per step of git (counting, compressing, sending or receiving, resolving), and **×** to cancel.
+Afterwards it says for a few seconds what came of it and how long it took, such as "Pushed 4 commits to
+origin/main · 3 s", "Up to date", "Updated" or "Merged". When it fails it says "Push failed"; the reason is in the
+bar below.
 
-After a push, the top bar also follows the CI run of your commit on the forge (*CI running…*, *CI passed*,
-*CI failed*); see [Runs, issues and pull requests](../repository-tab/).
+After a push, the same box follows the CI of your commit on the forge, with one bar per workflow; see
+[Runs, issues and pull requests](../repository-tab/#following-a-push).
 
 ### What goes out
 

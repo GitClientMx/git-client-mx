@@ -1,47 +1,23 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { Poller } from '../../core/state/poller';
 import { ChangesStore } from '../../core/state/changes-store';
-import { FollowState, RepositoryActivityStore } from '../../core/state/repository-activity-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { SyncResult, SyncStore } from '../../core/state/sync-store';
-import { PullOutcome, SyncOperation } from '../../core/wails/backend';
+import { SyncStore } from '../../core/state/sync-store';
 import { Dismiss } from '../../shared/ui/dismiss';
 import { Icon } from '../../shared/ui/icon';
-import { Lookup } from '../lookup/lookup';
 import { OutgoingPopover } from '../outgoing/outgoing-popover';
 import { pullWithChoice } from './pull-strategy-dialog';
-
-const RUNNING_TEXT: Record<SyncOperation, string> = {
-  [SyncOperation.$zero]: '',
-  [SyncOperation.SyncFetch]: 'Fetching…',
-  [SyncOperation.SyncPull]: 'Pulling…',
-  [SyncOperation.SyncPush]: 'Pushing…',
-  // Een clone loopt in zijn eigen dialoog, nooit in deze balk.
-  [SyncOperation.SyncClone]: 'Cloning…',
-  [SyncOperation.SyncSubmodules]: 'Updating submodules…',
-};
-
-const CI_TEXT: Record<FollowState, string> = {
-  waiting: 'Waiting for CI…',
-  running: 'CI running…',
-  passed: 'CI passed',
-  failed: 'CI failed',
-  none: 'CI finished',
-};
-
-/** Zo lang blijft de melding na een geslaagde synchronisatie staan. */
-const RESULT_DURATION = 4000;
+import { SyncStatus } from './sync-status';
 
 /**
- * Ophalen, pullen en pushen, met hoeveel commits de branch voor en achter loopt. Tijdens een
- * synchronisatie toont de balk de voortgang van git en een knop om af te breken.
+ * Ophalen, pullen en pushen, met hoeveel commits de branch voor en achter loopt. Ernaast staat de voortgang en wat het
+ * opleverde (SyncStatus).
  */
 @Component({
   selector: 'app-sync-bar',
-  imports: [Dismiss, Icon, OutgoingPopover],
+  imports: [Dismiss, Icon, OutgoingPopover, SyncStatus],
   templateUrl: './sync-bar.html',
   styleUrl: './sync-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,8 +30,6 @@ export class SyncBar {
   private readonly changes = inject(ChangesStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
-  private readonly activity = inject(RepositoryActivityStore);
-  private readonly lookup = inject(Lookup);
   private readonly router = inject(Router);
 
   /** Of het venster met wat er met Push meegaat open is. */
@@ -85,41 +59,6 @@ export class SyncBar {
     return upstream === '' ? 'This branch has no upstream yet' : `Tracks ${upstream}`;
   });
 
-  protected readonly runningText = computed(() => {
-    const running = this.sync.running();
-
-    return running === null ? '' : RUNNING_TEXT[running];
-  });
-  protected readonly percent = computed(() => {
-    const percent = this.sync.progress()?.percent ?? -1;
-
-    return percent < 0 ? null : percent;
-  });
-  protected readonly visibleResult = signal<string | null>(null);
-  /** De run van de laatste push: de balk meldt hem terwijl hij loopt, en kort daarna de uitkomst. */
-  protected readonly ci = computed(() => {
-    const state = this.activity.followState();
-
-    return state === null ? null : { state, text: CI_TEXT[state] };
-  });
-
-  constructor() {
-
-    const timer = new Poller();
-
-    // Een geslaagde synchronisatie kort melden, en dan weer weg.
-    effect(() => {
-      const result = this.sync.result();
-
-      timer.stop();
-      this.visibleResult.set(result === null ? null : resultText(result));
-
-      if (result !== null) {
-        timer.once(RESULT_DURATION, () => this.visibleResult.set(null));
-      }
-    });
-  }
-
   protected fetch(): void {
 
     void this.sync.fetch();
@@ -128,18 +67,6 @@ export class SyncBar {
   protected pull(): Promise<void> {
 
     return pullWithChoice(this.dialog, this.sync, this.ahead(), this.behind());
-  }
-
-  /** Opent de tab Repository, waar de run staat. Een afgeronde run is daarmee gezien. */
-  protected openCi(): void {
-
-    const state = this.activity.followState();
-
-    if (state !== 'waiting' && state !== 'running') {
-      this.activity.dismissFollow();
-    }
-
-    void this.lookup.open('repository');
   }
 
   protected push(): void {
@@ -158,22 +85,5 @@ export class SyncBar {
 
     this.outgoingOpen.set(false);
     void this.router.navigateByUrl('/outgoing');
-  }
-}
-
-/** De korte melding na een geslaagde synchronisatie. */
-export function resultText(result: SyncResult): string {
-
-  switch (result.outcome) {
-    case PullOutcome.PullUpToDate:
-      return 'Up to date';
-    case PullOutcome.PullMerged:
-      return 'Merged';
-    case PullOutcome.PullRebased:
-      return 'Rebased';
-    case PullOutcome.PullFastForward:
-      return 'Updated';
-    default:
-      return { [SyncOperation.SyncFetch]: 'Fetched', [SyncOperation.SyncPush]: 'Pushed', [SyncOperation.SyncSubmodules]: 'Submodules updated' }[result.operation as string] ?? 'Done';
   }
 }
