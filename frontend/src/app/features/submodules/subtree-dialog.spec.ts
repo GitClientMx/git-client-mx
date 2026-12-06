@@ -55,7 +55,7 @@ describe('SubtreeDialog', () => {
         prefix: 'vendor/lib',
         repository: 'origin',
         ref: 'main',
-        squash: true,
+        squash: false,
       }),
     );
   });

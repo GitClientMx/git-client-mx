@@ -39,7 +39,7 @@ const CONFIRM: Record<string, string> = {
           <input type="checkbox" [checked]="squash()" (appChecked)="squash.set($event)" />
           Squash their history into one commit
         </label>
-        <p class="dialog__hint">Needs a clean working tree. Keep the same choice for every later pull.</p>
+        <p class="dialog__hint">Needs a clean working tree. Choose the same for add and every later pull of this folder: mixing them breaks the subtree.</p>
       }
       <div class="dialog__actions">
         <button type="button" class="button" (click)="dialogRef.close()">Cancel</button>
@@ -60,7 +60,7 @@ export class SubtreeDialog {
   protected readonly prefix = signal('');
   protected readonly repository = signal('');
   protected readonly ref = signal('');
-  protected readonly squash = signal(true);
+  protected readonly squash = signal(false);
 
   protected readonly pushes = computed(() => this.action() === SubtreeAction.SubtreePush);
   protected readonly confirm = computed(() => CONFIRM[this.action()]);
