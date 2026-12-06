@@ -5,12 +5,13 @@ import (
 	"testing"
 )
 
-// Alle sleutels hieronder zijn verzonnen: ze hebben de vorm van een echte sleutel en niets meer.
+// Alle sleutels hieronder zijn verzonnen: ze hebben de vorm van een echte sleutel en niets meer. Voorvoegsel en rest
+// staan los van elkaar, zodat de secret scanning van een forge (GitHub push protection) de bron niet als lek leest.
 const (
-	fakeGitHub = "ghp_Q8vL2mXz7RtK4nBw9YcD3hFa6JsE1uPo5GxT"
-	fakeGitLab = "glpat-Zk3Rm8Tq5Wn2Vb7Yd4Hc"
-	fakeAWS    = "AKIAJ3KQ7WMZ5VN2XB4R"
-	fakeSK     = "sk-Hq3Zr8Lm5Tw2Vn7Yb4Dc9Fk6Jp1Xs0Ge"
+	fakeGitHub = "ghp_" + "Q8vL2mXz7RtK4nBw9YcD3hFa6JsE1uPo5GxT"
+	fakeGitLab = "glpat-" + "Zk3Rm8Tq5Wn2Vb7Yd4Hc"
+	fakeAWS    = "AKIA" + "J3KQ7WMZ5VN2XB4R"
+	fakeSK     = "sk-" + "Hq3Zr8Lm5Tw2Vn7Yb4Dc9Fk6Jp1Xs0Ge"
 )
 
 func diffOf(file string, lines ...string) string {
