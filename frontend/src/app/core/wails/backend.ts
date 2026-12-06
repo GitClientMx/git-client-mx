@@ -137,6 +137,8 @@ import {
   AutoHealth,
   HealthReport,
   HealthService,
+  IntegrityReport,
+  ReplacementInfo,
   MaintenanceStatus,
   SparseTree,
   DiffHotspots,
@@ -266,6 +268,7 @@ import {
   Submodule,
   SubmoduleRange,
   SubmoduleRequest,
+  SubtreeRequest,
   SubmoduleService,
   Status,
   SyncProgress,
@@ -398,6 +401,8 @@ export type {
   Head,
   AutoHealth,
   HealthReport,
+  IntegrityReport,
+  ReplacementInfo,
   MaintenanceStatus,
   SparseTree,
   DiffHotspots,
@@ -556,6 +561,7 @@ export type {
   SubmoduleDiff,
   SubmoduleRange,
   SubmoduleRequest,
+  SubtreeRequest,
   SyncProgress,
   TagDetails,
   TagOnRemote,
@@ -708,6 +714,7 @@ export {
   SmellKind,
   SnapshotReason,
   SubmoduleState,
+  SubtreeAction,
   SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
@@ -1009,6 +1016,12 @@ export class Backend {
     return call(() => CloneService.DefaultBranch());
   }
 
+  /** Controleert met git fsck of alle objecten er zijn en kloppen; kan minuten duren. */
+  checkIntegrity(root: string): Operation<IntegrityReport> {
+
+    return operation(() => HealthService.CheckIntegrity(root));
+  }
+
   /**
    * De gezondheidscontrole van de repository (de Windows-dokter): te lange paden, namen die alleen in
    * hoofdletters verschillen, namen die Windows niet toestaat, regeleinden en grote bestanden.
@@ -1262,6 +1275,12 @@ export class Backend {
     return operation(() => SubmoduleService.Add(root, request));
   }
 
+  /** Voegt een repository als map toe, haalt zijn wijzigingen op of stuurt ze terug (git subtree). */
+  subtree(root: string, request: SubtreeRequest): Operation<void> {
+
+    return operation(() => SyncService.Subtree(root, request));
+  }
+
   /** Haalt de submodule op `path` weg en zet dat klaar om te committen; zijn repository blijft in `.git/modules`. */
   removeSubmodule(root: string, path: string): Promise<void> {
 
@@ -1417,10 +1436,46 @@ export class Backend {
     return call(() => ChangesService.Ignore(root, path, scope));
   }
 
+  /** De vervangingen van commits (refs/replace). */
+  replacements(root: string): Promise<ReplacementInfo[]> {
+
+    return call(() => CommitService.Replacements(root));
+  }
+
+  /** Laat git de commit `replacement` tonen waar `original` staat. */
+  replaceCommit(root: string, original: string, replacement: string): Promise<void> {
+
+    return call(() => CommitService.Replace(root, original, replacement));
+  }
+
+  /** Haalt de vervanging van `original` weg. */
+  removeReplacement(root: string, original: string): Promise<void> {
+
+    return call(() => CommitService.RemoveReplacement(root, original));
+  }
+
   /** Haalt bestanden uit de index zonder ze te verwijderen (git rm --cached). */
   stopTracking(root: string, paths: string[]): Promise<void> {
 
     return call(() => ChangesService.StopTracking(root, paths));
+  }
+
+  /** Negeert lokale wijzigingen in gevolgde bestanden (skip-worktree). */
+  skipWorktree(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.SkipWorktree(root, paths));
+  }
+
+  /** Laat git de wijzigingen in deze bestanden weer zien. */
+  trackAgain(root: string, paths: string[]): Promise<void> {
+
+    return call(() => ChangesService.TrackAgain(root, paths));
+  }
+
+  /** De bestanden waarvan git de lokale wijzigingen nu negeert. */
+  skippedFiles(root: string): Promise<string[]> {
+
+    return call(() => ChangesService.SkippedFiles(root));
   }
 
   /** Welke regel uit welk bestand `path` negeert (git check-ignore -v), en of het bestand toch gevolgd wordt. */
@@ -2809,6 +2864,18 @@ export class Backend {
   pruneWorktrees(root: string): Promise<void> {
 
     return call(() => WorktreeService.Prune(root));
+  }
+
+  /** Verplaatst een gekoppelde werkmap naar een map die nog niet bestaat. */
+  moveWorktree(root: string, path: string, to: string): Promise<void> {
+
+    return call(() => WorktreeService.Move(root, path, to));
+  }
+
+  /** Herstelt de verwijzingen van de werkmappen; `moved` is de nieuwe plek van een verplaatste, of leeg. */
+  repairWorktrees(root: string, moved: string): Promise<void> {
+
+    return call(() => WorktreeService.Repair(root, moved));
   }
 
   /** Wat Rebase onto voor de agent-worktree op `path` zou doen, en of het nu kan. */

@@ -149,6 +149,22 @@ export class ChangeGroups {
     }
   }
 
+  /** Na bevestiging negeert git de lokale wijzigingen in `path`; terug via "Files with ignored changes". */
+  protected async skipLocalChanges(path: string): Promise<void> {
+
+    const agreed = await confirm(this.dialog, {
+      title: 'Ignore local changes?',
+      message:
+        `Git stops showing and committing what you change in ${path} (skip-worktree). Only in this folder.\n\n` +
+        'To undo it: "Files with ignored changes" in the command palette.',
+      confirm: 'Ignore changes',
+    });
+
+    if (agreed) {
+      await this.store.skipWorktree([path]);
+    }
+  }
+
   /**
    * Negeert een bestand: de dialoog laat het bereik kiezen (dit bestand, de extensie, de naam, de map), en de
    * regel komt onderaan .gitignore. Een bestand dat al gevolgd wordt, blijft gevolgd: dan biedt de app aan het uit

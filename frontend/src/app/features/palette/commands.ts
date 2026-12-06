@@ -29,6 +29,9 @@ import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { checkHealth } from '../health/health-dialog';
 import { PatchActions } from '../patches/patch-actions';
 import { showConfig } from '../settings/config-dialog';
+import { openIntegrityCheck } from '../health/integrity-dialog';
+import { openReplacements } from '../history/replacements-dialog';
+import { openSubtree } from '../submodules/subtree-dialog';
 import { showDiagnostics } from '../diagnostics/diagnostics-dialog';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { editIssueTrackers } from '../issues/issue-trackers-dialog';
@@ -41,6 +44,7 @@ import { DossierTarget, buildDossiers } from '../dossiers/dossier-list';
 import { Shortcuts } from './shortcuts';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
+import { WorktreeActions } from '../worktrees/worktree-actions';
 import { Command, CommandFactory, CommandKind, VIEW_IDS, sectionOf } from './command';
 import { closest } from './command-search';
 import { RepositoryCommands } from './repository-commands';
@@ -73,6 +77,7 @@ export class Commands {
   private readonly theme = inject(ThemeService);
   private readonly diff = inject(DiffPreferences);
   private readonly agentLaunch = inject(AgentLaunchActions);
+  private readonly worktreeActions = inject(WorktreeActions);
   private readonly submodules = inject(SubmoduleStore);
   private readonly lfsLocks = inject(LfsLockStore);
   private readonly worktreeStore = inject(WorktreeStore);
@@ -178,6 +183,10 @@ export class Commands {
           await this.router.navigateByUrl('/worktrees');
           await this.agentLaunch.newAgentFromIssue();
         }),
+        this.factory.command('worktree.repair', 'Repair worktree links…', 'Worktrees', async () => {
+          await this.router.navigateByUrl('/worktrees');
+          await this.worktreeActions.repair();
+        }),
       );
 
       for (const branch of this.branches.local()) {
@@ -215,7 +224,10 @@ export class Commands {
       commands.push(
         this.factory.command('claude.toggle', this.assistant.open() ? 'Close Claude panel' : 'Open Claude panel', 'Claude', () => this.assistant.toggle()),
         this.factory.command('repository.health', 'Repository health…', 'Repository', () => this.checkHealth()),
+        this.factory.command('repository.integrity', 'Check repository integrity…', 'Repository', () => openIntegrityCheck(this.dialog)),
         this.factory.command('repository.config', 'Git config with origin…', 'Repository', () => showConfig(this.dialog)),
+        this.factory.command('repository.replacements', 'Replaced commits…', 'Repository', () => openReplacements(this.dialog)),
+        this.factory.command('repository.subtree', 'Subtree: add, pull or push…', 'Repository', () => openSubtree(this.dialog)),
       );
 
       commands.push(...this.repositoryCommands.open(syncBusy));

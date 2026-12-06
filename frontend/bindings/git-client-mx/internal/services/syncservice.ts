@@ -116,6 +116,14 @@ export function Shallow(root: string): $CancellablePromise<boolean> {
     return $Call.ByID(515008846, root);
 }
 
+/**
+ * Subtree voegt een andere repository als map toe, haalt zijn wijzigingen op of stuurt de wijzigingen
+ * in die map terug (git subtree). Een pull met conflicten laat de repository midden in een merge.
+ */
+export function Subtree(root: string, request: $models.SubtreeRequest): $CancellablePromise<void> {
+    return $Call.ByID(2369329984, root, request);
+}
+
 // Private type creation functions
 const $$createType0 = $models.BackgroundFetch.createFrom;
 const $$createType1 = $models.ForcePushPlan.createFrom;

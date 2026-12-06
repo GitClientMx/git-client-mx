@@ -150,6 +150,13 @@ remote when it needs them: when you choose new folders for a sparse checkout, an
 is waiting, not failing. After a moment the app says so ("This repository is a partial clone: git is fetching
 the files it is missing…"), and for a sparse checkout you can press **Stop**.
 
+## Check the integrity of the repository
+
+After a crash, a full disk or a failing drive, choose **Check repository integrity…** in the command palette. The app runs
+`git fsck --full` and shows whether every object is there and intact, with what git reported. It changes nothing and
+can take minutes in a large repository; **Cancel** stops it. A missing object can often be brought back with a fetch,
+or with a fresh clone. Commits that are merely on no branch are not an error; see [Lost & found](../lost-and-found/).
+
 ## Undoing a fix
 
 **Turn on long paths** and **Write .gitattributes** appear in the Undo list, like other actions in the app.

@@ -12,6 +12,10 @@
       <app-icon name="trash" [size]="14" />
       Prune
     </button>
+    <button type="button" class="quiet" [disabled]="store.busy()" title="Find a worktree again whose folder you moved yourself" (click)="actions.repair()">
+      <app-icon name="undo" [size]="14" />
+      Repair…
+    </button>
   }
   <button type="button" class="quiet" title="What the merge queue checks before a branch is ready to merge" [cdkMenuTriggerFor]="checksMenu">
     <app-icon name="shield" [size]="14" />
@@ -276,6 +280,10 @@
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(worktree)" (cdkMenuItemTriggered)="actions.merge(worktree)">
       <app-icon name="merge" [size]="14" />
       <span>Merge into {{ actions.base() }}…</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canRemove(worktree) || worktree.prunable" (cdkMenuItemTriggered)="actions.move(worktree)">
+      <app-icon name="worktree" [size]="14" />
+      <span>Move…</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canRemove(worktree)" (cdkMenuItemTriggered)="actions.remove(worktree)">
       <app-icon name="trash" [size]="14" />

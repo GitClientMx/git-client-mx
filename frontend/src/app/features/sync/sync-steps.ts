@@ -57,6 +57,8 @@ export function runningText(operation: SyncOperation, phase: string, ahead: numb
       return 'Pulling';
     case SyncOperation.SyncSubmodules:
       return 'Updating submodules';
+    case SyncOperation.SyncSubtree:
+      return 'Running git subtree';
     case SyncOperation.SyncClone:
       return 'Cloning';
     default:
@@ -76,6 +78,8 @@ export function failedText(operation: SyncOperation | null): string {
       return 'Fetch failed';
     case SyncOperation.SyncSubmodules:
       return 'Submodules failed';
+    case SyncOperation.SyncSubtree:
+      return 'Subtree failed';
     default:
       return 'Failed';
   }
@@ -147,6 +151,13 @@ export function resultText(result: SyncResult): string {
     case PullOutcome.PullFastForward:
       return 'Updated';
     default:
-      return { [SyncOperation.SyncFetch]: 'Fetched', [SyncOperation.SyncPush]: 'Pushed', [SyncOperation.SyncSubmodules]: 'Submodules updated' }[result.operation as string] ?? 'Done';
+      return (
+        {
+          [SyncOperation.SyncFetch]: 'Fetched',
+          [SyncOperation.SyncPush]: 'Pushed',
+          [SyncOperation.SyncSubmodules]: 'Submodules updated',
+          [SyncOperation.SyncSubtree]: 'Subtree done',
+        }[result.operation as string] ?? 'Done'
+      );
   }
 }

@@ -38,6 +38,16 @@ export function Check(root: string): $CancellablePromise<$models.HealthReport> {
 }
 
 /**
+ * CheckIntegrity controleert met git fsck of alle objecten er zijn en kloppen. Losse objecten die
+ * nergens aan hangen laat het verslag weg: die zijn gewoon (zie Lost & found). Verandert niets.
+ */
+export function CheckIntegrity(root: string): $CancellablePromise<$models.IntegrityReport> {
+    return $Call.ByID(3906504624, root).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * DisableSparse zet sparse checkout uit: alle bestanden komen terug in de werkmap.
  */
 export function DisableSparse(root: string): $CancellablePromise<void> {
@@ -65,7 +75,7 @@ export function IsPartialClone(root: string): $CancellablePromise<boolean> {
  */
 export function Maintenance(root: string): $CancellablePromise<$models.MaintenanceStatus> {
     return $Call.ByID(1483077374, root).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -120,7 +130,7 @@ export function SetUntrackedCache(root: string, on: boolean): $CancellablePromis
  */
 export function SparseTree(root: string): $CancellablePromise<$models.SparseTree> {
     return $Call.ByID(2702479671, root).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -154,5 +164,6 @@ export function WriteGitattributes(root: string, content: string, previous: stri
 // Private type creation functions
 const $$createType0 = $models.AutoHealth.createFrom;
 const $$createType1 = $models.HealthReport.createFrom;
-const $$createType2 = $models.MaintenanceStatus.createFrom;
-const $$createType3 = $models.SparseTree.createFrom;
+const $$createType2 = $models.IntegrityReport.createFrom;
+const $$createType3 = $models.MaintenanceStatus.createFrom;
+const $$createType4 = $models.SparseTree.createFrom;

@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, Operation, PullOutcome, PullStrategy, SubmoduleRequest, SyncOperation, SyncProgress } from '../wails/backend';
+import { Backend, Operation, PullOutcome, PullStrategy, SubmoduleRequest, SubtreeRequest, SyncOperation, SyncProgress } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryActivityStore } from './repository-activity-store';
 import { RepositoryStore } from './repository-store';
@@ -172,6 +172,14 @@ export class SyncStore {
     this.last = this.withRoot(() => this.addSubmodule(request));
 
     return this.run(SyncOperation.SyncSubmodules, (root) => this.backend.addSubmodule(root, request), () => 'done');
+  }
+
+  /** `git subtree` add, pull of push, met voortgang en annuleren als een synchronisatie. */
+  subtree(request: SubtreeRequest): Promise<boolean> {
+
+    this.last = this.withRoot(() => this.subtree(request));
+
+    return this.run(SyncOperation.SyncSubtree, (root) => this.backend.subtree(root, request), () => 'done');
   }
 
   /** Doet de laatste fetch, pull of push nog een keer, met dezelfde keuze voor merge of rebase. */

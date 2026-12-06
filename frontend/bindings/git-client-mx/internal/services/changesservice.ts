@@ -73,6 +73,23 @@ export function Images(root: string, path: string, origPath: string, area: $mode
 }
 
 /**
+ * SkipWorktree negeert lokale wijzigingen in gevolgde bestanden (git update-index --skip-worktree).
+ * Dat blijft in deze werkmap tot TrackAgain; er wordt niets gecommit.
+ */
+export function SkipWorktree(root: string, paths: string[]): $CancellablePromise<void> {
+    return $Call.ByID(1586083586, root, paths);
+}
+
+/**
+ * SkippedFiles geeft de bestanden waarvan git de lokale wijzigingen nu negeert.
+ */
+export function SkippedFiles(root: string): $CancellablePromise<string[]> {
+    return $Call.ByID(2858786399, root).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * Stage zet de wijzigingen in paths in de index.
  */
 export function Stage(root: string, paths: string[]): $CancellablePromise<void> {
@@ -100,7 +117,7 @@ export function StageLinesVerified(root: string, path: string, selection: $model
  */
 export function Status(root: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(2329835158, root).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -111,6 +128,13 @@ export function Status(root: string): $CancellablePromise<$models.Status> {
  */
 export function StopTracking(root: string, paths: string[]): $CancellablePromise<void> {
     return $Call.ByID(2081556125, root, paths);
+}
+
+/**
+ * TrackAgain laat git de wijzigingen in deze bestanden weer zien.
+ */
+export function TrackAgain(root: string, paths: string[]): $CancellablePromise<void> {
+    return $Call.ByID(2996371129, root, paths);
 }
 
 /**
@@ -142,7 +166,7 @@ export function UnstageLinesVerified(root: string, path: string, selection: $mod
  */
 export function WhyIgnored(root: string, file: string): $CancellablePromise<$models.IgnoreReason> {
     return $Call.ByID(3661046164, root, file).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -150,5 +174,6 @@ export function WhyIgnored(root: string, file: string): $CancellablePromise<$mod
 const $$createType0 = $models.FileDiff.createFrom;
 const $$createType1 = $models.IgnoreResult.createFrom;
 const $$createType2 = $models.ImagePair.createFrom;
-const $$createType3 = $models.Status.createFrom;
-const $$createType4 = $models.IgnoreReason.createFrom;
+const $$createType3 = $Create.Array($Create.Any);
+const $$createType4 = $models.Status.createFrom;
+const $$createType5 = $models.IgnoreReason.createFrom;

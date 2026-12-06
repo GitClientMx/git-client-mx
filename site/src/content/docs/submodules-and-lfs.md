@@ -225,6 +225,20 @@ unlock one, the app asks *Force unlock …?* with the owner's name and the warni
 to someone else, who may be working on the file right now. Only if you confirm does it unlock it anyway.
 Look at the name before you press it.
 
+## Subtrees
+
+A subtree keeps another repository as an ordinary folder in yours: its files are committed with your code, so a clone
+needs nothing extra. Choose **Subtree: add, pull or push…** in the command palette, then:
+
+- **Add a repository as a folder:** give a folder that does not exist yet, the address or remote name, and a branch or tag.
+- **Pull changes into the folder:** fetch what is new there and merge it. A conflict is solved like any other
+  [merge conflict](../merge-conflicts/).
+- **Push the folder's changes back:** send the commits that touch the folder to a branch there. The app never forces.
+
+Add and pull need a clean working tree. **Squash their history into one commit** is on by default; keep the same
+choice for every later pull of that folder. Git does not remember the folder, address or branch, so you enter them each
+time. Progress and **Cancel** are in the bar at the top.
+
 ## In the command palette
 
 With a repository that has submodules or uses LFS, the command palette (`Ctrl+K`) has **Update submodules**,

@@ -208,6 +208,15 @@ Wondering why a file does not show up in Changes? Open the command palette (`Ctr
 ignored…**. Enter the path and the app names the rule, the file it is in and its line number: `*.log` on line 2 of
 `.gitignore`, or a rule from `.git/info/exclude` or your global ignore file. If git tracks the file, it says that too.
 
+### Ignore local changes in a tracked file
+
+Sometimes you change a tracked file only for your own machine, such as a port number in a config file. A
+`.gitignore` rule does nothing here, because git already tracks the file. Right-click it under **Changes** and choose
+**Ignore local changes…**. Git then stops showing and committing what you change in that file (`skip-worktree`), in this
+folder only. A pull or a branch switch that touches the file can refuse.
+
+To undo it, open the command palette (`Ctrl+K`), choose **Files with ignored changes…** and press **Track again**.
+
 ### When a hook stops the commit
 
 A repository can have hooks: scripts that run before a commit, such as a linter or a check on the message (`pre-commit`,

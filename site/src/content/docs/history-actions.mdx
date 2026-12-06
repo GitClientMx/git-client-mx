@@ -154,6 +154,12 @@ patch byte for byte. **Copy** puts it on the clipboard as text. If a file in the
 encoding), copying would change those bytes, so the app asks you to save it instead. Binary files are included. A patch
 larger than 32 MB is refused; share a branch instead.
 
+## Replace a commit without rewriting history
+
+The command palette has **Replaced commits…**. Enter a commit and the commit git should show instead (a hash, branch or
+tag). Git then uses the replacement wherever the original appears (`git replace`), for example to give an old commit
+a better parent or message. Nothing is rewritten, a push does not send it, and **Remove** undoes it.
+
 ## Under the hood
 
 | In the app | In git |
