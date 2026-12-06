@@ -235,7 +235,7 @@ needs nothing extra. Choose **Subtree: add, pull or push…** in the command pal
   [merge conflict](../merge-conflicts/).
 - **Push the folder's changes back:** send the commits that touch the folder to a branch there. The app never forces.
 
-Add and pull need a clean working tree. **Squash their history into one commit** is on by default; keep the same
+Add and pull need a clean working tree. **Squash their history into one commit** is off by default, as in git; use the same
 choice for every later pull of that folder. Git does not remember the folder, address or branch, so you enter them each
 time. Progress and **Cancel** are in the bar at the top.
 
