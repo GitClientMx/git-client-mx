@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Het testcommando van de merge queue voor deze repository: `bash scripts/queue-test.sh` (de instelling per repository in de app, Linux/WSL).
 #
-# PROEF van een week (28 nov. 2026 tot 5 dec. 2026): de frontendfasen worden overgeslagen als de frontend precies zo is als bij de laatste GROENE run
-# in deze proefmap. Wat het commando eerst deed, staat in docs/ONTWIKKELEN.md, om terug te gaan.
+# Vast sinds 6 dec. 2026, na een proef van een week (28 nov. tot 5 dec.; 52 van 163 runs sloegen de frontend over, mediaan 16 s tegen 224 s, en er kwam
+# geen fout in main door): de frontendfasen worden overgeslagen als de frontend precies zo is als bij de laatste GROENE run in deze proefmap. Wat het
+# commando eerder deed, staat in docs/ONTWIKKELEN.md, om terug te gaan.
 #
 # Wat altijd draait: de Go-tests en golangci-lint. Wat overgeslagen kan worden: `npm ci`, ESLint, Vitest en `ng build` (samen ~175 s van ~324 s).
 #
