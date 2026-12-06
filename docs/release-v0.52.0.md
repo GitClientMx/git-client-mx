@@ -10,8 +10,9 @@ Opgesteld op 6 december 2026. Er is niets getagd, gepusht of gepubliceerd.
 
 ## Nakijken
 
-- De notes bevatten drie regels zonder uitleg ("merge met voorkeur voor een kant", "merges cherry-picken en reverten",
-  "stash van gekozen bestanden") en een paar interne regels ("queue-proef beoordeeld", "bindings na G16 bijgewerkt").
+- De drie regels zonder uitleg hebben er nu een: `internal/releasenotes` kapt een te lange eerste alinea af op
+  hele zinnen (maximaal 300 tekens) in plaats van haar weg te laten. Een paar regels zijn nog intern
+  ("queue-proef beoordeeld", "bindings na G16 bijgewerkt").
 - De notes worden openbaar.
 - Het pushen van de tag naar `origin` start `release.yml`, en die publiceert vanzelf.
 
