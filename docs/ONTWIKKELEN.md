@@ -99,9 +99,9 @@ Gebruik voor Go-commando's nooit `./...` lokaal: in `frontend/node_modules` staa
 
 ### Testcommando van de merge-wachtrij
 
-Voor deze repository is dat `bash scripts/queue-test.sh` (Go-tests, frontend, `golangci-lint`), of `bash scripts/queue-remote.sh`, dat hetzelfde in een container op de thuisserver draait (Docker-context `thuisserver`) en bij onbereikbaarheid lokaal in WSL verdergaat. `QUEUE_LOCAL_FALLBACK=0` weigert die terugval (exitcode 75), `QUEUE_LOCAL=1` draait altijd lokaal, `QUEUE_SLOTS=2` of `3` laat meer runs naast elkaar toe (gelijk zetten aan de diepte van *Test ahead*). Een falende test op de server valt nooit terug. `queue-test.sh` slaat de frontendfasen over als de frontend gelijk is aan de laatste groene run in die proefmap (proef tot 5 dec. 2026; `QUEUE_FULL=1` draait alles; CI draait altijd alles). `internal/queuetest` bewaakt dat besluit. Log: `~/.cache/git-client-mx/queue-test.log`.
+Voor deze repository is dat `bash scripts/queue-test.sh` (Go-tests, frontend, `golangci-lint`), of `bash scripts/queue-remote.sh`, dat hetzelfde in een container op de thuisserver draait (Docker-context `thuisserver`) en bij onbereikbaarheid lokaal in WSL verdergaat. `QUEUE_LOCAL_FALLBACK=0` weigert die terugval (exitcode 75), `QUEUE_LOCAL=1` draait altijd lokaal, `QUEUE_SLOTS=2` of `3` laat meer runs naast elkaar toe (gelijk zetten aan de diepte van *Test ahead*). Een falende test op de server valt nooit terug. `queue-test.sh` slaat de frontendfasen over als de frontend gelijk is aan de laatste groene run in die proefmap (vast sinds 6 dec. 2026, na een proef van een week: 52 van 163 runs sloegen over, mediaan 16 s tegen 224 s voor een volledige run, en geen frontendfout in main door het overslaan; `QUEUE_FULL=1` draait alles; CI draait altijd alles). `internal/queuetest` bewaakt dat besluit. Log: `~/.cache/git-client-mx/queue-test.log`.
 
-Terug naar het commando van vóór `queue-test.sh` (de proef afbreken): zet dit als testcommando.
+Terug naar het commando van vóór `queue-test.sh` (het overslaan van de frontend afbreken): zet dit als testcommando.
 
     CGO_ENABLED=0 go test -tags purego ./internal/... && cd frontend && npm ci --no-audit --no-fund && npm run lint && npx ng test --watch=false && npx ng build && cd .. && CGO_ENABLED=0 golangci-lint run --build-tags purego . ./internal/...
 
