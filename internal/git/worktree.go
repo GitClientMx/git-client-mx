@@ -308,8 +308,9 @@ func (r *Runner) MergeConflicts(ctx context.Context, root, a, b string) ([]strin
 
 // mergeTree voegt a en b samen met `git merge-tree`, zonder werkmap. Zonder conflict is tree de
 // tree van het resultaat en files leeg; met conflicten zijn files de bestanden die botsen.
-func (r *Runner) mergeTree(ctx context.Context, root, a, b string) (tree string, files []string, err error) {
-	out, err := r.Read(ctx, root, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--end-of-options", a, b)
+func (r *Runner) mergeTree(ctx context.Context, root, a, b string, options ...string) (tree string, files []string, err error) {
+	args := append([]string{"merge-tree", "--write-tree", "--name-only", "--no-messages", "-z"}, options...)
+	out, err := r.Read(ctx, root, append(args, "--end-of-options", a, b)...)
 	if err != nil && !isExit(err, 1) {
 		return "", nil, err
 	}

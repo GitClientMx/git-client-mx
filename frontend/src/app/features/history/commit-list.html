@@ -1,42 +1,62 @@
 <cdk-virtual-scroll-viewport class="commits" appViewportSize [itemSize]="rowHeight()" (scrolledIndexChange)="onScrolled($event)" (viewportResize)="onResized()">
-  <div
-    *cdkVirtualFor="let entry of entries(); trackBy: trackHash"
-    class="commit"
-    role="option"
-    [id]="'commit-' + entry.hash"
-    [attr.data-hash]="entry.hash"
-    [attr.aria-selected]="entry.hash === selected() || entry.hash === second()"
-    (contextmenu)="onContextMenu(entry.hash, $event)"
-  >
-    @if (graph()) {
-      <app-graph-cell class="commit__graph" [row]="rowOf(entry)" [lanes]="visibleLanes()" [merge]="entry.parents.length > 1" />
+  <ng-container *cdkVirtualFor="let row of rows(); trackBy: trackRow">
+    @if (row.shadow; as shadow) {
+      <div class="commit commit--shadow" role="option" aria-disabled="true" aria-selected="false">
+        @if (graph()) {
+          <app-graph-cell class="commit__graph" [row]="row.graph" [lanes]="visibleLanes()" [shadow]="true" />
+        }
+        <span class="commit__subject" [title]="shadow.subject">
+          <span class="commit__preview" [class.commit__preview--conflict]="shadow.state === 'conflict'">{{ row.label }}</span>
+          {{ shadow.subject }}
+        </span>
+        <span class="commit__author"></span>
+        <span class="commit__date">Preview</span>
+        <span class="commit__hash mono" [title]="shadow.source ? 'From this commit' : ''">{{ shadow.source | shortHash }}</span>
+      </div>
+    } @else if (row.entry; as entry) {
+      <div
+        class="commit"
+        [class.commit--leaving]="leaving().has(entry.hash)"
+        role="option"
+        [id]="'commit-' + entry.hash"
+        [attr.data-hash]="entry.hash"
+        [attr.aria-selected]="entry.hash === selected() || entry.hash === second()"
+        (contextmenu)="onContextMenu(entry.hash, $event)"
+      >
+        @if (graph()) {
+          <app-graph-cell class="commit__graph" [row]="rowOf(entry)" [lanes]="visibleLanes()" [merge]="entry.parents.length > 1" />
+        }
+        <span class="commit__subject" [title]="entry.subject">
+          @if (ci()[entry.hash]; as state) {
+            <app-ci-status [state]="state" />
+          }
+          @if (signatures()[entry.hash]; as signature) {
+            <app-signature-mark [signature]="signature" />
+          }
+          @if (entry.origin; as origin) {
+            <app-origin-mark [origin]="origin" />
+          }
+          @if (bisect()[entry.hash]; as mark) {
+            <app-bisect-mark [mark]="mark" />
+          }
+          @if (markOf(entry.hash); as mark) {
+            <span class="commit__preview">{{ mark }}</span>
+          }
+          <app-ref-chips [refs]="entry.refs" [dropTarget]="drag()?.over ?? null" />
+          @for (tag of tagsOf(entry); track tag.path) {
+            <app-agent-label [tag]="tag" />
+          }
+          @for (child of forksOf(entry); track child.path) {
+            <app-agent-label [tag]="child" [fork]="true" />
+          }
+          {{ entry.subject }}
+        </span>
+        <span class="commit__author" [title]="entry.authorEmail">{{ entry.authorName }}</span>
+        <span class="commit__date">{{ entry.authorTime | date: 'd MMM y, HH:mm' }}</span>
+        <span class="commit__hash mono">{{ entry.hash | shortHash }}</span>
+      </div>
     }
-    <span class="commit__subject" [title]="entry.subject">
-      @if (ci()[entry.hash]; as state) {
-        <app-ci-status [state]="state" />
-      }
-      @if (signatures()[entry.hash]; as signature) {
-        <app-signature-mark [signature]="signature" />
-      }
-      @if (entry.origin; as origin) {
-        <app-origin-mark [origin]="origin" />
-      }
-      @if (bisect()[entry.hash]; as mark) {
-        <app-bisect-mark [mark]="mark" />
-      }
-      <app-ref-chips [refs]="entry.refs" [dropTarget]="drag()?.over ?? null" />
-      @for (tag of tagsOf(entry); track tag.path) {
-        <app-agent-label [tag]="tag" />
-      }
-      @for (child of forksOf(entry); track child.path) {
-        <app-agent-label [tag]="child" [fork]="true" />
-      }
-      {{ entry.subject }}
-    </span>
-    <span class="commit__author" [title]="entry.authorEmail">{{ entry.authorName }}</span>
-    <span class="commit__date">{{ entry.authorTime | date: 'd MMM y, HH:mm' }}</span>
-    <span class="commit__hash mono">{{ entry.hash | shortHash }}</span>
-  </div>
+  </ng-container>
 </cdk-virtual-scroll-viewport>
 @if (drag(); as dragging) {
   <div class="drag-ghost" aria-hidden="true" [style.left.px]="dragging.x + 24" [style.top.px]="dragging.y - 10">{{ ghost() }}</div>

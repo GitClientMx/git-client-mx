@@ -25,6 +25,7 @@ import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { openCompare } from '../compare/compare-link';
+import { openTimeline } from '../undo/timeline-dialog';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
 import { checkHealth } from '../health/health-dialog';
 import { PatchActions } from '../patches/patch-actions';
@@ -197,6 +198,8 @@ export class Commands {
           });
         }
       }
+
+      commands.push(this.factory.command('undo.timeline', 'Show action timeline', 'Undo', () => openTimeline(this.dialog)));
 
       const last = this.undo.items()[0];
 

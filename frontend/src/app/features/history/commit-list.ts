@@ -1,9 +1,10 @@
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
 import { BisectMark } from '../../core/state/bisect-store';
+import { ShownPreview } from '../../core/state/preview-store';
 import { CiStatuses, GraphRow, LogEntry, RefKind, Signature } from '../../core/wails/backend';
 import { ViewportSize } from '../../shared/ui/viewport-size';
 import { BisectMarkLabel } from '../bisect/bisect-mark';
@@ -20,6 +21,7 @@ import { RefChips } from './ref-chips';
 import { OriginMark } from './origin-mark';
 import { SignatureMark } from './signature-mark';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { ListRow, listRows, previewMark, shadowCommits } from './shadow-rows';
 
 /** Zoveel pixels moet de muis bewegen voordat een klik een sleep wordt: een wiebelende klik doet dus niets. */
 const DRAG_THRESHOLD = 6;
@@ -87,6 +89,8 @@ export class CommitList {
   readonly bisect = input<Partial<Record<string, BisectMark>>>({});
   /** De agent-lanes: labels bij de koppen en herkleurde rijen; `null`: de graph zoals hij is. */
   readonly agents = input<AgentLanes | null>(null);
+  /** De voorvertoning van een actie: schaduwcommits boven de lijst en tekens bij de commits die ze raakt. */
+  readonly preview = input<ShownPreview | null>(null);
 
   readonly selectCommit = output<string>();
   /** Ctrl+klik op een commit: kies hem als tweede, of laat hem weer los. */
@@ -135,12 +139,21 @@ export class CommitList {
 
   /** De eerste rij in beeld en hoeveel rijen er passen; gezet bij elke scroll en resize. */
   private readonly window = signal({ first: 0, rows: 0 });
+  /** De schaduwcommits staan als gewone rijen vooraan in de virtuele lijst. */
+  private readonly shadows = computed(() => shadowCommits(this.preview()?.result ?? null, this.entries()));
+  protected readonly rows = computed(() => listRows(this.shadows(), this.entries()));
+  protected readonly leaving = computed(() => new Set(this.preview()?.result.leaving ?? []));
+  /** Hoeveel schaduwrijen de vorige keer in de lijst stonden, en waar de lijst stond voor hij naar boven ging. */
+  private shownShadows = 0;
+  private returnTo: number | null = null;
+
   private readonly visibleHashes = computed(
     () => {
       const { first, rows } = this.window();
+      const start = Math.max(0, first - this.shadows().length);
 
       return this.entries()
-        .slice(first, first + rows + 1)
+        .slice(start, start + rows + 1)
         .map((entry) => entry.hash);
     },
     { equal: sameHashes },
@@ -149,6 +162,14 @@ export class CommitList {
   constructor() {
 
     inject(DestroyRef).onDestroy(() => this.stopFollowing());
+
+    // Na het tekenen: dan is de lijst al zo hoog als met (of zonder) de nieuwe rijen.
+    afterRenderEffect(() => {
+      const count = this.shadows().length;
+      const reveal = this.preview()?.reveal ?? false;
+
+      untracked(() => this.keepPosition(count, reveal));
+    });
 
     effect(() => {
       const hashes = this.visibleHashes();
@@ -176,9 +197,43 @@ export class CommitList {
     return this.agents()?.forks.get(entry.hash) ?? NO_TAGS;
   }
 
-  protected trackHash(_index: number, entry: LogEntry): string {
+  protected trackRow(_index: number, row: ListRow): string {
 
-    return entry.hash;
+    return row.shadow === null ? row.entry.hash : row.key;
+  }
+
+  /** Wat de voorvertoning over deze commit zegt, of leeg. */
+  protected markOf(hash: string): string {
+
+    return previewMark(this.preview()?.result ?? null, this.shadows().length, hash);
+  }
+
+  /**
+   * Houdt de lijst op zijn plek als er schaduwrijen bij komen of weggaan. Met `reveal` (een dialoog) gaat hij naar
+   * boven, en daarna weer terug.
+   */
+  private keepPosition(count: number, reveal: boolean): void {
+
+    const before = this.shownShadows;
+
+    if (count === before) {
+      return;
+    }
+
+    const viewport = this.viewport();
+    const offset = viewport.measureScrollOffset('top');
+
+    this.shownShadows = count;
+
+    if (reveal && count > 0) {
+      this.returnTo ??= Math.max(0, offset - before * this.rowHeight());
+      viewport.scrollToOffset(0);
+    } else if (count === 0 && this.returnTo !== null) {
+      viewport.scrollToOffset(this.returnTo);
+      this.returnTo = null;
+    } else if (offset > 0) {
+      viewport.scrollToOffset(Math.max(0, offset + (count - before) * this.rowHeight()));
+    }
   }
 
   protected onScrolled(firstVisible: number): void {
@@ -187,7 +242,7 @@ export class CommitList {
 
     this.window.set({ first: firstVisible, rows: visible });
 
-    if (firstVisible + visible >= this.entries().length - LOAD_AHEAD) {
+    if (firstVisible + visible >= this.rows().length - LOAD_AHEAD) {
       this.nearEnd.emit();
     }
   }
@@ -394,7 +449,7 @@ export class CommitList {
     const index = Math.max(0, Math.min(entries.length - 1, next));
 
     this.selectCommit.emit(entries[index].hash);
-    this.scrollIntoView(index);
+    this.scrollIntoView(index + this.shadows().length);
   }
 
   private commitSource(hash: string): DragSource | null {

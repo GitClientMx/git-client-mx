@@ -91,6 +91,13 @@ reason, when you switched branches or moved on, when you changed what is staged 
 any tracked file), or when a file that git does not track would be overwritten. Your next action that can be
 undone empties the Redo list.
 
+### Action timeline
+
+**Action timeline…** at the bottom of the **Undo** menu (or **Show action timeline** in the command palette) lists
+everything you can still undo or redo, in order, newest at the top. Actions above **Now** were undone and have a
+**Redo** button; actions below it have an **Undo** button. A button that is off says why next to the action. An undone
+action that has no Redo leaves the timeline.
+
 ## Under the hood
 
 The commit list is `git reflog`, with a check per commit whether any branch or tag still reaches

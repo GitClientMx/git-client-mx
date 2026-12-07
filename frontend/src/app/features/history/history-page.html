@@ -194,6 +194,9 @@
 <!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
 <div class="alert">
   <app-shallow-notice />
+  @if (preview.shown(); as shown) {
+    <p class="preview" role="status"><strong>Preview: {{ shown.title }}.</strong> {{ describePreview(shown.result) }} Nothing has changed yet.</p>
+  }
   @if (actionErrorMessage(); as message) {
     <app-error-banner [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
       <app-stash-retry [error]="actionError()" />
@@ -225,6 +228,7 @@
       [signatures]="signatures.signatures()"
       [bisect]="bisect.marks()"
       [menu]="commitMenu"
+      [preview]="preview.shown()"
       (selectCommit)="select($event)"
       (selectSecond)="selectSecond($event)"
       (nearEnd)="loadMore()"
@@ -285,7 +289,7 @@
 </div>
 
 @if (dropped(); as drop) {
-  <app-graph-drop-menu [drop]="drop" [busy]="actionsBusy()" (choose)="chooseDrop(drop, $event)" (closed)="dropped.set(null)" />
+  <app-graph-drop-menu [drop]="drop" [busy]="actionsBusy()" (choose)="chooseDrop(drop, $event)" (hover)="hoverDrop(drop, $event)" (closed)="closeDrop()" />
 }
 
 <ng-template #commitMenu>
@@ -306,7 +310,7 @@
       </button>
     </div>
   } @else if (menuCommit(); as c) {
-    <div class="menu" cdkMenu>
+    <div class="menu" cdkMenu (closed)="endHover()">
       <div class="menu__heading" aria-hidden="true">Commit {{ c.hash | shortHash }}</div>
       <button type="button" class="menu__item" cdkMenuItem [disabled]="comparePair() === null && isHead(c)" (cdkMenuItemTriggered)="compare(c)">
         <app-icon name="compare" [size]="14" />
@@ -328,7 +332,7 @@
         <span>Create tag here…</span>
       </button>
       <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="cherryPick(c)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="actionsBusy() || isHead(c)" (cdkMenuItemTriggered)="cherryPick(c)" (mouseenter)="hoverPick(c)" (focus)="hoverPick(c)" (mouseleave)="endHover()" (blur)="endHover()">
         <app-icon name="cherry-pick" [size]="14" />
         <span>Cherry-pick {{ isMerge(c) ? 'merge ' : '' }}onto {{ branchLabel() }}{{ isMerge(c) ? '…' : '' }}</span>
         <span class="menu__hint">Add these changes as a new commit</span>

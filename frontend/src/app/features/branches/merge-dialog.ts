@@ -1,11 +1,12 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { MergeChoice, MergeSide } from '../../core/state/operation-store';
+import { PreviewStore } from '../../core/state/preview-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, MergeOutlook, MergeOutlookKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { openDialog } from '../../shared/ui/open-dialog';
+import { DialogPosition, openDialog } from '../../shared/ui/open-dialog';
 import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Wat er gemerged wordt, en waarin. */
@@ -150,6 +151,14 @@ export class MergeDialog {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
+  constructor() {
+
+    // De voorvertoning in de graph volgt de keuzes; zonder graph doet dit niets.
+    const preview = inject(PreviewStore);
+
+    effect(() => preview.update({ noFF: this.noFF(), squash: this.squash(), favor: this.favor() ?? '' }));
+  }
+
   /** Zet squashen aan of uit; de eerste keer haalt het het voorgestelde bericht op. */
   protected async setSquash(on: boolean): Promise<void> {
 
@@ -194,12 +203,19 @@ export class MergeDialog {
  *
  * @returns de keuze, of `null` bij annuleren.
  */
-export async function confirmMerge(dialog: Dialog, source: string, target: string, outlook: MergeOutlook | null = null): Promise<MergeChoice | null> {
+export async function confirmMerge(
+  dialog: Dialog,
+  source: string,
+  target: string,
+  outlook: MergeOutlook | null = null,
+  position: DialogPosition = {},
+): Promise<MergeChoice | null> {
 
   return (await openDialog<MergeChoice | null, MergeContext>(dialog, MergeDialog, {
     data: { source, target, outlook },
     role: 'dialog',
     ariaLabelledBy: 'merge-title',
     ariaDescribedBy: 'merge-message',
+    ...position,
   })) ?? null;
 }

@@ -181,6 +181,15 @@ export function PredictMerge(root: string, ref: string): $CancellablePromise<$mo
 }
 
 /**
+ * Preview zegt wat de actie in req op de huidige branch zou opleveren, zonder iets te veranderen.
+ */
+export function Preview(root: string, req: $models.PreviewRequest): $CancellablePromise<$models.ActionPreview> {
+    return $Call.ByID(2150591088, root, req).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * Rebase bouwt de huidige branch opnieuw op bovenop onto (een branch, remote branch of tag).
  * Stopt git voor conflicten, dan is de fout conflict en loopt de rebase nog.
  */
@@ -193,7 +202,7 @@ export function Rebase(root: string, onto: string): $CancellablePromise<void> {
  */
 export function ReplayPlan(root: string, onto: string): $CancellablePromise<$models.ReplayPlan> {
     return $Call.ByID(4090386828, root, onto).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -248,7 +257,7 @@ export function SplitCommits(root: string, request: $models.SplitRequest): $Canc
  */
 export function SplitPlan(root: string, $from: string): $CancellablePromise<$models.SplitPlan> {
     return $Call.ByID(1814735647, root, $from).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -275,7 +284,7 @@ export function SquashMessage(root: string, ref: string, into: string): $Cancell
  */
 export function StagedConflictMarkers(root: string): $CancellablePromise<string[]> {
     return $Call.ByID(2025082187, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -287,6 +296,7 @@ const $$createType3 = $models.RebasePlan.createFrom;
 const $$createType4 = $models.MergeParent.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = $models.MergeOutlook.createFrom;
-const $$createType7 = $models.ReplayPlan.createFrom;
-const $$createType8 = $models.SplitPlan.createFrom;
-const $$createType9 = $Create.Array($Create.Any);
+const $$createType7 = $models.ActionPreview.createFrom;
+const $$createType8 = $models.ReplayPlan.createFrom;
+const $$createType9 = $models.SplitPlan.createFrom;
+const $$createType10 = $Create.Array($Create.Any);

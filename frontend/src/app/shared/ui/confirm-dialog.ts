@@ -1,6 +1,6 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { openDialog } from './open-dialog';
+import { DialogPosition, openDialog } from './open-dialog';
 
 /** Wat een bevestigingsdialoog toont. */
 export interface ConfirmOptions {
@@ -57,7 +57,7 @@ export class ConfirmDialog {
  *
  * @returns `true` alleen als de gebruiker op de bevestigknop klikt.
  */
-export async function confirm(dialog: Dialog, options: ConfirmOptions): Promise<boolean> {
+export async function confirm(dialog: Dialog, options: ConfirmOptions, position: DialogPosition = {}): Promise<boolean> {
 
   // De CDK-container krijgt de rol en de verwijzingen; die zet aria-modal zelf.
   return (await openDialog<boolean, ConfirmOptions>(dialog, ConfirmDialog, {
@@ -66,5 +66,6 @@ export async function confirm(dialog: Dialog, options: ConfirmOptions): Promise<
     ariaLabelledBy: 'confirm-title',
     ariaDescribedBy: 'confirm-message',
     autoFocus: 'first-tabbable',
+    ...position,
   })) === true;
 }

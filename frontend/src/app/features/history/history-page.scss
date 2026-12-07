@@ -282,3 +282,10 @@
     min-height: 0;
   }
 }
+
+.preview {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px dashed var(--color-border);
+  color: var(--color-text-muted);
+}
