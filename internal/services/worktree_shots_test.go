@@ -65,7 +65,7 @@ type serverPTY struct {
 	done   chan struct{}
 }
 
-func startServerPTY(dir, command string, _, _ int) (PTY, error) {
+func startServerPTY(dir, command string, _ []string, _, _ int) (PTY, error) {
 	port, ok := strings.CutPrefix(command, "serve ")
 	if !ok {
 		done := make(chan struct{})

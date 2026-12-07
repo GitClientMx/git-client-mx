@@ -274,6 +274,27 @@ Open the **⋯** menu of an agent.
 
 The commands run the code the agent wrote on your computer. An agent can also read the files you copy, including passwords and keys.
 
+### Docker compose per worktree
+
+`{project}` in a command or in the address becomes a name of its own for the worktree, such as `login-form-3f9a1c2e`: the folder name plus a few characters made from its full path. It stays the same for that folder.
+
+The setup command, the run command and the screenshots in a worktree also get that name as `COMPOSE_PROJECT_NAME`, so `docker compose up` in two worktrees does not share containers, networks or volumes. In your main folder the variable is not set: compose uses the same name there as in your own terminal.
+
+A name you chose yourself wins. The app does not set the variable when one of these gives a project name:
+
+- `COMPOSE_PROJECT_NAME` in the environment of the app
+- `COMPOSE_PROJECT_NAME` in the `.env` of the worktree, also when it was copied from your main folder
+- `name:` in a compose file in the root of the worktree, in a file listed in `COMPOSE_FILE`, or in a `.yml` or `.yaml` file the command mentions
+
+With such a name, all worktrees share one compose project. The app does not search subfolders: if your command first goes to a subfolder, the variable overrides a `name:` there, so give that name with `-p` in the command. A command that runs inside WSL does not receive the variable; pass `-p {project}`.
+
+Keep in mind:
+
+- A worktree starts with empty volumes, so its database is empty too.
+- Fixed host ports and `container_name:` in a compose file still collide.
+- The app does not remove containers or volumes when you remove a worktree. `docker compose ls -a` lists the projects, and `docker compose -p <name> down -v` removes one with its data.
+- Containers you started in a worktree with an earlier version of the app are under the old name, usually the folder name.
+
 ### Check it yourself
 
 An agent that reports *done* through the MCP endpoint can give a few steps to try, in plain words. They appear as **Check it yourself** next to its work. Press **Works** or **Fails** for each. For a step that fails, write what you saw and press **Send back**: the agent gets those steps and your notes. An agent that gives no steps shows nothing here.

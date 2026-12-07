@@ -42,6 +42,6 @@ func (*PseudoConsole) Kill() error { return errors.ErrUnsupported }
 func (*PseudoConsole) Close() {}
 
 // StartCommandInPseudoConsole kan alleen op Windows.
-func StartCommandInPseudoConsole(string, string, int, int) (*PseudoConsole, error) {
+func StartCommandInPseudoConsole(string, string, []string, int, int) (*PseudoConsole, error) {
 	return nil, errors.ErrUnsupported
 }

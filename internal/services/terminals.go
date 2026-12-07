@@ -93,8 +93,9 @@ type PTY interface {
 // settings is een instellingenbestand voor `claude --settings` (zie AgentHooks); leeg zonder.
 type PTYStarter func(dir, task, settings string, cols, rows int) (PTY, error)
 
-// CommandStarter start command via de shell in dir, in een pseudoconsole van cols bij rows.
-type CommandStarter func(dir, command string, cols, rows int) (PTY, error)
+// CommandStarter start command via de shell in dir, in een pseudoconsole van cols bij rows. env zijn
+// variabelen ("NAAM=waarde") boven op de omgeving van de app.
+type CommandStarter func(dir, command string, env []string, cols, rows int) (PTY, error)
 
 // EnableCommandTerminals laat terminals ook commando's draaien (zie WorktreeService.Try). Een
 // functie en geen methode: zo is het geen binding voor de frontend.
@@ -380,7 +381,7 @@ func (s *TerminalService) adopt(info Terminal, pty PTY) (*terminal, Terminal) {
 }
 
 // startCommand draait command in dir, in een nieuwe terminal met title als naam.
-func (s *TerminalService) startCommand(dir, title, command, url string) (Terminal, error) {
+func (s *TerminalService) startCommand(dir, title, command, url string, env []string) (Terminal, error) {
 	s.mu.Lock()
 	start := s.command
 	s.next++
@@ -390,7 +391,7 @@ func (s *TerminalService) startCommand(dir, title, command, url string) (Termina
 		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
-	pty, err := start(dir, command, defaultTerminalCols, defaultTerminalRows)
+	pty, err := start(dir, command, env, defaultTerminalCols, defaultTerminalRows)
 	if err != nil {
 		return Terminal{}, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
