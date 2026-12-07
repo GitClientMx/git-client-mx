@@ -488,8 +488,8 @@ export class WorktreeSetup {
     "files": string[];
 
     /**
-     * Command zet de worktree klaar (zoals npm ci), Run start hem; {port} in Run en URL wordt de
-     * poort van de worktree.
+     * Command zet de worktree klaar (zoals npm ci), Run start hem; {port} wordt de poort van de
+     * worktree en {project} zijn eigen projectnaam.
      */
     "command": string;
     "run": string;

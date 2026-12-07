@@ -160,6 +160,43 @@ smell goes away: the **Scan** below and the warning in Changes stay.
 
 The dossier also has the check **Secrets** with **Scan**, which checks everything the branch added on demand, including lines that a later commit removed again.
 
+The card also lists **new dependencies**: packages the branch adds to a manifest or lockfile, and names that
+look like a well-known package. This part reads only your repository.
+
+#### Check new packages online
+
+With new dependencies, the smells have **Check new packages online…**. It asks the public registry whether each
+package exists, when it was first published, how often it is downloaded and whether it runs code on install.
+It is a hint and blocks nothing. It does not check for known vulnerabilities.
+
+Nothing is sent when the dialog opens. It first lists every name with the host it would go to; untick what you
+do not want to send, then press **Send**. Only the package name is sent, with a generic User-Agent: no version,
+no repository, user or email address. Closing the dialog stops the rest. The answers are not kept, and nothing is
+looked up by itself.
+
+| Packages | Sent to | Unknown there |
+| --- | --- | --- |
+| npm | `registry.npmjs.org`, `api.npmjs.org` | nothing; install scripts are those of the latest version |
+| Python | `pypi.org` | downloads; install scripts when the package has wheels |
+| Rust | `crates.io` | build scripts |
+| Go | `proxy.golang.org` | first publication, downloads |
+| PHP | `packagist.org` | latest version |
+| .NET | `api.nuget.org`, `azuresearch-usnc.nuget.org` | code that runs at build time |
+
+A name is **not sent** when it may be private:
+
+- your project or your user settings name another registry or index (`.npmrc`, `.yarnrc`, `.yarnrc.yml`,
+  `pip.conf`, `pyproject.toml`, `uv.toml`, requirements options, Cargo config, `composer.json` repositories,
+  `nuget.config`, `GOPROXY`, and the matching environment variables). For npm, a registry for one scope keeps
+  that scope back; any other of these keeps back the whole ecosystem;
+- the package comes from git, a path, the workspace or another source in a manifest or lockfile;
+- a Go module matches `GOPRIVATE`, `GONOPROXY` or `GONOSUMDB`, or is on a local host;
+- a configuration file is there but cannot be read.
+
+This cannot see everything: a registry that is set only on your build server is unknown to the app. Scoped npm
+names (`@scope/name`) are therefore unticked until you tick them. Check the list before you send. At most 60
+names are listed, direct dependencies first.
+
 When Claude reviews the branch, it also gets the smells (the first 50) and says for each one whether it is
 warranted. Under the smell you read, for example, *Claude: a real concern. The skip hides a failing assertion.*
 or *Claude: probably fine. …*. This is an opinion, not a verdict: it blocks nothing, and it shows up on the card, in

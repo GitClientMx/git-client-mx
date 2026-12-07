@@ -263,6 +263,8 @@ type MergeQueue struct {
 	skip func(path string) bool
 	// adversary geeft wat een tegenspeler van een branch vond, als poort voor Land; nil zonder tegenspeler.
 	adversary AdversaryGate
+	// packages zoekt nieuwe pakketten op verzoek op (queue_package_check.go).
+	packages packageCheck
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
@@ -322,6 +324,7 @@ func NewMergeQueue(workspace *Workspace, worktrees *WorktreeService, statuses *A
 		review:    review,
 		notifier:  notifierOrSilent(notifier),
 		queues:    map[string]*repoQueue{},
+		packages:  newPackageCheck(),
 	}
 	if statuses != nil {
 		statuses.onDone(q.agentDone)

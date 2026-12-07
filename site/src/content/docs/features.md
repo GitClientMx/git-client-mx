@@ -215,6 +215,7 @@ Explained in [The merge queue](../merge-queue/), [Test ahead](../test-ahead/),
 | WSL | Run the tests in WSL instead of Windows |
 | Build check | Two branches that merge cleanly but do not build together |
 | Agent smells | Skipped or deleted tests, silenced linters, loosened config, emptied `catch` blocks, new dependencies, possible secrets |
+| Check new packages | On request: does a new package exist, how old is it, is it downloaded, does it run code on install |
 | Merge dossier | Request, report, commits, tests, review and smells on one page |
 | Scope | Marks files outside what was asked |
 | Review comments | Comment on lines, send them to the agent, follow which are still open |

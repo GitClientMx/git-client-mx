@@ -998,6 +998,8 @@ export function createFakeBackend(): FakeBackend {
     setSkipRetest: () => vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
     setSpeculativeDepth: () => vi.fn<Backend['setSpeculativeDepth']>().mockResolvedValue(undefined),
     setSecretSmell: () => vi.fn<Backend['setSecretSmell']>().mockResolvedValue(undefined),
+    packageCheckPlan: () => vi.fn<Backend['packageCheckPlan']>().mockResolvedValue({ merge: '', names: [], omitted: 0 }),
+    packageFacts: () => vi.fn<Backend['packageFacts']>(),
     setQuickRound: () => vi.fn<Backend['setQuickRound']>().mockResolvedValue(undefined),
     coverageReports: () => vi.fn<Backend['coverageReports']>().mockResolvedValue([]),
     setCoverageReports: () => vi.fn<Backend['setCoverageReports']>().mockResolvedValue(undefined),

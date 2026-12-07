@@ -48,6 +48,9 @@ interface SetupForm {
         <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="http://localhost:{{ port }}" [value]="form().url" (appInput)="set('url', $event)" />
       </label>
       <p class="dialog__hint">{{ port }} becomes a free port, a different one for each worktree.</p>
+      <p class="dialog__hint">
+        {{ project }} becomes a name of its own for each worktree. Docker compose gets it as <span class="mono">COMPOSE_PROJECT_NAME</span> in a worktree, unless you set a project name yourself.
+      </p>
 
       <label class="dialog__option">
         <input type="checkbox" [checked]="form().window" (appChecked)="setWindow($event)" />
@@ -79,6 +82,7 @@ export class SetupDialog {
   protected readonly ref = inject<DialogRef<WorktreeSetup | null>>(DialogRef);
 
   protected readonly port = '{port}';
+  protected readonly project = '{project}';
   protected readonly form = signal<SetupForm>({
     files: this.current.files.join('\n'),
     command: this.current.command,

@@ -111,6 +111,9 @@
                             {{ allSmells().has(item.path) ? 'Show fewer' : 'Show all ' + item.smells.length }}
                           </button>
                         }
+                        @if (hasNewPackages(item)) {
+                          <button type="button" class="check__toggle" (click)="checkPackages(item)">Check new packages online…</button>
+                        }
                         <p class="detail__hint">{{ smellHint(item.smells) }}</p>
                       }
                       @case ('review') {

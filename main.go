@@ -126,8 +126,8 @@ func startPseudoConsole(dir, task, settings string, cols, rows int) (services.PT
 }
 
 // startCommandConsole draait een setup- of startcommando in het terminalpaneel (services.CommandStarter).
-func startCommandConsole(dir, command string, cols, rows int) (services.PTY, error) {
-	console, err := desktop.StartCommandInPseudoConsole(dir, command, cols, rows)
+func startCommandConsole(dir, command string, env []string, cols, rows int) (services.PTY, error) {
+	console, err := desktop.StartCommandInPseudoConsole(dir, command, env, cols, rows)
 	if err != nil {
 		return nil, err
 	}
