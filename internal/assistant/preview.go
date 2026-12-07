@@ -67,6 +67,8 @@ type Prompt struct {
 	Thinking bool `json:"-"`
 	// Structured zegt dat het antwoord JSON is dat de aanroeper leest: een afgekapt antwoord (max_tokens) is dan een fout.
 	Structured bool `json:"-"`
+	// split zijn de onderdelen waartegen het antwoord van een voorstel voor een verdeling gecontroleerd wordt (split.go).
+	split splitUnits
 }
 
 // newPart maakt een stuk van tekst; het redigeert en telt.

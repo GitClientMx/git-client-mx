@@ -78,6 +78,19 @@ the file**, by name. That is a hint, not a list of everything that could break: 
 Lost & found is for everything else: things you did in a terminal, things you did last week, and
 things you only noticed were missing today.
 
+Undo never writes over a file that git does not track, ignored files included. If putting things back would
+do that, the entry is greyed out; move the file out of the way and try again.
+
+### Redo
+
+Changed your mind after an undo? Open the **Undo** menu in the top bar and pick the action under **Redo**,
+or choose **Redo: *name of the action*** in the command palette. Redo works for actions that moved your branch:
+commit, amend, fixup, split, merge, rebase, pull, cherry-pick, revert and reset. A hard reset that threw away
+uncommitted changes has no Redo, and neither have the other kinds of action. An entry is greyed out, with the
+reason, when you switched branches or moved on, when you changed what is staged (or, for a merge and the like,
+any tracked file), or when a file that git does not track would be overwritten. Your next action that can be
+undone empties the Redo list.
+
 ## Under the hood
 
 The commit list is `git reflog`, with a check per commit whether any branch or tag still reaches

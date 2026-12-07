@@ -168,6 +168,17 @@ export function PreviewRules(root: string): $CancellablePromise<$models.PromptPr
 }
 
 /**
+ * PreviewSplit bouwt de tekst die naar Claude zou gaan voor een verdeling van de commits vanaf from tot HEAD (roadmap
+ * 105), en bewaart hem onder een id. head is de kop uit het plan van de splitsdialoog. SendSplit verstuurt precies dit
+ * object.
+ */
+export function PreviewSplit(root: string, $from: string, head: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(2093951661, root, $from, head).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * PreviewStory bouwt de tekst die naar Claude zou gaan voor het verhaal van een bestand (path, op rev, met --follow) of
  * van een branch (base..rev), en bewaart hem onder een id (roadmap 78, via de preview van 72). SendStory verstuurt
  * precies dit object.
@@ -397,12 +408,22 @@ export function SendRules(root: string, id: string, excluded: string[]): $Cancel
 }
 
 /**
+ * SendSplit verstuurt de Prompt van PreviewSplit, zonder de stukken in excluded, en geeft het gecontroleerde voorstel.
+ * Het verandert niets in de repository.
+ */
+export function SendSplit(root: string, id: string, excluded: string[]): $CancellablePromise<$models.SplitSuggestion> {
+    return $Call.ByID(2247588741, root, id, excluded).then(($result: any) => {
+        return $$createType18($result);
+    });
+}
+
+/**
  * SendStory verstuurt de Prompt van PreviewStory, zonder de stukken in excluded, en geeft het gecontroleerde verhaal:
  * elke zin met commits uit de lijst die meeging, zonder zin zonder bron. Zonder zin is de fout CodeNoSources.
  */
 export function SendStory(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Story> {
     return $Call.ByID(4150119300, root, id, excluded).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType19($result);
     });
 }
 
@@ -411,7 +432,7 @@ export function SendStory(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendTaskLabel(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(2270558868, root, id, excluded).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType20($result);
     });
 }
 
@@ -420,7 +441,7 @@ export function SendTaskLabel(root: string, id: string, excluded: string[]): $Ca
  */
 export function SendTour(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TourSummary> {
     return $Call.ByID(624876997, root, id, excluded).then(($result: any) => {
-        return $$createType20($result);
+        return $$createType21($result);
     });
 }
 
@@ -504,7 +525,7 @@ export function SuggestRules(root: string): $CancellablePromise<$models.RuleSugg
  */
 export function SuggestTaskLabel(root: string, task: string): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(3036402114, root, task).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType20($result);
     });
 }
 
@@ -549,6 +570,7 @@ const $$createType14 = $models.HandoverSummary.createFrom;
 const $$createType15 = $models.BlockResolution.createFrom;
 const $$createType16 = $Create.Array($$createType15);
 const $$createType17 = $models.RuleSuggestion.createFrom;
-const $$createType18 = $models.Story.createFrom;
-const $$createType19 = $models.TaskLabel.createFrom;
-const $$createType20 = $models.TourSummary.createFrom;
+const $$createType18 = $models.SplitSuggestion.createFrom;
+const $$createType19 = $models.Story.createFrom;
+const $$createType20 = $models.TaskLabel.createFrom;
+const $$createType21 = $models.TourSummary.createFrom;

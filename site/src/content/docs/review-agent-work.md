@@ -280,11 +280,17 @@ An agent that reports *done* through the MCP endpoint can give a few steps to tr
 
 ### New dependencies
 
-When a branch adds a package to `package.json`, `composer.json`, `go.mod` or a `requirements*.txt` file, the merge queue lists it as **new dependency** with the other smells, and the question at Merge names it. Check that the package exists and is the one you expect: an agent can make up a name that someone else then publishes. The app does not look anything up, and a new version of a package you already had is not listed. It does not block the merge.
+When a branch adds a package to `package.json`, `composer.json`, `go.mod`, a `requirements*.txt` file, `pyproject.toml`, `Cargo.toml`, a `.csproj` file or `Directory.Packages.props`, the merge queue lists it as **new dependency** with the other smells, and the question at Merge names it. Check that the package exists and is the one you expect: an agent can make up a name that someone else then publishes. The app does not look anything up, and a new version of a package you already had is not listed. It does not block the merge.
+
+Packages that arrive indirectly are summed up in one line per file, with their number and the first few names. The app reads them from `package-lock.json`, `npm-shrinkwrap.json`, `composer.lock`, `Cargo.lock`, `poetry.lock`, `uv.lock`, `packages.lock.json` and the `// indirect` lines of `go.mod`. It does not read `yarn.lock` or `pnpm-lock.yaml`, and it skips a lockfile over 8 MB.
+
+A new package whose name is very close to a well-known one, such as `lodahs`, is also listed as **lookalike package name**, with the package it looks like. The app compares with a short built-in list, so no warning does not mean that a name is safe.
 
 ### Screenshots before and after
 
 **Take screenshots** in the dossier of an agent runs your run command in the main folder and then in the worktree of the agent, takes a picture of each with Edge or Chrome in the background, and stops them again. Click the pictures to see them side by side, and click one of the two to see it at full size. It needs a run command and an address under **Setup and run commands…**; with **Page** you choose a path such as `/login`.
+
+The side-by-side view also compares the two pictures pixel by pixel and marks the changed areas on both; untick **Mark changes** to look at the pictures alone. Identical pictures are reported as such. If the sizes differ, they are compared from the top left and what only one of them has counts as changed. The comparison is exact, so a clock, an animation or other live content shows up as a change too. If one picture failed there is nothing to compare.
 
 - **Before** is your main folder as it is now, uncommitted changes included.
 - The browser starts with an empty profile: a page behind a sign-in shows the sign-in.

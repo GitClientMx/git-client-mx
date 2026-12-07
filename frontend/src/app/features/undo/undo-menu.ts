@@ -2,7 +2,7 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { UndoStore, describeBlocked, describeUndo } from '../../core/state/undo-store';
+import { UndoStore, describeBlocked, describeRedo, describeUndo } from '../../core/state/undo-store';
 import { UndoItem } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
 
@@ -11,7 +11,7 @@ const MAX_ITEMS = 12;
 
 /**
  * De knop Ongedaan maken in de top bar: een menu met de laatste acties die terug kunnen. Een
- * actie die niet meer kan, staat er grijs bij, met de reden.
+ * actie die niet meer kan, staat er grijs bij, met de reden. Daaronder wat opnieuw kan.
  */
 @Component({
   selector: 'app-undo-menu',
@@ -38,6 +38,22 @@ const MAX_ITEMS = 12;
           </button>
         } @empty {
           <p class="menu__hint undo-empty">Nothing to undo yet.</p>
+        }
+        @if (redoItems().length > 0) {
+          <div class="menu__heading" aria-hidden="true">Redo</div>
+          @for (item of redoItems(); track item.id) {
+            <button
+              type="button"
+              class="menu__item"
+              cdkMenuItem
+              [disabled]="item.blocked !== '' || undo.busy()"
+              [title]="item.blocked ? '' : redoEffect(item)"
+              (cdkMenuItemTriggered)="undo.redo(item)"
+            >
+              <span>{{ item.title }}</span>
+              <span class="menu__hint">{{ item.at | date: 'd MMM, HH:mm' }}{{ item.blocked ? ' · ' + blocked(item) : '' }}</span>
+            </button>
+          }
         }
       </div>
     </ng-template>
@@ -73,7 +89,9 @@ export class UndoMenu {
 
   protected readonly undo = inject(UndoStore);
   protected readonly effect = describeUndo;
+  protected readonly redoEffect = describeRedo;
   protected readonly items = computed(() => this.undo.items().slice(0, MAX_ITEMS));
+  protected readonly redoItems = computed(() => this.undo.redoItems().slice(0, MAX_ITEMS));
 
   protected blocked(item: UndoItem): string {
 
