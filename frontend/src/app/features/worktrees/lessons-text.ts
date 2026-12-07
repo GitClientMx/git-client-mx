@@ -8,7 +8,9 @@ export const READY_AT = 3;
 /** Wat een agent deed als een teken in de wachtrij steeds terugkomt, als gewoonte in gewone woorden (canvas D31). */
 const HABITS: Record<SmellKind, string> = {
   [SmellKind.SmellSecret]: 'Puts something that looks like a secret in the code',
+  [SmellKind.SmellLookalike]: 'Adds a package whose name looks like a well-known one',
   [SmellKind.SmellDependency]: 'Adds a dependency',
+  [SmellKind.SmellIndirectDependency]: 'Pulls in indirect packages',
   [SmellKind.SmellSkippedTest]: 'Skips tests to get a branch through',
   [SmellKind.SmellRemovedTest]: 'Removes test files',
   [SmellKind.SmellSuppressed]: 'Silences warnings instead of fixing them',

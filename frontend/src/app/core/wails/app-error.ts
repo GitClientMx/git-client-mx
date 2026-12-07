@@ -42,6 +42,7 @@ export type ErrorCode =
   | 'stale_stash'
   | 'invalid_regex'
   | 'undo_blocked'
+  | 'redo_blocked'
   | 'snapshot_conflict'
   | 'invalid_tag_name'
   | 'auth_failed'
@@ -124,6 +125,9 @@ export type ErrorCode =
   | 'assistant_confirm_required'
   | 'assistant_no_preview'
   | 'assistant_nothing_selected'
+  | 'assistant_invalid_split'
+  | 'assistant_nothing_to_split'
+  | 'assistant_split_too_large'
   | 'assistant_declined'
   | 'update_failed'
   | 'update_checksum'
@@ -177,6 +181,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'stale_stash',
   'invalid_regex',
   'undo_blocked',
+  'redo_blocked',
   'snapshot_conflict',
   'invalid_tag_name',
   'auth_failed',
@@ -259,6 +264,9 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_confirm_required',
   'assistant_no_preview',
   'assistant_nothing_selected',
+  'assistant_invalid_split',
+  'assistant_nothing_to_split',
+  'assistant_split_too_large',
   'assistant_declined',
   'update_failed',
   'update_checksum',

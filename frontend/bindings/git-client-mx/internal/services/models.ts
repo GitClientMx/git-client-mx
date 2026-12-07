@@ -16763,6 +16763,18 @@ export enum SmellKind {
      * om bewust te zien. Pattern is de naam met de versie.
      */
     SmellDependency = "new-dependency",
+
+    /**
+     * SmellIndirectDependency zijn de pakketten die een lockfile erbij kreeg zonder dat een manifest
+     * ze noemt (104): één per bestand. Pattern is het aantal met de eerste namen.
+     */
+    SmellIndirectDependency = "new-indirect-dependency",
+
+    /**
+     * SmellLookalike is een nieuw pakket waarvan de naam sterk op een bekend pakket lijkt (104).
+     * Pattern noemt beide.
+     */
+    SmellLookalike = "lookalike-package",
 };
 
 /**
@@ -18566,11 +18578,6 @@ export enum SyncOperation {
     $zero = "",
 
     /**
-     * SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree).
-     */
-    SyncSubtree = "subtree",
-
-    /**
      * De synchronisaties.
      */
     SyncFetch = "fetch",
@@ -18586,6 +18593,11 @@ export enum SyncOperation {
      * SyncSubmodules is het ophalen en bijwerken van submodules (SubmoduleService.Update).
      */
     SyncSubmodules = "submodules",
+
+    /**
+     * SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree).
+     */
+    SyncSubtree = "subtree",
 };
 
 /**

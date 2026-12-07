@@ -1,7 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError } from '../../core/wails/app-error';
 import { SplitPlan } from '../../core/wails/backend';
+import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { askSplit } from './split-dialog';
 import { initialAssignment, perFile, removeCommit, splitProblems, toSplitRequest, unitFiles, unitKey } from './split-units';
 
@@ -81,6 +84,14 @@ describe('split-units', () => {
 });
 
 describe('SplitDialog', () => {
+  let backend: FakeBackend;
+
+  beforeEach(async () => {
+    backend = createFakeBackend();
+    TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+  });
+
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
 
   function dialog(): HTMLElement {
@@ -148,6 +159,52 @@ describe('SplitDialog', () => {
     button('Split into').click();
 
     expect((await result)?.allowPushed).toBe(true);
+  });
+
+  it('zet het voorstel van Claude in de dialoog en splitst pas op de knop', async () => {
+    backend.sendSplit.mockReturnValue(
+      operation({
+        commits: [
+          { message: 'Voeg c toe', units: [{ path: 'c.txt', hunk: -1, header: '' }] },
+          { message: 'Pas a aan', units: [{ path: 'a.txt', hunk: 0, header: '@@ -1,3 +1,3 @@' }, { path: 'a.txt', hunk: 1, header: '@@ -18,3 +18,3 @@' }] },
+        ],
+      }),
+    );
+    const result = askSplit(TestBed.inject(Dialog), plan());
+
+    await vi.waitFor(() => expect(button('Suggest with Claude')).toBeDefined());
+    button('Suggest with Claude').click();
+    await vi.waitFor(() => expect(button('Split into').disabled).toBe(false));
+
+    expect(backend.previewSplit).toHaveBeenCalledWith(REPOSITORY.root, OLDEST, HEAD);
+    expect(backend.sendSplit).toHaveBeenCalledWith(REPOSITORY.root, 'p3', []);
+    expect([...dialog().querySelectorAll<HTMLInputElement>('.split__message')].map((input) => input.value)).toEqual(['Voeg c toe', 'Pas a aan']);
+
+    button('Split into').click();
+
+    expect((await result)?.commits.map((commit) => commit.units.map((unit) => `${unit.path}:${unit.hunk}`))).toEqual([['c.txt:-1'], ['a.txt:0', 'a.txt:1']]);
+  });
+
+  it('toont waarom een voorstel geweigerd is en laat de dialoog zoals hij was', async () => {
+    backend.previewSplit.mockRejectedValue(new AppError('assistant_invalid_split', ''));
+    void askSplit(TestBed.inject(Dialog), plan());
+
+    await vi.waitFor(() => expect(button('Suggest with Claude')).toBeDefined());
+    button('Suggest with Claude').click();
+
+    await vi.waitFor(() => expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('exactly one commit'));
+    expect(dialog().querySelectorAll('.split__message')).toHaveLength(2);
+    expect(backend.sendSplit).not.toHaveBeenCalled();
+  });
+
+  it('biedt geen voorstel aan bij gepushte commits', async () => {
+    const pushed = plan();
+    pushed.commits[0].pushed = true;
+    void askSplit(TestBed.inject(Dialog), pushed);
+
+    await vi.waitFor(() => expect(button('Cancel')).toBeDefined());
+
+    expect(button('Suggest with Claude')).toBeUndefined();
   });
 
   it('geeft null bij annuleren', async () => {

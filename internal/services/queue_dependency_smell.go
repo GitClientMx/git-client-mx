@@ -2,8 +2,8 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -12,117 +12,156 @@ import (
 	"git-client-mx/internal/git"
 )
 
-// Nieuwe dependencies apart tonen (100): welke pakketten een branch aan een manifest toevoegt. Agents
-// verzinnen soms een naam, die iemand anders dan kan registreren; de gebruiker hoort elk nieuw pakket
-// te zien. Alleen de namen in het manifest worden vergeleken, dus een andere versie telt niet, en er
-// gaat niets naar een register.
+// Nieuwe dependencies apart tonen (100, 104): welke pakketten een branch aan een manifest of lockfile
+// toevoegt. Agents verzinnen soms een naam, die iemand anders dan kan registreren; de gebruiker hoort
+// elk nieuw pakket te zien. Alleen de namen worden vergeleken, dus een andere versie telt niet, en er
+// gaat niets naar een register. Wat direct in een manifest staat, krijgt een eigen smell; de
+// indirecte pakketten van een lockfile samen één per bestand.
 
-// maxManifestBytes is hoe groot een manifest mag zijn om te lezen.
-const maxManifestBytes = 1 << 20
+const (
+	// maxManifestBytes is hoe groot een manifest mag zijn om te lezen.
+	maxManifestBytes = 1 << 20
+	// maxLockfileBytes is hetzelfde voor een lockfile, die veel groter wordt.
+	maxLockfileBytes = 8 << 20
+	// maxIndirectNames is hoeveel namen de samenvatting van de indirecte pakketten noemt.
+	maxIndirectNames = 5
+)
 
-// manifestNames geeft per soort manifest de directe dependencies: naam naar versie.
-func manifestNames(file string) func(content []byte) map[string]string {
+// ecosystem is het register waar een naam vandaan komt.
+type ecosystem int
+
+const (
+	ecoNPM ecosystem = iota + 1
+	ecoComposer
+	ecoGo
+	ecoPyPI
+	ecoCargo
+	ecoNuGet
+)
+
+// packageList is wat er uit een manifest of lockfile komt, steeds naam naar versie.
+type packageList struct {
+	// direct zijn de dependencies van een manifest.
+	direct map[string]string
+	// indirect zijn de pakketten van een lockfile, en de "// indirect"-regels van go.mod.
+	indirect map[string]string
+	// roots zijn de namen waarvan een lockfile zelf zegt dat ze direct zijn.
+	roots []string
+}
+
+// packageFile zegt hoe een bestand gelezen wordt.
+type packageFile struct {
+	eco  ecosystem
+	lock bool
+	// read geeft false als de inhoud niet te lezen is.
+	read func(content []byte) (packageList, bool)
+}
+
+func (p packageFile) limit() int64 {
+	if p.lock {
+		return maxLockfileBytes
+	}
+
+	return maxManifestBytes
+}
+
+// packageFileFor herkent de manifesten en lockfiles aan hun naam.
+func packageFileFor(file string) (packageFile, bool) {
 	base := path.Base(file)
 	switch {
 	case base == "package.json":
-		return jsonDependencies("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+		return packageFile{eco: ecoNPM, read: jsonDependencies("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")}, true
 	case base == "composer.json":
-		return jsonDependencies("require", "require-dev")
+		return packageFile{eco: ecoComposer, read: jsonDependencies("require", "require-dev")}, true
 	case base == "go.mod":
-		return goModDependencies
+		return packageFile{eco: ecoGo, read: goModDependencies}, true
 	case strings.HasPrefix(base, "requirements") && path.Ext(base) == ".txt":
-		return pipDependencies
+		return packageFile{eco: ecoPyPI, read: pipDependencies}, true
+	case base == "pyproject.toml":
+		return packageFile{eco: ecoPyPI, read: pyprojectDependencies}, true
+	case base == "Cargo.toml":
+		return packageFile{eco: ecoCargo, read: cargoDependencies}, true
+	case path.Ext(base) == ".csproj" || base == "Directory.Packages.props":
+		return packageFile{eco: ecoNuGet, read: nugetDependencies}, true
+	case base == "package-lock.json" || base == "npm-shrinkwrap.json":
+		return packageFile{eco: ecoNPM, lock: true, read: npmLockPackages}, true
+	case base == "composer.lock":
+		return packageFile{eco: ecoComposer, lock: true, read: composerLockPackages}, true
+	case base == "Cargo.lock":
+		return packageFile{eco: ecoCargo, lock: true, read: tomlLockPackages(true)}, true
+	case base == "poetry.lock" || base == "uv.lock":
+		return packageFile{eco: ecoPyPI, lock: true, read: tomlLockPackages(false)}, true
+	case base == "packages.lock.json":
+		return packageFile{eco: ecoNuGet, lock: true, read: nugetLockPackages}, true
 	}
 
-	return nil
+	return packageFile{}, false
 }
 
-func jsonDependencies(sections ...string) func([]byte) map[string]string {
-	return func(content []byte) map[string]string {
-		var manifest map[string]json.RawMessage
-		if json.Unmarshal(content, &manifest) != nil {
-			return nil
-		}
-		names := map[string]string{}
-		for _, section := range sections {
-			var entries map[string]string
-			if json.Unmarshal(manifest[section], &entries) != nil {
-				continue
-			}
-			for name, version := range entries {
-				// php en ext-* in composer.json zijn eisen aan de installatie, geen pakketten.
-				if name != "php" && !strings.HasPrefix(name, "ext-") {
-					names[name] = version
-				}
-			}
-		}
-
-		return names
+// canonicalPackage maakt van een naam de vorm waarop zijn register hem vergelijkt.
+func canonicalPackage(eco ecosystem, name string) string {
+	switch eco {
+	case ecoPyPI:
+		return strings.NewReplacer("_", "-", ".", "-").Replace(strings.ToLower(name))
+	case ecoCargo:
+		return strings.ReplaceAll(strings.ToLower(name), "_", "-")
+	case ecoComposer, ecoNuGet:
+		return strings.ToLower(name)
+	case ecoNPM, ecoGo:
 	}
+
+	return name
 }
 
-// goModDependencies zijn de require-regels van go.mod zonder "// indirect".
-func goModDependencies(content []byte) map[string]string {
-	names := map[string]string{}
-	block := false
-	for line := range strings.SplitSeq(string(content), "\n") {
-		line = strings.TrimSpace(line)
-		switch {
-		case line == "require (":
-			block = true
-
-			continue
-		case block && line == ")":
-			block = false
-
-			continue
-		case strings.HasPrefix(line, "require "):
-			line = strings.TrimPrefix(line, "require ")
-		case !block:
-			continue
-		}
-		if fields := strings.Fields(line); len(fields) >= 2 && !strings.HasPrefix(line, "//") && !strings.Contains(line, "// indirect") {
-			names[fields[0]] = fields[1]
-		}
-	}
-
-	return names
+// packageChange is wat één bestand erbij kreeg.
+type packageChange struct {
+	file string
+	eco  ecosystem
+	// added zijn de nieuwe directe dependencies als smells, names hun namen in dezelfde volgorde.
+	added []QueueSmell
+	names []string
+	// indirect zijn de nieuwe indirecte pakketten.
+	indirect []string
+	// direct zijn alle namen die dit bestand direct noemt, ook de oude.
+	direct []string
+	// newFile zegt dat het bestand er nog niet was.
+	newFile bool
 }
 
-// pipDependencies zijn de pakketregels van een requirements-bestand; opties en commentaar tellen niet.
-func pipDependencies(content []byte) map[string]string {
-	names := map[string]string{}
-	for line := range strings.SplitSeq(string(content), "\n") {
-		line, _, _ = strings.Cut(strings.TrimSpace(line), "#")
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "-") {
-			continue
+// comparePackages vergelijkt twee versies van een manifest of lockfile; before is nil voor een nieuw
+// bestand.
+func comparePackages(file string, kind packageFile, before, after []byte) packageChange {
+	change := packageChange{file: file, eco: kind.eco, newFile: before == nil}
+	now, ok := kind.read(after)
+	if !ok {
+		return change
+	}
+	var old packageList
+	if before != nil {
+		old, ok = kind.read(before)
+		// Een onleesbare oude lockfile zou alles nieuw maken.
+		if !ok && kind.lock {
+			return change
 		}
-		name, version := line, ""
-		if i := strings.IndexAny(line, "=<>!~;[ @"); i > 0 {
-			name, version = line[:i], strings.TrimSpace(line[i:])
-		}
-		names[strings.ToLower(name)] = version
 	}
 
-	return names
-}
-
-// addedDependencies zijn de namen in after die niet in before staan, als smells voor file.
-func addedDependencies(file string, before, after []byte) []QueueSmell {
-	read := manifestNames(file)
-	if read == nil {
-		return nil
+	// Van indirect naar direct is nieuw als directe dependency, andersom niet als indirecte.
+	wasDirect, known := map[string]bool{}, map[string]bool{}
+	for name := range old.direct {
+		wasDirect[canonicalPackage(kind.eco, name)] = true
+		known[canonicalPackage(kind.eco, name)] = true
 	}
-	old, names := read(before), read(after)
+	for name := range old.indirect {
+		known[canonicalPackage(kind.eco, name)] = true
+	}
 
-	var smells []QueueSmell
 	lines := strings.Split(string(after), "\n")
-	for _, name := range slices.Sorted(maps.Keys(names)) {
-		if _, ok := old[name]; ok {
+	for _, name := range slices.Sorted(maps.Keys(now.direct)) {
+		change.direct = append(change.direct, name)
+		if wasDirect[canonicalPackage(kind.eco, name)] {
 			continue
 		}
-		smell := QueueSmell{Kind: SmellDependency, Pattern: clipSmell(strings.TrimSpace(name + " " + names[name])), File: file}
+		smell := QueueSmell{Kind: SmellDependency, Pattern: clipSmell(strings.TrimSpace(name + " " + now.direct[name])), File: file}
 		for i, line := range lines {
 			if strings.Contains(strings.ToLower(line), strings.ToLower(name)) {
 				smell.Line, smell.Text = i+1, clipSmell(line)
@@ -130,21 +169,90 @@ func addedDependencies(file string, before, after []byte) []QueueSmell {
 				break
 			}
 		}
-		smells = append(smells, smell)
+		change.added = append(change.added, smell)
+		change.names = append(change.names, name)
+	}
+	change.direct = append(change.direct, now.roots...)
+	for _, name := range slices.Sorted(maps.Keys(now.indirect)) {
+		if !known[canonicalPackage(kind.eco, name)] {
+			change.indirect = append(change.indirect, name)
+		}
+	}
+
+	return change
+}
+
+// packageSmells maakt van de wijzigingen de smells. Een pakket uit een lockfile dat een gewijzigd
+// manifest direct noemt, telt niet nog eens als indirect.
+func packageSmells(changes []packageChange) []QueueSmell {
+	direct := map[ecosystem]map[string]bool{}
+	for _, change := range changes {
+		if direct[change.eco] == nil {
+			direct[change.eco] = map[string]bool{}
+		}
+		for _, name := range change.direct {
+			direct[change.eco][canonicalPackage(change.eco, name)] = true
+		}
+	}
+
+	var smells []QueueSmell
+	for _, change := range changes {
+		for i, smell := range change.added {
+			smells = append(smells, smell)
+			if known := lookalike(change.eco, change.names[i]); known != "" {
+				smell.Kind, smell.Pattern = SmellLookalike, lookalikePattern(change.names[i], known)
+				smells = append(smells, smell)
+			}
+		}
+
+		indirect := slices.DeleteFunc(slices.Clone(change.indirect), func(name string) bool {
+			return direct[change.eco][canonicalPackage(change.eco, name)]
+		})
+		if len(indirect) == 0 {
+			continue
+		}
+		for _, name := range indirect {
+			if known := lookalike(change.eco, name); known != "" {
+				smells = append(smells, QueueSmell{Kind: SmellLookalike, Pattern: lookalikePattern(name, known), File: change.file})
+			}
+		}
+		smells = append(smells, QueueSmell{Kind: SmellIndirectDependency, Pattern: indirectSummary(indirect, change.newFile), File: change.file})
 	}
 
 	return smells
 }
 
-// dependencySmells leest van elk gewijzigd manifest de basis en de proef-merge. Een manifest dat te
-// groot is om te lezen, slaat het over.
+// indirectSummary telt de pakketten en noemt de eerste paar. In een nieuw bestand is niet te zeggen
+// welke indirect zijn, alleen dat ze erin staan.
+func indirectSummary(names []string, newFile bool) string {
+	what := "indirect package"
+	if newFile {
+		what = "package"
+	}
+	if len(names) > 1 {
+		what += "s"
+	}
+	if newFile {
+		what += " in a new file"
+	}
+	listed := strings.Join(names[:min(len(names), maxIndirectNames)], ", ")
+	if len(names) > maxIndirectNames {
+		listed += ", …"
+	}
+
+	return clipSmell(fmt.Sprintf("%d %s: %s", len(names), what, listed))
+}
+
+// dependencySmells leest van elk gewijzigd manifest en elke gewijzigde lockfile de basis en de
+// proef-merge. Wat te groot is om te lezen, slaat het over.
 func dependencySmells(ctx context.Context, runner *git.Runner, root, base, merge string, files []git.CommitFile) ([]QueueSmell, error) {
-	var smells []QueueSmell
+	var changes []packageChange
 	for _, file := range files {
-		if file.Change == git.ChangeDeleted || ignoredPath(file.Path) || manifestNames(file.Path) == nil {
+		kind, ok := packageFileFor(file.Path)
+		if !ok || file.Change == git.ChangeDeleted || ignoredPath(file.Path) {
 			continue
 		}
-		after, err := runner.BlobAt(ctx, root, merge+":"+file.Path, maxManifestBytes)
+		after, err := runner.BlobAt(ctx, root, merge+":"+file.Path, kind.limit())
 		if errors.Is(err, git.ErrBlobTooLarge) {
 			continue
 		}
@@ -157,16 +265,20 @@ func dependencySmells(ctx context.Context, runner *git.Runner, root, base, merge
 			if file.OrigPath != "" {
 				old = file.OrigPath
 			}
-			before, err = runner.BlobAt(ctx, root, base+":"+old, maxManifestBytes)
+			before, err = runner.BlobAt(ctx, root, base+":"+old, kind.limit())
 			if errors.Is(err, git.ErrBlobTooLarge) {
 				continue
 			}
 			if err != nil {
 				return nil, err
 			}
+			// Een leeg bestand dat er al was, is niet nieuw.
+			if before == nil {
+				before = []byte{}
+			}
 		}
-		smells = append(smells, addedDependencies(file.Path, before, after)...)
+		changes = append(changes, comparePackages(file.Path, kind, before, after))
 	}
 
-	return smells, nil
+	return packageSmells(changes), nil
 }

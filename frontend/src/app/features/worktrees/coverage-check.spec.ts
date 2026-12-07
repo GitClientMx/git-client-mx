@@ -75,6 +75,13 @@ describe('smell texts', () => {
     expect(smellHint(packages)).toContain('Packages the branch adds');
   });
 
+  it('treats lookalike and indirect packages as packages', () => {
+    const packages = [smell(SmellKind.SmellLookalike), smell(SmellKind.SmellIndirectDependency)];
+
+    expect(smellHeading(packages)).toBe('New packages?');
+    expect(smellHint(packages)).not.toContain('skipping');
+  });
+
   it('keeps both explanations for a mix', () => {
     const mix = [smell(SmellKind.SmellDependency), smell(SmellKind.SmellSkippedTest)];
 

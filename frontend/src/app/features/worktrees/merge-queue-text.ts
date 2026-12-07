@@ -175,7 +175,8 @@ type SmellGroup = 'bar' | 'package' | 'secret';
 /** Per groep de kop en de uitleg, in de volgorde waarin ze staan. */
 const SMELL_GROUPS: Record<SmellGroup, { heading: string; hint: string }> = {
   bar: { heading: 'Lowered the bar?', hint: 'Patterns that often mean tests were made green by skipping or silencing them.' },
-  package: { heading: 'New packages?', hint: 'Packages the branch adds: check that each one exists, is the one that was meant and is needed.' },
+  package: { heading: 'New packages?', hint: 'Packages the branch adds, also indirectly through a lockfile: check that each one exists, is the one that was meant and is needed. '
+      + 'A name that looks like a well-known package may be someone else\'s.' },
   secret: { heading: 'A secret?', hint: 'Text that looks like a token, key or password: keep it out of the history.' },
 };
 
@@ -185,7 +186,13 @@ const SMELL_GROUPS: Record<SmellGroup, { heading: string; hint: string }> = {
  */
 const SMELL_KINDS: Record<SmellKind, { one: string; many: string; group: SmellGroup }> = {
   [SmellKind.SmellSecret]: { one: 'possible secret', many: 'possible secrets', group: 'secret' },
+  [SmellKind.SmellLookalike]: { one: 'lookalike package name', many: 'lookalike package names', group: 'package' },
   [SmellKind.SmellDependency]: { one: 'new dependency', many: 'new dependencies', group: 'package' },
+  [SmellKind.SmellIndirectDependency]: {
+    one: 'lockfile with new indirect packages',
+    many: 'lockfiles with new indirect packages',
+    group: 'package',
+  },
   [SmellKind.SmellSkippedTest]: { one: 'skipped test', many: 'skipped tests', group: 'bar' },
   [SmellKind.SmellRemovedTest]: { one: 'removed test file', many: 'removed test files', group: 'bar' },
   [SmellKind.SmellSuppressed]: { one: 'suppressed warning', many: 'suppressed warnings', group: 'bar' },

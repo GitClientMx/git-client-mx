@@ -1,4 +1,4 @@
-import { SplitPlan, SplitRequest, SplitUnit } from '../../core/wails/backend';
+import { SplitCommit, SplitPlan, SplitRequest, SplitUnit } from '../../core/wails/backend';
 
 /** Een hunk of een heel bestand dat in één commit gaat, met de plek in het plan. */
 export interface Unit extends SplitUnit {
@@ -80,6 +80,20 @@ export function perFile(files: UnitFile[]): Assignment {
   });
 
   return assignment;
+}
+
+/** Een voorstel (ROADMAP 105) in de vorm van de dialoog: de berichten, en per eenheid zijn commit. */
+export function fromProposal(commits: SplitCommit[]): { messages: string[]; assignment: Assignment } {
+
+  const assignment: Assignment = {};
+
+  commits.forEach((commit, index) => {
+    for (const unit of commit.units) {
+      assignment[unitKey(unit.path, unit.hunk)] = index;
+    }
+  });
+
+  return { messages: commits.map((commit) => commit.message), assignment };
 }
 
 /** Wat er aan de verdeling ontbreekt voor ze kan starten; leeg als ze klopt. */

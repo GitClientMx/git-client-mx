@@ -1461,6 +1461,8 @@ export function createFakeBackend(): FakeBackend {
     }),
     undoList: () => vi.fn<Backend['undoList']>().mockResolvedValue([]),
     undo: () => vi.fn<Backend['undo']>().mockResolvedValue(undefined),
+    redoList: () => vi.fn<Backend['redoList']>().mockResolvedValue([]),
+    redo: () => vi.fn<Backend['redo']>().mockResolvedValue(undefined),
     stashes: () => vi.fn<Backend['stashes']>().mockResolvedValue([]),
     stashFiles: () => vi.fn<Backend['stashFiles']>().mockResolvedValue(STASH_FILES),
     stashDiff: () => vi.fn<Backend['stashDiff']>().mockResolvedValue(EMPTY_DIFF),
@@ -1501,6 +1503,14 @@ export function createFakeBackend(): FakeBackend {
     setProvenanceRequestIncluded: () => vi.fn<Backend['setProvenanceRequestIncluded']>().mockResolvedValue(undefined),
     agentShare: () => vi.fn<Backend['agentShare']>().mockResolvedValue({ dir: '', rows: [], lines: 0, agentLines: 0, written: 0, commits: 0, truncated: false }),
     askHistory: () => vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
+    previewSplit: () => vi.fn<Backend['previewSplit']>().mockResolvedValue({
+      prompt: {
+        id: 'p3', function: 'split', label: 'split into commits', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false,
+        system: 'Split.', parts: [],
+      },
+      confirm: false,
+    }),
+    sendSplit: () => vi.fn<Backend['sendSplit']>(() => operation({ commits: [] })),
     previewStory: () => vi.fn<Backend['previewStory']>().mockResolvedValue({
       prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell a story.', parts: [] },
       confirm: false,

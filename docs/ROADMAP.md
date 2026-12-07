@@ -62,15 +62,15 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | | | | 99 | Schermbewijs voor en na | K, rest |
 | | | | 100 | Nieuwe dependencies apart tonen | K, rest |
 | | | | 101 | Spec eerst, opsplitsen in golven | voorstel |
-| | | | 102 | Visuele review met scenario's | voorstel |
+| | | | 102 | Visuele review met scenario's | K, rest |
 | | | | 103 | Dekking van de diff | voorstel |
-| | | | 104 | Pakketcontrole | voorstel |
-| | | | 105 | Geschiedenis opschonen vóór de PR | voorstel |
+| | | | 104 | Pakketcontrole | K, rest |
+| | | | 105 | Geschiedenis opschonen vóór de PR | K, rest |
 | | | | 106 | Gesprekken en transcripten bewaren | voorstel |
 | | | | 107 | Database en services per worktree | voorstel |
 | | | | 108 | Agents op een eigen server | voorstel |
 | | | | 109 | Goedkeuren vanaf de telefoon | voorstel (werkt 95 uit) |
-| | | | 110 | Voorvertoning in de graph en Redo | voorstel |
+| | | | 110 | Voorvertoning in de graph en Redo | K, rest |
 
 Details waar code op leunt (nummers en regels behouden):
 
@@ -150,18 +150,20 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 - 100 (gebouwd, als smell in de wachtrij): alleen zichtbaar na een proef-merge; geen eigen akkoordvinkje (smells blokkeren niet, zie 21); alleen npm, composer, go.mod en requirements*.txt, niet Cargo, pyproject of NuGet; geen lockfiles (indirecte pakketten). Vervolg: 104.
 
 ### Wensenlijst (101-110)
-Uit de ronde van 7 dec. 2026 over wat gebruikers het hoogst op hun lijst hebben (AI, vibe coding, git). Niets gebouwd; met grep nagekeken dat geen ervan al bestaat. Grootte: S, M of L. Bewust niet in deze reeks: macOS en Linux (38) en andere agents dan Claude Code (zie Doen we niet).
+Uit de ronde van 7 dec. 2026 over wat gebruikers het hoogst op hun lijst hebben (AI, vibe coding, git). Bij het opstellen met grep nagekeken dat geen ervan al bestond; ronde 1 is dezelfde dag gebouwd. Grootte: S, M of L. Bewust niet in deze reeks: macOS en Linux (38) en andere agents dan Claude Code (zie Doen we niet).
+
+Volgorde (besluit 7 dec. 2026). Ronde 1: 105 (voorstel van Claude in de splitsdialoog, `SplitCommits`, niet de rebase-editor; het nee bij 40 blijft gelden voor ongecommit werk), 110 alleen Redo, 102 alleen de pixeldiff, 104 alleen offline (lockfiles, Cargo, pyproject, NuGet, lijkende namen). Ronde 2: 103 (eerst Go en Vitest), 106, 101 alleen de spec. Later: de rest van 101, 102, 104 en 110, 107 (eerst `{project}` en de compose-naam) en 109 (eerst een beveiligingsontwerp; waarschijnlijk een endpoint in de desktop-app en niet de servermodus). 108 nu niet: eerst meten of het geheugen op de laptop echt knelt. Open: welke database bij 107.
 
 - 101 Spec eerst, opsplitsen in golven (L): uit een beschrijving van een feature schrijft Claude een spec met acceptatiecriteria; de gebruiker reviewt die met opmerkingen per regel. Daarna een voorstel van taken met de bestanden die elke taak verwacht te raken, in golven zonder overlap (voorspelling als bij 19 en 46). De criteria worden controlestappen (98) en de intentie (67). Starten blijft handwerk (43); de app schrijft niet naar CLAUDE.md (62).
-- 102 Visuele review met scenario's (M): vervolg op 99. Per project een lijst routes en stappen (inloggen, klikken, invullen), een pixeldiff tussen voor en na met de veranderde vlakken gemarkeerd, en een gebied op de foto aanwijzen met een opmerking die naar de agent gaat zoals bij 65. Inloggen alleen met testgegevens uit het project, nooit uit de kluis van de app.
+- 102 (pixeldiff gebouwd, in "Before and after"): exact en zonder tolerantie, dus een klok of animatie telt mee; niet in het dossier zelf; niet in de draaiende app geprobeerd. Rest (M): per project een lijst routes en stappen (inloggen, klikken, invullen) en een gebied op de foto aanwijzen met een opmerking die naar de agent gaat zoals bij 65. Inloggen alleen met testgegevens uit het project, nooit uit de kluis van de app.
 - 103 Dekking van de diff (M): in het merge-dossier welke nieuwe of gewijzigde regels geen test uitvoert (Go `-coverprofile`, Vitest, PHPUnit clover), met een knop die de agent om tests voor die regels vraagt. Naast 76 en 69; blokkeert niets (21).
-- 104 Pakketcontrole (M): vervolg op 100. Bestaat het pakket, hoe oud, hoeveel downloads, lijkt de naam op een bekend pakket (verzonnen namen die iemand registreerde), heeft het install-scripts, bekende kwetsbaarheden via een offline OSV-database; ook lockfiles, Cargo, pyproject en NuGet. Naar het register gaan alleen pakketnamen, en pas na akkoord van de gebruiker. Blokkeert niets (21).
-- 105 Geschiedenis opschonen vóór de PR (S-M): Claude stelt voor een agentbranch een kleinere reeks logische commits met berichten voor, als plan in de rebase-editor (35). De tree van de laatste commit moet gelijk blijven; daarna opnieuw door de wachtrij (24). Alleen commits die niet op een remote staan. Iets anders dan het afgewezen voorstel bij 40 (ongecommit werk splitsen).
+- 104 (offline deel gebouwd): meer manifesten, lockfiles en gelijkende namen. Niet `yarn.lock` en `pnpm-lock.yaml`; valse meldingen niet gemeten op grote lockfiles. Rest: bestaat het pakket, hoe oud, hoeveel downloads, install-scripts, kwetsbaarheden via een offline OSV-database. Naar het register gaan alleen pakketnamen, en pas na akkoord van de gebruiker. Blokkeert niets (21).
+- 105 (gebouwd, in de splitsdialoog): alleen niet-gepushte commits; berichten van één regel; nog geen echte aanroep naar Claude geprobeerd. Rest: de queue meldt de `eslint-disable` en `@ts-ignore` uit gegenereerde `frontend/bindings` als smell (vals alarm).
 - 106 Gesprekken en transcripten bewaren (M): gesprekken met de assistent bewaren en doorzoeken (nu weg na sluiten, zie Git en interface). Transcripten van Claude Code aan commits koppelen, zodat Blame naast de vraag (18) het stuk gesprek toont waarin een regel ontstond. Alles lokaal; nooit vanzelf naar een remote.
 - 107 Database en services per worktree (M): vervolg op 97. Variabelen `{db}` en `{project}`, een eigen compose-projectnaam per worktree, de database klonen of vullen bij Set up worktree, opruimen bij verwijderen. Eerst kiezen welke databases (MySQL, Postgres, SQLite).
 - 108 Agents op een eigen server (L): worktrees en Claude Code via SSH op een andere machine (bv. de thuisserver); cockpit, terminals en dossiers blijven in de app. Reden: het geheugen van de laptop (WSL 4 GB). Geen cloud of account, en het blijft Claude Code (geen tweede runtime). Uit te zoeken: pseudoconsole over SSH, notities, snapshots en wachtrij aan de juiste kant.
 - 109 Goedkeuren vanaf de telefoon (M): werkt 95 uit. Servermodus als installeerbare webapp met meldingen, voor wat de app zelf vraagt: MCP-acties, een vraag van een agent, Land na een groene wachtrij. Remote Control van Claude Code dekt alleen diens eigen sessie. Eerst de beveiliging: servermodus luistert nu alleen op 127.0.0.1; geen meldingsdienst van derden zonder akkoord.
-- 110 Voorvertoning in de graph en Redo (M): vóór rebase, merge, reset of cherry-pick toont de graph grijze schaduwcommits van het resultaat. Daarnaast een tijdlijn van alle acties uit de undo-lijst, met Redo (nu niet, zie Git en interface). De graph is virtueel gescrold (zie 87 onder Doen we niet); de schaduwcommits moeten daarin passen.
+- 110 (Redo gebouwd, in het Undo-menu en het palet): alleen acties die HEAD verplaatsen; geen sneltoets; niet in de draaiende app geprobeerd. Undo overschrijft sinds 7 dec. 2026 geen niet-gevolgd of genegeerd bestand meer (`file_in_way`, dezelfde controle als Redo). Rest (M): vóór rebase, merge, reset of cherry-pick grijze schaduwcommits in de graph, en een tijdlijn van de acties. De graph is virtueel gescrold (zie 87 onder Doen we niet); de schaduwcommits moeten daarin passen.
 
 ### CI en tests
 
@@ -173,7 +175,6 @@ Uit de ronde van 7 dec. 2026 over wat gebruikers het hoogst op hun lijst hebben 
 - Regels stagen kiezen kan alleen met de muis; met het toetsenbord zijn alleen de hunk-knoppen bereikbaar.
 - Historie: niet zoeken op hash, geen relatieve datums.
 - Merge-editor zonder syntax highlighting (de diff heeft die wel).
-- Geen redo na Ongedaan maken (zie 110).
 - SSH: geen verbindingstest (`ssh -T`), geen ssh-agent-beheer, geen sleutel aan host koppelen; geen account per remote (`credential.<url>.username`).
 - Zoeken in wijzigingen: met `--follow` (één bestand) en via MCP `get_log` nog met `--skip`, zonder voortgang.
 - Eerste logpagina op 100.000 commits kost 350 ms door `--date-order`; daar zit de winst als het sneller moet.

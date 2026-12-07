@@ -33,6 +33,7 @@ export {
     SmallFunction,
     SmallThings,
     SmellVerdict,
+    SplitSuggestion,
     Status,
     Story,
     StorySentence,

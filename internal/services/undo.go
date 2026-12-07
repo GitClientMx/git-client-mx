@@ -135,6 +135,8 @@ type undoRecord struct {
 	Existed bool   `json:"existed,omitempty"`
 	// Refs: de branches die een rebase meeverplaatste.
 	Refs []undoRef `json:"refs,omitempty"`
+	// Index: alleen in redo.json, de boom van de index vlak na het ongedaan maken (zie offerRedo).
+	Index string `json:"index,omitempty"`
 }
 
 // undoFile is een bestand in de werkmap voor en na het weggooien: de hash van de inhoud, of leeg
@@ -197,6 +199,8 @@ func (w *Workspace) record(ctx context.Context, root string, rec undoRecord) {
 		records = records[:maxUndo]
 	}
 	_ = writeUndo(gitDir, records)
+	// Na een nieuwe actie is opnieuw doen geen vervolg meer.
+	clearRedo(gitDir)
 }
 
 // editRun is hoe lang na de vorige keer opslaan een volgende nog bij dezelfde bewerking hoort.
@@ -217,6 +221,7 @@ func (w *Workspace) recordEdit(ctx context.Context, root string, rec undoRecord)
 		records[0].Files[0].After = rec.Files[0].After
 		records[0].At = time.Now()
 		_ = writeUndo(gitDir, records)
+		clearRedo(gitDir)
 		w.undo.mu.Unlock()
 
 		return
@@ -420,10 +425,11 @@ func (s *UndoService) Undo(ctx context.Context, root, id string) error {
 	}
 
 	s.workspace.undo.mu.Lock()
-	defer s.workspace.undo.mu.Unlock()
-
 	records = slices.DeleteFunc(readUndo(gitDir), func(other undoRecord) bool { return other.ID == id })
 	_ = writeUndo(gitDir, records)
+	s.workspace.undo.mu.Unlock()
+
+	s.workspace.offerRedo(ctx, root, gitDir, rec)
 
 	return nil
 }
@@ -450,6 +456,9 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 		if hard := rec.Kind == UndoReset && rec.Mode == string(ResetHard); hard || rewindsIndex(rec.Kind) {
 			if dirty, err := s.workspace.hasTrackedChanges(ctx, root); err != nil || dirty {
 				return BlockedWorktreeChanged
+			}
+			if s.wouldOverwrite(ctx, root, rec) {
+				return BlockedFileInWay
 			}
 		}
 	case UndoCreateTag:
@@ -515,6 +524,26 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 	}
 
 	return ""
+}
+
+// wouldOverwrite zegt of het terugzetten van de werkmap een bestand zou overschrijven dat git niet
+// volgt of negeert. `reset --hard` doet dat zonder iets te zeggen, `reset --merge` en het terugzetten
+// van de stash bij genegeerde bestanden.
+func (s *UndoService) wouldOverwrite(ctx context.Context, root string, rec undoRecord) bool {
+	added, deleted, err := s.workspace.git.AddedAndDeleted(ctx, root, rec.After, rec.Before)
+	if err != nil {
+		return true
+	}
+	// Na een harde reset komt ook terug wat toen nog niet gecommit was; rec.Hash is die stash-commit.
+	if rec.Kind == UndoReset && rec.Hash != "" {
+		stashed, _, err := s.workspace.git.AddedAndDeleted(ctx, root, rec.After, rec.Hash)
+		if err != nil {
+			return true
+		}
+		added = append(added, stashed...)
+	}
+
+	return fileInWay(root, added, deleted)
 }
 
 // apply draait rec terug; blocked heeft al gezegd dat het kan.
