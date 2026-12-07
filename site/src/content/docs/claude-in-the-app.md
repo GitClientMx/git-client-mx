@@ -70,6 +70,12 @@ Two limits. A push is not undone, because the commits are already on the remote.
 
 Below the text box the panel shows `N read (M from cache), K written`. That is the number of tokens in this conversation: how many Claude read, of which how many came from Anthropic's cache, and how many it wrote. The app does not turn this into a price. Look at your Anthropic account for that. **Stop** cancels a running answer, and the plus button at the top starts a new conversation.
 
+### 7. Read an earlier conversation
+
+Conversations in the panel are saved on your computer. The history button at the top of the panel lists them, newest first, for all repositories. Type in the search box to find a word in a question, an answer, a command or a plan. Open one to read it back; you cannot continue it. The trash button removes one conversation, **Delete all** removes them all.
+
+Saved are your questions, Claude's answers, the command lines it ran (not their output), its plans and any problems. They are in the `conversations` folder next to the app's `settings.json`, never in a repository, so no push can take them along. Passwords and tokens that the app recognises are replaced by `<redacted>` before saving; a secret written in an ordinary sentence is not recognised. The app keeps at most 200 conversations and 20 MB, and drops the oldest first.
+
 ## More than git: what Claude can do with the app
 
 Claude is not limited to git commands. It can also use the tools of the app itself, the same ones the [MCP endpoint](../mcp/) offers to Claude Code.

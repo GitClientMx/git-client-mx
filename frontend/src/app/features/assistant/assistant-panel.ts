@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AssistantStore } from '../../core/state/assistant-store';
@@ -8,6 +8,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { ConversationItem } from './conversation-item';
+import { SavedConversations } from './saved-conversations';
 import { InputText } from '../../shared/ui/field-events';
 
 /** Vragen om mee te beginnen, als het gesprek nog leeg is. */
@@ -22,7 +23,7 @@ const STICK_DISTANCE = 48;
  */
 @Component({
   selector: 'app-assistant-panel',
-  imports: [RouterLink, DecimalPipe, ConversationItem, DictateButton, Icon, InputText],
+  imports: [RouterLink, DecimalPipe, ConversationItem, DictateButton, Icon, InputText, SavedConversations],
   templateUrl: './assistant-panel.html',
   styleUrl: './assistant-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +35,8 @@ export class AssistantPanel {
   protected readonly repository = inject(RepositoryStore);
 
   protected readonly suggestions = SUGGESTIONS;
+  /** Of het paneel de bewaarde gesprekken toont in plaats van het lopende. */
+  protected readonly showSaved = signal(false);
 
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
   private stick = true;
@@ -79,6 +82,18 @@ export class AssistantPanel {
       event.preventDefault();
       this.send();
     }
+  }
+
+  protected toggleSaved(): void {
+
+    this.showSaved.update((shown) => !shown);
+    this.stick = true;
+  }
+
+  protected newConversation(): void {
+
+    this.showSaved.set(false);
+    this.store.reset();
   }
 
   protected send(text = this.store.draft()): void {

@@ -75,6 +75,8 @@
     </section>
   }
 
+  <app-transcript-excerpt [root]="repository()" [hash]="d.hash" />
+
   @if (d.origin; as origin) {
     <section class="intent" aria-label="Origin">
       <h3 class="intent__title">
