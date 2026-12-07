@@ -1,10 +1,18 @@
 // Nieuw werk beginnen vanaf Dossiers (canvas D33): het vak voor een agent en je activiteit naast elkaar, even hoog; in een smal
 // venster onder elkaar.
+// Flex en geen grid: een takenpaneel over alle kolommen houdt bij auto-fit ook de lege kolommen open, en dan krimpen de twee
+// kaarten erboven.
 :host {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 18px;
   align-items: stretch;
+}
+
+.compose,
+app-contribution-graph {
+  flex: 1 1 420px;
+  min-width: 0;
 }
 
 // Het vak (canvas D34, variant B): een rustig formulier op een raster van 4 px. 16 binnen de kaart, 12 tussen de groepen, één
