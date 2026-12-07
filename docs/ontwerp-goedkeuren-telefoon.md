@@ -1,6 +1,6 @@
 # Ontwerp: goedkeuren vanaf de telefoon (ROADMAP 109)
 
-Stand 7 dec. 2026. Alleen ontwerp; er is niets gebouwd.
+Stand 7 dec. 2026. Alleen ontwerp; er is niets gebouwd. **Besluit van 7 dec. 2026: niet doen** (zie 109 in `ROADMAP.md`); bewaard voor als gebruikers erom vragen.
 
 ## Doel
 

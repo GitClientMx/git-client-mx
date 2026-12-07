@@ -55,7 +55,7 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | 44 | Agent-ketens | K | 92 | Notities die tussen machines reizen | voorstel |
 | 45 | Fixup en absorb | K | 93 | Ondertekende herkomst | voorstel |
 | 46 | Merge-botsing voorspellen | K | 94 | Alles dicteerbaar | voorstel, eerst nalopen |
-| 47 | Branches opruimen | K | 95 | Goedkeuren vanaf de telefoon | voorstel, eerst nalopen |
+| 47 | Branches opruimen | K | 95 | Goedkeuren vanaf de telefoon | N (zie 109) |
 | 48 | .gitignore, remotes, config, hooks | K, rest | 96 | Probeer deze branch | K, rest |
 | | | | 97 | Worktree klaarzetten | K, rest |
 | | | | 98 | Zo controleer je het zelf | K, rest |
@@ -69,7 +69,7 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | | | | 106 | Gesprekken en transcripten bewaren | voorstel |
 | | | | 107 | Database en services per worktree | voorstel |
 | | | | 108 | Agents op een eigen server | voorstel |
-| | | | 109 | Goedkeuren vanaf de telefoon | voorstel (werkt 95 uit) |
+| | | | 109 | Goedkeuren vanaf de telefoon | N |
 | | | | 110 | Voorvertoning in de graph en Redo | K, rest |
 
 Details waar code op leunt (nummers en regels behouden):
@@ -162,7 +162,7 @@ Volgorde (besluit 7 dec. 2026). Ronde 1: 105 (voorstel van Claude in de splitsdi
 - 106 (gebouwd): gesprekken met de assistent worden standaard bewaard (naast `settings.json`, niet versleuteld); transcripten van Claude Code alleen met de instelling aan (standaard uit). Niet tegen echte transcripten geprobeerd; commits via de MCP-tool `commit` worden niet gekoppeld; niet na amend of rebase. Gesprekken in de draaiende app geprobeerd: bewaren, zoeken, openen en wissen (7 dec. 2026); het koppelen van een transcript aan een commit niet.
 - 107 Database en services per worktree (M): vervolg op 97. Variabelen `{db}` en `{project}`, een eigen compose-projectnaam per worktree, de database klonen of vullen bij Set up worktree, opruimen bij verwijderen. Eerst kiezen welke databases (MySQL, Postgres, SQLite). Deel 1 gebouwd (ronde 3): {project} en COMPOSE_PROJECT_NAME per worktree, een eigen naam gaat voor; niet voor het testcommando van de queue en niet in WSL; in de app gezien met Set up worktree, en de voorrang van de variabele met Docker Compose 5.6 nagegaan (7 dec. 2026); niet met draaiende containers geprobeerd. Databasedeel geparkeerd (7 dec. 2026): geen behoefte nu, misschien later; niet voorstellen als volgende stap.
 - 108 Agents op een eigen server (L): worktrees en Claude Code via SSH op een andere machine (bv. de thuisserver); cockpit, terminals en dossiers blijven in de app. Reden: het geheugen van de laptop (WSL 4 GB). Geen cloud of account, en het blijft Claude Code (geen tweede runtime). Uit te zoeken: pseudoconsole over SSH, notities, snapshots en wachtrij aan de juiste kant.
-- 109 Goedkeuren vanaf de telefoon (M): werkt 95 uit. Servermodus als installeerbare webapp met meldingen, voor wat de app zelf vraagt: MCP-acties, een vraag van een agent, Land na een groene wachtrij. Remote Control van Claude Code dekt alleen diens eigen sessie. Eerst de beveiliging: servermodus luistert nu alleen op 127.0.0.1; geen meldingsdienst van derden zonder akkoord. Beveiligingsontwerp (7 dec. 2026, niets gebouwd): `docs/ontwerp-goedkeuren-telefoon.md`; de servermodus gaat daarin niet open (geen aanmelding), in plaats daarvan een eigen kleine listener.
+- 109 Goedkeuren vanaf de telefoon (M): werkt 95 uit. Servermodus als installeerbare webapp met meldingen, voor wat de app zelf vraagt: MCP-acties, een vraag van een agent, Land na een groene wachtrij. Remote Control van Claude Code dekt alleen diens eigen sessie. Eerst de beveiliging: servermodus luistert nu alleen op 127.0.0.1; geen meldingsdienst van derden zonder akkoord. Beveiligingsontwerp (7 dec. 2026, niets gebouwd): `docs/ontwerp-goedkeuren-telefoon.md`; de servermodus gaat daarin niet open (geen aanmelding), in plaats daarvan een eigen kleine listener. **Besluit (7 dec. 2026): niet doen.** De app is er ook voor anderen, zonder thuisserver en met onbekende telefoons: zij zouden zelf een tunnel moeten inrichten, zonder meldingen heeft het weinig nut, en het is een deur naar hun computer die onderhouden moet worden. Remote Control van Claude Code dekt de wachtende agent. Het ontwerp blijft bewaard voor als gebruikers erom vragen.
 - 110 (Redo gebouwd, in het Undo-menu en het palet): alleen acties die HEAD verplaatsen; geen sneltoets; in de draaiende app geprobeerd na een harde reset en een splitsing (7 dec. 2026). Undo overschrijft sinds 7 dec. 2026 geen niet-gevolgd of genegeerd bestand meer (`file_in_way`, dezelfde controle als Redo). Rest (M): vóór rebase, merge, reset of cherry-pick grijze schaduwcommits in de graph, en een tijdlijn van de acties. De graph is virtueel gescrold (zie 87 onder Doen we niet); de schaduwcommits moeten daarin passen. Rest gebouwd (ronde 4): schaduwcommits in History bij reset, merge, rebase en cherry-pick, en een tijdlijn van de acties. Niet bij revert, pull, interactieve rebase of vanuit Branches, Compare of dossiers. In de draaiende app gezien: de voorvertoning bij reset en cherry-pick en de tijdlijn (7 dec. 2026); niet bij merge of rebase, niet Undo of Redo vanuit de tijdlijn, en niet in een klein venster.
 
 ### CI en tests
