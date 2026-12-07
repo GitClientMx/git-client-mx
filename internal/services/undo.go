@@ -457,6 +457,9 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 			if dirty, err := s.workspace.hasTrackedChanges(ctx, root); err != nil || dirty {
 				return BlockedWorktreeChanged
 			}
+			if s.wouldOverwrite(ctx, root, rec) {
+				return BlockedFileInWay
+			}
 		}
 	case UndoCreateTag:
 		if !runner.TagPointsTo(ctx, root, rec.Name, rec.Hash) {
@@ -521,6 +524,26 @@ func (s *UndoService) blocked(ctx context.Context, root string, rec undoRecord) 
 	}
 
 	return ""
+}
+
+// wouldOverwrite zegt of het terugzetten van de werkmap een bestand zou overschrijven dat git niet
+// volgt of negeert. `reset --hard` doet dat zonder iets te zeggen, `reset --merge` en het terugzetten
+// van de stash bij genegeerde bestanden.
+func (s *UndoService) wouldOverwrite(ctx context.Context, root string, rec undoRecord) bool {
+	added, deleted, err := s.workspace.git.AddedAndDeleted(ctx, root, rec.After, rec.Before)
+	if err != nil {
+		return true
+	}
+	// Na een harde reset komt ook terug wat toen nog niet gecommit was; rec.Hash is die stash-commit.
+	if rec.Kind == UndoReset && rec.Hash != "" {
+		stashed, _, err := s.workspace.git.AddedAndDeleted(ctx, root, rec.After, rec.Hash)
+		if err != nil {
+			return true
+		}
+		added = append(added, stashed...)
+	}
+
+	return fileInWay(root, added, deleted)
 }
 
 // apply draait rec terug; blocked heeft al gezegd dat het kan.
