@@ -245,6 +245,7 @@ func nugetDependencies(content []byte) (packageList, bool) {
 // npmLockEntry is een pakket onder "packages" in package-lock.json.
 type npmLockEntry struct {
 	Name     string            `json:"name"`
+	Version  string            `json:"version"`
 	Link     bool              `json:"link"`
 	Direct   map[string]string `json:"dependencies"`
 	Dev      map[string]string `json:"devDependencies"`
@@ -265,7 +266,7 @@ func npmLockPackages(content []byte) (packageList, bool) {
 
 	list := packageList{indirect: map[string]string{}}
 	if len(lock.Packages) == 0 {
-		npmLockTree(lock.Dependencies, list.indirect)
+		npmLockTree(lock.Dependencies, &list)
 	}
 	for key, entry := range lock.Packages {
 		i := strings.LastIndex(key, "node_modules/")
@@ -276,32 +277,38 @@ func npmLockPackages(content []byte) (packageList, bool) {
 				list.roots = slices.AppendSeq(list.roots, maps.Keys(names))
 			}
 		case entry.Link:
-		case entry.Name != "":
-			list.indirect[entry.Name] = ""
 		default:
-			list.indirect[key[i+len("node_modules/"):]] = ""
+			name := entry.Name
+			if name == "" {
+				name = key[i+len("node_modules/"):]
+			}
+			list.indirect[name] = ""
+			list.resolve(name, entry.Version)
 		}
 	}
 
 	return list, true
 }
 
-func npmLockTree(entries map[string]json.RawMessage, names map[string]string) {
+func npmLockTree(entries map[string]json.RawMessage, list *packageList) {
 	for name, raw := range entries {
 		var entry struct {
+			Version      string                     `json:"version"`
 			Dependencies map[string]json.RawMessage `json:"dependencies"`
 		}
 		if json.Unmarshal(raw, &entry) != nil {
 			continue
 		}
-		names[name] = ""
-		npmLockTree(entry.Dependencies, names)
+		list.indirect[name] = ""
+		list.resolve(name, entry.Version)
+		npmLockTree(entry.Dependencies, list)
 	}
 }
 
 func composerLockPackages(content []byte) (packageList, bool) {
 	type entry struct {
-		Name string `json:"name"`
+		Name    string `json:"name"`
+		Version string `json:"version"`
 	}
 	var lock struct {
 		Packages []entry `json:"packages"`
@@ -311,12 +318,13 @@ func composerLockPackages(content []byte) (packageList, bool) {
 		return packageList{}, false
 	}
 
-	names := map[string]string{}
+	list := packageList{indirect: map[string]string{}}
 	for _, pkg := range slices.Concat(lock.Packages, lock.Dev) {
-		names[pkg.Name] = ""
+		list.indirect[pkg.Name] = ""
+		list.resolve(pkg.Name, pkg.Version)
 	}
 
-	return packageList{indirect: names}, true
+	return list, true
 }
 
 // tomlLockPackages leest de [[package]]-tabellen van Cargo.lock, poetry.lock en uv.lock. De eigen
@@ -326,15 +334,16 @@ func tomlLockPackages(needsSource bool) func([]byte) (packageList, bool) {
 	return func(content []byte) (packageList, bool) {
 		var lock struct {
 			Package []struct {
-				Name   string `toml:"name"`
-				Source any    `toml:"source"`
+				Name    string `toml:"name"`
+				Version string `toml:"version"`
+				Source  any    `toml:"source"`
 			} `toml:"package"`
 		}
 		if _, err := toml.Decode(string(content), &lock); err != nil {
 			return packageList{}, false
 		}
 
-		names := map[string]string{}
+		list := packageList{indirect: map[string]string{}}
 		for _, pkg := range lock.Package {
 			source, _ := pkg.Source.(map[string]any)
 			_, editable := source["editable"]
@@ -343,10 +352,11 @@ func tomlLockPackages(needsSource bool) func([]byte) (packageList, bool) {
 			if editable || virtual || directory || (needsSource && pkg.Source == nil) {
 				continue
 			}
-			names[pkg.Name] = ""
+			list.indirect[pkg.Name] = ""
+			list.resolve(pkg.Name, pkg.Version)
 		}
 
-		return packageList{indirect: names}, true
+		return list, true
 	}
 }
 
@@ -354,7 +364,8 @@ func tomlLockPackages(needsSource bool) func([]byte) (packageList, bool) {
 func nugetLockPackages(content []byte) (packageList, bool) {
 	var lock struct {
 		Dependencies map[string]map[string]struct {
-			Type string `json:"type"`
+			Type     string `json:"type"`
+			Resolved string `json:"resolved"`
 		} `json:"dependencies"`
 	}
 	if json.Unmarshal(content, &lock) != nil {
@@ -371,6 +382,7 @@ func nugetLockPackages(content []byte) (packageList, bool) {
 				list.roots = append(list.roots, name)
 			}
 			list.indirect[name] = ""
+			list.resolve(name, pkg.Resolved)
 		}
 	}
 

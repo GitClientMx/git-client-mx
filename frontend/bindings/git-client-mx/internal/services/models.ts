@@ -10,6 +10,9 @@ import { Create as $Create } from "@wailsio/runtime";
 import * as git$0 from "../git/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as osv$0 from "../osv/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as registry$0 from "../registry/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -20474,6 +20477,167 @@ export class VoiceStatus {
 }
 
 /**
+ * VulnerabilityPackage is een pakket waarover het rapport iets zegt.
+ */
+export class VulnerabilityPackage {
+    "ecosystem": registry$0.Ecosystem;
+    "name": string;
+
+    /**
+     * Version is de vaste versie, of "" als die niet vaststaat; Spec is dan wat het manifest vraagt.
+     */
+    "version": string;
+    "spec": string;
+    "file": string;
+
+    /**
+     * Advisories zijn de meldingen, More hoeveel er niet bij staan.
+     */
+    "advisories": osv$0.Advisory[];
+    "more": number;
+
+    /** Creates a new VulnerabilityPackage instance. */
+    constructor($$source: Partial<VulnerabilityPackage> = {}) {
+        if (!("ecosystem" in $$source)) {
+            this["ecosystem"] = registry$0.Ecosystem.$zero;
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("version" in $$source)) {
+            this["version"] = "";
+        }
+        if (!("spec" in $$source)) {
+            this["spec"] = "";
+        }
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+        if (!("advisories" in $$source)) {
+            this["advisories"] = [];
+        }
+        if (!("more" in $$source)) {
+            this["more"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VulnerabilityPackage instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VulnerabilityPackage {
+        const $$createField5_0 = $$createType289;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("advisories" in $$parsedSource) {
+            $$parsedSource["advisories"] = $$createField5_0($$parsedSource["advisories"]);
+        }
+        return new VulnerabilityPackage($$parsedSource as Partial<VulnerabilityPackage>);
+    }
+}
+
+/**
+ * VulnerabilityReport is de uitkomst voor de proef-merge Merge.
+ */
+export class VulnerabilityReport {
+    /**
+     * Host is waar een download vandaan komt.
+     */
+    "host": string;
+    "databases": osv$0.Database[];
+
+    /**
+     * Needed zijn de ecosystemen van de gewijzigde pakketten.
+     */
+    "needed": registry$0.Ecosystem[];
+
+    /**
+     * Affected zijn de pakketten met een melding die voor ze geldt.
+     */
+    "affected": VulnerabilityPackage[];
+
+    /**
+     * Undetermined zijn de pakketten waarover niets te zeggen is: de versie staat niet vast, of een
+     * melding was er niet mee te vergelijken.
+     */
+    "undetermined": VulnerabilityPackage[];
+
+    /**
+     * Checked is hoeveel pakketversies vergeleken zijn, Unchecked hoeveel niet omdat de database van
+     * hun ecosysteem ontbreekt, Omitted hoeveel er niet in de lijsten passen.
+     */
+    "checked": number;
+    "unchecked": number;
+    "omitted": number;
+
+    /**
+     * SkippedFiles zijn gewijzigde bestanden met pakketten die niet gelezen zijn.
+     */
+    "skippedFiles": string[];
+
+    /** Creates a new VulnerabilityReport instance. */
+    constructor($$source: Partial<VulnerabilityReport> = {}) {
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("databases" in $$source)) {
+            this["databases"] = [];
+        }
+        if (!("needed" in $$source)) {
+            this["needed"] = [];
+        }
+        if (!("affected" in $$source)) {
+            this["affected"] = [];
+        }
+        if (!("undetermined" in $$source)) {
+            this["undetermined"] = [];
+        }
+        if (!("checked" in $$source)) {
+            this["checked"] = 0;
+        }
+        if (!("unchecked" in $$source)) {
+            this["unchecked"] = 0;
+        }
+        if (!("omitted" in $$source)) {
+            this["omitted"] = 0;
+        }
+        if (!("skippedFiles" in $$source)) {
+            this["skippedFiles"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VulnerabilityReport instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VulnerabilityReport {
+        const $$createField1_0 = $$createType291;
+        const $$createField2_0 = $$createType292;
+        const $$createField3_0 = $$createType294;
+        const $$createField4_0 = $$createType294;
+        const $$createField8_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("databases" in $$parsedSource) {
+            $$parsedSource["databases"] = $$createField1_0($$parsedSource["databases"]);
+        }
+        if ("needed" in $$parsedSource) {
+            $$parsedSource["needed"] = $$createField2_0($$parsedSource["needed"]);
+        }
+        if ("affected" in $$parsedSource) {
+            $$parsedSource["affected"] = $$createField3_0($$parsedSource["affected"]);
+        }
+        if ("undetermined" in $$parsedSource) {
+            $$parsedSource["undetermined"] = $$createField4_0($$parsedSource["undetermined"]);
+        }
+        if ("skippedFiles" in $$parsedSource) {
+            $$parsedSource["skippedFiles"] = $$createField8_0($$parsedSource["skippedFiles"]);
+        }
+        return new VulnerabilityReport($$parsedSource as Partial<VulnerabilityReport>);
+    }
+}
+
+/**
  * WorkingContent is een bestand zoals het nu in de werkmap staat.
  */
 export class WorkingContent {
@@ -20789,12 +20953,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType289;
+        const $$createField19_0 = $$createType296;
         const $$createField20_0 = $$createType13;
-        const $$createField21_0 = $$createType291;
-        const $$createField22_0 = $$createType291;
+        const $$createField21_0 = $$createType298;
+        const $$createField22_0 = $$createType298;
         const $$createField23_0 = $$createType21;
-        const $$createField24_0 = $$createType293;
+        const $$createField24_0 = $$createType300;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -20863,8 +21027,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType295;
-        const $$createField3_0 = $$createType297;
+        const $$createField2_0 = $$createType302;
+        const $$createField3_0 = $$createType304;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -21247,13 +21411,20 @@ const $$createType284 = TourPerson.createFrom;
 const $$createType285 = TourMapStatus.createFrom;
 const $$createType286 = TreeItem.createFrom;
 const $$createType287 = $Create.Array($$createType286);
-const $$createType288 = DiffStat.createFrom;
-const $$createType289 = $Create.Nullable($$createType288);
-const $$createType290 = WorktreeOverlap.createFrom;
+const $$createType288 = osv$0.Advisory.createFrom;
+const $$createType289 = $Create.Array($$createType288);
+const $$createType290 = osv$0.Database.createFrom;
 const $$createType291 = $Create.Array($$createType290);
-const $$createType292 = BoundaryFile.createFrom;
-const $$createType293 = $Create.Array($$createType292);
-const $$createType294 = WorktreeInfo.createFrom;
-const $$createType295 = $Create.Array($$createType294);
-const $$createType296 = WorktreeGroup.createFrom;
-const $$createType297 = $Create.Array($$createType296);
+const $$createType292 = $Create.Array($Create.Any);
+const $$createType293 = VulnerabilityPackage.createFrom;
+const $$createType294 = $Create.Array($$createType293);
+const $$createType295 = DiffStat.createFrom;
+const $$createType296 = $Create.Nullable($$createType295);
+const $$createType297 = WorktreeOverlap.createFrom;
+const $$createType298 = $Create.Array($$createType297);
+const $$createType299 = BoundaryFile.createFrom;
+const $$createType300 = $Create.Array($$createType299);
+const $$createType301 = WorktreeInfo.createFrom;
+const $$createType302 = $Create.Array($$createType301);
+const $$createType303 = WorktreeGroup.createFrom;
+const $$createType304 = $Create.Array($$createType303);

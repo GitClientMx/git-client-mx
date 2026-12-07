@@ -46,6 +46,21 @@ export function CoverageReports(root: string): $CancellablePromise<string[]> {
 }
 
 /**
+ * DeleteVulnerabilityDatabases wist de gedownloade database.
+ */
+export function DeleteVulnerabilityDatabases(): $CancellablePromise<void> {
+    return $Call.ByID(1203057870);
+}
+
+/**
+ * DownloadVulnerabilityDatabase haalt de openbare OSV-export van eco op. Roep het alleen aan nadat de
+ * gebruiker erom vroeg.
+ */
+export function DownloadVulnerabilityDatabase(eco: registry$0.Ecosystem): $CancellablePromise<void> {
+    return $Call.ByID(4090909652, eco);
+}
+
+/**
  * Enqueue zet de worktree op path achteraan in de wachtrij. Hij moet een branch hebben met eigen
  * commits die nog niet in de basis zitten. Staat hij er al, dan begint hij opnieuw.
  */
@@ -276,6 +291,16 @@ export function TestCommand(root: string): $CancellablePromise<string> {
 }
 
 /**
+ * VulnerabilityCheck vergelijkt wat de branch in worktree aan pakketten toevoegt of verandert met de
+ * lokale database. Het verstuurt en downloadt niets.
+ */
+export function VulnerabilityCheck(root: string, worktree: string): $CancellablePromise<$models.VulnerabilityReport> {
+    return $Call.ByID(2161172831, root, worktree).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
+/**
  * WSLDistributions zijn de WSL-distributies op deze computer, voor de keuze in de frontend: zonder
  * die van Docker Desktop, waarin niemand test. Een fout als de app hier geen WSL kan starten, of
  * als WSL er niet is.
@@ -293,3 +318,4 @@ const $$createType2 = $models.PackageCheckPlan.createFrom;
 const $$createType3 = registry$0.Facts.createFrom;
 const $$createType4 = $models.FeedbackDelivery.createFrom;
 const $$createType5 = $models.TestSuggestion.createFrom;
+const $$createType6 = $models.VulnerabilityReport.createFrom;

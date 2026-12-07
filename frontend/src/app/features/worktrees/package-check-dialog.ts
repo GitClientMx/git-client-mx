@@ -67,7 +67,7 @@ export interface PackageCheckData {
           @if (!sent() && summary(); as text) {
             <p class="dialog__hint">{{ text }}</p>
           }
-          <p class="dialog__hint">A hint only: it does not block the merge. Known vulnerabilities are not checked.</p>
+          <p class="dialog__hint">A hint only: it does not block the merge. Known vulnerabilities are a separate check.</p>
         }
       } @else if (!error()) {
         <p class="dialog__message" role="status">Reading the branch…</p>

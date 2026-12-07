@@ -545,6 +545,8 @@ export {
     UndoKind,
     UpdateStatus,
     VoiceStatus,
+    VulnerabilityPackage,
+    VulnerabilityReport,
     WorkingContent,
     WorktreeGroup,
     WorktreeInfo,

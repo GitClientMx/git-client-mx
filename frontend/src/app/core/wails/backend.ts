@@ -651,7 +651,9 @@ export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiStat
 export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import type { Ecosystem as PackageEcosystem, Facts as PackageFacts } from '@bindings/git-client-mx/internal/registry';
-import type { PackageCheckPlan } from '@bindings/git-client-mx/internal/services';
+import type { PackageCheckPlan, VulnerabilityReport } from '@bindings/git-client-mx/internal/services';
+export type { Advisory as VulnerabilityAdvisory, Database as VulnerabilityDatabase } from '@bindings/git-client-mx/internal/osv';
+export type { VulnerabilityPackage, VulnerabilityReport } from '@bindings/git-client-mx/internal/services';
 export type { Facts as PackageFacts } from '@bindings/git-client-mx/internal/registry';
 export type { PackageCheckName, PackageCheckPlan } from '@bindings/git-client-mx/internal/services';
 export { Ecosystem as PackageEcosystem, Scripts as PackageScripts, Status as PackageStatus } from '@bindings/git-client-mx/internal/registry';
@@ -3460,6 +3462,24 @@ export class Backend {
   packageFacts(path: string, merge: string, ecosystem: PackageEcosystem, name: string): Promise<PackageFacts> {
 
     return call(() => MergeQueueService.PackageFacts(path, merge, ecosystem, name));
+  }
+
+  /** Bekende kwetsbaarheden van wat de branch aan pakketten wijzigt, tegen de lokale database (104). Verstuurt niets. */
+  vulnerabilityCheck(root: string, path: string): Promise<VulnerabilityReport> {
+
+    return call(() => MergeQueueService.VulnerabilityCheck(root, path));
+  }
+
+  /** Haalt de openbare OSV-export van een ecosysteem op; alleen na een klik van de gebruiker. */
+  downloadVulnerabilityDatabase(ecosystem: PackageEcosystem): Promise<void> {
+
+    return call(() => MergeQueueService.DownloadVulnerabilityDatabase(ecosystem));
+  }
+
+  /** Wist de gedownloade database. */
+  deleteVulnerabilityDatabases(): Promise<void> {
+
+    return call(() => MergeQueueService.DeleteVulnerabilityDatabases());
   }
 
   /** Waar het testcommando van de wachtrij zijn dekkingsrapporten schrijft, vanaf de wortel van de repository (103). */
