@@ -132,7 +132,7 @@ func TestScreenshotsOfAWindowNeedThePortAndAWindow(t *testing.T) {
 	terminals := NewTerminalService(nil, &fakeNotifier{})
 	EnableCommandTerminals(terminals, startServerPTY)
 	e.service.terminals = terminals
-	EnableScreenshots(e.service, takeText)
+	EnableScreenshots(e.service, takeText, nil)
 	e.service.shots.poll = 10 * time.Millisecond
 
 	GiveSetupsTo(e.service, shotSetups{settings.WorktreeSetup{Run: "fail", Window: true}})
@@ -146,8 +146,8 @@ func TestScreenshotsOfAWindowNeedThePortAndAWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.After.Image != "" || !strings.Contains(got.After.Problem, "before a window appeared") || got.After.Output != "npm: not found" {
-		t.Errorf("shot = %+v", got.After)
+	if after := got.Routes[0].After; after.Image != "" || !strings.Contains(after.Problem, "before a window appeared") || after.Output != "npm: not found" {
+		t.Errorf("shot = %+v", after)
 	}
 }
 
@@ -164,7 +164,7 @@ func TestScreenshotsShootTheMainFolderAndTheWorktree(t *testing.T) {
 	if _, err := e.service.Screenshots(context.Background(), e.root, path, ""); err == nil {
 		t.Fatal("Screenshots without a screenshot function = nil, want an error")
 	}
-	EnableScreenshots(e.service, takeText)
+	EnableScreenshots(e.service, takeText, nil)
 	e.service.shots.settle, e.service.shots.poll = time.Millisecond, 10*time.Millisecond
 	// De hoofdwerkmap gaat een commit verder dan de worktree.
 	e.commit("b.txt", "b\n")
@@ -173,7 +173,7 @@ func TestScreenshotsShootTheMainFolderAndTheWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for side, want := range map[Shot]string{got.Before: filepath.Base(e.root) + "/login", got.After: "one/login"} {
+	for side, want := range map[Shot]string{got.Routes[0].Before: filepath.Base(e.root) + "/login", got.Routes[0].After: "one/login"} {
 		if side.Problem != "" || decode(t, side.Image) != want {
 			t.Errorf("shot = %q (%q), want %q", side.Image, side.Problem, want)
 		}
@@ -188,8 +188,8 @@ func TestScreenshotsShootTheMainFolderAndTheWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.After.Image != "" || got.After.Problem == "" || got.After.Output != "npm: not found" {
-		t.Errorf("failed shot = %+v", got.After)
+	if failed := got.Routes[0].After; failed.Image != "" || failed.Problem == "" || failed.Output != "npm: not found" {
+		t.Errorf("failed shot = %+v", failed)
 	}
 
 	if _, err := e.service.Screenshots(context.Background(), e.root, e.root, ""); !errors.As(err, new(*Error)) {

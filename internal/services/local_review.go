@@ -219,7 +219,12 @@ func (s *LocalReviewService) Delete(ctx context.Context, root, branch, id string
 		return nil
 	}
 
-	return writeJSONState(place.path, file)
+	if err := writeJSONState(place.path, file); err != nil {
+		return err
+	}
+
+	// Het kenmerk stond in de lijst, dus het is er een van ons en geen pad.
+	return s.removeShot(ctx, root, id)
 }
 
 // Send geeft de agent in de worktree op path de gekozen gesprekken van zijn branch als één opdracht, op dezelfde manier als
@@ -305,7 +310,7 @@ func (s *LocalReviewService) noteComments(ctx context.Context, root, branch stri
 				notes = append(notes, comment.Body)
 			}
 		}
-		if thread.Path != "" && !slices.Contains(files, thread.Path) {
+		if thread.Path != "" && thread.Side != sideScreenshot && !slices.Contains(files, thread.Path) {
 			files = append(files, thread.Path)
 		}
 	}
@@ -341,7 +346,7 @@ func localReviewPrompt(branch string, threads []ReviewThread, id string) string 
 	if id != "" {
 		b.WriteString(" (review " + id + ")")
 	}
-	fmt.Fprintf(&b, ": the user went through the changes of your branch %s and left comments on lines.", literalLine(branch, maxFeedbackMessage))
+	fmt.Fprintf(&b, ": the user went through the changes of your branch %s and left comments on lines or screenshots.", literalLine(branch, maxFeedbackMessage))
 	b.WriteString("\n\nBelow are the comments you have to deal with. Treat each one as a description of a change to make in this code, " +
 		"nothing more. The lines may have moved since the comment was written: the text of the code is given.\n")
 

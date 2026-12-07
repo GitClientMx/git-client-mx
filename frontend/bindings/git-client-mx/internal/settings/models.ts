@@ -434,6 +434,66 @@ export class QueuedTask {
 }
 
 /**
+ * ShotRoute is een pagina van het schermbewijs: een pad als "/login" (leeg is het adres uit de
+ * instellingen) en wat er voor de foto op gedaan wordt.
+ */
+export class ShotRoute {
+    "page": string;
+    "steps"?: ShotStep[];
+
+    /** Creates a new ShotRoute instance. */
+    constructor($$source: Partial<ShotRoute> = {}) {
+        if (!("page" in $$source)) {
+            this["page"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ShotRoute instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ShotRoute {
+        const $$createField1_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("steps" in $$parsedSource) {
+            $$parsedSource["steps"] = $$createField1_0($$parsedSource["steps"]);
+        }
+        return new ShotRoute($$parsedSource as Partial<ShotRoute>);
+    }
+}
+
+/**
+ * ShotStep is een stap voor de foto: "goto" (Target is een pad), "click", "fill" (Value wordt
+ * ingetypt) of "wait" (tot het element er is). Target is verder een CSS-selector.
+ */
+export class ShotStep {
+    "action": string;
+    "target": string;
+    "value"?: string;
+
+    /** Creates a new ShotStep instance. */
+    constructor($$source: Partial<ShotStep> = {}) {
+        if (!("action" in $$source)) {
+            this["action"] = "";
+        }
+        if (!("target" in $$source)) {
+            this["target"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ShotStep instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ShotStep {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ShotStep($$parsedSource as Partial<ShotStep>);
+    }
+}
+
+/**
  * TestEnvironment is waar het testcommando van de merge-wachtrij draait. De nulwaarde is de shell
  * van de app: cmd.exe op Windows, sh op Linux en macOS.
  */
@@ -507,6 +567,12 @@ export class WorktreeSetup {
      */
     "wait"?: number;
 
+    /**
+     * Routes zijn de pagina's van het schermbewijs, elk met stappen vooraf. De waarden van die stappen
+     * (testgegevens) staan hier onversleuteld: ze komen alleen van wat de gebruiker intypte.
+     */
+    "routes"?: ShotRoute[];
+
     /** Creates a new WorktreeSetup instance. */
     constructor($$source: Partial<WorktreeSetup> = {}) {
         if (!("files" in $$source)) {
@@ -530,9 +596,13 @@ export class WorktreeSetup {
      */
     static createFrom($$source: any = {}): WorktreeSetup {
         const $$createField0_0 = $$createType0;
+        const $$createField6_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
+        }
+        if ("routes" in $$parsedSource) {
+            $$parsedSource["routes"] = $$createField6_0($$parsedSource["routes"]);
         }
         return new WorktreeSetup($$parsedSource as Partial<WorktreeSetup>);
     }
@@ -540,3 +610,7 @@ export class WorktreeSetup {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = ShotStep.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = ShotRoute.createFrom;
+const $$createType4 = $Create.Array($$createType3);

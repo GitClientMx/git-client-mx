@@ -7,6 +7,8 @@ export {
     MCPActions,
     PromptRecord,
     QueuedTask,
+    ShotRoute,
+    ShotStep,
     TestEnvironment,
     WorktreeSetup
 } from "./models.js";
