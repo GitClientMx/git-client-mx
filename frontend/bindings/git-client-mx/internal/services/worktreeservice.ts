@@ -174,8 +174,9 @@ export function Repair(root: string, moved: string): $CancellablePromise<void> {
 
 /**
  * Screenshots fotografeert de hoofdwerkmap en de worktree op path, elk met het startcommando van de
- * repository. page is een pad op de site, zoals "/login"; leeg is het adres uit de instellingen. Bij een
- * desktopvenster (zie settings.WorktreeSetup.Window) telt page niet.
+ * repository. page is een pad op de site, zoals "/login"; leeg zijn de routes uit de instellingen, of
+ * zonder routes het adres. Bij een desktopvenster (zie settings.WorktreeSetup.Window) telt page niet.
+ * Alleen hier draaien de stappen van een route: als de gebruiker om de foto's vraagt.
  */
 export function Screenshots(root: string, path: string, page: string): $CancellablePromise<$models.Shots> {
     return $Call.ByID(3814464205, root, path, page).then(($result: any) => {
@@ -206,6 +207,14 @@ export function Setup(root: string): $CancellablePromise<settings$0.WorktreeSetu
     return $Call.ByID(1914933445, root).then(($result: any) => {
         return $$createType9($result);
     });
+}
+
+/**
+ * SetupFile is het bestand waar die instellingen staan, onversleuteld; de dialoog met testgegevens
+ * noemt het. Leeg als dat er niet is.
+ */
+export function SetupFile(): $CancellablePromise<string> {
+    return $Call.ByID(2791004515);
 }
 
 /**

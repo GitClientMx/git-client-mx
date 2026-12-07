@@ -34,7 +34,7 @@ describe('SetupDialog', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: DIALOG_DATA, useValue: { files: [], command: '', run: 'npm start', url: '', wait: 4 } },
+        { provide: DIALOG_DATA, useValue: { files: [], command: '', run: 'npm start', url: '', wait: 4, routes: [{ page: '/a' }] } },
         { provide: DialogRef, useValue: { close } },
       ],
     });
@@ -51,7 +51,8 @@ describe('SetupDialog', () => {
     wait.dispatchEvent(new Event('input'));
     root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
-    expect(close).toHaveBeenCalledWith({ files: [], command: '', run: 'npm start', url: '', wait: 10 });
+    // De routes van de andere dialoog blijven staan.
+    expect(close).toHaveBeenCalledWith({ files: [], command: '', run: 'npm start', url: '', wait: 10, routes: [{ page: '/a' }] });
   });
 
   it('geeft het vinkje voor een desktopvenster mee', async () => {

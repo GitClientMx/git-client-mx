@@ -327,8 +327,8 @@ import {
   TranscriptService,
   TranscriptStatus,
 } from '@bindings/git-client-mx/internal/services';
-import type { FailedCheck, Shots } from '@bindings/git-client-mx/internal/services';
-export type { Shots } from '@bindings/git-client-mx/internal/services';
+import type { FailedCheck, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
+export type { RouteShots, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
 import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
@@ -3113,6 +3113,12 @@ export class Backend {
     return call(() => LocalReviewService.Add(root, branch, path, line, endLine, side, code, body));
   }
 
+  /** Bewaart commentaar bij een gebied (alles nul: de hele foto) op een schermafbeelding van de route `page`. */
+  addScreenshotComment(root: string, path: string, page: string, side: string, picture: string, mark: ShotMark, body: string): Promise<LocalThread> {
+
+    return call(() => LocalReviewService.AddScreenshot(root, path, page, side, picture, mark, body));
+  }
+
   /** Haalt een lokaal gesprek weg. */
   deleteLocalReviewComment(root: string, branch: string, id: string): Promise<void> {
 
@@ -3605,6 +3611,12 @@ export class Backend {
   setWorktreeSetup(root: string, setup: WorktreeSetup): Promise<void> {
 
     return call(() => WorktreeService.SetSetup(root, setup));
+  }
+
+  /** Het bestand waarin die instellingen, ook de testgegevens van de stappen, onversleuteld staan. */
+  worktreeSetupFile(): Promise<string> {
+
+    return call(() => WorktreeService.SetupFile());
   }
 
   /** Draait het setupcommando in de worktree op `path`, in een terminal in de app. */

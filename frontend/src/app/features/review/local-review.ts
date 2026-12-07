@@ -13,6 +13,11 @@ import { AgentDelivery } from '../../shared/ui/agent-delivery';
 /** Waar een lokaal gesprek staat, in woorden: `internal/a.go, lines 12 to 15`. */
 export function localPlace(thread: LocalThread): string {
 
+  // Een gebied op een schermafbeelding heeft geen regel.
+  if (thread.side === 'screenshot') {
+    return thread.path;
+  }
+
   const side = thread.side === 'old' ? ' (old version)' : '';
 
   if (thread.endLine > thread.line) {
@@ -135,14 +140,16 @@ export function wasSent(thread: LocalThread): boolean {
                 } @else {
                   <button type="button" class="button button--small" title="Mark this comment as dealt with" (click)="mark(thread.id, 'addressed')">Mark addressed</button>
                 }
-                <button
-                  type="button"
-                  class="button button--small"
-                  title="Put this comment on the pull request on the forge, after a confirmation"
-                  (click)="postToForge(thread)"
-                >
-                  Post to forge…
-                </button>
+                @if (thread.side !== 'screenshot') {
+                  <button
+                    type="button"
+                    class="button button--small"
+                    title="Put this comment on the pull request on the forge, after a confirmation"
+                    (click)="postToForge(thread)"
+                  >
+                    Post to forge…
+                  </button>
+                }
                 <button type="button" class="button button--small local__delete" title="Delete this comment" (click)="remove(thread.id)">Delete</button>
               </div>
               @if (thread.code) {

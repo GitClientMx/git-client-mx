@@ -256,6 +256,24 @@ type WorktreeSetup struct {
 	// Wait is hoeveel seconden het schermbewijs na het eerste teken van leven wacht, zodat de app zijn
 	// gegevens kan laden; 0 is de standaard.
 	Wait int `json:"wait,omitempty"`
+	// Routes zijn de pagina's van het schermbewijs, elk met stappen vooraf. De waarden van die stappen
+	// (testgegevens) staan hier onversleuteld: ze komen alleen van wat de gebruiker intypte.
+	Routes []ShotRoute `json:"routes,omitempty"`
+}
+
+// ShotRoute is een pagina van het schermbewijs: een pad als "/login" (leeg is het adres uit de
+// instellingen) en wat er voor de foto op gedaan wordt.
+type ShotRoute struct {
+	Page  string     `json:"page"`
+	Steps []ShotStep `json:"steps,omitempty"`
+}
+
+// ShotStep is een stap voor de foto: "goto" (Target is een pad), "click", "fill" (Value wordt
+// ingetypt) of "wait" (tot het element er is). Target is verder een CSS-selector.
+type ShotStep struct {
+	Action string `json:"action"`
+	Target string `json:"target"`
+	Value  string `json:"value,omitempty"`
 }
 
 // WorktreeSetup is de instelling voor de repository met hoofdwerkmap repository.
@@ -265,7 +283,7 @@ func (s *Store) WorktreeSetup(repository string) (WorktreeSetup, error) {
 
 // SetWorktreeSetup bewaart de instelling; helemaal leeg haalt hem weg.
 func (s *Store) SetWorktreeSetup(repository string, setup WorktreeSetup) error {
-	empty := len(setup.Files) == 0 && setup.Command == "" && setup.Run == "" && setup.URL == "" && !setup.Window && setup.Wait == 0
+	empty := len(setup.Files) == 0 && setup.Command == "" && setup.Run == "" && setup.URL == "" && !setup.Window && setup.Wait == 0 && len(setup.Routes) == 0
 
 	return s.update(func(d *data) { setEntry(&d.WorktreeSetups, repositoryKey(repository), setup, empty) })
 }
@@ -655,6 +673,11 @@ type Store struct {
 // NewStore maakt een Store voor het bestand op path. Het bestand hoeft nog niet te bestaan.
 func NewStore(path string) *Store {
 	return &Store{path: path}
+}
+
+// Path is het bestand met de instellingen.
+func (s *Store) Path() string {
+	return s.path
 }
 
 // PathEnv overschrijft de plek van het instellingenbestand, zodat tests en E2E-runs een eigen

@@ -242,7 +242,11 @@ func writeReviewThreads(b *strings.Builder, threads []ReviewThread) {
 		if thread.Code != "" {
 			code := textutil.Clip(redact.Secrets(cleanTerminalText(thread.Code)), maxReviewBody)
 			fence := codeFence(code)
-			fmt.Fprintf(b, "The code it is about:\n%s\n%s\n%s\n", fence, code, fence)
+			label := "The code it is about"
+			if thread.Side == sideScreenshot {
+				label = "The picture it is about"
+			}
+			fmt.Fprintf(b, "%s:\n%s\n%s\n%s\n", label, fence, code, fence)
 		}
 		for _, comment := range thread.Comments {
 			text := textutil.Clip(redact.Secrets(cleanTerminalText(comment.Body)), maxReviewBody)

@@ -80,6 +80,19 @@ func (s *WorktreeService) SetSetup(ctx context.Context, root string, setup setti
 	return nil
 }
 
+// SetupFile is het bestand waar die instellingen staan, onversleuteld; de dialoog met testgegevens
+// noemt het. Leeg als dat er niet is.
+func (s *WorktreeService) SetupFile() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if store, ok := s.setups.(interface{ Path() string }); ok {
+		return store.Path()
+	}
+
+	return ""
+}
+
 // Prepare draait het setupcommando in de worktree op path, in een terminal van de app, nadat de
 // gekozen bestanden erin staan.
 func (s *WorktreeService) Prepare(ctx context.Context, root, path string) (Terminal, error) {
@@ -214,6 +227,11 @@ func validSetup(setup settings.WorktreeSetup) (settings.WorktreeSetup, error) {
 	if len(clean.Files) > maxSetupFiles {
 		return clean, invalidArgument(fmt.Sprintf("at most %d files can be copied", maxSetupFiles))
 	}
+	routes, err := validRoutes(setup.Routes)
+	if err != nil {
+		return clean, err
+	}
+	clean.Routes = routes
 
 	return clean, nil
 }
