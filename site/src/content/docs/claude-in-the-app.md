@@ -20,10 +20,10 @@ This needs your own **Anthropic API key**. The conversations are paid for on you
 ### 1. Connect your API key
 
 1. Open **Settings** (`Ctrl+,`) and choose the **Claude** tab.
-2. Paste your key in **Anthropic API key** and press **Save**. The app checks the key with Anthropic first, and says `Key checked and saved.` when it works. You can create a key at console.anthropic.com.
+2. On the left, under **Key and model**, paste your key in **API key** and press **Save**. The app checks the key with Anthropic first, and says `Checked and saved the key.` when it works. You can create a key at console.anthropic.com.
 3. Pick the model under **Model**. The list is Claude Opus 5.5 (the default), Claude Sonnet 5.5, Claude Haiku 5.5 and Claude Fable 5.2.
 
-The key is stored encrypted for your Windows account, in `assistant-secrets.dat` in the same folder as the app's `settings.json`. It is sent to api.anthropic.com and nowhere else. **Delete key** removes it; the key stays valid at Anthropic.
+The key is stored encrypted for your Windows account, in `assistant-secrets.dat` in the same folder as the app's `settings.json`. It is sent to api.anthropic.com and nowhere else. Once saved, the field shows it masked with **Key connected** above it: **Replace** puts an empty field back for a new key, and **Delete** removes it; the key stays valid at Anthropic.
 
 ### 2. Open the panel
 
@@ -82,7 +82,7 @@ A step that depends on an earlier step, such as a commit after the files it need
 
 **Agents.** Claude can start Claude Code agents for you, in new worktrees, with a task it writes. You read the whole task in the plan before you approve it. At most three agents run at the same time, counting those you started yourself. Claude starts them and stops; it does not wait for them. Later it can put a finished branch in the merge queue (you still land it yourself) or remove a worktree that is done, which asks again.
 
-**Choose what it may propose.** In **Settings**, the **Claude** tab, **What the assistant may propose** lists the groups of actions. By default staging, committing, branches, stash, history, undo, snapshots, notes, rebase, merge, sync and agents are on. Pull requests and comments, issues and bisect are off. This list is separate from the MCP actions: turning an action on for Claude Code does not turn it on here, and the other way around.
+**Choose what it may propose.** In **Settings**, the **Claude** tab, the right column **What Claude may propose** has a switch per action, in the same four groups as the MCP tab (Your work, Branches and history, Remote and forge, Agents). **All on** or **All off** next to a group switches the whole group at once. By default staging, committing, branches, stash, history, undo, snapshots, notes, rebase, merge, sync and agents are on. Pull requests and comments, issues and bisect are off. This list is separate from the MCP actions: turning an action on for Claude Code does not turn it on here, and the other way around.
 
 **Playbooks.** For common requests, such as splitting changes into separate commits, preparing a pull request or explaining a commit, Claude can load a written-out way of working and follow it. These are the same prompts the MCP endpoint offers.
 

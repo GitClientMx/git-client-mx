@@ -284,27 +284,6 @@
   }
 }
 
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  &__option {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-  }
-
-  &__hint {
-    display: block;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
-}
-
 // Het MCP-endpoint (canvas D30): witte kaarten met een kop in kleine hoofdletters, op de grijze inhoud.
 .card {
   display: flex;

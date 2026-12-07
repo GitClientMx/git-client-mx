@@ -281,15 +281,17 @@ describe('SettingsPage', () => {
     const root = await render();
     const section = root.querySelector('[aria-labelledby="assistant-title"]') as HTMLElement;
 
-    await vi.waitFor(() => expect(section.querySelector('.state')?.textContent?.trim()).toBe('No key yet.'));
+    await vi.waitFor(() => expect(section.querySelector('.pill')?.textContent?.trim()).toBe('No key yet'));
     setValue(section.querySelector('input[type="password"]'), 'sk-ant-abc');
     await TestBed.inject(ApplicationRef).whenStable();
     button(section, 'Save')?.click();
 
     await vi.waitFor(() => expect(lastSuccessText()).toContain('Checked and saved the key.'));
     expect(backend.saveAssistantKey).toHaveBeenCalledWith('sk-ant-abc');
-    expect(section.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
-    expect(button(section, 'Delete key')).toBeDefined();
+    await vi.waitFor(() => expect(section.querySelector('.pill')?.textContent?.trim()).toBe('Key connected'));
+    expect(section.querySelector('input[type="password"]')).toBeNull();
+    expect(section.querySelector('.fields__masked')).not.toBeNull();
+    expect(button(section, 'Delete')).toBeDefined();
   });
 
   it('zegt waarom Anthropic de sleutel niet accepteerde', async () => {
@@ -298,6 +300,10 @@ describe('SettingsPage', () => {
     const root = await render();
     const section = root.querySelector('[aria-labelledby="assistant-title"]') as HTMLElement;
 
+    // Er is al een sleutel: Replace zet het lege veld neer.
+    await vi.waitFor(() => expect(button(section, 'Replace')).toBeDefined());
+    button(section, 'Replace')?.click();
+    await TestBed.inject(ApplicationRef).whenStable();
     setValue(section.querySelector('input[type="password"]'), 'sk-ant-abc');
     await TestBed.inject(ApplicationRef).whenStable();
     button(section, 'Save')?.click();
@@ -314,5 +320,26 @@ describe('SettingsPage', () => {
     select.dispatchEvent(new Event('change'));
 
     await vi.waitFor(() => expect(backend.saveAssistantModel).toHaveBeenCalledWith('claude-sonnet-5-5'));
+  });
+
+  it('zet een hele groep in één keer aan of uit', async () => {
+    const root = await render();
+    const group = (): HTMLElement => root.querySelector('#panel-claude [role="group"][aria-label="Remote and forge"]') as HTMLElement;
+
+    await vi.waitFor(() => expect(group()).not.toBeNull());
+    expect(group().querySelectorAll('input[role="switch"]').length).toBe(3);
+    group().querySelector<HTMLButtonElement>('.may-group__head button')?.click();
+
+    await vi.waitFor(() => expect(backend.saveAssistantActions).toHaveBeenCalled());
+    const actions = backend.saveAssistantActions.mock.calls.at(-1)?.[0];
+
+    expect([actions?.sync, actions?.issues, actions?.forge]).toEqual([true, true, true]);
+  });
+
+  it('zet het starten van agents bij de groep Agents', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('#panel-claude [aria-label="Agents"]')).not.toBeNull());
+    expect(root.querySelector('#panel-claude [aria-label="Agents"]')?.textContent).toContain('Start and clean up agents');
   });
 });

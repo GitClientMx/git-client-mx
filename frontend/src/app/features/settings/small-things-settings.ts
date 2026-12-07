@@ -4,7 +4,7 @@ import { ActionState } from '../../core/state/action-state';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { describeError } from '../../core/wails/error-messages';
-import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
+import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 
 /** Het eindpunt van Ollama; ook de standaard van de backend (assistant.DefaultLocalEndpoint). */
 export const DEFAULT_LOCAL_ENDPOINT = 'http://127.0.0.1:11434';
@@ -30,181 +30,321 @@ export function isLocalEndpoint(endpoint: string): boolean {
 
 /**
  * Bij Instellingen, tabblad Claude: wie de kleine dingen doet (het commitbericht, de titel van een branch, het label van een taak),
- * per functie te kiezen. Claude is de standaard;
+ * per functie te kiezen, als eigen kaart (canvas D40). Claude is de standaard;
  * een lokaal model (Ollama, llama.cpp-server, LM Studio) houdt de code op deze computer. Een eindpunt dat niet
  * op deze computer staat, vraagt een uitdrukkelijke bevestiging.
  */
 @Component({
   selector: 'app-small-things-settings',
-  imports: [InputText, ChangedText, ChangedChecked],
+  imports: [InputText, ChangedChecked],
   template: `
-    <h3 class="small__title">Small things</h3>
-    <p class="small__intro">
-      Writing a commit message, a branch title or a task label is small work. You can let a model on this computer do it, so the text does not
-      leave it. Heavy work (resolving conflicts, review, questions) always goes to Claude.
-    </p>
-
-    <fieldset class="small__choice" [disabled]="busy()">
-      <legend class="small__legend">Small things are written by</legend>
-      <label><input type="radio" name="small-provider" value="claude" [checked]="provider() === 'claude'" (change)="provider.set('claude')" /> Claude</label>
-      <label><input type="radio" name="small-provider" value="local" [checked]="provider() === 'local'" (change)="provider.set('local')" /> A local model</label>
-    </fieldset>
-
-    <div class="small__functions">
-      @for (fn of functions(); track fn.name) {
-        <label class="small__function">
-          {{ fn.label }}
-          <select [attr.data-function]="fn.name" [disabled]="busy()" (appChange)="onFunction(fn.name, $event)">
-            <option value="claude" [selected]="fn.provider === 'claude'">Claude</option>
-            <option value="local" [selected]="fn.provider === 'local'">A local model</option>
-          </select>
-        </label>
-      }
+    <div class="small__head">
+      <h2 class="small__title" id="small-title">Small things</h2>
+      <span class="small__what">commit messages, branch titles, task labels</span>
     </div>
-
-    @if (usesLocal()) {
-      <div class="small__fields">
-        <label class="small__field">
-          Endpoint
-          <input class="mono" type="text" spellcheck="false" [value]="endpoint()" [disabled]="busy()" (appInput)="onEndpoint($event)" />
-        </label>
-        <label class="small__field">
-          Model name
-          <input class="mono" type="text" spellcheck="false" placeholder="qwen2.5-coder" [value]="model()" [disabled]="busy()" (appInput)="onModel($event)" />
-        </label>
-      </div>
-
-      <div class="small__key">
-        <label class="small__field">
-          Key for this endpoint (optional)
-          <input
-            class="mono"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="{{ hasKey() ? 'A key is saved' : 'Only if the server asks for one' }}"
-            [value]="keyInput()"
-            [disabled]="busy()"
-            (appInput)="onKey($event)"
-          />
-        </label>
-        <button type="button" class="button button--small" [disabled]="busy() || keyInput().trim() === ''" (click)="saveKey()">Save key</button>
-        @if (hasKey()) {
-          <button type="button" class="button button--small" [disabled]="busy()" (click)="removeKey()">Remove key</button>
+    <div class="small__body">
+      <p class="small__intro">
+        Let a model on this computer write them, so the text stays here. Heavy work (resolving conflicts, review, questions) always goes to Claude.
+      </p>
+      <div class="small__functions">
+        @for (fn of functions(); track fn.name) {
+          <div class="small__function">
+            <span class="small__name" [id]="'small-fn-' + fn.name">{{ fn.label }}</span>
+            <span class="view-switch" role="radiogroup" [attr.aria-labelledby]="'small-fn-' + fn.name" [attr.data-function]="fn.name">
+              <button
+                type="button"
+                role="radio"
+                class="view-switch__option view-switch__option--text"
+                value="claude"
+                [attr.aria-checked]="fn.provider === 'claude'"
+                [disabled]="busy()"
+                (click)="onFunction(fn.name, 'claude')"
+              >
+                Claude
+              </button>
+              <button
+                type="button"
+                role="radio"
+                class="view-switch__option view-switch__option--text"
+                value="local"
+                [attr.aria-checked]="fn.provider === 'local'"
+                [disabled]="busy()"
+                (click)="onFunction(fn.name, 'local')"
+              >
+                Local model
+              </button>
+            </span>
+          </div>
         }
       </div>
-      <p class="small__hint">
-        The key is kept encrypted, never in the settings file, and belongs to the saved address: it is sent only there, as a Bearer token. Save the
-        endpoint first.
-      </p>
 
-      <p class="small__hint">
-        The endpoint must speak the OpenAI format (POST /v1/chat/completions), as Ollama, llama.cpp-server and LM Studio do. Redirects are never
-        followed and the Claude key is never sent.
-      </p>
-
-      @if (remote()) {
-        <div class="small__warning" role="alert">
-          <p>
-            <strong>This address is not on this computer.</strong> The staged diff, task texts and commit subjects would be sent to
-            <span class="mono">{{ host() }}</span>, to another machine, and the app cannot tell who runs it.
+      @if (usesLocal()) {
+        <div class="small__local" role="group" aria-label="Local model">
+          <p class="small__caps">Local model <span>· speaks the OpenAI format (Ollama, llama.cpp-server, LM Studio)</span></p>
+          <div class="small__fields">
+            <label class="small__label" for="small-endpoint">Endpoint</label>
+            <input id="small-endpoint" class="small__input mono" type="text" spellcheck="false" [value]="endpoint()" [disabled]="busy()" (appInput)="onEndpoint($event)" />
+            <label class="small__label" for="small-model">Model name</label>
+            <input
+              id="small-model"
+              class="small__input mono"
+              type="text"
+              spellcheck="false"
+              placeholder="qwen2.5-coder"
+              [value]="model()"
+              [disabled]="busy()"
+              (appInput)="onModel($event)"
+            />
+            <label class="small__label" for="small-key">Key <span class="small__optional">(optional)</span></label>
+            <div class="small__key">
+              <input
+                id="small-key"
+                class="small__input mono"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="{{ hasKey() ? 'A key is saved' : 'Only if the server asks for one' }}"
+                [value]="keyInput()"
+                [disabled]="busy()"
+                (appInput)="onKey($event)"
+              />
+              <button type="button" class="quiet" [disabled]="busy() || keyInput().trim() === ''" (click)="saveKey()">Save key</button>
+              @if (hasKey()) {
+                <button type="button" class="quiet" [disabled]="busy()" (click)="removeKey()">Remove key</button>
+              }
+            </div>
+          </div>
+          <p class="small__hint">
+            The key is kept encrypted and is sent only to the saved address, as a Bearer token; save the endpoint first. Redirects are never
+            followed and the Claude key is never sent.
           </p>
-          <label>
-            <input type="checkbox" [checked]="confirmRemote()" [disabled]="busy()" (appChecked)="onConfirmRemote($event)" />
-            I understand, and I trust <span class="mono">{{ host() }}</span> with my code
-          </label>
+          @if (remote()) {
+            <div class="small__warning" role="alert">
+              <p>
+                <strong>{{ host() }} is not on this computer.</strong> The staged diff, task texts and commit subjects would go to another
+                machine, and the app cannot tell who runs it.
+              </p>
+              <label class="small__trust">
+                <input type="checkbox" [checked]="confirmRemote()" [disabled]="busy()" (appChecked)="onConfirmRemote($event)" />
+                I trust <span class="mono">{{ host() }}</span> with my code
+              </label>
+            </div>
+          }
+          <p class="small__hint">A small local model often writes worse messages than Claude. Every suggestion says which model wrote it.</p>
         </div>
       }
 
-      <p class="small__note">
-        A small local model often writes worse messages than Claude. Every suggestion says which model wrote it, so you can check it.
-      </p>
-    }
-
-    <p class="small__destination" [class.small__destination--remote]="usesLocal() && remote()" aria-live="polite">
-      @if (usesLocal()) {
-        Where the text goes: <span class="mono">{{ host() }}</span> ({{ remote() ? 'another machine' : 'this computer' }}).
-      } @else {
-        Where the text goes: api.anthropic.com (Claude).
+      @if (errorMessage(); as message) {
+        <p class="small__error" role="alert">{{ message }}</p>
       }
-    </p>
-
-    <div class="small__actions">
-      <button type="button" class="button button--small" [disabled]="!canSave()" (click)="save()">{{ busy() ? 'Saving…' : 'Save' }}</button>
     </div>
-
-    @if (errorMessage(); as message) {
-      <p class="small__error" role="alert">{{ message }}</p>
-    }
+    <div class="small__actions">
+      <p class="small__destination" aria-live="polite">
+        Text goes to
+        @if (!usesLocal()) {
+          <span class="small__chip small__chip--claude">api.anthropic.com</span> Claude
+        } @else if (remote()) {
+          <span class="small__chip small__chip--remote mono">{{ host() }}</span> another machine
+        } @else {
+          <span class="small__chip small__chip--local mono">{{ host() }}</span> this computer
+        }
+      </p>
+      <button type="button" class="button button--small" [class.button--primary]="canSave()" [disabled]="!canSave()" (click)="save()">
+        {{ busy() ? 'Saving…' : 'Save' }}
+      </button>
+    </div>
   `,
+  host: { class: 'small', role: 'region', 'aria-labelledby': 'small-title' },
   styles: `
     :host {
       display: flex;
       flex-direction: column;
+      min-width: 0;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      background: var(--color-bg);
+    }
+
+    .small__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
       gap: var(--space-2);
+      padding: 16px 18px 0;
     }
 
     .small__title {
-      margin: var(--space-3) 0 0;
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
     }
 
-    .small__choice {
+    .small__what,
+    .small__intro,
+    .small__hint,
+    .small__optional {
+      color: var(--color-text-muted);
+      font-size: 12px;
+    }
+
+    .small__intro,
+    .small__hint {
+      margin: 0;
+    }
+
+    .small__body {
       display: flex;
       flex-direction: column;
-      gap: var(--space-1);
-      border: 0;
-      padding: 0;
-    }
-
-    .small__fields {
-      display: flex;
-      flex-wrap: wrap;
       gap: var(--space-3);
-    }
-
-    .small__functions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-3);
+      padding: 8px 18px 16px;
     }
 
     .small__function {
       display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-height: 38px;
+    }
+
+    .small__function + .small__function {
+      box-shadow: inset 0 1px 0 var(--color-border);
+    }
+
+    .small__name {
+      flex: 1;
+      font-size: 13px;
+    }
+
+    .small__local {
+      display: flex;
       flex-direction: column;
-      gap: var(--space-1);
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--color-border);
+      border-radius: 9px;
+      background: var(--color-bg-sunken);
+    }
+
+    .small__caps {
+      margin: 0;
+      overflow: hidden;
+      color: var(--color-text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      white-space: nowrap;
+
+      span {
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+        opacity: 0.8;
+      }
+    }
+
+    .small__fields {
+      display: grid;
+      grid-template-columns: 90px minmax(0, 1fr);
+      gap: 8px 12px;
+      align-items: center;
+    }
+
+    .small__label {
+      color: var(--color-text-muted);
+      font-size: 12px;
     }
 
     .small__key {
       display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: var(--space-2);
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
     }
 
-    .small__field {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    .small__intro,
-    .small__hint,
-    .small__note {
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
+    .small__input {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--color-border);
+      border-radius: 7px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-size: 12.5px;
     }
 
     .small__warning {
-      padding: var(--space-2) var(--space-3);
-      border: 1px solid var(--color-warning);
-      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      padding: 10px 12px;
+      border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+      font-size: 12px;
+
+      p {
+        margin: 0;
+      }
     }
 
-    .small__destination--remote {
+    .small__trust {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .small__actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 10px 18px;
+      border-top: 1px solid var(--color-border);
+      border-radius: 0 0 10px 10px;
+      background: var(--color-bg-sunken);
+    }
+
+    .small__destination {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 12px;
+    }
+
+    .small__chip {
+      display: inline-flex;
+      align-items: center;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .small__chip--claude {
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+    }
+
+    .small__chip--local {
+      background: color-mix(in srgb, var(--color-success) 14%, transparent);
+      color: var(--color-success);
+    }
+
+    .small__chip--remote {
+      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
       color: var(--color-warning);
     }
 
     .small__error {
+      margin: 0;
       color: var(--color-danger);
     }
   `,
@@ -330,16 +470,22 @@ export class SmallThingsSettings {
 
   protected async save(): Promise<void> {
 
+    // Er is geen aparte keuze voor de standaard meer (canvas D40): die is het lokale model als alle functies dat gebruiken, anders Claude.
+    const functions = this.functions();
+    const provider = functions.length > 0 && functions.every((fn) => fn.provider === 'local') ? 'local' : 'claude';
+
     const result = await this.action.run(async () => {
-      await this.assistant.saveSmallThings(this.provider(), this.endpoint(), this.model(), this.confirmRemote());
+      await this.assistant.saveSmallThings(provider, this.endpoint(), this.model(), this.confirmRemote());
 
       // Een functie die dezelfde keuze heeft als de standaard, volgt de standaard: dan wisselt hij mee als die wisselt.
-      for (const fn of this.functions()) {
-        await this.assistant.saveSmallFunction(fn.name, fn.provider === this.provider() ? '' : fn.provider);
+      for (const fn of functions) {
+        await this.assistant.saveSmallFunction(fn.name, fn.provider === provider ? '' : fn.provider);
       }
     });
 
     if (result.ok) {
+      this.provider.set(provider);
+      this.choices.set(Object.fromEntries(functions.filter((fn) => fn.provider !== provider).map((fn) => [fn.name, fn.provider])));
       this.toasts.success('Saved who does the small things.');
     }
   }

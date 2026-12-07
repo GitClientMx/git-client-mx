@@ -53,12 +53,17 @@ describe('SmallThingsSettings', () => {
     input.dispatchEvent(new Event('input'));
   }
 
+  /** Kiest voor alle functies dezelfde: zo staat ook de standaard op die keuze. */
   function choose(root: HTMLElement, value: string): void {
 
-    const radio = root.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`);
+    for (const option of Array.from(root.querySelectorAll<HTMLButtonElement>(`.small__function button[value="${value}"]`))) {
+      option.click();
+    }
+  }
 
-    radio?.click();
-    radio?.dispatchEvent(new Event('change'));
+  function chosen(root: HTMLElement, value: string): boolean[] {
+
+    return Array.from(root.querySelectorAll<HTMLButtonElement>(`.small__function button[value="${value}"]`)).map((option) => option.getAttribute('aria-checked') === 'true');
   }
 
   async function settle(): Promise<void> {
@@ -70,7 +75,7 @@ describe('SmallThingsSettings', () => {
   it('begint bij Claude en toont waar de tekst heen gaat', async () => {
     const root = await render();
 
-    expect(root.querySelector<HTMLInputElement>('input[value="claude"]')?.checked).toBe(true);
+    expect(chosen(root, 'claude')).toEqual([true, true, true]);
     expect(root.querySelector('.small__destination')?.textContent).toContain('api.anthropic.com');
     expect(root.querySelector('input[type="text"]')).toBeNull();
   });
@@ -132,21 +137,22 @@ describe('SmallThingsSettings', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('input[value="local"]')?.checked).toBe(true));
+    await vi.waitFor(() => expect(chosen(root, 'local')).toEqual([true, true, true]));
     expect(root.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('http://127.0.0.1:1234');
   });
 
   it('kiest per functie wie hem doet, en laat een functie die de standaard volgt de standaard volgen', async () => {
     const root = await render();
-    const select = (name: string): HTMLSelectElement => root.querySelector<HTMLSelectElement>(`select[data-function="${name}"]`)!;
+    const option = (name: string, value: string): HTMLButtonElement =>
+      root.querySelector<HTMLButtonElement>(`[data-function="${name}"] button[value="${value}"]`)!;
 
-    expect(root.querySelectorAll('.small__function select').length).toBe(3);
-    expect(select('branch_title').value).toBe('claude');
+    expect(root.querySelectorAll('.small__function .view-switch').length).toBe(3);
+    expect(option('branch_title', 'claude').getAttribute('aria-checked')).toBe('true');
 
     // Alleen de titel van een branch gaat naar het lokale model: de standaard blijft Claude.
-    select('branch_title').value = 'local';
-    select('branch_title').dispatchEvent(new Event('change'));
+    option('branch_title', 'local').click();
     await settle();
+    expect(option('branch_title', 'local').getAttribute('aria-checked')).toBe('true');
 
     expect(root.querySelector('.small__destination')?.textContent).toContain('127.0.0.1:11434');
 

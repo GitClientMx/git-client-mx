@@ -1,0 +1,233 @@
+// Het tabblad Claude (canvas D40): links de sleutel, het model en de kleine dingen, rechts wat Claude mag voorstellen.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.claude {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px 28px;
+  align-items: start;
+
+  &__column {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--color-danger);
+  }
+
+  &__foot {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+}
+
+@container (max-width: 980px) {
+  .claude {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+
+  &__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &--ok {
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+  }
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.quiet--danger {
+  color: var(--color-danger);
+}
+
+// Sleutel en model: een label links, het veld rechts.
+.fields {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  margin-top: var(--space-1);
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__input,
+  &__masked {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: 12.5px;
+  }
+
+  &__masked {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+// Wat Claude mag voorstellen: groepen met een teller en "All on/All off", per actie een regel met een schakelaar.
+.may-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-3);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__title {
+    flex: 1;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__count {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 0.8;
+  }
+}
+
+.may {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 14px;
+  align-items: center;
+  margin: 0 -8px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+
+  & + & {
+    box-shadow: inset 0 1px 0 var(--color-border);
+  }
+
+  &:hover,
+  &:focus-within {
+    background: var(--color-bg-sunken);
+    box-shadow: none;
+  }
+
+  &__label {
+    font-size: 13px;
+  }
+
+  &__hint {
+    grid-column: 1;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover &__hint,
+  &:focus-within &__hint {
+    white-space: normal;
+  }
+
+  &__switch {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+}

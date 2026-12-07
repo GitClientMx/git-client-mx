@@ -44,6 +44,11 @@ export const ACTION_GROUPS: readonly { readonly label: string; readonly keys: re
   { label: 'Agents', keys: ['notes'] },
 ];
 
+/** De groepen op het tabblad Claude (canvas D40): die van het MCP-tabblad, met het starten van agents bij Agents. */
+export const ASSISTANT_GROUPS: readonly { readonly label: string; readonly keys: readonly (keyof MCPActions)[] }[] = ACTION_GROUPS.map((group) =>
+  group.label === 'Agents' ? { ...group, keys: [...group.keys, 'agents'] } : group,
+);
+
 /** De naam van een groep acties, of null als de app hem niet kent. */
 export function actionOf(key: string): ActionOption | null {
 

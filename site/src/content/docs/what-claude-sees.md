@@ -83,15 +83,15 @@ know goes along. The preview is how you can check that. Without the box, the sam
 ## A model on your own computer for the small jobs
 
 Writing a commit message, a branch title or a task label is small work, and for some people the text should not leave the computer for it. Under
-**Settings**, **Claude**, the section **Small things** lets you choose who does it: **Small things are written by** **Claude** (the
-default) or **A local model**. Below that, a choice per function lets you send one function elsewhere than the others:
+**Settings**, **Claude**, the card **Small things** lets you choose who does it: each function has its own line with
+**Claude** (the default) or **Local model**:
 
 - **Commit message**: the button in the commit panel.
 - **Branch title**: in **New branch…**, the button **Suggest a name from my changes** reads what you changed so far (the staged changes, or else every change to
   tracked files) and the subjects of recent commits, and puts a short branch name in the field. You can still edit it.
 - **Task label**: in **Queue a task** (Worktrees), the button **Suggest a title from the task** reads the task text and fills **Title**.
 
-A function that has the same choice as the default follows the default: change the default and it changes with it. All three go through **Show what is sent** like the commit message, with the same strike-through of
+All three go through **Show what is sent** like the commit message, with the same strike-through of
 files and lines, and with the setting that makes it mandatory.
 
 For a local model you fill in:
@@ -100,10 +100,10 @@ For a local model you fill in:
 - **Model name**: for example `qwen2.5-coder`. It must be filled in before you can save.
 
 The server has to speak the OpenAI format (`POST /v1/chat/completions`), as Ollama, the llama.cpp server and LM Studio do.
-The app does not follow redirects, does not use a proxy, and never sends your Claude key to it. A line under the fields says where the text goes:
-*this computer* or *another machine*.
+The fields only appear once a function uses a local model. The app does not follow redirects, does not use a proxy, and never sends your Claude key to it.
+The bottom of the card always says where the text goes: api.anthropic.com, *this computer* or *another machine*. **Save** stores the choices and the fields together.
 
-Some servers ask for a key. **Key for this endpoint (optional)** takes it, and **Save key** keeps it encrypted for your Windows account, in the same file as your Claude key,
+Some servers ask for a key. **Key (optional)** takes it, and **Save key** keeps it encrypted for your Windows account, in the same file as your Claude key,
 and never in the settings file. Save the endpoint first: the key belongs to the saved address and goes only there, as a bearer token; if you change the address, the key is
 removed. **Remove key** deletes it. The command log says that a key was used, never what it was, and an error message from the server has it removed.
 
@@ -115,9 +115,9 @@ messages and that **the quality can be lower than Claude's**. Every suggestion s
 to the local model.
 
 - **An address that is not on this computer is a warning.** If the endpoint is not `localhost` or a loopback address, the
-  settings show **This address is not on this computer**: the staged diff and the commit subjects would go to
-  another machine, and the app cannot tell who runs it. You can only save after ticking **I understand, and I trust
-  that address with my code**. The tick belongs to exactly that address; change the address and you have to tick again.
+  settings say that the address **is not on this computer**: the staged diff and the commit subjects would go to
+  another machine, and the app cannot tell who runs it. You can only save after ticking **I trust** that address
+  **with my code**. The tick belongs to exactly that address; change the address and you have to tick again.
   The preview dialog repeats the warning each time.
 - **No fallback.** If the local server is not reachable, times out or answers nonsense, you get an error. The app
   never quietly sends the diff to Claude instead.
