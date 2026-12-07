@@ -33,6 +33,7 @@ import {
   Event as AssistantEventData,
   HistoryAnswer,
   Story,
+  SplitSuggestion,
   HandoverSummary,
   TourSummary,
   Service as AssistantService,
@@ -523,6 +524,7 @@ export type {
   RebasePlan,
   SideIntents,
   SplitPlan,
+  SplitCommit,
   SplitRequest,
   ReproWriterResult,
   ReproWriterState,
@@ -649,6 +651,7 @@ export type {
   HistoryAnswer,
   HistorySource,
   Story,
+  SplitSuggestion,
   StorySentence,
   TourFolderNote,
   HandoverSummary,
@@ -807,6 +810,21 @@ export class Backend {
   splitPlan(root: string, from: string): Promise<SplitPlan> {
 
     return call(() => OperationService.SplitPlan(root, from));
+  }
+
+  /**
+   * Bouwt de tekst die naar Claude zou gaan voor een voorstel voor de verdeling van de commits vanaf `from` (ROADMAP 105).
+   * `head` is de kop uit het plan; bij een gepushte commit is de fout `pushed_commits`.
+   */
+  previewSplit(root: string, from: string, head: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewSplit(root, from, head));
+  }
+
+  /** Verstuurt de geziene preview en geeft het gecontroleerde voorstel; er verandert niets in de repository. */
+  sendSplit(root: string, id: string, excluded: string[]): Operation<SplitSuggestion> {
+
+    return operation(() => AssistantService.SendSplit(root, id, excluded));
   }
 
   /** Vervangt de commits van `request.from` tot HEAD door de verdeling; werkmap en index veranderen niet. */

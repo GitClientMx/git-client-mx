@@ -1,12 +1,17 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
-import { SplitPlan, SplitRequest } from '../../core/wails/backend';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { AppError, toAppError } from '../../core/wails/app-error';
+import { Backend, Operation, SplitPlan, SplitRequest, SplitSuggestion } from '../../core/wails/backend';
+import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { showSent } from '../assistant/sent-dialog';
 import {
   Assignment,
   MAX_SPLIT_COMMITS,
+  fromProposal,
   initialAssignment,
   perFile,
   removeCommit,
@@ -24,6 +29,9 @@ import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-ev
  * De app bouwt de commits zonder de werkmap aan te raken en controleert dat de boom van de laatste
  * gelijk is aan die van de oude kop. Staan er gepushte commits tussen, dan moet de gebruiker
  * bevestigen dat hij daarna geforceerd pusht.
+ *
+ * Staat geen van de commits op een remote, dan kan Claude een verdeling voorstellen (ROADMAP 105). Dat vult
+ * alleen deze dialoog; splitsen doet de gebruiker zelf.
  */
 @Component({
   selector: 'app-split-dialog',
@@ -58,7 +66,26 @@ import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-ev
           <button type="button" class="button button--small" title="One commit per file, in the order of the list" (click)="splitPerFile()">
             One commit per file
           </button>
+          @if (!rewritesPushed) {
+            @if (suggesting()) {
+              <button type="button" class="button button--small" (click)="stop()">Stop</button>
+              <span class="split__count" role="status">Claude is reading the changes…</span>
+            } @else {
+              <button
+                type="button"
+                class="button button--small"
+                title="Claude proposes the commits and messages; you change them and split yourself. The changes are sent to Anthropic."
+                (click)="suggest(false)"
+              >
+                Suggest with Claude
+              </button>
+              <button type="button" class="button button--small" (click)="suggest(true)">Show what is sent</button>
+            }
+          }
         </div>
+        @if (error(); as failure) {
+          <p class="dialog__error" role="alert">{{ describe(failure) }}</p>
+        }
       </div>
 
       <ul class="split__files">
@@ -151,6 +178,8 @@ import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-ev
 
     .split__tools {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: var(--space-2);
     }
 
@@ -227,6 +256,90 @@ export class SplitDialog {
   private readonly touched = signal(false);
   protected readonly visibleProblems = computed(() => (this.touched() ? this.problems() : []));
   protected readonly canSplit = computed(() => this.problems().length === 0 && (!this.rewritesPushed || this.allowPushed()));
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly dialog = inject(Dialog);
+
+  protected readonly suggesting = signal(false);
+  protected readonly error = signal<AppError | null>(null);
+  protected readonly describe = describeError;
+
+  private current: Operation<SplitSuggestion> | null = null;
+  /** Na sluiten of Stop gaat er niets meer naar Claude, ook niet als de preview nog onderweg was. */
+  private stopped = false;
+
+  constructor() {
+
+    inject(DestroyRef).onDestroy(() => this.stop());
+  }
+
+  /**
+   * Vraagt Claude om een verdeling en zet die in de dialoog. Vraagt de repository om bevestiging, of is `show` gezet, dan
+   * komt eerst het venster met de exacte tekst; sluiten daarvan is niet versturen.
+   */
+  protected async suggest(show: boolean): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || this.suggesting()) {
+      return;
+    }
+
+    this.stopped = false;
+    this.error.set(null);
+    this.suggesting.set(true);
+
+    try {
+      const preview = await this.backend.previewSplit(root, this.plan.commits[0].hash, this.plan.head);
+      let excluded: string[] = [];
+
+      if (!this.stopped && (show || preview.confirm)) {
+        const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.backend.setConfirmBeforeSending(root, confirm) });
+
+        if (choice === null) {
+          this.stopped = true;
+        } else {
+          excluded = choice.excluded;
+        }
+      }
+
+      if (this.stopped) {
+        await this.backend.discardPreview(preview.prompt.id);
+
+        return;
+      }
+
+      const operation = this.backend.sendSplit(root, preview.prompt.id, excluded);
+      this.current = operation;
+      this.apply(await operation.result);
+    } catch (error) {
+      const failure = toAppError(error);
+
+      // Stoppen is geen fout om te tonen.
+      if (failure.code !== 'cancelled') {
+        this.error.set(failure);
+      }
+    } finally {
+      this.current = null;
+      this.suggesting.set(false);
+    }
+  }
+
+  protected stop(): void {
+
+    this.stopped = true;
+    this.current?.cancel();
+  }
+
+  private apply(suggestion: SplitSuggestion): void {
+
+    const proposal = fromProposal(suggestion.commits);
+
+    this.touched.set(true);
+    this.messages.set(proposal.messages);
+    this.assignment.set(proposal.assignment);
+  }
 
   protected countOf(index: number): number {
 
