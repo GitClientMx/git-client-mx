@@ -256,7 +256,7 @@ describe('App', () => {
     await vi.waitFor(() => expect(lastSuccessText()).toContain('Undone: Commit "Eerste".'));
 
     root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Undo"]')?.click();
-    await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container .menu__item')).toHaveLength(2));
+    await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container .menu__item')).toHaveLength(3));
 
     const older = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')][1];
 

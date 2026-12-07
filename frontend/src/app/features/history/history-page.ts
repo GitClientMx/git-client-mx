@@ -13,8 +13,10 @@ import { openAgentShare } from './agent-share-dialog';
 import { askHistory } from './ask-dialog';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
+import { PreviewStore } from '../../core/state/preview-store';
+import { describePreview } from './preview-text';
 import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
-import { BisectVerdict, ChangeKind, HistoryQuery, RefKind } from '../../core/wails/backend';
+import { BisectVerdict, ChangeKind, HistoryQuery, PreviewKind, RefKind } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { DiffToolActions, diffSide } from '../../shared/diff/diff-tool-actions';
@@ -155,6 +157,10 @@ export class HistoryPage {
   private readonly diffTool = inject(DiffToolActions);
   private readonly dropActions = inject(GraphDropActions);
   private readonly integrate = inject(IntegrateActions);
+  protected readonly preview = inject(PreviewStore);
+  protected readonly describePreview = describePreview;
+  /** De voorvertoning die bij het aanwijzen van een menuregel hoort. */
+  private hovered: number | null = null;
 
   /** De hoogte van de lijst die de gebruiker koos; past die niet, dan geldt shownListHeight. */
   protected readonly listHeight = signal(Number(readStored(LIST_HEIGHT_KEY)) || 360);
@@ -365,6 +371,7 @@ export class HistoryPage {
   constructor() {
 
     this.store.activate();
+    this.preview.watch();
 
     effect(() => writeStored(LIST_HEIGHT_KEY, String(this.listHeight())));
     effect(() => writeStored(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
@@ -407,8 +414,55 @@ export class HistoryPage {
   /** Kiest een regel van het menu na het loslaten: het menu sluit en de actie loopt via de bestaande bevestiging. */
   protected chooseDrop(drop: GraphDrop, action: DropAction): void {
 
-    this.dropped.set(null);
+    this.closeDrop();
     void this.dropActions.run(drop, action);
+  }
+
+  protected closeDrop(): void {
+
+    this.endHover();
+    this.dropped.set(null);
+  }
+
+  /** Aanwijzen van Cherry-pick in het menu van een commit: er is geen vraag vooraf, dus hier komt de voorvertoning. */
+  protected hoverPick(commit: MenuCommit): void {
+
+    if (!this.isMerge(commit) && !this.isHead(commit) && !this.actionsBusy()) {
+      this.hover(`Cherry-pick ${shortHash(commit.hash)} onto ${this.branchLabel()}`, PreviewKind.PreviewCherryPick, commit.hash);
+    }
+  }
+
+  /**
+   * Aanwijzen van een keuze in het menu na een sleep. Alleen als de branch die verandert al uitgecheckt is: de
+   * voorvertoning gaat uit van HEAD.
+   */
+  protected hoverDrop(drop: GraphDrop, action: DropAction | null): void {
+
+    const { source, target } = drop;
+
+    this.endHover();
+
+    if (action === 'cherry-pick' && source.kind === 'commit' && target.current && !source.merge) {
+      this.hover(`Cherry-pick ${shortHash(source.hash)} onto ${target.name}`, PreviewKind.PreviewCherryPick, source.hash);
+    } else if (action === 'merge' && source.kind === 'branch' && target.current) {
+      this.hover(`Merge ${source.name} into ${target.name}`, PreviewKind.PreviewMerge, source.name);
+    } else if (action === 'rebase' && source.kind === 'branch' && source.current) {
+      this.hover(`Rebase ${source.name} onto ${target.name}`, PreviewKind.PreviewRebase, target.name);
+    }
+  }
+
+  protected endHover(): void {
+
+    if (this.hovered !== null) {
+      this.preview.clear(this.hovered);
+      this.hovered = null;
+    }
+  }
+
+  private hover(title: string, kind: PreviewKind, ref: string): void {
+
+    this.endHover();
+    this.hovered = this.preview.show(title, { kind, ref }, false);
   }
 
   /** Hide, Show only this en Pin to the left uit het menu van een branch. */
@@ -655,7 +709,11 @@ export class HistoryPage {
 
   protected async reset(commit: MenuCommit): Promise<void> {
 
-    const mode = await askReset(this.dialog, { branch: this.branchLabel(), commit: `${shortHash(commit.hash)} "${commit.subject}"` });
+    const shown = this.preview.show(`Reset ${this.branchLabel()} to ${shortHash(commit.hash)}`, { kind: PreviewKind.PreviewReset, ref: commit.hash });
+    const options = { branch: this.branchLabel(), commit: `${shortHash(commit.hash)} "${commit.subject}"` };
+    const mode = await askReset(this.dialog, options, this.preview.dialogPosition());
+
+    this.preview.clear(shown);
 
     if (mode !== null) {
       await this.branches.resetTo(commit.hash, mode);

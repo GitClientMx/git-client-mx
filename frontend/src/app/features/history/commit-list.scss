@@ -58,6 +58,30 @@
     overflow: hidden;
   }
 
+  // Een voorvertoning: wat er nog niet is, staat er grijs en schuin; wat van de branch verdwijnt, doorgestreept.
+  &--shadow {
+    color: var(--color-text-muted);
+    font-style: italic;
+  }
+
+  &--leaving .commit__subject {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+
+  &__preview {
+    padding: 0 var(--space-1);
+    border: 1px dashed currentcolor;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-style: normal;
+
+    &--conflict {
+      color: var(--color-warning);
+    }
+  }
+
   // Altijd in de tweede kolom: zonder graph (een gefilterde historie) ontbreekt de eerste cel, en
   // zou het onderwerp anders in de kolom van 0px van de graph vallen.
   &__subject {

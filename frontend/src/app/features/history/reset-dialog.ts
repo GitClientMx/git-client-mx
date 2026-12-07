@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { ResetMode } from '../../core/wails/backend';
-import { openDialog } from '../../shared/ui/open-dialog';
+import { DialogPosition, openDialog } from '../../shared/ui/open-dialog';
 
 /** Waar de reset over gaat. */
 export interface ResetOptions {
@@ -103,7 +103,7 @@ export class ResetDialog {
  *
  * @returns de gekozen soort, of `null` bij annuleren.
  */
-export async function askReset(dialog: Dialog, options: ResetOptions): Promise<ResetMode | null> {
+export async function askReset(dialog: Dialog, options: ResetOptions, position: DialogPosition = {}): Promise<ResetMode | null> {
 
-  return (await openDialog<ResetMode | null, ResetOptions>(dialog, ResetDialog, { data: options, ariaLabelledBy: 'reset-title' })) ?? null;
+  return (await openDialog<ResetMode | null, ResetOptions>(dialog, ResetDialog, { data: options, ariaLabelledBy: 'reset-title', ...position })) ?? null;
 }

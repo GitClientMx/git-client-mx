@@ -636,6 +636,10 @@ export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
 export { AttentionKind, IgnoreScope, MergeOutlookKind, PatchKind, RiskLevel } from '@bindings/git-client-mx/internal/services';
 
+import type { ActionPreview, PreviewRequest } from '@bindings/git-client-mx/internal/services';
+export type { ActionPreview, PreviewRequest, ShadowCommit } from '@bindings/git-client-mx/internal/services';
+export { PreviewKind, PreviewOutcome, PreviewState } from '@bindings/git-client-mx/internal/services';
+
 /** De CI-status per commit-hash; een commit zonder status staat er niet in. */
 /** Het ritme van een routine: alleen op verzoek, dagelijks (`daily@09:30` na een vast tijdstip), of na elke merge in de hoofdbranch. */
 export type RoutineSchedule = '' | 'daily' | `daily@${string}` | 'after_merge';
@@ -2388,6 +2392,12 @@ export class Backend {
   predictMerge(root: string, ref: string): Promise<MergeOutlook> {
 
     return call(() => OperationService.PredictMerge(root, ref));
+  }
+
+  /** Wat een merge, rebase, cherry-pick of reset zou opleveren; verandert niets. */
+  preview(root: string, request: PreviewRequest): Promise<ActionPreview> {
+
+    return call(() => OperationService.Preview(root, request));
   }
 
   /** Merget een branch in de huidige branch met een merge-commit met dit bericht (Merge into in de cockpit). */

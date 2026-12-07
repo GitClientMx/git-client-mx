@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
@@ -5,6 +6,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { UndoStore, describeBlocked, describeRedo, describeUndo } from '../../core/state/undo-store';
 import { UndoItem } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
+import { openTimeline } from './timeline-dialog';
 
 /** Zoveel acties staan er in het menu. */
 const MAX_ITEMS = 12;
@@ -55,6 +57,11 @@ const MAX_ITEMS = 12;
             </button>
           }
         }
+        <div class="menu__separator" role="separator"></div>
+        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showTimeline()">
+          <span>Action timeline…</span>
+          <span class="menu__hint">Everything you can undo or redo, in order</span>
+        </button>
       </div>
     </ng-template>
   `,
@@ -92,6 +99,13 @@ export class UndoMenu {
   protected readonly redoEffect = describeRedo;
   protected readonly items = computed(() => this.undo.items().slice(0, MAX_ITEMS));
   protected readonly redoItems = computed(() => this.undo.redoItems().slice(0, MAX_ITEMS));
+
+  private readonly dialog = inject(Dialog);
+
+  protected showTimeline(): void {
+
+    void openTimeline(this.dialog);
+  }
 
   protected blocked(item: UndoItem): string {
 

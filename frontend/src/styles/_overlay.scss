@@ -3,6 +3,11 @@
 // De basisstijlen van de CDK-overlay, waar CDK Dialog op draait.
 @include cdk.overlay();
 
+// Achter een vraag met een voorvertoning in de graph: lichter, zodat de schaduwcommits te lezen blijven.
+.preview-backdrop {
+  background: rgb(0 0 0 / 10%);
+}
+
 .cdk-overlay-dark-backdrop {
   background: rgb(0 0 0 / 40%);
 }

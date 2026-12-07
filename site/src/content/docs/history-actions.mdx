@@ -30,6 +30,30 @@ Right-click any commit in **History**. The menu has what you can do with it:
 
 The name of your current branch is in the menu, so you can see where the action will land.
 
+## See the result before you do it
+
+In **History** the graph can show what a merge, rebase, cherry-pick or reset would do, as grey **shadow commits** above
+the list. A line above the list says the same in words. Nothing changes until you confirm.
+
+| Action | When you see it |
+|---|---|
+| **Reset** | While the reset dialog is open |
+| **Merge**, **Rebase** (drag one branch onto another) | While the question is open, and when you point at the choice in the drop menu if the branch that changes is already checked out |
+| **Cherry-pick** | When you point at it in the menu of a commit or the drop menu; it still runs with one click |
+
+- A shadow commit is marked **New**, **Joins** (an existing commit that comes onto your branch), **Conflict** or
+  **Unknown**.
+- **Preview builds on this** marks the commit the new ones go on top of, and **main moves here** (with your branch name)
+  marks where the branch ends up. Commits that leave your branch are struck through.
+- When there is a conflict, the app names the files and does not guess the result. In a rebase, everything after the
+  conflicting commit is **Unknown**.
+- Some results can't be predicted: a merge that keeps one side's lines where both changed them, a rebase of more than
+  50 commits, or one with `rebase.rebaseMerges` on that has merges. The preview then says so.
+
+There is no preview from **Branches**, **Compare** or **Lost & found** (they show no graph), and none for revert, pull,
+interactive rebase or cherry-picking a merge. The preview does not look at uncommitted changes or run hooks, so git can
+still refuse an action.
+
 ## Cherry-pick: take one commit along
 
 A fix was made on a feature branch, and you need it on `main` now, without the rest of that branch.

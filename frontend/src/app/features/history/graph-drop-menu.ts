@@ -18,7 +18,17 @@ const EDGE = 8;
     <div class="menu" cdkMenu role="menu" [attr.aria-label]="'Drop ' + label()">
       <div class="menu__heading" aria-hidden="true">{{ label() }} dropped on {{ drop().target.name }}</div>
       @for (choice of choices(); track choice.action) {
-        <button type="button" class="menu__item" cdkMenuItem [disabled]="choice.disabled" (cdkMenuItemTriggered)="choose.emit(choice.action)">
+        <button
+          type="button"
+          class="menu__item"
+          cdkMenuItem
+          [disabled]="choice.disabled"
+          (cdkMenuItemTriggered)="choose.emit(choice.action)"
+          (mouseenter)="hover.emit(choice.disabled ? null : choice.action)"
+          (focus)="hover.emit(choice.action)"
+          (mouseleave)="hover.emit(null)"
+          (blur)="hover.emit(null)"
+        >
           <span>{{ choice.label }}</span>
           <span class="menu__hint">{{ choice.hint }}</span>
         </button>
@@ -52,6 +62,8 @@ export class GraphDropMenu {
 
   readonly choose = output<DropAction>();
   readonly closed = output();
+  /** De keuze die aangewezen wordt, voor de voorvertoning in de graph; `null`: geen. */
+  readonly hover = output<DropAction | null>();
 
   protected readonly label = computed(() => dragLabel(this.drop().source));
   protected readonly choices = computed(() => dropChoices(this.drop(), this.busy()));

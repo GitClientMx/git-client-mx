@@ -53,6 +53,7 @@ import {
   RoundDiffResult,
   RoundSource,
   MergeOutlookKind,
+  PreviewOutcome,
   MergeQueueList,
   MoveResult,
   Operation,
@@ -1436,6 +1437,9 @@ export function createFakeBackend(): FakeBackend {
     }),
     applyStack: () => vi.fn<Backend['applyStack']>().mockResolvedValue({ name: 'pull request', where: 'codeberg.org/team/app', steps: [], failed: false, message: '', warnings: [] }),
     predictMerge: () => vi.fn<Backend['predictMerge']>().mockResolvedValue({ kind: MergeOutlookKind.MergeClean, files: [] }),
+    preview: () => vi
+      .fn<Backend['preview']>()
+      .mockResolvedValue({ outcome: PreviewOutcome.OutcomeNothing, branch: 'main', base: '', tip: '', commits: [], more: 0, leaving: [], files: [], skipped: 0, reason: '' }),
     mergeWithMessage: () => vi.fn<Backend['mergeWithMessage']>().mockResolvedValue(undefined),
     rebase: () => vi.fn<Backend['rebase']>().mockResolvedValue(undefined),
     continueOperation: () => vi.fn<Backend['continueOperation']>().mockResolvedValue(undefined),
