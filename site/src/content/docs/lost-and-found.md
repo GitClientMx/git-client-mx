@@ -78,6 +78,9 @@ the file**, by name. That is a hint, not a list of everything that could break: 
 Lost & found is for everything else: things you did in a terminal, things you did last week, and
 things you only noticed were missing today.
 
+Undo never writes over a file that git does not track, ignored files included. If putting things back would
+do that, the entry is greyed out; move the file out of the way and try again.
+
 ### Redo
 
 Changed your mind after an undo? Open the **Undo** menu in the top bar and pick the action under **Redo**,
