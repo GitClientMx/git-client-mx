@@ -286,6 +286,8 @@ When a branch adds a package to `package.json`, `composer.json`, `go.mod` or a `
 
 **Take screenshots** in the dossier of an agent runs your run command in the main folder and then in the worktree of the agent, takes a picture of each with Edge or Chrome in the background, and stops them again. Click the pictures to see them side by side, and click one of the two to see it at full size. It needs a run command and an address under **Setup and run commands…**; with **Page** you choose a path such as `/login`.
 
+The side-by-side view also compares the two pictures pixel by pixel and marks the changed areas on both; untick **Mark changes** to look at the pictures alone. Identical pictures are reported as such. If the sizes differ, they are compared from the top left and what only one of them has counts as changed. The comparison is exact, so a clock, an animation or other live content shows up as a change too. If one picture failed there is nothing to compare.
+
 - **Before** is your main folder as it is now, uncommitted changes included.
 - The browser starts with an empty profile: a page behind a sign-in shows the sign-in.
 - Without the tick for a desktop window it pictures a web page: an Electron or Wails front end in a browser misses its back end.
