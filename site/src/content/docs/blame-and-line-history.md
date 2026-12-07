@@ -78,6 +78,16 @@ When a Claude Code agent records the question it was working on while it commits
 show it as **Why this commit**. For code written by an agent that is often more useful than the
 commit message.
 
+## The conversation behind a commit
+
+If Claude Code made a commit, the app can keep the part of the conversation that led to it, and show it in the Blame side panel and in the **Details** tab of a commit in History as **Conversation in which this was committed**. This is off by default. Turn it on in **Settings**, the **Claude** tab, **Keep the conversation that led to a commit**.
+
+While it is on, the app reads the transcripts that Claude Code keeps for the open repository and its worktrees (`~/.claude/projects`, or under `CLAUDE_CONFIG_DIR`), every few minutes and when you look at a commit. Claude Code removes old transcripts itself, so the app copies the part it needs: your requests, what Claude wrote, and one line per tool it used. Tool output, file contents and Claude's thinking are not copied. Passwords and tokens that the app recognises are replaced by `<redacted>`; a secret written in an ordinary sentence is not.
+
+The copies are in the `transcripts` folder next to the app's `settings.json`, never in the repository or in a git note, so nothing can push them. The app keeps at most 500 and 10 MB. **Delete this copy** removes one, **Delete all** in Settings removes all; deleted copies are not made again.
+
+A commit is only linked when git printed its hash in the transcript at about the time the commit was made. A commit you later amend or rebase gets a new hash and has no conversation, unless Claude Code made that new commit too.
+
 ## Under the hood
 
 Blame is `git blame` with `--ignore-revs-file` and `-M`/`-C` for moved lines. **History of these

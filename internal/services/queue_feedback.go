@@ -174,7 +174,9 @@ func smellFeedback(item QueueItem, _ string) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("Your branch may lower the bar to get past the checks:\n")
+	// Een nieuw pakket of een geheim is geen verlaagde lat: de kop en het slot horen bij wat er is.
+	lowered := slices.ContainsFunc(item.Smells, lowersTheBar)
+	b.WriteString(smellHeader(item.Smells, lowered) + "\n")
 	writeList(&b, item.Smells, maxFeedbackFindings, func(smell QueueSmell) string {
 		name, ok := smellNames[smell.Kind]
 		if !ok {
@@ -196,7 +198,11 @@ func smellFeedback(item QueueItem, _ string) string {
 
 		return line
 	})
-	b.WriteString("Undo these and fix the cause instead. If one is really needed, say why in your commit message.")
+	if lowered {
+		b.WriteString("Undo these and fix the cause instead. If one is really needed, say why in your commit message.")
+	} else {
+		b.WriteString("Keep only what the task really needs, and say why in your commit message.")
+	}
 	if slices.ContainsFunc(item.Smells, func(smell QueueSmell) bool { return smell.Kind == SmellDependency }) {
 		b.WriteString("\nFor a new dependency: check that the package exists and is the one you meant, and keep it only if the task needs it.")
 	}
@@ -209,6 +215,32 @@ func smellFeedback(item QueueItem, _ string) string {
 	}
 
 	return b.String()
+}
+
+// isPackageSmell zegt of een teken over pakketten gaat (100 en 104).
+func isPackageSmell(smell QueueSmell) bool {
+	return smell.Kind == SmellDependency || smell.Kind == SmellIndirectDependency || smell.Kind == SmellLookalike
+}
+
+// lowersTheBar zegt of een teken op een verlaagde lat wijst; een onbekende soort telt mee.
+func lowersTheBar(smell QueueSmell) bool {
+	return !isPackageSmell(smell) && smell.Kind != SmellSecret
+}
+
+// smellHeader is de eerste regel boven de tekens, zoals de kop op de kaart (merge-queue-text.ts).
+func smellHeader(smells []QueueSmell, lowered bool) string {
+	packages := slices.ContainsFunc(smells, isPackageSmell)
+	secret := slices.ContainsFunc(smells, func(smell QueueSmell) bool { return smell.Kind == SmellSecret })
+	switch {
+	case lowered:
+		return "Your branch may lower the bar to get past the checks:"
+	case packages && secret:
+		return "Your branch brings in new packages and may contain a secret:"
+	case secret:
+		return "Your branch may contain a secret:"
+	default:
+		return "Your branch brings in new packages:"
+	}
 }
 
 // reviewFeedback noemt de bevindingen van Claude die ertoe doen: fouten en waarschuwingen.

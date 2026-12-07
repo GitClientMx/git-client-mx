@@ -1,6 +1,6 @@
 import { QueueItem, QueueState, QueueTest, ReviewState } from '../../core/wails/backend';
 import { listText, plural } from '../../shared/format';
-import { behindText, durationText, findingsText, smellsText, wslLabel } from './merge-queue-text';
+import { behindText, durationText, findingsText, smellHeading, smellsText, wslLabel } from './merge-queue-text';
 
 /**
  * Een kaart in de merge-wachtrij (canvas D23): eerst het oordeel in één kop en één zin, dan één regel per controle in
@@ -158,7 +158,7 @@ export function checksOf(item: QueueItem, base: string): QueueCheck[] {
       : { id: 'merge', mark: 'bad', name: 'Trial merge', outcome: item.error || 'Could not be made', aside: '' },
     testCheck(item.test, merged, item.quickTest),
     item.smells.length > 0
-      ? { id: 'smells', mark: 'warn', name: 'Lowered the bar?', outcome: smellsOutcome(item), aside: '' }
+      ? { id: 'smells', mark: 'warn', name: smellHeading(item.smells), outcome: smellsOutcome(item), aside: '' }
       : { id: 'smells', mark: 'idle', name: 'Lowered the bar?', outcome: 'Nothing found', aside: '' },
   ];
 

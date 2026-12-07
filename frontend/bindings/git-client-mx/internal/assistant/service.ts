@@ -12,6 +12,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as chatlog$0 from "../chatlog/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as services$0 from "../services/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -69,6 +72,20 @@ export function ConfirmBeforeSending(root: string): $CancellablePromise<boolean>
  */
 export function Decide(id: string, request: string, approved: boolean, note: string): $CancellablePromise<void> {
     return $Call.ByID(3772982345, id, request, approved, note);
+}
+
+/**
+ * DeleteSavedConversation wist één bewaard gesprek.
+ */
+export function DeleteSavedConversation(id: string): $CancellablePromise<void> {
+    return $Call.ByID(217453706, id);
+}
+
+/**
+ * DeleteSavedConversations wist alle bewaarde gesprekken.
+ */
+export function DeleteSavedConversations(): $CancellablePromise<void> {
+    return $Call.ByID(1617101819);
 }
 
 /**
@@ -317,11 +334,29 @@ export function SaveSmallThings(provider: string, endpoint: string, model: strin
 }
 
 /**
+ * SavedConversation geeft één bewaard gesprek.
+ */
+export function SavedConversation(id: string): $CancellablePromise<chatlog$0.Conversation> {
+    return $Call.ByID(1124564331, id).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
+ * SavedConversations zoekt in de bewaarde gesprekken, van alle repositories; zonder query alle, de nieuwste eerst.
+ */
+export function SavedConversations(query: string): $CancellablePromise<chatlog$0.Summary[]> {
+    return $Call.ByID(2630479048, query).then(($result: any) => {
+        return $$createType10($result);
+    });
+}
+
+/**
  * SendBranchTitle verstuurt de Prompt van PreviewBranchTitle, zonder de stukken en regels in excluded.
  */
 export function SendBranchTitle(root: string, id: string, excluded: string[]): $CancellablePromise<$models.BranchTitle> {
     return $Call.ByID(2242835535, root, id, excluded).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType11($result);
     });
 }
 
@@ -331,7 +366,7 @@ export function SendBranchTitle(root: string, id: string, excluded: string[]): $
  */
 export function SendCommitMessage(root: string, id: string, excluded: string[]): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(2045487341, root, id, excluded).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
     });
 }
 
@@ -341,7 +376,7 @@ export function SendCommitMessage(root: string, id: string, excluded: string[]):
  */
 export function SendFileReasons(root: string, id: string, excluded: string[]): $CancellablePromise<$models.FileReasons> {
     return $Call.ByID(1134358066, root, id, excluded).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType13($result);
     });
 }
 
@@ -351,7 +386,7 @@ export function SendFileReasons(root: string, id: string, excluded: string[]): $
  */
 export function SendHandoverSummary(root: string, id: string, excluded: string[]): $CancellablePromise<$models.HandoverSummary> {
     return $Call.ByID(3592337084, root, id, excluded).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType14($result);
     });
 }
 
@@ -360,7 +395,7 @@ export function SendHandoverSummary(root: string, id: string, excluded: string[]
  */
 export function SendResolution(root: string, id: string, excluded: string[]): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(860192309, root, id, excluded).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType16($result);
     });
 }
 
@@ -378,7 +413,7 @@ export function SendReview(root: string, id: string, excluded: string[]): $Cance
  */
 export function SendRules(root: string, id: string, excluded: string[]): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(2839570030, root, id, excluded).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType17($result);
     });
 }
 
@@ -387,7 +422,7 @@ export function SendRules(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendSpec(root: string, id: string, excluded: string[]): $CancellablePromise<$models.SpecDraft> {
     return $Call.ByID(2711735136, root, id, excluded).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType18($result);
     });
 }
 
@@ -397,7 +432,7 @@ export function SendSpec(root: string, id: string, excluded: string[]): $Cancell
  */
 export function SendSplit(root: string, id: string, excluded: string[]): $CancellablePromise<$models.SplitSuggestion> {
     return $Call.ByID(2247588741, root, id, excluded).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType19($result);
     });
 }
 
@@ -407,7 +442,7 @@ export function SendSplit(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendStory(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Story> {
     return $Call.ByID(4150119300, root, id, excluded).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType20($result);
     });
 }
 
@@ -416,7 +451,7 @@ export function SendStory(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendTaskLabel(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(2270558868, root, id, excluded).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType21($result);
     });
 }
 
@@ -425,7 +460,7 @@ export function SendTaskLabel(root: string, id: string, excluded: string[]): $Ca
  */
 export function SendTour(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TourSummary> {
     return $Call.ByID(624876997, root, id, excluded).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType22($result);
     });
 }
 
@@ -465,7 +500,7 @@ export function Stop(id: string): $CancellablePromise<void> {
  */
 export function SuggestBranchTitle(root: string): $CancellablePromise<$models.BranchTitle> {
     return $Call.ByID(3245279009, root).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType11($result);
     });
 }
 
@@ -477,7 +512,7 @@ export function SuggestBranchTitle(root: string): $CancellablePromise<$models.Br
  */
 export function SuggestCommitMessage(root: string): $CancellablePromise<$models.CommitMessage> {
     return $Call.ByID(907239075, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
     });
 }
 
@@ -488,7 +523,7 @@ export function SuggestCommitMessage(root: string): $CancellablePromise<$models.
  */
 export function SuggestResolution(root: string, path: string, text: string, ours: string, theirs: string): $CancellablePromise<$models.BlockResolution[]> {
     return $Call.ByID(3756167623, root, path, text, ours, theirs).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType16($result);
     });
 }
 
@@ -500,7 +535,7 @@ export function SuggestResolution(root: string, path: string, text: string, ours
  */
 export function SuggestRules(root: string): $CancellablePromise<$models.RuleSuggestion> {
     return $Call.ByID(4078820840, root).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType17($result);
     });
 }
 
@@ -509,7 +544,7 @@ export function SuggestRules(root: string): $CancellablePromise<$models.RuleSugg
  */
 export function SuggestTaskLabel(root: string, task: string): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(3036402114, root, task).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType21($result);
     });
 }
 
@@ -520,7 +555,7 @@ export function SuggestTaskLabel(root: string, task: string): $CancellablePromis
  */
 export function SummarizeHandover(root: string, path: string): $CancellablePromise<$models.HandoverSummary> {
     return $Call.ByID(2956533629, root, path).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType14($result);
     });
 }
 
@@ -544,15 +579,18 @@ const $$createType4 = $models.RestorePoint.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = services$0.QueueReview.createFrom;
 const $$createType7 = $models.Review.createFrom;
-const $$createType8 = $models.BranchTitle.createFrom;
-const $$createType9 = $models.CommitMessage.createFrom;
-const $$createType10 = $models.FileReasons.createFrom;
-const $$createType11 = $models.HandoverSummary.createFrom;
-const $$createType12 = $models.BlockResolution.createFrom;
-const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = $models.RuleSuggestion.createFrom;
-const $$createType15 = $models.SpecDraft.createFrom;
-const $$createType16 = $models.SplitSuggestion.createFrom;
-const $$createType17 = $models.Story.createFrom;
-const $$createType18 = $models.TaskLabel.createFrom;
-const $$createType19 = $models.TourSummary.createFrom;
+const $$createType8 = chatlog$0.Conversation.createFrom;
+const $$createType9 = chatlog$0.Summary.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = $models.BranchTitle.createFrom;
+const $$createType12 = $models.CommitMessage.createFrom;
+const $$createType13 = $models.FileReasons.createFrom;
+const $$createType14 = $models.HandoverSummary.createFrom;
+const $$createType15 = $models.BlockResolution.createFrom;
+const $$createType16 = $Create.Array($$createType15);
+const $$createType17 = $models.RuleSuggestion.createFrom;
+const $$createType18 = $models.SpecDraft.createFrom;
+const $$createType19 = $models.SplitSuggestion.createFrom;
+const $$createType20 = $models.Story.createFrom;
+const $$createType21 = $models.TaskLabel.createFrom;
+const $$createType22 = $models.TourSummary.createFrom;

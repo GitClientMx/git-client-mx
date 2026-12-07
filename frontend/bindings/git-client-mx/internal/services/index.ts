@@ -66,6 +66,7 @@ import * as SystemService from "./systemservice.js";
 import * as TaskQueueService from "./taskqueueservice.js";
 import * as TerminalService from "./terminalservice.js";
 import * as TourService from "./tourservice.js";
+import * as TranscriptService from "./transcriptservice.js";
 import * as TwinService from "./twinservice.js";
 import * as UndoService from "./undoservice.js";
 import * as UpdateService from "./updateservice.js";
@@ -137,6 +138,7 @@ export {
     TaskQueueService,
     TerminalService,
     TourService,
+    TranscriptService,
     TwinService,
     UndoService,
     UpdateService,
@@ -224,6 +226,7 @@ export {
     ConflictVersion,
     ContextLine,
     Contributions,
+    CoverageFile,
     DiffArea,
     DiffHotspots,
     DiffLine,
@@ -373,6 +376,7 @@ export {
     PullRequestSupport,
     PullStrategy,
     QueueAdversary,
+    QueueCoverage,
     QueueFinding,
     QueueItem,
     QueueReview,
@@ -523,6 +527,7 @@ export {
     TourPerson,
     TourProposal,
     TourQuery,
+    TranscriptStatus,
     TreeItem,
     TreeListing,
     Twin,

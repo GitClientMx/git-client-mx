@@ -24,6 +24,7 @@ import (
 
 	"git-client-mx/internal/askpass"
 	"git-client-mx/internal/assistant"
+	"git-client-mx/internal/chatlog"
 	"git-client-mx/internal/credstore"
 	"git-client-mx/internal/desktop"
 	"git-client-mx/internal/git"
@@ -366,6 +367,10 @@ func main() {
 	// ongecommitte werk in elke open repository en zijn andere worktrees, als er iets veranderde,
 	// en opruimen na de ingestelde bewaartijd (standaard een week).
 	go services.KeepSnapshots(context.Background(), workspace, store)
+
+	// Uittreksels uit de transcripten van Claude Code bij commits (roadmap 106); doet niets tot de gebruiker het aanzet.
+	transcripts := services.NewTranscriptService(workspace, store, filepath.Join(filepath.Dir(settingsPath), "transcripts"), chatlog.ProjectsDir())
+	services.KeepCopyingTranscripts(context.Background(), transcripts, 5*time.Minute)
 	// Het merge-dossier per agent-branch; de wachtrij maakt er ook het bericht van zijn proef-merges
 	// mee, van Claude als er een API-sleutel is.
 	// De controle kan ook de tests van de wachtrij draaien (81).
@@ -566,6 +571,7 @@ func main() {
 			application.NewService(secrets),
 			application.NewService(mcp.NewEndpointService(endpoint)),
 			application.NewService(helper),
+			application.NewService(transcripts),
 			application.NewService(updates),
 			application.NewService(dictation),
 			application.NewService(autostart),

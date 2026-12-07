@@ -41,6 +41,17 @@ func (s *Store) SetConfirmBeforeSending(repository string, confirm bool) error {
 	return s.update(func(d *data) { setEntry(&d.ConfirmSend, repositoryKey(repository), true, !confirm) })
 }
 
+// CopyTranscripts zegt of de app stukken uit de transcripten van Claude Code bij commits bewaart (roadmap 106).
+// Standaard uit.
+func (s *Store) CopyTranscripts() (bool, error) {
+	return read(s, func(d data) bool { return d.CopyTranscripts })
+}
+
+// SetCopyTranscripts bewaart die keuze.
+func (s *Store) SetCopyTranscripts(on bool) error {
+	return s.update(func(d *data) { d.CopyTranscripts = on })
+}
+
 // MaxRecent is hoeveel recente repositories we onthouden.
 const MaxRecent = 12
 
@@ -57,6 +68,8 @@ type data struct {
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
 	Snapshots Snapshots `json:"snapshots"`
+	// CopyTranscripts: de gebruiker zette het kopiëren van transcripten van Claude Code aan.
+	CopyTranscripts bool `json:"copyTranscripts,omitempty"`
 	// AgentParents is per repository (zie repositoryKey) van elke agent-branch die op een andere agent-branch
 	// begon, die andere: de keten van een agent die voortbouwt op het werk van een ander.
 	AgentParents map[string]map[string]string `json:"agentParents,omitempty"`
@@ -99,6 +112,9 @@ type data struct {
 	// QuickRound is per repository (zie repositoryKey) of de merge-wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het
 	// volledige testcommando. Alleen de repositories die het aanzetten staan erin: standaard uit.
 	QuickRound map[string]bool `json:"quickRound,omitempty"`
+	// CoverageReports is per repository (zie repositoryKey) waar het testcommando van de merge-wachtrij zijn dekkingsrapporten schrijft,
+	// vanaf de wortel van de repository.
+	CoverageReports map[string][]string `json:"coverageReports,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
@@ -264,6 +280,17 @@ func (s *Store) TestCommand(repository string) (string, error) {
 // SetTestCommand bewaart het testcommando voor de repository; leeg haalt het weg.
 func (s *Store) SetTestCommand(repository, command string) error {
 	return s.update(func(d *data) { setEntry(&d.TestCommands, repositoryKey(repository), command, command == "") })
+}
+
+// CoverageReports zijn de paden waar het testcommando van de repository met hoofdwerkmap repository
+// zijn dekkingsrapporten schrijft. Net als het testcommando staan ze in de app en niet in de repository.
+func (s *Store) CoverageReports(repository string) ([]string, error) {
+	return read(s, func(d data) []string { return slices.Clone(d.CoverageReports[repositoryKey(repository)]) })
+}
+
+// SetCoverageReports bewaart die paden; een lege lijst haalt ze weg.
+func (s *Store) SetCoverageReports(repository string, reports []string) error {
+	return s.update(func(d *data) { setEntry(&d.CoverageReports, repositoryKey(repository), reports, len(reports) == 0) })
 }
 
 // TestEnvironment is waar het testcommando van de merge-wachtrij draait. De nulwaarde is de shell

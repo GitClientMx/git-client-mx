@@ -13,6 +13,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
+	"git-client-mx/internal/chatlog"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/textutil"
@@ -165,6 +166,9 @@ type Options struct {
 	Approve func(ctx context.Context, root, conversation string, prompt Prompt) ([]string, error)
 	// Toolbox zijn de leestools van de app naast git; nil betekent alleen git.
 	Toolbox Toolbox
+	// Record bewaart wat de gebruiker van een gesprek te zien kreeg (roadmap 106); nil bewaart niets. Alleen met
+	// create ontstaat een bewaard gesprek.
+	Record func(id, root string, create bool, entries []chatlog.Entry)
 }
 
 // Manager houdt de gesprekken bij.
@@ -174,6 +178,8 @@ type Manager struct {
 	mu            sync.Mutex
 	conversations map[string]*conversation
 	order         []string
+	// turns is per gesprek wat van het lopende antwoord bewaard gaat worden (zie record).
+	turns map[string][]chatlog.Entry
 }
 
 type conversation struct {
@@ -205,7 +211,7 @@ type decision struct {
 
 // NewManager maakt een Manager.
 func NewManager(options Options) *Manager {
-	return &Manager{options: options, conversations: map[string]*conversation{}}
+	return &Manager{options: options, conversations: map[string]*conversation{}, turns: map[string][]chatlog.Entry{}}
 }
 
 // Start begint een gesprek over root, eventueel vanuit een fout. Het oudste gesprek valt weg als
@@ -254,6 +260,7 @@ func (m *Manager) Ask(id, question string) error {
 	c.cancel = cancel
 	m.mu.Unlock()
 
+	m.keep(c, true, chatlog.Entry{Kind: "question", Text: question})
 	go m.answer(ctx, c, key, question)
 
 	return nil
@@ -321,6 +328,7 @@ func (m *Manager) closeLocked(id string) {
 }
 
 func (m *Manager) emit(event Event) {
+	m.record(event)
 	if m.options.Emit != nil {
 		m.options.Emit(event)
 	}
@@ -354,7 +362,12 @@ func (m *Manager) answer(ctx context.Context, c *conversation, key, question str
 		problem := classify(err)
 		event.Type, event.Problem, event.Detail = EventError, problem.Kind, problem.Detail
 	}
-	m.emit(event)
+	m.record(event)
+	// Eerst bewaren, dan melden: wie op het einde wacht, vindt het gesprek terug.
+	m.flush(c)
+	if m.options.Emit != nil {
+		m.options.Emit(event)
+	}
 }
 
 type usage struct {

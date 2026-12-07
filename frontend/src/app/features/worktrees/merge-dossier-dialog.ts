@@ -10,6 +10,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { AdversarySection } from './adversary';
 import { BranchSecrets } from './branch-secrets';
+import { CoverageCheckSection } from './coverage-check';
 import { CheckTone, DossierCheck, DossierChecks } from './dossier-check';
 import { scopeReasonLabel, scopeText } from './dossier-scope-text';
 import { riskExplanation, riskLabel } from '../history/hotspot-sort';
@@ -19,7 +20,7 @@ import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
 import { ReadOrderList } from '../review/read-order';
 import { RoundDiff } from '../review/round-diff';
-import { findingsText, reviewRunning, smellLabel, smellLocation, smellsText, smellVerdict, testText, timingsText, verdictText } from './merge-queue-text';
+import { findingsText, reviewRunning, smellHeading, smellHint, smellLabel, smellLocation, smellsText, smellVerdict, testText, timingsText, verdictText } from './merge-queue-text';
 import { retestText } from './queue-card';
 import { StateDot } from './state-dot';
 import { agentState } from './worktree-text';
@@ -90,6 +91,7 @@ export function dossierSummary(dossier: MergeDossier): string {
   imports: [
     AdversarySection,
     BranchSecrets,
+    CoverageCheckSection,
     DossierCheck,
     Icon,
     LocalReview,
@@ -127,6 +129,8 @@ export class MergeDossierDialog {
   protected readonly retestText = retestText;
   protected readonly findingsText = findingsText;
   protected readonly smellsText = smellsText;
+  protected readonly smellHeading = smellHeading;
+  protected readonly smellHint = smellHint;
   protected readonly smellLabel = smellLabel;
   protected readonly smellLocation = smellLocation;
   protected readonly smellVerdict = smellVerdict;

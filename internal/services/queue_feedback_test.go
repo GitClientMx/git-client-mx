@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -436,5 +437,26 @@ func TestPasteTextCannotEndThePaste(t *testing.T) {
 	}
 	if got := squashTerminalText("\x1b[1m Git  Client\u00a0MX\x1b[0m\r\n  (request\tab)"); got != "GitClientMX(requestab)" {
 		t.Errorf("squashTerminalText = %q", got)
+	}
+}
+
+func TestSmellFeedbackNamesWhatTheSmellsAreAbout(t *testing.T) {
+	for want, kinds := range map[string][]SmellKind{
+		"Your branch brings in new packages:":                          {SmellDependency, SmellLookalike, SmellIndirectDependency},
+		"Your branch may contain a secret:":                            {SmellSecret},
+		"Your branch brings in new packages and may contain a secret:": {SmellIndirectDependency, SmellSecret},
+		"Your branch may lower the bar to get past the checks:":        {SmellDependency, SmellSkippedTest},
+	} {
+		item := QueueItem{}
+		for _, kind := range kinds {
+			item.Smells = append(item.Smells, QueueSmell{Kind: kind, File: "a"})
+		}
+		text := smellFeedback(item, "main")
+		if !strings.HasPrefix(text, want+"\n") {
+			t.Errorf("%v: kop is niet %q:\n%s", kinds, want, text)
+		}
+		if strings.Contains(text, "Undo these") != slices.Contains(kinds, SmellSkippedTest) {
+			t.Errorf("%v: slot past niet:\n%s", kinds, text)
+		}
 	}
 }

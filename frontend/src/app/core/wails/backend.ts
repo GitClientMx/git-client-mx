@@ -45,6 +45,7 @@ import {
   RuleSuggestion,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
+import { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import { CommandEntry } from '@bindings/git-client-mx/internal/git';
 import { CIState } from '@bindings/git-client-mx/internal/forge';
@@ -323,6 +324,8 @@ import {
   WorktreeList,
   WorktreeRemoval,
   WorktreeService,
+  TranscriptService,
+  TranscriptStatus,
 } from '@bindings/git-client-mx/internal/services';
 import type { FailedCheck, Shots } from '@bindings/git-client-mx/internal/services';
 export type { Shots } from '@bindings/git-client-mx/internal/services';
@@ -508,6 +511,7 @@ export type {
   FailedPick,
   GitFlowFinish,
   GitFlowSettings,
+  QueueCoverage,
   QueueFinding,
   QueueItem,
   QueueReview,
@@ -676,6 +680,8 @@ export type {
   SuggestedRule,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
+export { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
+export { TranscriptStatus } from '@bindings/git-client-mx/internal/services';
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
   AgentState,
@@ -3423,6 +3429,24 @@ export class Backend {
     return call(() => MergeQueueService.SetSecretSmell(root, on));
   }
 
+  /** Waar het testcommando van de wachtrij zijn dekkingsrapporten schrijft, vanaf de wortel van de repository (103). */
+  coverageReports(root: string): Promise<string[]> {
+
+    return call(() => MergeQueueService.CoverageReports(root));
+  }
+
+  /** Bewaart die paden in de app; een lege lijst zet de dekking uit. */
+  setCoverageReports(root: string, reports: string[]): Promise<void> {
+
+    return call(() => MergeQueueService.SetCoverageReports(root, reports));
+  }
+
+  /** Vraagt de agent in de worktree op `path` tests te schrijven voor de veranderde regels die geen test uitvoert. */
+  sendCoverage(root: string, path: string): Promise<FeedbackDelivery> {
+
+    return call(() => MergeQueueService.SendCoverage(root, path));
+  }
+
   /** Of de wachtrij op een proef-merge eerst de Go-tests draait die bij de wijziging horen, vóór het volledige testcommando (76). */
   setQuickRound(root: string, on: boolean): Promise<void> {
 
@@ -3898,6 +3922,54 @@ export class Backend {
   onMcpActivity(handler: (call: LastCall) => void): () => void {
 
     return Events.On(McpActivity, (event) => handler(event.data));
+  }
+
+  /** De bewaarde gesprekken met Claude waarin `query` voorkomt, de nieuwste eerst; leeg geeft ze alle. */
+  savedConversations(query: string): Promise<ConversationSummary[]> {
+
+    return call(() => AssistantService.SavedConversations(query));
+  }
+
+  savedConversation(id: string): Promise<SavedConversation> {
+
+    return call(() => AssistantService.SavedConversation(id));
+  }
+
+  deleteSavedConversation(id: string): Promise<void> {
+
+    return call(() => AssistantService.DeleteSavedConversation(id));
+  }
+
+  deleteSavedConversations(): Promise<void> {
+
+    return call(() => AssistantService.DeleteSavedConversations());
+  }
+
+  /** Of de app gesprekken van Claude Code bij commits bewaart, en hoeveel er zijn. */
+  transcriptStatus(): Promise<TranscriptStatus> {
+
+    return call(() => TranscriptService.Status());
+  }
+
+  setTranscriptCopying(enabled: boolean): Promise<TranscriptStatus> {
+
+    return call(() => TranscriptService.SetEnabled(enabled));
+  }
+
+  /** Het gesprek waarin `commit` ontstond, of `null`. */
+  transcriptExcerpt(root: string, commit: string): Promise<TranscriptExcerpt | null> {
+
+    return call(() => TranscriptService.Excerpt(root, commit));
+  }
+
+  deleteTranscriptExcerpt(commit: string): Promise<void> {
+
+    return call(() => TranscriptService.Delete(commit));
+  }
+
+  deleteTranscriptExcerpts(): Promise<TranscriptStatus> {
+
+    return call(() => TranscriptService.DeleteAll());
   }
 
   /** Of er een sleutel voor Claude is, en welk model. */

@@ -15,6 +15,8 @@ import { RefChips } from './ref-chips';
 import { SignatureDetails } from './signature-details';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { CopyText } from '../../shared/ui/copy-text';
+import { TranscriptExcerptView } from '../../shared/transcript-excerpt';
+import { RepositoryStore } from '../../core/state/repository-store';
 
 /** De tabbladen van de details: de gewijzigde bestanden (het eerste, dat open staat) en de gegevens van de commit. */
 type DetailsTab = 'files' | 'details';
@@ -33,13 +35,16 @@ const TABS: { id: DetailsTab; label: string }[] = [
  */
 @Component({
   selector: 'app-commit-details',
-  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Files, Icon, LinkedText, RefChips, SignatureDetails, ShortHashPipe],
+  imports: [CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitTwins, DatePipe, Files, Icon, LinkedText, RefChips, SignatureDetails, ShortHashPipe, TranscriptExcerptView],
   templateUrl: './commit-details.html',
   styleUrl: './commit-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommitDetailsView {
 
+  private readonly repositories = inject(RepositoryStore);
+  /** De map van de open repository, voor het uittreksel. */
+  protected readonly repository = computed(() => this.repositories.repository()?.root);
   readonly details = input.required<CommitDetails>();
   readonly selectedFile = input<CommitFile | null>(null);
   /** De paden van de bestanden met een treffer voor de zoekopdracht in de wijzigingen; die staan bovenaan. */

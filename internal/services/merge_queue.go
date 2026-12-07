@@ -112,6 +112,9 @@ type QueueItem struct {
 	// gemaakt op de proef-merge van de eerste van hen, niet op de basis. Leeg is gewoon: getest op de basis. Zolang het niet leeg is kan
 	// Land niet, en geldt een falende uitslag als voorlopig: ze kan aan de voorganger liggen.
 	Behind []string `json:"behind"`
+	// Coverage is welke veranderde regels geen test uitvoert (queue_coverage.go); nil als de gebruiker
+	// geen rapport opgaf of het volledige testcommando niet liep.
+	Coverage *QueueCoverage `json:"coverage"`
 }
 
 // QueueTest is de uitslag van het testcommando op de proef-merge.
@@ -753,6 +756,7 @@ func (q *MergeQueue) awaitReview(rq *repoQueue, entry *queueEntry, generation in
 // uitslag in het tweede resultaat (en ReviewState op running), en wacht prepare er niet op.
 func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, item QueueItem, spec specStart) (QueueItem, *pendingReview) {
 	item.Test, item.QuickTest, item.Review, item.Error, item.Merge = nil, nil, nil, "", ""
+	item.Coverage = nil
 	item.ReviewState, item.ReviewMs = ReviewNone, 0
 	item.Conflicts, item.Smells = []string{}, []QueueSmell{}
 	fail := func(err error) (QueueItem, *pendingReview) {
@@ -832,8 +836,13 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 		// Een fout hier ligt niet aan de branch, zoals WSL dat ontbreekt: die staat op de kaart als
 		// Error, en gaat niet als falende test naar de agent.
 		var test QueueTest
-		if test, err = q.runTests(ctx, main, root, merge, command); err == nil {
+		var coverage *coverageRun
+		if reports := q.coverageReports(main); len(reports) > 0 {
+			coverage = &coverageRun{reports: reports}
+		}
+		if test, err = q.runTests(ctx, main, root, merge, command, coverage); err == nil {
 			item.Test = &test
+			item.Coverage = q.coverageOf(ctx, root, item.Base, merge, coverage)
 		}
 	}
 	if err != nil {
@@ -862,7 +871,7 @@ func (item QueueItem) failed(err error) QueueItem {
 // wsl.go: daar in een kopie op het Linux-bestandssysteem). Een fout zegt dat er niet getest kon
 // worden om iets buiten de branch: WSL of de gekozen distributie ontbreekt, of de instellingen
 // zijn niet te lezen.
-func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command string) (QueueTest, error) {
+func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command string, coverage *coverageRun) (QueueTest, error) {
 	environment, err := q.testEnvironment(main)
 	if err != nil {
 		return QueueTest{}, err
@@ -887,15 +896,24 @@ func (q *MergeQueue) runTests(ctx context.Context, main, root, merge, command st
 	}
 	defer lease.release()
 
+	var reports []string
+	if coverage != nil {
+		coverage.prepare(lease.dir)
+		reports = coverage.reports
+	}
+
 	testCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 
 	start := time.Now()
 	var code int
 	if lease.persistent {
-		code, err = q.runPersistentIn(testCtx, environment, lease.dir, command, out, lease.keptCaches)
+		code, err = q.runPersistentIn(testCtx, environment, lease.dir, command, out, lease.keptCaches, reports...)
 	} else {
-		code, err = q.runTrialIn(testCtx, environment, lease.dir, command, out)
+		code, err = q.runTrialIn(testCtx, environment, lease.dir, command, out, reports...)
+	}
+	if coverage != nil {
+		coverage.read(lease.dir)
 	}
 	test.DurationMs = time.Since(start).Milliseconds()
 	test.ExitCode = code
@@ -927,7 +945,7 @@ func (q *MergeQueue) testCommit(ctx context.Context, root, commit string) (*Queu
 		return nil, nil //nolint:nilnil // Geen testcommando is geen fout; nil is "niet getest".
 	}
 
-	test, err := q.runTests(ctx, main, root, commit, command)
+	test, err := q.runTests(ctx, main, root, commit, command, nil)
 	if err != nil {
 		return nil, toError(err)
 	}
@@ -1082,7 +1100,7 @@ func (e *queueEntry) restart() {
 	e.item.Head, e.item.Base, e.item.Merge, e.item.Message, e.item.Error = "", "", "", "", ""
 	e.item.Conflicts, e.item.Smells = []string{}, []QueueSmell{}
 	e.item.Behind, e.parent, e.deferred = []string{}, nil, false
-	e.item.Test, e.item.Review = nil, nil
+	e.item.Test, e.item.Review, e.item.Coverage = nil, nil, nil
 	e.item.ReviewState, e.item.ReviewMs = ReviewNone, 0
 	e.item.SkippedRetestAfter = ""
 }
