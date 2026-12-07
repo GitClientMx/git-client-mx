@@ -110,7 +110,10 @@ export class SetupDialog {
     const seconds = Math.round(Number(wait)) || 0;
     const list = files.split('\n').map((file) => file.trim()).filter((file) => file !== '');
 
-    this.ref.close({ files: list, command, run, url, ...(window ? { window } : {}), ...(seconds === 0 ? {} : { wait: seconds }) });
+    const { routes } = this.current;
+
+    // De routes horen bij een eigen dialoog; hier blijven ze staan.
+    this.ref.close({ files: list, command, run, url, ...(window ? { window } : {}), ...(seconds === 0 ? {} : { wait: seconds }), ...(routes ? { routes } : {}) });
   }
 }
 

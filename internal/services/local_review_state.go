@@ -117,6 +117,11 @@ func (s *LocalReviewService) autoStatus(ctx context.Context, root, tip string, t
 	}
 
 	switch {
+	case thread.Side == sideScreenshot:
+		// Er is geen regel om te volgen: open tot de gebruiker hem afvinkt.
+		status.State, status.Auto = ThreadOpen, ThreadOpen
+
+		return status
 	case thread.Side != "new":
 		return unknown("the comment is on the old version of the file, which this branch no longer has a line for")
 	case !git.ValidHash(thread.Commit):

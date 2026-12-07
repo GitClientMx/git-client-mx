@@ -25,6 +25,16 @@ export function Add(root: string, branch: string, path: string, line: number, en
 }
 
 /**
+ * AddScreenshot bewaart een gesprek over mark op een schermafbeelding van de route page, bij de branch
+ * van de worktree op path. side is "before" of "after", picture de foto als data-URL.
+ */
+export function AddScreenshot(root: string, path: string, page: string, side: string, picture: string, mark: $models.ShotMark, body: string): $CancellablePromise<$models.LocalThread> {
+    return $Call.ByID(2892891649, root, path, page, side, picture, mark, body).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * CompareTips vergelijkt twee tips met `git range-diff`, elk met zijn eigen afsplitspunt van de basis: wat twee pogingen van
  * dezelfde opdracht (best-of-N) of twee versies van een branch van elkaar verschilt.
  */

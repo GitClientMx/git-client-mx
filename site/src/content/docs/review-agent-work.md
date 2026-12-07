@@ -309,19 +309,41 @@ A new package whose name is very close to a well-known one, such as `lodahs`, is
 
 ### Screenshots before and after
 
-**Take screenshots** in the dossier of an agent runs your run command in the main folder and then in the worktree of the agent, takes a picture of each with Edge or Chrome in the background, and stops them again. Click the pictures to see them side by side, and click one of the two to see it at full size. It needs a run command and an address under **Setup and run commands…**; with **Page** you choose a path such as `/login`.
+**Take screenshots** in the dossier of an agent runs your run command in the main folder and then in the worktree of the agent, takes a picture of each with Edge or Chrome in the background, and stops them again. Click the pictures to see them side by side, and click one of the two to see it at full size. It needs a run command and an address under **Setup and run commands…**; with **Page** you choose a path such as `/login`, and with **Page** empty the app pictures your routes (see below), or the address if you have none.
 
 The side-by-side view also compares the two pictures pixel by pixel and marks the changed areas on both; untick **Mark changes** to look at the pictures alone. Identical pictures are reported as such. If the sizes differ, they are compared from the top left and what only one of them has counts as changed. The comparison is exact, so a clock, an animation or other live content shows up as a change too. If one picture failed there is nothing to compare.
 
 - **Before** is your main folder as it is now, uncommitted changes included.
-- The browser starts with an empty profile: a page behind a sign-in shows the sign-in.
+- The browser starts with an empty profile: a page behind a sign-in shows the sign-in, unless the steps of a route sign in.
 - Without the tick for a desktop window it pictures a web page: an Electron or Wails front end in a browser misses its back end.
 - If something already answers at the address, stop it first.
-- The pictures are kept until you close the app and never go into the repository.
+- The pictures are kept until you close the app and never go into the repository (except the one you comment on, see below).
+
+#### Routes and steps
+
+**Routes and steps…** keeps a list of pages per repository (at most 10). **Take screenshots** pictures and compares each of them. A route can have steps that run before the picture (at most 20):
+
+| Step | What you give | What happens |
+| --- | --- | --- |
+| **Go to** | a path such as `/settings` | opens that page of your app |
+| **Click** | a CSS selector | clicks the first element that matches |
+| **Fill in** | a CSS selector and a value | types the value into that text field |
+| **Wait for** | a CSS selector | waits until a matching element is visible |
+
+Click, fill in and wait each wait up to ten seconds for their element. Add a **Wait for** after a click that loads a new page. If a step fails, that picture is missing and the message names the step.
+
+- **Use test accounts only.** What you fill in is stored as plain text, not encrypted, in the settings file of the app on your computer; the dialog shows its path. The app never takes a value from its own password store or from a git credential helper. The app of the agent's branch receives what you fill in, so treat the values as known to the agent.
+- Steps run only when you take screenshots.
+- Steps run only on an app on this computer (`localhost`, `127.0.0.1`, `[::1]`, a `.localhost` or `.test` name, or a desktop window), and the page may not leave the address it started on. A link, form or redirect to another server or port is stopped and reported. A sign-in through an external identity provider therefore does not work.
+- Steps do not reach inside frames or shadow DOM, and cannot choose from a drop-down list.
+
+#### Comment on a picture
+
+In the side-by-side view, **Comment for the agent** lets you drag over a picture to point at an area; without dragging the comment is about the whole picture. **Send to agent** works like a comment on a line: it goes into the agent's terminal, or onto the clipboard, and it is listed with your other comments on the branch, where the agent can reply. The picture with the area outlined in red is saved in the `.git` folder (never in a commit) so that the agent can look at it; deleting the comment deletes the picture. A comment on a picture stays open until you mark it addressed.
 
 #### Desktop windows (Electron and Wails)
 
-Tick **Screenshots are of a desktop window** under **Setup and run commands…**. `{port}` in the run command is then the DevTools port of your app: the app waits for a window on it, takes the picture and stops it. No address is needed and **Page** does not apply.
+Tick **Screenshots are of a desktop window** under **Setup and run commands…**. `{port}` in the run command is then the DevTools port of your app: the app waits for a window on it, takes the picture and stops it. No address is needed and **Page** does not apply. Routes run one after the other in the same window, so a later route starts where the earlier one ended (still signed in, for example).
 
 - **Electron:** pass the port on, for example `npm run build && npx electron . --remote-debugging-port={port}`.
 - **Wails v3** (on Windows): Wails clears the environment variable of WebView2, so your app opens the port itself. Run it with a command such as `set DEBUG_PORT={port}&& wails3 build && wails3 run`, with this in your app:

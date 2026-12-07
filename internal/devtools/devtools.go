@@ -45,6 +45,11 @@ func Ready(ctx context.Context, port int) bool {
 // window is het venster om te fotograferen: de eerste pagina van de app zelf. Vensters van de
 // ontwikkelaarshulp, lege vensters en splash screens tellen niet; Ready wacht daar dus voorbij.
 func window(ctx context.Context, port int) (target, error) {
+	return find(ctx, port, func(address string) bool { return !passing(address) })
+}
+
+// find is de eerste pagina op port waarvan het adres door wanted komt.
+func find(ctx context.Context, port int, wanted func(string) bool) (target, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
@@ -67,7 +72,7 @@ func window(ctx context.Context, port int) (target, error) {
 
 	var found target
 	for _, t := range targets {
-		if t.Type == "page" && t.Socket != "" && !passing(t.URL) {
+		if t.Type == "page" && t.Socket != "" && wanted(t.URL) {
 			found = t
 
 			break
