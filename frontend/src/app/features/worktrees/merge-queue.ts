@@ -1,12 +1,15 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
-import { QueueFinding, QueueItem, QueueSmell, QueueState } from '../../core/wails/backend';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { QueueFinding, QueueItem, QueueSmell, QueueState, SmellKind } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
 import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf } from './queue-card';
 import { behindText, smellHint, smellLabel, smellLocation, smellVerdict, timingsText, verdictText } from './merge-queue-text';
 import { WorktreeActions } from './worktree-actions';
+import { openPackageCheck } from './package-check-dialog';
 import { timeAgo } from '../../shared/format';
 
 /** Het teken in de tegel van het oordeel. */
@@ -34,6 +37,8 @@ export class MergeQueue {
 
   protected readonly queue = inject(MergeQueueStore);
   protected readonly actions = inject(WorktreeActions);
+  private readonly dialog = inject(Dialog);
+  private readonly repositories = inject(RepositoryStore);
   protected readonly states = QueueState;
   protected readonly smellHint = smellHint;
   protected readonly smellLabel = smellLabel;
@@ -136,6 +141,22 @@ export class MergeQueue {
   protected smellsOf(item: QueueItem): QueueSmell[] {
 
     return this.allSmells().has(item.path) ? item.smells : item.smells.slice(0, this.shownSmells);
+  }
+
+  /** Of de branch pakketten toevoegt die op te zoeken zijn. */
+  protected hasNewPackages(item: QueueItem): boolean {
+
+    return item.smells.some((smell) => smell.kind === SmellKind.SmellDependency || smell.kind === SmellKind.SmellIndirectDependency);
+  }
+
+  /** Toont eerst wat er verstuurd zou worden; zie `PackageCheckDialog`. */
+  protected checkPackages(item: QueueItem): void {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root !== undefined) {
+      void openPackageCheck(this.dialog, { root, path: item.path, branch: item.branch });
+    }
   }
 
   /** Wat Claude vond dat meer is dan een opmerking, hoogstens drie; de rest staat in het getal. */

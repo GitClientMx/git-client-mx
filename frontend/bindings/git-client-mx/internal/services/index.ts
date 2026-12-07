@@ -352,6 +352,8 @@ export {
     Outgoing,
     OutgoingCommit,
     OutgoingFile,
+    PackageCheckName,
+    PackageCheckPlan,
     Patch,
     PatchFile,
     PatchInput,

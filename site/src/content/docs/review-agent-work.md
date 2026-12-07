@@ -280,7 +280,7 @@ An agent that reports *done* through the MCP endpoint can give a few steps to tr
 
 ### New dependencies
 
-When a branch adds a package to `package.json`, `composer.json`, `go.mod`, a `requirements*.txt` file, `pyproject.toml`, `Cargo.toml`, a `.csproj` file or `Directory.Packages.props`, the merge queue lists it as **new dependency** with the other smells, and the question at Merge names it. Check that the package exists and is the one you expect: an agent can make up a name that someone else then publishes. The app does not look anything up, and a new version of a package you already had is not listed. It does not block the merge.
+When a branch adds a package to `package.json`, `composer.json`, `go.mod`, a `requirements*.txt` file, `pyproject.toml`, `Cargo.toml`, a `.csproj` file or `Directory.Packages.props`, the merge queue lists it as **new dependency** with the other smells, and the question at Merge names it. Check that the package exists and is the one you expect: an agent can make up a name that someone else then publishes. The app looks nothing up by itself; with [Check new packages online](../merge-queue/#check-new-packages-online) you can ask the public registry, after seeing which names would be sent. A new version of a package you already had is not listed. It does not block the merge.
 
 Packages that arrive indirectly are summed up in one line per file, with their number and the first few names. The app reads them from `package-lock.json`, `npm-shrinkwrap.json`, `composer.lock`, `Cargo.lock`, `poetry.lock`, `uv.lock`, `packages.lock.json` and the `// indirect` lines of `go.mod`. It does not read `yarn.lock` or `pnpm-lock.yaml`, and it skips a lockfile over 8 MB.
 

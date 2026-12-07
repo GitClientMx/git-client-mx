@@ -18,6 +18,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as registry$0 from "../registry/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as settings$0 from "../settings/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -88,6 +91,26 @@ export function NoteRound(root: string, path: string, note: string): $Cancellabl
 }
 
 /**
+ * PackageCheckPlan zegt welke nieuwe pakketten van de branch in worktree opgezocht kunnen worden en
+ * waar elke naam heen zou gaan. Het leest alleen git en configuratiebestanden en verstuurt niets.
+ */
+export function PackageCheckPlan(root: string, worktree: string): $CancellablePromise<$models.PackageCheckPlan> {
+    return $Call.ByID(3205768718, root, worktree).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * PackageFacts zoekt één pakket uit het plan van worktree op. Roep het alleen aan nadat de gebruiker
+ * met dat plan akkoord ging: de naam gaat naar het publieke register.
+ */
+export function PackageFacts(worktree: string, merge: string, eco: registry$0.Ecosystem, name: string): $CancellablePromise<registry$0.Facts> {
+    return $Call.ByID(560624270, worktree, merge, eco, name).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * QuickRound zegt of de wachtrij van de repository in root eerst een snelle ronde draait.
  */
 export function QuickRound(root: string): $CancellablePromise<boolean> {
@@ -130,7 +153,7 @@ export function SecretSmell(root: string): $CancellablePromise<boolean> {
  */
 export function SendCoverage(root: string, path: string): $CancellablePromise<$models.FeedbackDelivery> {
     return $Call.ByID(1520148485, root, path).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
 }
 
@@ -142,7 +165,7 @@ export function SendCoverage(root: string, path: string): $CancellablePromise<$m
  */
 export function SendFeedback(root: string, path: string): $CancellablePromise<$models.FeedbackDelivery> {
     return $Call.ByID(217338920, root, path).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
 }
 
@@ -241,7 +264,7 @@ export function SpeculativeDepth(root: string): $CancellablePromise<number> {
  */
 export function SuggestTestCommand(root: string): $CancellablePromise<$models.TestSuggestion> {
     return $Call.ByID(1268231462, root).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -266,5 +289,7 @@ export function WSLDistributions(): $CancellablePromise<string[]> {
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = $models.MergeQueueList.createFrom;
-const $$createType2 = $models.FeedbackDelivery.createFrom;
-const $$createType3 = $models.TestSuggestion.createFrom;
+const $$createType2 = $models.PackageCheckPlan.createFrom;
+const $$createType3 = registry$0.Facts.createFrom;
+const $$createType4 = $models.FeedbackDelivery.createFrom;
+const $$createType5 = $models.TestSuggestion.createFrom;

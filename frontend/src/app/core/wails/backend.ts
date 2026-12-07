@@ -646,6 +646,11 @@ export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
+import type { Ecosystem as PackageEcosystem, Facts as PackageFacts } from '@bindings/git-client-mx/internal/registry';
+import type { PackageCheckPlan } from '@bindings/git-client-mx/internal/services';
+export type { Facts as PackageFacts } from '@bindings/git-client-mx/internal/registry';
+export type { PackageCheckName, PackageCheckPlan } from '@bindings/git-client-mx/internal/services';
+export { Ecosystem as PackageEcosystem, Scripts as PackageScripts, Status as PackageStatus } from '@bindings/git-client-mx/internal/registry';
 export type {
   BlockResolution,
   BranchTitle,
@@ -3427,6 +3432,18 @@ export class Backend {
   setSecretSmell(root: string, on: boolean): Promise<void> {
 
     return call(() => MergeQueueService.SetSecretSmell(root, on));
+  }
+
+  /** Welke nieuwe pakketten van de branch opgezocht kunnen worden, en waar elke naam heen zou gaan (104). Verstuurt niets. */
+  packageCheckPlan(root: string, path: string): Promise<PackageCheckPlan> {
+
+    return call(() => MergeQueueService.PackageCheckPlan(root, path));
+  }
+
+  /** Zoekt één pakket uit dat plan op in het publieke register; alleen na akkoord van de gebruiker. */
+  packageFacts(path: string, merge: string, ecosystem: PackageEcosystem, name: string): Promise<PackageFacts> {
+
+    return call(() => MergeQueueService.PackageFacts(path, merge, ecosystem, name));
   }
 
   /** Waar het testcommando van de wachtrij zijn dekkingsrapporten schrijft, vanaf de wortel van de repository (103). */

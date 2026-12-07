@@ -14,9 +14,10 @@ import (
 
 // Nieuwe dependencies apart tonen (100, 104): welke pakketten een branch aan een manifest of lockfile
 // toevoegt. Agents verzinnen soms een naam, die iemand anders dan kan registreren; de gebruiker hoort
-// elk nieuw pakket te zien. Alleen de namen worden vergeleken, dus een andere versie telt niet, en er
-// gaat niets naar een register. Wat direct in een manifest staat, krijgt een eigen smell; de
-// indirecte pakketten van een lockfile samen één per bestand.
+// elk nieuw pakket te zien. Alleen de namen worden vergeleken, dus een andere versie telt niet, en voor
+// de smells gaat er niets naar een register. Wat direct in een manifest staat, krijgt een eigen smell; de
+// indirecte pakketten van een lockfile samen één per bestand. Opzoeken in een register gebeurt alleen
+// op verzoek (queue_package_check.go).
 
 const (
 	// maxManifestBytes is hoe groot een manifest mag zijn om te lezen.
@@ -120,6 +121,8 @@ type packageChange struct {
 	// added zijn de nieuwe directe dependencies als smells, names hun namen in dezelfde volgorde.
 	added []QueueSmell
 	names []string
+	// specs is wat er achter elke naam stond, zoals de versie.
+	specs []string
 	// indirect zijn de nieuwe indirecte pakketten.
 	indirect []string
 	// direct zijn alle namen die dit bestand direct noemt, ook de oude.
@@ -171,6 +174,7 @@ func comparePackages(file string, kind packageFile, before, after []byte) packag
 		}
 		change.added = append(change.added, smell)
 		change.names = append(change.names, name)
+		change.specs = append(change.specs, now.direct[name])
 	}
 	change.direct = append(change.direct, now.roots...)
 	for _, name := range slices.Sorted(maps.Keys(now.indirect)) {
@@ -182,9 +186,8 @@ func comparePackages(file string, kind packageFile, before, after []byte) packag
 	return change
 }
 
-// packageSmells maakt van de wijzigingen de smells. Een pakket uit een lockfile dat een gewijzigd
-// manifest direct noemt, telt niet nog eens als indirect.
-func packageSmells(changes []packageChange) []QueueSmell {
+// dropDirect haalt bij de indirecte pakketten weg wat een gewijzigd manifest direct noemt.
+func dropDirect(changes []packageChange) {
 	direct := map[ecosystem]map[string]bool{}
 	for _, change := range changes {
 		if direct[change.eco] == nil {
@@ -194,7 +197,16 @@ func packageSmells(changes []packageChange) []QueueSmell {
 			direct[change.eco][canonicalPackage(change.eco, name)] = true
 		}
 	}
+	for i, change := range changes {
+		changes[i].indirect = slices.DeleteFunc(change.indirect, func(name string) bool {
+			return direct[change.eco][canonicalPackage(change.eco, name)]
+		})
+	}
+}
 
+// packageSmells maakt van de wijzigingen de smells.
+func packageSmells(changes []packageChange) []QueueSmell {
+	dropDirect(changes)
 	var smells []QueueSmell
 	for _, change := range changes {
 		for i, smell := range change.added {
@@ -205,9 +217,7 @@ func packageSmells(changes []packageChange) []QueueSmell {
 			}
 		}
 
-		indirect := slices.DeleteFunc(slices.Clone(change.indirect), func(name string) bool {
-			return direct[change.eco][canonicalPackage(change.eco, name)]
-		})
+		indirect := change.indirect
 		if len(indirect) == 0 {
 			continue
 		}
@@ -243,9 +253,19 @@ func indirectSummary(names []string, newFile bool) string {
 	return clipSmell(fmt.Sprintf("%d %s: %s", len(names), what, listed))
 }
 
-// dependencySmells leest van elk gewijzigd manifest en elke gewijzigde lockfile de basis en de
-// proef-merge. Wat te groot is om te lezen, slaat het over.
+// dependencySmells zijn de smells van wat packageChanges vindt.
 func dependencySmells(ctx context.Context, runner *git.Runner, root, base, merge string, files []git.CommitFile) ([]QueueSmell, error) {
+	changes, err := packageChanges(ctx, runner, root, base, merge, files)
+	if err != nil {
+		return nil, err
+	}
+
+	return packageSmells(changes), nil
+}
+
+// packageChanges leest van elk gewijzigd manifest en elke gewijzigde lockfile de basis en de
+// proef-merge. Wat te groot is om te lezen, slaat het over.
+func packageChanges(ctx context.Context, runner *git.Runner, root, base, merge string, files []git.CommitFile) ([]packageChange, error) {
 	var changes []packageChange
 	for _, file := range files {
 		kind, ok := packageFileFor(file.Path)
@@ -279,6 +299,7 @@ func dependencySmells(ctx context.Context, runner *git.Runner, root, base, merge
 		}
 		changes = append(changes, comparePackages(file.Path, kind, before, after))
 	}
+	dropDirect(changes)
 
-	return packageSmells(changes), nil
+	return changes, nil
 }
