@@ -94,6 +94,12 @@ changed. A commit does not have to compile on its own, so run your tests per com
 The new commits get your name and the current time, and no hooks run, because they are made with `git commit-tree`. If
 `commit.gpgsign` is on, they are signed. **Undo** puts the old commits back.
 
+If none of the commits is on a remote, **Suggest with Claude** proposes the commits and a one-line message for each. It
+only fills the dialog: change what you want and split yourself. The hunks, file names and old commit messages go to
+Anthropic, with recognised secrets removed; **Show what is sent** lets you read them first and strike parts. A proposal
+that leaves a change out or uses one twice is refused. The split gives the branch new commits, so the
+[merge queue](../merge-queue/) tests it again.
+
 ## Rules of thumb
 
 - **Only rewrite commits you haven't shared.** Rebase gives commits new identities. If others have

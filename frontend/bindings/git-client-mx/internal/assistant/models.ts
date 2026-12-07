@@ -7,6 +7,9 @@ import { Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as services$0 from "../services/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as settings$0 from "../settings/models.js";
 
 /**
@@ -1303,6 +1306,37 @@ export class SmellVerdict {
 }
 
 /**
+ * SplitSuggestion is een gecontroleerd voorstel: elk onderdeel van de verdeling staat in precies één commit.
+ */
+export class SplitSuggestion {
+    /**
+     * Commits zijn de voorgestelde commits, de oudste eerst.
+     */
+    "commits": services$0.SplitCommit[];
+
+    /** Creates a new SplitSuggestion instance. */
+    constructor($$source: Partial<SplitSuggestion> = {}) {
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SplitSuggestion instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SplitSuggestion {
+        const $$createField0_0 = $$createType30;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField0_0($$parsedSource["commits"]);
+        }
+        return new SplitSuggestion($$parsedSource as Partial<SplitSuggestion>);
+    }
+}
+
+/**
  * Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
  */
 export class Status {
@@ -1345,9 +1379,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType30;
-        const $$createField3_0 = $$createType31;
-        const $$createField4_0 = $$createType32;
+        const $$createField2_0 = $$createType32;
+        const $$createField3_0 = $$createType33;
+        const $$createField4_0 = $$createType34;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -1381,7 +1415,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType34;
+        const $$createField0_0 = $$createType36;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1548,7 +1582,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType36;
+        const $$createField1_0 = $$createType38;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1626,11 +1660,13 @@ const $$createType25 = SuggestedRule.createFrom;
 const $$createType26 = $Create.Array($$createType25);
 const $$createType27 = SmallFunction.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = Model.createFrom;
+const $$createType29 = services$0.SplitCommit.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = SmallThings.createFrom;
-const $$createType32 = settings$0.MCPActions.createFrom;
-const $$createType33 = StorySentence.createFrom;
-const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = TourFolderNote.createFrom;
+const $$createType31 = Model.createFrom;
+const $$createType32 = $Create.Array($$createType31);
+const $$createType33 = SmallThings.createFrom;
+const $$createType34 = settings$0.MCPActions.createFrom;
+const $$createType35 = StorySentence.createFrom;
 const $$createType36 = $Create.Array($$createType35);
+const $$createType37 = TourFolderNote.createFrom;
+const $$createType38 = $Create.Array($$createType37);

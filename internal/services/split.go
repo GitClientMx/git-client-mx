@@ -106,7 +106,7 @@ func (s *OperationService) SplitPlan(ctx context.Context, root, from string) (Sp
 	if err != nil {
 		return SplitPlan{}, err
 	}
-	rng, files, err := s.splitRange(ctx, root, from)
+	rng, files, err := splitRange(ctx, s.workspace.git, root, from)
 	if err != nil {
 		return SplitPlan{}, err
 	}
@@ -129,10 +129,38 @@ func (s *OperationService) SplitPlan(ctx context.Context, root, from string) (Sp
 	return plan, nil
 }
 
-// splitRange geeft het bereik vanaf from en zijn bestanden, met de vorm waarin ze te verdelen zijn.
-func (s *OperationService) splitRange(ctx context.Context, root, from string) (git.RebaseRange, []splitFile, error) {
-	runner := s.workspace.git
+// SplitContent is wat een voorstel voor een verdeling te lezen heeft (roadmap 105): het bereik vanaf
+// een commit tot HEAD, met per bestand de vorm waarin het te verdelen is en zijn diff.
+type SplitContent struct {
+	Head    string
+	Commits []git.RebaseCommit
+	Files   []SplitContentFile
+}
 
+// SplitContentFile is een bestand van SplitContent. Diff is leeg voor een verwijderd bestand.
+type SplitContentFile struct {
+	File SplitFile
+	Diff git.FileDiff
+}
+
+// ReadSplitContent leest het bereik zoals SplitPlan het ziet. Het is een functie en geen methode van de
+// service, zodat het niet als binding naar de frontend gaat.
+func ReadSplitContent(ctx context.Context, runner *git.Runner, root, from string) (SplitContent, error) {
+	rng, files, err := splitRange(ctx, runner, root, from)
+	if err != nil {
+		return SplitContent{}, err
+	}
+
+	content := SplitContent{Head: rng.Head, Commits: rng.Commits, Files: make([]SplitContentFile, 0, len(files))}
+	for _, file := range files {
+		content.Files = append(content.Files, SplitContentFile{File: file.info, Diff: file.diff})
+	}
+
+	return content, nil
+}
+
+// splitRange geeft het bereik vanaf from en zijn bestanden, met de vorm waarin ze te verdelen zijn.
+func splitRange(ctx context.Context, runner *git.Runner, root, from string) (git.RebaseRange, []splitFile, error) {
 	rng, err := runner.RebaseRange(ctx, root, from, maxRebaseCommits)
 	if err != nil {
 		return git.RebaseRange{}, nil, rebaseError(err)
@@ -228,7 +256,7 @@ func (s *OperationService) SplitCommits(ctx context.Context, root string, reques
 		return err
 	}
 
-	rng, files, err := s.splitRange(ctx, root, request.From)
+	rng, files, err := splitRange(ctx, s.workspace.git, root, request.From)
 	if err != nil {
 		return err
 	}
