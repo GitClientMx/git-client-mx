@@ -33,6 +33,16 @@ export function AutoFeedback(root: string): $CancellablePromise<number> {
 }
 
 /**
+ * CoverageReports zijn de paden, vanaf de wortel van de repository, waar het testcommando zijn
+ * dekkingsrapporten schrijft; leeg als de gebruiker er geen opgaf.
+ */
+export function CoverageReports(root: string): $CancellablePromise<string[]> {
+    return $Call.ByID(2799017094, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Enqueue zet de worktree op path achteraan in de wachtrij. Hij moet een branch hebben met eigen
  * commits die nog niet in de basis zitten. Staat hij er al, dan begint hij opnieuw.
  */
@@ -65,7 +75,7 @@ export function LandAnyway(root: string, path: string): $CancellablePromise<void
  */
 export function List(root: string): $CancellablePromise<$models.MergeQueueList> {
     return $Call.ByID(1340236541, root).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -115,6 +125,16 @@ export function SecretSmell(root: string): $CancellablePromise<boolean> {
 }
 
 /**
+ * SendCoverage geeft de agent in de worktree op path de opdracht tests te schrijven voor de
+ * veranderde regels die geen test uitvoert, zoals Send to agent van de wachtrij.
+ */
+export function SendCoverage(root: string, path: string): $CancellablePromise<$models.FeedbackDelivery> {
+    return $Call.ByID(1520148485, root, path).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * SendFeedback geeft de agent in de worktree op path de opdracht om te herstellen wat de wachtrij
  * vond. Draait die agent in een terminal van de app, dan dient de app de opdracht daar in, zoals
  * de gebruiker hem zou plakken en met Enter versturen. Anders, of als Claude Code hem niet
@@ -122,7 +142,7 @@ export function SecretSmell(root: string): $CancellablePromise<boolean> {
  */
 export function SendFeedback(root: string, path: string): $CancellablePromise<$models.FeedbackDelivery> {
     return $Call.ByID(217338920, root, path).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -132,6 +152,14 @@ export function SendFeedback(root: string, path: string): $CancellablePromise<$m
  */
 export function SetAutoFeedback(root: string, attempts: number): $CancellablePromise<void> {
     return $Call.ByID(3513214107, root, attempts);
+}
+
+/**
+ * SetCoverageReports bewaart die paden; een lege lijst zet de dekking uit. Het geldt vanaf de
+ * volgende testronde van een item.
+ */
+export function SetCoverageReports(root: string, reports: string[]): $CancellablePromise<void> {
+    return $Call.ByID(3339710068, root, reports);
 }
 
 /**
@@ -213,7 +241,7 @@ export function SpeculativeDepth(root: string): $CancellablePromise<number> {
  */
 export function SuggestTestCommand(root: string): $CancellablePromise<$models.TestSuggestion> {
     return $Call.ByID(1268231462, root).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -231,12 +259,12 @@ export function TestCommand(root: string): $CancellablePromise<string> {
  */
 export function WSLDistributions(): $CancellablePromise<string[]> {
     return $Call.ByID(1217662704).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType0($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.MergeQueueList.createFrom;
-const $$createType1 = $models.FeedbackDelivery.createFrom;
-const $$createType2 = $models.TestSuggestion.createFrom;
-const $$createType3 = $Create.Array($Create.Any);
+const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $models.MergeQueueList.createFrom;
+const $$createType2 = $models.FeedbackDelivery.createFrom;
+const $$createType3 = $models.TestSuggestion.createFrom;

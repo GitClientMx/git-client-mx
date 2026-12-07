@@ -460,8 +460,8 @@ describe('MergeDossierDialog', () => {
     await open({ queued: true });
 
     // De wachtrij faalde: een probleem, bovenaan en open; de rest dicht.
-    expect(texts('.check__toggle .check__heading')).toEqual(['Why', 'Merge queue', 'Secrets', 'Check the tests']);
-    expect(texts('.dossier__count')).toEqual(['1 problem', '1 done', '2 not run']);
+    expect(texts('.check__toggle .check__heading')).toEqual(['Why', 'Merge queue', 'Coverage of the diff', 'Secrets', 'Check the tests']);
+    expect(texts('.dossier__count')).toEqual(['1 problem', '1 done', '3 not run']);
     const queue = [...(panel()?.querySelectorAll<HTMLElement>('app-dossier-check') ?? [])].find((check) => check.textContent?.includes('Merge queue'));
 
     expect(queue?.style.order).toBe('-2');

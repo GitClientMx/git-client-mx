@@ -238,14 +238,20 @@ func (q *MergeQueue) runIn(ctx context.Context, environment settings.TestEnviron
 // runTrialIn is runIn voor een tijdelijke checkout die na afloop weggaat, zoals de proef-merge van
 // de wachtrij: in WSL draait het commando dan in een kopie op het Linux-bestandssysteem
 // (wslTrialScript), wat vele malen sneller is dan op /mnt/c.
-func (q *MergeQueue) runTrialIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer) (int, error) {
-	return q.runWith(ctx, environment, wslTrialScript, dir, command, out)
+func (q *MergeQueue) runTrialIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer, reports ...string) (int, error) {
+	var extra []string
+	if len(reports) > 0 {
+		// De rapporten staan na de vlag voor de caches, die alleen de blijvende kopie gebruikt (wslBringBack).
+		extra = append([]string{"0"}, reports...)
+	}
+
+	return q.runWith(ctx, environment, wslTrialScript, dir, command, out, extra...)
 }
 
 // runPersistentIn is runTrialIn voor de blijvende proef-worktree (merge_queue_persistent.go): in WSL
 // werkt wslPersistentScript de ene kopie op ext4 bij in plaats van een nieuwe te maken, en laat hem
 // staan. keptCaches false zegt dat de caches daarin weg moeten (andere lockfile, of een nieuwe worktree).
-func (q *MergeQueue) runPersistentIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer, keptCaches bool) (int, error) {
+func (q *MergeQueue) runPersistentIn(ctx context.Context, environment settings.TestEnvironment, dir, command string, out io.Writer, keptCaches bool, reports ...string) (int, error) {
 	if !environment.WSL {
 		return q.run(ctx, dir, command, out)
 	}
@@ -254,7 +260,7 @@ func (q *MergeQueue) runPersistentIn(ctx context.Context, environment settings.T
 		flag = "1"
 	}
 
-	return q.runWith(ctx, environment, wslPersistentScript, dir, command, out, flag)
+	return q.runWith(ctx, environment, wslPersistentScript, dir, command, out, append([]string{flag}, reports...)...)
 }
 
 // runWith draait command in dir, in WSL met script (wslScript, wslTrialScript of wslPersistentScript);
@@ -331,12 +337,31 @@ const wslScript = wslEnter + "\n" + wslRun + "\n" + `exit "$code"`
 // wslTrialScript is wslScript voor een tijdelijke checkout, zoals de proef-merge: na stap 1 kopieert
 // wslCopy hem naar het Linux-bestandssysteem en draait het commando in die kopie. Daarna gaat de
 // kopie weg; de checkout op Windows ruimt de wachtrij zelf op.
-var wslTrialScript = wslEnter + "\n" + wslCopy + "\n" + wslRun + "\n" + wslRemoveCopy + "\n" + `exit "$code"`
+var wslTrialScript = wslEnter + "\n" + wslOrigin + "\n" + wslCopy + "\n" + wslRun + "\n" + wslBringBack + "\n" + wslRemoveCopy + "\n" + `exit "$code"`
 
 // wslPersistentScript is wslTrialScript voor de blijvende proef-worktree (A3): wslSync werkt de ene
 // kopie op ext4 voor deze repository bij met wat er op Windows veranderde, en de kopie blijft na afloop
 // staan, met zijn caches. $4 is "1" als de caches mogen blijven staan, "0" als ze weg moeten.
-var wslPersistentScript = wslEnter + "\n" + wslSync + "\n" + wslRun + "\n" + `exit "$code"`
+var wslPersistentScript = wslEnter + "\n" + wslOrigin + "\n" + wslSync + "\n" + wslRun + "\n" + wslBringBack + "\n" + `exit "$code"`
+
+// wslOrigin onthoudt de checkout op Windows, voordat het script naar de kopie gaat.
+const wslOrigin = `origin=$PWD`
+
+// wslBringBack zet de dekkingsrapporten (de argumenten na $4, zie queue_coverage.go) uit de kopie
+// terug in de checkout op Windows, waar de app ze leest. De branch kan van een rapport of zijn map een
+// symlink maken: daarom moet het rapport echt in de kopie liggen en de doelmap echt in de checkout.
+// Van een te groot rapport gaat er net genoeg mee om te zien dat het te groot is.
+var wslBringBack = `if [ "$#" -gt 4 ] && [ "$PWD" != "$origin" ]; then
+  from=$(pwd -P) to=$(cd -- "$origin" && pwd -P)
+  shift 4
+  for report do
+    real=$(realpath -- "$report" 2>/dev/null) || continue
+    case $real in "$from"/*) [ -f "$real" ] || continue;; *) continue;; esac
+    dir=$(realpath -m -- "$to/$(dirname -- "$report")") || continue
+    case $dir/ in "$to"/*) ;; *) continue;; esac
+    mkdir -p -- "$dir" && head -c ` + strconv.Itoa(maxCoverageBytes+1) + ` -- "$real" > "$dir/$(basename -- "$report")"
+  done
+fi`
 
 // wslKeepFind zijn de find-uitdrukkingen voor de namen in trialKeep (de caches die een ronde laat staan),
 // en wslKeepRsync dezelfde namen als uitsluitingen voor rsync: wat uitgesloten is, wordt ook niet gewist.
