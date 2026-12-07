@@ -93,11 +93,23 @@ func (r *repo) git(args ...string) string {
 func (r *repo) commit(subject string) {
 	r.t.Helper()
 
-	file := fmt.Sprintf("f%d.txt", r.n)
-	if err := os.WriteFile(filepath.Join(r.dir, file), []byte(subject), 0o600); err != nil {
-		r.t.Fatal(err)
+	r.commitFiles(subject, fmt.Sprintf("f%d.txt", r.n))
+}
+
+// commitFiles maakt een commit die deze bestanden schrijft.
+func (r *repo) commitFiles(subject string, files ...string) {
+	r.t.Helper()
+
+	for _, file := range files {
+		path := filepath.Join(r.dir, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			r.t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(subject), 0o600); err != nil {
+			r.t.Fatal(err)
+		}
+		r.git("add", "--", file)
 	}
-	r.git("add", "--", file)
 	r.git("commit", "--quiet", "-m", subject)
 }
 
@@ -225,6 +237,45 @@ func TestBuildKeepsEveryCommit(t *testing.T) {
 	for _, subject := range want {
 		if seen[subject] != 1 {
 			t.Errorf("%q staat %d keer in de notes; wil 1:\n%s", subject, seen[subject], notes)
+		}
+	}
+}
+
+func TestBuildSkipsDocsAndBindings(t *testing.T) {
+	r := newRepo(t)
+
+	r.commit("Start")
+	r.git("tag", "v1")
+
+	r.commitFiles("Bindings bijgewerkt", "frontend/bindings/models.ts")
+	r.commitFiles("Roadmap", "docs/ROADMAP.md")
+
+	for name, files := range map[string][]string{
+		"roadmap":  {"docs/a.md", "frontend/bindings/a.ts"},
+		"functie":  {"docs/b.md", "internal/b.go"},
+		"lijkt-op": {"docs-site/c.md"},
+	} {
+		r.git("switch", "--quiet", "--create", name, "main")
+		r.commitFiles("Werk van "+name, files...)
+		r.git("switch", "--quiet", "main")
+		r.merge(name, "Merge branch '"+name+"': Reden "+name)
+	}
+
+	// Code die naar docs verhuist, is wel een verandering.
+	r.git("mv", "internal/b.go", "docs/b.go")
+	r.git("commit", "--quiet", "-m", "Verhuisd")
+	r.git("tag", "v2")
+
+	got := build(t, r, "v1", "v2")
+
+	for _, want := range []string{"Reden functie", "Reden lijkt-op", "Verhuisd"} {
+		if !strings.Contains(got, "- "+want+"\n") {
+			t.Errorf("%q ontbreekt:\n%s", want, got)
+		}
+	}
+	for _, unwanted := range []string{"Bindings", "Roadmap", "Reden roadmap"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("%q hoort niet in de notes:\n%s", unwanted, got)
 		}
 	}
 }
