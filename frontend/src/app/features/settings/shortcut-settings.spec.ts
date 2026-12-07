@@ -26,9 +26,22 @@ describe('ShortcutSettings', () => {
     return [...element.querySelectorAll<HTMLElement>('.shortcuts__row')].find((item) => item.querySelector('.shortcuts__name')?.textContent?.includes(name)) as HTMLElement;
   }
 
+  /** De namen van de knoppen zoals de gebruiker ze kent, en hoe ze in de regel heten. */
+  const ACTIONS: Record<string, string> = { Change: 'Change the shortcut of', Clear: 'Remove the shortcut of', Default: 'Restore the default of' };
+
   function button(item: HTMLElement, label: string): HTMLButtonElement {
 
-    return [...item.querySelectorAll<HTMLButtonElement>('button')].find((candidate) => candidate.textContent?.trim() === label) as HTMLButtonElement;
+    const aria = ACTIONS[label];
+
+    return [...item.querySelectorAll<HTMLButtonElement>('button')].find((candidate) =>
+      aria === undefined ? candidate.textContent?.replace(/\s+/g, ' ').trim() === label : candidate.getAttribute('aria-label')?.startsWith(aria),
+    ) as HTMLButtonElement;
+  }
+
+  /** De toetsen van een regel zoals "Ctrl+Shift+F", of "None". */
+  function keys(item: HTMLElement): string | null {
+
+    return item.querySelector('.shortcuts__keys, .shortcuts__none')?.getAttribute('title') ?? null;
   }
 
   async function press(init: KeyboardEventInit): Promise<void> {
@@ -52,8 +65,8 @@ describe('ShortcutSettings', () => {
   }
 
   it('shows the default shortcuts, also without a repository', () => {
-    expect(row('Fetch').querySelector('kbd')?.textContent).toBe('Ctrl+Shift+F');
-    expect(row('Go to Changes').querySelector('kbd')?.textContent).toBe('Ctrl+1');
+    expect(keys(row('Fetch'))).toBe('Ctrl+Shift+F');
+    expect(keys(row('Go to Changes'))).toBe('Ctrl+1');
   });
 
   it('changes a shortcut and can put it back', async () => {
@@ -64,7 +77,7 @@ describe('ShortcutSettings', () => {
     await press({ key: 'U', ctrlKey: true, shiftKey: true });
 
     expect(shortcuts.of('sync.fetch')?.label).toBe('Ctrl+Shift+U');
-    expect(row('Fetch').querySelector('kbd')?.textContent).toBe('Ctrl+Shift+U');
+    expect(keys(row('Fetch'))).toBe('Ctrl+Shift+U');
 
     button(row('Fetch'), 'Default').click();
     await fixture.whenStable();
@@ -78,10 +91,10 @@ describe('ShortcutSettings', () => {
     button(row('Fetch'), 'Clear').click();
     await fixture.whenStable();
 
-    expect(row('Fetch').querySelector('kbd')?.textContent).toBe('None');
+    expect(keys(row('Fetch'))).toBe('None');
     expect(shortcuts.of('sync.fetch')).toBeUndefined();
 
-    button(element, 'Reset to defaults').click();
+    button(element, 'Reset all to defaults').click();
     await fixture.whenStable();
 
     expect(shortcuts.of('sync.fetch')?.label).toBe('Ctrl+Shift+F');
@@ -94,10 +107,10 @@ describe('ShortcutSettings', () => {
     await fixture.whenStable();
     await press({ key: '1', ctrlKey: true });
 
-    expect(row('Go to History').textContent).toContain('already runs Go to Changes');
+    expect(row('Go to History').textContent).toMatch(/already runs\s+Go to Changes/);
     expect(shortcuts.of('view.history')?.label).toBe('Ctrl+2');
 
-    button(row('Go to History'), 'Use anyway').click();
+    button(row('Go to History'), 'Use it here').click();
     await fixture.whenStable();
 
     expect(shortcuts.of('view.history')?.label).toBe('Ctrl+1');
@@ -125,8 +138,8 @@ describe('ShortcutSettings', () => {
     expect(element.querySelector('.shortcuts__group .shortcuts__row')).not.toBeNull();
   });
 
-  it('puts Reset to defaults above the list', () => {
-    const reset = button(element, 'Reset to defaults');
+  it('puts Reset all to defaults above the list', () => {
+    const reset = button(element, 'Reset all to defaults');
 
     expect(reset.compareDocumentPosition(element.querySelector('.shortcuts__list') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -170,10 +183,14 @@ describe('ShortcutSettings', () => {
     await fixture.whenStable();
     await press({ key: '1', ctrlKey: true });
 
-    expect(row('Go to History').textContent).toContain('already runs Go to Changes');
+    expect(row('Go to History').textContent).toMatch(/already runs\s+Go to Changes/);
 
-    button(row('Go to History'), 'Cancel').click();
+    button(row('Go to History'), 'Try other keys').click();
     await fixture.whenStable();
+
+    // Andere toetsen: hij neemt meteen weer op; Escape stopt dat.
+    expect(element.querySelector('.shortcuts__capture')).not.toBeNull();
+    await press({ key: 'Escape' });
 
     expect(shortcuts.of('view.history')?.label).toBe('Ctrl+2');
 
@@ -181,5 +198,19 @@ describe('ShortcutSettings', () => {
     await fixture.whenStable();
 
     expect(shortcuts.of('view.history')).toBeUndefined();
+  });
+
+  it('shows only the commands with keys, or the ones you changed', async () => {
+    const shortcuts = TestBed.inject(Shortcuts);
+
+    button(element, 'Changed 0').click();
+    await fixture.whenStable();
+    expect(names()).toEqual([]);
+
+    shortcuts.clear('sync.fetch');
+    await fixture.whenStable();
+    button(element, 'Changed 1').click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Fetch']);
   });
 });

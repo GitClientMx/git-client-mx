@@ -123,16 +123,15 @@ These are only in the palette (or in a menu): **Compare branches, tags or commit
 
 ![The Keyboard shortcuts list in Settings, with a warning that Ctrl+1 already runs Go to Changes](../../assets/screenshots/shortcut-settings.png)
 
-Open **Settings**, **Keyboard shortcuts**. Every command with a default shortcut is in the list, under a heading per group, with the shortcut it has now (or **None**), whether or not a repository is open. Commands that the palette only shows with a repository open appear in the list at all times.
+Open **Settings**, **Keyboard shortcuts**. The commands stand in two columns, under a heading per group, one line each with the keys it has now as key caps (or a dash), whether or not a repository is open. Commands that the palette only shows with a repository open appear in the list at all times. A small blue dot marks a shortcut you changed.
 
-The field **Search commands or keys** at the top narrows the list. Type part of a command's name, or a key such as `ctrl shift f` or `Ctrl+1`; the list shows what matches, or says that nothing does. **Reset to defaults** is next to the field.
+At the top, the field **Search commands or keys** narrows the list: type part of a command's name, or a key such as `ctrl shift f` or `Ctrl+1`. Next to it, **All**, **With keys** and **Changed** choose which commands you see. **Reset all to defaults** undoes every change at once.
 
-- **Change**: click it, then press the keys you want. A shortcut always uses `Ctrl` (`Cmd` on a Mac), with `Shift` if you like. `Alt` is not supported. `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+A`, `Ctrl+Z` and `Ctrl+Y` are taken by the system and by text fields, so pick another key or add `Shift`. Press `Escape` to cancel. A key the app cannot use says why under the row.
-- **Clear**: the command has no shortcut any more. It stays in the palette.
-- **Default**: puts the shortcut the app came with back. The button is only active for a command you changed.
-- **Reset to defaults**: undoes every change at once.
+- **Click a line** (or press Enter on it), then press the keys you want. A shortcut always uses `Ctrl` (`Cmd` on a Mac), with `Shift` if you like. `Alt` is not supported. `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+A`, `Ctrl+Z` and `Ctrl+Y` are taken by the system and by text fields, so pick another key or add `Shift`. Press `Escape` to cancel. A key the app cannot use says why under the line.
+- **✕**, shown when you point at a line with keys: the command has no shortcut any more. It stays in the palette.
+- **↺**, shown when you point at a line you changed: puts the shortcut the app came with back.
 
-If the key you press already belongs to another command, the row says which one. Nothing changes until you click **Use anyway**; the other command then has no shortcut. Click **Cancel** to keep things as they were.
+If the keys you press already belong to another command, a line underneath says which one. Nothing changes until you click **Use it here**; the other command then has no shortcut. **Try other keys** starts again.
 
 Your choices are kept on this computer, not in a repository. The command palette shows your shortcut next to the command, and the rules in [All shortcuts](#all-shortcuts) still hold: apart from the one for the palette, they do nothing while you type in a text field.
 

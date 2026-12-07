@@ -1,0 +1,121 @@
+<div class="shortcuts__toolbar">
+  <span class="shortcuts__search">
+    <app-icon name="search" [size]="13" />
+    <input
+      type="search"
+      class="shortcuts__input"
+      placeholder="Search commands or keys"
+      aria-label="Search commands or keys"
+      [value]="query()"
+      (appInput)="onSearch($event)"
+    />
+  </span>
+  <span class="view-switch" role="radiogroup" aria-label="Show">
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'all'" (click)="view.set('all')">
+      All <span class="shortcuts__count">{{ counts().all }}</span>
+    </button>
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'keys'" (click)="view.set('keys')">
+      With keys <span class="shortcuts__count">{{ counts().keys }}</span>
+    </button>
+    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'changed'" (click)="view.set('changed')">
+      Changed <span class="shortcuts__count">{{ counts().changed }}</span>
+    </button>
+  </span>
+  <span class="shortcuts__spacer"></span>
+  <button type="button" class="quiet" [disabled]="!anyCustom()" (click)="shortcuts.reset()">
+    <app-icon name="undo" [size]="12" />
+    Reset all to defaults
+  </button>
+</div>
+
+<div class="shortcuts__columns">
+  @for (group of groups(); track group.name) {
+    <section class="shortcuts__group" [attr.aria-label]="group.name">
+      <h3 class="shortcuts__heading">{{ group.name }} <span class="shortcuts__count">· {{ group.rows.length }}</span></h3>
+
+      <ul class="shortcuts__list">
+        @for (row of group.rows; track row.id) {
+          <li class="shortcuts__row" [class.shortcuts__row--capturing]="capturing() === row.id">
+            @if (capturing() === row.id) {
+              <span class="shortcuts__name">{{ row.label }}</span>
+              <button
+                type="button"
+                class="shortcuts__capture"
+                [attr.aria-label]="'Press the new shortcut for ' + row.label"
+                (keydown)="onKey($event, row.id)"
+                (blur)="stop()"
+              >
+                Press the keys… <span class="shortcuts__muted">Esc cancels</span>
+              </button>
+            } @else {
+              <button type="button" class="shortcuts__main" [attr.aria-label]="'Change the shortcut of ' + row.label" (click)="start(row.id)">
+                <span class="shortcuts__name">{{ row.label }}</span>
+                @if (row.custom) {
+                  <span class="shortcuts__dot" title="You changed this shortcut"></span>
+                }
+                @if (row.shortcut === '') {
+                  <span class="shortcuts__none" [attr.title]="'None'">
+                    <span class="shortcuts__dash">—</span>
+                    <span class="shortcuts__add">+ Add shortcut</span>
+                  </span>
+                } @else {
+                  <span class="shortcuts__keys" [attr.title]="row.shortcut">
+                    @for (key of keysOf(row.shortcut); track $index) {
+                      <kbd>{{ key }}</kbd>
+                    }
+                  </span>
+                }
+              </button>
+              <span class="shortcuts__tools">
+                @if (row.shortcut !== '') {
+                  <button type="button" class="shortcuts__tool" [attr.aria-label]="'Remove the shortcut of ' + row.label" title="Remove" (click)="shortcuts.clear(row.id)">
+                    <app-icon name="close" [size]="12" />
+                  </button>
+                }
+                @if (row.custom) {
+                  <button type="button" class="shortcuts__tool" [attr.aria-label]="'Restore the default of ' + row.label" title="Back to the default" (click)="shortcuts.restore(row.id)">
+                    <app-icon name="undo" [size]="12" />
+                  </button>
+                }
+              </span>
+            }
+
+            @if (clash(); as pending) {
+              @if (pending.id === row.id) {
+                <p class="shortcuts__clash" role="alert">
+                  <span class="shortcuts__clash-text">
+                    @for (key of keysOf(pending.shortcut.label); track $index) {
+                      <kbd>{{ key }}</kbd>
+                    }
+                    already runs <strong>{{ nameOf(pending.other) }}</strong>.
+                  </span>
+                  <button type="button" class="shortcuts__link" (click)="takeOver()">Use it here</button>
+                  <button type="button" class="shortcuts__link shortcuts__link--muted" (click)="retry(row.id)">Try other keys</button>
+                </p>
+              }
+            }
+
+            @if (problem(); as text) {
+              @if (capturing() === row.id) {
+                <p class="shortcuts__problem" role="alert">{{ text }}</p>
+              }
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="shortcuts__empty" role="status">
+      @if (query().trim() !== '') {
+        No commands or keys match “{{ query().trim() }}”.
+      } @else {
+        Nothing here yet.
+      }
+    </p>
+  }
+</div>
+
+<p class="shortcuts__foot">
+  Click a line, then press the keys. A shortcut always uses <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac), with <kbd>Shift</kbd> if you like.
+  Apart from the command palette, shortcuts do nothing while you type in a text field.
+</p>
