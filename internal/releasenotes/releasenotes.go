@@ -14,6 +14,9 @@
 // en na een fast-forward zijn ze alleen nog via die tweede ouder te bereiken. Wat al via de eerste ouder
 // bereikbaar is, telt niet mee, dus niets staat er twee keer in.
 //
+// Een item dat alleen documentatie of gegenereerde bindings raakt (zie quietDirs), valt weg: voor wie de
+// app gebruikt verandert er niets. Dat geldt voor een merge en voor een losse commit.
+//
 // De vragen uit `refs/notes/agents` komen er alleen in met Options.AgentNotes, en dan alleen de vraag,
 // niet de aanpak: onder het item staat "Why: <vraag>". Dat staat standaard uit, want een vraag kan
 // gevoelig zijn en de notes worden standaard niet meegepusht (een CI-run heeft ze dan ook niet).
@@ -37,6 +40,9 @@ const (
 	// maxDetail: een eerste alinea die langer is, hoort niet in een lijst met één regel per verandering.
 	maxDetail = 300
 )
+
+// quietDirs zijn de mappen waarvan een wijziging op zichzelf geen regel in de notes waard is.
+var quietDirs = []string{"docs/", "frontend/bindings/"}
 
 var (
 	// whyMerge: het bericht dat de app maakt: de branch, een dubbele punt en waarom.
@@ -99,6 +105,14 @@ func BuildWith(ctx context.Context, runner *git.Runner, dir, previous, ref strin
 
 	var entries []Entry
 	for _, item := range parseLog(string(out)) {
+		quiet, err := onlyQuiet(ctx, runner, dir, item)
+		if err != nil {
+			return "", err
+		}
+		if quiet {
+			continue
+		}
+
 		switch {
 		case item.parents < 2:
 			entries = append(entries, Entry{Subject: item.subject, commits: []string{item.hash}})
@@ -135,6 +149,27 @@ func BuildWith(ctx context.Context, runner *git.Runner, dir, previous, ref strin
 	}
 
 	return Render(previous, entries), nil
+}
+
+// onlyQuiet zegt of alles wat item op de eerste-ouder-lijn veranderde in quietDirs staat. De eerste commit
+// van een repository en een item zonder gewijzigde bestanden blijven staan.
+func onlyQuiet(ctx context.Context, runner *git.Runner, dir string, item logEntry) (bool, error) {
+	if item.parents == 0 {
+		return false, nil
+	}
+
+	// Zonder rename-detectie telt ook de oude plek van een bestand dat naar zo'n map verhuisde.
+	out, err := runner.Read(ctx, dir, "diff", "--name-only", "--no-renames", "-z", item.hash+"^1", item.hash, "--")
+	if err != nil {
+		return false, err
+	}
+
+	paths := strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
+	loud := slices.ContainsFunc(paths, func(path string) bool {
+		return !slices.ContainsFunc(quietDirs, func(quiet string) bool { return strings.HasPrefix(path, quiet) })
+	})
+
+	return len(paths) > 0 && !loud, nil
 }
 
 // addWhy zet bij elk item de vragen uit de notes van zijn commits. Een repository zonder notes-ref,

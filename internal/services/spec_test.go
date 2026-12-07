@@ -45,6 +45,9 @@ func TestSpecBecomesChecksAndRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Done zet de worktree op de achtergrond in de merge queue. Wacht op de uitslag: anders schrijft de proef-merge nog
+	// in de repository terwijl de test haar opruimt.
+	q.waitFor("ready", itemState("dark", QueueReady))
 
 	criteria := SpecCriteria(testSpec)
 	if status, _ := q.statuses.get(path); !slices.Equal(status.Checks, criteria) {
