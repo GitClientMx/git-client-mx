@@ -48,6 +48,18 @@ type packageList struct {
 	indirect map[string]string
 	// roots zijn de namen waarvan een lockfile zelf zegt dat ze direct zijn.
 	roots []string
+	// resolved zijn per naam de versies die een lockfile vastlegt; "" als die er geen noemt.
+	resolved map[string][]string
+}
+
+// resolve onthoudt een versie van name uit een lockfile.
+func (l *packageList) resolve(name, version string) {
+	if l.resolved == nil {
+		l.resolved = map[string][]string{}
+	}
+	if !slices.Contains(l.resolved[name], version) {
+		l.resolved[name] = append(l.resolved[name], version)
+	}
 }
 
 // packageFile zegt hoe een bestand gelezen wordt.

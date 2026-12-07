@@ -113,6 +113,7 @@
                         }
                         @if (hasNewPackages(item)) {
                           <button type="button" class="check__toggle" (click)="checkPackages(item)">Check new packages online…</button>
+                          <button type="button" class="check__toggle" (click)="checkVulnerabilities(item)">Known vulnerabilities…</button>
                         }
                         <p class="detail__hint">{{ smellHint(item.smells) }}</p>
                       }
@@ -203,6 +204,17 @@
 
 <ng-template #more let-item>
   <div class="menu" cdkMenu>
+    @if (item.merge) {
+      <button
+        type="button"
+        class="menu__item"
+        cdkMenuItem
+        title="Compare the packages this branch adds or changes with a downloaded vulnerability database"
+        (cdkMenuItemTriggered)="checkVulnerabilities(item)"
+      >
+        <span>Known vulnerabilities…</span>
+      </button>
+    }
     @if (canNote(item)) {
       <button
         type="button"

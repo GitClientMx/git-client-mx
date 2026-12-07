@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/osv"
 	"git-client-mx/internal/settings"
 )
 
@@ -265,6 +266,8 @@ type MergeQueue struct {
 	adversary AdversaryGate
 	// packages zoekt nieuwe pakketten op verzoek op (queue_package_check.go).
 	packages packageCheck
+	// vulnerabilities is de lokale kopie van de OSV-database (queue_vulnerability_check.go).
+	vulnerabilities *osv.Store
 
 	mu     sync.Mutex
 	queues map[string]*repoQueue
@@ -325,6 +328,8 @@ func NewMergeQueue(workspace *Workspace, worktrees *WorktreeService, statuses *A
 		notifier:  notifierOrSilent(notifier),
 		queues:    map[string]*repoQueue{},
 		packages:  newPackageCheck(),
+
+		vulnerabilities: newVulnerabilityStore(),
 	}
 	if statuses != nil {
 		statuses.onDone(q.agentDone)

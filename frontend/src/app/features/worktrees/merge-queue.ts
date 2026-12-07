@@ -10,6 +10,7 @@ import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf 
 import { behindText, smellHint, smellLabel, smellLocation, smellVerdict, timingsText, verdictText } from './merge-queue-text';
 import { WorktreeActions } from './worktree-actions';
 import { openPackageCheck } from './package-check-dialog';
+import { openVulnerabilityCheck } from './vulnerability-dialog';
 import { timeAgo } from '../../shared/format';
 
 /** Het teken in de tegel van het oordeel. */
@@ -156,6 +157,16 @@ export class MergeQueue {
 
     if (root !== undefined) {
       void openPackageCheck(this.dialog, { root, path: item.path, branch: item.branch });
+    }
+  }
+
+  /** Vergelijkt met de lokale database; zie `VulnerabilityDialog`. */
+  protected checkVulnerabilities(item: QueueItem): void {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root !== undefined) {
+      void openVulnerabilityCheck(this.dialog, { root, path: item.path, branch: item.branch });
     }
   }
 

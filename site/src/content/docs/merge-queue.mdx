@@ -167,7 +167,7 @@ look like a well-known package. This part reads only your repository.
 
 With new dependencies, the smells have **Check new packages online…**. It asks the public registry whether each
 package exists, when it was first published, how often it is downloaded and whether it runs code on install.
-It is a hint and blocks nothing. It does not check for known vulnerabilities.
+It is a hint and blocks nothing. Known vulnerabilities are a [separate check](#known-vulnerabilities).
 
 Nothing is sent when the dialog opens. It first lists every name with the host it would go to; untick what you
 do not want to send, then press **Send**. Only the package name is sent, with a generic User-Agent: no version,
@@ -196,6 +196,37 @@ A name is **not sent** when it may be private:
 This cannot see everything: a registry that is set only on your build server is unknown to the app. Scoped npm
 names (`@scope/name`) are therefore unticked until you tick them. Check the list before you send. At most 60
 names are listed, direct dependencies first.
+
+#### Known vulnerabilities
+
+**Known vulnerabilities…**, next to the button above and in the **⋯** menu of a card, compares the packages the branch
+adds or gives another version with the [OSV](https://osv.dev) database. The comparison runs on your computer: no
+package name or version is ever sent.
+
+The app downloads nothing by itself. The dialog says what it would fetch and from where, and only **Download** starts
+it: the complete public export of each ecosystem the branch needs, from `osv-vulnerabilities.storage.googleapis.com`.
+It then shows the date of your copy, with **Refresh** and **Delete database**. The copy does not update by itself, so
+an old one misses newer advisories.
+
+| Packages | Download (December 2026) |
+| --- | --- |
+| npm | about 223 MB |
+| Python | about 39 MB |
+| Go | about 13 MB |
+| PHP | about 12 MB |
+| Rust | about 4 MB |
+| .NET | about 3 MB |
+
+For each affected version you see the advisory, its severity when the database gives one, the fixed versions and a link
+to osv.dev. An advisory about a malicious package is listed first.
+
+A version is only known from a lockfile, from `go.mod`, or from a manifest that pins exactly one (`1.2.3` in
+`package.json`, `==1.2.3` in Python, `=1.2.3` in `Cargo.toml`, `[1.2.3]` in a .NET project). With only a range, such as
+`^1.2` or a plain version number in a .NET project, the package is under **Could not be determined** together with the
+advisories for its name. Do not read that as safe. The same goes for a Go module that `go.mod` replaces.
+
+Not checked: `yarn.lock`, `pnpm-lock.yaml` and Bun lockfiles, lockfiles over 8 MB (the dialog names them), Go's standard
+library and toolchain, and packages the branch leaves unchanged. It is a hint and blocks nothing.
 
 When Claude reviews the branch, it also gets the smells (the first 50) and says for each one whether it is
 warranted. Under the smell you read, for example, *Claude: a real concern. The skip hides a failing assertion.*
