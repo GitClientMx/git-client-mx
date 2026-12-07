@@ -3,6 +3,7 @@ import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Inject
 
 import { PromptStore } from '../../core/state/prompt-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { StartDraftFields, StartDraftStore } from '../../core/state/start-draft-store';
 import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -56,15 +57,38 @@ export class DossierStart {
   private readonly taskField = viewChild<ElementRef<HTMLTextAreaElement>>('taskField');
 
   protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
-  protected readonly task = signal('');
-  /** De naam die de gebruiker zelf typte; `null` zolang hij uit de opdracht volgt. */
-  protected readonly ownName = signal<string | null>(null);
-  protected readonly label = signal('');
-  protected readonly attempts = signal(1);
-  protected readonly start = signal<AgentStart>('app');
+  private readonly drafts = inject(StartDraftStore);
+  private readonly draft = computed(() => this.drafts.of(this.repositories.repository()?.root ?? ''));
   protected readonly starting = signal(false);
 
   protected readonly base = this.worktreeActions.base;
+
+  // De velden van het vak horen bij de repository en overleven de component.
+  protected get task() {
+
+    return this.draft().task;
+  }
+
+  protected get ownName() {
+
+    return this.draft().ownName;
+  }
+
+  protected get label() {
+
+    return this.draft().label;
+  }
+
+  protected get attempts() {
+
+    return this.draft().attempts;
+  }
+
+  protected get start() {
+
+    return this.draft().start;
+  }
+
   /** De naam die de gebruiker typte, anders de soort en de datum; nooit uit de tekst van de opdracht. */
   protected readonly name = computed(
     () => this.ownName() ?? agentName(normalizeLabel(this.label()), new Date(), this.worktrees.worktrees().map((worktree) => worktree.name)),
@@ -125,13 +149,15 @@ export class DossierStart {
 
     this.starting.set(true);
 
+    const draft = this.draft();
+
     try {
       const name = this.name();
       const ok = await this.launch.start({ name, task: this.task().trim(), attempts: this.attempts(), start: this.start(), label: normalizeLabel(this.label()) });
 
       // De cockpit meldt zelf dat de worktree er is; het vak wordt weer leeg.
       if (ok) {
-        this.reset();
+        this.reset(draft);
       }
     } finally {
       this.starting.set(false);
@@ -147,11 +173,12 @@ export class DossierStart {
       return;
     }
 
-    const current = this.task().trim();
+    const draft = this.draft();
+    const current = draft.task().trim();
     const spec = await askSpec(this.dialog, isSpec(current) ? { root, description: '', text: current } : { root, description: current, text: '' });
 
     if (spec !== null) {
-      this.task.set(spec);
+      draft.task.set(spec);
     }
   }
 
@@ -162,17 +189,19 @@ export class DossierStart {
       return;
     }
 
+    const draft = this.draft();
+
     if (await this.tasks.add({ title: this.name() || 'task', task: this.task().trim(), attempts: this.attempts() })) {
       this.toasts.success('Queued for later. It waits in the task queue on Worktrees.');
-      this.reset();
+      this.reset(draft);
     }
   }
 
-  private reset(): void {
+  private reset(draft: StartDraftFields): void {
 
-    this.task.set('');
-    this.ownName.set(null);
-    this.label.set('');
-    this.attempts.set(1);
+    draft.task.set('');
+    draft.ownName.set(null);
+    draft.label.set('');
+    draft.attempts.set(1);
   }
 }

@@ -76,6 +76,21 @@ describe('DossierStart', () => {
     expect(button(root, 'Start agent')?.disabled).toBe(true);
   });
 
+  it('bewaart het vak als de weergave wisselt', async () => {
+    const first = TestBed.createComponent(DossierStart);
+
+    await first.whenStable();
+    type((first.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>('.compose__task') as HTMLTextAreaElement, '# Spec: Min');
+    button(first.nativeElement as HTMLElement, 'bugfix')?.click();
+    await first.whenStable();
+    first.destroy();
+
+    const root = await render();
+
+    expect(root.querySelector<HTMLTextAreaElement>('.compose__task')?.value).toBe('# Spec: Min');
+    expect(button(root, 'bugfix')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('zet een opdracht in de taakrij voor later', async () => {
     const now = new Date();
     const day = `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
