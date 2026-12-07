@@ -111,7 +111,7 @@
                             {{ allSmells().has(item.path) ? 'Show fewer' : 'Show all ' + item.smells.length }}
                           </button>
                         }
-                        <p class="detail__hint">Patterns that often mean tests were made green by skipping or silencing them. They do not block the merge.</p>
+                        <p class="detail__hint">{{ smellHint(item.smells) }}</p>
                       }
                       @case ('review') {
                         @for (finding of findings(item); track $index) {

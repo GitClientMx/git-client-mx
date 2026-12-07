@@ -112,6 +112,9 @@ type data struct {
 	// QuickRound is per repository (zie repositoryKey) of de merge-wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het
 	// volledige testcommando. Alleen de repositories die het aanzetten staan erin: standaard uit.
 	QuickRound map[string]bool `json:"quickRound,omitempty"`
+	// CoverageReports is per repository (zie repositoryKey) waar het testcommando van de merge-wachtrij zijn dekkingsrapporten schrijft,
+	// vanaf de wortel van de repository.
+	CoverageReports map[string][]string `json:"coverageReports,omitempty"`
 	// AgentBoundaries zijn per repository (zie repositoryKey) de grenzen voor agents.
 	AgentBoundaries map[string][]AgentBoundary `json:"agentBoundaries,omitempty"`
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
@@ -277,6 +280,17 @@ func (s *Store) TestCommand(repository string) (string, error) {
 // SetTestCommand bewaart het testcommando voor de repository; leeg haalt het weg.
 func (s *Store) SetTestCommand(repository, command string) error {
 	return s.update(func(d *data) { setEntry(&d.TestCommands, repositoryKey(repository), command, command == "") })
+}
+
+// CoverageReports zijn de paden waar het testcommando van de repository met hoofdwerkmap repository
+// zijn dekkingsrapporten schrijft. Net als het testcommando staan ze in de app en niet in de repository.
+func (s *Store) CoverageReports(repository string) ([]string, error) {
+	return read(s, func(d data) []string { return slices.Clone(d.CoverageReports[repositoryKey(repository)]) })
+}
+
+// SetCoverageReports bewaart die paden; een lege lijst haalt ze weg.
+func (s *Store) SetCoverageReports(repository string, reports []string) error {
+	return s.update(func(d *data) { setEntry(&d.CoverageReports, repositoryKey(repository), reports, len(reports) == 0) })
 }
 
 // TestEnvironment is waar het testcommando van de merge-wachtrij draait. De nulwaarde is de shell
