@@ -160,6 +160,9 @@ var smellNames = map[SmellKind]string{
 	SmellSnapshot:       "updated snapshot",
 	SmellSecret:         "possible secret",
 	SmellDependency:     "new dependency",
+
+	SmellIndirectDependency: "new indirect packages",
+	SmellLookalike:          "lookalike package name",
 }
 
 // smellFeedback noemt de plekken waar de agent de lat lager lijkt te leggen (roadmap 21), in de
@@ -196,6 +199,9 @@ func smellFeedback(item QueueItem, _ string) string {
 	b.WriteString("Undo these and fix the cause instead. If one is really needed, say why in your commit message.")
 	if slices.ContainsFunc(item.Smells, func(smell QueueSmell) bool { return smell.Kind == SmellDependency }) {
 		b.WriteString("\nFor a new dependency: check that the package exists and is the one you meant, and keep it only if the task needs it.")
+	}
+	if slices.ContainsFunc(item.Smells, func(smell QueueSmell) bool { return smell.Kind == SmellLookalike }) {
+		b.WriteString("\nFor a lookalike package name: check the spelling against the package it looks like, and use that one if you meant it.")
 	}
 	if slices.ContainsFunc(item.Smells, func(smell QueueSmell) bool { return smell.Kind == SmellSecret }) {
 		// Alleen de soort en de plek; de waarde staat nergens in deze opdracht.
