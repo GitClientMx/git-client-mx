@@ -181,7 +181,7 @@ func (c *coverageRun) prepare(dir string) {
 	if err != nil {
 		return
 	}
-	defer func() { _ = root.Close() }() //nolint:errcheck // Alleen een geopende map.
+	defer root.Close()
 
 	for _, report := range c.reports {
 		if err := root.Remove(report); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -199,7 +199,7 @@ func (c *coverageRun) read(dir string) {
 
 		return
 	}
-	defer func() { _ = root.Close() }() //nolint:errcheck // Alleen een geopende map.
+	defer root.Close()
 
 	for _, report := range c.reports {
 		if slices.ContainsFunc(c.problems, func(problem string) bool { return strings.HasPrefix(problem, report+":") }) {
@@ -233,7 +233,7 @@ func readReport(root *os.Root, report string) (content []byte, problem string) {
 	if err != nil {
 		return nil, "cannot be read inside the trial merge"
 	}
-	defer func() { _ = file.Close() }() //nolint:errcheck // Alleen gelezen.
+	defer file.Close()
 
 	content, err = io.ReadAll(io.LimitReader(file, maxCoverageBytes+1))
 	if err != nil || len(content) > maxCoverageBytes {
