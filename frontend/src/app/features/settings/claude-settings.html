@@ -1,0 +1,127 @@
+<div class="claude">
+  <div class="claude__column">
+    <section class="card" aria-labelledby="assistant-title">
+      <div class="card__head">
+        <h2 id="assistant-title" class="card__title">Key and model</h2>
+        @if (assistant.status(); as status) {
+          <span class="pill" [class.pill--ok]="status.hasKey" aria-live="polite">
+            <span class="pill__dot" aria-hidden="true"></span>
+            {{ status.hasKey ? 'Key connected' : 'No key yet' }}
+          </span>
+        }
+      </div>
+
+      @if (assistant.status(); as status) {
+        <div class="fields">
+          <span class="fields__label" id="key-label">API key</span>
+          @if (status.hasKey && !replacing()) {
+            <div class="fields__row">
+              <span class="fields__masked mono" aria-labelledby="key-label">sk-ant-••••••••••••••••</span>
+              <button type="button" class="quiet" [disabled]="keyBusy()" (click)="replacing.set(true)">Replace</button>
+              <button type="button" class="quiet quiet--danger" [disabled]="keyBusy()" (click)="removeKey()">Delete</button>
+            </div>
+          } @else {
+            <form class="fields__row" (submit)="saveKey($event)">
+              <input
+                class="fields__input mono"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="sk-ant-…"
+                aria-labelledby="key-label"
+                [value]="key()"
+                [disabled]="keyBusy()"
+                (appInput)="onKey($event)"
+              />
+              <button type="submit" class="button button--small button--primary" [disabled]="keyBusy() || key().trim() === ''">
+                {{ keyBusy() ? 'Checking…' : 'Save' }}
+              </button>
+              @if (status.hasKey) {
+                <button type="button" class="quiet" [disabled]="keyBusy()" (click)="cancelReplace()">Cancel</button>
+              }
+            </form>
+          }
+
+          <label class="fields__label" for="assistant-model">Model</label>
+          <select id="assistant-model" class="fields__input" [disabled]="keyBusy() || !status.hasKey" (change)="onModel($event)">
+            @for (model of status.models; track model.id) {
+              <option [value]="model.id" [selected]="model.id === status.model">{{ model.name }}</option>
+            }
+          </select>
+        </div>
+
+        @if (keyErrorMessage(); as message) {
+          <p class="claude__error" role="alert">{{ message }}</p>
+        }
+
+        <p class="card__hint">
+          @if (status.hasKey) {
+            Stored encrypted on this computer; it only goes to api.anthropic.com. Conversations cost tokens on your own Anthropic account.
+          } @else {
+            Create a key at console.anthropic.com. It is stored encrypted on this computer and only goes to api.anthropic.com.
+          }
+        </p>
+      } @else {
+        <p class="card__hint">Loading…</p>
+      }
+    </section>
+
+    @if (assistant.status()) {
+      <app-small-things-settings />
+    }
+  </div>
+
+  @if (assistant.status(); as assistantStatus) {
+    <section class="card" aria-labelledby="assistant-actions-title">
+      <div class="card__head">
+        <h2 id="assistant-actions-title" class="card__title">What Claude may propose</h2>
+        <span class="pill">{{ assistantOn() }} of {{ assistantActions.length }} on</span>
+      </div>
+      <p class="card__hint">
+        Actions of the app Claude can put in a plan, next to git commands. A plan always waits for your approval, and what cannot be undone
+        asks again. Separate from the MCP actions.
+      </p>
+      @for (group of assistantGroups; track group.label) {
+        @let on = groupOn(group.keys);
+        <div class="may-group" role="group" [attr.aria-label]="group.label">
+          <div class="may-group__head">
+            <h3 class="may-group__title">{{ group.label }} <span class="may-group__count">· {{ on }} of {{ group.keys.length }} on</span></h3>
+            <button
+              type="button"
+              class="link"
+              [disabled]="keyBusy()"
+              [attr.aria-label]="(on === group.keys.length ? 'Turn off all of ' : 'Turn on all of ') + group.label"
+              (click)="setAssistantGroup(group.keys, on !== group.keys.length)"
+            >
+              {{ on === group.keys.length ? 'All off' : 'All on' }}
+            </button>
+          </div>
+          @for (key of group.keys; track key) {
+            @let action = actionOf(key);
+            @if (action) {
+              <label class="may" [title]="action.hint">
+                <span class="may__label">{{ action.label }}</span>
+                <span class="may__hint">{{ action.hint }}</span>
+                <span class="switch may__switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    class="switch__input"
+                    [checked]="assistantStatus.actions[key]"
+                    [disabled]="keyBusy()"
+                    (change)="toggleAssistantAction(key, $event)"
+                  />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </span>
+              </label>
+            }
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
+
+<p class="claude__foot">
+  Pushing, discarding untracked files and deleting a branch with its own commits always ask for confirmation, whatever is switched on here.
+</p>

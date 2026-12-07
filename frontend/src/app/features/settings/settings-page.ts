@@ -4,7 +4,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRender
 
 import { tabKey } from '../../shared/ui/keys';
 import { ActionState } from '../../core/state/action-state';
-import { AssistantStore, describeProblem } from '../../core/state/assistant-store';
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
@@ -23,13 +22,13 @@ import { DiffToolSettings } from './diff-tool-settings';
 import { EditorSettings } from './editor-settings';
 import { AgentNotes } from './agent-notes';
 import { AuditLog } from './audit-log';
-import { ACTION_GROUPS, ACTIONS, ASSISTANT_ONLY_ACTIONS, actionOf, offThisWeek, usageByAction, usageText } from './mcp-actions';
+import { ACTION_GROUPS, ACTIONS, actionOf, offThisWeek, usageByAction, usageText } from './mcp-actions';
 import { ShortcutSettings } from './shortcut-settings';
-import { SmallThingsSettings } from './small-things-settings';
+import { ClaudeSettings } from './claude-settings';
 import { SnapshotSettings } from './snapshot-settings';
 import { UpdateSettings } from '../update/update-settings';
 import { ChangedText, InputText } from '../../shared/ui/field-events';
-import { inputChecked, inputValue } from '../../shared/format';
+import { inputChecked } from '../../shared/format';
 
 type TabId = 'general' | 'tools' | 'sync' | 'shortcuts' | 'credentials' | 'claude' | 'mcp' | 'audit';
 
@@ -56,7 +55,13 @@ const GROUPS: { label: string; tabs: Tab[] }[] = [
     label: 'Connections',
     tabs: [
       { id: 'credentials', label: 'Credentials', icon: 'key', description: 'Logins, SSH keys and tokens that git and the forges use, and how commits are signed.' },
-      { id: 'claude', label: 'Claude', icon: 'sparkles', description: 'Claude in the app: your API key and the model.' },
+      {
+        id: 'claude',
+        label: 'Claude',
+        icon: 'sparkles',
+        description:
+          'When you get stuck, Claude looks around with read-only git commands and proposes a plan. Nothing happens until you approve it, and the app makes a restore point first.',
+      },
       { id: 'mcp', label: 'MCP endpoint', icon: 'terminal', description: 'Let Claude Code or another MCP client on this computer read the open repository, and choose what it may change.' },
       { id: 'audit', label: 'Audit log', icon: 'list', description: 'Every action an MCP client or the assistant asked for, and what came of it. It stays on this computer.' },
     ],
@@ -120,7 +125,7 @@ const PROBLEMS: Record<string, string> = {
     LoginSettings,
     ShortcutSettings,
     SigningSettings,
-    SmallThingsSettings,
+    ClaudeSettings,
     SshKeySettings,
     SnapshotSettings,
     UpdateSettings,
@@ -138,7 +143,6 @@ export class SettingsPage {
   private readonly backend = inject(Backend);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(ToastStore);
-  protected readonly assistant = inject(AssistantStore);
   protected readonly autoFetch = inject(AutoFetchStore);
   protected readonly fetchChoices = AUTO_FETCH_CHOICES;
 
@@ -152,7 +156,6 @@ export class SettingsPage {
   protected readonly actions = ACTIONS;
   protected readonly actionGroups = ACTION_GROUPS;
   protected readonly actionOf = actionOf;
-  protected readonly assistantActions = [...ACTIONS, ...ASSISTANT_ONLY_ACTIONS];
 
   protected readonly status = signal<EndpointStatus | null>(null);
   protected readonly audit = signal<AuditEntry[]>([]);
@@ -160,29 +163,13 @@ export class SettingsPage {
   protected readonly port = signal('');
   /** De acties van de MCP-server; een fout komt als toast, het formulier houdt zijn waarden. */
   private readonly action = ActionState.toasting(inject(ToastStore));
-  private readonly keyAction = new ActionState();
   /** Waarom de stand niet te lezen was; los van de fout van een actie, want lezen loopt buiten een actie. */
   private readonly loadError = signal<AppError | null>(null);
 
   protected readonly busy = this.action.busy;
   protected readonly error = this.loadError.asReadonly();
-  protected readonly key = signal('');
-  protected readonly keyBusy = this.keyAction.busy;
-  protected readonly keyError = this.keyAction.error;
 
   protected readonly errorMessage = errorText(this.error, true);
-  /** Een afgewezen sleutel (de rest komt als toast, zie `runKey`); het detail zegt waarom: "badKey: …", "offline: …". */
-  protected readonly keyErrorMessage = computed(() => {
-    const error = this.keyError();
-
-    if (error === null) {
-      return null;
-    }
-
-    const [problem] = error.detail.split(':', 1);
-
-    return problem === 'badKey' ? 'Anthropic did not accept the key. Check that you copied all of it.' : describeProblem(problem);
-  });
   protected readonly portValid = computed(() => /^\d+$/.test(this.port()) && Number(this.port()) >= 1024 && Number(this.port()) <= 65535);
   protected readonly dirty = computed(() => {
     const status = this.status();
@@ -337,60 +324,6 @@ export class SettingsPage {
     this.autoFetch.minutes.set(Number(value));
   }
 
-  protected onKey(value: string): void {
-
-    this.key.set(value);
-  }
-
-  protected async saveKey(event: Event): Promise<void> {
-
-    event.preventDefault();
-
-    if (this.key().trim() === '') {
-      return;
-    }
-
-    await this.runKey(async () => {
-      await this.assistant.saveKey(this.key());
-      this.key.set('');
-      this.toasts.success('Checked and saved the key.');
-    });
-  }
-
-  protected async removeKey(): Promise<void> {
-
-    const ok = await confirm(this.dialog, {
-      title: 'Delete key?',
-      message: 'Claude can no longer help until you connect a key again. The key itself stays valid at Anthropic.',
-      confirm: 'Delete',
-      danger: true,
-    });
-
-    if (ok) {
-      await this.runKey(() => this.assistant.removeKey());
-    }
-  }
-
-  protected async toggleAssistantAction(key: keyof MCPActions, event: Event): Promise<void> {
-
-    const status = this.assistant.status();
-
-    if (status === null) {
-      return;
-    }
-
-    const actions = { ...status.actions, [key]: inputChecked(event) };
-
-    await this.runKey(() => this.assistant.saveActions(actions));
-  }
-
-  protected async onModel(event: Event): Promise<void> {
-
-    const model = inputValue(event);
-
-    await this.runKey(() => this.assistant.saveModel(model));
-  }
-
   protected async copy(client: 'claudeCode' | 'claudeDesktop'): Promise<void> {
 
     await this.run(async () => {
@@ -438,21 +371,6 @@ export class SettingsPage {
   }
 
   /** Een actie op de sleutel. Een afgewezen sleutel hoort bij het veld en blijft daar staan; elke andere fout komt als toast. */
-  private async runKey(action: () => Promise<void>): Promise<void> {
-
-    await this.keyAction.run(action, {
-      report: (error) => {
-        if (error.code === 'assistant_key_rejected') {
-          return true;
-        }
-
-        this.toasts.failure(error);
-
-        return false;
-      },
-    });
-  }
-
   private async run(action: () => Promise<void>): Promise<void> {
 
     this.loadError.set(null);
