@@ -397,13 +397,11 @@ func drive(ctx context.Context, page target, plan Plan, blank bool) ([]byte, err
 	ctx, cancel := context.WithTimeout(ctx, time.Minute+plan.Settle)
 	defer cancel()
 
-	// Zonder Origin-kop: Chromium weigert een websocket van een onbekende herkomst.
-	connection, _, err := websocket.Dial(ctx, page.Socket, nil) //nolint:bodyclose // Dial sluit het antwoord zelf.
+	connection, hangUp, err := dial(ctx, page)
 	if err != nil {
 		return nil, err
 	}
-	defer connection.CloseNow() //nolint:errcheck // Klaar met de verbinding.
-	connection.SetReadLimit(maxReply)
+	defer hangUp()
 
 	s := &session{connection: connection, done: make(chan struct{}), waiting: map[int]chan message{}, origin: originOf(start)}
 	go s.read(ctx)

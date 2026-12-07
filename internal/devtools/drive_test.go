@@ -29,7 +29,9 @@ func (p *fakePage) serve(t *testing.T) int {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/json/list" {
-			_, _ = w.Write([]byte(`[{"type":"page","url":"http://localhost:4300/","webSocketDebuggerUrl":"ws://x/page"}]`)) //nolint:errcheck // Test.
+			if _, err := w.Write([]byte(`[{"type":"page","url":"http://localhost:4300/","webSocketDebuggerUrl":"ws://x/page"}]`)); err != nil {
+				t.Log(err)
+			}
 
 			return
 		}
@@ -37,7 +39,17 @@ func (p *fakePage) serve(t *testing.T) int {
 		if err != nil {
 			return
 		}
-		defer connection.CloseNow() //nolint:errcheck // Test.
+		// De andere kant heeft dan al gesloten: de fout zegt niets.
+		defer func() {
+			if err := connection.CloseNow(); err != nil {
+				t.Log(err)
+			}
+		}()
+		write := func(message map[string]any) {
+			if err := wsjson.Write(r.Context(), connection, message); err != nil {
+				t.Log(err)
+			}
+		}
 
 		for {
 			var call struct {
@@ -48,7 +60,10 @@ func (p *fakePage) serve(t *testing.T) int {
 			if wsjson.Read(r.Context(), connection, &call) != nil {
 				return
 			}
-			params, _ := json.Marshal(call.Params) //nolint:errcheck // Test.
+			params, err := json.Marshal(call.Params)
+			if err != nil {
+				t.Error(err)
+			}
 			p.mu.Lock()
 			p.calls = append(p.calls, call.Method+" "+string(params))
 			p.mu.Unlock()
@@ -62,14 +77,14 @@ func (p *fakePage) serve(t *testing.T) int {
 			case "Runtime.callFunctionOn":
 				result["result"] = map[string]any{"value": "ok"}
 				if strings.Contains(string(params), `"#away"`) {
-					_ = wsjson.Write(r.Context(), connection, map[string]any{"method": "Fetch.requestPaused", "params": map[string]any{ //nolint:errcheck // Test.
+					write(map[string]any{"method": "Fetch.requestPaused", "params": map[string]any{
 						"requestId": "1", "frameId": "main", "request": map[string]any{"url": "https://elders.example/?token=abc"},
 					}})
 				}
 			case "Page.captureScreenshot":
 				result["data"] = base64.StdEncoding.EncodeToString([]byte("png"))
 			}
-			_ = wsjson.Write(r.Context(), connection, map[string]any{"id": call.ID, "result": result}) //nolint:errcheck // Test.
+			write(map[string]any{"id": call.ID, "result": result})
 		}
 	}))
 	t.Cleanup(server.Close)

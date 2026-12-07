@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"image"
 	"image/png"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -106,14 +108,11 @@ func TestAScreenshotCommentGoesToTheAgent(t *testing.T) {
 	if !found || thread.Path != "screenshot of /login" {
 		t.Fatalf("thread = %+v", thread)
 	}
-	saved, err := os.Open(file) //nolint:gosec // Net door de service geschreven.
+	saved, err := fs.ReadFile(os.DirFS(filepath.Dir(file)), filepath.Base(file))
 	if err != nil {
 		t.Fatal(err)
 	}
-	marked, err := png.Decode(saved)
-	if err := saved.Close(); err != nil {
-		t.Fatal(err)
-	}
+	marked, err := png.Decode(bytes.NewReader(saved))
 	if err != nil {
 		t.Fatal(err)
 	}

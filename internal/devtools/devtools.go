@@ -103,6 +103,18 @@ func passing(address string) bool {
 	return err == nil && strings.Contains(strings.ToLower(path.Base(page.Path)), "splash")
 }
 
+// dial verbindt met de pagina, met de functie die de verbinding sluit.
+func dial(ctx context.Context, page target) (*websocket.Conn, func(), error) {
+	// Zonder Origin-kop: Chromium weigert een websocket van een onbekende herkomst.
+	connection, _, err := websocket.Dial(ctx, page.Socket, nil) //nolint:bodyclose // Dial sluit het antwoord zelf.
+	if err != nil {
+		return nil, nil, err
+	}
+	connection.SetReadLimit(maxReply)
+
+	return connection, func() { connection.CloseNow() }, nil //nolint:errcheck // Klaar met de verbinding.
+}
+
 // Capture maakt een PNG van het venster van de app op port.
 func Capture(ctx context.Context, port int) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -112,13 +124,11 @@ func Capture(ctx context.Context, port int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Zonder Origin-kop: Chromium weigert een websocket van een onbekende herkomst.
-	connection, _, err := websocket.Dial(ctx, page.Socket, nil) //nolint:bodyclose // Dial sluit het antwoord zelf.
+	connection, hangUp, err := dial(ctx, page)
 	if err != nil {
 		return nil, err
 	}
-	defer connection.CloseNow() //nolint:errcheck // Klaar met de verbinding.
-	connection.SetReadLimit(maxReply)
+	defer hangUp()
 
 	const id = 1
 	call := map[string]any{"id": id, "method": "Page.captureScreenshot", "params": map[string]any{"format": "png"}}
