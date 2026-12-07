@@ -9,8 +9,7 @@
 #
 # De tag moet op GitHub staan voor daar een release komt. Ontbreekt hij, dan pusht het script hem zelf met het token
 # (alleen de tag, niet geforceerd; het token heeft daarvoor "Contents: Read and write" nodig, en een tagregel in een
-# GitHub-ruleset moet het token toelaten). `task sync` (scripts/sync-remotes.sh) blijft nodig om main op GitHub bij
-# te werken. Daarna wacht het script hoogstens tien minuten tot de tag zichtbaar is. De repository is openbaar: de tag
+# GitHub-ruleset moet het token toelaten). main werkt de workflow apart bij (build/release/push-main.sh). Daarna wacht het script hoogstens tien minuten tot de tag zichtbaar is. De repository is openbaar: de tag
 # opvragen kan zonder token. Het zetten van de release zelf is build/release/publish.sh, dat GitHub herkent aan
 # https://github.com.
 set -euo pipefail
