@@ -1507,6 +1507,11 @@ export function createFakeBackend(): FakeBackend {
       confirm: false,
     }),
     sendSplit: () => vi.fn<Backend['sendSplit']>(() => operation({ commits: [] })),
+    previewSpec: () => vi.fn<Backend['previewSpec']>().mockResolvedValue({
+      prompt: { id: 'p4', function: 'spec', label: 'spec', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Write a spec.', parts: [] },
+      confirm: false,
+    }),
+    sendSpec: () => vi.fn<Backend['sendSpec']>(() => operation({ text: '# Spec: Dark mode\n\n## Acceptance criteria\n- A switch is in Settings', criteria: ['A switch is in Settings'] })),
     previewStory: () => vi.fn<Backend['previewStory']>().mockResolvedValue({
       prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell a story.', parts: [] },
       confirm: false,

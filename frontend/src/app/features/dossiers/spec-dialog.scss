@@ -1,0 +1,23 @@
+// Spec eerst (ROADMAP 101): de tekst om aan te passen, of dezelfde regels om opmerkingen bij te zetten.
+.spec {
+  width: 720px;
+
+  &__text {
+    resize: vertical;
+  }
+
+  &__lines {
+    max-height: 420px;
+    margin: 0;
+    padding-left: var(--space-4);
+    overflow-y: auto;
+  }
+
+  &__source {
+    width: 100%;
+    height: auto;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

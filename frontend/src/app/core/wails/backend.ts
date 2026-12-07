@@ -34,6 +34,8 @@ import {
   HistoryAnswer,
   Story,
   SplitSuggestion,
+  SpecDraft,
+  SpecRequest,
   HandoverSummary,
   TourSummary,
   Service as AssistantService,
@@ -652,6 +654,8 @@ export type {
   HistorySource,
   Story,
   SplitSuggestion,
+  SpecDraft,
+  SpecRequest,
   StorySentence,
   TourFolderNote,
   HandoverSummary,
@@ -825,6 +829,18 @@ export class Backend {
   sendSplit(root: string, id: string, excluded: string[]): Operation<SplitSuggestion> {
 
     return operation(() => AssistantService.SendSplit(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan voor een spec, of een herziening ervan (ROADMAP 101). */
+  previewSpec(root: string, request: SpecRequest): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewSpec(root, request));
+  }
+
+  /** Verstuurt de geziene preview en geeft de gecontroleerde spec; er start niets en er verandert niets. */
+  sendSpec(root: string, id: string, excluded: string[]): Operation<SpecDraft> {
+
+    return operation(() => AssistantService.SendSpec(root, id, excluded));
   }
 
   /** Vervangt de commits van `request.from` tot HEAD door de verdeling; werkmap en index veranderen niet. */

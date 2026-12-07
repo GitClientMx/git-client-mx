@@ -223,7 +223,7 @@ func (s *DossierService) collect(ctx context.Context, root string, dossier *Merg
 	notes := s.workspace.intents(ctx, root, hashes)
 
 	dossier.Commits = make([]DossierCommit, 0, len(commits))
-	dossier.Requests = []DossierRequest{}
+	dossier.Requests = s.workspace.specRequests(ctx, root, dossier.Branch)
 	for _, commit := range commits {
 		note := notes[commit.Hash]
 		dossier.Commits = append(dossier.Commits, DossierCommit{
@@ -402,7 +402,7 @@ func mergeMessageTemplate(dossier MergeDossier) string {
 	if len(dossier.Requests) > 0 {
 		b.WriteString("\n\nWhy:")
 		for _, request := range dossier.Requests[:min(len(dossier.Requests), maxTemplateRequests)] {
-			b.WriteString("\n- " + indentLines(request.Request))
+			b.WriteString("\n- " + indentLines(textutil.Clip(request.Request, MaxIntentRequest)))
 			for _, approach := range request.Approaches {
 				b.WriteString("\n  Approach: " + indentLines(textutil.Clip(approach, maxTemplateApproach)))
 			}

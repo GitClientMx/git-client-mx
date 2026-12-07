@@ -75,6 +75,8 @@ type AgentStatuses struct {
 
 	mu     sync.Mutex
 	byPath map[string]AgentStatus
+	// criteria zijn per worktree de acceptatiecriteria van zijn spec; ze gaan voor de stappen van de agent.
+	criteria map[string][]string
 	// done krijgt de worktree van een agent die done meldt (zie MergeQueue).
 	done listeners[func(path string)]
 	// observers krijgen elke melding, ook die van een agent die nog bezig is (zie AgentAttention).
@@ -94,7 +96,7 @@ func (s *AgentStatuses) onDone(fn func(path string)) {
 
 // NewAgentStatuses maakt een leeg register. notifier mag nil zijn.
 func NewAgentStatuses(notifier Notifier) *AgentStatuses {
-	return &AgentStatuses{notifier: notifierOrSilent(notifier), now: time.Now, byPath: map[string]AgentStatus{}}
+	return &AgentStatuses{notifier: notifierOrSilent(notifier), now: time.Now, byPath: map[string]AgentStatus{}, criteria: map[string][]string{}}
 }
 
 // set bewaart een melding voor de worktree op path en meldt dat aan de frontend. path is een
@@ -118,6 +120,9 @@ func (s *AgentStatuses) setWithPlan(path string, state AgentState, message strin
 		status.Plan = []string{}
 	}
 	status.Checks = slices.Clone(s.byPath[pathKey(path)].Checks)
+	if state == AgentDone {
+		status.Checks = mergeChecks(s.criteria[pathKey(path)], status.Checks)
+	}
 	if status.Checks == nil {
 		status.Checks = []string{}
 	}
@@ -152,6 +157,14 @@ func (s *AgentStatuses) get(path string) (AgentStatus, bool) {
 	return status, ok
 }
 
+// setCriteria onthoudt de acceptatiecriteria van de spec van de worktree op path; leeg vergeet ze.
+func (s *AgentStatuses) setCriteria(path string, criteria []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.criteria[pathKey(path)] = criteria
+}
+
 // planOf geeft de stappen van het plan dat de agent op path het laatst meldde.
 func (s *AgentStatuses) planOf(path string) []string {
 	s.mu.Lock()
@@ -166,6 +179,7 @@ func (s *AgentStatuses) forget(path string) {
 	defer s.mu.Unlock()
 
 	delete(s.byPath, pathKey(path))
+	delete(s.criteria, pathKey(path))
 }
 
 // AgentReporter neemt de meldingen van agents aan: de MCP-tool report_status. Hij hoort niet bij
@@ -208,7 +222,7 @@ func (r *AgentReporter) ReportPlan(ctx context.Context, path string, state Agent
 		return "", invalidArgument("worktree must be an absolute path")
 	}
 
-	_, best := r.workspace.worktreeOf(ctx, path)
+	root, best := r.workspace.worktreeOf(ctx, path)
 	if best == "" {
 		return "", invalidArgument("not a worktree of a repository that is open in Git Client MX: " + textutil.Clip(path, 200))
 	}
@@ -223,6 +237,12 @@ func (r *AgentReporter) ReportPlan(ctx context.Context, path string, state Agent
 		return "", invalidArgument("step is beyond the steps of the plan")
 	}
 
+	if state == AgentDone {
+		// De criteria van een spec (101) staan bij done als controlestappen klaar, ook als de agent er geen meldt.
+		if head, err := r.workspace.git.Head(ctx, best); err == nil {
+			r.statuses.setCriteria(best, specChecks(r.workspace.specOf(ctx, root, head.Branch)))
+		}
+	}
 	r.statuses.setWithPlan(best, state, message, options, plan, step)
 
 	return best, nil
