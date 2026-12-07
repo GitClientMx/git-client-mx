@@ -1535,6 +1535,15 @@ export function createFakeBackend(): FakeBackend {
       confirm: false,
     }),
     sendSpec: () => vi.fn<Backend['sendSpec']>(() => operation({ text: '# Spec: Dark mode\n\n## Acceptance criteria\n- A switch is in Settings', criteria: ['A switch is in Settings'] })),
+    previewTasks: () => vi.fn<Backend['previewTasks']>().mockResolvedValue({
+      prompt: { id: 'p5', function: 'tasks', label: 'tasks', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Split.', parts: [] },
+      confirm: false,
+    }),
+    sendTasks: () => vi.fn<Backend['sendTasks']>(() => operation({ tasks: [{ title: 'Add the switch', task: 'Add a switch.', files: ['src/settings.ts'], after: [] }] })),
+    planTasks: () => vi.fn<Backend['planTasks']>().mockResolvedValue({
+      waves: [[1]],
+      tasks: [{ files: [{ path: 'src/settings.ts', valid: true, kind: 'file', agents: [] }], wave: 1, unpredictable: false, unknown: [], cycle: false, blocked: [] }],
+    }),
     previewStory: () => vi.fn<Backend['previewStory']>().mockResolvedValue({
       prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell a story.', parts: [] },
       confirm: false,

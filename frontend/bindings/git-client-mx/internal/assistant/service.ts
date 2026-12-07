@@ -209,6 +209,16 @@ export function PreviewTaskLabel(root: string, task: string): $CancellablePromis
 }
 
 /**
+ * PreviewTasks bouwt de tekst die naar Claude zou gaan om een spec in taken te splitsen (roadmap 101), en bewaart hem
+ * onder een id. SendTasks verstuurt precies dit object.
+ */
+export function PreviewTasks(root: string, spec: string): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(3561112335, root, spec).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * PreviewTour bouwt de tekst die naar Claude zou gaan voor de samenvatting van de Repository tour (roadmap 79, via de
  * preview van 72), en bewaart hem onder een id. SendTour verstuurt precies dit object.
  */
@@ -456,11 +466,21 @@ export function SendTaskLabel(root: string, id: string, excluded: string[]): $Ca
 }
 
 /**
+ * SendTasks verstuurt de Prompt van PreviewTasks, zonder de stukken in excluded, en geeft de gecontroleerde taken. Het
+ * verandert niets in de repository en start niets.
+ */
+export function SendTasks(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TaskProposal> {
+    return $Call.ByID(2948659831, root, id, excluded).then(($result: any) => {
+        return $$createType22($result);
+    });
+}
+
+/**
  * SendTour verstuurt de Prompt van PreviewTour, zonder de stukken in excluded, en geeft de gecontroleerde samenvatting.
  */
 export function SendTour(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TourSummary> {
     return $Call.ByID(624876997, root, id, excluded).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType23($result);
     });
 }
 
@@ -593,4 +613,5 @@ const $$createType18 = $models.SpecDraft.createFrom;
 const $$createType19 = $models.SplitSuggestion.createFrom;
 const $$createType20 = $models.Story.createFrom;
 const $$createType21 = $models.TaskLabel.createFrom;
-const $$createType22 = $models.TourSummary.createFrom;
+const $$createType22 = $models.TaskProposal.createFrom;
+const $$createType23 = $models.TourSummary.createFrom;

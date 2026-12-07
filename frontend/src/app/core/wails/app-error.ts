@@ -127,6 +127,7 @@ export type ErrorCode =
   | 'assistant_nothing_selected'
   | 'assistant_invalid_split'
   | 'assistant_invalid_spec'
+  | 'assistant_invalid_tasks'
   | 'assistant_nothing_to_split'
   | 'assistant_split_too_large'
   | 'assistant_declined'
@@ -267,6 +268,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_nothing_selected',
   'assistant_invalid_split',
   'assistant_invalid_spec',
+  'assistant_invalid_tasks',
   'assistant_nothing_to_split',
   'assistant_split_too_large',
   'assistant_declined',

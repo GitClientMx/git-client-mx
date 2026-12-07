@@ -76,6 +76,26 @@ describe('DossierStart', () => {
     expect(button(root, 'Start agent')?.disabled).toBe(true);
   });
 
+  it('splitst een spec in taken, zet er een in het vak en houdt de lijst na het starten', async () => {
+    const root = await render();
+    const task = root.querySelector<HTMLTextAreaElement>('.compose__task') as HTMLTextAreaElement;
+
+    type(task, '# Spec: Dark mode\n\n## Acceptance criteria\n- A switch is in Settings');
+    await vi.waitFor(() => expect(button(root, 'Split into tasks…')).toBeDefined());
+    button(root, 'Split into tasks…')?.click();
+    await vi.waitFor(() => expect(button(root, 'Use as task')).toBeDefined());
+    expect(backend.createAgents).not.toHaveBeenCalled();
+
+    button(root, 'Use as task')?.click();
+    await vi.waitFor(() => expect(task.value).toContain('Add a switch.'));
+    await vi.waitFor(() => expect(button(root, 'Start agent')?.disabled).toBe(false));
+    button(root, 'Start agent')?.click();
+
+    await vi.waitFor(() => expect(task.value).toBe(''));
+    expect(button(root, 'Use as task')).toBeDefined();
+    expect(root.textContent).toContain('Put in the box');
+  });
+
   it('bewaart het vak als de weergave wisselt', async () => {
     const first = TestBed.createComponent(DossierStart);
 

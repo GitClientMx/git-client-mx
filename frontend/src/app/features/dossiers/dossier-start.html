@@ -72,6 +72,15 @@
   <footer class="compose__foot">
     <span class="compose__suggestion">{{ suggestion() ?? 'Ctrl + Enter starts it.' }}</span>
     <button type="button" class="quiet compose__button" title="Claude writes a spec with acceptance criteria; you read it before anything starts" (click)="writeSpec()">Spec first…</button>
+    @if (isFullSpec()) {
+      <button
+        type="button"
+        class="quiet compose__button"
+        title="Claude proposes tasks with the files they will likely touch; it gets the spec and the file names, not the contents"
+        [disabled]="planning()"
+        (click)="splitSpec()"
+      >Split into tasks…</button>
+    }
     <button type="button" class="quiet compose__button" [disabled]="task().trim() === '' || taskError() !== null" (click)="queue()">Queue for later</button>
     <button type="submit" class="button button--primary compose__button" [disabled]="!canStart()">
       {{ starting() ? 'Starting…' : attempts() > 1 ? 'Start ' + attempts() + ' agents' : 'Start agent' }}
@@ -80,3 +89,5 @@
 </form>
 
 <app-contribution-graph />
+
+<app-task-waves [root]="root()" (take)="takeTask($event)" />

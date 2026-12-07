@@ -139,12 +139,21 @@ export function PickAttempt(root: string, path: string): $CancellablePromise<str
 }
 
 /**
+ * PlanTasks deelt de taken in golven in, en zegt per verwacht pad of het bestaat en of een agent er al aan werkt.
+ */
+export function PlanTasks(root: string, tasks: $models.PlannedTask[]): $CancellablePromise<$models.TaskPlan> {
+    return $Call.ByID(2050440715, root, tasks).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * Prepare draait het setupcommando in de worktree op path, in een terminal van de app, nadat de
  * gekozen bestanden erin staan.
  */
 export function Prepare(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1496818747, root, path).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -180,7 +189,7 @@ export function Repair(root: string, moved: string): $CancellablePromise<void> {
  */
 export function Screenshots(root: string, path: string, page: string): $CancellablePromise<$models.Shots> {
     return $Call.ByID(3814464205, root, path, page).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -205,7 +214,7 @@ export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $Cancel
  */
 export function Setup(root: string): $CancellablePromise<settings$0.WorktreeSetup> {
     return $Call.ByID(1914933445, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -233,7 +242,7 @@ export function StartAgent(root: string, path: string): $CancellablePromise<void
  */
 export function StartAgentInApp(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1045135261, root, path).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -251,7 +260,7 @@ export function StartTask(root: string, path: string, task: string): $Cancellabl
  */
 export function StartTaskInApp(root: string, path: string, task: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(2583254561, root, path, task).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -261,7 +270,7 @@ export function StartTaskInApp(root: string, path: string, task: string): $Cance
  */
 export function Try(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(3675984897, root, path).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -275,7 +284,7 @@ export function Try(root: string, path: string): $CancellablePromise<$models.Ter
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -287,8 +296,9 @@ const $$createType3 = $models.FileDiff.createFrom;
 const $$createType4 = $models.CommitFile.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = $models.WorktreeList.createFrom;
-const $$createType7 = $models.Terminal.createFrom;
-const $$createType8 = $models.Shots.createFrom;
-const $$createType9 = settings$0.WorktreeSetup.createFrom;
-const $$createType10 = $models.FileEditors.createFrom;
-const $$createType11 = $Create.Array($$createType10);
+const $$createType7 = $models.TaskPlan.createFrom;
+const $$createType8 = $models.Terminal.createFrom;
+const $$createType9 = $models.Shots.createFrom;
+const $$createType10 = settings$0.WorktreeSetup.createFrom;
+const $$createType11 = $models.FileEditors.createFrom;
+const $$createType12 = $Create.Array($$createType11);
