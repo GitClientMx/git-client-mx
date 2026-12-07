@@ -19052,6 +19052,11 @@ export enum SyncOperation {
     $zero = "",
 
     /**
+     * SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree).
+     */
+    SyncSubtree = "subtree",
+
+    /**
      * De synchronisaties.
      */
     SyncFetch = "fetch",
@@ -19067,11 +19072,6 @@ export enum SyncOperation {
      * SyncSubmodules is het ophalen en bijwerken van submodules (SubmoduleService.Update).
      */
     SyncSubmodules = "submodules",
-
-    /**
-     * SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree).
-     */
-    SyncSubtree = "subtree",
 };
 
 /**
