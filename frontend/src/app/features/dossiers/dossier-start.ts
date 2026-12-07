@@ -1,6 +1,8 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, signal, viewChild } from '@angular/core';
 
 import { PromptStore } from '../../core/state/prompt-store';
+import { RepositoryStore } from '../../core/state/repository-store';
 import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -13,6 +15,8 @@ import { labelOptions, normalizeLabel, promptFields, suggestionText } from '../w
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { ContributionGraph } from './contribution-graph';
 import { agentName } from './dossier-start-text';
+import { askSpec } from './spec-dialog';
+import { isSpec } from './spec-text';
 
 /** Zoveel soorten staan er als chip; de rest kan via de promptbibliotheek. */
 const SHOWN_KINDS = 6;
@@ -44,6 +48,8 @@ export class DossierStart {
   private readonly launch = inject(AgentLaunchActions);
   private readonly tasks = inject(TaskQueueStore);
   private readonly toasts = inject(ToastStore);
+  private readonly dialog = inject(Dialog);
+  private readonly repositories = inject(RepositoryStore);
   private readonly injector = inject(Injector);
   protected readonly prompts = inject(PromptStore);
 
@@ -129,6 +135,23 @@ export class DossierStart {
       }
     } finally {
       this.starting.set(false);
+    }
+  }
+
+  /** Laat Claude eerst een spec schrijven uit wat er in het vak staat (ROADMAP 101); die komt in het vak, er start niets. */
+  protected async writeSpec(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
+
+    const current = this.task().trim();
+    const spec = await askSpec(this.dialog, isSpec(current) ? { root, description: '', text: current } : { root, description: current, text: '' });
+
+    if (spec !== null) {
+      this.task.set(spec);
     }
   }
 

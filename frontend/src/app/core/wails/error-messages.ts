@@ -137,6 +137,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_no_preview: 'That preview is no longer available. Ask again.',
   assistant_nothing_selected: 'Everything was left out, so there is nothing to send.',
   assistant_invalid_split: 'Claude did not put every change in exactly one commit, so the proposal is not used. Try again.',
+  assistant_invalid_spec: 'Claude did not write a spec with 1 to 8 acceptance criteria, so it is not used. Try again.',
   assistant_nothing_to_split: 'There is only one change here, so there is nothing to divide.',
   assistant_split_too_large: 'There are too many changes for a proposal. Split from a newer commit, or divide them by hand.',
   assistant_declined: 'You chose not to send it, so nothing was sent.',

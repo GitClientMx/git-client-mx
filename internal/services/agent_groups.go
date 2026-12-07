@@ -133,6 +133,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 			return nil, err
 		}
 		s.prompts.recordTask(ctx, root, task, request.Label, []string{agentBranchPrefix + request.Name}, []string{path})
+		s.workspace.saveSpecs(ctx, root, task, []string{agentBranchPrefix + request.Name})
 
 		return []string{path}, nil
 	}
@@ -165,6 +166,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		return nil, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
 	s.prompts.recordTask(ctx, root, task, request.Label, group.Branches, paths)
+	s.workspace.saveSpecs(ctx, root, task, group.Branches)
 
 	return paths, nil
 }

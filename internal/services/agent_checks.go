@@ -56,7 +56,7 @@ func (s *AgentStatuses) setChecks(path string, checks []string) {
 	s.mu.Lock()
 	status, ok := s.byPath[pathKey(path)]
 	if ok {
-		status.Checks = slices.Clone(checks)
+		status.Checks = mergeChecks(s.criteria[pathKey(path)], checks)
 		s.byPath[pathKey(path)] = status
 	}
 	s.mu.Unlock()

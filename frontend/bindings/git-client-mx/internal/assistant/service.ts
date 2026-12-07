@@ -168,6 +168,16 @@ export function PreviewRules(root: string): $CancellablePromise<$models.PromptPr
 }
 
 /**
+ * PreviewSpec bouwt de tekst die naar Claude zou gaan voor een spec (roadmap 101), en bewaart hem onder een id. SendSpec
+ * verstuurt precies dit object.
+ */
+export function PreviewSpec(root: string, request: $models.SpecRequest): $CancellablePromise<$models.PromptPreview> {
+    return $Call.ByID(1967562968, root, request).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * PreviewSplit bouwt de tekst die naar Claude zou gaan voor een verdeling van de commits vanaf from tot HEAD (roadmap
  * 105), en bewaart hem onder een id. head is de kop uit het plan van de splitsdialoog. SendSplit verstuurt precies dit
  * object.
@@ -408,12 +418,21 @@ export function SendRules(root: string, id: string, excluded: string[]): $Cancel
 }
 
 /**
+ * SendSpec verstuurt de Prompt van PreviewSpec en geeft de gecontroleerde spec. Het verandert niets in de repository.
+ */
+export function SendSpec(root: string, id: string, excluded: string[]): $CancellablePromise<$models.SpecDraft> {
+    return $Call.ByID(2711735136, root, id, excluded).then(($result: any) => {
+        return $$createType18($result);
+    });
+}
+
+/**
  * SendSplit verstuurt de Prompt van PreviewSplit, zonder de stukken in excluded, en geeft het gecontroleerde voorstel.
  * Het verandert niets in de repository.
  */
 export function SendSplit(root: string, id: string, excluded: string[]): $CancellablePromise<$models.SplitSuggestion> {
     return $Call.ByID(2247588741, root, id, excluded).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType19($result);
     });
 }
 
@@ -423,7 +442,7 @@ export function SendSplit(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendStory(root: string, id: string, excluded: string[]): $CancellablePromise<$models.Story> {
     return $Call.ByID(4150119300, root, id, excluded).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType20($result);
     });
 }
 
@@ -432,7 +451,7 @@ export function SendStory(root: string, id: string, excluded: string[]): $Cancel
  */
 export function SendTaskLabel(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(2270558868, root, id, excluded).then(($result: any) => {
-        return $$createType20($result);
+        return $$createType21($result);
     });
 }
 
@@ -441,7 +460,7 @@ export function SendTaskLabel(root: string, id: string, excluded: string[]): $Ca
  */
 export function SendTour(root: string, id: string, excluded: string[]): $CancellablePromise<$models.TourSummary> {
     return $Call.ByID(624876997, root, id, excluded).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType22($result);
     });
 }
 
@@ -525,7 +544,7 @@ export function SuggestRules(root: string): $CancellablePromise<$models.RuleSugg
  */
 export function SuggestTaskLabel(root: string, task: string): $CancellablePromise<$models.TaskLabel> {
     return $Call.ByID(3036402114, root, task).then(($result: any) => {
-        return $$createType20($result);
+        return $$createType21($result);
     });
 }
 
@@ -570,7 +589,8 @@ const $$createType14 = $models.HandoverSummary.createFrom;
 const $$createType15 = $models.BlockResolution.createFrom;
 const $$createType16 = $Create.Array($$createType15);
 const $$createType17 = $models.RuleSuggestion.createFrom;
-const $$createType18 = $models.SplitSuggestion.createFrom;
-const $$createType19 = $models.Story.createFrom;
-const $$createType20 = $models.TaskLabel.createFrom;
-const $$createType21 = $models.TourSummary.createFrom;
+const $$createType18 = $models.SpecDraft.createFrom;
+const $$createType19 = $models.SplitSuggestion.createFrom;
+const $$createType20 = $models.Story.createFrom;
+const $$createType21 = $models.TaskLabel.createFrom;
+const $$createType22 = $models.TourSummary.createFrom;

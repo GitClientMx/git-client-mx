@@ -59,6 +59,14 @@ never from the text of the task; type in the field to choose your own. **Start a
 **Queue for later** puts it in the [task queue](../agent-cockpit/#queue-tasks-for-later). With a kind chosen, the line
 at the bottom shows what the [prompt library](../learn-from-agents/) knows about that kind.
 
+**Spec first…** lets Claude turn a short description into a spec with acceptance criteria. Only your description, the
+spec and your comments are sent (secrets redacted, with the usual preview if the repository asks for it); Claude sees no
+code. Edit the text yourself, or switch to **Comment**, click a line, say what should change and choose **Revise with
+Claude**. **Use this spec** puts it in the task box; nothing starts until you press **Start agent**. A task that begins
+with `# Spec:` and has an `## Acceptance criteria` list is remembered with its branch: when the agent reports done, the
+criteria are the steps under *Check it yourself*, and the spec shows as the request in the merge dossier. Nothing is
+written to your files or to `CLAUDE.md`.
+
 Next to the box is **Your activity**: your commits per day over the last year, as a grid of squares with a column per
 week (Monday on top); the darker, the more. Hover a square for the day and the number. It counts the commits without
 merges that carry your `user.email` on any branch, remote branch or tag of this repository, and nothing else: the forge
