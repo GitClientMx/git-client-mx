@@ -97,6 +97,54 @@ export class Entry {
 }
 
 /**
+ * Excerpt is het stuk gesprek waarin een commit ontstond.
+ */
+export class Excerpt {
+    "commit": string;
+    "time": Date;
+    "turns": Turn[];
+
+    /**
+     * Shortened: het begin van het gesprek paste er niet bij.
+     */
+    "shortened": boolean;
+
+    /** Creates a new Excerpt instance. */
+    constructor($$source: Partial<Excerpt> = {}) {
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("time" in $$source)) {
+            this["time"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("turns" in $$source)) {
+            this["turns"] = [];
+        }
+        if (!("shortened" in $$source)) {
+            this["shortened"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Excerpt instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Excerpt {
+        const $$createField1_0 = $Create.DateFromTime;
+        const $$createField2_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("time" in $$parsedSource) {
+            $$parsedSource["time"] = $$createField1_0($$parsedSource["time"]);
+        }
+        if ("turns" in $$parsedSource) {
+            $$parsedSource["turns"] = $$createField2_0($$parsedSource["turns"]);
+        }
+        return new Excerpt($$parsedSource as Partial<Excerpt>);
+    }
+}
+
+/**
  * Summary is een gesprek in de lijst. Snippet is het stuk waarin de zoekterm staat, of leeg zonder zoekterm.
  */
 export class Summary {
@@ -140,6 +188,36 @@ export class Summary {
     }
 }
 
+/**
+ * Turn is een regel van een uittreksel. Role is "you", "claude" of "tool".
+ */
+export class Turn {
+    "role": string;
+    "text": string;
+
+    /** Creates a new Turn instance. */
+    constructor($$source: Partial<Turn> = {}) {
+        if (!("role" in $$source)) {
+            this["role"] = "";
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Turn instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Turn {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Turn($$parsedSource as Partial<Turn>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = Entry.createFrom;
 const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = Turn.createFrom;
+const $$createType3 = $Create.Array($$createType2);

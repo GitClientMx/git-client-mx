@@ -42,7 +42,7 @@ import {
   RuleSuggestion,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
-import { Conversation as SavedConversation, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
+import { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import { CommandEntry } from '@bindings/git-client-mx/internal/git';
 import { CIState } from '@bindings/git-client-mx/internal/forge';
@@ -321,6 +321,8 @@ import {
   WorktreeList,
   WorktreeRemoval,
   WorktreeService,
+  TranscriptService,
+  TranscriptStatus,
 } from '@bindings/git-client-mx/internal/services';
 import type { FailedCheck, Shots } from '@bindings/git-client-mx/internal/services';
 export type { Shots } from '@bindings/git-client-mx/internal/services';
@@ -670,7 +672,8 @@ export type {
   SuggestedRule,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
-export { Conversation as SavedConversation, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
+export { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
+export { TranscriptStatus } from '@bindings/git-client-mx/internal/services';
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
   AgentState,
@@ -3875,6 +3878,33 @@ export class Backend {
   deleteSavedConversations(): Promise<void> {
 
     return call(() => AssistantService.DeleteSavedConversations());
+  }
+
+  /** Of de app gesprekken van Claude Code bij commits bewaart, en hoeveel er zijn. */
+  transcriptStatus(): Promise<TranscriptStatus> {
+
+    return call(() => TranscriptService.Status());
+  }
+
+  setTranscriptCopying(enabled: boolean): Promise<TranscriptStatus> {
+
+    return call(() => TranscriptService.SetEnabled(enabled));
+  }
+
+  /** Het gesprek waarin `commit` ontstond, of `null`. */
+  transcriptExcerpt(root: string, commit: string): Promise<TranscriptExcerpt | null> {
+
+    return call(() => TranscriptService.Excerpt(root, commit));
+  }
+
+  deleteTranscriptExcerpt(commit: string): Promise<void> {
+
+    return call(() => TranscriptService.Delete(commit));
+  }
+
+  deleteTranscriptExcerpts(): Promise<TranscriptStatus> {
+
+    return call(() => TranscriptService.DeleteAll());
   }
 
   /** Of er een sleutel voor Claude is, en welk model. */

@@ -41,6 +41,17 @@ func (s *Store) SetConfirmBeforeSending(repository string, confirm bool) error {
 	return s.update(func(d *data) { setEntry(&d.ConfirmSend, repositoryKey(repository), true, !confirm) })
 }
 
+// CopyTranscripts zegt of de app stukken uit de transcripten van Claude Code bij commits bewaart (roadmap 106).
+// Standaard uit.
+func (s *Store) CopyTranscripts() (bool, error) {
+	return read(s, func(d data) bool { return d.CopyTranscripts })
+}
+
+// SetCopyTranscripts bewaart die keuze.
+func (s *Store) SetCopyTranscripts(on bool) error {
+	return s.update(func(d *data) { d.CopyTranscripts = on })
+}
+
 // MaxRecent is hoeveel recente repositories we onthouden.
 const MaxRecent = 12
 
@@ -57,6 +68,8 @@ type data struct {
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
 	Snapshots Snapshots `json:"snapshots"`
+	// CopyTranscripts: de gebruiker zette het kopiëren van transcripten van Claude Code aan.
+	CopyTranscripts bool `json:"copyTranscripts,omitempty"`
 	// AgentParents is per repository (zie repositoryKey) van elke agent-branch die op een andere agent-branch
 	// begon, die andere: de keten van een agent die voortbouwt op het werk van een ander.
 	AgentParents map[string]map[string]string `json:"agentParents,omitempty"`

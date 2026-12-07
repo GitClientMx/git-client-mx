@@ -9,6 +9,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { InputText } from '../../shared/ui/field-events';
 import { ACTIONS, ASSISTANT_GROUPS, ASSISTANT_ONLY_ACTIONS, actionOf } from './mcp-actions';
 import { SmallThingsSettings } from './small-things-settings';
+import { TranscriptSettings } from './transcript-settings';
 
 /**
  * Het tabblad Claude bij Instellingen (canvas D40), in twee kolommen: links de sleutel, het model en wie de kleine dingen doet,
@@ -16,7 +17,7 @@ import { SmallThingsSettings } from './small-things-settings';
  */
 @Component({
   selector: 'app-claude-settings',
-  imports: [InputText, SmallThingsSettings],
+  imports: [InputText, SmallThingsSettings, TranscriptSettings],
   templateUrl: './claude-settings.html',
   styleUrl: './claude-settings.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

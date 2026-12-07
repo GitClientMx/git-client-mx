@@ -19451,6 +19451,38 @@ export class TourQuery {
 }
 
 /**
+ * TranscriptStatus is wat Instellingen toont.
+ */
+export class TranscriptStatus {
+    "enabled": boolean;
+
+    /**
+     * Count is hoeveel uittreksels er bewaard zijn.
+     */
+    "count": number;
+
+    /** Creates a new TranscriptStatus instance. */
+    constructor($$source: Partial<TranscriptStatus> = {}) {
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("count" in $$source)) {
+            this["count"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TranscriptStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TranscriptStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TranscriptStatus($$parsedSource as Partial<TranscriptStatus>);
+    }
+}
+
+/**
  * TreeItem is een bestand of map in een commit.
  */
 export class TreeItem {

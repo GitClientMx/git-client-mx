@@ -13,6 +13,7 @@ import { CopyText } from '../../shared/ui/copy-text';
 import { originLabel } from '../history/origin-mark';
 import { BlameRow, CommitShare, authorShares, authorsText, ageText, commitShares, places, placesText } from './blame-summary';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { TranscriptExcerptView } from '../../shared/transcript-excerpt';
 
 /**
  * De kolom rechts in Blame (canvas D15): zonder keuze wie het bestand schreef (de commits, de auteurs, de leeftijd); met
@@ -20,7 +21,7 @@ import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
  */
 @Component({
   selector: 'app-blame-aside',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, ShortHashPipe],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DatePipe, Icon, ShortHashPipe, TranscriptExcerptView],
   templateUrl: './blame-aside.html',
   styleUrl: './blame-aside.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +30,8 @@ export class BlameAside {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
+  /** De map van de open repository, voor het uittreksel. */
+  protected readonly repository = computed(() => this.repositories.repository()?.root);
   protected readonly navigation = inject(FileNavigation);
   private readonly copier = inject(CopyText);
 

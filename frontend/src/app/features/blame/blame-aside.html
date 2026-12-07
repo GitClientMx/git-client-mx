@@ -85,6 +85,8 @@
     </section>
   }
 
+  <app-transcript-excerpt [root]="repository()" [hash]="c.hash" />
+
   @if (inThisFile()) {
     <section class="card" aria-label="In this file">
       <span class="caps">In this file</span>
