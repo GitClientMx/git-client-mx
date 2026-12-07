@@ -56,7 +56,9 @@ Nothing goes around it. What you notice depends on the function.
   over the real value, and the secret would be gone from your file;
 - **Suggest rules…**, see [Learn from what agents get wrong](../learn-from-agents/);
 - **Story** (see [Get to know a repository](../repository-insights/#the-story-of-a-file));
-- **Why are these here?** in the [reading order of a dossier](../review-agent-work/#reading-order).
+- **Why are these here?** in the [reading order of a dossier](../review-agent-work/#reading-order);
+- **Suggest with Claude** in [Split into commits](../interactive-rebase/#split-one-big-commit-into-several). The list of
+  changed files always goes along; the content per change and the old commit messages can be struck.
 
 **These ask while they run**, in the same dialog, because they run when you are not looking at that screen. The dialog opens on top of whatever you are
 doing, and the function waits for your answer. The dialog has no tick box for the setting, only the line *This repository is set to show this first. Nothing is sent

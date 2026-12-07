@@ -10,6 +10,8 @@ import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { WorktreeActions } from './worktree-actions';
 import { InputText } from '../../shared/ui/field-events';
+import { Area, diffPixels, PixelDiff } from './pixel-diff';
+import { PixelReader } from './pixel-reader';
 
 /** De foto's van een worktree: bezig, of het laatste resultaat. */
 interface ShotState {
@@ -32,6 +34,32 @@ function behindNote(shots: Shots): string {
   }
 
   return `This branch is ${plural(shots.behind, 'commit')} behind ${shots.baseBranch || 'the main folder'}: differences can come from there too.`;
+}
+
+/** De uitslag van de pixelvergelijking in één zin. */
+function diffNote(diff: PixelDiff): string {
+
+  if (diff.changed === 0) {
+    return 'No difference: before and after are identical.';
+  }
+
+  const share = (diff.changed / (diff.width * diff.height)) * 100;
+
+  return `${plural(diff.areas.length, 'changed area')}, ${share < 0.1 ? 'less than 0.1' : share.toFixed(1)}% of the pixels.`;
+}
+
+/** Een kant van de dialoog, met de maten van de foto zodra die gelezen is. */
+interface Side {
+  name: string;
+  shot: Shots['before'];
+  size?: { width: number; height: number };
+}
+
+/** Wat de vergelijking opleverde; `areas` is leeg zolang er niets te markeren is. */
+interface Comparison {
+  note: string;
+  sizes: string;
+  areas: Area[];
 }
 
 const EMPTY: ShotState = { busy: false, page: '', shots: null };
@@ -68,6 +96,18 @@ export class ShotStates {
       @if (behind) {
         <p class="shots__behind">{{ behind }}</p>
       }
+      <div class="shots__diff">
+        <p class="shots__note" role="status">{{ comparison().note }}</p>
+        @if (comparison().areas.length > 0) {
+          <label class="shots__mark">
+            <input type="checkbox" [checked]="marked()" (change)="marked.set(!marked())" />
+            Mark changes
+          </label>
+        }
+      </div>
+      @if (comparison().sizes) {
+        <p class="shots__behind">{{ comparison().sizes }}</p>
+      }
       <div class="shots__pair" [class.shots__pair--full]="full() !== null">
         @for (side of visible(); track side.name) {
           <figure class="shots__side">
@@ -80,7 +120,21 @@ export class ShotStates {
                 [title]="full() === null ? 'Show at full size' : 'Show both again'"
                 (click)="toggle(side.name)"
               >
-                <img class="shots__image" [src]="side.shot.image" [alt]="side.name + ' screenshot'" />
+                <span class="shots__frame">
+                  <img class="shots__image" [src]="side.shot.image" [alt]="side.name + ' screenshot'" />
+                  @if (marked() && side.size; as size) {
+                    @for (area of comparison().areas; track $index) {
+                      <span
+                        class="shots__area"
+                        aria-hidden="true"
+                        [style.left.%]="(area.x / size.width) * 100"
+                        [style.top.%]="(area.y / size.height) * 100"
+                        [style.width.%]="(area.width / size.width) * 100"
+                        [style.height.%]="(area.height / size.height) * 100"
+                      ></span>
+                    }
+                  }
+                </span>
               </button>
             } @else {
               <p class="shots__problem selectable">{{ side.shot.problem }}</p>
@@ -119,6 +173,7 @@ export class ShotStates {
         grid-template-columns: 1fr;
         overflow: auto;
 
+        .shots__frame,
         .shots__image {
           max-width: none;
         }
@@ -145,10 +200,36 @@ export class ShotStates {
         margin: 0;
       }
 
+      &__diff {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-3);
+      }
+
+      &__note {
+        margin: 0;
+      }
+
+      // De rand zit om het kader, zodat de percentages van de vlakken precies op de foto vallen.
+      &__frame {
+        position: relative;
+        display: inline-block;
+        max-width: 100%;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        vertical-align: top;
+      }
+
       &__image {
         display: block;
         max-width: 100%;
-        border: 1px solid var(--color-border);
+      }
+
+      &__area {
+        position: absolute;
+        border: 2px solid var(--color-danger);
+        background: color-mix(in srgb, var(--color-danger) 20%, transparent);
       }
 
       &__problem {
@@ -172,18 +253,58 @@ export class ScreenshotsDialog {
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   protected readonly behind = behindNote(this.shots);
 
-  private readonly sides = [
+  private readonly reader = inject(PixelReader);
+
+  private readonly sides = signal<Side[]>([
     { name: 'Before', shot: this.shots.before },
     { name: 'After', shot: this.shots.after },
-  ];
+  ]);
+
+  protected readonly comparison = signal<Comparison>({ note: 'Comparing…', sizes: '', areas: [] });
+  protected readonly marked = signal(true);
 
   /** De kant die op ware grootte staat; `null` is voor en na naast elkaar. */
   protected readonly full = signal<string | null>(null);
-  protected readonly visible = computed(() => this.sides.filter((side) => this.full() === null || side.name === this.full()));
+  protected readonly visible = computed(() => this.sides().filter((side) => this.full() === null || side.name === this.full()));
+
+  constructor() {
+
+    void this.compare();
+  }
 
   protected toggle(name: string): void {
 
     this.full.update((current) => (current === null ? name : null));
+  }
+
+  /** Alles blijft in het geheugen: bij elke keer openen wordt opnieuw vergeleken. */
+  private async compare(): Promise<void> {
+
+    const failed = this.sides().filter((side) => !side.shot.image);
+
+    if (failed.length > 0) {
+      const names = failed.map((side) => side.name.toLowerCase()).join(' and ');
+
+      this.comparison.set({ note: `No comparison: the ${names} screenshot failed.`, sizes: '', areas: [] });
+
+      return;
+    }
+
+    try {
+      const [before, after] = await Promise.all([this.reader.read(this.shots.before.image), this.reader.read(this.shots.after.image)]);
+      const diff = diffPixels(before, after);
+      const same = before.width === after.width && before.height === after.height;
+      const sizes = same
+        ? ''
+        : `The sizes differ (before ${before.width}×${before.height}, after ${after.width}×${after.height}). ` +
+          'They are compared from the top left; what only one of them has counts as changed.';
+      const measured = [before, after];
+
+      this.sides.update((sides) => sides.map((side, index) => ({ ...side, size: measured[index] })));
+      this.comparison.set({ note: diffNote(diff), sizes, areas: diff.areas });
+    } catch {
+      this.comparison.set({ note: 'The screenshots could not be compared.', sizes: '', areas: [] });
+    }
   }
 }
 

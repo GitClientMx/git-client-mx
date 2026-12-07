@@ -2,11 +2,78 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { Shots } from '../../core/wails/backend';
 import { createFakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { Pixels } from './pixel-diff';
+import { PixelReader } from './pixel-reader';
 import { Screenshots, ScreenshotsDialog } from './screenshots';
 import { WorktreeActions } from './worktree-actions';
 
+/** Een effen afbeelding. */
+function pixels(width: number, height: number): Pixels {
+
+  return { width, height, data: new Uint8ClampedArray(width * height * 4).fill(255) };
+}
+
+const taken = (image: string): Shots['before'] => ({ image, problem: '', output: '' });
+
 describe('Screenshots', () => {
+  async function compare(before: Shots['before'], after: Shots['before'], read: (source: string) => Promise<Pixels>) {
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DIALOG_DATA, useValue: { before, after, basePath: '', baseBranch: 'main', behind: 0 } },
+        { provide: DialogRef, useValue: { close: vi.fn() } },
+        { provide: PixelReader, useValue: { read } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(ScreenshotsDialog);
+
+    await fixture.whenStable();
+
+    return { fixture, root: fixture.nativeElement as HTMLElement };
+  }
+
+  it('markeert de veranderde vlakken op beide foto\'s, per foto op eigen maat, en kan ze verbergen', async () => {
+    const read = (source: string) => Promise.resolve(source === 'data:before' ? pixels(10, 10) : pixels(10, 20));
+    const { fixture, root } = await compare(taken('data:before'), taken('data:after'), read);
+
+    await vi.waitFor(() => expect(root.textContent).toContain('1 changed area, 50.0% of the pixels.'));
+    await fixture.whenStable();
+    expect(root.textContent).toContain('before 10×10, after 10×20');
+
+    const areas = [...root.querySelectorAll<HTMLElement>('.shots__area')];
+
+    // Het vlak begint onder de oude foto (die kapt het af) en halverwege de nieuwe.
+    expect(areas.map((area) => area.style.top)).toEqual(['100%', '50%']);
+    root.querySelector<HTMLInputElement>('.shots__mark input')?.click();
+    await fixture.whenStable();
+    expect(root.querySelector('.shots__area')).toBeNull();
+  });
+
+  it('zegt dat er geen verschil is bij gelijke foto\'s', async () => {
+    const { root } = await compare(taken('data:a'), taken('data:a'), () => Promise.resolve(pixels(3, 3)));
+
+    await vi.waitFor(() => expect(root.textContent).toContain('No difference: before and after are identical.'));
+    expect(root.querySelector('.shots__mark')).toBeNull();
+    expect(root.textContent).not.toContain('sizes differ');
+  });
+
+  it('vergelijkt niet als een foto mislukt is', async () => {
+    const read = vi.fn();
+    const { root } = await compare(taken('data:a'), { image: '', problem: 'nothing answered', output: '' }, read);
+
+    expect(root.textContent).toContain('No comparison: the after screenshot failed.');
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('meldt het als de pixels niet te lezen zijn', async () => {
+    const { root } = await compare(taken('data:a'), taken('data:b'), () => Promise.reject(new Error('broken')));
+
+    await vi.waitFor(() => expect(root.textContent).toContain('The screenshots could not be compared.'));
+  });
+
   async function render(setup: { run: string; url: string }) {
 
     const backend = createFakeBackend();
@@ -59,6 +126,7 @@ describe('Screenshots', () => {
       providers: [
         { provide: DIALOG_DATA, useValue: { before: shot, after: shot, basePath: '', baseBranch: 'main', behind: 0 } },
         { provide: DialogRef, useValue: { close: vi.fn() } },
+        { provide: PixelReader, useValue: { read: () => Promise.resolve(pixels(2, 2)) } },
       ],
     });
 

@@ -1497,6 +1497,14 @@ export function createFakeBackend(): FakeBackend {
     setProvenanceRequestIncluded: () => vi.fn<Backend['setProvenanceRequestIncluded']>().mockResolvedValue(undefined),
     agentShare: () => vi.fn<Backend['agentShare']>().mockResolvedValue({ dir: '', rows: [], lines: 0, agentLines: 0, written: 0, commits: 0, truncated: false }),
     askHistory: () => vi.fn<Backend['askHistory']>(() => operation({ answer: '', sources: [] })),
+    previewSplit: () => vi.fn<Backend['previewSplit']>().mockResolvedValue({
+      prompt: {
+        id: 'p3', function: 'split', label: 'split into commits', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false,
+        system: 'Split.', parts: [],
+      },
+      confirm: false,
+    }),
+    sendSplit: () => vi.fn<Backend['sendSplit']>(() => operation({ commits: [] })),
     previewStory: () => vi.fn<Backend['previewStory']>().mockResolvedValue({
       prompt: { id: 'p2', function: 'story', label: 'story', model: 'claude-opus-5-5', provider: 'claude', destination: 'api.anthropic.com', remote: false, system: 'Tell a story.', parts: [] },
       confirm: false,
