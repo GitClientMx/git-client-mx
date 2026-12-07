@@ -5,7 +5,7 @@ import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { QueueFinding, QueueItem, QueueSmell, QueueState } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
 import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf } from './queue-card';
-import { behindText, smellLabel, smellLocation, smellVerdict, timingsText, verdictText } from './merge-queue-text';
+import { behindText, smellHint, smellLabel, smellLocation, smellVerdict, timingsText, verdictText } from './merge-queue-text';
 import { WorktreeActions } from './worktree-actions';
 import { timeAgo } from '../../shared/format';
 
@@ -35,6 +35,7 @@ export class MergeQueue {
   protected readonly queue = inject(MergeQueueStore);
   protected readonly actions = inject(WorktreeActions);
   protected readonly states = QueueState;
+  protected readonly smellHint = smellHint;
   protected readonly smellLabel = smellLabel;
   protected readonly smellLocation = smellLocation;
   protected readonly smellVerdict = smellVerdict;

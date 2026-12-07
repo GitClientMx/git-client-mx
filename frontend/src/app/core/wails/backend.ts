@@ -505,6 +505,7 @@ export type {
   FailedPick,
   GitFlowFinish,
   GitFlowSettings,
+  QueueCoverage,
   QueueFinding,
   QueueItem,
   QueueReview,
@@ -3375,6 +3376,24 @@ export class Backend {
   setSecretSmell(root: string, on: boolean): Promise<void> {
 
     return call(() => MergeQueueService.SetSecretSmell(root, on));
+  }
+
+  /** Waar het testcommando van de wachtrij zijn dekkingsrapporten schrijft, vanaf de wortel van de repository (103). */
+  coverageReports(root: string): Promise<string[]> {
+
+    return call(() => MergeQueueService.CoverageReports(root));
+  }
+
+  /** Bewaart die paden in de app; een lege lijst zet de dekking uit. */
+  setCoverageReports(root: string, reports: string[]): Promise<void> {
+
+    return call(() => MergeQueueService.SetCoverageReports(root, reports));
+  }
+
+  /** Vraagt de agent in de worktree op `path` tests te schrijven voor de veranderde regels die geen test uitvoert. */
+  sendCoverage(root: string, path: string): Promise<FeedbackDelivery> {
+
+    return call(() => MergeQueueService.SendCoverage(root, path));
   }
 
   /** Of de wachtrij op een proef-merge eerst de Go-tests draait die bij de wijziging horen, vóór het volledige testcommando (76). */

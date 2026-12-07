@@ -1,0 +1,38 @@
+@let view = state();
+<app-dossier-check heading="Coverage of the diff" [tone]="view.tone" [result]="view.result">
+  @if (view.coverage && view.coverage.files.length > 0) {
+    <button checkAction type="button" class="button button--small" [disabled]="sending()" (click)="send()">Ask the agent for tests</button>
+  } @else if (reports().length === 0) {
+    <button checkAction type="button" class="button button--small" (click)="edit()">Set up…</button>
+  }
+
+  @if (view.coverage; as coverage) {
+    @if (item()?.test?.passed === false) {
+      <p class="coverage__line">The tests failed, so the report may be incomplete.</p>
+    }
+    @for (file of coverage.files; track file.path) {
+      <p class="coverage__line coverage__file">
+        <span class="mono selectable">{{ file.path }}</span>
+        <span class="mono selectable">{{ lines(file.lines) }}</span>
+      </p>
+    }
+    @if (coverage.unmeasured.length > 0) {
+      <p class="coverage__line coverage__muted">
+        Changed but in no report (nothing to measure, or the command does not cover it): <span class="mono selectable">{{ coverage.unmeasured.join(', ') }}</span>
+      </p>
+    }
+  }
+  @for (text of item()?.coverage?.problems ?? []; track text) {
+    <p class="coverage__line coverage__muted selectable">{{ text }}</p>
+  }
+  <p class="coverage__line coverage__muted">
+    New and changed lines of the trial merge, from the reports of the merge queue's test run. Line numbers are those of the trial merge. A hint, it does not block the merge.
+    @if (reports().length > 0) {
+      Reports: <span class="mono">{{ reports().join(', ') }}</span>
+      <button type="button" class="link" (click)="edit()">Change</button>
+    }
+  </p>
+  @if (problem(); as text) {
+    <p class="coverage__line coverage__problem" role="alert">{{ text }}</p>
+  }
+</app-dossier-check>

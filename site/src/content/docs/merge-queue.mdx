@@ -191,6 +191,14 @@ branch came to be, from its commits; every sentence names the commits it rests o
 stays on one line until you press **Edit**; **Merge into main** merges, and says **Merge anyway** when files inside a boundary
 come in. The checks are explained in [Review an agent's work](../review-agent-work/).
 
+**Coverage of the diff** names the new and changed lines of the trial merge that no test ran, for Go and Vitest. Press **Set up…** and give
+the files your test command writes, such as `coverage.out, frontend/coverage/lcov.info`; they are stored in the app, not in the repository.
+The command has to write them itself (`go test -coverprofile=coverage.out ./...`, or `vitest run --coverage --coverage.reporter=lcov`);
+istanbul's `coverage-final.json` works too. The queue removes old files first and reads them from the trial merge after the run, also from a
+run in WSL, so press **Retry** on a card that was tested before you set this up. Without a file from this run it says **no coverage report**.
+Reports in `node_modules` or another kept cache folder, outside the repository or over 16 MB are not read, and a command that runs the tests
+on another machine has to copy the reports back itself. **Ask the agent for tests** sends the agent exactly those lines. It blocks nothing.
+
 ### When you do not want it
 
 If you will not merge a branch, choose **Reject…** in the **⋯** menu of its card: it leaves the queue, the branch and its worktree stay, and you write down why. **Note…**

@@ -206,9 +206,9 @@
               @if (item.smells.length > 0) {
                 <p
                   class="dossier__line dossier__line--warning"
-                  title="Fixed patterns in the trial merge that often mean tests were made green by skipping or silencing them. They do not block the merge."
+                  [title]="smellHint(item.smells)"
                 >
-                  Lowered the bar? {{ smellsText(item.smells) }}
+                  {{ smellHeading(item.smells) }} {{ smellsText(item.smells) }}
                 </p>
                 @for (smell of item.smells.slice(0, shownSmells); track $index) {
                   <p class="dossier__smell">
@@ -258,6 +258,7 @@
             </app-dossier-check>
           }
 
+          <app-coverage-check [root]="context.root" [path]="context.path" [item]="d.queue" />
           <app-related-tests [root]="context.root" [path]="context.path" />
           <app-branch-secrets [root]="context.root" [path]="context.path" />
           <app-mutation-check [root]="context.root" [path]="context.path" />

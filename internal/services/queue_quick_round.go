@@ -73,7 +73,7 @@ func (q *MergeQueue) quickRound(ctx context.Context, main, root string, item Que
 		return nil
 	}
 
-	test, err := q.runTests(ctx, main, root, item.Merge, command)
+	test, err := q.runTests(ctx, main, root, item.Merge, command, nil)
 	if err != nil {
 		return nil
 	}

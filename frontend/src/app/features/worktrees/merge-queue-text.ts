@@ -169,22 +169,32 @@ export function findingsText(review: QueueReview): string {
     .join(', ');
 }
 
+/** Waar een smell over gaat; de uitleg eronder en de kop erboven horen daarbij. */
+type SmellGroup = 'bar' | 'package' | 'secret';
+
+/** Per groep de kop en de uitleg, in de volgorde waarin ze staan. */
+const SMELL_GROUPS: Record<SmellGroup, { heading: string; hint: string }> = {
+  bar: { heading: 'Lowered the bar?', hint: 'Patterns that often mean tests were made green by skipping or silencing them.' },
+  package: { heading: 'New packages?', hint: 'Packages the branch adds: check that each one exists, is the one that was meant and is needed.' },
+  secret: { heading: 'A secret?', hint: 'Text that looks like a token, key or password: keep it out of the history.' },
+};
+
 /**
  * Per soort smell: hoe hij heet, enkel en meervoud. De volgorde is die van de samenvatting, en
  * dezelfde als die van de backend (smellOrder in queue_smells.go): wat het meest zegt, eerst.
  */
-const SMELL_KINDS: Record<SmellKind, { one: string; many: string }> = {
-  [SmellKind.SmellSecret]: { one: 'possible secret', many: 'possible secrets' },
-  [SmellKind.SmellDependency]: { one: 'new dependency', many: 'new dependencies' },
-  [SmellKind.SmellSkippedTest]: { one: 'skipped test', many: 'skipped tests' },
-  [SmellKind.SmellRemovedTest]: { one: 'removed test file', many: 'removed test files' },
-  [SmellKind.SmellSuppressed]: { one: 'suppressed warning', many: 'suppressed warnings' },
-  [SmellKind.SmellEmptyCatch]: { one: 'swallowed error', many: 'swallowed errors' },
-  [SmellKind.SmellBaseline]: { one: 'baseline entry', many: 'baseline entries' },
-  [SmellKind.SmellLoosenedConfig]: { one: 'loosened config', many: 'loosened configs' },
-  [SmellKind.SmellLintConfig]: { one: 'changed lint config', many: 'changed lint configs' },
-  [SmellKind.SmellSnapshot]: { one: 'updated snapshot', many: 'updated snapshots' },
-  [SmellKind.$zero]: { one: 'other sign', many: 'other signs' },
+const SMELL_KINDS: Record<SmellKind, { one: string; many: string; group: SmellGroup }> = {
+  [SmellKind.SmellSecret]: { one: 'possible secret', many: 'possible secrets', group: 'secret' },
+  [SmellKind.SmellDependency]: { one: 'new dependency', many: 'new dependencies', group: 'package' },
+  [SmellKind.SmellSkippedTest]: { one: 'skipped test', many: 'skipped tests', group: 'bar' },
+  [SmellKind.SmellRemovedTest]: { one: 'removed test file', many: 'removed test files', group: 'bar' },
+  [SmellKind.SmellSuppressed]: { one: 'suppressed warning', many: 'suppressed warnings', group: 'bar' },
+  [SmellKind.SmellEmptyCatch]: { one: 'swallowed error', many: 'swallowed errors', group: 'bar' },
+  [SmellKind.SmellBaseline]: { one: 'baseline entry', many: 'baseline entries', group: 'bar' },
+  [SmellKind.SmellLoosenedConfig]: { one: 'loosened config', many: 'loosened configs', group: 'bar' },
+  [SmellKind.SmellLintConfig]: { one: 'changed lint config', many: 'changed lint configs', group: 'bar' },
+  [SmellKind.SmellSnapshot]: { one: 'updated snapshot', many: 'updated snapshots', group: 'bar' },
+  [SmellKind.$zero]: { one: 'other sign', many: 'other signs', group: 'bar' },
 };
 
 /** Wat een smell is, als label: "Skipped test". */
@@ -234,4 +244,30 @@ export function smellsText(smells: readonly QueueSmell[]): string {
     .filter((kind) => counts.has(kind))
     .map((kind) => plural(counts.get(kind) ?? 0, SMELL_KINDS[kind].one, SMELL_KINDS[kind].many))
     .join(', ');
+}
+
+/** De groepen die in deze smells voorkomen. */
+function smellGroups(smells: readonly QueueSmell[]): SmellGroup[] {
+
+  const present = new Set(smells.map((smell) => (SMELL_KINDS[smell.kind] ?? SMELL_KINDS[SmellKind.$zero]).group));
+
+  return (Object.keys(SMELL_GROUPS) as SmellGroup[]).filter((group) => present.has(group));
+}
+
+/** De kop boven de smells: van de ene groep die er is, "Worth a look" bij pakketten en een geheim samen. */
+export function smellHeading(smells: readonly QueueSmell[]): string {
+
+  const groups = smellGroups(smells);
+
+  if (groups.length === 0 || groups.includes('bar')) {
+    return SMELL_GROUPS.bar.heading;
+  }
+
+  return groups.length === 1 ? SMELL_GROUPS[groups[0]].heading : 'Worth a look';
+}
+
+/** De uitleg onder de smells: per groep die voorkomt een zin. */
+export function smellHint(smells: readonly QueueSmell[]): string {
+
+  return [...smellGroups(smells).map((group) => SMELL_GROUPS[group].hint), 'They do not block the merge.'].join(' ');
 }
