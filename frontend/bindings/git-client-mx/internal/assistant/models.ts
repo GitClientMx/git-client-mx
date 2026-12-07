@@ -1628,6 +1628,34 @@ export class TaskLabel {
 }
 
 /**
+ * TaskProposal zijn de gecontroleerde taken.
+ */
+export class TaskProposal {
+    "tasks": services$0.PlannedTask[];
+
+    /** Creates a new TaskProposal instance. */
+    constructor($$source: Partial<TaskProposal> = {}) {
+        if (!("tasks" in $$source)) {
+            this["tasks"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TaskProposal instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TaskProposal {
+        const $$createField0_0 = $$createType40;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tasks" in $$parsedSource) {
+            $$parsedSource["tasks"] = $$createField0_0($$parsedSource["tasks"]);
+        }
+        return new TaskProposal($$parsedSource as Partial<TaskProposal>);
+    }
+}
+
+/**
  * TourFolderNote is wat Claude van één map zegt.
  */
 export class TourFolderNote {
@@ -1681,7 +1709,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType40;
+        const $$createField1_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1769,5 +1797,7 @@ const $$createType35 = SmallThings.createFrom;
 const $$createType36 = settings$0.MCPActions.createFrom;
 const $$createType37 = StorySentence.createFrom;
 const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = TourFolderNote.createFrom;
+const $$createType39 = services$0.PlannedTask.createFrom;
 const $$createType40 = $Create.Array($$createType39);
+const $$createType41 = TourFolderNote.createFrom;
+const $$createType42 = $Create.Array($$createType41);

@@ -36,6 +36,7 @@ import {
   SplitSuggestion,
   SpecDraft,
   SpecRequest,
+  TaskProposal,
   HandoverSummary,
   TourSummary,
   Service as AssistantService,
@@ -322,6 +323,8 @@ import {
   VoiceService,
   VoiceStatus,
   WorktreeList,
+  PlannedTask,
+  TaskPlan,
   WorktreeRemoval,
   WorktreeService,
   TranscriptService,
@@ -628,6 +631,8 @@ export type {
   WorktreeGroup,
   WorktreeInfo,
   WorktreeList,
+  PlannedTask,
+  TaskPlan,
   WorktreeOverlap,
   WorktreeRemoval,
 } from '@bindings/git-client-mx/internal/services';
@@ -671,6 +676,7 @@ export type {
   SplitSuggestion,
   SpecDraft,
   SpecRequest,
+  TaskProposal,
   StorySentence,
   TourFolderNote,
   HandoverSummary,
@@ -858,6 +864,24 @@ export class Backend {
   sendSpec(root: string, id: string, excluded: string[]): Operation<SpecDraft> {
 
     return operation(() => AssistantService.SendSpec(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan om een spec in taken te splitsen (ROADMAP 101). */
+  previewTasks(root: string, spec: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewTasks(root, spec));
+  }
+
+  /** Verstuurt de geziene preview en geeft de gecontroleerde taken; er start niets en er verandert niets. */
+  sendTasks(root: string, id: string, excluded: string[]): Operation<TaskProposal> {
+
+    return operation(() => AssistantService.SendTasks(root, id, excluded));
+  }
+
+  /** Deelt voorgestelde taken in golven zonder overlap in, en zegt wat er van de verwachte paden bestaat of bezet is. */
+  planTasks(root: string, tasks: PlannedTask[]): Promise<TaskPlan> {
+
+    return call(() => WorktreeService.PlanTasks(root, tasks));
   }
 
   /** Vervangt de commits van `request.from` tot HEAD door de verdeling; werkmap en index veranderen niet. */

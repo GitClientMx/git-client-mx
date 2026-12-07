@@ -17,7 +17,10 @@ import { WorktreeActions } from '../worktrees/worktree-actions';
 import { ContributionGraph } from './contribution-graph';
 import { agentName } from './dossier-start-text';
 import { askSpec } from './spec-dialog';
-import { isSpec } from './spec-text';
+import { isSpec, specProblem } from './spec-text';
+import { TaskPlanner } from './task-planner';
+import { TaskWaves } from './task-waves';
+import { confirm } from '../../shared/ui/confirm-dialog';
 
 /** Zoveel soorten staan er als chip; de rest kan via de promptbibliotheek. */
 const SHOWN_KINDS = 6;
@@ -36,7 +39,7 @@ export interface StartDraft {
  */
 @Component({
   selector: 'app-dossier-start',
-  imports: [ContributionGraph, CtrlEnter, Icon, InputText],
+  imports: [ContributionGraph, CtrlEnter, Icon, InputText, TaskWaves],
   templateUrl: './dossier-start.html',
   styleUrl: './dossier-start.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,15 +56,21 @@ export class DossierStart {
   private readonly repositories = inject(RepositoryStore);
   private readonly injector = inject(Injector);
   protected readonly prompts = inject(PromptStore);
+  private readonly planner = inject(TaskPlanner);
 
   private readonly taskField = viewChild<ElementRef<HTMLTextAreaElement>>('taskField');
 
   protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
   private readonly drafts = inject(StartDraftStore);
-  private readonly draft = computed(() => this.drafts.of(this.repositories.repository()?.root ?? ''));
+  protected readonly root = computed(() => this.repositories.repository()?.root ?? '');
+  private readonly draft = computed(() => this.drafts.of(this.root()));
+  protected readonly planning = computed(() => this.draft().planning());
   protected readonly starting = signal(false);
 
   protected readonly base = this.worktreeActions.base;
+
+  /** De voorgestelde taak die het laatst in het vak gezet is. */
+  private taken = '';
 
   // De velden van het vak horen bij de repository en overleven de component.
   protected get task() {
@@ -110,6 +119,9 @@ export class DossierStart {
   protected readonly canStart = computed(
     () => this.task().trim() !== '' && this.taskError() === null && this.name() !== '' && this.nameError() === null && this.fields().length === 0 && !this.starting(),
   );
+
+
+  protected readonly isFullSpec = computed(() => specProblem(this.task()) === null);
 
 
   /** Zet een opdracht in het vak en zet de cursor erin. */
@@ -180,6 +192,35 @@ export class DossierStart {
     if (spec !== null) {
       draft.task.set(spec);
     }
+  }
+
+  /** Laat Claude de spec in het vak in taken splitsen (ROADMAP 101); er start niets. */
+  protected async splitSpec(): Promise<void> {
+
+    const root = this.root();
+    const spec = this.task().trim();
+
+    if (this.draft().proposal() !== null && !(await confirm(this.dialog, { title: 'Replace the tasks?', message: 'The tasks you have now are replaced by a new proposal.', confirm: 'Replace' }))) {
+      return;
+    }
+
+    await this.planner.propose(root, spec);
+  }
+
+  /** Zet een voorgestelde taak in het vak. Eigen tekst die daar staat, gaat niet ongevraagd weg. */
+  protected async takeTask({ number, task }: { number: number; task: string }): Promise<void> {
+
+    const draft = this.draft();
+    const current = draft.task().trim();
+    const replaceable = current === '' || current === draft.proposal()?.spec || current === this.taken;
+
+    if (!replaceable && !(await confirm(this.dialog, { title: 'Replace the task in the box?', message: 'What is in the box now is not kept.', confirm: 'Replace' }))) {
+      return;
+    }
+
+    this.taken = task;
+    draft.proposal.update((proposal) => proposal && { ...proposal, taken: [...new Set([...proposal.taken, number])] });
+    this.fill({ task });
   }
 
   /** Zet de opdracht in de taakrij, om later te starten. */

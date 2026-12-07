@@ -42,6 +42,7 @@ export {
     StorySentence,
     SuggestedRule,
     TaskLabel,
+    TaskProposal,
     TourFolderNote,
     TourSummary,
     Trouble

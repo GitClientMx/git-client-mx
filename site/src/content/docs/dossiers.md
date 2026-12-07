@@ -67,6 +67,20 @@ with `# Spec:` and has an `## Acceptance criteria` list is remembered with its b
 criteria are the steps under *Check it yourself*, and the spec shows as the request in the merge dossier. Nothing is
 written to your files or to `CLAUDE.md`.
 
+With a spec in the task box, **Split into tasks…** asks Claude to propose tasks, each with an instruction, the files and
+folders it expects to touch and the tasks it has to wait for. Claude gets the spec and the names of your tracked files
+(in a large repository only the folder names), not their contents; in the preview you can leave the names out. The app
+then groups the tasks into waves itself: tasks in one wave expect no file in common, and a task comes after what it
+waits for. The files are a prediction, not a guarantee, so a merge can still conflict.
+
+- A task without files, or with a path the app cannot use, gets a wave of its own.
+- Dependencies that form a circle, or point to a task that is not there, are listed under *Not in a wave*.
+- Each path says whether it exists, and warns when an agent worktree already changes it.
+
+**Use as task** puts the instruction, with its expected files, in the task box; you start it there. Start the next wave
+once the earlier work is merged. The proposal stays while the app runs, also when you switch views, until you discard
+or replace it.
+
 Next to the box is **Your activity**: your commits per day over the last year, as a grid of squares with a column per
 week (Monday on top); the darker, the more. Hover a square for the day and the number. It counts the commits without
 merges that carry your `user.email` on any branch, remote branch or tag of this repository, and nothing else: the forge

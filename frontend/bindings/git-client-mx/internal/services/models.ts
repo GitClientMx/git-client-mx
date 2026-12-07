@@ -11230,6 +11230,113 @@ export class PendingBackport {
 }
 
 /**
+ * PlannedFile is een verwacht pad met wat de app erover weet.
+ */
+export class PlannedFile {
+    /**
+     * Path is het pad zoals de app het leest, of zoals voorgesteld als het niet bruikbaar is.
+     */
+    "path": string;
+
+    /**
+     * Valid: een pad binnen de repository, zonder jokertekens.
+     */
+    "valid": boolean;
+
+    /**
+     * Kind is "file" of "folder" als het pad in de werkmap bestaat, en leeg als het er niet is.
+     */
+    "kind": string;
+
+    /**
+     * Agents zijn de agent-worktrees die hier al iets veranderden, gecommit of niet.
+     */
+    "agents": string[];
+
+    /** Creates a new PlannedFile instance. */
+    constructor($$source: Partial<PlannedFile> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("valid" in $$source)) {
+            this["valid"] = false;
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("agents" in $$source)) {
+            this["agents"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlannedFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PlannedFile {
+        const $$createField3_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("agents" in $$parsedSource) {
+            $$parsedSource["agents"] = $$createField3_0($$parsedSource["agents"]);
+        }
+        return new PlannedFile($$parsedSource as Partial<PlannedFile>);
+    }
+}
+
+/**
+ * PlannedTask is een voorgestelde taak. Haar nummer is de plaats in de lijst, vanaf 1.
+ */
+export class PlannedTask {
+    "title": string;
+    "task": string;
+
+    /**
+     * Files zijn bestanden en mappen die de taak verwacht te raken, vanaf de root van de repository.
+     */
+    "files": string[];
+
+    /**
+     * After zijn de nummers van de taken die eerst klaar en gemerged moeten zijn.
+     */
+    "after": number[];
+
+    /** Creates a new PlannedTask instance. */
+    constructor($$source: Partial<PlannedTask> = {}) {
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("after" in $$source)) {
+            this["after"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlannedTask instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PlannedTask {
+        const $$createField2_0 = $$createType13;
+        const $$createField3_0 = $$createType74;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField2_0($$parsedSource["files"]);
+        }
+        if ("after" in $$parsedSource) {
+            $$parsedSource["after"] = $$createField3_0($$parsedSource["after"]);
+        }
+        return new PlannedTask($$parsedSource as Partial<PlannedTask>);
+    }
+}
+
+/**
  * PostedComment is de reactie die de forge nu heeft.
  */
 export class PostedComment {
@@ -19381,6 +19488,125 @@ export class TaskInput {
 }
 
 /**
+ * TaskPlacing is waar één taak in de golven terechtkwam.
+ */
+export class TaskPlacing {
+    "files": PlannedFile[];
+
+    /**
+     * Wave telt vanaf 1; 0 is niet ingedeeld.
+     */
+    "wave": number;
+
+    /**
+     * Unpredictable: geen bestanden, of een pad dat niet bruikbaar is. Zo'n taak staat alleen in haar golf.
+     */
+    "unpredictable": boolean;
+
+    /**
+     * Unknown zijn nummers in After waar geen taak bij hoort.
+     */
+    "unknown": number[];
+
+    /**
+     * Cycle: de taak wacht via After op zichzelf.
+     */
+    "cycle": boolean;
+
+    /**
+     * Blocked zijn de taken waar deze op wacht en die zelf niet ingedeeld zijn.
+     */
+    "blocked": number[];
+
+    /** Creates a new TaskPlacing instance. */
+    constructor($$source: Partial<TaskPlacing> = {}) {
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("wave" in $$source)) {
+            this["wave"] = 0;
+        }
+        if (!("unpredictable" in $$source)) {
+            this["unpredictable"] = false;
+        }
+        if (!("unknown" in $$source)) {
+            this["unknown"] = [];
+        }
+        if (!("cycle" in $$source)) {
+            this["cycle"] = false;
+        }
+        if (!("blocked" in $$source)) {
+            this["blocked"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TaskPlacing instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TaskPlacing {
+        const $$createField0_0 = $$createType281;
+        const $$createField3_0 = $$createType74;
+        const $$createField5_0 = $$createType74;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
+        }
+        if ("unknown" in $$parsedSource) {
+            $$parsedSource["unknown"] = $$createField3_0($$parsedSource["unknown"]);
+        }
+        if ("blocked" in $$parsedSource) {
+            $$parsedSource["blocked"] = $$createField5_0($$parsedSource["blocked"]);
+        }
+        return new TaskPlacing($$parsedSource as Partial<TaskPlacing>);
+    }
+}
+
+/**
+ * TaskPlan is de indeling van een voorstel.
+ */
+export class TaskPlan {
+    /**
+     * Waves zijn per golf de nummers van de taken.
+     */
+    "waves": number[][];
+
+    /**
+     * Tasks staat in de volgorde van het voorstel.
+     */
+    "tasks": TaskPlacing[];
+
+    /** Creates a new TaskPlan instance. */
+    constructor($$source: Partial<TaskPlan> = {}) {
+        if (!("waves" in $$source)) {
+            this["waves"] = [];
+        }
+        if (!("tasks" in $$source)) {
+            this["tasks"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TaskPlan instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TaskPlan {
+        const $$createField0_0 = $$createType282;
+        const $$createField1_0 = $$createType284;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("waves" in $$parsedSource) {
+            $$parsedSource["waves"] = $$createField0_0($$parsedSource["waves"]);
+        }
+        if ("tasks" in $$parsedSource) {
+            $$parsedSource["tasks"] = $$createField1_0($$parsedSource["tasks"]);
+        }
+        return new TaskPlan($$parsedSource as Partial<TaskPlan>);
+    }
+}
+
+/**
  * Terminal is een Claude Code die in de app draait, in het terminalpaneel onderin het venster.
  */
 export class Terminal {
@@ -19710,8 +19936,8 @@ export class Tour {
      * Creates a new Tour instance from a string or object.
      */
     static createFrom($$source: any = {}): Tour {
-        const $$createField0_0 = $$createType281;
-        const $$createField1_0 = $$createType283;
+        const $$createField0_0 = $$createType286;
+        const $$createField1_0 = $$createType288;
         const $$createField9_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("dirs" in $$parsedSource) {
@@ -19829,8 +20055,8 @@ export class TourDir {
      * Creates a new TourDir instance from a string or object.
      */
     static createFrom($$source: any = {}): TourDir {
-        const $$createField5_0 = $$createType284;
-        const $$createField6_0 = $$createType284;
+        const $$createField5_0 = $$createType289;
+        const $$createField6_0 = $$createType289;
         const $$createField7_0 = $Create.DateFromTime;
         const $$createField8_0 = $$createType76;
         const $$createField9_0 = $$createType13;
@@ -20030,7 +20256,7 @@ export class TourProposal {
      * Creates a new TourProposal instance from a string or object.
      */
     static createFrom($$source: any = {}): TourProposal {
-        const $$createField3_0 = $$createType285;
+        const $$createField3_0 = $$createType290;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("status" in $$parsedSource) {
             $$parsedSource["status"] = $$createField3_0($$parsedSource["status"]);
@@ -20181,7 +20407,7 @@ export class TreeListing {
      * Creates a new TreeListing instance from a string or object.
      */
     static createFrom($$source: any = {}): TreeListing {
-        const $$createField2_0 = $$createType287;
+        const $$createField2_0 = $$createType292;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("entries" in $$parsedSource) {
             $$parsedSource["entries"] = $$createField2_0($$parsedSource["entries"]);
@@ -20527,7 +20753,7 @@ export class VulnerabilityPackage {
      * Creates a new VulnerabilityPackage instance from a string or object.
      */
     static createFrom($$source: any = {}): VulnerabilityPackage {
-        const $$createField5_0 = $$createType289;
+        const $$createField5_0 = $$createType294;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("advisories" in $$parsedSource) {
             $$parsedSource["advisories"] = $$createField5_0($$parsedSource["advisories"]);
@@ -20612,10 +20838,10 @@ export class VulnerabilityReport {
      * Creates a new VulnerabilityReport instance from a string or object.
      */
     static createFrom($$source: any = {}): VulnerabilityReport {
-        const $$createField1_0 = $$createType291;
-        const $$createField2_0 = $$createType292;
-        const $$createField3_0 = $$createType294;
-        const $$createField4_0 = $$createType294;
+        const $$createField1_0 = $$createType296;
+        const $$createField2_0 = $$createType297;
+        const $$createField3_0 = $$createType299;
+        const $$createField4_0 = $$createType299;
         const $$createField8_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("databases" in $$parsedSource) {
@@ -20953,12 +21179,12 @@ export class WorktreeInfo {
     static createFrom($$source: any = {}): WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType296;
+        const $$createField19_0 = $$createType301;
         const $$createField20_0 = $$createType13;
-        const $$createField21_0 = $$createType298;
-        const $$createField22_0 = $$createType298;
+        const $$createField21_0 = $$createType303;
+        const $$createField22_0 = $$createType303;
         const $$createField23_0 = $$createType21;
-        const $$createField24_0 = $$createType300;
+        const $$createField24_0 = $$createType305;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -21027,8 +21253,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType302;
-        const $$createField3_0 = $$createType304;
+        const $$createField2_0 = $$createType307;
+        const $$createField3_0 = $$createType309;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -21403,28 +21629,33 @@ const $$createType276 = StructureFunction.createFrom;
 const $$createType277 = $Create.Array($$createType276);
 const $$createType278 = StructureSpan.createFrom;
 const $$createType279 = $Create.Array($$createType278);
-const $$createType280 = TourDir.createFrom;
+const $$createType280 = PlannedFile.createFrom;
 const $$createType281 = $Create.Array($$createType280);
-const $$createType282 = TourPair.createFrom;
-const $$createType283 = $Create.Array($$createType282);
-const $$createType284 = TourPerson.createFrom;
-const $$createType285 = TourMapStatus.createFrom;
-const $$createType286 = TreeItem.createFrom;
-const $$createType287 = $Create.Array($$createType286);
-const $$createType288 = osv$0.Advisory.createFrom;
-const $$createType289 = $Create.Array($$createType288);
-const $$createType290 = osv$0.Database.createFrom;
-const $$createType291 = $Create.Array($$createType290);
-const $$createType292 = $Create.Array($Create.Any);
-const $$createType293 = VulnerabilityPackage.createFrom;
+const $$createType282 = $Create.Array($$createType74);
+const $$createType283 = TaskPlacing.createFrom;
+const $$createType284 = $Create.Array($$createType283);
+const $$createType285 = TourDir.createFrom;
+const $$createType286 = $Create.Array($$createType285);
+const $$createType287 = TourPair.createFrom;
+const $$createType288 = $Create.Array($$createType287);
+const $$createType289 = TourPerson.createFrom;
+const $$createType290 = TourMapStatus.createFrom;
+const $$createType291 = TreeItem.createFrom;
+const $$createType292 = $Create.Array($$createType291);
+const $$createType293 = osv$0.Advisory.createFrom;
 const $$createType294 = $Create.Array($$createType293);
-const $$createType295 = DiffStat.createFrom;
-const $$createType296 = $Create.Nullable($$createType295);
-const $$createType297 = WorktreeOverlap.createFrom;
-const $$createType298 = $Create.Array($$createType297);
-const $$createType299 = BoundaryFile.createFrom;
-const $$createType300 = $Create.Array($$createType299);
-const $$createType301 = WorktreeInfo.createFrom;
-const $$createType302 = $Create.Array($$createType301);
-const $$createType303 = WorktreeGroup.createFrom;
-const $$createType304 = $Create.Array($$createType303);
+const $$createType295 = osv$0.Database.createFrom;
+const $$createType296 = $Create.Array($$createType295);
+const $$createType297 = $Create.Array($Create.Any);
+const $$createType298 = VulnerabilityPackage.createFrom;
+const $$createType299 = $Create.Array($$createType298);
+const $$createType300 = DiffStat.createFrom;
+const $$createType301 = $Create.Nullable($$createType300);
+const $$createType302 = WorktreeOverlap.createFrom;
+const $$createType303 = $Create.Array($$createType302);
+const $$createType304 = BoundaryFile.createFrom;
+const $$createType305 = $Create.Array($$createType304);
+const $$createType306 = WorktreeInfo.createFrom;
+const $$createType307 = $Create.Array($$createType306);
+const $$createType308 = WorktreeGroup.createFrom;
+const $$createType309 = $Create.Array($$createType308);
