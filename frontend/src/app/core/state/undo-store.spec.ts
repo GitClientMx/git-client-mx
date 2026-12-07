@@ -60,6 +60,23 @@ describe('UndoStore', () => {
     expect(describeBlocked('file_changed')).toContain('changed');
   });
 
+  it('doet een ongedaan gemaakte actie opnieuw', async () => {
+    backend.redoList.mockResolvedValue([item('terug')]);
+    await store.load();
+
+    expect(store.redoItems().map((redo) => redo.id)).toEqual(['terug']);
+    expect(await store.redo(item('terug'))).toBe(true);
+    expect(backend.redo).toHaveBeenCalledWith(REPOSITORY.root, 'terug');
+    expect(lastSuccessText()).toContain('Redone: Commit "terug".');
+  });
+
+  it('zegt waarom opnieuw doen niet kon', async () => {
+    backend.redo.mockRejectedValue(new AppError('redo_blocked', 'file_in_way'));
+
+    expect(await store.redo(item('terug'))).toBe(false);
+    expect(lastErrorToast()?.message).toBe(`${messageOf('redo_blocked')} ${describeBlocked('file_in_way')}`);
+  });
+
   it('legt per soort uit wat ongedaan maken doet', () => {
     expect(describeUndo(item('x'))).toContain('staged');
     expect(describeUndo(item('x', { kind: UndoKind.UndoDiscard }))).toContain('discarded content');

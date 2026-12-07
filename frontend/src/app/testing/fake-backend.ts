@@ -1457,6 +1457,8 @@ export function createFakeBackend(): FakeBackend {
     }),
     undoList: () => vi.fn<Backend['undoList']>().mockResolvedValue([]),
     undo: () => vi.fn<Backend['undo']>().mockResolvedValue(undefined),
+    redoList: () => vi.fn<Backend['redoList']>().mockResolvedValue([]),
+    redo: () => vi.fn<Backend['redo']>().mockResolvedValue(undefined),
     stashes: () => vi.fn<Backend['stashes']>().mockResolvedValue([]),
     stashFiles: () => vi.fn<Backend['stashFiles']>().mockResolvedValue(STASH_FILES),
     stashDiff: () => vi.fn<Backend['stashDiff']>().mockResolvedValue(EMPTY_DIFF),

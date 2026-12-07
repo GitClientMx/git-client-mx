@@ -77,13 +77,18 @@ func (w *Workspace) movedRefs(ctx context.Context, root string, refs []undoRef) 
 // refsUnmoved zegt of de meeverplaatste branches nog staan waar de rebase ze zette, zodat ze terug
 // kunnen.
 func (w *Workspace) refsUnmoved(ctx context.Context, root string, refs []undoRef) bool {
+	return w.refsAt(ctx, root, refs, func(ref undoRef) string { return ref.After })
+}
+
+// refsAt zegt of elke branch van refs op de commit staat die want geeft, en nergens uitgecheckt is.
+func (w *Workspace) refsAt(ctx context.Context, root string, refs []undoRef, want func(undoRef) string) bool {
 	if len(refs) == 0 {
 		return true
 	}
 
 	commits := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		commits = append(commits, ref.After)
+		commits = append(commits, want(ref))
 	}
 	branches, err := w.git.BranchesAt(ctx, root, commits)
 	if err != nil {
@@ -91,7 +96,7 @@ func (w *Workspace) refsUnmoved(ctx context.Context, root string, refs []undoRef
 	}
 
 	for _, ref := range refs {
-		if !slices.ContainsFunc(branches, func(b git.RangeBranch) bool { return b.Name == ref.Name && b.Commit == ref.After && !b.CheckedOut }) {
+		if !slices.ContainsFunc(branches, func(b git.RangeBranch) bool { return b.Name == ref.Name && b.Commit == want(ref) && !b.CheckedOut }) {
 			return false
 		}
 	}

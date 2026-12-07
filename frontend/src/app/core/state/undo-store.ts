@@ -24,6 +24,9 @@ const BLOCKED: Record<string, string> = {
   tag_moved: 'The tag is gone or now points to a different commit.',
   tag_exists: 'There is a tag with that name again.',
   config_changed: 'The setting has been changed again since then.',
+  index_changed: 'What is staged has changed since you undid this.',
+  commit_gone: 'The commit no longer exists.',
+  file_in_way: 'A file that git does not track would be overwritten.',
 };
 
 const EFFECTS: Record<string, string> = {
@@ -51,7 +54,7 @@ const EFFECTS: Record<string, string> = {
   [UndoKind.UndoMaintenance]: 'Maintenance in the background is started or stopped again for this repository.',
 };
 
-/** Waarom een actie niet meer ongedaan gemaakt kan worden, voor de gebruiker. */
+/** Waarom ongedaan maken of opnieuw doen niet kan, voor de gebruiker. */
 export function describeBlocked(reason: string): string {
 
   return BLOCKED[reason] ?? 'This is no longer possible.';
@@ -63,9 +66,24 @@ export function describeUndo(item: UndoItem): string {
   return EFFECTS[item.kind] ?? '';
 }
 
+/** De soorten waarbij opnieuw doen alleen de branch verzet. */
+const BRANCH_ONLY: readonly UndoKind[] = [UndoKind.UndoCommit, UndoKind.UndoAmend, UndoKind.UndoFixup, UndoKind.UndoSplit];
+
+/** Wat opnieuw doen doet, als uitleg bij de knop. */
+export function describeRedo(item: UndoItem): string {
+
+  if (BRANCH_ONLY.includes(item.kind)) {
+    return 'The branch moves to the commit again. Your files stay as they are.';
+  }
+
+  return 'The branch goes back to where this action had left it. Nothing of yours is overwritten.';
+}
+
 /**
  * Ongedaan maken: de acties die terug kunnen (de backend legt ze vast), en het aanbod om de
  * laatste actie meteen terug te draaien.
+ *
+ * Wat ongedaan gemaakt is en HEAD verplaatste, kan opnieuw (de backend bepaalt welke).
  *
  * Een nieuwe actie herkent de store aan een id die hij nog niet kende; wat er al stond bij het
  * openen van de repository, wordt niet opnieuw aangeboden.
@@ -81,6 +99,7 @@ export class UndoStore {
 
   private readonly itemsState = signal<UndoItem[]>([]);
   private readonly offerState = signal<UndoItem | null>(null);
+  private readonly redoState = signal<UndoItem[]>([]);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private known = new Set<string>();
@@ -90,6 +109,8 @@ export class UndoStore {
 
   /** De acties, de nieuwste eerst. */
   readonly items = this.itemsState.asReadonly();
+  /** Wat opnieuw gedaan kan worden, de laatst ongedaan gemaakte eerst. */
+  readonly redoItems = this.redoState.asReadonly();
   /** De actie die net gebeurde en terug kan, of `null`. */
   readonly offer = this.offerState.asReadonly();
   readonly busy = this.action.busy;
@@ -131,9 +152,10 @@ export class UndoStore {
     }
 
     let items: UndoItem[];
+    let redoItems: UndoItem[];
 
     try {
-      items = await this.backend.undoList(root);
+      [items, redoItems] = await Promise.all([this.backend.undoList(root), this.backend.redoList(root)]);
     } catch {
       return;
     }
@@ -143,6 +165,7 @@ export class UndoStore {
     }
 
     this.itemsState.set(items);
+    this.redoState.set(redoItems);
 
     const fresh = this.primed ? items.find((item) => !this.known.has(item.id)) : undefined;
 
@@ -162,7 +185,18 @@ export class UndoStore {
   }
 
   /** Draait een actie terug. */
-  async undo(item: UndoItem): Promise<boolean> {
+  undo(item: UndoItem): Promise<boolean> {
+
+    return this.perform((root) => this.backend.undo(root, item.id), `Undone: ${item.title}.`);
+  }
+
+  /** Doet een ongedaan gemaakte actie opnieuw. */
+  redo(item: UndoItem): Promise<boolean> {
+
+    return this.perform((root) => this.backend.redo(root, item.id), `Redone: ${item.title}.`);
+  }
+
+  private async perform(call: (root: string) => Promise<void>, done: string): Promise<boolean> {
 
     const root = this.root();
 
@@ -172,9 +206,9 @@ export class UndoStore {
 
     const result = await this.action.run(
       async () => {
-        await this.backend.undo(root, item.id);
+        await call(root);
         this.offerState.set(null);
-        this.toasts.success(`Undone: ${item.title}.`);
+        this.toasts.success(done);
       },
       {
         report: (error) => this.reportBlocked(error),
@@ -189,14 +223,14 @@ export class UndoStore {
   }
 
   /**
-   * Bij undo_blocked zegt de reden (een code) wat er in de weg zit; die komt in gewone woorden achter
+   * Bij undo_blocked en redo_blocked zegt de reden (een code) wat er in de weg zit; die komt in gewone woorden achter
    * de melding. Een andere fout laat dit aan ActionState over.
    *
    * @returns of ActionState de fout zelf moet tonen
    */
   private reportBlocked(error: AppError): boolean {
 
-    if (error.code !== 'undo_blocked') {
+    if (error.code !== 'undo_blocked' && error.code !== 'redo_blocked') {
       return true;
     }
 
@@ -226,6 +260,7 @@ export class UndoStore {
     this.known = new Set();
     this.primed = false;
     this.itemsState.set([]);
+    this.redoState.set([]);
     this.offerState.set(null);
   }
 }
