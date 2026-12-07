@@ -1,6 +1,6 @@
 // Het voorstel van taken (ROADMAP 101): onder het vak en de activiteit, over de volle breedte.
 :host {
-  grid-column: 1 / -1;
+  flex: 0 0 100%;
   min-width: 0;
 
   &:empty {
