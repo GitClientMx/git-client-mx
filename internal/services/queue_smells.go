@@ -46,6 +46,12 @@ const (
 	// SmellDependency is een pakket dat een manifest erbij kreeg (100). Geen verlaagde lat, wel iets
 	// om bewust te zien. Pattern is de naam met de versie.
 	SmellDependency SmellKind = "new-dependency"
+	// SmellIndirectDependency zijn de pakketten die een lockfile erbij kreeg zonder dat een manifest
+	// ze noemt (104): één per bestand. Pattern is het aantal met de eerste namen.
+	SmellIndirectDependency SmellKind = "new-indirect-dependency"
+	// SmellLookalike is een nieuw pakket waarvan de naam sterk op een bekend pakket lijkt (104).
+	// Pattern noemt beide.
+	SmellLookalike SmellKind = "lookalike-package"
 )
 
 // QueueSmell is een teken in de proef-merge dat een agent de lat lager legde: een overgeslagen
@@ -200,7 +206,7 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 
 // smellOrder is de volgorde van de soorten op de kaart: wat het meest zegt over de tests, eerst.
 var smellOrder = []SmellKind{
-	SmellSecret, SmellDependency, SmellSkippedTest, SmellRemovedTest, SmellSuppressed, SmellEmptyCatch,
+	SmellSecret, SmellLookalike, SmellDependency, SmellIndirectDependency, SmellSkippedTest, SmellRemovedTest, SmellSuppressed, SmellEmptyCatch,
 	SmellBaseline, SmellLoosenedConfig, SmellLintConfig, SmellSnapshot,
 }
 
