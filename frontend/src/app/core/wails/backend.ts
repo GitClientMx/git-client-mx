@@ -2668,6 +2668,18 @@ export class Backend {
     return call(() => UndoService.Undo(root, id));
   }
 
+  /** De ongedaan gemaakte acties die opnieuw gedaan kunnen worden, de laatst ongedaan gemaakte eerst. */
+  redoList(root: string): Promise<UndoItem[]> {
+
+    return call(() => UndoService.RedoList(root));
+  }
+
+  /** Doet een ongedaan gemaakte actie opnieuw; kan dat niet, dan is de fout redo_blocked met de reden. */
+  redo(root: string, id: string): Promise<void> {
+
+    return call(() => UndoService.Redo(root, id));
+  }
+
   /** Zegt of git onthoudt hoe je conflicten oplost (rerere.enabled). */
   rememberResolutions(root: string): Promise<boolean> {
 

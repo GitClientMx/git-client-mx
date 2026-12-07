@@ -42,6 +42,7 @@ export type ErrorCode =
   | 'stale_stash'
   | 'invalid_regex'
   | 'undo_blocked'
+  | 'redo_blocked'
   | 'snapshot_conflict'
   | 'invalid_tag_name'
   | 'auth_failed'
@@ -180,6 +181,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'stale_stash',
   'invalid_regex',
   'undo_blocked',
+  'redo_blocked',
   'snapshot_conflict',
   'invalid_tag_name',
   'auth_failed',

@@ -204,6 +204,12 @@ export class Commands {
         commands.push(this.factory.command('undo.last', `Undo: ${last.title}`, 'Undo', () => this.undo.undo(last)));
       }
 
+      const undone = this.undo.redoItems()[0];
+
+      if (undone !== undefined && undone.blocked === '') {
+        commands.push(this.factory.command('redo.last', `Redo: ${undone.title}`, 'Undo', () => this.undo.redo(undone)));
+      }
+
       // Alleen als de repository submodules of Git LFS gebruikt.
       if (this.submodules.list().length > 0) {
         commands.push({ ...this.factory.command('submodules.update', 'Update submodules', 'Submodules', () => this.submodules.update([])), disabled: syncBusy });

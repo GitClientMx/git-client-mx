@@ -43,6 +43,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   stale_stash: 'The list of stashes has changed in the meantime. Choose the stash again.',
   invalid_regex: 'That is not a valid regular expression. Fix it, or search for the text as it is.',
   undo_blocked: 'This can no longer be undone.',
+  redo_blocked: 'This cannot be redone.',
   snapshot_conflict: 'These files have changed since the snapshot. Restoring would overwrite that work, so nothing was restored. Commit, stash or discard those changes first.',
   invalid_tag_name: 'That is not a valid tag name: no spaces, "..", "~", "^", ":", "?", "*", "[" or "\\".',
   auth_failed: 'The remote did not accept your login.',

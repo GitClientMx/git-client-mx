@@ -55,6 +55,7 @@ func TestRebaseMovesStackedBranchesAndUndoPutsThemBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	moved := tip("onderste")
+	rebased := tip("HEAD")
 	if tip("blijft") != b {
 		t.Error("een niet gekozen branch hoort te blijven staan")
 	}
@@ -76,5 +77,17 @@ func TestRebaseMovesStackedBranchesAndUndoPutsThemBack(t *testing.T) {
 	}
 	if headHash(t, e) != top || tip("onderste") != a {
 		t.Errorf("na undo: HEAD %s, onderste %s", headHash(t, e), tip("onderste"))
+	}
+
+	// Opnieuw doen neemt de meeverplaatste branch mee.
+	redo, err := undo.RedoList(ctx, e.root)
+	if err != nil || len(redo) != 1 || redo[0].Blocked != "" {
+		t.Fatalf("RedoList = %v, %v", redo, err)
+	}
+	if err := undo.Redo(ctx, e.root, redo[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if headHash(t, e) != rebased || tip("onderste") != moved {
+		t.Errorf("na redo: HEAD %s, onderste %s", headHash(t, e), tip("onderste"))
 	}
 }

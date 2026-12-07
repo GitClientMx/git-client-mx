@@ -25,6 +25,24 @@ export function List(root: string): $CancellablePromise<$models.UndoItem[]> {
 }
 
 /**
+ * Redo doet de ongedaan gemaakte actie id opnieuw. Kan dat niet, dan is de fout redo_blocked met de
+ * reden. De actie staat daarna weer bovenaan Ongedaan maken.
+ */
+export function Redo(root: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2115388779, root, id);
+}
+
+/**
+ * RedoList geeft de ongedaan gemaakte acties die opnieuw gedaan kunnen worden, de laatst ongedaan
+ * gemaakte eerst, met bij elke actie of het nu kan.
+ */
+export function RedoList(root: string): $CancellablePromise<$models.UndoItem[]> {
+    return $Call.ByID(2889882835, root).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Undo draait actie id terug. Kan dat niet meer, dan is de fout undo_blocked met de reden.
  */
 export function Undo(root: string, id: string): $CancellablePromise<void> {
