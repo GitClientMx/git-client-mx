@@ -3,6 +3,7 @@ package desktop
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"sync"
 	"time"
 	"unsafe"
@@ -54,23 +55,23 @@ func StartClaudeInPseudoConsole(dir, task, settings string, cols, rows int) (*Ps
 
 // StartCommandInPseudoConsole draait command met cmd.exe in dir, in een pseudoconsole. De
 // commandoregel gaat zoals getypt, zoals bij RunShell: cmd.exe kent het ontsnappen van
-// ComposeCommandLine niet.
-func StartCommandInPseudoConsole(dir, command string, cols, rows int) (*PseudoConsole, error) {
+// ComposeCommandLine niet. env zijn variabelen ("NAAM=waarde") boven op de omgeving van de app.
+func StartCommandInPseudoConsole(dir, command string, env []string, cols, rows int) (*PseudoConsole, error) {
 	shell := os.Getenv("ComSpec")
 	if shell == "" {
 		shell = `C:\Windows\System32\cmd.exe`
 	}
 
-	return startPseudoConsoleLine(dir, cols, rows, shell, `"`+shell+`" /d /s /c "`+command+`"`)
+	return startPseudoConsoleLine(dir, cols, rows, env, shell, `"`+shell+`" /d /s /c "`+command+`"`)
 }
 
 // startPseudoConsole start path met args in dir, in een nieuwe pseudoconsole.
 func startPseudoConsole(dir string, cols, rows int, path string, args ...string) (*PseudoConsole, error) {
-	return startPseudoConsoleLine(dir, cols, rows, path, windows.ComposeCommandLine(append([]string{path}, args...)))
+	return startPseudoConsoleLine(dir, cols, rows, nil, path, windows.ComposeCommandLine(append([]string{path}, args...)))
 }
 
 // startPseudoConsoleLine start path met de commandoregel line in dir, in een nieuwe pseudoconsole.
-func startPseudoConsoleLine(dir string, cols, rows int, path, line string) (_ *PseudoConsole, err error) {
+func startPseudoConsoleLine(dir string, cols, rows int, env []string, path, line string) (_ *PseudoConsole, err error) {
 	size, err := consoleSize(cols, rows)
 	if err != nil {
 		return nil, err
@@ -111,7 +112,7 @@ func startPseudoConsoleLine(dir string, cols, rows int, path, line string) (_ *P
 		}
 	}()
 
-	if err := p.startProcess(dir, path, line); err != nil {
+	if err := p.startProcess(dir, env, path, line); err != nil {
 		return nil, err
 	}
 
@@ -119,7 +120,7 @@ func startPseudoConsoleLine(dir string, cols, rows int, path, line string) (_ *P
 }
 
 // startProcess start het programma in de pseudoconsole en in een Job object.
-func (p *PseudoConsole) startProcess(dir, path, line string) error {
+func (p *PseudoConsole) startProcess(dir string, env []string, path, line string) error {
 	app, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return err
@@ -129,6 +130,11 @@ func (p *PseudoConsole) startProcess(dir, path, line string) error {
 		return err
 	}
 	workDir, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return err
+	}
+
+	block, err := environmentBlock(env)
 	if err != nil {
 		return err
 	}
@@ -159,7 +165,10 @@ func (p *PseudoConsole) startProcess(dir, path, line string) error {
 	// Eerst stilgezet (CREATE_SUSPENDED): pas in het Job object mag het programma iets starten.
 	var info windows.ProcessInformation
 	flags := uint32(windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_SUSPENDED)
-	err = windows.CreateProcess(app, commandLine, nil, nil, false, flags, nil, workDir, &startup.StartupInfo, &info)
+	if block != nil {
+		flags |= windows.CREATE_UNICODE_ENVIRONMENT
+	}
+	err = windows.CreateProcess(app, commandLine, nil, nil, false, flags, block, workDir, &startup.StartupInfo, &info)
 	if err != nil {
 		return &os.PathError{Op: "start", Path: path, Err: err}
 	}
@@ -177,6 +186,26 @@ func (p *PseudoConsole) startProcess(dir, path, line string) error {
 	}
 
 	return nil
+}
+
+// environmentBlock is de omgeving van de app met extra erbij, in de vorm die CreateProcess vraagt.
+// Zonder extra is hij nil: dan erft het programma de omgeving gewoon.
+func environmentBlock(extra []string) (*uint16, error) {
+	if len(extra) == 0 {
+		return nil, nil
+	}
+	var block []uint16
+	// Environ van os/exec haalt dubbele namen weg, ongeacht hoofdletters, en houdt de laatste.
+	for _, variable := range (&exec.Cmd{Env: append(os.Environ(), extra...)}).Environ() {
+		encoded, err := windows.UTF16FromString(variable)
+		if err != nil {
+			return nil, err
+		}
+		block = append(block, encoded...)
+	}
+	block = append(block, 0)
+
+	return &block[0], nil
 }
 
 // killOnCloseJob zet process in een Job object dat alles stopt zodra de laatste handle erop

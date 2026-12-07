@@ -245,8 +245,8 @@ func (s *Store) SetForgeKind(host, kind string) error {
 type WorktreeSetup struct {
 	// Files zijn paden in de hoofdwerkmap die een nieuwe worktree meekrijgt, zoals .env.
 	Files []string `json:"files"`
-	// Command zet de worktree klaar (zoals npm ci), Run start hem; {port} in Run en URL wordt de
-	// poort van de worktree.
+	// Command zet de worktree klaar (zoals npm ci), Run start hem; {port} wordt de poort van de
+	// worktree en {project} zijn eigen projectnaam.
 	Command string `json:"command"`
 	Run     string `json:"run"`
 	URL     string `json:"url"`

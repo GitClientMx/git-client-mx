@@ -150,11 +150,11 @@ func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page stri
 		}
 	}
 
-	result.Before = s.shoot(ctx, options, main, setup, page)
+	result.Before = s.shoot(ctx, options, main, main, setup, page)
 	if err := copySetupFiles(main, wt.Path, setup.Files); err != nil {
 		result.After = Shot{Problem: err.Error()}
 	} else {
-		result.After = s.shoot(ctx, options, wt.Path, setup, page)
+		result.After = s.shoot(ctx, options, main, wt.Path, setup, page)
 	}
 	if ctx.Err() != nil {
 		return none, &Error{Code: CodeCancelled, Detail: "screenshots were stopped"}
@@ -164,17 +164,12 @@ func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page stri
 }
 
 // shoot start het commando in dir, wacht tot het adres antwoordt, fotografeert en stopt het weer.
-func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, setup settings.WorktreeSetup, page string) Shot {
+func (s *WorktreeService) shoot(ctx context.Context, options shots, main, dir string, setup settings.WorktreeSetup, page string) Shot {
 	if setup.Window {
-		return s.shootWindow(ctx, options, dir, setup)
+		return s.shootWindow(ctx, options, main, dir, setup)
 	}
 
-	line, address := setup.Run, setup.URL
-	if strings.Contains(line, portPlaceholder) || strings.Contains(address, portPlaceholder) {
-		port := strconv.Itoa(freePort(ctx, dir))
-		line = strings.ReplaceAll(line, portPlaceholder, port)
-		address = strings.ReplaceAll(address, portPlaceholder, port)
-	}
+	line, address := fillPlaceholders(ctx, dir, setup.Run, setup.URL)
 	address, err := pageAddress(address, page)
 	if err != nil {
 		return Shot{Problem: err.Error()}
@@ -184,7 +179,7 @@ func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, 
 		return Shot{Problem: "something already answers at " + address + "; stop it first"}
 	}
 
-	return s.shootRunning(ctx, options, dir, line, shotTarget{
+	return s.shootRunning(ctx, options, dir, line, composeEnv(main, dir, line), shotTarget{
 		name:  address,
 		up:    func(ctx context.Context) bool { return answers(ctx, address) },
 		take:  func(ctx context.Context) ([]byte, error) { return options.take(ctx, address) },
@@ -194,11 +189,11 @@ func (s *WorktreeService) shoot(ctx context.Context, options shots, dir string, 
 }
 
 // shootWindow is shoot voor een desktopvenster: {port} in het commando is de DevTools-poort.
-func (s *WorktreeService) shootWindow(ctx context.Context, options shots, dir string, setup settings.WorktreeSetup) Shot {
+func (s *WorktreeService) shootWindow(ctx context.Context, options shots, main, dir string, setup settings.WorktreeSetup) Shot {
 	port := freePort(ctx, dir)
-	line := strings.ReplaceAll(setup.Run, portPlaceholder, strconv.Itoa(port))
+	line := strings.NewReplacer(portPlaceholder, strconv.Itoa(port), projectPlaceholder, composeProject(dir)).Replace(setup.Run)
 
-	return s.shootRunning(ctx, options, dir, line, shotTarget{
+	return s.shootRunning(ctx, options, dir, line, composeEnv(main, dir, line), shotTarget{
 		name:  "debug port " + strconv.Itoa(port),
 		up:    func(ctx context.Context) bool { return devtools.Ready(ctx, port) },
 		take:  func(ctx context.Context) ([]byte, error) { return devtools.Capture(ctx, port) },
@@ -220,8 +215,8 @@ type shotTarget struct {
 }
 
 // shootRunning start line in dir, wacht op target, fotografeert en stopt het weer.
-func (s *WorktreeService) shootRunning(ctx context.Context, options shots, dir, line string, target shotTarget) Shot {
-	terminal, err := s.terminals.startCommand(dir, filepath.Base(dir)+" · screenshot", line, "")
+func (s *WorktreeService) shootRunning(ctx context.Context, options shots, dir, line string, env []string, target shotTarget) Shot {
+	terminal, err := s.terminals.startCommand(dir, filepath.Base(dir)+" · screenshot", line, "", env)
 	if err != nil {
 		return Shot{Problem: err.Error()}
 	}

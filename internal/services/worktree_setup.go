@@ -119,19 +119,24 @@ func (s *WorktreeService) runInWorktree(ctx context.Context, root, path, what st
 		}
 	}
 
-	url := ""
-	if strings.Contains(line, portPlaceholder) || strings.Contains(setup.URL, portPlaceholder) {
-		port := strconv.Itoa(freePort(ctx, wt.Path))
-		line = strings.ReplaceAll(line, portPlaceholder, port)
-		url = strings.ReplaceAll(setup.URL, portPlaceholder, port)
-	} else {
-		url = setup.URL
-	}
+	line, url := fillPlaceholders(ctx, wt.Path, line, setup.URL)
 	if what != "try" {
 		url = ""
 	}
 
-	return s.terminals.startCommand(wt.Path, title, line, url)
+	return s.terminals.startCommand(wt.Path, title, line, url, composeEnv(main, wt.Path, line))
+}
+
+// fillPlaceholders zet de poort en de projectnaam van de worktree op dir in het commando en het
+// adres. Een poort wordt alleen gezocht als er om gevraagd is.
+func fillPlaceholders(ctx context.Context, dir, line, url string) (string, string) {
+	values := []string{projectPlaceholder, composeProject(dir)}
+	if strings.Contains(line, portPlaceholder) || strings.Contains(url, portPlaceholder) {
+		values = append(values, portPlaceholder, strconv.Itoa(freePort(ctx, dir)))
+	}
+	replacer := strings.NewReplacer(values...)
+
+	return replacer.Replace(line), replacer.Replace(url)
 }
 
 // copyIntoNew zet de gekozen bestanden in een nieuwe worktree. Een fout is hier niet fataal: de

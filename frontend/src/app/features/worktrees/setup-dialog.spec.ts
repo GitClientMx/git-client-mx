@@ -73,6 +73,7 @@ describe('SetupDialog', () => {
     root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
     await fixture.whenStable();
     expect(root.textContent).toContain('--remote-debugging-port={port}');
+    expect(root.textContent).toContain('{project} becomes a name of its own for each worktree.');
     root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
     expect(close).toHaveBeenCalledWith({ files: [], command: '', run: 'npx electron .', url: '', window: true });

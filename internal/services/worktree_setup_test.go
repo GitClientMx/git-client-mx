@@ -59,12 +59,12 @@ func TestCopySetupFilesKeepsWhatIsThere(t *testing.T) {
 func TestCommandTerminalIsNotClaude(t *testing.T) {
 	consoles := &fakeConsoles{launcher: &fakeLauncher{running: map[int]chan struct{}{}}}
 	terminals := NewTerminalService(consoles.start, &fakeNotifier{})
-	EnableCommandTerminals(terminals, func(dir, command string, cols, rows int) (PTY, error) {
+	EnableCommandTerminals(terminals, func(dir, command string, _ []string, cols, rows int) (PTY, error) {
 		return consoles.start(dir, command, "", cols, rows)
 	})
 	dir := t.TempDir()
 
-	started, err := terminals.startCommand(dir, "x · try", "npm start", "http://localhost:4300")
+	started, err := terminals.startCommand(dir, "x · try", "npm start", "http://localhost:4300", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
