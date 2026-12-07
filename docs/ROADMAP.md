@@ -3,9 +3,9 @@
 Stand van 2 dec. 2026: wat er gebouwd is (op nummer, zoals de code ernaar verwijst), wat open staat
 en wat bewust niet gebeurt. Hoe de app werkt, staat in [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
-## Nummers 1 tot en met 100
+## Nummers 1 tot en met 110
 
-K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 komen uit de oude roadmap, 40-61 en 62-88 uit latere ideeënlijsten, 89-95 uit de brainstorm van 1 dec. 2026, 96-100 uit de ronde over vibe coding van 2 dec. 2026.
+K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 komen uit de oude roadmap, 40-61 en 62-88 uit latere ideeënlijsten, 89-95 uit de brainstorm van 1 dec. 2026, 96-100 uit de ronde over vibe coding van 2 dec. 2026, 101-110 uit de wensenlijst van 7 dec. 2026.
 
 | # | Onderdeel | Status | # | Onderdeel | Status |
 |---|---|---|---|---|---|
@@ -61,6 +61,16 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | | | | 98 | Zo controleer je het zelf | K, rest |
 | | | | 99 | Schermbewijs voor en na | K, rest |
 | | | | 100 | Nieuwe dependencies apart tonen | K, rest |
+| | | | 101 | Spec eerst, opsplitsen in golven | voorstel |
+| | | | 102 | Visuele review met scenario's | voorstel |
+| | | | 103 | Dekking van de diff | voorstel |
+| | | | 104 | Pakketcontrole | voorstel |
+| | | | 105 | Geschiedenis opschonen vóór de PR | voorstel |
+| | | | 106 | Gesprekken en transcripten bewaren | voorstel |
+| | | | 107 | Database en services per worktree | voorstel |
+| | | | 108 | Agents op een eigen server | voorstel |
+| | | | 109 | Goedkeuren vanaf de telefoon | voorstel (werkt 95 uit) |
+| | | | 110 | Voorvertoning in de graph en Redo | voorstel |
 
 Details waar code op leunt (nummers en regels behouden):
 
@@ -128,7 +138,7 @@ Nagekeken op 2 dec. 2026. "Code" = met grep of git bevestigd; "n.g." = niet geco
 - 89: tijdas per herstelronde in het review-dossier (S, waarde laag; pas als iemand het mist).
 - 90: semantische merge voor Go: bij een hernoeming de aanroepen meehernoemen als diff, alleen ondubbelzinnig en bewezen met een bouwcontrole.
 - 92: notities tussen machines (alleen als instelling, standaard uit). 93: ondertekende attestatie van herkomst.
-- 94: nalopen wat al te dicteren is. 95: nalopen wat servermodus kan; goedkeurscherm voor de telefoon is nieuw.
+- 94: nalopen wat al te dicteren is. 95: nalopen wat servermodus kan; goedkeurscherm voor de telefoon is nieuw. Uitgewerkt als 109.
 
 ### Vibe coding (96-100)
 Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde: 97 en 96 samen, dan 98, dan 100 en 99.
@@ -136,8 +146,22 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 - 96 (gebouwd, in een terminal in de app): knop in het dossier van de merge, best-of-N alle pogingen in een klik; in de draaiende app geprobeerd (3 dec. 2026).
 - 97 (gebouwd): het setupcommando draait niet vanzelf bij een nieuwe worktree, alleen via Set up worktree.
 - 98 (gebouwd, in het worktree-dossier): de oordelen overleven een herstart niet; niet in het merge-dossier-dialoog; geen screenshot bij een afgekeurde stap.
-- 99 (gebouwd, in het worktree-dossier): webpagina's en vensters via de DevTools-poort (Wails v3 en Electron geprobeerd, Wails v2 niet; splash screens worden overgeslagen; wachttijd instelbaar tot 120 s, melding als de branch achterloopt), één pagina of venster per keer, zonder aanmelding of klikken; niet in het merge-dossier; foto's alleen in het geheugen; geen knop om te stoppen; niet in de draaiende app geprobeerd.
-- 100 (gebouwd, als smell in de wachtrij): alleen zichtbaar na een proef-merge; geen eigen akkoordvinkje (smells blokkeren niet, zie 21); alleen npm, composer, go.mod en requirements*.txt, niet Cargo, pyproject of NuGet; geen lockfiles (indirecte pakketten).
+- 99 (gebouwd, in het worktree-dossier): webpagina's en vensters via de DevTools-poort (Wails v3 en Electron geprobeerd, Wails v2 niet; splash screens worden overgeslagen; wachttijd instelbaar tot 120 s, melding als de branch achterloopt), één pagina of venster per keer, zonder aanmelding of klikken; niet in het merge-dossier; foto's alleen in het geheugen; geen knop om te stoppen; niet in de draaiende app geprobeerd. Vervolg: 102.
+- 100 (gebouwd, als smell in de wachtrij): alleen zichtbaar na een proef-merge; geen eigen akkoordvinkje (smells blokkeren niet, zie 21); alleen npm, composer, go.mod en requirements*.txt, niet Cargo, pyproject of NuGet; geen lockfiles (indirecte pakketten). Vervolg: 104.
+
+### Wensenlijst (101-110)
+Uit de ronde van 7 dec. 2026 over wat gebruikers het hoogst op hun lijst hebben (AI, vibe coding, git). Niets gebouwd; met grep nagekeken dat geen ervan al bestaat. Grootte: S, M of L. Bewust niet in deze reeks: macOS en Linux (38) en andere agents dan Claude Code (zie Doen we niet).
+
+- 101 Spec eerst, opsplitsen in golven (L): uit een beschrijving van een feature schrijft Claude een spec met acceptatiecriteria; de gebruiker reviewt die met opmerkingen per regel. Daarna een voorstel van taken met de bestanden die elke taak verwacht te raken, in golven zonder overlap (voorspelling als bij 19 en 46). De criteria worden controlestappen (98) en de intentie (67). Starten blijft handwerk (43); de app schrijft niet naar CLAUDE.md (62).
+- 102 Visuele review met scenario's (M): vervolg op 99. Per project een lijst routes en stappen (inloggen, klikken, invullen), een pixeldiff tussen voor en na met de veranderde vlakken gemarkeerd, en een gebied op de foto aanwijzen met een opmerking die naar de agent gaat zoals bij 65. Inloggen alleen met testgegevens uit het project, nooit uit de kluis van de app.
+- 103 Dekking van de diff (M): in het merge-dossier welke nieuwe of gewijzigde regels geen test uitvoert (Go `-coverprofile`, Vitest, PHPUnit clover), met een knop die de agent om tests voor die regels vraagt. Naast 76 en 69; blokkeert niets (21).
+- 104 Pakketcontrole (M): vervolg op 100. Bestaat het pakket, hoe oud, hoeveel downloads, lijkt de naam op een bekend pakket (verzonnen namen die iemand registreerde), heeft het install-scripts, bekende kwetsbaarheden via een offline OSV-database; ook lockfiles, Cargo, pyproject en NuGet. Naar het register gaan alleen pakketnamen, en pas na akkoord van de gebruiker. Blokkeert niets (21).
+- 105 Geschiedenis opschonen vóór de PR (S-M): Claude stelt voor een agentbranch een kleinere reeks logische commits met berichten voor, als plan in de rebase-editor (35). De tree van de laatste commit moet gelijk blijven; daarna opnieuw door de wachtrij (24). Alleen commits die niet op een remote staan. Iets anders dan het afgewezen voorstel bij 40 (ongecommit werk splitsen).
+- 106 Gesprekken en transcripten bewaren (M): gesprekken met de assistent bewaren en doorzoeken (nu weg na sluiten, zie Git en interface). Transcripten van Claude Code aan commits koppelen, zodat Blame naast de vraag (18) het stuk gesprek toont waarin een regel ontstond. Alles lokaal; nooit vanzelf naar een remote.
+- 107 Database en services per worktree (M): vervolg op 97. Variabelen `{db}` en `{project}`, een eigen compose-projectnaam per worktree, de database klonen of vullen bij Set up worktree, opruimen bij verwijderen. Eerst kiezen welke databases (MySQL, Postgres, SQLite).
+- 108 Agents op een eigen server (L): worktrees en Claude Code via SSH op een andere machine (bv. de thuisserver); cockpit, terminals en dossiers blijven in de app. Reden: het geheugen van de laptop (WSL 4 GB). Geen cloud of account, en het blijft Claude Code (geen tweede runtime). Uit te zoeken: pseudoconsole over SSH, notities, snapshots en wachtrij aan de juiste kant.
+- 109 Goedkeuren vanaf de telefoon (M): werkt 95 uit. Servermodus als installeerbare webapp met meldingen, voor wat de app zelf vraagt: MCP-acties, een vraag van een agent, Land na een groene wachtrij. Remote Control van Claude Code dekt alleen diens eigen sessie. Eerst de beveiliging: servermodus luistert nu alleen op 127.0.0.1; geen meldingsdienst van derden zonder akkoord.
+- 110 Voorvertoning in de graph en Redo (M): vóór rebase, merge, reset of cherry-pick toont de graph grijze schaduwcommits van het resultaat. Daarnaast een tijdlijn van alle acties uit de undo-lijst, met Redo (nu niet, zie Git en interface). De graph is virtueel gescrold (zie 87 onder Doen we niet); de schaduwcommits moeten daarin passen.
 
 ### CI en tests
 
@@ -149,11 +173,11 @@ Wie agents laat bouwen, leest niet elke regel: eerst zien of het werkt. Volgorde
 - Regels stagen kiezen kan alleen met de muis; met het toetsenbord zijn alleen de hunk-knoppen bereikbaar.
 - Historie: niet zoeken op hash, geen relatieve datums.
 - Merge-editor zonder syntax highlighting (de diff heeft die wel).
-- Geen redo na Ongedaan maken.
+- Geen redo na Ongedaan maken (zie 110).
 - SSH: geen verbindingstest (`ssh -T`), geen ssh-agent-beheer, geen sleutel aan host koppelen; geen account per remote (`credential.<url>.username`).
 - Zoeken in wijzigingen: met `--follow` (één bestand) en via MCP `get_log` nog met `--skip`, zonder voortgang.
 - Eerste logpagina op 100.000 commits kost 350 ms door `--date-order`; daar zit de winst als het sneller moet.
-- Gesprekken met Claude blijven niet bewaard na het sluiten van de app.
+- Gesprekken met Claude blijven niet bewaard na het sluiten van de app (zie 106).
 - Meldingen van agents (`report_status`) staan alleen in het geheugen.
 - Tag-details van een niet-bestaande tag toont "This folder does not exist (anymore)." (`not_found` heeft één tekst).
 - Niet visueel nagekeken: merge-dossier met echte data, resultaatstanden van backport/repro/clone/new-repository, voortgang van update.
