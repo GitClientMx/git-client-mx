@@ -8,10 +8,20 @@
   <button
     type="button"
     class="panel-header__button"
+    title="Saved conversations"
+    aria-label="Saved conversations"
+    [attr.aria-pressed]="showSaved()"
+    (click)="toggleSaved()"
+  >
+    <app-icon name="history" />
+  </button>
+  <button
+    type="button"
+    class="panel-header__button"
     title="New conversation"
     aria-label="New conversation"
-    [disabled]="store.items().length === 0 && store.error() === null"
-    (click)="store.reset()"
+    [disabled]="!showSaved() && store.items().length === 0 && store.error() === null"
+    (click)="newConversation()"
   >
     <app-icon name="plus" />
   </button>
@@ -20,83 +30,87 @@
   </button>
 </header>
 
-<div #log class="log" aria-live="polite" (scroll)="onScroll($event)">
-  @if (store.status() === null) {
-    <p class="log__note">Loading…</p>
-  } @else if (!store.hasKey()) {
-    <div class="intro">
-      <p>
-        If you get stuck, for example with a merge that will not go through, Claude finds out what is going on. It proposes a plan and carries it out
-        once you approve it, with a restore point to go back to.
-      </p>
-      <p>To use it, connect an Anthropic API key.</p>
-      <a class="button button--primary intro__link" routerLink="/settings">Go to Settings</a>
-    </div>
-  } @else if (!repository.isOpen()) {
-    <p class="log__note">Open a repository; Claude works in the repository that is open.</p>
-  } @else if (store.items().length === 0) {
-    <div class="intro">
-      <p>
-        Ask Claude what is going on. It looks around by itself with read-only git commands. If it wants to change something, it proposes a plan
-        first.
-      </p>
-      <div class="intro__suggestions">
-        @for (suggestion of suggestions; track suggestion) {
-          <button type="button" class="button button--small intro__suggestion" (click)="send(suggestion)">{{ suggestion }}</button>
-        }
+@if (showSaved()) {
+  <app-saved-conversations />
+} @else {
+  <div #log class="log" aria-live="polite" (scroll)="onScroll($event)">
+    @if (store.status() === null) {
+      <p class="log__note">Loading…</p>
+    } @else if (!store.hasKey()) {
+      <div class="intro">
+        <p>
+          If you get stuck, for example with a merge that will not go through, Claude finds out what is going on. It proposes a plan and carries it out
+          once you approve it, with a restore point to go back to.
+        </p>
+        <p>To use it, connect an Anthropic API key.</p>
+        <a class="button button--primary intro__link" routerLink="/settings">Go to Settings</a>
       </div>
+    } @else if (!repository.isOpen()) {
+      <p class="log__note">Open a repository; Claude works in the repository that is open.</p>
+    } @else if (store.items().length === 0) {
+      <div class="intro">
+        <p>
+          Ask Claude what is going on. It looks around by itself with read-only git commands. If it wants to change something, it proposes a plan
+          first.
+        </p>
+        <div class="intro__suggestions">
+          @for (suggestion of suggestions; track suggestion) {
+            <button type="button" class="button button--small intro__suggestion" (click)="send(suggestion)">{{ suggestion }}</button>
+          }
+        </div>
+      </div>
+    }
+
+    @for (item of store.items(); track item.id) {
+      <app-conversation-item [item]="item" />
+    }
+
+    @if (working()) {
+      <p class="working" aria-label="Claude is working"><span class="working__dot"></span> Working…</p>
+    }
+  </div>
+
+  @if (errorMessage(); as message) {
+    <div class="error" role="alert">
+      <p>{{ message }}</p>
+      @if (store.error()?.detail; as detail) {
+        <p class="error__detail mono selectable">{{ detail }}</p>
+      }
+      <button type="button" class="button button--small" (click)="store.dismissError()">Close</button>
     </div>
   }
 
-  @for (item of store.items(); track item.id) {
-    <app-conversation-item [item]="item" />
-  }
-
-  @if (working()) {
-    <p class="working" aria-label="Claude is working"><span class="working__dot"></span> Working…</p>
-  }
-</div>
-
-@if (errorMessage(); as message) {
-  <div class="error" role="alert">
-    <p>{{ message }}</p>
-    @if (store.error()?.detail; as detail) {
-      <p class="error__detail mono selectable">{{ detail }}</p>
-    }
-    <button type="button" class="button button--small" (click)="store.dismissError()">Close</button>
-  </div>
+  <form class="composer" (submit)="$event.preventDefault(); send()">
+    <textarea
+      #question
+      class="composer__input"
+      rows="3"
+      placeholder="Ask Claude something about this repository"
+      aria-label="Question for Claude"
+      [value]="store.draft()"
+      [disabled]="!canAsk()"
+      (appInput)="onDraft($event)"
+      (keydown)="onKeydown($event)"
+    ></textarea>
+    <div class="composer__bar">
+      @if (store.usage(); as usage) {
+        <span class="composer__usage" title="Tokens in this conversation: read (of which from the cache) and written">
+          {{ usage.input + usage.cached | number }} read ({{ usage.cached | number }} from cache), {{ usage.output | number }} written
+        </span>
+      }
+      <span class="composer__spacer"></span>
+      <app-dictate-button [target]="question" [disabled]="!canAsk()" />
+      @if (store.busy()) {
+        <button type="button" class="button button--small composer__button" (click)="store.stop()">
+          <app-icon name="stop" [size]="14" />
+          Stop
+        </button>
+      } @else {
+        <button type="submit" class="button button--small button--primary composer__button" [disabled]="!canAsk() || store.draft().trim() === ''">
+          <app-icon name="send" [size]="14" />
+          Ask
+        </button>
+      }
+    </div>
+  </form>
 }
-
-<form class="composer" (submit)="$event.preventDefault(); send()">
-  <textarea
-    #question
-    class="composer__input"
-    rows="3"
-    placeholder="Ask Claude something about this repository"
-    aria-label="Question for Claude"
-    [value]="store.draft()"
-    [disabled]="!canAsk()"
-    (appInput)="onDraft($event)"
-    (keydown)="onKeydown($event)"
-  ></textarea>
-  <div class="composer__bar">
-    @if (store.usage(); as usage) {
-      <span class="composer__usage" title="Tokens in this conversation: read (of which from the cache) and written">
-        {{ usage.input + usage.cached | number }} read ({{ usage.cached | number }} from cache), {{ usage.output | number }} written
-      </span>
-    }
-    <span class="composer__spacer"></span>
-    <app-dictate-button [target]="question" [disabled]="!canAsk()" />
-    @if (store.busy()) {
-      <button type="button" class="button button--small composer__button" (click)="store.stop()">
-        <app-icon name="stop" [size]="14" />
-        Stop
-      </button>
-    } @else {
-      <button type="submit" class="button button--small button--primary composer__button" [disabled]="!canAsk() || store.draft().trim() === ''">
-        <app-icon name="send" [size]="14" />
-        Ask
-      </button>
-    }
-  </div>
-</form>

@@ -42,6 +42,7 @@ import {
   RuleSuggestion,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
+import { Conversation as SavedConversation, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import { CommandEntry } from '@bindings/git-client-mx/internal/git';
 import { CIState } from '@bindings/git-client-mx/internal/forge';
@@ -669,6 +670,7 @@ export type {
   SuggestedRule,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
+export { Conversation as SavedConversation, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
 export { Class as CommandClass, Severity } from '@bindings/git-client-mx/internal/assistant';
 export {
   AgentState,
@@ -3852,6 +3854,27 @@ export class Backend {
   onMcpActivity(handler: (call: LastCall) => void): () => void {
 
     return Events.On(McpActivity, (event) => handler(event.data));
+  }
+
+  /** De bewaarde gesprekken met Claude waarin `query` voorkomt, de nieuwste eerst; leeg geeft ze alle. */
+  savedConversations(query: string): Promise<ConversationSummary[]> {
+
+    return call(() => AssistantService.SavedConversations(query));
+  }
+
+  savedConversation(id: string): Promise<SavedConversation> {
+
+    return call(() => AssistantService.SavedConversation(id));
+  }
+
+  deleteSavedConversation(id: string): Promise<void> {
+
+    return call(() => AssistantService.DeleteSavedConversation(id));
+  }
+
+  deleteSavedConversations(): Promise<void> {
+
+    return call(() => AssistantService.DeleteSavedConversations());
   }
 
   /** Of er een sleutel voor Claude is, en welk model. */

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
+	"git-client-mx/internal/chatlog"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
@@ -104,6 +106,8 @@ type Service struct {
 	options ServiceOptions
 	vault   secretStore
 	manager *Manager
+	// saved zijn de bewaarde gesprekken (roadmap 106).
+	saved *chatlog.Conversations
 
 	mu  sync.Mutex
 	key string
@@ -126,7 +130,7 @@ const maxKeptPrompts = 8
 
 // NewService maakt de service.
 func NewService(options ServiceOptions) *Service {
-	s := &Service{options: options, vault: settings.OpenVault(filepath.Join(options.Dir, "assistant-secrets.dat"))}
+	s := &Service{options: options, vault: settings.OpenVault(filepath.Join(options.Dir, "assistant-secrets.dat")), saved: chatlog.NewConversations(filepath.Join(options.Dir, "conversations"))}
 	s.key = s.vault.Get(keyName)
 	s.manager = NewManager(Options{
 		Runner:  options.Runner,
@@ -136,6 +140,12 @@ func NewService(options ServiceOptions) *Service {
 		Client:  options.Client,
 		Approve: s.approve,
 		Toolbox: options.Toolbox,
+		Record: func(id, root string, create bool, entries []chatlog.Entry) {
+			// Bewaren is bijzaak: een volle schijf mag het gesprek niet breken.
+			if err := s.saved.Append(id, root, create, entries...); err != nil {
+				slog.Warn("assistant: conversation not saved", "error", err)
+			}
+		},
 	})
 
 	return s

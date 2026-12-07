@@ -1,0 +1,51 @@
+@if (opened(); as conversation) {
+  <div class="bar">
+    <button type="button" class="button button--small bar__button" (click)="back()">
+      <app-icon name="arrow-left" [size]="14" />
+      All conversations
+    </button>
+    <span class="bar__spacer"></span>
+    <button type="button" class="button button--small bar__button" (click)="remove(conversation.id)">
+      <app-icon name="trash" [size]="14" />
+      Delete
+    </button>
+  </div>
+  <div class="transcript">
+    <p class="meta">{{ folder(conversation.repository) }}, {{ conversation.updated | date: 'd MMM y, HH:mm' }}</p>
+    @for (entry of conversation.entries; track $index) {
+      <p class="entry entry--{{ entry.kind }} selectable">{{ entry.text }}</p>
+    }
+  </div>
+} @else {
+  <div class="bar">
+    <input
+      type="search"
+      class="bar__search"
+      placeholder="Search saved conversations"
+      aria-label="Search saved conversations"
+      [value]="query()"
+      (appInput)="search($event)"
+    />
+    <button type="button" class="button button--small bar__button" [disabled]="!found()?.length" (click)="removeAll()">Delete all</button>
+  </div>
+  <ul class="list">
+    @for (item of found(); track item.id) {
+      <li class="item">
+        <button type="button" class="item__open" (click)="open(item.id)">
+          <span class="item__title">{{ item.title }}</span>
+          <span class="meta">{{ folder(item.repository) }}, {{ item.updated | date: 'd MMM y, HH:mm' }}</span>
+          @if (item.snippet) {
+            <span class="meta">{{ item.snippet }}</span>
+          }
+        </button>
+        <button type="button" class="item__delete" title="Delete conversation" aria-label="Delete conversation" (click)="remove(item.id)">
+          <app-icon name="trash" [size]="14" />
+        </button>
+      </li>
+    } @empty {
+      @if (found() !== null) {
+        <li class="meta">{{ query() ? 'No conversation matches.' : 'No saved conversations yet.' }}</li>
+      }
+    }
+  </ul>
+}
