@@ -6,8 +6,8 @@
 # Gebruik:  task sync                        beide
 #           task sync -- github              alleen GitHub
 #
-# Wanneer: na een release (tag gepusht naar origin en CI groen), en voor GitHub ook als main zichtbaar moet
-# veranderen. Het script forceert nooit: staat een remote op een commit die niet in main zit, dan weigert git en
+# Wanneer: als main daar tussen releases moet veranderen (bij een release doet de workflow het zelf,
+# build/release/push-main.sh). Het script forceert nooit: staat een remote op een commit die niet in main zit, dan weigert git en
 # pas jij dat met de hand aan. Het pusht alleen main en de tags, nooit een agent-branch of iets anders.
 #
 # Alleen tags die op de remote ontbreken gaan mee. Een release maakt daar zelf een kale tag; wijst die naar dezelfde

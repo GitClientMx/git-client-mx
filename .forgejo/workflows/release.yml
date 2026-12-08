@@ -9,8 +9,8 @@
 #
 # De tag moet op Codeberg en op GitHub staan voordat daar een release kan komen. De job pusht hem zelf als hij er
 # ontbreekt: naar Codeberg met ACCESS_TOKEN (stap "Tag naar Codeberg"), naar GitHub met GH_ACCESS_TOKEN
-# (build/release/publish-github.sh). Een push mirror mag ook. `task sync` (scripts/sync-remotes.sh) is er alleen nog
-# om main op beide bij te werken.
+# (build/release/publish-github.sh). Een push mirror mag ook. Daarna zet de job main op beide tot de commit van de tag
+# (build/release/push-main.sh). `task sync` (scripts/sync-remotes.sh) is er om main tussen releases bij te werken.
 #
 # "Run workflow":
 # - zonder tag: een proefbuild (versie 0.0.0), 7 dagen als artifact, zonder release;
@@ -266,6 +266,23 @@ jobs:
         run: >-
           build/release/publish-github.sh "$GITHUB_REF_NAME"
           "Git Client MX $VERSION" "$RUNNER_TEMP/notes.md" dist/release
+
+      # Pas als de releases er staan: main op beide tot de commit van de tag (nooit geforceerd).
+      - name: main naar Codeberg
+        if: env.PUBLISH == 'true'
+        env:
+          RELEASE_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+        run: >-
+          bash build/release/push-main.sh "$CODEBERG_URL" "$CODEBERG_REPOSITORY" "$GITHUB_REF_NAME"
+          "${CODEBERG_REPOSITORY%%/*}"
+
+      - name: main naar GitHub
+        if: env.PUBLISH == 'true'
+        env:
+          RELEASE_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
+        run: >-
+          bash build/release/push-main.sh https://github.com GitClientMx/git-client-mx "$GITHUB_REF_NAME"
+          x-access-token
 
   # Een release die al op Codeberg staat ook hier zetten: dezelfde bestanden (gecontroleerd met SHA256SUMS) en de
   # titel van Codeberg. Lege notes worden aan beide kanten ingevuld met de notes van die tag. Voor releases van
