@@ -1,5 +1,5 @@
 import { RecentRepository } from '../../core/wails/backend';
-import { repositoryNameFromUrl } from '../start/new-repository';
+import { repositoryNameFromUrl } from '../../shared/paths';
 
 /** Zoveel recente repositories staan er in het menu zolang er niets getypt is; de rest staat op het startscherm. */
 const MAX_RECENT = 8;

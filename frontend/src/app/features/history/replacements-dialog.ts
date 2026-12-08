@@ -1,14 +1,19 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
+
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { ActionState } from '../../core/state/action-state';
 import { HistoryStore } from '../../core/state/history-store';
+
 import { RepositoryStore } from '../../core/state/repository-store';
-import { Backend, ReplacementInfo } from '../../core/wails/backend';
-import { describeErrorDetailed } from '../../core/wails/error-messages';
+
+import { Backend } from '../../core/wails/backend';
 import { InputText } from '../../shared/ui/field-events';
+
 import { openDialog } from '../../shared/ui/open-dialog';
+
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+
+import { ListedActions } from '../../core/state/listed-actions';
 
 /** De vervangingen (git replace): zien, er een maken en ze weghalen. */
 @Component({
@@ -81,30 +86,24 @@ export class ReplacementsDialog {
 
   private readonly backend = inject(Backend);
   private readonly history = inject(HistoryStore);
-  private readonly action = new ActionState();
   private readonly root = inject(RepositoryStore).repository()?.root ?? '';
 
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
 
-  /** `null` zolang de lijst niet opgehaald is. */
-  protected readonly list = signal<ReplacementInfo[] | null>(null);
   protected readonly original = signal('');
   protected readonly replacement = signal('');
   protected readonly complete = computed(() => this.original().trim() !== '' && this.replacement().trim() !== '');
-  protected readonly busy = this.action.busy;
-  protected readonly error = signal<string | null>(null);
-
-  constructor() {
-
-    void this.run(() => Promise.resolve());
-  }
+  private readonly actions = new ListedActions(() => this.backend.replacements(this.root));
+  protected readonly list = this.actions.items;
+  protected readonly busy = this.actions.busy;
+  protected readonly error = this.actions.error;
 
   protected add(event: Event): void {
 
     event.preventDefault();
 
     if (this.complete()) {
-      void this.run(async () => {
+      void this.actions.run(async () => {
         await this.backend.replaceCommit(this.root, this.original().trim(), this.replacement().trim());
         this.original.set('');
         this.replacement.set('');
@@ -115,31 +114,12 @@ export class ReplacementsDialog {
 
   protected remove(original: string): void {
 
-    void this.run(async () => {
+    void this.actions.run(async () => {
       await this.backend.removeReplacement(this.root, original);
       await this.history.reload();
     });
   }
 
-  /** Voert `task` uit en haalt daarna de lijst opnieuw op, ook als het mislukte. */
-  private async run(task: () => Promise<void>): Promise<void> {
-
-    this.error.set(null);
-
-    const result = await this.action.run(task);
-
-    if (!result.ok) {
-      const failure = this.action.error();
-
-      this.error.set(failure === null ? null : describeErrorDetailed(failure));
-    }
-
-    try {
-      this.list.set(await this.backend.replacements(this.root));
-    } catch {
-      // De fout van de actie zelf staat er al.
-    }
-  }
 }
 
 /** Opent de lijst van vervangingen. */

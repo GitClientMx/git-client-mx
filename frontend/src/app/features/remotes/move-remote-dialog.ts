@@ -9,6 +9,7 @@ import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-ev
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { RemoteItem, forgeOf, freeName, hostLabel, parseAddress } from './remote-text';
+import { RowOutcome, RowOutcomes } from '../../shared/row-outcomes';
 
 /** Een remote die verhuist. */
 export interface MoveItem extends RemoteItem {
@@ -22,12 +23,6 @@ export interface MoveItem extends RemoteItem {
 export interface MoveContext {
   items: readonly MoveItem[];
   run: (item: MoveItem, input: MoveInput) => Promise<MoveResult>;
-}
-
-/** Hoe het een regel verging: bezig, gelukt of gestopt. */
-interface Outcome {
-  tone: 'busy' | 'ok' | 'bad';
-  text: string;
 }
 
 /** Het nieuwe adres van een remote op `host` onder `owner`, in hetzelfde protocol; `null` als dat niet te maken is. */
@@ -101,7 +96,7 @@ export class MoveRemoteDialog {
   protected readonly push = signal(true);
   protected readonly keep = signal(true);
   protected readonly phase = signal<'form' | 'running' | 'done'>('form');
-  protected readonly outcomes = signal<ReadonlyMap<string, Outcome>>(new Map());
+  private readonly outcomes = new RowOutcomes();
 
   /** De hosts met een token, van Publish to…: alleen daar kan de app aanmaken. */
   protected readonly hosts = signal<PublishHost[]>([]);
@@ -145,9 +140,9 @@ export class MoveRemoteDialog {
     });
   }
 
-  protected outcomeOf(key: string): Outcome | null {
+  protected outcomeOf(key: string): RowOutcome | null {
 
-    return this.outcomes().get(key) ?? null;
+    return this.outcomes.of(key);
   }
 
   protected async move(): Promise<void> {
@@ -165,17 +160,17 @@ export class MoveRemoteDialog {
       push: this.push(),
     };
 
-    await Promise.all(this.context.items.map(async (item) => {
-      this.setOutcome(item.key, { tone: 'busy', text: 'Moving…' });
+    await this.outcomes.runEach(
+      this.context.items,
+      'Moving…',
+      async (item) => {
+        const keep = this.keep() ? (this.keepNames.get(item.key) ?? '') : '';
+        const result = await this.context.run(item, { ...base, remote: item.remote, owner: this.owner() || ownerOf(item.url), keep });
 
-      try {
-        const result = await this.context.run(item, { ...base, remote: item.remote, owner: this.owner() || ownerOf(item.url), keep: this.keep() ? (this.keepNames.get(item.key) ?? '') : '' });
-
-        this.setOutcome(item.key, result.problem === '' ? { tone: 'ok', text: outcomeText(result) } : { tone: 'bad', text: result.problem });
-      } catch (error) {
-        this.setOutcome(item.key, { tone: 'bad', text: describeErrorDetailed(toAppError(error)) });
-      }
-    }));
+        return result.problem === '' ? { tone: 'ok', text: outcomeText(result) } : { tone: 'bad', text: result.problem };
+      },
+      (error) => describeErrorDetailed(toAppError(error)),
+    );
 
     this.phase.set('done');
   }
@@ -183,14 +178,9 @@ export class MoveRemoteDialog {
   /** Hoeveel er gelukt zijn, voor de titel na afloop. */
   protected doneTitle(): string {
 
-    const done = [...this.outcomes().values()].filter((outcome) => outcome.tone === 'ok').length;
+    const done = this.outcomes.succeeded();
 
     return done === this.context.items.length ? `Moved ${plural(done, 'remote')}` : `Moved ${done} of ${this.context.items.length}`;
-  }
-
-  private setOutcome(key: string, outcome: Outcome): void {
-
-    this.outcomes.update((map) => new Map(map).set(key, outcome));
   }
 
   private async loadHosts(): Promise<void> {

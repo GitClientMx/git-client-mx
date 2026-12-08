@@ -1,14 +1,20 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
+
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { ActionState } from '../../core/state/action-state';
 import { ChangesStore } from '../../core/state/changes-store';
+
 import { RepositoryStore } from '../../core/state/repository-store';
+
 import { SubmoduleStore } from '../../core/state/submodule-store';
+
 import { Backend } from '../../core/wails/backend';
-import { describeErrorDetailed } from '../../core/wails/error-messages';
+
 import { InputText } from '../../shared/ui/field-events';
+
 import { openDialog } from '../../shared/ui/open-dialog';
+
+import { ListedActions } from '../../core/state/listed-actions';
 
 /** Waarmee de dialoog opent: met `file` staat er een patroon voor dat bestand klaar. */
 export interface LfsPatternsContext {
@@ -95,22 +101,16 @@ export class LfsPatternsDialog {
   private readonly backend = inject(Backend);
   private readonly changes = inject(ChangesStore);
   private readonly submodules = inject(SubmoduleStore);
-  private readonly action = new ActionState();
   private readonly root = inject(RepositoryStore).repository()?.root ?? '';
 
   protected readonly context = inject<LfsPatternsContext>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
 
   protected readonly pattern = signal(this.context.file === '' ? '' : lfsPatternFor(this.context.file));
-  /** `null` zolang de lijst niet opgehaald is. */
-  protected readonly patterns = signal<string[] | null>(null);
-  protected readonly busy = this.action.busy;
-  protected readonly error = signal<string | null>(null);
-
-  constructor() {
-
-    void this.run(() => Promise.resolve());
-  }
+  private readonly actions = new ListedActions(() => this.backend.lfsPatterns(this.root));
+  protected readonly patterns = this.actions.items;
+  protected readonly busy = this.actions.busy;
+  protected readonly error = this.actions.error;
 
   protected track(event: Event): void {
 
@@ -119,7 +119,7 @@ export class LfsPatternsDialog {
     const pattern = this.pattern().trim();
 
     if (pattern !== '') {
-      void this.run(async () => {
+      void this.actions.run(async () => {
         await this.backend.lfsTrack(this.root, pattern, pattern === this.context.file);
         this.pattern.set('');
         await this.refreshRepository();
@@ -129,7 +129,7 @@ export class LfsPatternsDialog {
 
   protected untrack(pattern: string): void {
 
-    void this.run(async () => {
+    void this.actions.run(async () => {
       await this.backend.lfsUntrack(this.root, pattern);
       await this.refreshRepository();
     });
@@ -140,25 +140,6 @@ export class LfsPatternsDialog {
     await Promise.all([this.changes.refresh(), this.submodules.checkLfs()]);
   }
 
-  /** Voert `task` uit en haalt daarna de lijst opnieuw op, ook als het mislukte. */
-  private async run(task: () => Promise<void>): Promise<void> {
-
-    this.error.set(null);
-
-    const result = await this.action.run(task);
-
-    if (!result.ok) {
-      const failure = this.action.error();
-
-      this.error.set(failure === null ? null : describeErrorDetailed(failure));
-    }
-
-    try {
-      this.patterns.set(await this.backend.lfsPatterns(this.root));
-    } catch {
-      // De fout van de actie zelf staat er al; zonder lijst blijft het veld bruikbaar.
-    }
-  }
 }
 
 /** Opent de patronen van Git LFS; met `file` staat er een voorstel voor dat bestand in het veld. */

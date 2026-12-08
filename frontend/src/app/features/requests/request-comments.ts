@@ -9,6 +9,7 @@ import { plural } from '../../shared/format';
 import { RequestActions } from './request-actions';
 import { ChangedChecked } from '../../shared/ui/field-events';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
+import { toggled } from '../../shared/toggled';
 
 /** Hoeveel gesprekken in één opdracht kunnen; zoals `maxReviewSend` in Go. */
 export const MAX_SEND = 30;
@@ -250,15 +251,7 @@ export class RequestComments {
 
   protected toggle(id: string): void {
 
-    this.selected.update((current) => {
-      const next = new Set(current);
-
-      if (!next.delete(id)) {
-        next.add(id);
-      }
-
-      return next;
-    });
+    this.selected.update((current) => toggled(current, id));
   }
 
   /** Antwoordt op een gesprek op de forge na een bevestiging; daarna worden de gesprekken opnieuw gelezen. */

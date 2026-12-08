@@ -5,14 +5,7 @@ import { SubmoduleStore } from '../../core/state/submodule-store';
 import { SubmoduleRequest } from '../../core/wails/backend';
 import { InputText } from '../../shared/ui/field-events';
 import { openDialog } from '../../shared/ui/open-dialog';
-
-/** De mapnaam die bij een adres past: het laatste deel zonder ".git". */
-export function folderOfUrl(url: string): string {
-
-  const last = url.trim().replace(/[/\\]+$/, '').split(/[/\\:]/).pop() ?? '';
-
-  return last.replace(/\.git$/i, '');
-}
+import { repositoryNameFromUrl } from '../../shared/paths';
 
 /** Vraagt het adres, de map en de branch van een nieuwe submodule. */
 @Component({
@@ -52,7 +45,7 @@ export class AddSubmoduleDialog {
   protected readonly path = signal('');
   protected readonly branch = signal('');
   /** De map die gebruikt wordt als het veld leeg blijft. */
-  protected readonly suggested = computed(() => folderOfUrl(this.url()));
+  protected readonly suggested = computed(() => repositoryNameFromUrl(this.url()));
 
   protected readonly request = computed<SubmoduleRequest | null>(() => {
     const url = this.url().trim();

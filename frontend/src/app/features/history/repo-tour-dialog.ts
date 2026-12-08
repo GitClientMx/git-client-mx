@@ -16,6 +16,7 @@ import { previewedRun } from '../assistant/previewed-run';
 
 import { dirLabel, madeText, mapLine, recency, share, tourSentence, windowLabel } from './tour-format';
 import { baseName } from '../../shared/paths';
+import { toggled } from '../../shared/toggled';
 
 /** Hoeveel paren "Changes together" laat zien voordat de rest achter "N more pairs" zit. */
 const PAIR_LIMIT = 5;
@@ -182,15 +183,7 @@ export class RepoTourDialog {
 
   protected toggle(path: string): void {
 
-    this.opened.update((set) => {
-      const next = new Set(set);
-
-      if (!next.delete(path)) {
-        next.add(path);
-      }
-
-      return next;
-    });
+    this.opened.update((set) => toggled(set, path));
   }
 
   protected ago(dir: TourDir): string {

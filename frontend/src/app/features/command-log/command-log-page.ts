@@ -12,6 +12,7 @@ import { Icon } from '../../shared/ui/icon';
 import { CopyText } from '../../shared/ui/copy-text';
 import { CommandMoment, commandTitle, duration, groupMoments, isModel, kindText, subcommand, toneOf } from './command-moments';
 import { InputText } from '../../shared/ui/field-events';
+import { toggled } from '../../shared/toggled';
 
 /** Hoe vaak het log ververst terwijl de weergave open is. */
 const REFRESH_MS = 2000;
@@ -123,15 +124,7 @@ export class CommandLogPage {
 
   protected toggleReads(moment: CommandMoment): void {
 
-    this.expanded.update((current) => {
-      const next = new Set(current);
-
-      if (!next.delete(moment.id)) {
-        next.add(moment.id);
-      }
-
-      return next;
-    });
+    this.expanded.update((current) => toggled(current, moment.id));
   }
 
   protected copy(text: string, what: string): void {

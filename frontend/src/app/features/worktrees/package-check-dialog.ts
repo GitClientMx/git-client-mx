@@ -5,6 +5,7 @@ import { Backend, PackageCheckName, PackageCheckPlan, PackageFacts } from '../..
 import { openDialog } from '../../shared/ui/open-dialog';
 import { factLines, factTone, nameKey, sentSummary } from './package-check-text';
 import { describeCaught } from '../../core/wails/error-messages';
+import { toggled } from '../../shared/toggled';
 
 export interface PackageCheckData {
   root: string;
@@ -146,13 +147,7 @@ export class PackageCheckDialog {
 
   protected toggle(name: PackageCheckName): void {
 
-    const next = new Set(this.chosen());
-
-    if (!next.delete(nameKey(name))) {
-      next.add(nameKey(name));
-    }
-
-    this.chosen.set(next);
+    this.chosen.update((chosen) => toggled(chosen, nameKey(name)));
   }
 
   /** Het akkoord van de gebruiker: vanaf hier gaan de aangevinkte namen de deur uit. */

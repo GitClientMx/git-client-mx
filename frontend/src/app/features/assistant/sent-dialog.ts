@@ -7,6 +7,7 @@ import { splitRedacted } from '../../shared/redacted-text';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { hasRemaining, keptText, lineId, partLines } from './struck';
 import { inputChecked } from '../../shared/format';
+import { toggled } from '../../shared/toggled';
 
 /** Wat de dialoog aan de aanroeper geeft: wat Claude niet mag lezen. */
 export interface SentChoice {
@@ -251,17 +252,7 @@ export class SentDialog {
 
     const open = (event.target as HTMLDetailsElement).open;
 
-    this.expanded.update((current) => {
-      const next = new Set(current);
-
-      if (open) {
-        next.add(part.id);
-      } else {
-        next.delete(part.id);
-      }
-
-      return next;
-    });
+    this.expanded.update((current) => toggled(current, part.id, open));
   }
 
   protected toggle(part: PromptPart): void {
@@ -289,15 +280,7 @@ export class SentDialog {
 
   private flip(id: string): void {
 
-    this.struck.update((current) => {
-      const next = new Set(current);
-
-      if (!next.delete(id)) {
-        next.add(id);
-      }
-
-      return next;
-    });
+    this.struck.update((current) => toggled(current, id));
   }
 }
 

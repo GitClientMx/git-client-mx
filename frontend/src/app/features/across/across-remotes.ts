@@ -12,6 +12,9 @@ import { Icon } from '../../shared/ui/icon';
 import { moveRemotes } from '../remotes/move-remote-dialog';
 import { RemoteItem, forgeOf, parseAddress } from '../remotes/remote-text';
 import { AddressUpdate, changeAddresses } from './address-change-dialog';
+import { toggled } from '../../shared/toggled';
+import { Latest } from '../../core/state/latest';
+import { RowOutcome, RowOutcomes } from '../../shared/row-outcomes';
 
 /** Eén remote van één repository in de tabel. */
 export interface RemoteRow {
@@ -22,12 +25,6 @@ export interface RemoteRow {
   remote: Remote;
   host: string;
   protocol: 'https' | 'ssh' | 'other';
-}
-
-/** Wat er met een regel gebeurt of gebeurde: ophalen, een nieuw adres, of waarom het niet lukte. */
-interface RowState {
-  text: string;
-  tone: 'busy' | 'ok' | 'bad';
 }
 
 /**
@@ -58,12 +55,12 @@ export class AcrossRemotes {
   protected readonly loading = signal(false);
   protected readonly host = signal('');
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
-  protected readonly states = signal<ReadonlyMap<string, RowState>>(new Map());
+  private readonly outcomes = new RowOutcomes();
   protected readonly busy = signal(false);
 
   /** Alleen de mappen tellen: de pagina werkt zijn regels bij terwijl de forges antwoorden. */
   private readonly paths = computed(() => this.repositoriesOf().map((row) => row.path), { equal: (a, b) => a.join('\n') === b.join('\n') });
-  private generation = 0;
+  private readonly latest = new Latest();
 
   /** De hosts met hun aantal remotes, de meeste eerst. */
   protected readonly hosts = computed(() => {
@@ -111,24 +108,14 @@ export class AcrossRemotes {
     return host === '' ? 'this computer' : host;
   }
 
-  protected stateOf(row: RemoteRow): RowState | null {
+  protected stateOf(row: RemoteRow): RowOutcome | null {
 
-    return this.states().get(row.key) ?? null;
+    return this.outcomes.of(row.key);
   }
 
   protected toggle(row: RemoteRow, on: boolean): void {
 
-    this.selected.update((set) => {
-      const next = new Set(set);
-
-      if (on) {
-        next.add(row.key);
-      } else {
-        next.delete(row.key);
-      }
-
-      return next;
-    });
+    this.selected.update((set) => toggled(set, row.key, on));
   }
 
   protected toggleAll(on: boolean): void {
@@ -214,36 +201,34 @@ export class AcrossRemotes {
   private async each(rows: readonly RemoteRow[], busyText: string, work: (row: RemoteRow) => Promise<void>, doneText: string): Promise<void> {
 
     this.busy.set(true);
-
-    for (const row of rows) {
-      this.setState(row.key, { text: busyText, tone: 'busy' });
-    }
-
-    await Promise.all(rows.map(async (row) => {
-      try {
+    await this.outcomes.runEach(
+      rows,
+      busyText,
+      async (row) => {
         await work(row);
-        this.setState(row.key, { text: doneText, tone: 'ok' });
-      } catch (error) {
+
+        return { text: doneText, tone: 'ok' };
+      },
+      (error) => {
         const appError = toAppError(error);
 
-        this.setState(row.key, { text: `Failed: ${appError.detail || appError.code}`, tone: 'bad' });
-      }
-    }));
-
+        return `Failed: ${appError.detail || appError.code}`;
+      },
+    );
     this.busy.set(false);
-  }
-
-  private setState(key: string, state: RowState): void {
-
-    this.states.update((map) => new Map(map).set(key, state));
   }
 
   /** Vraagt de remotes van de mappen van `rows` opnieuw, voor hun nieuwe adressen. */
   private async reload(rows: readonly RemoteRow[]): Promise<void> {
 
+    const isCurrent = this.latest.current();
     const paths = [...new Set(rows.map((row) => row.path))];
     const fresh = await Promise.all(paths.map((path) => this.remotesOf(this.group(), path)));
     const byPath = new Map(paths.map((path, index) => [path, fresh[index]]));
+
+    if (!isCurrent()) {
+      return;
+    }
 
     this.rows.update((all) => {
       const kept = all.filter((row) => !byPath.has(row.path));
@@ -254,16 +239,16 @@ export class AcrossRemotes {
 
   private async load(group: string, paths: readonly string[]): Promise<void> {
 
-    const generation = ++this.generation;
+    const isCurrent = this.latest.next();
 
     this.loading.set(true);
 
     const lists = await Promise.all(paths.map((path) => this.remotesOf(group, path)));
 
-    if (generation === this.generation) {
+    if (isCurrent()) {
       this.rows.set(lists.flat());
       this.selected.set(new Set());
-      this.states.set(new Map());
+      this.outcomes.clear();
       this.loading.set(false);
     }
   }

@@ -4,38 +4,11 @@ import { readStored, writeStored } from '../../shared/storage';
 /** Onder deze sleutel onthoudt de app waar de laatste nieuwe repository kwam. */
 const LOCATION_KEY = 'new-repository-location';
 
-/** Een schema zoals "https://" of "ssh://" vooraan een adres. */
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-
 /** Wat Windows niet in een mapnaam toelaat; zoals `forbiddenNameChars` in Go. */
 const FORBIDDEN = /[/\\:*?"<>|]/;
 
 /** Apparaatnamen van Windows, ook met een extensie erachter ("nul.txt"). */
 const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?$/i;
-
-/**
- * De mapnaam die git zelf uit een adres zou afleiden: wat na de laatste "/", "\" of ":" staat, zonder
- * ".git". Zo werkt het voor elke forge: `https://host/owner/repo.git`, `ssh://git@host:2222/owner/repo`,
- * `git@host:owner/repo.git` en een lokaal pad. Leeg als er niets af te leiden is.
- */
-export function repositoryNameFromUrl(url: string): string {
-
-  const trimmed = url.trim();
-  const withScheme = SCHEME.test(trimmed);
-  const rest = trimmed
-    .replace(SCHEME, '')
-    .replace(/[\\/]+$/, '')
-    .replace(/[\\/]\.git$/i, '')
-    .replace(/\.git$/i, '')
-    .replace(/[\\/]+$/, '');
-
-  // Alleen een host, zoals "https://user@host:8443": de host, zonder gebruiker en poort.
-  if (withScheme && !/[\\/]/.test(rest)) {
-    return rest.replace(/^.*@/, '').replace(/:\d*$/, '');
-  }
-
-  return rest.slice(Math.max(rest.lastIndexOf('/'), rest.lastIndexOf('\\'), rest.lastIndexOf(':')) + 1).trim();
-}
 
 /** Wat er mis is met een adres om te klonen, of `null`; leeg is (nog) geen fout. */
 export function cloneUrlError(url: string): string | null {

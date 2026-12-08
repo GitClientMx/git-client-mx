@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { openDialog } from '../../shared/ui/open-dialog';
 import { InputText } from '../../shared/ui/field-events';
+import { toggled } from '../../shared/toggled';
 
 /** Eén manier om te kiezen, zoals een manier van mergen. */
 export interface ForgeActionChoice {
@@ -125,15 +126,7 @@ export class ForgeActionDialog {
 
   protected tick(value: string): void {
 
-    this.ticked.update((current) => {
-      const next = new Set(current);
-
-      if (!next.delete(value)) {
-        next.add(value);
-      }
-
-      return next;
-    });
+    this.ticked.update((current) => toggled(current, value));
   }
 
   protected submit(event: Event): void {

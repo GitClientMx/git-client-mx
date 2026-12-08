@@ -7,6 +7,7 @@ import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
 import { folderName } from '../../shared/paths';
+import { toggled } from '../../shared/toggled';
 
 /** Hoe lang het typen stil moet zijn voordat de zoekopdracht vanzelf loopt. */
 export const SEARCH_DELAY = 250;
@@ -365,15 +366,7 @@ export class FileSearchStore {
   /** Klapt één bestand in of uit. */
   toggleCollapsed(key: string): void {
 
-    this.collapsedState.update((keys) => {
-      const next = new Set(keys);
-
-      if (!next.delete(key)) {
-        next.add(key);
-      }
-
-      return next;
-    });
+    this.collapsedState.update((keys) => toggled(keys, key));
   }
 
   /** Klapt alle bestanden in, of als ze dat al zijn, weer uit. */
