@@ -12,6 +12,12 @@ func CommitURL(kind Kind, remote Remote, sha string) string {
 	base := remote.WebURL() + "/" + remote.Path
 
 	switch kind {
+	case Azure:
+		if repository := azureWebURL(remote); repository != "" {
+			return repository + "/commit/" + sha
+		}
+
+		return ""
 	case GitHub:
 		return base + "/commit/" + sha + "/checks"
 	case GitLab:
@@ -64,6 +70,13 @@ func FileURL(kind Kind, remote Remote, sha, item string, folder bool) string {
 	}
 
 	switch kind {
+	case Azure:
+		repository := azureWebURL(remote)
+		if repository == "" {
+			return ""
+		}
+		// GC is de versie als commit; een map en een bestand hebben dezelfde vorm.
+		return repository + "?" + url.Values{"path": {"/" + strings.Trim(item, "/")}, "version": {"GC" + sha}}.Encode()
 	case GitHub:
 		return base + "/" + view + "/" + sha + "/" + escaped
 	case GitLab:
@@ -73,4 +86,15 @@ func FileURL(kind Kind, remote Remote, sha, item string, folder bool) string {
 	default:
 		return ""
 	}
+}
+
+// azureWebURL is de pagina van een repository op Azure DevOps; leeg als het adres er geen is. De ssh-vorm verschilt van
+// die van de website, dus remote.Path is hier niet te gebruiken.
+func azureWebURL(remote Remote) string {
+	adapter, err := newAzureAdapter(remote, nil)
+	if err != nil {
+		return ""
+	}
+
+	return adapter.API + "/" + url.PathEscape(adapter.Project) + "/_git/" + url.PathEscape(adapter.Repo)
 }

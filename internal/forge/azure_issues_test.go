@@ -15,6 +15,26 @@ func TestAzureIssueURL(t *testing.T) {
 	}
 }
 
+func TestAzurePages(t *testing.T) {
+	remote, _ := ParseRemote("git@ssh.dev.azure.com:v3/org/p/app")
+	const repository = "https://dev.azure.com/org/p/_git/app"
+	if got := CommitURL(Azure, remote, "abc"); got != repository+"/commit/abc" {
+		t.Errorf("%q", got)
+	}
+	if got := FileURL(Azure, remote, "abc", "map/een bestand.txt", false); got != repository+"?path=%2Fmap%2Feen+bestand.txt&version=GCabc" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestAzureCurrentUser(t *testing.T) {
+	adapter := azureServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"authenticatedUser":{"id":"u","providerDisplayName":"Ik Zelf"}}`)
+	})
+	if name, err := adapter.CurrentUser(context.Background()); err != nil || name != "Ik Zelf" {
+		t.Errorf("%q, %v", name, err)
+	}
+}
+
 func TestAzureWorkItems(t *testing.T) {
 	const item = `{"id":5,"fields":{"System.WorkItemType":"Task","System.Title":"titel","System.State":"To Do",
 		"System.Description":"<div>een &amp; twee</div><div>drie<br/>vier</div>","System.CreatedBy":{"displayName":"A"},
