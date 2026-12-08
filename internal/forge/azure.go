@@ -37,11 +37,22 @@ type AzureAdapter struct {
 }
 
 type azureBuild struct {
+	ID           int       `json:"id"`
+	Number       string    `json:"buildNumber"`
+	Reason       string    `json:"reason"`
+	SourceBranch string    `json:"sourceBranch"`
+	Queued       time.Time `json:"queueTime"`
+	Links        struct {
+		Web struct {
+			Href string `json:"href"`
+		} `json:"web"`
+	} `json:"_links"`
 	Status        string `json:"status"`
 	Result        string `json:"result"`
 	SourceVersion string `json:"sourceVersion"`
 	Definition    struct {
-		ID int `json:"id"`
+		ID   int    `json:"id"`
+		Name string `json:"name"`
 	} `json:"definition"`
 	// TriggerInfo noemt bij een build van een pull request de commit van de branch; SourceVersion is daar
 	// de proefmerge.
@@ -93,9 +104,7 @@ func (a *AzureAdapter) CIStatus(ctx context.Context, sha string) (CIState, error
 			State string `json:"state"`
 		} `json:"value"`
 	}
-	target := a.repositories() + "/" + url.PathEscape(repoID) + "/commits/" + url.PathEscape(sha) +
-		"/statuses?latestOnly=true&api-version=" + azureVersion
-	if err := a.Client.getJSON(ctx, target, nil, &page); err != nil && !errors.Is(err, errNotFound) {
+	if err := a.Client.getJSON(ctx, a.statuses(repoID, sha), nil, &page); err != nil && !errors.Is(err, errNotFound) {
 		return CINone, err
 	}
 
@@ -107,7 +116,7 @@ func (a *AzureAdapter) CIStatus(ctx context.Context, sha string) (CIState, error
 	// De lijst is van nieuw naar oud: per pipeline telt alleen de laatste build van deze commit.
 	seen := map[int]bool{}
 	for _, build := range builds {
-		if (build.SourceVersion != sha && build.TriggerInfo["pr.sourceSha"] != sha) || seen[build.Definition.ID] {
+		if !build.builds(sha) || seen[build.Definition.ID] {
 			continue
 		}
 		seen[build.Definition.ID] = true
@@ -119,6 +128,12 @@ func (a *AzureAdapter) CIStatus(ctx context.Context, sha string) (CIState, error
 
 func (a *AzureAdapter) repositories() string {
 	return a.API + "/" + url.PathEscape(a.Project) + "/_apis/git/repositories"
+}
+
+// statuses is het adres van de commit statuses van sha, per context alleen de laatste.
+func (a *AzureAdapter) statuses(repoID, sha string) string {
+	return a.repositories() + "/" + url.PathEscape(repoID) + "/commits/" + url.PathEscape(sha) +
+		"/statuses?latestOnly=true&api-version=" + azureVersion
 }
 
 // recentBuilds geeft de nieuwste builds van de repository en het id ervan, dat de builds-API wil.
