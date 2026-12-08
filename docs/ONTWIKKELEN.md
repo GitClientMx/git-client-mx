@@ -336,7 +336,7 @@ In tests klonen submodules uit een lokale bare repository met `protocol.file.all
 
 `internal/forge` leidt de forge af uit de remote (alle URL-vormen, GitLab-subgroepen). Bekende hosts direct; een eigen server vraagt hij één keer (`/api/v1/version`, `/api/v4/version`, `/api/v3/meta`) en bewaart het antwoord (ook "none") onder `forges` in `settings.json`; geen antwoord is geen onthouden antwoord.
 
-- GitHub (checks en statuses), GitLab (nieuwste pipeline per ref), Forgejo/Gitea (combined status), Bitbucket Cloud (alleen met een token uit de kluis; geen issues). Azure DevOps wordt alleen herkend.
+- GitHub (checks en statuses), GitLab (nieuwste pipeline per ref), Forgejo/Gitea (combined status), Bitbucket Cloud (alleen met een token uit de kluis; geen issues). Azure DevOps (builds en commit statuses; alleen met een personal access token uit de kluis).
 - Alleen commits die op een remote staan en in beeld zijn. Cache: 10 min, lopend 15 s, geen status 2 min.
 - Token: uit de kluis, anders bij HTTPS het token dat git al heeft (`credential fill` met `GCM_INTERACTIVE=never`, alleen https, nooit `approve`/`reject`). Een geweigerd token valt terug op anoniem.
 - Fouten blijven stil. GitHub anoniem: 60 verzoeken per uur, en een commit kost er twee.

@@ -328,7 +328,7 @@ func TestNewAdapterPerKind(t *testing.T) {
 		{Bitbucket, "git@bitbucket.org:team/app.git", "https://api.bitbucket.org/2.0", nil},
 		{Bitbucket, "git@ssh.bitbucket.org:team/app.git", "https://api.bitbucket.org/2.0", nil},
 		{Bitbucket, "https://bitbucket.org/a/b/c.git", "", ErrUnsupported},
-		{Azure, "https://dev.azure.com/o/p/_git/app", "", ErrUnsupported},
+		{Azure, "https://dev.azure.com/o/p/app", "", ErrUnsupported},
 		{None, "https://git.example.com/team/app", "", ErrUnsupported},
 		{Unknown, "https://git.example.com/team/app", "", ErrUnsupported},
 	}

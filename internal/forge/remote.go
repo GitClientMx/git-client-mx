@@ -19,6 +19,9 @@ var hostAliases = map[string]string{
 	"altssh.gitlab.com":    "gitlab.com",
 	"ssh.bitbucket.org":    "bitbucket.org",
 	"altssh.bitbucket.org": "bitbucket.org",
+	"ssh.dev.azure.com":    azureHost,
+	// Ook organisaties met het oude adres gebruiken over ssh de vorm v3/org/project/repo.
+	"vs-ssh.visualstudio.com": azureHost,
 }
 
 func canonicalHost(host string) string {

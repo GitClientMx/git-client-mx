@@ -21,6 +21,7 @@ const KIND_NAMES: Record<string, string> = {
   gitlab: 'GitLab',
   forgejo: 'Forgejo or Gitea',
   bitbucket: 'Bitbucket',
+  azure: 'Azure DevOps',
   none: 'Not a forge the app knows',
 };
 
