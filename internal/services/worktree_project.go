@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -76,7 +77,11 @@ func namesComposeProject(dir, command string) bool {
 	if err != nil {
 		return false
 	}
-	defer root.Close() //nolint:errcheck // Alleen gelezen.
+	defer func() {
+		if err := root.Close(); err != nil {
+			slog.Debug("closing the worktree folder", "error", err)
+		}
+	}()
 
 	dotEnv := readStart(root, ".env")
 	if dotEnvProject.Match(dotEnv) {
