@@ -256,8 +256,8 @@ G16 (skip-worktree, `worktree move`/`repair`, `fsck`, `replace`, `subtree` add/p
 ### Product en roadmap
 
 - **38 macOS en Linux** (20 nov. 2026): de komende maanden niet, een eigen project (Keychain, procesgroepen, pty, pakketten, updates). CI op Linux is de enige dekking.
-- **Azure DevOps (26, H7b)**: CI-status (A0-A1) gebouwd, nog niet live getest. Open: pull requests (A2), mergen en
-  reageren (A3), repositories (A4), pipeline-runs en logs (A5), work items (A6).
+- **Azure DevOps (26, H7b)**: CI-status (A0-A1) en pull requests (A2) gebouwd. Open: mergen, reageren en
+  reviewers (A3), repositories (A4), pipeline-runs en logs (A5), work items (A6).
 - **Release op de forge zonder tag-workflow** (26): niet.
 - **OAuth-aanmeldscherm per forge**: vraagt per forge een app-registratie; een desktop-app kan geen client-geheim veilig meeleveren.
 - **58 Nederlandse interface**: bewust besloten (21 nov.).

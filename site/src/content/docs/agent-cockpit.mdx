@@ -375,10 +375,9 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
   nothing to merge. They also need you to be on a branch, not on a detached HEAD.
 - **Create pull request… is missing.** The worktree needs commits that main doesn't have, and it can't be
   your main folder or the worktree you are looking at in the current tab. The remote must also be on a
-  forge the app can talk to: GitHub, GitLab, Bitbucket Cloud, Forgejo or Gitea. Azure DevOps is recognised
-  but can't create requests from the app.
-- **"The app has no login for this forge".** The app uses the login git has stored for an https remote, or
-  a token under **Settings → Credentials → Forge tokens**. With an SSH remote git has no login the app
+  forge the app can talk to: GitHub, GitLab, Bitbucket Cloud, Azure DevOps, Forgejo or Gitea.
+- **"The app has no login for this forge".** The app uses the login git has stored for an https remote (not
+  for Bitbucket or Azure DevOps), or a token under **Settings → Credentials → Forge tokens**. With an SSH remote git has no login the app
   can use, so add a token there (see [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server)).
   Nothing was pushed.
 - **"The forge refused the login or does not allow this".** The token is expired, or it may not create

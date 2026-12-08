@@ -224,7 +224,7 @@ For an HTTPS remote the app uses the login git already has.
 
 The tab says why, in a note under the header with a way out, instead of showing a blank list:
 
-- **No forge**: the remote is not on a forge the app knows (for example a plain SSH server, or Azure DevOps). **Remotes…**
+- **No forge**: the remote is not on a forge the app knows (for example a plain SSH server). **Remotes…**
   switches to the Remotes view, which shows where the remotes point. Add the server under **Forge tokens** and pick its kind if it is your own GitHub,
   GitLab or Forgejo.
 - **The forge did not let the app in**: the repository is private and there is no token, or the token is missing a
