@@ -35,6 +35,13 @@ func IssueURL(kind Kind, remote Remote, id string) string {
 		return base + "/issues/" + id
 	case GitLab:
 		return base + "/-/issues/" + id
+	case Azure:
+		adapter, err := newAzureAdapter(remote, nil)
+		if err != nil {
+			return ""
+		}
+
+		return adapter.API + "/" + url.PathEscape(adapter.Project) + "/_workitems/edit/" + id
 	default:
 		return ""
 	}

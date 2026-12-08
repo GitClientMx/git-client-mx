@@ -13,7 +13,7 @@ import (
 // note. Eerst de reactie en dan het sluiten: lukt de reactie niet, dan blijft de issue open en kan de gebruiker het
 // opnieuw proberen, in plaats van een gesloten issue zonder uitleg.
 
-// IssueCloser is een Adapter die ook een issue kan sluiten. Een forge die dat niet kan (Bitbucket, Azure DevOps), levert
+// IssueCloser is een Adapter die ook een issue kan sluiten. Een forge die dat niet kan (Bitbucket), levert
 // hem niet.
 type IssueCloser interface {
 	Adapter

@@ -125,8 +125,10 @@ login git has stored. An SSH remote has no login the app can use, so there you n
 show without one. Closing an issue and **New pull request…** need the same login. Without one, **New issue…**
 doesn't ask for a title (and the other two ask nothing either): the tab says a token is needed, and
 **Add a token…** takes you to Forge tokens, where the forge of this repository is already listed. The note goes
-away by itself once the token is there. On a forge that doesn't support it (Azure DevOps), the app says
-so and creates nothing.
+away by itself once the token is there. On a forge that doesn't support it (Bitbucket), the app says
+so and creates nothing. On Azure DevOps the issues are the work items of the whole project, and a new one
+becomes an Issue, Bug or Task, whichever the project has first. They need a token with **Work Items: Read
+& write**; without it the list stays empty.
 
 **Refresh** in the header asks the forge now.
 
