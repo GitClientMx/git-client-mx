@@ -4,5 +4,37 @@
   "autoMemoryEnabled": true,
   "disableWorkflows": false,
   "enableArtifact": true,
-  "enableWorkflows": true
+  "enableWorkflows": true,
+  "preferredNotifChannel": "true",
+  "enableAllProjectMcpServers": true,
+  "attribution": {
+    "commit": "Een dag niet geen code schrijven is een dag niet geleefd."
+  },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(**/*.pem)",
+      "Read(**/id_rsa*)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(rm:*)"
+    ],
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git branch:*)",
+      "Bash(ls:*)",
+      "Bash(pwd)"
+    ]
+  },
+  "cleanupPeriodDays": 90,
+  "autoUpdatesChannel": "stable"
 }
