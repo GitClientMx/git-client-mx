@@ -56,7 +56,7 @@ func TestAzureRepositories(t *testing.T) {
 	ctx := context.Background()
 
 	list, err := adapter.ListRepositories(ctx, 10)
-	if err != nil || len(list) != 1 || list[0].FullName != "My P/app" || !list[0].Private || list[0].CloneURL == "" {
+	if err != nil || len(list) != 1 || list[0].FullName != "My P/app" || !list[0].Private || list[0].CloneURL != "https://dev.azure.com/o/P/_git/app" {
 		t.Errorf("%+v, %v", list, err)
 	}
 	owners, err := adapter.RepositoryOwners(ctx)
@@ -65,7 +65,7 @@ func TestAzureRepositories(t *testing.T) {
 	}
 
 	created, err := adapter.CreateRepository(ctx, RepositoryRequest{Owner: owners[0], Name: "app", Private: true})
-	if err != nil || created.FullName != "My P/app" {
+	if err != nil || created.FullName != "My P/app" || strings.Contains(created.CloneURL, "@") {
 		t.Errorf("%+v, %v", created, err)
 	}
 	var rejected *RejectedError
