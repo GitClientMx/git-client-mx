@@ -170,17 +170,18 @@ at `HEAD`, the list follows it across renames (`git log --follow`).
 
 If your remote lives on a forge, commits can show a small mark: a check (passed), a cross (failed) or a pulsing
 dot (running). Hover it to read "CI passed", "CI failed" or "CI running". Click it to open that commit's CI page
-on the forge in your browser: the checks on GitHub, the pipelines on GitLab, the commit on Forgejo, Gitea or Bitbucket. A
+on the forge in your browser: the checks on GitHub, the pipelines on GitLab, the commit on Forgejo, Gitea, Azure DevOps or Bitbucket. A
 commit without a mark has no CI result, or the app could not find out.
 
-The app asks the forge's API. It supports GitHub (including GitHub Enterprise Server), GitLab, Bitbucket Cloud, and
-Forgejo or Gitea, such as Codeberg. It works out which one you use from the remote URL:
+The app asks the forge's API. It supports GitHub (including GitHub Enterprise Server), GitLab, Azure DevOps,
+Bitbucket Cloud, and Forgejo or Gitea, such as Codeberg. It works out which one you use from the remote URL:
 
-- `github.com`, `gitlab.com`, `bitbucket.org` and `codeberg.org` are recognised by name.
+- `github.com`, `gitlab.com`, `dev.azure.com` (and `visualstudio.com`), `bitbucket.org` and `codeberg.org` are
+  recognised by name.
 - For any other host, the app asks the server once which API it speaks (GitLab, Forgejo/Gitea or GitHub
   Enterprise) and remembers the answer.
-- For Azure DevOps the app reads CI only, and only with a personal access token that you store for
-  `dev.azure.com` in the app.
+- For Azure DevOps the app needs a personal access token that you store for `dev.azure.com` in the app; it does
+  not use the login git has.
 
 Which remote counts: the remote of your branch's upstream, or `origin`, or the only remote there is. If a
 repository has several remotes and none of those apply, there is no CI mark.

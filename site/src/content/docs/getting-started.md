@@ -58,7 +58,7 @@ nothing else happens. Links such as `gcmx://open?repo=…`, which could come fro
 **Clone** asks for:
 
 - **Address**: an HTTPS address, an `ssh://` address, `git@host:owner/repo.git`, or a local path. Any forge works.
-  **Pick from a forge…** lists your repositories on GitHub, GitLab, Bitbucket, Forgejo or Gitea instead: type the host (it starts with
+  **Pick from a forge…** lists your repositories on GitHub, GitLab, Azure DevOps (type `dev.azure.com/your-organisation`), Bitbucket, Forgejo or Gitea instead: type the host (it starts with
   one you added a token for under [Forge tokens](../logins-and-privacy/)), press **Load my repositories**, filter the list
   and click one to fill in the address. **SSH** next to a repository uses its SSH address instead of HTTPS.
 - **Location**: the folder the repository goes in. **Choose…** opens a folder picker.

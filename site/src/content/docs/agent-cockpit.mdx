@@ -195,7 +195,7 @@ new folder (`git worktree repair`). Leave the field empty if you moved the repos
 
 ## Review on the forge instead of merging here
 
-Not every team merges on one laptop. If the remote is on GitHub, GitLab, Bitbucket Cloud, Forgejo or Gitea (Codeberg), a
+Not every team merges on one laptop. If the remote is on GitHub, GitLab, Azure DevOps, Bitbucket Cloud, Forgejo or Gitea (Codeberg), a
 worktree with its own commits gets **Create pull request…** in its menu and next to **Merge into main…**
 (GitLab calls it a **merge request**, and the app follows). The dialog suggests the title and the description from the
 [merge dossier](../merge-queue/#the-merge-dossier): what was asked and what the agent did. Change them if you
@@ -233,7 +233,7 @@ it is open, merged or closed (or a draft), who wrote it, how many comments it ha
 be merged, and each reviewer with what they said (asked, approved, asked for changes, commented). **Open on forge** takes
 you there; **Refresh** reads it again. What you can do to the request from here is described under [Handling the request](#handling-the-request).
 
-This works for GitHub, GitLab, Bitbucket and Forgejo or Gitea (Codeberg). It finds the request by the name of the source branch, so a
+This works for GitHub, GitLab, Azure DevOps, Bitbucket and Forgejo or Gitea (Codeberg). It finds the request by the name of the source branch, so a
 request from a fork is not found on GitHub or Bitbucket. A public repository needs no token; a private one needs the same token as above.
 Nothing appears for a remote whose forge the app does not know.
 
@@ -254,6 +254,7 @@ message names the right that is missing for that forge.
 - GitLab decides the way in the project settings (merge commit, rebase first, or fast-forward only). The app can only add a
   squash, and only if the project allows it; the dialog says what the project does. GitLab has no *rebase and merge* choice
   per merge, so it is not offered there.
+- Azure DevOps offers all three; a branch policy that limits the merge type makes it refuse the merge.
 - Bitbucket offers what the target branch allows; **Rebase and merge** there is its rebase or fast-forward.
 
 The app sends the tip of the branch as you saw it. If the branch moved in the meantime, the forge refuses and you look again.
@@ -266,7 +267,7 @@ forge only accepts the merge and waits (GitLab, until the pipeline succeeds), th
 repository, and the button stays off until you have written something. The comment is posted under your account and everyone who can
 see the request can read it.
 
-**Reply…** sits next to each conversation under **Comments**. On GitHub, GitLab and Bitbucket it answers in the conversation itself.
+**Reply…** sits next to each conversation under **Comments**. On GitHub, GitLab, Azure DevOps and Bitbucket it answers in the conversation itself.
 Forgejo and Codeberg have no replies: the app adds a comment on the same line in a new review, which the conversation then shows.
 A conversation under the request itself gets a new comment under the request, because GitHub and Forgejo do not thread those.
 The app looks the conversation up on the forge again before it replies, so a reply never lands on a line it did not read.
@@ -277,7 +278,7 @@ never counts for code you did not look at. **Request changes** needs an explanat
 an optional comment. A forge may refuse, for example because you cannot approve your own request; the app shows what the forge said.
 
 GitLab has no *Request changes* in its API (only on its website), so the button is missing there and the box says so; **Approve…**
-works, and a comment you add is placed under the request as a separate comment. GitHub, Bitbucket and Forgejo or Codeberg offer both.
+works, and a comment you add is placed under the request as a separate comment. GitHub, Azure DevOps, Bitbucket and Forgejo or Codeberg offer both; on Azure DevOps, *Request changes* is the vote *Waiting for the author*.
 
 **Comment on a line.** Two places put a comment on a line of the diff on the forge:
 

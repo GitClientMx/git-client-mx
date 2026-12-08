@@ -1,6 +1,6 @@
 ---
 title: Stacked pull requests
-description: Open one pull or merge request per branch of a chain of agents, each on top of the one below, on GitHub, GitLab, Bitbucket, Forgejo, Gitea or Codeberg, and move the next one to main when its parent lands.
+description: Open one pull or merge request per branch of a chain of agents, each on top of the one below, on GitHub, GitLab, Azure DevOps, Bitbucket, Forgejo, Gitea or Codeberg, and move the next one to main when its parent lands.
 ---
 
 ## The problem
@@ -73,13 +73,13 @@ ones that came later.
 ## What the app chose, and why
 
 - **Ordinary pull requests on every forge.** GitHub has a feature of its own for stacked pull requests, but there is no API for it
-  that this app can call and verify, and no other forge has it. So GitHub, GitLab, Bitbucket, Forgejo, Gitea and Codeberg all get ordinary
+  that this app can call and verify, and no other forge has it. So GitHub, GitLab, Azure DevOps, Bitbucket, Forgejo, Gitea and Codeberg all get ordinary
   requests with the parent branch as base. The dialog says so.
 - **No external service.** No Graphite and no other service is involved, and nothing costs anything.
 - **Descriptions of existing requests stay as they are.** The app writes the stack list only in the requests it creates itself,
   so it never overwrites what someone wrote. They are linked from the new ones.
 - **A forge that cannot change the base from the app** says so in the step (*change it to main on the forge*) instead of failing.
-  GitHub, GitLab and Forgejo can.
+  GitHub, GitLab, Azure DevOps and Forgejo can.
 
 ## What it does not do
 
