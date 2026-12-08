@@ -24,6 +24,7 @@ const (
 	CodeGitNotFound     = "git_not_found"
 	CodeNotFound        = "not_found"
 	CodeNotRepository   = "not_repository"
+	CodeFolderRemoved   = "folder_removed"
 	CodeNotOpen         = "not_open"
 	CodeNothingToCommit = "nothing_to_commit"
 	CodeInvalidBranch   = "invalid_branch_name"

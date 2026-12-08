@@ -172,9 +172,10 @@ export class RepositoryStore {
       } catch (error) {
         const appError = toAppError(error);
 
-        // Geen repository meer: die tab komt niet terug. Elke andere fout (map tijdelijk onbereikbaar)
-        // houdt de tab in de bewaarde lijst, zodat de volgende start het opnieuw probeert.
-        if (appError.code !== 'not_repository') {
+        // Geen repository meer, of de map is verwijderd (een opgeruimde worktree): die tab komt niet terug.
+        // Elke andere fout (map tijdelijk onbereikbaar) houdt de tab in de bewaarde lijst, zodat de
+        // volgende start het opnieuw probeert.
+        if (appError.code !== 'not_repository' && appError.code !== 'folder_removed') {
           this.unreachable.push(root);
           this.toasts.failure(new AppError(appError.code, `${root} could not be opened and stays in your saved tabs: ${appError.detail}`));
         }

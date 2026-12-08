@@ -7,6 +7,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   unknown_revision: 'There is no commit, branch or tag with this name. Use a hash, or the name of a branch or tag.',
   git_not_found: 'Git was not found. Install git and make sure it is on the PATH.',
   not_found: 'This folder does not exist (anymore).',
+  folder_removed: 'This folder does not exist (anymore).',
   not_repository: 'This folder is not part of a git working tree.',
   not_open: 'This repository is not open (anymore).',
   nothing_to_commit: 'Nothing is staged to commit.',
