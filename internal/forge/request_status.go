@@ -77,7 +77,7 @@ type RequestStatus struct {
 	CI CIState
 }
 
-// RequestReader is een Adapter die ook de request bij een branch kan lezen. Een forge die dat niet kan (Azure DevOps),
+// RequestReader is een Adapter die ook de request bij een branch kan lezen. Een forge die dat niet kan,
 // levert hem niet.
 type RequestReader interface {
 	Adapter

@@ -271,8 +271,9 @@ func (s *ForgeService) resolve(ctx context.Context, url string) *ciTarget {
 	if token := s.storedToken(remote); token != "" {
 		client.Token = token
 		target.hasToken = strings.HasPrefix(remote.WebURL(), "https://")
-	} else if remote.Scheme == "https" && s.token != nil && kind != forge.Bitbucket {
-		// Niet bij Bitbucket: git bewaart daar een gebruikersnaam die de API niet wil, dus alleen de kluis.
+	} else if remote.Scheme == "https" && s.token != nil && kind != forge.Bitbucket && kind != forge.Azure {
+		// Niet bij Bitbucket (git bewaart daar een gebruikersnaam die de API niet wil) en Azure DevOps (git kan er
+		// een Entra-token hebben, dat niet als wachtwoord werkt): daar alleen de kluis.
 		if token, err := s.token(ctx, url); err == nil {
 			client.Token = token
 			target.hasToken = token != ""

@@ -69,8 +69,8 @@ func (e *RateLimitError) Error() string {
 	return "forge: rate limited until " + e.Until.Format(time.RFC3339)
 }
 
-// NewAdapter maakt de adapter voor een remote van dit soort forge. ErrUnsupported voor Azure DevOps
-// (nog niet) en voor een forge die de app niet kent.
+// NewAdapter maakt de adapter voor een remote van dit soort forge. ErrUnsupported voor een forge die de app
+// niet kent.
 func NewAdapter(kind Kind, remote Remote, client *Client) (Adapter, error) {
 	switch kind {
 	case GitHub:
@@ -99,6 +99,10 @@ func NewAdapter(kind Kind, remote Remote, client *Client) (Adapter, error) {
 		client.AllowBasic = true
 
 		return &BitbucketAdapter{Client: client, API: bitbucketAPI, Owner: remote.Owner(), Repo: remote.Name()}, nil
+	case Azure:
+		client.PasswordOnly = true
+
+		return newAzureAdapter(remote, client)
 	default:
 		return nil, ErrUnsupported
 	}
@@ -119,6 +123,9 @@ type Client struct {
 	// AllowBasic: een token van de vorm "gebruiker:geheim" gaat mee als Basic. Zo werkt een API-token van
 	// Bitbucket ("e-mail:token"); een access token zonder dubbele punt blijft Bearer.
 	AllowBasic bool
+	// PasswordOnly: het token gaat mee als wachtwoord van Basic zonder gebruikersnaam, zoals een personal
+	// access token van Azure DevOps.
+	PasswordOnly bool
 	// UserAgent gaat mee met elk verzoek; GitHub weigert een verzoek zonder.
 	UserAgent string
 
@@ -190,7 +197,8 @@ func (c *Client) fetch(ctx context.Context, target string, header http.Header) (
 	}
 
 	switch resp.StatusCode {
-	case http.StatusUnauthorized, http.StatusForbidden:
+	// 203 is de inlogpagina die Azure DevOps geeft in plaats van een 401.
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNonAuthoritativeInfo:
 		return nil, ErrNoAccess
 	case http.StatusNotFound, http.StatusUnprocessableEntity:
 		return nil, errNotFound
@@ -227,6 +235,9 @@ func (c *Client) get(ctx context.Context, target string, header http.Header, wit
 
 // authorization is de waarde van de Authorization-kop voor Token.
 func (c *Client) authorization() string {
+	if c.PasswordOnly {
+		return "Basic " + base64.StdEncoding.EncodeToString([]byte(":"+c.Token))
+	}
 	if c.AllowBasic && strings.Contains(c.Token, ":") {
 		return "Basic " + base64.StdEncoding.EncodeToString([]byte(c.Token))
 	}

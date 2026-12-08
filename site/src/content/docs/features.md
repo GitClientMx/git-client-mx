@@ -267,7 +267,7 @@ Check these if one of them matters to you.
 - **macOS and Linux.**
 - **Other languages** than English in the interface.
 - **Other AI agents** in the cockpit than Claude Code.
-- **Azure DevOps** and **Bitbucket Data Center.**
+- **Azure DevOps** beyond CI status and pull requests (no issues, pipeline logs or repository list yet), and **Bitbucket Data Center.**
 - **A bundled git.** You install git yourself.
 - **A general terminal.** The built-in terminal is for agents and for setup and run commands.
 - **Editing git config.** The app shows it, but does not change it.

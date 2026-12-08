@@ -43,7 +43,7 @@ type PullRequest struct {
 }
 
 // PullRequester is een Adapter die ook een pull of merge request kan maken. Een forge die dat niet
-// kan (Azure DevOps), levert hem niet.
+// kan, levert hem niet.
 type PullRequester interface {
 	Adapter
 	// CreatePullRequest maakt de request. ErrNoAccess zonder token of bij een weigering, en
@@ -147,7 +147,8 @@ func (c *Client) send(ctx context.Context, method, target string, header http.He
 		}
 
 		return json.Unmarshal(data, into)
-	case http.StatusUnauthorized:
+	// 203: de inlogpagina van Azure DevOps in plaats van een 401.
+	case http.StatusUnauthorized, http.StatusNonAuthoritativeInfo:
 		c.rejected.Store(true)
 
 		return ErrNoAccess

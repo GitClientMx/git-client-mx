@@ -216,7 +216,7 @@ func TestCIStatusesWithoutAForge(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	for _, remote := range []string{"", "../elders.git", "https://dev.azure.com/o/p/_git/app"} {
+	for _, remote := range []string{"", "../elders.git"} {
 		e := openRepo(t)
 		e.commit("a.txt", "1")
 		if remote != "" {

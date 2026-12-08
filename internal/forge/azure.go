@@ -1,0 +1,190 @@
+package forge
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	// azureHost is de host van Azure DevOps Services; organisaties van vroeger hebben org.visualstudio.com.
+	azureHost = "dev.azure.com"
+	// azureVersion is de versie van de REST-API.
+	azureVersion = "7.1"
+	// azureBuildCount is hoeveel van de nieuwste builds de app bekijkt; de API kan niet op commit filteren.
+	azureBuildCount = 200
+	// azureBuildTTL is hoe lang de adapter die lijst deelt tussen de commits die tegelijk gevraagd worden.
+	azureBuildTTL = 15 * time.Second
+)
+
+// AzureAdapter praat met Azure DevOps, voor één repository. De CI-status zijn de builds van Azure Pipelines
+// samen met de commit statuses van externe CI.
+type AzureAdapter struct {
+	Client *Client
+	// API is de organisatie: https://dev.azure.com/org, of https://org.visualstudio.com.
+	API     string
+	Project string
+	Repo    string
+
+	mu      sync.Mutex
+	repoID  string
+	builds  []azureBuild
+	fetched time.Time
+}
+
+type azureBuild struct {
+	Status        string `json:"status"`
+	Result        string `json:"result"`
+	SourceVersion string `json:"sourceVersion"`
+	Definition    struct {
+		ID int `json:"id"`
+	} `json:"definition"`
+	// TriggerInfo noemt bij een build van een pull request de commit van de branch; SourceVersion is daar
+	// de proefmerge.
+	TriggerInfo map[string]string `json:"triggerInfo"`
+}
+
+// newAzureAdapter leest organisatie, project en repository uit een van de vormen van een Azure-remote:
+// org/project/_git/repo, v3/org/project/repo (ssh), en bij visualstudio.com project/_git/repo, eventueel
+// na DefaultCollection. Zonder project (org/_git/repo) heet het project als de repository.
+func newAzureAdapter(remote Remote, client *Client) (*AzureAdapter, error) {
+	parts := strings.Split(remote.Path, "/")
+	api := "https://" + remote.Host
+
+	switch {
+	case remote.Host != azureHost:
+		if strings.EqualFold(parts[0], "DefaultCollection") {
+			parts = parts[1:]
+		}
+	case len(parts) == 4 && parts[0] == "v3":
+		api += "/" + url.PathEscape(parts[1])
+		parts = []string{parts[2], "_git", parts[3]}
+	default:
+		api += "/" + url.PathEscape(parts[0])
+		parts = parts[1:]
+	}
+
+	if len(parts) == 2 && parts[0] == "_git" {
+		parts = []string{parts[1], "_git", parts[1]}
+	}
+	if len(parts) != 3 || parts[1] != "_git" {
+		return nil, ErrUnsupported
+	}
+
+	return &AzureAdapter{Client: client, API: api, Project: parts[0], Repo: parts[2]}, nil
+}
+
+// CIStatus combineert de builds en de commit statuses van sha.
+func (a *AzureAdapter) CIStatus(ctx context.Context, sha string) (CIState, error) {
+	builds, repoID, err := a.recentBuilds(ctx)
+	if err != nil {
+		if errors.Is(err, errNotFound) {
+			return CINone, nil
+		}
+		return CINone, err
+	}
+
+	var page struct {
+		Value []struct {
+			State string `json:"state"`
+		} `json:"value"`
+	}
+	target := a.repositories() + "/" + url.PathEscape(repoID) + "/commits/" + url.PathEscape(sha) +
+		"/statuses?latestOnly=true&api-version=" + azureVersion
+	if err := a.Client.getJSON(ctx, target, nil, &page); err != nil && !errors.Is(err, errNotFound) {
+		return CINone, err
+	}
+
+	var states []CIState
+	for _, status := range page.Value {
+		states = append(states, azureStatus(status.State))
+	}
+
+	// De lijst is van nieuw naar oud: per pipeline telt alleen de laatste build van deze commit.
+	seen := map[int]bool{}
+	for _, build := range builds {
+		if (build.SourceVersion != sha && build.TriggerInfo["pr.sourceSha"] != sha) || seen[build.Definition.ID] {
+			continue
+		}
+		seen[build.Definition.ID] = true
+		states = append(states, azureBuildState(build.Status, build.Result))
+	}
+
+	return combine(states...), nil
+}
+
+func (a *AzureAdapter) repositories() string {
+	return a.API + "/" + url.PathEscape(a.Project) + "/_apis/git/repositories"
+}
+
+// recentBuilds geeft de nieuwste builds van de repository en het id ervan, dat de builds-API wil.
+func (a *AzureAdapter) recentBuilds(ctx context.Context) ([]azureBuild, string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.repoID == "" {
+		var repository struct {
+			ID string `json:"id"`
+		}
+		target := a.repositories() + "/" + url.PathEscape(a.Repo) + "?api-version=" + azureVersion
+		if err := a.Client.getJSON(ctx, target, nil, &repository); err != nil {
+			return nil, "", err
+		}
+		a.repoID = repository.ID
+	}
+
+	if !a.fetched.IsZero() && a.Client.clock().Sub(a.fetched) < azureBuildTTL {
+		return a.builds, a.repoID, nil
+	}
+
+	query := url.Values{
+		"repositoryId":   {a.repoID},
+		"repositoryType": {"TfsGit"},
+		"queryOrder":     {"queueTimeDescending"},
+		"$top":           {strconv.Itoa(azureBuildCount)},
+		"api-version":    {azureVersion},
+	}
+	var page struct {
+		Value []azureBuild `json:"value"`
+	}
+	target := a.API + "/" + url.PathEscape(a.Project) + "/_apis/build/builds?" + query.Encode()
+	if err := a.Client.getJSON(ctx, target, nil, &page); err != nil {
+		return nil, "", err
+	}
+	a.builds, a.fetched = page.Value, a.Client.clock()
+
+	return a.builds, a.repoID, nil
+}
+
+func azureStatus(state string) CIState {
+	switch state {
+	case "succeeded":
+		return CIPassed
+	case "failed", "error":
+		return CIFailed
+	case "pending":
+		return CIRunning
+	default:
+		return CINone
+	}
+}
+
+func azureBuildState(status, result string) CIState {
+	if status != "completed" {
+		return CIRunning
+	}
+
+	switch result {
+	case "succeeded":
+		return CIPassed
+	case "failed", "partiallySucceeded":
+		return CIFailed
+	default:
+		// canceled: geen oordeel.
+		return CINone
+	}
+}

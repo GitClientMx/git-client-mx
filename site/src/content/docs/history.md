@@ -179,7 +179,8 @@ Forgejo or Gitea, such as Codeberg. It works out which one you use from the remo
 - `github.com`, `gitlab.com`, `bitbucket.org` and `codeberg.org` are recognised by name.
 - For any other host, the app asks the server once which API it speaks (GitLab, Forgejo/Gitea or GitHub
   Enterprise) and remembers the answer.
-- Azure DevOps is recognised, but the app can't read CI from it.
+- For Azure DevOps the app reads CI only, and only with a personal access token that you store for
+  `dev.azure.com` in the app.
 
 Which remote counts: the remote of your branch's upstream, or `origin`, or the only remote there is. If a
 repository has several remotes and none of those apply, there is no CI mark.

@@ -9410,7 +9410,7 @@ export class MergeMethodInfo {
  */
 export class MergeOptionsInfo {
     /**
-     * Supported: de forge kan de app laten mergen. Onwaar is geen fout: Azure DevOps kan het niet.
+     * Supported: de forge kan de app laten mergen. Onwaar is geen fout.
      */
     "supported": boolean;
 
