@@ -1,13 +1,14 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, Operation, SplitPlan, SplitRequest, SplitSuggestion } from '../../core/wails/backend';
+import { Backend, SplitPlan, SplitRequest, SplitSuggestion } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { showSent } from '../assistant/sent-dialog';
+import { previewedRun } from '../assistant/previewed-run';
+
 import {
   Assignment,
   MAX_SPLIT_COMMITS,
@@ -261,18 +262,12 @@ export class SplitDialog {
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
 
-  protected readonly suggesting = signal(false);
+  private readonly sending = previewedRun();
+  protected readonly suggesting = this.sending.running;
   protected readonly error = signal<AppError | null>(null);
   protected readonly describe = describeError;
 
-  private current: Operation<SplitSuggestion> | null = null;
   /** Na sluiten of Stop gaat er niets meer naar Claude, ook niet als de preview nog onderweg was. */
-  private stopped = false;
-
-  constructor() {
-
-    inject(DestroyRef).onDestroy(() => this.stop());
-  }
 
   /**
    * Vraagt Claude om een verdeling en zet die in de dialoog. Vraagt de repository om bevestiging, of is `show` gezet, dan
@@ -286,50 +281,27 @@ export class SplitDialog {
       return;
     }
 
-    this.stopped = false;
     this.error.set(null);
-    this.suggesting.set(true);
 
     try {
-      const preview = await this.backend.previewSplit(root, this.plan.commits[0].hash, this.plan.head);
-      let excluded: string[] = [];
+      const suggestion = await this.sending.run({
+        root,
+        show,
+        preview: () => this.backend.previewSplit(root, this.plan.commits[0].hash, this.plan.head),
+        send: (id, excluded) => this.backend.sendSplit(root, id, excluded),
+      });
 
-      if (!this.stopped && (show || preview.confirm)) {
-        const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.backend.setConfirmBeforeSending(root, confirm) });
-
-        if (choice === null) {
-          this.stopped = true;
-        } else {
-          excluded = choice.excluded;
-        }
+      if (suggestion !== null) {
+        this.apply(suggestion);
       }
-
-      if (this.stopped) {
-        await this.backend.discardPreview(preview.prompt.id);
-
-        return;
-      }
-
-      const operation = this.backend.sendSplit(root, preview.prompt.id, excluded);
-      this.current = operation;
-      this.apply(await operation.result);
     } catch (error) {
-      const failure = toAppError(error);
-
-      // Stoppen is geen fout om te tonen.
-      if (failure.code !== 'cancelled') {
-        this.error.set(failure);
-      }
-    } finally {
-      this.current = null;
-      this.suggesting.set(false);
+      this.error.set(toAppError(error));
     }
   }
 
   protected stop(): void {
 
-    this.stopped = true;
-    this.current?.cancel();
+    this.sending.stop();
   }
 
   private apply(suggestion: SplitSuggestion): void {

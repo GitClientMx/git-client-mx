@@ -1,7 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
 import { HOTSPOT_MONTHS } from '../../core/state/hotspot-store';
@@ -12,7 +12,8 @@ import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { showSent } from '../assistant/sent-dialog';
+import { previewedRun } from '../assistant/previewed-run';
+
 import { dirLabel, madeText, mapLine, recency, share, tourSentence, windowLabel } from './tour-format';
 import { baseName } from '../../shared/paths';
 
@@ -41,7 +42,7 @@ export class RepoTourDialog {
   private readonly repositories = inject(RepositoryStore);
   private readonly navigation = inject(FileNavigation);
   private readonly clipboard = inject(Clipboard);
-  private readonly dialog = inject(Dialog);
+
   private readonly ref = inject<DialogRef<void>>(DialogRef);
 
   protected readonly tour = signal<Tour | null>(null);
@@ -89,6 +90,7 @@ export class RepoTourDialog {
     return tour === null ? 'A map from history: where the changes happened, per folder.' : tourSentence(tour);
   });
 
+  private readonly sending = previewedRun();
   private current: Operation<Tour> | null = null;
   /** Het voorstel of de samenvatting die nu loopt; Cancel stopt die eerst. */
   private side: Operation<unknown> | null = null;
@@ -97,6 +99,10 @@ export class RepoTourDialog {
 
   constructor() {
 
+    inject(DestroyRef).onDestroy(() => {
+      this.current?.cancel();
+      this.side?.cancel();
+    });
     this.load();
   }
 
@@ -262,25 +268,14 @@ export class RepoTourDialog {
     this.busy.set(true);
 
     try {
-      const preview = await this.backend.previewTour(root);
-      let excluded: string[] = [];
-
-      if (show || preview.confirm) {
-        const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.backend.setConfirmBeforeSending(root, confirm) });
-
-        if (choice === null) {
-          await this.backend.discardPreview(preview.prompt.id);
-
-          return;
-        }
-
-        excluded = choice.excluded;
-      }
-
-      const operation = this.backend.sendTour(root, preview.prompt.id, excluded);
-
-      this.side = operation;
-      this.summary.set(await operation.result);
+      this.summary.set(
+        await this.sending.run({
+          root,
+          show,
+          preview: () => this.backend.previewTour(root),
+          send: (id, excluded) => this.backend.sendTour(root, id, excluded),
+        }),
+      );
     } catch (error) {
       this.fail(error);
     } finally {
@@ -334,6 +329,12 @@ export class RepoTourDialog {
 
   /** Tijdens het lezen stopt dit de telling, of het voorstel of de samenvatting; anders sluit het de dialoog. */
   protected close(): void {
+
+    if (this.sending.running()) {
+      this.sending.stop();
+
+      return;
+    }
 
     if (this.side !== null) {
       this.side.cancel();

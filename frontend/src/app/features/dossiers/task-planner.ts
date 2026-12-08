@@ -4,13 +4,8 @@ import { Injectable, inject } from '@angular/core';
 import { StartDraftFields, StartDraftStore } from '../../core/state/start-draft-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, Operation, TaskProposal } from '../../core/wails/backend';
-import { showSent } from '../assistant/sent-dialog';
-
-/** Eén vraag om taken; `operation` is er zodra hij verstuurd is. */
-interface Run {
-  operation: Operation<TaskProposal> | null;
-}
+import { Backend } from '../../core/wails/backend';
+import { PreviewedRun } from '../assistant/previewed-run';
 
 /**
  * Vraagt Claude een spec in taken te splitsen en laat de app ze in golven indelen (ROADMAP 101). Een
@@ -24,8 +19,7 @@ export class TaskPlanner {
   private readonly toasts = inject(ToastStore);
   private readonly drafts = inject(StartDraftStore);
 
-  private readonly runs = new Map<StartDraftFields, Run>();
-
+  private readonly runs = new Map<StartDraftFields, PreviewedRun>();
 
   /** Eerst de preview van wat verstuurd wordt, als de repository daarom vraagt. Er start niets. */
   async propose(root: string, spec: string): Promise<void> {
@@ -36,46 +30,24 @@ export class TaskPlanner {
       return;
     }
 
-    const run: Run = { operation: null };
+    const run = new PreviewedRun(this.backend, this.dialog);
 
     this.runs.set(draft, run);
     draft.planning.set(true);
 
     try {
-      const preview = await this.backend.previewTasks(root, spec);
-      let excluded: string[] = [];
+      const answer = await run.run({
+        root,
+        preview: () => this.backend.previewTasks(root, spec),
+        send: (id, excluded) => this.backend.sendTasks(root, id, excluded),
+      });
 
-      if (preview.confirm) {
-        const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.backend.setConfirmBeforeSending(root, confirm) });
-
-        if (choice === null) {
-          await this.backend.discardPreview(preview.prompt.id);
-
-          return;
-        }
-
-        excluded = choice.excluded;
-      }
-
-      if (this.runs.get(draft) !== run) {
-        return;
-      }
-
-      run.operation = this.backend.sendTasks(root, preview.prompt.id, excluded);
-
-      const { tasks } = await run.operation.result;
-
-      // Na Stop telt een laat antwoord niet meer.
-      if (this.runs.get(draft) === run) {
-        draft.proposal.set({ spec, tasks, plan: null, taken: [] });
+      if (answer !== null) {
+        draft.proposal.set({ spec, tasks: answer.tasks, plan: null, taken: [] });
         await this.group(root);
       }
     } catch (error) {
-      const failure = toAppError(error);
-
-      if (failure.code !== 'cancelled') {
-        this.toasts.failure(failure);
-      }
+      this.toasts.failure(toAppError(error));
     } finally {
       if (this.runs.get(draft) === run) {
         this.runs.delete(draft);
@@ -88,7 +60,7 @@ export class TaskPlanner {
 
     const draft = this.drafts.of(root);
 
-    this.runs.get(draft)?.operation?.cancel();
+    this.runs.get(draft)?.stop();
     this.runs.delete(draft);
     draft.planning.set(false);
   }
