@@ -11,8 +11,10 @@ import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
-import { AgentStart, agentNameError, MAX_ATTEMPTS, taskError } from '../worktrees/new-agent-dialog';
-import { labelOptions, normalizeLabel, promptFields, suggestionText } from '../worktrees/prompt-library-text';
+import { agentFormState } from '../worktrees/agent-form-state';
+import { MAX_ATTEMPTS } from '../worktrees/agent-rules';
+import { AgentStart } from '../worktrees/new-agent-dialog';
+import { labelOptions, normalizeLabel } from '../worktrees/prompt-library-text';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { ContributionGraph } from './contribution-graph';
 import { agentName } from './dossier-start-text';
@@ -45,7 +47,6 @@ export interface StartDraft {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DossierStart {
-
 
   private readonly worktrees = inject(WorktreeStore);
   private readonly worktreeActions = inject(WorktreeActions);
@@ -108,21 +109,19 @@ export class DossierStart {
 
     return chosen === '' || options.includes(chosen) ? options : [...options, chosen];
   });
-  protected readonly suggestion = computed(() => {
-    const found = this.prompts.suggestions().find((item) => item.label === normalizeLabel(this.label()));
-
-    return found === undefined ? null : suggestionText(found);
+  private readonly form = agentFormState({
+    task: computed(() => this.task()),
+    name: this.name,
+    label: computed(() => this.label()),
+    attempts: computed(() => this.attempts()),
   });
-  protected readonly fields = computed(() => promptFields(this.task()));
-  protected readonly taskError = computed(() => taskError(this.task()));
-  protected readonly nameError = computed(() => agentNameError(this.name(), this.attempts()));
-  protected readonly canStart = computed(
-    () => this.task().trim() !== '' && this.taskError() === null && this.name() !== '' && this.nameError() === null && this.fields().length === 0 && !this.starting(),
-  );
-
+  protected readonly suggestion = this.form.suggestion;
+  protected readonly fields = this.form.fields;
+  protected readonly taskError = this.form.taskError;
+  protected readonly nameError = this.form.nameError;
+  protected readonly canStart = computed(() => this.task().trim() !== '' && this.form.complete() && !this.starting());
 
   protected readonly isFullSpec = computed(() => specProblem(this.task()) === null);
-
 
   /** Zet een opdracht in het vak en zet de cursor erin. */
   fill(draft: StartDraft): void {

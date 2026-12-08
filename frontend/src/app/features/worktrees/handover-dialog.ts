@@ -7,7 +7,7 @@ import { Backend, Handover } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { sentGate } from '../assistant/sent-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { agentNameError, taskError, MAX_TASK } from './new-agent-dialog';
+import { agentNameError, taskError, MAX_TASK } from './agent-rules';
 import { InputText } from '../../shared/ui/field-events';
 
 /** Wat de dialoog nodig heeft: de agent die overdraagt. */

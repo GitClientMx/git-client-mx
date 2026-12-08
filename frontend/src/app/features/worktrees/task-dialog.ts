@@ -9,7 +9,7 @@ import { Backend } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { sentGate } from '../assistant/sent-dialog';
-import { MAX_ATTEMPTS, MAX_TASK, taskError } from './new-agent-dialog';
+import { MAX_ATTEMPTS, MAX_TASK, taskError } from './agent-rules';
 import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Hoe lang de titel van een taak mag zijn; zoals `MaxTaskTitle` in Go. */
