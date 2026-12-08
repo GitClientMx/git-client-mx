@@ -1,109 +1,39 @@
-<div class="merge-editor__toolbar" role="toolbar" aria-label="Resolve conflicts">
-  @if (canSuggest() && blocks().length > 0) {
+<nav class="merge-editor__rail" aria-label="Conflicts in this file">
+  <h3 class="merge-editor__rail-title">In this file</h3>
+  @for (item of blocks(); track item.from; let i = $index) {
     <button
       type="button"
-      class="button button--small"
-      [disabled]="suggesting() || busy()"
-      title="Claude suggests a resolution for each conflict, with an explanation. You check it and save it yourself. The file is sent to Anthropic for this."
-      (click)="onSuggest()"
+      class="merge-editor__item"
+      [class.merge-editor__item--active]="i === active()"
+      [attr.aria-current]="i === active() ? 'true' : null"
+      (click)="goTo(i)"
     >
-      <app-icon name="sparkles" [size]="14" />
-      {{ suggesting() ? 'Claude is thinking…' : 'Suggest with Claude' }}
+      <span class="merge-editor__dot" [class.merge-editor__dot--claude]="hasSuggestion(item)" aria-hidden="true"></span>
+      <span class="merge-editor__item-label">Conflict {{ i + 1 }}</span>
+      <span class="merge-editor__item-line">line {{ item.line }}</span>
     </button>
-    <span class="merge-editor__divider" aria-hidden="true"></span>
+  }
+  @if (resolvedCount() > 0) {
+    <p class="merge-editor__resolved">
+      <span class="merge-editor__dot merge-editor__dot--done" aria-hidden="true"></span>
+      {{ resolvedCount() }} resolved
+    </p>
   }
   @if (blocks().length === 0) {
-    <span class="merge-editor__position merge-editor__position--done" aria-live="polite">No conflicts left in the result</span>
-  } @else {
-    <span class="merge-editor__position" aria-live="polite">Conflict {{ active() + 1 }} of {{ blocks().length }} (line {{ block()?.line }})</span>
-    <button type="button" class="button button--small" [disabled]="active() <= 0" (click)="goTo(active() - 1)" aria-label="Previous conflict">‹</button>
-    <button type="button" class="button button--small" [disabled]="active() >= blocks().length - 1" (click)="goTo(active() + 1)" aria-label="Next conflict">›</button>
-    <span class="merge-editor__divider" aria-hidden="true"></span>
-    @for (button of choices(); track button.choice) {
-      <button
-        type="button"
-        class="button button--small"
-        [disabled]="button.choice === 'base' && block()?.base === null"
-        [title]="button.title"
-        (click)="choose(button.choice)"
-      >
-        {{ button.label }}
-      </button>
-    }
+    <p class="merge-editor__none" aria-live="polite">No conflicts left. Check the result, then mark it resolved.</p>
   }
-</div>
+  <p class="merge-editor__keys">Alt+↓ and Alt+↑ jump between conflicts. Right-click in the result for the same choices.</p>
+</nav>
 
-<div class="merge-editor__sides" [class.is-empty]="block() === null">
-  <section class="side side--ours" aria-label="Ours">
-    <div class="side__head">
-      <h3 class="side__title">{{ file().oursLabel }} <span class="side__role">ours</span></h3>
-      <button type="button" class="button button--small side__take" [disabled]="block() === null" [title]="'Use the version from ' + file().oursLabel" (click)="choose('ours')">
-        Take this
-      </button>
-    </div>
-    @if (oursIntents(); as side) {
-      @if (side.entries.length > 0) {
-        <ul class="side__intents" aria-label="Intent">
-          @for (entry of side.entries; track $index) {
-            <li class="side__intent" [title]="entry.approach ? entry.text + ' - ' + entry.approach : entry.text">
-              <span class="side__intent-source">{{ intentLabel(entry) }}</span>
-              {{ entry.text }}@if (entry.approach) {<span class="side__intent-approach"> - {{ entry.approach }}</span>}
-            </li>
-          }
-          @if (side.more > 0) {
-            <li class="side__intent side__intent--more">{{ moreText(side) }}</li>
-          }
-        </ul>
-      }
-    }
-    <pre class="side__text mono selectable">{{ block()?.ours?.text || '(empty)' }}</pre>
-  </section>
-  <section class="side side--base" aria-label="Base">
-    <div class="side__head">
-      <h3 class="side__title">base <span class="side__role">before both changes</span></h3>
-      <button type="button" class="button button--small side__take" [disabled]="!block()?.base" title="Use the version from before both changes" (click)="choose('base')">
-        Take this
-      </button>
-    </div>
-    <pre class="side__text mono selectable">{{ block()?.base?.text || '(empty)' }}</pre>
-  </section>
-  <section class="side side--theirs" aria-label="Theirs">
-    <div class="side__head">
-      <h3 class="side__title">{{ file().theirsLabel }} <span class="side__role">theirs</span></h3>
-      <button type="button" class="button button--small side__take" [disabled]="block() === null" [title]="'Use the version from ' + file().theirsLabel" (click)="choose('theirs')">
-        Take this
-      </button>
-    </div>
-    @if (theirsIntents(); as side) {
-      @if (side.entries.length > 0) {
-        <ul class="side__intents" aria-label="Intent">
-          @for (entry of side.entries; track $index) {
-            <li class="side__intent" [title]="entry.approach ? entry.text + ' - ' + entry.approach : entry.text">
-              <span class="side__intent-source">{{ intentLabel(entry) }}</span>
-              {{ entry.text }}@if (entry.approach) {<span class="side__intent-approach"> - {{ entry.approach }}</span>}
-            </li>
-          }
-          @if (side.more > 0) {
-            <li class="side__intent side__intent--more">{{ moreText(side) }}</li>
-          }
-        </ul>
-      }
-    }
-    <pre class="side__text mono selectable">{{ block()?.theirs?.text || '(empty)' }}</pre>
-  </section>
-</div>
-
-<div class="merge-editor__result">
-  <h3 class="merge-editor__heading">Result <span class="merge-editor__hint">Freely editable. Ctrl+Z undoes, Ctrl+F searches.</span></h3>
-  @if (reason(); as why) {
-    <p class="merge-editor__why selectable"><app-icon name="sparkles" [size]="14" /> <strong>Claude:</strong> {{ why }}</p>
-  }
+<div class="merge-editor__main">
   <div #editor class="merge-editor__editor" [cdkContextMenuTriggerFor]="editorMenu" (contextmenu)="onEditorContextMenu($event)"></div>
-</div>
-
-<div class="merge-editor__footer">
-  <button type="button" class="button button--small" [disabled]="busy()" (click)="onRestart()">Start over</button>
-  <button type="button" class="button button--small button--primary merge-editor__save" [disabled]="busy()" (click)="onSave()">Save as resolved</button>
+  <div class="merge-editor__footer">
+    <span class="merge-editor__hint">The result is freely editable · Ctrl+Z undoes · Ctrl+F searches</span>
+    <button type="button" class="quiet" [disabled]="busy()" (click)="onRestart()">
+      <app-icon name="undo" [size]="12" />
+      Start over
+    </button>
+  </div>
 </div>
 
 <!-- In de editor: het conflict onder de cursor oplossen, en bewerken via CodeMirror zelf. -->
@@ -120,7 +50,7 @@
           (cdkMenuItemTriggered)="choose(button.choice)"
         >
           <app-icon name="merge" [size]="14" />
-          <span>Use {{ button.label.toLowerCase() }}</span>
+          <span>Use {{ button.label }}</span>
           <span class="menu__hint">{{ button.title }}</span>
         </button>
       }

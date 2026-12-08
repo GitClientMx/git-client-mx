@@ -42,6 +42,22 @@ describe('ConflictPanel: Open in merge tool', () => {
     return root;
   }
 
+  function menuItem(label: string): HTMLButtonElement | undefined {
+
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find(
+      (b) => b.querySelector(':scope > span')?.textContent?.trim() === label,
+    );
+  }
+
+  /** Open in merge tool staat in het menu ⋯ van het bestand. */
+  async function openMergeTool(root: HTMLElement): Promise<void> {
+
+    await vi.waitFor(() => expect(root.querySelector('[aria-label="More for this file"]')).not.toBeNull());
+    root.querySelector<HTMLButtonElement>('[aria-label="More for this file"]')?.click();
+    await vi.waitFor(() => expect(menuItem('Open in merge tool…')).toBeDefined());
+    menuItem('Open in merge tool…')?.click();
+  }
+
   function button(root: ParentNode, label: string): HTMLButtonElement | undefined {
 
     return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label);
@@ -50,7 +66,7 @@ describe('ConflictPanel: Open in merge tool', () => {
   it('vraagt eerst om een tool als er geen is gekozen', async () => {
     const root = await render();
 
-    button(root, 'Open in merge tool')?.click();
+    await openMergeTool(root);
 
     await vi.waitFor(() => expect(root.textContent).toContain('Choose a merge tool under Settings first.'));
     expect(backend.openMergeTool).not.toHaveBeenCalled();
@@ -61,7 +77,7 @@ describe('ConflictPanel: Open in merge tool', () => {
     backend.openMergeTool.mockResolvedValue({ changed: true, text: 'een\nopgelost\ndrie\n', markersLeft: false });
     const root = await render();
 
-    button(root, 'Open in merge tool')?.click();
+    await openMergeTool(root);
 
     await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Use the result?'));
     expect(backend.openMergeTool).toHaveBeenCalledWith(REPOSITORY.root, expect.stringContaining('meld'), 'a.txt');
@@ -77,7 +93,7 @@ describe('ConflictPanel: Open in merge tool', () => {
     backend.openMergeTool.mockResolvedValue({ changed: true, text: 'x\n', markersLeft: false });
     const root = await render();
 
-    button(root, 'Open in merge tool')?.click();
+    await openMergeTool(root);
     await vi.waitFor(() => expect(document.querySelector('.confirm .dialog__title')?.textContent).toBe('Use the result?'));
     button(document.querySelector('.confirm') ?? document, 'Cancel')?.click();
 
@@ -90,7 +106,7 @@ describe('ConflictPanel: Open in merge tool', () => {
     backend.openMergeTool.mockResolvedValue({ changed: false, text: '', markersLeft: true });
     const root = await render();
 
-    button(root, 'Open in merge tool')?.click();
+    await openMergeTool(root);
 
     await vi.waitFor(() => expect(root.textContent).toContain('The merge tool made no changes'));
     expect(document.querySelector('.confirm')).toBeNull();
@@ -102,7 +118,7 @@ describe('ConflictPanel: Open in merge tool', () => {
     backend.openMergeTool.mockRejectedValue(new AppError('tool_failed', 'exit status 3'));
     const root = await render();
 
-    button(root, 'Open in merge tool')?.click();
+    await openMergeTool(root);
 
     await vi.waitFor(() => expect(root.querySelector('.conflict__error')?.textContent).toContain('The merge tool ended with an error'));
     expect(backend.saveConflict).not.toHaveBeenCalled();

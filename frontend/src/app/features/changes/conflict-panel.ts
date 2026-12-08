@@ -1,32 +1,47 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild } from '@angular/core';
-
+import { CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuTrigger } from '@angular/cdk/menu';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { ConflictStore } from '../../core/state/conflict-store';
 import { DiffToolPreference } from '../../core/state/diff-tool-preference';
 import { ToastStore } from '../../core/state/toast-store';
-import { ConflictFile, ConflictKind, ConflictResolution } from '../../core/wails/backend';
+import { ConflictFile, ConflictIntent, ConflictKind, ConflictResolution, SideIntents } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon, IconName } from '../../shared/ui/icon';
 import { MergeEditor } from './merge-editor';
 import { AskClaude } from '../assistant/ask-claude';
 import { sentGate } from '../assistant/sent-dialog';
-import { ChangedChecked } from '../../shared/ui/field-events';
 
-/** Een knop om het hele bestand op te lossen. */
+/** Een keuze voor het hele bestand: in het menu ⋯, en als kaart bij een bestand zonder regels om samen te voegen. */
 interface WholeChoice {
   resolution: ConflictResolution;
   label: string;
-  primary: boolean;
+  /** Wat de keuze doet, onder het label. */
+  hint: string;
+  /** De knop op de kaart. */
+  action: string;
+  /** Van welke kant de keuze komt, voor de kleur op de kaart. */
+  side: 'ours' | 'theirs';
+  icon: IconName;
+}
+
+/** Eén kant boven het resultaat: de naam, wat hij is, en wat hem bracht. */
+interface SideSummary {
+  label: string;
+  role: string;
+  entries: readonly ConflictIntent[];
+  more: number;
 }
 
 /**
- * Rechts bij Wijzigingen, voor een bestand met een conflict: de merge-editor voor tekst, en
- * anders een keuze voor het hele bestand (een kant houden of verwijderen).
+ * Rechts bij Wijzigingen, voor een bestand met een conflict (canvas D41): bovenaan het pad, een zin wat er aan de hand is,
+ * de teller en Mark resolved, met alles voor het hele bestand in het menu ⋯; daaronder wie wat deed, en de merge-editor met
+ * een kaart per conflict. Een bestand zonder regels om samen te voegen (verwijderd, binair, te groot) krijgt keuzekaarten.
  */
 @Component({
   selector: 'app-conflict-panel',
-  imports: [MergeEditor, AskClaude, ChangedChecked],
+  imports: [MergeEditor, AskClaude, Icon, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuTrigger],
   templateUrl: './conflict-panel.html',
   styleUrl: './conflict-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,15 +57,20 @@ export class ConflictPanel {
   protected readonly mergeNotice = signal<string | null>(null);
   private readonly editor = viewChild(MergeEditor);
 
-  /** De uitleg bij het laatste voorstel van Claude, per conflict. */
-  protected readonly explanations = signal<string[] | null>(null);
-  /** Per conflict: Claude zegt dat de intenties van beide kanten elkaar uitsluiten en koos er een. */
-  protected readonly exclusions = signal<boolean[]>([]);
-  /** De nummers (vanaf 1) van de conflicten waar de intenties elkaar uitsluiten, voor de waarschuwing. */
-  protected readonly excludingBlocks = computed(() => this.exclusions().flatMap((excluding, index) => (excluding ? [index + 1] : [])));
+  /** Hoeveel conflicten er nog in het resultaat staan; `null` zonder editor. */
+  protected readonly remaining = computed(() => this.editor()?.remaining() ?? null);
+  /** Hoeveel conflicten een voorstel van Claude hebben dat nog niet is overgenomen. */
+  protected readonly suggested = computed(() => this.editor()?.suggested() ?? 0);
 
   protected readonly errorMessage = errorText(this.store.error);
   protected readonly actionErrorMessage = errorText(this.store.actionError);
+  /** De map en de naam van het bestand, apart: de map staat gedempt. */
+  protected readonly path = computed(() => {
+    const path = this.store.file()?.path ?? '';
+    const slash = path.lastIndexOf('/');
+
+    return { folder: path.slice(0, slash + 1), name: path.slice(slash + 1) };
+  });
   /** Wat er aan de hand is, in een zin. */
   protected readonly explanation = computed(() => {
     const file = this.store.file();
@@ -62,43 +82,75 @@ export class ConflictPanel {
 
     return file === null ? [] : wholeChoices(file);
   });
+  /** De twee kanten boven het resultaat, met wat elke kant wilde als dat bekend is. */
+  protected readonly sides = computed<{ ours: SideSummary; theirs: SideSummary } | null>(() => {
+    const file = this.store.file();
+    const intents = this.store.intents();
 
-  constructor() {
+    if (file === null) {
+      return null;
+    }
 
-    // Bij een ander bestand hoort de uitleg niet meer.
-    effect(() => {
-      this.store.file();
-      this.explanations.set(null);
-      this.exclusions.set([]);
-    });
+    return {
+      ours: summary(file.oursLabel, 'current', intents?.ours ?? null),
+      theirs: summary(file.theirsLabel, 'incoming', intents?.theirs ?? null),
+    };
+  });
+
+  /** De regel bij een intentie: de vraag, de opdracht of het commitbericht, met de commit erbij. */
+  protected intentLabel(entry: ConflictIntent): string {
+
+    switch (entry.source) {
+      case 'note':
+        return `Request ${entry.commit}`;
+      case 'task':
+        return 'Agent task';
+      default:
+        return entry.commit;
+    }
   }
 
-  protected async suggest(text: string): Promise<void> {
+  protected intentTitle(side: SideSummary): string {
 
-    this.explanations.set(null);
+    const lines = side.entries.map((entry) => `${this.intentLabel(entry)} ${entry.text}${entry.approach ? ` - ${entry.approach}` : ''}`);
 
-    this.exclusions.set([]);
+    return side.more > 0 ? [...lines, `and ${side.more} more`].join('\n') : lines.join('\n');
+  }
 
-    const blocks = await this.store.suggest(text, sentGate(this.dialog));
+  protected async suggest(): Promise<void> {
+
+    const editor = this.editor();
+
+    if (editor === undefined) {
+      return;
+    }
+
+    const blocks = await this.store.suggest(editor.currentText(), sentGate(this.dialog));
 
     if (blocks === null) {
       return;
     }
 
-    if (this.editor()?.applySuggestions(blocks.map((block) => block.text)) === true) {
-      this.explanations.set(blocks.map((block) => block.explanation));
-      this.exclusions.set(blocks.map((block) => block.intentsExclude));
-    } else {
+    if (!editor.offerSuggestions(blocks)) {
       // Het voorstel kwam, maar de tekst was intussen veranderd.
       this.toasts.error('The result has changed in the meantime. Ask for a new suggestion.');
     }
   }
 
-  protected dismissSuggestion(): void {
+  protected acceptAll(): void {
 
-    this.explanations.set(null);
+    this.editor()?.acceptAll();
+  }
 
-    this.exclusions.set([]);
+  /** Mark resolved: het resultaat van de editor opslaan; met conflicten erin vraagt de editor het eerst. */
+  protected async finish(): Promise<void> {
+
+    await this.editor()?.requestSave();
+  }
+
+  protected async startOver(): Promise<void> {
+
+    await this.editor()?.requestRestart();
   }
 
   protected save(text: string): void {
@@ -130,7 +182,6 @@ export class ConflictPanel {
       await this.store.resolve(choice.resolution);
     }
   }
-
   /** Opent het conflict in de merge-tool uit de instellingen; daarna beslist de gebruiker of het resultaat het bestand wordt. */
   protected async openMergeTool(): Promise<void> {
 
@@ -194,6 +245,11 @@ export class ConflictPanel {
   }
 }
 
+function summary(label: string, role: string, side: SideIntents | null): SideSummary {
+
+  return { label, role, entries: side?.entries ?? [], more: side?.more ?? 0 };
+}
+
 function explain(file: ConflictFile): string {
 
   const { oursLabel: ours, theirsLabel: theirs } = file;
@@ -232,18 +288,40 @@ function explain(file: ConflictFile): string {
 
 function wholeChoices(file: ConflictFile): WholeChoice[] {
 
+  const { oursLabel: ours, theirsLabel: theirs } = file;
   const choices: WholeChoice[] = [];
 
   if (file.ours.exists) {
-    choices.push({ resolution: ConflictResolution.ResolveOurs, label: `Keep version from ${file.oursLabel}`, primary: false });
+    choices.push({
+      resolution: ConflictResolution.ResolveOurs,
+      label: `Keep the version from ${ours}`,
+      hint: file.theirs.exists ? `Drop what ${theirs} changed in this file` : `Keep the file as ${ours} has it`,
+      action: 'Keep it',
+      side: 'ours',
+      icon: 'file',
+    });
   }
 
   if (file.theirs.exists) {
-    choices.push({ resolution: ConflictResolution.ResolveTheirs, label: `Keep version from ${file.theirsLabel}`, primary: false });
+    choices.push({
+      resolution: ConflictResolution.ResolveTheirs,
+      label: `Keep the version from ${theirs}`,
+      hint: file.ours.exists ? `Drop what ${ours} changed in this file` : `Keep the file as ${theirs} has it`,
+      action: 'Keep it',
+      side: 'theirs',
+      icon: 'file',
+    });
   }
 
   if (!file.ours.exists || !file.theirs.exists) {
-    choices.push({ resolution: ConflictResolution.ResolveDelete, label: 'Delete file', primary: false });
+    choices.push({
+      resolution: ConflictResolution.ResolveDelete,
+      label: 'Delete the file',
+      hint: file.ours.exists ? `As ${theirs} did` : file.theirs.exists ? `As ${ours} did` : 'Neither side kept it',
+      action: 'Delete it',
+      side: file.ours.exists ? 'theirs' : 'ours',
+      icon: 'trash',
+    });
   }
 
   return choices;

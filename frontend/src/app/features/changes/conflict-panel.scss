@@ -1,42 +1,172 @@
+// Het conflictpaneel (canvas D41): kop met pad, zin, teller en Mark resolved; wie wat deed; dan de merge-editor of keuzekaarten.
 :host {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  container-type: inline-size;
+  --conflict-current: var(--color-accent);
+  --conflict-incoming: var(--color-success);
+  --conflict-claude: var(--graph-4, #8250df);
 }
 
 .conflict {
   &__header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2) var(--space-3);
-    padding: var(--space-2) var(--space-3);
+    padding: 14px 18px 12px;
     border-bottom: 1px solid var(--color-border);
   }
 
   &__heading {
     flex: 1;
-    min-width: 200px;
+    min-width: 220px;
   }
 
   &__path {
     overflow: hidden;
-    font-size: var(--font-size-md);
-    font-weight: 600;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  &__explanation {
+  &__folder {
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+    font-weight: 400;
+  }
+
+  &__explanation {
+    margin: 3px 0 0;
+    color: var(--color-text-muted);
+    font-size: 12.5px;
   }
 
   &__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+
+    &--open {
+      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+      color: var(--color-danger);
+    }
+
+    &--claude {
+      background: color-mix(in srgb, var(--conflict-claude) 14%, transparent);
+      color: var(--conflict-claude);
+    }
+
+    &--done {
+      background: color-mix(in srgb, var(--color-success) 14%, transparent);
+      color: var(--color-success);
+    }
+  }
+
+  // Wie wat deed, één keer boven het resultaat: huidig links in blauw, binnenkomend rechts in groen.
+  &__sides {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__side {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 18px;
+
+    & + & {
+      border-left: 1px solid var(--color-border);
+    }
+  }
+
+  &__swatch {
+    flex: none;
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-top: 4px;
+    border-radius: 3px;
+    background: var(--conflict-current);
+  }
+
+  &__side--theirs &__swatch,
+  &__choice--theirs &__swatch {
+    background: var(--conflict-incoming);
+  }
+
+  &__side-text {
+    min-width: 0;
+  }
+
+  &__side-name,
+  &__intent {
+    margin: 0;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__role {
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+
+  &__intent {
+    color: var(--color-text-muted);
+  }
+
+  &__intent-source {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+
+  &__intent-more {
+    margin-left: 4px;
+    opacity: 0.8;
+  }
+
+  &__remembered {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: 12px 18px 0;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--conflict-claude) 30%, transparent);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--conflict-claude) 6%, transparent);
+  }
+
+  &__remembered-text {
+    flex: 1;
+    min-width: 200px;
+    margin: 0;
+    font-size: 12.5px;
+  }
+
+  &__notice {
+    margin: var(--space-2) 18px 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
 
   &__error {
@@ -44,7 +174,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-1);
-    margin: var(--space-2) var(--space-3) 0;
+    margin: var(--space-2) 18px 0;
     padding: var(--space-2);
     border: 1px solid var(--color-danger);
     border-radius: var(--radius-sm);
@@ -59,7 +189,7 @@
   }
 
   &__message {
-    padding: var(--space-4) var(--space-3);
+    padding: var(--space-4) 18px;
     color: var(--color-text-muted);
 
     &--error {
@@ -70,54 +200,52 @@
   &__editor {
     flex: 1;
   }
+
+  // Een bestand zonder regels om samen te voegen: één kaart per keuze.
+  &__choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    padding: 16px 18px;
+  }
+
+  &__choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+  }
+
+  &__choice-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+
+    .conflict__swatch {
+      margin-top: 0;
+    }
+  }
+
+  &__choice-hint {
+    margin: 0 0 6px;
+    color: var(--color-text-muted);
+    font-size: 12.5px;
+  }
 }
 
-// Git (rerere) kent dit conflict van eerder, en zette de oplossing van toen in het bestand.
-.conflict__remembered {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  margin: var(--space-2) var(--space-3) 0;
-  padding: var(--space-2);
-  border: 1px solid var(--color-success);
-  border-radius: var(--radius-sm);
-}
+@container (max-width: 560px) {
+  .conflict__sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-// De instelling om oplossingen te onthouden, onder de kop.
-.conflict__remember {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-2) var(--space-3) 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-// De uitleg bij een voorstel van Claude, boven de editor.
-.conflict__claude {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  margin: var(--space-2) var(--space-3) 0;
-  padding: var(--space-2);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-}
-
-.conflict__claude-warning {
-  margin: 0;
-  color: var(--color-warning);
-}
-
-.conflict__claude-excluding {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.conflict__claude-list {
-  margin: 0;
-  padding-left: 20px;
-  color: var(--color-text-muted);
+  .conflict__side + .conflict__side {
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
 }

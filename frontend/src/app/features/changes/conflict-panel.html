@@ -1,69 +1,93 @@
-<header class="conflict__header">
-  @if (store.file(); as file) {
-    <div class="conflict__heading">
-      <h2 class="conflict__path selectable" [title]="file.path">{{ file.path }}</h2>
-      <p class="conflict__explanation">{{ explanation() }}</p>
-    </div>
-    <div class="conflict__actions">
-      @for (choice of wholeChoices(); track choice.resolution) {
-        <button type="button" class="button button--small" [disabled]="store.busy()" (click)="resolve(choice)">{{ choice.label }}</button>
-      }
-      @if (file.editable) {
-        <button
-          type="button"
-          class="button button--small"
-          [disabled]="store.busy()"
-          title="Opens the base, ours and theirs in the merge tool from Settings and waits until it closes. You decide afterwards whether the result is used."
-          (click)="openMergeTool()"
-        >
-          Open in merge tool
-        </button>
-      }
-      <button
-        type="button"
-        class="button button--small"
-        [disabled]="store.busy()"
-        title="For when you resolved the file yourself, for example in your own editor"
-        (click)="markResolved()"
-      >
-        Mark as resolved
-      </button>
-    </div>
-  }
-</header>
-
 @if (store.file(); as file) {
   @if (file.remembered) {
     <div class="conflict__remembered" role="status">
-      <p>
-        <strong>Resolved before.</strong> Git remembered how you resolved this conflict earlier (rerere), and put that resolution in the file.
-        The editor below still shows the conflict itself.
-      </p>
-      <div class="button-row">
-        <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="store.useRemembered()">
-          Use the remembered resolution
+      <span class="conflict__badge conflict__badge--claude">Resolved before</span>
+      <p class="conflict__remembered-text">Git remembers how you resolved this exact conflict (rerere), and can apply it again.</p>
+      <button type="button" class="button button--small button--primary" [disabled]="store.busy()" (click)="store.useRemembered()">Use it</button>
+      <button
+        type="button"
+        class="quiet"
+        [disabled]="store.busy()"
+        title="Git forgets this resolution and the file gets its conflict markers back; the current file goes to the trash first"
+        (click)="store.forgetRemembered()"
+      >
+        Forget it
+      </button>
+    </div>
+  }
+
+  <header class="conflict__header">
+    <div class="conflict__heading">
+      <h2 class="conflict__path mono selectable" [title]="file.path">
+        @if (path().folder) {
+          <span class="conflict__folder">{{ path().folder }}</span>
+        }
+        {{ path().name }}
+      </h2>
+      <p class="conflict__explanation">{{ explanation() }}</p>
+    </div>
+    <div class="conflict__actions">
+      @if (remaining(); as left) {
+        @if (suggested() > 0) {
+          <span class="conflict__badge conflict__badge--claude">{{ suggested() === 1 ? '1 suggestion' : suggested() + ' suggestions' }}</span>
+          <button type="button" class="button button--small" [disabled]="store.busy()" (click)="acceptAll()">Accept all</button>
+        } @else {
+          <span class="conflict__badge conflict__badge--open">{{ left === 1 ? '1 conflict left' : left + ' conflicts left' }}</span>
+        }
+        @if (assistant.hasKey()) {
+          <button
+            type="button"
+            class="button button--small"
+            [disabled]="store.suggesting() || store.busy()"
+            title="Claude suggests a resolution for each conflict, with an explanation. You accept it per conflict and save it yourself. The file is sent to Anthropic for this."
+            (click)="suggest()"
+          >
+            <app-icon name="sparkles" [size]="14" />
+            {{ store.suggesting() ? 'Claude is thinking…' : 'Suggest with Claude' }}
+          </button>
+        }
+      } @else if (remaining() === 0) {
+        <span class="conflict__badge conflict__badge--done">All resolved</span>
+      }
+      <button type="button" class="button button--small" aria-label="More for this file" title="More for this file" [cdkMenuTriggerFor]="more">
+        <app-icon name="more" [size]="14" />
+      </button>
+      @if (file.editable) {
+        <button type="button" class="button button--small" [class.button--primary]="remaining() === 0" [disabled]="store.busy()" (click)="finish()">
+          <app-icon name="check" [size]="14" />
+          Mark resolved
         </button>
-        <button
-          type="button"
-          class="button button--small"
-          [disabled]="store.busy()"
-          title="Git forgets this resolution and the file gets its conflict markers back; the current file goes to the trash first"
-          (click)="store.forgetRemembered()"
-        >
-          Forget it
-        </button>
-      </div>
+      }
+    </div>
+  </header>
+
+  @if (file.editable && sides(); as both) {
+    <div class="conflict__sides">
+      @for (side of [both.ours, both.theirs]; track side.role) {
+        <div class="conflict__side" [class.conflict__side--theirs]="side.role === 'incoming'" [attr.aria-label]="side.label + ', ' + side.role">
+          <span class="conflict__swatch" aria-hidden="true"></span>
+          <div class="conflict__side-text">
+            <p class="conflict__side-name">
+              <strong>{{ side.label }}</strong> <span class="conflict__role">{{ side.role }}</span>
+            </p>
+            @if (side.entries[0]; as first) {
+              <p class="conflict__intent" [title]="intentTitle(side)">
+                <span class="conflict__intent-source">{{ intentLabel(first) }}</span>
+                {{ first.text }}
+                @if (side.entries.length > 1 || side.more > 0) {
+                  <span class="conflict__intent-more">+{{ side.entries.length - 1 + side.more }} more</span>
+                }
+              </p>
+            }
+          </div>
+        </div>
+      }
     </div>
   }
 }
 
-<label class="conflict__remember" title="Git then remembers how you resolve a conflict and applies it when the same conflict comes back, for example in a long rebase (git config rerere.enabled)">
-  <input type="checkbox" [checked]="store.remembering()" [disabled]="store.busy()" (appChecked)="store.setRemember($event)" />
-  Remember how I resolve conflicts in this repository
-</label>
-
 @if (mergeNotice(); as notice) {
-  <p class="conflict__remember" role="status">{{ notice }}</p>
+  <p class="conflict__notice" role="status">{{ notice }}</p>
 }
 
 @if (actionErrorMessage(); as message) {
@@ -79,26 +103,6 @@
   </div>
 }
 
-@if (explanations(); as items) {
-  <div class="conflict__claude" role="status">
-    <p><strong>Claude's suggestion.</strong> Check the result before you save; Ctrl+Z in the editor undoes it.</p>
-    @if (excludingBlocks(); as blocks) {
-      @if (blocks.length > 0) {
-        <p class="conflict__claude-warning" role="alert">
-          <strong>The intents of both sides exclude each other</strong> in {{ blocks.length === 1 ? 'conflict' : 'conflicts' }} {{ blocks.join(', ') }}.
-          They cannot both hold in the result. Claude kept one side: decide for yourself which one you want.
-        </p>
-      }
-    }
-    <ol class="conflict__claude-list">
-      @for (item of items; track $index) {
-        <li [class.conflict__claude-excluding]="exclusions()[$index]">{{ item }}</li>
-      }
-    </ol>
-    <button type="button" class="button button--small" (click)="dismissSuggestion()">Close</button>
-  </div>
-}
-
 @if (errorMessage(); as message) {
   <p class="conflict__message conflict__message--error">{{ message }}</p>
 } @else if (store.loading()) {
@@ -110,16 +114,74 @@
       [file]="file"
       [initialText]="store.initialText()"
       [busy]="store.busy()"
-      [canSuggest]="assistant.hasKey()"
-      [suggesting]="store.suggesting()"
-      [intents]="store.intents()"
-      [explanations]="explanations()"
-      (suggest)="suggest($event)"
       (textChange)="store.keepDraft($event)"
       (save)="save($event)"
       (restart)="restart()"
     />
   } @else {
-    <p class="conflict__message">Choose above what happens to this file.</p>
+    <div class="conflict__choices" role="group" aria-label="What happens to this file">
+      @for (choice of wholeChoices(); track choice.resolution) {
+        <div class="conflict__choice" [class.conflict__choice--theirs]="choice.side === 'theirs'">
+          <p class="conflict__choice-title"><span class="conflict__swatch" aria-hidden="true"></span>{{ choice.label }}</p>
+          <p class="conflict__choice-hint">{{ choice.hint }}</p>
+          <button
+            type="button"
+            class="button button--small"
+            [class.button--primary]="$first"
+            [attr.aria-label]="choice.label"
+            [disabled]="store.busy()"
+            (click)="resolve(choice)"
+          >
+            {{ choice.action }}
+          </button>
+        </div>
+      }
+    </div>
   }
 }
+
+<ng-template #more>
+  <div class="menu" cdkMenu>
+    <div class="menu__heading" aria-hidden="true">The whole file</div>
+    @for (choice of wholeChoices(); track choice.resolution) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="resolve(choice)">
+        <app-icon [name]="choice.icon" [size]="14" />
+        <span>{{ choice.label }}</span>
+        <span class="menu__hint">{{ choice.hint }}</span>
+      </button>
+    }
+    @if (store.file()?.editable) {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="openMergeTool()">
+        <app-icon name="external" [size]="14" />
+        <span>Open in merge tool…</span>
+        <span class="menu__hint">The tool from Settings; afterwards you decide whether its result is used</span>
+      </button>
+    }
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="markResolved()">
+      <app-icon name="check" [size]="14" />
+      <span>I resolved it myself</span>
+      <span class="menu__hint">Mark it resolved as the file is on disk now, for example after your own editor</span>
+    </button>
+    @if (store.file()?.editable) {
+      <div class="menu__separator" role="separator"></div>
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="startOver()">
+        <app-icon name="undo" [size]="14" />
+        <span>Start over</span>
+        <span class="menu__hint">Back to the merge git made; your edits to the result go</span>
+      </button>
+    }
+    <div class="menu__separator" role="separator"></div>
+    <button
+      type="button"
+      class="menu__item"
+      cdkMenuItemCheckbox
+      [cdkMenuItemChecked]="store.remembering()"
+      [disabled]="store.busy()"
+      (cdkMenuItemTriggered)="store.setRemember(!store.remembering())"
+    >
+      <app-icon name="check" [size]="14" />
+      <span>Remember my resolutions</span>
+      <span class="menu__hint">Git applies them when the same conflict comes back, for example in a long rebase (rerere)</span>
+    </button>
+  </div>
+</ng-template>

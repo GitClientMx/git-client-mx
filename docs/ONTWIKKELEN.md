@@ -905,6 +905,7 @@ Wat per scherm vastligt (canvas-nummers staan in het code-commentaar):
 | Voortgang naast Push (D38, B) | `features/sync/sync-status` | Eén vak: bovenaan wat git doet met stap en percentage, eronder vier streepjes (de stappen van git); daarna de uitkomst met duur, dan CI met één streepje per workflow. Niets knippert. |
 | Sneltoetsen (D39) | `features/settings/shortcut-settings` | Twee kolommen groepen (CSS columns, een groep breekt niet); één regel per commando met toetskapjes; klik op de regel neemt op, ✕ en ↺ alleen bij aanwijzen; All / With keys / Changed. |
 | Claude-instellingen (D40) | `features/settings/claude-settings`, `small-things-settings` | Twee kolommen: links Key and model (gemaskeerde sleutel, Replace/Delete) en Small things als kaart (per functie Claude \| Local model, velden alleen bij lokaal, onderaan waar de tekst heen gaat); rechts wat Claude mag voorstellen als schakelaars in de groepen van het MCP-tabblad, met All on/off. |
+| Conflict oplossen (D41) | `features/changes/conflict-panel`, `merge-editor`, `conflict-cards` | Kop met pad, zin, teller en Mark resolved, het hele bestand in ⋯; wie wat deed één keer (current blauw, incoming groen); elk conflict als CodeMirror-blokwidget over de markeringen (die blijven de bron), met Use / Both ▾ / Edit by hand en het voorstel van Claude met Accept; links een lijstje met Alt+↓/↑. |
 
 ### Bij een nieuw scherm
 
@@ -988,7 +989,7 @@ Eigen wijzigingen in de werkmap.
 Merge, rebase, cherry-pick of revert in de werkmap. Bij een rebase zegt de `title` van *Started* welke stap. De operatiebalk valt op deze pagina weg.
 
 - **Volgorde:** conflictbestanden (opgelost, nu, nog), "N other files merged cleanly", onderaan *What each side wanted*.
-- **Materiaal:** het conflictpaneel van Changes: beide kanten met *Take this*, resultaat met voorstel van Claude en één zin waarom, merge-editor, een kant kiezen voor het hele bestand.
+- **Materiaal:** het conflictpaneel van Changes: elk conflict als kaart in het resultaat (Use main / Use incoming / Both / Edit by hand), het voorstel van Claude met waarom in de kaart, keuzes voor het hele bestand in het menu ⋯.
 - **Bewijs:** wat nog openstaat, andere bestanden die klaar zijn, volgende stappen van een rebase, *Safe to try*.
 - **Beslissing:** *Hand back to <agent>* (alleen bij een agent-branch) *· Abort …… · Skip this commit…* (rebase, cherry-pick, revert) *· Complete merge* of *Continue*, pas zonder conflicten. `git am` rondt je in de terminal af.
 

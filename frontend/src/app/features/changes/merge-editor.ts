@@ -4,14 +4,15 @@ import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, redoDepth, selectAll, undo, undoDepth } from '@codemirror/commands';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { EditorState, Extension, RangeSetBuilder, StateCommand } from '@codemirror/state';
+import { EditorState, Extension, Prec, RangeSetBuilder, StateCommand } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, drawSelection, highlightActiveLine, highlightSpecialChars, keymap, lineNumbers } from '@codemirror/view';
 
-import { ConflictFile, ConflictIntent, ConflictIntents, SideIntents } from '../../core/wails/backend';
-import { BlockChoice, ConflictBlock, blockAt, parseConflicts, resolveBlock } from '../../shared/merge/conflict-blocks';
+import { ConflictFile } from '../../core/wails/backend';
+import { BlockChoice, ConflictBlock, parseConflicts, resolveBlock } from '../../shared/merge/conflict-blocks';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { canReadClipboard, readClipboardText } from '../../shared/ui/selection';
+import { CardSuggestion, activeIndex, blockKey, conflictCards, refreshCards, shortLabel } from './conflict-cards';
 
 /** Een knop om een conflict op te lossen. */
 interface ChoiceButton {
@@ -21,12 +22,11 @@ interface ChoiceButton {
 }
 
 /**
- * De merge-editor: bovenaan de drie versies van het conflict onder de cursor (ons, basis, hun),
- * daaronder het resultaat in een gewone teksteditor met de conflictmarkeringen van git.
+ * De merge-editor (canvas D41): het resultaat als gewone teksteditor, met elk conflict als kaart erin (beide kanten in kleur,
+ * de keuzes erboven), en links een lijstje van de conflicten.
  *
- * De markeringen in de tekst zijn de enige bron: een knop vervangt het blok onder de cursor, en
- * wie zelf de markeringen weghaalt, heeft dat conflict ook opgelost. Ongedaan maken werkt voor
- * beide (Ctrl+Z).
+ * De markeringen van git in de tekst zijn de enige bron: een keuze vervangt het blok, en wie met de hand de markeringen
+ * weghaalt (Edit by hand), heeft dat conflict ook opgelost. Ongedaan maken werkt voor beide (Ctrl+Z).
  *
  * Een rechtsklik in het resultaat zet de cursor daar (buiten de selectie) en opent een menu: het
  * conflict daar oplossen, ongedaan maken en de gewone bewerkingen. Die gaan via CodeMirror en niet
@@ -46,13 +46,6 @@ export class MergeEditor {
   /** De tekst om mee te beginnen; anders dan `file().merged` als er een concept was. */
   readonly initialText = input.required<string>();
   readonly busy = input(false);
-  /** Of de knop voor een voorstel van Claude er staat (alleen met een sleutel). */
-  readonly canSuggest = input(false);
-  readonly suggesting = input(false);
-  /** Wat elke kant wilde, boven zijn tekst; `null` zolang het niet bekend is. */
-  readonly intents = input<ConflictIntents | null>(null);
-  /** De uitleg van Claude bij zijn voorstel, een zin per conflict in de volgorde van het bestand; `null` zonder voorstel. */
-  readonly explanations = input<readonly string[] | null>(null);
 
   /** De tekst na elke wijziging, om als concept te bewaren. */
   readonly textChange = output<string>();
@@ -60,8 +53,6 @@ export class MergeEditor {
   readonly save = output<string>();
   /** Opnieuw beginnen met de samenvoeging van git. */
   readonly restart = output();
-  /** Claude om een voorstel vragen, met de tekst zoals hij nu is. */
-  readonly suggest = output<string>();
 
   private readonly dialog = inject(Dialog);
   private readonly clipboard = inject(Clipboard);
@@ -73,16 +64,21 @@ export class MergeEditor {
 
   protected readonly text = signal('');
   private readonly cursor = signal(0);
+  /** Hoeveel conflicten er waren toen het bestand geladen werd, voor "N resolved". */
+  private readonly initialCount = signal(0);
+  /** De voorstellen van Claude, op `blockKey`; een conflict dat opgelost is, valt er vanzelf uit. */
+  private readonly suggestions = signal<ReadonlyMap<string, CardSuggestion>>(new Map());
+  /** De conflicten die met de hand bewerkt worden, op `blockKey`. */
+  private readonly editing = signal<ReadonlySet<string>>(new Set());
 
   protected readonly blocks = computed(() => parseConflicts(this.text()));
+  /** Hoeveel conflicten er nog in het resultaat staan. */
+  readonly remaining = computed(() => this.blocks().length);
+  /** Hoeveel van die conflicten een voorstel van Claude hebben. */
+  readonly suggested = computed(() => this.blocks().filter((block) => this.suggestions().has(blockKey(block))).length);
+  protected readonly resolvedCount = computed(() => Math.max(0, this.initialCount() - this.blocks().length));
   /** Het conflict onder de cursor, anders het volgende, anders het laatste; `-1` zonder conflicten. */
-  protected readonly active = computed(() => {
-    const blocks = this.blocks();
-    const index = blockAt(blocks, this.cursor());
-
-    return index === -1 ? blocks.length - 1 : index;
-  });
-  protected readonly block = computed<ConflictBlock | null>(() => this.blocks()[this.active()] ?? null);
+  protected readonly active = computed(() => activeIndex(this.blocks(), this.cursor()));
   /** Alleen het conflict waar de cursor echt in staat: het menu lost niet een ander op. */
   protected readonly blockAtCursor = computed<ConflictBlock | null>(() => {
     const cursor = this.cursor();
@@ -95,36 +91,17 @@ export class MergeEditor {
   protected readonly selectAll = selectAll;
   protected readonly choices = computed<ChoiceButton[]>(() => {
     const { oursLabel: ours, theirsLabel: theirs } = this.file();
+    const current = shortLabel(ours, 'current');
+    const incoming = shortLabel(theirs, 'incoming');
 
     return [
-      { choice: 'ours', label: 'Ours', title: `The version from ${ours}` },
-      { choice: 'theirs', label: 'Theirs', title: `The version from ${theirs}` },
-      { choice: 'ours-theirs', label: 'Both, ours first', title: `${ours}, with ${theirs} below it` },
-      { choice: 'theirs-ours', label: 'Both, theirs first', title: `${theirs}, with ${ours} below it` },
-      { choice: 'base', label: 'Base', title: 'The version from before both changes' },
+      { choice: 'ours', label: current, title: `The lines from ${ours}` },
+      { choice: 'theirs', label: incoming, title: `The lines from ${theirs}` },
+      { choice: 'ours-theirs', label: `both, ${current} first`, title: `${ours}, with ${theirs} below it` },
+      { choice: 'theirs-ours', label: `both, ${incoming} first`, title: `${theirs}, with ${ours} below it` },
+      { choice: 'base', label: 'base', title: 'The version from before both changes' },
     ];
   });
-
-  /** Waarom Claude het conflict waar je nu bent zo oploste: één zin onder het resultaat. */
-  protected readonly reason = computed(() => {
-    const all = this.explanations() ?? [];
-    const items = all.filter((item) => item !== '');
-    const blocks = this.blocks().length;
-
-    if (items.length === 0) {
-      return null;
-    }
-
-    // Is alles opgelost (het voorstel is toegepast), dan staat de hele uitleg er. Staan er nog evenveel conflicten als uitleggen,
-    // dan hoort de uitleg bij het conflict waar je bent. Anders klopt de volgorde niet meer en zeggen we niets.
-    if (blocks === 0) {
-      return items.join(' ');
-    }
-
-    return blocks === all.length ? all[this.active()] || null : null;
-  });
-  protected readonly oursIntents = computed(() => this.intents()?.ours ?? null);
-  protected readonly theirsIntents = computed(() => this.intents()?.theirs ?? null);
 
   constructor() {
 
@@ -135,6 +112,14 @@ export class MergeEditor {
       const text = this.initialText();
 
       untracked(() => this.load(file, text));
+    });
+
+    // Een voorstel, een conflict dat je met de hand bewerkt of een actie die loopt: de kaarten opnieuw tekenen.
+    effect(() => {
+      this.suggestions();
+      this.editing();
+      this.busy();
+      untracked(() => this.view?.dispatch({ effects: refreshCards.of(null) }));
     });
 
     inject(DestroyRef).onDestroy(() => this.view?.destroy());
@@ -215,25 +200,88 @@ export class MergeEditor {
     view.focus();
   }
 
-  /** Vervangt het conflict onder de cursor door een keuze. */
+  /** Vervangt het conflict onder de cursor door een keuze (het menu bij een rechtsklik). */
   protected choose(choice: BlockChoice): void {
 
-    const block = this.block();
+    this.chooseAt(this.active(), choice);
+  }
 
-    if (this.view === null || block === null) {
+  /** Vervangt conflict `index` (vanaf 0, in de tekst van nu) door een keuze. */
+  private chooseAt(index: number, choice: BlockChoice): void {
+
+    const block = this.currentBlocks()[index];
+
+    if (block !== undefined) {
+      this.replace(block, resolveBlock(block, choice), 'input.conflict');
+    }
+  }
+
+  /** Vervangt conflict `index` door het voorstel van Claude. */
+  private acceptAt(index: number): void {
+
+    const block = this.currentBlocks()[index];
+    const suggestion = block === undefined ? undefined : this.suggestions().get(blockKey(block));
+
+    if (block !== undefined && suggestion !== undefined) {
+      this.replace(block, this.withNewline(block, suggestion.text), 'input.claude');
+    }
+  }
+
+  private replace(block: ConflictBlock, insert: string, userEvent: string): void {
+
+    this.view?.dispatch({ changes: { from: block.from, to: block.to, insert }, selection: { anchor: block.from }, scrollIntoView: true, userEvent });
+    this.view?.focus();
+  }
+
+  /** Het blok eindigt met een regeleinde; een vervanging dan ook, anders plakt de volgende regel eraan. */
+  private withNewline(block: ConflictBlock, text: string): string {
+
+    const doc = this.view?.state.doc.toString() ?? this.text();
+
+    return doc.charAt(block.to - 1) === '\n' && text !== '' && !text.endsWith('\n') ? `${text}\n` : text;
+  }
+
+  private currentBlocks(): ConflictBlock[] {
+
+    return parseConflicts(this.view?.state.doc.toString() ?? this.text());
+  }
+
+  /** Een conflict met de hand bewerken, of terug naar de kaart. */
+  private setEditing(index: number, on: boolean): void {
+
+    const block = this.currentBlocks()[index];
+
+    if (block === undefined) {
       return;
     }
 
-    this.view.dispatch({
-      changes: { from: block.from, to: block.to, insert: resolveBlock(block, choice) },
-      selection: { anchor: block.from },
-      scrollIntoView: true,
-      userEvent: 'input.conflict',
+    const key = blockKey(block);
+
+    this.editing.update((current) => {
+      const next = new Set(current);
+
+      if (on) {
+        next.add(key);
+      } else {
+        next.delete(key);
+      }
+
+      return next;
     });
+
+    if (on) {
+      this.view?.dispatch({ selection: { anchor: block.from }, scrollIntoView: true });
+      this.view?.focus();
+    }
+  }
+
+  protected hasSuggestion(block: ConflictBlock): boolean {
+
+    return this.suggestions().has(blockKey(block));
   }
 
   /** Zet de cursor op een conflict en scrolt erheen. */
-  protected goTo(index: number): void {
+  goTo(index: number): void {
 
     const block = this.blocks()[index];
 
@@ -245,61 +293,62 @@ export class MergeEditor {
     this.view.focus();
   }
 
-  /** De regel bij een intentie: de vraag, de opdracht of het commitbericht, met de commit erbij. */
-  protected intentLabel(entry: ConflictIntent): string {
+  /** De tekst zoals hij nu is, bijvoorbeeld om Claude om een voorstel te vragen. */
+  currentText(): string {
 
-    switch (entry.source) {
-      case 'note':
-        return `Request ${entry.commit}`;
-      case 'task':
-        return 'Agent task';
-      default:
-        return `Commit ${entry.commit}`;
-    }
-  }
-
-  /** Wat er meer is dan getoond wordt, voor de kant `side`. */
-  protected moreText(side: SideIntents): string {
-
-    return `and ${side.more} more`;
-  }
-
-  protected onSuggest(): void {
-
-    this.suggest.emit(this.view?.state.doc.toString() ?? this.text());
+    return this.view?.state.doc.toString() ?? this.text();
   }
 
   /**
-   * Vervangt elk conflict door de tekst van een voorstel, in één stap: Ctrl+Z draait het hele
-   * voorstel terug.
+   * Zet een voorstel van Claude bij elk conflict, in de volgorde van het bestand. Er verandert nog niets aan de tekst: je
+   * neemt een voorstel over met Accept op de kaart, of met `acceptAll`.
    *
    * @returns `false` als het aantal conflicten intussen anders is; er verandert dan niets.
    */
-  applySuggestions(texts: readonly string[]): boolean {
+  offerSuggestions(items: readonly CardSuggestion[]): boolean {
+
+    const blocks = this.currentBlocks();
+
+    if (blocks.length === 0 || blocks.length !== items.length) {
+      return false;
+    }
+
+    this.suggestions.set(new Map(blocks.map((block, i) => [blockKey(block), { text: items[i].text, explanation: items[i].explanation, intentsExclude: items[i].intentsExclude }])));
+
+    return true;
+  }
+
+  /** Neemt elk voorstel dat nog bij een conflict staat over, in één stap: Ctrl+Z draait ze samen terug. */
+  acceptAll(): void {
 
     const view = this.view;
 
     if (view === null) {
-      return false;
+      return;
     }
 
-    const doc = view.state.doc.toString();
-    const blocks = parseConflicts(doc);
+    const blocks = this.currentBlocks();
+    const changes = blocks.flatMap((block) => {
+      const suggestion = this.suggestions().get(blockKey(block));
 
-    if (blocks.length === 0 || blocks.length !== texts.length) {
-      return false;
-    }
-
-    const changes = blocks.map((block, i) => {
-      // Het blok eindigt met een regeleinde; de vervanging dan ook, anders plakt de volgende regel eraan.
-      const insert = doc.charAt(block.to - 1) === '\n' && texts[i] !== '' && !texts[i].endsWith('\n') ? `${texts[i]}\n` : texts[i];
-
-      return { from: block.from, to: block.to, insert };
+      return suggestion === undefined ? [] : [{ from: block.from, to: block.to, insert: this.withNewline(block, suggestion.text) }];
     });
 
-    view.dispatch({ changes, selection: { anchor: blocks[0].from }, scrollIntoView: true, userEvent: 'input.claude' });
+    if (changes.length > 0) {
+      view.dispatch({ changes, selection: { anchor: changes[0].from }, scrollIntoView: true, userEvent: 'input.claude' });
+    }
+  }
 
-    return true;
+  /** Opslaan als opgelost; met conflicten erin vraagt het eerst. */
+  requestSave(): Promise<void> {
+
+    return this.onSave();
+  }
+
+  /** Opnieuw beginnen met de samenvoeging van git, na een vraag. */
+  requestRestart(): Promise<void> {
+
+    return this.onRestart();
   }
 
   protected async onSave(): Promise<void> {
@@ -349,6 +398,9 @@ export class MergeEditor {
     this.loaded = { file, text };
     this.text.set(text);
     this.cursor.set(0);
+    this.initialCount.set(parseConflicts(text).length);
+    this.suggestions.set(new Map());
+    this.editing.set(new Set());
 
     const state = EditorState.create({ doc: text, extensions: this.extensions() });
 
@@ -357,6 +409,17 @@ export class MergeEditor {
     } else {
       this.view.setState(state);
     }
+  }
+
+  private jump(step: number): boolean {
+
+    const target = this.active() + step;
+
+    if (target >= 0 && target < this.blocks().length) {
+      this.goTo(target);
+    }
+
+    return true;
   }
 
   private extensions(): Extension[] {
@@ -369,8 +432,29 @@ export class MergeEditor {
       highlightActiveLine(),
       search({ top: true }),
       highlightSelectionMatches(),
+      // Alt+↓ en Alt+↑ springen tussen de conflicten, in plaats van een regel te verplaatsen.
+      Prec.high(
+        keymap.of([
+          { key: 'Alt-ArrowDown', run: () => this.jump(1) },
+          { key: 'Alt-ArrowUp', run: () => this.jump(-1) },
+        ]),
+      ),
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
       conflictHighlight,
+      conflictCards(
+        () => ({
+          oursLabel: this.file().oursLabel,
+          theirsLabel: this.file().theirsLabel,
+          busy: this.busy(),
+          editing: this.editing(),
+          suggestions: this.suggestions(),
+        }),
+        {
+          choose: (index, choice) => this.chooseAt(index, choice),
+          accept: (index) => this.acceptAt(index),
+          edit: (index, on) => this.setEditing(index, on),
+        },
+      ),
       editorTheme,
       EditorView.contentAttributes.of({ 'aria-label': 'Merge result' }),
       EditorView.updateListener.of((update: ViewUpdate) => {

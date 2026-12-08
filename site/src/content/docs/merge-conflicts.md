@@ -1,6 +1,6 @@
 ---
 title: Resolve a merge conflict
-description: When git can't combine two changes to the same lines, the merge editor shows your version, the original and theirs, above a result you can edit.
+description: When git can't combine two changes to the same lines, the merge editor shows each conflict as a card in the result, with both sides in colour and the choices above them.
 ---
 
 ## The problem
@@ -11,71 +11,73 @@ Reading those markers in a text editor is error-prone, and it is easy to commit 
 
 ## The idea
 
-A conflict is easier to judge when you see three things instead of two:
+A conflict is easier to judge when you see both sides next to each other, in the place where they land:
 
-- **Ours**: the version on the branch you are on.
-- **Theirs**: the version on the branch you are merging in.
-- **Base**: how the lines looked *before either of you changed them*.
+- **Current**: the version on the branch you are on (git calls it *ours*), in blue.
+- **Incoming**: the version from the branch you are merging in (*theirs*), in green.
+- **Base**: how the lines looked *before either of you changed them*, when git recorded it.
 
-With the base you can tell what each side actually did. If *theirs* only added a line to the base and
-*ours* only fixed a typo in it, you want both. Without the base, two different texts just look
-different.
-
-The merge editor shows all three above one **Result** that you can edit freely, and the headers carry
-the real branch names, so you don't have to remember which side is which.
+The merge editor shows the **result** as one editable file. Each conflict sits in it as a card with both sides, and
+lines that only one side has stand out. Git's markers stay in the text underneath, but you don't have to read them. Every
+label carries the real branch name, so you don't have to remember which side is which.
 
 ## How to use it
 
 1. When a merge stops, a bar appears at the top: *Merging origin/agent/api-docs into main*, with how
    many files still have a conflict. Open **Changes**: the files are listed under **Conflicts**.
-2. Pick a file. For the whole file you can press **Keep version from main** or **Keep version from
-   …** (the other side), or **Delete file** when one side deleted it.
-3. Otherwise work through the conflicts one by one. The toolbar says *Conflict 1 of 1 (line 9)*, and
-   ‹ › move to the previous and next one. For the conflict you are on, choose:
-   - **Ours** or **Theirs**: take one side.
-   - **Both, ours first** or **Both, theirs first**: keep both, one below the other.
-   - **Base**: go back to the original.
+2. Pick a file. At the top you see its path, one sentence about what happened, and how many conflicts are left. Below that,
+   once, which branch is *current* and which is *incoming*, with the commit or request that brought each side (see below).
+3. Work through the cards. Each one says *Conflict 1 of 2 · line 9* and offers:
+   - **Use main** or **Use** the other branch (*current* or *incoming* when the name is long): take one side.
+   - **Both ▾**: keep both, one below the other, in either order; or **Base** to go back to the original.
+   - **Edit by hand**: the card makes way for the lines with git's markers, so you can type the result yourself. Remove the
+     markers when you are done; **Show as card** brings the card back while they are still there.
 
-   Each of the three versions above the result also has its own **Take this** button, which does the
-   same as **Ours**, **Base** or **Theirs**.
-
-   Or just edit the result yourself. It is a real code editor with undo (`Ctrl+Z`) and search
+   The list on the left shows the conflicts in this file; click one to jump to it, or use `Alt+↓` and `Alt+↑`. Under it,
+   *N resolved* counts what you already chose. The rest of the result is a real code editor with undo (`Ctrl+Z`) and search
    (`Ctrl+F`), and right-clicking a conflict offers the same choices.
 
-   ![The merge editor: the file list with two conflicts, and for README.md the version from main, the base and the version from the agent branch above an editable result](../../assets/screenshots/merge-editor.png)
+   ![The merge editor: the file list with two conflicts, and for README.md a card with the version from main and the version from the agent branch inside the editable result](../../assets/screenshots/merge-editor.png)
 
-4. When no conflict markers are left, press **Save as resolved**. The app stages the file. **Start
-   over** brings the conflict markers back.
+4. When no conflicts are left, the counter says **All resolved** and **Mark resolved** turns blue. Press it: the app
+   stages the file. Pressing it earlier asks first, because the markers would end up in the file.
 5. When every file is resolved, the bar changes to *No conflicts left*. Press **Complete merge** to
    commit, or **Abort** to forget the whole merge and go back to how things were.
 
-If you resolved a file in another editor, press **Mark as resolved** to tell the app.
+Everything about the whole file is in the **⋯** menu next to **Mark resolved**: **Keep the version from main** or from the other
+side, **Delete the file** when one side deleted it, **Open in merge tool…**, **I resolved it myself** (for a file you fixed in
+another editor), **Start over** (the conflict markers come back) and **Remember my resolutions** (see below).
+
+A file without lines to merge (one side deleted it, it is binary, or too large to edit here) shows a card per choice instead,
+such as **Keep the version from main** and **Delete the file**.
 
 ### See what each side wanted
 
 A conflict shows two pieces of text, but not **why** they differ. If you have to guess what both sides were trying to do, you
-resolve it wrong. So above each side the editor shows a few lines of **intent**, when the app knows them. For each side it uses the first source that
+resolve it wrong. So under the names of the two branches the panel shows the **intent** of each side, when the app knows it. For each side it uses the first source that
 has something, and it never makes anything up:
 
 1. **Request** and the short hash of a commit: the question and approach that an agent recorded for the commits of that side that touched
    the file (see [Why this commit](../history/#why-this-commit));
 2. otherwise **Agent task**: the task that a best-of-N group gave the agent of that branch, or else the task the [prompt library](../learn-from-agents/) stored for that branch (an agent you started on its own with New agent or the task queue);
-3. otherwise **Commit** and the short hash: the subject line of the commit;
+3. otherwise the short hash and the subject line of the commit;
 4. otherwise nothing.
 
-At most three lines per side are shown, and *and N more* says how many were left out. Hover for the whole text. Two limits to know: a task only comes from
+The first one is shown, and *+N more* says how many there are besides; hover for all of them (at most three per side). Two limits to know: a task only comes from
 a branch the app knows: a branch you made yourself has no stored task; and the intent shows what a side *asked for*, not which lines of the file it touched, so read it as context, not as proof. In a rebase the notes belong to the original commits. For *ours* the app looks up the original of every commit the rebase has already replayed, and shows its note.
 
 ### Let Claude suggest a resolution
 
-With an Anthropic API key in **Settings**, the toolbar has **Suggest with Claude**. Claude proposes a
+With an Anthropic API key in **Settings**, the top of the panel has **Suggest with Claude**. Claude proposes a
 result for every conflict and explains each choice. It gets the intent of both sides too (after secrets are removed),
-and is told to flag it when the two intents exclude each other. Then a warning appears above the editor: *The intents of both sides exclude each other* in the conflicts it names, and the explanation says what each side wanted and which one Claude kept. The choice is yours. The app only accepts that flag when both sides had an intent and you did not strike it out of what is sent. Nothing is saved: you read the suggestion, change
-it if you like (`Ctrl+Z` undoes it) and save it yourself. The file is sent to Anthropic for this, so
-leave it out for files you can't share.
+and is told to flag it when the two intents exclude each other.
 
-Under the result, one line says why: **Claude:** and the reason it gave for the conflict you are on, or all
-of them together once the suggestion is applied.
+The suggestion appears inside each card, in purple, with **Why:** and Claude's reason under it. Nothing changes in the result
+until you press **Accept** on a card, or **Accept all** at the top; you can still pick **Use main** or the other side instead.
+When Claude says the intents exclude each other, the card warns that they *cannot both hold* and that Claude kept one side: the
+choice is yours. The app only accepts that flag when both sides had an intent and you did not strike it out of what is sent.
+`Ctrl+Z` undoes an accepted suggestion, and you save the file yourself. The file is sent to Anthropic for this, so
+leave it out for files you can't share.
 
 ### Hand the conflict back to the agent
 
@@ -90,13 +92,13 @@ can still resolve it yourself if the agent gets stuck. It is the same mechanism 
 In a long rebase, or in a merge you have to repeat, the same conflict can come back several times. Git can remember how you
 resolved it and apply that resolution the next time. This feature is called **rerere** ("reuse recorded resolution").
 
-Above the editor there is a checkbox, **Remember how I resolve conflicts in this repository**. It sets `rerere.enabled`
+In the **⋯** menu of the panel, **Remember my resolutions** switches this on. It sets `rerere.enabled`
 in the configuration of this repository. It is off by default, and it only affects conflicts that come after you turn it on.
 
-When a conflict returns that you resolved before, the panel says **Resolved before**: git put your earlier resolution in
+When a conflict returns that you resolved before, one line above the file says **Resolved before**: git put your earlier resolution in
 the file. The editor still shows the conflict itself, so you decide what happens:
 
-- **Use the remembered resolution** takes the text that git put in the file as the result and marks the file as resolved.
+- **Use it** takes the text that git put in the file as the result and marks the file as resolved.
 - **Forget it** makes git forget that resolution. The file gets its conflict markers back, and the file as it was goes to
   the trash first.
 
@@ -112,7 +114,7 @@ bar then says *Cherry-picking onto main*, or *Interactive rebase of main*, and t
 ## Under the hood
 
 The editor reads the three versions from the index, where git keeps them during a conflict (stages 1,
-2 and 3: `git ls-files --unmerged`). **Save as resolved** puts the result in the index, which is what
+2 and 3: `git ls-files --unmerged`). **Mark resolved** puts the result in the index, which is what
 `git add` does. **Complete merge** finishes the merge with a commit, and **Abort** runs `git merge
 --abort` (or `--abort` of the cherry-pick, revert or rebase in those cases).
 

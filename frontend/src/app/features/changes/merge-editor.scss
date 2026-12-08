@@ -1,76 +1,113 @@
-// Ons, basis en hun hebben dezelfde tint als hun regels in het resultaat (zie editorTheme).
+// De merge-editor (canvas D41): links de conflicten in dit bestand, rechts het resultaat met een kaart per conflict.
 :host {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
   min-height: 0;
 }
 
 .merge-editor {
-  &__toolbar {
+  &__rail {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    padding: var(--space-3) var(--space-2);
+    overflow-y: auto;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
   }
 
-  &__position {
-    margin-right: var(--space-1);
-    color: var(--color-warning);
-    font-size: var(--font-size-sm);
+  &__rail-title {
+    margin: 0 0 var(--space-1);
+    padding: 0 var(--space-2);
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 6px var(--space-2);
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-sunken);
+    }
+
+    &--active {
+      background: var(--color-bg);
+      box-shadow: 0 0 0 1px var(--color-border);
+    }
+  }
+
+  &__item-label {
+    flex: 1;
+  }
+
+  &__item-line {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-danger);
+
+    &--claude {
+      background: var(--graph-4, #8250df);
+    }
 
     &--done {
-      color: var(--color-success);
+      background: var(--color-success);
     }
   }
 
-  &__divider {
-    width: 1px;
-    height: 18px;
-    margin: 0 var(--space-1);
-    background: var(--color-border);
-  }
-
-  &__sides {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-height: 30%;
-    min-height: 96px;
-    border-bottom: 1px solid var(--color-border);
-
-    &.is-empty {
-      opacity: 0.5;
-    }
-  }
-
-  &__result {
+  &__resolved {
     display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  &__heading {
-    padding: var(--space-1) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-  }
-
-  &__hint {
-    margin-left: var(--space-2);
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-1) 0 0;
+    padding: 4px var(--space-2);
     color: var(--color-text-muted);
-    font-weight: 400;
+    font-size: 12.5px;
   }
 
-  // Eén zin van Claude onder het resultaat: waarom het conflict zo is opgelost.
-  &__why {
+  &__none {
     margin: 0;
-    padding: var(--space-1) var(--space-2);
-    border-bottom: 1px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    font-size: var(--font-size-sm);
+    padding: 4px var(--space-2);
+    color: var(--color-success);
+    font-size: 12.5px;
+  }
+
+  &__keys {
+    margin: var(--space-3) 0 0;
+    padding: var(--space-2) var(--space-2) 0;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
   }
 
   &__editor {
@@ -81,102 +118,26 @@
 
   &__footer {
     display: flex;
+    align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
+    padding: 6px var(--space-3);
     border-top: 1px solid var(--color-border);
   }
 
-  &__save {
-    margin-left: auto;
+  &__hint {
+    flex: 1;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
   }
 }
 
-.side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  border-right: 1px solid var(--color-border);
-
-  &:last-child {
-    border-right: 0;
+// Smal paneel (de container is het conflictpaneel): het lijstje valt weg, de kaarten en Alt+↓/↑ blijven.
+@container (max-width: 640px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  &__head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding-right: var(--space-2);
-  }
-
-  &__take {
-    flex: none;
-    margin-left: auto;
-  }
-
-  &__title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    padding: var(--space-1) var(--space-2);
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__role {
-    margin-left: var(--space-1);
-    color: var(--color-text-muted);
-    font-weight: 400;
-  }
-
-  &__intents {
-    margin: 0;
-    padding: var(--space-1) var(--space-2);
-    border-bottom: 1px solid var(--color-border);
-    font-size: var(--font-size-sm);
-    list-style: none;
-  }
-
-  &__intent {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    &--more {
-      color: var(--color-text-muted);
-    }
-  }
-
-  &__intent-source {
-    margin-right: var(--space-1);
-    color: var(--color-text-muted);
-    font-weight: 600;
-  }
-
-  &__intent-approach {
-    color: var(--color-text-muted);
-  }
-
-  &__text {
-    flex: 1;
-    margin: 0;
-    padding: var(--space-1) var(--space-2);
-    overflow: auto;
-    font-size: var(--font-size-sm);
-    white-space: pre;
-  }
-
-  &--ours &__head {
-    background: var(--color-diff-hunk-bg);
-  }
-
-  &--base &__head {
-    background: var(--color-bg-sunken);
-  }
-
-  &--theirs &__head {
-    background: var(--color-diff-added-bg);
+  .merge-editor__rail {
+    display: none;
   }
 }
