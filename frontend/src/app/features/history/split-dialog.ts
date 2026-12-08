@@ -11,6 +11,7 @@ import { previewedRun } from '../assistant/previewed-run';
 
 import {
   Assignment,
+  UnitFile,
   MAX_SPLIT_COMMITS,
   fromProposal,
   initialAssignment,
@@ -21,220 +22,42 @@ import {
   unitFiles,
 } from './split-units';
 import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
+import { Icon } from '../../shared/ui/icon';
+
+
+/** De kleuren van de nieuwe commits: die van de graph, in een volgorde die naast elkaar goed te onderscheiden is. */
+const COLOURS = [
+  'var(--graph-0, #2f6fde)',
+  'var(--graph-4, #8250df)',
+  'var(--graph-2, #1a7f37)',
+  'var(--graph-7, #bc4c00)',
+  'var(--graph-6, #0e7c86)',
+  'var(--graph-1, #bf3989)',
+  'var(--graph-5, #9a6700)',
+  'var(--graph-3, #57606a)',
+];
 
 /**
  * Verdeelt de commits van een commit tot HEAD opnieuw over nieuwe commits (ROADMAP 40): per hunk, of
  * per bestand voor wat niet te delen is (nieuw, verwijderd, hernoemd, binair). Alles begint in de
  * eerste commit; de gebruiker wijst hunks aan andere commits toe en geeft elke commit een bericht.
  *
+ * In twee kolommen (canvas D42): links de nieuwe commits, elk met een eigen kleur en nummer; rechts de
+ * wijzigingen, elk in de kleur van zijn commit. Je kiest links een commit en klikt rechts wijzigingen
+ * erheen, of gebruikt de nummers op een wijziging (ook met de toetsen 1 tot 9).
+ *
  * De app bouwt de commits zonder de werkmap aan te raken en controleert dat de boom van de laatste
  * gelijk is aan die van de oude kop. Staan er gepushte commits tussen, dan moet de gebruiker
  * bevestigen dat hij daarna geforceerd pusht.
  *
  * Staat geen van de commits op een remote, dan kan Claude een verdeling voorstellen (ROADMAP 105). Dat vult
- * alleen deze dialoog; splitsen doet de gebruiker zelf.
+ * alleen deze dialoog; splitsen doet de gebruiker zelf, en Undo suggestion zet de eigen verdeling terug.
  */
 @Component({
   selector: 'app-split-dialog',
-  imports: [InputText, ChangedText, ChangedChecked],
-  template: `
-    <div class="dialog dialog--wide split">
-      <h2 id="split-title" class="dialog__title">Split into commits</h2>
-      <p id="split-message" class="dialog__message">
-        The {{ plural(plan.commits.length, 'commit') }} from
-        <strong>{{ plan.commits[0].subject }}</strong> up to {{ plan.branch }} are replaced by the commits below. Give each change to the
-        commit it belongs to. Your files and staged changes do not change, and Undo brings the old commits back.
-      </p>
-
-      <div class="split__commits">
-        @for (message of messages(); track $index; let index = $index) {
-          <div class="split__commit">
-            <span class="split__number">{{ index + 1 }}</span>
-            <input
-              class="split__message"
-              type="text"
-              placeholder="Commit message"
-              [attr.aria-label]="'Message of commit ' + (index + 1)"
-              [value]="message"
-              (appInput)="setMessage(index, $event)"
-            />
-            <span class="split__count">{{ plural(countOf(index), 'change') }}</span>
-            <button type="button" class="button button--small" [disabled]="messages().length <= 2" (click)="remove(index)">Remove</button>
-          </div>
-        }
-        <div class="split__tools">
-          <button type="button" class="button button--small" [disabled]="messages().length >= max" (click)="add()">Add a commit</button>
-          <button type="button" class="button button--small" title="One commit per file, in the order of the list" (click)="splitPerFile()">
-            One commit per file
-          </button>
-          @if (!rewritesPushed) {
-            @if (suggesting()) {
-              <button type="button" class="button button--small" (click)="stop()">Stop</button>
-              <span class="split__count" role="status">Claude is reading the changes…</span>
-            } @else {
-              <button
-                type="button"
-                class="button button--small"
-                title="Claude proposes the commits and messages; you change them and split yourself. The changes are sent to Anthropic."
-                (click)="suggest(false)"
-              >
-                Suggest with Claude
-              </button>
-              <button type="button" class="button button--small" (click)="suggest(true)">Show what is sent</button>
-            }
-          }
-        </div>
-        @if (error(); as failure) {
-          <p class="dialog__error" role="alert">{{ describe(failure) }}</p>
-        }
-      </div>
-
-      <ul class="split__files">
-        @for (file of files; track file.path) {
-          <li class="split__file">
-            <div class="split__path">
-              <code class="selectable">{{ file.path }}</code>
-              <span class="split__change">{{ file.change }}{{ file.oldPath ? ' from ' + file.oldPath : '' }}</span>
-            </div>
-            @for (unit of file.units; track unit.key) {
-              <div class="split__unit">
-                <label class="split__assign">
-                  <span class="split__label">{{ unit.label }}</span>
-                  @if (unit.hunk >= 0) {
-                    <span class="split__stat">+{{ unit.added }} −{{ unit.removed }}</span>
-                  }
-                  <select [attr.aria-label]="'Commit for ' + file.path + ' ' + unit.label" (appChange)="assign(unit.key, $event)">
-                    @for (message of messages(); track $index; let index = $index) {
-                      <option [value]="index" [selected]="assignment()[unit.key] === index">{{ index + 1 }}. {{ shortMessage(message) }}</option>
-                    }
-                  </select>
-                </label>
-                @if (unit.preview) {
-                  <pre class="split__preview">{{ unit.preview }}</pre>
-                }
-              </div>
-            }
-          </li>
-        }
-      </ul>
-
-      @if (rewritesPushed) {
-        <label class="dialog__option">
-          <input type="checkbox" [checked]="allowPushed()" (appChecked)="allowPushed.set($event)" />
-          Some of these commits are already on a remote. I know I must force push afterwards.
-        </label>
-      }
-      @if (visibleProblems().length > 0) {
-        <ul class="split__problems">
-          @for (problem of visibleProblems(); track problem) {
-            <li>{{ problem }}</li>
-          }
-        </ul>
-      }
-
-      <div class="dialog__actions">
-        <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
-        <button type="button" class="button button--primary" [disabled]="!canSplit()" (click)="split()">
-          Split into {{ messages().length }} commits
-        </button>
-      </div>
-    </div>
-  `,
-  styles: `
-    .split__commits {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    .split__commit {
-      display: grid;
-      grid-template-columns: auto 1fr auto auto;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .split__number {
-      min-width: 1.5em;
-      color: var(--color-text-muted);
-      text-align: right;
-    }
-
-    .split__message {
-      min-width: 0;
-      padding: var(--space-1) var(--space-2);
-      border: 1px solid var(--color-border);
-      border-radius: 4px;
-      background: var(--color-bg);
-      color: var(--color-text);
-      font: inherit;
-    }
-
-    .split__count,
-    .split__change,
-    .split__stat {
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
-    .split__tools {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .split__files {
-      max-height: 22rem;
-      margin: 0;
-      padding: 0;
-      overflow-y: auto;
-      list-style: none;
-    }
-
-    .split__file {
-      padding: var(--space-2) 0;
-      border-top: 1px solid var(--color-border);
-    }
-
-    .split__path {
-      display: flex;
-      gap: var(--space-2);
-      align-items: baseline;
-    }
-
-    .split__unit {
-      margin: var(--space-1) 0 0 var(--space-3);
-    }
-
-    .split__assign {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .split__label {
-      flex: 1;
-      overflow: hidden;
-      font-family: var(--font-mono);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .split__preview {
-      max-height: 7rem;
-      margin: var(--space-1) 0 0;
-      overflow: auto;
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
-
-    .split__problems {
-      margin: 0;
-      padding-left: var(--space-4);
-      color: var(--color-warning);
-    }
-  `,
+  imports: [InputText, ChangedText, ChangedChecked, Icon],
+  templateUrl: './split-dialog.html',
+  styleUrl: './split-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SplitDialog {
@@ -249,6 +72,28 @@ export class SplitDialog {
   protected readonly messages = signal<string[]>(['', '']);
   protected readonly assignment = signal<Assignment>(initialAssignment(this.files));
   protected readonly allowPushed = signal(false);
+  /** De commit waar een klik op een wijziging hem heen zet. */
+  protected readonly active = signal(0);
+  /** Alle wijzigingen, of alleen die van één commit. */
+  protected readonly view = signal<'all' | number>('all');
+  /** De bestanden die dichtgeklapt zijn, op pad. */
+  protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
+  /** De verdeling van vóór het voorstel van Claude, voor Undo suggestion; `null` zonder voorstel. */
+  private readonly beforeSuggestion = signal<{ messages: string[]; assignment: Assignment } | null>(null);
+  protected readonly suggested = computed(() => this.beforeSuggestion() !== null);
+  protected readonly unitCount = this.files.reduce((sum, file) => sum + file.units.length, 0);
+  protected readonly pushedCount = this.plan.commits.filter((commit) => commit.pushed).length;
+  /** Per nieuwe commit: hoeveel wijzigingen en bestanden hij krijgt. */
+  protected readonly stats = computed(() => {
+    const assignment = this.assignment();
+
+    return this.messages().map((_message, index) => {
+      const files = this.files.filter((file) => file.units.some((unit) => assignment[unit.key] === index)).length;
+      const changes = Object.values(assignment).filter((value) => value === index).length;
+
+      return { changes, files, share: this.unitCount === 0 ? 0 : Math.round((100 * changes) / this.unitCount) };
+    });
+  });
   /** Of een van de commits die vervangen worden al op een remote staat. */
   protected readonly rewritesPushed = this.plan.commits.some((commit) => commit.pushed);
 
@@ -308,19 +153,124 @@ export class SplitDialog {
 
     const proposal = fromProposal(suggestion.commits);
 
+    if (this.beforeSuggestion() === null) {
+      this.beforeSuggestion.set({ messages: this.messages(), assignment: this.assignment() });
+    }
+
+    this.active.set(0);
+    this.view.set('all');
     this.touched.set(true);
     this.messages.set(proposal.messages);
     this.assignment.set(proposal.assignment);
   }
 
-  protected countOf(index: number): number {
+  /** Zet je eigen verdeling van vóór het voorstel terug. */
+  protected undoSuggestion(): void {
 
-    return Object.values(this.assignment()).filter((value) => value === index).length;
+    const before = this.beforeSuggestion();
+
+    if (before !== null) {
+      this.messages.set(before.messages);
+      this.assignment.set(before.assignment);
+      this.beforeSuggestion.set(null);
+      this.active.set(0);
+      this.view.set('all');
+    }
   }
 
-  protected shortMessage(message: string): string {
+  /** De kleur van een nieuwe commit; na acht begint het rijtje opnieuw. */
+  protected colour(index: number): string {
 
-    return message.trim() === '' ? '(no message yet)' : message.length > 40 ? `${message.slice(0, 40)}…` : message;
+    return COLOURS[index % COLOURS.length];
+  }
+
+  /** De commit waar het bericht leeg is, zodra de gebruiker iets deed. */
+  protected missingMessage(index: number): boolean {
+
+    return this.touched() && this.messages()[index].trim() === '';
+  }
+
+  protected empty(index: number): boolean {
+
+    return this.touched() && this.stats()[index]?.changes === 0;
+  }
+
+  /** De wijzigingen van een bestand die in beeld zijn: alle, of die van de commit in het filter. */
+  protected visibleUnits(file: UnitFile): UnitFile['units'] {
+
+    const view = this.view();
+
+    return view === 'all' ? file.units : file.units.filter((unit) => this.assignment()[unit.key] === view);
+  }
+
+  /** De regels van een voorproefje, elk met zijn soort voor de kleur. */
+  protected previewLines(preview: string): { kind: 'added' | 'removed' | 'context'; text: string }[] {
+
+    return preview
+      .split('\n')
+      .filter((line, index, lines) => line !== '' || index < lines.length - 1)
+      .map((text) => ({ kind: text.startsWith('+') ? 'added' : text.startsWith('-') ? 'removed' : 'context', text }));
+  }
+
+  protected choose(index: number): void {
+
+    this.active.set(index);
+  }
+
+  protected toggle(path: string): void {
+
+    this.collapsed.update((current) => {
+      const next = new Set(current);
+
+      if (next.has(path)) {
+        next.delete(path);
+      } else {
+        next.add(path);
+      }
+
+      return next;
+    });
+  }
+
+  /** Alles dicht, of alles open als alles al dicht is. */
+  protected toggleAll(): void {
+
+    this.collapsed.set(this.collapsed().size === this.files.length ? new Set() : new Set(this.files.map((file) => file.path)));
+  }
+
+  /** Zet een wijziging in commit `index`. */
+  protected assignTo(key: string, index: number): void {
+
+    if (index < 0 || index >= this.messages().length) {
+      return;
+    }
+
+    this.touched.set(true);
+    this.assignment.update((assignment) => ({ ...assignment, [key]: index }));
+  }
+
+  /** Alle wijzigingen van een bestand naar de gekozen commit. */
+  protected allTo(file: UnitFile): void {
+
+    this.touched.set(true);
+    this.assignment.update((assignment) => ({ ...assignment, ...Object.fromEntries(file.units.map((unit) => [unit.key, this.active()])) }));
+  }
+
+  /** Op een wijziging: 1 tot 9 zet hem in die commit, Enter of spatie in de gekozen commit. */
+  protected onUnitKey(key: string, event: KeyboardEvent): void {
+
+    if (/^[1-9]$/.test(event.key)) {
+      event.preventDefault();
+      this.assignTo(key, Number(event.key) - 1);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.assignTo(key, this.active());
+    }
+  }
+
+  protected setView(value: 'all' | number): void {
+
+    this.view.set(value);
   }
 
   protected setMessage(index: number, value: string): void {
@@ -329,17 +279,16 @@ export class SplitDialog {
     this.messages.update((messages) => messages.map((message, i) => (i === index ? value : message)));
   }
 
+  /** De keuzelijst bij veel commits. */
   protected assign(key: string, value: string): void {
 
-    const index = Number(value);
-
-    this.touched.set(true);
-    this.assignment.update((assignment) => ({ ...assignment, [key]: index }));
+    this.assignTo(key, Number(value));
   }
 
   protected add(): void {
 
     this.messages.update((messages) => [...messages, '']);
+    this.active.set(this.messages().length - 1);
   }
 
   protected remove(index: number): void {
@@ -347,6 +296,8 @@ export class SplitDialog {
     this.touched.set(true);
     this.messages.update((messages) => messages.filter((_message, i) => i !== index));
     this.assignment.update((assignment) => removeCommit(assignment, index));
+    this.active.update((active) => Math.min(active > index ? active - 1 : active, this.messages().length - 1));
+    this.view.set('all');
   }
 
   /** Elk bestand zijn eigen commit, met de bestandsnaam als begin van het bericht. */

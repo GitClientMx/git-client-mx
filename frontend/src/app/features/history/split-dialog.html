@@ -1,0 +1,259 @@
+<div class="dialog split">
+  <header class="split__head">
+    <h2 id="split-title" class="dialog__title">Split into commits</h2>
+    <p id="split-message" class="split__intro">
+      {{ plan.commits.length === 1 ? 'This commit' : 'These ' + plan.commits.length + ' commits' }} on {{ plan.branch }}
+      {{ plan.commits.length === 1 ? 'is' : 'are' }} replaced by new ones. Give each change to the commit it belongs to. Your files and staged
+      changes stay as they are, and Undo brings the old commits back.
+    </p>
+    <ul class="split__old" aria-label="Commits that are replaced">
+      @for (commit of plan.commits; track commit.hash) {
+        <li class="split__old-commit" [title]="commit.subject"><span class="mono split__hash">{{ commit.hash.slice(0, 7) }}</span> {{ commit.subject }}</li>
+      }
+      <li class="split__arrow">→ {{ plural(messages().length, 'new commit') }}</li>
+    </ul>
+  </header>
+
+  <div class="split__body">
+    <section class="split__left" aria-labelledby="split-commits-title">
+      <h3 id="split-commits-title" class="split__caps">
+        New commits <span class="split__caps-hint">· {{ plural(unitCount, 'change') }} in {{ plural(files.length, 'file') }}</span>
+      </h3>
+      <ol class="split__commits">
+        @for (message of messages(); track $index; let index = $index) {
+          @let stat = stats()[index];
+          <li class="split__commit" [class.split__commit--active]="active() === index" [style.--commit]="colour(index)" (focusin)="choose(index)">
+            <button
+              type="button"
+              class="split__num split__choose"
+              [attr.aria-pressed]="active() === index"
+              [attr.aria-label]="'Choose commit ' + (index + 1)"
+              title="Choose this commit: a click on a change moves it here"
+              (click)="choose(index)"
+            >
+              {{ index + 1 }}
+            </button>
+            <input
+              class="split__message"
+              type="text"
+              placeholder="Commit message"
+              [class.split__message--missing]="missingMessage(index)"
+              [attr.aria-label]="'Message of commit ' + (index + 1)"
+              [attr.aria-invalid]="missingMessage(index) ? 'true' : null"
+              [value]="message"
+              (appInput)="setMessage(index, $event)"
+            />
+            <button
+              type="button"
+              class="split__remove"
+              [disabled]="messages().length <= 2"
+              [attr.aria-label]="'Remove commit ' + (index + 1)"
+              title="Remove this commit; its changes go to the commit before"
+              (click)="remove(index); $event.stopPropagation()"
+            >
+              <app-icon name="close" [size]="12" />
+            </button>
+            <p class="split__meta">
+              {{ plural(stat.changes, 'change') }} · {{ plural(stat.files, 'file') }}
+              @if (missingMessage(index) && empty(index)) {
+                <span class="split__problem">· needs a message and a change</span>
+              } @else if (missingMessage(index)) {
+                <span class="split__problem">· needs a message</span>
+              } @else if (empty(index)) {
+                <span class="split__problem">· no changes yet</span>
+              }
+              @if (suggested()) {
+                <span class="split__claude">Claude</span>
+              }
+            </p>
+            <span class="split__bar" aria-hidden="true"><span class="split__bar-fill" [style.width.%]="stat.share"></span></span>
+          </li>
+        }
+      </ol>
+
+      <div class="split__tools">
+        <button type="button" class="button button--small" [disabled]="messages().length >= max" (click)="add()">
+          <app-icon name="plus" [size]="12" />
+          Add a commit
+        </button>
+        <button type="button" class="button button--small" title="One commit per file, in the order of the list" (click)="splitPerFile()">One per file</button>
+        @if (!rewritesPushed) {
+          @if (suggesting()) {
+            <button type="button" class="button button--small" (click)="stop()">Stop</button>
+            <span class="split__status" role="status">Claude is reading the changes…</span>
+          } @else {
+            <button
+              type="button"
+              class="button button--small"
+              title="Claude proposes the commits and messages; you change them and split yourself. The changes are sent to Anthropic."
+              (click)="suggest(false)"
+            >
+              <app-icon name="sparkles" [size]="12" />
+              Suggest with Claude
+            </button>
+            <button type="button" class="quiet" (click)="suggest(true)">Show what is sent</button>
+          }
+        }
+      </div>
+      @if (suggested()) {
+        <p class="split__note">
+          Claude proposed {{ plural(messages().length, 'commit') }}. Change anything; you split yourself.
+          <button type="button" class="link" (click)="undoSuggestion()">Undo suggestion</button>
+        </p>
+      }
+      @if (rewritesPushed) {
+        <p class="split__note">Suggest with Claude is not offered here: some of these commits are already on a remote.</p>
+      }
+      @if (error(); as failure) {
+        <p class="dialog__error" role="alert">{{ describe(failure) }}</p>
+      }
+
+      <p class="split__hint">
+        <strong>Commit {{ active() + 1 }} is chosen.</strong> Click a change on the right to move it there, or press 1 to 9 on a change.
+        <em>All to {{ active() + 1 }}</em> moves a whole file.
+      </p>
+    </section>
+
+    <section class="split__right" aria-labelledby="split-changes-title">
+      <h3 id="split-changes-title" class="visually-hidden">Changes</h3>
+      <div class="split__filter">
+        <span class="view-switch" role="radiogroup" aria-label="Show">
+          <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'all'" (click)="setView('all')">
+            All {{ unitCount }}
+          </button>
+          @for (stat of stats(); track $index; let index = $index) {
+            <button
+              type="button"
+              role="radio"
+              class="view-switch__option view-switch__option--text"
+              [attr.aria-checked]="view() === index"
+              (click)="setView(index)"
+            >
+              In {{ index + 1 }} · {{ stat.changes }}
+            </button>
+          }
+        </span>
+        <span class="split__spacer"></span>
+        <button type="button" class="quiet" (click)="toggleAll()">{{ collapsed().size === files.length ? 'Expand all' : 'Collapse all' }}</button>
+      </div>
+
+      <ul class="split__files">
+        @for (file of files; track file.path) {
+          @let units = visibleUnits(file);
+          @if (units.length > 0) {
+            <li class="split__file">
+              <div class="split__file-head">
+                <button type="button" class="split__toggle" [attr.aria-expanded]="!collapsed().has(file.path)" (click)="toggle(file.path)">
+                  <app-icon name="chevron" [size]="12" class="split__chevron" />
+                  <code class="split__path">{{ file.path }}</code>
+                  <span class="split__change">{{ file.change }}{{ file.oldPath ? ' from ' + file.oldPath : '' }} · {{ plural(file.units.length, 'change') }}</span>
+                </button>
+                <span class="split__squares" aria-hidden="true">
+                  @for (unit of file.units; track unit.key) {
+                    <span class="split__square" [style.--commit]="colour(assignment()[unit.key])"></span>
+                  }
+                </span>
+                <button type="button" class="link split__all" [attr.aria-label]="'All of ' + file.path + ' to commit ' + (active() + 1)" (click)="allTo(file)">
+                  All to {{ active() + 1 }}
+                </button>
+              </div>
+              @if (!collapsed().has(file.path)) {
+                @for (unit of units; track unit.key) {
+                  @let at = assignment()[unit.key];
+                  <div
+                    class="split__unit"
+                    tabindex="0"
+                    [style.--commit]="colour(at)"
+                    [attr.aria-label]="file.path + ' ' + unit.label + ', in commit ' + (at + 1)"
+                    [title]="'Click to move it to commit ' + (active() + 1)"
+                    (click)="assignTo(unit.key, active())"
+                    (keydown)="onUnitKey(unit.key, $event)"
+                  >
+                    <span class="split__unit-side"><span class="split__num">{{ at + 1 }}</span></span>
+                    <div class="split__unit-main">
+                      <div class="split__unit-head">
+                        <span class="split__label">{{ unit.hunk >= 0 ? unit.label : 'whole file' }}</span>
+                        @if (unit.hunk >= 0) {
+                          <span class="split__stat">+{{ unit.added }} −{{ unit.removed }}</span>
+                        }
+                        @if (messages().length <= 8) {
+                          <span class="split__pick" role="group" [attr.aria-label]="'Commit for ' + file.path + ' ' + unit.label">
+                            @for (other of messages(); track $index; let j = $index) {
+                              <button
+                                type="button"
+                                class="split__pick-option"
+                                [style.--commit]="colour(j)"
+                                [attr.aria-pressed]="at === j"
+                                [attr.aria-label]="'Commit ' + (j + 1)"
+                                [title]="other.trim() === '' ? 'Commit ' + (j + 1) : (j + 1) + '. ' + other"
+                                (click)="assignTo(unit.key, j); $event.stopPropagation()"
+                              >
+                                {{ j + 1 }}
+                              </button>
+                            }
+                          </span>
+                        } @else {
+                          <select
+                            class="split__select"
+                            [attr.aria-label]="'Commit for ' + file.path + ' ' + unit.label"
+                            (click)="$event.stopPropagation()"
+                            (keydown)="$event.stopPropagation()"
+                            (appChange)="assign(unit.key, $event)"
+                          >
+                            @for (other of messages(); track $index; let j = $index) {
+                              <option [value]="j" [selected]="at === j">{{ j + 1 }}. {{ other.trim() === '' ? '(no message yet)' : other }}</option>
+                            }
+                          </select>
+                        }
+                      </div>
+                      @if (unit.hunk < 0) {
+                        <p class="split__whole">{{ file.change }}: this file goes into one commit as a whole.</p>
+                      } @else if (unit.preview) {
+                        <div class="split__code">
+                          @for (line of previewLines(unit.preview); track $index) {
+                            <div class="split__line" [class.split__line--added]="line.kind === 'added'" [class.split__line--removed]="line.kind === 'removed'">
+                              {{ line.text }}
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              }
+            </li>
+          }
+        }
+      </ul>
+    </section>
+  </div>
+
+  @if (rewritesPushed) {
+    <label class="split__pushed">
+      <input type="checkbox" [checked]="allowPushed()" (appChecked)="allowPushed.set($event)" />
+      <span>
+        <strong>{{ pushedCount === 1 ? '1 of these commits is' : pushedCount + ' of these commits are' }} already on a remote.</strong>
+        After splitting you must force push {{ plan.branch }}, and anyone who pulled them has to reset. I understand.
+      </span>
+    </label>
+  }
+
+  <div class="split__foot">
+    <p class="split__summary" aria-live="polite">
+      @if (visibleProblems().length > 0) {
+        <span class="split__summary-problem">{{ visibleProblems()[0] }}</span>
+        @if (visibleProblems().length > 1) {
+          <span> And {{ visibleProblems().length - 1 }} more.</span>
+        }
+      } @else if (problems().length === 0) {
+        <strong>{{ plural(messages().length, 'commit') }}</strong> replace {{ plan.commits.length }} · every change has a commit
+      } @else {
+        Give every commit a message and at least one change.
+      }
+    </p>
+    <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+    <button type="button" class="button" [class.button--primary]="!rewritesPushed" [class.button--danger]="rewritesPushed" [disabled]="!canSplit()" (click)="split()">
+      {{ rewritesPushed ? 'Split and rewrite pushed history' : 'Split into ' + messages().length + ' commits' }}
+    </button>
+  </div>
+</div>

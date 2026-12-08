@@ -104,6 +104,11 @@ describe('SplitDialog', () => {
     return [...dialog().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim().startsWith(label)) as HTMLButtonElement;
   }
 
+  function units(): HTMLElement[] {
+
+    return [...dialog().querySelectorAll<HTMLElement>('.split__unit')];
+  }
+
   function type(input: HTMLInputElement, value: string): void {
 
     input.value = value;
@@ -121,13 +126,11 @@ describe('SplitDialog', () => {
     type(messages[0], 'Pas het begin aan');
     type(messages[1], 'Voeg c toe');
 
-    // De tweede hunk en het nieuwe bestand gaan naar commit 2.
-    const selects = dialog().querySelectorAll<HTMLSelectElement>('select');
-
-    for (const select of [selects[1], selects[2]]) {
-      select.value = '1';
-      select.dispatchEvent(new Event('change'));
-    }
+    // De tweede hunk gaat met zijn nummer naar commit 2; het nieuwe bestand met een klik, nadat commit 2 gekozen is.
+    units()[1].querySelector<HTMLButtonElement>('.split__pick-option[aria-label="Commit 2"]')?.click();
+    dialog().querySelector<HTMLButtonElement>('[aria-label="Choose commit 2"]')?.click();
+    await vi.waitFor(() => expect(dialog().querySelector('.split__hint')?.textContent).toContain('Commit 2 is chosen.'));
+    units()[2].click();
 
     await vi.waitFor(() => expect(button('Split into').disabled).toBe(false));
     button('Split into').click();
@@ -145,18 +148,19 @@ describe('SplitDialog', () => {
     pushed.commits[0].pushed = true;
     const result = askSplit(TestBed.inject(Dialog), pushed);
 
-    await vi.waitFor(() => expect(button('Split into 2 commits')).toBeDefined());
-    expect(dialog().textContent).toContain('force push');
+    await vi.waitFor(() => expect(button('Split and rewrite pushed history')).toBeDefined());
+    expect(dialog().textContent).toContain('force push agent/one');
+    expect(button('Split and rewrite').classList).toContain('button--danger');
 
-    button('One commit per file').click();
+    button('One per file').click();
     const messages = dialog().querySelectorAll<HTMLInputElement>('.split__message');
     type(messages[0], 'Eerste');
     type(messages[1], 'Tweede');
 
-    await vi.waitFor(() => expect(button('Split into').disabled).toBe(true));
-    dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
-    await vi.waitFor(() => expect(button('Split into').disabled).toBe(false));
-    button('Split into').click();
+    await vi.waitFor(() => expect(button('Split and rewrite').disabled).toBe(true));
+    dialog().querySelector<HTMLInputElement>('.split__pushed input[type="checkbox"]')?.click();
+    await vi.waitFor(() => expect(button('Split and rewrite').disabled).toBe(false));
+    button('Split and rewrite').click();
 
     expect((await result)?.allowPushed).toBe(true);
   });
@@ -202,9 +206,53 @@ describe('SplitDialog', () => {
     pushed.commits[0].pushed = true;
     void askSplit(TestBed.inject(Dialog), pushed);
 
-    await vi.waitFor(() => expect(button('Cancel')).toBeDefined());
-
+    await vi.waitFor(() => expect(dialog().textContent).toContain('Suggest with Claude is not offered here'));
     expect(button('Suggest with Claude')).toBeUndefined();
+  });
+
+  it('zet met Undo suggestion de eigen verdeling terug', async () => {
+    backend.sendSplit.mockReturnValue(
+      operation({
+        commits: [
+          { message: 'Voeg c toe', units: [{ path: 'c.txt', hunk: -1, header: '' }] },
+          { message: 'Pas a aan', units: [{ path: 'a.txt', hunk: 0, header: '@@ -1,3 +1,3 @@' }, { path: 'a.txt', hunk: 1, header: '@@ -18,3 +18,3 @@' }] },
+        ],
+      }),
+    );
+    void askSplit(TestBed.inject(Dialog), plan());
+
+    await vi.waitFor(() => expect(button('Suggest with Claude')).toBeDefined());
+    type(dialog().querySelector<HTMLInputElement>('.split__message') as HTMLInputElement, 'Mijn eigen');
+    button('Suggest with Claude').click();
+    await vi.waitFor(() => expect(dialog().querySelectorAll('.split__claude')).toHaveLength(2));
+
+    button('Undo suggestion').click();
+    await vi.waitFor(() => expect(dialog().querySelectorAll('.split__claude')).toHaveLength(0));
+    expect([...dialog().querySelectorAll<HTMLInputElement>('.split__message')].map((input) => input.value)).toEqual(['Mijn eigen', '']);
+  });
+
+  it('zet een wijziging met een cijfertoets in een commit, en filtert op een commit', async () => {
+    void askSplit(TestBed.inject(Dialog), plan());
+
+    await vi.waitFor(() => expect(units()).toHaveLength(3));
+    units()[0].dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+
+    await vi.waitFor(() => expect(units()[0].querySelector('.split__num')?.textContent?.trim()).toBe('2'));
+    expect(dialog().querySelectorAll('.split__meta')[1]?.textContent).toContain('1 change · 1 file');
+
+    [...dialog().querySelectorAll<HTMLButtonElement>('.split__filter [role="radio"]')].find((radio) => radio.textContent?.trim() === 'In 2 · 1')?.click();
+    await vi.waitFor(() => expect(units()).toHaveLength(1));
+    expect(units()[0].getAttribute('aria-label')).toContain('a.txt @@ -1,3 +1,3 @@');
+  });
+
+  it('zegt bij de commit zelf wat er ontbreekt', async () => {
+    void askSplit(TestBed.inject(Dialog), plan());
+
+    await vi.waitFor(() => expect(units()).toHaveLength(3));
+    type(dialog().querySelector<HTMLInputElement>('.split__message') as HTMLInputElement, 'Eerste');
+
+    await vi.waitFor(() => expect(dialog().querySelectorAll('.split__meta')[1]?.textContent).toContain('needs a message and a change'));
+    expect(dialog().querySelector('.split__summary')?.textContent).toContain('Commit 2 needs a message.');
   });
 
   it('geeft null bij annuleren', async () => {

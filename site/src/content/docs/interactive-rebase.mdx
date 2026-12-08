@@ -70,12 +70,19 @@ has moved again.
 ## Split one big commit into several
 
 An agent often hands in one large commit, or a string of `wip` commits. Right-click the oldest commit you want to
-replace and choose **Split into commits from here…**. The dialog starts with two commits, and everything goes into
-the first one. You then:
+replace and choose **Split into commits from here…**. At the top the dialog names the commits it replaces. Below that,
+on the left, are the new commits: it starts with two, and everything goes into the first one. Each new commit has its
+own colour and number, and on the right every **hunk** (a block of changed lines) shows the number of the commit it is in.
+You then:
 
 - give each commit a **message**;
-- pick, for each **hunk** (a block of changed lines) in each file, the commit it belongs to;
-- or press **One commit per file** to start from a split by file.
+- choose a commit on the left (click its number, or click in its message) and click hunks on the right to move them
+  there; the small numbers on a hunk do the same without switching, and so do the keys `1` to `9` on a hunk that has the
+  focus. **All to 2** next to a file moves the whole file to the chosen commit;
+- or press **One per file** to start from a split by file.
+
+The switch above the hunks shows them all or only those of one commit (**In 2 · 9**), and **Collapse all** folds the
+files up. Each commit card counts its changes and files, with a bar for its share.
 
 <Diagram
   svg={splitSvg}
@@ -84,7 +91,8 @@ the first one. You then:
 />
 
 A file that is new, deleted, renamed, binary or has a changed mode cannot be cut into hunks, so it goes into one commit
-as a whole. Each commit shows how many changes it holds, and the dialog tells you what is missing before it lets you split.
+as a whole. What is missing (a message, or a commit without changes) is said on the commit card itself and in one line
+next to the buttons, and the dialog only lets you split once nothing is missing.
 
 The app builds the new commits without touching your working tree or your staged changes, and only then moves the
 branch. It first checks that the last new commit has **exactly the same content** as the old tip. If not, nothing is
@@ -94,8 +102,12 @@ changed. A commit does not have to compile on its own, so run your tests per com
 The new commits get your name and the current time, and no hooks run, because they are made with `git commit-tree`. If
 `commit.gpgsign` is on, they are signed. **Undo** puts the old commits back.
 
+If some of the commits are already on a remote, a strip above the buttons says so. Tick it to say you know you must force
+push afterwards; the button then reads **Split and rewrite pushed history**.
+
 If none of the commits is on a remote, **Suggest with Claude** proposes the commits and a one-line message for each. It
-only fills the dialog: change what you want and split yourself. The hunks, file names and old commit messages go to
+only fills the dialog: each card then says *Claude*; change what you want and split yourself, or press **Undo
+suggestion** to get your own split back. The hunks, file names and old commit messages go to
 Anthropic, with recognised secrets removed; **Show what is sent** lets you read them first and strike parts. A proposal
 that leaves a change out or uses one twice is refused. The split gives the branch new commits, so the
 [merge queue](../merge-queue/) tests it again.

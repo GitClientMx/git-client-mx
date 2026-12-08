@@ -906,6 +906,7 @@ Wat per scherm vastligt (canvas-nummers staan in het code-commentaar):
 | Sneltoetsen (D39) | `features/settings/shortcut-settings` | Twee kolommen groepen (CSS columns, een groep breekt niet); één regel per commando met toetskapjes; klik op de regel neemt op, ✕ en ↺ alleen bij aanwijzen; All / With keys / Changed. |
 | Claude-instellingen (D40) | `features/settings/claude-settings`, `small-things-settings` | Twee kolommen: links Key and model (gemaskeerde sleutel, Replace/Delete) en Small things als kaart (per functie Claude \| Local model, velden alleen bij lokaal, onderaan waar de tekst heen gaat); rechts wat Claude mag voorstellen als schakelaars in de groepen van het MCP-tabblad, met All on/off. |
 | Conflict oplossen (D41) | `features/changes/conflict-panel`, `merge-editor`, `conflict-cards` | Kop met pad, zin, teller en Mark resolved, het hele bestand in ⋯; wie wat deed één keer (current blauw, incoming groen); elk conflict als CodeMirror-blokwidget over de markeringen (die blijven de bron), met Use / Both ▾ / Edit by hand en het voorstel van Claude met Accept; links een lijstje met Alt+↓/↑. |
+| Split into commits (D42) | `features/history/split-dialog` | Twee kolommen: links de nieuwe commits met kleur, nummer, teller en balk; kies er een en klik wijzigingen rechts erheen (of de nummers op een wijziging, of 1–9); All to N per bestand, filter op één commit, inklappen; Undo suggestion na Claude; ontbrekend bij de commit zelf; bij gepushte commits een strook en een rode knop. |
 
 ### Bij een nieuw scherm
 

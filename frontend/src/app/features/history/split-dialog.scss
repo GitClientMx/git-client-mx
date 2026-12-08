@@ -1,0 +1,507 @@
+// Split into commits (canvas D42): links de nieuwe commits, elk met een eigen kleur (--commit), rechts de wijzigingen in de
+// kleur van hun commit.
+.split {
+  width: min(1120px, calc(100vw - 48px));
+  height: min(780px, calc(100vh - 48px));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+
+  &__head {
+    padding: 18px 22px 12px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__intro {
+    margin: 4px 0 0;
+    color: var(--color-text-muted);
+    font-size: 12.5px;
+  }
+
+  &__old {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__old-commit {
+    max-width: 300px;
+    overflow: hidden;
+    padding: 2px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background: var(--color-bg-subtle);
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__hash {
+    color: var(--color-text-muted);
+  }
+
+  &__arrow {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 340px minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  // Links: de nieuwe commits.
+  &__left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
+    padding: 14px 16px;
+    overflow-y: auto;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__caps {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__caps-hint {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 0.8;
+  }
+
+  &__commits {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__commit {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    align-items: center;
+    padding: 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-bg);
+
+    &--active {
+      border-color: var(--commit);
+      box-shadow: 0 0 0 1px var(--commit);
+    }
+  }
+
+  &__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--commit);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  &__message {
+    min-width: 0;
+    height: 30px;
+    padding: 0 9px;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+
+    &--missing {
+      border-color: var(--color-danger);
+    }
+  }
+
+  &__choose {
+    padding: 0;
+    border: 0;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  &__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--color-bg-sunken);
+      color: var(--color-text);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.35;
+    }
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    grid-column: 2 / 4;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__problem {
+    color: var(--color-danger);
+  }
+
+  &__claude {
+    padding: 0 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--graph-4, #8250df) 14%, transparent);
+    color: var(--graph-4, #8250df);
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+
+  &__bar {
+    grid-column: 2 / 4;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--color-bg-sunken);
+  }
+
+  &__bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--commit);
+  }
+
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__status,
+  &__note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__hint {
+    margin: auto 0 0;
+    padding: 10px 12px;
+    border: 1px dashed var(--color-border);
+    border-radius: 9px;
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    line-height: 1.5;
+
+    strong {
+      color: var(--color-text);
+    }
+  }
+
+  // Rechts: de wijzigingen.
+  &__right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  &__filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__files {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 4px 18px 18px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__file-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 10px 0 6px;
+  }
+
+  &__toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &[aria-expanded='false'] .split__chevron {
+      transform: rotate(-90deg);
+    }
+  }
+
+  &__chevron {
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  &__path {
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__change {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+
+  &__squares {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    max-width: 120px;
+  }
+
+  &__square {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--commit);
+  }
+
+  &__all {
+    flex: none;
+  }
+
+  &__unit {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    margin: 0 0 8px 18px;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-bg);
+    cursor: pointer;
+
+    &:hover {
+      border-color: color-mix(in srgb, var(--commit) 50%, var(--color-border));
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 1px;
+    }
+  }
+
+  &__unit-side {
+    display: flex;
+    justify-content: center;
+    padding-top: 7px;
+    border-right: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--commit) 8%, transparent);
+  }
+
+  &__unit-main {
+    min-width: 0;
+  }
+
+  &__unit-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 5px 8px 5px 10px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__stat {
+    flex: none;
+  }
+
+  &__pick {
+    display: inline-flex;
+    flex: none;
+    gap: 3px;
+  }
+
+  &__pick-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    background: var(--color-bg);
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--commit);
+      color: var(--commit);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--commit);
+      background: var(--commit);
+      color: #fff;
+    }
+  }
+
+  &__select {
+    max-width: 220px;
+    font-size: 11.5px;
+  }
+
+  &__code {
+    padding: 2px 0;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 18px;
+    white-space: pre;
+  }
+
+  &__line {
+    padding: 0 10px;
+
+    &--added {
+      background: var(--color-diff-added-bg);
+    }
+
+    &--removed {
+      background: var(--color-diff-deleted-bg);
+    }
+  }
+
+  &__whole {
+    margin: 0;
+    padding: 6px 10px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__pushed {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 22px;
+    border-top: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    font-size: 12.5px;
+
+    input {
+      margin-top: 3px;
+    }
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 12px 22px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__summary {
+    flex: 1;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 12.5px;
+
+    strong {
+      color: var(--color-text);
+    }
+  }
+
+  &__summary-problem {
+    color: var(--color-danger);
+  }
+}
+
+// Smal venster: de commits boven de wijzigingen.
+@media (max-width: 760px) {
+  .split__body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .split__left {
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+}
