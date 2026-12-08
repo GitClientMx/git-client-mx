@@ -92,3 +92,9 @@ export function formatSize(bytes: number): string {
 
   return `${size >= 100 || Number.isInteger(size) ? Math.round(size) : size.toFixed(1)} ${units[unit]}`;
 }
+
+/** De dag als 2026-12-08 (UTC). */
+export function isoDay(value: Date | string): string {
+
+  return new Date(value).toISOString().slice(0, 10);
+}

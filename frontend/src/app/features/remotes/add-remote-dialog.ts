@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { SyncStore } from '../../core/state/sync-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, Remote, RemoteCheck } from '../../core/wails/backend';
-import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { describeErrorDetailed, describeRefusal } from '../../core/wails/error-messages';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -122,9 +122,7 @@ export class AddRemoteDialog {
     try {
       await this.backend.addRemote(this.context.root, name, address);
     } catch (error) {
-      const appError = toAppError(error);
-
-      this.error.set(appError.code === 'invalid_argument' && appError.detail ? `Not added: ${appError.detail}.` : describeErrorDetailed(appError));
+      this.error.set(describeRefusal(toAppError(error), 'Not added'));
       this.busy.set(false);
 
       return;
