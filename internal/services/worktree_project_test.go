@@ -110,12 +110,20 @@ func TestSetupCommandsGetTheProjectOfTheWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer terminals.Close(prepared.ID) //nolint:errcheck // Opruimen.
+	defer func() {
+		if err := terminals.Close(prepared.ID); err != nil {
+			t.Error(err)
+		}
+	}()
 	tried, err := e.service.Try(context.Background(), e.root, path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer terminals.Close(tried.ID) //nolint:errcheck // Opruimen.
+	defer func() {
+		if err := terminals.Close(tried.ID); err != nil {
+			t.Error(err)
+		}
+	}()
 
 	name := composeProject(prepared.Path)
 	if prepared.Command != "up -p "+name || tried.Command != "run "+name || tried.URL != "http://"+name+".localhost/" {

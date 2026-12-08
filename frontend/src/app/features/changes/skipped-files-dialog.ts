@@ -16,9 +16,9 @@ import { openDialog } from '../../shared/ui/open-dialog';
       <h2 id="skipped-files-title" class="dialog__title">Files with ignored changes</h2>
       <p class="dialog__hint">Git does not show or commit what you change in these files (skip-worktree). A pull or branch switch that touches one of them can refuse.</p>
       @if (files(); as list) {
-        <ul class="skipped" aria-label="Files with ignored changes">
+        <ul class="dialog-list" aria-label="Files with ignored changes">
           @for (file of list; track file) {
-            <li class="skipped__row">
+            <li class="dialog-list__row">
               <code>{{ file }}</code>
               <button type="button" class="button button--small" [disabled]="changes.busy()" (click)="track(file)">Track again</button>
             </li>
@@ -36,22 +36,11 @@ import { openDialog } from '../../shared/ui/open-dialog';
     </div>
   `,
   styles: `
-    .skipped {
-      margin: 0;
-      padding: 0;
-      list-style: none;
+    ul.dialog-list {
       max-height: 320px;
-      overflow: auto;
-
-      &__row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-        padding: 2px 0;
-      }
     }
   `,
+  styleUrl: '../../shared/ui/dialog-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SkippedFilesDialog {

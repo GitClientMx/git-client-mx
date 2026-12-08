@@ -812,20 +812,6 @@ func (s *Service) SuggestRules(ctx context.Context, root string) (RuleSuggestion
 	return suggestion, rulesError(err)
 }
 
-// RestorePoints zijn de herstelpunten van root, het nieuwste eerst.
-func (s *Service) RestorePoints(ctx context.Context, root string) ([]RestorePoint, error) {
-	if err := s.requireOpen(root); err != nil {
-		return nil, err
-	}
-
-	points, err := RestorePoints(ctx, s.options.Runner, root)
-	if err != nil {
-		return nil, &services.Error{Code: services.CodeGitFailed, Detail: err.Error()}
-	}
-
-	return points, nil
-}
-
 // Restore zet root terug naar een herstelpunt.
 func (s *Service) Restore(ctx context.Context, root, id string) error {
 	if err := s.requireOpen(root); err != nil {

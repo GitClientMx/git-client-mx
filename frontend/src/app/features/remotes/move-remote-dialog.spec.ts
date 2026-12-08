@@ -1,4 +1,9 @@
-import { keepName, moveAddress, outcomeText } from './move-remote-dialog';
+import { MoveItem, keepNames, moveAddress, outcomeText } from './move-remote-dialog';
+
+function item(key: string, remote: string, url: string, taken: string[]): MoveItem {
+
+  return { key, repository: 'app', folder: '/app', remote, url, taken };
+}
 
 describe('move-remote-dialog', () => {
   it('maakt het nieuwe adres in hetzelfde protocol, onder de gekozen eigenaar', () => {
@@ -9,9 +14,20 @@ describe('move-remote-dialog', () => {
   });
 
   it('noemt de remote met het oude adres naar zijn host, en anders met -old', () => {
-    expect(keepName({ key: 'a', repository: 'app', remote: 'origin', url: 'https://github.com/me/app.git' })).toBe('github');
-    expect(keepName({ key: 'a', repository: 'app', remote: 'github', url: 'https://github.com/me/app.git' })).toBe('github-old');
-    expect(keepName({ key: 'a', repository: 'app', remote: 'origin', url: 'git@git.schimmel.dev:me/app.git' })).toBe('schimmel');
+    const keep = (remote: string, url: string, taken: string[] = [remote]): string | undefined => keepNames([item('a', remote, url, taken)]).get('a');
+
+    expect(keep('origin', 'https://github.com/me/app.git')).toBe('github');
+    expect(keep('github', 'https://github.com/me/app.git')).toBe('github-old');
+    expect(keep('origin', 'git@git.schimmel.dev:me/app.git')).toBe('schimmel');
+  });
+
+  it('kiest geen naam die de repository al heeft of die een andere regel net kreeg', () => {
+    const names = keepNames([
+      item('a', 'origin', 'https://github.com/me/app.git', ['origin', 'mirror', 'github']),
+      item('b', 'mirror', 'https://github.com/me/mirror.git', ['origin', 'mirror', 'github']),
+    ]);
+
+    expect([...names.values()]).toEqual(['github-2', 'github-3']);
   });
 
   it('zegt in een paar woorden wat een verhuizing deed', () => {

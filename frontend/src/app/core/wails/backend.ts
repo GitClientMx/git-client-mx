@@ -41,7 +41,6 @@ import {
   TourSummary,
   Service as AssistantService,
   Status as AssistantStatus,
-  RestorePoint,
   Review,
   RuleSuggestion,
   Trouble,
@@ -3576,12 +3575,6 @@ export class Backend {
     return call(() => SemanticService.Stop(root));
   }
 
-  /** Het controlecommando (bouwen of type-check, geen tests) van de semantische controle; leeg is uit. */
-  buildCommand(root: string): Promise<string> {
-
-    return call(() => SemanticService.BuildCommand(root));
-  }
-
   /** Kiest of de semantische controle na het controlecommando ook het testcommando van de merge-wachtrij draait. */
   setBuildWithTests(root: string, enabled: boolean): Promise<void> {
 
@@ -4341,12 +4334,6 @@ export class Backend {
   agentShare(root: string, dir: string): Promise<AgentShare> {
 
     return call(() => ProvenanceService.Share(root, dir));
-  }
-
-  /** De herstelpunten van de assistent in een repository, het nieuwste eerst. */
-  restorePoints(root: string): Promise<RestorePoint[]> {
-
-    return call(() => AssistantService.RestorePoints(root));
   }
 
   /** Zet de repository terug naar een herstelpunt. */

@@ -106,7 +106,7 @@ func (s *ForgeService) moveRemote(ctx context.Context, root string, input MoveIn
 	}
 
 	if input.Push {
-		pushed, err := runner.PushAll(ctx, root, result.Address)
+		pushed, err := runner.PushAll(ctx, root, result.Address, input.Remote)
 		result.Branches, result.Tags = pushed.Branches, pushed.Tags
 		switch {
 		case len(pushed.Rejected) > 0:
@@ -117,6 +117,11 @@ func (s *ForgeService) moveRemote(ctx context.Context, root string, input MoveIn
 			return result, nil
 		case err != nil:
 			result.Problem = "pushing to " + host + " failed: " + toError(err).Error()
+
+			return result, nil
+		case len(pushed.Diverged) > 0 && input.Keep == "":
+			result.Problem = strings.Join(pushed.Diverged, ", ") + " differ between here and " + input.Remote +
+				"; keep the old address as a second remote, or pull first, then move again"
 
 			return result, nil
 		}
@@ -136,8 +141,9 @@ func (s *ForgeService) moveRemote(ctx context.Context, root string, input MoveIn
 	}
 	result.Switched = true
 
-	// De remote branches komen nog van de oude host; ophalen zet ze goed. Lukt dat niet, dan doet de volgende fetch het.
-	_ = runner.FetchRemoteQuietly(ctx, root, input.Remote)
+	// De remote branches komen nog van de oude host; ophalen zet ze goed, zonder te prunen: wat de nieuwe host niet heeft, blijft
+	// zichtbaar. Lukt het niet, dan doet de volgende fetch het.
+	_ = runner.FetchRemoteKeeping(ctx, root, input.Remote)
 
 	return result, nil
 }

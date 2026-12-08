@@ -8,7 +8,7 @@ import { TWO_HUNKS } from '../../testing/diff-fixture';
 import { noStructure } from '../../testing/structure-fixture';
 import { DiffPanel } from './diff-panel';
 import { DiffPreferences } from './diff-preferences';
-import { StructureScope, hasStructure, movedLinesOf } from './structure';
+import { StructureScope, movedLinesOf } from './structure';
 
 describe('movedLinesOf', () => {
   const structure: Structure = noStructure({
@@ -27,15 +27,6 @@ describe('movedLinesOf', () => {
     expect(movedLinesOf(structure, 'b.txt')).toBeNull();
     expect(movedLinesOf(null, 'a.txt')).toBeNull();
     expect(movedLinesOf(structure, null)).toBeNull();
-  });
-
-  it('meldt alleen iets als er een verplaatsing, een herformattering of een verplaatst blok is', () => {
-    expect(hasStructure(noStructure())).toBe(false);
-    expect(hasStructure(null)).toBe(false);
-    expect(hasStructure(noStructure({ reformatted: ['a.go'] }))).toBe(true);
-    expect(hasStructure(noStructure({ moved: [{ oldPath: 'a', newPath: 'b', copy: false }] }))).toBe(true);
-    expect(hasStructure(structure)).toBe(true);
-    expect(hasStructure(noStructure({ functions: [{ kind: 'renamed', name: 'Total', oldName: 'Sum', oldPath: 'a.go', newPath: 'a.go' }] }))).toBe(true);
   });
 });
 

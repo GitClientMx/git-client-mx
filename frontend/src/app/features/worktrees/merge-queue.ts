@@ -12,6 +12,7 @@ import { WorktreeActions } from './worktree-actions';
 import { openPackageCheck } from './package-check-dialog';
 import { openVulnerabilityCheck } from './vulnerability-dialog';
 import { timeAgo } from '../../shared/format';
+import { toggled } from '../../shared/toggled';
 
 /** Het teken in de tegel van het oordeel. */
 const VERDICT_MARK = { ok: '✓', bad: '✕', run: '◔', idle: '…' } as const;
@@ -202,13 +203,3 @@ export class MergeQueue {
   }
 }
 
-function toggled(set: ReadonlySet<string>, value: string): ReadonlySet<string> {
-
-  const next = new Set(set);
-
-  if (!next.delete(value)) {
-    next.add(value);
-  }
-
-  return next;
-}

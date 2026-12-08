@@ -4,7 +4,6 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { AppError } from '../../core/wails/app-error';
 import { Submodule, SubmoduleState, SyncOperation } from '../../core/wails/backend';
-import { folderOfUrl } from './add-submodule-dialog';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hash, submodule } from '../../testing/fake-submodules';
 import { lastErrorText } from '../../testing/toasts';
@@ -211,14 +210,5 @@ describe('SubmoduleList', () => {
     ]);
 
     expect(await menuItem(root, 'sub/lib/deps/inner', 'Remove submodule')).toBeUndefined();
-  });
-});
-
-describe('folderOfUrl', () => {
-  it('neemt het laatste deel van het adres, zonder .git', () => {
-    expect(folderOfUrl('https://example.com/team/lib.git')).toBe('lib');
-    expect(folderOfUrl('git@example.com:lib.git')).toBe('lib');
-    expect(folderOfUrl('C:\\repos\\lib\\')).toBe('lib');
-    expect(folderOfUrl('')).toBe('');
   });
 });

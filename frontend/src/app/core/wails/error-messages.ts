@@ -209,6 +209,12 @@ export function describeCaught(error: unknown): string {
   return describeError(toAppError(error));
 }
 
+/** Geweigerde invoer zegt zelf wat er mis is ("Not saved: the pattern is malformed."); een andere fout met zijn toelichting. */
+export function describeRefusal(error: AppError, prefix: string): string {
+
+  return error.code === 'invalid_argument' && error.detail ? `${prefix}: ${error.detail}.` : describeErrorDetailed(error);
+}
+
 /** De melding, met wat het backend erbij zegt tussen haakjes. */
 export function describeErrorDetailed(error: AppError): string {
 

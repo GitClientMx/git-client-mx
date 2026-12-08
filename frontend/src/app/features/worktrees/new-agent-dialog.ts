@@ -7,14 +7,10 @@ import { Backend } from '../../core/wails/backend';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { labelOptions, normalizeLabel, promptFields, suggestionText } from './prompt-library-text';
+import { agentFormState } from './agent-form-state';
+import { MAX_ATTEMPTS } from './agent-rules';
+import { labelOptions } from './prompt-library-text';
 import { InputText } from '../../shared/ui/field-events';
-
-/** Het grootste aantal pogingen van één opdracht; zoals `MaxAttempts` in Go. */
-export const MAX_ATTEMPTS = 3;
-
-/** Hoe lang een opdracht mag zijn, in tekens; zoals `MaxAgentTask` in Go. */
-export const MAX_TASK = 6000;
 
 /** Waar Claude Code start: in een eigen terminalvenster, in het terminalpaneel van de app, of niet. */
 export type AgentStart = 'terminal' | 'app' | 'none';
@@ -79,45 +75,6 @@ const STARTS: readonly StartOption[] = [
   { value: 'terminal', title: 'In a terminal window', line: 'Its own window, outside the app' },
   { value: 'none', title: 'Do not start it', line: 'Only the branch and the worktree' },
 ];
-
-/** Een geldige naam voor een worktree; zoals `worktreeName` in Go. */
-const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-
-/**
- * Wat er mis is met de naam, of `null` als hij kan. Met meer pogingen komt er "-1" achter, en
- * moet die naam ook passen.
- */
-export function agentNameError(name: string, attempts: number): string | null {
-
-  const full = attempts > 1 ? `${name}-${attempts}` : name;
-
-  if (name === '' || NAME.test(full)) {
-    return null;
-  }
-
-  return NAME.test(name)
-    ? `With ${attempts} attempts the name gets "-${attempts}" at the end: keep it at most ${64 - 1 - String(attempts).length} characters.`
-    : 'Use letters, digits, "-" and "_", starting with a letter or digit.';
-}
-
-/**
- * Wat er mis is met de opdracht, of `null` als hij kan; leeg mag. Eén woord niet: Claude Code leest
- * een eerste argument als "update" als een eigen commando (zie `validTask` in Go).
- */
-export function taskError(task: string): string | null {
-
-  const text = task.trim();
-
-  if (text === '') {
-    return null;
-  }
-
-  if ([...text].length > MAX_TASK) {
-    return `Keep the task at most ${MAX_TASK} characters.`;
-  }
-
-  return /\s/.test(text) ? null : 'Describe the task in more than one word.';
-}
 
 /**
  * Een nieuwe agent (canvas D24): eerst de opdracht waarmee Claude Code meteen begint, dan de naam met `agent/` ervoor
@@ -311,8 +268,13 @@ export class NewAgentDialog {
   private readonly ownInput = viewChild<ElementRef<HTMLInputElement>>('ownInput');
   private readonly prompts = inject(PromptStore);
   protected readonly options = computed(() => labelOptions(this.prompts.labels()));
-  /** Het gekozen label zoals Go het bewaart; leeg als er geen is. */
-  protected readonly chosen = computed(() => normalizeLabel(this.label()));
+  private readonly form = agentFormState({ task: this.task, name: this.name, label: this.label, attempts: this.attempts });
+  protected readonly chosen = this.form.chosen;
+  protected readonly suggestion = this.form.suggestion;
+  protected readonly nameError = this.form.nameError;
+  protected readonly taskError = this.form.taskError;
+  protected readonly fields = this.form.fields;
+  protected readonly canSubmit = this.form.complete;
   /** Een eigen label dat (nog) niet bij de chips staat, als chip ernaast; niet zolang het veldje ervoor open is. */
   protected readonly own = computed(() => {
     const label = this.chosen();
@@ -320,19 +282,6 @@ export class NewAgentDialog {
     return label === '' || this.typing() || this.options().includes(label) ? null : label;
   });
 
-  /** De suggestie voor het gekozen label, met de aantallen; leeg zolang er te weinig gegevens zijn. */
-  protected readonly suggestion = computed(() => {
-    const label = this.chosen();
-    const found = this.prompts.suggestions().find((item) => item.label === label);
-
-    return found === undefined ? null : suggestionText(found);
-  });
-
-  protected readonly nameError = computed(() => agentNameError(this.name().trim(), this.attempts()));
-  protected readonly taskError = computed(() => taskError(this.task()));
-  /** De `{plaats}`-velden die een sjabloon uit de promptbibliotheek nog heeft staan. */
-  protected readonly fields = computed(() => promptFields(this.task()));
-  protected readonly canSubmit = computed(() => this.name().trim() !== '' && this.nameError() === null && this.taskError() === null);
   protected readonly confirm = computed(() => (this.attempts() > 1 ? `Create ${this.attempts()} agents` : 'Create agent'));
 
   /** Wat er gebeurt, met de namen van de branches en de map. */

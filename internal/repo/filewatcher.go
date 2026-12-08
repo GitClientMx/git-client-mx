@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"time"
@@ -23,8 +24,7 @@ func WatchFile(full string, debounce time.Duration, onChange func()) (*FileWatch
 		return nil, err
 	}
 	if err := fsw.Add(filepath.Dir(full)); err != nil {
-		fsw.Close() //nolint:errcheck,gosec // De fout van Add is de fout die telt.
-		return nil, err
+		return nil, errors.Join(err, fsw.Close())
 	}
 
 	w := &FileWatcher{fsw: fsw, done: make(chan struct{})}
@@ -39,7 +39,9 @@ func (w *FileWatcher) Close() {
 		return
 	}
 
-	w.fsw.Close() //nolint:errcheck,gosec // Bij opruimen valt er niets meer te doen.
+	if err := w.fsw.Close(); err != nil {
+		slog.Debug("closing the file watcher", "error", err)
+	}
 	<-w.done
 }
 

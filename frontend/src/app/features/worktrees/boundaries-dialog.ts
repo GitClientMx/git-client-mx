@@ -2,8 +2,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { BoundaryStore } from '../../core/state/boundary-store';
-import { AppError } from '../../core/wails/app-error';
-import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { describeRefusal } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { InputText } from '../../shared/ui/field-events';
@@ -137,7 +136,7 @@ export class BoundariesDialog {
     if (error === null) {
       this.ref.close(true);
     } else {
-      this.error.set(errorText(error));
+      this.error.set(describeRefusal(error, 'Not saved'));
     }
   }
 
@@ -152,12 +151,6 @@ export class BoundariesDialog {
 
     return { id: this.nextId++, pattern, reason };
   }
-}
-
-/** Een geweigerde grens zegt zelf wat er mis is, zoals: boundary "[abc": the pattern is malformed. */
-function errorText(error: AppError): string {
-
-  return error.code === 'invalid_argument' && error.detail ? `Not saved: ${error.detail}.` : describeErrorDetailed(error);
 }
 
 /**

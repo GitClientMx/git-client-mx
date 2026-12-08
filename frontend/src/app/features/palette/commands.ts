@@ -374,12 +374,6 @@ export class Commands {
     ];
   }
 
-  /** De sneltoets van een commando, zoals "Ctrl+Shift+F". */
-  shortcutOf(id: string): string | undefined {
-
-    return this.shortcuts.of(id)?.label;
-  }
-
   /** Laadt wat de palette nodig heeft: branches en recente repositories. */
   prepare(): void {
 

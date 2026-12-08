@@ -110,20 +110,6 @@ export class MaintenancePanel implements OnInit {
     }
   }
 
-  protected objectsText(): string {
-
-    const objects = this.status()?.objects;
-
-    if (objects === undefined) {
-      return '';
-    }
-
-    return (
-      `${plural(objects.loose, 'loose object')} (${formatSize(objects.looseBytes)}), ` +
-      `${plural(objects.packed, 'object')} in ${plural(objects.packs, 'pack file')} (${formatSize(objects.packBytes)}).`
-    );
-  }
-
   protected switchText(enabled: boolean, custom: string): string {
 
     if (custom !== '') {

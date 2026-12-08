@@ -5,7 +5,7 @@ import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { RoutineSchedule } from '../../core/wails/backend';
 import { inputValue } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { MAX_TASK, taskError } from './new-agent-dialog';
+import { MAX_TASK, taskError } from './agent-rules';
 import { MAX_TITLE } from './task-dialog';
 import { InputText } from '../../shared/ui/field-events';
 

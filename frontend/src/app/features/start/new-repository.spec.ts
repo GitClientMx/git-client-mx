@@ -1,5 +1,6 @@
 import { RecentRepository } from '../../core/wails/backend';
-import { cloneUrlError, defaultLocation, folderNameError, joinPath, parentOf, rememberLocation, repositoryNameFromUrl } from './new-repository';
+import { cloneUrlError, defaultLocation, folderNameError, joinPath, parentOf, rememberLocation } from './new-repository';
+import { repositoryNameFromUrl } from '../../shared/paths';
 
 describe('new-repository', () => {
   it('leidt de mapnaam af uit een adres van elke forge, zoals git', () => {

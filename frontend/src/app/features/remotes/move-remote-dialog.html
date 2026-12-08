@@ -86,7 +86,7 @@
       <label class="sheet__option">
         <input type="checkbox" [checked]="keep()" (appChecked)="keep.set($event)" />
         <span>Keep the old address as a second remote</span>
-        <span class="sheet__hint">Named after its host, such as <span class="mono">{{ keepName(context.items[0]) }}</span>. Otherwise the old address is gone from the repository.</span>
+        <span class="sheet__hint">Named after its host, such as <span class="mono">{{ keepNames.get(context.items[0].key) }}</span>. Otherwise the old address is gone from the repository.</span>
       </label>
     }
 

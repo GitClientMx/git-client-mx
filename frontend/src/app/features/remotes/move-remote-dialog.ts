@@ -8,27 +8,21 @@ import { plural } from '../../shared/format';
 import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { forgeOf, parseAddress } from './remote-text';
+import { RemoteItem, forgeOf, freeName, hostLabel, parseAddress } from './remote-text';
+import { RowOutcome, RowOutcomes } from '../../shared/row-outcomes';
 
 /** Een remote die verhuist. */
-export interface MoveItem {
-  /** Uniek in de dialoog: de map en de naam van de remote. */
-  key: string;
-  repository: string;
-  remote: string;
-  url: string;
+export interface MoveItem extends RemoteItem {
+  /** De map van de repository. */
+  folder: string;
+  /** De namen van alle remotes van die repository. */
+  taken: readonly string[];
 }
 
 /** Waarmee Move opent: de remotes, en hoe er één verhuist (in de tab, of via Across). */
 export interface MoveContext {
   items: readonly MoveItem[];
   run: (item: MoveItem, input: MoveInput) => Promise<MoveResult>;
-}
-
-/** Hoe het een regel verging: bezig, gelukt of gestopt. */
-interface Outcome {
-  tone: 'busy' | 'ok' | 'bad';
-  text: string;
 }
 
 /** Het nieuwe adres van een remote op `host` onder `owner`, in hetzelfde protocol; `null` als dat niet te maken is. */
@@ -46,12 +40,23 @@ export function moveAddress(url: string, host: string, owner: string): string | 
   return address.protocol === 'ssh' ? `git@${target}:${who}/${name}.git` : `https://${target}/${who}/${name}.git`;
 }
 
-/** De naam voor de remote die het oude adres houdt: de host ("github"), of met "-old" als de remote zelf zo heet. */
-export function keepName(item: MoveItem): string {
+/**
+ * Per regel (op `key`) de naam voor de remote die het oude adres houdt: de host ("github"), met "-old" als de remote zelf zo
+ * heet, en met een volgnummer als de repository die naam al heeft of een andere regel hem net kreeg.
+ */
+export function keepNames(items: readonly MoveItem[]): ReadonlyMap<string, string> {
 
-  const label = parseAddress(item.url).host.replace(/^(?:www|git)\./, '').split('.')[0].replace(/[^A-Za-z0-9_-]/g, '') || 'old';
+  const takenIn = new Map<string, Set<string>>();
 
-  return label === item.remote ? `${label}-old` : label;
+  return new Map(items.map((item) => {
+    const taken = takenIn.get(item.folder) ?? new Set(item.taken);
+    const label = hostLabel(item.url) || 'old';
+    const name = freeName(label === item.remote ? `${label}-old` : label, taken);
+
+    takenIn.set(item.folder, taken.add(name));
+
+    return [item.key, name];
+  }));
 }
 
 /** Wat een verhuizing deed, in een paar woorden. */
@@ -74,7 +79,7 @@ export function outcomeText(result: MoveResult): string {
   selector: 'app-move-remote-dialog',
   imports: [ChangedChecked, ChangedText, Icon, InputText],
   templateUrl: './move-remote-dialog.html',
-  styleUrl: './remote-dialogs.scss',
+  styleUrls: ['./remote-badge.scss', './remote-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MoveRemoteDialog {
@@ -91,13 +96,13 @@ export class MoveRemoteDialog {
   protected readonly push = signal(true);
   protected readonly keep = signal(true);
   protected readonly phase = signal<'form' | 'running' | 'done'>('form');
-  protected readonly outcomes = signal<ReadonlyMap<string, Outcome>>(new Map());
+  private readonly outcomes = new RowOutcomes();
 
   /** De hosts met een token, van Publish to…: alleen daar kan de app aanmaken. */
   protected readonly hosts = signal<PublishHost[]>([]);
   protected readonly owners = signal<PublishOwner[]>([]);
 
-  protected readonly keepName = keepName;
+  protected readonly keepNames = keepNames(this.context.items);
   /** De eigenaar van het eerste oude adres, als voorbeeld in het veld. */
   protected readonly oldOwner = ownerOf(this.context.items.at(0)?.url ?? '');
 
@@ -135,9 +140,9 @@ export class MoveRemoteDialog {
     });
   }
 
-  protected outcomeOf(key: string): Outcome | null {
+  protected outcomeOf(key: string): RowOutcome | null {
 
-    return this.outcomes().get(key) ?? null;
+    return this.outcomes.of(key);
   }
 
   protected async move(): Promise<void> {
@@ -155,17 +160,17 @@ export class MoveRemoteDialog {
       push: this.push(),
     };
 
-    await Promise.all(this.context.items.map(async (item) => {
-      this.setOutcome(item.key, { tone: 'busy', text: 'Moving…' });
+    await this.outcomes.runEach(
+      this.context.items,
+      'Moving…',
+      async (item) => {
+        const keep = this.keep() ? (this.keepNames.get(item.key) ?? '') : '';
+        const result = await this.context.run(item, { ...base, remote: item.remote, owner: this.owner() || ownerOf(item.url), keep });
 
-      try {
-        const result = await this.context.run(item, { ...base, remote: item.remote, owner: this.owner() || ownerOf(item.url), keep: this.keep() ? keepName(item) : '' });
-
-        this.setOutcome(item.key, result.problem === '' ? { tone: 'ok', text: outcomeText(result) } : { tone: 'bad', text: result.problem });
-      } catch (error) {
-        this.setOutcome(item.key, { tone: 'bad', text: describeErrorDetailed(toAppError(error)) });
-      }
-    }));
+        return result.problem === '' ? { tone: 'ok', text: outcomeText(result) } : { tone: 'bad', text: result.problem };
+      },
+      (error) => describeErrorDetailed(toAppError(error)),
+    );
 
     this.phase.set('done');
   }
@@ -173,14 +178,9 @@ export class MoveRemoteDialog {
   /** Hoeveel er gelukt zijn, voor de titel na afloop. */
   protected doneTitle(): string {
 
-    const done = [...this.outcomes().values()].filter((outcome) => outcome.tone === 'ok').length;
+    const done = this.outcomes.succeeded();
 
     return done === this.context.items.length ? `Moved ${plural(done, 'remote')}` : `Moved ${done} of ${this.context.items.length}`;
-  }
-
-  private setOutcome(key: string, outcome: Outcome): void {
-
-    this.outcomes.update((map) => new Map(map).set(key, outcome));
   }
 
   private async loadHosts(): Promise<void> {

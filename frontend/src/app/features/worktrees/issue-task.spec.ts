@@ -1,6 +1,6 @@
 import { IssueDetails } from '../../core/wails/backend';
 import { issueAgentName, issueInitial, issueTask, parseIssueKey, parseIssueNumber } from './issue-task';
-import { MAX_TASK } from './new-agent-dialog';
+import { MAX_TASK } from './agent-rules';
 
 function issue(overrides: Partial<IssueDetails> = {}): IssueDetails {
 

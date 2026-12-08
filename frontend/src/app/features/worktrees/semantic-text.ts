@@ -18,16 +18,3 @@ export function semanticShort(warning: SemanticWarning, path: string): string {
   return `Cannot build together with ${otherAgent(warning, path)}`;
 }
 
-/** Wat de knop van de controle zegt: of er een commando is, en hoeveel paren er onder controle staan. */
-export function semanticStatus(command: string, pairs: number, checking: boolean, skipped: number): string {
-
-  if (command === '') {
-    return 'No build check';
-  }
-
-  const state = checking ? 'Checking' : 'Checked';
-  const pairText = pairs === 1 ? '1 pair' : `${pairs} pairs`;
-  const extra = skipped > 0 ? `, ${skipped} not checked` : '';
-
-  return `${state} ${pairText}${extra}`;
-}

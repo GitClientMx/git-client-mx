@@ -1,10 +1,11 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, PackageCheckName, PackageCheckPlan, PackageFacts } from '../../core/wails/backend';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { factLines, factTone, nameKey, sentSummary } from './package-check-text';
+import { describeCaught } from '../../core/wails/error-messages';
+import { toggled } from '../../shared/toggled';
 
 export interface PackageCheckData {
   root: string;
@@ -146,13 +147,7 @@ export class PackageCheckDialog {
 
   protected toggle(name: PackageCheckName): void {
 
-    const next = new Set(this.chosen());
-
-    if (!next.delete(nameKey(name))) {
-      next.add(nameKey(name));
-    }
-
-    this.chosen.set(next);
+    this.chosen.update((chosen) => toggled(chosen, nameKey(name)));
   }
 
   /** Het akkoord van de gebruiker: vanaf hier gaan de aangevinkte namen de deur uit. */
@@ -180,7 +175,7 @@ export class PackageCheckDialog {
         this.facts.update((map) => new Map(map).set(nameKey(name), facts));
       }
     } catch (error) {
-      this.error.set(toAppError(error).message);
+      this.error.set(describeCaught(error));
     }
 
     this.pending.set('');
@@ -194,7 +189,7 @@ export class PackageCheckDialog {
       this.chosen.set(new Set(plan.names.filter((name) => name.withheld === '' && !name.scoped).map(nameKey)));
       this.plan.set(plan);
     } catch (error) {
-      this.error.set(toAppError(error).message);
+      this.error.set(describeCaught(error));
     }
   }
 }

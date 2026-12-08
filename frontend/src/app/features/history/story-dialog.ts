@@ -5,10 +5,11 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FileNavigation } from '../../core/state/file-navigation';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, HistorySource, Operation, Story } from '../../core/wails/backend';
+import { Backend, HistorySource, Story } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { showSent } from '../assistant/sent-dialog';
+import { previewedRun } from '../assistant/previewed-run';
+
 import { storyText } from './story-text';
 import { shortHash } from '../../shared/format';
 
@@ -101,13 +102,14 @@ export class StoryDialog {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly navigation = inject(FileNavigation);
-  private readonly dialog = inject(Dialog);
+
   private readonly clipboard = inject(Clipboard);
   private readonly ref = inject<DialogRef<void>>(DialogRef);
 
   protected readonly story = signal<Story | null>(null);
   protected readonly error = signal<AppError | null>(null);
-  protected readonly running = signal(false);
+  private readonly sending = previewedRun();
+  protected readonly running = this.sending.running;
   protected readonly copied = signal(false);
   /** De fout in woorden; bij een verhaal zonder geldige bron zegt hij dat het verhaal wegviel, niet dat je anders moet vragen. */
   protected describe(failure: AppError): string {
@@ -117,8 +119,6 @@ export class StoryDialog {
       : describeError(failure);
   }
   protected readonly short = shortHash;
-
-  private current: Operation<Story> | null = null;
 
   /**
    * Bouwt de preview en stuurt hem. Vraagt de repository om bevestiging, of is `show` gezet (Show what is sent), dan komt eerst
@@ -135,37 +135,18 @@ export class StoryDialog {
     this.story.set(null);
     this.error.set(null);
     this.copied.set(false);
-    this.running.set(true);
 
     try {
-      const preview = await this.backend.previewStory(root, this.request.path, this.request.rev, this.request.base);
-      let excluded: string[] = [];
-
-      if (show || preview.confirm) {
-        const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.backend.setConfirmBeforeSending(root, confirm) });
-
-        if (choice === null) {
-          await this.backend.discardPreview(preview.prompt.id);
-
-          return;
-        }
-
-        excluded = choice.excluded;
-      }
-
-      const operation = this.backend.sendStory(root, preview.prompt.id, excluded);
-      this.current = operation;
-      this.story.set(await operation.result);
+      this.story.set(
+        await this.sending.run({
+          root,
+          show,
+          preview: () => this.backend.previewStory(root, this.request.path, this.request.rev, this.request.base),
+          send: (id, excluded) => this.backend.sendStory(root, id, excluded),
+        }),
+      );
     } catch (error) {
-      const failure = toAppError(error);
-
-      // Annuleren is geen fout om te tonen.
-      if (failure.code !== 'cancelled') {
-        this.error.set(failure);
-      }
-    } finally {
-      this.current = null;
-      this.running.set(false);
+      this.error.set(toAppError(error));
     }
   }
 
@@ -182,8 +163,8 @@ export class StoryDialog {
   /** Tijdens het versturen stopt dit het verhaal; anders sluit het de dialoog. */
   protected close(): void {
 
-    if (this.current !== null) {
-      this.current.cancel();
+    if (this.running()) {
+      this.sending.stop();
 
       return;
     }

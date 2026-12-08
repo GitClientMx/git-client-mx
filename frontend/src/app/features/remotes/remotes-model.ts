@@ -7,7 +7,7 @@ import { SyncStore } from '../../core/state/sync-store';
 import { whenRepositoryChanged } from '../../core/state/when-repository-changed';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, Remote } from '../../core/wails/backend';
-import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { describeErrorDetailed, describeRefusal } from '../../core/wails/error-messages';
 import { publishRepository } from '../publish/publish-dialog';
 import { addRemote } from './add-remote-dialog';
 import { moveRemotes } from './move-remote-dialog';
@@ -199,7 +199,8 @@ export class RemotesModel {
     }
 
     const root = repository.root;
-    const item = { key: remote.name, repository: repository.name, remote: remote.name, url: remote.url };
+    const taken = this.listState().map((other) => other.name);
+    const item = { key: remote.name, repository: repository.name, remote: remote.name, url: remote.url, folder: root, taken };
     const moved = await moveRemotes(this.dialog, { items: [item], run: (_item, input) => this.backend.moveRemote(root, input) });
 
     if (moved) {
@@ -302,9 +303,7 @@ export class RemotesModel {
 
       return true;
     } catch (error) {
-      const appError = toAppError(error);
-
-      this.errorState.set(appError.code === 'invalid_argument' && appError.detail ? `Not done: ${appError.detail}.` : describeErrorDetailed(appError));
+      this.errorState.set(describeRefusal(toAppError(error), 'Not done'));
       await this.load(this.root());
 
       return false;

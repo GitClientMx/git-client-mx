@@ -21,7 +21,7 @@ import {
 } from '../../testing/fake-backend';
 import { lastErrorText, lastErrorToast, lastSuccessText } from '../../testing/toasts';
 import { attemptDuration, attemptReview, attemptSmells, attemptTests, firstLine, statText } from './attempt-text';
-import { agentNameError, taskError } from './new-agent-dialog';
+import { agentNameError, taskError } from './agent-rules';
 import { WorktreesPage } from './worktrees-page';
 
 describe('Best-of-N in de cockpit', () => {

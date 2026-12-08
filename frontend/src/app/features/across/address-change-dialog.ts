@@ -2,19 +2,12 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { openDialog } from '../../shared/ui/open-dialog';
-import { parseAddress, sshAddress } from '../remotes/remote-text';
+import { RemoteItem, parseAddress, sshAddress } from '../remotes/remote-text';
 
-/** Een remote die van adres kan veranderen. */
-export interface AddressItem {
-  key: string;
-  repository: string;
-  remote: string;
-  url: string;
-}
 
 /** De remotes die van HTTPS naar SSH gaan. */
 export interface AddressChange {
-  items: readonly AddressItem[];
+  items: readonly RemoteItem[];
 }
 
 /** Een remote en zijn nieuwe adres, om toe te passen. */
@@ -106,7 +99,7 @@ export class AddressChangeDialog {
     this.preview().flatMap((line) => (line.to === null ? [] : [{ key: line.key, url: line.to }])),
   );
 
-  private next(item: AddressItem): { to: string | null; why: string } {
+  private next(item: RemoteItem): { to: string | null; why: string } {
 
     return { to: sshAddress(item.url), why: parseAddress(item.url).protocol === 'ssh' ? 'already SSH' : 'no SSH form of this address' };
   }

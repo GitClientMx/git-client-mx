@@ -4,11 +4,12 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { SyncStore } from '../../core/state/sync-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, Remote, RemoteCheck } from '../../core/wails/backend';
-import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { describeErrorDetailed, describeRefusal } from '../../core/wails/error-messages';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { forgeOf, parseAddress, suggestName } from './remote-text';
+import { Latest } from '../../core/state/latest';
 
 /** Waarmee Add remote opent. */
 export interface AddRemoteContext {
@@ -34,7 +35,7 @@ const CHECK_DELAY = 600;
   selector: 'app-add-remote-dialog',
   imports: [ChangedChecked, Icon, InputText],
   templateUrl: './add-remote-dialog.html',
-  styleUrl: './remote-dialogs.scss',
+  styleUrls: ['./remote-badge.scss', './remote-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddRemoteDialog {
@@ -79,7 +80,7 @@ export class AddRemoteDialog {
   protected readonly commands = computed(() => `git remote add ${this.name()} …${this.fetchNow() ? ` · then git fetch ${this.name()}` : ''}`);
 
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private generation = 0;
+  private readonly latest = new Latest();
 
   constructor() {
 
@@ -93,7 +94,7 @@ export class AddRemoteDialog {
     clearTimeout(this.timer);
 
     const address = value.trim();
-    const generation = ++this.generation;
+    const isCurrent = this.latest.next();
 
     if (address === '') {
       this.check.set({ state: 'idle' });
@@ -102,7 +103,7 @@ export class AddRemoteDialog {
     }
 
     this.check.set({ state: 'checking' });
-    this.timer = setTimeout(() => void this.runCheck(address, generation), CHECK_DELAY);
+    this.timer = setTimeout(() => void this.runCheck(address, isCurrent), CHECK_DELAY);
   }
 
   protected async submit(event: Event): Promise<void> {
@@ -122,9 +123,7 @@ export class AddRemoteDialog {
     try {
       await this.backend.addRemote(this.context.root, name, address);
     } catch (error) {
-      const appError = toAppError(error);
-
-      this.error.set(appError.code === 'invalid_argument' && appError.detail ? `Not added: ${appError.detail}.` : describeErrorDetailed(appError));
+      this.error.set(describeRefusal(toAppError(error), 'Not added'));
       this.busy.set(false);
 
       return;
@@ -144,7 +143,7 @@ export class AddRemoteDialog {
     this.ref.close(name);
   }
 
-  private async runCheck(address: string, generation: number): Promise<void> {
+  private async runCheck(address: string, isCurrent: () => boolean): Promise<void> {
 
     let check: Check;
 
@@ -156,7 +155,7 @@ export class AddRemoteDialog {
       check = { state: 'refused', text: appError.code === 'invalid_argument' && appError.detail ? appError.detail : describeErrorDetailed(appError) };
     }
 
-    if (generation === this.generation) {
+    if (isCurrent()) {
       this.check.set(check);
     }
   }

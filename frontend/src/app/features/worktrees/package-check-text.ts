@@ -1,4 +1,5 @@
 import { PackageCheckName, PackageFacts, PackageScripts, PackageStatus } from '../../core/wails/backend';
+import { isoDay } from '../../shared/format';
 
 /** Jonger dan zoveel dagen valt een pakket op. */
 const NEW_DAYS = 30;
@@ -39,11 +40,6 @@ function ageText(created: Date, now: Date): string {
   return days < 730 ? `${Math.floor(days / 30)} months` : `${Math.floor(days / 365)} years`;
 }
 
-function date(value: Date): string {
-
-  return value.toISOString().slice(0, 10);
-}
-
 /** Wat het register zei, een regel per gegeven; wat het niet zegt, heet "unknown". */
 export function factLines(facts: PackageFacts, now: Date = new Date()): string[] {
 
@@ -56,11 +52,11 @@ export function factLines(facts: PackageFacts, now: Date = new Date()): string[]
   }
 
   const created = facts.created ? new Date(facts.created) : null;
-  const latest = facts.latest ? `${facts.latest}${facts.latestAt ? ` (${date(new Date(facts.latestAt))})` : ''}` : 'unknown';
+  const latest = facts.latest ? `${facts.latest}${facts.latestAt ? ` (${isoDay(new Date(facts.latestAt))})` : ''}` : 'unknown';
   const scripts = facts.scripts === PackageScripts.ScriptsYes ? 'yes' : facts.scripts === PackageScripts.ScriptsNo ? 'none' : 'unknown';
 
   return [
-    created ? `First published ${date(created)}, ${ageText(created, now)} ago${isNew(created, now) ? ' (very new)' : ''}` : 'First published: unknown',
+    created ? `First published ${isoDay(created)}, ${ageText(created, now)} ago${isNew(created, now) ? ' (very new)' : ''}` : 'First published: unknown',
     `Latest version: ${latest}`,
     facts.downloads === null ? 'Downloads: unknown' : `Downloads: ${facts.downloads.toLocaleString('en-US')} ${facts.downloadsPeriod}`,
     `Install scripts: ${scripts}${facts.scriptsNote ? ` (${facts.scriptsNote})` : ''}`,

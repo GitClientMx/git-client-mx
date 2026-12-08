@@ -9,6 +9,7 @@ import { RequestActions } from '../requests/request-actions';
 import { MAX_SEND } from '../requests/request-comments';
 import { ReviewComments } from './review-comments';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
+import { toggled } from '../../shared/toggled';
 
 /** Waar een lokaal gesprek staat, in woorden: `internal/a.go, lines 12 to 15`. */
 export function localPlace(thread: LocalThread): string {
@@ -364,15 +365,7 @@ export class LocalReview {
 
   protected toggle(id: string): void {
 
-    this.selected.update((current) => {
-      const next = new Set(current);
-
-      if (!next.delete(id)) {
-        next.add(id);
-      }
-
-      return next;
-    });
+    this.selected.update((current) => toggled(current, id));
   }
 
   /** Zet de stand van een gesprek met de hand. Wat afgehandeld is valt uit de keuze; wat heropend wordt komt erin. */
@@ -386,17 +379,7 @@ export class LocalReview {
 
     try {
       await this.backend.markLocalReview(root, this.branch(), id, state);
-      this.selected.update((current) => {
-        const next = new Set(current);
-
-        if (state === 'open') {
-          next.add(id);
-        } else {
-          next.delete(id);
-        }
-
-        return next;
-      });
+      this.selected.update((current) => toggled(current, id, state === 'open'));
       await this.read(root, this.branch(), false);
     } catch (error) {
       this.toasts.failure(error);

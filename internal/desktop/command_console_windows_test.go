@@ -15,7 +15,11 @@ func TestStartCommandInPseudoConsoleKeepsQuotes(t *testing.T) {
 
 	output := make(chan string, 1)
 	go func() {
-		data, _ := io.ReadAll(console) //nolint:errcheck // Wat gelezen is, telt.
+		data, err := io.ReadAll(console)
+		if err != nil {
+			// Wat gelezen is, telt; een gesloten console geeft hier een fout.
+			t.Log(err)
+		}
 		output <- string(data)
 	}()
 	code := console.Wait()
@@ -37,7 +41,11 @@ func TestStartCommandInPseudoConsoleAddsVariables(t *testing.T) {
 
 	output := make(chan string, 1)
 	go func() {
-		data, _ := io.ReadAll(console) //nolint:errcheck // Wat gelezen is, telt.
+		data, err := io.ReadAll(console)
+		if err != nil {
+			// Wat gelezen is, telt; een gesloten console geeft hier een fout.
+			t.Log(err)
+		}
 		output <- string(data)
 	}()
 	code := console.Wait()

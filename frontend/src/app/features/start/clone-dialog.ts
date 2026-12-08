@@ -6,8 +6,9 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, ForgeRepository, Operation, SyncOperation, SyncProgress } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { cloneUrlError, defaultLocation, folderNameError, joinPath, rememberLocation, repositoryNameFromUrl } from './new-repository';
+import { cloneUrlError, defaultLocation, folderNameError, joinPath, rememberLocation } from './new-repository';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
+import { repositoryNameFromUrl } from '../../shared/paths';
 
 /** Zoveel repositories toont de lijst; de rest vind je met het filter. */
 const MAX_SHOWN = 50;

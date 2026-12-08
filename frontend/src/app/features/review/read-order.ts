@@ -1,4 +1,4 @@
-import { Dialog } from '@angular/cdk/dialog';
+
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
@@ -10,7 +10,8 @@ import { describeCaught } from '../../core/wails/error-messages';
 import { fileBadge } from '../../shared/file-badge';
 import { splitPath } from '../../shared/paths';
 import { Icon } from '../../shared/ui/icon';
-import { showSent } from '../assistant/sent-dialog';
+import { previewedRun } from '../assistant/previewed-run';
+
 import { readSections, readStat, readSummary } from './read-order-text';
 import { ChangedChecked } from '../../shared/ui/field-events';
 
@@ -36,7 +37,7 @@ export class ReadOrderList {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly assistant = inject(AssistantStore);
-  private readonly dialog = inject(Dialog);
+
   private readonly toasts = inject(ToastStore);
 
   /** De branch waar de vinkjes bij horen. */
@@ -99,6 +100,8 @@ export class ReadOrderList {
     }
   }
 
+  private readonly sending = previewedRun();
+
   /**
    * Vraagt Claude bij elk bestand waarom het erbij zit. Vraagt de repository om bevestiging, dan ziet de
    * gebruiker eerst de exacte tekst en kan hij bestanden doorstrepen (roadmap 72); anders gaat het direct.
@@ -117,24 +120,15 @@ export class ReadOrderList {
     this.asking.set(true);
 
     try {
-      const preview = await this.backend.previewFileReasons(root, this.branch(), from, to, mergeBase);
-      let excluded: string[] = [];
+      const answer = await this.sending.run({
+        root,
+        preview: () => this.backend.previewFileReasons(root, this.branch(), from, to, mergeBase),
+        send: (id, excluded) => this.backend.sendFileReasons(root, id, excluded),
+      });
 
-      if (preview.confirm) {
-        const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.backend.setConfirmBeforeSending(root, confirm) });
-
-        if (choice === null) {
-          await this.backend.discardPreview(preview.prompt.id);
-
-          return;
-        }
-
-        excluded = choice.excluded;
+      if (answer !== null) {
+        this.reasons.set(new Map(answer.reasons.map((item) => [item.file, item.why])));
       }
-
-      const answer = await this.backend.sendFileReasons(root, preview.prompt.id, excluded);
-
-      this.reasons.set(new Map(answer.reasons.map((item) => [item.file, item.why])));
     } catch (error) {
       this.toasts.failure(error);
     } finally {

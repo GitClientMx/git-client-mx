@@ -30,29 +30,8 @@ import { confirm } from '../../shared/ui/confirm-dialog';
       }
     </section>
   `,
+  styleUrl: './settings-card.scss',
   styles: `
-    .card {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      padding: 16px 18px;
-      border: 1px solid var(--color-border);
-      border-radius: 10px;
-      background: var(--color-bg);
-    }
-
-    .card__title {
-      margin: 0;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .card__hint {
-      margin: 0;
-      color: var(--color-text-muted);
-      font-size: 12px;
-    }
-
     .check,
     .row {
       display: flex;

@@ -1021,7 +1021,6 @@ export function createFakeBackend(): FakeBackend {
     semanticConflicts: () => vi.fn<Backend['semanticConflicts']>().mockResolvedValue({ command: '', withTests: false, warnings: [], checking: false, pairs: 0, skipped: 0 }),
     sendSemanticFeedback: () => vi.fn<Backend['sendSemanticFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     stopSemanticCheck: () => vi.fn<Backend['stopSemanticCheck']>().mockResolvedValue(undefined),
-    buildCommand: () => vi.fn<Backend['buildCommand']>().mockResolvedValue(''),
     setBuildCommand: () => vi.fn<Backend['setBuildCommand']>().mockResolvedValue(undefined),
     suggestBuildCommand: () => vi.fn<Backend['suggestBuildCommand']>().mockResolvedValue(''),
     setBuildWithTests: () => vi.fn<Backend['setBuildWithTests']>().mockResolvedValue(undefined),
@@ -1254,7 +1253,6 @@ export function createFakeBackend(): FakeBackend {
     decideAssistant: () => vi.fn<Backend['decideAssistant']>().mockResolvedValue(undefined),
     stopAssistant: () => vi.fn<Backend['stopAssistant']>().mockResolvedValue(undefined),
     closeAssistant: () => vi.fn<Backend['closeAssistant']>().mockResolvedValue(undefined),
-    restorePoints: () => vi.fn<Backend['restorePoints']>().mockResolvedValue([]),
     suggestResolution: () => vi.fn<Backend['suggestResolution']>().mockResolvedValue([]),
     reviewStaged: () => vi.fn<Backend['reviewStaged']>().mockResolvedValue({ summary: '', findings: [], smells: [] }),
     saveSmallThings: () => vi.fn<Backend['saveSmallThings']>((provider, endpoint, model, confirmRemote) =>

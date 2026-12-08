@@ -102,21 +102,31 @@ export function httpsAddress(url: string): string | null {
   return address.protocol === 'ssh' && address.host !== '' && address.project !== '' ? `https://${address.host}/${address.project}.git` : null;
 }
 
-/** Hetzelfde project op een andere host, met hetzelfde protocol: om van GitHub naar Codeberg te verhuizen. */
-export function withHost(url: string, host: string): string | null {
+/** Een remote van een repository, voor de dialogen die er meer dan één tegelijk behandelen. */
+export interface RemoteItem {
+  /** Uniek in de dialoog: de map en de naam van de remote. */
+  key: string;
+  repository: string;
+  remote: string;
+  url: string;
+}
 
-  const address = parseAddress(url);
-  const target = host.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/:].*$/, '');
+/** De naam van een host als naam voor een remote: "github" uit github.com; leeg zonder host. */
+export function hostLabel(url: string): string {
 
-  if (target === '' || address.project === '' || target === address.host) {
-    return null;
+  return parseAddress(url).host.replace(/^(?:www|git)\./, '').split('.')[0].replace(/[^A-Za-z0-9_-]/g, '').replace(/^[_-]+/, '').slice(0, 40);
+}
+
+/** `base`, of met een volgnummer als die naam al bezet is. */
+export function freeName(base: string, taken: ReadonlySet<string>): string {
+
+  let name = base;
+
+  for (let n = 2; taken.has(name); n++) {
+    name = `${base}-${n}`;
   }
 
-  if (address.protocol === 'ssh') {
-    return `git@${target}:${address.project}.git`;
-  }
-
-  return address.protocol === 'https' ? `https://${target}/${address.project}.git` : null;
+  return name;
 }
 
 /** De webpagina van het project, om in de browser te openen; `null` voor een map of een onbekend protocol. */
@@ -148,15 +158,9 @@ export function suggestName(url: string, remotes: readonly Remote[]): { name: st
     return { name: 'upstream', reason: 'the usual name for the original of a fork' };
   }
 
-  const fromHost = address.host.replace(/^(?:www|git)\./, '').split('.')[0].replace(/[^A-Za-z0-9_-]/g, '').replace(/^[_-]+/, '').slice(0, 40);
-  const base = fromHost === '' ? 'remote' : fromHost;
-  let name = base;
+  const fromHost = hostLabel(url);
 
-  for (let n = 2; taken.has(name); n++) {
-    name = `${base}-${n}`;
-  }
-
-  return { name, reason: fromHost === '' ? 'a free name' : 'after its host' };
+  return { name: freeName(fromHost || 'remote', taken), reason: fromHost === '' ? 'a free name' : 'after its host' };
 }
 
 function splitProject(project: string): [string, string] {

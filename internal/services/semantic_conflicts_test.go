@@ -397,7 +397,7 @@ func TestSemanticRejectsBadBuildCommand(t *testing.T) {
 	if err := s.semantic.SetBuildCommand(ctx, s.root, "  go build ./...  "); err != nil {
 		t.Fatal(err)
 	}
-	if command, _ := s.semantic.BuildCommand(ctx, s.root); command != "go build ./..." {
+	if command, _ := s.semantic.command(s.root); command != "go build ./..." {
 		t.Errorf("BuildCommand = %q", command)
 	}
 }

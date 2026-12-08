@@ -2,8 +2,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { IssueStore } from '../../core/state/issue-store';
-import { AppError } from '../../core/wails/app-error';
-import { describeErrorDetailed } from '../../core/wails/error-messages';
+import { describeRefusal } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -252,7 +251,7 @@ export class IssueTrackersDialog {
     if (error === null) {
       this.ref.close(true);
     } else {
-      this.error.set(errorText(error));
+      this.error.set(describeRefusal(error, 'Not saved'));
     }
   }
 
@@ -285,12 +284,6 @@ export class IssueTrackersDialog {
 
     return { id: this.nextId++, prefix: '', url: '', kind: '', base: '', email: '', allowPrivate: false, hasKey: false, ...from, key: '' };
   }
-}
-
-/** Een geweigerde regel zegt zelf wat er mis is, zoals: the address for PROJ must contain {id} once. */
-function errorText(error: AppError): string {
-
-  return error.code === 'invalid_argument' && error.detail ? `Not saved: ${error.detail}.` : describeErrorDetailed(error);
 }
 
 /**

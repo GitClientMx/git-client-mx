@@ -1,13 +1,14 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, Operation, SpecDraft } from '../../core/wails/backend';
+import { Backend } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { InputText } from '../../shared/ui/field-events';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { showSent } from '../assistant/sent-dialog';
+import { previewedRun } from '../assistant/previewed-run';
+
 import { specCriteria, specProblem } from './spec-text';
 
 /** Waar de dialoog mee begint: een beschrijving, of een spec die al in het vak staat. */
@@ -107,7 +108,8 @@ export class SpecDialog {
   protected readonly description = signal(this.data.description);
   protected readonly text = signal(this.data.text);
   protected readonly commenting = signal(false);
-  protected readonly busy = signal(false);
+  private readonly sending = previewedRun();
+  protected readonly busy = this.sending.running;
   private readonly notes = signal<ReadonlyMap<number, LineNote>>(new Map());
 
   protected readonly lines = computed(() => this.text().split('\n'));
@@ -121,18 +123,6 @@ export class SpecDialog {
       .filter(([index, note]) => lines[index] === note.source && note.comment.trim() !== '')
       .map(([index, note]) => ({ line: index + 1, comment: note.comment.trim() }));
   });
-
-  private running: Operation<SpecDraft> | null = null;
-  private closed = false;
-
-
-  constructor() {
-
-    inject(DestroyRef).onDestroy(() => {
-      this.closed = true;
-      this.stop();
-    });
-  }
 
   protected noteAt(index: number, line: string): LineNote | null {
 
@@ -155,8 +145,7 @@ export class SpecDialog {
 
   protected stop(): void {
 
-    this.running?.cancel();
-    this.running = null;
+    this.sending.stop();
   }
 
   /** Schrijft of herziet: eerst de preview van wat verstuurd wordt, als de repository daarom vraagt. */
@@ -164,49 +153,20 @@ export class SpecDialog {
 
     const { root } = this.data;
 
-    this.busy.set(true);
-
     try {
-      const preview = await this.backend.previewSpec(root, { description: this.description(), text: this.text(), comments: this.comments() });
-      let excluded: string[] = [];
+      const draft = await this.sending.run({
+        root,
+        preview: () => this.backend.previewSpec(root, { description: this.description(), text: this.text(), comments: this.comments() }),
+        send: (id, excluded) => this.backend.sendSpec(root, id, excluded),
+      });
 
-      if (preview.confirm) {
-        const choice = await showSent(this.dialog, { preview, setConfirm: (confirm) => this.backend.setConfirmBeforeSending(root, confirm) });
-
-        if (choice === null) {
-          await this.backend.discardPreview(preview.prompt.id);
-
-          return;
-        }
-
-        excluded = choice.excluded;
-      }
-
-      if (this.closed) {
-        return;
-      }
-
-      const running = this.backend.sendSpec(root, preview.prompt.id, excluded);
-
-      this.running = running;
-
-      const draft = await running.result;
-
-      // Na Stop telt een laat antwoord niet meer.
-      if (this.running === running) {
+      if (draft !== null) {
         this.text.set(draft.text);
         this.notes.set(new Map());
         this.commenting.set(false);
       }
     } catch (error) {
-      const failure = toAppError(error);
-
-      if (failure.code !== 'cancelled') {
-        this.toasts.failure(failure);
-      }
-    } finally {
-      this.running = null;
-      this.busy.set(false);
+      this.toasts.failure(toAppError(error));
     }
   }
 }

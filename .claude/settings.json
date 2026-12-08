@@ -2,9 +2,6 @@
   "includeCoAuthoredBy": false,
   "includeGitInstructions": true,
   "autoMemoryEnabled": true,
-  "modelSettings": {
-    "NEW_KEY": {}
-  },
   "disableWorkflows": false,
   "enableArtifact": true,
   "enableWorkflows": true
