@@ -87,12 +87,6 @@ export class RepositoryActivityStore {
 
   /** De push die gevolgd wordt, of null. */
   readonly followed = this.followedState.asReadonly();
-  /** De run bij de gevolgde push, als de forge hem al kent. */
-  readonly followedRun = computed<RunInfo | null>(() => {
-    const followed = this.followedState();
-
-    return followed === null ? null : (this.runs().find((run) => sameCommit(run.sha, followed.sha)) ?? null);
-  });
   /** Alle runs bij de gevolgde push, één per workflow, de oudste eerst. */
   readonly followedRuns = computed<RunInfo[]>(() => {
     const followed = this.followedState();

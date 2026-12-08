@@ -17,13 +17,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * BuildCommand is het controlecommando van de repository in root; leeg als er geen is.
- */
-export function BuildCommand(root: string): $CancellablePromise<string> {
-    return $Call.ByID(884955192, root);
-}
-
-/**
  * BuildWithTests zegt of de controle van de repository in root ook de tests van de wachtrij draait.
  */
 export function BuildWithTests(root: string): $CancellablePromise<boolean> {

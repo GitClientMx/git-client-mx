@@ -122,7 +122,6 @@ describe('Commands', () => {
     expect(commands.handleKey(key({ key: '9' }))).toBe(true);
     expect(navigate).toHaveBeenCalledWith('/history');
     expect(commands.handleKey(key({ key: '1' }))).toBe(false);
-    expect(commands.shortcutOf('view.history')).toBe('Ctrl+9');
     expect(commands.list().find((command) => command.id === 'view.history')?.shortcut).toBe('Ctrl+9');
     expect(commands.list().find((command) => command.id === 'view.changes')?.shortcut).toBeUndefined();
   });

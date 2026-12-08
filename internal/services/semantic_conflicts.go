@@ -156,16 +156,6 @@ func (s *SemanticService) onWarning(fn func(SemanticWarning)) {
 	s.warned.add(fn)
 }
 
-// BuildCommand is het controlecommando van de repository in root; leeg als er geen is.
-func (s *SemanticService) BuildCommand(ctx context.Context, root string) (string, error) {
-	main, err := s.workspace.mainWorktree(ctx, root)
-	if err != nil {
-		return "", err
-	}
-
-	return s.command(main)
-}
-
 // SetBuildCommand bewaart het controlecommando van de repository in root; leeg zet de controle
 // uit. Wat al gecontroleerd was, begint bij de volgende List opnieuw.
 func (s *SemanticService) SetBuildCommand(ctx context.Context, root, command string) error {

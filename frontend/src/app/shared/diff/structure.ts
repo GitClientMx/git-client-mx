@@ -27,12 +27,6 @@ export function movedLinesOf(structure: Structure | null | undefined, path: stri
   return { old: expand(file.old), new: expand(file.new) };
 }
 
-/** Of er iets is om te melden: een verplaatst bestand, een verplaatst blok, een hernoemde functie of een herformattering. */
-export function hasStructure(structure: Structure | null | undefined): boolean {
-
-  return structure !== null && structure !== undefined && (structure.moved.length > 0 || structure.reformatted.length > 0 || structure.movedLines > 0 || structure.functions.length > 0);
-}
-
 function expand(spans: readonly { start: number; end: number }[]): ReadonlySet<number> {
 
   const numbers = new Set<number>();
