@@ -80,7 +80,12 @@ export function publishConfirmation(host: string, owner: string, name: string, i
               The repository {{ done.name }} was created, but {{ done.branch }} was not pushed: {{ done.pushError }}
             </p>
             <p class="dialog__hint">
-              The empty repository stays on the forge; the app deleted nothing. origin is set, so you can fix the cause and push again.
+              The empty repository stays on the forge; the app deleted nothing.
+              @if (done.remoteSet) {
+                origin is set, so you can fix the cause and push again.
+              } @else {
+                origin is not set: add a remote with the address below under Repository → Remotes, then push.
+              }
             </p>
           }
           <p class="dialog__hint mono selectable">{{ done.url }}</p>

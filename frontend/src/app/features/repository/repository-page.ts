@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
+import { BranchStore } from '../../core/state/branch-store';
 import { ForgeStore } from '../../core/state/forge-store';
 import { LandingStore } from '../../core/state/landing-store';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
@@ -55,6 +56,7 @@ export class RepositoryPage {
   protected readonly remoteModel = inject(RemotesModel);
   private readonly forge = inject(ForgeStore);
   private readonly landing = inject(LandingStore);
+  private readonly branches = inject(BranchStore);
   private readonly repositories = inject(RepositoryStore);
 
   protected readonly errorMessage = errorText(this.store.error);
@@ -136,6 +138,11 @@ export class RepositoryPage {
     inject(DestroyRef).onDestroy(() => this.store.unwatch());
     effect(() => writeStored(VIEW_KEY, this.view()));
     effect(() => writeStored(PAGE_KEY, this.page()));
+    // De kop noemt de hoofdbranch, en die komt uit de branches: ook als die weergave nog niet open geweest is.
+    effect(() => {
+      this.repositories.repository();
+      untracked(() => this.branches.activate());
+    });
 
     // Het palet kan Remotes vragen terwijl de tab al open is; dan maakt Angular de pagina niet opnieuw.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -219,7 +226,7 @@ function splitKey(key: string): [string, string] {
 function laneText(base: string, commit: CommitRuns | null, since: string): string {
 
   if (commit === null) {
-    return `No runs on ${base} yet`;
+    return base === '' ? 'No runs yet' : `No runs on ${base} yet`;
   }
 
   const failed = commit.workflows.filter((workflow) => workflow.state === 'failed').map((workflow) => workflow.name);

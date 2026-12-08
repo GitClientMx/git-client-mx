@@ -1660,6 +1660,7 @@ export function createFakeBackend(): FakeBackend {
       private: true,
       branch: 'main',
       created: true,
+      remoteSet: true,
       pushed: true,
       pushError: '',
     }),

@@ -68,6 +68,16 @@ describe('SyncBar', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('Updated'));
   });
 
+  it('opent Publish to… als er geen remote is om naar te pushen', async () => {
+    backend.push.mockReturnValueOnce(operation(undefined, new AppError('no_remote', '')));
+    const root = await render();
+
+    button(root, 'Push').click();
+
+    await vi.waitFor(() => expect(document.querySelector('.publish')).not.toBeNull());
+    expect(root.querySelector('.status__failed')).toBeNull();
+  });
+
   it('meldt een geweigerde push kort, met de melding in de foutbalk', async () => {
     backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', 'rejected: main -> main (fetch first)')));
     const root = await render();

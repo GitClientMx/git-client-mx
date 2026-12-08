@@ -12007,6 +12007,11 @@ export class PublishResult {
     "private": boolean;
     "branch": string;
     "created": boolean;
+
+    /**
+     * RemoteSet: origin staat in de repository. Onwaar als alleen het aanmaken op de forge lukte.
+     */
+    "remoteSet": boolean;
     "pushed": boolean;
 
     /**
@@ -12033,6 +12038,9 @@ export class PublishResult {
         }
         if (!("created" in $$source)) {
             this["created"] = false;
+        }
+        if (!("remoteSet" in $$source)) {
+            this["remoteSet"] = false;
         }
         if (!("pushed" in $$source)) {
             this["pushed"] = false;

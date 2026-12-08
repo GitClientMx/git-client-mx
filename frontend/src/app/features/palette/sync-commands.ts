@@ -1,10 +1,12 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, inject } from '@angular/core';
 
+import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { plural } from '../../shared/format';
 import { forcePushWithPreview } from '../sync/force-push-dialog';
 import { pullWithChoice } from '../sync/pull-strategy-dialog';
+import { pushOrPublish } from '../sync/push-or-publish';
 import { Command, CommandFactory } from './command';
 
 /** Fetch, pull en push in de palette, met wat ze nu zouden doen. */
@@ -14,6 +16,7 @@ export class SyncCommands {
   private readonly factory = inject(CommandFactory);
   private readonly dialog = inject(Dialog);
   private readonly sync = inject(SyncStore);
+  private readonly repositories = inject(RepositoryStore);
 
   fetch(busy: boolean, upstream: string): Command {
 
@@ -46,7 +49,7 @@ export class SyncCommands {
     }
 
     return {
-      ...this.factory.command('sync.push', upstream ? 'Push' : 'Publish', 'Sync', () => this.sync.push()),
+      ...this.factory.command('sync.push', upstream ? 'Push' : 'Publish', 'Sync', () => pushOrPublish(this.dialog, this.sync, this.repositories.repository())),
       disabled: busy || !onBranch,
       detail,
       reason: busy ? 'Wait for the running fetch, pull or push' : 'Not on a branch',

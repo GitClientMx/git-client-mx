@@ -87,7 +87,7 @@ func parseURL(raw string) (Remote, bool) {
 	if !ok {
 		return Remote{}, false
 	}
-	remote.Path = path
+	remote.Path = webPath(remote.Host, path)
 
 	return remote, true
 }
@@ -114,7 +114,20 @@ func parseSCP(raw string) (Remote, bool) {
 		return Remote{}, false
 	}
 
-	return Remote{Scheme: "ssh", Host: canonicalHost(host), Path: path}, true
+	host = canonicalHost(host)
+
+	return Remote{Scheme: "ssh", Host: host, Path: webPath(host, path)}, true
+}
+
+// webPath maakt van het pad dat Azure DevOps over ssh gebruikt (v3/org/project/repo) dat van de website
+// (org/project/_git/repo), zodat beide adressen dezelfde repository noemen.
+func webPath(host, path string) string {
+	parts := strings.Split(path, "/")
+	if host != azureHost || len(parts) != 4 || parts[0] != "v3" {
+		return path
+	}
+
+	return parts[1] + "/" + parts[2] + "/_git/" + parts[3]
 }
 
 // cleanPath maakt van het pad van een remote "eigenaar/repo": zonder schuine strepen aan de

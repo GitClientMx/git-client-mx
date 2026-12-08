@@ -75,7 +75,9 @@ type PublishResult struct {
 	Private   bool   `json:"private"`
 	Branch    string `json:"branch"`
 	Created   bool   `json:"created"`
-	Pushed    bool   `json:"pushed"`
+	// RemoteSet: origin staat in de repository. Onwaar als alleen het aanmaken op de forge lukte.
+	RemoteSet bool `json:"remoteSet"`
+	Pushed    bool `json:"pushed"`
 	// PushError is de melding van de push als die mislukte.
 	PushError string `json:"pushError"`
 }
@@ -240,6 +242,8 @@ func (s *ForgeService) PublishRepository(ctx context.Context, root string, input
 
 		return result, nil
 	}
+
+	result.RemoteSet = true
 
 	if err := runner.Push(ctx, root, PublishRemote, true, progressEvents(s.notifier, root, SyncPush)); err != nil {
 		result.PushError = toError(err).Error()

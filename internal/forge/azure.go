@@ -60,7 +60,7 @@ type azureBuild struct {
 }
 
 // newAzureAdapter leest organisatie, project en repository uit een van de vormen van een Azure-remote:
-// org/project/_git/repo, v3/org/project/repo (ssh), en bij visualstudio.com project/_git/repo, eventueel
+// org/project/_git/repo (ook voor ssh, zie webPath), en bij visualstudio.com project/_git/repo, eventueel
 // na DefaultCollection. Zonder project (org/_git/repo) heet het project als de repository.
 func newAzureAdapter(remote Remote, client *Client) (*AzureAdapter, error) {
 	parts := strings.Split(remote.Path, "/")
@@ -71,9 +71,6 @@ func newAzureAdapter(remote Remote, client *Client) (*AzureAdapter, error) {
 		if strings.EqualFold(parts[0], "DefaultCollection") {
 			parts = parts[1:]
 		}
-	case len(parts) == 4 && parts[0] == "v3":
-		api += "/" + url.PathEscape(parts[1])
-		parts = []string{parts[2], "_git", parts[3]}
 	default:
 		api += "/" + url.PathEscape(parts[0])
 		parts = parts[1:]
