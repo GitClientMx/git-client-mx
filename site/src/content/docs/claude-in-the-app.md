@@ -102,7 +102,7 @@ These use the same key, and they are single questions, not conversations. Each s
   You can read the exact text first with **Show what is sent**, or let a model on your own computer write the message instead; see
   [See what is sent to Claude, and keep secrets out](../what-claude-sees/).
 - **Claude review**, next to it, checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The result is a list of findings (**Error**, **Warning**, **Tip**) with file and line, and a **View** button that selects the file. It looks at the staged lines only and can be wrong; the decision is yours.
-- **Suggest with Claude** in the merge editor proposes a resolution for each conflict, with a short explanation. You check it and save it yourself, and `Ctrl+Z` in the editor undoes it. See [Resolve a merge conflict](../merge-conflicts/).
+- **Suggest with Claude** in the merge editor proposes a resolution for each conflict, with a short explanation, inside the card of that conflict. Nothing changes until you press **Accept** (or **Accept all**), you save the file yourself, and `Ctrl+Z` in the editor undoes it. See [Resolve a merge conflict](../merge-conflicts/).
 
 - **Compare with Claude** in a merge dossier compares the request of an agent with its diff, **Suggest rules…** turns your notes about rejected
   work into rules for `CLAUDE.md`, **Story** tells how a file became what it is, and **Why are these here?** writes a sentence per changed file. See

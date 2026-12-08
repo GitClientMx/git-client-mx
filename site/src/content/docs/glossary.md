@@ -22,8 +22,8 @@ Combining the work of one branch into another. If both changed the same lines yo
 
 ### Conflict
 Git can't decide how to combine two changes to the same lines and asks you to choose. The app
-opens a three-way merge editor: your version, the common ancestor and theirs, above an editable
-result. See [Resolve a merge conflict](../merge-conflicts/).
+opens a merge editor: the editable result, with each conflict as a card that shows your version and
+theirs side by side (and the common ancestor on request). See [Resolve a merge conflict](../merge-conflicts/).
 
 ### Staging
 Choosing which changes go into the next commit. The *staged* list is what will be committed;

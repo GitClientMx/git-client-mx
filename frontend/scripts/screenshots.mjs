@@ -1061,7 +1061,7 @@ async function guideShots() {
   // Een merge die op een conflict stukloopt: de merge-editor.
   page = await open(conflict);
   await page.getByRole('link', { name: 'Changes' }).click();
-  await page.locator('.merge-editor__toolbar').waitFor();
+  await page.locator('.cm-merge-card').first().waitFor();
   await shot(page, 'merge-editor');
   await page.context().close();
 
@@ -1289,7 +1289,7 @@ async function dossierShots() {
 
   page = await open(conflict);
   await openDossier(page, 'Merging');
-  await page.locator('.merge-editor__toolbar').waitFor();
+  await page.locator('.cm-merge-card').first().waitFor();
   await shot(page, 'dossier-conflict');
   await page.context().close();
 
@@ -1433,6 +1433,7 @@ async function readmeShots() {
 
   page = await open(conflict);
   await page.getByRole('link', { name: 'Changes' }).click();
+  await page.locator('.cm-merge-card').first().waitFor();
   await shot(page, 'merge-editor');
   await page.context().close();
 

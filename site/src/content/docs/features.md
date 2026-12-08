@@ -112,7 +112,7 @@ Explained in [Act on a commit](../history-actions/), [Interactive rebase](../int
 | Backport | One or more commits to one or more branches, without touching your working folder |
 | Reset and checkout | Soft, mixed or hard, with an explanation; detached checkout |
 | Bisect | By hand, with your test command, or with a script; the script can be written by an agent (**Claude Code**) |
-| Merge editor | Three-way, with an editable result; works for merge, rebase, cherry-pick and revert |
+| Merge editor | Each conflict as a card in the editable result, with both sides in colour and the base on request; works for merge, rebase, cherry-pick and revert |
 | Remembered resolutions | `rerere` on or off, use or forget a resolution |
 | Conflict help | What each side was meant to do; a suggested resolution (**API key**) |
 | External tools | Beyond Compare, KDiff3, Meld, WinMerge, VS Code or your own command |

@@ -112,6 +112,7 @@ See [Claude in the app](../claude-in-the-app/).
 | History | `Ctrl`+click a commit | Choose a second commit, so you can compare the two |
 | New agent worktree dialog, task box | `Ctrl+Enter` | Confirm (a plain `Enter` adds a new line) |
 | Merge editor, result pane | `Ctrl+Z`, `Ctrl+F` | Undo an edit in the editor, search the editor |
+| Merge editor, result pane | `Alt+↓`, `Alt+↑` | Jump to the next or previous conflict |
 | Terminal panel | `Ctrl+C` | Copy, if text is selected; otherwise it goes to the program in the terminal |
 | Terminal panel | `Ctrl+V` | Paste |
 

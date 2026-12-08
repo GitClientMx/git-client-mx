@@ -230,7 +230,7 @@ scripts/, build/     test-, bench-, sync- en releasescripts; icon en Windows-bui
 | Frontend | Angular 22, standalone, zoneless, signals, `OnPush`, strict | Signals passen bij events van buiten Angular |
 | UI-basis | Angular CDK + `@angular/aria` + eigen SCSS | Radix is React; Aria is het headless equivalent (ng-primitives alleen als iets ontbreekt). Geen UI-bibliotheek |
 | Diff-viewer | Eigen renderer met CDK virtual scroll | Licht, en regels kiezen past er direct in |
-| Merge-editor | Drie versies boven een bewerkbaar resultaat (CodeMirror 6) | Echte teksteditor zonder er een te schrijven |
+| Merge-editor | Een bewerkbaar resultaat (CodeMirror 6) met elk conflict als blokwidget over de markeringen | Echte teksteditor zonder er een te schrijven |
 | MCP | Eigen JSON-RPC over Streamable HTTP, geen SDK | Vier berichten volstaan; elke controle vóór de rest |
 | MCP-bereik | Alleen de repository die open is, geen padparameter | Claude ziet wat de app toont; eenvoudiger en veiliger |
 | Weggooien | Eerst prullenbak, dan `git restore` | Terug te halen; lukt de prullenbak niet, dan verandert er niets |

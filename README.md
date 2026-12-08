@@ -119,13 +119,13 @@ itself when you open a repository.
 
 ### Merge conflicts without the dread
 
-When a merge stops, the app shows the conflicting files and opens a three-way merge editor: your
-version, the base and theirs above an editable result. Take one side, both, or edit freely; the
-editor is a real code editor with undo and search. When agents wrote the sides, each side shows
-what it was asked to do. Not sure? Ask Claude for a suggestion per conflict, with an explanation,
-and review it before you save.
+When a merge stops, the app shows the conflicting files and opens the merge editor: the editable
+result, with each conflict as a card showing your version and theirs in colour. Use one side, both,
+the base, or edit by hand; the editor is a real code editor with undo and search. When agents wrote
+the sides, the panel shows what each was asked to do. Not sure? Ask Claude for a suggestion per
+conflict, with an explanation, and accept it card by card before you save.
 
-![The merge editor showing our version, the base and their version above an editable result](docs/screenshots/merge-editor.png)
+![The merge editor with each conflict as a card in the editable result](docs/screenshots/merge-editor.png)
 
 ### Branches, stashes and sync
 
