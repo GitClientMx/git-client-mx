@@ -35,7 +35,7 @@ const CHECK_DELAY = 600;
   selector: 'app-add-remote-dialog',
   imports: [ChangedChecked, Icon, InputText],
   templateUrl: './add-remote-dialog.html',
-  styleUrl: './remote-dialogs.scss',
+  styleUrls: ['./remote-badge.scss', './remote-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddRemoteDialog {

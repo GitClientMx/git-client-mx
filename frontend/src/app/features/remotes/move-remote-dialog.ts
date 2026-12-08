@@ -79,7 +79,7 @@ export function outcomeText(result: MoveResult): string {
   selector: 'app-move-remote-dialog',
   imports: [ChangedChecked, ChangedText, Icon, InputText],
   templateUrl: './move-remote-dialog.html',
-  styleUrl: './remote-dialogs.scss',
+  styleUrls: ['./remote-badge.scss', './remote-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MoveRemoteDialog {

@@ -24,9 +24,9 @@ import { ListedActions } from '../../core/state/listed-actions';
       <h2 id="replacements-title" class="dialog__title">Replaced commits</h2>
       <p class="dialog__hint">Git shows the replacement wherever the original is used, in this repository only. History is not rewritten and a push does not send it.</p>
       @if (list(); as items) {
-        <ul class="replaced" aria-label="Replaced commits">
+        <ul class="dialog-list" aria-label="Replaced commits">
           @for (item of items; track item.original.hash) {
-            <li class="replaced__row">
+            <li class="dialog-list__row">
               <span>
                 <code>{{ item.original.hash | shortHash }}</code> {{ item.original.subject }}
                 → <code>{{ item.replacement.hash | shortHash }}</code> {{ item.replacement.subject }}
@@ -38,7 +38,7 @@ import { ListedActions } from '../../core/state/listed-actions';
           }
         </ul>
       }
-      <form class="replaced__add" (submit)="add($event)">
+      <form class="dialog-list__add" (submit)="add($event)">
         <label class="dialog__hint" for="replace-original">Commit to replace (hash, branch or tag)</label>
         <input id="replace-original" class="field__input mono" autocomplete="off" spellcheck="false" cdkFocusInitial [value]="original()" (appInput)="original.set($event)" />
         <label class="dialog__hint" for="replace-with">Show this commit instead</label>
@@ -53,33 +53,7 @@ import { ListedActions } from '../../core/state/listed-actions';
       </div>
     </div>
   `,
-  styles: `
-    .replaced {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      max-height: 240px;
-      overflow: auto;
-
-      &__row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-        padding: 2px 0;
-      }
-
-      &__add {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-1);
-
-        .button {
-          align-self: flex-start;
-        }
-      }
-    }
-  `,
+  styleUrl: '../../shared/ui/dialog-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReplacementsDialog {

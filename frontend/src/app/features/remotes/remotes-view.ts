@@ -21,7 +21,7 @@ const UPSTREAM_TIP_KEY = 'remotes-upstream-tip';
   selector: 'app-remotes-view',
   imports: [ChangedChecked, Icon, InputText],
   templateUrl: './remotes-view.html',
-  styleUrl: './remotes-view.scss',
+  styleUrls: ['./remote-badge.scss', './remotes-view.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RemotesView {

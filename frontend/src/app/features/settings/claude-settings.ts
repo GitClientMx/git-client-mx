@@ -19,7 +19,7 @@ import { TranscriptSettings } from './transcript-settings';
   selector: 'app-claude-settings',
   imports: [InputText, SmallThingsSettings, TranscriptSettings],
   templateUrl: './claude-settings.html',
-  styleUrl: './claude-settings.scss',
+  styleUrls: ['./settings-card.scss', './claude-settings.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClaudeSettings {

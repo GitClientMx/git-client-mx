@@ -43,7 +43,7 @@ export interface RemoveRemoteContext {
       </footer>
     </div>
   `,
-  styleUrl: './remote-dialogs.scss',
+  styleUrls: ['./remote-badge.scss', './remote-dialogs.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RemoveRemoteDialog {

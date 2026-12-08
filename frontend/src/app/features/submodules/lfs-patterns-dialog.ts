@@ -42,9 +42,9 @@ export function lfsPatternFor(file: string): string {
       <h2 id="lfs-patterns-title" class="dialog__title">Git LFS patterns</h2>
       <p class="dialog__hint">Files that match are kept in Git LFS from the next time you stage them. Commit .gitattributes with them.</p>
       @if (patterns(); as list) {
-        <ul class="patterns" aria-label="Tracked patterns">
+        <ul class="dialog-list" aria-label="Tracked patterns">
           @for (pattern of list; track $index) {
-            <li class="patterns__row">
+            <li class="dialog-list__row">
               <code>{{ pattern }}</code>
               <button type="button" class="button button--small" [disabled]="busy()" (click)="untrack(pattern)">Untrack</button>
             </li>
@@ -53,7 +53,7 @@ export function lfsPatternFor(file: string): string {
           }
         </ul>
       }
-      <form class="patterns__add" (submit)="track($event)">
+      <form class="dialog-list__add" (submit)="track($event)">
         <label class="dialog__hint" for="lfs-pattern">Pattern, such as *.psd{{ context.file === '' ? '' : ', or the file path for only that file' }}</label>
         <input id="lfs-pattern" class="field__input mono" autocomplete="off" spellcheck="false" cdkFocusInitial [value]="pattern()" (appInput)="pattern.set($event)" />
         <button type="submit" class="button button--primary" [disabled]="busy() || pattern().trim() === ''">Track</button>
@@ -66,34 +66,7 @@ export function lfsPatternFor(file: string): string {
       </div>
     </div>
   `,
-  styles: `
-    .patterns {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      max-height: 240px;
-      overflow: auto;
-
-      &__row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-        padding: 2px 0;
-      }
-
-      &__add {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--space-1);
-
-        .button {
-          align-self: flex-start;
-        }
-      }
-    }
-  `,
+  styleUrl: '../../shared/ui/dialog-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LfsPatternsDialog {

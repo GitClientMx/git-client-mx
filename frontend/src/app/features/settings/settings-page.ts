@@ -135,7 +135,7 @@ const PROBLEMS: Record<string, string> = {
     ChangedText,
   ],
   templateUrl: './settings-page.html',
-  styleUrl: './settings-page.scss',
+  styleUrls: ['./settings-card.scss', './settings-page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsPage {
