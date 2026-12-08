@@ -161,7 +161,7 @@ export class DictateButton {
   protected readonly locked = computed(() => {
     const state = this.store.state();
 
-    return state === 'installing' || state === 'transcribing' || (state === 'recording' && this.store.owner() !== this);
+    return state === 'installing' || state === 'removing' || state === 'transcribing' || (state === 'recording' && this.store.owner() !== this);
   });
   protected readonly label = computed(() => {
     if (!this.store.ready()) {

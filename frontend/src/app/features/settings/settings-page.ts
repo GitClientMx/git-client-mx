@@ -5,6 +5,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRender
 import { tabKey } from '../../shared/ui/keys';
 import { ActionState } from '../../core/state/action-state';
 import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-store';
+import { DictationStore } from '../../core/state/dictation-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
@@ -18,6 +19,7 @@ import { SigningSettings } from '../credentials/signing-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
 import { NoticeSettings } from '../notices/notice-settings';
+import { DictationSettings } from './dictation-settings';
 import { DiffToolSettings } from './diff-tool-settings';
 import { EditorSettings } from './editor-settings';
 import { AgentNotes } from './agent-notes';
@@ -117,6 +119,7 @@ const PROBLEMS: Record<string, string> = {
     AgentNotes,
     AuditLog,
     DatePipe,
+    DictationSettings,
     DiffToolSettings,
     EditorSettings,
     ForgeSettings,
@@ -145,6 +148,7 @@ export class SettingsPage {
   private readonly toasts = inject(ToastStore);
   protected readonly autoFetch = inject(AutoFetchStore);
   protected readonly fetchChoices = AUTO_FETCH_CHOICES;
+  protected readonly dictation = inject(DictationStore);
 
   /** Naar welk deel te scrollen, uit `?section=` in de route: identity, credentials of ssh-keys. */
   readonly section = input<string>();
@@ -204,6 +208,7 @@ export class SettingsPage {
   constructor() {
 
     void this.load();
+    void this.dictation.load();
 
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
