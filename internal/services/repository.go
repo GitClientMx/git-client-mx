@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -80,6 +82,9 @@ func (s *RepositoryService) Open(ctx context.Context, path string) (Repository, 
 
 	root, err := runner.Toplevel(ctx, filepath.Clean(path))
 	if err != nil {
+		if removed(filepath.Clean(path)) {
+			return Repository{}, &Error{Code: CodeFolderRemoved, Detail: err.Error()}
+		}
 		return Repository{}, toError(err)
 	}
 
@@ -108,6 +113,17 @@ func (s *RepositoryService) Open(ctx context.Context, path string) (Repository, 
 	}
 
 	return Repository{Root: root, Name: name, Head: Head(head), UntrustedConfig: risks}, nil
+}
+
+// removed meldt of path echt verwijderd is: de map is weg, maar die erboven staat er nog. Ontbreekt
+// die ook, dan kan het een schijf of share zijn die er alleen even niet is.
+func removed(path string) bool {
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	parent, err := os.Stat(filepath.Dir(path))
+
+	return err == nil && parent.IsDir()
 }
 
 func (s *RepositoryService) watch(ctx context.Context, root string) {

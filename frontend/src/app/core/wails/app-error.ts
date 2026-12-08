@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'unknown_revision'
   | 'git_not_found'
   | 'not_found'
+  | 'folder_removed'
   | 'not_repository'
   | 'not_open'
   | 'nothing_to_commit'
@@ -148,6 +149,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'unknown_revision',
   'git_not_found',
   'not_found',
+  'folder_removed',
   'not_repository',
   'not_open',
   'nothing_to_commit',

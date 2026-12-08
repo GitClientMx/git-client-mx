@@ -3,8 +3,10 @@ import { Router, provideRouter } from '@angular/router';
 
 import { RepositoryTabs } from '../../features/shell/repository-tabs';
 import { createFakeBackend, FakeBackend, HEAD, provideFakeBackend } from '../../testing/fake-backend';
+import { AppError } from '../wails/app-error';
 import { Repository } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
+import { ToastStore } from './toast-store';
 
 function repository(name: string): Repository {
 
@@ -81,6 +83,23 @@ describe('Repositories in tabs', () => {
     expect(await fresh.restore()).toBe(true);
     expect(fresh.tabs().map((tab) => tab.name)).toEqual(['een', 'twee']);
     expect(fresh.repository()?.name).toBe('een');
+  });
+
+  it('vergeet een verwijderde map, en bewaart een onbereikbare', async () => {
+    localStorage.setItem('open-repositories', JSON.stringify({ roots: ['C:\\projects\\een', 'C:\\projects\\weg', 'E:\\usb'], active: null }));
+    backend.openRepository.mockImplementation((path) => {
+
+      if (path.endsWith('een')) {
+        return Promise.resolve(repository('een'));
+      }
+
+      return Promise.reject(new AppError(path.endsWith('weg') ? 'folder_removed' : 'not_found', path));
+    });
+
+    await store.restore();
+
+    expect((JSON.parse(localStorage.getItem('open-repositories') ?? '') as { roots: string[] }).roots).toEqual(['C:\\projects\\een', 'E:\\usb']);
+    expect(TestBed.inject(ToastStore).toasts()).toHaveLength(1);
   });
 
   it('toont de tabs pas vanaf twee, en sluit met het kruisje', async () => {
