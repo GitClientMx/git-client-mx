@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"git-client-mx/internal/forge"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/sshkeys"
 )
@@ -582,5 +583,17 @@ func TestPullRequestTemplateComesFromTheBaseBranch(t *testing.T) {
 
 	if _, err := service.PullRequestTemplate(ctx, e.dir, "--evil"); err == nil {
 		t.Fatal("an option as branch name must be refused")
+	}
+}
+
+func TestReviewerNamesPerForge(t *testing.T) {
+	t.Parallel()
+
+	names := []string{"Martijn Schimmel", "Zoë de Vries", "iemand+test@example.invalid"}
+	if got, err := cleanNames(names, "reviewer", reviewerPattern(forge.Azure)); err != nil || len(got) != 3 {
+		t.Errorf("Azure: %q, %v", got, err)
+	}
+	if _, err := cleanNames(names, "reviewer", reviewerPattern(forge.GitHub)); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("GitHub: %v", err)
 	}
 }

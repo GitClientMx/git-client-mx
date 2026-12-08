@@ -113,10 +113,6 @@ func (s *ForgeService) CreatePullRequest(ctx context.Context, root string, input
 	if err != nil {
 		return PullRequestResult{}, err
 	}
-	reviewers, err := cleanNames(input.Reviewers, "reviewer", userName)
-	if err != nil {
-		return PullRequestResult{}, err
-	}
 
 	runner := s.workspace.git
 	for _, name := range []string{input.Branch, input.Base} {
@@ -134,6 +130,11 @@ func (s *ForgeService) CreatePullRequest(ctx context.Context, root string, input
 	}
 	if !target.hasToken {
 		return PullRequestResult{}, &Error{Code: CodeForgeNoToken}
+	}
+	// Pas hier, want welke namen kunnen hangt van de forge af; nog voor er iets gepusht wordt.
+	reviewers, err := cleanNames(input.Reviewers, "reviewer", reviewerPattern(target.kind))
+	if err != nil {
+		return PullRequestResult{}, err
 	}
 
 	if !runner.BranchExists(ctx, root, input.Branch) {
@@ -203,6 +204,16 @@ var (
 	// userName is een gebruikersnaam bij een forge.
 	userName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,100}$`)
 )
+
+// reviewerPattern is wat de app als reviewer aanneemt: een gebruikersnaam, of bij Azure DevOps, dat die niet kent, een
+// weergavenaam of aanmeldnaam, met spaties en alle letters.
+func reviewerPattern(kind forge.Kind) *regexp.Regexp {
+	if kind == forge.Azure {
+		return labelName
+	}
+
+	return userName
+}
 
 // cleanNames maakt van wat de gebruiker typte een lijst: zonder lege namen en dubbele, en elke naam
 // moet bij pattern passen. what is "label" of "reviewer", voor de melding.
