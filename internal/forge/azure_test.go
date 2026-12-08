@@ -38,6 +38,15 @@ func TestAzureRemoteForms(t *testing.T) {
 	}
 }
 
+func TestAzureSSHNamesTheSameRepositoryAsHTTPS(t *testing.T) {
+	https, _ := ParseRemote("https://dev.azure.com/org/project/_git/app")
+	for _, raw := range []string{"git@ssh.dev.azure.com:v3/org/project/app", "ssh://git@ssh.dev.azure.com/v3/org/project/app"} {
+		if ssh, _ := ParseRemote(raw); ssh.Path != https.Path || ssh.Host != https.Host {
+			t.Errorf("%q = %s/%s", raw, ssh.Host, ssh.Path)
+		}
+	}
+}
+
 func TestAzureCIStatusCombinesBuildsAndStatuses(t *testing.T) {
 	builds := 0
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

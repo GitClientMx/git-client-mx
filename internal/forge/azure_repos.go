@@ -20,12 +20,7 @@ func AzureTokenKey(remote Remote) string {
 		return ""
 	}
 
-	organization, rest, _ := strings.Cut(remote.Path, "/")
-	if organization == "v3" {
-		organization, _, _ = strings.Cut(rest, "/")
-	}
-
-	return azureHost + "/" + strings.ToLower(organization)
+	return azureHost + "/" + strings.ToLower(remote.Owner())
 }
 
 // AzureOrganizationURL is een denkbeeldige repository in de organisatie van een sleutel van AzureTokenKey, waarmee de
