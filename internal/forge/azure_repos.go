@@ -52,10 +52,11 @@ type azureRepository struct {
 	} `json:"project"`
 }
 
+// repository: Azure zet de organisatie als gebruikersnaam in het https-adres, en de app weigert zo een remote.
 func (r azureRepository) repository() Repository {
 	return Repository{
 		FullName: r.Project.Name + "/" + r.Name, Private: r.Project.Visibility != "public", Fork: r.Fork,
-		Archived: r.Disabled, CloneURL: r.CloneURL, SSHURL: r.SSHURL, WebURL: r.WebURL,
+		Archived: r.Disabled, CloneURL: withoutUser(r.CloneURL), SSHURL: r.SSHURL, WebURL: r.WebURL,
 	}
 }
 
