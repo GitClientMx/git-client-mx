@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -241,7 +242,7 @@ func TestPushAllPushesEveryBranchAndTagAndNeverForces(t *testing.T) {
 	runner := NewRunner()
 	ctx := context.Background()
 
-	result, err := runner.PushAll(ctx, here, server)
+	result, err := runner.PushAll(ctx, here, server, "origin")
 	if err != nil || result.Branches != 2 || result.Tags != 1 || len(result.Rejected) != 0 {
 		t.Fatalf("PushAll = %+v, %v, want 2 branches and 1 tag", result, err)
 	}
@@ -253,8 +254,39 @@ func TestPushAllPushesEveryBranchAndTagAndNeverForces(t *testing.T) {
 	git(t, other, "push", "--quiet", "origin", "main")
 	commit(t, here, "c.txt", "c\n")
 
-	result, err = runner.PushAll(ctx, here, server)
+	result, err = runner.PushAll(ctx, here, server, "origin")
 	if err != nil || len(result.Rejected) != 1 || result.Rejected[0] != "main" || result.Branches != 1 || result.Tags != 1 {
 		t.Errorf("PushAll after the server moved on = %+v, %v, want main rejected", result, err)
+	}
+}
+
+func TestPushAllTakesAlongWhatOnlyTheOldRemoteHas(t *testing.T) {
+	old := newRepo(t)
+	commit(t, old, "a.txt", "a\n")
+	git(t, old, "branch", "behind")
+	git(t, old, "branch", "split")
+	here := t.TempDir()
+	git(t, here, "clone", "--quiet", old, ".")
+	git(t, here, "branch", "behind", "origin/behind")
+	git(t, here, "branch", "split", "origin/split")
+	for _, branch := range []string{"behind", "split"} {
+		git(t, old, "switch", "--quiet", branch)
+		commit(t, old, branch+".txt", "old\n")
+	}
+	git(t, old, "switch", "--quiet", "-c", "only-there")
+	git(t, here, "fetch", "--quiet")
+	git(t, here, "switch", "--quiet", "split")
+	commit(t, here, "here.txt", "here\n")
+	server := t.TempDir()
+	git(t, server, "init", "--quiet", "--bare", "--initial-branch=main")
+
+	result, err := NewRunner().PushAll(context.Background(), here, server, "origin")
+	if err != nil || result.Branches != 4 || len(result.Rejected) != 0 || !slices.Equal(result.Diverged, []string{"split"}) {
+		t.Fatalf("PushAll = %+v, %v, want 4 branches and split diverged", result, err)
+	}
+	for _, branch := range []string{"behind", "only-there"} {
+		if got, want := string(git(t, server, "rev-parse", branch)), string(git(t, old, "rev-parse", branch)); got != want {
+			t.Errorf("%s on the server = %s, want %s", branch, got, want)
+		}
 	}
 }

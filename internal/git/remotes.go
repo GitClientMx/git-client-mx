@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -325,22 +326,99 @@ type PushAllResult struct {
 	Tags     int
 	// Rejected zijn de branches en tags die de server weigerde, meestal omdat ze daar anders zijn; nooit geforceerd.
 	Rejected []string
+	// Diverged zijn de branches die hier en op de oude remote elk eigen commits hebben; alleen die van hier is gepusht.
+	Diverged []string
 }
 
 // PushAll pusht elke branch en tag naar address, zonder te forceren en zonder iets op de server weg te halen: om een
-// repository naar een andere host te verhuizen. Een ref die daar anders is, staat in Rejected; dat is geen fout.
-func (r *Runner) PushAll(ctx context.Context, root, address string) (PushAllResult, error) {
+// repository naar een andere host te verhuizen. Een ref die daar anders is, staat in Rejected; dat is geen fout. Ook wat alleen
+// op de oude remote from staat gaat mee: een branch zonder lokale tegenhanger, of een die hier achterloopt.
+func (r *Runner) PushAll(ctx context.Context, root, address, from string) (PushAllResult, error) {
 	if err := CheckRemoteURL(address); err != nil {
 		return PushAllResult{}, err
 	}
 
-	out, err := r.Run(ctx, root, "push", "--porcelain", "--end-of-options", address, "refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*")
+	behind, extra, diverged, err := r.remoteOnlyRefspecs(ctx, root, from)
+	if err != nil {
+		return PushAllResult{}, err
+	}
+
+	push := []string{"push", "--porcelain", "--end-of-options", address}
+	out, err := r.Run(ctx, root, slices.Concat(push, []string{"refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*"}, behind)...)
+	// De aanvullingen gaan in een eigen push: een "^" sluit ook een refspec met hetzelfde doel uit.
+	if len(extra) > 0 && (err == nil || len(parsePushAll(string(out)).Rejected) > 0) {
+		var more []byte
+		more, err = r.Run(ctx, root, slices.Concat(push, extra)...)
+		out = append(out, more...)
+	}
+
 	result := parsePushAll(string(out))
+	result.Diverged = diverged
 	if len(result.Rejected) > 0 {
 		return result, nil
 	}
 
 	return result, err
+}
+
+// remoteOnlyRefspecs geeft de refspecs voor wat remote heeft en de lokale branches niet: een ontbrekende branch, en een branch
+// die hier achterloopt (excludes houdt dan de lokale uit de eerste push). diverged zijn de branches
+// waar beide kanten eigen commits hebben.
+func (r *Runner) remoteOnlyRefspecs(ctx context.Context, root, remote string) (excludes, refspecs, diverged []string, err error) {
+	if err := CheckRemoteName(remote); err != nil {
+		return nil, nil, nil, err
+	}
+
+	prefix := "refs/remotes/" + remote + "/"
+	out, err := r.Read(ctx, root, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/heads/", prefix)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	local, there := map[string]string{}, map[string]string{}
+	for line := range strings.Lines(string(out)) {
+		fields := strings.Split(strings.TrimRight(line, "\r\n"), "\x00")
+		// Een symref zoals origin/HEAD is geen branch.
+		if len(fields) < 3 || fields[2] != "" {
+			continue
+		}
+		if name, ok := strings.CutPrefix(fields[0], "refs/heads/"); ok {
+			local[name] = fields[1]
+		} else if name, ok := strings.CutPrefix(fields[0], prefix); ok {
+			there[name] = fields[1]
+		}
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(there)) {
+		push := prefix + name + ":refs/heads/" + name
+		here, exists := local[name]
+		if !exists {
+			refspecs = append(refspecs, push)
+
+			continue
+		}
+
+		contained, err := r.IsAncestor(ctx, root, there[name], here)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if contained {
+			continue
+		}
+
+		behind, err := r.IsAncestor(ctx, root, here, there[name])
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if behind {
+			excludes = append(excludes, "^refs/heads/"+name)
+			refspecs = append(refspecs, push)
+		} else {
+			diverged = append(diverged, name)
+		}
+	}
+
+	return excludes, refspecs, diverged, nil
 }
 
 // parsePushAll leest de regels van push --porcelain: "<teken>\t<van>:<naar>\t<samenvatting>". "!" is geweigerd; " ", "*" en

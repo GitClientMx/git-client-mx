@@ -107,6 +107,14 @@ func (r *Runner) FetchRemoteQuietly(ctx context.Context, root, remote string) er
 	return err
 }
 
+// FetchRemoteKeeping haalt één remote op zonder te prunen: remote branches die daar niet (meer) staan, blijven. Voor na het
+// verhuizen van een remote.
+func (r *Runner) FetchRemoteKeeping(ctx context.Context, root, remote string) error {
+	_, err := r.RunQuietly(ctx, root, "fetch", "--no-prune", "--quiet", "--end-of-options", remote)
+
+	return err
+}
+
 // FetchAllRemotes geeft de remotes die fetch --all ophaalt: alle, behalve die met
 // remote.<naam>.skipFetchAll.
 func (r *Runner) FetchAllRemotes(ctx context.Context, root string) ([]string, error) {
