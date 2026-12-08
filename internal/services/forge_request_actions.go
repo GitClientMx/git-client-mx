@@ -50,6 +50,8 @@ func neededRight(kind forge.Kind, right requestRight) string {
 		}
 
 		return `the "write:pullrequest:bitbucket" scope`
+	case forge.Azure:
+		return `the "Code: Read & write" scope`
 	default:
 		return "write access"
 	}
@@ -155,7 +157,7 @@ type MergeMethodInfo struct {
 
 // MergeOptionsInfo zegt hoe de forge achter de remote deze repository laat mergen.
 type MergeOptionsInfo struct {
-	// Supported: de forge kan de app laten mergen. Onwaar is geen fout: Azure DevOps kan het niet.
+	// Supported: de forge kan de app laten mergen. Onwaar is geen fout.
 	Supported bool `json:"supported"`
 	// Name is "pull request" of "merge request"; Where is de repository op de forge, voor de bevestiging.
 	Name  string `json:"name"`

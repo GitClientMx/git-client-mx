@@ -149,7 +149,7 @@ Which requests, to which host:
 | Azure DevOps | `dev.azure.com` (or `your-organisation.visualstudio.com`) | The repository, its newest builds and the statuses of a commit |
 
 For Azure DevOps the app only uses a token that you store in the app, not the login git has. For now it reads CI and pull requests
-there, and creates a pull request when you ask it to.
+there, and creates, comments on, reviews or merges a pull request when you ask it to.
 
 The host is always the one in your repository's remote URL. For a host the app does not already know (anything other than github.com, gitlab.com, bitbucket.org and codeberg.org), it first asks that server three short questions to find out which forge it is: `/api/v1/version`, `/api/v4/version` and `/api/v3/meta`. These carry no login. The answer is remembered per host. If the server does not answer, the app tries again after ten minutes.
 

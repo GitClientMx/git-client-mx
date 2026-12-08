@@ -24,6 +24,14 @@ func azureServer(t *testing.T, handler http.HandlerFunc) *AzureAdapter {
 func TestAzureCreatePullRequest(t *testing.T) {
 	var sent map[string]any
 	adapter := azureServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/_apis/projects/My Project/teams":
+			_, _ = io.WriteString(w, `{"value":[{"id":"t"}]}`)
+			return
+		case "/_apis/projects/My Project/teams/t/members":
+			_, _ = io.WriteString(w, `{"value":[{"identity":{"id":"u1","displayName":"Bekend"}}]}`)
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/My Project/_apis/git/repositories/app/pullrequests" {
 			t.Errorf("%s %s", r.Method, r.URL.Path)
 		}
@@ -36,13 +44,16 @@ func TestAzureCreatePullRequest(t *testing.T) {
 
 	created, err := adapter.CreatePullRequest(context.Background(), PullRequestRequest{
 		Title: "t", Body: strings.Repeat("é", 4001), Head: "feature/x", Base: "main", Draft: true,
-		Reviewers: []string{"iemand"},
+		Reviewers: []string{"bekend", "iemand"},
 	})
 	if err != nil || created.Number != 7 || !strings.HasSuffix(created.URL, "/My%20Project/_git/app/pullrequest/7") {
 		t.Fatalf("%+v, %v", created, err)
 	}
 	if len(created.Warnings) != 2 {
 		t.Errorf("waarschuwingen: %q", created.Warnings)
+	}
+	if reviewers, _ := json.Marshal(sent["reviewers"]); string(reviewers) != `[{"id":"u1"}]` {
+		t.Errorf("reviewers: %s", reviewers)
 	}
 	description, _ := sent["description"].(string)
 	if sent["sourceRefName"] != "refs/heads/feature/x" || sent["isDraft"] != true || len([]rune(description)) != 4000 {

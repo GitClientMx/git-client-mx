@@ -32,6 +32,11 @@ type azurePull struct {
 	LastSource  struct {
 		ID string `json:"commitId"`
 	} `json:"lastMergeSourceCommit"`
+	// LastMerge is de commit die na het afronden in de doelbranch staat.
+	LastMerge struct {
+		ID string `json:"commitId"`
+	} `json:"lastMergeCommit"`
+	MergeFailure string `json:"mergeFailureMessage"`
 	// Fork is er alleen bij een request uit een fork.
 	Fork      *struct{}   `json:"forkSource"`
 	Author    azurePerson `json:"createdBy"`
@@ -89,8 +94,10 @@ func (a *AzureAdapter) CreatePullRequest(ctx context.Context, req PullRequestReq
 		}
 		body["labels"] = labels
 	}
-	if len(req.Reviewers) > 0 {
-		warnings = append(warnings, "Could not ask the reviewers: the app can't do that on Azure DevOps yet.")
+	reviewers, missing := a.reviewers(ctx, req.Reviewers)
+	warnings = append(warnings, missing...)
+	if len(reviewers) > 0 {
+		body["reviewers"] = reviewers
 	}
 
 	var reply azurePull
@@ -184,34 +191,75 @@ func azureMergeability(status string, held bool) Mergeability {
 	}
 }
 
-// commentCount telt de opmerkingen van mensen; de threads bevatten ook meldingen van Azure zelf. Lukt het niet, dan
-// is het nul: de rest van de status blijft staan.
+// commentCount telt de opmerkingen van mensen. Lukt het niet, dan is het nul: de rest van de status blijft staan.
 func (a *AzureAdapter) commentCount(ctx context.Context, id int) int {
-	var reply struct {
-		Value []struct {
-			Deleted  bool `json:"isDeleted"`
-			Comments []struct {
-				Type    string `json:"commentType"`
-				Deleted bool   `json:"isDeleted"`
-			} `json:"comments"`
-		} `json:"value"`
-	}
-	target := a.repositories() + "/" + url.PathEscape(a.Repo) + "/pullRequests/" + strconv.Itoa(id) +
-		"/threads?api-version=" + azureVersion
-	if err := a.Client.getJSON(ctx, target, nil, &reply); err != nil {
+	threads, err := a.ReadThreads(ctx, id)
+	if err != nil {
 		return 0
 	}
 
 	count := 0
-	for _, thread := range reply.Value {
-		for _, comment := range thread.Comments {
-			if !thread.Deleted && !comment.Deleted && comment.Type == "text" {
-				count++
-			}
-		}
+	for _, thread := range threads {
+		count += len(thread.Comments)
 	}
 
 	return count
+}
+
+// reviewers zoekt bij elke naam een lid van een team van het project, op weergavenaam of aanmeldnaam. Wie niet of niet
+// eenduidig te vinden is, komt als waarschuwing terug.
+func (a *AzureAdapter) reviewers(ctx context.Context, names []string) (found []map[string]string, warnings []string) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+
+	teams := a.API + "/_apis/projects/" + url.PathEscape(a.Project) + "/teams"
+	var list struct {
+		Value []struct {
+			ID string `json:"id"`
+		} `json:"value"`
+	}
+	if err := a.Client.getJSON(ctx, teams+"?api-version="+azureVersion, nil, &list); err != nil {
+		return nil, []string{extraWarning("ask the reviewers", err)}
+	}
+
+	type identity struct {
+		ID     string `json:"id"`
+		Name   string `json:"displayName"`
+		Unique string `json:"uniqueName"`
+	}
+	members := map[string]identity{}
+	for _, team := range list.Value {
+		var reply struct {
+			Value []struct {
+				Identity identity `json:"identity"`
+			} `json:"value"`
+		}
+		target := teams + "/" + url.PathEscape(team.ID) + "/members?api-version=" + azureVersion
+		if err := a.Client.getJSON(ctx, target, nil, &reply); err != nil {
+			return nil, []string{extraWarning("ask the reviewers", err)}
+		}
+		for _, member := range reply.Value {
+			members[member.Identity.ID] = member.Identity
+		}
+	}
+
+	for _, name := range names {
+		var matches []string
+		for id, member := range members {
+			if strings.EqualFold(member.Name, name) || strings.EqualFold(member.Unique, name) {
+				matches = append(matches, id)
+			}
+		}
+		if len(matches) != 1 {
+			warnings = append(warnings, "Could not find the reviewer "+name+".")
+
+			continue
+		}
+		found = append(found, map[string]string{"id": matches[0]})
+	}
+
+	return found, warnings
 }
 
 // ListPullRequests geeft hoogstens limit open pull requests, de nieuwste eerst.
