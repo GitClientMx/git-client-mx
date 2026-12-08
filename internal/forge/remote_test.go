@@ -112,7 +112,8 @@ func TestCommitURL(t *testing.T) {
 		"GitLab met groepen": {GitLab, "https://gitlab.com/g/s/r.git", "https://gitlab.com/g/s/r/-/commit/" + sha + "/pipelines"},
 		"Forgejo":            {Forgejo, "https://codeberg.org/o/r", "https://codeberg.org/o/r/commit/" + sha},
 		"Bitbucket":          {Bitbucket, "git@ssh.bitbucket.org:o/r.git", "https://bitbucket.org/o/r/commits/" + sha},
-		"onbekend":           {Azure, "https://dev.azure.com/o/p/_git/r", ""},
+		"Azure DevOps":       {Azure, "https://dev.azure.com/o/p/_git/r", "https://dev.azure.com/o/p/_git/r/commit/" + sha},
+		"onbekend":           {None, "https://git.example.com/o/r", ""},
 	} {
 		remote, ok := ParseRemote(tc.url)
 		if !ok {

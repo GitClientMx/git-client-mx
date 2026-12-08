@@ -153,6 +153,32 @@ func (a *AzureAdapter) DeleteRemoteBranch(ctx context.Context, branch string) er
 	return nil
 }
 
+type azureUser struct {
+	ID   string `json:"id"`
+	Name string `json:"providerDisplayName"`
+}
+
+// connectedUser is de gebruiker van het token.
+func (a *AzureAdapter) connectedUser(ctx context.Context) (azureUser, error) {
+	var connection struct {
+		User azureUser `json:"authenticatedUser"`
+	}
+	err := a.Client.getJSON(ctx, a.API+"/_apis/connectionData", nil, &connection)
+
+	return connection.User, err
+}
+
+// CurrentUser geeft de weergavenaam van de gebruiker van het token: zo noemt Azure ook auteurs, reviewers en wie een
+// work item heeft.
+func (a *AzureAdapter) CurrentUser(ctx context.Context) (string, error) {
+	user, err := a.connectedUser(ctx)
+	if err == nil && user.Name == "" {
+		err = ErrNoAccess
+	}
+
+	return user.Name, err
+}
+
 // ReviewVerdicts zijn de oordelen op Azure DevOps.
 func (a *AzureAdapter) ReviewVerdicts() []ReviewVerdictAction {
 	return []ReviewVerdictAction{ReviewApprove, ReviewRequestChanges}
@@ -165,12 +191,8 @@ func (a *AzureAdapter) SubmitReview(ctx context.Context, number int, verdict Rev
 		return err
 	}
 
-	var connection struct {
-		User struct {
-			ID string `json:"id"`
-		} `json:"authenticatedUser"`
-	}
-	if err := a.Client.getJSON(ctx, a.API+"/_apis/connectionData", nil, &connection); err != nil {
+	user, err := a.connectedUser(ctx)
+	if err != nil {
 		return err
 	}
 
@@ -178,7 +200,7 @@ func (a *AzureAdapter) SubmitReview(ctx context.Context, number int, verdict Rev
 	if verdict == ReviewRequestChanges {
 		vote = azureVoteWait
 	}
-	target := a.pullURL(number) + "/reviewers/" + url.PathEscape(connection.User.ID)
+	target := a.pullURL(number) + "/reviewers/" + url.PathEscape(user.ID)
 	if err := a.change(ctx, http.MethodPut, target, map[string]int{"vote": vote}, nil); err != nil {
 		return err
 	}

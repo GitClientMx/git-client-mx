@@ -15,7 +15,7 @@ type IssueRequest struct {
 	Body  string
 }
 
-// IssueCreator is een Adapter die ook een issue kan maken. Een forge die dat niet kan (Bitbucket, Azure DevOps), levert
+// IssueCreator is een Adapter die ook een issue kan maken. Een forge die dat niet kan (Bitbucket), levert
 // hem niet.
 type IssueCreator interface {
 	Adapter

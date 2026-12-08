@@ -157,7 +157,7 @@ const (
 	// CodeSplitMismatch: de nieuwe commits leveren niet precies de oude boom op; de branch is niet verschoven.
 	CodeSplitMismatch = "split_mismatch"
 	// CodeForgeUnsupported: de forge achter de remote kan de app geen pull of merge request laten
-	// maken (geen forge die de app kent, of Bitbucket en Azure DevOps).
+	// maken (geen forge die de app kent, of Bitbucket).
 	CodeForgeUnsupported = "forge_unsupported"
 	// CodeForgeNoToken: er is geen token voor de forge, zoals bij een SSH-remote of zonder login
 	// in de credential helper.

@@ -30,7 +30,7 @@ type Issue struct {
 	Author string
 }
 
-// IssueReader is een Adapter die ook een issue kan lezen. Een forge die dat niet kan (Bitbucket, Azure DevOps), levert
+// IssueReader is een Adapter die ook een issue kan lezen. Een forge die dat niet kan (Bitbucket), levert
 // hem niet: een verwijzing blijft dan een gewone link.
 type IssueReader interface {
 	Adapter

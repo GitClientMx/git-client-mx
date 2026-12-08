@@ -23,7 +23,7 @@ type IssueResult struct {
 }
 
 // CreateIssue maakt een issue op de forge achter de remote van root. Zonder token is de fout CodeForgeNoToken, voor er iets
-// gevraagd wordt; een forge die het niet kan (Bitbucket, Azure DevOps) geeft CodeForgeUnsupported. De lijst in de tab
+// gevraagd wordt; een forge die het niet kan (Bitbucket) geeft CodeForgeUnsupported. De lijst in de tab
 // toont de nieuwe issue bij het volgende antwoord: het antwoord in de cache geldt niet meer.
 func (s *ForgeService) CreateIssue(ctx context.Context, root string, input IssueInput) (IssueResult, error) {
 	if err := s.workspace.require(root); err != nil {

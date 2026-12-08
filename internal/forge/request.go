@@ -117,7 +117,8 @@ func (c *Client) send(ctx context.Context, method, target string, header http.He
 		req.Header[key] = values
 	}
 	// Alleen met inhoud: Bitbucket weigert een leeg verzoek dat zegt JSON te zijn (goedkeuren gaf 400).
-	if body != nil {
+	// Een eigen soort in header gaat voor, zoals JSON Patch bij de work items van Azure.
+	if body != nil && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if req.Header.Get("Accept") == "" {
