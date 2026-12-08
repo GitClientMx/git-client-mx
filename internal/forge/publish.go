@@ -34,7 +34,7 @@ type RepositoryRequest struct {
 	Private bool
 }
 
-// RepositoryCreator is een Adapter die ook een repository kan aanmaken. Een forge die dat niet kan (Azure DevOps),
+// RepositoryCreator is een Adapter die ook een repository kan aanmaken. Een forge die dat niet kan,
 // levert hem niet.
 type RepositoryCreator interface {
 	Adapter

@@ -43,6 +43,10 @@ const KIND_NAMES: Record<string, string> = {
       Bitbucket does not use the git login: add a token for bitbucket.org here. For an API token, type your Atlassian account email, a colon
       and the token. A repository or workspace access token goes in as it is.
     </p>
+    <p class="hint">
+      Azure DevOps does not use the git login either: add a personal access token for dev.azure.com. To list or create repositories, add it
+      under dev.azure.com/your-organization.
+    </p>
 
     @if (accounts(); as list) {
       @if (list.length === 0) {

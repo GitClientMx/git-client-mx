@@ -98,7 +98,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
           <p class="dialog__error" role="alert">{{ text }}</p>
         }
         <p class="dialog__hint">
-          No forge has a token yet. Add one under Settings → Credentials → Forge tokens (GitHub, GitLab, Bitbucket, Forgejo, Gitea or Codeberg), then publish.
+          No forge has a token yet. Add one under Settings → Credentials → Forge tokens (GitHub, GitLab, Bitbucket, Azure DevOps, Forgejo, Gitea or Codeberg), then publish.
         </p>
         <div class="dialog__actions">
           <button type="button" class="button" (click)="ref.close(null)">Close</button>

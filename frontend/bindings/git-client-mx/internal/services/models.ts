@@ -5563,7 +5563,8 @@ export class ForcePushPlan {
  */
 export class ForgeAccount {
     /**
-     * Host is de naam van de webserver, met poort als die niet de standaard is.
+     * Host is de naam van de webserver, met poort als die niet de standaard is; bij een token voor één organisatie van
+     * Azure DevOps "dev.azure.com/organisatie".
      */
     "host": string;
 
@@ -11860,7 +11861,7 @@ export class PublishHost {
     "host": string;
 
     /**
-     * Kind is "github", "gitlab", "forgejo" of "bitbucket"; leeg als de app de forge niet kent.
+     * Kind is "github", "gitlab", "forgejo", "bitbucket" of "azure"; leeg als de app de forge niet kent.
      */
     "kind": string;
 
@@ -11870,7 +11871,7 @@ export class PublishHost {
     "supported": boolean;
 
     /**
-     * OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization", "group" of "workspace".
+     * OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization", "group", "workspace" of "project".
      */
     "ownerName": string;
     "note": string;

@@ -250,6 +250,16 @@ func (s *ForgeService) target(ctx context.Context, root string) *ciTarget {
 	return target
 }
 
+// hostTarget is resolve voor een host zonder repository: met een denkbeeldige repository erop, genoeg om de forge te
+// herkennen en een token te kiezen. host mag ook "dev.azure.com/organisatie" zijn.
+func (s *ForgeService) hostTarget(ctx context.Context, host string) *ciTarget {
+	if url, ok := forge.AzureOrganizationURL(host); ok {
+		return s.resolve(ctx, url)
+	}
+
+	return s.resolve(ctx, "https://"+host+"/x/y")
+}
+
 // resolve kiest de adapter voor de remote met adres url: herkent de forge en haalt het token dat
 // git al heeft, alleen bij https.
 func (s *ForgeService) resolve(ctx context.Context, url string) *ciTarget {
@@ -285,10 +295,17 @@ func (s *ForgeService) resolve(ctx context.Context, url string) *ciTarget {
 	return target
 }
 
-// storedToken is het token dat de gebruiker voor de host van remote in de kluis zette; leeg als er geen is.
+// storedToken is het token dat de gebruiker voor de host (of Azure-organisatie) van remote in de kluis zette; leeg als er
+// geen is.
 func (s *ForgeService) storedToken(remote forge.Remote) string {
 	if s.vault == nil {
 		return ""
+	}
+	// Azure DevOps: een token voor de organisatie gaat voor op dat voor de host.
+	if key := forge.AzureTokenKey(remote); key != "" {
+		if token := s.vault.Get(key); token != "" {
+			return token
+		}
 	}
 
 	return s.vault.Get(remote.WebHost())
