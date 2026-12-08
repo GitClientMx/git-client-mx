@@ -52,6 +52,13 @@
         <app-notice-settings />
       </section>
 
+      @if (dictation.supported()) {
+        <section id="dictation" class="section" aria-labelledby="dictation-title">
+          <h2 id="dictation-title" class="section__title">Dictation</h2>
+          <app-dictation-settings />
+        </section>
+      }
+
       <section class="section" aria-labelledby="updates-title">
         <h2 id="updates-title" class="section__title">Updates</h2>
         <app-update-settings />

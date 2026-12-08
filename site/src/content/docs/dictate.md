@@ -29,6 +29,9 @@ The first click asks to download it once: the program (9 MB) and a model, into t
 next to your settings. Both are checked against a fixed SHA-256 checksum; a file that does not match
 is thrown away and never started.
 
+To free the space again, use **Settings > General > Dictation > Remove speech recognition**. It
+deletes the program and both models; the next dictation asks to download them again.
+
 ## Language and model
 
 Next to the microphone are two small buttons. Click one to change it; the app remembers your choice.

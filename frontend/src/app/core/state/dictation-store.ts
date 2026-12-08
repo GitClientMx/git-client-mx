@@ -14,7 +14,7 @@ export const MAX_RECORDING_MS = 240_000;
 const POLL_MS = 500;
 
 /** Wat dicteren op dit moment doet. */
-export type DictationState = 'idle' | 'recording' | 'transcribing' | 'installing';
+export type DictationState = 'idle' | 'recording' | 'transcribing' | 'installing' | 'removing';
 
 /**
  * De taal waarin je dicteert. `auto` laat whisper raden, en dat gaat bij korte opnames vaak mis (Nederlands wordt
@@ -113,6 +113,25 @@ export class DictationStore {
       this.toasts.failure(error, 'Speech recognition was not downloaded');
     } finally {
       clearInterval(timer);
+      this.stateState.set('idle');
+      await this.load();
+    }
+  }
+
+  /** Haalt de spraakherkenning weg: het programma en beide modellen. Niet terwijl er iets loopt. */
+  async remove(): Promise<void> {
+
+    if (this.stateState() !== 'idle' || this.starting) {
+      return;
+    }
+
+    this.stateState.set('removing');
+
+    try {
+      await this.backend.removeVoice();
+    } catch (error) {
+      this.toasts.failure(error, 'Speech recognition was not removed');
+    } finally {
       this.stateState.set('idle');
       await this.load();
     }

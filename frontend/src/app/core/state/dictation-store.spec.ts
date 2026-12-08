@@ -44,6 +44,25 @@ describe('DictationStore', () => {
     expect(store.supported()).toBe(false);
   });
 
+  it('haalt de spraakherkenning weg en leest de status opnieuw', async () => {
+    backend.voiceStatus.mockResolvedValue(voiceStatus({ installed: false, fastInstalled: false, accurateInstalled: false }));
+
+    await store.remove();
+
+    expect(backend.removeVoice).toHaveBeenCalledOnce();
+    expect(store.ready()).toBe(false);
+    expect(store.state()).toBe('idle');
+  });
+
+  it('meldt dat verwijderen niet lukte en komt weer in rust', async () => {
+    backend.removeVoice.mockRejectedValue(new AppError('voice_busy', ''));
+
+    await store.remove();
+
+    expect(lastToast()).toContain('not removed');
+    expect(store.state()).toBe('idle');
+  });
+
   it('rekent de voortgang van het installeren uit', async () => {
     backend.voiceStatus.mockResolvedValue(voiceStatus({ installing: true, done: 50, total: 200 }));
     await store.load();
