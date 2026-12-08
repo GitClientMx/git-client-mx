@@ -36,9 +36,13 @@ const maxForgeToken = 1024
 // Geen pad, geen schema, geen gebruikersnaam.
 var forgeHostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$`)
 
+// azureOrganization is de naam van een organisatie van Azure DevOps.
+var azureOrganization = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,49}$`)
+
 // ForgeAccount is een forge-host zoals Instellingen hem toont.
 type ForgeAccount struct {
-	// Host is de naam van de webserver, met poort als die niet de standaard is.
+	// Host is de naam van de webserver, met poort als die niet de standaard is; bij een token voor één organisatie van
+	// Azure DevOps "dev.azure.com/organisatie".
 	Host string `json:"host"`
 	// Kind is welke forge de app er voor gebruikt: "github", "gitlab", "forgejo", "none" (de server
 	// is er geen die de app kent) of leeg (nog niet herkend).
@@ -82,7 +86,8 @@ func (s *ForgeService) ForgeAccounts(ctx context.Context, root string) ([]ForgeA
 	accounts := make([]ForgeAccount, 0, len(hosts))
 	for _, host := range hosts {
 		account := ForgeAccount{Host: host, InRepository: host == current, HasToken: s.vault != nil && s.vault.Get(host) != ""}
-		if kind := forge.KnownKind(strings.SplitN(host, ":", 2)[0]); kind != forge.Unknown {
+		name, _, _ := strings.Cut(host, "/")
+		if kind := forge.KnownKind(strings.SplitN(name, ":", 2)[0]); kind != forge.Unknown {
 			account.Kind, account.Fixed = string(kind), true
 		} else if s.memory != nil {
 			account.Kind, _ = s.memory.ForgeKind(host) //nolint:errcheck // Zonder antwoord is de forge niet herkend.
@@ -154,6 +159,10 @@ func (s *ForgeService) SetForgeToken(host, token string) error {
 // forgeHost controleert een hostnaam van de gebruiker en zet hem in kleine letters.
 func forgeHost(host string) (string, error) {
 	host = strings.ToLower(strings.TrimSpace(host))
+	// Azure DevOps heeft een token per organisatie.
+	if organization, ok := strings.CutPrefix(host, "dev.azure.com/"); ok && azureOrganization.MatchString(organization) {
+		return host, nil
+	}
 	if !forgeHostPattern.MatchString(host) || len(host) > 253 {
 		return "", invalidArgument("not a host name: use the name of the server, such as git.example.org")
 	}

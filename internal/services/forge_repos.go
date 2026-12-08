@@ -42,8 +42,10 @@ func (s *ForgeService) Repositories(ctx context.Context, host string) ([]ForgeRe
 		return nil, err
 	}
 
-	// Een denkbeeldige repository op die host: genoeg om de forge te herkennen en een token te kiezen.
-	target := s.resolve(ctx, "https://"+host+"/x/y")
+	if host == "dev.azure.com" {
+		return nil, invalidArgument("name the organization too: dev.azure.com/your-organization")
+	}
+	target := s.hostTarget(ctx, host)
 	if target.adapter == nil {
 		return nil, &Error{Code: CodeForgeUnsupported}
 	}

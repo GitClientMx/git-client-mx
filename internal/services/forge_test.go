@@ -435,3 +435,33 @@ func TestChooseForgeAndTokenInput(t *testing.T) {
 		t.Errorf("host met poort: %v, %v", err, vault.Names())
 	}
 }
+
+func TestAzureTokenPerOrganization(t *testing.T) {
+	t.Parallel()
+
+	vault := &memoryVault{}
+	service := NewForgeService(nil, ForgeOptions{Vault: vault})
+	if err := service.SetForgeToken("dev.azure.com", "voor-de-host"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SetForgeToken("dev.azure.com/Org", "voor-org"); err != nil {
+		t.Fatal(err)
+	}
+	for raw, want := range map[string]string{
+		"https://dev.azure.com/org/p/_git/app":    "voor-org",
+		"https://dev.azure.com/ander/p/_git/app":  "voor-de-host",
+		"git@ssh.dev.azure.com:v3/org/p/app":      "voor-org",
+		"https://dev.azure.com/ORG/_git/app.git/": "voor-org",
+	} {
+		remote, _ := forge.ParseRemote(raw)
+		if got := service.storedToken(remote); got != want {
+			t.Errorf("%q: %q, want %q", raw, got, want)
+		}
+	}
+	if err := service.SetForgeToken("dev.azure.com/org/project", "x"); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("met project: %v", err)
+	}
+	if _, err := service.Repositories(context.Background(), "dev.azure.com"); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("zonder organisatie: %v", err)
+	}
+}

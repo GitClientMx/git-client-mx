@@ -148,7 +148,8 @@ Which requests, to which host:
 | Bitbucket Cloud | `api.bitbucket.org` | The statuses of a commit |
 | Azure DevOps | `dev.azure.com` (or `your-organisation.visualstudio.com`) | The repository, its newest builds and the statuses of a commit |
 
-For Azure DevOps the app only uses a token that you store in the app, not the login git has. For now it reads CI (including the log of a failed task) and pull requests
+For Azure DevOps the app only uses a token that you store in the app, not the login git has. A token under `dev.azure.com/your-organisation` goes before one under `dev.azure.com`, and is
+needed to list or create repositories in that organisation. For now the app reads CI (including the log of a failed task) and pull requests
 there, and creates, comments on, reviews or merges a pull request when you ask it to.
 
 The host is always the one in your repository's remote URL. For a host the app does not already know (anything other than github.com, gitlab.com, bitbucket.org and codeberg.org), it first asks that server three short questions to find out which forge it is: `/api/v1/version`, `/api/v4/version` and `/api/v3/meta`. These carry no login. The answer is remembered per host. If the server does not answer, the app tries again after ten minutes.

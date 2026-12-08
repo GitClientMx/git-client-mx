@@ -28,18 +28,19 @@ var (
 	// publishName is wat alle forges als naam van een repository aannemen: letters, cijfers, punten, streepjes en
 	// underscores, niet beginnend met een leesteken.
 	publishName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
-	// ownerPattern is een gebruikersnaam, organisatie of een groepspad met subgroepen.
-	ownerPattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$`)
+	// ownerPattern is een gebruikersnaam, organisatie, een groepspad met subgroepen of een project van Azure DevOps,
+	// dat ook spaties en letters buiten ASCII mag hebben. publishOwner neemt alleen wat de forge zelf noemde.
+	ownerPattern = regexp.MustCompile(`^[\p{L}\p{N}_]([\p{L}\p{N}_. -]*)(/[\p{L}\p{N}_][\p{L}\p{N}_.-]*)*$`)
 )
 
 // PublishHost is een host waarvoor een token in de kluis staat, met wat Publish to… er mee kan.
 type PublishHost struct {
 	Host string `json:"host"`
-	// Kind is "github", "gitlab", "forgejo" of "bitbucket"; leeg als de app de forge niet kent.
+	// Kind is "github", "gitlab", "forgejo", "bitbucket" of "azure"; leeg als de app de forge niet kent.
 	Kind string `json:"kind"`
 	// Supported: de app kan hier een repository aanmaken. Anders zegt Note waarom niet.
 	Supported bool `json:"supported"`
-	// OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization", "group" of "workspace".
+	// OwnerName is hoe deze forge een plek voor meer mensen noemt: "organization", "group", "workspace" of "project".
 	OwnerName string `json:"ownerName"`
 	Note      string `json:"note"`
 }
@@ -96,10 +97,14 @@ func (s *ForgeService) PublishHosts(ctx context.Context) ([]PublishHost, error) 
 		}
 
 		host := PublishHost{Host: name}
-		target := s.resolve(ctx, "https://"+name+"/x/y")
-		if target.adapter == nil {
+		target := s.hostTarget(ctx, name)
+		switch {
+		case name == "dev.azure.com":
+			host.Kind = string(forge.Azure)
+			host.Note = "To create a repository, add a token under dev.azure.com/your-organization in Settings, Credentials, Forge tokens."
+		case target.adapter == nil:
 			host.Note = "The app does not know what kind of forge this is. Choose it under Settings, Credentials, Forge tokens."
-		} else {
+		default:
 			host.Kind = string(target.kind)
 			host.OwnerName = ownerName(target.kind)
 			if _, ok := target.adapter.(forge.RepositoryCreator); ok {
@@ -121,6 +126,8 @@ func ownerName(kind forge.Kind) string {
 		return "group"
 	case forge.Bitbucket:
 		return "workspace"
+	case forge.Azure:
+		return "project"
 	default:
 		return "organization"
 	}
@@ -161,7 +168,7 @@ func (s *ForgeService) creator(ctx context.Context, host string) (forge.Reposito
 		return nil, &Error{Code: CodeForgeNoToken}
 	}
 
-	target := s.resolve(ctx, "https://"+host+"/x/y")
+	target := s.hostTarget(ctx, host)
 	if target.adapter == nil || !target.hasToken {
 		return nil, &Error{Code: CodeForgeUnsupported}
 	}
