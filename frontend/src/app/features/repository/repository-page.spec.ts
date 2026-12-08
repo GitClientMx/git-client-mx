@@ -111,6 +111,14 @@ describe('RepositoryPage', () => {
     expect(texts(root, '.lane__text')[0]).toContain('ci ✕ · abcdef1');
   });
 
+  it('noemt geen lege branchnaam als er geen main of master is', async () => {
+    backend.branches.mockResolvedValue({ branches: [], tags: [], remotes: [] });
+    const root = await render();
+
+    expect(texts(root, '.head__summary')[0]).toContain('No runs yet');
+    expect(backend.branches).toHaveBeenCalledWith(REPOSITORY.root);
+  });
+
   it('zet van een mislukte run de log van de forge als opdracht in New agent', async () => {
     backend.commitCiFailure.mockResolvedValue({
       branch: 'main', commit: FAILED, job: 'test', url: 'https://forge/job/9', hasLog: true, prompt: 'Git Client MX CI: FAIL TestThing',

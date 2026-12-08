@@ -9,6 +9,7 @@ import { Dismiss } from '../../shared/ui/dismiss';
 import { Icon } from '../../shared/ui/icon';
 import { OutgoingPopover } from '../outgoing/outgoing-popover';
 import { pullWithChoice } from './pull-strategy-dialog';
+import { pushOrPublish } from './push-or-publish';
 import { SyncStatus } from './sync-status';
 
 /**
@@ -72,7 +73,7 @@ export class SyncBar {
   protected push(): void {
 
     this.outgoingOpen.set(false);
-    void this.sync.push();
+    void pushOrPublish(this.dialog, this.sync, this.repositories.repository());
   }
 
   protected pushFromOutgoing(): void {

@@ -26,6 +26,7 @@ function result(overrides: Partial<PublishResult> = {}): PublishResult {
     private: true,
     branch: 'main',
     created: true,
+    remoteSet: true,
     pushed: true,
     pushError: '',
     ...overrides,
@@ -183,6 +184,17 @@ describe('PublishDialog', () => {
 
     await vi.waitFor(() => expect(text(dialog()!)).toContain('was created, but main was not pushed: auth_failed'));
     expect(text(dialog()!)).toContain('The empty repository stays on the forge; the app deleted nothing.');
+  });
+
+  it('zegt niet dat origin gezet is als dat mislukte', async () => {
+    backend.publishRepository.mockResolvedValue(result({ remoteSet: false, pushed: false, pushError: 'origin could not be set' }));
+    await open();
+    await pressPublish();
+
+    button('Create and push')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('origin is not set'));
+    expect(text(dialog()!)).not.toContain('origin is set');
   });
 
   it('toont de reden als de forge het weigert, en laat de invoer staan', async () => {
