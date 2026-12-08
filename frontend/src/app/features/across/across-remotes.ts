@@ -10,7 +10,7 @@ import { listText, plural } from '../../shared/format';
 import { ChangedChecked } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { moveRemotes } from '../remotes/move-remote-dialog';
-import { forgeOf, parseAddress } from '../remotes/remote-text';
+import { RemoteItem, forgeOf, parseAddress } from '../remotes/remote-text';
 import { AddressUpdate, changeAddresses } from './address-change-dialog';
 
 /** Eén remote van één repository in de tabel. */
@@ -157,10 +157,13 @@ export class AcrossRemotes {
   protected async move(): Promise<void> {
 
     const rows = this.chosen();
-    const byKey = new Map(rows.map((row) => [row.key, row]));
     const moved = await moveRemotes(this.dialog, {
-      items: rows.map((row) => ({ key: row.key, repository: row.repository, remote: row.remote.name, url: row.remote.url })),
-      run: (item, input) => this.backend.acrossMoveRemote(this.group(), byKey.get(item.key)?.path ?? '', input),
+      items: rows.map((row) => ({
+        ...itemOf(row),
+        folder: row.path,
+        taken: this.rows().filter((other) => other.path === row.path).map((other) => other.remote.name),
+      })),
+      run: (item, input) => this.backend.acrossMoveRemote(this.group(), item.folder, input),
     });
 
     if (moved) {
@@ -193,7 +196,7 @@ export class AcrossRemotes {
 
     const rows = this.chosen();
     const updates = await changeAddresses(this.dialog, {
-      items: rows.map((row) => ({ key: row.key, repository: row.repository, remote: row.remote.name, url: row.remote.url })),
+      items: rows.map(itemOf),
     });
 
     if (updates === null || updates.length === 0) {
@@ -282,6 +285,11 @@ export class AcrossRemotes {
       return [];
     }
   }
+}
+
+function itemOf(row: RemoteRow): RemoteItem {
+
+  return { key: row.key, repository: row.repository, remote: row.remote.name, url: row.remote.url };
 }
 
 /** In de volgorde van de groep, en per repository op naam van de remote. */

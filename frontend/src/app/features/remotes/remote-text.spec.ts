@@ -13,7 +13,7 @@ import {
   suggestName,
   trackText,
   webAddress,
-  withHost,
+
 } from './remote-text';
 
 const ORIGIN: Remote = { name: 'origin', url: 'https://codeberg.org/me/app.git', pushUrl: '', default: false };
@@ -40,9 +40,7 @@ describe('remote-text', () => {
     expect(httpsAddress('git@codeberg.org:me/app.git')).toBe('https://codeberg.org/me/app.git');
     expect(sshAddress('git@codeberg.org:me/app.git')).toBeNull();
     expect(httpsAddress('../map')).toBeNull();
-    expect(withHost('https://github.com/me/app.git', 'https://Codeberg.org/')).toBe('https://codeberg.org/me/app.git');
-    expect(withHost('git@github.com:me/app.git', 'codeberg.org')).toBe('git@codeberg.org:me/app.git');
-    expect(withHost('https://github.com/me/app.git', 'github.com')).toBeNull();
+
     expect(webAddress('git@github.com:me/app.git')).toBe('https://github.com/me/app');
   });
 

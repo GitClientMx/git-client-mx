@@ -8,15 +8,14 @@ import { plural } from '../../shared/format';
 import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { forgeOf, parseAddress } from './remote-text';
+import { RemoteItem, forgeOf, freeName, hostLabel, parseAddress } from './remote-text';
 
 /** Een remote die verhuist. */
-export interface MoveItem {
-  /** Uniek in de dialoog: de map en de naam van de remote. */
-  key: string;
-  repository: string;
-  remote: string;
-  url: string;
+export interface MoveItem extends RemoteItem {
+  /** De map van de repository. */
+  folder: string;
+  /** De namen van alle remotes van die repository. */
+  taken: readonly string[];
 }
 
 /** Waarmee Move opent: de remotes, en hoe er één verhuist (in de tab, of via Across). */
@@ -46,12 +45,23 @@ export function moveAddress(url: string, host: string, owner: string): string | 
   return address.protocol === 'ssh' ? `git@${target}:${who}/${name}.git` : `https://${target}/${who}/${name}.git`;
 }
 
-/** De naam voor de remote die het oude adres houdt: de host ("github"), of met "-old" als de remote zelf zo heet. */
-export function keepName(item: MoveItem): string {
+/**
+ * Per regel (op `key`) de naam voor de remote die het oude adres houdt: de host ("github"), met "-old" als de remote zelf zo
+ * heet, en met een volgnummer als de repository die naam al heeft of een andere regel hem net kreeg.
+ */
+export function keepNames(items: readonly MoveItem[]): ReadonlyMap<string, string> {
 
-  const label = parseAddress(item.url).host.replace(/^(?:www|git)\./, '').split('.')[0].replace(/[^A-Za-z0-9_-]/g, '') || 'old';
+  const takenIn = new Map<string, Set<string>>();
 
-  return label === item.remote ? `${label}-old` : label;
+  return new Map(items.map((item) => {
+    const taken = takenIn.get(item.folder) ?? new Set(item.taken);
+    const label = hostLabel(item.url) || 'old';
+    const name = freeName(label === item.remote ? `${label}-old` : label, taken);
+
+    takenIn.set(item.folder, taken.add(name));
+
+    return [item.key, name];
+  }));
 }
 
 /** Wat een verhuizing deed, in een paar woorden. */
@@ -97,7 +107,7 @@ export class MoveRemoteDialog {
   protected readonly hosts = signal<PublishHost[]>([]);
   protected readonly owners = signal<PublishOwner[]>([]);
 
-  protected readonly keepName = keepName;
+  protected readonly keepNames = keepNames(this.context.items);
   /** De eigenaar van het eerste oude adres, als voorbeeld in het veld. */
   protected readonly oldOwner = ownerOf(this.context.items.at(0)?.url ?? '');
 
@@ -159,7 +169,7 @@ export class MoveRemoteDialog {
       this.setOutcome(item.key, { tone: 'busy', text: 'Moving…' });
 
       try {
-        const result = await this.context.run(item, { ...base, remote: item.remote, owner: this.owner() || ownerOf(item.url), keep: this.keep() ? keepName(item) : '' });
+        const result = await this.context.run(item, { ...base, remote: item.remote, owner: this.owner() || ownerOf(item.url), keep: this.keep() ? (this.keepNames.get(item.key) ?? '') : '' });
 
         this.setOutcome(item.key, result.problem === '' ? { tone: 'ok', text: outcomeText(result) } : { tone: 'bad', text: result.problem });
       } catch (error) {

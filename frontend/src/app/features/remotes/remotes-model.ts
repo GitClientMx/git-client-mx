@@ -199,7 +199,8 @@ export class RemotesModel {
     }
 
     const root = repository.root;
-    const item = { key: remote.name, repository: repository.name, remote: remote.name, url: remote.url };
+    const taken = this.listState().map((other) => other.name);
+    const item = { key: remote.name, repository: repository.name, remote: remote.name, url: remote.url, folder: root, taken };
     const moved = await moveRemotes(this.dialog, { items: [item], run: (_item, input) => this.backend.moveRemote(root, input) });
 
     if (moved) {
