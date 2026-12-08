@@ -35,8 +35,9 @@ have open, and an optional **Claude assistant** that gets you out of a bad merge
   read access to the repository that is open in the app. Anything that changes something is off by
   default, needs your confirmation in the app and ends up in an audit log.
 - **The forge is in the app.** CI status, pull and merge requests, issues and releases on GitHub,
-  GitLab, Forgejo, Gitea and Codeberg, recognised from the remote. Bitbucket Cloud has CI status,
-  pull requests, pipelines and your repositories (it no longer has issues). No forge is preferred.
+  GitLab, Forgejo, Gitea and Codeberg, recognised from the remote. Azure DevOps has CI status,
+  pipeline logs, pull requests, work items and your repositories. Bitbucket Cloud has CI status, pull requests, pipelines
+  and your repositories (it no longer has issues). No forge is preferred.
 - **A safety net under everything.** Every destructive action can be undone: `Ctrl+Shift+Z` brings
   back a commit, a merge or a dropped stash. Discarded files go to the recycle bin first,
   uncommitted work is snapshotted before risky actions, and **Lost & found** brings back commits

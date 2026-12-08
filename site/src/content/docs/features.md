@@ -17,7 +17,7 @@ not an explanation: each section links to the pages that explain it. What the ap
 | License | Open source, [MIT](https://codeberg.org/MartijnSchimmel/git-client-mx/src/branch/main/LICENSE) |
 | Platforms | Windows 10 and 11, x64 and ARM64 |
 | Git | Uses your own `git`, 2.40 or newer |
-| Forges | GitHub (including Enterprise Server), GitLab (including self-hosted), Bitbucket Cloud, Forgejo, Gitea, Codeberg |
+| Forges | GitHub (including Enterprise Server), GitLab (including self-hosted), Azure DevOps, Bitbucket Cloud, Forgejo, Gitea, Codeberg |
 | Issue trackers | The forge's own issues; Jira Cloud, Jira Data Center and Linear read-only |
 | AI agents | Claude Code |
 | Interface | English; light, dark or system theme |
@@ -147,22 +147,22 @@ Explained in the [Repository tab](../repository-tab/), [Publish to a forge](../p
 [Across repositories](../across-repositories/). The forge is recognised from the remote.
 "Forgejo" stands for Forgejo, Gitea and Codeberg.
 
-| Feature | GitHub | GitLab | Bitbucket Cloud | Forgejo |
-| --- | --- | --- | --- | --- |
-| CI status on commits and after a push | Yes | Yes | Yes | Yes |
-| List CI runs, pull or merge requests | Yes | Yes | Yes | Yes |
-| Create a request, with draft and reviewers | Yes | Yes | Yes | Yes |
-| Labels on a new request | Yes | Yes | No | Yes |
-| Merge, comment, reply, approve, comment on a line | Yes | Yes | Yes | Yes |
-| Request changes | Yes | No | Yes | Yes |
-| Read, create and close issues | Yes | Yes | No | Yes |
-| Send the log of a failed CI job to an agent | Yes | Yes | Yes | Link and description only |
-| Stacked requests for a chain of agents | Yes | Yes | Yes | Yes |
-| Follow the release page after tagging | Yes | Yes | No | Yes |
-| Publish a local repository | Yes | Yes | Yes | Yes |
-| List your repositories when cloning | Yes | Yes | Yes | Yes |
-| Upload an SSH signing key | Yes | Yes | No | Yes |
-| Links to issues and file permalinks | Yes | Yes | No | Yes |
+| Feature | GitHub | GitLab | Azure DevOps | Bitbucket Cloud | Forgejo |
+| --- | --- | --- | --- | --- | --- |
+| CI status on commits and after a push | Yes | Yes | Yes | Yes | Yes |
+| List CI runs, pull or merge requests | Yes | Yes | Yes | Yes | Yes |
+| Create a request, with draft and reviewers | Yes | Yes | Yes | Yes | Yes |
+| Labels on a new request | Yes | Yes | Yes | No | Yes |
+| Merge, comment, reply, approve, comment on a line | Yes | Yes | Yes | Yes | Yes |
+| Request changes | Yes | No | Yes | Yes | Yes |
+| Read, create and close issues | Yes | Yes | Work items | No | Yes |
+| Send the log of a failed CI job to an agent | Yes | Yes | Yes | Yes | Link and description only |
+| Stacked requests for a chain of agents | Yes | Yes | Yes | Yes | Yes |
+| Follow the release page after tagging | Yes | Yes | No | No | Yes |
+| Publish a local repository | Yes | Yes | Private only | Yes | Yes |
+| List your repositories when cloning | Yes | Yes | Yes | Yes | Yes |
+| Upload an SSH signing key | Yes | Yes | No | No | Yes |
+| Links to issues and file permalinks | Yes | Yes | Yes | No | Yes |
 
 Merging and reviewing a request happens in the **Worktrees** view, not in the Repository tab.
 

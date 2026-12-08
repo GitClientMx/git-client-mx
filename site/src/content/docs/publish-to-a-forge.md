@@ -1,6 +1,6 @@
 ---
 title: Publish a local repository to a forge
-description: Publish to… creates the repository on GitHub, GitLab, Bitbucket, Forgejo, Gitea or Codeberg, sets origin and pushes your branch, after a confirmation that says where and whether it is public.
+description: Publish to… creates the repository on GitHub, GitLab, Azure DevOps, Bitbucket, Forgejo, Gitea or Codeberg, sets origin and pushes your branch, after a confirmation that says where and whether it is public.
 ---
 
 ## The problem
@@ -23,7 +23,7 @@ and whether everyone can read it.
    **Publish to…** button as long as the repository has no remotes. The command is hidden when there is a remote.
 3. Fill in the form:
    - **Host**: a host with a token. A host whose forge the app does not know is listed as *not supported*, with the reason.
-   - **Owner**: yourself, or an organization (GitHub, Forgejo, Gitea, Codeberg) a group (GitLab) or a workspace (Bitbucket) you may create repositories in. Bitbucket writes the name in the address in lower case.
+   - **Owner**: yourself, or an organization (GitHub, Forgejo, Gitea, Codeberg) a group (GitLab) or a workspace (Bitbucket) you may create repositories in. Bitbucket writes the name in the address in lower case. On Azure DevOps the owner is a project: the host is `dev.azure.com/your-organisation` (add a token under that name first), and a repository is always as private as its project, without a description.
    - **Name**: letters, digits, dots, dashes and underscores. The name of the folder is suggested.
    - **Description**: optional, at most 350 characters.
    - **Private repository**: on by default.

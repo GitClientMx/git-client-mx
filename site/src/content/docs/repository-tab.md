@@ -14,8 +14,8 @@ and clicking through to the right page.
 Open the **Repository** tab: it is always there, next to **History**. The switch **Activity | Remotes** in its header
 picks what you see:
 
-- **Activity**: what happens on the forge behind the remote of the active repository (GitHub, GitLab, Bitbucket Cloud,
-  Forgejo or Codeberg). Most of this page is about it.
+- **Activity**: what happens on the forge behind the remote of the active repository (GitHub, GitLab, Azure DevOps,
+  Bitbucket Cloud, Forgejo or Codeberg). Most of this page is about it.
 - **Remotes**: where this repository fetches from and pushes to. See [Remotes](#remotes).
 
 The tab remembers which of the two you looked at last.
@@ -39,6 +39,8 @@ The tab remembers which of the two you looked at last.
 
 You can't comment on or merge a pull request from here, but you can create and close issues and create pull requests.
 All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg).
+
+On Azure DevOps the runs are those of Azure Pipelines, and the issues are the work items of the whole project.
 
 Bitbucket Cloud no longer has issues (Atlassian removed them in August 2026), so there the tab has no **Issues** list and
 no **New issue…** button. Its runs are the Bitbucket Pipelines; without the `read:pipeline:bitbucket` right, or with
