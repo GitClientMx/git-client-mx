@@ -49,7 +49,8 @@ have open, and an optional **Claude assistant** that gets you out of a bad merge
   **Command log** shows every command it ran.
 - **Light.** A Go backend in a native webview, not a bundled browser.
 - **Your keys stay yours.** The app stores no passwords. Logins live in the Git Credential Manager,
-  and the Claude, forge and MCP secrets are encrypted per user with Windows DPAPI.
+  and the Claude, forge and MCP secrets are encrypted per user with Windows DPAPI. No telemetry:
+  the [privacy statement](PRIVACY.md) lists every request the app makes, where to and why.
 
 ## What it does
 
@@ -295,6 +296,7 @@ tests, all running in CI.
 - [Development and release guide](docs/ONTWIKKELEN.md): building, tests, CI, releases, credentials,
   MCP tools, the agent cockpit, design rules and the code layout (in Dutch)
 - [Open items and deliberate non-goals](docs/ROADMAP.md) (in Dutch)
+- [Privacy statement](PRIVACY.md): what the app sends, where to and when, and what it never does
 
 The screenshots above come from a made-up demo repository and are generated with
 `npm run screenshots` in `frontend`.
