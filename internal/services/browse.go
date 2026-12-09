@@ -64,6 +64,7 @@ type BrowseService struct {
 	workspace *Workspace
 	opener    FileOpener
 	notifier  Notifier
+	places    Places
 
 	// Het ene bestand dat voor de editor gevolgd wordt; zie WatchFile.
 	watchMu sync.Mutex
@@ -73,8 +74,13 @@ type BrowseService struct {
 
 // NewBrowseService maakt een BrowseService. opener opent een bestand in de editor van de gebruiker; nil (de servermodus) laat
 // OpenInEditor weigeren.
-func NewBrowseService(workspace *Workspace, opener FileOpener) *BrowseService {
-	return &BrowseService{workspace: workspace, opener: opener}
+func NewBrowseService(workspace *Workspace, opener FileOpener, options ...BrowseOption) *BrowseService {
+	service := &BrowseService{workspace: workspace, opener: opener}
+	for _, option := range options {
+		option(service)
+	}
+
+	return service
 }
 
 // List geeft wat er in map dir van commit hash staat (volledige hash; dir "" is de root): mappen eerst, dan op naam.

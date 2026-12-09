@@ -1,0 +1,128 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestBrowseDeleteRemovesAFileFromTheWorkingTreeSoGitSeesTheChange(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+	if err := os.MkdirAll(filepath.Join(e.root, "map"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e.commit("map/b.txt", "twee\n")
+
+	var trashed []string
+	service := NewBrowseService(e.workspace, nil, WithPlaces(Places{Trash: func(paths []string) error {
+		trashed = append(trashed, paths...)
+
+		return os.RemoveAll(paths[0])
+	}}))
+	ctx := context.Background()
+
+	if err := service.Delete(ctx, e.root, "a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Delete(ctx, e.root, "map"); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{filepath.Join(e.root, "a.txt"), filepath.Join(e.root, "map")}
+	if len(trashed) != 2 || trashed[0] != want[0] || trashed[1] != want[1] {
+		t.Errorf("moved to the trash = %v, want %v", trashed, want)
+	}
+
+	status, err := NewChangesService(e.workspace, nil).Status(ctx, e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(status.Files) != 2 {
+		t.Errorf("status after deleting = %+v, want the 2 deleted files as changes", status.Files)
+	}
+}
+
+func TestBrowseDeleteRefusesWhatIsNotTheWorkingTree(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+
+	service := NewBrowseService(e.workspace, nil)
+	ctx := context.Background()
+
+	assertCode(t, service.Delete(ctx, e.root, ".git"), CodeInvalidArgument)
+	assertCode(t, service.Delete(ctx, e.root, ".git/HEAD"), CodeInvalidArgument)
+	assertCode(t, service.Delete(ctx, e.root, ""), CodeInvalidArgument)
+	assertCode(t, service.Delete(ctx, e.root, "../buiten"), CodeInvalidArgument)
+	assertCode(t, service.Delete(ctx, e.root, "weg.txt"), CodeNotFound)
+
+	if _, err := os.Stat(filepath.Join(e.root, "a.txt")); err != nil {
+		t.Errorf("a.txt must still be there: %v", err)
+	}
+}
+
+func TestBrowsePlacesOpenTheFolderOfAFile(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	if err := os.MkdirAll(filepath.Join(e.root, "map"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e.commit("map/b.txt", "twee\n")
+
+	var explored, shelled string
+	var exploredDir bool
+	service := NewBrowseService(e.workspace, nil, WithPlaces(Places{
+		Explorer: func(path string, isDir bool) error { explored, exploredDir = path, isDir; return nil },
+		Shell:    func(dir string) error { shelled = dir; return nil },
+	}))
+	ctx := context.Background()
+
+	if err := service.ShowInExplorer(ctx, e.root, "map/b.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if explored != filepath.Join(e.root, "map", "b.txt") || exploredDir {
+		t.Errorf("explorer got %q (dir %v), want the file itself", explored, exploredDir)
+	}
+
+	if err := service.OpenTerminalWindow(ctx, e.root, "map/b.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if shelled != filepath.Join(e.root, "map") {
+		t.Errorf("terminal opened in %q, want the folder of the file", shelled)
+	}
+
+	if err := service.OpenTerminalWindow(ctx, e.root, ""); err != nil {
+		t.Fatal(err)
+	}
+	if shelled != filepath.Clean(e.root) {
+		t.Errorf("terminal opened in %q, want the root", shelled)
+	}
+}
+
+func TestBrowsePlacesAreUnsupportedWithoutTheDesktop(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+
+	service := NewBrowseService(e.workspace, nil)
+	ctx := context.Background()
+
+	assertCode(t, service.ShowInExplorer(ctx, e.root, "a.txt"), CodeUnsupported)
+	assertCode(t, service.OpenTerminalWindow(ctx, e.root, "a.txt"), CodeUnsupported)
+
+	_, err := service.OpenTerminalInApp(ctx, e.root, "a.txt")
+	assertCode(t, err, CodeUnsupported)
+
+	var failure *Error
+	if !errors.As(err, &failure) {
+		t.Errorf("error = %v, want an *Error", err)
+	}
+}

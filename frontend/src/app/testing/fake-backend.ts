@@ -1363,6 +1363,10 @@ export function createFakeBackend(): FakeBackend {
     browseTree: () => vi.fn<Backend['browseTree']>().mockResolvedValue({ hash: '', dir: '', entries: [] }),
     openInEditor: () => vi.fn<Backend['openInEditor']>().mockResolvedValue(undefined),
     openWorkingFile: () => vi.fn<Backend['openWorkingFile']>().mockResolvedValue(undefined),
+    deleteWorkingPath: () => vi.fn<Backend['deleteWorkingPath']>().mockResolvedValue(undefined),
+    showInExplorer: () => vi.fn<Backend['showInExplorer']>().mockResolvedValue(undefined),
+    openTerminalWindow: () => vi.fn<Backend['openTerminalWindow']>().mockResolvedValue(undefined),
+    openTerminalInApp: () => vi.fn<Backend['openTerminalInApp']>((root) => Promise.resolve(terminal({ path: root, title: 'Terminal', shell: true }))),
     openDiffTool: () => vi.fn<Backend['openDiffTool']>().mockResolvedValue(undefined),
     openMergeTool: () => vi.fn<Backend['openMergeTool']>().mockResolvedValue({ changed: false, text: '', markersLeft: false }),
     browseInfo: () => vi.fn<Backend['browseInfo']>().mockResolvedValue({

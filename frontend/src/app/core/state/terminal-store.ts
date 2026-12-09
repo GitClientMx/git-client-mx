@@ -85,6 +85,16 @@ export class TerminalStore {
     }
   }
 
+  /** Opent een gewone shell in `path` van de repository `root` (`''` is de root); bij een bestand in zijn map. */
+  async openShellAt(root: string, path: string): Promise<void> {
+
+    try {
+      this.add(await this.backend.openTerminalInApp(root, path));
+    } catch (error) {
+      this.toasts.failure(toAppError(error));
+    }
+  }
+
   select(id: string): void {
 
     this.activeState.set(id);

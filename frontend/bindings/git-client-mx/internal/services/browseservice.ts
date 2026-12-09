@@ -15,6 +15,15 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * Delete verwijdert het bestand of de map path uit de werkmap van root, naar de prullenbak. Git ziet het daarna als
+ * wijziging (verwijderd) bij Changes; stagen en committen doet de gebruiker zelf. Een pad in .git, of de root zelf, is niet
+ * te verwijderen.
+ */
+export function Delete(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(29033116, root, path);
+}
+
+/**
  * File geeft de tekst van het bestand path in commit hash. Een binair bestand of een bestand groter dan
  * MaxBrowseFileBytes komt zonder tekst, met de reden; een bestand dat er niet is, geeft not_found.
  */
@@ -65,6 +74,23 @@ export function OpenInEditor(root: string, hash: string, path: string, editor: s
 }
 
 /**
+ * OpenTerminalInApp opent een gewone shell in path ("" is de root), in een terminal in de app zelf: is dat een bestand, dan
+ * in zijn map.
+ */
+export function OpenTerminalInApp(root: string, path: string): $CancellablePromise<$models.Terminal> {
+    return $Call.ByID(3926448407, root, path).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
+ * OpenTerminalWindow opent een terminalvenster buiten de app, in path ("" is de root): is dat een bestand, dan in zijn map.
+ */
+export function OpenTerminalWindow(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1458261471, root, path);
+}
+
+/**
  * OpenWorkingFile opent bestand path uit de werkmap van root in de editor van de gebruiker: het echte bestand, om te
  * bewerken (Search, Open in editor). editor is als bij OpenInEditor.
  */
@@ -94,8 +120,15 @@ export function SaveCopy(root: string, hash: string, file: string, target: strin
  */
 export function SaveFile(root: string, path: string, text: string, version: string): $CancellablePromise<$models.WorkingContent> {
     return $Call.ByID(921991244, root, path, text, version).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
+}
+
+/**
+ * ShowInExplorer toont path ("" is de root) in Verkenner: een map wordt geopend, een bestand komt gemarkeerd in zijn map.
+ */
+export function ShowInExplorer(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(2667171154, root, path);
 }
 
 /**
@@ -118,7 +151,7 @@ export function WatchFile(root: string, path: string): $CancellablePromise<void>
  */
 export function WorkingFile(root: string, path: string): $CancellablePromise<$models.WorkingContent> {
     return $Call.ByID(707664816, root, path).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -137,4 +170,5 @@ const $$createType0 = $models.FileContent.createFrom;
 const $$createType1 = $models.ImageContent.createFrom;
 const $$createType2 = $models.BrowseInfo.createFrom;
 const $$createType3 = $models.TreeListing.createFrom;
-const $$createType4 = $models.WorkingContent.createFrom;
+const $$createType4 = $models.Terminal.createFrom;
+const $$createType5 = $models.WorkingContent.createFrom;
