@@ -495,7 +495,7 @@ func main() {
 	dictation := newVoiceService(filepath.Dir(settingsPath))
 
 	// Het bestand dat in Browse files open staat, wordt op schijf gevolgd.
-	browse := services.NewBrowseService(workspace, desktop.OpenFile)
+	browse := services.NewBrowseService(workspace, desktop.OpenFile, services.WithPlaces(services.DesktopPlaces(trash.Move, terminals)))
 	services.WatchFilesWith(browse, notifier)
 
 	app = application.New(application.Options{

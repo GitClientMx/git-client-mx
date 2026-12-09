@@ -1766,6 +1766,33 @@ export class Backend {
   }
 
   /**
+   * Zet bestand of map `path` van de werkmap in de prullenbak. Git ziet het daarna als verwijderd bij Changes; stagen en
+   * committen doet de gebruiker zelf.
+   */
+  deleteWorkingPath(root: string, path: string): Promise<void> {
+
+    return call(() => BrowseService.Delete(root, path));
+  }
+
+  /** Toont `path` in Verkenner (`''` is de root): een map wordt geopend, een bestand komt gemarkeerd in zijn map. */
+  showInExplorer(root: string, path: string): Promise<void> {
+
+    return call(() => BrowseService.ShowInExplorer(root, path));
+  }
+
+  /** Opent een terminalvenster buiten de app in `path` (`''` is de root); bij een bestand in zijn map. */
+  openTerminalWindow(root: string, path: string): Promise<void> {
+
+    return call(() => BrowseService.OpenTerminalWindow(root, path));
+  }
+
+  /** Opent een gewone shell in `path` (`''` is de root) in een terminal in de app zelf; bij een bestand in zijn map. */
+  openTerminalInApp(root: string, path: string): Promise<Terminal> {
+
+    return call(() => BrowseService.OpenTerminalInApp(root, path));
+  }
+
+  /**
    * Opent beide kanten van een bestand als alleen-lezen kopie in de diff-tool. `tool` is de commandoregel uit de instellingen, met
    * de plaatshouders {local} (oud) en {remote} (nieuw). Een kant met een leeg `path` is een leeg bestand; `rev` ':' is de index en
    * leeg de werkmap.

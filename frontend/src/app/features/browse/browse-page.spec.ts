@@ -639,6 +639,119 @@ describe('BrowsePage', () => {
 
   const shownImage = (root: HTMLElement): HTMLImageElement | null => root.querySelector<HTMLImageElement>('app-browse-image img');
 
+  /** Opent het contextmenu van een regel in de lijst. */
+  function contextMenu(root: HTMLElement, name: string): void {
+
+    const row = Array.from(root.querySelectorAll<HTMLElement>('.entry')).find((entry) => entry.querySelector('.entry__name')?.textContent === name);
+
+    row?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  }
+
+  function latest(): void {
+
+    backend.browseInfo.mockResolvedValue({ latest: true, branch: 'main', behind: 0, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
+  }
+
+  it('opent vanuit het contextmenu een terminal in de app, een terminalvenster en Verkenner op de plek van de regel', async () => {
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+
+    contextMenu(root, 'src');
+    (await menuItem('Open terminal here')).click();
+    await vi.waitFor(() => expect(backend.openTerminalInApp).toHaveBeenCalledWith(REPOSITORY.root, 'src'));
+
+    contextMenu(root, 'README.md');
+    (await menuItem('Open terminal window here')).click();
+    await vi.waitFor(() => expect(backend.openTerminalWindow).toHaveBeenCalledWith(REPOSITORY.root, 'README.md'));
+
+    contextMenu(root, 'src');
+    (await menuItem('Show in Explorer')).click();
+    await vi.waitFor(() => expect(backend.showInExplorer).toHaveBeenCalledWith(REPOSITORY.root, 'src'));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('meldt een fout als Verkenner niet opent', async () => {
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    backend.showInExplorer.mockRejectedValue(new AppError('unsupported', 'only possible in the desktop app'));
+    contextMenu(root, 'src');
+    (await menuItem('Show in Explorer')).click();
+    await vi.waitFor(() => expect(lastErrorText()).not.toBe(''));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('zet een bestand in de prullenbak na een vraag, en zegt dat Changes het toont', async () => {
+    latest();
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+
+    contextMenu(root, 'README.md');
+    (await menuItem('Delete…')).click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Delete file'));
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Delete')?.click();
+    await vi.waitFor(() => expect(backend.deleteWorkingPath).toHaveBeenCalledWith(REPOSITORY.root, 'README.md'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Moved README.md to the trash'));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('verwijdert niets als je de vraag annuleert', async () => {
+    latest();
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    contextMenu(root, 'README.md');
+    (await menuItem('Delete…')).click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')).not.toBeNull());
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Cancel')?.click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')).toBeNull());
+
+    expect(backend.deleteWorkingPath).not.toHaveBeenCalled();
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('gaat eerst uit een map weg die verwijderd wordt, zodat opslaan het bestand niet terugschrijft', async () => {
+    latest();
+    const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
+
+    await vi.waitFor(() => expect(root.querySelector('.dossier__title')?.textContent).toBe('main.go'));
+    const tree = root.querySelector('app-browse-tree') as HTMLElement;
+
+    await vi.waitFor(() => expect(Array.from(tree.querySelectorAll('.tree__name')).some((name) => name.textContent === 'src')).toBe(true));
+    Array.from(tree.querySelectorAll<HTMLElement>('.tree__row'))
+      .find((row) => row.querySelector('.tree__name')?.textContent === 'src')
+      ?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+    (await menuItem('Delete…')).click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Delete folder'));
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Delete')?.click();
+
+    await vi.waitFor(() => expect(backend.deleteWorkingPath).toHaveBeenCalledWith(REPOSITORY.root, 'src'));
+    expect(TestBed.inject(Router).url).not.toContain('path=');
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('biedt verwijderen niet aan op een oudere commit en niet voor de root van de boom', async () => {
+    backend.browseInfo.mockResolvedValue({ latest: false, branch: 'main', behind: 2, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    await vi.waitFor(() => expect(root.querySelector('.head__summary')?.textContent).toContain('As they were in'));
+
+    contextMenu(root, 'README.md');
+    expect((await menuItem('Delete…')).disabled).toBe(true);
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+
+    latest();
+    await show(`?rev=${HASH}&dir=src`);
+    const tree = root.querySelector('app-browse-tree') as HTMLElement;
+
+    tree.querySelector<HTMLElement>('.tree__row')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+    expect((await menuItem('Delete…')).disabled).toBe(true);
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
   it('toont een png als afbeelding, met de afmetingen en 1:1 op verzoek', async () => {
     older();
     opening('art/logo.png');

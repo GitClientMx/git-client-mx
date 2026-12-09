@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -9,12 +9,15 @@ import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Resource } from '../../core/state/resource';
+import { TerminalStore } from '../../core/state/terminal-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BrowseInfo, FileContent, ImageContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { isImagePath } from '../../shared/diff/diff-preferences';
 import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
@@ -42,6 +45,12 @@ interface Heat {
   why: string;
 }
 
+/** Waar het contextmenu over gaat: een regel van de lijst of de boom. `path` is leeg bij de root van de repository. */
+interface MenuTarget {
+  path: string;
+  kind: string;
+}
+
 /** Een plek in de commit: een map, of een bestand (dan is `path` gevuld). */
 interface Place {
   dir: string;
@@ -61,7 +70,7 @@ interface Place {
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [BrowseDossier, BrowseImage, BrowseTree, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, Splitter, InputText],
+  imports: [BrowseDossier, BrowseImage, BrowseTree, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, Splitter, InputText],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,6 +87,8 @@ export class BrowsePage {
   private readonly hotspots = inject(HotspotStore);
   private readonly drafts = inject(FileDrafts);
   private readonly changes = inject(ChangesStore);
+  private readonly toasts = inject(ToastStore);
+  private readonly terminals = inject(TerminalStore);
 
   private readonly params = toSignal(this.route.queryParamMap);
 
@@ -529,6 +540,94 @@ export class BrowsePage {
   protected copyHash(): void {
 
     this.copier.copy(this.rev(), 'the commit hash');
+  }
+
+  /** Of het menu een regel kan verwijderen: alleen op de nieuwste commit, want alleen die staat op schijf; de root niet. */
+  protected canDelete(target: MenuTarget): boolean {
+
+    return this.info()?.latest === true && target.path !== '';
+  }
+
+  /** Waarom Delete niet kan, voor de title van de uitgeschakelde regel. */
+  protected deleteHint(target: MenuTarget): string {
+
+    return target.path === '' ? 'The repository itself cannot be deleted here' : 'Only the latest commit is on disk: go back to the latest to delete';
+  }
+
+  /** Opent een gewone shell in de map van de regel, in het terminalpaneel van de app. */
+  protected openTerminal(target: MenuTarget): void {
+
+    void this.terminals.openShellAt(this.repositoryRoot(), target.path);
+  }
+
+  /** Opent een terminalvenster buiten de app in de map van de regel. */
+  protected async openTerminalWindow(target: MenuTarget): Promise<void> {
+
+    await this.attempt(() => this.backend.openTerminalWindow(this.repositoryRoot(), target.path));
+  }
+
+  protected async showInExplorer(target: MenuTarget): Promise<void> {
+
+    await this.attempt(() => this.backend.showInExplorer(this.repositoryRoot(), target.path));
+  }
+
+  /**
+   * Zet de regel in de prullenbak, na een vraag. Git ziet het daarna als verwijderd bij Changes. Staat het open bestand (of de
+   * open map) erin, dan gaat de pagina eerst naar de map erboven: anders schrijft het opslaan van wat getypt is het bestand terug.
+   */
+  protected async deleteItem(target: MenuTarget): Promise<void> {
+
+    if (!this.canDelete(target)) {
+      return;
+    }
+
+    const name = baseName(target.path);
+    const folder = target.kind === 'directory' || target.kind === 'submodule';
+    const agreed = await confirm(this.dialog, {
+      title: folder ? 'Delete folder' : 'Delete file',
+      message: `Move ${name} to the trash?${folder ? ' Everything in it goes too.' : ''}
+Git shows it as deleted under Changes, where you decide what to do with it.`,
+      confirm: 'Delete',
+      danger: true,
+    });
+
+    if (!agreed) {
+      return;
+    }
+
+    const root = this.repositoryRoot();
+    const here = this.path() === '' ? this.dir() : this.path();
+
+    if (here === target.path || here.startsWith(`${target.path}/`)) {
+      await this.save();
+
+      if (this.path() !== '') {
+        this.drafts.remove(root, this.path());
+      }
+
+      await this.goTo(parentDir(target.path));
+    }
+
+    const trashed = await this.attempt(() => this.backend.deleteWorkingPath(root, target.path));
+
+    if (trashed) {
+      this.toasts.success(`Moved ${name} to the trash. It shows as deleted in Changes.`);
+      void this.changes.refresh();
+    }
+  }
+
+  /** Voert een handeling uit; bij een fout komt er een melding en is het antwoord `false`. */
+  private async attempt(action: () => Promise<void>): Promise<boolean> {
+
+    try {
+      await action();
+
+      return true;
+    } catch (error) {
+      this.toasts.failure(error);
+
+      return false;
+    }
   }
 
   protected tour(): void {

@@ -36,6 +36,22 @@ describe('TerminalStore', () => {
     expect(store.open()).toBe(true);
   });
 
+  it('opent een shell in een map van de repository, en meldt een fout als dat niet lukt', async () => {
+    const store = TestBed.inject(TerminalStore);
+
+    await store.openShellAt('C:\\repo', 'src/app');
+
+    expect(backend.openTerminalInApp).toHaveBeenCalledWith('C:\\repo', 'src/app');
+    expect(store.terminals()).toHaveLength(1);
+    expect(store.terminals()[0]).toMatchObject({ shell: true });
+
+    backend.openTerminalInApp.mockRejectedValue(new AppError('not_found', 'src/weg'));
+    await store.openShellAt('C:\\repo', 'src/weg');
+
+    expect(store.terminals()).toHaveLength(1);
+    expect(errorToasts()).toHaveLength(1);
+  });
+
   it('meldt een fout als de shell niet opent en voegt geen tab toe', async () => {
     const store = TestBed.inject(TerminalStore);
 

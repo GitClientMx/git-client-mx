@@ -1,7 +1,9 @@
+import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  TemplateRef,
   afterRenderEffect,
   computed,
   effect,
@@ -41,7 +43,7 @@ interface Row {
  */
 @Component({
   selector: 'app-browse-tree',
-  imports: [Icon],
+  imports: [CdkContextMenuTrigger, Icon],
   template: `
     <ul class="tree" role="tree" aria-label="Files">
       @for (row of rows(); track row.id) {
@@ -57,6 +59,9 @@ interface Row {
             [attr.aria-selected]="isSelected(row)"
             [attr.title]="row.kind === 'submodule' ? 'A submodule: its files are in another repository' : null"
             [style.padding-left.rem]="0.25 + row.depth * 1.1"
+            [cdkContextMenuTriggerFor]="menu()"
+            [cdkContextMenuTriggerData]="{ $implicit: { path: row.path, kind: row.kind } }"
+            [cdkContextMenuDisabled]="menu() === null || row.kind === 'more'"
             (click)="choose(row)"
             (focus)="focused.set(row.id)"
             (keydown)="key($event, row)"
@@ -135,6 +140,10 @@ interface Row {
       }
     }
 
+    .tree__row app-icon[data-icon='folder'] {
+      color: var(--color-folder);
+    }
+
     .tree__row--more {
       color: var(--color-text-muted);
       font-style: italic;
@@ -160,6 +169,8 @@ export class BrowseTree {
   readonly file = input('');
   /** De naam van de bovenste regel: de commit. */
   readonly label = input('');
+  /** Het contextmenu van een regel; krijgt `{ path, kind }` als `$implicit`. Zonder menu is er geen contextmenu. */
+  readonly menu = input<TemplateRef<unknown> | null>(null);
   readonly navigate = output<string>();
   readonly openFile = output<string>();
 

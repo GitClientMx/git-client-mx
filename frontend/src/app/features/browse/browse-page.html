@@ -95,6 +95,7 @@
         [current]="shownDir()"
         [file]="path()"
         [label]="repositoryName()"
+        [menu]="itemMenu"
         (navigate)="goTo($event)"
         (openFile)="openFile($event)"
       />
@@ -133,6 +134,9 @@
                 [attr.data-path]="item.path"
                 [attr.title]="item.kind === 'submodule' ? 'A submodule: its files are in another repository' : null"
                 tabindex="-1"
+                [cdkContextMenuTriggerFor]="itemMenu"
+                [cdkContextMenuTriggerData]="{ $implicit: item }"
+                (contextmenu)="select(item)"
                 (click)="select(item)"
                 (keydown.space)="select(item); $event.preventDefault()"
                 (dblclick)="open(item)"
@@ -223,6 +227,39 @@
     </aside>
   </div>
 }
+
+<!-- Het menu van een regel in de lijst of de boom: iets met de plek op schijf, dus in de werkmap, niet in de commit. -->
+<ng-template #itemMenu let-target>
+  <div class="menu" cdkMenu>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openTerminal(target)">
+      <app-icon name="terminal" [size]="14" />
+      <span>Open terminal here</span>
+      <span class="menu__hint">In the terminal panel of the app</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openTerminalWindow(target)">
+      <app-icon name="terminal" [size]="14" />
+      <span>Open terminal window here</span>
+      <span class="menu__hint">A real terminal window</span>
+    </button>
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showInExplorer(target)">
+      <app-icon name="folder" [size]="14" />
+      <span>Show in Explorer</span>
+    </button>
+    <div class="menu__separator" role="separator"></div>
+    <button
+      type="button"
+      class="menu__item menu__item--danger"
+      cdkMenuItem
+      [disabled]="!canDelete(target)"
+      [attr.title]="canDelete(target) ? null : deleteHint(target)"
+      (cdkMenuItemTriggered)="deleteItem(target)"
+    >
+      <app-icon name="trash" [size]="14" />
+      <span>Delete…</span>
+      <span class="menu__hint">Moves it to the trash; Changes shows it as deleted</span>
+    </button>
+  </div>
+</ng-template>
 
 <ng-template #commitMenu>
   <div class="menu" cdkMenu>

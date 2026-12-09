@@ -271,7 +271,7 @@ in its details) and choose **Browse files**.
   more than 500 entries shows the first 500 and a line **and N more: open the folder**. Drag the line next to the tree to
   make it wider or narrower.
 - **In the middle** the folder, with **Name** and **Size** (click a header to sort, click again to reverse; folders stay
-  on top) and a **Warm** or **Hot** chip for a [hotspot](../repository-insights/). Click a line to select it, double-click
+  on top; folders are yellow, as in Explorer) and a **Warm** or **Hot** chip for a [hotspot](../repository-insights/). Click a line to select it, double-click
   it (or press `Enter`) to open it. The arrow keys, `Home` and `End` move the selection.
 - **On the right** what you selected, or the folder itself: its buttons, **Since this commit** (when it changed after this
   commit), **Last changed**, a card when it is a hotspot (or the hottest files of a folder), and the facts.
@@ -280,6 +280,16 @@ The buttons on the right are **Open**, **Open in editor**, **Blame** (as of this
 folder changed after this commit, the first button is **Changes since then**, which opens Compare. The **⋯** menu has
 **Restore this version…**, **Save a copy…**, **Story**, **Who wrote what**, **Copy path**, **Copy contents** and **Copy
 link to this version**.
+
+**Right-click** a line, in the list or in the tree, for what you can do with it on disk:
+
+- **Open terminal here** opens a shell in that folder (for a file: the folder it is in), in the terminal panel of the app.
+  **Open terminal window here** does the same in a real terminal window.
+- **Show in Explorer** opens the folder in Explorer, or opens the folder of a file with the file selected.
+- **Delete…** asks first, then moves the file or folder to the trash. Git sees it as a deleted file, so it shows up under
+  **Changes**, where you stage and commit the deletion or undo it with **Discard**. Delete only works in the latest commit, because
+  only that one is on disk; in an older commit the item is greyed out. The list itself still shows the file: it shows the commit,
+  not your working folder.
 
 Open a file to read it with line numbers, in the code view that editors such as VS Code use. The colours follow the file extension (Go, TypeScript and JavaScript, Python, Rust, Java, C and C++, C#, CSS and
 SCSS, HTML, XML, JSON, Markdown, shell, PowerShell, YAML, SQL, PHP, Ruby and more); an unknown extension stays plain text.

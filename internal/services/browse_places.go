@@ -1,0 +1,191 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"git-client-mx/internal/desktop"
+)
+
+// Wat je met een bestand of map van de werkmap kunt doen in Browse files (het contextmenu): naar de prullenbak, tonen in
+// Verkenner en een terminal openen. Alleen de werkmap: een bestand in een oudere commit bestaat niet op schijf.
+
+// Places zijn de dingen die alleen de desktop-app kan; elk veld dat nil is, geeft "unsupported" (de servermodus).
+type Places struct {
+	// Trash zet paden in de prullenbak; zonder valt Delete terug op wissen.
+	Trash func(paths []string) error
+	// Explorer toont path in Verkenner; isDir zegt of het een map is.
+	Explorer func(path string, isDir bool) error
+	// Shell opent in dir een terminalvenster buiten de app.
+	Shell func(dir string) error
+	// Terminals opent een terminal in de app zelf.
+	Terminals *TerminalService
+}
+
+// BrowseOption stelt een BrowseService in.
+type BrowseOption func(*BrowseService)
+
+// WithPlaces geeft de service de dingen die de desktop-app kan.
+func WithPlaces(places Places) BrowseOption {
+	return func(s *BrowseService) { s.places = places }
+}
+
+// DesktopPlaces zijn de Places van de desktop-app, met trash en terminals van de app zelf.
+func DesktopPlaces(trash func(paths []string) error, terminals *TerminalService) Places {
+	return Places{Trash: trash, Explorer: desktop.OpenInExplorer, Shell: desktop.OpenShellWindow, Terminals: terminals}
+}
+
+// Delete verwijdert het bestand of de map path uit de werkmap van root, naar de prullenbak. Git ziet het daarna als
+// wijziging (verwijderd) bij Changes; stagen en committen doet de gebruiker zelf. Een pad in .git, of de root zelf, is niet
+// te verwijderen.
+func (s *BrowseService) Delete(_ context.Context, root, path string) error {
+	file, _, err := s.workItem(root, path)
+	if err != nil {
+		return err
+	}
+
+	if s.places.Trash != nil {
+		if err := s.places.Trash([]string{file}); err != nil {
+			return &Error{Code: CodeInternal, Detail: err.Error()}
+		}
+
+		return nil
+	}
+
+	if err := os.RemoveAll(file); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return nil
+}
+
+// ShowInExplorer toont path ("" is de root) in Verkenner: een map wordt geopend, een bestand komt gemarkeerd in zijn map.
+func (s *BrowseService) ShowInExplorer(_ context.Context, root, path string) error {
+	if s.places.Explorer == nil {
+		return &Error{Code: CodeUnsupported, Detail: "showing a file in the file manager is only possible in the desktop app"}
+	}
+
+	file, isDir, err := s.workPlace(root, path)
+	if err != nil {
+		return err
+	}
+
+	return unsupportedOr(s.places.Explorer(file, isDir))
+}
+
+// OpenTerminalWindow opent een terminalvenster buiten de app, in path ("" is de root): is dat een bestand, dan in zijn map.
+func (s *BrowseService) OpenTerminalWindow(_ context.Context, root, path string) error {
+	if s.places.Shell == nil {
+		return &Error{Code: CodeUnsupported, Detail: "opening a terminal window is only possible in the desktop app"}
+	}
+
+	dir, err := s.workDir(root, path)
+	if err != nil {
+		return err
+	}
+
+	return unsupportedOr(s.places.Shell(dir))
+}
+
+// OpenTerminalInApp opent een gewone shell in path ("" is de root), in een terminal in de app zelf: is dat een bestand, dan
+// in zijn map.
+func (s *BrowseService) OpenTerminalInApp(_ context.Context, root, path string) (Terminal, error) {
+	if s.places.Terminals == nil {
+		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
+	}
+
+	dir, err := s.workDir(root, path)
+	if err != nil {
+		return Terminal{}, err
+	}
+
+	return s.places.Terminals.startShell(dir, "Terminal")
+}
+
+// workDir is de map op schijf van path: path zelf als dat een map is, anders de map van het bestand.
+func (s *BrowseService) workDir(root, path string) (string, error) {
+	file, isDir, err := s.workPlace(root, path)
+	if err != nil {
+		return "", err
+	}
+	if isDir {
+		return file, nil
+	}
+
+	return filepath.Dir(file), nil
+}
+
+// workPlace is het pad op schijf van path ("" is de root) en of het een map is; het moet bestaan.
+func (s *BrowseService) workPlace(root, path string) (string, bool, error) {
+	if path == "" {
+		if err := s.workspace.require(root); err != nil {
+			return "", false, err
+		}
+
+		return filepath.Clean(root), true, nil
+	}
+
+	return s.workItem(root, path)
+}
+
+// workItem is het pad op schijf van path in de werkmap van root, en of het een map is. Het moet bestaan, binnen de root
+// liggen (ook na symlinks in de mappen erboven) en niet in .git.
+func (s *BrowseService) workItem(root, path string) (string, bool, error) {
+	if err := s.workspace.require(root); err != nil {
+		return "", false, err
+	}
+	if err := validPath(path); err != nil {
+		return "", false, err
+	}
+	if first, _, _ := strings.Cut(filepath.ToSlash(path), "/"); strings.EqualFold(first, ".git") {
+		return "", false, invalidArgument("the .git folder is not part of the working tree")
+	}
+
+	file := filepath.Join(root, filepath.FromSlash(path))
+	// Lstat: een symlink is het item zelf, niet waar hij heen wijst.
+	info, err := os.Lstat(file)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", false, &Error{Code: CodeNotFound, Detail: path}
+	}
+	if err != nil {
+		return "", false, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	if !withinRoot(root, filepath.Dir(file)) {
+		return "", false, invalidArgument("invalid path: " + path)
+	}
+
+	return file, info.IsDir(), nil
+}
+
+// withinRoot zegt of dir, na het volgen van symlinks, binnen root ligt.
+func withinRoot(root, dir string) bool {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return false
+	}
+
+	rel, err := filepath.Rel(realRoot, realDir)
+
+	// IsLocal(".") is waar: de map is de root zelf.
+	return err == nil && filepath.IsLocal(rel)
+}
+
+// unsupportedOr vertaalt een fout van de desktop naar een fout voor de frontend.
+func unsupportedOr(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, errors.ErrUnsupported):
+		return &Error{Code: CodeUnsupported, Detail: err.Error()}
+	default:
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+}
