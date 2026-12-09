@@ -106,7 +106,7 @@ Nagekeken op 2 dec. 2026. "Code" = met grep of git bevestigd; "n.g." = niet geco
 - **Bitbucket Data Center:** later, niet gepland voor nu.
 
 ### Release en distributie
-- 14: code signing met een certificaat van Certum op een smartcard (9 dec. 2026). Bouwen en ondertekenen op de laptop (`build/release/windows.sh`), de CI controleert en publiceert. De controle in de CI (`osslsigncode verify` op de runner) is nog niet met een echte release geprobeerd; de eerste ondertekende release moet dat bewijzen. MSIX: wacht op de gebruiker.
+- 14: code signing met een certificaat van Certum op een smartcard (9 dec. 2026). Bouwen en ondertekenen op de laptop (`build/release/windows.sh`), de CI controleert en publiceert. v0.55.0 (9 dec. 2026, run 359) was de eerste ondertekende release; `osslsigncode verify` en `signedby` slaagden op de runner. MSIX: wacht op de gebruiker.
 - H11: de arm64-installer is nooit op een ARM-apparaat geïnstalleerd. (De workflow bouwt hem, code.)
 
 ### Kleine functionele resten

@@ -6,6 +6,11 @@ description: What you need to run Git Client MX, how to open, clone or create a 
 ## What you need
 
 - **Windows.** Download the latest installer for [x64](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/git-client-mx-amd64-installer.exe) or [ARM64](https://codeberg.org/MartijnSchimmel/git-client-mx/releases/download/latest/git-client-mx-arm64-installer.exe). Only these release builds check for updates.
+  Since version 0.55.0 the installer and the app are signed with a code-signing certificate from Certum. Windows
+  names the publisher *Open Source Developer Martijn Schimmel*; you see it in the **Properties** of the downloaded
+  file, on the **Digital Signatures** tab. The certificate is new, so Microsoft Defender SmartScreen can still say
+  **Windows protected your PC** for a while: **More info** shows the same publisher, and **Run anyway** starts the
+  installer.
 - **Git, version 2.40 or newer.** The app runs the `git` it finds on your `PATH`. It does not bundle its own copy.
 
 The start screen has a **Git** line at the bottom, with a green dot. It shows the version and the full path of the

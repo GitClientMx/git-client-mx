@@ -259,7 +259,8 @@ Windows 10 and 11 are supported, on x64 and on ARM. Download the installer from 
 needs no administrator rights and keeps itself up to date: the app checks for a new release shortly
 after it starts and then daily, verifies the download against `SHA256SUMS` (signed with the key
 built into the app) and only installs when you choose **Update**. You can switch this off in
-**Settings**.
+**Settings**. Since version 0.55.0 the installer and the app are signed with a code-signing
+certificate from Certum (publisher *Open Source Developer Martijn Schimmel*).
 
 You need [git](https://git-scm.com/downloads) 2.40 or newer. Git for Windows includes the Git
 Credential Manager that the app uses for HTTPS logins.

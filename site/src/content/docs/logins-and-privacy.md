@@ -204,7 +204,7 @@ If a newer version exists, the status bar says **Version *x.y.z* is available**.
 2. Verifies the signature (ed25519) with the public key that is built into the app, and checks that the version named in the signed list is the one offered and is newer than yours. Without a valid signature nothing is installed.
 3. Computes the SHA-256 of the installer and compares it with the list. On a mismatch, the installer is deleted and the update stops with an error. The app then closes, runs the installer, and the installer starts the app again at the end.
 
-Be clear about what this check proves: that the installer is the one listed by whoever holds the project's signing key. Someone who can only replace the files of a release cannot make the app install their installer. It does not protect against a stolen signing key, and it is not the same as a Windows code signature, which is what Windows itself looks at.
+Be clear about what this check proves: that the installer is the one listed by whoever holds the project's signing key. Someone who can only replace the files of a release cannot make the app install their installer. It does not protect against a stolen signing key. It is also separate from the Windows code signature that the installer has carried since version 0.55.0 (see [Get started](../getting-started/)): Windows looks at that one when you start the installer yourself, the update looks at the signed list.
 
 To switch it off, untick **Check automatically, at startup and then every day** in **Settings**, **General**, **Updates**. You can still use **Check now**.
 

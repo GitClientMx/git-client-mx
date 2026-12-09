@@ -81,6 +81,20 @@ jobs:
           # De hele historie en de tags: de release-notes zijn wat er sinds de vorige tag veranderde.
           fetch-depth: 0
 
+      # checkout vergelijkt `git rev-parse refs/tags/<tag>` met de commit. Bij een annotated tag is dat het tag-object,
+      # dus haalt hij de tag opnieuw op als `+<commit>:refs/tags/<tag>`: een kale tag, en zo pushten de stappen
+      # hieronder hem naar Codeberg en GitHub (v0.55.0, run 359). Hier komt de tag terug zoals hij op origin staat.
+      - name: Tag zoals hij gepusht is
+        if: env.PUBLISH == 'true'
+        run: |
+          git fetch --no-tags origin "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          commit="$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")"
+          if [ "$commit" != "$GITHUB_SHA" ]; then
+            echo "${GITHUB_REF_NAME} staat op origin nu op $commit, de job draait voor $GITHUB_SHA." >&2
+            exit 1
+          fi
+          echo "${GITHUB_REF_NAME}: $(git cat-file -t "refs/tags/${GITHUB_REF_NAME}") op $commit"
+
       # Zonder cache: de runner heeft actions/cache niet aan.
       - uses: https://code.forgejo.org/actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
