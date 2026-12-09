@@ -22,7 +22,7 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | 11 | Meerdere repositories in tabs | K | 59 | gcmx op de commandoregel en links | K; links N (voorlopig) |
 | 12 | CI (nu eigen runner) | K | 60 | Diagnosepakket en prestatiemeting | K |
 | 13 | End-to-end-tests (Playwright) | K | 61 | Vragen aan de geschiedenis | K |
-| 14 | Installer, auto-update, code signing | K; certificaat open | 62 | Afwijzingen worden regels | K, rest |
+| 14 | Installer, auto-update, code signing | K, rest | 62 | Afwijzingen worden regels | K, rest |
 | 15 | Credentials en identiteit | K | 63 | Promptbibliotheek | K, rest |
 | 16 | Agent-cockpit | K | 64 | Agent-profielen per soort taak | K, rest |
 | 17 | MCP uitbreiden | K | 65 | Inline review terug naar de agent | K |
@@ -106,7 +106,7 @@ Nagekeken op 2 dec. 2026. "Code" = met grep of git bevestigd; "n.g." = niet geco
 - **Bitbucket Data Center:** later, niet gepland voor nu.
 
 ### Release en distributie
-- Code-signing-certificaat (kost geld) en eventueel MSIX: wacht op de gebruiker.
+- 14: code signing met een certificaat van Certum op een smartcard (9 dec. 2026). Bouwen en ondertekenen op de laptop (`build/release/windows.sh`), de CI controleert en publiceert. De controle in de CI (`osslsigncode verify` op de runner) is nog niet met een echte release geprobeerd; de eerste ondertekende release moet dat bewijzen. MSIX: wacht op de gebruiker.
 - H11: de arm64-installer is nooit op een ARM-apparaat geïnstalleerd. (De workflow bouwt hem, code.)
 
 ### Kleine functionele resten

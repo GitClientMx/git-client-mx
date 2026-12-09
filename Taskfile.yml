@@ -60,6 +60,11 @@ tasks:
     cmds:
       - bash scripts/sync-remotes.sh {{.CLI_ARGS}}
 
+  release:windows:
+    summary: Builds and signs the Windows installers with the Certum card and puts them on the Forgejo release (see build/release/windows.sh); `-- vX.Y.Z`, or `-- --proef` for a local trial
+    cmds:
+      - bash build/release/windows.sh {{.CLI_ARGS}}
+
   test:changed:
     summary: Runs only the tests that your changes can affect (see scripts/test-changed.sh)
     cmds:

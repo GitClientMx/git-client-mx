@@ -124,7 +124,7 @@ Forgejo Actions op de eigen Forgejo: [.forgejo/workflows/ci.yml](../.forgejo/wor
 - `ACCESS_TOKEN`: Codeberg-token met `read:user` en `write:repository`, voor release en handleiding.
 - `GH_ACCESS_TOKEN`: GitHub-token (fine-grained, alleen deze repository, "Contents: Read and write"). Niet `GITHUB_…`, Forgejo weigert zulke namen. Zonder dit secret slaat de release GitHub over.
 - `UPDATE_SIGN_KEY` (secret) en `UPDATE_PUBLIC_KEY` (variabele): ed25519-sleutelpaar voor `SHA256SUMS`.
-- `SIGN_PFX_BASE64` en `SIGN_PFX_PASSWORD`: alleen om te ondertekenen.
+- Geen secret om te ondertekenen: dat gebeurt op de laptop met de kaart (zie [Releases en updates](#releases-en-updates)).
 
 ## Prestatiemeting
 
@@ -160,13 +160,17 @@ De servermodus heeft geen klembord, geen native dialogen en geen login; het is e
 
 ## Releases en updates
 
-Een tag `v*` op een commit die op `main` groen is (CI draait niet op een tag) maakt via [release.yml](../.forgejo/workflows/release.yml) een release met Windows-installers (amd64 en arm64), `SHA256SUMS` en `SHA256SUMS.sig`:
+Een tag `v*` op een commit die op `main` groen is (CI draait niet op een tag) maakt een release met Windows-installers (amd64 en arm64), `SHA256SUMS` en `SHA256SUMS.sig`. De installers bouwt en ondertekent de laptop, met de kaart in de lezer; [release.yml](../.forgejo/workflows/release.yml) controleert en publiceert:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag -a v0.2.0 -m "Versie 0.2.0"
+FORGEJO_TOKEN=… UPDATE_PUBLIC_KEY=… build/release/windows.sh v0.2.0   # of: wails3 task release:windows -- v0.2.0
 ```
 
-- Eén build op de eigen runner; dan de release op de eigen Forgejo, dezelfde bestanden en notes op Codeberg en als laatste op GitHub, alle drie met `build/release/publish.sh` (eerst concept, dan bestanden, dan zichtbaar, zodat de app nooit een release zonder installer ziet). Een bestaande release wordt alleen aangevuld, dus een run kan altijd opnieuw.
+- **Op de laptop** (`build/release/windows.sh`, Git Bash): bouwt uit de tag (`git archive`, dus precies wat getagd is) frontend, exe's en installers, zoals de CI dat deed, en ondertekent exe, uninstaller en installer met Authenticode via `build/windows/sign.cmd` (signtool, tijdstempel van Certum). NSIS roept dat zelf aan voor de uninstaller en de installer (`!uninstfinalize`/`!finalize` met `= 0`, zodat een mislukte handtekening de build laat falen). Daarna `signtool verify /pa` en `build/release/signedby`, de tag naar origin als hij daar ontbreekt (niet geforceerd), en de installers bij de release op de eigen Forgejo (`publish.sh`, lege notes). De kaart vraagt per handtekening mogelijk de pincode. `--proef` bouwt en ondertekent uit de werkmap als 0.0.0, zonder pushen of uploaden (in `bin/release-proef`).
+- **Waarom niet in de CI**: de sleutel staat op een smartcard van Certum en kan de kaart niet uit; de vorige opzet met een `.pfx` als secret kan daarmee niet.
+- **Welk certificaat**: `build/release/signing-certificate.txt` (SHA-256 en thumbprint per certificaat). Het script kiest het eerste dat in de opslag van Windows staat; de CI aanvaardt alleen deze. Bij verlenging (jaarlijks) komt de nieuwe regel erbij.
+- **In de CI**: `build/release/fetch-signed.sh` wacht hoogstens 45 minuten op beide installers, controleert ze met `osslsigncode verify` (handtekening, keten, tijdstempel) en `build/release/signedby` (de ondertekenaar staat in de lijst; zonder die controle zou elk geldig certificaat volstaan), en dan `SHA256SUMS` met de update-handtekening. Daarna de release op de eigen Forgejo aanvullen, dezelfde bestanden en notes op Codeberg en als laatste op GitHub, alle drie met `build/release/publish.sh` (eerst concept, dan bestanden, dan zichtbaar, zodat de app nooit een release zonder installer ziet). Een bestaande release wordt alleen aangevuld, dus een run kan altijd opnieuw.
 - Staat de tag nog niet op Codeberg of GitHub, dan pusht de job hem zelf (alleen die tag, niet geforceerd). `task sync` is er om `main` daar bij te werken.
 - Een ongeldig Codeberg-token valt al voor de build op. Een publicatie zonder `UPDATE_SIGN_KEY` faalt.
 - **Run workflow** zonder tag: proefbuild 0.0.0, 7 dagen als artifact. Met tag: een release van Codeberg ook op Forgejo en GitHub zetten (gecontroleerd met handtekening en checksum, niet opnieuw gebouwd) en lege notes invullen.
@@ -174,7 +178,7 @@ git tag v0.2.0 && git push origin v0.2.0
 - `build/release/prune.sh <server> <repo> [--delete]` ruimt oude releases op (standaard blijven er 2; tags blijven).
 - **Installer**: NSIS (`build/windows/nsis/project.nsi`), per gebruiker in `%LOCALAPPDATA%\Programs\Git Client MX`, zonder UAC (dan kan de app zichzelf bijwerken). De versie komt uit de tag. `build/release/check-pe.sh` controleert de architectuur van de exe (er is geen ARM-machine).
 - **Updates**: alleen een release-build zoekt (`-X main.updateSource`, vast Codeberg, want de eigen Forgejo is van buiten niet bereikbaar; en `-X main.updateKey`, zonder sleutel zoekt een build niet). Een halve minuut na het starten en daarna dagelijks. **Update** controleert de ed25519-handtekening van `SHA256SUMS`, de versieregel daarin (`# version x.y.z`, tegen een downgrade met een oude handtekening) en de checksum van de installer van de eigen architectuur, start hem en sluit de app. Alleen https op dezelfde host, alleen nieuwere versies. Sleutels maken: `go run ./build/release/sumsign -generate`. De updater van Wails (`pkg/updater`) is niet gebruikt: die vervangt de exe zelf en kent Codeberg niet.
-- **Ondertekenen**: met de `SIGN_PFX_*`-secrets tekent `build/windows/sign.sh` (osslsigncode) exe, installer en uninstaller. Zonder certificaat waarschuwt SmartScreen.
+- **Ondertekenen**: Authenticode met het certificaat "Open Source Developer" van Certum (zie hierboven). Een nieuw certificaat bouwt bij SmartScreen opnieuw reputatie op; de eerste downloads kunnen nog een waarschuwing geven. De proefbuild in de CI is niet ondertekend.
 - **Release-notes** (`internal/releasenotes`; lokaal: `go run ./cmd/release-notes -previous v0.10.0 -ref main`): wat veranderde sinds de vorige tag, langs de eerste-ouder-lijn. Een merge met een reden in het onderwerp (`Merge branch 'agent/x': <reden>`) geeft die reden; een merge zonder reden (ook `Merge main in …`) geeft de commits die hij binnenbracht (`M^1..M`), zodat niets verloren gaat of dubbel staat. Merge-berichten komen dus in de notes terecht: kijk ze vóór het taggen na. Met `-agent-notes` (alleen als `refs/notes/agents` op origin staat) komt onder een item `Why: <vraag>`. Faalt het commando, dan gaat de release door met een verwijzing.
 
 ## Omgevingsvariabelen

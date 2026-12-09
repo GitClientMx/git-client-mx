@@ -3,9 +3,16 @@
 # updates (internal/update), want de eigen Forgejo is van buitenaf niet te bereiken, en controleert de installer met
 # SHA256SUMS. GitHub is een extra plek om te downloaden; de app kijkt er niet.
 #
-# Bouwen gebeurt één keer, op de eigen runner `knorretje` (zie ci.yml). Dan de release hier, en daarna dezelfde
-# bestanden naar Codeberg en GitHub, alle drie met build/release/publish.sh: een release die er al staat, vult hij
-# alleen aan (ontbrekende bestanden, lege notes). Zo kan een run altijd opnieuw. Op Codeberg slaan de jobs zich over.
+# De installers worden op de laptop gebouwd en ondertekend (build/release/windows.sh): de sleutel van het
+# Authenticode-certificaat staat op een smartcard en kan de kaart niet uit, en NSIS ondertekent de uninstaller terwijl
+# het de installer bouwt. Het script zet ze bij de release hier. Deze job wacht daarop (build/release/fetch-signed.sh),
+# controleert de handtekeningen (osslsigncode en build/release/signedby tegen build/release/signing-certificate.txt),
+# zet SHA256SUMS met de update-handtekening erbij en publiceert dezelfde bestanden op Codeberg en GitHub, alle drie
+# met build/release/publish.sh: een release die er al staat, vult hij alleen aan (ontbrekende bestanden, lege notes).
+# Zo kan een run altijd opnieuw. Op Codeberg slaan de jobs zich over.
+#
+# Een release: `git tag -a vX.Y.Z -m "Versie X.Y.Z"`, dan op de laptop `build/release/windows.sh vX.Y.Z` (pusht de
+# tag zelf als hij op origin ontbreekt). Pushen van de tag mag ook eerst: de job wacht hoogstens 45 minuten.
 #
 # De tag moet op Codeberg en op GitHub staan voordat daar een release kan komen. De job pusht hem zelf als hij er
 # ontbreekt: naar Codeberg met ACCESS_TOKEN (stap "Tag naar Codeberg"), naar GitHub met GH_ACCESS_TOKEN
@@ -29,11 +36,10 @@
 #   repository en "Contents: Read and write" volstaat (releases en hun bestanden vallen daaronder). De naam begint niet
 #   met GITHUB_: Forgejo weigert zulke secrets. Zonder dit secret slaat de release GitHub over, met een waarschuwing
 #   (build/release/publish-github.sh).
-# - SIGN_PFX_BASE64 en SIGN_PFX_PASSWORD: alleen om te ondertekenen (zie build/windows/sign.sh). Zonder
-#   deze is de release niet ondertekend.
+# Voor het ondertekenen is hier geen secret nodig: dat gebeurt op de laptop, met de kaart.
 #
 # Tagbescherming: het workflowbestand komt uit de getagde commit, dus wie een `v*`-tag kan pushen, kan de secrets
-# hierboven (UPDATE_SIGN_KEY, SIGN_PFX_*, ACCESS_TOKEN) laten uitlezen. Zet `v*` daarom als beschermde tag met
+# hierboven (UPDATE_SIGN_KEY, ACCESS_TOKEN, GH_ACCESS_TOKEN) laten uitlezen. Zet `v*` daarom als beschermde tag met
 # beperkte pushrechten, in Forgejo (Instellingen > Tags), op Codeberg (Instellingen > Tags) én op GitHub (Settings >
 # Rules > Rulesets, een tagregel). Dat is een instelling van de server en staat niet in deze repository.
 #
@@ -119,20 +125,34 @@ jobs:
             console.log("ACCESS_TOKEN mag schrijven in " + repo.full_name + ".");
           ' "$RUNNER_TEMP/repo.json"
 
+      # osslsigncode controleert de handtekeningen van de laptop; NSIS en wails3 zijn alleen voor de proefbuild.
       - name: Gereedschap
         run: |
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends nsis osslsigncode > /dev/null
-          # Zonder cgo: met cgo haalt de CLI op Linux de GTK-headers erbij.
-          CGO_ENABLED=0 go install -tags purego github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          if [ "$PUBLISH" != true ]; then
+            # Zonder cgo: met cgo haalt de CLI op Linux de GTK-headers erbij.
+            CGO_ENABLED=0 go install -tags purego github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+            echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          fi
 
+      # Een release: de installers die de laptop bouwde en met de kaart ondertekende. Wacht tot ze er zijn.
+      - name: Ondertekende installers van de laptop
+        if: env.PUBLISH == 'true'
+        env:
+          RELEASE_TOKEN: ${{ github.token }}
+        run: >-
+          bash build/release/fetch-signed.sh "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" dist/release
+
+      # De stappen hieronder tot en met "Installers (proef)" zijn alleen voor een proefbuild: niet ondertekend.
       - name: Frontend
+        if: env.PUBLISH != 'true'
         working-directory: frontend
         run: npm ci --no-audit --no-fund && npx ng build
 
       # Het icoon, het manifest en de versie in de exe.
       - name: Windows-resources
+        if: env.PUBLISH != 'true'
         run: |
           node -e '
             const fs = require("fs");
@@ -151,6 +171,7 @@ jobs:
       # Windows op ARM (Snapdragon) draait de amd64-build alleen via emulatie. Cross-compileren naar arm64 werkt
       # zonder cgo; er is geen ARM-machine, dus de PE-kop controleert of het echt een arm64-exe is.
       - name: App
+        if: env.PUBLISH != 'true'
         env:
           # Variabele van de repository: de publieke sleutel waarmee de app SHA256SUMS controleert.
           UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
@@ -164,27 +185,27 @@ jobs:
             build/release/check-pe.sh "bin/git-client-mx-${arch}.exe" "$arch"
           done
 
-      - name: Installer
-        env:
-          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
-          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
-          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
+      - name: Installers (proef)
+        if: env.PUBLISH != 'true'
         run: |
           wails3 generate webview2bootstrapper -dir build/windows/nsis
           mkdir -p dist/release
           # Een eigen installer per architectuur, -<arch>-installer.exe: de updater (internal/update) kiest op
-          # die naam, zodat een ARM-installatie alleen de ARM-installer pakt.
+          # die naam, zodat een ARM-installatie alleen de ARM-installer pakt. build/release/windows.sh doet hetzelfde.
           for arch in amd64 arm64; do
-            build/windows/sign.sh "bin/git-client-mx-${arch}.exe"
             # Per gebruiker, zonder UAC: dan kan een update vanuit de app zonder beheerder.
             makensis -V2 \
               -DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user \
               -DINFO_PRODUCTVERSION="${VERSION}" \
               "-DARG_WAILS_${arch^^}_BINARY=${PWD}/bin/git-client-mx-${arch}.exe" \
-              -DSIGN_COMMAND="${PWD}/build/windows/sign.sh" \
               build/windows/nsis/project.nsi
             mv "bin/git-client-mx-${arch}-installer.exe" dist/release/
           done
+
+      - name: SHA256SUMS en update-handtekening
+        env:
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
+        run: |
           # De versie gaat mee in de ondertekende data: de app weigert een release waarvan de tag niet
           # gelijk is aan deze regel (downgrade met een oude handtekening). sha256sum slaat #-regels over.
           (cd dist/release && { echo "# version ${VERSION}"; sha256sum git-client-mx-amd64-installer.exe git-client-mx-arm64-installer.exe; } > SHA256SUMS)

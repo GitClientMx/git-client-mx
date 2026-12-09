@@ -70,11 +70,13 @@ ManifestDPIAware true
 !insertmacro MUI_LANGUAGE "Dutch" # De app is Nederlands, de installer ook.
 
 ## The following two statements can be used to sign the installer and the uninstaller. The path to the binaries are provided in %1
-## De release-workflow geeft -DSIGN_COMMAND=build/windows/sign.sh mee: dat ondertekent als er een
-## certificaat is, en doet anders niets.
+## build/release/windows.sh geeft op de laptop -DSIGN_COMMAND=<pad naar build\windows\sign.cmd> mee: dat
+## ondertekent met de kaart van Certum. "= 0": een mislukte handtekening (verkeerde pincode, geen kaart) laat
+## makensis falen, in plaats van een installer met een niet-ondertekende uninstaller op te leveren. Zonder
+## SIGN_COMMAND (de proefbuild in de CI) wordt niets ondertekend.
 !ifdef SIGN_COMMAND
-    !uninstfinalize '${SIGN_COMMAND} "%1"'
-    !finalize '${SIGN_COMMAND} "%1"'
+    !uninstfinalize '${SIGN_COMMAND} "%1"' = 0
+    !finalize '${SIGN_COMMAND} "%1"' = 0
 !endif
 
 Name "${INFO_PRODUCTNAME}"

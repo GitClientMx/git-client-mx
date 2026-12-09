@@ -1,0 +1,17 @@
+# De certificaten waarmee de Windows-release ondertekend wordt (Authenticode): de exe's, de installers en
+# de uninstallers. Eén regel per certificaat:
+#
+#   <sha256 van het certificaat (DER)> <sha1-thumbprint> <geldig tot>
+#
+# De sleutel staat op een smartcard van Certum en kan de kaart niet uit. Daarom bouwt en ondertekent de
+# laptop met de kaart (build/release/windows.sh, kiest het eerste certificaat dat in de opslag van Windows
+# staat) en publiceert de CI alleen bestanden van een certificaat uit deze lijst
+# (build/release/fetch-signed.sh met build/release/signedby).
+#
+# Een nieuw certificaat (elk jaar): zet de nieuwe regel bovenaan en laat de oude staan tot de eerste release
+# met het nieuwe certificaat uit is. De waarden in PowerShell, met de kaart in de lezer:
+#
+#   Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Issuer -like '*Certum Code Signing*' } |
+#     ForEach-Object { ([Security.Cryptography.SHA256]::Create().ComputeHash($_.RawData) |
+#       ForEach-Object { $_.ToString('x2') }) -join ''; $_.Thumbprint.ToLower(); $_.NotAfter }
+92d3b6d6af2b16830f9b4f510a681a00c4faeb07037b2c417c05d86e70fe54b6 bd3c92efea320457f1d0b378354eb2a2b38eb918 2027-12-09

@@ -16,5 +16,8 @@ go.mod text eol=lf
 go.sum text eol=lf
 frontend/bindings/** text eol=lf
 
+# Batchbestanden altijd met CRLF: cmd.exe leest een .cmd met alleen LF soms verkeerd (labels, goto).
+*.cmd text eol=crlf
+
 # De image van de queue-tests op de thuisserver: de tag is een hash van dit bestand, en CRLF zou de regelafbreking met \ breken.
 scripts/queue-remote/Dockerfile text eol=lf
