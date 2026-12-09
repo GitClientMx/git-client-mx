@@ -167,6 +167,8 @@ git tag -a v0.2.0 -m "Versie 0.2.0"
 FORGEJO_TOKEN=… UPDATE_PUBLIC_KEY=… build/release/windows.sh v0.2.0   # of: wails3 task release:windows -- v0.2.0
 ```
 
+Stap voor stap, van het insteken van de kaartlezer tot de release op de drie servers, met wat te doen als het misgaat: [ONDERTEKENEN.md](ONDERTEKENEN.md).
+
 - **Op de laptop** (`build/release/windows.sh`, Git Bash): bouwt uit de tag (`git archive`, dus precies wat getagd is) frontend, exe's en installers, zoals de CI dat deed, en ondertekent exe, uninstaller en installer met Authenticode via `build/windows/sign.cmd` (signtool, tijdstempel van Certum). NSIS roept dat zelf aan voor de uninstaller en de installer (`!uninstfinalize`/`!finalize` met `= 0`, zodat een mislukte handtekening de build laat falen). Daarna `signtool verify /pa` en `build/release/signedby`, de tag naar origin als hij daar ontbreekt (niet geforceerd), en de installers bij de release op de eigen Forgejo (`publish.sh`, lege notes). De kaart vraagt per handtekening mogelijk de pincode. `--proef` bouwt en ondertekent uit de werkmap als 0.0.0, zonder pushen of uploaden (in `bin/release-proef`).
 - **Waarom niet in de CI**: de sleutel staat op een smartcard van Certum en kan de kaart niet uit; de vorige opzet met een `.pfx` als secret kan daarmee niet.
 - **Welk certificaat**: `build/release/signing-certificate.txt` (SHA-256 en thumbprint per certificaat). Het script kiest het eerste dat in de opslag van Windows staat; de CI aanvaardt alleen deze. Bij verlenging (jaarlijks) komt de nieuwe regel erbij.
