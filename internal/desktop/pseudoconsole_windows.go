@@ -62,6 +62,11 @@ func StartCommandInPseudoConsole(dir, command string, env []string, cols, rows i
 		shell = `C:\Windows\System32\cmd.exe`
 	}
 
+	// Zonder commando: cmd.exe interactief, die open blijft voor wat de gebruiker typt.
+	if command == "" {
+		return startPseudoConsoleLine(dir, cols, rows, env, shell, `"`+shell+`" /d`)
+	}
+
 	return startPseudoConsoleLine(dir, cols, rows, env, shell, `"`+shell+`" /d /s /c "`+command+`"`)
 }
 

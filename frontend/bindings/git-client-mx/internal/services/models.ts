@@ -19650,6 +19650,12 @@ export class Terminal {
     "command": string;
     "url": string;
 
+    /**
+     * Shell is een gewone shell zonder Claude Code of commando, geopend met de knop in de
+     * werkbalk: nergens aan gebonden, en zonder lock op een worktree.
+     */
+    "shell": boolean;
+
     /** Creates a new Terminal instance. */
     constructor($$source: Partial<Terminal> = {}) {
         if (!("id" in $$source)) {
@@ -19675,6 +19681,9 @@ export class Terminal {
         }
         if (!("url" in $$source)) {
             this["url"] = "";
+        }
+        if (!("shell" in $$source)) {
+            this["shell"] = false;
         }
 
         Object.assign(this, $$source);

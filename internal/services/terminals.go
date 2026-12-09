@@ -49,6 +49,9 @@ type Terminal struct {
 	// Claude Code. URL is het adres dat bij een startcommando hoort.
 	Command string `json:"command"`
 	URL     string `json:"url"`
+	// Shell is een gewone shell zonder Claude Code of commando, geopend met de knop in de
+	// werkbalk: nergens aan gebonden, en zonder lock op een worktree.
+	Shell bool `json:"shell"`
 }
 
 // TerminalPrompt meldt de nieuwe stand van een terminal.
@@ -400,6 +403,27 @@ func (s *TerminalService) startCommand(dir, title, command, url string, env []st
 	return info, nil
 }
 
+// startShell opent in dir een gewone shell, in een nieuwe terminal met title als naam. Het is
+// startCommand met een leeg commando: dan blijft de shell open voor wat de gebruiker typt.
+func (s *TerminalService) startShell(dir, title string) (Terminal, error) {
+	s.mu.Lock()
+	start := s.command
+	s.next++
+	id := fmt.Sprintf("terminal-%d", s.next)
+	s.mu.Unlock()
+	if start == nil {
+		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
+	}
+
+	pty, err := start(dir, "", nil, defaultTerminalCols, defaultTerminalRows)
+	if err != nil {
+		return Terminal{}, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	_, info := s.adopt(Terminal{ID: id, Title: title, Path: dir, Running: true, Shell: true}, pty)
+
+	return info, nil
+}
+
 // runningCommand is de lopende commandoterminal met title in dir.
 func (s *TerminalService) runningCommand(dir, title string) (Terminal, bool) {
 	s.mu.Lock()
@@ -549,7 +573,7 @@ func (s *TerminalService) submit(dir, text, echo string) (Terminal, bool) {
 	s.mu.Lock()
 	var t *terminal
 	for _, candidate := range s.terminals {
-		if candidate.info.Running && candidate.info.Command == "" && samePath(candidate.info.Path, dir) {
+		if candidate.info.Running && candidate.info.Command == "" && !candidate.info.Shell && samePath(candidate.info.Path, dir) {
 			t = candidate
 		}
 	}
@@ -707,7 +731,7 @@ func (s *TerminalService) runsIn(dir string) bool {
 	defer s.mu.Unlock()
 
 	for _, t := range s.terminals {
-		if t.info.Running && t.info.Command == "" && samePath(t.info.Path, dir) {
+		if t.info.Running && t.info.Command == "" && !t.info.Shell && samePath(t.info.Path, dir) {
 			return true
 		}
 	}

@@ -1042,6 +1042,20 @@ func (s *WorktreeService) StartAgentInApp(ctx context.Context, root, path string
 	return s.startAgentInApp(ctx, root, path, "")
 }
 
+// StartShellInApp opent een gewone shell in de map van de repository in root, in een terminal in
+// de app zelf: zonder Claude Code, en dus ook zonder lock op een worktree. Soms wil je gewoon een
+// terminal die nergens aan gebonden is.
+func (s *WorktreeService) StartShellInApp(root string) (Terminal, error) {
+	if err := s.workspace.require(root); err != nil {
+		return Terminal{}, err
+	}
+	if s.terminals == nil {
+		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
+	}
+
+	return s.terminals.startShell(root, "Terminal")
+}
+
 // StartTaskInApp is StartAgentInApp met task als eerste prompt van Claude Code, zoals StartTask.
 func (s *WorktreeService) StartTaskInApp(ctx context.Context, root, path, task string) (Terminal, error) {
 	task, err := validTask(task)
