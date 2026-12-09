@@ -75,6 +75,16 @@ export class TerminalStore {
     this.openState.set(true);
   }
 
+  /** Opent een gewone shell in de map van de repository `root`: nergens aan gebonden, zonder Claude Code. */
+  async openShell(root: string): Promise<void> {
+
+    try {
+      this.add(await this.backend.startShellInApp(root));
+    } catch (error) {
+      this.toasts.failure(toAppError(error));
+    }
+  }
+
   select(id: string): void {
 
     this.activeState.set(id);

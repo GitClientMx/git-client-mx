@@ -54,6 +54,36 @@ func TestCopySetupFilesKeepsWhatIsThere(t *testing.T) {
 	}
 }
 
+// Een gewone shell uit de werkbalk is geen Claude Code: hij krijgt geen feedback van de wachtrij
+// geplakt en telt niet als een agent die in de map werkt.
+func TestShellTerminalIsNotClaude(t *testing.T) {
+	consoles := &fakeConsoles{launcher: &fakeLauncher{running: map[int]chan struct{}{}}}
+	terminals := NewTerminalService(consoles.start, &fakeNotifier{})
+	gotCommand := "niet aangeroepen"
+	EnableCommandTerminals(terminals, func(dir, command string, _ []string, cols, rows int) (PTY, error) {
+		gotCommand = command
+
+		return consoles.start(dir, command, "", cols, rows)
+	})
+	dir := t.TempDir()
+
+	started, err := terminals.startShell(dir, "Terminal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = terminals.Close(started.ID) }()
+
+	if gotCommand != "" || !started.Shell || !started.Running || started.Path != dir {
+		t.Errorf("startShell: command %q, terminal %+v", gotCommand, started)
+	}
+	if terminals.runsIn(dir) {
+		t.Error("runsIn = true for a shell")
+	}
+	if info, sent := terminals.submit(dir, "tekst", "tekst"); sent || info.ID != "" {
+		t.Errorf("submit = %+v, %v", info, sent)
+	}
+}
+
 // Een dev-server in de worktree is geen Claude Code: hij houdt Remove niet tegen en krijgt geen
 // feedback van de wachtrij geplakt.
 func TestCommandTerminalIsNotClaude(t *testing.T) {

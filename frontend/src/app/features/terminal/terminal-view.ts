@@ -22,9 +22,9 @@ const ANSI_DARK: ITheme = {
 };
 
 /** Wat er onder de uitvoer komt als het proces stopt: een commando is geen Claude Code. */
-export function exitMessage(terminal: Pick<Terminal, 'command' | 'exitCode'>): string {
+export function exitMessage(terminal: Pick<Terminal, 'command' | 'exitCode' | 'shell'>): string {
 
-  const what = terminal.command === '' ? 'Claude Code stopped' : 'Command finished';
+  const what = terminal.shell ? 'Terminal closed' : terminal.command === '' ? 'Claude Code stopped' : 'Command finished';
   const code = terminal.exitCode === 0 ? '' : ` (exit code ${terminal.exitCode})`;
 
   return `${what}${code}. Close the tab to remove it.`;

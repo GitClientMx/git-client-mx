@@ -3624,6 +3624,12 @@ export class Backend {
     return call(() => WorktreeService.StartTask(root, path, task));
   }
 
+  /** Opent een gewone shell in de map van de repository, in een terminal in de app: zonder Claude Code. */
+  startShellInApp(root: string): Promise<Terminal> {
+
+    return call(() => WorktreeService.StartShellInApp(root));
+  }
+
   /** Als `startAgentInApp`, met `task` als eerste prompt van Claude Code. */
   startTaskInApp(root: string, path: string, task: string): Promise<Terminal> {
 

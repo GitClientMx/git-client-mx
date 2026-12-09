@@ -329,7 +329,18 @@ export function promptLibrary(records: PromptRecord[] = [], extra: Partial<Promp
 /** Een terminal in de app met een lopende Claude Code. */
 export function terminal(overrides: Partial<Terminal> = {}): Terminal {
 
-  return { id: 'terminal-1', title: 'one', path: `${REPOSITORY.root}\\.claude\\worktrees\\one`, running: true, exitCode: 0, prompt: PromptState.PromptUnknown, command: '', url: '', ...overrides };
+  return {
+    id: 'terminal-1',
+    title: 'one',
+    path: `${REPOSITORY.root}\\.claude\\worktrees\\one`,
+    running: true,
+    exitCode: 0,
+    prompt: PromptState.PromptUnknown,
+    command: '',
+    url: '',
+    shell: false,
+    ...overrides,
+  };
 }
 
 /** Een repository op de pagina Across repositories: schoon, met een forge zonder meldingen en niets dat aandacht vraagt. */
@@ -1045,6 +1056,7 @@ export function createFakeBackend(): FakeBackend {
       return () => worktreeListeners.delete(handler);
     }),
     startAgentInApp: () => vi.fn<Backend['startAgentInApp']>((_root, path) => Promise.resolve(terminal({ path, title: path.split('\\').pop() ?? path }))),
+    startShellInApp: () => vi.fn<Backend['startShellInApp']>((root) => Promise.resolve(terminal({ path: root, title: 'Terminal', shell: true }))),
     createAgents: () => vi.fn<Backend['createAgents']>((_root, request) => Promise.resolve(request.attempts === 1
       ? [`${REPOSITORY.root}\\.claude\\worktrees\\${request.name}`]
       : Array.from({ length: request.attempts }, (_, index) => `${REPOSITORY.root}\\.claude\\worktrees\\${request.name}-${index + 1}`))),

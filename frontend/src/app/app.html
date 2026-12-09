@@ -21,6 +21,9 @@
   </button>
   @if (repository.isOpen()) {
     <app-undo-menu />
+    <button type="button" class="topbar__icon" title="Terminal: a plain shell in this repository, without Claude" aria-label="Terminal" (click)="openShell()">
+      <app-icon name="terminal" />
+    </button>
   }
   <button
     type="button"

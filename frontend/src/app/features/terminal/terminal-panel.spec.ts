@@ -78,9 +78,10 @@ describe('TerminalPanel', () => {
   });
 
   it('noemt een gestopt commando geen Claude Code', () => {
-    expect(exitMessage({ command: '', exitCode: 0 })).toBe('Claude Code stopped. Close the tab to remove it.');
-    expect(exitMessage({ command: 'npm ci', exitCode: 0 })).toBe('Command finished. Close the tab to remove it.');
-    expect(exitMessage({ command: 'npm ci', exitCode: 2 })).toBe('Command finished (exit code 2). Close the tab to remove it.');
+    expect(exitMessage({ command: '', shell: false, exitCode: 0 })).toBe('Claude Code stopped. Close the tab to remove it.');
+    expect(exitMessage({ command: '', shell: true, exitCode: 0 })).toBe('Terminal closed. Close the tab to remove it.');
+    expect(exitMessage({ command: 'npm ci', shell: false, exitCode: 0 })).toBe('Command finished. Close the tab to remove it.');
+    expect(exitMessage({ command: 'npm ci', shell: false, exitCode: 2 })).toBe('Command finished (exit code 2). Close the tab to remove it.');
   });
 
   it('negeert een melding voor een terminal die er niet is', () => {

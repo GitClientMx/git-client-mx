@@ -34,7 +34,7 @@
         <button
           type="button"
           class="tab__close"
-          [title]="terminal.running ? (terminal.command ? 'Stop the command and close' : 'Stop Claude Code and close') : 'Close'"
+          [title]="terminal.running ? (terminal.shell ? 'Close the terminal' : terminal.command ? 'Stop the command and close' : 'Stop Claude Code and close') : 'Close'"
           [attr.aria-label]="'Close ' + terminal.title"
           (click)="close(terminal)"
         >

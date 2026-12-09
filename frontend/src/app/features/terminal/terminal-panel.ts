@@ -56,7 +56,7 @@ export class TerminalPanel {
   protected async close(terminal: Terminal): Promise<void> {
 
     // Een commando heeft geen gesprek dat verloren gaat: dat stopt zonder vraag.
-    if (terminal.running && terminal.command === '') {
+    if (terminal.running && terminal.command === '' && !terminal.shell) {
       const ok = await confirm(this.dialog, {
         title: `Stop Claude Code in ${terminal.title}?`,
         message: 'Claude Code stops, together with everything it started, and the conversation in this terminal is gone. '

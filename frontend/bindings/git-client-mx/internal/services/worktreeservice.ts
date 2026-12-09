@@ -247,6 +247,17 @@ export function StartAgentInApp(root: string, path: string): $CancellablePromise
 }
 
 /**
+ * StartShellInApp opent een gewone shell in de map van de repository in root, in een terminal in
+ * de app zelf: zonder Claude Code, en dus ook zonder lock op een worktree. Soms wil je gewoon een
+ * terminal die nergens aan gebonden is.
+ */
+export function StartShellInApp(root: string): $CancellablePromise<$models.Terminal> {
+    return $Call.ByID(4074325960, root).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
  * StartTask is StartAgent met task als eerste prompt van Claude Code: zo begint een poging van
  * Best-of-N meteen aan de opdracht. De opdracht gaat als los argument naar Claude Code, nooit via
  * een shell; zie validTask voor wat er mag.

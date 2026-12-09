@@ -226,6 +226,16 @@ export class App {
     openPalette(this.dialog, this.overlay);
   }
 
+  /** Opent een gewone terminal in de map van de repository, zonder Claude Code. */
+  protected openShell(): void {
+
+    const root = this.repository.repository()?.root;
+
+    if (root !== undefined) {
+      void this.terminals.openShell(root);
+    }
+  }
+
   /** Opent de handleiding in de browser van de gebruiker. */
   protected openGuide(): void {
 

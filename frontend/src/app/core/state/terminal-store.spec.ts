@@ -24,6 +24,28 @@ describe('TerminalStore', () => {
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
   });
 
+  it('opent een gewone shell in de map van de repository en toont hem als actieve tab', async () => {
+    const store = TestBed.inject(TerminalStore);
+
+    await store.openShell('C:\\repo');
+
+    expect(backend.startShellInApp).toHaveBeenCalledWith('C:\\repo');
+    expect(store.terminals()).toHaveLength(1);
+    expect(store.terminals()[0]).toMatchObject({ shell: true, path: 'C:\\repo', command: '' });
+    expect(store.active()).toBe(store.terminals()[0].id);
+    expect(store.open()).toBe(true);
+  });
+
+  it('meldt een fout als de shell niet opent en voegt geen tab toe', async () => {
+    const store = TestBed.inject(TerminalStore);
+
+    backend.startShellInApp.mockRejectedValue(new AppError('unsupported', 'terminals are only possible in the desktop app'));
+    await store.openShell('C:\\repo');
+
+    expect(store.terminals()).toHaveLength(0);
+    expect(errorToasts()).toHaveLength(1);
+  });
+
   it('bewaart uitvoer die komt voordat er een view is, en geeft die bij het aanhaken door', () => {
     const store = TestBed.inject(TerminalStore);
 

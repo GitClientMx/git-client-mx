@@ -92,7 +92,7 @@ describe('QuestionDossier', () => {
   });
 
   it('stopt de agent na een bevestiging die zegt dat ongecommit werk blijft staan', async () => {
-    backend.terminals.mockResolvedValue([{ id: 't1', title: 'api-docs', path: PATH, running: true, exitCode: -1, prompt: PromptState.$zero, command: '', url: '' }]);
+    backend.terminals.mockResolvedValue([{ id: 't1', title: 'api-docs', path: PATH, running: true, exitCode: -1, prompt: PromptState.$zero, command: '', url: '', shell: false }]);
 
     const root = await render();
     const stop = (): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>('.decision__quiet');
