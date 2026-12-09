@@ -22,24 +22,9 @@ De app is een Go-proces met een native webview (Wails v3). De Angular-frontend t
 beslist en voert uit, en alle git-werk gebeurt door de `git` die al op de computer staat. Er is geen
 eigen repositoryformaat en geen herimplementatie van git.
 
-```
-                         ┌────────────────────────────────────────────┐
-  Claude Code ──HTTP──▶  │  internal/mcp   (127.0.0.1, Bearer-token)  │
-  (andere MCP-clients)   └───────────────────┬────────────────────────┘
-                                             │ roept aan
-┌────────────────────┐   bindings (Wails)    ▼
-│ Angular-frontend   │ ───────────▶  ┌──────────────────────┐   ┌─────────────────────┐
-│ core/ features/    │               │  internal/services   │──▶│  internal/git       │──▶ git (CLI)
-│ shared/            │ ◀───────────  │  validatie, DTO's,   │   │  runner + parsers   │
-└────────────────────┘    events     │  foutcodes, regels   │   └─────────────────────┘
-                                     └───┬─────────┬────────┘
-                                         │         │
-                          ┌──────────────▼─┐   ┌───▼──────────────────────────────┐
-                          │ internal/forge │   │ settings, repo (watcher), askpass │
-                          │ GitHub, GitLab,│   │ assistant, redact, secretscan, …  │
-                          │ Forgejo, …     │   └──────────────────────────────────┘
-                          └────────────────┘
-```
+![Architectuur van Git Client MX: frontend, services, git, forge, MCP en assistent](architecture.png)
+
+Het bronbestand is [architecture.drawio](architecture.drawio) (draw.io); pas dat aan en exporteer de PNG opnieuw.
 
 Kernregel: **`internal/git` en `internal/services` weten niets van Wails.** Alles wat Wails of
 Windows nodig heeft (dialogen, klembord, terminal, ConPTY) zit in `internal/desktop` en wordt
