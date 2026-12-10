@@ -344,6 +344,7 @@ export {
     NewAgents,
     NormalizationCheck,
     NormalizationCollision,
+    NoteSuggestion,
     ObjectCounts,
     OpenIssues,
     OpenRequests,

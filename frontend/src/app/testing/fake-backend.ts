@@ -49,6 +49,7 @@ import {
   Handover,
   HandoverSummary,
   AgentNote,
+  NoteSuggestion,
   MergeDossier,
   RoundDiffResult,
   RoundSource,
@@ -126,6 +127,8 @@ type Emitters = {
   emitAssistantEvent(event: Partial<AssistantEventData> & Pick<AssistantEventData, 'conversation' | 'type'>): void;
   /** Doet alsof een agent via MCP zijn status meldt. */
   emitWorktreeStatus(path: string): void;
+  /** Doet alsof een agent een notitie voorstelde. */
+  emitNoteSuggested(root: string): void;
   /** Doet alsof Claude Code in een terminal in de app `text` schrijft. */
   emitTerminalOutput(id: string, text: string): void;
   /** Doet alsof Claude Code in een terminal in de app stopt. */
@@ -189,6 +192,12 @@ export function agentNote(overrides: Partial<AgentNote> = {}): AgentNote {
     updated: new Date('2026-11-21T10:00:00Z'),
     ...overrides,
   };
+}
+
+/** Een notitie die een agent voorstelde. */
+export function noteSuggestion(overrides: Partial<NoteSuggestion> = {}): NoteSuggestion {
+
+  return { id: 's1', topic: 'Build', text: 'Run task build first.', agent: 'Claude Code', created: new Date('2026-11-21T10:00:00Z'), ...overrides };
 }
 
 /** Een lokaal gesprek van de gebruiker bij een branch (nice 65). */
@@ -932,6 +941,7 @@ export function createFakeBackend(): FakeBackend {
   const activityListeners = new Set<(call: LastCall) => void>();
   const assistantListeners = new Set<(event: AssistantEventData) => void>();
   const worktreeListeners = new Set<(path: string) => void>();
+  const noteListeners = new Set<(root: string) => void>();
   const outputListeners = new Set<(id: string, data: Uint8Array) => void>();
   const exitListeners = new Set<(exit: TerminalExit) => void>();
   const promptListeners = new Set<(change: TerminalPrompt) => void>();
@@ -1603,6 +1613,14 @@ export function createFakeBackend(): FakeBackend {
     importClaudeMd: () => vi.fn<Backend['importClaudeMd']>().mockResolvedValue(agentNote()),
     updateAgentNote: () => vi.fn<Backend['updateAgentNote']>().mockResolvedValue(agentNote()),
     deleteAgentNote: () => vi.fn<Backend['deleteAgentNote']>().mockResolvedValue(undefined),
+    noteSuggestions: () => vi.fn<Backend['noteSuggestions']>().mockResolvedValue([]),
+    approveNoteSuggestions: () => vi.fn<Backend['approveNoteSuggestions']>().mockResolvedValue(undefined),
+    dismissNoteSuggestions: () => vi.fn<Backend['dismissNoteSuggestions']>().mockResolvedValue(undefined),
+    onNoteSuggested: () => vi.fn<Backend['onNoteSuggested']>((handler) => {
+      noteListeners.add(handler);
+
+      return () => noteListeners.delete(handler);
+    }),
     localReviewThreads: () => vi.fn<Backend['localReviewThreads']>().mockResolvedValue([]),
     addScreenshotComment: () => vi.fn<Backend['addScreenshotComment']>().mockResolvedValue(localThread()),
     addLocalReviewComment: () => vi.fn<Backend['addLocalReviewComment']>().mockResolvedValue(localThread()),
@@ -1786,6 +1804,10 @@ export function createFakeBackend(): FakeBackend {
     emitSemantic(main: string): void {
 
       semanticListeners.forEach((listener) => listener(main));
+    },
+    emitNoteSuggested(root: string): void {
+
+      noteListeners.forEach((listener) => listener(root));
     },
     emitWorktreeStatus(path: string): void {
 

@@ -37,6 +37,8 @@
   <app-error-banner [message]="describe(error)" [detail]="error.detail" (dismissed)="operations.dismissError()" />
 }
 
+<app-note-suggestions />
+
 <div class="body" [style.--list-width.px]="listWidth()">
   <nav class="side" aria-label="Worktrees">
     <!-- Alleen de lijst scrolt; Around the agents eronder blijft altijd in beeld. -->

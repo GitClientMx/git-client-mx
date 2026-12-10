@@ -33,6 +33,7 @@ declare module "@wailsio/runtime" {
             "mcp:show": mcp$0.ShowRequest;
             "mergequeue:changed": string;
             "mutation:changed": string;
+            "notes:suggested": string;
             "repo:changed": string;
             "semantic:changed": string;
             "sync:progress": services$0.SyncProgress;

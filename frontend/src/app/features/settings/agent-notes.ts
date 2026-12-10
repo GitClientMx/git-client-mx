@@ -9,6 +9,7 @@ import { AgentNote, Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { InputText } from '../../shared/ui/field-events';
 import { inputChecked } from '../../shared/format';
+import { NoteSuggestions } from './note-suggestions';
 
 /** De grenzen van de backend (services.MaxNoteTopic en MaxNoteText). */
 export const MAX_NOTE_TOPIC = 80;
@@ -23,7 +24,7 @@ const NEW_NOTE = 'new';
  */
 @Component({
   selector: 'app-agent-notes',
-  imports: [DatePipe, NgTemplateOutlet, InputText],
+  imports: [DatePipe, NgTemplateOutlet, InputText, NoteSuggestions],
   template: `
     <ng-template #noteForm let-note>
       <form class="notes__form" (submit)="save($event, note)">
@@ -55,6 +56,8 @@ const NEW_NOTE = 'new';
         Only the topics go along, never the text; an agent reads a note itself with <span class="mono">recall</span>. Off by default. It applies to agents you start
         after this, and only when they start with a task.
       </p>
+
+      <app-note-suggestions (approved)="reload()" />
 
       @if (notes().length === 0 && editing() !== newNote) {
         <p class="notes__hint">No notes yet. When you allow “Write notes” above, agents can leave notes here for each other. You can also add one yourself.</p>
@@ -294,6 +297,12 @@ export class AgentNotes {
       await this.backend.deleteAgentNote(root, note.id);
       this.notes.set(await this.backend.agentNotes(root));
     });
+  }
+
+  /** Na een goedgekeurd voorstel staat er een notitie bij. */
+  protected reload(): void {
+
+    void this.load(this.root());
   }
 
   private async load(root: string | null): Promise<void> {

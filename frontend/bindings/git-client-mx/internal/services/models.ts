@@ -10293,6 +10293,60 @@ export class NormalizationCollision {
 }
 
 /**
+ * NoteSuggestion is een notitie die een agent voorstelde.
+ */
+export class NoteSuggestion {
+    "id": string;
+    "topic": string;
+    "text": string;
+
+    /**
+     * Agent is de naam die de MCP-client opgaf.
+     */
+    "agent": string;
+    "created": Date;
+
+    /**
+     * Replaces is de huidige tekst van de notitie met dit onderwerp, die goedkeuren vervangt; leeg als het een nieuwe is. Alleen
+     * in het antwoord, niet in het bestand.
+     */
+    "replaces"?: string;
+
+    /** Creates a new NoteSuggestion instance. */
+    constructor($$source: Partial<NoteSuggestion> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("topic" in $$source)) {
+            this["topic"] = "";
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("agent" in $$source)) {
+            this["agent"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NoteSuggestion instance from a string or object.
+     */
+    static createFrom($$source: any = {}): NoteSuggestion {
+        const $$createField4_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("created" in $$parsedSource) {
+            $$parsedSource["created"] = $$createField4_0($$parsedSource["created"]);
+        }
+        return new NoteSuggestion($$parsedSource as Partial<NoteSuggestion>);
+    }
+}
+
+/**
  * ObjectCounts is `git count-objects -v`, met groottes in bytes.
  */
 export class ObjectCounts {

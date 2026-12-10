@@ -25,10 +25,25 @@ export function Add(root: string, topic: string, text: string): $CancellableProm
 }
 
 /**
+ * Approve maakt van de voorstellen met deze ids notities. Passen ze niet allemaal in het notitieblok, dan verandert er niets. Een
+ * id dat er niet (meer) is, is geen fout.
+ */
+export function Approve(root: string, ids: string[]): $CancellablePromise<void> {
+    return $Call.ByID(2794731045, root, ids);
+}
+
+/**
  * Delete haalt een notitie weg. Een notitie die er niet (meer) is, is geen fout.
  */
 export function Delete(root: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(1058911007, root, id);
+}
+
+/**
+ * Dismiss gooit de voorstellen met deze ids weg.
+ */
+export function Dismiss(root: string, ids: string[]): $CancellablePromise<void> {
+    return $Call.ByID(3977109600, root, ids);
 }
 
 /**
@@ -68,6 +83,15 @@ export function ShareWithAgents(root: string): $CancellablePromise<boolean> {
 }
 
 /**
+ * Suggestions geeft de voorstellen van de repository, het oudste eerst.
+ */
+export function Suggestions(root: string): $CancellablePromise<$models.NoteSuggestion[]> {
+    return $Call.ByID(2980872249, root).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * Update bewaart een bewerkte notitie van de gebruiker. De gebruiker is geen agent: geen redactie, wel dezelfde grenzen.
  */
 export function Update(root: string, id: string, topic: string, text: string): $CancellablePromise<$models.AgentNote> {
@@ -79,3 +103,5 @@ export function Update(root: string, id: string, topic: string, text: string): $
 // Private type creation functions
 const $$createType0 = $models.AgentNote.createFrom;
 const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.NoteSuggestion.createFrom;
+const $$createType3 = $Create.Array($$createType2);

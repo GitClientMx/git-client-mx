@@ -50,6 +50,8 @@ type AgentNote struct {
 
 type notesFile struct {
 	Notes []AgentNote `json:"notes"`
+	// Suggestions wachten op de gebruiker (zie agent_notes_suggestions.go).
+	Suggestions []NoteSuggestion `json:"suggestions,omitempty"`
 }
 
 // NotesSharing bewaart per repository of een nieuwe agent de onderwerpen van het notitieblok in zijn eerste prompt krijgt; in
@@ -98,6 +100,8 @@ type NotesService struct {
 	workspace *Workspace
 	// sharing bewaart of nieuwe agents de onderwerpen krijgen (zie NotesSharing).
 	sharing NotesSharing
+	// notifier meldt een nieuw voorstel (zie AnnounceNoteSuggestions); nil in tests die dat niet nodig hebben.
+	notifier Notifier
 
 	// mu serialiseert het lezen en schrijven van het bestand.
 	mu sync.Mutex

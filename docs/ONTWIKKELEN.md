@@ -395,7 +395,7 @@ Tab **Snapshots** in Lost & found: ook `reset --hard`, `checkout -- .` en `clean
 
 Standaard uit. **Settings › Enable endpoint** (poort 39218, alleen 127.0.0.1), dan **Copy command for Claude Code** (bevat het token; na een minuut van het klembord). Token in `mcp-secrets.dat`, auditlog in `mcp-audit.json`.
 
-- Leestools veranderen niets en vragen niets. Acties staan per groep uit, vragen elke keer toestemming in de app en komen in het auditlog; een weigering is definitief. `report_status`, `record_intent` en `who_edits` hebben geen groep of bevestiging: ze veranderen geen branch, commit of bestand.
+- Leestools veranderen niets en vragen niets. Acties staan per groep uit, vragen elke keer toestemming in de app en komen in het auditlog; een weigering is definitief. `report_status`, `record_intent`, `who_edits` en `suggest_note` hebben geen groep of bevestiging: ze veranderen geen branch, commit of bestand. Een voorgestelde notitie ziet geen agent tot de gebruiker hem goedkeurt (op id, zodat niets ongezien meegaat).
 - Alle tools roepen dezelfde services aan als de GUI (zelfde validatie en slot per repository); tokens ziet de agent nooit. `main.go` maakt daarom `ForgeService` vóór `mcp.NewEndpoint`.
 - Prompts (`review_staged`, `suggest_commit_message`, `explain_commit`, `summarize_agents`, `resolve_conflict`) bevatten alleen instructies.
 - Resources (`internal/mcp/resources.go`) zijn elk één leestool met vaste argumenten, zodat er geen tweede leesroute is; URI's worden streng ontleed.
