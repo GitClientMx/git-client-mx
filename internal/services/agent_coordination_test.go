@@ -100,6 +100,21 @@ func TestAnEditInsideABoundaryIsPutToTheUser(t *testing.T) {
 	}
 }
 
+func TestABoundarySetAfterAnEditIsStillPutToTheUser(t *testing.T) {
+	t.Parallel()
+
+	w, one, _ := coordinated(t)
+
+	// Zonder grens vraagt niemand iets, dus de gebruiker heeft hier ook niets toegestaan.
+	edit(w, one, "PreToolUse", "a.txt")
+	edit(w, one, "PostToolUse", "a.txt")
+	withBoundaries(w, settings.AgentBoundary{Pattern: "a.txt"})
+
+	if reply := edit(w, one, "PreToolUse", "a.txt"); reply.Ask == "" {
+		t.Error("an edit from before the boundary must not count as the user's yes")
+	}
+}
+
 func TestAFileOutsideTheWorktreeIsNotCoordinated(t *testing.T) {
 	t.Parallel()
 

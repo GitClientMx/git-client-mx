@@ -58,8 +58,10 @@ type coordinator struct {
 	mu sync.Mutex
 	// claims zijn per bestand de terminals die het gingen veranderen, ook als er nog niets op schijf staat.
 	claims map[string][]string
-	// checked en approved zijn per terminal en bestand: al nagekeken op anderen, en al eens door een grens heen.
+	// Per terminal en bestand: al nagekeken op anderen (checked), nu aan de gebruiker voorgelegd (asked) en door de gebruiker
+	// toegestaan (approved).
 	checked  map[string]bool
+	asked    map[string]bool
 	approved map[string]bool
 	notices  map[string][]string
 }
@@ -72,6 +74,7 @@ func CoordinateAgents(terminals *TerminalService, worktrees *WorktreeService, qu
 		terminals: terminals,
 		claims:    map[string][]string{},
 		checked:   map[string]bool{},
+		asked:     map[string]bool{},
 		approved:  map[string]bool{},
 		notices:   map[string][]string{},
 	}
@@ -156,9 +159,11 @@ func (c *coordinator) respond(terminal Terminal, call hookCall) hookReply {
 					facts = append(facts, fact)
 				}
 			case "PostToolUse":
-				// De actie ging door: de gebruiker heeft dit bestand dus toegestaan.
+				// De actie ging door. Was erom gevraagd, dan heeft de gebruiker dit bestand dus toegestaan.
 				c.mu.Lock()
-				c.approved[terminal.ID+"\x00"+file] = true
+				if key := terminal.ID + "\x00" + file; c.asked[key] {
+					c.approved[key] = true
+				}
 				c.mu.Unlock()
 			}
 		}
@@ -184,7 +189,9 @@ func (c *coordinator) boundary(ctx context.Context, terminal Terminal, root, fil
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if !inside || c.approved[terminal.ID+"\x00"+file] {
+	key := terminal.ID + "\x00" + file
+	c.asked[key] = inside && !c.approved[key]
+	if !c.asked[key] {
 		return ""
 	}
 	reason := fmt.Sprintf("Git Client MX: %q is inside a boundary you set for agents (%q)", file, rule.Pattern)
