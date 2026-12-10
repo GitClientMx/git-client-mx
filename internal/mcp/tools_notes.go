@@ -38,13 +38,22 @@ func (t *Tools) noteTools() []tool {
 					"factual; never put secrets in it (they are removed). The note is stored on this machine, outside the repository, "+
 					"never in a commit, and the user can read, edit and delete it. %s Needs the user's approval in the app, and must be "+
 					"turned on in its settings.", noteData),
-				InputSchema: schema(map[string]any{
-					"topic": map[string]any{"type": "string", "maxLength": services.MaxNoteTopic, "description": fmt.Sprintf("What the note is about, at most %d characters", services.MaxNoteTopic)},
-					"text":  map[string]any{"type": "string", "maxLength": services.MaxNoteText, "description": fmt.Sprintf("The note, at most %d characters", services.MaxNoteText)},
-				}, "topic", "text"),
+				InputSchema: noteSchema(),
 			},
 			group: groupNotes,
 			run:   t.remember,
+		},
+		{
+			// Geen groep en geen bevestiging, zoals record_intent: een voorstel stuurt geen enkele agent tot de gebruiker het goedkeurt.
+			Tool: Tool{
+				Name: "suggest_note",
+				Description: "Suggest a note for the shared notebook of this repository, without waiting: something you found out that the " +
+					"next agent should not have to find out again. The user approves or dismisses suggestions later; until then no agent " +
+					"sees it, you included. A new suggestion on the same topic replaces yours. Keep it short and factual; never put secrets " +
+					"in it (they are removed). Changes no branch, commit or file.",
+				InputSchema: noteSchema(),
+			},
+			run: t.suggestNote,
 		},
 		{
 			Tool: Tool{
@@ -67,6 +76,36 @@ func (t *Tools) noteTools() []tool {
 			run: t.listNotes,
 		},
 	}
+}
+
+// noteSchema is wat remember en suggest_note aannemen.
+func noteSchema() map[string]any {
+	return schema(map[string]any{
+		"topic": map[string]any{"type": "string", "maxLength": services.MaxNoteTopic, "description": fmt.Sprintf("What the note is about, at most %d characters", services.MaxNoteTopic)},
+		"text":  map[string]any{"type": "string", "maxLength": services.MaxNoteText, "description": fmt.Sprintf("The note, at most %d characters", services.MaxNoteText)},
+	}, "topic", "text")
+}
+
+func (t *Tools) suggestNote(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Topic string `json:"topic"`
+		Text  string `json:"text"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+
+	suggestion, replaced, err := t.services.Notes.Suggest(ctx, c.root, c.client, in.Topic, in.Text)
+	if err != nil {
+		return nil, err
+	}
+
+	verb := "Suggested"
+	if replaced {
+		verb = "Replaced your suggestion for"
+	}
+
+	return fmt.Sprintf("%s the note %q. The user decides later; carry on, nobody sees it until then.", verb, suggestion.Topic), nil
 }
 
 func (t *Tools) remember(ctx context.Context, c call) (any, error) {

@@ -23,6 +23,9 @@ const (
 	SyncClone SyncOperation = "clone"
 	// SyncSubmodules is het ophalen en bijwerken van submodules (SubmoduleService.Update).
 	SyncSubmodules SyncOperation = "submodules"
+	// SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree). Alle waarden staan in dit blok:
+	// over twee bestanden verdeeld wisselt hun volgorde in de bindings per build.
+	SyncSubtree SyncOperation = "subtree"
 )
 
 // SyncProgress is één voortgangsmelding.

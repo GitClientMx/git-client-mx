@@ -84,6 +84,11 @@ export const MergequeueChanged = "mergequeue:changed";
 export const MutationChanged = "mutation:changed";
 
 /**
+ * Name of the custom event "notes:suggested".
+ */
+export const NotesSuggested = "notes:suggested";
+
+/**
  * Name of the custom event "repo:changed".
  */
 export const RepoChanged = "repo:changed";

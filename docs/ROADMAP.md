@@ -206,9 +206,9 @@ Onderzoek van 10 dec. 2026. Gebouwd: de MCP-instructies passen binnen de 4.096 t
 Open, in deze volgorde:
 
 - Lessen compacter: gebouwd (10 dec. 2026). `get_lessons` geeft alleen wat iets zegt (woorden van de gebruiker, buiten de opdracht, of de regel die de wachtrij aanwees) en telt de rest; nieuwe gebeurtenissen bewaren hoogstens 5 regels. Het venster in de app en het voorstel voor CLAUDE.md gebruiken die regels nog niet.
-- Lessen op het moment dat het speelt: gebouwd (10 dec. 2026), in plaats van bij de start kiezen. Gaat een agent een bestand veranderen waarover de gebruiker iets zei, dan hoort hij dat. Notities blijven zoals ze waren: bij de start alleen de onderwerpen. Nog niet in de app gezien.
+- Lessen op het moment dat het speelt: gebouwd (10 dec. 2026), in plaats van bij de start kiezen. Gaat een agent een bestand veranderen waarover de gebruiker iets zei, dan hoort hij dat. Notities blijven zoals ze waren: bij de start alleen de onderwerpen. In de app gezien (10 dec. 2026): herstelronde en afwijzing, en geen herhaling.
 - Meldingen tussen agents: gebouwd (10 dec. 2026): waarschuwen bij hetzelfde bestand, een grens voorleggen en melden dat een geland branch jouw bestanden raakt (alleen via de merge queue; een agent die niets doet hoort het pas bij zijn volgende actie), via het antwoord op de hooks; geen vrije chat tussen agents. In de app gezien met twee agents (10 dec. 2026); niet gezien: of een agent bij echt werk zijn aanpak erop aanpast. Niet voor bewerkingen via de shell, niet voor agents buiten de app, en claims en berichten overleven een herstart niet.
-- Notities die een agent voorstelt en de gebruiker later in één keer goedkeurt, zonder dat de agent wacht (M).
+- Voorgestelde notities: gebouwd (10 dec. 2026). `suggest_note` wacht niet; de gebruiker keurt goed of wijst af op de Worktrees-pagina of onder Agent notes. Nog niet in de app gezien; geen melding op andere pagina's, en een voorstel is niet te bewerken vóór het goedkeuren.
 
 ### Dossiers
 

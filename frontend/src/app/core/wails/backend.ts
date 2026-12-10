@@ -22,6 +22,7 @@ import {
   TerminalPrompt as TerminalPromptEvent,
   WorktreesStatus,
   BrowseFileChanged,
+  NotesSuggested,
 } from '@bindings/events';
 import {
   BlockResolution,
@@ -299,6 +300,7 @@ import {
   LocalThread,
   LocalThreadStatus,
   AgentNote,
+  NoteSuggestion,
   ReadOrder,
   RoundDiffResult,
   SecretHistory,
@@ -605,6 +607,7 @@ export type {
   LocalThread,
   LocalThreadStatus,
   AgentNote,
+  NoteSuggestion,
   ReadEntry,
   ReadOrder,
   RoundDiffResult,
@@ -3217,6 +3220,30 @@ export class Backend {
   deleteAgentNote(root: string, id: string): Promise<void> {
 
     return call(() => NotesService.Delete(root, id));
+  }
+
+  /** De notities die agents voorstelden en die op de gebruiker wachten, de oudste eerst. */
+  noteSuggestions(root: string): Promise<NoteSuggestion[]> {
+
+    return call(() => NotesService.Suggestions(root));
+  }
+
+  /** Maakt van deze voorstellen notities; passen ze niet allemaal, dan verandert er niets. */
+  approveNoteSuggestions(root: string, ids: string[]): Promise<void> {
+
+    return call(() => NotesService.Approve(root, ids));
+  }
+
+  /** Gooit deze voorstellen weg. */
+  dismissNoteSuggestions(root: string, ids: string[]): Promise<void> {
+
+    return call(() => NotesService.Dismiss(root, ids));
+  }
+
+  /** Een agent stelde een notitie voor in de repository op `root`. */
+  onNoteSuggested(handler: (root: string) => void): () => void {
+
+    return Events.On(NotesSuggested, (event) => handler(event.data));
   }
 
   /** Geeft de agent in de worktree op `path` de gekozen lokale gesprekken als één opdracht. */

@@ -98,6 +98,38 @@ func TestNoteTools(t *testing.T) {
 	}
 }
 
+func TestSuggestNoteDoesNotAsk(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	notes := services.NewNotesService(r.workspace)
+	svc := r.tools.services
+	svc.Notes = services.NewAgentNotes(notes)
+	r.tools = NewTools(r.app, svc)
+
+	// Ook met alle groepen uit en zonder iemand die iets goedkeurt.
+	if text := r.ok("suggest_note", `{"topic":"Build","text":"Run task build first."}`); !strings.Contains(text, "carry on") {
+		t.Errorf("suggest_note = %s", text)
+	}
+	if len(r.app.asked) != 0 {
+		t.Errorf("suggest_note asked the user: %+v", r.app.asked)
+	}
+	if text := r.ok("list_notes", `{}`); !strings.Contains(text, "empty") {
+		t.Errorf("a suggestion shows in list_notes: %s", text)
+	}
+	if text := r.ok("recall", `{"topic":"Build"}`); !strings.Contains(text, "no note") {
+		t.Errorf("a suggestion shows in recall: %s", text)
+	}
+
+	waiting, err := notes.Suggestions(t.Context(), r.dir)
+	if err != nil || len(waiting) != 1 || waiting[0].Agent != "Claude Code" {
+		t.Errorf("Suggestions = %+v, %v", waiting, err)
+	}
+	if text := r.ok("suggest_note", `{"topic":"build","text":"Use wails3 build."}`); !strings.Contains(text, "Replaced your suggestion") {
+		t.Errorf("same topic = %s", text)
+	}
+}
+
 func TestNoteLongerThanTheDialogIsRefused(t *testing.T) {
 	t.Parallel()
 

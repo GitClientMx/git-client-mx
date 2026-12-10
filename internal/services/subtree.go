@@ -7,9 +7,6 @@ import (
 	"git-client-mx/internal/git"
 )
 
-// SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree).
-const SyncSubtree SyncOperation = "subtree"
-
 // SubtreeAction is wat SyncService.Subtree doet.
 type SubtreeAction string
 

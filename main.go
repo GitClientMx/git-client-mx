@@ -75,6 +75,7 @@ func init() {
 	application.RegisterEvent[string](services.EventBisectRepro)
 	application.RegisterEvent[string](services.EventMutationCheck)
 	application.RegisterEvent[services.FileChanged](services.EventFileChanged)
+	application.RegisterEvent[string](services.EventNotesSuggested)
 }
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
@@ -261,6 +262,7 @@ func main() {
 	toolServices.Notes = services.NewAgentNotes(notes)
 	// Of een nieuwe agent de onderwerpen van het notitieblok in zijn eerste prompt krijgt, staat per repository in de instellingen.
 	services.KeepNotesSharingIn(notes, store)
+	services.AnnounceNoteSuggestions(notes, notifier)
 	// Welke branches Historie verbergt en vastpint, staat per repository in de instellingen.
 	services.KeepGraphViewIn(toolServices.History, store)
 	services.GiveNotesTopicsTo(worktrees, notes)

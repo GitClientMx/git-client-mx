@@ -19,6 +19,7 @@ import { plural, timeAgo } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
+import { NoteSuggestions } from '../settings/note-suggestions';
 import { AttemptGroup } from './attempt-group';
 import { editBoundaries } from './boundaries-dialog';
 import { Lessons } from './lessons';
@@ -96,6 +97,7 @@ const LIST_WIDTH_KEY = 'worktrees-list-width';
     Icon,
     Lessons,
     MergeQueue,
+    NoteSuggestions,
     NgTemplateOutlet,
     PromptLibrary,
     Routines,
