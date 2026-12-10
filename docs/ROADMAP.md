@@ -1,4 +1,4 @@
-K, rest |K, rest |K, rest |# Roadmap
+# Roadmap
 
 Stand van 2 dec. 2026: wat er gebouwd is (op nummer, zoals de code ernaar verwijst), wat open staat
 en wat bewust niet gebeurt. Hoe de app werkt, staat in [ONTWIKKELEN.md](ONTWIKKELEN.md).
