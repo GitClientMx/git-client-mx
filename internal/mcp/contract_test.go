@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
@@ -181,6 +182,16 @@ func TestInstructionsAndDescriptionsMatchTheTools(t *testing.T) {
 	check("instructions", instructions)
 	for _, item := range all {
 		check(item.Name+" (description)", item.Description)
+	}
+}
+
+// Claude Code kapt langere instructies af, en dan verdwijnt het eind zonder dat iemand het merkt. Past een nieuwe tool niet meer, kort
+// dan de toelichting in: die hoort in de beschrijving van de tool.
+func TestInstructionsFitWithoutBeingCut(t *testing.T) {
+	t.Parallel()
+
+	if length := utf8.RuneCountInString(instructions); length > maxInstructions {
+		t.Errorf("instructions are %d characters; a client cuts them after %d", length, maxInstructions)
 	}
 }
 
