@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +16,8 @@ import (
 // hij ernaar vraagt (who_edits), en wie er al zat hoort het bij zijn volgende actie. Een bewerking binnen een grens van de
 // gebruiker legt de app aan de gebruiker voor.
 //
+// Landt een branch die raakt aan wat een agent veranderde, dan hoort die dat ook.
+//
 // De berichten stelt de app zelf samen uit wat git en de hooks melden. Er gaat geen vrije tekst van de ene agent naar de andere,
 // en namen van bestanden en branches staan tussen aanhalingstekens: die schreef iemand anders.
 
@@ -23,6 +26,10 @@ const (
 	coordinationTimeout = 4 * time.Second
 	// maxNotices is hoeveel berichten er hoogstens op een agent wachten; de oudste vallen dan weg.
 	maxNotices = 5
+	// maxLandedFiles is hoeveel bestanden een bericht over een landing noemt.
+	maxLandedFiles = 5
+	// landingTimeout is hoe lang de app doet over de vraag wie een landing raakt.
+	landingTimeout = 30 * time.Second
 )
 
 // factsPrefix begint elk bericht: waar het vandaan komt, en dat het geen opdracht is.
@@ -58,8 +65,8 @@ type coordinator struct {
 }
 
 // CoordinateAgents laat de app de agents in haar terminals voor elkaar waarschuwen en grenzen voorleggen. Een functie en geen
-// methode, zoals EnableAgentHooks: zo is het geen binding voor de frontend.
-func CoordinateAgents(terminals *TerminalService, worktrees *WorktreeService) {
+// methode, zoals EnableAgentHooks: zo is het geen binding voor de frontend. Zonder queue (nil) is er niets over landingen.
+func CoordinateAgents(terminals *TerminalService, worktrees *WorktreeService, queue *MergeQueue) {
 	c := &coordinator{
 		worktrees: worktrees,
 		terminals: terminals,
@@ -69,10 +76,67 @@ func CoordinateAgents(terminals *TerminalService, worktrees *WorktreeService) {
 		notices:   map[string][]string{},
 	}
 
+	if queue != nil {
+		queue.landed.add(c.landed)
+	}
+
 	terminals.mu.Lock()
 	defer terminals.mu.Unlock()
 
 	terminals.responder = c.respond
+}
+
+// landed zet een bericht klaar voor elke draaiende agent die iets veranderde, of ging veranderen, wat item ook veranderde.
+func (c *coordinator) landed(root, base string, item QueueItem) {
+	ctx, cancel := context.WithTimeout(context.Background(), landingTimeout)
+	defer cancel()
+
+	out, err := c.worktrees.workspace.git.Read(ctx, root, "diff", "--name-only", "-z", "--no-renames", item.Base+"..."+item.Head, "--")
+	if err != nil {
+		slog.Warn("coordination", "action", "files of a landed branch", "branch", item.Branch, "error", err)
+
+		return
+	}
+	files := strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
+
+	list, err := c.worktrees.List(ctx, root)
+	if err != nil {
+		slog.Warn("coordination", "action", "worktrees after a landing", "branch", item.Branch, "error", err)
+
+		return
+	}
+
+	for _, terminal := range c.terminals.List() {
+		// De hoofdwerkmap heeft de landing al, en de agent van de gelande branch weet het.
+		i := slices.IndexFunc(list.Worktrees, func(info WorktreeInfo) bool { return samePath(info.Path, terminal.Path) })
+		if !terminal.Running || i < 0 || list.Worktrees[i].Main || samePath(terminal.Path, item.Path) {
+			continue
+		}
+		info := list.Worktrees[i]
+
+		c.mu.Lock()
+		var shared []string
+		for _, file := range files {
+			if c.checked[terminal.ID+"\x00"+file] || containsFile(info.uncommitted, file) || containsFile(info.committed, file) {
+				shared = append(shared, strconv.Quote(file))
+			}
+		}
+		if len(shared) > 0 {
+			names := strings.Join(shared[:min(len(shared), maxLandedFiles)], ", ")
+			if more := len(shared) - maxLandedFiles; more > 0 {
+				names += fmt.Sprintf(" and %d more", more)
+			}
+			c.notify(terminal.ID, fmt.Sprintf("%q has just landed on %q and changes %s, which you changed too. Your branch does not have "+
+				"that yet: merge %q into it before you build further on these files.", item.Branch, base, names, base))
+		}
+		c.mu.Unlock()
+	}
+}
+
+// notify zet notice klaar voor de agent in terminal id, tot zijn volgende actie. Alleen onder c.mu aanroepen.
+func (c *coordinator) notify(id, notice string) {
+	c.notices[id] = append(c.notices[id], notice)
+	c.notices[id] = c.notices[id][max(0, len(c.notices[id])-maxNotices):]
 }
 
 // respond is het antwoord op een hook van de agent in terminal.
@@ -198,8 +262,7 @@ func (c *coordinator) claim(ctx context.Context, terminal Terminal, root, own, f
 	notice := fmt.Sprintf("%q has just started changing %q, which you changed too. Keep your change there small and tell the user, "+
 		"so the merge conflict is no surprise.", terminal.Title, file)
 	for _, other := range notify {
-		c.notices[other.ID] = append(c.notices[other.ID], notice)
-		c.notices[other.ID] = c.notices[other.ID][max(0, len(c.notices[other.ID])-maxNotices):]
+		c.notify(other.ID, notice)
 	}
 
 	return fmt.Sprintf("%q is also changed in %s. Avoid it if you can; otherwise keep your change small and tell the user, "+

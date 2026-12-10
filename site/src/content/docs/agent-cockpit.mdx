@@ -363,7 +363,9 @@ it. The question covers the editing tools of Claude Code, not what an agent chan
 ## Agents hear about each other
 
 When an agent in a terminal inside the app starts editing a file that another worktree also changes, the
-app tells it at that moment. The agent that was there first hears it with its next step. The app writes
+app tells it at that moment. The agent that was there first hears it with its next step. And when you land
+a branch from the merge queue, every other agent that changed one of the same files hears that too, with
+its next step, and is told to merge your branch in first. The app writes
 these notes itself from what git and Claude Code report; no text goes from one agent to another. Agents
 running outside the app do not get them: they can still ask with `who_edits`.
 

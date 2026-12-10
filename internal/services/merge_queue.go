@@ -273,6 +273,8 @@ type MergeQueue struct {
 	queues map[string]*repoQueue
 	// finished krijgt elk item waarvan de proef klaar is (zie onFinished).
 	finished listeners[func(QueueItem)]
+	// landed krijgt elke branch die net landde, met de repository en de branch waar hij op kwam (zie coordinator).
+	landed listeners[func(root, base string, item QueueItem)]
 }
 
 // onFinished laat fn aanroepen als de proef van een item klaar is: ready, conflict of failed.
@@ -605,6 +607,10 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 
 	q.announceReleased(rq, released)
 	q.recordLandedSmells(ctx, root, rq.main, item)
+	// Naast Land: wie meeluistert vraagt git van alles, en de gebruiker wacht hier niet op.
+	for _, fn := range q.landed.all() {
+		go fn(root, before.Branch, item)
+	}
 	// De eerste testronde is geen herstelronde.
 	q.prompts.finish(rq.main, item.Branch, PromptMerged, item.Rounds-1)
 	q.changed(rq)

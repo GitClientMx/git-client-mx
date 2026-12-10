@@ -179,6 +179,10 @@ func TestLandingWithSmellsIsALesson(t *testing.T) {
 	if event.Kind != LessonSmell || event.Branch != "agent/one" || len(event.Smells) == 0 || !slices.Contains(event.Files, "sync_test.go") {
 		t.Errorf("gebeurtenis = %+v", event)
 	}
+	want := settings.LessonFinding{Kind: string(SmellSkippedTest), File: "sync_test.go", Line: 4, Text: `t.Skip("later")`}
+	if len(event.Found) != 1 || event.Found[0] != want {
+		t.Errorf("de regel hoort erbij: %+v", event.Found)
+	}
 }
 
 func TestSendingCommentsIsALesson(t *testing.T) {

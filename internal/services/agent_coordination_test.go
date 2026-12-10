@@ -1,10 +1,12 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"git-client-mx/internal/settings"
 )
@@ -14,7 +16,7 @@ func coordinated(t *testing.T) (w *worktreeEnv, one, two Terminal) {
 	t.Helper()
 
 	w = newWorktreeEnv(t)
-	CoordinateAgents(w.terminals, w.service)
+	CoordinateAgents(w.terminals, w.service, nil)
 
 	start := func(name string) Terminal {
 		terminal, _, err := w.terminals.startClaude(w.create(name), name, "")
@@ -128,6 +130,60 @@ func TestHookReplyIsWhatClaudeCodeReads(t *testing.T) {
 		}
 		if string(data) != test.want {
 			t.Errorf("%s %+v = %s, want %s", test.event, test.reply, data, test.want)
+		}
+	}
+}
+
+func TestALandingIsToldToTheAgentsItTouches(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	CoordinateAgents(q.terminals, q.service, q.queue)
+	ctx := context.Background()
+
+	start := func(name string) Terminal {
+		terminal, _, err := q.terminals.startClaude(q.create(name), name, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return terminal
+	}
+	// De agent die er niets mee te maken heeft eerst: tegen de tijd dat een ander zijn bericht heeft, is hij nagekeken.
+	unrelated, landing, writing, claiming := start("unrelated"), start("landing"), start("writing"), start("claiming")
+	q.writeIn(unrelated.Path, "other.txt", "mine\n")
+	q.writeIn(writing.Path, "shared.txt", "mine\n")
+	edit(q.worktreeEnv, claiming, "PreToolUse", "shared.txt")
+	q.commitIn(landing.Path, "shared.txt", "landed\n")
+
+	if err := q.queue.Enqueue(ctx, q.root, landing.Path); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("klaar", itemState("landing", QueueReady))
+	next := func(terminal Terminal) string {
+		return q.terminals.hookReply(terminal.ID, hookCall{Event: "PostToolUse"}).Context
+	}
+	// Wat de claim hierboven aan anderen meldde, is hier niet de vraag.
+	for _, terminal := range []Terminal{unrelated, landing, writing, claiming} {
+		next(terminal)
+	}
+	if err := q.queue.Land(ctx, q.root, landing.Path); err != nil {
+		t.Fatal(err)
+	}
+
+	want := `"agent/landing" has just landed on "main" and changes "shared.txt"`
+	for _, terminal := range []Terminal{writing, claiming} {
+		got := ""
+		for deadline := time.Now().Add(20 * time.Second); got == "" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+			got = next(terminal)
+		}
+		if !strings.Contains(got, want) {
+			t.Errorf("%s heard %q, want %q", terminal.Title, got, want)
+		}
+	}
+	for _, terminal := range []Terminal{unrelated, landing} {
+		if got := next(terminal); got != "" {
+			t.Errorf("%s has nothing to do with it, but heard %q", terminal.Title, got)
 		}
 	}
 }

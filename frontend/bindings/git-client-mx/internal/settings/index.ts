@@ -4,6 +4,7 @@
 export {
     AgentBoundary,
     LessonEvent,
+    LessonFinding,
     MCPActions,
     PromptRecord,
     QueuedTask,
