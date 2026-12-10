@@ -153,9 +153,14 @@ func TestBrowseDeleteRefusesDetoursIntoTheGitFolder(t *testing.T) {
 func TestWindowsAliasOfAName(t *testing.T) {
 	t.Parallel()
 
-	for name, want := range map[string]bool{"notes.": true, "notes ": true, ".git.": true, "notes": false, ".env": false} {
-		if got := trimmedByWindows(name); got != want {
-			t.Errorf("trimmedByWindows(%q) = %v, wil %v", name, got, want)
+	for _, name := range []string{"notes.", "notes" + " ", ".git."} {
+		if !trimmedByWindows(name) {
+			t.Errorf("trimmedByWindows(%q) = false", name)
+		}
+	}
+	for _, name := range []string{"notes", ".env"} {
+		if trimmedByWindows(name) {
+			t.Errorf("trimmedByWindows(%q) = true", name)
 		}
 	}
 }
