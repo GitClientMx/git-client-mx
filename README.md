@@ -4,18 +4,23 @@
 </h1>
 
 <p align="center">
-  <strong>A fast desktop git client that is built for working with Claude Code.</strong><br>
-  See what your AI agents are doing, review their work and merge it, without leaving one window.
+  <strong>Your agents write the code. You decide what lands.</strong><br>
+  Git Client MX is an open-source git client for Windows, built for working with Claude Code.
 </p>
 
 ![Git Client MX showing the Changes view: staged and unstaged files on the left, a word-level diff on the right](docs/screenshots/changes.png)
 
-Git Client MX is a native desktop app for everyday git: stage, commit, branch, merge, rebase and
-read history. It drives the `git` you already have installed, so your config, hooks, credentials
-and SSH keys behave exactly as they do in the terminal. On top of that it adds what most git
-clients lack: a cockpit for **parallel Claude Code agents** with a **local merge queue** that tests
-their work before it lands, an **MCP server** that lets Claude Code work with the repository you
-have open, and an optional **Claude assistant** that gets you out of a bad merge.
+## Introduction
+
+Stage, commit, branch and merge as you are used to. Git Client MX runs your own `git`, so your
+config, hooks, credentials and SSH keys work just as they do in the terminal.
+
+When Claude Code does part of the work, the same window helps you stay in charge:
+
+- **follow** several agents side by side, each in its own worktree;
+- **test** their work in a local merge queue before it lands;
+- **connect** Claude Code to the open repository through the built-in MCP server;
+- **get unstuck** from a bad merge with the optional Claude assistant.
 
 ## Why choose Git Client MX
 
