@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -199,6 +200,60 @@ func TestALandingIsToldToTheAgentsItTouches(t *testing.T) {
 	for _, terminal := range []Terminal{unrelated, landing} {
 		if got := next(terminal); got != "" {
 			t.Errorf("%s has nothing to do with it, but heard %q", terminal.Title, got)
+		}
+	}
+}
+
+func TestAnEditComesWithWhatTheUserSaidAboutThatFile(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	CoordinateAgents(q.terminals, q.service, q.queue)
+	// Zoals in main: de lessen komen er na de coördinator bij.
+	lessons := NewLessonService(q.workspace, settings.NewStore(filepath.Join(t.TempDir(), "settings.json")), q.queue)
+
+	wide := []string{"a.txt"}
+	for i := range maxLessonScatter {
+		wide = append(wide, fmt.Sprintf("other%d.txt", i))
+	}
+	for _, event := range []settings.LessonEvent{
+		{Kind: LessonRepair, Branch: "agent/old", Note: "run the tests in WSL", Files: []string{"a.txt", "b.txt"}},
+		{Kind: LessonScope, Branch: "agent/scope", Files: []string{"a.txt"}},
+		// Niets gezegd, of over zoveel bestanden tegelijk dat het niet over dit ene gaat.
+		{Kind: LessonRejected, Branch: "agent/silent", Files: []string{"a.txt"}},
+		{Kind: LessonRejected, Branch: "agent/wide", Note: "too much at once", Files: wide},
+		{Kind: LessonSmell, Branch: "agent/smell", Files: []string{"a.txt"}, Found: []settings.LessonFinding{{File: "a.txt", Text: "AGENT-LINE"}}},
+	} {
+		if err := lessons.record(q.root, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	terminal, _, err := q.terminals.startClaude(q.create("one"), "one", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := edit(q.worktreeEnv, terminal, "PreToolUse", "a.txt").Context
+	for _, want := range []string{
+		factsPrefix,
+		`the user sent "agent/old", which changed "a.txt", back for repair and wrote: "run the tests in WSL"`,
+		`the user marked the change to "a.txt" in "agent/scope" as outside the request`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("context misses %q: %q", want, got)
+		}
+	}
+	for _, not := range []string{"agent/silent", "agent/wide", "agent/smell", "AGENT-LINE"} {
+		if strings.Contains(got, not) {
+			t.Errorf("context has %q: %q", not, got)
+		}
+	}
+
+	// Elke les één keer per agent, ook als een ander bestand er weer bij hoort.
+	for _, file := range []string{"a.txt", "b.txt"} {
+		if again := edit(q.worktreeEnv, terminal, "PreToolUse", file); again.Context != "" {
+			t.Errorf("%s: the lesson came twice: %q", file, again.Context)
 		}
 	}
 }
