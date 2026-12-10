@@ -207,7 +207,7 @@ Open, in deze volgorde:
 
 - Lessen compacter (M): de woorden van de gebruiker en de betreffende regel, geen lange bestandslijsten.
 - Bij de start alleen de lessen en notities meegeven die bij de taak passen (M).
-- Claims en meldingen tussen agents (M/L): `who_edits` bewaart wat een agent van plan is, en de app duwt feiten (iemand raakt jouw bestand, een branch is geland) als `additionalContext` in het antwoord op een hook. Geen vrije chat tussen agents. Eerst proeven of `PreToolUse` en `PostToolUse` dat via `http` aannemen.
+- Meldingen tussen agents, rest (M): "een branch is geland en raakt jouw bestanden". Gebouwd (10 dec. 2026): waarschuwen bij hetzelfde bestand en een grens voorleggen, via het antwoord op de hooks; geen vrije chat tussen agents. Niet gezien: twee echte agents tegelijk, en of een agent zijn aanpak erop aanpast. Niet voor bewerkingen via de shell, niet voor agents buiten de app, en claims en berichten overleven een herstart niet.
 - Notities die een agent voorstelt en de gebruiker later in één keer goedkeurt, zonder dat de agent wacht (M).
 
 ### Dossiers

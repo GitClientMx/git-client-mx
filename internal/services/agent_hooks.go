@@ -1,16 +1,19 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,7 +50,11 @@ const (
 // beslist zelf, aan de hand van zijn soort (zie stateOf).
 //
 // SessionStart geeft geen stand, maar het model van de sessie (voor de herkomst van commits, roadmap 71).
-var hookEvents = []string{"UserPromptSubmit", "PostToolUse", "Stop", "Notification", "SessionStart"}
+var hookEvents = []string{"UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Notification", "SessionStart"}
+
+// editTools zijn de acties waarvoor de app PreToolUse wil horen: die een bestand veranderen. Wat een agent met een shell doet,
+// ziet de app zo niet.
+const editTools = "Edit|Write|NotebookEdit"
 
 // maxHookBody is hoe groot een melding van een hook mag zijn: ruim de velden die de app leest.
 const maxHookBody = 1 << 20
@@ -66,6 +73,8 @@ type AgentHooks struct {
 	// onSubmit krijgt de opdracht die Claude Code zojuist kreeg (UserPromptSubmit), voordat de hook
 	// antwoordt: Claude Code wacht erop, dus wat hier gebeurt, gebeurt vóór de agent aan het werk gaat.
 	onSubmit func(terminal, prompt string)
+	// respond zegt wat de app terugzegt op een actie van Claude Code (zie coordinator); nil zonder.
+	respond func(terminal string, call hookCall) hookReply
 	// onSession krijgt het model waarmee een sessie van Claude Code begon (SessionStart); leeg als hij het niet meldde.
 	onSession func(terminal, model string)
 
@@ -183,7 +192,11 @@ func (h *AgentHooks) settings(secret string) []byte {
 			// dan dezelfde melding van stdin door. De aanhalingstekens om @- zijn voor PowerShell, zonder Git Bash.
 			hook = map[string]any{"type": "command", "command": `curl.exe --silent --noproxy "*" --max-time 5 --data-binary "@-" ` + url, "timeout": 10}
 		}
-		hooks[event] = []any{map[string]any{"hooks": []any{hook}}}
+		group := map[string]any{"hooks": []any{hook}}
+		if event == "PreToolUse" {
+			group["matcher"] = editTools
+		}
+		hooks[event] = []any{group}
 	}
 	data, _ := json.Marshal(map[string]any{"hooks": hooks}) //nolint:errcheck // Alleen strings en getallen.
 
@@ -212,6 +225,10 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 		NotificationType string `json:"notification_type"`
 		Prompt           string `json:"prompt"`
 		Model            string `json:"model"`
+		ToolInput        struct {
+			File     string `json:"file_path"`
+			Notebook string `json:"notebook_path"`
+		} `json:"tool_input"`
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxHookBody))
 	if err == nil {
@@ -228,8 +245,37 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 		h.onPrompt(target.terminal, state)
 	}
 
+	var reply hookReply
+	if h.respond != nil && slices.Contains(replyEvents, parts[2]) {
+		reply = h.respond(target.terminal, hookCall{Event: parts[2], File: cmp.Or(body.ToolInput.File, body.ToolInput.Notebook)})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write([]byte("{}")) //nolint:errcheck // Claude Code leest het antwoord niet.
+	// Een antwoord dat niet aankomt, is een hook zonder antwoord: Claude Code gaat dan gewoon door.
+	if err := json.NewEncoder(w).Encode(reply.output(parts[2])); err != nil {
+		slog.Debug("hook reply", "event", parts[2], "error", err)
+	}
+}
+
+// replyEvents zijn de hooks waarop de app iets terugzegt. Niet Stop: tekst daar laat de agent nog een beurt doen.
+var replyEvents = []string{"UserPromptSubmit", "PreToolUse", "PostToolUse"}
+
+// output is het antwoord zoals Claude Code het leest; leeg zonder iets te melden.
+func (r hookReply) output(event string) map[string]any {
+	specific := map[string]any{}
+	if r.Context != "" {
+		specific["additionalContext"] = r.Context
+	}
+	if r.Ask != "" && event == "PreToolUse" {
+		specific["permissionDecision"] = "ask"
+		specific["permissionDecisionReason"] = r.Ask
+	}
+	if len(specific) == 0 {
+		return map[string]any{}
+	}
+	specific["hookEventName"] = event
+
+	return map[string]any{"hookSpecificOutput": specific}
 }
 
 // stateOf is de stand die een hook betekent; known is onwaar voor wat de app niet volgt.

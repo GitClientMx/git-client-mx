@@ -237,6 +237,10 @@ func main() {
 	if !serverMode {
 		services.EnableScreenshots(worktrees, desktop.Screenshot, desktop.ScreenshotSteps)
 	}
+	// Agents in de terminals van de app horen van elkaar als ze hetzelfde bestand raken, en een grens wordt voorgelegd.
+	if !serverMode {
+		services.CoordinateAgents(terminals, worktrees)
+	}
 	// De grenzen voor agents per repository, uit de instellingen: voor de cockpit en who_edits.
 	boundaries := services.NewBoundaryService(workspace, store, worktrees)
 
