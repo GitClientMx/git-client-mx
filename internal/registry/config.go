@@ -113,7 +113,8 @@ func (c *Config) Unreadable(file string) {
 	base := path.Base(file)
 	var eco Ecosystem
 	switch strings.ToLower(base) {
-	case ".npmrc", "npmrc", ".yarnrc", ".yarnrc.yml", "package.json", "package-lock.json", "npm-shrinkwrap.json":
+	case ".npmrc", "npmrc", ".yarnrc", ".yarnrc.yml", "package.json", "package-lock.json", "npm-shrinkwrap.json",
+		"bunfig.toml", ".bunfig.toml", "pnpm-workspace.yaml":
 		eco = NPM
 	case "pip.conf", "pip.ini", "pyproject.toml", "uv.toml", "poetry.lock", "uv.lock":
 		eco = PyPI
@@ -149,6 +150,7 @@ func publicPyPI(address string) bool {
 // AddFile leest een configuratiebestand, manifest of lockfile; andere namen doen niets. file is het
 // pad of de naam; "config.json" is de globale configuratie van Composer.
 func (c *Config) AddFile(file string, content []byte) {
+	content = withoutBOM(content)
 	base := path.Base(file)
 	lower := strings.ToLower(base)
 	switch {
@@ -156,6 +158,10 @@ func (c *Config) AddFile(file string, content []byte) {
 		c.npmrc(base, content)
 	case lower == ".yarnrc.yml":
 		c.yarnYAML(content)
+	case lower == "bunfig.toml" || lower == ".bunfig.toml":
+		c.bunfig(content)
+	case lower == "pnpm-workspace.yaml":
+		c.pnpmWorkspace(content)
 	case lower == "pip.conf" || lower == "pip.ini" || (strings.HasPrefix(lower, "requirements") && path.Ext(lower) == ".txt"):
 		c.pip(base, content)
 	case lower == "nuget.config":
@@ -183,6 +189,149 @@ func (c *Config) AddFile(file string, content []byte) {
 	case base == "go.mod":
 		c.goMod(content)
 	}
+}
+
+// withoutBOM haalt de BOM weg die een editor op Windows voor de inhoud kan zetten.
+func withoutBOM(content []byte) []byte {
+	return bytes.TrimPrefix(content, []byte{0xEF, 0xBB, 0xBF})
+}
+
+// bunfig leest het register en de scopes van Bun: een adres, of een tabel met "url".
+func (c *Config) bunfig(content []byte) {
+	var doc map[string]any
+	if _, err := toml.Decode(string(content), &doc); err != nil {
+		c.Unreadable("bunfig.toml")
+
+		return
+	}
+	address := func(value any) string {
+		if options, ok := value.(map[string]any); ok {
+			value = options["url"]
+		}
+		text, _ := value.(string)
+
+		return text
+	}
+	install := table(doc, "install")
+	if value, ok := install["registry"]; ok {
+		c.npmSetting("bunfig.toml", "registry", address(value))
+	}
+	for scope, value := range table(install, "scopes") {
+		c.npmSetting("bunfig.toml", "@"+strings.TrimPrefix(scope, "@")+":registry", address(value))
+	}
+}
+
+// pnpmWorkspace leest "registry" en "registries" uit pnpm-workspace.yaml, zonder YAML-lezer zoals bij
+// yarnYAML.
+func (c *Config) pnpmWorkspace(content []byte) {
+	const source = "pnpm-workspace.yaml"
+	inRegistries := false
+	for line := range strings.SplitSeq(string(content), "\n") {
+		trimmed := strings.TrimSpace(line)
+		name, value, _ := strings.Cut(trimmed, ":")
+		name, value = strings.Trim(name, `"'`), strings.TrimSpace(value)
+		switch {
+		case trimmed == "" || strings.HasPrefix(trimmed, "#"):
+		case !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t"):
+			inRegistries = name == "registries"
+			if name == "registry" {
+				c.npmSetting(source, "registry", value)
+			}
+			// Op één regel is het zo niet te lezen.
+			if inRegistries && value != "" && value != "{}" {
+				c.block(NPM, source+" could not be read")
+			}
+		case inRegistries && name == "default":
+			c.npmSetting(source, "registry", value)
+		case inRegistries:
+			c.npmSetting(source, name+":registry", value)
+		}
+	}
+}
+
+// WorkspacePatterns zijn de mappen die package.json ("workspaces") of pnpm-workspace.yaml ("packages")
+// als onderdeel van de workspace noemt, als patroon vanaf de map van dat bestand.
+func WorkspacePatterns(file string, content []byte) []string {
+	content = withoutBOM(content)
+	var patterns []string
+	if path.Base(file) == "pnpm-workspace.yaml" {
+		inPackages := false
+		for line := range strings.SplitSeq(string(content), "\n") {
+			trimmed := strings.TrimSpace(line)
+			item, listed := strings.CutPrefix(trimmed, "- ")
+			switch {
+			case trimmed == "" || strings.HasPrefix(trimmed, "#"):
+			case listed && inPackages:
+				patterns = append(patterns, strings.Trim(strings.TrimSpace(item), `"'`))
+			case !strings.HasPrefix(line, " "):
+				inPackages = trimmed == "packages:"
+			}
+		}
+
+		return patterns
+	}
+
+	var manifest struct {
+		Workspaces json.RawMessage `json:"workspaces"`
+	}
+	if json.Unmarshal(content, &manifest) != nil {
+		return nil
+	}
+	if json.Unmarshal(manifest.Workspaces, &patterns) == nil {
+		return patterns
+	}
+	// Yarn kent ook {"packages": [...]}.
+	var object struct {
+		Packages []string `json:"packages"`
+	}
+	if json.Unmarshal(manifest.Workspaces, &object) != nil {
+		return nil
+	}
+
+	return object.Packages
+}
+
+// AddWorkspaceMember houdt de naam van een pakket uit de workspace tegen.
+func (c *Config) AddWorkspaceMember(content []byte) {
+	var manifest struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal(withoutBOM(content), &manifest) == nil && manifest.Name != "" {
+		c.Withhold(NPM, manifest.Name, "part of this project")
+	}
+}
+
+// AddRequirements leest een requirements-bestand, ook een met een andere naam dat ingesloten wordt.
+func (c *Config) AddRequirements(file string, content []byte) {
+	c.pip(path.Base(file), withoutBOM(content))
+}
+
+// UnreadableRequirements meldt een ingesloten requirements-bestand dat niet te lezen is: daar kan een
+// eigen index in staan.
+func (c *Config) UnreadableRequirements(file string) {
+	c.block(PyPI, path.Base(file)+" could not be read")
+}
+
+// RequirementIncludes zijn de bestanden die een requirements-bestand met -r of -c insluit.
+func RequirementIncludes(content []byte) []string {
+	var includes []string
+	for line := range strings.SplitSeq(string(withoutBOM(content)), "\n") {
+		line, _, _ = strings.Cut(strings.TrimSpace(line), " #")
+		for _, option := range []string{"--requirement", "--constraint", "-r", "-c"} {
+			rest, ok := strings.CutPrefix(line, option)
+			// Een lange optie eindigt met een spatie of "=", een korte mag eraan vast.
+			if !ok || (strings.HasPrefix(option, "--") && !strings.HasPrefix(rest, "=") && strings.TrimLeft(rest, " \t") == rest) {
+				continue
+			}
+			if fields := strings.Fields(strings.TrimLeft(rest, " \t=")); len(fields) > 0 {
+				includes = append(includes, fields[0])
+			}
+
+			break
+		}
+	}
+
+	return includes
 }
 
 // npmrc leest .npmrc ("registry=…", "@scope:registry=…") en .yarnrc ("registry …").
@@ -409,6 +558,7 @@ func NPMAlias(spec string) string {
 
 type npmLocked struct {
 	Name         string                     `json:"name"`
+	Version      string                     `json:"version"`
 	Resolved     string                     `json:"resolved"`
 	Link         bool                       `json:"link"`
 	Dependencies map[string]json.RawMessage `json:"dependencies"`
@@ -454,6 +604,10 @@ func (c *Config) npmLockTree(entries map[string]json.RawMessage) {
 		}
 		if entry.Resolved != "" && !publicNPM(entry.Resolved) {
 			c.Withhold(NPM, name, "the lockfile takes it from elsewhere")
+			// Een alias staat hier als "npm:naam@versie": ook het pakket erachter.
+			if alias := NPMAlias(entry.Version); alias != "" {
+				c.Withhold(NPM, alias, "the lockfile takes it from elsewhere")
+			}
 		}
 		c.npmLockTree(entry.Dependencies)
 	}

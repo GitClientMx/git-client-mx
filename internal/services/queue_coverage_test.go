@@ -176,3 +176,13 @@ func TestMergeQueueRejectsACoverageReportOfOtherSource(t *testing.T) {
 		t.Fatalf("coverage = %+v", coverage)
 	}
 }
+
+// Git zet een tab achter een pad met een spatie; zo'n bestand telt gewoon mee.
+func TestChangedLinesOfAPathWithSpaces(t *testing.T) {
+	t.Parallel()
+
+	got := branchChangedLines("--- a/src/My Widget/a.ts\t\n+++ b/src/My Widget/a.ts\t\r\n@@ -0,0 +1 @@\n+x\n")
+	if !got["src/My Widget/a.ts"][1] {
+		t.Errorf("changed = %v", got)
+	}
+}

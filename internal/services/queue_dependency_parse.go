@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"git-client-mx/internal/registry"
 )
 
 // De manifesten en lockfiles lezen voor queue_dependency_smell.go (100, 104). Een lezer geeft false
@@ -299,8 +301,13 @@ func npmLockTree(entries map[string]json.RawMessage, list *packageList) {
 		if json.Unmarshal(raw, &entry) != nil {
 			continue
 		}
+		version := entry.Version
+		// Versie 1 schrijft een alias als "npm:naam@versie": het gaat om het pakket erachter.
+		if alias := registry.NPMAlias(version); alias != "" {
+			name, version = alias, version[strings.LastIndex(version, "@")+1:]
+		}
 		list.indirect[name] = ""
-		list.resolve(name, entry.Version)
+		list.resolve(name, version)
 		npmLockTree(entry.Dependencies, list)
 	}
 }

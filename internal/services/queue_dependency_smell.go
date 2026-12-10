@@ -1,6 +1,7 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -78,6 +79,12 @@ func (p packageFile) limit() int64 {
 	return maxManifestBytes
 }
 
+// parse leest de inhoud, zonder de BOM die een editor op Windows ervoor kan zetten: npm leest zo'n
+// bestand gewoon.
+func (p packageFile) parse(content []byte) (packageList, bool) {
+	return p.read(bytes.TrimPrefix(content, []byte{0xEF, 0xBB, 0xBF}))
+}
+
 // packageFileFor herkent de manifesten en lockfiles aan hun naam.
 func packageFileFor(file string) (packageFile, bool) {
 	base := path.Base(file)
@@ -147,13 +154,13 @@ type packageChange struct {
 // bestand.
 func comparePackages(file string, kind packageFile, before, after []byte) packageChange {
 	change := packageChange{file: file, eco: kind.eco, newFile: before == nil}
-	now, ok := kind.read(after)
+	now, ok := kind.parse(after)
 	if !ok {
 		return change
 	}
 	var old packageList
 	if before != nil {
-		old, ok = kind.read(before)
+		old, ok = kind.parse(before)
 		// Een onleesbare oude lockfile zou alles nieuw maken.
 		if !ok && kind.lock {
 			return change

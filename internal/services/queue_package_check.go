@@ -25,6 +25,10 @@ const (
 	maxCheckedPackages = 60
 	// maxConfigBytes is hoe groot een configuratiebestand mag zijn om te lezen.
 	maxConfigBytes = 1 << 20
+	// maxRequirementFiles en maxWorkspaceMembers begrenzen hoeveel bestanden er gelezen worden; bij meer
+	// gaat er van dat ecosysteem niets weg.
+	maxRequirementFiles = 100
+	maxWorkspaceMembers = 500
 )
 
 // PackageCheckName is een nieuw pakket in het plan.
@@ -170,11 +174,16 @@ func (q *MergeQueue) packageItem(ctx context.Context, root, worktree string) (Qu
 var projectConfigFiles = []string{
 	".npmrc", ".yarnrc", ".yarnrc.yml", "package.json", "package-lock.json", "pip.conf", "pip.ini", "pyproject.toml", "uv.toml",
 	"nuget.config", "NuGet.config", "NuGet.Config", ".cargo/config.toml", ".cargo/config", "Cargo.toml", "composer.json", "go.mod",
+	"bunfig.toml", "pnpm-workspace.yaml",
 }
+
+// inheritedConfigFiles lezen NuGet en Cargo ook uit elke map boven de repository.
+var inheritedConfigFiles = []string{"nuget.config", "NuGet.config", "NuGet.Config", ".cargo/config.toml", ".cargo/config"}
 
 // registryConfig leest wat het project en de gebruiker over registers zeggen. Van het project: de map
 // van elk gewijzigd manifest en alles erboven, in de basis, in de proef-merge en op schijf (een .npmrc
-// staat vaak niet in git).
+// staat vaak niet in git). Verder de requirements-bestanden daar, de pakketten van een workspace en
+// de configuratie boven de repository.
 func (q *MergeQueue) registryConfig(ctx context.Context, root string, item QueueItem, changes []packageChange) (*registry.Config, error) {
 	config := registry.NewConfig()
 	q.packages.user(config)
@@ -213,35 +222,250 @@ func (q *MergeQueue) registryConfig(ctx context.Context, root string, item Queue
 		}
 	}
 
+	dirs := map[ecosystem]map[string]bool{}
+	for _, change := range changes {
+		if dirs[change.eco] == nil {
+			dirs[change.eco] = map[string]bool{}
+		}
+		for dir := path.Dir(change.file); ; dir = path.Dir(dir) {
+			dirs[change.eco][dir] = true
+			if dir == "." {
+				break
+			}
+		}
+	}
+	if err := q.readRequirements(ctx, config, root, item, dirs[ecoPyPI]); err != nil {
+		return nil, err
+	}
+	if err := q.readWorkspaces(ctx, config, root, item, dirs[ecoNPM]); err != nil {
+		return nil, err
+	}
+	for _, top := range []string{root, item.Path} {
+		addInheritedConfig(config, filepath.FromSlash(top))
+	}
+
 	return config, nil
+}
+
+// addInheritedConfig leest de configuratie uit de mappen boven top.
+func addInheritedConfig(config *registry.Config, top string) {
+	for dir := filepath.Dir(top); ; dir = filepath.Dir(dir) {
+		for _, name := range inheritedConfigFiles {
+			file := filepath.Join(dir, filepath.FromSlash(name))
+			addConfigFile(config, file, filepath.Base(file), maxConfigBytes)
+		}
+		if dir == filepath.Dir(dir) {
+			return
+		}
+	}
+}
+
+// treeFiles zijn de paden in commit onder dir ("." is alles), met args voor git ls-tree.
+func (q *MergeQueue) treeFiles(ctx context.Context, root, commit, dir string, args ...string) ([]string, error) {
+	args = append([]string{"ls-tree", "-z", "--name-only", "--full-tree"}, args...)
+	args = append(args, "--end-of-options", commit)
+	if dir != "." {
+		args = append(args, "--", dir+"/")
+	}
+	out, err := q.workspace.git.Read(ctx, root, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), nil
+}
+
+// readRequirements leest elk requirements-bestand in dirs, en wat die met -r of -c insluiten: ook daar
+// kan een eigen index staan. Wat niet te vinden of te lezen is, houdt PyPI tegen.
+func (q *MergeQueue) readRequirements(ctx context.Context, config *registry.Config, root string, item QueueItem, dirs map[string]bool) error {
+	var queue []string
+	seen := map[string]bool{}
+	add := func(file string) {
+		if !seen[file] {
+			seen[file] = true
+			queue = append(queue, file)
+		}
+	}
+	found := func(file string) {
+		if kind, ok := packageFileFor(file); ok && kind.eco == ecoPyPI && path.Ext(file) == ".txt" {
+			add(file)
+		}
+	}
+	for dir := range dirs {
+		for _, commit := range []string{item.Base, item.Merge} {
+			files, err := q.treeFiles(ctx, root, commit, dir)
+			if err != nil {
+				return err
+			}
+			for _, file := range files {
+				found(file)
+			}
+		}
+		for _, top := range []string{root, item.Path} {
+			// Een map die er op schijf niet is, heeft ook geen bestanden.
+			entries, _ := os.ReadDir(filepath.Join(top, filepath.FromSlash(dir)))
+			for _, entry := range entries {
+				found(path.Join(dir, entry.Name()))
+			}
+		}
+	}
+
+	for i := 0; i < len(queue); i++ {
+		file := queue[i]
+		if i == maxRequirementFiles {
+			config.UnreadableRequirements(file)
+
+			break
+		}
+		contents, unreadable, err := q.versionsOf(ctx, root, item, file)
+		if err != nil {
+			return err
+		}
+		if unreadable || len(contents) == 0 {
+			config.UnreadableRequirements(file)
+		}
+		for _, content := range contents {
+			config.AddRequirements(file, content)
+			for _, include := range registry.RequirementIncludes(content) {
+				include = strings.ReplaceAll(include, `\`, "/")
+				target := path.Join(path.Dir(file), include)
+				// Een adres, een variabele of een pad buiten de repository is hier niet te volgen.
+				if path.IsAbs(include) || strings.ContainsAny(include, ":$") || !filepath.IsLocal(filepath.FromSlash(target)) {
+					config.UnreadableRequirements(include)
+
+					continue
+				}
+				add(target)
+			}
+		}
+	}
+
+	return nil
+}
+
+// versionsOf is de inhoud van file in de basis, in de proef-merge en op schijf, voor zover het er is.
+// unreadable zegt dat het ergens wel staat maar niet te lezen is.
+func (q *MergeQueue) versionsOf(ctx context.Context, root string, item QueueItem, file string) (contents [][]byte, unreadable bool, err error) {
+	for _, commit := range []string{item.Base, item.Merge} {
+		content, err := q.workspace.git.BlobAt(ctx, root, commit+":"+file, maxConfigBytes)
+		switch {
+		case errors.Is(err, git.ErrBlobTooLarge):
+			unreadable = true
+		case err != nil:
+			return nil, false, err
+		case content != nil:
+			contents = append(contents, content)
+		}
+	}
+	for _, top := range []string{root, item.Path} {
+		content, ok := readConfigFile(filepath.Join(top, filepath.FromSlash(file)), maxConfigBytes)
+		unreadable = unreadable || !ok
+		if content != nil {
+			contents = append(contents, content)
+		}
+	}
+
+	return contents, unreadable, nil
+}
+
+// readWorkspaces houdt de namen van de pakketten uit een workspace tegen: een eis als "*" zegt niet
+// dat zo'n pakket uit de repository zelf komt.
+func (q *MergeQueue) readWorkspaces(ctx context.Context, config *registry.Config, root string, item QueueItem, dirs map[string]bool) error {
+	patterns := map[string]bool{}
+	for dir := range dirs {
+		for _, name := range []string{"package.json", "pnpm-workspace.yaml"} {
+			contents, _, err := q.versionsOf(ctx, root, item, path.Join(dir, name))
+			if err != nil {
+				return err
+			}
+			for _, content := range contents {
+				for _, pattern := range registry.WorkspacePatterns(name, content) {
+					patterns[path.Join(dir, pattern)] = true
+				}
+			}
+		}
+	}
+	if len(patterns) == 0 {
+		return nil
+	}
+
+	files, err := q.treeFiles(ctx, root, item.Merge, ".", "-r")
+	if err != nil {
+		return err
+	}
+	members := 0
+	for _, file := range files {
+		if path.Base(file) != "package.json" || ignoredPath(file) || !inWorkspace(path.Dir(file), patterns) {
+			continue
+		}
+		if members++; members > maxWorkspaceMembers {
+			config.Unreadable(file)
+
+			break
+		}
+		content, err := q.workspace.git.BlobAt(ctx, root, item.Merge+":"+file, maxManifestBytes)
+		switch {
+		case errors.Is(err, git.ErrBlobTooLarge):
+			config.Unreadable(file)
+		case err != nil:
+			return err
+		default:
+			config.AddWorkspaceMember(content)
+		}
+	}
+
+	return nil
+}
+
+// inWorkspace zegt of dir onder een van de patronen valt. "**" is elke diepte; een uitsluiting ("!")
+// telt niet, want een naam te veel tegenhouden kan geen kwaad.
+func inWorkspace(dir string, patterns map[string]bool) bool {
+	for pattern := range patterns {
+		if prefix, _, deep := strings.Cut(pattern, "**"); deep {
+			if strings.HasPrefix(dir+"/", prefix) {
+				return true
+			}
+		} else if ok, err := path.Match(pattern, dir); ok && err == nil {
+			return true
+		}
+	}
+
+	return false
 }
 
 // addConfigFile leest een bestand van schijf, als het er is; kind is de naam die zegt hoe.
 func addConfigFile(config *registry.Config, file, kind string, limit int64) {
+	content, ok := readConfigFile(file, limit)
+	switch {
+	case !ok:
+		config.Unreadable(kind)
+	case content != nil:
+		config.AddFile(kind, content)
+	}
+}
+
+// readConfigFile is de inhoud van file, nil als het er niet is; ok is onwaar als het er wel is maar niet
+// te lezen.
+func readConfigFile(file string, limit int64) (content []byte, ok bool) {
 	info, err := os.Stat(file)
 	// Ook een map die er niet is, of een bestand waar een map verwacht werd.
 	if errors.Is(err, fs.ErrNotExist) || info == nil {
-		return
+		return nil, true
 	}
 	if !info.Mode().IsRegular() || info.Size() > limit {
-		config.Unreadable(kind)
-
-		return
+		return nil, false
 	}
 	handle, err := os.Open(file)
 	if err != nil {
-		config.Unreadable(kind)
-
-		return
+		return nil, false
 	}
 	defer func() { _ = handle.Close() }()
-	content, err := io.ReadAll(io.LimitReader(handle, limit))
+	content, err = io.ReadAll(io.LimitReader(handle, limit))
 	if err != nil {
-		config.Unreadable(kind)
-
-		return
+		return nil, false
 	}
-	config.AddFile(kind, content)
+
+	return content, true
 }
 
 // userRegistryConfig leest de instellingen van de gebruiker en de omgeving van de app.
@@ -256,7 +480,7 @@ func userRegistryConfig(config *registry.Config) {
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		add(home, ".npmrc", ".yarnrc", ".yarnrc.yml", ".pip/pip.conf", "pip/pip.ini", ".config/pip/pip.conf",
-			".nuget/NuGet/NuGet.Config", ".cargo/config.toml", ".cargo/config", ".composer/config.json", ".config/uv/uv.toml")
+			".nuget/NuGet/NuGet.Config", ".cargo/config.toml", ".cargo/config", ".composer/config.json", ".config/uv/uv.toml", ".bunfig.toml")
 	}
 	if cargo := os.Getenv("CARGO_HOME"); cargo != "" {
 		add(cargo, "config.toml", "config")
