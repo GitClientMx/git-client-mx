@@ -16,7 +16,8 @@ import (
 // hij ernaar vraagt (who_edits), en wie er al zat hoort het bij zijn volgende actie. Een bewerking binnen een grens van de
 // gebruiker legt de app aan de gebruiker voor.
 //
-// Landt een branch die raakt aan wat een agent veranderde, dan hoort die dat ook.
+// Landt een branch die raakt aan wat een agent veranderde, dan hoort die dat ook. En wat de gebruiker eerder over een bestand zei,
+// hoort een agent als hij het gaat veranderen (agent_coordination_lessons.go).
 //
 // De berichten stelt de app zelf samen uit wat git en de hooks melden. Er gaat geen vrije tekst van de ene agent naar de andere,
 // en namen van bestanden en branches staan tussen aanhalingstekens: die schreef iemand anders.
@@ -54,6 +55,7 @@ type hookReply struct {
 type coordinator struct {
 	worktrees *WorktreeService
 	terminals *TerminalService
+	queue     *MergeQueue
 
 	mu sync.Mutex
 	// claims zijn per bestand de terminals die het gingen veranderen, ook als er nog niets op schijf staat.
@@ -64,14 +66,19 @@ type coordinator struct {
 	asked    map[string]bool
 	approved map[string]bool
 	notices  map[string][]string
+	// told zijn per terminal en les de lessen die de agent al hoorde.
+	told map[string]bool
 }
 
 // CoordinateAgents laat de app de agents in haar terminals voor elkaar waarschuwen en grenzen voorleggen. Een functie en geen
-// methode, zoals EnableAgentHooks: zo is het geen binding voor de frontend. Zonder queue (nil) is er niets over landingen.
+// methode, zoals EnableAgentHooks: zo is het geen binding voor de frontend. Zonder queue (nil) is er niets over landingen en
+// lessen.
 func CoordinateAgents(terminals *TerminalService, worktrees *WorktreeService, queue *MergeQueue) {
 	c := &coordinator{
 		worktrees: worktrees,
 		terminals: terminals,
+		queue:     queue,
+		told:      map[string]bool{},
 		claims:    map[string][]string{},
 		checked:   map[string]bool{},
 		asked:     map[string]bool{},
@@ -158,6 +165,7 @@ func (c *coordinator) respond(terminal Terminal, call hookCall) hookReply {
 				if fact := c.claim(ctx, terminal, root, own, file); fact != "" {
 					facts = append(facts, fact)
 				}
+				facts = append(facts, c.lessonsAbout(ctx, terminal.ID, root, file)...)
 			case "PostToolUse":
 				// De actie ging door. Was erom gevraagd, dan heeft de gebruiker dit bestand dus toegestaan.
 				c.mu.Lock()
