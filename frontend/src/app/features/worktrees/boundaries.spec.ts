@@ -387,6 +387,36 @@ describe('Grenzen voor agents in de cockpit', () => {
     expect(document.querySelector('.completion')).toBeNull();
   });
 
+  it('telt meer grenzen als boundaries en zegt dat je vóór een bewerking gevraagd wordt', async () => {
+    backend.agentBoundaries.mockResolvedValue([
+      { pattern: 'LICENSE', reason: '' },
+      { pattern: 'README.md', reason: '' },
+    ]);
+    const root = await render();
+
+    (await fromChecks(root, 'Boundaries')).click();
+
+    await vi.waitFor(() => expect(document.querySelector('.boundaries__caps')?.textContent?.trim()).toBe('2 boundaries'));
+    expect(document.querySelector('.boundaries__steps')?.textContent).toContain('Claude Code asks you before it edits one');
+  });
+
+  it('laat een compleet getypt pad staan bij Enter, ook als een langere naam ermee begint', async () => {
+    backend.browseTree.mockResolvedValue({ hash: '', dir: '', entries: [
+      { name: 'docs-oud', path: 'docs-oud', kind: 'directory', size: 0 },
+      { name: 'docs', path: 'docs', kind: 'directory', size: 0 },
+    ] });
+    const root = await render();
+
+    (await fromChecks(root, 'Boundaries')).click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+    type(fields()[0], 'docs');
+    await vi.waitFor(() => expect(document.querySelector('.completion')).not.toBeNull());
+    fields()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+    await vi.waitFor(() => expect(document.querySelector('.completion')).toBeNull());
+    expect(fields()[0].value).toBe('docs');
+  });
+
   it('laat de grenzen van de repository zien zoals ze bewaard zijn', async () => {
     backend.agentBoundaries.mockResolvedValue([{ pattern: '.github/**', reason: 'CI is mine' }]);
 

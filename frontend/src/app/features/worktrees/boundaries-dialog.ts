@@ -268,7 +268,11 @@ export class BoundariesDialog {
       return;
     }
 
-    const items = entries.filter((entry) => entry.name.toLowerCase().startsWith(prefix) && entry.path.toLowerCase() !== value.toLowerCase()).slice(0, MAX_COMPLETIONS);
+    const exact = (entry: TreeItem): boolean => entry.path.toLowerCase() === value.toLowerCase();
+    // Wat precies zo getypt is, staat vooraan: Enter laat het dan staan in plaats van er een langere naam van te maken.
+    const matches = entries.filter((entry) => entry.name.toLowerCase().startsWith(prefix)).sort((a, b) => Number(exact(b)) - Number(exact(a)));
+    // Valt er naast wat er al staat niets te kiezen, dan komt er geen lijst.
+    const items = matches.length === 1 && exact(matches[0]) ? [] : matches.slice(0, MAX_COMPLETIONS);
 
     this.completion.set(items.length === 0 ? null : { rowId, typed: value, items, active: 0 });
   }
