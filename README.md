@@ -4,8 +4,8 @@
 </h1>
 
 <p align="center">
-  <strong>Git Client MX is an open-source git client for Windows, built for working with Claude Code.</strong><br>
-  Do your everyday git, follow your AI agents, review their work and merge it, all in one window.
+  <strong>Your agents write the code. You decide what lands.</strong><br>
+  Git Client MX is an open-source git client for Windows, built for working with Claude Code.
 </p>
 
 ![Git Client MX showing the Changes view: staged and unstaged files on the left, a word-level diff on the right](docs/screenshots/changes.png)
