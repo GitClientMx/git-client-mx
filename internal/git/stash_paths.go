@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -24,6 +25,9 @@ var ErrSubmodulePath = errors.New("git: a submodule or nested repository cannot 
 
 // ErrUnchangedPath betekent dat een gekozen pad geen wijzigingen heeft.
 var ErrUnchangedPath = errors.New("git: a selected file has no changes")
+
+// ErrStashWouldOverwrite betekent dat het terugzetten van de gekozen paden een bestand zou wissen dat niet gekozen is.
+var ErrStashWouldOverwrite = errors.New("git: a file that is not selected is in the way; select it too, or move it")
 
 // stashSelection zijn de gekozen paden, verdeeld naar wat ermee moet gebeuren.
 type stashSelection struct {
@@ -55,6 +59,10 @@ func (r *Runner) PushStashPaths(ctx context.Context, root, message string, paths
 		return "", err
 	}
 
+	if selection.overwrites(root) {
+		return "", ErrStashWouldOverwrite
+	}
+
 	head, err := r.Head(ctx, root)
 	if err != nil {
 		return "", err
@@ -76,6 +84,12 @@ func (r *Runner) PushStashPaths(ctx context.Context, root, message string, paths
 	return hash, r.removeStashed(ctx, root, selection)
 }
 
+// overwrites zegt of het terugzetten uit HEAD iets zou wissen dat niet in de stash komt: een bestand dat de plaats van een
+// map innam, of nieuwe bestanden in een map die de plaats van een bestand innam.
+func (s stashSelection) overwrites(root string) bool {
+	return FileInWay(root, s.inHead, slices.Concat(s.worktree, s.untracked))
+}
+
 // selectForStash zoekt paths op in de status. Een pad kan er twee keer staan: verwijderd in de
 // index en opnieuw aangemaakt als niet-gevolgd bestand.
 func selectForStash(files []FileStatus, paths []string) (stashSelection, error) {
@@ -85,8 +99,12 @@ func selectForStash(files []FileStatus, paths []string) (stashSelection, error) 
 	}
 
 	var chosen []FileStatus
+	// untracked zijn alle niet-gevolgde paden, ook de niet gekozen.
 	untracked := map[string]bool{}
 	for _, f := range files {
+		if f.Unstaged == ChangeUntracked {
+			untracked[f.Path] = true
+		}
 		if f.Conflict != ConflictNone {
 			return stashSelection{}, ErrConflictedFiles
 		}
@@ -98,9 +116,6 @@ func selectForStash(files []FileStatus, paths []string) (stashSelection, error) 
 		}
 		wanted[f.Path] = true
 		chosen = append(chosen, f)
-		if f.Unstaged == ChangeUntracked {
-			untracked[f.Path] = true
-		}
 	}
 	for path, found := range wanted {
 		if !found {
@@ -134,7 +149,11 @@ func selectForStash(files []FileStatus, paths []string) (stashSelection, error) 
 			if f.Staged == ChangeRenamed {
 				s.staged = append(s.staged, f.OrigPath)
 			}
-			s.worktree = append(s.worktree, f.OrigPath)
+			// Een nieuw bestand op de oude naam is een eigen wijziging: gekozen gaat het mee als niet-gevolgd bestand,
+			// anders houdt overwrites de stash tegen.
+			if !untracked[f.OrigPath] {
+				s.worktree = append(s.worktree, f.OrigPath)
+			}
 			s.inHead = append(s.inHead, f.OrigPath)
 		}
 	}
