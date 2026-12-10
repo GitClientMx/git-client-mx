@@ -57,6 +57,19 @@ func StartClaudeInPseudoConsole(dir, task, settings string, cols, rows int) (*Ps
 // commandoregel gaat zoals getypt, zoals bij RunShell: cmd.exe kent het ontsnappen van
 // ComposeCommandLine niet. env zijn variabelen ("NAAM=waarde") boven op de omgeving van de app.
 func StartCommandInPseudoConsole(dir, command string, env []string, cols, rows int) (*PseudoConsole, error) {
+	if isUNC(dir) {
+		if command != "" {
+			return nil, errors.New("cmd.exe cannot run a command in a network folder; map the folder to a drive letter first")
+		}
+		shell := interactiveShell(dir)
+		path, err := exec.LookPath(shell)
+		if err != nil {
+			return nil, err
+		}
+
+		return startPseudoConsoleLine(dir, cols, rows, env, path, windows.ComposeCommandLine([]string{path}))
+	}
+
 	shell := os.Getenv("ComSpec")
 	if shell == "" {
 		shell = `C:\Windows\System32\cmd.exe`

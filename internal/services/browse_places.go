@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"git-client-mx/internal/desktop"
@@ -140,8 +142,8 @@ func (s *BrowseService) workItem(root, path string) (string, bool, error) {
 	if err := validPath(path); err != nil {
 		return "", false, err
 	}
-	if first, _, _ := strings.Cut(filepath.ToSlash(path), "/"); strings.EqualFold(first, ".git") {
-		return "", false, invalidArgument("the .git folder is not part of the working tree")
+	if err := plainWorkPath(path, runtime.GOOS == "windows"); err != nil {
+		return "", false, err
 	}
 
 	file := filepath.Join(root, filepath.FromSlash(path))
@@ -157,8 +159,54 @@ func (s *BrowseService) workItem(root, path string) (string, bool, error) {
 	if !withinRoot(root, filepath.Dir(file)) {
 		return "", false, invalidArgument("invalid path: " + path)
 	}
+	if isGitDir(root, file) {
+		return "", false, errGitFolder()
+	}
 
 	return file, info.IsDir(), nil
+}
+
+func errGitFolder() error {
+	return invalidArgument("the .git folder is not part of the working tree")
+}
+
+// plainWorkPath weigert omwegen: een pad met ".", ".." of een schuine streep te veel, een pad door een .git-map, en op
+// Windows een naam die daar een andere naam is.
+func plainWorkPath(file string, windows bool) error {
+	slashed := filepath.ToSlash(file)
+	if slashed == "." || path.Clean(slashed) != slashed {
+		return invalidArgument("invalid path: " + file)
+	}
+	for _, name := range strings.Split(slashed, "/") {
+		if strings.EqualFold(name, ".git") {
+			return errGitFolder()
+		}
+		if windows && trimmedByWindows(name) {
+			return invalidArgument("invalid path: " + file)
+		}
+	}
+
+	return nil
+}
+
+// trimmedByWindows zegt of Windows van name een andere naam maakt: punten en spaties achteraan vallen weg.
+func trimmedByWindows(name string) bool {
+	return strings.TrimRight(name, ". ") != name
+}
+
+// isGitDir zegt of file de .git van root is of erin ligt, onder welke naam ook: Windows kent ook de korte naam GIT~1.
+func isGitDir(root, file string) bool {
+	gitDir, err := os.Lstat(filepath.Join(root, ".git"))
+	if err != nil {
+		return false
+	}
+	for current := file; current != filepath.Dir(current); current = filepath.Dir(current) {
+		if info, err := os.Lstat(current); err == nil && os.SameFile(info, gitDir) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // withinRoot zegt of dir, na het volgen van symlinks, binnen root ligt.
