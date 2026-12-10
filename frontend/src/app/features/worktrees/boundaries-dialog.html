@@ -14,7 +14,7 @@
     </li>
     <li class="boundaries__step">
       <span class="boundaries__step-number" aria-hidden="true">2</span>
-      <span><strong>While it works</strong> Worktrees marks a worktree that changes one anyway</span>
+      <span><strong>While it works</strong> Claude Code asks you before it edits one; Worktrees marks a change made anyway</span>
     </li>
     <li class="boundaries__step">
       <span class="boundaries__step-number" aria-hidden="true">3</span>
@@ -27,7 +27,7 @@
       @if (count() === 0) {
         No boundaries yet <span class="boundaries__caps-hint">· start with a suggestion, or type a path</span>
       } @else {
-        {{ plural(count(), 'boundary') }}
+        {{ plural(count(), 'boundary', 'boundaries') }}
       }
     </h3>
 
