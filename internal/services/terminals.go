@@ -136,6 +136,8 @@ type TerminalService struct {
 	submitObservers listeners[func(terminal Terminal, prompt string)]
 	// sessionObservers: zie onSession.
 	sessionObservers listeners[func(terminal Terminal, model string)]
+	// responder: zie CoordinateAgents; nil zonder.
+	responder func(terminal Terminal, call hookCall) hookReply
 }
 
 type terminal struct {
@@ -166,6 +168,7 @@ func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
 	hooks := NewAgentHooks(dir, terminals.setPrompt)
 	hooks.onSubmit = terminals.promptSubmitted
 	hooks.onSession = terminals.sessionStarted
+	hooks.respond = terminals.hookReply
 
 	terminals.mu.Lock()
 	terminals.hooks = hooks
@@ -222,6 +225,24 @@ func (s *TerminalService) sessionStarted(id, model string) {
 	for _, fn := range observers {
 		fn(info, model)
 	}
+}
+
+// hookReply is wat de app terugzegt op een actie van de agent in terminal id.
+func (s *TerminalService) hookReply(id string, call hookCall) hookReply {
+	s.mu.Lock()
+	t := s.find(id)
+	var info Terminal
+	if t != nil {
+		info = t.info
+	}
+	responder := s.responder
+	s.mu.Unlock()
+
+	if responder == nil || !info.Running {
+		return hookReply{}
+	}
+
+	return responder(info, call)
 }
 
 // onPrompt laat fn aanroepen als de stand van een terminal veranderde, met die terminal.

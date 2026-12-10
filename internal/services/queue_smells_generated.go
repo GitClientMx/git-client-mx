@@ -17,12 +17,8 @@ import (
 // bestand. Daarom telt een onderdrukking pas niet mee als het bestand zich gegenereerd noemt én de basis dezelfde regel al in
 // een gegenereerd bestand van dezelfde soort heeft.
 
-const (
-	// generatedHeaderLines is hoe ver naar beneden de kop van een gegenereerd bestand mag staan.
-	generatedHeaderLines = 10
-	// maxGeneratedWitnesses is hoeveel bestanden van de basis er hoogstens nagekeken worden voor één regel.
-	maxGeneratedWitnesses = 5
-)
+// generatedHeaderLines is hoe ver naar beneden de kop van een gegenereerd bestand mag staan.
+const generatedHeaderLines = 10
 
 // generatedMarker is de kop van een gegenereerd bestand: commentaar met "DO NOT EDIT" (Go, Wails, protobuf) of "@generated".
 var generatedMarker = regexp.MustCompile(`^\s*(?://|#|/\*|\*|<!--).*?(DO NOT EDIT|@generated\b)`)
@@ -76,6 +72,11 @@ func (f *generatedFilter) filter(ctx context.Context, diff git.FileDiff, smells 
 // marker is de kop waaraan het bestand in commit rev zich gegenereerd noemt; leeg als het dat niet doet.
 func (f *generatedFilter) marker(ctx context.Context, rev, file string) (string, error) {
 	content, err := f.runner.Read(ctx, f.root, "cat-file", "blob", rev+":"+file)
+	var gitErr *git.Error
+	if errors.As(err, &gitErr) {
+		// Geen leesbaar bestand op dat pad: dan noemt het zich niet gegenereerd, en blijven de tekens staan.
+		return "", nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -117,7 +118,7 @@ func (f *generatedFilter) inBase(ctx context.Context, marker, line, ext string) 
 	witnesses := slices.DeleteFunc(strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), func(witness string) bool {
 		return path.Ext(witness) != ext
 	})
-	for _, witness := range witnesses[:min(len(witnesses), maxGeneratedWitnesses)] {
+	for _, witness := range witnesses {
 		header, err := f.marker(ctx, f.base, strings.TrimPrefix(witness, f.base+":"))
 		if err != nil {
 			return false, err
