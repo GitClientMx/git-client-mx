@@ -12,13 +12,15 @@
 
 ## Introduction
 
-A native desktop app for everyday git that drives the `git` you already have installed, so your
-config, hooks, credentials and SSH keys behave as they do in the terminal. On top of that it adds:
+Stage, commit, branch and merge as you are used to. Git Client MX runs your own `git`, so your
+config, hooks, credentials and SSH keys work just as they do in the terminal.
 
-- a cockpit for **parallel Claude Code agents**, each in its own worktree;
-- a **local merge queue** that tests their work before it lands;
-- an **MCP server** that lets Claude Code work with the repository you have open;
-- an optional **Claude assistant** that gets you out of a bad merge.
+When Claude Code does part of the work, the same window helps you stay in charge:
+
+- **follow** several agents side by side, each in its own worktree;
+- **test** their work in a local merge queue before it lands;
+- **connect** Claude Code to the open repository through the built-in MCP server;
+- **get unstuck** from a bad merge with the optional Claude assistant.
 
 ## Why choose Git Client MX
 
