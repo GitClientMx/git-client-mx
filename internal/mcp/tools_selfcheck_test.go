@@ -147,7 +147,7 @@ func TestGetLessons(t *testing.T) {
 
 	var events fakeLessons
 	for i := range maxLessonsShown + 2 {
-		events = append(events, settings.LessonEvent{ID: fmt.Sprint(i), Kind: services.LessonRepair, Branch: fmt.Sprintf("agent/%d", i), Files: []string{"a.go"}})
+		events = append(events, settings.LessonEvent{ID: fmt.Sprint(i), Kind: services.LessonRepair, Branch: fmt.Sprintf("agent/%d", i), Note: "Doe het anders", Files: []string{"a.go"}})
 	}
 	last := &events[len(events)-1]
 	last.Note = "Test overgeslagen, token " + fakeToken()
@@ -182,6 +182,40 @@ func TestGetLessons(t *testing.T) {
 
 	if NewTools(r.app, Services{}).Has("get_lessons") {
 		t.Error("get_lessons zonder LessonService")
+	}
+}
+
+func TestGetLessonsLeavesOutWhatSaysNothing(t *testing.T) {
+	t.Parallel()
+
+	line := settings.LessonFinding{Kind: "skipped-test", File: "a_test.go", Line: 3, Text: "t.Skip()"}
+	events := fakeLessons{
+		// Zoals de oude gebeurtenissen: alleen de soort en welke bestanden de branch raakte.
+		{ID: "1", Kind: services.LessonSmell, Branch: "agent/old", Files: []string{"shared.go"}, Smells: []string{"suppressed"}},
+		{ID: "2", Kind: services.LessonSmell, Branch: "agent/old2", Files: []string{"shared.go"}, Smells: []string{"suppressed"}},
+		{ID: "3", Kind: services.LessonRejected, Branch: "agent/silent", Files: []string{"shared.go"}},
+		{ID: "4", Kind: services.LessonSmell, Branch: "agent/new", Files: []string{"shared.go", "a_test.go"}, Smells: []string{"skipped-test"}, Found: []settings.LessonFinding{line}},
+		{ID: "5", Kind: services.LessonScope, Branch: "agent/wide", Files: []string{"a", "b", "c", "d", "e", "f", "g"}},
+	}
+	r := newRepo(t)
+	r.tools = NewTools(r.app, Services{Lessons: events})
+
+	var result lessonsResult
+	if err := json.Unmarshal([]byte(r.ok("get_lessons", `{}`)), &result); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(result.Lessons) != 2 || result.Unexplained != 3 {
+		t.Fatalf("%d lessons and %d unexplained: %+v", len(result.Lessons), result.Unexplained, result.Lessons)
+	}
+	if scope := result.Lessons[0]; len(scope.Files) != 7 {
+		t.Errorf("the files outside the request are the lesson: %+v", scope)
+	}
+	if smell := result.Lessons[1]; len(smell.Files) != 0 || len(smell.Found) != 1 || smell.Found[0] != line {
+		t.Errorf("a smell gives the line, not the files of the branch: %+v", smell)
+	}
+	if len(result.Recurring) != 0 {
+		t.Errorf("nothing was said twice, so nothing recurs: %+v", result.Recurring)
 	}
 }
 

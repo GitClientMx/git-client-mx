@@ -219,6 +219,17 @@ type LessonEvent struct {
 	// services.SmellKind) die de wachtrij erin vond.
 	Files  []string `json:"files"`
 	Smells []string `json:"smells"`
+	// Found zijn de eerste plekken van die smells: wat er stond. Leeg bij gebeurtenissen van vóór dit veld.
+	Found []LessonFinding `json:"found,omitempty"`
+}
+
+// LessonFinding is één plek waar de wachtrij een smell zag. Text is de regel, of bij een smell zonder regel wat er gevonden werd;
+// een geheim staat er alleen gemaskeerd in.
+type LessonFinding struct {
+	Kind string `json:"kind"`
+	File string `json:"file"`
+	Line int    `json:"line,omitempty"`
+	Text string `json:"text,omitempty"`
 }
 
 // LessonEvents zijn de gebeurtenissen van de repository met hoofdwerkmap repository, de oudste eerst.

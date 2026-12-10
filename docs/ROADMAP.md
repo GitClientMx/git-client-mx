@@ -205,9 +205,9 @@ Onderzoek van 10 dec. 2026. Gebouwd: de MCP-instructies passen binnen de 4.096 t
 
 Open, in deze volgorde:
 
-- Lessen compacter (M): de woorden van de gebruiker en de betreffende regel, geen lange bestandslijsten.
+- Lessen compacter: gebouwd (10 dec. 2026). `get_lessons` geeft alleen wat iets zegt (woorden van de gebruiker, buiten de opdracht, of de regel die de wachtrij aanwees) en telt de rest; nieuwe gebeurtenissen bewaren hoogstens 5 regels. Het venster in de app en het voorstel voor CLAUDE.md gebruiken die regels nog niet.
 - Bij de start alleen de lessen en notities meegeven die bij de taak passen (M).
-- Meldingen tussen agents, rest (M): "een branch is geland en raakt jouw bestanden". Gebouwd (10 dec. 2026): waarschuwen bij hetzelfde bestand en een grens voorleggen, via het antwoord op de hooks; geen vrije chat tussen agents. Niet gezien: twee echte agents tegelijk, en of een agent zijn aanpak erop aanpast. Niet voor bewerkingen via de shell, niet voor agents buiten de app, en claims en berichten overleven een herstart niet.
+- Meldingen tussen agents, rest (M): "een branch is geland en raakt jouw bestanden". Gebouwd (10 dec. 2026): waarschuwen bij hetzelfde bestand en een grens voorleggen, via het antwoord op de hooks; geen vrije chat tussen agents. In de app gezien met twee agents (10 dec. 2026); niet gezien: of een agent bij echt werk zijn aanpak erop aanpast. Niet voor bewerkingen via de shell, niet voor agents buiten de app, en claims en berichten overleven een herstart niet.
 - Notities die een agent voorstelt en de gebruiker later in één keer goedkeurt, zonder dat de agent wacht (M).
 
 ### Dossiers

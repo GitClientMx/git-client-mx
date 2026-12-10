@@ -51,6 +51,8 @@ const (
 	MaxLessonNote = 1000
 	// maxLessonFiles is hoeveel bestanden een gebeurtenis onthoudt.
 	maxLessonFiles = 50
+	// maxLessonFindings is hoeveel plekken van smells een gebeurtenis onthoudt: genoeg om te zien wat er misging.
+	maxLessonFindings = 5
 )
 
 // LessonStore bewaart per repository de gebeurtenissen; in de desktop-app de instellingen.
@@ -340,6 +342,12 @@ func (q *MergeQueue) lessonEvent(ctx context.Context, root, kind, note string, i
 	for _, smell := range item.Smells {
 		if !slices.Contains(event.Smells, string(smell.Kind)) {
 			event.Smells = append(event.Smells, string(smell.Kind))
+		}
+		// De wachtrij zet de zwaarste eerst.
+		if len(event.Found) < maxLessonFindings {
+			event.Found = append(event.Found, settings.LessonFinding{
+				Kind: string(smell.Kind), File: smell.File, Line: smell.Line, Text: cmp.Or(smell.Text, smell.Pattern),
+			})
 		}
 	}
 

@@ -62,6 +62,11 @@ export class LessonEvent {
     "files": string[];
     "smells": string[];
 
+    /**
+     * Found zijn de eerste plekken van die smells: wat er stond. Leeg bij gebeurtenissen van vóór dit veld.
+     */
+    "found"?: LessonFinding[];
+
     /** Creates a new LessonEvent instance. */
     constructor($$source: Partial<LessonEvent> = {}) {
         if (!("id" in $$source)) {
@@ -96,6 +101,7 @@ export class LessonEvent {
         const $$createField2_0 = $Create.DateFromTime;
         const $$createField5_0 = $$createType0;
         const $$createField6_0 = $$createType0;
+        const $$createField7_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("at" in $$parsedSource) {
             $$parsedSource["at"] = $$createField2_0($$parsedSource["at"]);
@@ -106,7 +112,41 @@ export class LessonEvent {
         if ("smells" in $$parsedSource) {
             $$parsedSource["smells"] = $$createField6_0($$parsedSource["smells"]);
         }
+        if ("found" in $$parsedSource) {
+            $$parsedSource["found"] = $$createField7_0($$parsedSource["found"]);
+        }
         return new LessonEvent($$parsedSource as Partial<LessonEvent>);
+    }
+}
+
+/**
+ * LessonFinding is één plek waar de wachtrij een smell zag. Text is de regel, of bij een smell zonder regel wat er gevonden werd;
+ * een geheim staat er alleen gemaskeerd in.
+ */
+export class LessonFinding {
+    "kind": string;
+    "file": string;
+    "line"?: number;
+    "text"?: string;
+
+    /** Creates a new LessonFinding instance. */
+    constructor($$source: Partial<LessonFinding> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LessonFinding instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LessonFinding {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LessonFinding($$parsedSource as Partial<LessonFinding>);
     }
 }
 
@@ -454,7 +494,7 @@ export class ShotRoute {
      * Creates a new ShotRoute instance from a string or object.
      */
     static createFrom($$source: any = {}): ShotRoute {
-        const $$createField1_0 = $$createType2;
+        const $$createField1_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField1_0($$parsedSource["steps"]);
@@ -596,7 +636,7 @@ export class WorktreeSetup {
      */
     static createFrom($$source: any = {}): WorktreeSetup {
         const $$createField0_0 = $$createType0;
-        const $$createField6_0 = $$createType4;
+        const $$createField6_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
@@ -610,7 +650,9 @@ export class WorktreeSetup {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = ShotStep.createFrom;
+const $$createType1 = LessonFinding.createFrom;
 const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = ShotRoute.createFrom;
+const $$createType3 = ShotStep.createFrom;
 const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = ShotRoute.createFrom;
+const $$createType6 = $Create.Array($$createType5);
