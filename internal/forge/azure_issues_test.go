@@ -36,7 +36,7 @@ func TestAzureCurrentUser(t *testing.T) {
 }
 
 func TestAzureWorkItems(t *testing.T) {
-	const item = `{"id":5,"fields":{"System.WorkItemType":"Task","System.Title":"titel","System.State":"To Do",
+	const item = `{"id":5,"fields":{"System.TeamProject":"my project","System.WorkItemType":"Task","System.Title":"titel","System.State":"To Do",
 		"System.Description":"<div>een &amp; twee</div><div>drie<br/>vier</div>","System.CreatedBy":{"displayName":"A"},
 		"System.AssignedTo":{"displayName":"B"},"System.CommentCount":2}}`
 	sent := map[string]string{}

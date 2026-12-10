@@ -37,7 +37,38 @@ export function moveAddress(url: string, host: string, owner: string): string | 
     return null;
   }
 
+  if (isAzure(target)) {
+    return azureAddress(target, who, name, address.protocol === 'ssh');
+  }
+
   return address.protocol === 'ssh' ? `git@${target}:${who}/${name}.git` : `https://${target}/${who}/${name}.git`;
+}
+
+function isAzure(host: string): boolean {
+
+  return host === 'dev.azure.com' || host.startsWith('dev.azure.com/') || host.endsWith('.visualstudio.com');
+}
+
+/**
+ * Bij Azure DevOps is de eigenaar een project: https met _git ertussen, ssh in de vorm v3/organisatie/project/repository.
+ * `null` zonder organisatie of met een eigenaar die geen project kan zijn.
+ */
+function azureAddress(host: string, project: string, name: string, ssh: boolean): string | null {
+
+  if (host === 'dev.azure.com' || project.includes('/')) {
+    return null;
+  }
+
+  const path = [encodeURIComponent(project), encodeURIComponent(name)] as const;
+
+  if (!ssh) {
+    return `https://${host}/${path[0]}/_git/${path[1]}`;
+  }
+
+  const old = host.endsWith('.visualstudio.com');
+  const organization = old ? host.slice(0, -'.visualstudio.com'.length) : host.slice('dev.azure.com/'.length);
+
+  return `git@${old ? 'vs-ssh.visualstudio.com' : 'ssh.dev.azure.com'}:v3/${organization}/${path[0]}/${path[1]}`;
 }
 
 /**

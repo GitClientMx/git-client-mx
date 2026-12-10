@@ -150,7 +150,9 @@ func (c *Client) send(ctx context.Context, method, target string, header http.He
 		return json.Unmarshal(data, into)
 	// 203: de inlogpagina van Azure DevOps in plaats van een 401.
 	case http.StatusUnauthorized, http.StatusNonAuthoritativeInfo:
-		c.rejected.Store(true)
+		if ctx.Value(optionalKey{}) == nil {
+			c.rejected.Store(true)
+		}
 
 		return ErrNoAccess
 	case http.StatusForbidden:

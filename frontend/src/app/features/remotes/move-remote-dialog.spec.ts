@@ -13,6 +13,18 @@ describe('move-remote-dialog', () => {
     expect(moveAddress('https://github.com/me/app.git', '', 'me')).toBeNull();
   });
 
+  it('maakt voor Azure DevOps het adres met _git, en over ssh de vorm v3', () => {
+    const https = 'https://github.com/me/app.git';
+    const ssh = 'git@github.com:me/app.git';
+
+    expect(moveAddress(https, 'dev.azure.com/Org', 'My Project')).toBe('https://dev.azure.com/org/My%20Project/_git/app');
+    expect(moveAddress(ssh, 'dev.azure.com/org', 'My Project')).toBe('git@ssh.dev.azure.com:v3/org/My%20Project/app');
+    expect(moveAddress(https, 'team.visualstudio.com', 'p')).toBe('https://team.visualstudio.com/p/_git/app');
+    expect(moveAddress(ssh, 'team.visualstudio.com', 'p')).toBe('git@vs-ssh.visualstudio.com:v3/team/p/app');
+    expect(moveAddress(https, 'dev.azure.com', 'p')).toBeNull();
+    expect(moveAddress(https, 'dev.azure.com/org', 'p/sub')).toBeNull();
+  });
+
   it('noemt de remote met het oude adres naar zijn host, en anders met -old', () => {
     const keep = (remote: string, url: string, taken: string[] = [remote]): string | undefined => keepNames([item('a', remote, url, taken)]).get('a');
 

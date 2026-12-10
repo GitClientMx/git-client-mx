@@ -151,6 +151,15 @@ func (c *Client) getJSON(ctx context.Context, target string, header http.Header,
 // downloadKey in de context staat toe dat een antwoord naar een ondertekende downloadlink op een andere host verwijst.
 type downloadKey struct{}
 
+// optionalKey in de context zegt dat het verzoek een recht vraagt dat een token niet hoeft te hebben.
+type optionalKey struct{}
+
+// optionalScope is voor zo'n verzoek, zoals de builds en work items van Azure DevOps. Een 401 zegt daar alleen dat dit
+// recht mist: het token blijft meegaan met de andere verzoeken.
+func optionalScope(ctx context.Context) context.Context {
+	return context.WithValue(ctx, optionalKey{}, true)
+}
+
 // getDownload is getText voor een antwoord dat naar een ondertekende downloadlink verwijst: GitHub stuurt de log van een
 // job door naar opslag op een andere host. De redirect volgt alleen over hetzelfde schema, nooit naar een privéadres, en
 // zonder het token: de link is zelf ondertekend.
@@ -179,7 +188,7 @@ func (c *Client) fetch(ctx context.Context, target string, header http.Header) (
 	if err != nil {
 		return nil, err
 	}
-	if resp.StatusCode == http.StatusUnauthorized && withToken {
+	if resp.StatusCode == http.StatusUnauthorized && withToken && ctx.Value(optionalKey{}) == nil {
 		resp.Body.Close() //nolint:errcheck,gosec // Niet gelezen; het verzoek gaat opnieuw.
 		c.rejected.Store(true)
 		if resp, err = c.get(ctx, target, header, false); err != nil {

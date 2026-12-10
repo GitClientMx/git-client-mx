@@ -34,6 +34,8 @@ type AzureAdapter struct {
 	repoID  string
 	builds  []azureBuild
 	fetched time.Time
+	// refused: het token mag de builds niet lezen. Het geldt even lang als de lijst.
+	refused error
 }
 
 type azureBuild struct {
@@ -89,7 +91,9 @@ func newAzureAdapter(remote Remote, client *Client) (*AzureAdapter, error) {
 // CIStatus combineert de builds en de commit statuses van sha.
 func (a *AzureAdapter) CIStatus(ctx context.Context, sha string) (CIState, error) {
 	builds, repoID, err := a.recentBuilds(ctx)
-	if err != nil {
+	// Zonder het recht op builds blijven de commit statuses over.
+	blind := errors.Is(err, ErrNoAccess) && repoID != ""
+	if err != nil && !blind {
 		if errors.Is(err, errNotFound) {
 			return CINone, nil
 		}
@@ -110,17 +114,39 @@ func (a *AzureAdapter) CIStatus(ctx context.Context, sha string) (CIState, error
 		states = append(states, azureStatus(status.State))
 	}
 
-	// De lijst is van nieuw naar oud: per pipeline telt alleen de laatste build van deze commit.
-	seen := map[int]bool{}
-	for _, build := range builds {
-		if !build.builds(sha) || seen[build.Definition.ID] {
-			continue
-		}
-		seen[build.Definition.ID] = true
+	for _, build := range latestBuilds(builds, sha) {
 		states = append(states, azureBuildState(build.Status, build.Result))
 	}
 
-	return combine(states...), nil
+	state := combine(states...)
+	if blind && state == CIPassed {
+		// Een gefaalde pipeline is niet te zien, dus is geslaagd niet te zeggen.
+		return CINone, nil
+	}
+
+	return state, nil
+}
+
+// latestBuilds geeft de builds van sha die tellen. De lijst is van nieuw naar oud: per pipeline en branch alleen de
+// laatste. Een pull request heeft een eigen branch (refs/pull/…), dus zijn build verbergt die van de push niet.
+func latestBuilds(builds []azureBuild, sha string) []azureBuild {
+	type run struct {
+		pipeline int
+		branch   string
+	}
+
+	seen := map[run]bool{}
+	var latest []azureBuild
+	for _, build := range builds {
+		key := run{build.Definition.ID, build.SourceBranch}
+		if !build.builds(sha) || seen[key] {
+			continue
+		}
+		seen[key] = true
+		latest = append(latest, build)
+	}
+
+	return latest
 }
 
 func (a *AzureAdapter) repositories() string {
@@ -133,7 +159,8 @@ func (a *AzureAdapter) statuses(repoID, sha string) string {
 		"/statuses?latestOnly=true&api-version=" + azureVersion
 }
 
-// recentBuilds geeft de nieuwste builds van de repository en het id ervan, dat de builds-API wil.
+// recentBuilds geeft de nieuwste builds van de repository en het id ervan, dat de builds-API wil. Mag het token de
+// builds niet lezen, dan is het ErrNoAccess met het id erbij.
 func (a *AzureAdapter) recentBuilds(ctx context.Context) ([]azureBuild, string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -150,7 +177,7 @@ func (a *AzureAdapter) recentBuilds(ctx context.Context) ([]azureBuild, string, 
 	}
 
 	if !a.fetched.IsZero() && a.Client.clock().Sub(a.fetched) < azureBuildTTL {
-		return a.builds, a.repoID, nil
+		return a.builds, a.repoID, a.refused
 	}
 
 	query := url.Values{
@@ -164,12 +191,13 @@ func (a *AzureAdapter) recentBuilds(ctx context.Context) ([]azureBuild, string, 
 		Value []azureBuild `json:"value"`
 	}
 	target := a.API + "/" + url.PathEscape(a.Project) + "/_apis/build/builds?" + query.Encode()
-	if err := a.Client.getJSON(ctx, target, nil, &page); err != nil {
+	err := a.Client.getJSON(optionalScope(ctx), target, nil, &page)
+	if err != nil && !errors.Is(err, ErrNoAccess) {
 		return nil, "", err
 	}
-	a.builds, a.fetched = page.Value, a.Client.clock()
+	a.builds, a.fetched, a.refused = page.Value, a.Client.clock(), err
 
-	return a.builds, a.repoID, nil
+	return a.builds, a.repoID, a.refused
 }
 
 func azureStatus(state string) CIState {

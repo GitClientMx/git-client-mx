@@ -244,6 +244,59 @@ func (r *Runner) SetRemotePushURL(ctx context.Context, root, name, address strin
 	return err
 }
 
+// RemotePushURLs geeft de eigen push-adressen van een remote zoals ze in de config staan, zonder wachtwoord of token;
+// leeg als hij naar zijn gewone adres pusht.
+func (r *Runner) RemotePushURLs(ctx context.Context, root, name string) ([]string, error) {
+	if err := CheckRemoteName(name); err != nil {
+		return nil, err
+	}
+
+	out, err := r.Read(ctx, root, "config", "--get-all", "remote."+name+".pushurl")
+	if isExit(err, 1) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var addresses []string
+	for line := range strings.Lines(string(out)) {
+		addresses = append(addresses, StripCredentials(strings.TrimRight(line, "\r\n")))
+	}
+
+	return addresses, nil
+}
+
+// AddRemotePushURL geeft een remote er een push-adres bij.
+func (r *Runner) AddRemotePushURL(ctx context.Context, root, name, address string) error {
+	if err := CheckRemoteName(name); err != nil {
+		return err
+	}
+	if err := CheckRemoteURL(address); err != nil {
+		return err
+	}
+	if err := r.requireRemote(ctx, root, name, true); err != nil {
+		return err
+	}
+
+	_, err := r.Run(ctx, root, "remote", "set-url", "--add", "--push", "--", name, address)
+
+	return err
+}
+
+// FetchEveryBranch haalt elke branch van remote op, ook als hij maar een deel volgt, voor hij verhuist. Er wordt niet
+// geprunet: wat daar niet (meer) staat, blijft hier. Git mag om een wachtwoord vragen, zoals bij de push erna.
+func (r *Runner) FetchEveryBranch(ctx context.Context, root, remote string) error {
+	if err := CheckRemoteName(remote); err != nil {
+		return err
+	}
+
+	_, err := r.Run(ctx, root, "fetch", "--no-prune", "--no-recurse-submodules", "--quiet", "--end-of-options",
+		remote, "+refs/heads/*:refs/remotes/"+remote+"/*")
+
+	return err
+}
+
 // RemoteProbe is wat de server achter een adres zegt, zonder dat er iets opgehaald is.
 type RemoteProbe struct {
 	// Branches is het aantal branches op de server.
@@ -344,11 +397,15 @@ func (r *Runner) PushAll(ctx context.Context, root, address, from string) (PushA
 	}
 
 	push := []string{"push", "--porcelain", "--end-of-options", address}
-	out, err := r.Run(ctx, root, slices.Concat(push, []string{"refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*"}, behind)...)
-	// De aanvullingen gaan in een eigen push: een "^" sluit ook een refspec met hetzelfde doel uit.
-	if len(extra) > 0 && (err == nil || len(parsePushAll(string(out)).Rejected) > 0) {
+	// De aanvullingen gaan in een eigen push, want een "^" sluit ook een refspec met hetzelfde doel uit. Ze gaan eerst: loopt
+	// elke branch hier achter, dan houdt de andere push niets over, en dat weigert git bij een lege repository.
+	var out []byte
+	if len(extra) > 0 {
+		out, err = r.Run(ctx, root, slices.Concat(push, extra)...)
+	}
+	if err == nil || len(parsePushAll(string(out)).Rejected) > 0 {
 		var more []byte
-		more, err = r.Run(ctx, root, slices.Concat(push, extra)...)
+		more, err = r.Run(ctx, root, slices.Concat(push, []string{"refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*"}, behind)...)
 		out = append(out, more...)
 	}
 

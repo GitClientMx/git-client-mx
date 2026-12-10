@@ -35,6 +35,7 @@ var (
 type azureWorkItem struct {
 	ID     int `json:"id"`
 	Fields struct {
+		Project     string       `json:"System.TeamProject"`
 		Type        string       `json:"System.WorkItemType"`
 		Title       string       `json:"System.Title"`
 		State       string       `json:"System.State"`
@@ -81,16 +82,24 @@ func (a *AzureAdapter) issue(item azureWorkItem) Issue {
 
 func (a *AzureAdapter) readWorkItem(ctx context.Context, id int) (azureWorkItem, error) {
 	var item azureWorkItem
-	err := a.Client.getJSON(ctx, a.workItemURL(id), nil, &item)
+	err := a.Client.getJSON(optionalScope(ctx), a.workItemURL(id), nil, &item)
 
 	return item, err
 }
 
-// ReadIssue leest een work item. De nummers gelden voor de hele organisatie.
+// own: het work item is van het project van de repository.
+func (a *AzureAdapter) own(item azureWorkItem) bool {
+	return strings.EqualFold(item.Fields.Project, a.Project)
+}
+
+// ReadIssue leest een work item. De nummers gelden voor de hele organisatie: dat van een ander project is er hier niet.
 func (a *AzureAdapter) ReadIssue(ctx context.Context, number int) (Issue, bool, error) {
 	item, err := a.readWorkItem(ctx, number)
 	if err != nil {
 		return orMissing(err, Issue{})
+	}
+	if !a.own(item) {
+		return Issue{}, false, nil
 	}
 
 	return a.issue(item), true, nil
@@ -106,6 +115,7 @@ func (a *AzureAdapter) ListIssues(ctx context.Context, limit int) ([]IssueSummar
 // ListIssuesAt geeft hoogstens limit open work items na de eerste offset, en of er meer volgen. Zonder het recht op work
 // items zijn er geen: een weigering als fout zou de app ook de pull requests een tijd niet meer laten vragen.
 func (a *AzureAdapter) ListIssuesAt(ctx context.Context, offset, limit int) ([]IssueSummary, bool, error) {
+	ctx = optionalScope(ctx)
 	query := a.API + "/" + url.PathEscape(a.Project) + "/_apis/wit/wiql?$top=" + strconv.Itoa(MaxListPages*listPageSize) +
 		"&api-version=" + azureVersion
 	var found struct {
@@ -170,6 +180,7 @@ var azurePatchHeader = http.Header{"Content-Type": {"application/json-patch+json
 
 // CreateIssue maakt een work item in het project.
 func (a *AzureAdapter) CreateIssue(ctx context.Context, req IssueRequest) (Issue, error) {
+	ctx = optionalScope(ctx)
 	project := a.API + "/" + url.PathEscape(a.Project) + "/_apis/wit"
 	var types struct {
 		Value []struct {
@@ -209,8 +220,10 @@ func (a *AzureAdapter) CreateIssue(ctx context.Context, req IssueRequest) (Issue
 	return a.issue(item), nil
 }
 
-// CloseIssue zet een work item in de eindstatus van zijn soort, met de reactie in dezelfde wijziging.
+// CloseIssue zet een work item in de eindstatus van zijn soort, met de reactie in dezelfde wijziging. Alleen een work
+// item van dit project.
 func (a *AzureAdapter) CloseIssue(ctx context.Context, number int, comment string) (Issue, error) {
+	ctx = optionalScope(ctx)
 	item, err := a.readWorkItem(ctx, number)
 	if err != nil {
 		if errors.Is(err, errNotFound) {
@@ -218,6 +231,12 @@ func (a *AzureAdapter) CloseIssue(ctx context.Context, number int, comment strin
 		}
 
 		return Issue{}, err
+	}
+	if !a.own(item) {
+		return Issue{}, &RejectedError{
+			Status:  http.StatusNotFound,
+			Message: "This work item belongs to the project " + item.Fields.Project + ", not to " + a.Project + ".",
+		}
 	}
 
 	var states struct {

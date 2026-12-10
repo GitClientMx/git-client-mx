@@ -213,6 +213,8 @@ func (a *AzureAdapter) reviewers(ctx context.Context, names []string) (found []m
 		return nil, nil
 	}
 
+	// De teams vragen het recht op projecten; zonder dat gaat de pull request nog wel.
+	ctx = optionalScope(ctx)
 	teams := a.API + "/_apis/projects/" + url.PathEscape(a.Project) + "/teams"
 	var list struct {
 		Value []struct {
