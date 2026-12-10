@@ -2,3 +2,7 @@
 
 - Fix the underlying cause of a lint, type or compiler warning instead of suppressing it with ignore, disable or nolint directives.
 - Never skip, disable or comment out a failing or slow test; make it pass by fixing the code or the test, and tell the developer if that is not possible.
+
+## Rules from rejected agent work
+
+- Never put real or realistic-looking secrets (tokens, API keys, passwords, private keys) in source, tests or fixtures; read them from the environment or a secret store, and use clearly fake placeholder values in tests.
