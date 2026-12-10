@@ -259,7 +259,11 @@ func (t *Tools) rebaseCurrent(ctx context.Context, c call) (any, error) {
 	}
 
 	request := ConfirmRequest{Title: fmt.Sprintf("Rebase %s onto %s", status.Head.Branch, in.Onto), Details: details, Danger: true}
+	sameBranch := t.stateGuard(c.root, branchFingerprint, status)
 	guard := func(ctx context.Context) error {
+		if err := sameBranch(ctx); err != nil {
+			return err
+		}
 		again, err := t.services.Operations.ReplayPlan(ctx, c.root, in.Onto)
 		if err != nil {
 			return err
@@ -272,7 +276,8 @@ func (t *Tools) rebaseCurrent(ctx context.Context, c call) (any, error) {
 	}
 
 	return t.actGuarded(ctx, c, groupRebase, "rebase", request, guard, func() (any, error) {
-		if err := t.services.Operations.Rebase(ctx, c.root, in.Onto); err != nil {
+		// De vraag zegt dat merges wegvallen, dus ook met rebase.rebaseMerges.
+		if err := t.services.Operations.Rebase(git.WithLinearRebase(ctx), c.root, in.Onto); err != nil {
 			return nil, err
 		}
 

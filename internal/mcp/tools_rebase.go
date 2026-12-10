@@ -354,7 +354,10 @@ func (t *Tools) chainRebase(ctx context.Context, c call) (any, error) {
 
 	request := ConfirmRequest{Title: fmt.Sprintf("Replay %s onto %s", plan.Branch, plan.Base), Details: details, Danger: true}
 
-	return t.act(ctx, c, groupRebase, "chain_rebase", request, func() (any, error) {
+	// De basis is de branch van de hoofdwerkmap; de service kijkt alleen of de agent-branch niet verschoof.
+	guard := t.stateGuard(c.root, branchFingerprint, services.Status{Head: services.Head{Branch: plan.Base}})
+
+	return t.actGuarded(ctx, c, groupRebase, "chain_rebase", request, guard, func() (any, error) {
 		if err := t.services.Worktrees.ChainRebase(ctx, c.root, in.Path, in.Head, false); err != nil {
 			return nil, err
 		}

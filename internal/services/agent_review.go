@@ -101,11 +101,6 @@ func (s *SecretService) liveWorktreePath(ctx context.Context, root, path string)
 
 // stagedMatches geeft de vondsten in de gestagede diff van de werkmap dir.
 func (s *SecretService) stagedMatches(ctx context.Context, dir string) ([]secretscan.Match, error) {
-	diff, err := s.workspace.git.Read(ctx, dir, "-c", "core.quotepath=false", "diff", "--cached", "-U0",
+	return scanDiffOf(ctx, s.workspace.git, dir, "-c", "core.quotepath=false", "diff", "--cached", "-U0",
 		"--no-color", "--no-ext-diff", "--no-textconv", "--no-renames")
-	if err != nil {
-		return nil, toError(err)
-	}
-
-	return secretscan.ScanDiff(string(diff)), nil
 }
