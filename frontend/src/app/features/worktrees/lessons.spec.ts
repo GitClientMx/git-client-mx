@@ -233,6 +233,24 @@ describe('Leerlus op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(root.querySelector('.lessons__suggestion')).toBeNull());
   });
 
+  it('zegt waarom Claude geen nieuwe regel vond, zonder iets toe te voegen', async () => {
+    backend.lessons.mockResolvedValue(lessonList([lessonEvent('3'), lessonEvent('2'), lessonEvent('1')], [SMELL_GROUP]));
+    backend.suggestRules.mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' });
+
+    const root = await render();
+
+    await openBoard(root, 'Lessons');
+    await vi.waitFor(() => expect(button(root, 'Suggest rules from 1 pattern…')?.disabled).toBe(false));
+    button(root, 'Suggest rules from 1 pattern…')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.lessons__suggestion')).not.toBeNull());
+
+    expect(texts(root, '.lessons__suggestion .lessons__empty')).toEqual([
+      'Claude found no new rule. What came back may already be in CLAUDE.md, or the notes behind it have no words to learn from.',
+    ]);
+    expect(button(root, 'Add to CLAUDE.md')).toBeUndefined();
+    expect(button(root, 'Close')).toBeDefined();
+  });
+
   describe('de regels toevoegen', () => {
     const DIFF = '--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -0,0 +1 @@\n+- Never skip a test to make it pass.\n';
 

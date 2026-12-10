@@ -220,10 +220,17 @@ func (s *LessonService) NoteScopeRejection(ctx context.Context, root, branch str
 	return s.record(main, settings.LessonEvent{Kind: LessonScope, Branch: branch, Note: note, Files: clean})
 }
 
+// LessonSpoke zegt of de gebruiker bij event iets zei: eigen woorden, of bestanden die hij buiten de opdracht aanwees.
+// Alleen dan zeggen de bestanden van de gebeurtenis iets. Dat een branch een bestand veranderde, is op zich geen les:
+// een bestand dat vaak verandert (een models-bestand, de bindings) kwam anders bij elke woordloze merge terug.
+func LessonSpoke(event settings.LessonEvent) bool {
+	return event.Note != "" || event.Kind == LessonScope
+}
+
 // LessonsOf zet events (de oudste eerst) om naar de lijst voor de gebruiker: de nieuwste eerst, en
-// de kandidaat-regels. Een kandidaat is een soort smell of een bestand dat in minstens twee
-// gebeurtenissen voorkomt; elke gebeurtenis telt één keer per groep. De zwaarste groep staat
-// bovenaan, bij gelijk aantal op sleutel.
+// de kandidaat-regels. Een kandidaat is een soort smell die in minstens twee gebeurtenissen voorkomt,
+// of een bestand dat in minstens twee gebeurtenissen voorkomt waarbij de gebruiker iets zei (LessonSpoke);
+// elke gebeurtenis telt één keer per groep. De zwaarste groep staat bovenaan, bij gelijk aantal op sleutel.
 func LessonsOf(events []settings.LessonEvent) LessonList {
 	list := LessonList{Events: slices.Clone(events), Candidates: []LessonCandidate{}}
 	slices.Reverse(list.Events)
@@ -246,6 +253,9 @@ func LessonsOf(events []settings.LessonEvent) LessonList {
 	for _, event := range list.Events {
 		for _, smell := range event.Smells {
 			add("smell", smell, event)
+		}
+		if !LessonSpoke(event) {
+			continue
 		}
 		for _, file := range event.Files {
 			add("file", file, event)

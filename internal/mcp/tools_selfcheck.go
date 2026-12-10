@@ -317,22 +317,19 @@ func (t *Tools) getLessons(ctx context.Context, c call) (any, error) {
 	var telling []settings.LessonEvent
 	for _, event := range list.Events {
 		// Wat de gebruiker zei of aanwees. Een branch die landde met smells zegt alleen iets met de regel erbij.
-		spoke := event.Note != "" || event.Kind == services.LessonScope
+		spoke := services.LessonSpoke(event)
 		if !spoke && len(event.Found) == 0 {
 			result.Unexplained++
 
 			continue
 		}
 
-		counted := settings.LessonEvent{ID: event.ID}
+		// LessonsOf telt de bestanden alleen als de gebruiker iets zei; een smell telt hier alleen met de regel erbij.
+		counted := settings.LessonEvent{ID: event.ID, Kind: event.Kind, Note: event.Note, Files: event.Files}
 		for _, found := range event.Found {
 			if !slices.Contains(counted.Smells, found.Kind) {
 				counted.Smells = append(counted.Smells, found.Kind)
 			}
-		}
-		// Dat een branch een bestand veranderde, is pas een patroon als de gebruiker er iets over zei.
-		if spoke {
-			counted.Files = event.Files
 		}
 		telling = append(telling, counted)
 

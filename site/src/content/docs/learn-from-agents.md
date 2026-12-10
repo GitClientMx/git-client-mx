@@ -32,6 +32,14 @@ On a card in the [merge queue](../merge-queue/) there are two buttons next to **
 Both open a free text box. Each note also remembers which files the branch changed and which
 [smells](../merge-queue/#agent-smells) the queue found, such as skipped tests. You can keep at most 300 notes per repository.
 
+Three other things become a note by themselves:
+
+- comments on lines that you send to the agent with **Send to agent** (see [Review an agent's work](../review-agent-work/)),
+  as **Comment**, with your text and the files they are on;
+- files you note in the merge dossier with **Note N outside files as a rejection**, as **Outside the request**;
+- a branch that lands while the queue saw smells you did not click away, as **Merged with signs**. That note has no text of
+  yours, only the files and smells of the branch.
+
 ## From notes to rules
 
 Open **Lessons** on the Worktrees page. At the top it says in one sentence how often you turned work back and how many
@@ -42,7 +50,9 @@ On the left, **What keeps coming back** lists the patterns: notes that share a k
 - **Habits the queue caught** names a smell as what the agent did, such as *Skips tests to get a branch through* (with
   *sign: skipped test* under it).
 - **Files that keep needing a correction** lists the files; after the first five, *N more files* shows the rest. A file
-  that is simply changed a lot shows up here too, and that is only a rule if your notes say what went wrong in it.
+  only counts from a note in which you said something: one with your text, or one from **Outside the request**. That a
+  branch changed a file says nothing by itself, so a file that is simply changed a lot does not fill this list through
+  notes without words, such as *Merged with signs* or a **Reject…** without a reason.
 
 A pattern appears from two notes; it shows dots and *one more* until it has three, and then **ready for a rule**. Click a
 pattern to see only its notes on the right, and the ✕ on the filter to see all of them again.
@@ -68,11 +78,12 @@ Nothing changes until you choose what to do with it:
 - **Copy the diff** puts the diff on the clipboard, to apply it somewhere else.
 
 Adding works like applying a patch: the app makes a restore point first, and **Undo** takes it back (and the commit too). If
-`CLAUDE.md` changed since Claude made the proposal, the diff no longer fits and nothing is written; ask again. If there is no
-pattern yet, it says *Claude found no rule with three notes behind it*.
+`CLAUDE.md` changed since Claude made the proposal, the diff no longer fits and nothing is written; ask again. When Claude
+finds nothing new, it says *Claude found no new rule*: what came back may already be in `CLAUDE.md` (Claude does not repeat
+what is there), or the notes behind it have no words to learn from.
 
-What it does not do: take a smell that you simply clicked away as a note, take a comment from **Send to agent** as a note,
-write to the `.claude/` folder, or suggest rules by itself after a merge. You ask for them.
+What it does not do: take a smell that you simply clicked away as a note, write to the `.claude/` folder, or suggest rules by
+itself after a merge. You ask for them.
 
 ## A library of the tasks you gave
 
@@ -168,8 +179,9 @@ When you press **Start new agent**, the app first saves a [snapshot](../lost-and
 
 ## When it goes wrong
 
-- **There are no Lessons or Prompt library.** The prompt library only appears once the app has recorded a task; Lessons need notes from **Note…** or **Reject…**.
+- **There are no Lessons or Prompt library.** The prompt library only appears once the app has recorded a task; Lessons need notes, from **Note…**, **Reject…** or one of the other sources above.
 - **Suggest rules is grey.** No pattern has three notes yet; the sentence at the top says so too.
+- **Claude found no new rule, every time.** The patterns that are ready are probably in `CLAUDE.md` already, or most notes behind them have no text. Write why when you press **Reject…** or **Note…**: your words are what Claude learns from.
 - **The model says unknown.** Claude Code did not report its model to the app. Only agents started with **Start in app** do.
 - **A routine says "Cannot run now".** It has an open branch, a limit was reached, or it is paused; the line gives the reason.
 - **Hand over has an empty note.** The app has nothing recorded for the agent yet: no task, commits, changes or prompts.

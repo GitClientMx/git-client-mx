@@ -11,8 +11,9 @@ import (
 	"git-client-mx/internal/settings"
 )
 
+// lessonEvent is een afwijzing met woorden van de gebruiker, zodat ook de bestanden meetellen.
 func lessonEvent(id string, smells []string, files ...string) settings.LessonEvent {
-	return settings.LessonEvent{ID: id, Kind: LessonRejected, Smells: smells, Files: files}
+	return settings.LessonEvent{ID: id, Kind: LessonRejected, Note: "Not like this", Smells: smells, Files: files}
 }
 
 func TestLessonsOfGroupsOnSmellAndFile(t *testing.T) {
@@ -50,6 +51,31 @@ func TestLessonsOfGroupsOnSmellAndFile(t *testing.T) {
 	}
 	if got := list.Candidates[0].EventIDs; !slices.Equal(got, []string{"4", "2", "1"}) {
 		t.Errorf("EventIDs = %v", got)
+	}
+}
+
+func TestLessonsOfCountsFilesOnlyWhereTheUserSaidSomething(t *testing.T) {
+	t.Parallel()
+
+	events := []settings.LessonEvent{
+		// Zonder woorden: de smell telt, de bestanden die de branch veranderde niet.
+		{ID: "1", Kind: LessonSmell, Smells: []string{"suppressed"}, Files: []string{"models.ts", "a.go"}},
+		{ID: "2", Kind: LessonSmell, Smells: []string{"suppressed"}, Files: []string{"models.ts"}},
+		{ID: "3", Kind: LessonRejected, Files: []string{"models.ts", "a.go"}},
+		// Met woorden, of buiten de opdracht aangewezen: de bestanden tellen.
+		{ID: "4", Kind: LessonRepair, Note: "Use the logger", Files: []string{"a.go"}},
+		{ID: "5", Kind: LessonComment, Note: "Not here", Files: []string{"a.go"}},
+		{ID: "6", Kind: LessonScope, Files: []string{"a.go"}},
+	}
+
+	var keys []string
+	for _, c := range LessonsOf(events).Candidates {
+		keys = append(keys, c.Key+"="+strconv.Itoa(c.Count))
+	}
+	// models.ts veranderde in drie gebeurtenissen, maar de gebruiker zei er niets bij: geen patroon.
+	want := []string{"file:a.go=3", "smell:suppressed=2"}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("kandidaten = %v, wil %v", keys, want)
 	}
 }
 

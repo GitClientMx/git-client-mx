@@ -68,6 +68,21 @@ func TestSuggestRulesNeedsThreeEventsAndAsksNothingBefore(t *testing.T) {
 	}
 }
 
+// Drie woordloze merges die hetzelfde bestand raakten, zijn geen les: Claude wordt niet gevraagd.
+func TestSuggestRulesIgnoresFilesWithoutWords(t *testing.T) {
+	events := lessonEvents(3)
+	for i := range events {
+		events[i].Kind, events[i].Note, events[i].Smells = "smell", "", nil
+	}
+
+	var calls atomic.Int32
+	var body string
+	_, err := SuggestRules(context.Background(), t.TempDir(), events, DefaultModel, testKey, rulesServer(t, `{"rules":[]}`, &calls, &body)...)
+	if !errors.Is(err, ErrNoRecurring) || calls.Load() != 0 {
+		t.Errorf("SuggestRules(woordloos) = %v na %d aanroepen", err, calls.Load())
+	}
+}
+
 func TestSuggestRulesGivesADiffAndRedacts(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, RulesFile), []byte("# Project\n\nUse tabs.\n"), 0o600); err != nil {

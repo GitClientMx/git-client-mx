@@ -686,7 +686,7 @@ De app is een schil om `git` (waar git een commando heeft, geen eigen algoritme)
 
 ### 62: afwijzingen worden regels
 
-`services/lessons.go`, `assistant/rules.go`. Gebeurtenissen: `rejected`, `repair`, `smell` (branch geland met smells), `comment` (Send to agent), `scope` (in het dossier genoteerd); hoogstens 300 per repository. Groepen op dezelfde smell of hetzelfde bestand: vanaf 2 zichtbaar, vanaf 3 (`MinLessonEvents`) naar Claude. De app laat een regel met minder dan 3 bestaande bronnen vallen, leest CLAUDE.md en `.claude/rules` mee, maakt zelf de diff en schrijft nooit. `get_lessons` (MCP) is compacter dan wat de gebruiker ziet: alleen gebeurtenissen met tekst, `scope` of `Found` (de eerste 5 plekken van de smells), de rest als `unexplained`; "komt terug" telt bestanden alleen waar de gebruiker iets over zei.
+`services/lessons.go`, `assistant/rules.go`. Gebeurtenissen: `rejected`, `repair`, `smell` (branch geland met smells), `comment` (Send to agent), `scope` (in het dossier genoteerd); hoogstens 300 per repository. Groepen op dezelfde smell, of op hetzelfde bestand in gebeurtenissen waarbij de gebruiker iets zei (`LessonSpoke`: tekst of `scope`; een woordloze merge raakt anders steeds dezelfde vaak veranderde bestanden): vanaf 2 zichtbaar, vanaf 3 (`MinLessonEvents`) naar Claude. De app laat een regel met minder dan 3 bestaande bronnen vallen, leest CLAUDE.md en `.claude/rules` mee, maakt zelf de diff en schrijft nooit. `get_lessons` (MCP) is compacter dan wat de gebruiker ziet: alleen gebeurtenissen met tekst, `scope` of `Found` (de eerste 5 plekken van de smells), de rest als `unexplained`; "komt terug" telt daar smells alleen met hun regel.
 
 ### 63: promptbibliotheek
 
