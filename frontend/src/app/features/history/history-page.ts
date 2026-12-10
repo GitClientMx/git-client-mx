@@ -505,6 +505,11 @@ export class HistoryPage {
   /** Clear all: alle filters weg; het zoekveld voor berichten blijft. */
   protected clearFilters(): void {
 
+    // Ook wat nog getypt wordt en nog niet zocht: anders komt het na de pauze alsnog.
+    for (const field of ['author', 'path', 'content'] as const) {
+      clearTimeout(this.timers.get(field));
+    }
+
     for (const chip of this.chips()) {
       this.clearFilter(chip.key);
     }

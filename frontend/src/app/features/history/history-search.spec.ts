@@ -148,6 +148,51 @@ describe('HistoryPage, Search changes', () => {
     await vi.waitFor(() => expect(root.querySelector('.chip')).toBeNull());
   });
 
+  it('leegt één veld met zijn kruisje, en alles met Clear all; het zoeken in berichten blijft', async () => {
+    const root = await render();
+
+    type(root.querySelector<HTMLInputElement>('input[aria-label="Search commit messages"]') as HTMLInputElement, 'fix');
+    type(contentInput(root), 'alpha');
+    type(root.querySelector<HTMLInputElement>('input[aria-label="Filter by author"]') as HTMLInputElement, 'Martijn');
+    type(root.querySelector<HTMLInputElement>('input[aria-label="Filter by path"]') as HTMLInputElement, 'cmd/');
+
+    await vi.waitFor(() => expect(root.querySelector('.filters__count')?.textContent?.trim()).toBe('3 active'));
+    expect(root.querySelectorAll('.filters__dot')).toHaveLength(3);
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Clear the author"]')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.filters__count')?.textContent?.trim()).toBe('2 active'));
+    expect(root.querySelector<HTMLInputElement>('input[aria-label="Filter by author"]')?.value).toBe('');
+
+    const clearAll = [...root.querySelectorAll<HTMLButtonElement>('.filters__foot button')].find((button) => button.textContent?.trim() === 'Clear all');
+
+    clearAll?.click();
+    await vi.waitFor(() => expect(root.querySelector('.filters__count')?.textContent?.trim()).toBe('none'));
+    await vi.waitFor(() =>
+      expect(backend.log).toHaveBeenLastCalledWith(REPOSITORY.root, expect.objectContaining({ text: 'fix', author: '', path: '', content: '' }), 0, PAGE_SIZE, expect.any(AbortSignal)),
+    );
+    expect(root.querySelector<HTMLInputElement>('input[aria-label="Filter by path"]')?.value).toBe('');
+    expect(root.querySelector<HTMLInputElement>('input[aria-label="Search commit messages"]')?.value).toBe('fix');
+    await vi.waitFor(() => expect(clearAll?.disabled).toBe(true));
+
+    [...root.querySelectorAll<HTMLButtonElement>('.filters__foot button')].find((button) => button.textContent?.trim() === 'Done')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.filters')).toBeNull());
+  });
+
+  it('leegt met Clear all ook wat nog getypt wordt en nog niet zocht', async () => {
+    const root = await render();
+    const author = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[aria-label="Filter by author"]') as HTMLInputElement;
+
+    contentInput(root);
+    type(author(), 'Mart');
+    await vi.waitFor(() => expect(root.querySelector('[aria-label="Clear the author"]')).not.toBeNull());
+
+    [...root.querySelectorAll<HTMLButtonElement>('.filters__foot button')].find((button) => button.textContent?.trim() === 'Clear all')?.click();
+
+    await vi.waitFor(() => expect(author().value).toBe(''));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(backend.log.mock.calls.some(([, query]) => query.author === 'Mart')).toBe(false);
+  });
+
   it('legt een ongeldige regex uit', async () => {
     const root = await render();
 

@@ -67,7 +67,11 @@ describe('HistoryPage agent-lanes', () => {
     expect(root.querySelector('app-agent-label')?.textContent).toContain('agent-a · Working');
     openFilters(root);
     await vi.waitFor(() => expect(checks(root).length).toBe(2));
-    expect(checks(root).map((check) => check.parentElement?.textContent?.trim())).toEqual(['Color the branches of agents', 'Only commits of agents']);
+    expect(checks(root).map((check) => check.closest('label')?.querySelector('.toggle__text')?.firstChild?.textContent?.trim())).toEqual([
+      'Only commits of agents',
+      'Color the branches of agents',
+    ]);
+    expect(checks(root).every((check) => check.getAttribute('role') === 'switch')).toBe(true);
 
     (root.querySelector('app-agent-label') as HTMLElement).click();
 
@@ -84,12 +88,13 @@ describe('HistoryPage agent-lanes', () => {
     openFilters(root);
     await vi.waitFor(() => expect(checks(root).length).toBe(2));
 
-    checks(root)[1].click();
+    // Eerst Only commits of agents, dan de kleur (canvas D43).
+    checks(root)[0].click();
     await vi.waitFor(() => expect(root.querySelectorAll('[role="option"]').length).toBe(1));
     // Wat aan staat, staat als chip onder de balk.
     await vi.waitFor(() => expect(root.querySelector('.chip')?.textContent).toContain('Only agents'));
 
-    checks(root)[0].click();
+    checks(root)[1].click();
     await vi.waitFor(() => expect(root.querySelector('app-agent-label')).toBeNull());
 
     expect(localStorage.getItem('history-agent-lanes')).toBe('false');

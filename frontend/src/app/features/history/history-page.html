@@ -59,39 +59,126 @@
         </button>
 
         @if (filtersOpen()) {
-          <div class="filters" role="dialog" aria-label="Filters">
-            <span class="filters__caps">Find commits</span>
-            <label class="filters__field">
-              <span>Author</span>
-              <input class="filters__input" type="search" placeholder="Name or e-mail" aria-label="Filter by author" [value]="store.query().author" (appInput)="onSearch('author', $event)" />
-            </label>
-            <label class="filters__field">
-              <span>In folder or file</span>
-              <input class="filters__input mono" type="search" placeholder="e.g. src/app" aria-label="Filter by path" [value]="store.query().path" (appInput)="onSearch('path', $event)" />
-            </label>
-            <div class="filters__field">
-              <span>That added or removed</span>
-              <span class="filters__content">
-                <input
-                  class="filters__input mono"
-                  type="search"
-                  placeholder="Search changes"
-                  aria-label="Search the changes of commits"
-                  [title]="contentTitle()"
-                  [value]="store.query().content"
-                  (appInput)="onSearch('content', $event)"
-                />
-                <span class="view-switch" role="radiogroup" aria-label="Search changes as">
-                  <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="!store.query().contentRegex" (click)="setContentRegex(false)">Text</button>
-                  <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="store.query().contentRegex" (click)="setContentRegex(true)">Regex</button>
-                </span>
-              </span>
-              <span class="filters__hint">Searches the changes themselves; slower on a long history</span>
+          <div class="filters" role="dialog" aria-labelledby="filters-title">
+            <div class="filters__head">
+              <h3 id="filters-title" class="filters__title">Find commits</h3>
+              <span class="filters__count" [class.filters__count--on]="filterCount() > 0">{{ filterCount() > 0 ? filterCount() + ' active' : 'none' }}</span>
+              <span class="filters__spacer"></span>
+              <button type="button" class="filters__close" aria-label="Close filters" title="Close (Esc)" (click)="filtersOpen.set(false)">
+                <app-icon name="close" [size]="12" />
+              </button>
             </div>
+
+            <div class="filters__section" role="group" aria-labelledby="filters-who">
+              <h4 id="filters-who" class="filters__caps">Who and where</h4>
+              <div class="filters__row">
+                <label class="filters__label" for="filter-author">
+                  @if (store.query().author) {
+                    <span class="filters__dot" aria-hidden="true"></span>
+                  }
+                  Author
+                </label>
+                <span class="filters__box" [class.filters__box--on]="!!store.query().author">
+                  <input
+                    #authorField
+                    id="filter-author"
+                    class="filters__input"
+                    type="text"
+                    placeholder="Name or e-mail"
+                    aria-label="Filter by author"
+                    [value]="store.query().author"
+                    (appInput)="onSearch('author', $event)"
+                  />
+                  @if (authorField.value !== '') {
+                    <button type="button" class="filters__clear" aria-label="Clear the author" (click)="authorField.value = ''; clearFilter('author')">
+                      <app-icon name="close" [size]="10" />
+                    </button>
+                  }
+                </span>
+              </div>
+              <div class="filters__row">
+                <label class="filters__label" for="filter-path">
+                  @if (store.query().path) {
+                    <span class="filters__dot" aria-hidden="true"></span>
+                  }
+                  Folder or file
+                </label>
+                <span class="filters__box" [class.filters__box--on]="!!store.query().path">
+                  <input
+                    #pathField
+                    id="filter-path"
+                    class="filters__input mono"
+                    type="text"
+                    placeholder="e.g. src/app"
+                    aria-label="Filter by path"
+                    [value]="store.query().path"
+                    (appInput)="onSearch('path', $event)"
+                  />
+                  @if (pathField.value !== '') {
+                    <button type="button" class="filters__clear" aria-label="Clear the folder or file" (click)="pathField.value = ''; clearFilter('path')">
+                      <app-icon name="close" [size]="10" />
+                    </button>
+                  }
+                </span>
+              </div>
+            </div>
+
+            <div class="filters__section" role="group" aria-labelledby="filters-changes">
+              <h4 id="filters-changes" class="filters__caps">In the changes <span class="filters__caps-hint">· slower on a long history</span></h4>
+              <div class="filters__row">
+                <label class="filters__label" for="filter-content">
+                  @if (store.query().content) {
+                    <span class="filters__dot" aria-hidden="true"></span>
+                  }
+                  Added or removed
+                </label>
+                <span class="filters__content">
+                  <span class="filters__box" [class.filters__box--on]="!!store.query().content">
+                    <input
+                      #contentField
+                      id="filter-content"
+                      class="filters__input mono"
+                      type="text"
+                      placeholder="Search changes"
+                      aria-label="Search the changes of commits"
+                      [title]="contentTitle()"
+                      [value]="store.query().content"
+                      (appInput)="onSearch('content', $event)"
+                    />
+                    @if (contentField.value !== '') {
+                      <button type="button" class="filters__clear" aria-label="Clear the search in the changes" (click)="contentField.value = ''; clearFilter('content')">
+                        <app-icon name="close" [size]="10" />
+                      </button>
+                    }
+                  </span>
+                  <span class="view-switch" role="radiogroup" aria-label="Search changes as">
+                    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="!store.query().contentRegex" (click)="setContentRegex(false)">Text</button>
+                    <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="store.query().contentRegex" (click)="setContentRegex(true)">Regex</button>
+                  </span>
+                </span>
+                <span class="filters__hint">Finds the commits that added or removed this text (git log -S, or -G for a regex).</span>
+              </div>
+            </div>
+
             @if (agentLanes.available()) {
-              <span class="filters__divider" aria-hidden="true"></span>
+              <div class="filters__section">
+                <app-agent-lane-toggles />
+              </div>
             }
-            <app-agent-lane-toggles />
+
+            <div class="filters__foot">
+              <button
+                type="button"
+                class="quiet"
+                [disabled]="filterCount() === 0 && authorField.value === '' && pathField.value === '' && contentField.value === ''"
+                (click)="authorField.value = ''; pathField.value = ''; contentField.value = ''; clearFilters()"
+              >
+                <app-icon name="undo" [size]="12" />
+                Clear all
+              </button>
+              <span class="filters__note">The message search stays</span>
+              <button type="button" class="button button--small button--primary" (click)="filtersOpen.set(false)">Done</button>
+            </div>
           </div>
         }
       </span>

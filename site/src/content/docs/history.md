@@ -52,7 +52,7 @@ The Hotspots table, the Explore menu and the sparkles icon are explained in
 ### Agent lanes in the graph
 
 When you have [agent worktrees](../agent-cockpit/), the graph can show which branch is whose. The switches **Agent lanes** (on by
-default, and remembered) and **Only agents** appear in the **Filters** panel when there is at least one agent worktree.
+default, and remembered) and **Only agents** appear in the **Filters** panel, under **Agents**, when there is at least one agent worktree.
 
 - With **Agent lanes** on, the tip of each agent branch gets a label with the name of the agent and its state (*Working*, *Waiting*,
   *In the queue* or *Landed*, and *on* the parent when it is a chain). The line of that branch has a colour of its own, from the tip down to where
@@ -124,13 +124,17 @@ The bar above the list narrows the commits. The filters combine: a commit has to
 - **Your branch name** or **All branches**: with your branch you only see the commits that lead to where you are now;
   with **All branches** you see every branch, remote branch and tag.
 - **Search commit messages**: commits whose message contains the text.
-- **Filters**, inside the search field, opens a panel under it with more:
-  - **Author**: matches the author's name or email address.
-  - **In folder or file**: only commits that touched this file or folder, such as `src/app`.
-  - **That added or removed**: searches the changes themselves (see below).
-  - With agent worktrees, the switches **Agent lanes** and **Only agents**.
+- **Filters**, inside the search field, opens the panel **Find commits** under it, in groups:
+  - *Who and where*: **Author** matches the author's name or email address; **Folder or file** shows only commits that
+    touched this file or folder, such as `src/app`.
+  - *In the changes*: **Added or removed** searches the changes themselves (see below).
+  - *Agents*, with agent worktrees: the switches **Only commits of agents** and **Color the branches of agents**, and
+    **Only one chain**.
 
-  The button counts what is on (*Filters · 2*). Click outside it or press `Escape` to close the panel.
+  A field that is set gets a dot before its label and a ✕ to clear just that field. The heading and the button count what
+  is on (*2 active*, *Filters · 2*). **Clear all** at the bottom removes every filter at once; the message search in the bar
+  stays, and so does **Color the branches of agents**, which is a view setting and not a filter. **Done**, the ✕ at the
+  top, a click outside the panel or `Escape` closes it.
 
 The text fields are plain text, not case-sensitive. The app waits a moment after you stop typing before it searches.
 
@@ -141,7 +145,7 @@ misleading.
 
 #### Search changes
 
-The message, author and folder filters look at the commit's label. **That added or removed**, in the Filters panel, looks
+The message, author and folder filters look at the commit's label. **Added or removed**, in the Filters panel, looks
 *inside* the changes: it finds commits where a piece of code was added or removed. That is the way to answer
 "when did `retryLimit` appear, and when did it go?"
 
@@ -158,12 +162,12 @@ Searching inside changes has to read the diff of many commits, so it can take a 
 While it runs the bar says "Searching changes…", with a running clock, how many commits have been checked (for example
 "1,500 of 20,000 commits checked"), and **Stop**. If you stop, the commits found so far stay in the list.
 When you scroll down for more results, the search carries on where it stopped instead of starting over. Searching
-the history of a single file (**In folder or file** that is a file) is the exception: git can't count there, so you only see the clock. Files that match show a **match** label in the file list of the commit.
+the history of a single file (**Folder or file** that is a file) is the exception: git can't count there, so you only see the clock. Files that match show a **match** label in the file list of the commit.
 
 #### The history of one file
 
 Right-click a file in the details and choose **History**, or use the **History** button above its diff. The app
-opens this view with that path as the **In folder or file** filter and clears the other text filters. When the file exists
+opens this view with that path as the **Folder or file** filter and clears the other text filters. When the file exists
 at `HEAD`, the list follows it across renames (`git log --follow`).
 
 ### CI status next to commits
