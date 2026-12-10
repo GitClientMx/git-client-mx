@@ -210,6 +210,15 @@ func TestConfigWithholdsNamesFromThePublicRegistry(t *testing.T) {
 		{"NuGet.Config", `<configuration><packageSources><add key="n" value="https://api.nuget.org/v3/index.json"/></packageSources></configuration>`, NuGet, "", "Serilog"},
 		{"go.mod", "replace github.com/acme/own => ../own\n", Go, "github.com/acme/own", "github.com/spf13/cobra"},
 		{"nuget.config", "<broken", NuGet, "Serilog", ""},
+		{"bunfig.toml", "[install]\nregistry = \"https://nexus.example\"\n", NPM, "react", ""},
+		{".bunfig.toml", "[install.scopes]\nacme = { url = \"https://npm.acme.example\", token = \"x\" }\n", NPM, "@acme/ui", "react"},
+		{"bunfig.toml", "[install]\nregistry = \"https://registry.npmjs.org\"\n", NPM, "", "react"},
+		{"pnpm-workspace.yaml", "packages:\n  - 'a/*'\nregistries:\n  '@acme': https://npm.acme.example\n", NPM, "@acme/ui", "react"},
+		{"pnpm-workspace.yaml", "registries:\n  default: https://nexus.example\n", NPM, "react", ""},
+		{"pnpm-workspace.yaml", "registry: https://nexus.example\n", NPM, "react", ""},
+		{"pnpm-workspace.yaml", "packages:\n  - 'a/*'\n", NPM, "", "react"},
+		{"package.json", "\ufeff{\"dependencies\":{\"own\":\"file:../own\"}}", NPM, "own", "react"},
+		{"package-lock.json", `{"dependencies":{"alias":{"version":"npm:own@1.0.0","resolved":"https://nexus.example/own.tgz"}}}`, NPM, "own", "react"},
 	} {
 		config := NewConfig()
 		config.AddFile(test.file, []byte(test.content))
@@ -246,5 +255,25 @@ func TestConfigFromTheEnvironment(t *testing.T) {
 	config.AddGoEnv("GOPROXY", "https://goproxy.acme.example,direct")
 	if config.Withheld(Go, "github.com/other/x") == "" {
 		t.Error("een eigen proxy hoort alles tegen te houden")
+	}
+}
+
+func TestWorkspacePatternsAndIncludes(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct{ file, content string }{
+		{"package.json", `{"workspaces":["a/*","b"]}`},
+		{"package.json", `{"workspaces":{"packages":["a/*","b"]}}`},
+		{"pnpm-workspace.yaml", "packages:\n  # eigen\n  - 'a/*'\n  - b\ncatalog:\n  - c\n"},
+		{"pnpm-workspace.yaml", "packages:\n- \"a/*\"\n- b\n"},
+	} {
+		if got := WorkspacePatterns(test.file, []byte(test.content)); !slices.Equal(got, []string{"a/*", "b"}) {
+			t.Errorf("%s %q = %q", test.file, test.content, got)
+		}
+	}
+
+	got := RequirementIncludes([]byte("-r a.txt\n-cb.txt\n--requirement=c.txt\n--constraint d.txt # uitleg\n--config-settings x\n# -r e.txt\nflask\n"))
+	if want := []string{"a.txt", "b.txt", "c.txt", "d.txt"}; !slices.Equal(got, want) {
+		t.Errorf("insluitingen = %q, want %q", got, want)
 	}
 }

@@ -99,7 +99,8 @@ func ValidBranchRef(name string) bool {
 		rest, ok = strings.CutPrefix(name, "refs/remotes/")
 	}
 
-	return ok && safeRefName(rest)
+	// De naam wordt in --exclude een patroon: wat daarop lijkt, gaat er niet in, ook al mag git het in een naam.
+	return ok && safeRefName(rest) && !strings.ContainsAny(rest, "!{}")
 }
 
 // Velden gescheiden door NUL, commits door RS (0x1e): een bericht kan elk ander teken bevatten.

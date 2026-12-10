@@ -126,3 +126,41 @@ func TestBrowsePlacesAreUnsupportedWithoutTheDesktop(t *testing.T) {
 		t.Errorf("error = %v, want an *Error", err)
 	}
 }
+
+// Een omweg naar .git is geen weg erlangs: ook niet via "./", ".." of een repository in een map.
+func TestBrowseDeleteRefusesDetoursIntoTheGitFolder(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+	if err := os.MkdirAll(filepath.Join(e.root, "map", ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	service := NewBrowseService(e.workspace, nil)
+
+	for _, path := range []string{"./.git", "map/../.git", ".git/", "map/.git", ".GIT", "."} {
+		assertCode(t, service.Delete(context.Background(), e.root, path), CodeInvalidArgument)
+	}
+
+	for _, kept := range []string{filepath.Join(".git", "HEAD"), filepath.Join("map", ".git")} {
+		if _, err := os.Stat(filepath.Join(e.root, kept)); err != nil {
+			t.Errorf("%s must still be there: %v", kept, err)
+		}
+	}
+}
+
+// Windows laat punten en spaties achteraan een naam weg: "notes." is daar "notes".
+func TestWindowsAliasOfAName(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"notes.", "notes" + " ", ".git."} {
+		if !trimmedByWindows(name) {
+			t.Errorf("trimmedByWindows(%q) = false", name)
+		}
+	}
+	for _, name := range []string{"notes", ".env"} {
+		if trimmedByWindows(name) {
+			t.Errorf("trimmedByWindows(%q) = true", name)
+		}
+	}
+}

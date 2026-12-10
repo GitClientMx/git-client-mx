@@ -1279,7 +1279,8 @@ func (t *Tools) stateGuard(root string, fingerprint func(services.Status) string
 }
 
 // stagedFingerprint is de index (pad, oud pad en soort wijziging van elk gestaged bestand), de branch
-// en de lopende bewerking: precies wat de bevestiging van een commit laat zien.
+// en de lopende bewerking met de commit en stap waar hij staat: precies wat de bevestiging van een commit
+// of van een bewerking laat zien. Zonder die commit zou na een tweede skip alles gelijk lijken.
 func stagedFingerprint(status services.Status) string {
 	parts := make([]string, 0, len(status.Files))
 	for _, f := range status.Files {
@@ -1289,7 +1290,14 @@ func stagedFingerprint(status services.Status) string {
 	}
 	slices.Sort(parts)
 
-	return fmt.Sprintf("%s\x01%s\x01%s\x01%s", status.Head.Branch, status.Head.Commit, status.Operation.Kind, strings.Join(parts, "\x02"))
+	op := status.Operation
+
+	return fmt.Sprintf("%s\x01%s\x01%s\x01%s\x01%d\x01%s", status.Head.Branch, status.Head.Commit, op.Kind, op.Commit, op.Step, strings.Join(parts, "\x02"))
+}
+
+// branchFingerprint is welke branch er uitstaat: een merge of rebase raakt die, ook als een andere op dezelfde commit staat.
+func branchFingerprint(status services.Status) string {
+	return status.Head.Branch
 }
 
 // stashFingerprint is de set bestanden die een stash meeneemt (gestaged, ongestaged en eventueel untracked).

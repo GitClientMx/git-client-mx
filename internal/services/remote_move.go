@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -11,8 +13,8 @@ import (
 	"git-client-mx/internal/git"
 )
 
-// Een remote naar een andere host verhuizen (canvas D36): de repository daar aanmaken met het token van de app, elke branch en
-// tag erheen pushen, en pas als dat lukte het adres omzetten. Er wordt nooit geforceerd: een branch die daar anders is, houdt
+// Een remote naar een andere host verhuizen (canvas D36): eerst de oude remote ophalen, de repository op de nieuwe host aanmaken
+// met het token van de app, elke branch en tag erheen pushen, en pas als dat lukte het adres omzetten. Er wordt nooit geforceerd: een branch die daar anders is, houdt
 // de verhuizing tegen en staat in het resultaat. Het oude adres kan als tweede remote blijven, zodat er niets verdwijnt.
 
 // moveProbeTimeout is hoe lang de app wacht op de vraag of de repository op de nieuwe host al bestaat.
@@ -75,7 +77,10 @@ func (s *ForgeService) moveRemote(ctx context.Context, root string, input MoveIn
 		return MoveResult{}, err
 	}
 	owner := strings.Trim(strings.TrimSpace(input.Owner), "/")
-	if !ownerPattern.MatchString(owner) {
+	if host == "dev.azure.com" {
+		return MoveResult{}, invalidArgument("name the organization too: dev.azure.com/your-organization")
+	}
+	if !ownerPattern.MatchString(owner) || (isAzureHost(host) && strings.Contains(owner, "/")) {
 		return MoveResult{}, invalidArgument("choose who owns the repository on " + host)
 	}
 	if err := git.CheckRemoteName(input.Remote); err != nil {
@@ -98,6 +103,29 @@ func (s *ForgeService) moveRemote(ctx context.Context, root string, input MoveIn
 
 	ssh := isSSHAddress(old)
 	result := MoveResult{Address: addressOn(host, owner+"/"+name, ssh), Rejected: []string{}}
+
+	// Een eigen push-adres wijst nog naar de oude host: dat gaat weg, en alleen de remote die het oude adres houdt, neemt
+	// het mee.
+	pushURLs, err := runner.RemotePushURLs(ctx, root, input.Remote)
+	if err != nil {
+		return MoveResult{}, toError(err)
+	}
+	elsewhere := func(address string) bool { return address != old && address != result.Address }
+	if input.Keep == "" && slices.ContainsFunc(pushURLs, elsewhere) {
+		result.Problem = input.Remote + " has its own push address (" + strings.Join(pushURLs, ", ") +
+			"); keep the old address as a second remote, or remove the push address first, then move again"
+
+		return result, nil
+	}
+
+	// Voor de push: wat anderen op de oude host zetten sinds de laatste fetch, moet mee.
+	if input.Push {
+		if err := runner.FetchEveryBranch(ctx, root, input.Remote); err != nil {
+			result.Problem = "fetching from " + input.Remote + " failed, so nothing was moved: " + toError(err).Error()
+
+			return result, nil
+		}
+	}
 
 	if input.Create || input.Push {
 		if !s.moveTarget(ctx, root, input, host, owner, name, ssh, &result) {
@@ -128,7 +156,7 @@ func (s *ForgeService) moveRemote(ctx context.Context, root string, input MoveIn
 	}
 
 	if input.Keep != "" {
-		if err := runner.AddRemote(ctx, root, input.Keep, old); err != nil {
+		if err := keepRemote(ctx, runner, root, input.Keep, old, result.Address, pushURLs); err != nil {
 			result.Problem = "the old address could not be kept as " + input.Keep + ": " + remoteError(err).Error()
 
 			return result, nil
@@ -140,12 +168,37 @@ func (s *ForgeService) moveRemote(ctx context.Context, root string, input MoveIn
 		return result, nil
 	}
 	result.Switched = true
+	if len(pushURLs) > 0 {
+		if err := runner.SetRemotePushURL(ctx, root, input.Remote, ""); err != nil {
+			result.Problem = "the address changed, but " + input.Remote + " still has its old push address: " + remoteError(err).Error()
+
+			return result, nil
+		}
+	}
 
 	// De remote branches komen nog van de oude host; ophalen zet ze goed, zonder te prunen: wat de nieuwe host niet heeft, blijft
 	// zichtbaar. Lukt het niet, dan doet de volgende fetch het.
 	_ = runner.FetchRemoteKeeping(ctx, root, input.Remote)
 
 	return result, nil
+}
+
+// keepRemote maakt remote name met het oude adres en de oude push-adressen; een push-adres dat al naar de nieuwe host
+// wijst, hoort daar niet bij.
+func keepRemote(ctx context.Context, runner *git.Runner, root, name, old, moved string, pushURLs []string) error {
+	if err := runner.AddRemote(ctx, root, name, old); err != nil {
+		return err
+	}
+	for _, address := range pushURLs {
+		if address == moved {
+			continue
+		}
+		if err := runner.AddRemotePushURL(ctx, root, name, address); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // moveTarget zorgt dat de repository op de nieuwe host er is: bestaat hij al, dan is dat goed; anders maakt hij hem aan als dat
@@ -264,11 +317,37 @@ func isSSHAddress(address string) bool {
 	return colon > 1 && (slash < 0 || colon < slash)
 }
 
+// isAzureHost: host is "dev.azure.com/organisatie" of het oude organisatie.visualstudio.com.
+func isAzureHost(host string) bool {
+	return strings.HasPrefix(host, "dev.azure.com/") || strings.HasSuffix(host, ".visualstudio.com")
+}
+
 // addressOn is het adres van project (eigenaar/naam) op host, via SSH of HTTPS.
 func addressOn(host, project string, ssh bool) string {
+	if isAzureHost(host) {
+		return azureAddress(host, project, ssh)
+	}
 	if ssh {
 		return "git@" + host + ":" + project + ".git"
 	}
 
 	return "https://" + host + "/" + project + ".git"
+}
+
+// azureAddress is addressOn voor Azure DevOps, waar de eigenaar een project is: https met _git ertussen, ssh in de vorm
+// v3/organisatie/project/repository.
+func azureAddress(host, project string, ssh bool) string {
+	owner, name, _ := strings.Cut(project, "/")
+	owner, name = url.PathEscape(owner), url.PathEscape(name)
+	if !ssh {
+		return "https://" + host + "/" + owner + "/_git/" + name
+	}
+
+	organization, old := strings.CutSuffix(host, ".visualstudio.com")
+	server := "vs-ssh.visualstudio.com"
+	if !old {
+		organization, server = strings.TrimPrefix(host, "dev.azure.com/"), "ssh.dev.azure.com"
+	}
+
+	return "git@" + server + ":v3/" + organization + "/" + owner + "/" + name
 }

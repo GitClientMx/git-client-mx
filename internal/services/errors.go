@@ -260,7 +260,7 @@ func convertError(err error) error {
 		return &Error{Code: CodeStashNeedsStaged}
 	case errors.Is(err, git.ErrConflictedFiles):
 		return &Error{Code: CodeConflict}
-	case errors.Is(err, git.ErrSubmodulePath), errors.Is(err, git.ErrUnchangedPath):
+	case errors.Is(err, git.ErrSubmodulePath), errors.Is(err, git.ErrUnchangedPath), errors.Is(err, git.ErrStashWouldOverwrite):
 		return &Error{Code: CodeInvalidArgument, Detail: strings.TrimPrefix(err.Error(), "git: ")}
 	case errors.Is(err, git.ErrStaleStash):
 		return &Error{Code: CodeStaleStash}

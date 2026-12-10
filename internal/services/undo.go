@@ -543,7 +543,7 @@ func (s *UndoService) wouldOverwrite(ctx context.Context, root string, rec undoR
 		added = append(added, stashed...)
 	}
 
-	return fileInWay(root, added, deleted)
+	return git.FileInWay(root, added, deleted)
 }
 
 // apply draait rec terug; blocked heeft al gezegd dat het kan.

@@ -295,3 +295,23 @@ func TestResolveCommitAcceptsOnlyHashesAndNames(t *testing.T) {
 		t.Error("BranchExists klopt niet")
 	}
 }
+
+// Git staat veel meer tekens in een naam toe dan letters en cijfers; zo'n branch moet gewoon werken.
+func TestResolveCommitAcceptsNamesGitAllows(t *testing.T) {
+	t.Parallel()
+
+	dir, hashes := bisectRepo(t, 2, 2)
+	r := NewRunner()
+
+	for _, name := range []string{"feature/#12-login", "fix@home", "release=2.0", "#1", "a,b", "wip(ui)"} {
+		git(t, dir, "branch", name, hashes[0])
+		if got, err := r.ResolveCommit(context.Background(), dir, name); err != nil || got != hashes[0] {
+			t.Errorf("ResolveCommit(%q) = %q, %v; wil %q", name, got, err, hashes[0])
+		}
+	}
+	for _, rev := range []string{"@", "+main", "a b", "a?", "a*", "a[0]", `a\b`, "/main", ".main", "x/.main", "x.lock/y", "a\x7f"} {
+		if _, err := r.ResolveCommit(context.Background(), dir, rev); !errors.Is(err, ErrInvalidRevision) {
+			t.Errorf("ResolveCommit(%q) = %v, wil ErrInvalidRevision", rev, err)
+		}
+	}
+}

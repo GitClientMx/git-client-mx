@@ -59,7 +59,8 @@ func branchChangedLines(diff string) map[string]map[int]bool {
 			if name == "/dev/null" || strings.HasPrefix(name, `"`) || !strings.HasPrefix(name, "b/") {
 				continue
 			}
-			name = strings.TrimPrefix(name, "b/")
+			// Git zet een tab achter een pad met een spatie.
+			name = strings.TrimSuffix(strings.TrimPrefix(name, "b/"), "\t")
 			if result[name] == nil {
 				result[name] = map[int]bool{}
 			}

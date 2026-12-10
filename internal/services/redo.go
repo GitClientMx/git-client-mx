@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"git-client-mx/internal/git"
 )
@@ -213,73 +212,14 @@ func (s *UndoService) redoBlocked(ctx context.Context, root string, rec undoReco
 	if dirty, err := s.workspace.hasTrackedChanges(ctx, root); err != nil || dirty {
 		return BlockedWorktreeChanged
 	}
-	// Git overschrijft een genegeerd bestand zonder iets te zeggen, dus dat kijkt de app zelf na.
+	// Git overschrijft een genegeerd bestand zonder iets te zeggen, dus dat kijkt de app zelf na. Wat in deleted staat is
+	// gevolgd en (na hasTrackedChanges) ongewijzigd.
 	added, deleted, err := s.workspace.git.AddedAndDeleted(ctx, root, rec.Before, rec.After)
-	if err != nil || fileInWay(root, added, deleted) {
+	if err != nil || git.FileInWay(root, added, deleted) {
 		return BlockedFileInWay
 	}
 
 	return ""
-}
-
-// fileInWay zegt of op de plek van een van de nieuwe bestanden iets staat dat niet door de actie
-// zelf verdwijnt. Wat in deleted staat is gevolgd en (na hasTrackedChanges) ongewijzigd.
-func fileInWay(root string, added, deleted []string) bool {
-	var goes []fs.FileInfo
-	for _, path := range deleted {
-		if info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(path))); err == nil {
-			goes = append(goes, info)
-		}
-	}
-	// SameFile en niet de naam: op een bestandssysteem zonder hoofdlettergevoel is een hernoeming van
-	// alleen hoofdletters hetzelfde bestand.
-	leaves := func(info fs.FileInfo) bool {
-		return slices.ContainsFunc(goes, func(other fs.FileInfo) bool { return os.SameFile(info, other) })
-	}
-
-	return slices.ContainsFunc(added, func(path string) bool { return occupied(root, path, leaves) })
-}
-
-// occupied zegt of er op de weg naar path, of op path zelf, een bestand staat dat niet verdwijnt.
-func occupied(root, path string, leaves func(fs.FileInfo) bool) bool {
-	parts := strings.Split(path, "/")
-	full := root
-	for _, part := range parts {
-		full = filepath.Join(full, part)
-		info, err := os.Lstat(full)
-		if errors.Is(err, fs.ErrNotExist) {
-			return false
-		}
-		if err != nil {
-			return true
-		}
-		if !info.IsDir() {
-			return !leaves(info)
-		}
-	}
-
-	// Op de plek van het bestand staat een map: alles erin moet verdwijnen.
-	return holdsOther(full, leaves)
-}
-
-// holdsOther zegt of in dir een bestand staat dat niet verdwijnt.
-func holdsOther(dir string, leaves func(fs.FileInfo) bool) bool {
-	err := filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if !leaves(info) {
-			return fs.ErrExist
-		}
-
-		return nil
-	})
-
-	return err != nil
 }
 
 // reapply doet rec opnieuw; redoBlocked heeft al gezegd dat het kan.

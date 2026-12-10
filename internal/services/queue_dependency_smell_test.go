@@ -251,3 +251,24 @@ func TestQueueListsNewDependencies(t *testing.T) {
 		t.Errorf("Smells = %q, want %q", got, want)
 	}
 }
+
+// Een BOM, zoals een editor op Windows die zet, verbergt geen pakketten: npm leest het bestand gewoon.
+func TestManifestWithByteOrderMark(t *testing.T) {
+	t.Parallel()
+
+	const bom = "\ufeff"
+	for file, content := range map[string]string{
+		"package.json":      `{"dependencies": {"lodahs": "1"}}`,
+		"package-lock.json": `{"packages": {"node_modules/lodahs": {"version": "1.0.0"}}}`,
+		"requirements.txt":  "reqeusts\n",
+	} {
+		got := smellsOf(file, "{}", bom+content)
+		if !slices.ContainsFunc(got, func(smell QueueSmell) bool { return smell.Kind == SmellLookalike }) {
+			t.Errorf("%s: smells = %+v", file, got)
+		}
+		kind, _ := packageFileFor(file)
+		if _, ok := versionChanges(file, kind, nil, []byte(bom+content)); !ok {
+			t.Errorf("%s: niet gelezen voor de kwetsbaarheden", file)
+		}
+	}
+}

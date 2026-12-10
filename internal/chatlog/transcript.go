@@ -214,6 +214,10 @@ func (t *transcriptReader) toolUse(block transcriptBlock) {
 		detail = command
 	}
 
+	// Redigeren zonder de naam van de tool ervoor, want sommige regels letten op het begin van een regel, en vóór het
+	// afkappen: een half geheim herkent niemand.
+	detail = Scrub(detail)
+
 	t.add(Turn{Role: "tool", Text: textutil.Cut(strings.TrimSpace(block.Name+" "+detail), 300)})
 }
 

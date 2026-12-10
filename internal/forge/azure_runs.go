@@ -56,10 +56,19 @@ func (b azureBuild) builds(sha string) bool {
 	return b.SourceVersion == sha || b.TriggerInfo["pr.sourceSha"] == sha
 }
 
-// FailedJob geeft de eerste falende taak van een mislukte build van sha. Per pipeline telt alleen de laatste build.
+// FailedJob geeft de eerste falende taak van een mislukte build van sha (zie latestBuilds).
 // Zonder zo'n build is er wat een falende commit status zegt: die komt van andere CI.
 func (a *AzureAdapter) FailedJob(ctx context.Context, sha string) (Failure, error) {
 	builds, repoID, err := a.recentBuilds(ctx)
+	if errors.Is(err, ErrNoAccess) && repoID != "" {
+		// Zonder het recht op builds kan alleen een commit status zeggen wat er faalde.
+		failure, statusErr := a.failedCommitStatus(ctx, repoID, sha)
+		if errors.Is(statusErr, ErrNoFailure) {
+			return Failure{}, err
+		}
+
+		return failure, statusErr
+	}
 	if err != nil {
 		if errors.Is(err, errNotFound) {
 			return Failure{}, ErrNoFailure
@@ -68,12 +77,7 @@ func (a *AzureAdapter) FailedJob(ctx context.Context, sha string) (Failure, erro
 		return Failure{}, err
 	}
 
-	seen := map[int]bool{}
-	for _, build := range builds {
-		if !build.builds(sha) || seen[build.Definition.ID] {
-			continue
-		}
-		seen[build.Definition.ID] = true
+	for _, build := range latestBuilds(builds, sha) {
 		if azureBuildState(build.Status, build.Result) == CIFailed {
 			return a.failedTask(ctx, build)
 		}
@@ -117,6 +121,7 @@ func (a *AzureAdapter) failedTask(ctx context.Context, build azureBuild) (Failur
 	var timeline struct {
 		Records []azureRecord `json:"records"`
 	}
+	ctx = optionalScope(ctx)
 	if err := a.Client.getJSON(ctx, base+"/timeline?api-version="+azureVersion, nil, &timeline); err != nil {
 		// Een build die niet startte (een fout in de YAML) heeft geen timeline: de naam en de pagina blijven.
 		if errors.Is(err, errNotFound) {

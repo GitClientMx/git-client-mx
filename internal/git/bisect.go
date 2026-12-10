@@ -21,10 +21,6 @@ var bisectCommands = []string{"help", "start", "skip", "next", "reset", "visuali
 // bisectTermPattern is wat de app als term accepteert: een gewoon woord, zoals bad, new of broken.
 var bisectTermPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// refNamePattern is een naam van een branch, remote branch of tag zoals iemand hem typt, ook met
-// letters buiten ASCII: geen optie, geen revisie-uitdrukking (~, ^, @{, :) en geen spaties.
-var refNamePattern = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}._/+-]*$`)
-
 // Bisect is de stand van een lopende bisect, gelezen uit de bestanden in de git-map van de
 // worktree (BISECT_START en verder) en de refs onder refs/bisect/.
 type Bisect struct {
@@ -204,15 +200,23 @@ func (r *Runner) ResolveCommit(ctx context.Context, root, rev string) (string, e
 	return strings.TrimSpace(string(out)), nil
 }
 
-// safeRefName zegt of name een gewone naam van een ref is (zie refNamePattern), met de regels van
-// git-check-ref-format die het patroon niet al afdekt.
+// safeRefName zegt of name een gewone naam van een branch, remote branch of tag is, met de regels van git-check-ref-format:
+// geen revisie-uitdrukking (~, ^, @{, :), geen spaties of jokertekens. Hij begint ook nooit als een optie (-) of als een
+// geforceerde refspec (+).
 func safeRefName(name string) bool {
-	return refNamePattern.MatchString(name) &&
-		!strings.Contains(name, "..") &&
-		!strings.Contains(name, "//") &&
-		!strings.HasSuffix(name, "/") &&
-		!strings.HasSuffix(name, ".") &&
-		!strings.HasSuffix(name, ".lock")
+	if name == "" || name == "@" || name[0] == '-' || name[0] == '+' {
+		return false
+	}
+	if strings.ContainsFunc(name, func(c rune) bool { return c <= ' ' || c == 0x7f || strings.ContainsRune(`~^:?*[\`, c) }) {
+		return false
+	}
+	if strings.Contains(name, "..") || strings.Contains(name, "@{") || strings.HasSuffix(name, ".") {
+		return false
+	}
+
+	return !slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool {
+		return part == "" || part[0] == '.' || strings.HasSuffix(part, ".lock")
+	})
 }
 
 // BranchExists zegt of er een lokale branch name is. name komt van git zelf (zoals uit

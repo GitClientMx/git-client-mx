@@ -26,15 +26,22 @@ func OpenInExplorer(path string, isDir bool) error {
 	return startDetached(cmd)
 }
 
-// OpenShellWindow opent in dir een eigen consolevenster met een gewone shell (cmd.exe), zonder Claude Code. De shell is een
-// kind van de app maar blijft leven als de app sluit; de app wacht er niet op.
-func OpenShellWindow(dir string) error {
-	shell := os.Getenv("ComSpec")
-	if shell == "" {
-		shell = `C:\Windows\System32\cmd.exe`
+// interactiveShell is cmd.exe, of PowerShell voor een netwerkpad.
+func interactiveShell(dir string) string {
+	if isUNC(dir) {
+		return "powershell.exe"
+	}
+	if shell := os.Getenv("ComSpec"); shell != "" {
+		return shell
 	}
 
-	process, err := startConsole(dir, false, shell)
+	return `C:\Windows\System32\cmd.exe`
+}
+
+// OpenShellWindow opent in dir een eigen consolevenster met een gewone shell, zonder Claude Code. De shell is een
+// kind van de app maar blijft leven als de app sluit; de app wacht er niet op.
+func OpenShellWindow(dir string) error {
+	process, err := startConsole(dir, false, interactiveShell(dir))
 	if err != nil {
 		return err
 	}

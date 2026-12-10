@@ -138,7 +138,11 @@ func (r *Runner) CreateTag(ctx context.Context, root, name, hash string, opts Ta
 		return ErrInvalidRevision
 	}
 
+	// Zonder --cleanup haalt git regels die met # beginnen uit het bericht, terwijl de gebruiker ze zag.
 	args := []string{"tag"}
+	if opts.Sign || opts.Message != "" {
+		args = append(args, "--cleanup=whitespace")
+	}
 	switch {
 	case opts.Sign:
 		args = append(args, "--sign", "--message", opts.Message)

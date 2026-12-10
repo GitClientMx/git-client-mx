@@ -115,8 +115,28 @@ func parseSCP(raw string) (Remote, bool) {
 	}
 
 	host = canonicalHost(host)
+	if host == azureHost {
+		if path, ok = unescapePath(path); !ok {
+			return Remote{}, false
+		}
+	}
 
 	return Remote{Scheme: "ssh", Host: host, Path: webPath(host, path)}, true
+}
+
+// unescapePath decodeert de delen van het pad van een ssh-adres van Azure DevOps, dat spaties als %20 schrijft. Daarna
+// gelden de regels van cleanPath weer, en een deel mag geen schuine streep verstopt hebben.
+func unescapePath(path string) (string, bool) {
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		decoded, err := url.PathUnescape(part)
+		if err != nil || strings.Contains(decoded, "/") {
+			return "", false
+		}
+		parts[i] = decoded
+	}
+
+	return cleanPath(strings.Join(parts, "/"))
 }
 
 // webPath maakt van het pad dat Azure DevOps over ssh gebruikt (v3/org/project/repo) dat van de website

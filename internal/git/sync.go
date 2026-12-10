@@ -243,9 +243,23 @@ func (r *Runner) MergeWithMessage(ctx context.Context, root, rev, message string
 	return err
 }
 
-// Rebase zet de eigen commits van de huidige branch bovenop upstream, zonder interactie.
+type linearRebaseKey struct{}
+
+// WithLinearRebase zegt dat een Rebase met deze context merges laat vallen, ook als de gebruiker
+// rebase.rebaseMerges aan heeft: voor een vraag die dat zo aankondigt.
+func WithLinearRebase(ctx context.Context) context.Context {
+	return context.WithValue(ctx, linearRebaseKey{}, true)
+}
+
+// Rebase zet de eigen commits van de huidige branch bovenop upstream, zonder interactie. Andere branches
+// blijven staan, ook met rebase.updateRefs: de app noemt ze niet en Undo zet ze niet terug.
+// rebase.rebaseMerges van de gebruiker geldt, behalve met WithLinearRebase.
 func (r *Runner) Rebase(ctx context.Context, root, upstream string) error {
-	_, err := r.Run(ctx, root, "rebase", "--end-of-options", upstream)
+	args := []string{"rebase", "--no-update-refs"}
+	if linear, _ := ctx.Value(linearRebaseKey{}).(bool); linear {
+		args = append(args, "--no-rebase-merges")
+	}
+	_, err := r.Run(ctx, root, append(args, "--end-of-options", upstream)...)
 
 	return err
 }

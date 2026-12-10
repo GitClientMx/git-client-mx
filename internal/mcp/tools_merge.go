@@ -115,7 +115,11 @@ func (t *Tools) merge(ctx context.Context, c call) (any, error) {
 	}
 
 	// Dezelfde proef nog eens, vlak voor het uitvoeren.
+	sameBranch := t.stateGuard(c.root, branchFingerprint, status)
 	guard := func(ctx context.Context) error {
+		if err := sameBranch(ctx); err != nil {
+			return err
+		}
 		again, err := t.services.History.PredictMergeOf(ctx, c.root, "HEAD", ref)
 		if err != nil {
 			return err
