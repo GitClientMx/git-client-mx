@@ -52,6 +52,7 @@ func (c *coordinator) lessonsAbout(ctx context.Context, id, root, file string) [
 			continue
 		}
 		c.told[key] = true
+		// Ook wat boven het maximum valt telt als gehoord: anders druppelen oudere lessen na bij elke volgende bewerking.
 		if len(facts) < maxFileLessons {
 			facts = append(facts, fact)
 		}
