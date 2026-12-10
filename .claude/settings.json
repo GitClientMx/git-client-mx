@@ -23,7 +23,7 @@
     ],
     "ask": [
       "Bash(git push:*)",
-      "Bash(git reset --hard:*)",
+      "Bash(git reset --hard:*)"
     ],
     "allow": [
       "Bash(git status:*)",
