@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-// hookFile leest het instellingenbestand dat Prepare schreef, en geeft per gebeurtenis de url.
+// hookFile leest het instellingenbestand dat Prepare schreef, en geeft per gebeurtenis de url. SessionStart hoort een opdracht
+// met de url achteraan te zijn (Claude Code roept daar geen http-hooks aan), de rest een http-hook.
 func hookFile(t *testing.T, path string) map[string]string {
 	t.Helper()
 
@@ -26,6 +27,7 @@ func hookFile(t *testing.T, path string) map[string]string {
 			Hooks []struct {
 				Type    string `json:"type"`
 				URL     string `json:"url"`
+				Command string `json:"command"`
 				Timeout int    `json:"timeout"`
 			} `json:"hooks"`
 		} `json:"hooks"`
@@ -36,10 +38,22 @@ func hookFile(t *testing.T, path string) map[string]string {
 
 	urls := map[string]string{}
 	for event, groups := range settings.Hooks {
-		if len(groups) != 1 || len(groups[0].Hooks) != 1 || groups[0].Hooks[0].Type != "http" || groups[0].Hooks[0].Timeout <= 0 {
+		if len(groups) != 1 || len(groups[0].Hooks) != 1 || groups[0].Hooks[0].Timeout <= 0 {
 			t.Fatalf("hook %s = %+v", event, groups)
 		}
-		urls[event] = groups[0].Hooks[0].URL
+		hook := groups[0].Hooks[0]
+		want, url := "http", hook.URL
+		if event == "SessionStart" {
+			fields := strings.Fields(hook.Command)
+			if !strings.HasPrefix(hook.Command, "curl.exe ") || !strings.Contains(hook.Command, `--data-binary "@-"`) {
+				t.Fatalf("hook %s stuurt de melding niet door: %q", event, hook.Command)
+			}
+			want, url = "command", fields[len(fields)-1]
+		}
+		if hook.Type != want {
+			t.Fatalf("hook %s has type %q, want %q", event, hook.Type, want)
+		}
+		urls[event] = url
 	}
 
 	return urls

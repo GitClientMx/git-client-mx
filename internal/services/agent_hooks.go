@@ -172,15 +172,18 @@ func (h *AgentHooks) listenLocked() error {
 	return nil
 }
 
-// settings is het instellingenbestand voor Claude Code: per hook een http-aanroep naar de app.
+// settings is het instellingenbestand voor Claude Code: per hook een aanroep naar de app.
 func (h *AgentHooks) settings(secret string) []byte {
 	hooks := map[string]any{}
 	for _, event := range hookEvents {
-		hooks[event] = []any{map[string]any{"hooks": []any{map[string]any{
-			"type":    "http",
-			"url":     fmt.Sprintf("http://%s/hook/%s/%s", h.listener.Addr(), secret, event),
-			"timeout": 5,
-		}}}}
+		url := fmt.Sprintf("http://%s/hook/%s/%s", h.listener.Addr(), secret, event)
+		hook := map[string]any{"type": "http", "url": url, "timeout": 5}
+		if event == "SessionStart" {
+			// Bij SessionStart roept Claude Code geen http-hooks aan, alleen opdrachten; curl.exe (onderdeel van Windows) stuurt
+			// dan dezelfde melding van stdin door. De aanhalingstekens om @- zijn voor PowerShell, zonder Git Bash.
+			hook = map[string]any{"type": "command", "command": `curl.exe --silent --noproxy "*" --max-time 5 --data-binary "@-" ` + url, "timeout": 10}
+		}
+		hooks[event] = []any{map[string]any{"hooks": []any{hook}}}
 	}
 	data, _ := json.Marshal(map[string]any{"hooks": hooks}) //nolint:errcheck // Alleen strings en getallen.
 

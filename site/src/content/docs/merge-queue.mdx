@@ -143,7 +143,7 @@ Some changes often mean a test was made green by *lowering the bar* rather than 
 card flags these in the trial merge, with the file and line:
 
 - skipped or deleted tests,
-- silenced linters and type checkers,
+- silenced linters and type checkers (not the comments a code generator writes itself, when your branch already has the same ones),
 - loosened configuration,
 - emptied `catch` blocks,
 - a **possible secret**: a line the branch added that looks like a key, a token or a password.

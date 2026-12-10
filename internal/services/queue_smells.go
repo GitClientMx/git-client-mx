@@ -173,8 +173,13 @@ func findSmells(ctx context.Context, runner *git.Runner, root, base, merge strin
 		if err != nil {
 			return nil, err
 		}
+		generated := generatedFilter{runner: runner, root: root, base: base, merge: merge, known: map[string]bool{}}
 		for _, diff := range diffs {
-			smells = append(smells, diffSmells(diff)...)
+			found, err := generated.filter(ctx, diff, diffSmells(diff))
+			if err != nil {
+				return nil, err
+			}
+			smells = append(smells, found...)
 		}
 	}
 
