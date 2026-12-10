@@ -1,0 +1,154 @@
+<form class="dialog boundaries" (submit)="save($event)">
+  <header class="boundaries__head">
+    <span class="boundaries__icon" aria-hidden="true"><app-icon name="shield" [size]="16" /></span>
+    <div>
+      <h2 id="boundaries-title" class="dialog__title">Boundaries for agents</h2>
+      <p id="boundaries-message" class="boundaries__intro">Files agents should not change without your OK. Give the reason: the agent reads it too.</p>
+    </div>
+  </header>
+
+  <ol class="boundaries__steps" aria-label="Where a boundary works">
+    <li class="boundaries__step">
+      <span class="boundaries__step-number" aria-hidden="true">1</span>
+      <span><strong>Before it starts</strong> who_edits tells the agent which files are off limits, and why</span>
+    </li>
+    <li class="boundaries__step">
+      <span class="boundaries__step-number" aria-hidden="true">2</span>
+      <span><strong>While it works</strong> Worktrees marks a worktree that changes one anyway</span>
+    </li>
+    <li class="boundaries__step">
+      <span class="boundaries__step-number" aria-hidden="true">3</span>
+      <span><strong>At merge</strong> Merging asks you once more before it lands</span>
+    </li>
+  </ol>
+
+  <section class="boundaries__list" aria-labelledby="boundaries-count">
+    <h3 id="boundaries-count" class="boundaries__caps">
+      @if (count() === 0) {
+        No boundaries yet <span class="boundaries__caps-hint">· start with a suggestion, or type a path</span>
+      } @else {
+        {{ plural(count(), 'boundary') }}
+      }
+    </h3>
+
+    @for (row of rows(); track row.id; let index = $index) {
+      @let problem = problems().get(row.id);
+      @let list = completion()?.rowId === row.id ? completion() : null;
+      <div class="boundary" [class.boundary--problem]="problem" role="group" [attr.aria-label]="'Boundary ' + (index + 1)">
+        <app-icon name="shield" [size]="14" class="boundary__icon" />
+        <span class="boundary__path">
+          <input
+            [id]="'boundary-path-' + row.id"
+            class="field__input boundary__pattern"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="database/migrations/**"
+            role="combobox"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="list !== null"
+            [attr.aria-controls]="list ? 'boundary-list-' + row.id : null"
+            [attr.aria-activedescendant]="list ? 'boundary-option-' + row.id + '-' + list.active : null"
+            [attr.aria-invalid]="problem ? 'true' : null"
+            [attr.aria-label]="'Path ' + (index + 1)"
+            [value]="row.pattern"
+            (appInput)="edit(row, 'pattern', $event)"
+            (keydown)="onPathKey(row, $event)"
+            (blur)="closeCompletion(row)"
+          />
+          @if (list) {
+            <div class="completion">
+              <ul [id]="'boundary-list-' + row.id" class="completion__list" role="listbox" [attr.aria-label]="'Paths for boundary ' + (index + 1)">
+                @for (item of list.items; track item.path; let i = $index) {
+                  @let parts = split(list, item);
+                  <li
+                    [id]="'boundary-option-' + row.id + '-' + i"
+                    class="completion__item"
+                    role="option"
+                    [class.completion__item--active]="i === list.active"
+                    [attr.aria-selected]="i === list.active"
+                    (mousedown)="$event.preventDefault(); take(row, item, item.kind === 'directory')"
+                  >
+                    <app-icon [name]="item.kind === 'directory' ? 'folder' : 'file'" [size]="12" class="completion__kind" />
+                    <span class="completion__path"><strong>{{ parts.typed }}</strong>{{ parts.rest }}</span>
+                    <span class="completion__hint">{{ item.kind === 'directory' ? (i === list.active ? 'folder · everything in it' : 'folder') : 'file' }}</span>
+                  </li>
+                }
+              </ul>
+              <p class="completion__foot" aria-hidden="true">
+                <span>↑↓ choose</span>
+                <span>Enter take it</span>
+                <span>Tab into a folder</span>
+                <span class="completion__from">From {{ headLabel() }}</span>
+              </p>
+            </div>
+          }
+        </span>
+        <button type="button" class="boundary__remove" title="Remove" [attr.aria-label]="'Remove boundary ' + (index + 1)" (click)="remove(row)">
+          <app-icon name="close" [size]="12" />
+        </button>
+        <label class="boundary__reason">
+          <span class="boundary__why">Why</span>
+          <input
+            [id]="'boundary-reason-' + row.id"
+            class="boundary__reason-input"
+            autocomplete="off"
+            placeholder="for the agent and for you"
+            maxlength="300"
+            [attr.aria-label]="'Reason ' + (index + 1)"
+            [value]="row.reason"
+            (appInput)="edit(row, 'reason', $event)"
+          />
+        </label>
+        @if (problem) {
+          <p class="boundary__problem">{{ problem }}</p>
+        }
+      </div>
+    }
+
+    <div class="boundaries__add">
+      <button type="button" class="button button--small" (click)="add()">
+        <app-icon name="plus" [size]="12" />
+        Add boundary
+      </button>
+      @for (suggestion of suggestions(); track suggestion) {
+        <button type="button" class="boundaries__suggestion" [attr.aria-label]="'Add boundary ' + suggestion" (click)="add(suggestion)">
+          <app-icon name="plus" [size]="10" />
+          {{ suggestion }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <div class="boundaries__syntax">
+    <button type="button" class="link" [attr.aria-expanded]="syntaxOpen()" (click)="syntaxOpen.set(!syntaxOpen())">
+      <app-icon name="chevron" [size]="12" class="boundaries__chevron" />
+      How paths work
+    </button>
+    <span class="boundaries__syntax-hint">· like .gitignore, not case-sensitive</span>
+    @if (syntaxOpen()) {
+      <dl class="boundaries__examples">
+        <dt>LICENSE</dt>
+        <dd>a file or folder with that name, at any depth</dd>
+        <dt>database/migrations</dt>
+        <dd>from the root: the folder and everything in it</dd>
+        <dt>*.lock</dt>
+        <dd>* matches within one folder</dd>
+        <dt>.github/**</dt>
+        <dd>** matches across folders</dd>
+      </dl>
+    }
+  </div>
+
+  <div class="boundaries__foot">
+    @if (error(); as error) {
+      <p class="boundaries__error" role="alert">{{ error }}</p>
+    } @else {
+      <p class="boundaries__stored">
+        <app-icon name="key" [size]="12" />
+        Stored in the app, not in the repository: an agent cannot loosen them in its branch.
+      </p>
+    }
+    <button type="button" class="button" (click)="ref.close(false)">Cancel</button>
+    <button type="submit" class="button button--primary" [disabled]="store.busy()">Save</button>
+  </div>
+</form>

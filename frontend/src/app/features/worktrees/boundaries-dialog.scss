@@ -1,0 +1,370 @@
+// Boundaries for agents (canvas D44): een kaart per grens, met het pad bovenaan en de reden voluit eronder.
+.boundaries {
+  width: min(680px, calc(100vw - 32px));
+  gap: 0;
+  padding: 0;
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px 22px 12px;
+  }
+
+  &__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+    color: var(--color-warning);
+  }
+
+  &__intro {
+    margin: 3px 0 0;
+    color: var(--color-text-muted);
+    font-size: 12.5px;
+  }
+
+  &__steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0 22px 14px;
+    list-style: none;
+  }
+
+  &__step {
+    display: flex;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+    line-height: 1.4;
+
+    strong {
+      display: block;
+      color: var(--color-text);
+      font-size: 12px;
+    }
+  }
+
+  &__step-number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--color-bg-sunken);
+    color: var(--color-text);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 22px 10px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__caps {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__caps-hint {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 0.8;
+  }
+
+  &__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__suggestion {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 9px;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+  }
+
+  &__syntax {
+    padding: 10px 22px;
+    border-top: 1px solid var(--color-border);
+    font-size: 12px;
+
+    .link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+
+      &[aria-expanded='false'] .boundaries__chevron {
+        transform: rotate(-90deg);
+      }
+    }
+  }
+
+  &__syntax-hint {
+    color: var(--color-text-muted);
+  }
+
+  &__examples {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 4px 14px;
+    margin: 8px 0 0;
+    color: var(--color-text-muted);
+
+    dt {
+      color: var(--color-text);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 12px 22px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+  }
+
+  &__stored,
+  &__error {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 11.5px;
+  }
+
+  &__stored {
+    color: var(--color-text-muted);
+  }
+
+  &__error {
+    color: var(--color-danger);
+  }
+}
+
+.boundary {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 28px;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+
+  &--problem {
+    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-border));
+  }
+
+  &__icon {
+    color: var(--color-warning);
+  }
+
+  &__path {
+    position: relative;
+    min-width: 0;
+  }
+
+  &__pattern {
+    width: 100%;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-danger);
+    }
+  }
+
+  &__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-sunken);
+      color: var(--color-text);
+    }
+  }
+
+  &__reason {
+    display: flex;
+    grid-column: 2 / 4;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: var(--color-bg-subtle);
+
+    &:focus-within {
+      border-color: var(--color-accent);
+      background: var(--color-bg);
+    }
+  }
+
+  &__why {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  &__reason-input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  &__problem {
+    grid-column: 2 / 4;
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 11.5px;
+  }
+}
+
+// De lijst onder het padveld.
+.completion {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 5;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-bg);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 16%);
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+
+    &--active,
+    &:hover {
+      background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    }
+  }
+
+  &__kind {
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  &__path {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    strong {
+      color: var(--color-text);
+    }
+  }
+
+  &__hint {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+
+  &__foot {
+    display: flex;
+    gap: 10px;
+    margin: 4px 0 0;
+    padding: 6px 8px 2px;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+
+  &__from {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .boundaries__steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

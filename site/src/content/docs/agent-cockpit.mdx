@@ -357,6 +357,13 @@ a **reason**. Then:
 - the cockpit marks a worktree that crosses one,
 - merging such a worktree asks you to look first.
 
+In the dialog each boundary is a card: the path on top and, after **Why**, the reason the agent gets to read. While you
+type a path, a list shows the folders and files at that spot in the repository (as at HEAD): `Enter` takes one, `Tab` goes
+into a folder, and `Esc` closes the list. You can still type any pattern, such as `*.lock`. Next to **Add boundary** are
+suggestions such as `.github/**`, `*.lock` and `.env*`; a click adds one. **How paths work** shows the rules: like
+`.gitignore`, not case-sensitive, a name alone counts at any depth, and a path with a `/` counts from the root. The same
+path twice, or a reason without a path, is pointed out at the card before anything is saved.
+
 A boundary is a request and a warning, not a lock: it makes sure you *see* the change, it doesn't forbid
 it. The question covers the editing tools of Claude Code, not what an agent changes with a shell command.
 

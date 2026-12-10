@@ -296,6 +296,97 @@ describe('Grenzen voor agents in de cockpit', () => {
     expect(checksButton(root)?.textContent?.trim()).toBe('Checks: off');
   });
 
+  it('zet een suggestie als kaart neer, met de focus in de reden, en laat hem dan uit de rij', async () => {
+    const root = await render();
+
+    (await fromChecks(root, 'Boundaries')).click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+    expect(document.querySelector('.boundaries__caps')?.textContent).toContain('No boundaries yet');
+
+    document.querySelector<HTMLButtonElement>('[aria-label="Add boundary .github/**"]')?.click();
+
+    // De lege eerste kaart krijgt het pad; de reden heeft de focus.
+    await vi.waitFor(() => expect(fields().map((field) => field.value)).toEqual(['.github/**', '']));
+    await vi.waitFor(() => expect(document.activeElement).toBe(fields()[1]));
+    expect(document.querySelector('[aria-label="Add boundary .github/**"]')).toBeNull();
+    expect(document.querySelector('.boundaries__caps')?.textContent?.trim()).toBe('1 boundary');
+  });
+
+  it('meldt hetzelfde pad twee keer en een reden zonder pad bij de kaart, en bewaart dan niet', async () => {
+    const root = await render();
+
+    (await fromChecks(root, 'Boundaries')).click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+    type(fields()[0], 'LICENSE');
+    button(document.querySelector('.boundaries') as HTMLElement, 'Add boundary')?.click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(4));
+    type(fields()[2], 'license/');
+
+    await vi.waitFor(() => expect(document.querySelector('.boundary__problem')?.textContent).toBe('Same path as boundary 1 (paths are not case-sensitive).'));
+
+    type(fields()[2], '');
+    type(fields()[3], 'Keep the API stable');
+    button(document.querySelector('.boundaries') as HTMLElement, 'Save')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector('.boundary__problem')?.textContent).toBe('Give a path, or remove this boundary.'));
+    expect(document.querySelector('.boundaries [role="alert"]')?.textContent).toBe('Not saved: 1 boundary needs a look.');
+    expect(backend.saveAgentBoundaries).not.toHaveBeenCalled();
+  });
+
+  it('vult het pad aan uit de mappen en bestanden in HEAD, een map tegelijk', async () => {
+    backend.browseTree.mockImplementation((_root, _hash, dir) =>
+      Promise.resolve(
+        dir === ''
+          ? { hash: '', dir: '', entries: [
+              { name: 'frontend', path: 'frontend', kind: 'directory', size: 0 },
+              { name: 'docs', path: 'docs', kind: 'directory', size: 0 },
+              { name: 'README.md', path: 'README.md', kind: 'file', size: 10 },
+            ] }
+          : { hash: '', dir, entries: [
+              { name: 'src', path: 'frontend/src', kind: 'directory', size: 0 },
+              { name: 'scripts', path: 'frontend/scripts', kind: 'directory', size: 0 },
+              { name: 'package.json', path: 'frontend/package.json', kind: 'file', size: 10 },
+            ] },
+      ),
+    );
+    const root = await render();
+    const options = (): string[] => [...document.querySelectorAll('.completion__path')].map((option) => option.textContent?.trim() ?? '');
+    const key = (input: HTMLInputElement, name: string): void => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+    };
+
+    (await fromChecks(root, 'Boundaries')).click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+
+    type(fields()[0], 'f');
+    await vi.waitFor(() => expect(options()).toEqual(['frontend/']));
+    expect(backend.browseTree).toHaveBeenCalledWith(REPOSITORY.root, REPOSITORY.head.commit, '');
+    expect(fields()[0].getAttribute('aria-expanded')).toBe('true');
+
+    // Tab gaat de map in, en de lijst toont wat erin staat.
+    key(fields()[0], 'Tab');
+    await vi.waitFor(() => expect(fields()[0].value).toBe('frontend/'));
+    await vi.waitFor(() => expect(options()).toEqual(['frontend/src/', 'frontend/scripts/', 'frontend/package.json']));
+
+    type(fields()[0], 'frontend/S');
+    await vi.waitFor(() => expect(options()).toEqual(['frontend/src/', 'frontend/scripts/']));
+    key(fields()[0], 'ArrowDown');
+    key(fields()[0], 'Enter');
+    await vi.waitFor(() => expect(fields()[0].value).toBe('frontend/scripts'));
+    expect(document.querySelector('.completion')).toBeNull();
+    expect(document.querySelector('.boundaries')).not.toBeNull();
+
+    // Een patroon met * krijgt geen lijst, en Esc sluit hem zonder de dialoog te sluiten.
+    type(fields()[0], 'R');
+    await vi.waitFor(() => expect(options()).toEqual(['README.md']));
+    key(fields()[0], 'Escape');
+    await vi.waitFor(() => expect(document.querySelector('.completion')).toBeNull());
+    expect(document.querySelector('.boundaries')).not.toBeNull();
+    type(fields()[0], '*.lo');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.querySelector('.completion')).toBeNull();
+  });
+
   it('laat de grenzen van de repository zien zoals ze bewaard zijn', async () => {
     backend.agentBoundaries.mockResolvedValue([{ pattern: '.github/**', reason: 'CI is mine' }]);
 
