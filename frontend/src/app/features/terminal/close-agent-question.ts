@@ -1,6 +1,4 @@
-import { AgentCleanup, CleanupBlock, Terminal } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
-import { ConfirmOptions } from '../../shared/ui/confirm-dialog';
+import { AgentCleanup, CleanupBlock } from '../../core/wails/backend';
 
 /** Waarom de worktree blijft, per reden. */
 const BLOCKED: Record<Exclude<CleanupBlock, CleanupBlock.CleanupAllowed>, string> = {
@@ -10,58 +8,52 @@ const BLOCKED: Record<Exclude<CleanupBlock, CleanupBlock.CleanupAllowed>, string
   [CleanupBlock.CleanupQueued]: 'its branch is in the merge queue',
 };
 
-/**
- * De vraag bij het sluiten van de tab van een agent. Valt er een worktree op te ruimen, dan staat er een vinkje bij, uit;
- * kan dat nu niet, dan zegt de vraag waarom. `plan` is `null` als er niets op te ruimen is.
- */
-export function closeAgentQuestion(terminal: Terminal, plan: AgentCleanup | null): ConfirmOptions {
-
-  const paragraphs = [
-    terminal.running
-      ? 'Claude Code stops, together with everything it started, and the conversation in this terminal is gone. '
-        + 'As long as the worktree is there, claude --continue picks it up again.'
-      : 'Claude Code has stopped.',
-  ];
-  const question: ConfirmOptions = {
-    title: terminal.running ? `Stop Claude Code in ${terminal.title}?` : `Close the tab of ${terminal.title}?`,
-    message: '',
-    confirm: terminal.running ? 'Stop and close' : 'Close tab',
-    danger: terminal.running,
-  };
-
-  if (plan !== null && plan.blocked) {
-    paragraphs.push(`The worktree stays: ${BLOCKED[plan.blocked]}.`);
-  } else if (plan !== null) {
-    paragraphs.push(...lossesOf(plan));
-    question.checkbox = {
-      label: plan.branch ? `Also remove the worktree and delete the branch ${plan.branch}` : 'Also remove the worktree',
-      value: false,
-    };
-  }
-
-  question.message = paragraphs.join('\n\n');
-
-  return question;
+/** Iets dat met opruimen meegaat: een getal, wat het is, en hoe je het terugkrijgt. */
+export interface CleanupLoss {
+  count: number;
+  text: string;
+  /** Hoe je het terugkrijgt; leeg als dat niet geldt. */
+  undo: string;
+  tone: 'warning' | 'danger' | 'muted';
 }
 
-/** Wat er met opruimen weggaat en hoe je het terugkrijgt. */
-function lossesOf(plan: AgentCleanup): string[] {
+/** Waarom opruimen nu niet kan; `null` als het wel kan. */
+export function blockedReason(plan: AgentCleanup): string | null {
 
-  const losses: string[] = [];
+  return plan.blocked ? BLOCKED[plan.blocked] : null;
+}
+
+/** Wat er met opruimen weggaat en hoe je het terugkrijgt (canvas D45); leeg als er niets verloren gaat. */
+export function cleanupLosses(plan: AgentCleanup): CleanupLoss[] {
+
+  const losses: CleanupLoss[] = [];
 
   if (plan.changed > 0) {
-    losses.push(`The worktree has ${plural(plan.changed, 'uncommitted file')}. If you remove it, the folder goes to the Recycle Bin.`);
+    const what = plan.changed === 1 ? 'uncommitted file goes to the Recycle Bin' : 'uncommitted files go to the Recycle Bin';
+
+    losses.push({ count: plan.changed, text: what, undo: '', tone: 'warning' });
   }
 
   if (plan.ahead > 0 && plan.branch) {
-    const verb = plan.ahead === 1 ? 'is' : 'are';
+    const what = `${plan.ahead === 1 ? 'commit that is' : 'commits that are'} not in ${plan.base} ${plan.ahead === 1 ? 'goes' : 'go'} with the branch`;
 
-    losses.push(`${plan.branch} has ${plural(plan.ahead, 'commit')} that ${verb} not in ${plan.base}. If you delete it, Undo brings the branch back.`);
+    losses.push({ count: plan.ahead, text: what, undo: 'Undo brings it back', tone: 'danger' });
   }
 
   if (plan.tabs.length > 0) {
-    losses.push(`Removing the worktree also closes ${plural(plan.tabs.length, 'other terminal tab')} in it.`);
+    const what = plan.tabs.length === 1 ? 'other terminal tab in this worktree closes too' : 'other terminal tabs in this worktree close too';
+
+    losses.push({ count: plan.tabs.length, text: what, undo: '', tone: 'muted' });
   }
 
   return losses;
+}
+
+/** Het pad van de worktree vanaf de repository, met /; buiten de repository het hele pad. */
+export function worktreePlace(plan: AgentCleanup): string {
+
+  const path = plan.path.replaceAll('\\', '/');
+  const root = plan.root.replaceAll('\\', '/').replace(/\/$/, '');
+
+  return path.toLowerCase().startsWith(`${root.toLowerCase()}/`) ? path.slice(root.length + 1) : path;
 }

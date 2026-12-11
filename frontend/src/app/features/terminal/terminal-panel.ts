@@ -6,10 +6,9 @@ import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { AgentCleanup, Backend, PromptState, Terminal } from '../../core/wails/backend';
-import { confirm } from '../../shared/ui/confirm-dialog';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
-import { closeAgentQuestion } from './close-agent-question';
+import { askCloseAgent } from './close-agent-dialog';
 import { TerminalView } from './terminal-view';
 
 /**
@@ -93,16 +92,16 @@ export class TerminalPanel {
       return;
     }
 
-    const question = closeAgentQuestion(terminal, plan);
+    const choice = await askCloseAgent(this.dialog, terminal, plan);
 
-    if (!(await confirm(this.dialog, question))) {
+    if (choice === null) {
       return;
     }
 
     await this.store.close(terminal.id);
 
     // Bleef de tab, dan loopt Claude Code misschien nog: dan niets weghalen.
-    if (plan !== null && question.checkbox?.value === true && !this.has(terminal.id)) {
+    if (plan !== null && choice === 'remove' && !this.has(terminal.id)) {
       await this.cleanUp(plan);
     }
   }

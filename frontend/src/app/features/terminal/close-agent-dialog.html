@@ -1,0 +1,91 @@
+<div class="dialog close-agent">
+  <header class="close-agent__head">
+    <span class="close-agent__icon" aria-hidden="true"><app-icon name="terminal" [size]="16" /></span>
+    <div class="close-agent__heading">
+      <h2 id="close-agent-title" class="dialog__title close-agent__title">
+        {{ terminal.running ? 'Stop ' + terminal.title + '?' : 'Close the tab of ' + terminal.title + '?' }}
+        <span class="close-agent__state" [class.close-agent__state--running]="terminal.running">{{ terminal.running ? 'Running' : 'Stopped' }}</span>
+      </h2>
+      <p id="close-agent-message" class="close-agent__message">
+        @if (terminal.running) {
+          Claude Code stops, with everything it started, and the conversation leaves this tab. While the worktree is there,
+          <code>claude --continue</code> picks it up again.
+        } @else {
+          Claude Code has stopped. Closing the tab only closes the tab.
+        }
+      </p>
+    </div>
+  </header>
+
+  @if (plan) {
+    <ul class="close-agent__facts" aria-label="The worktree">
+      <li class="close-agent__fact">worktree <span class="mono">{{ place }}</span></li>
+      @if (plan.branch) {
+        <li class="close-agent__fact">branch <span class="mono">{{ plan.branch }}</span></li>
+        <li class="close-agent__fact">
+          @if (plan.ahead > 0) {
+            {{ plural(plan.ahead, 'commit') }} ahead of <span class="mono">{{ plan.base }}</span>
+          } @else {
+            nothing ahead of <span class="mono">{{ plan.base }}</span>
+          }
+        </li>
+      }
+      @if (plan.changed > 0) {
+        <li class="close-agent__fact">{{ plan.changed }} uncommitted</li>
+      }
+    </ul>
+
+    <div class="close-agent__choices" role="radiogroup" aria-label="What happens to the worktree">
+      <label class="choice" [class.choice--on]="choice() === 'keep'">
+        <input type="radio" name="close-agent-choice" value="keep" [checked]="choice() === 'keep'" (change)="choice.set('keep')" />
+        <span class="choice__body">
+          <strong class="choice__title">Keep the worktree</strong>
+          <span class="choice__text">{{ keepText }}</span>
+        </span>
+      </label>
+
+      <label class="choice choice--danger" [class.choice--on]="choice() === 'remove'" [class.choice--off]="blocked !== null">
+        <input type="radio" name="close-agent-choice" value="remove" [disabled]="blocked !== null" [checked]="choice() === 'remove'" (change)="choice.set('remove')" />
+        <span class="choice__body">
+          <strong class="choice__title">{{ removeLabel }}</strong>
+          @if (blocked) {
+            <span class="choice__text">Not now: {{ blocked }}.</span>
+          } @else {
+            <span class="choice__text">For an agent that is done or went wrong.</span>
+            <ul class="choice__losses">
+              @for (loss of losses; track loss.text) {
+                <li class="loss">
+                  <span class="loss__count" [class]="'loss__count loss__count--' + loss.tone">{{ loss.count }}</span>
+                  <span>
+                    {{ loss.text }}
+                    @if (loss.undo) {
+                      <span class="loss__undo">· {{ loss.undo }}</span>
+                    }
+                  </span>
+                </li>
+              } @empty {
+                <li class="loss">
+                  <span class="loss__count loss__count--muted"><app-icon name="check" [size]="10" /></span>
+                  <span>Nothing is lost: no uncommitted files and nothing that is not in {{ plan.base || 'the base branch' }}.</span>
+                </li>
+              }
+            </ul>
+          }
+        </span>
+      </label>
+    </div>
+  }
+
+  <div class="close-agent__foot">
+    <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+    <button
+      type="button"
+      class="button"
+      [class.button--danger]="danger()"
+      [class.button--primary]="!danger()"
+      (click)="confirm()"
+    >
+      {{ buttonLabel() }}
+    </button>
+  </div>
+</div>

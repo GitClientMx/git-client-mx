@@ -97,15 +97,17 @@ The agent then appears in the list. Select it, and the bar at the bottom of its 
 ### Close the tab and clean up
 
 When an agent in the terminal panel is done, close its tab. The app asks first, also when Claude Code has already
-stopped. Tick **Also remove the worktree and delete the branch** to clear away the whole agent in one go. The box is
-off until you tick it.
+stopped. Under the worktree, its branch, how far it is ahead and its uncommitted files, you choose between two cards:
+**Keep the worktree** (the default) or **Remove the worktree and delete** the branch, to clear away the whole agent in
+one go. The button says what happens: **Stop and keep** or **Stop and remove**, and for a stopped agent **Close tab** or
+**Close and remove**.
 
-Before you tick it, the question says what is still only in that worktree: uncommitted files go to the Recycle Bin with
-the folder, and **Undo** brings back a branch with commits that are not merged. Other terminals in the worktree, such as
-its run command, close too.
+The remove card says what is still only in that worktree: uncommitted files go to the Recycle Bin with the folder, and
+**Undo** brings back a branch with commits that are not merged. Other terminals in the worktree, such as its run command,
+close too. With nothing to lose, it says so.
 
-There is no box, and the question says why, while the branch is in the [merge queue](../merge-queue/), the worktree is
-open as a repository tab, or another agent still works in it. If the agent adds work after the app asked, the worktree
+The remove card is greyed out, with the reason in it, while the branch is in the [merge queue](../merge-queue/), the
+worktree is open as a repository tab, or another agent still works in it. If the agent adds work after the app asked, the worktree
 stays.
 
 ## Build on another agent
