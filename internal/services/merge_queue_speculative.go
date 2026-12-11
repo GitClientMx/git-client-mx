@@ -153,6 +153,7 @@ func (q *MergeQueue) nextRun(rq *repoQueue, depth int) *queueRun {
 	entry := rq.items[index]
 	entry.item.State = QueueTesting
 	entry.item.Rounds++
+	entry.item.StartedAt = time.Now()
 	entry.parent, entry.parentGen, entry.deferred = nil, 0, false
 	entry.item.Behind = []string{}
 

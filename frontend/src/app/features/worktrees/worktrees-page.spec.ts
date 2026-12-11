@@ -424,6 +424,27 @@ describe('WorktreesPage', () => {
     expect(backend.setMergeMessage).not.toHaveBeenCalled();
   });
 
+  it('laat op een testende kaart de verstreken tijd oplopen', async () => {
+    const startedAt = new Date(Date.now() - 72_000);
+
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList([queueItem('one', { state: QueueState.QueueTesting, startedAt }), queueItem('two', { state: QueueState.QueueWaiting })], 'task test'),
+    );
+
+    const root = await render();
+
+    await openBoard(root, 'Merge queue');
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
+
+    // Alleen de testende kaart heeft een klok, en die loopt door zonder dat de rij verandert.
+    expect(texts(root, '.card__elapsed')).toHaveLength(1);
+    expect(texts(root, '.card__elapsed')[0]).toMatch(/^1:1\d$/);
+
+    const first = texts(root, '.card__elapsed')[0];
+
+    await vi.waitFor(() => expect(texts(root, '.card__elapsed')[0]).not.toBe(first), { timeout: 3000 });
+  });
+
   it('laat Merge dicht op de kaart van een branch die op een voorganger is getest', async () => {
 
     const first = agentWorktree('one', { ahead: 1 });
