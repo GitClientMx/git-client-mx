@@ -3,12 +3,14 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { askFirstTask } from '../worktrees/ask-first';
 import { DossierStart } from './dossier-start';
 
 describe('DossierStart', () => {
   let backend: FakeBackend;
 
   beforeEach(async () => {
+    localStorage.removeItem('agent-ask-first');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -123,7 +125,10 @@ describe('DossierStart', () => {
     await vi.waitFor(() => expect(button(root, 'Queue for later')?.disabled).toBe(false));
     button(root, 'Queue for later')?.click();
 
-    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: `task-${day}`, task: 'Write the docs for the parser', attempts: 1 }));
+    // "Ask me questions first" staat standaard aan en gaat mee de taakrij in.
+    const queued = askFirstTask('Write the docs for the parser', true);
+
+    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: `task-${day}`, task: queued, attempts: 1 }));
   });
 
   it('toont je activiteit van het laatste jaar, en telt opnieuw niet zonder reden', async () => {

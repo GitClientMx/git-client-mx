@@ -75,7 +75,8 @@ have not changed the result. Claude gets only your text, not your code, with rec
 [API key](../claude-in-the-app/) of the app. The button is off for a spec; change that with
 [Spec first](../dossiers/#start-an-agent).
 
-**Ask me questions first** has the agent read the code, ask what is unclear (or say what it is going to do) and wait for
+**Ask me questions first** is on until you turn it off; the app remembers your choice for the next agent. It is left
+out when the task is too long to add it. It has the agent read the code, ask what is unclear (or say what it is going to do) and wait for
 your answer before it changes anything. The app adds that request behind the task that Claude Code gets; the
 [prompt library](../learn-from-agents/) keeps your task without it. With more than one attempt, each agent asks for
 itself. **Queue for later** stores the request as part of the task.

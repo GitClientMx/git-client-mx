@@ -26,8 +26,8 @@
 
     <div class="compose__tools">
       <label class="compose__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
-        <input type="checkbox" [checked]="asking()" [disabled]="!canAsk()" (change)="toggleAskFirst()" />
-        Ask me questions first
+        <input type="checkbox" [checked]="askFirst.enabled()" [disabled]="!canAsk()" (change)="askFirst.set(!askFirst.enabled())" />
+        Ask me questions first{{ tooLong() ? ' (the task is too long for this)' : '' }}
       </label>
       <app-task-draft [task]="task()" [root]="root()" (drafted)="task.set($event)" />
     </div>
