@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -189,6 +190,71 @@ describe('Routines op de worktrees-pagina', () => {
 
     expect(message).toContain('You can add it back later.');
     await vi.waitFor(() => expect(backend.removeRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
+  });
+
+  async function chooseDaily(root: HTMLElement): Promise<string> {
+
+    button(root, 'Edit…')?.click();
+    await vi.waitFor(async () => {
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.querySelector('.routine-dialog select')).not.toBeNull();
+    });
+
+    const dialog = document.querySelector<HTMLElement>('.routine-dialog')!;
+    const message = dialog.querySelector('#routine-message')?.textContent ?? '';
+    const select = dialog.querySelector('select')!;
+
+    select.value = 'daily';
+    select.dispatchEvent(new Event('change'));
+    await TestBed.inject(ApplicationRef).whenStable();
+    button(dialog, 'Save')?.click();
+
+    return message;
+  }
+
+  async function answerSchedule(label: string): Promise<void> {
+
+    await vi.waitFor(async () => {
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(button(document.querySelector('.confirm') ?? document.createElement('div'), label)).toBeDefined();
+    });
+
+    button(document.querySelector('.confirm')!, label)?.click();
+  }
+
+  const publish = routine({ id: 'publish', title: 'Publish to GitHub and Codeberg' });
+
+  it('geeft de publiceerroutine pas een ritme na een bevestiging', async () => {
+    backend.routines.mockResolvedValue(list([publish]));
+    const root = await render();
+
+    const message = await chooseDaily(root);
+
+    expect(message).toContain('It pushes the main branch and the tags');
+    await answerSchedule('Publish on a schedule');
+    await vi.waitFor(() => expect(backend.setRoutineSchedule).toHaveBeenCalledWith(REPOSITORY.root, 'publish', 'daily'));
+  });
+
+  it('laat de publiceerroutine op verzoek als je de bevestiging afbreekt', async () => {
+    backend.routines.mockResolvedValue(list([publish]));
+    const root = await render();
+
+    await chooseDaily(root);
+    await answerSchedule('Cancel');
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(backend.editRoutine).toHaveBeenCalled();
+    expect(backend.setRoutineSchedule).not.toHaveBeenCalled();
+  });
+
+  it('vraagt bij een andere routine niets over een ritme', async () => {
+    const root = await render();
+
+    const message = await chooseDaily(root);
+
+    expect(message).toContain('It can only leave a branch');
+    await vi.waitFor(() => expect(backend.setRoutineSchedule).toHaveBeenCalledWith(REPOSITORY.root, 'tests', 'daily'));
+    expect(document.querySelector('.confirm')).toBeNull();
   });
 
   it('zet de prullenbak uit bij een open branch en zegt waarom', async () => {

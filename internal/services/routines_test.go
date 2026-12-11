@@ -649,3 +649,16 @@ func TestOnlyThePublishRoutineMayPush(t *testing.T) {
 		t.Error("een eigen routine mag pushen")
 	}
 }
+
+// De opdracht noemt een script uit deze repository: verhuist het, dan moet de opdracht mee.
+func TestPublishTaskNamesAScriptThatExists(t *testing.T) {
+	t.Parallel()
+
+	const script = "scripts/sync-remotes.sh"
+	if !strings.Contains(builtinPublishTask, script) {
+		t.Fatalf("de opdracht noemt %s niet", script)
+	}
+	if _, err := os.Stat(filepath.Join("..", "..", filepath.FromSlash(script))); err != nil {
+		t.Error(err)
+	}
+}

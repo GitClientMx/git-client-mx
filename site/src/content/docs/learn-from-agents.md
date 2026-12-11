@@ -164,8 +164,8 @@ github.com and codeberg.org, with `scripts/sync-remotes.sh` when the repository 
 and deletes nothing on a remote. Those limits are instructions to Claude Code; what it may run is still decided by its own
 permission settings.
 
-It runs only when you press **Run now**, until you give it a schedule. With a schedule it publishes whatever is on your main
-branch at that moment, without asking you first. When a push fails, the agent reports that it is blocked and its worktree stays,
+It runs only when you press **Run now**, until you give it a schedule. Choosing a schedule under **Edit…** asks you to confirm
+with **Publish on a schedule**; from then on it publishes whatever is on your main branch at that moment, without asking you again. When a push fails, the agent reports that it is blocked and its worktree stays,
 so you can read why; remove that worktree before the next run.
 
 Your own routines cannot push.

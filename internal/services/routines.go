@@ -92,7 +92,7 @@ Never pass --delete, never call a delete request yourself, never push, never mer
 // opdracht zegt precies wat: alleen de hoofdbranch en de tags, nooit geforceerd.
 const builtinPublishTask = `Publish the main branch and the tags of this repository to GitHub and Codeberg.
 1. Read the remotes and pick the ones on github.com and codeberg.org. If there are none, say so and stop.
-2. If the repository has scripts/sync-remotes.sh, run "bash scripts/sync-remotes.sh <remote>..." with those remote names. Without it, push the local main branch to each of them with "git push <remote> refs/heads/<main>:refs/heads/<main>", then each tag that is missing there with "git push <remote> refs/tags/<tag>:refs/tags/<tag>".
+2. If the repository has scripts/sync-remotes.sh, run "bash scripts/sync-remotes.sh <remote>..." with those remote names. Without that script, the main branch is the local branch main, or master when there is no main; with neither, say so and stop. Push it to each remote under its own name (for main: "git push <remote> refs/heads/main:refs/heads/main"), then each tag that is missing there (for a tag v1.0.0: "git push <remote> refs/tags/v1.0.0:refs/tags/v1.0.0").
 3. Report per remote what was pushed, or that it was already up to date.
 If a push is refused or authentication fails, do not work around it and do not change any git configuration: report the error.`
 
