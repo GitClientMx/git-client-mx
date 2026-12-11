@@ -627,10 +627,14 @@ func TestPublishRoutineMayPushAndStartsOnlyOnRequest(t *testing.T) {
 	}
 
 	started := r.run(BuiltinRoutinePublish)
-	for _, want := range []string{"sync-remotes.sh", "you may push", "Never force", "report it as blocked"} {
+	for _, want := range []string{"sync-remotes.sh", "only the local branch main and tags", "Never force", "report it as blocked"} {
 		if !strings.Contains(started.Task, want) {
 			t.Errorf("opdracht mist %q", want)
 		}
+	}
+	// Opdracht en regels noemen dezelfde ene branch.
+	if strings.Contains(started.Task, "master") {
+		t.Errorf("de opdracht laat een andere branch dan main toe: %q", started.Task)
 	}
 	if strings.Contains(started.Task, "do not push") {
 		t.Errorf("de opdracht spreekt zichzelf tegen: %q", started.Task)

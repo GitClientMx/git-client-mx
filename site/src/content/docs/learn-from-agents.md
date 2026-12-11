@@ -159,7 +159,7 @@ no commits, no uncommitted changes and no ignored files in the worktree. If ther
 
 ### Publish to GitHub and Codeberg
 
-This built-in routine is the only one that pushes. It sends your local main branch and the missing tags to the remotes on
+This built-in routine is the only one that pushes. It sends your local branch `main` (no other, so not `master`) and the missing tags to the remotes on
 github.com and codeberg.org, with `scripts/sync-remotes.sh` when the repository has it. It never forces, pushes no other branch
 and deletes nothing on a remote. Those limits are instructions to Claude Code; what it may run is still decided by its own
 permission settings.

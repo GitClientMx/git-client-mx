@@ -89,10 +89,10 @@ const builtinPruneTask = `Find out which old releases on the forge could be remo
 Never pass --delete, never call a delete request yourself, never push, never merge, and make no commit; the user removes the releases after reading your report.`
 
 // builtinPublishTask is de opdracht van de routine die publiceert. Hij mag pushen (zie routineRules), dus de
-// opdracht zegt precies wat: alleen de hoofdbranch en de tags, nooit geforceerd.
-const builtinPublishTask = `Publish the main branch and the tags of this repository to GitHub and Codeberg.
+// opdracht zegt precies wat: alleen de branch main (zoals scripts/sync-remotes.sh) en de tags, nooit geforceerd.
+const builtinPublishTask = `Publish the branch main and the tags of this repository to GitHub and Codeberg.
 1. Read the remotes and pick the ones on github.com and codeberg.org. If there are none, say so and stop.
-2. If the repository has scripts/sync-remotes.sh, run "bash scripts/sync-remotes.sh <remote>..." with those remote names. Without that script, the main branch is the local branch main, or master when there is no main; with neither, say so and stop. Push it to each remote under its own name (for main: "git push <remote> refs/heads/main:refs/heads/main"), then each tag that is missing there (for a tag v1.0.0: "git push <remote> refs/tags/v1.0.0:refs/tags/v1.0.0").
+2. If the repository has scripts/sync-remotes.sh, run "bash scripts/sync-remotes.sh <remote>..." with those remote names. Without that script, push the local branch main to each of them with "git push <remote> refs/heads/main:refs/heads/main" (without a local branch main, say so and stop: push no other branch in its place), then each tag that is missing there (for a tag v1.0.0: "git push <remote> refs/tags/v1.0.0:refs/tags/v1.0.0").
 3. Report per remote what was pushed, or that it was already up to date.
 If a push is refused or authentication fails, do not work around it and do not change any git configuration: report the error.`
 
@@ -100,7 +100,7 @@ If a push is refused or authentication fails, do not work around it and do not c
 const (
 	proposeRules = "You are a background routine: you only propose. Work on this branch and commit there; do not push or merge." +
 		" When you are done, report your status as done."
-	publishRules = "You are a background routine that publishes: you may push, but only the main branch and tags, and only to remotes on GitHub and Codeberg." +
+	publishRules = "You are a background routine that publishes: you may push, but only the local branch main and tags, and only to remotes on GitHub and Codeberg." +
 		" Never force, never push another branch, never delete anything on a remote, never merge, and make no commit." +
 		" When you are done, report your status as done; if something failed, report it as blocked instead."
 )
