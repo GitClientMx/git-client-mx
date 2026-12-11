@@ -25,7 +25,8 @@ import (
 // start hem dan, alleen terwijl de app open staat. Eigen routines zijn toe te voegen en te schrappen.
 // Twee beperkingen houden de
 // branches in toom: hoogstens MaxOpen open routine-branches per repository, en een routine start
-// niet zolang zijn vorige branch open staat. Een routine waarvan de laatste routineRejectLimit
+// niet zolang zijn vorige branch open staat. Eén ingebouwde routine mag wel naar buiten: BuiltinRoutinePublish
+// pusht main en de tags naar GitHub en Codeberg. Een routine waarvan de laatste routineRejectLimit
 // branches allemaal werden afgewezen (de gebeurtenissen van LessonService), pauzeert zichzelf en
 // zegt waarom; de gebruiker hervat hem zelf.
 
@@ -36,6 +37,9 @@ const (
 	BuiltinRoutineRelease = "release"
 	// BuiltinRoutinePrune is het ID van de ingebouwde routine die oude releases op de forge wil opruimen.
 	BuiltinRoutinePrune = "prune-releases"
+	// BuiltinRoutinePublish is het ID van de ingebouwde routine die main en de tags op GitHub en Codeberg zet. Het is
+	// de enige routine die mag pushen.
+	BuiltinRoutinePublish = "publish"
 	// MaxRoutineOpen is de bovengrens die de gebruiker voor open routine-branches kan instellen.
 	MaxRoutineOpen = 20
 	// routineRejectLimit is hoeveel afwijzingen achter elkaar een routine laten pauzeren.
@@ -83,6 +87,23 @@ const builtinPruneTask = `Find out which old releases on the forge could be remo
 2. For each of them run the dry run of build/release/prune.sh: "build/release/prune.sh <server-url> <owner/repo>" without --delete. It needs RELEASE_TOKEN in the environment; if that is missing, say so and stop for that remote.
 3. Report per remote which releases it would keep and which it would remove, and the exact commands the user would run with --delete (and KEEP=<n> if the user wants another number than 2). The tags stay; only the releases and their files go.
 Never pass --delete, never call a delete request yourself, never push, never merge, and make no commit; the user removes the releases after reading your report.`
+
+// builtinPublishTask is de opdracht van de routine die publiceert. Hij mag pushen (zie routineRules), dus de
+// opdracht zegt precies wat: alleen de branch main (zoals scripts/sync-remotes.sh) en de tags, nooit geforceerd.
+const builtinPublishTask = `Publish the branch main and the tags of this repository to GitHub and Codeberg.
+1. Read the remotes and pick the ones on github.com and codeberg.org. If there are none, say so and stop.
+2. If the repository has scripts/sync-remotes.sh, run "bash scripts/sync-remotes.sh <remote>..." with those remote names. Without that script, push the local branch main to each of them with "git push <remote> refs/heads/main:refs/heads/main" (without a local branch main, say so and stop: push no other branch in its place), then each tag that is missing there (for a tag v1.0.0: "git push <remote> refs/tags/v1.0.0:refs/tags/v1.0.0").
+3. Report per remote what was pushed, or that it was already up to date.
+If a push is refused or authentication fails, do not work around it and do not change any git configuration: report the error.`
+
+// De regels die Run onder de opdracht zet. Alleen de ingebouwde publiceerroutine krijgt publishRules.
+const (
+	proposeRules = "You are a background routine: you only propose. Work on this branch and commit there; do not push or merge." +
+		" When you are done, report your status as done."
+	publishRules = "You are a background routine that publishes: you may push, but only the local branch main and tags, and only to remotes on GitHub and Codeberg." +
+		" Never force, never push another branch, never delete anything on a remote, never merge, and make no commit." +
+		" When you are done, report your status as done; if something failed, report it as blocked instead."
+)
 
 // RoutineStore is waar de routines staan: de instellingen van de app.
 type RoutineStore interface {
@@ -258,7 +279,7 @@ func (s *RoutineService) Run(ctx context.Context, root, id string) (StartedTask,
 		return StartedTask{}, &Error{Code: CodeRoutineBlocked, Detail: why}
 	}
 
-	task, err := s.prompt(ctx, main, routine.Task)
+	task, err := s.prompt(ctx, main, routine)
 	if err != nil {
 		return StartedTask{}, err
 	}
@@ -548,6 +569,7 @@ func builtinRoutines() []settings.Routine {
 		{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}},
 		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
 		{ID: BuiltinRoutinePrune, Title: "Prune old releases", Task: builtinPruneTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutinePublish, Title: "Publish to GitHub and Codeberg", Task: builtinPublishTask, Builtin: true, Runs: []settings.RoutineRun{}},
 	}
 }
 
@@ -837,13 +859,22 @@ func (s *RoutineService) list(v routineView) RoutineList {
 	return out
 }
 
-// prompt maakt de opdracht voor Claude Code: de tekst van de gebruiker, en wat een routine nooit
-// doet. De grenzen voor agents (roadmap 25) staan erin, zodat de agent ze kent voordat hij begint.
-func (s *RoutineService) prompt(_ context.Context, main, task string) (string, error) {
+// routineRules zegt wat de routine wel en niet mag. Alleen de ingebouwde publiceerroutine mag pushen; een eigen
+// routine heeft nooit zijn ID.
+func routineRules(routine settings.Routine) string {
+	if routine.Builtin && routine.ID == BuiltinRoutinePublish {
+		return publishRules
+	}
+
+	return proposeRules
+}
+
+// prompt maakt de opdracht voor Claude Code: de tekst van de gebruiker, en wat een routine wel en niet
+// mag. De grenzen voor agents (roadmap 25) staan erin, zodat de agent ze kent voordat hij begint.
+func (s *RoutineService) prompt(_ context.Context, main string, routine settings.Routine) (string, error) {
 	var b strings.Builder
-	b.WriteString(task)
-	b.WriteString("\n\nYou are a background routine: you only propose. Work on this branch and commit there; do not push or merge.")
-	b.WriteString(" When you are done, report your status as done.")
+	b.WriteString(routine.Task)
+	b.WriteString("\n\n" + routineRules(routine))
 
 	if s.boundaries != nil {
 		boundaries, err := s.boundaries.AgentBoundaries(main)

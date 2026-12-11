@@ -7,6 +7,7 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { askRoutine } from './routine-dialog';
+import { PUBLISH_ROUTINE_ID } from './routines-text';
 import { askTask } from './task-dialog';
 import { QueuedTask, RoutineInfo, RoutineSchedule, StartedTask } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -75,14 +76,33 @@ export class TaskActions {
     return true;
   }
 
-  /** Past de titel en de opdracht van een routine aan. */
+  /** Past de titel, de opdracht en het ritme van een routine aan. Een ritme voor de publiceerroutine vraagt eerst een bevestiging. */
   async editRoutine(routine: RoutineInfo): Promise<void> {
 
-    const choice = await askRoutine(this.dialog, { title: routine.title, task: routine.task, schedule: routine.schedule as RoutineSchedule });
+    const pushes = routine.builtin && routine.id === PUBLISH_ROUTINE_ID;
+    const initial = { title: routine.title, task: routine.task, schedule: routine.schedule as RoutineSchedule };
+    const choice = await askRoutine(this.dialog, initial, false, pushes);
 
-    if (choice !== null && (await this.routines.edit(routine, choice.title, choice.task)) && choice.schedule !== routine.schedule) {
-      await this.routines.setSchedule(routine, choice.schedule);
+    if (choice === null || !(await this.routines.edit(routine, choice.title, choice.task)) || choice.schedule === routine.schedule) {
+      return;
     }
+
+    if (pushes && choice.schedule !== '' && !(await this.confirmUnattendedPush())) {
+      return;
+    }
+
+    await this.routines.setSchedule(routine, choice.schedule);
+  }
+
+  /** Met een ritme pusht de publiceerroutine zonder dat de gebruiker erbij is. */
+  private confirmUnattendedPush(): Promise<boolean> {
+
+    return confirm(this.dialog, {
+      title: 'Publish on a schedule',
+      message: 'With a schedule, this routine pushes your main branch and tags to GitHub and Codeberg by itself, without asking you again.',
+      confirm: 'Publish on a schedule',
+      danger: true,
+    });
   }
 
   /** Voegt een eigen routine toe. */

@@ -192,7 +192,7 @@ Explained in [The cockpit](../agent-cockpit/) and [Learn from agents](../learn-f
 | Terminals | Claude Code in the app, one tab per agent (**Claude Code**) |
 | Start from an issue or failed CI run | (**Claude Code**) |
 | Task queue | Prepare tasks and start them later |
-| Routines | Run by hand, daily or after a merge, and only propose a branch (**Claude Code**) |
+| Routines | Run by hand, daily or after a merge, and only propose a branch; the built-in publish routine pushes main and tags to GitHub and Codeberg (**Claude Code**) |
 | Best of N | Up to three attempts at one task, compared side by side (**Claude Code**) |
 | Stacked agents | One agent builds on the branch of another |
 | Rewind | Files back to before an earlier prompt (**Claude Code**) |
