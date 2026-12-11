@@ -93,6 +93,8 @@ type QueueItem struct {
 	// Error is wat er buiten de tests om misging, zoals een git-fout.
 	Error    string    `json:"error"`
 	QueuedAt time.Time `json:"queuedAt"`
+	// StartedAt is wanneer de laatste testronde begon, voor de klok op de kaart zolang die loopt. Nul zolang het item wacht.
+	StartedAt time.Time `json:"startedAt"`
 	// Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
 	// testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
 	Rounds int `json:"rounds"`
@@ -1117,6 +1119,7 @@ func (e *queueEntry) restart() {
 	e.item.Test, e.item.Review, e.item.Coverage = nil, nil, nil
 	e.item.ReviewState, e.item.ReviewMs = ReviewNone, 0
 	e.item.SkippedRetestAfter = ""
+	e.item.StartedAt = time.Time{}
 }
 
 // stop breekt een lopende test af en maakt elke uitslag van nu oud.

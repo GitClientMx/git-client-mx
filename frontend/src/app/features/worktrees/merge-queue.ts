@@ -1,11 +1,12 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { QueueFinding, QueueItem, QueueSmell, QueueState, SmellKind } from '../../core/wails/backend';
 import { Icon } from '../../shared/ui/icon';
+import { elapsedText } from '../sync/sync-steps';
 import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf } from './queue-card';
 import { behindText, smellHint, smellLabel, smellLocation, smellVerdict, timingsText, verdictText } from './merge-queue-text';
 import { WorktreeActions } from './worktree-actions';
@@ -67,6 +68,30 @@ export class MergeQueue {
   private readonly toggled = signal<ReadonlyMap<string, boolean>>(new Map());
   /** De kaarten waarvan alle smells open staan. */
   protected readonly allSmells = signal<ReadonlySet<string>>(new Set());
+
+  /** Nu, elke seconde bijgewerkt zolang er een branch test. */
+  private readonly now = signal(Date.now());
+  private readonly testing = computed(() => this.queue.items().some((item) => item.state === QueueState.QueueTesting));
+
+  constructor() {
+
+    // De klok loopt alleen tijdens het testen.
+    effect((onCleanup) => {
+      if (this.testing()) {
+        this.now.set(Date.now());
+
+        const timer = setInterval(() => this.now.set(Date.now()), 1000);
+
+        onCleanup(() => clearInterval(timer));
+      }
+    });
+  }
+
+  /** Hoe lang de testronde van een branch al loopt, zoals "42 s" of "1:12". */
+  protected elapsed(item: QueueItem): string {
+
+    return elapsedText(this.now() - new Date(item.startedAt).getTime());
+  }
 
   private key(item: QueueItem, check: QueueCheck['id']): string {
 

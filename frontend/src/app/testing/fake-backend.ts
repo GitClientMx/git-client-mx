@@ -171,6 +171,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     smells: [],
     error: '',
     queuedAt: new Date('2026-11-18T09:00:00Z'),
+    startedAt: new Date('2026-11-18T09:00:00Z'),
     rounds: 1,
     roundTips: [],
     feedback: '',

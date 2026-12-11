@@ -12583,6 +12583,11 @@ export class QueueItem {
     "queuedAt": Date;
 
     /**
+     * StartedAt is wanneer de laatste testronde begon, voor de klok op de kaart zolang die loopt. Nul zolang het item wacht.
+     */
+    "startedAt": Date;
+
+    /**
      * Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
      * testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
      */
@@ -12682,6 +12687,9 @@ export class QueueItem {
         if (!("queuedAt" in $$source)) {
             this["queuedAt"] = new Date("0001-01-01T00:00:00.000Z");
         }
+        if (!("startedAt" in $$source)) {
+            this["startedAt"] = new Date("0001-01-01T00:00:00.000Z");
+        }
         if (!("rounds" in $$source)) {
             this["rounds"] = 0;
         }
@@ -12718,9 +12726,10 @@ export class QueueItem {
         const $$createField14_0 = $$createType184;
         const $$createField15_0 = $$createType186;
         const $$createField17_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType13;
-        const $$createField23_0 = $$createType13;
-        const $$createField24_0 = $$createType188;
+        const $$createField18_0 = $Create.DateFromTime;
+        const $$createField20_0 = $$createType13;
+        const $$createField24_0 = $$createType13;
+        const $$createField25_0 = $$createType188;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
             $$parsedSource["conflicts"] = $$createField8_0($$parsedSource["conflicts"]);
@@ -12743,14 +12752,17 @@ export class QueueItem {
         if ("queuedAt" in $$parsedSource) {
             $$parsedSource["queuedAt"] = $$createField17_0($$parsedSource["queuedAt"]);
         }
+        if ("startedAt" in $$parsedSource) {
+            $$parsedSource["startedAt"] = $$createField18_0($$parsedSource["startedAt"]);
+        }
         if ("roundTips" in $$parsedSource) {
-            $$parsedSource["roundTips"] = $$createField19_0($$parsedSource["roundTips"]);
+            $$parsedSource["roundTips"] = $$createField20_0($$parsedSource["roundTips"]);
         }
         if ("behind" in $$parsedSource) {
-            $$parsedSource["behind"] = $$createField23_0($$parsedSource["behind"]);
+            $$parsedSource["behind"] = $$createField24_0($$parsedSource["behind"]);
         }
         if ("coverage" in $$parsedSource) {
-            $$parsedSource["coverage"] = $$createField24_0($$parsedSource["coverage"]);
+            $$parsedSource["coverage"] = $$createField25_0($$parsedSource["coverage"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }

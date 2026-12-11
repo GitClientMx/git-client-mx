@@ -476,6 +476,13 @@ func TestMergeQueueRemoveStopsARunningTest(t *testing.T) {
 	if got := itemOf(t, list, "two"); got.State != QueueWaiting {
 		t.Errorf("two = %s, hoort te wachten", got.State)
 	}
+	// De klok van de kaart begint bij de testronde, niet bij het in de rij zetten.
+	if got := itemOf(t, list, "one"); got.StartedAt.Before(got.QueuedAt) {
+		t.Errorf("one: StartedAt = %v, voor QueuedAt %v", got.StartedAt, got.QueuedAt)
+	}
+	if got := itemOf(t, list, "two"); !got.StartedAt.IsZero() {
+		t.Errorf("two wacht maar heeft StartedAt %v", got.StartedAt)
+	}
 
 	if err := q.queue.Remove(ctx, q.root, one); err != nil {
 		t.Fatal(err)
