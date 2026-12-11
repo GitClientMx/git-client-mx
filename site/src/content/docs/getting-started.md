@@ -121,6 +121,10 @@ Every repository you open gets its own tab. Tabs appear above the top bar as soo
 When you start the app again, it opens the same tabs, with the same one active. A repository that
 no longer exists is dropped from the set.
 
+The window comes back the way you left it too. If it was maximised, it opens maximised on whatever screen you are on.
+Otherwise it gets the size you gave it, made smaller when the screen is too small for it; the larger size is kept for
+the next time you are on the larger screen, until you resize the window yourself.
+
 ## Your first commit
 
 1. Open **Changes** (`Ctrl+1`). The files you changed are listed under **Changes**. Click one to see what

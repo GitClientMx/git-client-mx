@@ -68,6 +68,8 @@ type data struct {
 	Assistant Assistant `json:"assistant"`
 	Updates   Updates   `json:"updates"`
 	Snapshots Snapshots `json:"snapshots"`
+	// Window is de stand van het hoofdvenster (zie window.go).
+	Window WindowState `json:"window,omitzero"`
 	// CopyTranscripts: de gebruiker zette het kopiëren van transcripten van Claude Code aan.
 	CopyTranscripts bool `json:"copyTranscripts,omitempty"`
 	// AgentParents is per repository (zie repositoryKey) van elke agent-branch die op een andere agent-branch
