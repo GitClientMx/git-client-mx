@@ -6,6 +6,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
+import { askFirstTask } from './ask-first';
 import { askNewAgent, NewAgentChoice, NewAgentInitial } from './new-agent-dialog';
 import { issueInitial, parseIssueKey, parseIssueNumber } from './issue-task';
 import { askHandover } from './handover-dialog';
@@ -84,7 +85,8 @@ export class AgentLaunchActions {
     const created = paths
       .map((path) => this.store.worktrees().find((worktree) => worktree.path === path))
       .filter((worktree) => worktree !== undefined);
-    const started = await this.store.startAgents(created, choice.task, choice.start === 'app');
+    // createAgents bewaarde de opdracht zoals de gebruiker hem schreef; de vraag om eerst te vragen gaat alleen naar Claude Code.
+    const started = await this.store.startAgents(created, askFirstTask(choice.task, choice.askFirst), choice.start === 'app');
 
     for (const terminal of started) {
       this.terminals.add(terminal);

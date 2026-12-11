@@ -13,8 +13,10 @@ import { Icon } from '../../shared/ui/icon';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
 import { agentFormState } from '../worktrees/agent-form-state';
 import { MAX_ATTEMPTS } from '../worktrees/agent-rules';
+import { askFirstTask, canAskFirst } from '../worktrees/ask-first';
 import { AgentStart } from '../worktrees/new-agent-dialog';
 import { labelOptions, normalizeLabel } from '../worktrees/prompt-library-text';
+import { TaskDraft } from '../worktrees/task-draft';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { ContributionGraph } from './contribution-graph';
 import { agentName } from './dossier-start-text';
@@ -41,7 +43,7 @@ export interface StartDraft {
  */
 @Component({
   selector: 'app-dossier-start',
-  imports: [ContributionGraph, CtrlEnter, Icon, InputText, TaskWaves],
+  imports: [ContributionGraph, CtrlEnter, Icon, InputText, TaskDraft, TaskWaves],
   templateUrl: './dossier-start.html',
   styleUrl: './dossier-start.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +101,10 @@ export class DossierStart {
     return this.draft().start;
   }
 
+  protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
+  /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
+  protected readonly asking = computed(() => this.draft().askFirst() && this.canAsk());
+
   /** De naam die de gebruiker typte, anders de soort en de datum; nooit uit de tekst van de opdracht. */
   protected readonly name = computed(
     () => this.ownName() ?? agentName(normalizeLabel(this.label()), new Date(), this.worktrees.worktrees().map((worktree) => worktree.name)),
@@ -114,6 +120,7 @@ export class DossierStart {
     name: this.name,
     label: computed(() => this.label()),
     attempts: computed(() => this.attempts()),
+    askFirst: this.asking,
   });
   protected readonly suggestion = this.form.suggestion;
   protected readonly fields = this.form.fields;
@@ -144,6 +151,11 @@ export class DossierStart {
     this.label.update((current) => (normalizeLabel(current) === kind ? '' : kind));
   }
 
+  protected toggleAskFirst(): void {
+
+    this.draft().askFirst.set(!this.asking());
+  }
+
   protected setStart(event: Event): void {
 
     this.start.set((event.target as HTMLSelectElement).value as AgentStart);
@@ -164,7 +176,14 @@ export class DossierStart {
 
     try {
       const name = this.name();
-      const ok = await this.launch.start({ name, task: this.task().trim(), attempts: this.attempts(), start: this.start(), label: normalizeLabel(this.label()) });
+      const ok = await this.launch.start({
+        name,
+        task: this.task().trim(),
+        attempts: this.attempts(),
+        start: this.start(),
+        label: normalizeLabel(this.label()),
+        askFirst: this.asking(),
+      });
 
       // De cockpit meldt zelf dat de worktree er is; het vak wordt weer leeg.
       if (ok) {
@@ -231,7 +250,8 @@ export class DossierStart {
 
     const draft = this.draft();
 
-    if (await this.tasks.add({ title: this.name() || 'task', task: this.task().trim(), attempts: this.attempts() })) {
+    // De taakrij bewaart geen keuzes: de alinea gaat mee in de opdracht, anders raakt het vinkje kwijt.
+    if (await this.tasks.add({ title: this.name() || 'task', task: askFirstTask(this.task().trim(), this.asking()), attempts: this.attempts() })) {
       this.toasts.success('Queued for later. It waits in the task queue on Worktrees.');
       this.reset(draft);
     }
@@ -243,5 +263,6 @@ export class DossierStart {
     draft.ownName.set(null);
     draft.label.set('');
     draft.attempts.set(1);
+    draft.askFirst.set(false);
   }
 }

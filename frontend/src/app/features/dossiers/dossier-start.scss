@@ -109,6 +109,29 @@ app-contribution-graph {
     }
   }
 
+  // Onder het tekstvak: links het vinkje, rechts de opdracht laten uitwerken.
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+  }
+
+  &__ask {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    cursor: pointer;
+
+    input {
+      margin: 0;
+      accent-color: var(--color-accent);
+    }
+  }
+
   // De rijen: een kolom van 72 px voor de labels, de velden ernaast; elke rij 28 hoog, 12 ertussen.
   &__rows {
     display: grid;

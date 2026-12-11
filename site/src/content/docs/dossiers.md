@@ -59,6 +59,9 @@ never from the text of the task; type in the field to choose your own. **Start a
 **Queue for later** puts it in the [task queue](../agent-cockpit/#queue-tasks-for-later). With a kind chosen, the line
 at the bottom shows what the [prompt library](../learn-from-agents/) knows about that kind.
 
+Under the task are **Ask me questions first** and **Work out with Claude**, as in
+[Write a better task](../agent-cockpit/#write-a-better-task).
+
 **Spec first…** lets Claude turn a short description into a spec with acceptance criteria. Only your description, the
 spec and your comments are sent (secrets redacted, with the usual preview if the repository asks for it); Claude sees no
 code. Edit the text yourself, or switch to **Comment**, click a line, say what should change and choose **Revise with

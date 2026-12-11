@@ -35,6 +35,7 @@ import {
   HistoryAnswer,
   Story,
   SplitSuggestion,
+  BriefDraft,
   SpecDraft,
   SpecRequest,
   TaskProposal,
@@ -866,6 +867,18 @@ export class Backend {
   sendSpec(root: string, id: string, excluded: string[]): Operation<SpecDraft> {
 
     return operation(() => AssistantService.SendSpec(root, id, excluded));
+  }
+
+  /** Bouwt de tekst die naar Claude zou gaan om een opdracht voor een agent uit te werken. */
+  previewBrief(root: string, text: string): Promise<PromptPreview> {
+
+    return call(() => AssistantService.PreviewBrief(root, text));
+  }
+
+  /** Verstuurt de geziene preview en geeft de uitgewerkte opdracht; er start niets en er verandert niets. */
+  sendBrief(root: string, id: string, excluded: string[]): Operation<BriefDraft> {
+
+    return operation(() => AssistantService.SendBrief(root, id, excluded));
   }
 
   /** Bouwt de tekst die naar Claude zou gaan om een spec in taken te splitsen (ROADMAP 101). */

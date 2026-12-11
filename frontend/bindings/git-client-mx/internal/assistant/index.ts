@@ -9,6 +9,7 @@ export {
 export {
     BlockResolution,
     BranchTitle,
+    BriefDraft,
     Class,
     Command,
     CommitMessage,

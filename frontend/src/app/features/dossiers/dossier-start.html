@@ -24,6 +24,14 @@
       <p class="compose__error">Fill in first: {{ fields().join(', ') }}</p>
     }
 
+    <div class="compose__tools">
+      <label class="compose__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
+        <input type="checkbox" [checked]="asking()" [disabled]="!canAsk()" (change)="toggleAskFirst()" />
+        Ask me questions first
+      </label>
+      <app-task-draft [task]="task()" [root]="root()" (drafted)="task.set($event)" />
+    </div>
+
     <div class="compose__rows">
       <span id="start-kind" class="compose__label">Kind</span>
       <span class="compose__chips" role="group" aria-labelledby="start-kind">
