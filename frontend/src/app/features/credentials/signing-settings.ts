@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, WritableSignal, computed, effect, inject, output, signal, untracked } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -42,7 +42,7 @@ const TITLES: Record<SigningAction, string> = {
     </p>
 
     @if (info(); as current) {
-      <p role="status">{{ status() }}</p>
+      <p role="status" class="signing-state" [class.signing-state--on]="current.method !== methods.SigningOff">{{ status() }}</p>
       @if (keyWarning(); as warning) {
         <p class="notice notice--danger">{{ warning }}</p>
       }
@@ -104,7 +104,8 @@ const TITLES: Record<SigningAction, string> = {
         }
       }
 
-      <h3 class="subtitle">Or sign with a GPG or X.509 key</h3>
+      <details class="more" [open]="current.method === methods.SigningGPG">
+      <summary class="more__summary">Or sign with a GPG or X.509 key</summary>
       <p class="hint">
         For a key you already have in GPG (OpenPGP) or in gpgsm (X.509). The app only looks for your keys when you ask, and never changes them.
       </p>
@@ -139,6 +140,8 @@ const TITLES: Record<SigningAction, string> = {
           </div>
         }
       }
+
+      </details>
 
       @if (offerVerify()) {
         <p class="hint">
@@ -218,6 +221,8 @@ export class SigningSettings {
   protected readonly actions = SigningAction;
 
   protected readonly info = signal<SigningInfo | null>(null);
+  /** Of commits ondertekend worden en waarmee, voor de tegel boven de pagina. */
+  readonly state = output<{ on: boolean; detail: string }>();
   protected readonly keys = signal<SSHKey[]>([]);
   protected readonly scope = signal<SigningScope>(SigningScope.SigningGlobal);
   protected readonly key = signal('');
@@ -324,6 +329,14 @@ export class SigningSettings {
       const root = this.repositories.repository()?.root ?? '';
 
       untracked(() => void this.load(root));
+    });
+
+    effect(() => {
+      const info = this.info();
+
+      if (info !== null) {
+        this.state.emit(signingState(info));
+      }
     });
   }
 
@@ -485,4 +498,17 @@ function defaultKey(info: SigningInfo, keys: SSHKey[]): string {
   const preferred = keys.find((key) => key.name === info.keyName) ?? keys.find((key) => key.hasPrivate && key.default) ?? keys[0];
 
   return preferred?.name ?? '';
+}
+
+/** Of commits ondertekend worden, en waarmee en voor welke repositories, in een paar woorden. */
+export function signingState(info: SigningInfo): { on: boolean; detail: string } {
+
+  switch (info.method) {
+    case SigningMethod.SigningSSH:
+      return { on: true, detail: `${info.keyName || 'SSH key'} · ${scopeText(info.signScope)}` };
+    case SigningMethod.SigningGPG:
+      return { on: true, detail: `${info.effective.format === 'x509' ? 'X.509' : 'GPG'} · ${scopeText(info.signScope)}` };
+    default:
+      return { on: false, detail: 'commits are not signed' };
+  }
 }

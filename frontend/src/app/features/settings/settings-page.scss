@@ -149,6 +149,36 @@
   &--wide {
     max-width: 1080px;
   }
+
+  // Credentials (canvas D47): de hele breedte, met een grens zodat regels niet eindeloos worden.
+  &--full {
+    max-width: 1480px;
+  }
+}
+
+// Logins links, SSH-sleutels en ondertekenen rechts, de forge-tokens over de hele breedte eronder.
+.credentials {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+
+  &__side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  &__full {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 1000px) {
+  .credentials {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .section {

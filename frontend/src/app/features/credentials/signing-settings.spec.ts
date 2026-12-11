@@ -8,7 +8,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, sshKey, sshKeys } from '../../testing/fake-backend';
 import { APP_ALLOWED_SIGNERS, signingConfig, signingInfo, signingPlan, sshSigningInfo } from '../../testing/fake-signing';
 import { lastSuccessText } from '../../testing/toasts';
-import { SigningSettings } from './signing-settings';
+import { SigningSettings, signingState } from './signing-settings';
 
 function button(root: ParentNode, label: string): HTMLButtonElement | undefined {
 
@@ -290,5 +290,12 @@ describe('SigningSettings', () => {
     expect(describeError(new AppError('signing_program', ''))).toContain('ssh-keygen');
     expect(describeError(new AppError('signing_key_missing', ''))).toContain('no longer exists');
     expect(describeError(new AppError('signing_failed', ''))).toContain('could not sign');
+  });
+
+  it('vat het ondertekenen samen voor de tegel boven Credentials', () => {
+    expect(signingState(signingInfo())).toEqual({ on: false, detail: 'commits are not signed' });
+    expect(signingState(sshSigningInfo({ keyName: 'id_ed25519' })).on).toBe(true);
+    expect(signingState(sshSigningInfo({ keyName: 'id_ed25519' })).detail).toMatch(/^id_ed25519 · /);
+    expect(signingState(signingInfo({ method: SigningMethod.SigningGPG, effective: signingConfig({ format: 'x509' }) })).detail).toMatch(/^X\.509 · /);
   });
 });

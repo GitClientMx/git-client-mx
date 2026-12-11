@@ -37,7 +37,9 @@ For an SSH remote the bar has an **SSH keys** button that takes you to the keys 
 
 ## See and remove stored logins
 
-In **Settings**, **Credentials**, **HTTPS logins**, the app lists the logins that git's credential helper keeps: the address, the user, and the date saved. Press **Remove** next to one and confirm. Git asks you again the next time it needs that login.
+The **Credentials** tab uses the whole width of the window. At the top, four tiles say how things stand: how many HTTPS logins and SSH keys you have, how many forges have a token, and whether commits are signed. Click a tile to jump to that part. Below them, **HTTPS logins** is on the left and **SSH keys** and **Commit signing** are on the right; **Forge tokens** runs across the full width underneath. In a narrow window everything is in one column.
+
+In **Settings**, **Credentials**, **HTTPS logins**, the app lists the logins that git's credential helper keeps, as a table: the address, the user, and the date saved. Press the **×** at the end of a row (*Remove login for …*) and confirm. Git asks you again the next time it needs that login.
 
 This list works **only on Windows, with Git Credential Manager or `git-credential-wincred`**, because it reads Windows Credential Manager. It reads the address, the user name and the date, never the password itself. On another setup the page tells you why it cannot show the list:
 
@@ -48,7 +50,7 @@ If your git is too old to be safe, a warning appears there as well. It names two
 
 ## SSH keys
 
-SSH remotes (such as `git@github.com:team/repo.git`) do not use these logins. They use keys in your `.ssh` folder. Under **Credentials**, **SSH keys**, the app lists them, lets you copy a public key, make a **New key…** (with or without a passphrase) and remove one. A key's passphrase is asked through the same **Git needs input** dialog and is not saved by the app. The app never overwrites an existing key.
+SSH remotes (such as `git@github.com:team/repo.git`) do not use these logins. They use keys in your `.ssh` folder. Under **Credentials**, **SSH keys**, the app lists them, lets you copy a public key, make a **New key…** (the button at the top, with or without a passphrase) and remove one with the bin icon. A key's passphrase is asked through the same **Git needs input** dialog and is not saved by the app. The app never overwrites an existing key.
 
 ## Forge tokens: for SSH remotes and your own server
 
@@ -58,13 +60,13 @@ not work on the API. There the app needs a **token** of its own. It has no "sign
 you make the token on the forge and paste it once per host.
 
 1. Open **Settings**, tab **Credentials**, section **Forge tokens**. A host appears once you have opened a
-   repository with a remote on it (it says *this repository*). Another host: type its name under **Add a host**.
+   repository with a remote on it (it says *this repository*). Another host: type its name under **Add a host**. Each host is one row: the host, the forge, and the token field with **Save token**.
 2. Make a token on the forge (below) and paste it in the field. Press **Save token**. The line then says *token stored*.
 3. If the app does not recognise the server (your own `git.company.org`), pick **GitHub**, **GitLab** or
    **Forgejo or Gitea** in the list next to it. github.com, gitlab.com, dev.azure.com, bitbucket.org and codeberg.org need no choice.
 
 The token is stored encrypted for your Windows account (`forge-tokens.dat`, Windows DPAPI), is never shown again,
-and goes before whatever git has for the same host. **Remove token** deletes it. Without Windows there is no safe
+and goes before whatever git has for the same host. The bin icon next to **Save token** (**Remove token**) deletes it. Without Windows there is no safe
 place for it, so tokens work only there.
 
 **Making a token, per forge.** Give it only what you use. The names change now and then; if the forge says

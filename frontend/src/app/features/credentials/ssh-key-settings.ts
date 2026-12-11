@@ -1,6 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, output, signal } from '@angular/core';
 
 import { CopiedFlag } from '../../shared/ui/copied-flag';
 import { ActionState } from '../../core/state/action-state';
@@ -9,6 +9,7 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, SSHKey, SSHKeys } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon } from '../../shared/ui/icon';
 import { openSshKeyDialog } from './ssh-key-dialog';
 
 /** Hoe lang "Copied" blijft staan. */
@@ -20,12 +21,18 @@ const COPIED_DURATION = 2000;
  */
 @Component({
   selector: 'app-ssh-key-settings',
+  imports: [Icon],
   template: `
     @if (keys(); as current) {
-      <p class="hint">
-        Git uses an SSH key for remotes such as git&#64;github.com:team/repo.git. The keys are in <span class="mono">{{ current.dir }}</span>.
-      </p>
-
+      <div class="head">
+        <p class="hint head__text">
+          For remotes such as git&#64;github.com:team/repo.git. The keys are in <span class="mono">{{ current.dir }}</span>.
+        </p>
+        <button type="button" class="button button--small" [disabled]="busy()" (click)="create()">
+          <app-icon name="plus" [size]="12" />
+          New key…
+        </button>
+      </div>
       @if (current.keys.length === 0) {
         <p class="hint">You have no SSH keys yet.</p>
       } @else {
@@ -48,10 +55,11 @@ const COPIED_DURATION = 2000;
               </div>
               <div class="list__actions">
                 <button type="button" class="button button--small" [attr.aria-label]="'Copy public key of ' + key.name" (click)="copy(key)">
+                  <app-icon [name]="copied() === key.name ? 'check' : 'copy'" [size]="12" />
                   {{ copied() === key.name ? 'Copied' : 'Copy public key' }}
                 </button>
-                <button type="button" class="button button--small" [disabled]="busy()" [attr.aria-label]="'Remove ' + key.name" (click)="remove(key)">
-                  Remove
+                <button type="button" class="icon-button icon-button--danger" [disabled]="busy()" [attr.aria-label]="'Remove ' + key.name" title="Remove" (click)="remove(key)">
+                  <app-icon name="trash" [size]="13" />
                 </button>
               </div>
             </li>
@@ -59,9 +67,6 @@ const COPIED_DURATION = 2000;
         </ul>
       }
 
-      <div class="row">
-        <button type="button" class="button" [disabled]="busy()" (click)="create()">New key…</button>
-      </div>
       <p class="hint">Add the public key to your account at the host. Git asks for a passphrase in the app when it needs one.</p>
     } @else if (!errorMessage()) {
       <p class="hint">Loading…</p>
@@ -81,6 +86,8 @@ export class SshKeySettings {
   private readonly clipboard = inject(Clipboard);
 
   protected readonly keys = signal<SSHKeys | null>(null);
+  /** Hoeveel sleutels er zijn, voor de tegel boven de pagina. */
+  readonly count = output<number>();
   /** Weghalen dat mislukt, komt als toast; hier staat alleen waarom de lijst niet laadde. */
   private readonly action = ActionState.toasting(inject(ToastStore));
   /** Waarom de lijst niet te lezen was; die leest ná het verwijderen en vervangt dan de fout daarvan. */
@@ -96,6 +103,14 @@ export class SshKeySettings {
   constructor() {
 
     void this.load();
+
+    effect(() => {
+      const keys = this.keys();
+
+      if (keys !== null) {
+        this.count.emit(keys.keys.length);
+      }
+    });
   }
 
   protected typeLabel(key: SSHKey): string {

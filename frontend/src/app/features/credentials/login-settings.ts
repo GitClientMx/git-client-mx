@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
 import { ToastStore } from '../../core/state/toast-store';
@@ -8,6 +8,7 @@ import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Login, LoginProblem, Logins } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { Icon } from '../../shared/ui/icon';
 import { loginUser } from './credential-text';
 import { openLoginDialog } from './login-dialog';
 
@@ -17,10 +18,16 @@ import { openLoginDialog } from './login-dialog';
  */
 @Component({
   selector: 'app-login-settings',
-  imports: [DatePipe],
+  imports: [DatePipe, Icon],
   template: `
     @if (logins(); as current) {
-      <p class="hint">{{ helperText() }}</p>
+      <div class="head">
+        <p class="hint head__text">{{ helperText() }}</p>
+        <button type="button" class="button button--small" [disabled]="busy()" (click)="add()">
+          <app-icon name="plus" [size]="12" />
+          Add login…
+        </button>
+      </div>
 
       @if (current.outdated) {
         <p class="notice notice--danger" role="status">
@@ -34,24 +41,25 @@ import { openLoginDialog } from './login-dialog';
       } @else if (current.logins.length === 0) {
         <p class="hint">No logins stored yet. Git asks for one the first time you fetch or push over HTTPS, or add one here.</p>
       } @else {
-        <ul class="list" aria-label="Stored logins">
+        <div class="rows rows--logins rows--head" aria-hidden="true">
+          <span>Address</span>
+          <span>Account</span>
+          <span class="rows__right">Saved</span>
+          <span></span>
+        </div>
+        <ul class="list list--rows" aria-label="Stored logins">
           @for (login of current.logins; track login.id) {
-            <li class="list__item">
-              <div class="list__main">
-                <span class="list__title mono">{{ login.url }}</span>
-                <span class="list__meta">{{ user(login) }} · saved {{ login.updated | date: 'd MMM y' }}</span>
-              </div>
-              <button type="button" class="button button--small" [disabled]="busy()" [attr.aria-label]="'Remove login for ' + login.url" (click)="remove(login)">
-                Remove
+            <li class="list__item rows rows--logins">
+              <span class="list__title mono" [title]="login.url">{{ login.url }}</span>
+              <span class="list__meta" [title]="user(login)">{{ user(login) }}</span>
+              <span class="list__meta rows__right">{{ login.updated | date: 'd MMM y' }}</span>
+              <button type="button" class="icon-button icon-button--danger" [disabled]="busy()" [attr.aria-label]="'Remove login for ' + login.url" title="Remove" (click)="remove(login)">
+                <app-icon name="close" [size]="12" />
               </button>
             </li>
           }
         </ul>
       }
-
-      <div class="row">
-        <button type="button" class="button" [disabled]="busy()" (click)="add()">Add login…</button>
-      </div>
     } @else if (!errorMessage()) {
       <p class="hint">Loading…</p>
     }
@@ -69,6 +77,8 @@ export class LoginSettings {
   private readonly dialog = inject(Dialog);
 
   protected readonly logins = signal<Logins | null>(null);
+  /** Hoeveel logins er zijn, voor de tegel boven de pagina. */
+  readonly count = output<number>();
   /** Weghalen dat mislukt, komt als toast; hier staat alleen waarom de lijst niet laadde. */
   private readonly action = ActionState.toasting(inject(ToastStore));
   /** Waarom de lijst niet te lezen was; die leest ná het verwijderen en vervangt dan de fout daarvan. */
@@ -109,6 +119,14 @@ export class LoginSettings {
   constructor() {
 
     void this.load();
+
+    effect(() => {
+      const logins = this.logins();
+
+      if (logins !== null) {
+        this.count.emit(logins.logins.length);
+      }
+    });
   }
 
   protected user(login: Login): string {

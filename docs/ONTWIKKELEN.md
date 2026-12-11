@@ -919,6 +919,7 @@ Wat per scherm vastligt (canvas-nummers staan in het code-commentaar):
 | Boundaries for agents (D44) | `features/worktrees/boundaries-dialog` | Een kaart per grens (pad boven, Why en reden eronder), drie stappen waar een grens werkt, suggesties, autocomplete op het pad uit HEAD via BrowseService.List (een map tegelijk, gecachet), hetzelfde pad twee keer of een reden zonder pad bij de kaart. |
 | Een agent stoppen (D45) | `features/terminal/close-agent-dialog`, `close-agent-question` | Titel met Running/Stopped, feiten als chips, twee kaarten (Keep standaard, Remove met wat er meegaat of grijs met de reden), de knop zegt wat er gebeurt. |
 | Knoppen bij routines (D46, B) | `features/worktrees/routines` | De stand met een stip op de regel onder de naam; rechts een schakelaar Active (pauzeren en hervatten) en één omrande groep met Run now (of Review in the queue), Edit en de prullenbak (rood bij aanwijzen). |
+| Credentials (D47) | `features/settings/settings-page`, `features/credentials/*`, `credential-tiles` | De hele breedte: vier tegels (logins, sleutels, forges met een token, ondertekenen) die naar hun kaart springen; logins links als tabel, sleutels en ondertekenen rechts, forge-tokens als tabel over de volle breedte. Toevoegen staat bovenaan elke kaart, verwijderen is een icoonknop; GPG en de uitleg voor Bitbucket en Azure zijn ingeklapt. |
 
 ### Bij een nieuw scherm
 

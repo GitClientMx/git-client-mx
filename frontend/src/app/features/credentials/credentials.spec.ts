@@ -9,6 +9,7 @@ import { IdentityScope, LoginProblem } from '../../core/wails/backend';
 import { describeError, remoteHost } from '../../core/wails/error-messages';
 import { createFakeBackend, FakeBackend, identityInfo, login, logins, operation, provideFakeBackend, REPOSITORY, sshKey, sshKeys } from '../../testing/fake-backend';
 import { AuthRetry } from './auth-retry';
+import { CredentialTiles } from './credential-tiles';
 import { loginUser, validEmail } from './credential-text';
 import { IdentityFix } from './identity-fix';
 import { IdentitySettings } from './identity-settings';
@@ -192,7 +193,7 @@ describe('credentials', () => {
       const fixture = TestBed.createComponent(LoginSettings);
       const root = fixture.nativeElement as HTMLElement;
 
-      await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
+      await vi.waitFor(() => expect(root.querySelector('.head')).not.toBeNull());
       await fixture.whenStable();
 
       return root;
@@ -281,7 +282,7 @@ describe('credentials', () => {
       const fixture = TestBed.createComponent(SshKeySettings);
       const root = fixture.nativeElement as HTMLElement;
 
-      await vi.waitFor(() => expect(root.querySelector('.row')).not.toBeNull());
+      await vi.waitFor(() => expect(root.querySelector('.head')).not.toBeNull());
       await fixture.whenStable();
 
       return root;
@@ -427,6 +428,36 @@ describe('credentials', () => {
 
       await vi.waitFor(() => expect(fixture.componentInstance.saved).toBe(true));
       expect(backend.setIdentity).toHaveBeenCalledWith(REPOSITORY.root, IdentityScope.IdentityLocal, 'Jan', 'jan@werk.invalid');
+    });
+  });
+
+  describe('CredentialTiles', () => {
+    it('toont per kaart hoe het ervoor staat en springt erheen', async () => {
+
+      const fixture = TestBed.createComponent(CredentialTiles);
+      const root = fixture.nativeElement as HTMLElement;
+      const jumps: string[] = [];
+      fixture.componentInstance.jump.subscribe((id) => jumps.push(id));
+      await fixture.whenStable();
+      expect([...root.querySelectorAll('.tile__number')].map((n) => n.textContent?.trim())).toEqual(['…', '…', '…', '…']);
+
+      fixture.componentRef.setInput('logins', 1);
+      fixture.componentRef.setInput('keys', 3);
+      fixture.componentRef.setInput('forges', { withToken: 2, total: 3 });
+      fixture.componentRef.setInput('signing', { on: true, detail: 'id_ed25519 · all repositories' });
+      await fixture.whenStable();
+
+      const tiles = [...root.querySelectorAll<HTMLButtonElement>('.tile')];
+      expect(tiles.map((tile) => [...tile.querySelectorAll('span')].map((span) => span.textContent?.trim()).join(' '))).toEqual([
+        '1 HTTPS login',
+        '3 SSH keys',
+        '2 of 3 forges with a token',
+        'Signing on id_ed25519 · all repositories',
+      ]);
+      expect(root.querySelector('.tile__state--on')).not.toBeNull();
+
+      tiles.forEach((tile) => tile.click());
+      expect(jumps).toEqual(['credentials', 'ssh-keys', 'forges', 'signing']);
     });
   });
 });

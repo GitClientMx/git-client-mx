@@ -15,6 +15,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { IdentitySettings } from '../credentials/identity-settings';
 import { LoginSettings } from '../credentials/login-settings';
 import { ForgeSettings } from '../credentials/forge-settings';
+import { CredentialTiles } from '../credentials/credential-tiles';
 import { SigningSettings } from '../credentials/signing-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
@@ -118,6 +119,7 @@ const PROBLEMS: Record<string, string> = {
   imports: [
     AgentNotes,
     AuditLog,
+    CredentialTiles,
     DatePipe,
     DictationSettings,
     DiffToolSettings,
@@ -160,6 +162,13 @@ export class SettingsPage {
   protected readonly actions = ACTIONS;
   protected readonly actionGroups = ACTION_GROUPS;
   protected readonly actionOf = actionOf;
+
+  /** Wat de tegels boven Credentials tonen (canvas D47); `null` zolang het onderdeel nog laadt. */
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly loginCount = signal<number | null>(null);
+  protected readonly keyCount = signal<number | null>(null);
+  protected readonly forgeTokens = signal<{ withToken: number; total: number } | null>(null);
+  protected readonly signing = signal<{ on: boolean; detail: string } | null>(null);
 
   protected readonly status = signal<EndpointStatus | null>(null);
   protected readonly audit = signal<AuditEntry[]>([]);
@@ -210,7 +219,7 @@ export class SettingsPage {
     void this.load();
     void this.dictation.load();
 
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const host = this.host;
 
     afterRenderEffect(() => {
       const section = this.section();
@@ -327,6 +336,12 @@ export class SettingsPage {
   protected onAutoFetch(value: string): void {
 
     this.autoFetch.minutes.set(Number(value));
+  }
+
+  /** Een tegel boven Credentials: naar die kaart. */
+  protected jump(id: string): void {
+
+    this.host.querySelector(`[id="${id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   protected async copy(client: 'claudeCode' | 'claudeDesktop'): Promise<void> {

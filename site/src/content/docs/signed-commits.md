@@ -28,8 +28,9 @@ Two separate things are involved:
 
 ## How to use it
 
-1. Click the gear (**Settings**) in the top bar and open the **Credentials** tab. Scroll to
-   **Commit signing**, below **SSH keys**. No key yet? Make one under **SSH keys** first.
+1. Click the gear (**Settings**) in the top bar and open the **Credentials** tab.
+   **Commit signing** is on the right, below **SSH keys**; the fourth tile at the top (**Signing on** or **Signing off**)
+   jumps there. No key yet? Make one under **SSH keys** first.
 2. Under **Where**, choose **Only in** the current repository, or **All repositories (your global
    git config)**. With no repository open only the global choice is there.
 3. Pick the key in **SSH key**. A key with a passphrase is marked with a hint (see below).
@@ -102,8 +103,8 @@ without it **Apply** stays disabled.
 
 ### Sign with a GPG or X.509 key
 
-If you would rather use a key you already have in GPG (OpenPGP) or in gpgsm (X.509), use **Or sign with a GPG or X.509
-key** under the SSH keys in Settings. Pick the **Type**, press **Find my keys**, choose a key and press **Turn on
+If you would rather use a key you already have in GPG (OpenPGP) or in gpgsm (X.509), open **Or sign with a GPG or X.509
+key** (it is folded shut until you click it, unless you already sign with GPG) under **Commit signing** in Settings. Pick the **Type**, press **Find my keys**, choose a key and press **Turn on
 signing…**. The app only runs `gpg` or `gpgsm` when you press **Find my keys**, and it only reads the list of your secret
 keys; it never creates, changes or exports one. The program is the `gpg.program` (or `gpg.x509.program`) from your global git
 config, otherwise `gpg` or `gpgsm` from your path. A repository's own config is not used for that, so a repository can't

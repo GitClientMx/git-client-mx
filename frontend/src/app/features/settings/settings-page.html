@@ -106,26 +106,38 @@
       </section>
     </div>
 
-    <div id="panel-credentials" class="panel" role="tabpanel" aria-labelledby="tab-credentials" [hidden]="tab() !== 'credentials'">
-      <section id="credentials" class="section" aria-labelledby="credentials-title">
-        <h2 id="credentials-title" class="section__title">HTTPS logins</h2>
-        <app-login-settings />
-      </section>
+    <div id="panel-credentials" class="panel panel--full" role="tabpanel" aria-labelledby="tab-credentials" [hidden]="tab() !== 'credentials'">
+      <app-credential-tiles
+        [logins]="loginCount()"
+        [keys]="keyCount()"
+        [forges]="forgeTokens()"
+        [signing]="signing()"
+        (jump)="jump($event)"
+      />
 
-      <section id="ssh-keys" class="section" aria-labelledby="ssh-keys-title">
-        <h2 id="ssh-keys-title" class="section__title">SSH keys</h2>
-        <app-ssh-key-settings />
-      </section>
+      <div class="credentials">
+        <section id="credentials" class="section" aria-labelledby="credentials-title">
+          <h2 id="credentials-title" class="section__title">HTTPS logins</h2>
+          <app-login-settings (count)="loginCount.set($event)" />
+        </section>
 
-      <section id="forges" class="section" aria-labelledby="forges-title">
-        <h2 id="forges-title" class="section__title">Forge tokens</h2>
-        <app-forge-settings />
-      </section>
+        <div class="credentials__side">
+          <section id="ssh-keys" class="section" aria-labelledby="ssh-keys-title">
+            <h2 id="ssh-keys-title" class="section__title">SSH keys</h2>
+            <app-ssh-key-settings (count)="keyCount.set($event)" />
+          </section>
 
-      <section id="signing" class="section" aria-labelledby="signing-title">
-        <h2 id="signing-title" class="section__title">Commit signing</h2>
-        <app-signing-settings />
-      </section>
+          <section id="signing" class="section" aria-labelledby="signing-title">
+            <h2 id="signing-title" class="section__title">Commit signing</h2>
+            <app-signing-settings (state)="signing.set($event)" />
+          </section>
+        </div>
+
+        <section id="forges" class="section credentials__full" aria-labelledby="forges-title">
+          <h2 id="forges-title" class="section__title">Forge tokens</h2>
+          <app-forge-settings (tokens)="forgeTokens.set($event)" />
+        </section>
+      </div>
     </div>
 
     <div id="panel-claude" class="panel panel--wide" role="tabpanel" aria-labelledby="tab-claude" [hidden]="tab() !== 'claude'">
