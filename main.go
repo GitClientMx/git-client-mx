@@ -607,18 +607,16 @@ func main() {
 	if minimised {
 		startState = application.WindowStateMinimised
 	}
-	// Alleen een koude start met venster krijgt het splash screen; geminimaliseerd en in de
-	// servermodus is er niets om te tonen.
-	withSplash := !minimised && !serverMode
 
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:      "Git Client MX",
 		StartState: startState,
-		Hidden:     withSplash,
-		Width:      1430,
-		Height:     950,
-		MinWidth:   800,
-		MinHeight:  500,
+		// Verborgen achter het splash screen; geminimaliseerd en in de servermodus is er niets te tonen.
+		Hidden:    !minimised && !serverMode,
+		Width:     desktop.DefaultWindowWidth,
+		Height:    desktop.DefaultWindowHeight,
+		MinWidth:  desktop.MinWindowWidth,
+		MinHeight: desktop.MinWindowHeight,
 		// Gelijk aan --color-bg van het donkere thema, zodat er bij het openen geen witte flits is.
 		BackgroundColour: application.NewRGB(24, 25, 28),
 		URL:              "/",
@@ -642,8 +640,9 @@ func main() {
 		window.Focus()
 	}
 
-	if withSplash {
-		desktop.ShowSplash(app, window)
+	// In de servermodus is er geen venster om te tonen of te onthouden.
+	if !serverMode {
+		desktop.PresentWindow(app, window, store, minimised)
 	}
 
 	// Een klik op een melding haalt het venster naar voren en opent de cockpit bij die agent.
