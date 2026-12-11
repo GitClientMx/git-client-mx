@@ -22,6 +22,7 @@ import {
 import { lastErrorText, lastErrorToast, lastSuccessText } from '../../testing/toasts';
 import { attemptDuration, attemptReview, attemptSmells, attemptTests, firstLine, statText } from './attempt-text';
 import { agentNameError, taskError } from './agent-rules';
+import { ASK_FIRST } from './ask-first';
 import { WorktreesPage } from './worktrees-page';
 
 describe('Best-of-N in de cockpit', () => {
@@ -168,6 +169,22 @@ describe('Best-of-N in de cockpit', () => {
 
       await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, login.path, 'Fix the login form'));
       expect(backend.startTask).not.toHaveBeenCalled();
+    });
+
+    it('zet met "Ask me questions first" de vraag achter de opdracht van Claude Code, niet achter de bewaarde', async () => {
+      const login = agentWorktree('login', { ahead: 0 });
+      const root = await render();
+
+      backend.worktrees.mockResolvedValue(worktreeList([worktree(), login]));
+
+      const form = await openDialog(root);
+
+      await fill(form, 'login', 'Fix the login form', 1);
+      form.querySelector<HTMLInputElement>('.new-agent__ask input')?.click();
+      button(form, 'Create agent')?.click();
+
+      await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, login.path, `Fix the login form\n\n${ASK_FIRST}`));
+      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ task: 'Fix the login form' }));
     });
 
     it('bevestigt met Ctrl+Enter in de opdracht', async () => {

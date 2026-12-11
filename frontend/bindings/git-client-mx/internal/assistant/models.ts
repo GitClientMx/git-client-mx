@@ -96,6 +96,30 @@ export class BranchTitle {
 }
 
 /**
+ * BriefDraft is de gecontroleerde, uitgewerkte opdracht.
+ */
+export class BriefDraft {
+    "text": string;
+
+    /** Creates a new BriefDraft instance. */
+    constructor($$source: Partial<BriefDraft> = {}) {
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BriefDraft instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BriefDraft {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new BriefDraft($$parsedSource as Partial<BriefDraft>);
+    }
+}
+
+/**
  * Class is wat een git-commando met de repository doet.
  */
 export enum Class {

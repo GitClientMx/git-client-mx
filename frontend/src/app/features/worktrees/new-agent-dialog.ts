@@ -3,13 +3,16 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementR
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { PromptStore } from '../../core/state/prompt-store';
+import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend } from '../../core/wails/backend';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { agentFormState } from './agent-form-state';
 import { MAX_ATTEMPTS } from './agent-rules';
+import { canAskFirst } from './ask-first';
 import { labelOptions } from './prompt-library-text';
+import { TaskDraft } from './task-draft';
 import { InputText } from '../../shared/ui/field-events';
 
 /** Waar Claude Code start: in een eigen terminalvenster, in het terminalpaneel van de app, of niet. */
@@ -24,6 +27,8 @@ export interface NewAgentChoice {
   start: AgentStart;
   /** De soort taak (refactor, test, ...), klein geschreven; leeg als de gebruiker er geen koos. */
   label: string;
+  /** "Ask me questions first": de agent vraagt en wacht voordat hij iets verandert. */
+  askFirst: boolean;
 }
 
 /** De issue waar een agent vandaan komt: staat als kaartje bovenaan de dialoog. */
@@ -85,7 +90,7 @@ const STARTS: readonly StartOption[] = [
  */
 @Component({
   selector: 'app-new-agent-dialog',
-  imports: [CtrlEnter, DictateButton, Icon, InputText],
+  imports: [CtrlEnter, DictateButton, Icon, InputText, TaskDraft],
   template: `
     <form class="dialog new-agent" (submit)="submit($event)">
       <header class="new-agent__head">
@@ -122,7 +127,10 @@ const STARTS: readonly StartOption[] = [
         <div class="new-agent__part">
           <div class="new-agent__label-row">
             <label class="new-agent__caps" for="new-agent-task">Task <i>· its first prompt</i></label>
-            <app-dictate-button [target]="taskField" />
+            <span class="new-agent__tools">
+              <app-task-draft [task]="task()" [root]="root" (drafted)="task.set($event)" />
+              <app-dictate-button [target]="taskField" />
+            </span>
           </div>
           <textarea
             #taskField
@@ -144,6 +152,10 @@ const STARTS: readonly StartOption[] = [
           @if (fields().length > 0) {
             <p class="dialog__hint">Fill in before you create the agent: {{ fields().join(', ') }}</p>
           }
+          <label class="new-agent__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
+            <input type="checkbox" [checked]="asking()" [disabled]="!canAsk()" (change)="askFirst.set(!asking())" />
+            Ask me questions first
+          </label>
           <p class="dialog__hint">Ctrl + Enter creates the agent.</p>
         </div>
 
@@ -260,6 +272,11 @@ export class NewAgentDialog {
   protected readonly attempts = signal(1);
   protected readonly start = signal<AgentStart>('app');
   protected readonly label = signal(this.context.initial?.label ?? '');
+  private readonly askFirst = signal(false);
+  protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
+  /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
+  protected readonly asking = computed(() => this.askFirst() && this.canAsk());
+  protected readonly root = inject(RepositoryStore).repository()?.root ?? '';
   /** Het veldje achter "+ your own" staat open. */
   protected readonly typing = signal(false);
 
@@ -268,7 +285,7 @@ export class NewAgentDialog {
   private readonly ownInput = viewChild<ElementRef<HTMLInputElement>>('ownInput');
   private readonly prompts = inject(PromptStore);
   protected readonly options = computed(() => labelOptions(this.prompts.labels()));
-  private readonly form = agentFormState({ task: this.task, name: this.name, label: this.label, attempts: this.attempts });
+  private readonly form = agentFormState({ task: this.task, name: this.name, label: this.label, attempts: this.attempts, askFirst: this.asking });
   protected readonly chosen = this.form.chosen;
   protected readonly suggestion = this.form.suggestion;
   protected readonly nameError = this.form.nameError;
@@ -343,7 +360,14 @@ export class NewAgentDialog {
       return;
     }
 
-    this.ref.close({ name: this.name().trim(), task: this.task().trim(), attempts: this.attempts(), start: this.start(), label: this.chosen() });
+    this.ref.close({
+      name: this.name().trim(),
+      task: this.task().trim(),
+      attempts: this.attempts(),
+      start: this.start(),
+      label: this.chosen(),
+      askFirst: this.asking(),
+    });
   }
 }
 

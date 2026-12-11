@@ -200,6 +200,8 @@ Explained in [The cockpit](../agent-cockpit/) and [Learn from agents](../learn-f
 | Notifications | Windows notifications when an agent asks, is done or is blocked |
 | Lessons | Reasons for rejected work, and suggested rules for `CLAUDE.md` (**API key** for the suggestions) |
 | Prompt library | Earlier tasks and how they ended |
+| Work out a task | Claude turns rough or dictated text into goal, done when and open questions (**API key**) |
+| Ask me questions first | The agent asks and waits before it changes anything |
 | Hand over | A note for a new agent when one is stuck |
 
 ## Checking agent work before it lands
