@@ -38,11 +38,13 @@ import (
 	"git-client-mx/internal/voice"
 )
 
-// De gebouwde Angular-app. `ng build` schrijft hem naar frontend/dist (zie angular.json).
+// Het icoon van de app in de tray, hetzelfde als dat van de exe.
 //
 //go:embed build/windows/icon.ico
 var trayIcon []byte
 
+// De gebouwde Angular-app. `ng build` schrijft hem naar frontend/dist (zie angular.json).
+//
 //go:embed all:frontend/dist
 var assets embed.FS
 

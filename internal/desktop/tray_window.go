@@ -12,7 +12,9 @@ import (
 // PresentWindow aan: hooks lopen op volgorde, en de venstermaat moet bewaard zijn voordat deze het
 // sluiten tegenhoudt.
 func KeepInTray(app *application.App, window *application.WebviewWindow, icon []byte, open func()) {
-	// Afsluiten sluit het venster ook; dat mag de hook niet tegenhouden.
+	// Afsluiten sluit het venster ook; dat mag de hook niet tegenhouden. Wails (v3.1.0, App.cleanup)
+	// draait de OnShutdown-taken voordat het de vensters sluit, dus de vlag staat dan al. Zo geldt dit
+	// voor elke weg naar buiten: de knoppen, de updater en het afsluiten van Windows.
 	var quitting atomic.Bool
 	app.OnShutdown(func() { quitting.Store(true) })
 
