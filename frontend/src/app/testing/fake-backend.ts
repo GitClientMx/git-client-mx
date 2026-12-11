@@ -3,6 +3,8 @@ import { Mock } from 'vitest';
 
 import {
   AcrossRepository,
+  AgentCleanup,
+  CleanupBlock,
   AgentState,
   AskpassRequest,
   AssistantEventData,
@@ -334,6 +336,23 @@ export function promptLibrary(records: PromptRecord[] = [], extra: Partial<Promp
   const finished = counts.clean + counts.repaired + counts.rejected + counts.outside;
 
   return { records, counts, finished, minSample: 5, enough: finished >= 5, labels: [], suggestions: [], ...extra };
+}
+
+/** Wat er bij de agent van `terminal()` op te ruimen valt: zijn worktree, zonder los werk. */
+export function agentCleanup(overrides: Partial<AgentCleanup> = {}): AgentCleanup {
+
+  return {
+    name: 'one',
+    root: REPOSITORY.root,
+    path: `${REPOSITORY.root}\\.claude\\worktrees\\one`,
+    branch: 'agent/one',
+    base: 'main',
+    changed: 0,
+    ahead: 0,
+    tabs: [],
+    blocked: CleanupBlock.CleanupAllowed,
+    ...overrides,
+  };
 }
 
 /** Een terminal in de app met een lopende Claude Code. */
@@ -1091,6 +1110,8 @@ export function createFakeBackend(): FakeBackend {
     writeTerminal: () => vi.fn<Backend['writeTerminal']>().mockResolvedValue(undefined),
     resizeTerminal: () => vi.fn<Backend['resizeTerminal']>().mockResolvedValue(undefined),
     closeTerminal: () => vi.fn<Backend['closeTerminal']>().mockResolvedValue(undefined),
+    agentCleanup: () => vi.fn<Backend['agentCleanup']>().mockResolvedValue(agentCleanup({ name: '' })),
+    cleanUpAgent: () => vi.fn<Backend['cleanUpAgent']>().mockResolvedValue(undefined),
     onTerminalOutput: () => vi.fn<Backend['onTerminalOutput']>((handler) => {
       outputListeners.add(handler);
 

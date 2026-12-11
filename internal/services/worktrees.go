@@ -221,6 +221,8 @@ type WorktreeService struct {
 	launch    Launcher
 	terminals *TerminalService
 	statuses  *AgentStatuses
+	// queued zegt of een worktree in de merge-wachtrij staat; nil zonder wachtrij (NewMergeQueue zet hem).
+	queued func(path string) bool
 	// boundaries zijn de grenzen voor agents; nil zonder (zie NewBoundaryService).
 	boundaries *BoundaryService
 	// trials is de map met de tijdelijke worktrees van de merge-wachtrij (defaultTrialRoot); List
@@ -1079,6 +1081,7 @@ func (s *WorktreeService) startAgentInApp(ctx context.Context, root, path, task 
 	if err != nil {
 		return Terminal{}, launchError(err, CodeClaudeNotFound)
 	}
+	s.terminals.bindRoot(terminal.ID, root)
 	s.lockWhileRunning(ctx, root, wt.Path, agent)
 
 	return terminal, nil

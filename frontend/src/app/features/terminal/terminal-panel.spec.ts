@@ -2,8 +2,8 @@ import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TerminalStore } from '../../core/state/terminal-store';
-import { PromptState, Terminal } from '../../core/wails/backend';
-import { createFakeBackend, FakeBackend, provideFakeBackend, terminal } from '../../testing/fake-backend';
+import { CleanupBlock, PromptState, Terminal } from '../../core/wails/backend';
+import { agentCleanup, createFakeBackend, FakeBackend, provideFakeBackend, terminal } from '../../testing/fake-backend';
 import { TerminalPanel } from './terminal-panel';
 import { TerminalView, exitMessage } from './terminal-view';
 
@@ -106,5 +106,57 @@ describe('TerminalPanel', () => {
 
     root.querySelector<HTMLButtonElement>('[aria-label="Close one"]')?.click();
     await vi.waitFor(() => expect(backend.closeTerminal).toHaveBeenCalledWith('terminal-1'));
+  });
+
+  /** Sluit de tab van de agent en wacht op de vraag. */
+  async function askToClose(overrides: Partial<Terminal> = {}): Promise<HTMLElement> {
+
+    TestBed.inject(TerminalStore).add(terminal(overrides));
+    render().querySelector<HTMLButtonElement>('[aria-label="Close one"]')?.click();
+    await vi.waitFor(() => expect(document.querySelector('app-confirm-dialog')).not.toBeNull());
+
+    return document.querySelector<HTMLElement>('app-confirm-dialog') as HTMLElement;
+  }
+
+  const confirmButton = (dialog: HTMLElement): HTMLButtonElement | undefined =>
+    [...dialog.querySelectorAll<HTMLButtonElement>('button')].at(-1);
+
+  it('ruimt met het vinkje de worktree en de andere tabs van de agent op', async () => {
+    const plan = agentCleanup({ changed: 2, ahead: 1, tabs: ['terminal-2'] });
+
+    backend.agentCleanup.mockResolvedValue(plan);
+    TestBed.inject(TerminalStore).add(terminal({ id: 'terminal-2', title: 'run one', command: 'npm start' }));
+
+    const dialog = await askToClose();
+    const box = dialog.querySelector<HTMLInputElement>('input[type="checkbox"]');
+
+    expect(box?.checked).toBe(false);
+    expect(dialog.textContent).toContain('2 uncommitted files');
+    expect(dialog.textContent).toContain('1 commit that is not in main');
+    box?.click();
+    confirmButton(dialog)?.click();
+
+    await vi.waitFor(() => expect(backend.cleanUpAgent).toHaveBeenCalledWith(plan));
+    expect(backend.closeTerminal.mock.calls).toEqual([['terminal-1'], ['terminal-2']]);
+  });
+
+  it('laat de worktree staan zonder vinkje, ook als Claude Code al gestopt is', async () => {
+    backend.agentCleanup.mockResolvedValue(agentCleanup());
+
+    const dialog = await askToClose({ running: false });
+
+    confirmButton(dialog)?.click();
+
+    await vi.waitFor(() => expect(backend.closeTerminal).toHaveBeenCalledWith('terminal-1'));
+    expect(backend.cleanUpAgent).not.toHaveBeenCalled();
+  });
+
+  it('zegt waarom de worktree niet weg kan, zonder vinkje', async () => {
+    backend.agentCleanup.mockResolvedValue(agentCleanup({ blocked: CleanupBlock.CleanupQueued }));
+
+    const dialog = await askToClose();
+
+    expect(dialog.textContent).toContain('its branch is in the merge queue');
+    expect(dialog.querySelector('input[type="checkbox"]')).toBeNull();
   });
 });
