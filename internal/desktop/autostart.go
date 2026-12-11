@@ -9,8 +9,9 @@ import (
 	"strings"
 )
 
-// MinimisedFlag is het argument waarmee Windows de app bij het inloggen start: dan opent het
-// venster geminimaliseerd. Een gewone start (startmenu, snelkoppeling) laat hem weg.
+// MinimisedFlag is het argument waarmee Windows de app bij het inloggen start: dan blijft het
+// venster in de tray (zonder tray: geminimaliseerd). Een gewone start (startmenu, snelkoppeling) laat
+// hem weg.
 const MinimisedFlag = "--minimized"
 
 // AutostartCommand is de opdracht voor de Run-sleutel: het pad tussen aanhalingstekens, zodat

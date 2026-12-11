@@ -7,7 +7,7 @@ import { AutostartStatus, Backend } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { inputChecked } from '../../shared/format';
 
-/** Bij Instellingen: de app met Windows laten starten, geminimaliseerd. Standaard uit. */
+/** Bij Instellingen: de app met Windows laten starten, in de tray. Standaard uit. */
 @Component({
   selector: 'app-autostart-settings',
   template: `
@@ -15,11 +15,11 @@ import { inputChecked } from '../../shared/format';
       @if (current.supported) {
         <label class="autostart__toggle">
           <input type="checkbox" [checked]="current.enabled" [disabled]="busy()" (change)="onChange($event)" />
-          Start when I sign in to Windows, minimized
+          Start when I sign in to Windows, in the tray
         </label>
         <p class="autostart__hint">
-          The window then waits in the taskbar. Starting the app yourself always opens the window, and if it is already running, that
-          brings its window forward.
+          Only the tray icon shows then; agents can already reach the app over MCP. Starting the app yourself always opens the window,
+          and if it is already running, that brings its window forward.
         </p>
       } @else {
         <p class="autostart__hint">This build cannot start with Windows.</p>

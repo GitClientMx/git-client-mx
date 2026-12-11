@@ -125,6 +125,17 @@ The window comes back the way you left it too. If it was maximised, it opens max
 Otherwise it gets the size you gave it, made smaller when the screen is too small for it; the larger size is kept for
 the next time you are on the larger screen, until you resize the window yourself.
 
+## Closing and quitting
+
+On Windows, closing the window does not quit the app: it hides in the tray, next to the clock. Terminals, agents, the
+merge queue and MCP keep running, and notifications still arrive. Click the tray icon, or start the app again, to get
+the window back.
+
+To really quit, use **Quit** at the right end of the top bar, which asks first, or right-click the tray icon and choose
+**Quit**, which does not ask.
+
+With **Settings > Start when I sign in to Windows, in the tray**, only the tray icon shows after you sign in.
+
 ## Your first commit
 
 1. Open **Changes** (`Ctrl+1`). The files you changed are listed under **Changes**. Click one to see what

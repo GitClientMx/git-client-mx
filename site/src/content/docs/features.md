@@ -255,7 +255,8 @@ Explained in [Shortcuts](../shortcuts/) and [Logins and privacy](../logins-and-p
 | Command palette | Commands, branches and recent repositories |
 | Keyboard shortcuts | Changeable |
 | Open from a terminal | `gcmx .` |
-| Start with Windows | Optional, minimized |
+| Start with Windows | Optional, in the tray |
+| Tray (Windows) | Closing the window keeps the app running; **Quit** in the top bar or the tray menu ends it |
 | Logins | Through git's credential helper; the app stores no git passwords |
 | Stored logins and SSH keys | List, add, create and remove |
 | App secrets | API keys and tokens encrypted with Windows DPAPI |

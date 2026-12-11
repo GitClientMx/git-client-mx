@@ -9,17 +9,19 @@ import (
 )
 
 // PresentWindow brengt het hoofdvenster in beeld zoals de gebruiker het achterliet, en onthoudt wat
-// er daarna mee gebeurt. Een koude start krijgt eerst het splash screen; een geminimaliseerde start
-// wordt pas hersteld als de gebruiker het venster tevoorschijn haalt, want maximaliseren haalt het
-// uit de taakbalk.
-func PresentWindow(app *application.App, window *application.WebviewWindow, store WindowStore, minimised bool) {
+// er daarna mee gebeurt. Een koude start krijgt eerst het splash screen; een start in de taakbalk of
+// de tray wordt pas hersteld als de gebruiker het venster tevoorschijn haalt, want maximaliseren
+// toont het.
+func PresentWindow(app *application.App, window *application.WebviewWindow, store WindowStore, start WindowStart) {
 	restore := rememberWindow(app, window, NewWindowMemory(store))
-	if minimised {
+	switch start {
+	case StartInTaskbar:
 		window.OnWindowEvent(events.Common.WindowUnMinimise, func(*application.WindowEvent) { restore() })
-
-		return
+	case StartInTray:
+		window.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { restore() })
+	default:
+		ShowSplash(app, window, restore)
 	}
-	ShowSplash(app, window, restore)
 }
 
 // rememberWindow koppelt het geheugen aan het venster en geeft de functie die de bewaarde stand

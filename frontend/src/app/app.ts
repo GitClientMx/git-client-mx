@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Overlay } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AssistantStore } from './core/state/assistant-store';
@@ -41,6 +41,7 @@ import { SyncBar } from './features/sync/sync-bar';
 import { SyncError } from './features/sync/sync-error';
 import { TerminalPanel } from './features/terminal/terminal-panel';
 import { openUpdateDialog } from './features/update/update-dialog';
+import { confirm } from './shared/ui/confirm-dialog';
 import { Icon, IconName } from './shared/ui/icon';
 import { Splitter } from './shared/ui/splitter';
 import { TextMenu } from './shared/ui/text-menu';
@@ -153,6 +154,8 @@ export class App {
   });
   protected readonly themeLabel = computed(() => `Theme: ${THEME_LABELS[this.theme.theme()]}. Click to switch.`);
   protected readonly themeIcon = computed(() => THEME_ICONS[this.theme.theme()]);
+  /** Of de knop om af te sluiten er staat: alleen waar het kruisje de app in de tray verbergt. */
+  protected readonly canQuit = signal(false);
 
   constructor() {
 
@@ -186,6 +189,8 @@ export class App {
     const stopLaunch = this.backend.onLaunchOpen(() => void this.openLaunched());
     inject(DestroyRef).onDestroy(stopLaunch);
     void this.system.load();
+    // Zonder antwoord geen knop; afsluiten kan dan nog via het icoon in de tray.
+    void this.backend.quitAvailable().then((available) => this.canQuit.set(available), () => undefined);
     void this.restoreTabs();
     void this.updates.start();
   }
@@ -240,6 +245,21 @@ export class App {
   protected openGuide(): void {
 
     void this.backend.openUrl(GUIDE_URL);
+  }
+
+  /** Sluit de app echt af, na een bevestiging: er kan van alles in draaien. */
+  protected async quit(): Promise<void> {
+
+    const confirmed = await confirm(this.dialog, {
+      title: 'Quit Git Client MX?',
+      message: 'Terminals and agents in the app stop, and MCP clients lose their connection.\nTo keep them running, close the window instead: the app stays in the tray.',
+      confirm: 'Quit',
+      danger: true,
+    });
+
+    if (confirmed) {
+      await this.backend.quit();
+    }
   }
 
   protected openUpdate(): void {

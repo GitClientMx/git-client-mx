@@ -49,6 +49,12 @@
   >
     <app-icon name="settings" />
   </a>
+  @if (canQuit()) {
+    <span class="topbar__divider" aria-hidden="true"></span>
+    <button type="button" class="topbar__icon" title="Quit: closing the window only hides the app in the tray" aria-label="Quit" (click)="quit()">
+      <app-icon name="power" />
+    </button>
+  }
 </header>
 
 <div class="workspace">

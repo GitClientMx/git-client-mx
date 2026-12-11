@@ -21,7 +21,7 @@ type AutostartStatus struct {
 	Enabled bool `json:"enabled"`
 }
 
-// AutostartService laat de app starten zodra de gebruiker inlogt, geminimaliseerd. Standaard uit.
+// AutostartService laat de app starten zodra de gebruiker inlogt, in de tray. Standaard uit.
 type AutostartService struct {
 	run Run
 	// command is wat er in de Run-sleutel hoort te staan; leeg als dit niet kan.

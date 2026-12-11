@@ -61,6 +61,7 @@ import {
   AdversaryState,
   AskpassService,
   AutostartService,
+  QuitService,
   AttentionKind,
   AttentionSetting,
   AutostartStatus,
@@ -4431,10 +4432,22 @@ export class Backend {
     return call(() => AutostartService.Status());
   }
 
-  /** Zet starten met Windows (geminimaliseerd) aan of uit. */
+  /** Zet starten met Windows (in de tray) aan of uit. */
   setAutostart(enabled: boolean): Promise<void> {
 
     return call(() => AutostartService.SetEnabled(enabled));
+  }
+
+  /** Of het kruisje de app alleen in de tray verbergt, zodat er een knop om af te sluiten hoort. */
+  quitAvailable(): Promise<boolean> {
+
+    return call(() => QuitService.Available());
+  }
+
+  /** Sluit de app af, met alles wat erin draait. */
+  quit(): Promise<void> {
+
+    return call(() => QuitService.Quit());
   }
 
   /** De versie van de app, en of en hoe hij naar updates zoekt. */

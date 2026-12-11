@@ -58,6 +58,7 @@ export type IconName =
   | 'folder'
   | 'file'
   | 'book'
+  | 'power'
   | 'inbox'
   | 'eye'
   | 'message'
@@ -308,6 +309,9 @@ export type IconName =
           <svg:path d="M12 3l9 4.5-9 4.5-9-4.5z" />
           <svg:path d="M3 12l9 4.5 9-4.5" />
           <svg:path d="M3 16.5l9 4.5 9-4.5" />
+        }
+        @case ('power') {
+          <svg:path d="M12 3v9M7 6.5a8 8 0 1 0 10 0" />
         }
         @case ('terminal') {
           <svg:rect x="3" y="4" width="18" height="16" rx="2" />

@@ -58,6 +58,47 @@ describe('App', () => {
     return [...scope.querySelectorAll<HTMLElement>('button, [role="menuitem"]')].find((b) => b.textContent?.trim().startsWith(label));
   }
 
+  it('toont geen knop om af te sluiten waar het kruisje de app al sluit', async () => {
+    const root = await render();
+
+    expect(root.querySelector('button[aria-label="Quit"]')).toBeNull();
+  });
+
+  it('sluit de app pas af na een bevestiging', async () => {
+    backend.quitAvailable.mockResolvedValue(true);
+
+    const root = await render();
+    const quit = await vi.waitFor(() => {
+      const found = root.querySelector<HTMLButtonElement>('button[aria-label="Quit"]');
+
+      expect(found).not.toBeNull();
+
+      return found as HTMLButtonElement;
+    });
+    const answer = async (label: string): Promise<void> => {
+
+      quit.click();
+
+      // Op de knop wachten, niet op de dialoog: die staat er al voordat zijn teksten getekend zijn.
+      const choice = await vi.waitFor(() => {
+        const found = [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find((b) => b.textContent?.trim() === label);
+
+        expect(found).toBeDefined();
+
+        return found as HTMLButtonElement;
+      });
+
+      choice.click();
+      await vi.waitFor(() => expect(document.querySelector('app-confirm-dialog')).toBeNull());
+    };
+
+    await answer('Cancel');
+    expect(backend.quit).not.toHaveBeenCalled();
+
+    await answer('Quit');
+    await vi.waitFor(() => expect(backend.quit).toHaveBeenCalledOnce());
+  });
+
   it('laadt de weergaven die niet in de eerste bundel zitten bij het eerste bezoek', async () => {
     const root = await renderOpen();
     const router = TestBed.inject(Router);

@@ -44,6 +44,7 @@ import * as OperationService from "./operationservice.js";
 import * as PatchService from "./patchservice.js";
 import * as PromptService from "./promptservice.js";
 import * as ProvenanceService from "./provenanceservice.js";
+import * as QuitService from "./quitservice.js";
 import * as ReadOrderService from "./readorderservice.js";
 import * as ReleaseService from "./releaseservice.js";
 import * as RemoteService from "./remoteservice.js";
@@ -116,6 +117,7 @@ export {
     PatchService,
     PromptService,
     ProvenanceService,
+    QuitService,
     ReadOrderService,
     ReleaseService,
     RemoteService,
