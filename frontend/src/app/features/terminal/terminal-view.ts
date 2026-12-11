@@ -57,6 +57,8 @@ export class TerminalView {
   private exitShown = false;
   private lastSize = '';
   private frame = 0;
+  /** Of de terminal de focus nog moet krijgen; een later frame mag dat niet vergeten. */
+  private focusWanted = false;
 
   constructor() {
 
@@ -78,6 +80,9 @@ export class TerminalView {
     });
 
     effect(() => {
+      // Ook een klik op de tab die al actief is: dan verandert `visible` niet.
+      this.store.focusRequest();
+
       if (this.visible()) {
         untracked(() => this.scheduleFit(true));
       }
@@ -163,6 +168,8 @@ export class TerminalView {
   /** Past de terminal in een frame aan de maat van het paneel aan, en meldt een nieuwe maat aan Go. */
   private scheduleFit(focus: boolean): void {
 
+    // De ResizeObserver vervangt een wachtend frame; de wens om te focussen blijft dan staan.
+    this.focusWanted ||= focus;
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
       const element = this.host.nativeElement;
@@ -181,7 +188,8 @@ export class TerminalView {
         this.store.resize(this.terminal().id, this.xterm.cols, this.xterm.rows);
       }
 
-      if (focus) {
+      if (this.focusWanted) {
+        this.focusWanted = false;
         this.xterm.focus();
       }
     });

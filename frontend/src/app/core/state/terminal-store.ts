@@ -29,6 +29,7 @@ export class TerminalStore {
   private readonly terminalsState = signal<Terminal[]>([]);
   private readonly activeState = signal<string | null>(null);
   private readonly openState = signal(true);
+  private readonly focusState = signal(0);
 
   /** De terminals, in de volgorde waarin ze begonnen. */
   readonly terminals = this.terminalsState.asReadonly();
@@ -36,6 +37,8 @@ export class TerminalStore {
   readonly active = this.activeState.asReadonly();
   /** Of het paneel uitgeklapt is; ingeklapt staan alleen de tabs er. */
   readonly open = this.openState.asReadonly();
+  /** Telt op als de gebruiker een terminal kiest of opent: de zichtbare view neemt dan de focus. */
+  readonly focusRequest = this.focusState.asReadonly();
   /** De hoogte van het uitgeklapte paneel; onthouden per machine. */
   readonly height = signal(readHeight());
 
@@ -71,8 +74,7 @@ export class TerminalStore {
   add(terminal: Terminal): void {
 
     this.terminalsState.update((list) => (list.some((t) => t.id === terminal.id) ? list : [...list, terminal]));
-    this.activeState.set(terminal.id);
-    this.openState.set(true);
+    this.show(terminal.id);
   }
 
   /** Opent een gewone shell in de map van de repository `root`: nergens aan gebonden, zonder Claude Code. */
@@ -97,8 +99,7 @@ export class TerminalStore {
 
   select(id: string): void {
 
-    this.activeState.set(id);
-    this.openState.set(true);
+    this.show(id);
   }
 
   toggle(): void {
@@ -227,6 +228,13 @@ export class TerminalStore {
   private prompted(change: TerminalPrompt): void {
 
     this.terminalsState.update((list) => list.map((t) => (t.id === change.id && t.running ? { ...t, prompt: change.prompt } : t)));
+  }
+
+  private show(id: string): void {
+
+    this.activeState.set(id);
+    this.openState.set(true);
+    this.focusState.update((count) => count + 1);
   }
 
   private forget(id: string): void {
