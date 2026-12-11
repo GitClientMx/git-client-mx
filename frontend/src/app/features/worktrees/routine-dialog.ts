@@ -30,11 +30,12 @@ export const SCHEDULES: { value: RoutineSchedule; label: string }[] = [
 interface RoutineContext {
   initial: RoutineChoice;
   adding: boolean;
+  pushes: boolean;
 }
 
 /**
  * Voegt een routine toe of past er een aan: de titel, de opdracht voor Claude Code en het ritme. De backend zet er zelf bij dat de
- * agent alleen voorstelt, en welke grenzen voor agents gelden.
+ * agent alleen voorstelt (of, bij de publiceerroutine, wat hij mag pushen), en welke grenzen voor agents gelden.
  */
 @Component({
   selector: 'app-routine-dialog',
@@ -43,7 +44,12 @@ interface RoutineContext {
     <form class="dialog dialog--wide routine-dialog" (submit)="submit($event)">
       <h2 id="routine-title" class="dialog__title">{{ context.adding ? 'Add routine' : 'Edit routine' }}</h2>
       <p id="routine-message" class="dialog__message">
-        The routine runs as an agent in its own worktree. It can only leave a branch for you to review in the merge queue; nothing is merged for you.
+        The routine runs as an agent in its own worktree.
+        @if (context.pushes) {
+          It pushes the main branch and the tags to GitHub and Codeberg without asking you first.
+        } @else {
+          It can only leave a branch for you to review in the merge queue; nothing is merged for you.
+        }
       </p>
       <label class="field">
         Title
@@ -119,12 +125,13 @@ export class RoutineDialog {
  * @param dialog de dialoogservice.
  * @param initial wat er al staat: de routine om aan te passen, of een lege.
  * @param adding of het een nieuwe routine is (dan staat er "Add routine" in de kop).
+ * @param pushes of het de publiceerroutine is, die niet alleen voorstelt.
  * @returns de keuze, of `null` bij annuleren.
  */
-export async function askRoutine(dialog: Dialog, initial: RoutineChoice, adding = false): Promise<RoutineChoice | null> {
+export async function askRoutine(dialog: Dialog, initial: RoutineChoice, adding = false, pushes = false): Promise<RoutineChoice | null> {
 
   return (await openDialog<RoutineChoice | null, RoutineContext>(dialog, RoutineDialog, {
-    data: { initial, adding },
+    data: { initial, adding, pushes },
     role: 'dialog',
     ariaLabelledBy: 'routine-title',
     ariaDescribedBy: 'routine-message',

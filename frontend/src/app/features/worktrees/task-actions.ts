@@ -7,6 +7,7 @@ import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { askRoutine } from './routine-dialog';
+import { PUBLISH_ROUTINE_ID } from './routines-text';
 import { askTask } from './task-dialog';
 import { QueuedTask, RoutineInfo, RoutineSchedule, StartedTask } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -78,7 +79,8 @@ export class TaskActions {
   /** Past de titel en de opdracht van een routine aan. */
   async editRoutine(routine: RoutineInfo): Promise<void> {
 
-    const choice = await askRoutine(this.dialog, { title: routine.title, task: routine.task, schedule: routine.schedule as RoutineSchedule });
+    const initial = { title: routine.title, task: routine.task, schedule: routine.schedule as RoutineSchedule };
+    const choice = await askRoutine(this.dialog, initial, false, routine.builtin && routine.id === PUBLISH_ROUTINE_ID);
 
     if (choice !== null && (await this.routines.edit(routine, choice.title, choice.task)) && choice.schedule !== routine.schedule) {
       await this.routines.setSchedule(routine, choice.schedule);

@@ -327,6 +327,7 @@ describe('routines-text', () => {
     expect(routineStatus(routine(), now)).toBe('never ran');
     expect(routineStatus(routine({ rejected: 2, lastRun: new Date('2026-11-28T18:58:00') }), now)).toBe('last run today 18:58 · 2 rejections in a row');
     expect(routineStatus(routine({ lastRun: new Date('2026-11-28T18:58:00'), lastResult: 'nothing' }), now)).toBe('last run today 18:58 · nothing found');
+    expect(routineStatus(routine({ id: 'publish', lastRun: new Date('2026-11-28T18:58:00'), lastResult: 'nothing' }), now)).toBe('last run today 18:58');
   });
 
   it('kiest de stand: paused gaat voor, dan een voorstel, dan running, anders idle', () => {

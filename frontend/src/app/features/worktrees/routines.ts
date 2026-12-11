@@ -13,7 +13,7 @@ const LIMIT_MAX = 20;
 
 /**
  * De routines boven de lijst met worktrees (docs/ONTWIKKELEN.md, 80; canvas D28): opdrachten voor
- * achtergrond-agents die alleen een branch voorstellen. Elke routine is een witte kaart met een tegel, zijn ritme
+ * achtergrond-agents die alleen een branch voorstellen (behalve de publiceerroutine, die pusht). Elke routine is een witte kaart met een tegel, zijn ritme
  * als label, de laatste run en rechts zijn stand (idle, proposal waiting, running, paused). Run now, Edit, Pause en de
  * rode prullenbak staan op de kaart; de prullenbak is uit zolang zijn branch open staat. Een geschrapte ingebouwde
  * routine zet je onderaan terug.

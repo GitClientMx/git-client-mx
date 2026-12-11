@@ -2,6 +2,9 @@ import { RoutineInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { whenText } from '../start/start-recent';
 
+/** Het ID van de ingebouwde routine die pusht (zoals `BuiltinRoutinePublish` in de backend). */
+export const PUBLISH_ROUTINE_ID = 'publish';
+
 /** De stand van een routine, rechts op zijn kaart (canvas D28). */
 export type RoutineStand = 'idle' | 'proposal' | 'running' | 'paused';
 
@@ -71,13 +74,13 @@ export function removedText(count: number): string {
 
 /**
  * Wat de kaart naast het ritme zegt: de laatste run, dat de laatste run niets vond, en hoeveel afwijzingen
- * achter elkaar hij al heeft.
+ * achter elkaar hij al heeft. De publiceerroutine maakt nooit een commit, dus daar zegt dat niets over de uitkomst.
  */
 export function routineStatus(routine: RoutineInfo, now = new Date()): string {
 
   const parts: string[] = [routineLastRun(routine, now)];
 
-  if (routine.lastResult === 'nothing') {
+  if (routine.lastResult === 'nothing' && routine.id !== PUBLISH_ROUTINE_ID) {
     parts.push('nothing found');
   }
 

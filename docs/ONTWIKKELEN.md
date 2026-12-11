@@ -710,12 +710,14 @@ De app is een schil om `git` (waar git een commando heeft, geen eigen algoritme)
 
 ### 80: routines
 
-`services/routines.go`, `features/worktrees/routine-planner.ts`. Een routine is een gewone agent (worktree `routine-<id>-<tijd>`); hij levert hooguit een branch in de wachtrij, er landt niets vanzelf. Ingebouwd: tests, release voorbereiden (tagt en pusht nooit), oude releases (alleen proefrun van `prune.sh`).
+`services/routines.go`, `features/worktrees/routine-planner.ts`. Een routine is een gewone agent (worktree `routine-<id>-<tijd>`); hij levert hooguit een branch in de wachtrij, er landt niets vanzelf. Ingebouwd: tests, release voorbereiden (tagt en pusht nooit), oude releases (alleen proefrun van `prune.sh`), publiceren naar GitHub en Codeberg.
+
+- Publiceren is de enige routine die pusht (`routineRules`: alleen ingebouwd met ID `publish`): main en tags, nooit geforceerd. Standaard op verzoek. Bij een fout meldt de agent `blocked`, zodat zijn worktree blijft staan.
 
 - Ritme: op verzoek, `daily`, `daily@HH:MM` (lokale tijd) of `after_merge`. Een nieuw ritme start niet meteen.
 - De backend plant niets: `RoutineInfo.Due` zegt of hij aan de beurt is, de frontend kijkt elke minuut. Dus alleen met de app open en voor de open repository; een gemiste beurt loopt bij het openen in; na een poging 10 minuten rust.
 - Grenzen: maximum aan open routine-branches (standaard 3), niet starten met een eigen open branch, na 3 afwijzingen op rij gepauzeerd tot de gebruiker hervat.
-- Done zonder eigen commits telt als "nothing found" en geeft het slot vrij; opruimen alleen zonder commits, wijzigingen en genegeerde bestanden, zonder Force.
+- Done zonder eigen commits telt als "nothing found" (bij publiceren niet getoond) en geeft het slot vrij; opruimen alleen zonder commits, wijzigingen en genegeerde bestanden, zonder Force.
 
 ## Overig gedrag
 

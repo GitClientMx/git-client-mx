@@ -133,12 +133,13 @@ without a repair round in 4 of 5.* It is always shown with its numbers, it is on
 
 ## Routines: an agent that only proposes
 
-A **routine** is a ready-made task for a background agent that only **proposes**. The list **Routines** is above the worktrees. It
-starts with three routines, **Fix newly failing tests**, **Prepare a release** and **Prune old releases** (a dry run of `build/release/prune.sh` on the Forgejo-compatible remotes: it reports which releases would go and the command to run, and never deletes anything itself), and a line such as *0 of 3 open routine branches; nothing is merged without you*.
+A **routine** is a ready-made task for a background agent that only **proposes** (with one exception, [publishing](#publish-to-github-and-codeberg)). The list **Routines** is above the worktrees. It
+starts with four routines, **Fix newly failing tests**, **Prepare a release**, **Publish to GitHub and Codeberg** and **Prune old releases** (a dry run of `build/release/prune.sh` on the Forgejo-compatible remotes: it reports which releases would go and the command to run, and never deletes anything itself), and a line such as *0 of 3 open routine branches; nothing is merged without you*.
 
 - **Run now** makes a worktree `routine-<id>-<time>`, starts Claude Code in it with the task, and tells it to stay within the
   [boundaries](../agent-cockpit/#boundaries-places-agents-should-not-touch-alone) and only propose. When the agent reports done, its branch
   appears in the merge queue like any other. Nothing lands without you.
+  The publish routine is told what it may push instead.
 - Each routine is a card with its schedule as a label (*every day at 07:00*, *after every merge*, *only when you run it*), the time of its
   last run (*today 18:58*, *22 Nov*) and, on the right, where it stands: *idle*, *running*, *proposal waiting* with its branch (the
   button then reads **Review in the queue** instead of **Run now**) or *paused* with the reason.
@@ -155,6 +156,19 @@ again, and the empty branch and worktree are cleaned up so they do not pile up. 
 no commits, no uncommitted changes and no ignored files in the worktree. If there is anything, nothing is removed and the run stays as it was.
 
 **+ Add routine** makes your own, with a schedule: only when you press **Run now**, every day, or after every merge. A schedule only works while the app is open.
+
+### Publish to GitHub and Codeberg
+
+This built-in routine is the only one that pushes. It sends your local main branch and the missing tags to the remotes on
+github.com and codeberg.org, with `scripts/sync-remotes.sh` when the repository has it. It never forces, pushes no other branch
+and deletes nothing on a remote. Those limits are instructions to Claude Code; what it may run is still decided by its own
+permission settings.
+
+It runs only when you press **Run now**, until you give it a schedule. With a schedule it publishes whatever is on your main
+branch at that moment, without asking you first. When a push fails, the agent reports that it is blocked and its worktree stays,
+so you can read why; remove that worktree before the next run.
+
+Your own routines cannot push.
 
 ## Hand over to a new agent
 
