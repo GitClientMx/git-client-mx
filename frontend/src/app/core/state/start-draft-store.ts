@@ -21,9 +21,7 @@ export class StartDraftFields {
   readonly ownName = signal<string | null>(null);
   readonly label = signal('');
   readonly attempts = signal(1);
-  readonly start = signal<AgentStart>('app');
-  readonly askFirst = signal(false);
-  /** Blijft staan als het vak leeg gaat: na de eerste taak komen de andere. */
+  readonly start = signal<AgentStart>('app');  /** Blijft staan als het vak leeg gaat: na de eerste taak komen de andere. */
   readonly proposal = signal<TaskProposalDraft | null>(null);
   readonly planning = signal(false);
 }

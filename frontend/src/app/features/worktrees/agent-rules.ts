@@ -26,20 +26,18 @@ export function agentNameError(name: string, attempts: number): string | null {
 
 /**
  * Wat er mis is met de opdracht, of `null` als hij kan; leeg mag. Eén woord niet: Claude Code leest
- * een eerste argument als "update" als een eigen commando (zie `validTask` in Go). `reserved` is de
- * ruimte voor wat de app er zelf nog achter zet.
+ * een eerste argument als "update" als een eigen commando (zie `validTask` in Go).
  */
-export function taskError(task: string, reserved = 0): string | null {
+export function taskError(task: string): string | null {
 
   const text = task.trim();
-  const max = MAX_TASK - reserved;
 
   if (text === '') {
     return null;
   }
 
-  if ([...text].length > max) {
-    return `Keep the task at most ${max} characters.`;
+  if ([...text].length > MAX_TASK) {
+    return `Keep the task at most ${MAX_TASK} characters.`;
   }
 
   return /\s/.test(text) ? null : 'Describe the task in more than one word.';

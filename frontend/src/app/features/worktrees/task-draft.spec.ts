@@ -1,18 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { AskFirstStore } from '../../core/state/ask-first-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { lastErrorText } from '../../testing/toasts';
 import { DossierStart } from '../dossiers/dossier-start';
-import { MAX_TASK, taskError } from './agent-rules';
+import { MAX_TASK } from './agent-rules';
 import { ASK_FIRST, askFirstTask, canAskFirst } from './ask-first';
 
 describe('Opdracht uitwerken en eerst vragen stellen', () => {
   let backend: FakeBackend;
 
   beforeEach(async () => {
+    localStorage.removeItem('agent-ask-first');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -51,21 +53,21 @@ describe('Opdracht uitwerken en eerst vragen stellen', () => {
     return root.querySelector<HTMLInputElement>('.compose__ask input') as HTMLInputElement;
   }
 
-  it('houdt in de grens ruimte voor de alinea, en vraagt niets zonder opdracht of zonder start', () => {
-    const long = 'a '.repeat((MAX_TASK - 10) / 2);
+  it('vraagt niets zonder opdracht, zonder start of als de alinea er niet bij past', () => {
+    const room = MAX_TASK - askFirstTask('', true).length;
 
-    expect(taskError(long)).toBeNull();
-    expect(taskError(long, askFirstTask('', true).length)).toContain('Keep the task at most');
-    expect([...askFirstTask('x'.repeat(MAX_TASK - askFirstTask('', true).length), true)]).toHaveLength(MAX_TASK);
+    expect(canAskFirst('a '.repeat(room / 2), 'app')).toBe(true);
+    expect(canAskFirst(`${'a'.repeat(room)} b`, 'app')).toBe(false);
     expect(canAskFirst('  ', 'app')).toBe(false);
     expect(canAskFirst('Fix it', 'none')).toBe(false);
     expect(canAskFirst('Fix it', 'terminal')).toBe(true);
     expect(askFirstTask('Fix it', false)).toBe('Fix it');
   });
 
-  it('zet de alinea achter wat Claude Code krijgt, niet achter wat bewaard wordt', async () => {
+  it('staat standaard aan, en onthoudt dat je hem uitzette voor de volgende agent en na een herstart', async () => {
     const root = await render();
 
+    expect(checkbox(root).checked).toBe(true);
     expect(checkbox(root).disabled).toBe(true);
     type(root, 'Fix the parser');
     await vi.waitFor(() => expect(checkbox(root).disabled).toBe(false));
@@ -77,7 +79,10 @@ describe('Opdracht uitwerken en eerst vragen stellen', () => {
 
     await vi.waitFor(() => expect(field(root).value).toBe(''));
     expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ task: 'Fix the parser' }));
+    await fixture.whenStable();
     expect(checkbox(root).checked).toBe(false);
+    // Een nieuwe store leest wat bewaard is, zoals na een herstart van de app.
+    expect(TestBed.runInInjectionContext(() => new AskFirstStore()).enabled()).toBe(false);
   });
 
   it('neemt de alinea mee de taakrij in', async () => {
@@ -86,8 +91,7 @@ describe('Opdracht uitwerken en eerst vragen stellen', () => {
     const root = await render();
 
     type(root, 'Fix the parser');
-    await vi.waitFor(() => expect(checkbox(root).disabled).toBe(false));
-    checkbox(root).click();
+    await vi.waitFor(() => expect(button(root, 'Queue for later')?.disabled).toBe(false));
     button(root, 'Queue for later')?.click();
 
     await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ task: `Fix the parser\n\n${ASK_FIRST}` })));

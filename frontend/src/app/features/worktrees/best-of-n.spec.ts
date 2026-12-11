@@ -29,6 +29,7 @@ describe('Best-of-N in de cockpit', () => {
   let backend: FakeBackend;
 
   beforeEach(() => {
+    localStorage.removeItem('agent-ask-first');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
   });
@@ -167,11 +168,13 @@ describe('Best-of-N in de cockpit', () => {
       await fill(form, 'login', 'Fix the login form', 1);
       button(form, 'Create agent')?.click();
 
-      await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, login.path, 'Fix the login form'));
+      // "Ask me questions first" staat standaard aan: de vraag gaat achter wat Claude Code krijgt, niet achter wat bewaard wordt.
+      await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, login.path, `Fix the login form\n\n${ASK_FIRST}`));
+      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ task: 'Fix the login form' }));
       expect(backend.startTask).not.toHaveBeenCalled();
     });
 
-    it('zet met "Ask me questions first" de vraag achter de opdracht van Claude Code, niet achter de bewaarde', async () => {
+    it('geeft Claude Code de kale opdracht als je "Ask me questions first" uitzet', async () => {
       const login = agentWorktree('login', { ahead: 0 });
       const root = await render();
 
@@ -183,8 +186,7 @@ describe('Best-of-N in de cockpit', () => {
       form.querySelector<HTMLInputElement>('.new-agent__ask input')?.click();
       button(form, 'Create agent')?.click();
 
-      await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, login.path, `Fix the login form\n\n${ASK_FIRST}`));
-      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ task: 'Fix the login form' }));
+      await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledWith(REPOSITORY.root, login.path, 'Fix the login form'));
     });
 
     it('bevestigt met Ctrl+Enter in de opdracht', async () => {
@@ -270,7 +272,7 @@ describe('Best-of-N in de cockpit', () => {
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create agent')?.click();
 
       await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, label: '' }));
-      await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, task));
+      await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, `${task}\n\n${ASK_FIRST}`));
       expect(backend.startAgent).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(lastSuccessText()).toContain('Started Claude Code in login.'));
     });

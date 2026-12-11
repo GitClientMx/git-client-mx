@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, signal, viewChild } from '@angular/core';
 
+import { AskFirstStore } from '../../core/state/ask-first-store';
 import { PromptStore } from '../../core/state/prompt-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StartDraftFields, StartDraftStore } from '../../core/state/start-draft-store';
@@ -13,7 +14,7 @@ import { Icon } from '../../shared/ui/icon';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
 import { agentFormState } from '../worktrees/agent-form-state';
 import { MAX_ATTEMPTS } from '../worktrees/agent-rules';
-import { askFirstTask, canAskFirst } from '../worktrees/ask-first';
+import { askFirstTask, canAskFirst, tooLongToAsk } from '../worktrees/ask-first';
 import { AgentStart } from '../worktrees/new-agent-dialog';
 import { labelOptions, normalizeLabel } from '../worktrees/prompt-library-text';
 import { TaskDraft } from '../worktrees/task-draft';
@@ -101,9 +102,11 @@ export class DossierStart {
     return this.draft().start;
   }
 
+  protected readonly askFirst = inject(AskFirstStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
+  protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
   /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
-  protected readonly asking = computed(() => this.draft().askFirst() && this.canAsk());
+  protected readonly asking = computed(() => this.askFirst.enabled() && this.canAsk());
 
   /** De naam die de gebruiker typte, anders de soort en de datum; nooit uit de tekst van de opdracht. */
   protected readonly name = computed(
@@ -120,7 +123,6 @@ export class DossierStart {
     name: this.name,
     label: computed(() => this.label()),
     attempts: computed(() => this.attempts()),
-    askFirst: this.asking,
   });
   protected readonly suggestion = this.form.suggestion;
   protected readonly fields = this.form.fields;
@@ -149,11 +151,6 @@ export class DossierStart {
   protected toggleKind(kind: string): void {
 
     this.label.update((current) => (normalizeLabel(current) === kind ? '' : kind));
-  }
-
-  protected toggleAskFirst(): void {
-
-    this.draft().askFirst.set(!this.asking());
   }
 
   protected setStart(event: Event): void {
@@ -263,6 +260,5 @@ export class DossierStart {
     draft.ownName.set(null);
     draft.label.set('');
     draft.attempts.set(1);
-    draft.askFirst.set(false);
   }
 }

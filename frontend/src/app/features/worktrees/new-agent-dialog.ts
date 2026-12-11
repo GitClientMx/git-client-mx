@@ -2,6 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
+import { AskFirstStore } from '../../core/state/ask-first-store';
 import { PromptStore } from '../../core/state/prompt-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend } from '../../core/wails/backend';
@@ -10,7 +11,7 @@ import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { agentFormState } from './agent-form-state';
 import { MAX_ATTEMPTS } from './agent-rules';
-import { canAskFirst } from './ask-first';
+import { canAskFirst, tooLongToAsk } from './ask-first';
 import { labelOptions } from './prompt-library-text';
 import { TaskDraft } from './task-draft';
 import { InputText } from '../../shared/ui/field-events';
@@ -153,9 +154,12 @@ const STARTS: readonly StartOption[] = [
             <p class="dialog__hint">Fill in before you create the agent: {{ fields().join(', ') }}</p>
           }
           <label class="new-agent__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
-            <input type="checkbox" [checked]="asking()" [disabled]="!canAsk()" (change)="askFirst.set(!asking())" />
+            <input type="checkbox" [checked]="askFirst.enabled()" [disabled]="!canAsk()" (change)="askFirst.set(!askFirst.enabled())" />
             Ask me questions first
           </label>
+          @if (tooLong()) {
+            <p class="dialog__hint">The task is too long to add the request for questions.</p>
+          }
           <p class="dialog__hint">Ctrl + Enter creates the agent.</p>
         </div>
 
@@ -272,10 +276,11 @@ export class NewAgentDialog {
   protected readonly attempts = signal(1);
   protected readonly start = signal<AgentStart>('app');
   protected readonly label = signal(this.context.initial?.label ?? '');
-  private readonly askFirst = signal(false);
+  protected readonly askFirst = inject(AskFirstStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
+  protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
   /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
-  protected readonly asking = computed(() => this.askFirst() && this.canAsk());
+  protected readonly asking = computed(() => this.askFirst.enabled() && this.canAsk());
   protected readonly root = inject(RepositoryStore).repository()?.root ?? '';
   /** Het veldje achter "+ your own" staat open. */
   protected readonly typing = signal(false);
@@ -285,7 +290,7 @@ export class NewAgentDialog {
   private readonly ownInput = viewChild<ElementRef<HTMLInputElement>>('ownInput');
   private readonly prompts = inject(PromptStore);
   protected readonly options = computed(() => labelOptions(this.prompts.labels()));
-  private readonly form = agentFormState({ task: this.task, name: this.name, label: this.label, attempts: this.attempts, askFirst: this.asking });
+  private readonly form = agentFormState({ task: this.task, name: this.name, label: this.label, attempts: this.attempts });
   protected readonly chosen = this.form.chosen;
   protected readonly suggestion = this.form.suggestion;
   protected readonly nameError = this.form.nameError;
