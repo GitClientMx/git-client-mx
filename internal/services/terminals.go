@@ -144,6 +144,8 @@ type terminal struct {
 	info    Terminal
 	pty     PTY
 	backlog []byte
+	// root is de repository waaruit de Claude Code gestart is (bindRoot); leeg bij een shell of commando.
+	root string
 	// received is hoeveel bytes uitvoer er in totaal kwamen; de backlog is daar het eind van.
 	received int64
 	// paste: het programma zette bracketed paste aan (ESC[?2004h) en niet weer uit. pasteTail is

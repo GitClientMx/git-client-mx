@@ -768,6 +768,85 @@ export class AdversaryState {
 }
 
 /**
+ * AgentCleanup is wat er bij een agent-terminal op te ruimen valt.
+ */
+export class AgentCleanup {
+    /**
+     * Name is de naam van de worktree; leeg als er niets op te ruimen is (geen agent-worktree, of al weg).
+     */
+    "name": string;
+
+    /**
+     * Root is de repository waaruit de agent startte, Path zijn worktree.
+     */
+    "root": string;
+    "path": string;
+
+    /**
+     * Branch is leeg bij een detached HEAD; Base is de branch waartegen Ahead telt.
+     */
+    "branch": string;
+    "base": string;
+
+    /**
+     * Changed telt de bestanden die niet gecommit zijn, Ahead de commits die niet in Base staan.
+     */
+    "changed": number;
+    "ahead": number;
+
+    /**
+     * Tabs zijn de andere terminals in de worktree, zoals een startcommando; die sluiten mee.
+     */
+    "tabs": string[];
+    "blocked": CleanupBlock;
+
+    /** Creates a new AgentCleanup instance. */
+    constructor($$source: Partial<AgentCleanup> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("changed" in $$source)) {
+            this["changed"] = 0;
+        }
+        if (!("ahead" in $$source)) {
+            this["ahead"] = 0;
+        }
+        if (!("tabs" in $$source)) {
+            this["tabs"] = [];
+        }
+        if (!("blocked" in $$source)) {
+            this["blocked"] = CleanupBlock.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AgentCleanup instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AgentCleanup {
+        const $$createField7_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tabs" in $$parsedSource) {
+            $$parsedSource["tabs"] = $$createField7_0($$parsedSource["tabs"]);
+        }
+        return new AgentCleanup($$parsedSource as Partial<AgentCleanup>);
+    }
+}
+
+/**
  * AgentNote is één notitie.
  */
 export class AgentNote {
@@ -3090,6 +3169,41 @@ export enum ChangeKind {
     ChangeRenamed = "renamed",
     ChangeCopied = "copied",
     ChangeUntracked = "untracked",
+};
+
+/**
+ * CleanupBlock is waarom de worktree van een agent nu niet weg kan.
+ */
+export enum CleanupBlock {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * CleanupAllowed betekent dat niets het tegenhoudt.
+     */
+    CleanupAllowed = "",
+
+    /**
+     * CleanupRepositoryClosed betekent dat de repository waaruit de agent startte, niet meer open is.
+     */
+    CleanupRepositoryClosed = "repository_closed",
+
+    /**
+     * CleanupWorktreeOpen betekent dat de worktree zelf als repository open is.
+     */
+    CleanupWorktreeOpen = "worktree_open",
+
+    /**
+     * CleanupAgentRunning betekent dat er nog een andere agent in werkt.
+     */
+    CleanupAgentRunning = "agent_running",
+
+    /**
+     * CleanupQueued betekent dat de branch in de merge-wachtrij staat.
+     */
+    CleanupQueued = "queued",
 };
 
 /**

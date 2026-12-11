@@ -332,6 +332,7 @@ import {
   WorktreeService,
   TranscriptService,
   TranscriptStatus,
+  AgentCleanup,
 } from '@bindings/git-client-mx/internal/services';
 import type { FailedCheck, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
 export type { RouteShots, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
@@ -639,11 +640,12 @@ export type {
   TaskPlan,
   WorktreeOverlap,
   WorktreeRemoval,
+  AgentCleanup,
 } from '@bindings/git-client-mx/internal/services';
 export type { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 export type { CommandEntry } from '@bindings/git-client-mx/internal/git';
 export { CIState } from '@bindings/git-client-mx/internal/forge';
-export { AttentionKind, IgnoreScope, MergeOutlookKind, PatchKind, RiskLevel } from '@bindings/git-client-mx/internal/services';
+export { AttentionKind, CleanupBlock, IgnoreScope, MergeOutlookKind, PatchKind, RiskLevel } from '@bindings/git-client-mx/internal/services';
 
 import type { ActionPreview, PreviewRequest } from '@bindings/git-client-mx/internal/services';
 export type { ActionPreview, PreviewRequest, ShadowCommit } from '@bindings/git-client-mx/internal/services';
@@ -3782,6 +3784,18 @@ export class Backend {
   closeTerminal(id: string): Promise<void> {
 
     return call(() => TerminalService.Close(id));
+  }
+
+  /** Wat er op te ruimen valt als de terminal `id` sluit. */
+  agentCleanup(id: string): Promise<AgentCleanup> {
+
+    return call(() => WorktreeService.AgentCleanupFor(id));
+  }
+
+  /** Haalt de worktree en de branch van een agent weg, nadat zijn terminals gesloten zijn. */
+  cleanUpAgent(seen: AgentCleanup): Promise<void> {
+
+    return call(() => WorktreeService.CleanUpAgent(seen));
   }
 
   /**
