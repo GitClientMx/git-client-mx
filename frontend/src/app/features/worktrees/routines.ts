@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 
 import { RoutineStore } from '../../core/state/routine-store';
+import { RoutineInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
@@ -14,8 +15,9 @@ const LIMIT_MAX = 20;
 /**
  * De routines boven de lijst met worktrees (docs/ONTWIKKELEN.md, 80; canvas D28): opdrachten voor
  * achtergrond-agents die alleen een branch voorstellen (behalve de publiceerroutine, die pusht). Elke routine is een witte kaart met een tegel, zijn ritme
- * als label, de laatste run en rechts zijn stand (idle, proposal waiting, running, paused). Run now, Edit, Pause en de
- * rode prullenbak staan op de kaart; de prullenbak is uit zolang zijn branch open staat. Een geschrapte ingebouwde
+ * als label, de laatste run en zijn stand (idle, proposal waiting, running, paused) met een stip. Rechts een schakelaar
+ * Active (uit is gepauzeerd) en één groep met Run now, Edit en de prullenbak (canvas D46, B); de prullenbak is uit zolang
+ * zijn branch open staat. Een geschrapte ingebouwde
  * routine zet je onderaan terug.
  *
  * Een routine heeft een ritme (alleen op verzoek, dagelijks, na een merge; de RoutinePlanner start hem dan, terwijl de app
@@ -53,6 +55,13 @@ const LIMIT_MAX = 20;
                 <span class="routine__labels">
                   <span class="routine__rhythm">{{ rhythm(routine) }}</span>
                   <span class="routine__status">{{ status(routine) }}</span>
+                  <span class="routine__stand" [class]="'routine__stand routine__stand--' + stand">
+                    <span class="routine__dot" aria-hidden="true"></span>
+                    <span class="routine__stand-text">{{ standName(stand) }}</span>
+                  </span>
+                  @if (routine.openBranch !== '') {
+                    <span class="routine__branch selectable">{{ routine.openBranch }}</span>
+                  }
                 </span>
                 @if (routine.paused) {
                   <span class="routine__reason selectable">Paused: {{ routine.pausedReason }}</span>
@@ -60,46 +69,53 @@ const LIMIT_MAX = 20;
                   <span class="routine__reason selectable">Cannot run now: {{ routine.whyNot }}</span>
                 }
               </div>
-              <div class="routine__stand" [class]="'routine__stand routine__stand--' + stand">
-                <span class="routine__stand-text">{{ standName(stand) }}</span>
-                @if (routine.openBranch !== '') {
-                  <span class="routine__branch selectable">{{ routine.openBranch }}</span>
-                }
-              </div>
               <div class="routine__actions">
-                @if (stand === 'proposal') {
-                  <button type="button" class="button button--primary button--small" (click)="review.emit()">Review in the queue</button>
-                } @else {
-                  <button type="button" class="button button--small" [disabled]="store.busy() || !routine.canRun" (click)="taskActions.runRoutine(routine)">
-                    <app-icon name="send" [size]="14" />
-                    Run now
-                  </button>
-                }
-                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.editRoutine(routine)">
-                  <app-icon name="rename" [size]="14" />
-                  Edit
-                </button>
-                @if (routine.paused) {
-                  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.resume(routine)">
-                    <app-icon name="play" [size]="14" />
-                    Resume
-                  </button>
-                } @else {
-                  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.pause(routine)">
-                    <app-icon name="pause" [size]="14" />
-                    Pause
-                  </button>
-                }
-                <span class="routine__remove" [attr.title]="whyNotRemove(routine) || null">
+                <label class="routine__active" [title]="activeTitle(routine)">
+                  <span class="routine__active-text">{{ routine.paused ? 'Paused' : 'Active' }}</span>
+                  <span class="switch">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      class="switch__input"
+                      [attr.aria-label]="'Active: ' + routine.title"
+                      [checked]="!routine.paused"
+                      [disabled]="store.busy()"
+                      (change)="toggle(routine)"
+                    />
+                    <span class="switch__track" aria-hidden="true"></span>
+                  </span>
+                </label>
+                <span class="routine__divider" aria-hidden="true"></span>
+                <span class="routine__group" role="group" [attr.aria-label]="'Actions for ' + routine.title">
+                  @if (stand === 'proposal') {
+                    <button type="button" class="routine__segment routine__segment--accent" (click)="review.emit()">Review in the queue</button>
+                  } @else {
+                    <button type="button" class="routine__segment" [disabled]="store.busy() || !routine.canRun" (click)="taskActions.runRoutine(routine)">
+                      <app-icon name="send" [size]="13" />
+                      Run now
+                    </button>
+                  }
                   <button
                     type="button"
-                    class="button button--small routine__trash"
-                    aria-label="Remove routine"
-                    [disabled]="store.busy() || whyNotRemove(routine) !== ''"
-                    (click)="taskActions.removeRoutine(routine)"
+                    class="routine__segment routine__segment--icon"
+                    aria-label="Edit routine"
+                    title="Edit"
+                    [disabled]="store.busy()"
+                    (click)="taskActions.editRoutine(routine)"
                   >
-                    <app-icon name="trash" [size]="14" />
+                    <app-icon name="rename" [size]="13" />
                   </button>
+                  <span class="routine__remove" [attr.title]="whyNotRemove(routine) || 'Remove this routine'">
+                    <button
+                      type="button"
+                      class="routine__segment routine__segment--icon routine__trash"
+                      aria-label="Remove routine"
+                      [disabled]="store.busy() || whyNotRemove(routine) !== ''"
+                      (click)="taskActions.removeRoutine(routine)"
+                    >
+                      <app-icon name="trash" [size]="13" />
+                    </button>
+                  </span>
                 </span>
               </div>
             </li>
@@ -242,26 +258,53 @@ const LIMIT_MAX = 20;
       font-size: var(--font-size-sm);
     }
 
+    // De stand op de regel onder de naam, met een stip (canvas D46, B).
     .routine__stand {
-      display: flex;
-      flex: none;
-      flex-direction: column;
-      align-items: flex-end;
-      min-width: 120px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--color-text-muted);
       font-size: var(--font-size-sm);
 
-      &--proposal .routine__stand-text {
+      &--proposal {
         color: var(--color-accent);
         font-weight: 600;
       }
 
-      &--running .routine__stand-text {
+      &--running {
         color: var(--color-success);
       }
+    }
 
-      &--idle .routine__stand-text,
-      &--paused .routine__stand-text {
-        color: var(--color-text-muted);
+    .routine__stand-text {
+      display: inline-block;
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
+    }
+
+    .routine__dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-text-muted);
+      opacity: 0.6;
+
+      .routine__stand--running & {
+        background: var(--color-success);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 20%, transparent);
+        opacity: 1;
+      }
+
+      .routine__stand--proposal & {
+        background: var(--color-accent);
+        opacity: 1;
+      }
+
+      .routine__stand--paused & {
+        background: var(--color-warning);
+        opacity: 1;
       }
     }
 
@@ -278,11 +321,91 @@ const LIMIT_MAX = 20;
     .routine__actions {
       display: flex;
       flex: none;
-      gap: var(--space-1);
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    // Of de routine op zijn ritme mag starten: een schakelaar in plaats van Pause en Resume.
+    .routine__active {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-2);
+      min-width: 92px;
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+      cursor: pointer;
+    }
+
+    .routine__divider {
+      width: 1px;
+      height: 20px;
+      background: var(--color-border);
+    }
+
+    // Run now, Edit en de prullenbak als één omrande groep.
+    .routine__group {
+      display: inline-flex;
+      overflow: hidden;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-bg);
+    }
+
+    .routine__segment {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 104px;
+      height: 28px;
+      padding: 0 10px;
+      border: 0;
+      background: none;
+      color: var(--color-text);
+      font: inherit;
+      font-size: var(--font-size-sm);
+      font-weight: 500;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        background: var(--color-bg-sunken);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: -2px;
+      }
+
+      &:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+
+      &--icon {
+        width: 32px;
+        min-width: 32px;
+        padding: 0;
+        color: var(--color-text-muted);
+      }
+
+      &--accent {
+        color: var(--color-accent);
+        font-weight: 600;
+      }
+    }
+
+    .routine__group > * + * {
+      border-left: 1px solid var(--color-border);
     }
 
     .routine__remove {
       display: inline-flex;
+    }
+
+    // De prullenbak wordt pas rood als je hem aanwijst; hij vraagt nog steeds eerst.
+    .routine__trash:hover:not(:disabled) {
+      color: var(--color-danger);
     }
 
     .routines__removed {
@@ -331,6 +454,17 @@ export class Routines {
   protected readonly removedText = removedText;
   protected readonly limitMin = LIMIT_MIN;
   protected readonly limitMax = LIMIT_MAX;
+
+  protected activeTitle(routine: RoutineInfo): string {
+
+    return routine.paused ? 'Paused: it does not start on its rhythm. Switch it on to resume it.' : 'Active: it starts on its rhythm. Switch it off to pause it.';
+  }
+
+  /** De schakelaar Active: uit pauzeert de routine, aan hervat hem. */
+  protected toggle(routine: RoutineInfo): void {
+
+    void (routine.paused ? this.store.resume(routine) : this.store.pause(routine));
+  }
 
   protected setLimit(limit: number): void {
 

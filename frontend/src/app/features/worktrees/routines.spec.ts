@@ -134,11 +134,31 @@ describe('Routines op de worktrees-pagina', () => {
     expect(root.querySelector('.routine__stand-text')?.textContent).toBe('paused');
     expect(root.querySelector('.routine--paused')).not.toBeNull();
     expect(button(root, 'Run now')?.disabled).toBe(true);
-    expect(button(root, 'Resume')?.disabled).toBe(false);
+    const active = root.querySelector<HTMLInputElement>('.routine__active input[role="switch"]');
 
-    button(root, 'Resume')?.click();
+    expect(active?.checked).toBe(false);
+    expect(root.querySelector('.routine__active-text')?.textContent).toBe('Paused');
+    expect(active?.disabled).toBe(false);
+
+    active?.click();
 
     await vi.waitFor(() => expect(backend.resumeRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
+  });
+
+  it('pauzeert een routine met de schakelaar Active, en zet Run now, Edit en de prullenbak in één groep', async () => {
+    const root = await render();
+    const group = root.querySelector<HTMLElement>('.routine__group') as HTMLElement;
+
+    expect([...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())).toEqual([
+      'Run now',
+      'Edit routine',
+      'Remove routine',
+    ]);
+    expect(root.querySelector('.routine__active-text')?.textContent).toBe('Active');
+
+    root.querySelector<HTMLInputElement>('.routine__active input[role="switch"]')?.click();
+
+    await vi.waitFor(() => expect(backend.pauseRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
   });
 
   it('toont de reden als Run now wordt geweigerd', async () => {
@@ -194,7 +214,7 @@ describe('Routines op de worktrees-pagina', () => {
 
   async function chooseDaily(root: HTMLElement): Promise<string> {
 
-    button(root, 'Edit')?.click();
+    root.querySelector<HTMLButtonElement>('button[aria-label="Edit routine"]')?.click();
     await vi.waitFor(async () => {
       await TestBed.inject(ApplicationRef).whenStable();
       expect(document.querySelector('.routine-dialog select')).not.toBeNull();

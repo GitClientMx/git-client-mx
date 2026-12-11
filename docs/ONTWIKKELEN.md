@@ -918,6 +918,7 @@ Wat per scherm vastligt (canvas-nummers staan in het code-commentaar):
 | History-filters (D43) | `features/history/history-page` (paneel Filters), `agent-lane-toggles` | Kop Find commits met teller en ✕; groepen Who and where, In the changes, Agents; per veld een stip en ✕ (ook voor wat nog getypt wordt); agents als schakelaars; Clear all (laat het zoeken in berichten en de kleur van agent-branches staan) en Done onderaan. |
 | Boundaries for agents (D44) | `features/worktrees/boundaries-dialog` | Een kaart per grens (pad boven, Why en reden eronder), drie stappen waar een grens werkt, suggesties, autocomplete op het pad uit HEAD via BrowseService.List (een map tegelijk, gecachet), hetzelfde pad twee keer of een reden zonder pad bij de kaart. |
 | Een agent stoppen (D45) | `features/terminal/close-agent-dialog`, `close-agent-question` | Titel met Running/Stopped, feiten als chips, twee kaarten (Keep standaard, Remove met wat er meegaat of grijs met de reden), de knop zegt wat er gebeurt. |
+| Knoppen bij routines (D46, B) | `features/worktrees/routines` | De stand met een stip op de regel onder de naam; rechts een schakelaar Active (pauzeren en hervatten) en één omrande groep met Run now (of Review in the queue), Edit en de prullenbak (rood bij aanwijzen). |
 
 ### Bij een nieuw scherm
 

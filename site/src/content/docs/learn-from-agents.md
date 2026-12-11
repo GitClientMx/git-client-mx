@@ -141,10 +141,11 @@ starts with four routines, **Fix newly failing tests**, **Prepare a release**, *
   appears in the merge queue like any other. Nothing lands without you.
   The publish routine is told what it may push instead.
 - Each routine is a card with its schedule as a label (*every day at 07:00*, *after every merge*, *only when you run it*), the time of its
-  last run (*today 18:58*, *22 Nov*) and, on the right, where it stands: *idle*, *running*, *proposal waiting* with its branch (the
-  button then reads **Review in the queue** instead of **Run now**) or *paused* with the reason.
-- **Edit** changes the title and the task. **Pause** and **Resume** turn it off and on.
-- **The red bin** removes a routine, after a question. That works for the built-in routines too: *You can add it back later*, with
+  last run (*today 18:58*, *22 Nov*) and where it stands, with a dot: *Idle*, *Running*, *Proposal waiting* with its branch (the
+  first button then reads **Review in the queue** instead of **Run now**) or *Paused* with the reason.
+- On the right, the switch **Active** says whether the routine may start on its schedule: switch it off to pause it, on to
+  resume it. Next to it, **Run now**, **Edit** (the pencil: the title and the task) and the bin form one group.
+- **The bin** removes a routine, after a question; it turns red when you point at it. That works for the built-in routines too: *You can add it back later*, with
   **Add it back** at the bottom of the list. The bin is off while the routine's branch is still open: merge or reject the branch first.
 - **Open branches at most** (with **−** and **+**) limits how many unfinished routine branches there can be (3 by default). A routine that still has an open
   branch does not start: the list says *Cannot run now* and why. A branch is open until it is merged or rejected.
