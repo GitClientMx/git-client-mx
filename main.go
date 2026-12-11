@@ -40,6 +40,9 @@ import (
 
 // De gebouwde Angular-app. `ng build` schrijft hem naar frontend/dist (zie angular.json).
 //
+//go:embed build/windows/icon.ico
+var trayIcon []byte
+
 //go:embed all:frontend/dist
 var assets embed.FS
 
@@ -499,6 +502,12 @@ func main() {
 		slog.Warn("autostart", "error", err)
 	}
 	updates := newUpdateService(store, func() { app.Quit() })
+	// Op Windows verbergt het kruisje het venster in de tray; afsluiten gaat dan met een eigen knop.
+	tray := desktop.HidesToTray(runtime.GOOS, serverMode)
+	var quit func()
+	if tray {
+		quit = func() { app.Quit() }
+	}
 	dictation := newVoiceService(filepath.Dir(settingsPath))
 
 	// Het bestand dat in Browse files open staat, wordt op schijf gevolgd.
@@ -582,6 +591,7 @@ func main() {
 			application.NewService(updates),
 			application.NewService(dictation),
 			application.NewService(autostart),
+			application.NewService(services.NewQuitService(quit)),
 			application.NewService(services.NewNoticeService(notices)),
 			application.NewService(&desktop.DialogService{}),
 		}, toastServices...),
@@ -602,17 +612,20 @@ func main() {
 	})
 	notifier.app = app
 
+	start := desktop.StartShown
+	if !serverMode {
+		start = desktop.StartFor(os.Args[1:], tray)
+	}
 	startState := application.WindowStateNormal
-	minimised := desktop.StartMinimised(os.Args[1:]) && !serverMode
-	if minimised {
+	if start == desktop.StartInTaskbar {
 		startState = application.WindowStateMinimised
 	}
 
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:      "Git Client MX",
 		StartState: startState,
-		// Verborgen achter het splash screen; geminimaliseerd en in de servermodus is er niets te tonen.
-		Hidden:    !minimised && !serverMode,
+		// Verborgen achter het splash screen of in de tray; geminimaliseerd en in de servermodus niet.
+		Hidden:    start != desktop.StartInTaskbar && !serverMode,
 		Width:     desktop.DefaultWindowWidth,
 		Height:    desktop.DefaultWindowHeight,
 		MinWidth:  desktop.MinWindowWidth,
@@ -642,7 +655,11 @@ func main() {
 
 	// In de servermodus is er geen venster om te tonen of te onthouden.
 	if !serverMode {
-		desktop.PresentWindow(app, window, store, minimised)
+		desktop.PresentWindow(app, window, store, start)
+	}
+	// Na PresentWindow: die bewaart bij het sluiten eerst de venstermaat.
+	if tray {
+		desktop.KeepInTray(app, window, trayIcon, attention)
 	}
 
 	// Een klik op een melding haalt het venster naar voren en opent de cockpit bij die agent.
