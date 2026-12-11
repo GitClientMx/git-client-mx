@@ -194,7 +194,7 @@ describe('Routines op de worktrees-pagina', () => {
 
   async function chooseDaily(root: HTMLElement): Promise<string> {
 
-    button(root, 'Edit…')?.click();
+    button(root, 'Edit')?.click();
     await vi.waitFor(async () => {
       await TestBed.inject(ApplicationRef).whenStable();
       expect(document.querySelector('.routine-dialog select')).not.toBeNull();

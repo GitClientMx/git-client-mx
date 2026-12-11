@@ -75,11 +75,20 @@ const LIMIT_MAX = 20;
                     Run now
                   </button>
                 }
-                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.editRoutine(routine)">Edit…</button>
+                <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.editRoutine(routine)">
+                  <app-icon name="rename" [size]="14" />
+                  Edit
+                </button>
                 @if (routine.paused) {
-                  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.resume(routine)">Resume</button>
+                  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.resume(routine)">
+                    <app-icon name="play" [size]="14" />
+                    Resume
+                  </button>
                 } @else {
-                  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.pause(routine)">Pause</button>
+                  <button type="button" class="button button--small" [disabled]="store.busy()" (click)="store.pause(routine)">
+                    <app-icon name="pause" [size]="14" />
+                    Pause
+                  </button>
                 }
                 <span class="routine__remove" [attr.title]="whyNotRemove(routine) || null">
                   <button

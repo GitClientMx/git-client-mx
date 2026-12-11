@@ -143,7 +143,7 @@ starts with four routines, **Fix newly failing tests**, **Prepare a release**, *
 - Each routine is a card with its schedule as a label (*every day at 07:00*, *after every merge*, *only when you run it*), the time of its
   last run (*today 18:58*, *22 Nov*) and, on the right, where it stands: *idle*, *running*, *proposal waiting* with its branch (the
   button then reads **Review in the queue** instead of **Run now**) or *paused* with the reason.
-- **Edit…** changes the title and the task. **Pause** and **Resume** turn it off and on.
+- **Edit** changes the title and the task. **Pause** and **Resume** turn it off and on.
 - **The red bin** removes a routine, after a question. That works for the built-in routines too: *You can add it back later*, with
   **Add it back** at the bottom of the list. The bin is off while the routine's branch is still open: merge or reject the branch first.
 - **Open branches at most** (with **−** and **+**) limits how many unfinished routine branches there can be (3 by default). A routine that still has an open
@@ -164,7 +164,7 @@ github.com and codeberg.org, with `scripts/sync-remotes.sh` when the repository 
 and deletes nothing on a remote. Those limits are instructions to Claude Code; what it may run is still decided by its own
 permission settings.
 
-It runs only when you press **Run now**, until you give it a schedule. Choosing a schedule under **Edit…** asks you to confirm
+It runs only when you press **Run now**, until you give it a schedule. Choosing a schedule under **Edit** asks you to confirm
 with **Publish on a schedule**; from then on it publishes whatever is on your main branch at that moment, without asking you again. When a push fails, the agent reports that it is blocked and its worktree stays,
 so you can read why; remove that worktree before the next run.
 
