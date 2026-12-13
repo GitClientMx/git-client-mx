@@ -1,6 +1,12 @@
 @let g = group();
 
 <header class="header">
+  <div class="header__text">
+    <p class="header__meta">
+      Task <span class="mono selectable">{{ g.name }}</span> · {{ plural(g.attempts, 'attempt') }} · started {{ ago(g.created) }} from <span class="mono">{{ actions.base() }}</span>
+    </p>
+    <h2 class="header__title selectable">{{ headline() }}</h2>
+  </div>
   <div class="button-row">
     <button
       type="button"
@@ -19,118 +25,142 @@
       </button>
     }
   </div>
-  <div class="header__text">
-    <h2 class="header__title">
-      <span class="selectable">{{ g.name }}</span>
-      <span class="header__count">{{ plural(g.attempts, 'attempt') }}</span>
-    </h2>
-    <p class="header__meta">Started {{ ago(g.created) }}, from {{ actions.base() }}. Pick the best attempt; the others are removed.</p>
-  </div>
 </header>
 
-@if (g.task) {
-  <section class="task" aria-label="Task">
-    <pre class="task__text selectable">{{ g.task }}</pre>
-  </section>
-} @else {
-  <p class="task task--empty">No task was given: each attempt got its instructions in its own session.</p>
-}
-
-@if (attempts().length > 1) {
-  <section class="range" aria-label="Compare two attempts">
-    <div class="range__choose">
-      <label for="range-left">Compare</label>
-      <select id="range-left" class="range__select" [value]="left()" (appChange)="left.set($event)">
-        <option value="">an attempt</option>
-        @for (w of attempts(); track w.path) {
-          <option [value]="w.path">{{ w.name }}</option>
-        }
-      </select>
-      <label for="range-right">with</label>
-      <select id="range-right" class="range__select" [value]="right()" (appChange)="right.set($event)">
-        <option value="">another attempt</option>
-        @for (w of attempts(); track w.path) {
-          <option [value]="w.path">{{ w.name }}</option>
-        }
-      </select>
-      <button
-        type="button"
-        class="button button--small"
-        [disabled]="!canCompare()"
-        title="Run git range-diff between the two attempts: which commits are the same, which changed, and what changed in them. Nothing is changed."
-        (click)="compare()"
-      >
-        Compare
-      </button>
+<!-- Wat er van je gevraagd wordt: de stappen van de opdracht en wat je nu het best doet. -->
+<section class="decide" aria-label="What to decide">
+  <div class="decide__top">
+    <div class="decide__text">
+      <h3 class="decide__title">Your move: keep the best attempt</h3>
+      <p class="decide__lead">
+        Each agent solved this task in its own worktree. The attempt you pick goes into the merge queue; the others are removed (Undo brings their branches back).
+      </p>
     </div>
-    @if (compareError(); as failure) {
-      <p class="range__line range__line--error" role="alert">Could not compare: {{ failure }}</p>
-    } @else if (comparison(); as found) {
-      @if (!found.found) {
-        <p class="range__line" role="status">These two attempts are at the same commit.</p>
-      } @else {
-        <app-round-output [result]="found" [note]="compareNote()" [oldLabel]="compared()[0]" [newLabel]="compared()[1]" />
+    <ol class="steps" aria-label="Steps of this task">
+      @for (step of steps(); track step.label) {
+        <li [class]="'steps__item steps__item--' + step.state">{{ step.label }}</li>
       }
-    }
-  </section>
-}
+    </ol>
+  </div>
+  <p class="decide__advice" role="status">{{ advice() }}</p>
+</section>
 
-<div class="compare">
-  @for (w of attempts(); track w.path) {
-    @let item = queue.itemOf(w);
-    <section class="attempt" [attr.aria-label]="'Attempt ' + w.attempt + ': ' + w.name">
-      <div class="attempt__head">
-        <button type="button" class="attempt__name" title="Show its files and diff" (click)="store.select(w.path)">{{ w.name }}</button>
-        <app-worktree-state [worktree]="w" />
-      </div>
-      <dl class="attempt__facts">
-        <dt>Commits</dt>
-        <dd>{{ divergence(w) || 'None yet' }}</dd>
-        <dt>Changes</dt>
-        <dd>{{ stat(w.stat) }}</dd>
-        @if (w.changed > 0) {
-          <dt>Uncommitted</dt>
-          <dd>{{ plural(w.changed, 'file') }}</dd>
+<!-- De pogingen naast elkaar: een rij per kenmerk, een kolom per poging. -->
+<div class="table-box">
+  <table class="compare" aria-label="Attempts side by side">
+    <thead>
+      <tr>
+        <th scope="col" class="compare__corner">Compare</th>
+        @for (w of attempts(); track w.path; let i = $index) {
+          <th scope="col" class="compare__head" [class.ready]="ready()[i]">
+            <span class="compare__attempt">Attempt {{ w.attempt }}</span>
+            <span class="compare__who">
+              <button type="button" class="attempt__name" title="Show its files and diff" (click)="store.select(w.path)">{{ w.name }}</button>
+              <app-worktree-state [worktree]="w" />
+            </span>
+          </th>
         }
-        <dt>Ran</dt>
-        <dd>{{ duration(w) }}</dd>
-        <dt>Merge queue</dt>
-        <dd>
-          @if (item) {
-            <app-state-dot [state]="queueState(item)" />
-          } @else {
-            Not in the queue
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.key) {
+        <tr [attr.data-row]="row.key">
+          <th scope="row" class="compare__label">{{ row.label }}</th>
+          @for (c of row.cells; track $index; let i = $index) {
+            <td [class]="'cell cell--' + c.tone" [class.ready]="ready()[i]" [attr.title]="c.title || null">
+              @if (c.size !== undefined) {
+                <span class="size">
+                  <span class="selectable">{{ c.text }}</span>
+                  <span class="size__track" aria-hidden="true"><span class="size__bar" [style.width.%]="c.size * 100"></span></span>
+                </span>
+              } @else {
+                <span class="selectable">{{ c.text }}</span>
+              }
+            </td>
           }
-        </dd>
-        <dt>Tests</dt>
-        <dd>{{ tests(item) }}</dd>
-        <dt>Test rounds</dt>
-        <dd>{{ item ? item.rounds : '–' }}</dd>
-        <dt>Review</dt>
-        <dd>{{ review(item) }}</dd>
-        <dt>Smells</dt>
-        <dd [class.attempt__warning]="(item?.smells?.length ?? 0) > 0" [title]="smellPlaces(item)">{{ smells(item) }}</dd>
-        @if (w.conflicts.length > 0) {
-          <dt>Conflicts</dt>
-          <dd class="attempt__warning">{{ plural(w.conflicts.length, 'file') }} with {{ actions.base() }}</dd>
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+      <tr>
+        <td class="compare__label"></td>
+        @for (w of attempts(); track w.path; let i = $index) {
+          <td class="attempt" [class.ready]="ready()[i]" [attr.aria-label]="'Attempt ' + w.attempt + ': ' + w.name">
+            <span class="attempt__actions">
+              <button
+                type="button"
+                class="button button--small button--primary"
+                [disabled]="!actions.canPick(w)"
+                [title]="actions.pickHint(w) || 'Keep this attempt: it goes into the merge queue and the others are removed'"
+                (click)="actions.pick(w)"
+              >
+                Pick this one
+              </button>
+              @if (actions.canQueue(w)) {
+                <button type="button" class="button button--small" (click)="actions.queueMerge(w)">Add to merge queue</button>
+              }
+            </span>
+            @if (actions.pickHint(w); as hint) {
+              <span class="attempt__hint">{{ hint }}</span>
+            }
+          </td>
         }
-      </dl>
-      @if (item?.review?.summary; as summary) {
-        <p class="attempt__note selectable">{{ summary }}</p>
-      }
-      @if (w.status?.message; as message) {
-        <p class="attempt__note selectable">{{ message }}</p>
-      }
-      <div class="attempt__actions">
-        <button type="button" class="button button--small" [disabled]="!actions.canQueue(w)" (click)="actions.queueMerge(w)">Add to merge queue</button>
-        <button type="button" class="button button--small button--primary" [disabled]="!actions.canPick(w)" [title]="actions.pickHint(w)" (click)="actions.pick(w)">
-          Pick this one
-        </button>
-      </div>
-    </section>
-  }
+      </tr>
+    </tfoot>
+  </table>
 </div>
 
 @if (missing() > 0) {
-  <p class="task task--empty">{{ plural(missing(), 'attempt') }} of this task {{ missing() === 1 ? 'was' : 'were' }} removed.</p>
+  <p class="muted-line">{{ plural(missing(), 'attempt') }} of this task {{ missing() === 1 ? 'was' : 'were' }} removed.</p>
 }
+
+<div class="more">
+  @if (g.task) {
+    <details class="fold">
+      <summary class="fold__summary">The task the agents got</summary>
+      <pre class="task__text selectable">{{ g.task }}</pre>
+    </details>
+  } @else {
+    <p class="muted-line">No task was given: each attempt got its instructions in its own session.</p>
+  }
+
+  @if (attempts().length > 1) {
+    <details class="fold range" [open]="comparison() !== null || compareError() !== null">
+      <summary class="fold__summary">Commit by commit <span class="fold__hint">· git range-diff of two attempts</span></summary>
+      <div class="range__choose">
+        <label for="range-left">Compare</label>
+        <select id="range-left" class="range__select" [value]="left()" (appChange)="left.set($event)">
+          <option value="">an attempt</option>
+          @for (w of attempts(); track w.path) {
+            <option [value]="w.path">{{ w.name }}</option>
+          }
+        </select>
+        <label for="range-right">with</label>
+        <select id="range-right" class="range__select" [value]="right()" (appChange)="right.set($event)">
+          <option value="">another attempt</option>
+          @for (w of attempts(); track w.path) {
+            <option [value]="w.path">{{ w.name }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          class="button button--small"
+          [disabled]="!canCompare()"
+          title="Run git range-diff between the two attempts: which commits are the same, which changed, and what changed in them. Nothing is changed."
+          (click)="compare()"
+        >
+          Compare
+        </button>
+      </div>
+      @if (compareError(); as failure) {
+        <p class="range__line range__line--error" role="alert">Could not compare: {{ failure }}</p>
+      } @else if (comparison(); as found) {
+        @if (!found.found) {
+          <p class="range__line" role="status">These two attempts are at the same commit.</p>
+        } @else {
+          <app-round-output [result]="found" [note]="compareNote()" [oldLabel]="compared()[0]" [newLabel]="compared()[1]" />
+        }
+      }
+    </details>
+  }
+</div>

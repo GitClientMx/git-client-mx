@@ -1,121 +1,269 @@
-// De pogingen van één opdracht naast elkaar. De kop zoals bij worktree-details; daaronder de
-// opdracht, en dan een kolom per poging die horizontaal schuift als het paneel smal is.
+// De pogingen van één opdracht, rond de keuze die je maakt: de kop, een kaart met wat je moet
+// beslissen, één tabel met een kolom per poging, en ingeklapt de opdracht en de range-diff.
 :host {
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
   min-height: 0;
+  padding: var(--space-4) var(--space-6) var(--space-8);
   overflow-y: auto;
   border-left: 1px solid var(--color-border);
 }
 
 .header {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
 
   &__text {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
+  }
+
+  &__meta {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
 
   &__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2);
-    font-size: var(--font-size-lg);
+    margin: 0;
+    font-size: var(--font-size-xl);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-
-  &__count,
-  &__meta {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    font-weight: normal;
-  }
 }
 
-.task {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-
-  &__text {
-    max-height: 10lh;
-    margin: 0;
-    overflow-y: auto;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  &--empty {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
+.mono {
+  font-family: var(--font-mono);
 }
 
-.range {
+// De kaart met de beslissing: warm getint, zodat je ziet dat hier iets van je gevraagd wordt.
+.decide {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-3) 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-warning) 5%, var(--color-bg));
 
-  &__choose {
+  &__top {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1);
     align-items: center;
+    gap: var(--space-3) var(--space-6);
+  }
+
+  &__text {
+    display: flex;
+    flex: 1 1 340px;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__lead {
+    margin: 0;
     color: var(--color-text-muted);
   }
 
-  &__line {
+  &__advice {
     margin: 0;
-    color: var(--color-text-muted);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+    border-radius: 8px;
+    background: var(--color-bg);
+  }
+}
 
-    &--error {
-      color: var(--color-danger);
+// De stappen van de opdracht. De vorm zegt de stand: ✓ klaar, ◐ bezig, ● aan jou, ○ nog niet.
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    line-height: 22px;
+    white-space: nowrap;
+
+    &--done {
+      background: color-mix(in srgb, var(--color-success) 12%, transparent);
+      color: var(--color-success);
+
+      &::before {
+        content: '✓ ';
+      }
+    }
+
+    &--busy {
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+
+      &::before {
+        content: '◐ ';
+      }
+    }
+
+    &--you {
+      background: var(--color-warning);
+      color: var(--color-bg);
+
+      &::before {
+        content: '● ';
+      }
+    }
+
+    &--todo {
+      background: var(--color-bg-sunken);
+      color: var(--color-text-muted);
+
+      &::before {
+        content: '○ ';
+      }
     }
   }
 }
 
-.compare {
-  display: grid;
-  grid-auto-columns: minmax(220px, 1fr);
-  grid-auto-flow: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
+// De tabel schuift zijwaarts als het paneel te smal is voor alle pogingen.
+.table-box {
+  flex: none;
   overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
 }
 
-.attempt {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+.compare {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--color-bg-sunken);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    border-top: 0;
+    vertical-align: bottom;
+  }
+
+  &__corner,
+  &__label {
+    width: 140px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+  }
+
+  &__corner {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
 
   &__head {
+    font-weight: normal;
+  }
+
+  &__attempt {
+    display: block;
+    font-weight: 600;
+  }
+
+  &__who {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    justify-content: space-between;
     gap: var(--space-2);
   }
 
+  // Een kolom die de wachtrij goedkeurde, licht groen.
+  .ready {
+    background: color-mix(in srgb, var(--color-success) 6%, transparent);
+  }
+}
+
+.cell {
+  overflow-wrap: anywhere;
+
+  &--good {
+    color: var(--color-success);
+    font-weight: 600;
+
+    &::before {
+      content: '✓ ';
+    }
+  }
+
+  &--warning {
+    color: var(--color-warning);
+    font-weight: 600;
+  }
+
+  &--bad {
+    color: var(--color-danger);
+    font-weight: 600;
+  }
+
+  &--muted {
+    color: var(--color-text-muted);
+  }
+}
+
+// De grootte van de wijziging als balkje, naast de grootste poging.
+.size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+
+  &__track {
+    flex: 0 0 96px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--color-bg-sunken);
+  }
+
+  &__bar {
+    display: block;
+    min-width: 3px;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--color-text-muted);
+  }
+}
+
+.attempt {
   &__name {
     padding: 0;
     border: none;
     background: none;
     color: var(--color-accent);
     font: inherit;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
     cursor: pointer;
 
     &:hover {
@@ -123,37 +271,78 @@
     }
   }
 
-  &__facts {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 2px var(--space-3);
-    margin: 0;
-    font-size: var(--font-size-sm);
-
-    dt {
-      color: var(--color-text-muted);
-    }
-
-    dd {
-      margin: 0;
-      overflow-wrap: anywhere;
-    }
-  }
-
-  &__warning {
-    color: var(--color-danger);
-  }
-
-  &__note {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    overflow-wrap: anywhere;
-  }
-
   &__actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    margin-top: auto;
+  }
+
+  &__hint {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.muted-line {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.fold {
+  flex: 1 1 360px;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
+
+  &__summary {
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-weight: normal;
+  }
+}
+
+.task__text {
+  max-height: 14lh;
+  margin: var(--space-2) 0 0;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.range {
+  &__choose {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  &__line {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+
+    &--error {
+      color: var(--color-danger);
+    }
   }
 }

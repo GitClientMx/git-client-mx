@@ -3,30 +3,30 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { Backend, QueueItem, RoundDiffResult, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
+import { Backend, RoundDiffResult, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { RoundOutput } from '../review/round-diff';
-import { attemptDuration, attemptReview, attemptSmells, attemptTests, statText } from './attempt-text';
-import { queueState, smellLabel, smellLocation } from './merge-queue-text';
-import { StateDot } from './state-dot';
+import { AttemptSource, compareRows, decisionAdvice, decisionSteps, isReady } from './attempt-compare';
+import { attemptDuration, firstLine } from './attempt-text';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
-import { divergenceText } from './worktree-text';
 import { ChangedText } from '../../shared/ui/field-events';
 import { CopyText } from '../../shared/ui/copy-text';
 
 /**
- * De pogingen van één opdracht (Best-of-N) naast elkaar: per poging de commits en de diffstat,
- * hoe lang hij liep, zijn staat in de merge-wachtrij met de tests, het aantal testrondes, de
- * review en de agent-smells uit de proef-merge. De wachtrij test zonder te mergen; **Test all in
- * the merge queue** zet ze er allemaal in. **Pick this one** houdt er één en ruimt de andere op. **Compare** zet er twee naast elkaar
- * met `git range-diff` (nice 66): welke commits gelijk zijn, welke veranderden en wat daarin zat.
+ * De pogingen van één opdracht (Best-of-N), gebouwd rond de keuze die je maakt. Bovenaan wat er
+ * van je gevraagd wordt: de stappen van de opdracht en een advies in een zin. Daaronder één tabel
+ * met een kolom per poging: commits en diffstat, hoe lang hij liep, zijn staat in de
+ * merge-wachtrij met de tests, de testrondes, de review en de agent-smells; wat goed is kleurt
+ * groen. Onder elke kolom **Pick this one**, met waarom het (nog) niet kan. **Test all in the merge
+ * queue** test ze allemaal zonder te mergen. De opdracht en **Compare** (`git range-diff`: welke
+ * commits gelijk zijn en wat er veranderde) staan ingeklapt onder de tabel.
  */
 @Component({
   selector: 'app-attempt-group',
-  imports: [Icon, RoundOutput, StateDot, WorktreeStateLabel, ChangedText],
+  imports: [Icon, RoundOutput, WorktreeStateLabel, ChangedText],
   templateUrl: './attempt-group.html',
   styleUrl: './attempt-group.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,12 +47,20 @@ export class AttemptGroup {
   protected readonly missing = computed(() => this.group().attempts - this.attempts().length);
 
   protected readonly plural = plural;
-  protected readonly divergence = divergenceText;
-  protected readonly stat = statText;
-  protected readonly tests = attemptTests;
-  protected readonly review = attemptReview;
-  protected readonly smells = attemptSmells;
-  protected readonly queueState = queueState;
+
+  /** Elke poging met zijn plek in de wachtrij en hoe lang hij liep: de bron van de tabel en het advies. */
+  protected readonly sources = computed<AttemptSource[]>(() => this.attempts().map((worktree) => ({
+    worktree,
+    item: this.queue.itemOf(worktree),
+    ran: attemptDuration(this.group().created, worktree, this.store.loadedAt()),
+  })));
+  protected readonly rows = computed(() => compareRows(this.sources(), this.actions.base()));
+  protected readonly steps = computed(() => decisionSteps(this.sources(), this.actions.base()));
+  protected readonly advice = computed(() => decisionAdvice(this.sources()));
+  /** Per kolom of de wachtrij die poging goedkeurde; die kolom krijgt een groene ondergrond. */
+  protected readonly ready = computed(() => this.sources().map(({ item }) => isReady(item)));
+  /** De kop: de eerste regel van de opdracht, of de naam als er geen opdracht is. */
+  protected readonly headline = computed(() => (this.group().task ? firstLine(this.group().task) : this.group().name));
 
   /** De twee pogingen die vergeleken worden (het pad van hun worktree), en de uitkomst. */
   protected readonly left = signal('');
@@ -108,16 +116,5 @@ export class AttemptGroup {
   protected ago(date: Date): string {
 
     return timeAgo(date, this.store.loadedAt());
-  }
-
-  protected duration(worktree: WorktreeInfo): string {
-
-    return attemptDuration(this.group().created, worktree, this.store.loadedAt());
-  }
-
-  /** Waar de smells staan, voor de tooltip: een regel per smell. */
-  protected smellPlaces(item: QueueItem | null): string {
-
-    return (item?.smells ?? []).map((smell) => `${smellLabel(smell)}: ${smellLocation(smell)}`).join('\n');
   }
 }
