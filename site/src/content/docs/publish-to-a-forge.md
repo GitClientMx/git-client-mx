@@ -49,7 +49,9 @@ choice at the top: **Existing repository**.
    selected for you. The list shows the repositories your token can see, the last used first, at most 300.
 2. Press **Link…**. The app sets `origin` to the https address the forge gives for that repository and fetches its branches.
 
-Nothing is created on the forge and nothing is pushed: you push yourself afterwards. Linking only works while the repository has
+Nothing is created on the forge. If the repository on the forge is still empty, the dialog says so and offers **Push <branch>**:
+that pushes your current branch with upstream, so the forge shows your files. Nothing is pushed until you press it. If the
+repository already has branches, you push yourself afterwards. Linking only works while the repository has
 no remote. If the fetch fails (often a missing login), `origin` stays set and the dialog says so.
 
 ## When something goes wrong

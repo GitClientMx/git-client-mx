@@ -19,6 +19,10 @@ type LinkResult struct {
 	Fetched   bool   `json:"fetched"`
 	// FetchError is de melding van de fetch als die mislukte.
 	FetchError string `json:"fetchError"`
+	// CanPush: de fetch lukte, de forge-repository heeft nog geen enkele branch en de huidige branch heeft commits. Dan biedt
+	// de app aan die branch te pushen; zonder dat blijft de forge leeg terwijl lokaal alles is gecommit. Branch is die branch.
+	CanPush bool   `json:"canPush"`
+	Branch  string `json:"branch"`
 }
 
 // LinkRepository koppelt een repository zonder remote aan een repository die al op de forge staat: origin krijgt het
@@ -72,6 +76,25 @@ func (s *ForgeService) LinkRepository(ctx context.Context, root, host, name stri
 		return result, nil
 	}
 	result.Fetched = true
+	result.Branch, result.CanPush = s.pushOffer(ctx, root)
 
 	return result, nil
+}
+
+// pushOffer zegt of de forge-repository leeg is (na de fetch staat er geen enkele branch van origin) terwijl de huidige branch
+// commits heeft, en welke branch dat is. Bij een fout of een detached HEAD valt er niets aan te bieden.
+func (s *ForgeService) pushOffer(ctx context.Context, root string) (branch string, ok bool) {
+	runner := s.workspace.git
+
+	head, err := runner.Head(ctx, root)
+	if err != nil || head.Detached || head.Unborn {
+		return "", false
+	}
+
+	refs, err := runner.Read(ctx, root, "for-each-ref", "--format=%(refname)", "refs/remotes/"+PublishRemote+"/")
+	if err != nil {
+		return "", false
+	}
+
+	return head.Branch, strings.TrimSpace(string(refs)) == ""
 }

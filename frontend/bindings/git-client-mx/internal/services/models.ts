@@ -8666,6 +8666,13 @@ export class LinkResult {
      */
     "fetchError": string;
 
+    /**
+     * CanPush: de fetch lukte, de forge-repository heeft nog geen enkele branch en de huidige branch heeft commits. Dan biedt
+     * de app aan die branch te pushen; zonder dat blijft de forge leeg terwijl lokaal alles is gecommit. Branch is die branch.
+     */
+    "canPush": boolean;
+    "branch": string;
+
     /** Creates a new LinkResult instance. */
     constructor($$source: Partial<LinkResult> = {}) {
         if (!("name" in $$source)) {
@@ -8679,6 +8686,12 @@ export class LinkResult {
         }
         if (!("fetchError" in $$source)) {
             this["fetchError"] = "";
+        }
+        if (!("canPush" in $$source)) {
+            this["canPush"] = false;
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
         }
 
         Object.assign(this, $$source);

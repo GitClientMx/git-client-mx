@@ -75,14 +75,30 @@ export function publishConfirmation(host: string, owner: string, name: string, i
             >.
           </p>
           @if (done.fetched) {
-            <p class="dialog__hint">The branches of {{ done.name }} are fetched. Nothing was created or pushed.</p>
+            @if (done.canPush && !pushed()) {
+              <p class="dialog__hint">
+                {{ done.name }} is still empty, so its page shows no files. Push {{ done.branch }} to put your commits there; origin becomes its upstream.
+              </p>
+            } @else if (pushed()) {
+              <p role="status">Pushed {{ done.branch }} to {{ done.name }}.</p>
+            } @else {
+              <p class="dialog__hint">The branches of {{ done.name }} are fetched. Nothing was created or pushed.</p>
+            }
+            @if (pushProblem(); as text) {
+              <p class="dialog__error" role="alert">{{ text }}</p>
+            }
           } @else {
             <p class="dialog__error">The branches could not be fetched yet: {{ done.fetchError }}</p>
             <p class="dialog__hint">origin is set, so you can fix the cause and fetch again.</p>
           }
         </div>
         <div class="dialog__actions">
-          <button type="button" class="button button--primary" (click)="ref.close(linked())">Close</button>
+          @if (done.canPush && !pushed()) {
+            <button type="button" class="button button--primary" [disabled]="pushing()" (click)="pushLinked()">
+              {{ pushing() ? 'Pushing…' : 'Push ' + done.branch }}
+            </button>
+          }
+          <button type="button" class="button" [class.button--primary]="!done.canPush || pushed()" [disabled]="pushing()" (click)="ref.close(linked())">Close</button>
         </div>
       } @else if (result(); as done) {
         <div class="publish__result" role="status">
@@ -271,6 +287,9 @@ export class PublishDialog {
   protected readonly repositories = signal<ForgeRepository[]>([]);
   protected readonly repository = signal('');
   protected readonly linked = signal<LinkResult | null>(null);
+  protected readonly pushing = signal(false);
+  protected readonly pushed = signal(false);
+  protected readonly pushError = signal<AppError | null>(null);
 
   protected readonly busy = signal(false);
   protected readonly error = signal<AppError | null>(null);
@@ -292,6 +311,12 @@ export class PublishDialog {
   });
   protected readonly problem = computed(() => {
     const error = this.error();
+
+    return error === null ? null : describeForgeAction(error);
+  });
+
+  protected readonly pushProblem = computed(() => {
+    const error = this.pushError();
 
     return error === null ? null : describeForgeAction(error);
   });
@@ -409,6 +434,22 @@ export class PublishDialog {
       this.error.set(toAppError(error));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** Pusht de huidige branch naar de lege forge-repository, met upstream (de gewone push zet die als hij er nog geen heeft). */
+  protected async pushLinked(): Promise<void> {
+
+    this.pushing.set(true);
+    this.pushError.set(null);
+
+    try {
+      await this.backend.push(this.context.root).result;
+      this.pushed.set(true);
+    } catch (error) {
+      this.pushError.set(toAppError(error));
+    } finally {
+      this.pushing.set(false);
     }
   }
 

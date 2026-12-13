@@ -93,6 +93,31 @@ func TestLinkSetsOriginToTheExistingRepositoryAndFetchesIt(t *testing.T) {
 	if calls := f.changes; len(calls) != 0 {
 		t.Errorf("verzoeken die iets veranderen = %q, want geen", calls)
 	}
+	if result.CanPush {
+		t.Error("CanPush = true terwijl de forge al een branch heeft")
+	}
+}
+
+func TestLinkOffersAPushWhenTheForgeRepositoryIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	f := newLinkForge(t)
+	e, service := linkService(t, f)
+
+	// De forge-repository bestaat maar is leeg: de fetch slaagt zonder iets op te halen.
+	bare := t.TempDir()
+	if _, err := git.NewRunner().Read(context.Background(), bare, "init", "--bare", "-q", "."); err != nil {
+		t.Fatal(err)
+	}
+	e.git("config", "url."+bare+".insteadOf", f.server.URL+"/me/hue-lights-plugin.git")
+
+	result, err := service.LinkRepository(context.Background(), e.root, f.host(), "me/hue-lights-plugin")
+	if err != nil || !result.Fetched || !result.CanPush || result.Branch != "main" {
+		t.Fatalf("LinkRepository = %+v, %v", result, err)
+	}
+	if calls := f.changes; len(calls) != 0 {
+		t.Errorf("verzoeken die iets veranderen = %q, want geen", calls)
+	}
 }
 
 func TestLinkKeepsOriginWhenTheFetchFails(t *testing.T) {
