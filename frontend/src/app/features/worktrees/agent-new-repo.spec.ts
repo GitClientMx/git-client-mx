@@ -28,14 +28,16 @@ describe('Agents in een nieuwe repository', () => {
     return TestBed.inject(WorktreeActions);
   }
 
-  it('zegt zonder commits meteen dat er eerst een commit nodig is, zonder de dialoog te openen', async () => {
+  it('start een agent ook zonder commits: de backend maakt zelf de eerste commit', async () => {
     backend.openRepository.mockResolvedValue({ ...REPOSITORY, head: { ...REPOSITORY.head, unborn: true } });
+    backend.createAgents.mockResolvedValue([]);
     await open();
 
-    await TestBed.inject(AgentLaunchActions).newAgent();
+    const started = await TestBed.inject(AgentLaunchActions).start({ name: 'first', task: '', attempts: 1, start: 'none', label: '', askFirst: false });
 
-    expect(document.querySelector('.new-agent')).toBeNull();
-    expect(TestBed.inject(ToastStore).toasts().map((toast) => toast.message).join()).toContain('no commits yet');
+    expect(started).toBe(true);
+    expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'first', base: '', attempts: 1, task: '', label: '' });
+    expect(TestBed.inject(ToastStore).toasts().filter((toast) => toast.kind === 'error')).toEqual([]);
   });
 
   it('opent zonder setupcommando de instelling, en draait het na het invullen', async () => {

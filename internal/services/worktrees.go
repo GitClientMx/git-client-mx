@@ -784,6 +784,7 @@ func (s *WorktreeService) withBase(ctx context.Context, root, path string) (git.
 
 // Create maakt een agent-worktree: de map .claude/worktrees/<name> met een nieuwe branch
 // agent/<name> op base, een lokale branch (leeg is de branch van root). Het resultaat is het pad.
+// Heeft de branch van root nog geen commits, dan maakt Create eerst een lege "Initial commit".
 func (s *WorktreeService) Create(ctx context.Context, root, name, base string) (string, error) {
 	if err := s.workspace.require(root); err != nil {
 		return "", err
@@ -870,7 +871,18 @@ func (s *WorktreeService) baseCommit(ctx context.Context, root, base string) (st
 			return "", toError(err)
 		}
 		if head.Commit == "" {
-			return "", invalidArgument("the branch has no commits yet")
+			// Een nieuwe repository: een agent-branch begint op een commit, dus maken we een lege.
+			// De bestanden die er al staan, blijven ongecommit in de hoofdwerkmap.
+			if !head.Unborn || head.Detached || head.Branch == "" {
+				return "", invalidArgument("the branch has no commits yet")
+			}
+
+			commit, err := runner.CreateInitialCommit(ctx, root)
+			if err != nil {
+				return "", toError(err)
+			}
+
+			return commit, nil
 		}
 
 		return head.Commit, nil
