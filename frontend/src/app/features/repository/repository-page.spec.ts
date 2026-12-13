@@ -493,7 +493,23 @@ describe('RepositoryPage', () => {
     });
   });
 
-  it('zegt waarom hij leeg is zonder forge, met Remotes…', async () => {
+  it('zegt dat er geen remote is, met Add remote… en Create repository and push…', async () => {
+    backend.repositoryActivity.mockResolvedValue(activity({ supported: false, runs: [], issues: [], requests: [], reason: 'no-forge' }));
+    await open();
+
+    const fixture = TestBed.createComponent(RepositoryPage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.autoDetectChanges();
+    await vi.waitFor(() => expect(texts(root, '.empty__title')).toEqual(['This repository has no remote']));
+
+    expect(texts(root, '.head__summary')).toEqual(['No remote yet']);
+    expect(button(root, 'Add remote…')).toBeTruthy();
+    expect(button(root, 'Create repository and push…')).toBeTruthy();
+  });
+
+  it('zegt waarom hij leeg is zonder forge achter de remote, met Remotes…', async () => {
+    backend.remotes.mockResolvedValue([{ name: 'origin', url: 'https://example.invalid/me/demo.git', pushUrl: '', default: false }]);
     backend.repositoryActivity.mockResolvedValue(activity({ supported: false, runs: [], issues: [], requests: [], reason: 'no-forge' }));
     await open();
 
