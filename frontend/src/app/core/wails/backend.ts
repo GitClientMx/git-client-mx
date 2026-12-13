@@ -595,6 +595,7 @@ export type {
   ReviewOutcome,
   PullRequestSupport,
   StarterFiles,
+  StarterTemplate,
   StarterTemplates,
   RequestInfo,
   RepositoryActivity,

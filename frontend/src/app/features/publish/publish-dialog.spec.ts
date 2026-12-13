@@ -29,6 +29,8 @@ function result(overrides: Partial<PublishResult> = {}): PublishResult {
     remoteSet: true,
     pushed: true,
     pushError: '',
+    added: [],
+    skipped: [],
     ...overrides,
   };
 }
@@ -109,7 +111,7 @@ describe('PublishDialog', () => {
 
   it('koppelt een bestaande repository: kiest die met de naam van de map en zet alleen origin', async () => {
     backend.forgeRepositories.mockResolvedValue([repository('me/other'), repository('me/my-app')]);
-    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: true, fetchError: '' });
+    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: true, fetchError: '', canPush: false, branch: 'main' });
     const { closed } = await open();
 
     button('Existing repository')!.click();
@@ -130,9 +132,46 @@ describe('PublishDialog', () => {
     await expect(closed).resolves.toMatchObject({ name: 'me/my-app', fetched: true });
   });
 
+  it('biedt een push aan als de gekoppelde forge-repository leeg is, en pusht pas na een klik', async () => {
+    backend.forgeRepositories.mockResolvedValue([repository('me/my-app')]);
+    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: true, fetchError: '', canPush: true, branch: 'main' });
+    backend.push.mockReturnValue({ result: Promise.resolve(), cancel: () => undefined });
+    await open();
+
+    button('Existing repository')!.click();
+    await vi.waitFor(() => expect(button('Link…')!.disabled).toBe(false));
+    button('Link…')!.click();
+
+    await vi.waitFor(() => expect(button('Push main')).toBeDefined());
+    expect(text(dialog()!)).toContain('me/my-app is still empty');
+    expect(backend.push).not.toHaveBeenCalled();
+
+    button('Push main')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('Pushed main to me/my-app.'));
+    expect(backend.push).toHaveBeenCalledWith('C:\\code\\my app');
+    expect(button('Push main')).toBeUndefined();
+  });
+
+  it('toont de fout van de push en laat de knop staan om opnieuw te proberen', async () => {
+    backend.forgeRepositories.mockResolvedValue([repository('me/my-app')]);
+    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: true, fetchError: '', canPush: true, branch: 'main' });
+    backend.push.mockImplementation(() => ({ result: Promise.reject(new AppError('invalid_argument', 'nope')), cancel: () => undefined }));
+    await open();
+
+    button('Existing repository')!.click();
+    await vi.waitFor(() => expect(button('Link…')!.disabled).toBe(false));
+    button('Link…')!.click();
+    await vi.waitFor(() => expect(button('Push main')).toBeDefined());
+    button('Push main')!.click();
+
+    await vi.waitFor(() => expect(dialog()!.querySelector('[role="alert"]')).not.toBeNull());
+    expect(button('Push main')!.disabled).toBe(false);
+  });
+
   it('zegt dat origin staat als het ophalen na het koppelen mislukte', async () => {
     backend.forgeRepositories.mockResolvedValue([repository('me/my-app')]);
-    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: false, fetchError: 'auth_failed' });
+    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: false, fetchError: 'auth_failed', canPush: false, branch: 'main' });
     await open();
 
     button('Existing repository')!.click();
@@ -192,6 +231,8 @@ describe('PublishDialog', () => {
       name: 'my-app',
       description: 'My app',
       private: true,
+      readme: false,
+      gitignore: '',
     });
 
     button('Close')!.click();
@@ -229,6 +270,43 @@ describe('PublishDialog', () => {
     expect(dialog()).not.toBeNull();
   });
 
+  it('stuurt de keuze voor een README en een .gitignore mee, noemt ze in de bevestiging en meldt wat er is toegevoegd', async () => {
+    backend.publishRepository.mockResolvedValue(result({ added: ['.gitignore'], skipped: ['README.md'] }));
+    await open();
+
+    const checkbox = dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+    checkbox.click();
+    await choose(2, 'Go');
+    await pressPublish();
+
+    expect(text(document.querySelector('app-confirm-dialog')!)).toContain('README.md and .gitignore are added in a commit of their own');
+
+    button('Create and push')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('Added .gitignore in a commit.'));
+    expect(text(dialog()!)).toContain('README.md already existed and was left as it is.');
+    expect(backend.publishRepository).toHaveBeenCalledWith('C:\\code\\my app', expect.objectContaining({ readme: true, gitignore: 'Go' }));
+  });
+
+  it('zegt dat de .gitignore-sjablonen niet geladen konden worden, en laat de rest werken', async () => {
+    backend.starterTemplates.mockRejectedValue(new AppError('invalid_argument', 'templates broke'));
+    await open();
+
+    expect(text(dialog()!)).toContain('The .gitignore templates could not be loaded');
+    expect([...dialog()!.querySelectorAll('select')[2].options].map((option) => option.value)).toEqual(['']);
+    expect(button('Publish…')!.disabled).toBe(false);
+  });
+
+  it('vraagt standaard geen README en geen .gitignore', async () => {
+    await open();
+
+    expect(dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1].checked).toBe(false);
+    expect(dialog()!.querySelectorAll<HTMLSelectElement>('select')[2].value).toBe('');
+    await pressPublish();
+
+    expect(text(document.querySelector('app-confirm-dialog')!)).not.toContain('added in a commit');
+  });
+
   it('zegt dat de lege repository blijft staan als de push mislukte', async () => {
     backend.publishRepository.mockResolvedValue(result({ pushed: false, pushError: 'auth_failed' }));
     await open();
@@ -238,6 +316,32 @@ describe('PublishDialog', () => {
 
     await vi.waitFor(() => expect(text(dialog()!)).toContain('was created, but main was not pushed: auth_failed'));
     expect(text(dialog()!)).toContain('The empty repository stays on the forge; the app deleted nothing.');
+  });
+
+  it('biedt een nieuwe push aan als de eerste mislukte, en meldt het resultaat daarna', async () => {
+    backend.publishRepository.mockResolvedValue(result({ pushed: false, pushError: 'auth_failed' }));
+    backend.push.mockReturnValue({ result: Promise.resolve(), cancel: () => undefined });
+    await open();
+    await pressPublish();
+
+    button('Create and push')!.click();
+    await vi.waitFor(() => expect(button('Push main')).toBeDefined());
+    button('Push main')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('Published main to'));
+    expect(backend.push).toHaveBeenCalledWith('C:\\code\\my app');
+    expect(button('Push main')).toBeUndefined();
+  });
+
+  it('biedt geen push aan zolang origin niet gezet is', async () => {
+    backend.publishRepository.mockResolvedValue(result({ remoteSet: false, pushed: false, pushError: 'origin could not be set' }));
+    await open();
+    await pressPublish();
+
+    button('Create and push')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('origin is not set'));
+    expect(button('Push main')).toBeUndefined();
   });
 
   it('zegt niet dat origin gezet is als dat mislukte', async () => {

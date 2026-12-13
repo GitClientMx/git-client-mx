@@ -61,6 +61,10 @@ type PublishInput struct {
 	Description string `json:"description"`
 	// Private: niet voor iedereen te lezen.
 	Private bool `json:"private"`
+	// Readme en Gitignore vragen om een README.md en een .gitignore (het id van een sjabloon uit StarterTemplates; leeg is
+	// geen): de app schrijft ze lokaal, maakt er een commit van en pusht die mee. Een bestand dat er al staat, blijft zoals het is.
+	Readme    bool   `json:"readme"`
+	Gitignore string `json:"gitignore"`
 }
 
 // PublishResult zegt wat er gebeurde. Een repository die wel is aangemaakt maar niet gepusht, is geen fout: Created is waar,
@@ -80,6 +84,9 @@ type PublishResult struct {
 	Pushed    bool `json:"pushed"`
 	// PushError is de melding van de push als die mislukte.
 	PushError string `json:"pushError"`
+	// Added zijn de bestanden die de app schreef en in een commit zette; Skipped de bestanden die er al stonden en dus bleven.
+	Added   []string `json:"added"`
+	Skipped []string `json:"skipped"`
 }
 
 // PublishHosts geeft de hosts waarvoor een token in de kluis staat. Een host waarvan de app de forge niet kent of waar hij
@@ -246,6 +253,15 @@ func (s *ForgeService) PublishRepository(ctx context.Context, root string, input
 
 	result.RemoteSet = true
 
+	// De bestanden komen na het aanmaken en voor de push: een forge die de naam weigert, laat zo geen commit achter.
+	added, skipped, err := s.commitStarterFiles(ctx, root, input, name, description)
+	result.Added, result.Skipped = added, skipped
+	if err != nil {
+		result.PushError = "the starter files could not be committed: " + toError(err).Error()
+
+		return result, nil
+	}
+
 	if err := runner.Push(ctx, root, PublishRemote, true, progressEvents(s.notifier, root, SyncPush)); err != nil {
 		result.PushError = toError(err).Error()
 
@@ -254,6 +270,54 @@ func (s *ForgeService) PublishRepository(ctx context.Context, root string, input
 	result.Pushed = true
 
 	return result, nil
+}
+
+// commitStarterFiles schrijft de README.md en de .gitignore die de gebruiker vroeg, voor zover ze er nog niet zijn, en commit
+// alleen die bestanden: wat de gebruiker al in de index had, gaat niet mee. Het geeft de namen die het committe en die het liet
+// staan.
+func (s *ForgeService) commitStarterFiles(ctx context.Context, root string, input PublishInput, name, description string) (added, skipped []string, err error) {
+	output, err := starterOutput(StarterFiles{Gitignore: input.Gitignore})
+	if err != nil {
+		return nil, nil, err
+	}
+	if input.Readme {
+		text := "# " + name + "\n"
+		if description != "" {
+			text += "\n" + description + "\n"
+		}
+		output["README.md"] = text
+	}
+	if len(output) == 0 {
+		return nil, nil, nil
+	}
+
+	skipped, err = writeStarterFiles(root, output)
+	if err != nil {
+		return nil, skipped, err
+	}
+
+	for file := range output {
+		if !slices.Contains(skipped, file) {
+			added = append(added, file)
+		}
+	}
+	slices.Sort(added)
+	slices.Sort(skipped)
+	if len(added) == 0 {
+		return nil, skipped, nil
+	}
+
+	runner := s.workspace.git
+	if err := runner.Stage(ctx, root, added); err != nil {
+		return nil, skipped, err
+	}
+
+	args := append([]string{"commit", "--quiet", "--only", "-m", "Add " + strings.Join(added, " and "), "--"}, added...)
+	if _, err := runner.Run(ctx, root, args...); err != nil {
+		return nil, skipped, err
+	}
+
+	return added, skipped, nil
 }
 
 // cloneAddress is het adres dat origin krijgt: dat van de forge, of bij een forge die er geen noemt de webpagina met ".git"
@@ -291,6 +355,11 @@ func (s *ForgeService) checkPublish(root string, input PublishInput) (host, name
 		return "", "", "", invalidArgument("the description contains a control character")
 	case !ownerPattern.MatchString(strings.TrimSpace(input.Owner)):
 		return "", "", "", invalidArgument("choose who owns the repository")
+	}
+
+	// Een onbekend sjabloon weigert de app voordat er iets op de forge is aangemaakt.
+	if _, err := starterOutput(StarterFiles{Gitignore: input.Gitignore}); err != nil {
+		return "", "", "", err
 	}
 
 	return host, name, description, nil

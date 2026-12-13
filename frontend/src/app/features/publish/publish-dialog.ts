@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, ForgeRepository, LinkResult, PublishHost, PublishInput, PublishOwner, PublishResult } from '../../core/wails/backend';
+import { Backend, ForgeRepository, LinkResult, PublishHost, PublishInput, PublishOwner, PublishResult, StarterTemplate } from '../../core/wails/backend';
 import { describeForgeAction } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -45,12 +45,17 @@ export function publishNameError(name: string): string | null {
  * De tekst van de bevestiging: zegt wat er gebeurt en waar, en of de repository voor iedereen te lezen wordt.
  * Niets gaat naar de forge voordat de gebruiker hierop klikt.
  */
-export function publishConfirmation(host: string, owner: string, name: string, isPrivate: boolean, branch: string): string {
+export function publishConfirmation(host: string, owner: string, name: string, isPrivate: boolean, branch: string, files: string[] = []): string {
 
   const visibility = isPrivate ? 'a private repository, which only you and the people you invite can read' : 'a PUBLIC repository: everyone on the internet can read it';
 
+  const verb = files.length === 1 ? 'is' : 'are';
+  const added =
+    files.length === 0 ? '' : `${files.join(' and ')} ${verb} added in a commit of their own (a file that exists already stays as it is), and that commit is pushed too.\n\n`;
+
   return (
     `This creates ${owner}/${name.trim()} on ${host} as ${visibility}.\n\n` +
+    added +
     `Then origin is set to it and ${branch} is pushed, with upstream. If the push fails, the empty repository stays on ${host}; the app deletes nothing there.`
   );
 }
@@ -75,18 +80,34 @@ export function publishConfirmation(host: string, owner: string, name: string, i
             >.
           </p>
           @if (done.fetched) {
-            <p class="dialog__hint">The branches of {{ done.name }} are fetched. Nothing was created or pushed.</p>
+            @if (done.canPush && !pushed()) {
+              <p class="dialog__hint">
+                {{ done.name }} is still empty, so its page shows no files. Push {{ done.branch }} to put your commits there; origin becomes its upstream.
+              </p>
+            } @else if (pushed()) {
+              <p role="status">Pushed {{ done.branch }} to {{ done.name }}.</p>
+            } @else {
+              <p class="dialog__hint">The branches of {{ done.name }} are fetched. Nothing was created or pushed.</p>
+            }
+            @if (pushProblem(); as text) {
+              <p class="dialog__error" role="alert">{{ text }}</p>
+            }
           } @else {
             <p class="dialog__error">The branches could not be fetched yet: {{ done.fetchError }}</p>
             <p class="dialog__hint">origin is set, so you can fix the cause and fetch again.</p>
           }
         </div>
         <div class="dialog__actions">
-          <button type="button" class="button button--primary" (click)="ref.close(linked())">Close</button>
+          @if (done.canPush && !pushed()) {
+            <button type="button" class="button button--primary" [disabled]="pushing()" (click)="pushLinked()">
+              {{ pushing() ? 'Pushing…' : 'Push ' + done.branch }}
+            </button>
+          }
+          <button type="button" class="button" [class.button--primary]="!done.canPush || pushed()" [disabled]="pushing()" (click)="ref.close(linked())">Close</button>
         </div>
       } @else if (result(); as done) {
         <div class="publish__result" role="status">
-          @if (done.pushed) {
+          @if (done.pushed || pushed()) {
             <p>
               Published {{ done.branch }} to <span class="mono selectable">{{ done.name }}</span
               >{{ done.private ? ' (private)' : ' (public)' }}.
@@ -104,10 +125,24 @@ export function publishConfirmation(host: string, owner: string, name: string, i
               }
             </p>
           }
+          @if (pushProblem(); as text) {
+            <p class="dialog__error" role="alert">{{ text }}</p>
+          }
+          @if (done.added.length > 0) {
+            <p class="dialog__hint">Added {{ done.added.join(' and ') }} in a commit.</p>
+          }
+          @if (done.skipped.length > 0) {
+            <p class="dialog__hint">{{ done.skipped.join(' and ') }} already existed and was left as it is.</p>
+          }
           <p class="dialog__hint mono selectable">{{ done.url }}</p>
         </div>
         <div class="dialog__actions">
-          <button type="button" class="button button--primary" (click)="ref.close(result())">Close</button>
+          @if (!done.pushed && !pushed() && done.remoteSet) {
+            <button type="button" class="button button--primary" [disabled]="pushing()" (click)="pushLinked()">
+              {{ pushing() ? 'Pushing…' : 'Push ' + done.branch }}
+            </button>
+          }
+          <button type="button" class="button" [class.button--primary]="done.pushed || pushed() || !done.remoteSet" [disabled]="pushing()" (click)="ref.close(result())">Close</button>
         </div>
       } @else if (!loaded()) {
         <p class="dialog__hint">Loading…</p>
@@ -206,6 +241,24 @@ export function publishConfirmation(host: string, owner: string, name: string, i
           <p class="dialog__hint dialog__error">Everyone on the internet will be able to read this repository.</p>
         }
 
+        <label class="publish__private">
+          <input type="checkbox" [checked]="readme()" [disabled]="busy()" (change)="readme.set(!readme())" />
+          Add a README.md
+        </label>
+
+        <label class="field">
+          .gitignore
+          <select class="field__input" [disabled]="busy()" (appChange)="gitignore.set($event)">
+            <option value="" [selected]="gitignore() === ''">None</option>
+            @for (item of gitignores(); track item.id) {
+              <option [value]="item.id" [selected]="item.id === gitignore()">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+        @if (templatesProblem(); as text) {
+          <p class="dialog__hint dialog__error">The .gitignore templates could not be loaded: {{ text }}</p>
+        }
+
         <p class="dialog__hint">
           The repository is created empty. Then origin is set to it and {{ context.branch }} is pushed with upstream, using the login git has
           for {{ hostName() }}.
@@ -266,11 +319,18 @@ export class PublishDialog {
   protected readonly name = signal(suggestedName(this.context.name));
   protected readonly description = signal('');
   protected readonly isPrivate = signal(true);
+  protected readonly readme = signal(false);
+  protected readonly gitignore = signal('');
+  protected readonly gitignores = signal<StarterTemplate[]>([]);
+  protected readonly templatesError = signal<AppError | null>(null);
 
   protected readonly mode = signal<'new' | 'existing'>('new');
   protected readonly repositories = signal<ForgeRepository[]>([]);
   protected readonly repository = signal('');
   protected readonly linked = signal<LinkResult | null>(null);
+  protected readonly pushing = signal(false);
+  protected readonly pushed = signal(false);
+  protected readonly pushError = signal<AppError | null>(null);
 
   protected readonly busy = signal(false);
   protected readonly error = signal<AppError | null>(null);
@@ -292,6 +352,17 @@ export class PublishDialog {
   });
   protected readonly problem = computed(() => {
     const error = this.error();
+
+    return error === null ? null : describeForgeAction(error);
+  });
+
+  protected readonly templatesProblem = computed(() => {
+    const error = this.templatesError();
+
+    return error === null ? null : describeForgeAction(error);
+  });
+  protected readonly pushProblem = computed(() => {
+    const error = this.pushError();
 
     return error === null ? null : describeForgeAction(error);
   });
@@ -388,10 +459,12 @@ export class PublishDialog {
       name: this.name().trim(),
       description: this.description().trim(),
       private: this.isPrivate(),
+      readme: this.readme(),
+      gitignore: this.gitignore(),
     };
     const agreed = await confirm(this.dialog, {
       title: input.private ? 'Publish privately?' : 'Publish publicly?',
-      message: publishConfirmation(input.host, input.owner, input.name, input.private, this.context.branch),
+      message: publishConfirmation(input.host, input.owner, input.name, input.private, this.context.branch, this.starterFiles(input)),
       confirm: input.private ? 'Create and push' : 'Create public repository',
       danger: !input.private,
     });
@@ -412,6 +485,38 @@ export class PublishDialog {
     }
   }
 
+  /** Pusht de huidige branch naar de lege forge-repository, met upstream (de gewone push zet die als hij er nog geen heeft). */
+  protected async pushLinked(): Promise<void> {
+
+    this.pushing.set(true);
+    this.pushError.set(null);
+
+    try {
+      await this.backend.push(this.context.root).result;
+      this.pushed.set(true);
+    } catch (error) {
+      this.pushError.set(toAppError(error));
+    } finally {
+      this.pushing.set(false);
+    }
+  }
+
+  /** De sjablonen voor de .gitignore. Lukt het ophalen niet, dan blijft alleen "None" over en zegt de dialoog waarom. */
+  private async loadTemplates(): Promise<void> {
+
+    try {
+      this.gitignores.set((await this.backend.starterTemplates()).gitignores);
+    } catch (error) {
+      this.templatesError.set(toAppError(error));
+    }
+  }
+
+  /** De bestanden die de app erbij zet: de README.md en de .gitignore, voor zover de gebruiker ze vroeg. */
+  private starterFiles(input: PublishInput): string[] {
+
+    return [...(input.readme ? ['README.md'] : []), ...(input.gitignore !== '' ? ['.gitignore'] : [])];
+  }
+
   private async link(): Promise<void> {
 
     this.busy.set(true);
@@ -430,6 +535,8 @@ export class PublishDialog {
 
     try {
       const hosts = await this.backend.publishHosts();
+
+      await this.loadTemplates();
 
       this.hosts.set(hosts);
 

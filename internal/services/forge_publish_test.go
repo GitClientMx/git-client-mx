@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -160,6 +161,67 @@ func TestPublishCreatesTheRepositorySetsOriginAndPushesWithUpstream(t *testing.T
 	}
 	if pushed(t, bare, "main") != e.rev("refs/heads/main") {
 		t.Error("de branch staat niet op de remote")
+	}
+}
+
+func TestPublishCommitsAReadmeAndAGitignoreAndPushesThemToo(t *testing.T) {
+	t.Parallel()
+
+	f := newPublishForge(t, http.StatusCreated, "")
+	f.reply = f.created("me/app", true)
+	e, service := publishRepo(t, f)
+	bare := pushesTo(t, e, f, "me/app")
+
+	// Wat de gebruiker al in de index heeft, hoort niet in de commit met de bestanden.
+	e.write("staged.txt", "klaar")
+	e.git("add", "staged.txt")
+
+	result, err := service.PublishRepository(context.Background(), e.root, PublishInput{Host: f.host(), Owner: "me", Name: "app", Description: "My app", Private: true, Readme: true, Gitignore: "Go"})
+	if err != nil || !result.Pushed || result.PushError != "" || strings.Join(result.Added, ",") != ".gitignore,README.md" || len(result.Skipped) != 0 {
+		t.Fatalf("PublishRepository = %+v, %v", result, err)
+	}
+
+	if got := gitOut(t, e, "show", "HEAD:README.md"); got != "# app\n\nMy app" {
+		t.Errorf("README.md = %q", got)
+	}
+	if got := gitOut(t, e, "show", "--name-only", "--format=", "HEAD"); got != ".gitignore\nREADME.md" {
+		t.Errorf("bestanden in de commit = %q, want alleen de twee nieuwe", got)
+	}
+	if got := gitOut(t, e, "diff", "--cached", "--name-only"); got != "staged.txt" {
+		t.Errorf("index = %q, want staged.txt nog gestaged", got)
+	}
+	if pushed(t, bare, "main") != e.rev("refs/heads/main") {
+		t.Error("de commit met de bestanden staat niet op de remote")
+	}
+}
+
+func TestPublishLeavesAnExistingReadmeAlone(t *testing.T) {
+	t.Parallel()
+
+	f := newPublishForge(t, http.StatusCreated, "")
+	f.reply = f.created("me/app", true)
+	e, service := publishRepo(t, f)
+	pushesTo(t, e, f, "me/app")
+	e.write("README.md", "van mij")
+
+	result, err := service.PublishRepository(context.Background(), e.root, PublishInput{Host: f.host(), Owner: "me", Name: "app", Private: true, Readme: true})
+	if err != nil || !result.Pushed || len(result.Added) != 0 || strings.Join(result.Skipped, ",") != "README.md" {
+		t.Fatalf("PublishRepository = %+v, %v", result, err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(e.root, "README.md")); string(got) != "van mij" {
+		t.Errorf("README.md = %q, want ongewijzigd", got)
+	}
+}
+
+func TestPublishRefusesAnUnknownGitignoreBeforeAskingTheForge(t *testing.T) {
+	t.Parallel()
+
+	f := newPublishForge(t, http.StatusCreated, "")
+	e, service := publishRepo(t, f)
+
+	_, err := service.PublishRepository(context.Background(), e.root, PublishInput{Host: f.host(), Owner: "me", Name: "app", Gitignore: "../../etc"})
+	if errorCode(err) != CodeInvalidArgument || len(f.changes()) != 0 {
+		t.Errorf("error = %v, verzoeken = %q, want invalid argument zonder verzoek", err, f.changes())
 	}
 }
 

@@ -8666,6 +8666,13 @@ export class LinkResult {
      */
     "fetchError": string;
 
+    /**
+     * CanPush: de fetch lukte, de forge-repository heeft nog geen enkele branch en de huidige branch heeft commits. Dan biedt
+     * de app aan die branch te pushen; zonder dat blijft de forge leeg terwijl lokaal alles is gecommit. Branch is die branch.
+     */
+    "canPush": boolean;
+    "branch": string;
+
     /** Creates a new LinkResult instance. */
     constructor($$source: Partial<LinkResult> = {}) {
         if (!("name" in $$source)) {
@@ -8679,6 +8686,12 @@ export class LinkResult {
         }
         if (!("fetchError" in $$source)) {
             this["fetchError"] = "";
+        }
+        if (!("canPush" in $$source)) {
+            this["canPush"] = false;
+        }
+        if (!("branch" in $$source)) {
+            this["branch"] = "";
         }
 
         Object.assign(this, $$source);
@@ -12136,6 +12149,13 @@ export class PublishInput {
      */
     "private": boolean;
 
+    /**
+     * Readme en Gitignore vragen om een README.md en een .gitignore (het id van een sjabloon uit StarterTemplates; leeg is
+     * geen): de app schrijft ze lokaal, maakt er een commit van en pusht die mee. Een bestand dat er al staat, blijft zoals het is.
+     */
+    "readme": boolean;
+    "gitignore": string;
+
     /** Creates a new PublishInput instance. */
     constructor($$source: Partial<PublishInput> = {}) {
         if (!("host" in $$source)) {
@@ -12152,6 +12172,12 @@ export class PublishInput {
         }
         if (!("private" in $$source)) {
             this["private"] = false;
+        }
+        if (!("readme" in $$source)) {
+            this["readme"] = false;
+        }
+        if (!("gitignore" in $$source)) {
+            this["gitignore"] = "";
         }
 
         Object.assign(this, $$source);
@@ -12235,6 +12261,12 @@ export class PublishResult {
      */
     "pushError": string;
 
+    /**
+     * Added zijn de bestanden die de app schreef en in een commit zette; Skipped de bestanden die er al stonden en dus bleven.
+     */
+    "added": string[];
+    "skipped": string[];
+
     /** Creates a new PublishResult instance. */
     constructor($$source: Partial<PublishResult> = {}) {
         if (!("name" in $$source)) {
@@ -12263,6 +12295,12 @@ export class PublishResult {
         }
         if (!("pushError" in $$source)) {
             this["pushError"] = "";
+        }
+        if (!("added" in $$source)) {
+            this["added"] = [];
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = [];
         }
 
         Object.assign(this, $$source);
