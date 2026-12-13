@@ -102,7 +102,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
         </div>
       } @else if (result(); as done) {
         <div class="publish__result" role="status">
-          @if (done.pushed) {
+          @if (done.pushed || pushed()) {
             <p>
               Published {{ done.branch }} to <span class="mono selectable">{{ done.name }}</span
               >{{ done.private ? ' (private)' : ' (public)' }}.
@@ -120,10 +120,18 @@ export function publishConfirmation(host: string, owner: string, name: string, i
               }
             </p>
           }
+          @if (pushProblem(); as text) {
+            <p class="dialog__error" role="alert">{{ text }}</p>
+          }
           <p class="dialog__hint mono selectable">{{ done.url }}</p>
         </div>
         <div class="dialog__actions">
-          <button type="button" class="button button--primary" (click)="ref.close(result())">Close</button>
+          @if (!done.pushed && !pushed() && done.remoteSet) {
+            <button type="button" class="button button--primary" [disabled]="pushing()" (click)="pushLinked()">
+              {{ pushing() ? 'Pushing…' : 'Push ' + done.branch }}
+            </button>
+          }
+          <button type="button" class="button" [class.button--primary]="done.pushed || pushed() || !done.remoteSet" [disabled]="pushing()" (click)="ref.close(result())">Close</button>
         </div>
       } @else if (!loaded()) {
         <p class="dialog__hint">Loading…</p>

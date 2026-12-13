@@ -277,6 +277,32 @@ describe('PublishDialog', () => {
     expect(text(dialog()!)).toContain('The empty repository stays on the forge; the app deleted nothing.');
   });
 
+  it('biedt een nieuwe push aan als de eerste mislukte, en meldt het resultaat daarna', async () => {
+    backend.publishRepository.mockResolvedValue(result({ pushed: false, pushError: 'auth_failed' }));
+    backend.push.mockReturnValue({ result: Promise.resolve(), cancel: () => undefined });
+    await open();
+    await pressPublish();
+
+    button('Create and push')!.click();
+    await vi.waitFor(() => expect(button('Push main')).toBeDefined());
+    button('Push main')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('Published main to'));
+    expect(backend.push).toHaveBeenCalledWith('C:\\code\\my app');
+    expect(button('Push main')).toBeUndefined();
+  });
+
+  it('biedt geen push aan zolang origin niet gezet is', async () => {
+    backend.publishRepository.mockResolvedValue(result({ remoteSet: false, pushed: false, pushError: 'origin could not be set' }));
+    await open();
+    await pressPublish();
+
+    button('Create and push')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('origin is not set'));
+    expect(button('Push main')).toBeUndefined();
+  });
+
   it('zegt niet dat origin gezet is als dat mislukte', async () => {
     backend.publishRepository.mockResolvedValue(result({ remoteSet: false, pushed: false, pushError: 'origin could not be set' }));
     await open();

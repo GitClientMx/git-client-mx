@@ -66,7 +66,7 @@ no remote. If the fetch fails (often a missing login), `origin` stays set and th
   - Forgejo, Gitea and Codeberg: the token needs `write:repository`, and `write:organization` to create under an organization.
   - Bitbucket: the token needs `admin:repository:bitbucket`, and your role in the workspace must allow creating repositories.
 - **The push fails.** The repository was created, so the dialog says that it is there, and that it is empty. `origin` is set, so
-  you can fix the cause (often a login) and press **Publish** in the toolbar, which pushes the branch to `origin`. The app **never deletes** the empty repository
+  you can fix the cause (often a login) and press **Push <branch>** in the dialog, or **Publish** in the toolbar; both push the branch to `origin`. The app **never deletes** the empty repository
   for you: if you do not want it, remove it on the forge.
 
   ![The dialog after a failed push: the repository was created but main was not pushed, the empty repository stays on the forge](../../assets/screenshots/publish-push-failed.png)
