@@ -255,6 +255,9 @@ export function publishConfirmation(host: string, owner: string, name: string, i
             }
           </select>
         </label>
+        @if (templatesProblem(); as text) {
+          <p class="dialog__hint dialog__error">The .gitignore templates could not be loaded: {{ text }}</p>
+        }
 
         <p class="dialog__hint">
           The repository is created empty. Then origin is set to it and {{ context.branch }} is pushed with upstream, using the login git has
@@ -319,6 +322,7 @@ export class PublishDialog {
   protected readonly readme = signal(false);
   protected readonly gitignore = signal('');
   protected readonly gitignores = signal<StarterTemplate[]>([]);
+  protected readonly templatesError = signal<AppError | null>(null);
 
   protected readonly mode = signal<'new' | 'existing'>('new');
   protected readonly repositories = signal<ForgeRepository[]>([]);
@@ -352,6 +356,11 @@ export class PublishDialog {
     return error === null ? null : describeForgeAction(error);
   });
 
+  protected readonly templatesProblem = computed(() => {
+    const error = this.templatesError();
+
+    return error === null ? null : describeForgeAction(error);
+  });
   protected readonly pushProblem = computed(() => {
     const error = this.pushError();
 
@@ -492,6 +501,16 @@ export class PublishDialog {
     }
   }
 
+  /** De sjablonen voor de .gitignore. Lukt het ophalen niet, dan blijft alleen "None" over en zegt de dialoog waarom. */
+  private async loadTemplates(): Promise<void> {
+
+    try {
+      this.gitignores.set((await this.backend.starterTemplates()).gitignores);
+    } catch (error) {
+      this.templatesError.set(toAppError(error));
+    }
+  }
+
   /** De bestanden die de app erbij zet: de README.md en de .gitignore, voor zover de gebruiker ze vroeg. */
   private starterFiles(input: PublishInput): string[] {
 
@@ -517,8 +536,7 @@ export class PublishDialog {
     try {
       const hosts = await this.backend.publishHosts();
 
-      // De sjablonen zitten in de app; zonder lijst blijft alleen de keuze "None" over.
-      this.backend.starterTemplates().then((templates) => this.gitignores.set(templates.gitignores), () => undefined);
+      await this.loadTemplates();
 
       this.hosts.set(hosts);
 

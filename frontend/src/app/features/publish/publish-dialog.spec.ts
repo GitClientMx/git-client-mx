@@ -288,6 +288,15 @@ describe('PublishDialog', () => {
     expect(backend.publishRepository).toHaveBeenCalledWith('C:\\code\\my app', expect.objectContaining({ readme: true, gitignore: 'Go' }));
   });
 
+  it('zegt dat de .gitignore-sjablonen niet geladen konden worden, en laat de rest werken', async () => {
+    backend.starterTemplates.mockRejectedValue(new AppError('invalid_argument', 'templates broke'));
+    await open();
+
+    expect(text(dialog()!)).toContain('The .gitignore templates could not be loaded');
+    expect([...dialog()!.querySelectorAll('select')[2].options].map((option) => option.value)).toEqual(['']);
+    expect(button('Publish…')!.disabled).toBe(false);
+  });
+
   it('vraagt standaard geen README en geen .gitignore', async () => {
     await open();
 
