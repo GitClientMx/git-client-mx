@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, ForgeRepository, LinkResult, PublishHost, PublishInput, PublishOwner, PublishResult } from '../../core/wails/backend';
+import { Backend, ForgeRepository, LinkResult, PublishHost, PublishInput, PublishOwner, PublishResult, StarterTemplate } from '../../core/wails/backend';
 import { describeForgeAction } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -45,12 +45,17 @@ export function publishNameError(name: string): string | null {
  * De tekst van de bevestiging: zegt wat er gebeurt en waar, en of de repository voor iedereen te lezen wordt.
  * Niets gaat naar de forge voordat de gebruiker hierop klikt.
  */
-export function publishConfirmation(host: string, owner: string, name: string, isPrivate: boolean, branch: string): string {
+export function publishConfirmation(host: string, owner: string, name: string, isPrivate: boolean, branch: string, files: string[] = []): string {
 
   const visibility = isPrivate ? 'a private repository, which only you and the people you invite can read' : 'a PUBLIC repository: everyone on the internet can read it';
 
+  const verb = files.length === 1 ? 'is' : 'are';
+  const added =
+    files.length === 0 ? '' : `${files.join(' and ')} ${verb} added in a commit of their own (a file that exists already stays as it is), and that commit is pushed too.\n\n`;
+
   return (
     `This creates ${owner}/${name.trim()} on ${host} as ${visibility}.\n\n` +
+    added +
     `Then origin is set to it and ${branch} is pushed, with upstream. If the push fails, the empty repository stays on ${host}; the app deletes nothing there.`
   );
 }
@@ -122,6 +127,12 @@ export function publishConfirmation(host: string, owner: string, name: string, i
           }
           @if (pushProblem(); as text) {
             <p class="dialog__error" role="alert">{{ text }}</p>
+          }
+          @if (done.added.length > 0) {
+            <p class="dialog__hint">Added {{ done.added.join(' and ') }} in a commit.</p>
+          }
+          @if (done.skipped.length > 0) {
+            <p class="dialog__hint">{{ done.skipped.join(' and ') }} already existed and was left as it is.</p>
           }
           <p class="dialog__hint mono selectable">{{ done.url }}</p>
         </div>
@@ -230,6 +241,21 @@ export function publishConfirmation(host: string, owner: string, name: string, i
           <p class="dialog__hint dialog__error">Everyone on the internet will be able to read this repository.</p>
         }
 
+        <label class="publish__private">
+          <input type="checkbox" [checked]="readme()" [disabled]="busy()" (change)="readme.set(!readme())" />
+          Add a README.md
+        </label>
+
+        <label class="field">
+          .gitignore
+          <select class="field__input" [disabled]="busy()" (appChange)="gitignore.set($event)">
+            <option value="" [selected]="gitignore() === ''">None</option>
+            @for (item of gitignores(); track item.id) {
+              <option [value]="item.id" [selected]="item.id === gitignore()">{{ item.name }}</option>
+            }
+          </select>
+        </label>
+
         <p class="dialog__hint">
           The repository is created empty. Then origin is set to it and {{ context.branch }} is pushed with upstream, using the login git has
           for {{ hostName() }}.
@@ -290,6 +316,9 @@ export class PublishDialog {
   protected readonly name = signal(suggestedName(this.context.name));
   protected readonly description = signal('');
   protected readonly isPrivate = signal(true);
+  protected readonly readme = signal(false);
+  protected readonly gitignore = signal('');
+  protected readonly gitignores = signal<StarterTemplate[]>([]);
 
   protected readonly mode = signal<'new' | 'existing'>('new');
   protected readonly repositories = signal<ForgeRepository[]>([]);
@@ -421,10 +450,12 @@ export class PublishDialog {
       name: this.name().trim(),
       description: this.description().trim(),
       private: this.isPrivate(),
+      readme: this.readme(),
+      gitignore: this.gitignore(),
     };
     const agreed = await confirm(this.dialog, {
       title: input.private ? 'Publish privately?' : 'Publish publicly?',
-      message: publishConfirmation(input.host, input.owner, input.name, input.private, this.context.branch),
+      message: publishConfirmation(input.host, input.owner, input.name, input.private, this.context.branch, this.starterFiles(input)),
       confirm: input.private ? 'Create and push' : 'Create public repository',
       danger: !input.private,
     });
@@ -461,6 +492,12 @@ export class PublishDialog {
     }
   }
 
+  /** De bestanden die de app erbij zet: de README.md en de .gitignore, voor zover de gebruiker ze vroeg. */
+  private starterFiles(input: PublishInput): string[] {
+
+    return [...(input.readme ? ['README.md'] : []), ...(input.gitignore !== '' ? ['.gitignore'] : [])];
+  }
+
   private async link(): Promise<void> {
 
     this.busy.set(true);
@@ -479,6 +516,9 @@ export class PublishDialog {
 
     try {
       const hosts = await this.backend.publishHosts();
+
+      // De sjablonen zitten in de app; zonder lijst blijft alleen de keuze "None" over.
+      this.backend.starterTemplates().then((templates) => this.gitignores.set(templates.gitignores), () => undefined);
 
       this.hosts.set(hosts);
 

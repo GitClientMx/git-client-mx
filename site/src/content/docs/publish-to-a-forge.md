@@ -27,6 +27,7 @@ and whether everyone can read it.
    - **Name**: letters, digits, dots, dashes and underscores. The name of the folder is suggested.
    - **Description**: optional, at most 350 characters.
    - **Private repository**: on by default.
+   - **Add a README.md** and **.gitignore** (both off by default): the app writes them in your folder, commits only those files and pushes that commit with the rest. A file that exists already is never overwritten; the dialog tells you which ones it left alone.
 
    ![The Publish to dialog with the host codeberg.org, the owner sam, the name tidewatch, a description and Private repository ticked](../../assets/screenshots/publish-form.png)
 

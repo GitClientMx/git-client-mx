@@ -12149,6 +12149,13 @@ export class PublishInput {
      */
     "private": boolean;
 
+    /**
+     * Readme en Gitignore vragen om een README.md en een .gitignore (het id van een sjabloon uit StarterTemplates; leeg is
+     * geen): de app schrijft ze lokaal, maakt er een commit van en pusht die mee. Een bestand dat er al staat, blijft zoals het is.
+     */
+    "readme": boolean;
+    "gitignore": string;
+
     /** Creates a new PublishInput instance. */
     constructor($$source: Partial<PublishInput> = {}) {
         if (!("host" in $$source)) {
@@ -12165,6 +12172,12 @@ export class PublishInput {
         }
         if (!("private" in $$source)) {
             this["private"] = false;
+        }
+        if (!("readme" in $$source)) {
+            this["readme"] = false;
+        }
+        if (!("gitignore" in $$source)) {
+            this["gitignore"] = "";
         }
 
         Object.assign(this, $$source);
@@ -12248,6 +12261,12 @@ export class PublishResult {
      */
     "pushError": string;
 
+    /**
+     * Added zijn de bestanden die de app schreef en in een commit zette; Skipped de bestanden die er al stonden en dus bleven.
+     */
+    "added": string[];
+    "skipped": string[];
+
     /** Creates a new PublishResult instance. */
     constructor($$source: Partial<PublishResult> = {}) {
         if (!("name" in $$source)) {
@@ -12276,6 +12295,12 @@ export class PublishResult {
         }
         if (!("pushError" in $$source)) {
             this["pushError"] = "";
+        }
+        if (!("added" in $$source)) {
+            this["added"] = [];
+        }
+        if (!("skipped" in $$source)) {
+            this["skipped"] = [];
         }
 
         Object.assign(this, $$source);

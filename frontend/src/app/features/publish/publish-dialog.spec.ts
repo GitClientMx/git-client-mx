@@ -29,6 +29,8 @@ function result(overrides: Partial<PublishResult> = {}): PublishResult {
     remoteSet: true,
     pushed: true,
     pushError: '',
+    added: [],
+    skipped: [],
     ...overrides,
   };
 }
@@ -229,6 +231,8 @@ describe('PublishDialog', () => {
       name: 'my-app',
       description: 'My app',
       private: true,
+      readme: false,
+      gitignore: '',
     });
 
     button('Close')!.click();
@@ -264,6 +268,34 @@ describe('PublishDialog', () => {
 
     expect(backend.publishRepository).not.toHaveBeenCalled();
     expect(dialog()).not.toBeNull();
+  });
+
+  it('stuurt de keuze voor een README en een .gitignore mee, noemt ze in de bevestiging en meldt wat er is toegevoegd', async () => {
+    backend.publishRepository.mockResolvedValue(result({ added: ['.gitignore'], skipped: ['README.md'] }));
+    await open();
+
+    const checkbox = dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+    checkbox.click();
+    await choose(2, 'Go');
+    await pressPublish();
+
+    expect(text(document.querySelector('app-confirm-dialog')!)).toContain('README.md and .gitignore are added in a commit of their own');
+
+    button('Create and push')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('Added .gitignore in a commit.'));
+    expect(text(dialog()!)).toContain('README.md already existed and was left as it is.');
+    expect(backend.publishRepository).toHaveBeenCalledWith('C:\\code\\my app', expect.objectContaining({ readme: true, gitignore: 'Go' }));
+  });
+
+  it('vraagt standaard geen README en geen .gitignore', async () => {
+    await open();
+
+    expect(dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1].checked).toBe(false);
+    expect(dialog()!.querySelectorAll<HTMLSelectElement>('select')[2].value).toBe('');
+    await pressPublish();
+
+    expect(text(document.querySelector('app-confirm-dialog')!)).not.toContain('added in a commit');
   });
 
   it('zegt dat de lege repository blijft staan als de push mislukte', async () => {
