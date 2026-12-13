@@ -14,6 +14,7 @@ import { RemoteUrlStore } from './core/state/remote-url-store';
 import { RepositoryStore } from './core/state/repository-store';
 import { SystemStore } from './core/state/system-store';
 import { TerminalStore } from './core/state/terminal-store';
+import { ToastStore } from './core/state/toast-store';
 import { UpdateStore } from './core/state/update-store';
 import { RoutinePlanner } from './features/worktrees/routine-planner';
 import { WorktreeStore } from './core/state/worktree-store';
@@ -29,6 +30,7 @@ import { McpPrompter } from './features/mcp/mcp-confirm';
 import { OperationBar } from './features/operation/operation-bar';
 import { BranchMenu } from './features/shell/branch-menu';
 import { RepositoryTabs } from './features/shell/repository-tabs';
+import { parseTrayAction } from './features/shell/tray-action';
 import { RepositoryMenu } from './features/shell/repository-menu';
 import { HealthNotice } from './features/health/health-notice';
 import { Lookup } from './features/lookup/lookup';
@@ -104,6 +106,7 @@ export class App {
   private readonly worktrees = inject(WorktreeStore);
   private readonly queue = inject(MergeQueueStore);
   private readonly landing = inject(LandingStore);
+  private readonly toasts = inject(ToastStore);
 
   /** Waar de werkbak uit bestaat; ook de melding van het besturingssysteem kiest daarmee zijn dossier. */
   private readonly dossierSources = computed<DossierSources>(() => ({
@@ -185,6 +188,9 @@ export class App {
       }
     });
     inject(DestroyRef).onDestroy(stopAttention);
+    // Een keuze in het menu van het tray-icoon die het venster moet uitvoeren.
+    const stopTray = this.backend.onTrayAction((id) => void this.runTrayAction(id));
+    inject(DestroyRef).onDestroy(stopTray);
     // Een map uit de commandoregel (`git-client-mx .`) terwijl de app al draait: als tab openen.
     const stopLaunch = this.backend.onLaunchOpen(() => void this.openLaunched());
     inject(DestroyRef).onDestroy(stopLaunch);
@@ -193,6 +199,45 @@ export class App {
     void this.backend.quitAvailable().then((available) => this.canQuit.set(available), () => undefined);
     void this.restoreTabs();
     void this.updates.start();
+  }
+
+  /** Voert een keuze uit het menu van het tray-icoon uit; de backend heeft het venster dan al naar voren gehaald. */
+  private async runTrayAction(id: string): Promise<void> {
+
+    const action = parseTrayAction(id);
+
+    switch (action?.kind) {
+      case 'fetch':
+        await this.autoFetch.fetchNow();
+        break;
+      case 'settings':
+        await this.router.navigateByUrl('/settings');
+        break;
+      case 'terminal':
+        this.openShell();
+        break;
+      case 'cockpit':
+        await this.router.navigateByUrl('/worktrees');
+        break;
+      case 'update':
+        await this.updates.check(true);
+
+        if (this.updates.release() === null) {
+          this.toasts.success('Git Client MX is up to date.');
+        } else {
+          openUpdateDialog(this.dialog);
+        }
+
+        break;
+      case 'open':
+        if (await this.repository.open(action.path)) {
+          await this.router.navigateByUrl(START_VIEW);
+        }
+
+        break;
+      case undefined:
+        break;
+    }
   }
 
   /** De tabs van de vorige keer terug; van het startscherm dan meteen naar de werkbak. */

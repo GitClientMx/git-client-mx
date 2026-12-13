@@ -136,6 +136,22 @@ To really quit, use **Quit** at the right end of the top bar, which asks first, 
 
 With **Settings > Start when I sign in to Windows, in the tray**, only the tray icon shows after you sign in.
 
+### The tray menu
+
+Right-click the tray icon for more than Open and Quit:
+
+| Item | What it does |
+| --- | --- |
+| **Open the cockpit** | Opens Worktrees. When agents need you it reads "2 waiting for you" or "1 blocked" instead. |
+| **Fetch now**, **New terminal**, **Settings…** | Bring the window forward and do that in the repository you were last in. |
+| **Recent repositories** | The last eight repositories; a click opens one as a tab. |
+| **Pause notifications for 1 hour** | Silences every agent and queue notification until the hour is over, or until you choose **Resume notifications**. Restarting the app turns them on again. |
+| **Start with Windows** | Ticked when the app starts at sign-in; a click switches it. |
+| **Check for updates** | Looks for a newer version and shows it. |
+| **Open data folder** | Opens the folder with the settings of the app. |
+
+The menu refreshes itself every few seconds, so the agent counts can lag a little.
+
 ## Your first commit
 
 1. Open **Changes** (`Ctrl+1`). The files you changed are listed under **Changes**. Click one to see what

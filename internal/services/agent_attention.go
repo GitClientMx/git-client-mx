@@ -15,6 +15,10 @@ import (
 // (leeg bij een melding over de wachtrij). De frontend opent dan de cockpit.
 const EventAttentionOpen = "attention:open"
 
+// EventTrayAction meldt dat de gebruiker in het menu van het tray-icoon iets koos wat het venster uitvoert; de data is het
+// ID van de actie (zie desktop.TrayMenu), bij een recente repository "open:<pad>".
+const EventTrayAction = "tray:action"
+
 // AttentionKind is een soort melding; per soort is ze aan of uit te zetten.
 type AttentionKind string
 
@@ -77,6 +81,28 @@ type AgentAttention struct {
 
 	mu   sync.Mutex
 	last map[string]time.Time
+	// pausedUntil is tot wanneer alle meldingen stil staan; alleen in het geheugen, zodat een herstart ze weer aanzet.
+	pausedUntil time.Time
+}
+
+// PauseUntil zet alle meldingen stil tot until; een tijd in het verleden (of de nulwaarde) zet ze weer aan.
+func (a *AgentAttention) PauseUntil(until time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.pausedUntil = until
+}
+
+// PausedUntil geeft tot wanneer de meldingen stil staan, of de nulwaarde als ze aan staan.
+func (a *AgentAttention) PausedUntil() time.Time {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if !a.pausedUntil.After(a.now()) {
+		return time.Time{}
+	}
+
+	return a.pausedUntil
 }
 
 // NewAgentAttention maakt een AgentAttention.
@@ -167,6 +193,11 @@ func (a *AgentAttention) notify(kind AttentionKind, key, title, body string) {
 	id := string(kind) + "\x00" + pathKey(key)
 	a.mu.Lock()
 	now := a.now()
+	if now.Before(a.pausedUntil) {
+		a.mu.Unlock()
+
+		return
+	}
 	if previous, ok := a.last[id]; ok && now.Sub(previous) < attentionRepeat {
 		a.mu.Unlock()
 

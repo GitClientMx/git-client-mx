@@ -157,6 +157,24 @@ func (s *AgentStatuses) get(path string) (AgentStatus, bool) {
 	return status, ok
 }
 
+// Counts geeft hoeveel agents op de gebruiker wachten (met een vraag) en hoeveel niet verder kunnen, volgens hun laatste melding.
+func (s *AgentStatuses) Counts() (waiting, blocked int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, status := range s.byPath {
+		switch status.State {
+		case AgentWaiting:
+			waiting++
+		case AgentBlocked:
+			blocked++
+		case AgentWorking, AgentDone:
+		}
+	}
+
+	return waiting, blocked
+}
+
 // setCriteria onthoudt de acceptatiecriteria van de spec van de worktree op path; leeg vergeet ze.
 func (s *AgentStatuses) setCriteria(path string, criteria []string) {
 	s.mu.Lock()

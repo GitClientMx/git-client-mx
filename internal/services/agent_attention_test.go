@@ -107,6 +107,64 @@ func TestAttentionStaysQuietWhenTheWindowIsInFrontOrTheKindIsOff(t *testing.T) {
 	}
 }
 
+func TestAttentionPauseSilencesEveryKindUntilTheEnd(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+	until := h.now.Add(time.Hour)
+
+	h.attention.PauseUntil(until)
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentDone})
+	h.attention.Status(`C:\work\b`, AgentStatus{State: AgentBlocked})
+	if len(h.sent) != 0 {
+		t.Fatalf("sent = %+v during the pause, want nothing", h.sent)
+	}
+	if got := h.attention.PausedUntil(); !got.Equal(until) {
+		t.Fatalf("PausedUntil = %v, want %v", got, until)
+	}
+
+	h.now = until.Add(time.Second)
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentDone})
+	if len(h.sent) != 1 {
+		t.Fatalf("sent = %+v after the pause, want the notice back", h.sent)
+	}
+	if got := h.attention.PausedUntil(); !got.IsZero() {
+		t.Fatalf("PausedUntil = %v after the end, want zero", got)
+	}
+}
+
+func TestAttentionResumeEndsThePauseEarly(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	h.attention.PauseUntil(h.now.Add(time.Hour))
+	h.attention.PauseUntil(time.Time{})
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentDone})
+
+	if len(h.sent) != 1 {
+		t.Fatalf("sent = %+v after resuming, want 1", h.sent)
+	}
+}
+
+func TestAgentStatusesCountWaitingAndBlocked(t *testing.T) {
+	t.Parallel()
+
+	statuses := NewAgentStatuses(nil)
+	statuses.set(`C:\work\a`, AgentWaiting, "which database?")
+	statuses.set(`C:\work\b`, AgentWaiting, "ok?")
+	statuses.set(`C:\work\c`, AgentBlocked, "need a key")
+	statuses.set(`C:\work\d`, AgentDone, "")
+	statuses.set(`C:\work\e`, AgentWorking, "")
+	// Een nieuwe melding van dezelfde agent vervangt de vorige.
+	statuses.set(`C:\work\b`, AgentWorking, "")
+
+	waiting, blocked := statuses.Counts()
+	if waiting != 1 || blocked != 1 {
+		t.Fatalf("Counts = %d waiting, %d blocked, want 1 and 1", waiting, blocked)
+	}
+}
+
 func TestAttentionNoticesTheQueue(t *testing.T) {
 	t.Parallel()
 

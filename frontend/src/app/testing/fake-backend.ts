@@ -1360,6 +1360,7 @@ export function createFakeBackend(): FakeBackend {
     takeLaunchPath: () => vi.fn<Backend['takeLaunchPath']>().mockResolvedValue(''),
     onLaunchOpen: () => vi.fn<Backend['onLaunchOpen']>(() => () => undefined),
     onAttentionOpen: () => vi.fn<Backend['onAttentionOpen']>(() => () => undefined),
+    onTrayAction: () => vi.fn<Backend['onTrayAction']>(() => () => undefined),
     ignorePattern: () => vi.fn<Backend['ignorePattern']>((path, scope) => Promise.resolve(`${scope}:${path}`)),
     ignoreFile: () => vi.fn<Backend['ignoreFile']>((_root, _path, scope) => Promise.resolve({ pattern: `${scope}`, added: true, tracked: [] })),
     stopTracking: () => vi.fn<Backend['stopTracking']>().mockResolvedValue(undefined),

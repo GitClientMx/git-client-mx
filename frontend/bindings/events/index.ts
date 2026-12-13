@@ -119,6 +119,11 @@ export const TerminalOutput = "terminal:output";
 export const TerminalPrompt = "terminal:prompt";
 
 /**
+ * Name of the custom event "tray:action".
+ */
+export const TrayAction = "tray:action";
+
+/**
  * Name of the custom event "worktrees:status".
  */
 export const WorktreesStatus = "worktrees:status";

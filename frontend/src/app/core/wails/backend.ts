@@ -20,6 +20,7 @@ import {
   TerminalExited,
   TerminalOutput as TerminalOutputEvent,
   TerminalPrompt as TerminalPromptEvent,
+  TrayAction,
   WorktreesStatus,
   BrowseFileChanged,
   NotesSuggested,
@@ -840,6 +841,17 @@ export class Backend {
   onAttentionOpen(handler: (path: string) => void): () => void {
 
     return Events.On(AttentionOpen, (event) => handler(event.data));
+  }
+
+  /**
+   * Roept `handler` aan als de gebruiker in het menu van het tray-icoon iets koos wat het venster uitvoert, met het ID van de
+   * actie (`fetch`, `settings`, `terminal`, `cockpit`, `update`, of `open:<pad>` voor een recente repository).
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onTrayAction(handler: (id: string) => void): () => void {
+
+    return Events.On(TrayAction, (event) => handler(event.data));
   }
 
   /** De bestanden en hunks van de commits van `from` tot HEAD, om over nieuwe commits te verdelen. */

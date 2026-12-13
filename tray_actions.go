@@ -1,0 +1,60 @@
+package main
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"git-client-mx/internal/desktop"
+	"git-client-mx/internal/services"
+	"git-client-mx/internal/settings"
+)
+
+// trayState verzamelt wat het menu van het tray-icoon toont. Een fout bij het lezen laat dat deel leeg:
+// het menu hoort er altijd te zijn, ook als de instellingen even niet te lezen zijn.
+func trayState(store *settings.Store, statuses *services.AgentStatuses, notices *services.AgentAttention, autostart *services.AutostartService) desktop.TrayState {
+	state := desktop.TrayState{Now: time.Now(), PausedUntil: notices.PausedUntil(), Version: appVersion}
+	state.Waiting, state.Blocked = statuses.Counts()
+
+	if recent, err := store.Recent(); err == nil {
+		for _, repository := range recent {
+			state.Recent = append(state.Recent, desktop.TrayRecent{Path: repository.Path, Name: repository.Name})
+		}
+	}
+
+	if status, err := autostart.Status(context.Background()); err == nil {
+		state.AutostartSupported, state.AutostartOn = status.Supported, status.Enabled
+	}
+
+	return state
+}
+
+// doTrayAction voert een klik in het menu van het tray-icoon uit. Wat het venster moet doen (fetch, instellingen,
+// terminal, cockpit, update, een repository openen) gaat naar toWindow; de rest doet de backend zelf.
+func doTrayAction(id, dataDir string, app *application.App, notices *services.AgentAttention, autostart *services.AutostartService, toWindow func(id string)) {
+	switch id {
+	case desktop.TrayQuit:
+		app.Quit()
+	case desktop.TrayPause:
+		notices.PauseUntil(time.Now().Add(desktop.TrayPauseFor))
+	case desktop.TrayResume:
+		notices.PauseUntil(time.Time{})
+	case desktop.TrayAutostart:
+		status, err := autostart.Status(context.Background())
+		if err == nil {
+			err = autostart.SetEnabled(context.Background(), !status.Enabled)
+		}
+
+		if err != nil {
+			slog.Warn("autostart vanuit de tray", "error", err)
+		}
+	case desktop.TrayDataFolder:
+		if err := desktop.OpenFile("", dataDir); err != nil {
+			slog.Warn("gegevensmap openen", "error", err)
+		}
+	default:
+		toWindow(id)
+	}
+}

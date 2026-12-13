@@ -75,6 +75,7 @@ func init() {
 	application.RegisterEvent[string](services.EventMergeQueue)
 	application.RegisterEvent[string](services.EventSemanticConflicts)
 	application.RegisterEvent[string](services.EventAttentionOpen)
+	application.RegisterEvent[string](services.EventTrayAction)
 	application.RegisterEvent[string](services.EventLaunchOpen)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 	application.RegisterEvent[string](services.EventBisectRepro)
@@ -661,7 +662,20 @@ func main() {
 	}
 	// Na PresentWindow: die bewaart bij het sluiten eerst de venstermaat.
 	if tray {
-		desktop.KeepInTray(app, window, trayIcon, attention)
+		// Het menu vernieuwt zich zelf elke paar seconden en na elke klik; wat een agent meldt staat er dan binnen enkele seconden in.
+		desktop.KeepInTray(app, window, trayIcon, desktop.TrayHooks{
+			Open: attention,
+			State: func() desktop.TrayState {
+				return trayState(store, statuses, notices, autostart)
+			},
+			Do: func(id string) {
+				doTrayAction(id, filepath.Dir(settingsPath), app, notices, autostart, func(id string) {
+					// Wat het venster uitvoert: eerst naar voren, dan de actie.
+					attention()
+					notifier.Emit(services.EventTrayAction, id)
+				})
+			},
+		})
 	}
 
 	// Een klik op een melding haalt het venster naar voren en opent de cockpit bij die agent.

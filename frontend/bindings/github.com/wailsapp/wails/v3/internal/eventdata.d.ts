@@ -40,6 +40,7 @@ declare module "@wailsio/runtime" {
             "terminal:exited": services$0.TerminalExit;
             "terminal:output": services$0.TerminalOutput;
             "terminal:prompt": services$0.TerminalPrompt;
+            "tray:action": string;
             "worktrees:status": string;
         }
     }
