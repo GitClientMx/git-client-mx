@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { repositoryOpen } from './core/state/repository-open.guard';
+import { sameRepository } from './core/state/same-repository.guard';
 import { ChangesPage } from './features/changes/changes-page';
 import { HistoryPage } from './features/history/history-page';
 import { StartPage } from './features/start/start-page';
@@ -74,12 +75,14 @@ export const routes: Routes = [
   {
     path: 'compare',
     loadComponent: () => import('./features/compare/compare-page').then((m) => m.ComparePage),
-    canActivate: [repositoryOpen],
+    canActivate: [repositoryOpen, sameRepository],
+    runGuardsAndResolvers: 'always',
   },
   {
     path: 'blame',
     loadComponent: () => import('./features/blame/blame-page').then((m) => m.BlamePage),
-    canActivate: [repositoryOpen],
+    canActivate: [repositoryOpen, sameRepository],
+    runGuardsAndResolvers: 'always',
   },
   {
     path: 'outgoing',
@@ -90,7 +93,8 @@ export const routes: Routes = [
   {
     path: 'browse',
     loadComponent: () => import('./features/browse/browse-page').then((m) => m.BrowsePage),
-    canActivate: [repositoryOpen],
+    canActivate: [repositoryOpen, sameRepository],
+    runGuardsAndResolvers: 'always',
     title: 'Browse files — Git Client MX',
   },
   {
