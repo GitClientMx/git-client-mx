@@ -36,13 +36,6 @@ export class AgentLaunchActions {
    */
   async newAgent(onTopOf: WorktreeInfo | null = null, initial?: NewAgentInitial): Promise<void> {
 
-    // Een agent-branch begint op een commit: dat zeggen we vóór de dialoog, niet na het invullen.
-    if (onTopOf === null && this.repositories.repository()?.head.unborn) {
-      this.toasts.error('This repository has no commits yet. Make a first commit: every agent starts on a new branch from it.');
-
-      return;
-    }
-
     // Op een andere agent: de nieuwe branch begint op de zijne, en bouwt dus voort op zijn werk.
     await this.newAgentOn(onTopOf?.branch ?? '', initial);
   }
@@ -65,13 +58,7 @@ export class AgentLaunchActions {
    */
   async start(choice: NewAgentChoice, base = ''): Promise<boolean> {
 
-    if (base === '' && this.repositories.repository()?.head.unborn) {
-      this.toasts.error('This repository has no commits yet. Make a first commit: every agent starts on a new branch from it.');
-
-      return false;
-    }
-
-    // De backend controleert alles nog eens; een fout komt in actionError.
+    // Zonder commits maakt de backend zelf een lege eerste commit; een fout komt in actionError.
     const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.label);
 
     if (paths === null) {

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/textutil"
 )
 
@@ -208,6 +209,56 @@ func TestCreateMakesAnAgentWorktree(t *testing.T) {
 	status, err := w.changes.Status(context.Background(), w.root)
 	if err != nil || len(status.Files) != 0 {
 		t.Errorf("status van de hoofdwerkmap = %+v, %v", status.Files, err)
+	}
+}
+
+func TestCreateInANewRepositoryMakesAnEmptyFirstCommit(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	launcher := &fakeLauncher{running: map[int]chan struct{}{}}
+	consoles := &fakeConsoles{launcher: launcher}
+	notifier := &fakeNotifier{}
+	w := &worktreeEnv{env: e, notifier: notifier, launcher: launcher, consoles: consoles}
+	w.statuses = NewAgentStatuses(notifier)
+	w.terminals = NewTerminalService(consoles.start, notifier)
+	w.service = NewWorktreeService(e.workspace, w.trash, launcher, w.terminals, w.statuses)
+
+	// Een bestand dat nog niet gecommit is, zoals na het maken van een repository in de app.
+	if err := os.WriteFile(filepath.Join(w.root, "README.md"), []byte("# nieuw\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.git("add", "--", "README.md")
+
+	path := w.create("one")
+
+	if _, err := os.Stat(filepath.Join(path, "README.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("de agent ziet een ongecommit bestand: %v", err)
+	}
+	output := func(args ...string) string {
+		t.Helper()
+
+		out, err := git.NewRunner().Read(context.Background(), w.dir, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return strings.TrimSpace(string(out))
+	}
+
+	if got := output("log", "--format=%s", "main"); got != "Initial commit" {
+		t.Errorf("log van main = %q", got)
+	}
+	if output("rev-parse", "main") != output("rev-parse", "agent/one") {
+		t.Error("agent/one begint niet op main")
+	}
+
+	// De gestagede README staat nog gestaged, en niet in de commit.
+	if got := output("status", "--short", "--", "README.md"); !strings.HasPrefix(got, "A  README.md") {
+		t.Errorf("status = %q", got)
+	}
+	if got := output("ls-tree", "-r", "--name-only", "main"); got != "" {
+		t.Errorf("de eerste commit bevat bestanden: %q", got)
 	}
 }
 
