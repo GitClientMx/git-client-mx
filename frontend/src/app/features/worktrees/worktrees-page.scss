@@ -142,8 +142,10 @@
   list-style: none;
 }
 
+// Het icoon links naast de tekst: de globale .pick (_master-detail.scss) zet de kolom anders onder elkaar.
 .pick {
   display: flex;
+  flex-direction: row;
   gap: 10px;
   width: 100%;
   padding: var(--space-2);

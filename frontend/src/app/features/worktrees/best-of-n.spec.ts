@@ -69,6 +69,12 @@ describe('Best-of-N in de cockpit', () => {
     return [...scope.querySelectorAll(selector)].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
   }
 
+  /** De teksten in de kolom van poging `index` van de vergelijking, van boven naar onder. */
+  function column(root: HTMLElement, index: number): string[] {
+
+    return [...root.querySelectorAll('.compare tbody tr')].map((row) => row.querySelectorAll('td')[index]?.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+  }
+
   /** De worktrees met een groep pogingen erin. */
   function listWith(worktrees: WorktreeInfo[], group: ReturnType<typeof attemptGroup>['group']): WorktreeList {
 
@@ -379,10 +385,10 @@ describe('Best-of-N in de cockpit', () => {
       expect(root.querySelectorAll('.round__plus')).toHaveLength(1);
     });
 
-    it('vergelijkt de pogingen: commits, diffstat, looptijd, wachtrij, tests, rondes, review en smells', async () => {
+    it('vergelijkt de pogingen in één tabel: commit, diffstat, looptijd, wachtrij, tests, rondes, review en smells', async () => {
       const { group, worktrees } = attemptGroup('fix', 3, [
-        { ahead: 2, stat: { files: 3, added: 40, deleted: 12 }, lastActivity: new Date('2026-11-18T08:45:00Z') },
-        { ahead: 1, lastActivity: new Date('2026-11-18T09:05:00Z') },
+        { ahead: 2, subject: 'Fix the parser', stat: { files: 3, added: 40, deleted: 12 }, lastActivity: new Date('2026-11-18T08:45:00Z') },
+        { ahead: 1, subject: 'Fix it smaller', lastActivity: new Date('2026-11-18T09:05:00Z') },
         { ahead: 0, stat: null, locked: true, lockReason: 'Claude Code, started by Git Client MX (pid 1, x)' },
       ]);
       const test = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 63_000, wsl: false, distro: '', quick: false };
@@ -400,21 +406,65 @@ describe('Best-of-N in de cockpit', () => {
       groupButton(root).click();
       await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(3));
 
-      const [first, second, third] = [...root.querySelectorAll('.attempt')].map((attempt) => texts(attempt, 'dd'));
+      expect(texts(root, '.compare tbody th')).toEqual([
+        'Last commit', 'Changes', 'Commits', 'Ran', 'Merge queue', 'Tests', 'Test rounds', 'Review', 'Smells', 'Review says',
+      ]);
 
-      expect(first).toEqual(['↑2', '3 files, +40 −12', '45 min', 'Ready to merge', 'Tests passed in 1 min 3 s', '2', '1 warning', '1 skipped test']);
-      expect(second).toEqual(['↑1', '1 file, +10 −2', '1 h 5 min', 'Failed', 'Tests failed (exit code 1)', '1', 'No review', 'None found']);
-      expect(third?.[0]).toBe('None yet');
-      expect(third?.[1]).toBe('No commits yet');
-      expect(third?.[2]).toMatch(/so far$/);
-      expect(third?.slice(3)).toEqual(['Not in the queue', 'Not tested: not in the merge queue', '–', 'No review yet', 'Not checked yet']);
+      const [first, second, third] = [0, 1, 2].map((index) => column(root, index));
+
+      expect(first).toEqual([
+        'Fix the parser', '3 files, +40 −12', '↑2', '45 min', 'Ready to merge', 'Tests passed in 1 min 3 s', '2', '1 warning', '1 skipped test', 'Small and focused.',
+      ]);
+      expect(second).toEqual(['Fix it smaller', '1 file, +10 −2', '↑1', '1 h 5 min', 'Failed', 'Tests failed (exit code 1)', '1', 'No review', 'None found', '–']);
+      expect(third?.slice(0, 3)).toEqual(['No commits yet', 'No commits yet', 'None yet']);
+      expect(third?.[3]).toMatch(/so far$/);
+      expect(third?.slice(4)).toEqual(['Not in the queue', 'Not tested: not in the merge queue', '–', 'No review yet', 'Not checked yet', '–']);
       expect(root.querySelector('.task__text')?.textContent).toBe('Do fix');
-      expect(texts(root, '.attempt__note')).toContain('Small and focused.');
 
-      const smell = [...root.querySelectorAll<HTMLElement>('.attempt dd')].find((dd) => dd.textContent?.trim() === '1 skipped test');
+      // De kleur zegt de uitslag; de kolom die de wachtrij goedkeurde is groen.
+      const cells = (row: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(`.compare tr[data-row="${row}"] td`)];
 
-      expect(smell?.classList).toContain('attempt__warning');
-      expect(smell?.title).toBe('Skipped test: src/a.spec.ts:12');
+      expect(cells('tests').map((td) => td.classList.contains('cell--good'))).toEqual([true, false, false]);
+      expect(cells('tests')[1]?.classList).toContain('cell--bad');
+      expect(cells('review')[0]?.classList).toContain('cell--warning');
+      expect(cells('smells')[0]?.classList).toContain('cell--warning');
+      expect(cells('smells')[0]?.title).toBe('Skipped test: src/a.spec.ts:12');
+      expect(cells('smells')[1]?.classList).toContain('cell--good');
+      expect(cells('tests').map((td) => td.classList.contains('ready'))).toEqual([true, false, false]);
+
+      // De grootte als balkje: de grootste poging vol.
+      const bars = [...root.querySelectorAll<HTMLElement>('.size__bar')].map((bar) => parseFloat(bar.style.width));
+
+      expect(bars[0]).toBe(100);
+      expect(bars[1]).toBeCloseTo(23.08, 1);
+      expect(bars[2]).toBe(0);
+    });
+
+    it('zegt wat je moet beslissen: de stappen, een advies en waarom kiezen nog niet kan', async () => {
+      const { group, worktrees } = attemptGroup('fix', 2, [{ locked: true }, {}]);
+      const test = { command: 'npm test', passed: true, exitCode: 0, timedOut: false, output: '', checkoutMs: 0, durationMs: 63_000, wsl: false, distro: '', quick: false };
+
+      backend.worktrees.mockResolvedValue(listWith([worktree(), ...worktrees], group));
+      backend.mergeQueue.mockResolvedValue(mergeQueueList([
+        queueItem('fix-1', { state: QueueState.QueueTesting }),
+        queueItem('fix-2', { test }),
+      ], 'npm test'));
+
+      const root = await render();
+
+      groupButton(root).click();
+      await vi.waitFor(() => expect(root.querySelectorAll('.attempt')).toHaveLength(2));
+
+      expect(root.querySelector('.decide__title')?.textContent).toBe('Your move: keep the best attempt');
+      expect(texts(root, '.steps__item')).toEqual(['1 of 2 agents working', 'Tested 1 of 2', 'You pick', 'Merge into main']);
+      expect([...root.querySelectorAll('.steps__item')].map((step) => step.className.split('--')[1])).toEqual(['busy', 'busy', 'you', 'todo']);
+      expect(root.querySelector('.decide__advice')?.textContent?.trim())
+        .toBe('Attempt 2 is tested and ready. Attempt 1 is not tested yet: wait to compare them, or pick now.');
+      expect(root.querySelector('.header__title')?.textContent).toBe('Do fix');
+
+      // Waarom kiezen niet kan staat onder de knop, niet alleen in de tooltip.
+      expect(texts(root, '.attempt__hint')).toEqual(['An agent is still running in fix-1']);
+      expect(root.querySelectorAll('.attempt')[1]?.querySelector('.attempt__hint')?.textContent).toBe('An agent is still running in fix-1');
     });
 
     it('zet alle pogingen met commits in de wachtrij om ze te testen, zonder te mergen', async () => {
