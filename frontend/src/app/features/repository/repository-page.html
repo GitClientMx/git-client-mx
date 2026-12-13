@@ -14,6 +14,8 @@
         <span class="head__state head__state--{{ headline().state }}">{{ headline().text }}</span> · {{ headline().open }}
       } @else if (!store.loaded()) {
         Asking the forge…
+      } @else if (remoteModel.loaded() && remoteModel.remotes().length === 0) {
+        No remote yet
       } @else {
         No forge behind the remote
       }
@@ -87,6 +89,22 @@
 
 @if (!store.loaded()) {
   <p class="message">Asking the forge…</p>
+} @else if (!store.activity().supported && remoteModel.loaded() && remoteModel.remotes().length === 0) {
+  <div class="empty">
+    <p class="empty__title">This repository has no remote</p>
+    <p>
+      Runs, issues and pull requests come from the forge behind a remote, so there is nothing to show yet. Add a remote by its address, or create this
+      repository on a forge and push it there.
+    </p>
+    <span class="empty__actions">
+      <button type="button" class="button button--primary" [disabled]="remoteModel.busy()" (click)="remoteModel.add()">
+        <app-icon name="plus" [size]="12" /> Add remote…
+      </button>
+      <button type="button" class="button" [disabled]="remoteModel.busy() || remoteModel.currentBranch() === ''" (click)="remoteModel.publish()">
+        <app-icon name="publish" [size]="12" /> Create repository and push…
+      </button>
+    </span>
+  </div>
 } @else if (!store.activity().supported) {
   <div class="empty">
     <p class="empty__title">No forge to read</p>
