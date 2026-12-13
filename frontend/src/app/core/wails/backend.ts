@@ -296,7 +296,6 @@ import {
   ReviewOutcome,
   PullRequestSupport,
   StarterFiles,
-  StarterTemplate,
   StarterTemplates,
   RequestInfo,
   RepositoryActivity,
