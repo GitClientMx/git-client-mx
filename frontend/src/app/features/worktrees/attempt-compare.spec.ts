@@ -34,10 +34,18 @@ describe('attempt-compare', () => {
       { label: 'You pick', state: 'you' },
       { label: 'Merge into main', state: 'todo' },
     ]);
+    expect(decisionSteps([source(1, null, { ahead: 0 }), source(2, null, { ahead: 0 })], 'main')[1]).toEqual({ label: 'Tested', state: 'todo' });
     expect(decisionSteps([source(1, null, { locked: true }), source(2, null)], 'main').slice(0, 2)).toEqual([
       { label: '1 of 2 agents working', state: 'busy' },
       { label: 'Tested 0 of 2', state: 'todo' },
     ]);
+  });
+
+  it('toont alleen een balkje bij een poging met eigen commits', () => {
+    const changes = compareRows([source(1, null, { stat: { files: 2, added: 30, deleted: 10 } }), source(2, null, { ahead: 0, stat: null })], 'main')
+      .find((row) => row.key === 'changes');
+
+    expect(changes?.cells.map((cell) => [cell.text, cell.size])).toEqual([['2 files, +30 −10', 1], ['No commits yet', undefined]]);
   });
 
   it('toont Uncommitted, Conflicts en wat de agent zei alleen als een poging het heeft', () => {
