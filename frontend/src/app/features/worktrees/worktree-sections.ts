@@ -69,7 +69,7 @@ export function sectionOf(worktree: WorktreeInfo, queue: QueueItem | null): Sect
     return 'working';
   }
 
-  return worktree.ahead > 0 ? 'ready' : 'other';
+  return worktree.ahead > 0 && !worktree.contained ? 'ready' : 'other';
 }
 
 /** De sectie van een opdracht met pogingen: die van de poging die het meest van je vraagt. */
@@ -126,6 +126,10 @@ export function rowLook(sources: RowSources): RowLook {
     }
 
     return { icon, tone: 'accent', line: message || join(what, commits), lineTone: 'muted', chip };
+  }
+
+  if (worktree.contained && !worktree.current) {
+    return { icon, tone: 'muted', line: `Already in ${base}: nothing to merge`, lineTone: 'muted', chip };
   }
 
   const line = worktree.current ? join(worktree.branch || 'detached HEAD', 'this tab') : join(worktree.branch || 'detached HEAD', commits || 'no commits of its own');

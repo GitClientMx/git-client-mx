@@ -21340,6 +21340,12 @@ export class WorktreeInfo {
     "stat": DiffStat | null;
 
     /**
+     * Contained: de branch heeft eigen commits, maar hun inhoud staat al in de basis. Mergen zou een
+     * lege merge-commit zijn; de worktree kan weg.
+     */
+    "contained": boolean;
+
+    /**
      * Conflicts zijn de bestanden die conflicteren als deze branch in de basis gemerged wordt.
      */
     "conflicts": string[];
@@ -21438,6 +21444,9 @@ export class WorktreeInfo {
         if (!("stat" in $$source)) {
             this["stat"] = null;
         }
+        if (!("contained" in $$source)) {
+            this["contained"] = false;
+        }
         if (!("conflicts" in $$source)) {
             this["conflicts"] = [];
         }
@@ -21473,11 +21482,11 @@ export class WorktreeInfo {
         const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
         const $$createField19_0 = $$createType301;
-        const $$createField20_0 = $$createType13;
-        const $$createField21_0 = $$createType303;
+        const $$createField21_0 = $$createType13;
         const $$createField22_0 = $$createType303;
-        const $$createField23_0 = $$createType21;
-        const $$createField24_0 = $$createType305;
+        const $$createField23_0 = $$createType303;
+        const $$createField24_0 = $$createType21;
+        const $$createField25_0 = $$createType305;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -21489,19 +21498,19 @@ export class WorktreeInfo {
             $$parsedSource["stat"] = $$createField19_0($$parsedSource["stat"]);
         }
         if ("conflicts" in $$parsedSource) {
-            $$parsedSource["conflicts"] = $$createField20_0($$parsedSource["conflicts"]);
+            $$parsedSource["conflicts"] = $$createField21_0($$parsedSource["conflicts"]);
         }
         if ("overlaps" in $$parsedSource) {
-            $$parsedSource["overlaps"] = $$createField21_0($$parsedSource["overlaps"]);
+            $$parsedSource["overlaps"] = $$createField22_0($$parsedSource["overlaps"]);
         }
         if ("editing" in $$parsedSource) {
-            $$parsedSource["editing"] = $$createField22_0($$parsedSource["editing"]);
+            $$parsedSource["editing"] = $$createField23_0($$parsedSource["editing"]);
         }
         if ("status" in $$parsedSource) {
-            $$parsedSource["status"] = $$createField23_0($$parsedSource["status"]);
+            $$parsedSource["status"] = $$createField24_0($$parsedSource["status"]);
         }
         if ("boundaries" in $$parsedSource) {
-            $$parsedSource["boundaries"] = $$createField24_0($$parsedSource["boundaries"]);
+            $$parsedSource["boundaries"] = $$createField25_0($$parsedSource["boundaries"]);
         }
         return new WorktreeInfo($$parsedSource as Partial<WorktreeInfo>);
     }

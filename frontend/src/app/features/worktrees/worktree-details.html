@@ -214,6 +214,12 @@
             </button>
           }
         }
+        @case ('remove') {
+          <button type="button" class="button button--primary" [disabled]="!actions.canRemove(w)" [title]="actions.removeHint(w)" (click)="actions.remove(w)">
+            <app-icon name="trash" [size]="14" />
+            Remove worktree…
+          </button>
+        }
         @default {
           <button type="button" class="button button--primary" [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (click)="actions.merge(w)">
             <app-icon name="merge" [size]="14" />
@@ -250,7 +256,7 @@
 <ng-template #moreMenu>
   @let m = worktree();
   <div class="menu" cdkMenu>
-    @if (primary() !== 'merge') {
+    @if (primary() !== 'merge' && !m.contained) {
       <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(m)" (cdkMenuItemTriggered)="actions.merge(m)">
         <app-icon name="merge" [size]="14" />
         <span>Merge into {{ base() }}…</span>

@@ -449,6 +449,9 @@ func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
 	if ahead == 0 {
 		return &Error{Code: CodeNothingToMerge, Detail: wt.Branch}
 	}
+	if empty, err := q.workspace.git.AddsNothing(ctx, root, head.Commit, wt.Head); err == nil && empty {
+		return &Error{Code: CodeMergeAddsNothing, Detail: wt.Branch}
+	}
 
 	q.mu.Lock()
 	if entry := rq.find(wt.Path); entry != nil {
@@ -797,6 +800,14 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 		item.Base = spec.base
 	}
 	item.RoundTips = withRoundTip(item.RoundTips, wt.Head)
+
+	// Intussen kan de basis hetzelfde hebben gekregen, zoals door een voorganger in de rij.
+	if empty, err := runner.AddsNothing(ctx, root, item.Base, item.Head); err == nil && empty {
+		item.State = QueueFailed
+		item.Error = "The branch adds nothing: its content is already in the base branch. There is nothing to test or land."
+
+		return item, nil
+	}
 
 	merge, conflicts, err := q.trialMerge(ctx, root, &item)
 	switch {

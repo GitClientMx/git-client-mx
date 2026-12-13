@@ -89,6 +89,9 @@ type WorktreeInfo struct {
 	// Stat telt wat de branch van een poging veranderde sinds de basis; nil zonder eigen commits,
 	// en bij een worktree die geen poging is.
 	Stat *DiffStat `json:"stat"`
+	// Contained: de branch heeft eigen commits, maar hun inhoud staat al in de basis. Mergen zou een
+	// lege merge-commit zijn; de worktree kan weg.
+	Contained bool `json:"contained"`
 	// Conflicts zijn de bestanden die conflicteren als deze branch in de basis gemerged wordt.
 	Conflicts []string `json:"conflicts"`
 	// Overlaps zijn de andere agent-branches waarmee deze zou conflicteren, met de bestanden.
@@ -429,6 +432,15 @@ func (s *WorktreeService) compare(ctx context.Context, root, base string, info *
 		return
 	}
 	info.Ahead, info.Behind = ahead, behind
+
+	if ahead > 0 {
+		// Wat al in de basis staat, is ook voor de andere agents geen openstaand werk meer.
+		if empty, err := s.workspace.git.AddsNothing(ctx, root, base, info.Head); err == nil && empty {
+			info.Contained = true
+
+			return
+		}
+	}
 
 	if ahead > 0 {
 		if files, ok := s.changedFiles(ctx, root, base, info.Head); ok {

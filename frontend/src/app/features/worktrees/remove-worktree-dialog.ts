@@ -42,7 +42,9 @@ export interface RemoveChoice {
           <input type="checkbox" [checked]="deleteBranch()" (appChecked)="deleteBranch.set($event)" />
           Also delete the branch {{ w.branch }}
         </label>
-        @if (deleteBranch() && w.ahead > 0) {
+        @if (deleteBranch() && w.contained) {
+          <p class="dialog__hint">The content of {{ w.branch }} is already in {{ context.base }}, so no files are lost. Undo brings the branch back.</p>
+        } @else if (deleteBranch() && w.ahead > 0) {
           <p class="dialog__hint">
             {{ w.branch }} has {{ plural(w.ahead, 'commit') }} that {{ w.ahead === 1 ? 'is' : 'are' }} not in {{ context.base }}. Undo brings the branch
             back.
@@ -77,7 +79,7 @@ export class RemoveWorktreeDialog {
   protected readonly ref = inject<DialogRef<RemoveChoice | null>>(DialogRef);
   protected readonly plural = plural;
   /** Bij een agent standaard aan: zijn branch hoort bij de klus. */
-  protected readonly deleteBranch = signal(this.context.worktree.agent);
+  protected readonly deleteBranch = signal(this.context.worktree.agent || this.context.worktree.contained);
 }
 
 /**

@@ -150,11 +150,15 @@ export class WorktreeDetails {
       return 'No commits of its own yet';
     }
 
+    if (w.contained) {
+      return `Its content is already in ${this.base()}: there is nothing to merge`;
+    }
+
     return `${plural(w.ahead, 'commit')} not in ${this.base()} yet · not tested in the merge queue`;
   });
 
   /** De hoofdactie past bij de stand: kiezen, landen, terugsturen of mergen. */
-  protected readonly primary = computed<'pick' | 'land' | 'send' | 'merge'>(() => {
+  protected readonly primary = computed<'pick' | 'land' | 'send' | 'remove' | 'merge'>(() => {
     const item = this.item();
 
     if (this.worktree().group !== '') {
@@ -169,7 +173,7 @@ export class WorktreeDetails {
       return 'send';
     }
 
-    return 'merge';
+    return this.worktree().contained ? 'remove' : 'merge';
   });
 
   protected readonly tone = computed<DossierTone>(() => this.look().tone);

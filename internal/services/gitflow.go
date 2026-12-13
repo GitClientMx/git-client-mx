@@ -318,7 +318,8 @@ func (s *GitFlowService) mergeInto(ctx context.Context, root, target, source, fu
 		return mergeOutcome{ok: true}, nil
 	}
 
-	err = s.operations.Merge(ctx, root, source, true)
+	// Niet Merge: een release of hotfix mag ook leeg terug in develop, om de geschiedenis te verbinden.
+	err = s.operations.merge(ctx, root, source, func() error { return s.operations.workspace.git.Merge(ctx, root, source, true) })
 	var serviceErr *Error
 	switch {
 	case err == nil:

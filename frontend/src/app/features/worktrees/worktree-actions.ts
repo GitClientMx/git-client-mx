@@ -58,13 +58,17 @@ export class WorktreeActions {
   /** Een agent die op een andere voortbouwt, die nog niet gemerged is: de reden dat mergen en de wachtrij nog niet kunnen. */
   chainHint(worktree: WorktreeInfo): string {
 
+    if (worktree.contained) {
+      return `The content of ${worktree.branch} is already in ${this.base()}: there is nothing to merge.`;
+    }
+
     return worktree.parentPending ? `Builds on ${worktree.parentName}, which is not merged yet. Merge that one first: this branch contains its commits.` : '';
   }
 
   /** Of de branch van de worktree in de basis te mergen is: een eigen branch met eigen commits. */
   canMerge(worktree: WorktreeInfo): boolean {
 
-    return this.canIntegrate() && !worktree.current && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && !worktree.parentPending;
+    return this.canIntegrate() && !worktree.current && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && !worktree.contained && !worktree.parentPending;
   }
 
   /** Weghalen kan niet bij de hoofdwerkmap, een worktree die als tab open is, of waar een agent in draait. */
@@ -260,7 +264,8 @@ export class WorktreeActions {
     const head = this.repositories.repository()?.head;
 
     return !this.queue.busy() && head !== undefined && !head.detached && !head.unborn && !worktree.main && !worktree.current
-      && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && !worktree.parentPending && this.queue.itemOf(worktree) === null;
+      && !worktree.prunable && worktree.branch !== '' && worktree.ahead > 0 && !worktree.contained && !worktree.parentPending
+      && this.queue.itemOf(worktree) === null;
   }
 
   /** Of de CI van de branch van de agent in de worktree op de forge te herstellen is: een eigen branch, geen hoofdwerkmap. */
