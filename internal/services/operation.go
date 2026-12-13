@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"strings"
 
 	"git-client-mx/internal/git"
 )
@@ -123,8 +124,13 @@ func NewOperationService(workspace *Workspace) *OperationService {
 
 // Merge merget ref (een branch, remote branch of tag) in de huidige branch. Met noFF komt er
 // altijd een merge-commit. Stopt git voor conflicten, dan is de fout conflict en loopt de merge
-// nog; zie ChangesService.Status.
+// nog; zie ChangesService.Status. Een lokale branch die aan de bestanden niets toevoegt, weigert hij
+// met merge_adds_nothing (zie requireContent).
 func (s *OperationService) Merge(ctx context.Context, root, ref string, noFF bool) error {
+	if err := s.requireContent(ctx, root, ref, noFF); err != nil {
+		return err
+	}
+
 	return s.merge(ctx, root, ref, func() error { return s.workspace.git.Merge(ctx, root, ref, noFF) })
 }
 
@@ -135,8 +141,55 @@ func (s *OperationService) MergeFavoring(ctx context.Context, root, ref string, 
 	if favored != git.MergeOurs && favored != git.MergeTheirs {
 		return invalidArgument("side must be ours or theirs")
 	}
+	if err := s.requireContent(ctx, root, ref, noFF); err != nil {
+		return err
+	}
 
 	return s.merge(ctx, root, ref, func() error { return s.workspace.git.MergeFavoring(ctx, root, ref, noFF, favored) })
+}
+
+// requireContent weigert met CodeMergeAddsNothing als het mergen van de lokale branch ref een lege
+// merge-commit zou opleveren. Een remote branch of tag mag wel: daar kan zo'n merge nodig zijn om
+// twee geschiedenissen te verbinden. Wat git zelf al zonder merge-commit afdoet (alles zit er al in,
+// of een fast-forward zonder noFF) mag ook. Kan het niet bepaald worden, dan zegt de merge zelf wat
+// er mis is.
+func (s *OperationService) requireContent(ctx context.Context, root, ref string, noFF bool) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+	runner := s.workspace.git
+	branch := strings.TrimPrefix(ref, "refs/heads/")
+	if !runner.RefExists(ctx, root, "refs/heads/"+branch) {
+		return nil
+	}
+	if s.mergesEmpty(ctx, root, "refs/heads/"+branch, noFF) {
+		return &Error{Code: CodeMergeAddsNothing, Detail: branch}
+	}
+
+	return nil
+}
+
+// mergesEmpty zegt of het mergen van ref in HEAD een merge-commit zonder wijzigingen zou maken. Bij
+// een fout van git is het antwoord nee.
+func (s *OperationService) mergesEmpty(ctx context.Context, root, ref string, noFF bool) bool {
+	runner := s.workspace.git
+	head, headErr := runner.ResolveCommit(ctx, root, "HEAD")
+	other, otherErr := runner.ResolveCommit(ctx, root, ref)
+	if headErr != nil || otherErr != nil {
+		return false
+	}
+
+	if contained, err := runner.IsAncestor(ctx, root, other, head); err != nil || contained {
+		return false
+	}
+	if !noFF {
+		if behind, err := runner.IsAncestor(ctx, root, head, other); err != nil || behind {
+			return false
+		}
+	}
+	empty, err := runner.AddsNothing(ctx, root, head, other)
+
+	return err == nil && empty
 }
 
 // merge doet de controles en het bijhouden rond een merge van ref; run voert hem uit.
@@ -172,6 +225,9 @@ func (s *OperationService) MergeWithMessage(ctx context.Context, root, ref, mess
 
 	message = cleanMergeMessage(message)
 	if err := validMergeMessage(message); err != nil {
+		return err
+	}
+	if err := s.requireContent(ctx, root, ref, true); err != nil {
 		return err
 	}
 	release, err := s.start(ctx, root, ref)

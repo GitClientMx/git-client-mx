@@ -118,7 +118,7 @@ export function buildDossiers(sources: DossierSources): DossierOverview {
       // De wachtrij zegt meer dan de worktree; hieronder.
     } else if (state === AgentState.AgentWorking || (worktree.agent && worktree.locked && worktree.status === null)) {
       working.push(workingAgent(worktree, state === AgentState.AgentWorking ? 'Working' : 'Running'));
-    } else if ((worktree.agent || state === AgentState.AgentDone) && worktree.ahead > 0) {
+    } else if ((worktree.agent || state === AgentState.AgentDone) && worktree.ahead > 0 && !worktree.contained) {
       turns.push({ rank: 'review', item: reviewItem(worktree, sources.base) });
     }
   }

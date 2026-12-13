@@ -136,7 +136,8 @@ export function InteractiveRebasePlan(root: string, $from: string): $Cancellable
 /**
  * Merge merget ref (een branch, remote branch of tag) in de huidige branch. Met noFF komt er
  * altijd een merge-commit. Stopt git voor conflicten, dan is de fout conflict en loopt de merge
- * nog; zie ChangesService.Status.
+ * nog; zie ChangesService.Status. Een lokale branch die aan de bestanden niets toevoegt, weigert hij
+ * met merge_adds_nothing (zie requireContent).
  */
 export function Merge(root: string, ref: string, noFF: boolean): $CancellablePromise<void> {
     return $Call.ByID(1742987640, root, ref, noFF);

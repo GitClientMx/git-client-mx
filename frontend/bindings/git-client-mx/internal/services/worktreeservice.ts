@@ -75,6 +75,7 @@ export function CleanUpAgent(seen: $models.AgentCleanup): $CancellablePromise<vo
 /**
  * Create maakt een agent-worktree: de map .claude/worktrees/<name> met een nieuwe branch
  * agent/<name> op base, een lokale branch (leeg is de branch van root). Het resultaat is het pad.
+ * Heeft de branch van root nog geen commits, dan maakt Create eerst een lege "Initial commit".
  */
 export function Create(root: string, name: string, base: string): $CancellablePromise<string> {
     return $Call.ByID(712647068, root, name, base);

@@ -24,6 +24,19 @@ The sections below appear in that dialog, in that order, unless they say otherwi
 Some of the help comes from Claude and some does not. The sections say which. Where Claude is involved, a
 sentence is only ever a hint: the diff itself stays the proof.
 
+## When a branch adds nothing
+
+A branch can have commits of its own while every change in them is already in the base, for example because the same work
+came in from the remote. Merging it would only add an empty merge commit, so the app does not do that:
+
+- The cockpit shows the worktree as **Already in main: nothing to merge**, and offers **Remove worktree…** instead of
+  **Merge into main…**. Removing can take the branch along, and Undo brings it back.
+- The merge queue does not accept the branch. A card whose content landed in the meantime fails with the same explanation.
+- Merging such a local branch from Branches, History or MCP is refused.
+
+Pull, merging a remote branch or a tag, and git flow work as before: there an empty merge commit can be needed to join two
+histories.
+
 ## Check what was asked against what was done
 
 ### Files outside the request

@@ -79,6 +79,7 @@ export type ErrorCode =
   | 'tool_failed'
   | 'claude_script'
   | 'nothing_to_merge'
+  | 'merge_adds_nothing'
   | 'squash_conflict'
   | 'submodule_refused'
   | 'lfs_refused'
@@ -222,6 +223,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'tool_failed',
   'claude_script',
   'nothing_to_merge',
+  'merge_adds_nothing',
   'squash_conflict',
   'submodule_refused',
   'lfs_refused',

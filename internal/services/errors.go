@@ -130,6 +130,9 @@ const (
 	CodeToolFailed = "tool_failed"
 	// CodeNothingToMerge: de branch heeft geen eigen commits die nog niet in de basis zitten.
 	CodeNothingToMerge = "nothing_to_merge"
+	// CodeMergeAddsNothing: de branch (Detail) heeft eigen commits, maar hun inhoud staat al in de
+	// basis; een merge zou een lege merge-commit zijn.
+	CodeMergeAddsNothing = "merge_adds_nothing"
 	// CodeSquashConflict: de squash merge zou conflicten geven; er is niets veranderd.
 	CodeSquashConflict = "squash_conflict"
 	// CodeSubmoduleRefused: een submodule is niet toegevoegd of verwijderd; Detail zegt waarom.

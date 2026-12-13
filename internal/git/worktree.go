@@ -333,6 +333,26 @@ func (r *Runner) mergeTree(ctx context.Context, root, a, b string, options ...st
 	return fields[0], files, nil
 }
 
+// AddsNothing zegt of het mergen van head in base geen enkel bestand zou veranderen: de merge slaagt
+// zonder conflict en zijn tree is die van base. De commits van head kunnen dan best nog niet in base
+// zitten, zoals wanneer dezelfde wijziging er langs een andere weg kwam.
+func (r *Runner) AddsNothing(ctx context.Context, root, base, head string) (bool, error) {
+	if !ValidHash(base) || !ValidHash(head) {
+		return false, ErrInvalidRevision
+	}
+
+	tree, conflicts, err := r.mergeTree(ctx, root, base, head)
+	if err != nil || len(conflicts) > 0 {
+		return false, err
+	}
+	out, err := r.Read(ctx, root, "rev-parse", "--verify", "--end-of-options", base+"^{tree}")
+	if err != nil {
+		return false, err
+	}
+
+	return tree == strings.TrimSpace(string(out)), nil
+}
+
 // TrialMerge maakt de merge-commit die `git merge --no-ff head` op base zou maken, met message als
 // bericht, zonder een werkmap of branch aan te raken: merge-tree maakt de tree, commit-tree de
 // commit. Botst het, dan is commit leeg en zijn conflicts de bestanden.

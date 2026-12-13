@@ -83,6 +83,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   claude_script:
     'Claude Code is installed as a script (claude.cmd) that the app cannot pass a task to safely. Install Claude Code with the native installer, or start it without a task.',
   nothing_to_merge: 'This branch has no commits that are not in the base branch yet: there is nothing to merge.',
+  merge_adds_nothing: 'No merge commit was made: the content of this branch is already in the base branch. You can remove the branch.',
   squash_conflict:
     'The squash merge would conflict, so nothing was changed. Merge the other way first (or rebase the branch) to resolve the conflicts, then squash.',
   submodule_refused: 'The submodule was not changed.',

@@ -874,6 +874,7 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     parent: '',
     parentName: '',
     parentPending: false,
+    contained: false,
     ...overrides,
   };
 }
