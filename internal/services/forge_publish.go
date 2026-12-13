@@ -234,8 +234,9 @@ func (s *ForgeService) PublishRepository(ctx context.Context, root string, input
 		return PublishResult{}, forgeRequestError(err)
 	}
 
-	result := PublishResult{Name: created.FullName, URL: created.WebURL, RemoteURL: created.CloneURL, Private: created.Private, Branch: head.Branch, Created: true}
-	if err := runner.AddRemote(ctx, root, PublishRemote, created.CloneURL); err != nil {
+	address := cloneAddress(created)
+	result := PublishResult{Name: created.FullName, URL: created.WebURL, RemoteURL: address, Private: created.Private, Branch: head.Branch, Created: true}
+	if err := runner.AddRemote(ctx, root, PublishRemote, address); err != nil {
 		// De repository bestaat al op de forge; zeg dat, want dit blijft staan.
 		converted := remoteError(err)
 		result.PushError = "the repository was created on " + host + " but origin could not be set: " + converted.Error()
@@ -253,6 +254,19 @@ func (s *ForgeService) PublishRepository(ctx context.Context, root string, input
 	result.Pushed = true
 
 	return result, nil
+}
+
+// cloneAddress is het adres dat origin krijgt: dat van de forge, of bij een forge die er geen noemt de webpagina met ".git"
+// erachter, wat Forgejo, GitHub en GitLab allemaal als https-adres aannemen.
+func cloneAddress(created forge.Repository) string {
+	if address := strings.TrimSpace(created.CloneURL); address != "" {
+		return address
+	}
+	if web := strings.TrimRight(strings.TrimSpace(created.WebURL), "/"); web != "" {
+		return web + ".git"
+	}
+
+	return ""
 }
 
 // checkPublish controleert wat de gebruiker invulde, voor er iets gebeurt.

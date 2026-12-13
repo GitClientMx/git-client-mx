@@ -219,6 +219,24 @@ func TestPublishKeepsTheEmptyRepositoryWhenThePushFails(t *testing.T) {
 	}
 }
 
+func TestPublishSetsOriginWhenTheForgeGivesNoCloneURL(t *testing.T) {
+	t.Parallel()
+
+	f := newPublishForge(t, http.StatusCreated, "")
+	f.reply = `{"full_name":"me/app","private":true,"html_url":"` + f.server.URL + `/me/app"}`
+	e, service := publishRepo(t, f)
+	pushesTo(t, e, f, "me/app")
+
+	result, err := service.PublishRepository(context.Background(), e.root, PublishInput{Host: f.host(), Owner: "me", Name: "app", Private: true})
+	if err != nil || !result.Created || !result.RemoteSet || !result.Pushed || result.RemoteURL != f.server.URL+"/me/app.git" {
+		t.Fatalf("PublishRepository = %+v, %v", result, err)
+	}
+
+	if url := gitOut(t, e, "remote", "get-url", "origin"); url != f.server.URL+"/me/app.git" {
+		t.Errorf("origin = %q", url)
+	}
+}
+
 func TestPublishShowsWhyTheForgeRefused(t *testing.T) {
 	t.Parallel()
 
