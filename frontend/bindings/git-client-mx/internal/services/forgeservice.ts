@@ -151,12 +151,23 @@ export function ForgeAccounts(root: string): $CancellablePromise<$models.ForgeAc
 }
 
 /**
+ * LinkRepository koppelt een repository zonder remote aan een repository die al op de forge staat: origin krijgt het
+ * https-adres dat de forge zelf geeft, daarna haalt de app de branches op. Er wordt niets op de forge aangemaakt of veranderd
+ * en niets gepusht. Het kan alleen bij een repository zonder remote; name is eigenaar/naam zoals Repositories hem geeft.
+ */
+export function LinkRepository(root: string, host: string, name: string): $CancellablePromise<$models.LinkResult> {
+    return $Call.ByID(2497515678, root, host, name).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * MergeOptions leest hoe de forge achter de remote van root laat mergen: welke manieren hij toestaat. Een forge die het niet
  * kan, geeft Supported onwaar (geen fout). Alleen lezen.
  */
 export function MergeOptions(root: string): $CancellablePromise<$models.MergeOptionsInfo> {
     return $Call.ByID(239473672, root).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -168,7 +179,7 @@ export function MergeOptions(root: string): $CancellablePromise<$models.MergeOpt
  */
 export function MergeRequest(root: string, $number: number, method: string, expectedSHA: string): $CancellablePromise<$models.MergeOutcome> {
     return $Call.ByID(3396723467, root, $number, method, expectedSHA).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -177,7 +188,7 @@ export function MergeRequest(root: string, $number: number, method: string, expe
  */
 export function MoveRemote(root: string, input: $models.MoveInput): $CancellablePromise<$models.MoveResult> {
     return $Call.ByID(2131253513, root, input).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -187,7 +198,7 @@ export function MoveRemote(root: string, input: $models.MoveInput): $Cancellable
  */
 export function OpenIssues(root: string, offset: number, limit: number): $CancellablePromise<$models.OpenIssues> {
     return $Call.ByID(3402072730, root, offset, limit).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -196,7 +207,7 @@ export function OpenIssues(root: string, offset: number, limit: number): $Cancel
  */
 export function OpenRequests(root: string, offset: number, limit: number): $CancellablePromise<$models.OpenRequests> {
     return $Call.ByID(441122520, root, offset, limit).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -206,7 +217,7 @@ export function OpenRequests(root: string, offset: number, limit: number): $Canc
  */
 export function PublishHosts(): $CancellablePromise<$models.PublishHost[]> {
     return $Call.ByID(36504628).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
     });
 }
 
@@ -215,7 +226,7 @@ export function PublishHosts(): $CancellablePromise<$models.PublishHost[]> {
  */
 export function PublishOwners(host: string): $CancellablePromise<$models.PublishOwner[]> {
     return $Call.ByID(1520921221, host).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -227,7 +238,7 @@ export function PublishOwners(host: string): $CancellablePromise<$models.Publish
  */
 export function PublishRepository(root: string, input: $models.PublishInput): $CancellablePromise<$models.PublishResult> {
     return $Call.ByID(1339614773, root, input).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -238,7 +249,7 @@ export function PublishRepository(root: string, input: $models.PublishInput): $C
  */
 export function PullRequestStatus(root: string, branch: string): $CancellablePromise<$models.RequestInfo> {
     return $Call.ByID(2743956924, root, branch).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType18($result);
     });
 }
 
@@ -248,7 +259,7 @@ export function PullRequestStatus(root: string, branch: string): $CancellablePro
  */
 export function PullRequestSupport(root: string): $CancellablePromise<$models.PullRequestSupport> {
     return $Call.ByID(306517841, root).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType19($result);
     });
 }
 
@@ -271,7 +282,7 @@ export function PullRequestTemplate(root: string, base: string): $CancellablePro
  */
 export function ReleasePage(root: string, tag: string): $CancellablePromise<$models.ReleasePageInfo> {
     return $Call.ByID(2052835748, root, tag).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType20($result);
     });
 }
 
@@ -293,7 +304,7 @@ export function ReplyToThread(root: string, $number: number, threadID: string, b
  */
 export function Repositories(host: string): $CancellablePromise<$models.ForgeRepository[]> {
     return $Call.ByID(465936430, host).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType22($result);
     });
 }
 
@@ -303,7 +314,7 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
  */
 export function RepositoryActivity(root: string): $CancellablePromise<$models.RepositoryActivity> {
     return $Call.ByID(2341415131, root).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType23($result);
     });
 }
 
@@ -313,7 +324,7 @@ export function RepositoryActivity(root: string): $CancellablePromise<$models.Re
  */
 export function RequestAbilities(root: string): $CancellablePromise<$models.RequestAbilities> {
     return $Call.ByID(2815499551, root).then(($result: any) => {
-        return $$createType23($result);
+        return $$createType24($result);
     });
 }
 
@@ -325,7 +336,7 @@ export function RequestAbilities(root: string): $CancellablePromise<$models.Requ
  */
 export function ReviewRequest(root: string, $number: number, verdict: string, body: string, expectedSHA: string): $CancellablePromise<$models.ReviewOutcome> {
     return $Call.ByID(1962367699, root, $number, verdict, body, expectedSHA).then(($result: any) => {
-        return $$createType24($result);
+        return $$createType25($result);
     });
 }
 
@@ -343,7 +354,7 @@ export function SetForgeToken(host: string, token: string): $CancellablePromise<
  */
 export function SigningKeySupport(root: string): $CancellablePromise<$models.SigningKeySupport> {
     return $Call.ByID(3816798467, root).then(($result: any) => {
-        return $$createType25($result);
+        return $$createType26($result);
     });
 }
 
@@ -371,22 +382,23 @@ const $$createType3 = $models.PostedComment.createFrom;
 const $$createType4 = $models.PullRequestResult.createFrom;
 const $$createType5 = $models.ForgeAccount.createFrom;
 const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = $models.MergeOptionsInfo.createFrom;
-const $$createType8 = $models.MergeOutcome.createFrom;
-const $$createType9 = $models.MoveResult.createFrom;
-const $$createType10 = $models.OpenIssues.createFrom;
-const $$createType11 = $models.OpenRequests.createFrom;
-const $$createType12 = $models.PublishHost.createFrom;
-const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = $models.PublishOwner.createFrom;
-const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = $models.PublishResult.createFrom;
-const $$createType17 = $models.RequestInfo.createFrom;
-const $$createType18 = $models.PullRequestSupport.createFrom;
-const $$createType19 = $models.ReleasePageInfo.createFrom;
-const $$createType20 = $models.ForgeRepository.createFrom;
-const $$createType21 = $Create.Array($$createType20);
-const $$createType22 = $models.RepositoryActivity.createFrom;
-const $$createType23 = $models.RequestAbilities.createFrom;
-const $$createType24 = $models.ReviewOutcome.createFrom;
-const $$createType25 = $models.SigningKeySupport.createFrom;
+const $$createType7 = $models.LinkResult.createFrom;
+const $$createType8 = $models.MergeOptionsInfo.createFrom;
+const $$createType9 = $models.MergeOutcome.createFrom;
+const $$createType10 = $models.MoveResult.createFrom;
+const $$createType11 = $models.OpenIssues.createFrom;
+const $$createType12 = $models.OpenRequests.createFrom;
+const $$createType13 = $models.PublishHost.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = $models.PublishOwner.createFrom;
+const $$createType16 = $Create.Array($$createType15);
+const $$createType17 = $models.PublishResult.createFrom;
+const $$createType18 = $models.RequestInfo.createFrom;
+const $$createType19 = $models.PullRequestSupport.createFrom;
+const $$createType20 = $models.ReleasePageInfo.createFrom;
+const $$createType21 = $models.ForgeRepository.createFrom;
+const $$createType22 = $Create.Array($$createType21);
+const $$createType23 = $models.RepositoryActivity.createFrom;
+const $$createType24 = $models.RequestAbilities.createFrom;
+const $$createType25 = $models.ReviewOutcome.createFrom;
+const $$createType26 = $models.SigningKeySupport.createFrom;

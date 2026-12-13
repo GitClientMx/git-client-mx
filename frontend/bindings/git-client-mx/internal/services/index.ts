@@ -320,6 +320,7 @@ export {
     LineProgress,
     LineSelection,
     LineSpan,
+    LinkResult,
     LocalReply,
     LocalThread,
     LocalThreadStatus,

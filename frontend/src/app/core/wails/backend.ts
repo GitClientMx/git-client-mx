@@ -236,6 +236,7 @@ import {
   PublishInput,
   PublishOwner,
   PublishResult,
+  LinkResult,
   PullOutcome,
   PullStrategy,
   RebasePlan,
@@ -730,6 +731,7 @@ export {
   PublishInput,
   PublishOwner,
   PublishResult,
+  LinkResult,
   PullOutcome,
   PromptState,
   PullStrategy,
@@ -2942,6 +2944,12 @@ export class Backend {
   publishRepository(root: string, input: PublishInput): Promise<PublishResult> {
 
     return call(() => ForgeService.PublishRepository(root, input));
+  }
+
+  /** Koppelt een repository zonder remote aan een repository die al op de forge staat: zet origin en haalt de branches op. */
+  linkRepository(root: string, host: string, name: string): Promise<LinkResult> {
+
+    return call(() => ForgeService.LinkRepository(root, host, name));
   }
 
   /** De forge-hosts voor Instellingen: die van de geopende repository, onthouden en met een token. */
