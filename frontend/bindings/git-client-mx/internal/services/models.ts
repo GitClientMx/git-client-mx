@@ -12310,7 +12310,15 @@ export class PublishResult {
      * Creates a new PublishResult instance from a string or object.
      */
     static createFrom($$source: any = {}): PublishResult {
+        const $$createField9_0 = $$createType13;
+        const $$createField10_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("added" in $$parsedSource) {
+            $$parsedSource["added"] = $$createField9_0($$parsedSource["added"]);
+        }
+        if ("skipped" in $$parsedSource) {
+            $$parsedSource["skipped"] = $$createField10_0($$parsedSource["skipped"]);
+        }
         return new PublishResult($$parsedSource as Partial<PublishResult>);
     }
 }
