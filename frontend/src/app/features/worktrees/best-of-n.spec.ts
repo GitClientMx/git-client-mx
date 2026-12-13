@@ -435,9 +435,10 @@ describe('Best-of-N in de cockpit', () => {
       // De grootte als balkje: de grootste poging vol.
       const bars = [...root.querySelectorAll<HTMLElement>('.size__bar')].map((bar) => parseFloat(bar.style.width));
 
+      // fix-3 heeft geen commits en dus geen balkje.
+      expect(bars).toHaveLength(2);
       expect(bars[0]).toBe(100);
       expect(bars[1]).toBeCloseTo(23.08, 1);
-      expect(bars[2]).toBe(0);
     });
 
     it('zegt wat je moet beslissen: de stappen, een advies en waarom kiezen nog niet kan', async () => {

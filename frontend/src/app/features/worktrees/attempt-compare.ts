@@ -54,10 +54,10 @@ export function compareRows(sources: readonly AttemptSource[], base: string): Co
     {
       key: 'changes',
       label: 'Changes',
-      cells: sources.map(({ worktree }, index) => ({
-        ...cell(statText(worktree.stat), worktree.stat === null ? 'muted' : 'plain'),
-        size: (lines[index] ?? 0) / most,
-      })),
+      // Zonder eigen commits is er niets te meten: dan geen balkje.
+      cells: sources.map(({ worktree }, index) => (worktree.stat === null
+        ? cell(statText(null), 'muted')
+        : { ...cell(statText(worktree.stat)), size: (lines[index] ?? 0) / most })),
     },
     {
       key: 'commits',
@@ -191,12 +191,24 @@ export function decisionSteps(sources: readonly AttemptSource[], base: string): 
     running === 0
       ? { label: 'Agents worked', state: 'done' }
       : { label: `${running} of ${plural(sources.length, 'agent')} working`, state: 'busy' },
-    withCommits.length > 0 && tested === withCommits.length
-      ? { label: 'Tested', state: 'done' }
-      : { label: `Tested ${tested} of ${withCommits.length}`, state: tested > 0 || sources.some(({ item }) => item !== null) ? 'busy' : 'todo' },
+    testStep(tested, withCommits.length, sources.some(({ item }) => item !== null)),
     { label: 'You pick', state: 'you' },
     { label: `Merge into ${base}`, state: 'todo' },
   ];
+}
+
+/** De stap van de tests: hoeveel pogingen met commits de wachtrij al testte; zonder commits valt er nog niets te testen. */
+function testStep(tested: number, total: number, queued: boolean): DecisionStep {
+
+  if (total === 0) {
+    return { label: 'Tested', state: 'todo' };
+  }
+
+  if (tested === total) {
+    return { label: 'Tested', state: 'done' };
+  }
+
+  return { label: `Tested ${tested} of ${total}`, state: tested > 0 || queued ? 'busy' : 'todo' };
 }
 
 /** Wat je nu het best doet, in een of twee zinnen. */
