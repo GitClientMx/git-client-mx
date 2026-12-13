@@ -3,10 +3,10 @@ import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMe
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { BlameTarget, FileNavigation, blameParams } from '../../core/state/file-navigation';
+import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { PartialWait } from '../../shared/ui/partial-wait';
 import { AppError, toAppError } from '../../core/wails/app-error';
@@ -119,25 +119,25 @@ export class BlamePage {
   protected readonly preferences = inject(BlamePreferences);
   protected readonly diffPreferences = inject(DiffPreferences);
 
-  private readonly params = toSignal(this.route.queryParamMap);
+  private readonly params = repositoryQueryParams();
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly moves = MOVES;
   protected readonly colorOptions = COLOR_OPTIONS;
   protected readonly timeAgo = timeAgo;
-  protected readonly path = computed(() => this.params()?.get('path') ?? '');
-  protected readonly rev = computed(() => this.params()?.get('rev') ?? '');
+  protected readonly path = computed(() => this.params().get('path') ?? '');
+  protected readonly rev = computed(() => this.params().get('rev') ?? '');
   /** De commit waarvan dit de versie ervoor is; leeg als Blame niet zo geopend is. */
-  protected readonly before = computed(() => this.params()?.get('before') ?? '');
+  protected readonly before = computed(() => this.params().get('before') ?? '');
   /** De regels waarvan het paneel de geschiedenis toont (`lines` in de URL). */
-  protected readonly historyLines = computed(() => parseRange(this.params()?.get('lines') ?? null), { equal: sameRange });
+  protected readonly historyLines = computed(() => parseRange(this.params().get('lines') ?? null), { equal: sameRange });
   /** De functie waarvan het paneel de geschiedenis toont (`fn`); leeg voor alleen het invoerveld. */
-  protected readonly historyFunction = computed(() => this.params()?.get('fn') ?? null);
+  protected readonly historyFunction = computed(() => this.params().get('fn') ?? null);
   protected readonly historyOpen = computed(() => this.historyLines() !== null || this.historyFunction() !== null);
   /** De regel uit de URL om naartoe te gaan: `line`, of het begin van `lines`. */
   private readonly targetLine = computed(() => {
-    const line = Number(this.params()?.get('line'));
+    const line = Number(this.params().get('line'));
 
     return Number.isInteger(line) && line > 0 ? line : (this.historyLines()?.start ?? null);
   });
@@ -186,6 +186,10 @@ export class BlamePage {
 
   /** De kop in één zin: waar, hoeveel regels uit hoeveel commits en van hoeveel auteurs, en wanneer het laatst. */
   protected readonly summary = computed(() => {
+    if (this.path() === '') {
+      return '';
+    }
+
     const rev = this.rev();
     const head = this.repositories.repository()?.head;
     const before = this.before();

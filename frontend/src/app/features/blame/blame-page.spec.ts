@@ -1,6 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { HistoryStore } from '../../core/state/history-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -10,6 +11,7 @@ import { BlamePage } from './blame-page';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
+const OTHER = 'C:\\projects\\ander';
 
 /** Een Go-functie: regel 1 en 3 uit commit A, regel 2 veranderd in B (op regel 2, toen in oud.go), regel 4 niet gecommit. */
 const BLAME: Blame = {
@@ -445,5 +447,26 @@ describe('BlamePage', () => {
     find.dispatchEvent(new Event('input'));
     find.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await vi.waitFor(() => expect(selectedLines(root)).toEqual([3]));
+  });
+  /** Een tweede repository in een eigen tab, die meteen de actieve wordt. */
+  async function openOther(): Promise<void> {
+
+    backend.openRepository.mockImplementation((path) => Promise.resolve({ ...REPOSITORY, root: path, name: 'ander' }));
+    await TestBed.inject(RepositoryStore).open(OTHER);
+  }
+
+  it('wist bij het wisselen van repository het bestand uit de URL', async () => {
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const harness = await RouterTestingHarness.create('/blame?path=src%2Fa.txt&line=2');
+    const root = harness.routeNativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.row').length).toBe(4));
+    await openOther();
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/blame'));
+    await vi.waitFor(() => expect(root.querySelector('.body__blame')?.textContent).toContain('No file chosen'));
+    expect(root.querySelector('.row')).toBeNull();
+    expect(backend.blame).not.toHaveBeenCalledWith(OTHER, expect.anything(), expect.anything(), expect.anything());
   });
 });

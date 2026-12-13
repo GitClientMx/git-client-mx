@@ -1,12 +1,12 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { ChangesStore } from '../../core/state/changes-store';
 import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
+import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Resource } from '../../core/state/resource';
 import { TerminalStore } from '../../core/state/terminal-store';
@@ -90,12 +90,12 @@ export class BrowsePage {
   private readonly toasts = inject(ToastStore);
   private readonly terminals = inject(TerminalStore);
 
-  private readonly params = toSignal(this.route.queryParamMap);
+  private readonly params = repositoryQueryParams();
 
   /** De commit uit de URL; zonder die is het de commit waar HEAD op staat, zodat de tab Browse files meteen iets toont. */
-  protected readonly rev = computed(() => this.params()?.get('rev') ?? this.repositories.repository()?.head.commit ?? '');
-  protected readonly dir = computed(() => this.params()?.get('dir') ?? '');
-  protected readonly path = computed(() => this.params()?.get('path') ?? '');
+  protected readonly rev = computed(() => this.params().get('rev') ?? this.repositories.repository()?.head.commit ?? '');
+  protected readonly dir = computed(() => this.params().get('dir') ?? '');
+  protected readonly path = computed(() => this.params().get('path') ?? '');
 
   protected readonly listing = signal<TreeListing | null>(null);
   protected readonly file = signal<FileContent | null>(null);
@@ -255,7 +255,8 @@ export class BrowsePage {
 
   /** Waar Terug en Vooruit heen gaan: de plekken die je bezocht in deze commit, en waar je nu bent. */
   private readonly trail = signal<{ places: Place[]; index: number }>({ places: [], index: -1 });
-  private trailRev = '';
+  /** Van welke repository en commit het spoor is. */
+  private trailKey = '';
   protected readonly canGoBack = computed(() => this.trail().index > 0);
   protected readonly canGoForward = computed(() => this.trail().index < this.trail().places.length - 1);
   protected readonly canGoUp = computed(() => this.dir() !== '' || this.path() !== '');
@@ -290,13 +291,15 @@ export class BrowsePage {
     // Elke nieuwe plek komt achter de vorige in het spoor, tenzij Terug of Vooruit er net heen ging; dan staat ze er al.
     effect(() => {
       const place = { dir: this.dir(), path: this.path() };
-      const rev = this.rev();
+      // Twee werkmappen van dezelfde repository staan vaak op dezelfde commit: de map hoort er ook bij.
+      const key = `${this.repositoryRoot()}\n${this.rev()}`;
 
-      untracked(() => this.visit(place, rev));
+      untracked(() => this.visit(place, key));
     });
 
-    // Een andere map of commit: er is niets meer gekozen, en het filter en de zoektekst vervallen.
+    // Een andere repository, map of commit: er is niets meer gekozen, en het filter en de zoektekst vervallen.
     effect(() => {
+      this.repositoryRoot();
       this.rev();
       this.dir();
       this.path();
@@ -799,11 +802,11 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
     inject(DestroyRef).onDestroy(() => host.removeEventListener('keydown', onKeydown, true));
   }
 
-  /** Zet een plek in het spoor, tenzij het de plek is waar het spoor al staat (na Terug of Vooruit); een andere commit begint opnieuw. */
-  private visit(place: Place, rev: string): void {
+  /** Zet een plek in het spoor, tenzij het de plek is waar het spoor al staat (na Terug of Vooruit); een andere repository of commit begint opnieuw. */
+  private visit(place: Place, key: string): void {
 
-    if (rev !== this.trailRev) {
-      this.trailRev = rev;
+    if (key !== this.trailKey) {
+      this.trailKey = key;
       this.trail.set({ places: [place], index: 0 });
 
       return;

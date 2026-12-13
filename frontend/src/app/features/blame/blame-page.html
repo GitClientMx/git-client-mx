@@ -25,8 +25,8 @@
     <app-icon name="chevron" [size]="12" />
   </button>
   <span class="head__divider" aria-hidden="true"></span>
-  <button type="button" class="quiet" title="The files of this commit, with this file open" (click)="browse()">Browse files</button>
-  <button type="button" class="quiet" (click)="navigation.showHistory(path())">File history</button>
+  <button type="button" class="quiet" title="The files of this commit, with this file open" [disabled]="path() === ''" (click)="browse()">Browse files</button>
+  <button type="button" class="quiet" [disabled]="path() === ''" (click)="navigation.showHistory(path())">File history</button>
 </header>
 
 <div class="bar">
@@ -77,7 +77,9 @@
 
 <div class="body">
   <div class="body__blame">
-    @if (errorMessage(); as message) {
+    @if (path() === '') {
+      <p class="message">No file chosen. Pick one under Browse files, then choose Blame.</p>
+    } @else if (errorMessage(); as message) {
       <div class="message message--error" role="alert">
         <p>{{ message }}</p>
         @if (error()?.code !== 'unsupported' && error()?.detail; as detail) {

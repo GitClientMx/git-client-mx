@@ -1,6 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
@@ -10,6 +11,7 @@ import { olderFirst } from './compare-link';
 import { ComparePage } from './compare-page';
 
 const ROOT = REPOSITORY.root;
+const OTHER = 'C:\\projects\\ander';
 const A = 'a'.repeat(40);
 const B = 'f'.repeat(40);
 const BASE = 'c'.repeat(40);
@@ -458,6 +460,34 @@ describe('ComparePage', () => {
 
     expect(backend.compare).toHaveBeenCalledTimes(1);
   });
+
+  /** Een tweede repository in een eigen tab, die meteen de actieve wordt. */
+  async function openOther(): Promise<void> {
+
+    backend.openRepository.mockImplementation((path) => Promise.resolve({ ...REPOSITORY, root: path, name: 'ander' }));
+    await TestBed.inject(RepositoryStore).open(OTHER);
+  }
+
+  it('wist bij het wisselen van repository beide kanten, en vergelijkt de vorige niet opnieuw', async () => {
+    await TestBed.inject(RepositoryStore).open(ROOT);
+
+    const harness = await RouterTestingHarness.create('/compare?a=main&b=feature');
+    const root = harness.routeNativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(hashes(root)).toEqual(['f2', 'f1']));
+    // In de andere repository staat main op een andere commit: dat mag de vorige vergelijking niet verversen.
+    backend.branches.mockResolvedValue(tipsAt(MOVED, MOVED));
+    await openOther();
+
+    await vi.waitFor(() => expect(router.url).toBe('/compare'));
+    await vi.waitFor(() => expect(backend.branches).toHaveBeenLastCalledWith(OTHER));
+    await harness.fixture.whenStable();
+
+    expect(root.querySelector<HTMLInputElement>('input[aria-label^="From"]')?.value).toBe('');
+    expect(root.querySelector<HTMLInputElement>('input[aria-label^="To"]')?.value).toBe('');
+    expect(hashes(root)).toEqual([]);
+    expect(backend.compare).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('olderFirst', () => {
@@ -469,5 +499,4 @@ describe('olderFirst', () => {
     // Een commit buiten de lijst telt als de oudste.
     expect(olderFirst(list, 'n2', 'elders')).toEqual({ a: 'elders', b: 'n2' });
   });
-
 });
