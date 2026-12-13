@@ -1,12 +1,12 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { OperationStore } from '../../core/state/operation-store';
+import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind, CommitFile, CompareMode, Comparison, MergeOutlookKind, PatchSource } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -111,15 +111,15 @@ export class ComparePage {
   private readonly repositories = inject(RepositoryStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly params = toSignal(this.route.queryParamMap);
+  private readonly params = repositoryQueryParams();
   private readonly inputA = viewChild.required<ElementRef<HTMLInputElement>>('inputA');
   private readonly inputB = viewChild.required<ElementRef<HTMLInputElement>>('inputB');
 
-  protected readonly a = computed(() => this.params()?.get('a')?.trim() ?? '');
-  protected readonly b = computed(() => this.params()?.get('b')?.trim() ?? '');
-  protected readonly mode = computed(() => (this.params()?.get('diff') === 'direct' ? CompareMode.CompareDirect : CompareMode.CompareMergeBase));
+  protected readonly a = computed(() => this.params().get('a')?.trim() ?? '');
+  protected readonly b = computed(() => this.params().get('b')?.trim() ?? '');
+  protected readonly mode = computed(() => (this.params().get('diff') === 'direct' ? CompareMode.CompareDirect : CompareMode.CompareMergeBase));
   /** Het bestand om eerst te tonen, zoals vanuit Outgoing; leeg is het eerste. */
-  private readonly file = computed(() => this.params()?.get('file') ?? '');
+  private readonly file = computed(() => this.params().get('file') ?? '');
   protected readonly modes = CompareMode;
 
   /** De diff die Compare toont (de oude kant tegenover B) als patch om te delen. */
@@ -366,7 +366,11 @@ export class ComparePage {
 
   constructor() {
 
-    this.branches.activate();
+    // Ook na een wissel van repository: de store begint dan leeg, en de keuzelijsten horen bij de nieuwe.
+    effect(() => {
+      this.root();
+      untracked(() => this.branches.activate());
+    });
 
     effect(() => writeStored(COMMITS_HEIGHT_KEY, String(this.commitsHeight())));
     effect(() => writeStored(COMMITS_OPEN_KEY, String(this.commitsOpen())));
@@ -388,8 +392,14 @@ export class ComparePage {
     effect(() => {
       const tips = this.tips();
 
+      // Zonder gekozen kanten staat er niets: de vorige vergelijking van de store blijft dan met rust.
+      const ready = this.ready();
+
       this.store.comparison();
-      untracked(() => this.store.refreshIfMoved((rev) => tips.get(rev) ?? null));
+
+      if (ready) {
+        untracked(() => this.store.refreshIfMoved((rev) => tips.get(rev) ?? null));
+      }
     });
 
     // Een kant die nog leeg is, krijgt de focus.

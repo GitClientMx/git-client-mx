@@ -18,6 +18,7 @@ import { Commands } from '../palette/commands';
 import { SAVE_DELAY } from './file-drafts';
 
 const HASH = 'a'.repeat(40);
+const OTHER = 'C:\\projects\\ander';
 
 const ROOT: TreeListing = {
   hash: HASH,
@@ -857,5 +858,24 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(shownImage(root)?.src).toContain('dHdlZQ=='));
     // Er is niets te bewerken.
     expect(backend.workingFile).not.toHaveBeenCalled();
+  });
+  /** Een tweede repository in een eigen tab, die meteen de actieve wordt. */
+  async function openOther(): Promise<void> {
+
+    backend.openRepository.mockImplementation((path) => Promise.resolve({ ...REPOSITORY, root: path, name: 'ander' }));
+    await TestBed.inject(RepositoryStore).open(OTHER);
+  }
+
+  it('wist bij het wisselen van repository het bestand en de commit uit de URL, zonder iets te verwijderen', async () => {
+    const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
+
+    await opened();
+    await openOther();
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/browse'));
+    await vi.waitFor(() => expect(backend.browseTree).toHaveBeenCalledWith(OTHER, REPOSITORY.head.commit, ''));
+    expect(backend.browseFile).not.toHaveBeenCalledWith(OTHER, expect.anything(), expect.anything());
+    expect(root.querySelector('app-code-viewer')).toBeNull();
+    expect(backend.deleteWorkingPath).not.toHaveBeenCalled();
   });
 });
