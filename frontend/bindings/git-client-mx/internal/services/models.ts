@@ -8646,6 +8646,54 @@ export class LineSpan {
 }
 
 /**
+ * LinkResult zegt wat LinkRepository deed. Een mislukte fetch is geen fout: origin staat dan wel, FetchError zegt waarom niet
+ * is opgehaald.
+ */
+export class LinkResult {
+    /**
+     * Name is eigenaar/naam zoals de forge hem noemt.
+     */
+    "name": string;
+
+    /**
+     * RemoteURL is het adres dat origin kreeg.
+     */
+    "remoteUrl": string;
+    "fetched": boolean;
+
+    /**
+     * FetchError is de melding van de fetch als die mislukte.
+     */
+    "fetchError": string;
+
+    /** Creates a new LinkResult instance. */
+    constructor($$source: Partial<LinkResult> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("remoteUrl" in $$source)) {
+            this["remoteUrl"] = "";
+        }
+        if (!("fetched" in $$source)) {
+            this["fetched"] = false;
+        }
+        if (!("fetchError" in $$source)) {
+            this["fetchError"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LinkResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LinkResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LinkResult($$parsedSource as Partial<LinkResult>);
+    }
+}
+
+/**
  * LocalReply is een antwoord van de agent op een gesprek.
  */
 export class LocalReply {

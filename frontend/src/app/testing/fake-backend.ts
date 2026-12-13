@@ -1725,6 +1725,7 @@ export function createFakeBackend(): FakeBackend {
       pushed: true,
       pushError: '',
     }),
+    linkRepository: () => vi.fn<Backend['linkRepository']>().mockResolvedValue({ name: 'me/app', remoteUrl: 'https://forge.example/me/app.git', fetched: true, fetchError: '' }),
     forgeAccounts: () => vi.fn<Backend['forgeAccounts']>().mockResolvedValue([]),
     chooseForge: () => vi.fn<Backend['chooseForge']>().mockResolvedValue(undefined),
     setForgeToken: () => vi.fn<Backend['setForgeToken']>().mockResolvedValue(undefined),

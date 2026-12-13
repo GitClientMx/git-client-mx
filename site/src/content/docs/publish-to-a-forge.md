@@ -40,6 +40,18 @@ and whether everyone can read it.
    2. sets `origin` to its https address;
    3. pushes the current branch with `--set-upstream`.
 
+## The repository already exists on the forge
+
+You (or someone else) may have created the repository on the forge already, outside the app. The dialog then has a second
+choice at the top: **Existing repository**.
+
+1. Choose **Existing repository**, pick the host, and pick the repository from the list. The repository with the name of your folder is
+   selected for you. The list shows the repositories your token can see, the last used first, at most 300.
+2. Press **Link…**. The app sets `origin` to the https address the forge gives for that repository and fetches its branches.
+
+Nothing is created on the forge and nothing is pushed: you push yourself afterwards. Linking only works while the repository has
+no remote. If the fetch fails (often a missing login), `origin` stays set and the dialog says so.
+
 ## When something goes wrong
 
 - **The forge refuses.** The name already exists under that owner, the name is not valid, or you may not create repositories in

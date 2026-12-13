@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, PublishHost, PublishInput, PublishOwner, PublishResult } from '../../core/wails/backend';
+import { Backend, ForgeRepository, LinkResult, PublishHost, PublishInput, PublishOwner, PublishResult } from '../../core/wails/backend';
 import { describeForgeAction } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -68,7 +68,23 @@ export function publishConfirmation(host: string, owner: string, name: string, i
     <form class="dialog publish" (submit)="submit($event)">
       <h2 id="publish-title" class="dialog__title">Publish to…</h2>
 
-      @if (result(); as done) {
+      @if (linked(); as done) {
+        <div class="publish__result" role="status">
+          <p>
+            origin is set to <span class="mono selectable">{{ done.remoteUrl }}</span
+            >.
+          </p>
+          @if (done.fetched) {
+            <p class="dialog__hint">The branches of {{ done.name }} are fetched. Nothing was created or pushed.</p>
+          } @else {
+            <p class="dialog__error">The branches could not be fetched yet: {{ done.fetchError }}</p>
+            <p class="dialog__hint">origin is set, so you can fix the cause and fetch again.</p>
+          }
+        </div>
+        <div class="dialog__actions">
+          <button type="button" class="button button--primary" (click)="ref.close(linked())">Close</button>
+        </div>
+      } @else if (result(); as done) {
         <div class="publish__result" role="status">
           @if (done.pushed) {
             <p>
@@ -109,6 +125,13 @@ export function publishConfirmation(host: string, owner: string, name: string, i
           <button type="button" class="button" (click)="ref.close(null)">Close</button>
         </div>
       } @else {
+        <div class="publish__modes" role="group" aria-label="What to publish to">
+          <button type="button" class="button" [class.button--primary]="mode() === 'new'" [disabled]="busy()" (click)="chooseMode('new')">New repository</button>
+          <button type="button" class="button" [class.button--primary]="mode() === 'existing'" [disabled]="busy()" (click)="chooseMode('existing')">
+            Existing repository
+          </button>
+        </div>
+
         <label class="field">
           Host
           <select class="field__input" [disabled]="busy()" (appChange)="chooseHost($event)">
@@ -123,6 +146,19 @@ export function publishConfirmation(host: string, owner: string, name: string, i
           <p class="dialog__hint">{{ note }}</p>
         }
 
+        @if (mode() === 'existing') {
+          <label class="field">
+            Repository on {{ hostName() }}
+            <select class="field__input" [disabled]="busy() || repositories().length === 0" (appChange)="repository.set($event)">
+              @for (item of repositories(); track item.name) {
+                <option [value]="item.name" [selected]="item.name === repository()">{{ item.name }}{{ item.private ? ' (private)' : '' }}</option>
+              }
+            </select>
+          </label>
+          <p class="dialog__hint">
+            origin is set to this repository and its branches are fetched. Nothing is created on {{ hostName() }} and nothing is pushed.
+          </p>
+        } @else {
         <label class="field">
           Owner
           <select class="field__input" [disabled]="busy() || owners().length === 0" (appChange)="owner.set($event)">
@@ -174,6 +210,7 @@ export function publishConfirmation(host: string, owner: string, name: string, i
           The repository is created empty. Then origin is set to it and {{ context.branch }} is pushed with upstream, using the login git has
           for {{ hostName() }}.
         </p>
+        }
 
         @if (problem(); as text) {
           <div class="publish__problem" role="alert">
@@ -183,13 +220,20 @@ export function publishConfirmation(host: string, owner: string, name: string, i
 
         <div class="dialog__actions">
           <button type="button" class="button" [disabled]="busy()" (click)="ref.close(null)">Cancel</button>
-          <button type="submit" class="button button--primary" [disabled]="!canSubmit()">{{ busy() ? 'Publishing…' : 'Publish…' }}</button>
+          <button type="submit" class="button button--primary" [disabled]="!canSubmit()">
+            {{ busy() ? (mode() === 'existing' ? 'Linking…' : 'Publishing…') : mode() === 'existing' ? 'Link…' : 'Publish…' }}
+          </button>
         </div>
       }
     </form>
   `,
   styles: `
     .publish {
+      &__modes {
+        display: flex;
+        gap: var(--space-2);
+      }
+
       &__private {
         display: flex;
         align-items: center;
@@ -210,7 +254,7 @@ export class PublishDialog {
 
   private readonly backend = inject(Backend);
   private readonly dialog = inject(Dialog);
-  protected readonly ref = inject<DialogRef<PublishResult | null>>(DialogRef);
+  protected readonly ref = inject<DialogRef<PublishResult | LinkResult | null>>(DialogRef);
   protected readonly context = inject<PublishContext>(DIALOG_DATA);
   protected readonly maxDescription = MAX_DESCRIPTION;
 
@@ -223,6 +267,11 @@ export class PublishDialog {
   protected readonly description = signal('');
   protected readonly isPrivate = signal(true);
 
+  protected readonly mode = signal<'new' | 'existing'>('new');
+  protected readonly repositories = signal<ForgeRepository[]>([]);
+  protected readonly repository = signal('');
+  protected readonly linked = signal<LinkResult | null>(null);
+
   protected readonly busy = signal(false);
   protected readonly error = signal<AppError | null>(null);
   protected readonly result = signal<PublishResult | null>(null);
@@ -230,9 +279,17 @@ export class PublishDialog {
   private readonly host = computed(() => this.hosts().find((candidate) => candidate.host === this.hostName()) ?? null);
   protected readonly hostNote = computed(() => this.host()?.note || null);
   protected readonly nameError = computed(() => publishNameError(this.name()));
-  protected readonly canSubmit = computed(
-    () => this.host()?.supported === true && this.owner() !== '' && this.name().trim() !== '' && this.nameError() === null && !this.busy(),
-  );
+  protected readonly canSubmit = computed(() => {
+    if (this.host()?.supported !== true || this.busy()) {
+      return false;
+    }
+
+    if (this.mode() === 'existing') {
+      return this.repository() !== '';
+    }
+
+    return this.owner() !== '' && this.name().trim() !== '' && this.nameError() === null;
+  });
   protected readonly problem = computed(() => {
     const error = this.error();
 
@@ -258,6 +315,8 @@ export class PublishDialog {
     this.hostName.set(host);
     this.owners.set([]);
     this.owner.set('');
+    this.repositories.set([]);
+    this.repository.set('');
     this.error.set(null);
 
     if (this.host()?.supported !== true) {
@@ -265,6 +324,17 @@ export class PublishDialog {
     }
 
     try {
+      if (this.mode() === 'existing') {
+        const repositories = await this.backend.forgeRepositories(host);
+
+        if (this.hostName() === host) {
+          this.repositories.set(repositories);
+          this.repository.set(this.suggestedRepository(repositories));
+        }
+
+        return;
+      }
+
       const owners = await this.backend.publishOwners(host);
 
       if (this.hostName() === host) {
@@ -276,11 +346,39 @@ export class PublishDialog {
     }
   }
 
+  protected async chooseMode(mode: 'new' | 'existing'): Promise<void> {
+
+    if (this.mode() === mode) {
+      return;
+    }
+
+    this.mode.set(mode);
+
+    if (this.hostName() !== '') {
+      await this.chooseHost(this.hostName());
+    }
+  }
+
+  /** De repository met de naam van de map, als de forge hem kent; anders de eerste. */
+  private suggestedRepository(repositories: ForgeRepository[]): string {
+
+    const wanted = suggestedName(this.context.name).toLowerCase();
+    const match = repositories.find((candidate) => candidate.name.split('/').pop()?.toLowerCase() === wanted);
+
+    return (match ?? repositories[0])?.name ?? '';
+  }
+
   protected async submit(event: Event): Promise<void> {
 
     event.preventDefault();
 
     if (!this.canSubmit()) {
+      return;
+    }
+
+    if (this.mode() === 'existing') {
+      await this.link();
+
       return;
     }
 
@@ -314,6 +412,20 @@ export class PublishDialog {
     }
   }
 
+  private async link(): Promise<void> {
+
+    this.busy.set(true);
+    this.error.set(null);
+
+    try {
+      this.linked.set(await this.backend.linkRepository(this.context.root, this.hostName(), this.repository()));
+    } catch (error) {
+      this.error.set(toAppError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   private async load(): Promise<void> {
 
     try {
@@ -339,11 +451,11 @@ export class PublishDialog {
 /**
  * Opent Publish to… voor de repository op `root`.
  *
- * @returns wat er gebeurde, of `null` als de gebruiker annuleerde.
+ * @returns wat er gebeurde (aangemaakt en gepusht, of een bestaande repository gekoppeld), of `null` als de gebruiker annuleerde.
  */
-export async function publishRepository(dialog: Dialog, context: PublishContext): Promise<PublishResult | null> {
+export async function publishRepository(dialog: Dialog, context: PublishContext): Promise<PublishResult | LinkResult | null> {
 
-  const result = await openDialog<PublishResult | null, PublishContext>(dialog, PublishDialog, {
+  const result = await openDialog<PublishResult | LinkResult | null, PublishContext>(dialog, PublishDialog, {
     data: context,
     ariaLabelledBy: 'publish-title',
   });

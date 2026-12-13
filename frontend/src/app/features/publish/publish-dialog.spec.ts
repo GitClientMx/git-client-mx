@@ -3,7 +3,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../../core/wails/app-error';
-import { PublishResult } from '../../core/wails/backend';
+import { ForgeRepository, LinkResult, PublishResult } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
 import { publishConfirmation, publishNameError, publishRepository, suggestedName } from './publish-dialog';
 
@@ -46,7 +46,7 @@ describe('PublishDialog', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
 
   /** Opent de dialoog; het resultaat zit in een object, anders wacht `await` tot hij sluit. */
-  async function open(): Promise<{ closed: Promise<PublishResult | null> }> {
+  async function open(): Promise<{ closed: Promise<PublishResult | LinkResult | null> }> {
 
     const closed = publishRepository(TestBed.inject(Dialog), { root: 'C:\\code\\my app', name: 'my app', branch: 'main' });
 
@@ -101,6 +101,60 @@ describe('PublishDialog', () => {
     await vi.waitFor(() => expect(document.querySelector('app-confirm-dialog .dialog__title')).not.toBeNull());
     await settle();
   }
+
+  function repository(name: string): ForgeRepository {
+
+    return { name, description: '', private: true, fork: false, archived: false, cloneUrl: `https://github.com/${name}.git`, sshUrl: '', updated: new Date(0) };
+  }
+
+  it('koppelt een bestaande repository: kiest die met de naam van de map en zet alleen origin', async () => {
+    backend.forgeRepositories.mockResolvedValue([repository('me/other'), repository('me/my-app')]);
+    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: true, fetchError: '' });
+    const { closed } = await open();
+
+    button('Existing repository')!.click();
+    await vi.waitFor(() => expect(backend.forgeRepositories).toHaveBeenCalledWith('github.com'));
+    await settle();
+
+    expect(text(dialog()!)).toContain('Nothing is created on github.com and nothing is pushed.');
+    expect(button('Link…')!.disabled).toBe(false);
+
+    button('Link…')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('origin is set to https://github.com/me/my-app.git'));
+    expect(backend.linkRepository).toHaveBeenCalledWith('C:\\code\\my app', 'github.com', 'me/my-app');
+    expect(backend.publishRepository).not.toHaveBeenCalled();
+    expect(text(dialog()!)).toContain('The branches of me/my-app are fetched.');
+
+    button('Close')!.click();
+    await expect(closed).resolves.toMatchObject({ name: 'me/my-app', fetched: true });
+  });
+
+  it('zegt dat origin staat als het ophalen na het koppelen mislukte', async () => {
+    backend.forgeRepositories.mockResolvedValue([repository('me/my-app')]);
+    backend.linkRepository.mockResolvedValue({ name: 'me/my-app', remoteUrl: 'https://github.com/me/my-app.git', fetched: false, fetchError: 'auth_failed' });
+    await open();
+
+    button('Existing repository')!.click();
+    await vi.waitFor(() => expect(button('Link…')!.disabled).toBe(false));
+    button('Link…')!.click();
+
+    await vi.waitFor(() => expect(text(dialog()!)).toContain('The branches could not be fetched yet: auth_failed'));
+    expect(text(dialog()!)).toContain('origin is set, so you can fix the cause and fetch again.');
+  });
+
+  it('toont de reden als koppelen mislukt en laat de keuze staan', async () => {
+    backend.forgeRepositories.mockResolvedValue([repository('me/my-app')]);
+    backend.linkRepository.mockRejectedValue(new AppError('invalid_argument', 'this repository already has a remote'));
+    await open();
+
+    button('Existing repository')!.click();
+    await vi.waitFor(() => expect(button('Link…')!.disabled).toBe(false));
+    button('Link…')!.click();
+
+    await vi.waitFor(() => expect(dialog()!.querySelector('[role="alert"]')).not.toBeNull());
+    expect(button('Link…')).toBeDefined();
+  });
 
   it('toont de hosts met een token, de eigenaren van de gekozen host en de naam van de map', async () => {
     await open();
