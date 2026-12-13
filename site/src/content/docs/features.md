@@ -197,7 +197,7 @@ Explained in [The cockpit](../agent-cockpit/) and [Learn from agents](../learn-f
 | Stacked agents | One agent builds on the branch of another |
 | Rewind | Files back to before an earlier prompt (**Claude Code**) |
 | Boundaries | Paths agents should not touch without you; a warning, not a lock |
-| Notifications | Windows notifications when an agent asks, is done or is blocked |
+| Notifications | Windows notifications when an agent asks, is done or is blocked; pause them for an hour from the tray menu |
 | Lessons | Reasons for rejected work, and suggested rules for `CLAUDE.md` (**API key** for the suggestions) |
 | Prompt library | Earlier tasks and how they ended |
 | Work out a task | Claude turns rough or dictated text into goal, done when and open questions (**API key**) |
@@ -257,6 +257,7 @@ Explained in [Shortcuts](../shortcuts/) and [Logins and privacy](../logins-and-p
 | Open from a terminal | `gcmx .` |
 | Start with Windows | Optional, in the tray |
 | Tray (Windows) | Closing the window keeps the app running; **Quit** in the top bar or the tray menu ends it |
+| Tray menu | Agents waiting, Fetch now, New terminal, Settings, recent repositories, pause notifications, updates (see [Getting started](../getting-started/#the-tray-menu)) |
 | Logins | Through git's credential helper; the app stores no git passwords |
 | Stored logins and SSH keys | List, add, create and remove |
 | App secrets | API keys and tokens encrypted with Windows DPAPI |

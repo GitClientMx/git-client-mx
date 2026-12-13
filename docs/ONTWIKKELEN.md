@@ -450,6 +450,17 @@ Voor agents in een project helpt een regel in diens `CLAUDE.md`: meld voortgang 
 
 Paden (als in `.gitignore`, zonder `!`, hoofdletterongevoelig) waar agents niet zonder akkoord aankomen, per repository in `settings.json` en niet in de repository. De app kan schrijven niet tegenhouden: `who_edits` meldt de grens, de cockpit markeert, en mergen vraagt een extra vinkje.
 
+## Menu van het tray-icoon
+
+Alleen op Windows met venster (`desktop.HidesToTray`): het kruisje verbergt het venster en het icoon in de tray is dan de enige ingang. Het menu is eerst gegevens, daarna Wails:
+
+- `desktop.TrayMenu(TrayState)` (`tray_menu.go`) beschrijft de regels (`TrayEntry`) zonder Wails, zodat volgorde, teksten, uitgeschakelde regels en het submenu met recente repositories (hoogstens `MaxTrayRecent`) te testen zijn. `KeepInTray` (`tray_window.go`) bouwt er het echte menu van.
+- `main.go` geeft `KeepInTray` drie haken (`TrayHooks`): `Open`, `State` (`trayState` in `tray_actions.go`: agent-tellingen uit `AgentStatuses.Counts`, `Store.Recent`, `AutostartService.Status`, `AgentAttention.PausedUntil`) en `Do` (`doTrayAction`).
+- Het menu vernieuwt zich elke 5 s en na elke klik, en alleen als de beschrijving veranderde: een menu opnieuw opbouwen terwijl het open staat kan knipperen. Agent-meldingen zetten het menu dus niet direct om; `AgentStatuses.observe` is bewust niet geëxporteerd.
+- Acties van de backend (afsluiten, pauzeren, autostart, gegevensmap) voert `doTrayAction` zelf uit. Wat het venster moet doen (fetch, terminal, instellingen, cockpit, update, repository openen) haalt het venster naar voren en gaat als ID met het event `tray:action` (`services.EventTrayAction`) naar `App.runTrayAction`; `parseTrayAction` (`features/shell/tray-action.ts`) kent de ID's, een onbekend ID doet niets. Een nieuwe regel hoort dus op drie plekken: `TrayMenu`, `doTrayAction` of `parseTrayAction`, en de gids (Getting started, Closing and quitting).
+- Pauzeren (`AgentAttention.PauseUntil`) staat alleen in het geheugen en geldt voor elke soort melding; een herstart zet ze weer aan. De instelling per soort in Instellingen blijft ongemoeid.
+- "Fetch now" haalt alleen de actieve repository op. De wachtrij staat niet in het menu: `MergeQueue.List` vraagt een repository-root.
+
 ## Claude in de app
 
 `internal/assistant`: Messages API via `anthropic-sdk-go`, alleen naar api.anthropic.com (de client leest geen `ANTHROPIC_*`-variabelen). Claude onderzoekt met leescommando's, stelt een plan voor (`propose_plan`) en voert na goedkeuring alleen precies die stappen uit, elk één keer; push, `clean`, `branch -D` en `stash drop` vragen daarna nog eens. Nooit: globale opties zoals `-c`, interactief, editors, hooks overslaan, config of remotes wijzigen. Vlak voor de eerste wijziging een herstelpunt (`restore.go`: HEAD, branches en een stash-commit onder `refs/git-client-mx/restore/`); midden in een conflict zit de werkmap er niet in.
