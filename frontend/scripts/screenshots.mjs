@@ -42,6 +42,9 @@ const flow = join(root, 'flow', 'tidewatch');
 // Een kopie met een origin en een upstream op een forge, voor de weergave Remotes.
 const forked = join(root, 'remotes', 'tidewatch');
 // De groep Harbour (Repository groups): een repository waarvan de remote niet bestaat, en een map die verdwenen is.
+// Een agent-groep van drie pogingen (Best of N), voor het paneel waarin je de beste kiest.
+const attempts = join(root, 'attempts', 'tidewatch');
+const attemptGroups = {};
 const unreachable = join(root, 'group', 'harbour-lights');
 const vanished = join(root, 'group', 'old-charts');
 
@@ -382,6 +385,48 @@ function buildConflict() {
   } catch {
     // Het conflict is precies de bedoeling.
   }
+}
+
+/** Een kopie met één opdracht die drie agents probeerden: de ene met twee commits, de ander met één, de derde nog zonder. */
+function buildAttempts() {
+
+  mkdirSync(dirname(attempts), { recursive: true });
+  git(dirname(attempts), ['clone', '--quiet', origin, 'tidewatch']);
+  git(attempts, ['switch', '--quiet', 'main']);
+  appendFileSync(join(attempts, '.git', 'info', 'exclude'), '/.claude/worktrees/\n');
+
+  const folders = [1, 2, 3].map((n) => join(attempts, '.claude', 'worktrees', `request-logging-${n}`));
+
+  folders.forEach((folder, index) => git(attempts, ['worktree', 'add', '--quiet', '-b', `agent/request-logging-${index + 1}`, folder, 'main']));
+
+  const logged = server().replace("response.setHeader('Content-Type', 'application/json');", "console.log(`${request.method} ${request.url}`);\n  response.setHeader('Content-Type', 'application/json');");
+
+  commit(folders[0], 'Log every request with its station', { 'src/api/server.ts': logged }, { who: 'sam', daysAgo: 0, hour: 9 });
+  commit(folders[0], 'Log how long a request took', {
+    'src/api/server.ts': logged.replace('const now = new Date();', 'const now = new Date();\n  const started = Date.now();'),
+    'src/api/logger.ts': 'export function logRequest(station: string, started: number): void {\n\n  console.log(`${station} took ${Date.now() - started} ms`);\n}\n',
+  }, { who: 'sam', daysAgo: 0, hour: 10 });
+  commit(folders[1], 'Add request logging middleware', {
+    'src/api/logging.ts': Array.from({ length: 24 }, (_unused, line) => `// logging step ${line + 1}`).join('\n') + '\nexport const logging = true;\n',
+    'src/api/server.ts': logged,
+  }, { who: 'sam', daysAgo: 0, hour: 9 });
+  write(folders[1], { 'src/api/logging.test.ts': '// TODO\n' });
+
+  return folders;
+}
+
+/** Maakt de kopie met pogingen en onthoudt de groep zoals de app dat in zijn instellingen doet. */
+function buildAttemptsGroup() {
+
+  const folders = buildAttempts();
+
+  attemptGroups[process.platform === 'win32' ? attempts.toLowerCase() : attempts] = [{
+    name: 'request-logging',
+    task: 'Log every request with its station and how long it took.',
+    created: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    paths: folders,
+    branches: folders.map((_folder, index) => `agent/request-logging-${index + 1}`),
+  }];
 }
 
 /** Een kopie die midden in een bisect staat: een goede en een foute kant, en één antwoord gegeven. */
@@ -756,6 +801,7 @@ buildConflict();
 if (guide) {
   buildBisect();
   buildLost();
+  buildAttemptsGroup();
   buildUnhealthy();
   buildHome();
   buildGroup();
@@ -774,6 +820,7 @@ writeFileSync(
   JSON.stringify(
     {
       recent: [{ path: demo, name: 'tidewatch', openedAt: new Date().toISOString() }],
+      ...(guide ? { agentGroups: attemptGroups } : {}),
       ...(guide ? { repositoryGroups: [{ name: 'Harbour', paths: [demo, conflict, unreachable, vanished] }, { name: 'Coast', paths: [] }] } : {}),
     },
     null,
@@ -854,6 +901,9 @@ async function shot(page, name) {
     return;
   }
 
+  // Een diff of paneel dat nog laadt hoort niet op een plaatje: wacht tot geen "Loading…" meer zichtbaar is. Blijft er een staan,
+  // dan faalt het schot hier in plaats van een halve pagina vast te leggen.
+  await page.getByText(/^Loading/).first().waitFor({ state: 'hidden', timeout: 15_000 });
   await page.waitForTimeout(700);
   await page.screenshot({ path: join(output, `${name}.png`) });
   console.log(`${guide ? 'site/src/assets/screenshots' : 'docs/screenshots'}/${name}.png`);
@@ -1027,6 +1077,7 @@ async function guideShots() {
   await page.getByRole('link', { name: 'Worktrees' }).click();
   await page.locator('.worktree__name', { hasText: 'rate-limit' }).click();
   await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  await page.getByText('export class RateLimiter').first().waitFor();
   await shot(page, 'cockpit');
 
   await page.getByRole('button', { name: 'New agent…' }).click();
@@ -1034,6 +1085,17 @@ async function guideShots() {
   await page.getByPlaceholder(/What should Claude Code do/).fill('Log every request with its station and how long it took.');
   await shot(page, 'new-agent');
   await page.keyboard.press('Escape');
+
+  // Een taak voor later, met het moment waarop de scheduler hem mag starten.
+  await page.getByRole('button', { name: 'Queue task…' }).click();
+  await page.getByLabel('Title').fill('Add request logging');
+  await page.getByLabel('Task', { exact: true }).fill('Log every request with its station and how long it took.');
+  await page.getByLabel('When').selectOption('window');
+  await shot(page, 'queue-task');
+  await page.keyboard.press('Escape');
+
+  // Het overzicht van de scheduler (verzonnen: de servermodus heeft er geen).
+  await fakeScheduler(page, demo);
 
   // Het testcommando van de merge-wachtrij, met de keuze voor WSL (alleen de desktop-app op Windows heeft
   // WSL; de servermodus niet, dus die twee antwoorden zijn verzonnen).
@@ -1056,6 +1118,26 @@ async function guideShots() {
   await page.locator('#prompt-select').selectOption('Ubuntu-24.04');
   await shot(page, 'wsl-test-dialog');
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Scheduled/ }).click();
+  await page.getByText('Fix newly failing tests').first().waitFor();
+
+  // Het herladen brengt de melding over regeleinden terug; die hoort niet op dit plaatje.
+  const healthNotice = page.locator('app-health-notice').getByRole('button', { name: 'Dismiss' });
+
+  if (await healthNotice.count() > 0) {
+    await healthNotice.first().click();
+  }
+
+  await shot(page, 'scheduled');
+  await page.context().close();
+
+  // Eén opdracht, drie pogingen: het paneel waarin je de beste kiest.
+  page = await open(attempts, { height: 1000 });
+  await page.getByRole('link', { name: 'Worktrees' }).click();
+  await page.locator('.pick', { hasText: 'request-logging' }).first().click();
+  await page.getByRole('heading', { name: 'Your move: keep the best attempt' }).waitFor();
+  await page.getByRole('table', { name: 'Attempts side by side' }).waitFor();
+  await shot(page, 'attempts');
   await page.context().close();
 
   // Een merge die op een conflict stukloopt: de merge-editor.
@@ -1097,6 +1179,14 @@ async function guideShots() {
   await shot(page, 'health');
   await page.context().close();
 
+  // De grenzen van de scheduler staan op het tabblad General.
+  page = await open(demo);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByLabel('Agents at the same time').waitFor();
+  await page.getByRole('heading', { name: 'Scheduled runs' }).evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await shot(page, 'settings-scheduled');
+  await page.context().close();
+
   // Commits ondertekenen: het plan, voor er iets geschreven is.
   page = await open(demo);
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -1109,8 +1199,16 @@ async function guideShots() {
   await page.getByRole('tab', { name: 'MCP endpoint' }).click();
   await page.getByRole('switch', { name: 'Enable endpoint' }).check();
   // Een eigen poort: de standaardpoort is bezet als de echte app op deze computer draait.
-  await page.getByRole('textbox', { name: 'Port', exact: true }).fill('39777');
-  await page.locator('.endpoint').getByRole('button', { name: 'Save' }).click();
+  // Het formulier ververst zichzelf als het opstarten op de standaardpoort mislukt en wist dan wat er al stond: vul in tot Save aan staat.
+  const portField = page.getByRole('textbox', { name: 'Port', exact: true });
+  const saveEndpoint = page.locator('.endpoint').getByRole('button', { name: 'Save' });
+
+  for (let attempt = 0; attempt < 10 && await saveEndpoint.isDisabled(); attempt++) {
+    await portField.fill('39777');
+    await page.waitForTimeout(500);
+  }
+
+  await saveEndpoint.click();
   await page.locator('.endpoint__detail', { hasText: '39777' }).waitFor();
   // In servermodus staat hier "cannot be copied to the clipboard"; in de echte app staan er kaarten met knoppen.
   await page.evaluate(() => globalThis.document.querySelector('[aria-labelledby="clients-title"]')?.remove());
@@ -1309,6 +1407,63 @@ async function dossierShots() {
   await page.context().close();
 }
 
+/**
+ * Laat het overzicht Scheduled zien wat de scheduler deed: de servermodus heeft er geen (de scheduler hoort bij de desktop-app),
+ * dus het antwoord van ScheduleOverviewService.Overview is verzonnen. Tijden staan vast op de nacht van vandaag en gisteren.
+ */
+async function fakeScheduler(page, repository) {
+
+  const moment = (daysAgo, hour, minute) => {
+    const date = new Date();
+
+    date.setDate(date.getDate() - daysAgo);
+    date.setHours(hour, minute, 0, 0);
+
+    return date.toISOString();
+  };
+  const run = (daysAgo, hour, minute, source, id, title, result, extra = {}) => (
+    { at: moment(daysAgo, hour, minute), root: repository, source, id, title, result, detail: '', paths: [], outcome: '', ...extra }
+  );
+  const overview = {
+    enabled: true,
+    paused: false,
+    running: 1,
+    max: 2,
+    upcoming: [
+      { at: moment(-1, 6, 30), root: repository, source: 'routines', id: 'tests', title: 'Fix newly failing tests' },
+      { at: moment(-1, 1, 0), root: repository, source: 'tasks', id: 'task-docs', title: 'Update the API docs' },
+      { at: moment(-1, 3, 0), root: repository, source: 'test-round', id: 'main', title: 'Test round on main' },
+    ].sort((a, b) => a.at.localeCompare(b.at)),
+    blocked: [],
+    history: [
+      run(0, 3, 0, 'test-round', 'main', 'Test round on main', 'red', { detail: '2 tests failed in src/tides.test.ts' }),
+      run(0, 2, 10, 'tasks', 'task-logging', 'Add request logging', 'started', { outcome: 'working' }),
+      run(0, 1, 5, 'tasks', 'task-limit', 'Add a rate limiter', 'failed', { detail: 'The branch name is taken: agent/add-a-rate-limiter' }),
+      run(1, 6, 31, 'routines', 'tests', 'Fix newly failing tests', 'started', { outcome: 'merged' }),
+      run(1, 3, 0, 'test-round', 'main', 'Test round on main', 'red', { detail: '1 test failed in src/tides.test.ts' }),
+      run(1, 2, 20, 'tasks', 'task-docs', 'Update the API docs', 'started', { outcome: 'done' }),
+      run(1, 1, 10, 'tasks', 'task-docs', 'Update the API docs', 'started', { outcome: 'rejected' }),
+      run(2, 3, 0, 'test-round', 'main', 'Test round on main', 'passed'),
+    ],
+  };
+
+  await page.route('**/wails/runtime', async (route) => {
+    let methodID;
+
+    try {
+      methodID = JSON.parse(route.request().postData() ?? '{}').args?.methodID;
+    } catch {
+      methodID = undefined;
+    }
+
+    if (methodID === 2091387960) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(overview) });
+    } else {
+      await route.fallback();
+    }
+  });
+}
+
 /** Laat de app denken dat WSL er is: de lijst van de merge-wachtrij meldt het, en er zijn twee distributies. */
 async function fakeWsl(page) {
 
@@ -1329,7 +1484,7 @@ async function fakeWsl(page) {
 
       await route.fulfill({ response, json: { ...list, wslSupported: true } });
     } else {
-      await route.continue();
+      await route.fallback();
     }
   });
 }
