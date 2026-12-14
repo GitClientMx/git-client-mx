@@ -679,7 +679,7 @@ func main() {
 		desktop.KeepInTray(app, window, trayIcon, desktop.TrayHooks{
 			Open: attention,
 			State: func() desktop.TrayState {
-				return trayState(store, statuses, notices, autostart)
+				return trayState(store, statuses, notices, autostart, scheduler)
 			},
 			Do: func(id string) {
 				doTrayAction(id, filepath.Dir(settingsPath), app, notices, autostart, func(id string) {

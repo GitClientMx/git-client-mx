@@ -63,6 +63,9 @@ type TrayState struct {
 	PausedUntil time.Time
 	Now         time.Time
 	Version     string
+	// NextRun en NextTitle zijn de eerstvolgende geplande run van de scheduler en wat er dan start; de nulwaarde is niets gepland.
+	NextRun   time.Time
+	NextTitle string
 }
 
 // TrayEntry is een regel van het menu.
@@ -93,6 +96,10 @@ func TrayMenu(state TrayState) []TrayEntry {
 		entries = append(entries, trayAction(TrayCockpit, "Open the cockpit"))
 	}
 
+	if next := nextRunLabel(state); next != "" {
+		entries = append(entries, TrayEntry{Label: next, Disabled: true})
+	}
+
 	entries = append(entries, traySeparator,
 		trayAction(TrayFetch, "Fetch now"),
 		trayAction(TrayTerminal, "New terminal"),
@@ -117,6 +124,22 @@ func TrayMenu(state TrayState) []TrayEntry {
 	}
 
 	return append(entries, traySeparator, trayAction(TrayQuit, "Quit"))
+}
+
+// nextRunLabel is de regel over de eerstvolgende geplande run, of leeg als er niets gepland is. Vandaag staat alleen het uur, een andere dag
+// ook de dag van de week.
+func nextRunLabel(state TrayState) string {
+	if state.NextRun.IsZero() {
+		return ""
+	}
+
+	next, now := state.NextRun.Local(), state.Now.Local()
+	when := next.Format("Mon 15:04")
+	if next.Year() == now.Year() && next.YearDay() == now.YearDay() {
+		when = next.Format("15:04")
+	}
+
+	return fmt.Sprintf("Next scheduled run: %s, %s", state.NextTitle, when)
 }
 
 // agentSummary is de regel over de agents, of leeg als geen agent op de gebruiker wacht.

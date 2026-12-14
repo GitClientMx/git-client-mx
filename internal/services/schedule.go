@@ -64,6 +64,12 @@ type ScheduleSource interface {
 	Start(ctx context.Context, root, id string) ([]string, error)
 }
 
+// ScheduleForecaster is een bron die kan zeggen wanneer hij het eerst weer iets start, voor de tray. Next geeft dat moment
+// en wat er dan start; de nulwaarde is niets gepland. Een moment in het verleden telt als "nu aan de beurt".
+type ScheduleForecaster interface {
+	Next(ctx context.Context, root string, now time.Time) (time.Time, string)
+}
+
 // ScheduleRecord is één uitkomst in de geschiedenis.
 type ScheduleRecord struct {
 	At     time.Time `json:"at"`
@@ -116,10 +122,12 @@ type ScheduleService struct {
 	now     func() time.Time
 	started time.Time
 
-	mu      sync.Mutex
-	states  map[schedulerKey]*schedulerState
-	running []string
-	history []ScheduleRecord
+	mu       sync.Mutex
+	nextAt   time.Time
+	nextWhat string
+	states   map[schedulerKey]*schedulerState
+	running  []string
+	history  []ScheduleRecord
 	// day en today tellen de starts van de lokale dag.
 	day   string
 	today int
@@ -165,6 +173,14 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 		return
 	}
 
+	var next time.Time
+	var what string
+	defer func() {
+		s.mu.Lock()
+		s.nextAt, s.nextWhat = next, what
+		s.mu.Unlock()
+	}()
+
 	for _, path := range s.options.Repositories() {
 		if ctx.Err() != nil {
 			return
@@ -182,6 +198,12 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 		}
 		for _, source := range s.options.Sources {
 			s.tickSource(ctx, root, source)
+
+			if forecaster, ok := source.(ScheduleForecaster); ok {
+				if at, title := forecaster.Next(ctx, root, now); !at.IsZero() && (next.IsZero() || at.Before(next)) {
+					next, what = at, title
+				}
+			}
 		}
 	}
 }
@@ -329,6 +351,14 @@ func (s *ScheduleService) History() []ScheduleRecord {
 	slices.Reverse(out)
 
 	return out
+}
+
+// Next is het eerstvolgende geplande moment volgens de laatste tik, en wat er dan start; de nulwaarde is niets gepland.
+func (s *ScheduleService) Next() (time.Time, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.nextAt, s.nextWhat
 }
 
 // RunningAgents is hoeveel door de scheduler gestarte agents nu lopen.
