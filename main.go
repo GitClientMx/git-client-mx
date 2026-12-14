@@ -499,8 +499,8 @@ func main() {
 	taskQueue := services.NewTaskQueueService(workspace, store, worktrees)
 	var scheduler *services.ScheduleService
 	if !serverMode {
-		routineSchedule := services.NewRoutineSchedule(routines, worktrees)
 		limits := services.LimitsFrom(store)
+		routineSchedule := services.NewRoutineSchedule(routines, worktrees, limits)
 		testRound := services.NewTestRoundSchedule(queue, routines, routineSchedule, store, limits, notices.Scheduled)
 		scheduler = newScheduler(store, limits, repositories, terminals, notices, notifier, queue, routineSchedule, services.NewTaskSchedule(taskQueue, worktrees, limits), testRound)
 		testRound.SetReporter(scheduler.Record)

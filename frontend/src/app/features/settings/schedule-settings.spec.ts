@@ -7,6 +7,8 @@ import { ScheduleSettings } from './schedule-settings';
 describe('ScheduleSettings', () => {
   let backend: FakeBackend;
 
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
   beforeEach(() => {
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
@@ -49,7 +51,36 @@ describe('ScheduleSettings', () => {
     await vi.waitFor(() => expect(save(root).disabled).toBe(false));
     save(root).click();
 
-    await vi.waitFor(() => expect(backend.setScheduleLimits).toHaveBeenCalledWith({ maxAgents: 4, dailyCap: 12, window: { start: 23, end: 6 }, nightStarts: 2 }));
+    await vi.waitFor(() => expect(backend.setScheduleLimits).toHaveBeenCalledWith({ maxAgents: 4, dailyCap: 12, window: { start: 23, end: 6 }, nightStarts: 2, publishByItself: false }));
+  });
+
+  it('vraagt een bevestiging voor de publiceerroutine en laat hem uit als je weigert', async () => {
+    const root = await render();
+    const box = root.querySelector<HTMLInputElement>('input[type="checkbox"]') as HTMLInputElement;
+
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Publish by itself'));
+
+    await vi.waitFor(() => expect(document.querySelector('.dialog__actions .button--primary')?.textContent?.trim()).toBe('Let it publish'));
+    document.querySelector<HTMLButtonElement>('.dialog__actions .button:not(.button--primary)')?.click();
+    await vi.waitFor(() => expect(box.checked).toBe(false));
+    expect(save(root).disabled).toBe(true);
+  });
+
+  it('bewaart de publiceerroutine na een bevestiging', async () => {
+    const root = await render();
+    const box = root.querySelector<HTMLInputElement>('input[type="checkbox"]') as HTMLInputElement;
+
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('.dialog__actions .button--primary')?.textContent?.trim()).toBe('Let it publish'));
+    document.querySelector<HTMLButtonElement>('.dialog__actions .button--primary')?.click();
+
+    await vi.waitFor(() => expect(save(root).disabled).toBe(false));
+    save(root).click();
+    await vi.waitFor(() => expect(backend.setScheduleLimits).toHaveBeenCalledWith(expect.objectContaining({ publishByItself: true })));
   });
 
   it('weigert een limiet buiten het bereik, zonder de backend te vragen', async () => {

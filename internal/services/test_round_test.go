@@ -51,7 +51,7 @@ func newRoundEnv(t *testing.T, command string) *roundEnv {
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
 	routines := NewRoutineService(q.workspace, store, store, store, q.service, q.statuses, nil)
 	e := &roundEnv{queueEnv: q, records: make(chan ScheduleRecord, 2), reds: make(chan string, 2)}
-	e.schedule = NewTestRoundSchedule(q.queue, routines, NewRoutineSchedule(routines, q.service), q.tests, nil, func(title, _ string) { e.reds <- title })
+	e.schedule = NewTestRoundSchedule(q.queue, routines, NewRoutineSchedule(routines, q.service, nil), q.tests, nil, func(title, _ string) { e.reds <- title })
 	e.schedule.now = func() time.Time { return at(15, 1, 0) }
 	e.schedule.SetReporter(func(record ScheduleRecord) { e.records <- record })
 

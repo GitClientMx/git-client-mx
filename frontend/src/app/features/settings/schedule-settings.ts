@@ -1,6 +1,9 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { ScheduleStore } from '../../core/state/schedule-store';
+import { inputChecked } from '../../shared/format';
+import { confirm } from '../../shared/ui/confirm-dialog';
 import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** De hoogste waarden die de backend toestaat; zoals `MaxScheduledAgentsLimit`, `MaxScheduleDailyCap` en `MaxNightStartsLimit` in Go. */
@@ -47,6 +50,13 @@ const HOURS = Array.from({ length: 24 }, (_unused, hour) => hour);
         Tasks the night window starts per night
         <input class="field__input" type="number" min="1" [max]="maxNightLimit" [value]="perNight()" (appInput)="perNight.set(+$event)" />
       </label>
+      <label class="schedule__toggle">
+        <input type="checkbox" [checked]="publish()" (change)="onPublish($event)" />
+        Let the publish routine run by itself
+      </label>
+      <p class="schedule__hint">
+        Off by default. The publish routine pushes your main branch and tags to GitHub and Codeberg. With this on, it does that on its own schedule without asking you again.
+      </p>
       @if (problem(); as text) {
         <p class="schedule__error" role="alert">{{ text }}</p>
       }
@@ -67,6 +77,12 @@ const HOURS = Array.from({ length: 24 }, (_unused, hour) => hour);
       max-width: 28rem;
     }
 
+    .schedule__toggle {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
     .schedule__hint {
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
@@ -81,6 +97,7 @@ const HOURS = Array.from({ length: 24 }, (_unused, hour) => hour);
 export class ScheduleSettings {
 
   private readonly store = inject(ScheduleStore);
+  private readonly dialog = inject(Dialog);
 
   protected readonly maxAgentsLimit = MAX_AGENTS;
   protected readonly maxDailyLimit = MAX_DAILY;
@@ -92,13 +109,14 @@ export class ScheduleSettings {
   protected readonly start = signal(23);
   protected readonly end = signal(6);
   protected readonly perNight = signal(2);
+  protected readonly publish = signal(false);
 
   /** Wat er nu bewaard is, om te zien of er iets veranderde. */
   protected readonly changed = computed(() => {
     const saved = this.store.limits();
 
     return saved === null || saved.maxAgents !== this.agents() || saved.dailyCap !== this.daily() || saved.window.start !== this.start()
-      || saved.window.end !== this.end() || saved.nightStarts !== this.perNight();
+      || saved.window.end !== this.end() || saved.nightStarts !== this.perNight() || saved.publishByItself !== this.publish();
   });
 
   /** Waarom de invoer niet kan, of `null`. */
@@ -131,6 +149,7 @@ export class ScheduleSettings {
           this.start.set(saved.window.start);
           this.end.set(saved.window.end);
           this.perNight.set(saved.nightStarts);
+          this.publish.set(saved.publishByItself);
         });
       }
     });
@@ -142,6 +161,26 @@ export class ScheduleSettings {
     return `${String(hour).padStart(2, '0')}:00`;
   }
 
+  /** Aanzetten vraagt eerst een bevestiging: de routine pusht naar buiten zonder dat de gebruiker erbij is. */
+  protected async onPublish(event: Event): Promise<void> {
+
+    const on = inputChecked(event);
+
+    if (on && !(await confirm(this.dialog, {
+      title: 'Publish by itself',
+      message: 'The publish routine pushes your main branch and tags to GitHub and Codeberg. With this on, the scheduler starts it on its own schedule, '
+        + 'also while the window is hidden in the tray, and you are not asked again. It never forces a push and only touches main and tags.',
+      confirm: 'Let it publish',
+      danger: true,
+    }))) {
+      (event.target as HTMLInputElement).checked = false;
+
+      return;
+    }
+
+    this.publish.set(on);
+  }
+
   protected async save(): Promise<void> {
 
     await this.store.saveLimits({
@@ -149,6 +188,7 @@ export class ScheduleSettings {
       dailyCap: this.daily(),
       window: { start: this.start(), end: this.end() },
       nightStarts: this.perNight(),
+      publishByItself: this.publish(),
     });
   }
 }

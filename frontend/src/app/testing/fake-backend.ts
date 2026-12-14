@@ -1047,7 +1047,7 @@ export function createFakeBackend(): FakeBackend {
     setTestCommand: () => vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     setAutoFeedback: () => vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
     setSkipRetest: () => vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
-    scheduleLimits: () => vi.fn<Backend['scheduleLimits']>().mockResolvedValue({ maxAgents: 2, dailyCap: 12, window: { start: 23, end: 6 }, nightStarts: 2 }),
+    scheduleLimits: () => vi.fn<Backend['scheduleLimits']>().mockResolvedValue({ maxAgents: 2, dailyCap: 12, window: { start: 23, end: 6 }, nightStarts: 2, publishByItself: false }),
     setScheduleLimits: () => vi.fn<Backend['setScheduleLimits']>().mockResolvedValue(undefined),
     scheduleOverview: () => vi.fn<Backend['scheduleOverview']>().mockResolvedValue(scheduleOverview()),
     setTestRoundMode: () => vi.fn<Backend['setTestRoundMode']>().mockResolvedValue(undefined),
