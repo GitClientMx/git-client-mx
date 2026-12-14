@@ -5,11 +5,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 
 import { BoundaryStore } from '../../core/state/boundary-store';
 import { ForgeStore } from '../../core/state/forge-store';
-import { GoldenStore } from '../../core/state/golden-store';
 import { LessonStore } from '../../core/state/lesson-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
-import { PromptStore } from '../../core/state/prompt-store';
 import { RoutineStore } from '../../core/state/routine-store';
 import { ScheduleStore } from '../../core/state/schedule-store';
 import { SemanticStore } from '../../core/state/semantic-store';
@@ -24,12 +22,9 @@ import { Splitter } from '../../shared/ui/splitter';
 import { NoteSuggestions } from '../settings/note-suggestions';
 import { AttemptGroup } from './attempt-group';
 import { editBoundaries } from './boundaries-dialog';
-import { Golden } from './golden';
-import { runScore } from './golden-text';
 import { Lessons } from './lessons';
 import { MergeQueue } from './merge-queue';
 import { wslLabel } from './merge-queue-text';
-import { PromptLibrary } from './prompt-library';
 import { Routines } from './routines';
 import { Scheduled } from './scheduled';
 import { momentText } from './scheduled-text';
@@ -45,10 +40,10 @@ import { PullRequestActions } from './pull-request-actions';
 import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Een bord rond de agents, rechts in plaats van een worktree. */
-export type BoardKey = 'queue' | 'tasks' | 'routines' | 'scheduled' | 'library' | 'lessons' | 'golden';
+export type BoardKey = 'queue' | 'tasks' | 'routines' | 'scheduled' | 'lessons';
 
 /** De borden, voor `?show=` in de route. */
-const BOARDS: readonly BoardKey[] = ['queue', 'tasks', 'routines', 'scheduled', 'library', 'lessons', 'golden'];
+const BOARDS: readonly BoardKey[] = ['queue', 'tasks', 'routines', 'scheduled', 'lessons'];
 
 /** Een rij in de lijst: een worktree, of een opdracht met pogingen (Best-of-N) met die pogingen eronder. */
 interface ListRow {
@@ -101,12 +96,10 @@ const LIST_WIDTH_KEY = 'worktrees-list-width';
     CdkMenuTrigger,
     ErrorBanner,
     Icon,
-    Golden,
     Lessons,
     MergeQueue,
     NoteSuggestions,
     NgTemplateOutlet,
-    PromptLibrary,
     Routines,
     Scheduled,
     Splitter,
@@ -123,8 +116,6 @@ export class WorktreesPage {
   protected readonly queue = inject(MergeQueueStore);
   protected readonly semantic = inject(SemanticStore);
   protected readonly lessons = inject(LessonStore);
-  protected readonly golden = inject(GoldenStore);
-  protected readonly prompts = inject(PromptStore);
   protected readonly tasks = inject(TaskQueueStore);
   protected readonly routines = inject(RoutineStore);
   protected readonly schedule = inject(ScheduleStore);
@@ -219,29 +210,9 @@ export class WorktreesPage {
       { key: 'tasks', name: 'Task queue', icon: 'list', hint: this.tasks.tasks().length === 0 ? 'empty' : `${this.tasks.tasks().length} waiting`, tone: 'muted' },
       { key: 'routines', name: 'Routines', icon: 'refresh', hint: routines.length === 0 ? 'none' : String(routines.length), tone: 'muted' },
       { key: 'scheduled', name: 'Scheduled', icon: 'play', hint: this.scheduledHint(), tone: 'muted' },
-      { key: 'library', name: 'Prompt library', icon: 'book', hint: plural(this.prompts.records().length, 'task'), tone: 'muted' },
       { key: 'lessons', name: 'Lessons', icon: 'eye', hint: plural(this.lessons.events().length, 'note'), tone: 'muted' },
-      { key: 'golden', name: 'Golden set', icon: 'check', hint: this.goldenHint(), tone: 'muted' },
     ];
   });
-
-  /** Wat het bord Golden set zegt: de score van de laatste run, een lopende run, of hoeveel taken erin zitten. */
-  private goldenHint(): string {
-
-    if (this.golden.running()) {
-      return 'running';
-    }
-
-    const last = this.golden.runs()[0];
-
-    if (last !== undefined) {
-      return `${runScore(last).percent}%`;
-    }
-
-    const tasks = this.golden.tasks().length;
-
-    return tasks === 0 ? 'none' : plural(tasks, 'task');
-  }
 
   /** Wat het bord Scheduled in één woord zegt: gepauzeerd, het eerstvolgende uur, of leeg. */
   private scheduledHint(): string {

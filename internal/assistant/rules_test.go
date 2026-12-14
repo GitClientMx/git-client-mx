@@ -173,3 +173,19 @@ func TestRulesDiffForNewAndUnfinishedFiles(t *testing.T) {
 		t.Errorf("CRLF-bestand: %q", got)
 	}
 }
+
+func TestRulesDiffAddsToTheExistingSection(t *testing.T) {
+	rules := []SuggestedRule{{Rule: "Run the tests."}}
+
+	current := "# Project\n\n## Rules from rejected agent work\n\n- Use tabs.\n\n## Other\n\nText.\n"
+	want := "--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -3,6 +3,7 @@\n ## Rules from rejected agent work\n \n - Use tabs.\n+- Run the tests.\n \n ## Other\n \n"
+	if got := rulesDiff(current, rules); got != want {
+		t.Errorf("onder de bestaande kop: %q", got)
+	}
+
+	// De kop is het laatste en de slotregel ontbreekt.
+	want = "--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -1,3 +1,4 @@\n ## Rules from rejected agent work\n \n-- Use tabs.\n\\ No newline at end of file\n+- Use tabs.\n+- Run the tests.\n"
+	if got := rulesDiff("## Rules from rejected agent work\n\n- Use tabs.", rules); got != want {
+		t.Errorf("onderaan zonder slotregel: %q", got)
+	}
+}

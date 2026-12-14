@@ -203,8 +203,7 @@ whether any test notices, and **Try to break it** starts a second agent that loo
 test, for Go, JavaScript, TypeScript and PHP.
 
 What you reject teaches the next run: **Reject…** and **Note…** feed a list of lessons, and
-**Suggest rules…** proposes lines for `CLAUDE.md` as a diff you apply yourself. A prompt library
-keeps the tasks you gave and how they ended, **Hand over…** puts a note together for a new agent
+**Suggest rules…** proposes lines for `CLAUDE.md` as a diff you apply yourself. **Hand over…** puts a note together for a new agent
 when one gets stuck, and agents can leave each other notes in a shared notebook.
 
 ### Claude Code, connected

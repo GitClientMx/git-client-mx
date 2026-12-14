@@ -4,35 +4,16 @@ import (
 	"time"
 )
 
-// Promptbibliotheek (docs/ONTWIKKELEN.md, 63 en 64): per repository de opdracht van elke
-// agent-branch, met het model en de uitkomst. Lokaal in de instellingen van de app, niet in de
-// repository: wat er staat, kan nooit in een commit komen.
+// De opdrachten van de agent-branches, per repository. Lokaal in de instellingen van de app, niet in de
+// repository: wat er staat, kan nooit in een commit komen. De conflicthulp leest ze om te zeggen wat
+// een agent wilde.
 
-// PromptRecord is de opdracht van één agent-branch en wat ervan kwam.
+// PromptRecord is de opdracht van één agent-branch.
 type PromptRecord struct {
-	ID string `json:"id"`
-	// Branch en Path zijn de branch en de worktree van de agent.
 	Branch string `json:"branch"`
-	Path   string `json:"path"`
-	// Base is de tip van de branch toen de opdracht werd bewaard; leeg bij een branch buiten de app. Een
-	// branch waarvan de tip nog Base is, heeft geen eigen werk en telt niet als "in main gemerged".
-	Base string `json:"base,omitempty"`
 	// Task is de opdracht, door internal/redact en ingekort.
-	Task string `json:"task"`
-	// Label is de soort taak (refactor, test, UI, ...), door de gebruiker gekozen of getypt; leeg als
-	// er geen is. Kleine letters, ingekort en door internal/redact.
-	Label string `json:"label"`
-	// Model is het model waarmee Claude Code de sessie begon; leeg als dat niet gemeld werd.
-	Model   string    `json:"model"`
+	Task    string    `json:"task"`
 	Created time.Time `json:"created"`
-	// Outcome is "open", "merged" of "rejected".
-	Outcome string `json:"outcome"`
-	// Rounds is hoeveel herstelrondes er voor de branch landde waren; alleen bij "merged".
-	Rounds   int       `json:"rounds"`
-	Finished time.Time `json:"finished"`
-	// Outside zegt dat de branch buiten de merge-wachtrij in main belandde: de app zag het achteraf, en weet
-	// niet hoeveel herstelrondes er waren. Zo'n opdracht telt als afgerond maar niet als "zonder herstelronde".
-	Outside bool `json:"outside,omitempty"`
 }
 
 // PromptRecords zijn de opdrachten van de repository met hoofdwerkmap repository, de oudste eerst.
@@ -43,15 +24,4 @@ func (s *Store) PromptRecords(repository string) ([]PromptRecord, error) {
 // SetPromptRecords bewaart de opdrachten van de repository; een lege lijst haalt ze weg.
 func (s *Store) SetPromptRecords(repository string, records []PromptRecord) error {
 	return s.update(func(d *data) { setEntry(&d.Prompts, repositoryKey(repository), records, len(records) == 0) })
-}
-
-// PromptMinSample is de drempel van de promptbibliotheek van de repository; 0 als de gebruiker hem niet
-// instelde (dan geldt de standaard van de aanroeper).
-func (s *Store) PromptMinSample(repository string) (int, error) {
-	return read(s, func(d data) int { return d.PromptSamples[repositoryKey(repository)] })
-}
-
-// SetPromptMinSample bewaart de drempel van de repository; 0 haalt hem weg.
-func (s *Store) SetPromptMinSample(repository string, n int) error {
-	return s.update(func(d *data) { setEntry(&d.PromptSamples, repositoryKey(repository), n, n <= 0) })
 }

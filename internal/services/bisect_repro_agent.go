@@ -191,7 +191,7 @@ func (s *ReproWriterService) Start(ctx context.Context, root, symptom, bad, good
 
 	task := redact.Secrets(fmt.Sprintf(reproWriterTask, symptom, git.ShortHash(badHash), git.ShortHash(goodHash)))
 	name := reproWriterName(s.now())
-	paths, err := s.worktrees.CreateAgents(ctx, root, NewAgents{Name: name, Attempts: 1, Task: task, Label: "repro"})
+	paths, err := s.worktrees.CreateAgents(ctx, root, NewAgents{Name: name, Attempts: 1, Task: task})
 	if err != nil {
 		return StartedTask{}, err
 	}

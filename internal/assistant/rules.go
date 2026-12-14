@@ -295,9 +295,9 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// rulesDiff is de unified diff die rules onderaan current zet, onder een eigen kop. Zonder regels
-// is hij leeg. Een bestaand bestand zonder slotregel krijgt er een: die laatste regel staat dan
-// in de diff als veranderd. De app voert de diff nooit uit.
+// rulesDiff is de unified diff die rules onder rulesHeading in current zet: aan het eind van die kop als hij er al is,
+// anders onderaan onder een nieuwe kop. Zonder regels is hij leeg. Een bestaand bestand zonder slotregel krijgt er een
+// als de regels onderaan komen: die laatste regel staat dan in de diff als veranderd. De app voert de diff nooit uit.
 func rulesDiff(current string, rules []SuggestedRule) string {
 	if len(rules) == 0 {
 		return ""
@@ -308,18 +308,21 @@ func rulesDiff(current string, rules []SuggestedRule) string {
 		cr = "\r"
 	}
 
-	var added []string
-	if current != "" {
-		added = append(added, "")
-	}
-	added = append(added, rulesHeading, "")
-	for _, r := range rules {
-		added = append(added, "- "+r.Rule)
-	}
-
 	var old []string
 	if current != "" {
 		old = strings.Split(strings.TrimSuffix(current, "\n"), "\n")
+	}
+
+	at, found := rulesSection(old)
+	var added []string
+	if !found {
+		if current != "" {
+			added = append(added, "")
+		}
+		added = append(added, rulesHeading, "")
+	}
+	for _, r := range rules {
+		added = append(added, "- "+r.Rule)
 	}
 
 	var b strings.Builder
@@ -333,38 +336,62 @@ func rulesDiff(current string, rules []SuggestedRule) string {
 		return b.String()
 	}
 
-	// Context: de laatste drie regels van het oude bestand. Mist de slotregel, dan wordt de laatste
-	// regel vervangen door zichzelf met slotregel.
-	missingEOL := !strings.HasSuffix(current, "\n")
-	keep := old
-	var changed string
+	// Context: hoogstens drie regels voor en na de plek. Komen de regels onderaan en mist de slotregel, dan wordt de
+	// laatste regel vervangen door zichzelf met slotregel.
+	missingEOL := at == len(old) && !strings.HasSuffix(current, "\n")
+	end := at
 	if missingEOL {
-		changed = old[len(old)-1]
-		keep = old[:len(old)-1]
+		end--
 	}
-	ctxLines := keep
-	if len(ctxLines) > 3 {
-		ctxLines = ctxLines[len(ctxLines)-3:]
-	}
+	before := old[max(0, end-3):end]
+	after := old[at:min(len(old), at+3)]
 
-	oldCount := len(ctxLines)
-	newCount := len(ctxLines) + len(added)
+	oldCount := len(before) + len(after)
+	newCount := oldCount + len(added)
 	if missingEOL {
 		oldCount++
 		newCount++
 	}
-	start := len(old) - oldCount + 1
+	start := end - len(before) + 1
 
 	fmt.Fprintf(&b, "--- a/%s\n+++ b/%s\n@@ -%d,%d +%d,%d @@\n", RulesFile, RulesFile, start, oldCount, start, newCount)
-	for _, line := range ctxLines {
+	for _, line := range before {
 		b.WriteString(" " + line + "\n")
 	}
 	if missingEOL {
+		changed := old[len(old)-1]
 		b.WriteString("-" + changed + "\n\\ No newline at end of file\n+" + changed + "\n")
 	}
 	for _, line := range added {
 		b.WriteString("+" + line + cr + "\n")
 	}
+	for _, line := range after {
+		b.WriteString(" " + line + "\n")
+	}
+	if len(after) > 0 && at+len(after) == len(old) && !strings.HasSuffix(current, "\n") {
+		b.WriteString("\\ No newline at end of file\n")
+	}
 
 	return b.String()
+}
+
+// rulesSection geeft de regel in lines waarvóór nieuwe regels horen: na de laatste niet-lege regel onder rulesHeading.
+// Zonder die kop is dat het eind van het bestand, en is found onwaar.
+func rulesSection(lines []string) (at int, found bool) {
+	head := slices.IndexFunc(lines, func(line string) bool { return strings.TrimSpace(line) == rulesHeading })
+	if head < 0 {
+		return len(lines), false
+	}
+
+	at = head + 1
+	for i := head + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "# ") || strings.HasPrefix(lines[i], "## ") {
+			break
+		}
+		if strings.TrimSpace(lines[i]) != "" {
+			at = i + 1
+		}
+	}
+
+	return at, true
 }

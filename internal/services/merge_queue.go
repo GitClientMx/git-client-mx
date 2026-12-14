@@ -265,8 +265,6 @@ type MergeQueue struct {
 	messages *DossierService
 	// lessons legt afwijzingen vast (zie lessons.go); nil legt niets vast. NewLessonService zet hem.
 	lessons *LessonService
-	// prompts krijgt de uitkomst van elke opdracht (zie prompt_library.go); nil legt niets vast.
-	prompts *PromptService
 	// skip zegt van welke worktrees een done-melding niet in de rij komt (de tegenspeler, 68); nil
 	// zet ze allemaal in de rij.
 	skip func(path string) bool
@@ -654,8 +652,6 @@ func (q *MergeQueue) landItem(ctx context.Context, root, path string, anyway boo
 	for _, fn := range q.landed.all() {
 		go fn(root, before.Branch, item)
 	}
-	// De eerste testronde is geen herstelronde.
-	q.prompts.finish(rq.main, item.Branch, PromptMerged, item.Rounds-1)
 	q.changed(rq)
 
 	return item, nil
@@ -1017,17 +1013,6 @@ func (q *MergeQueue) testCommit(ctx context.Context, root, commit string) (*Queu
 	}
 
 	return &test, nil
-}
-
-// testing zegt of de wachtrij van de repository met hoofdwerkmap main nu tests draait. Wie zelf tests wil draaien, zoals de herhaalset,
-// wacht daarop: wat de gebruiker wil mergen gaat voor.
-func (q *MergeQueue) testing(main string) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-
-	rq := q.queues[pathKey(main)]
-
-	return rq != nil && rq.running > 0
 }
 
 // removeTrial haalt de tijdelijke worktree weg, ook als de context van de tests al voorbij is.

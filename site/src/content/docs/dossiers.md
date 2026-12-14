@@ -51,13 +51,12 @@ list, plus the [Command log](../command-log/). Below the list is **Get something
 
 ## Start an agent
 
-Under your turn is **Start an agent**: the same task, kind, attempts and place to run as in
+Under your turn is **Start an agent**: the same task, attempts and place to run as in
 [**New agent…**](../agent-cockpit/#start-an-agent), in one box.
 
-The branch name comes from the kind of task and the date, such as `agent/bugfix-1203` (`task-1203` without a kind),
+The branch name is `task` and the date, such as `agent/task-1203`,
 never from the text of the task; type in the field to choose your own. **Start agent** makes it (`Ctrl+Enter` too),
-**Queue for later** puts it in the [task queue](../agent-cockpit/#queue-tasks-for-later). With a kind chosen, the line
-at the bottom shows what the [prompt library](../learn-from-agents/) knows about that kind.
+**Queue for later** puts it in the [task queue](../agent-cockpit/#queue-tasks-for-later).
 
 Under the task are **Ask me questions first** and **Work out with Claude**, as in
 [Write a better task](../agent-cockpit/#write-a-better-task).

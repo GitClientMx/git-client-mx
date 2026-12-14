@@ -20,8 +20,6 @@
     ></textarea>
     @if (taskError(); as error) {
       <p class="compose__error">{{ error }}</p>
-    } @else if (fields().length > 0) {
-      <p class="compose__error">Fill in first: {{ fields().join(', ') }}</p>
     }
 
     <div class="compose__tools">
@@ -33,13 +31,6 @@
     </div>
 
     <div class="compose__rows">
-      <span id="start-kind" class="compose__label">Kind</span>
-      <span class="compose__chips" role="group" aria-labelledby="start-kind">
-        @for (kind of kinds(); track kind) {
-          <button type="button" class="chip" [attr.aria-pressed]="label() === kind" (click)="toggleKind(kind)">{{ kind }}</button>
-        }
-      </span>
-
       <span id="start-attempts" class="compose__label">Run</span>
       <span class="compose__run">
         <span class="view-switch compose__attempts" role="radiogroup" aria-labelledby="start-attempts">
@@ -66,7 +57,7 @@
           autocomplete="off"
           spellcheck="false"
           placeholder="name"
-          title="The kind of task and the date; type to choose your own"
+          title="&quot;task&quot; and the date; type to choose your own"
           [value]="name()"
           (appInput)="ownName.set($event.trim() === '' ? null : $event)"
         />
@@ -78,7 +69,7 @@
   </div>
 
   <footer class="compose__foot">
-    <span class="compose__suggestion">{{ suggestion() ?? 'Ctrl + Enter starts it.' }}</span>
+    <span class="compose__suggestion">Ctrl + Enter starts it.</span>
     <button type="button" class="quiet compose__button" title="Claude writes a spec with acceptance criteria; you read it before anything starts" (click)="writeSpec()">Spec first…</button>
     @if (isFullSpec()) {
       <button

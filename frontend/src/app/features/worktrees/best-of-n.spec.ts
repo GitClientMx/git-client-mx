@@ -12,7 +12,6 @@ import {
   FakeBackend,
   mergeQueueList,
   noRound,
-  promptLibrary,
   provideFakeBackend,
   queueItem,
   REPOSITORY,
@@ -202,7 +201,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(form, 'fix', 'Fix the parser', 1, 'none');
       form.querySelector('textarea')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', label: '' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser' }));
     });
 
     it('houdt een ongeldige naam of een opdracht van één woord tegen', async () => {
@@ -223,51 +222,6 @@ describe('Best-of-N in de cockpit', () => {
       expect(backend.createAgents).not.toHaveBeenCalled();
     });
 
-    it('geeft het label door en toont een suggestie met de aantallen, alleen bij een label met genoeg gegevens', async () => {
-      backend.promptLibrary.mockResolvedValue(promptLibrary([], { suggestions: [{ label: 'migration', model: 'opus', clean: 4, finished: 5 }] }));
-
-      const root = await render();
-      const form = await openDialog(root);
-      const pressed = (): string[] => texts(form, '.new-agent__chip[aria-pressed="true"]');
-
-      expect(texts(form, '.new-agent__chip')).toEqual(['refactor', 'test', 'ui', 'migration', 'bugfix', 'docs', '+ your own']);
-      expect(pressed()).toEqual([]);
-
-      // Eén soort tegelijk; nog eens klikken zet hem uit.
-      button(form, 'refactor')?.click();
-      await vi.waitFor(() => expect(pressed()).toEqual(['refactor']));
-      expect(form.textContent).not.toContain('landed without a repair round');
-      button(form, 'migration')?.click();
-      await vi.waitFor(() => expect(pressed()).toEqual(['migration']));
-      expect(form.textContent).toContain('For migration, opus landed without a repair round in 4 of 5.');
-      button(form, 'migration')?.click();
-      await vi.waitFor(() => expect(pressed()).toEqual([]));
-      expect(form.textContent).not.toContain('landed without a repair round');
-
-      // Een eigen soort: een veldje in plaats van de knop; na Enter staat hij als chip naast de andere.
-      button(form, '+ your own')?.click();
-      await vi.waitFor(() => expect(form.querySelector('.new-agent__own')).not.toBeNull());
-
-      const own = form.querySelector('.new-agent__own') as HTMLInputElement;
-
-      await vi.waitFor(() => expect(document.activeElement).toBe(own));
-      type(own, ' Data Fix ');
-      own.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
-      await vi.waitFor(() => expect(pressed()).toEqual(['data fix']));
-      expect(button(form, '+ your own')).toBeDefined();
-
-      // Een eigen soort die al een chip is, zet die chip aan.
-      button(form, '+ your own')?.click();
-      await vi.waitFor(() => expect(form.querySelector('.new-agent__own')).not.toBeNull());
-      type(form.querySelector('.new-agent__own') as HTMLInputElement, ' Migration ');
-      await vi.waitFor(() => expect(form.textContent).toContain('For migration, opus landed without a repair round in 4 of 5.'));
-      expect(pressed()).toEqual(['migration']);
-
-      await fill(form, 'move', 'Move the users table', 1, 'none');
-      button(form, 'Create agent')?.click();
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'move', base: '', attempts: 1, task: 'Move the users table', label: 'migration' }));
-    });
-
     it('maakt één agent en start Claude Code met de opdracht als los argument', async () => {
       const login = agentWorktree('login', { ahead: 0 });
       const task = 'Fix the login & run "the tests" | 100%\nthen commit';
@@ -277,7 +231,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(await openDialog(root), 'login', task, 1, 'terminal');
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create agent')?.click();
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, label: '' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task }));
       await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, `${task}\n\n${ASK_FIRST}`));
       expect(backend.startAgent).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(lastSuccessText()).toContain('Started Claude Code in login.'));
@@ -308,7 +262,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(await openDialog(root), 'fix', 'Fix the parser', 3, 'app');
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create 3 agents')?.click();
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 3, task: 'Fix the parser', label: '' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 3, task: 'Fix the parser' }));
       await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledTimes(3));
       expect(backend.startTaskInApp.mock.calls.map((call) => call[1])).toEqual(worktrees.map((attempt) => attempt.path));
       expect(TestBed.inject(TerminalStore).terminals().map((terminal) => terminal.path)).toEqual(worktrees.map((attempt) => attempt.path));

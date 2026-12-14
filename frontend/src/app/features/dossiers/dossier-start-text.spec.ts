@@ -15,10 +15,8 @@ describe('dossier-start-text', () => {
   it('maakt een naam uit de soort en de datum, niet uit de opdracht, en een nummer als hij al bestaat', () => {
     const today = new Date(2026, 11, 3);
 
-    expect(agentName('bugfix', today)).toBe('bugfix-1203');
-    expect(agentName('new feature', today)).toBe('new-feature-1203');
-    expect(agentName('', today)).toBe('task-1203');
-    expect(agentName('test', today, ['test-1203', 'test-1203-2'])).toBe('test-1203-3');
+    expect(agentName(today)).toBe('task-1203');
+    expect(agentName(today, ['task-1203', 'task-1203-2'])).toBe('task-1203-3');
   });
 
   it('leest de voortgang uit het plan van een agent', () => {

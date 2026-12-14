@@ -79,13 +79,8 @@ import {
   AgentShare,
   BoundaryService,
   AdoptedRule,
-  GoldenRunState,
-  GoldenService,
-  GoldenSet,
   LessonList,
   LessonService,
-  PromptLibrary,
-  PromptService,
   BranchList,
   CleanupPlan,
   CleanupResult,
@@ -518,19 +513,9 @@ export type {
   PatchInput,
   PatchSource,
   AdoptedRule,
-  GoldenCandidate,
-  GoldenReplayState,
-  GoldenRunState,
-  GoldenSet,
-  GoldenTaskInfo,
   LessonCandidate,
   LessonList,
   RuleEffect,
-  PromptCounts,
-  PromptLabel,
-  PromptLabelModel,
-  PromptSuggestion,
-  PromptLibrary,
   MergeQueueList,
   NewAgents,
   OperationState,
@@ -687,12 +672,8 @@ export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type {
   AgentBoundary,
-  GoldenCompare,
-  GoldenResult,
-  GoldenRun,
   LessonEvent,
   MCPActions,
-  PromptRecord,
   QueuedTask,
   TestEnvironment,
   WorktreeSetup,
@@ -3189,88 +3170,10 @@ export class Backend {
     return call(() => LessonService.Adopt(root, rules));
   }
 
-  /** De herhaalset van de repository: de taken, wat erbij kan, de uitslagen (de nieuwste eerst) en de drempel. */
-  golden(root: string): Promise<GoldenSet> {
-
-    return call(() => GoldenService.List(root));
-  }
-
-  /** Zet een afgeronde opdracht uit de promptbibliotheek in de herhaalset; de referentie wordt nu bevroren. */
-  markGolden(root: string, promptId: string): Promise<void> {
-
-    return call(() => GoldenService.Mark(root, promptId));
-  }
-
-  /** Haalt een taak uit de herhaalset. */
-  unmarkGolden(root: string, id: string): Promise<void> {
-
-    return call(() => GoldenService.Unmark(root, id));
-  }
-
-  /** Zet de drempel in procenten: zoveel van de taken moet slagen. */
-  setGoldenBar(root: string, bar: number): Promise<void> {
-
-    return call(() => GoldenService.SetBar(root, bar));
-  }
-
-  /** Maakt de wegwerp-worktrees van een run van de set en geeft per taak de opdracht; Claude Code starten doet de aanroeper. */
-  startGolden(root: string, cause: string): Promise<StartedTask[]> {
-
-    return call(() => GoldenService.Start(root, cause));
-  }
-
-  /** Waar de run van de herhaalset nu staat: geen, bezig, of klaar met uitslag. */
-  goldenState(root: string): Promise<GoldenRunState> {
-
-    return call(() => GoldenService.State(root));
-  }
-
-  /** Oordeelt nu over wat de herhalingen brachten, ook als een agent nog niet done meldde, en bewaart de uitslag. */
-  finishGolden(root: string): Promise<GoldenRunState> {
-
-    return call(() => GoldenService.Finish(root));
-  }
-
-  /** Stopt de run en ruimt alles op, zonder uitslag. */
-  discardGolden(root: string): Promise<void> {
-
-    return call(() => GoldenService.Discard(root));
-  }
-
   /** Haalt één gebeurtenis van de leerlus weg. */
   removeLesson(root: string, id: string): Promise<void> {
 
     return call(() => LessonService.Remove(root, id));
-  }
-
-  /** De promptbibliotheek van de repository: opdrachten met uitkomst en model, en de aantallen per uitkomst. */
-  promptLibrary(root: string): Promise<PromptLibrary> {
-
-    return call(() => PromptService.List(root));
-  }
-
-  /** Geeft een opdracht in de promptbibliotheek een ander label (soort taak); leeg haalt het weg. */
-  setPromptLabel(root: string, id: string, label: string): Promise<void> {
-
-    return call(() => PromptService.SetLabel(root, id, label));
-  }
-
-  /** Stelt de drempel van de promptbibliotheek in (1 tot 100); 0 zet hem terug op de standaard. */
-  setPromptMinSample(root: string, n: number): Promise<void> {
-
-    return call(() => PromptService.SetMinSample(root, n));
-  }
-
-  /** Zet een lokale branch die niet via de app ontstond in de promptbibliotheek, met een label (mag leeg zijn). */
-  addPromptBranch(root: string, branch: string, label: string): Promise<void> {
-
-    return call(() => PromptService.AddBranch(root, branch, label));
-  }
-
-  /** Haalt één opdracht uit de promptbibliotheek. */
-  removePrompt(root: string, id: string): Promise<void> {
-
-    return call(() => PromptService.Remove(root, id));
   }
 
   /** Laat Claude regels voorstellen voor CLAUDE.md uit de herhalende gebeurtenissen; het antwoord is een diff, de app schrijft niets. */

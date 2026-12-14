@@ -3,13 +3,9 @@
 
 export {
     AgentBoundary,
-    GoldenCompare,
-    GoldenResult,
-    GoldenRun,
     LessonEvent,
     LessonFinding,
     MCPActions,
-    PromptRecord,
     QueuedTask,
     ShotRoute,
     ShotStep,

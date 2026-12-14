@@ -123,25 +123,11 @@
       @case ('scheduled') {
         <app-scheduled (open)="board.set($event)" />
       }
-      @case ('library') {
-        @if (prompts.records().length > 0) {
-          <app-prompt-library />
-        } @else {
-          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Prompt library', icon: 'book', text: 'Every task you give an agent here ends up in this library, with how it ended.' }" />
-        }
-      }
       @case ('lessons') {
         @if (lessons.events().length > 0) {
           <app-lessons />
         } @else {
           <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Lessons', icon: 'eye', text: 'No notes yet. When you reject an agent’s work, a note about what went wrong ends up here.' }" />
-        }
-      }
-      @case ('golden') {
-        @if (golden.tasks().length > 0 || golden.candidates().length > 0 || golden.runs().length > 0) {
-          <app-golden />
-        } @else {
-          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Golden set', icon: 'check', text: 'Nothing to repeat yet. When a task lands through the merge queue without repair rounds, you can add it here and replay it later.' }" />
         }
       }
       @default {

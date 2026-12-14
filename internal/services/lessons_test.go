@@ -254,3 +254,62 @@ func TestNoteScopeRejectionRecordsAnEventAndChecksTheInput(t *testing.T) {
 		t.Errorf("een afgewezen aanroep noteerde toch iets: %d gebeurtenissen", len(events))
 	}
 }
+
+func TestLandingWithSmellsIsALesson(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	lessons := withLessons(q)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "sync_test.go", "package x\n\nfunc TestSync(t *testing.T) {\n\tt.Skip(\"later\")\n}\n")
+
+	if err := q.queue.Enqueue(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("klaar", itemState("one", QueueReady))
+	if err := q.queue.Land(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := lessons.List(ctx, q.root)
+	if err != nil || len(got.Events) != 1 {
+		t.Fatalf("List = %+v, %v", got, err)
+	}
+	event := got.Events[0]
+	if event.Kind != LessonSmell || event.Branch != "agent/one" || len(event.Smells) == 0 || !slices.Contains(event.Files, "sync_test.go") {
+		t.Errorf("gebeurtenis = %+v", event)
+	}
+	want := settings.LessonFinding{Kind: string(SmellSkippedTest), File: "sync_test.go", Line: 4, Text: `t.Skip("later")`}
+	if len(event.Found) != 1 || event.Found[0] != want {
+		t.Errorf("de regel hoort erbij: %+v", event.Found)
+	}
+}
+
+func TestSendingCommentsIsALesson(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	lessons := withLessons(q)
+	reviews := NewLocalReviewService(q.workspace, q.service)
+	RecordReviewLessons(reviews, lessons)
+	ctx := context.Background()
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "b\n")
+
+	thread, err := reviews.Add(ctx, q.root, "agent/one", "b.txt", 1, 0, "new", "b", "Use the logger, not fmt.Println")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reviews.Send(ctx, q.root, one, []string{thread.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := lessons.List(ctx, q.root)
+	if err != nil || len(got.Events) != 1 {
+		t.Fatalf("List = %+v, %v", got, err)
+	}
+	if e := got.Events[0]; e.Kind != LessonComment || e.Note != "Use the logger, not fmt.Println" || !slices.Equal(e.Files, []string{"b.txt"}) || e.Branch != "agent/one" {
+		t.Errorf("gebeurtenis = %+v", e)
+	}
+}
