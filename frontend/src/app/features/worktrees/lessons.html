@@ -5,13 +5,14 @@
       <h3 id="lessons-title" class="lessons__title">Rules</h3>
       <span class="lessons__lead">{{ sentence() }}</span>
     </span>
+    <button type="button" class="button button--small" [disabled]="lessons.busy()" (click)="addRule()">Add a rule…</button>
   </header>
 
   <div class="lessons__cols">
     <div class="lessons__left">
       <h4 class="caps">In CLAUDE.md</h4>
       @if (lessons.rules().length === 0) {
-        <p class="lessons__empty">Turn a note into a rule, or tick "Make a rule from this" when you reject or correct an agent.</p>
+        <p class="lessons__empty">Add a rule yourself, turn a note into one, or tick "Make a rule from this" when you reject or correct an agent.</p>
       }
       <ul class="rules__list">
         @for (rule of lessons.rules(); track rule.text) {

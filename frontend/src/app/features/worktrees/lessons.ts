@@ -13,7 +13,7 @@ const SHOWN_EVENTS = 8;
 
 /**
  * Het bord Rules in Worktrees: links de regels die in CLAUDE.md staan, rechts de notities over het werk van agents waar nog
- * geen regel van gemaakt is, elk met Make a rule.
+ * geen regel van gemaakt is, elk met Make a rule. Add a rule in de kop maakt er een zonder notitie.
  */
 @Component({
   selector: 'app-lessons',
@@ -43,6 +43,11 @@ export class Lessons {
 
     // Go's nultijd is het jaar 1.
     return date.getFullYear() > 1 ? date : null;
+  }
+
+  protected async addRule(): Promise<void> {
+
+    await makeRule(this.dialog, this.lessons, '');
   }
 
   protected async make(event: LessonEvent): Promise<void> {

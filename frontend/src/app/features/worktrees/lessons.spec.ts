@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { RULES_COMMIT_MESSAGE } from '../../core/state/lesson-store';
+import { OWN_RULE_COMMIT_MESSAGE, RULES_COMMIT_MESSAGE } from '../../core/state/lesson-store';
 import { ChangeKind, LessonEvent, QueueState } from '../../core/wails/backend';
 import {
   agentWorktree,
@@ -201,6 +201,27 @@ describe('Regels op de worktrees-pagina', () => {
     expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['CLAUDE.md']);
     expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, RULES_COMMIT_MESSAGE, false);
     expect(backend.applyPatch.mock.invocationCallOrder[0]).toBeLessThan(backend.adoptRule.mock.invocationCallOrder[0]);
+  });
+
+  it('voegt op een leeg bord met de hand een regel toe', async () => {
+    const root = await render();
+
+    await openBoard(root, 'Rules');
+    await vi.waitFor(() => expect(button(root, 'Add a rule…')).toBeDefined());
+    button(root, 'Add a rule…')?.click();
+
+    const dialog = await ruleDialog();
+
+    // Zonder notitie en zonder tekst valt er niets te formuleren.
+    expect(dialog.querySelector('.rule-dialog__note')).toBeNull();
+    expect(button(dialog, 'Phrase with Claude')?.disabled).toBe(true);
+    ruleField(dialog).value = 'Write the test first.';
+    ruleField(dialog).dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(dialog, 'Phrase with Claude')?.disabled).toBe(false));
+    button(dialog, 'Add and commit')?.click();
+
+    await vi.waitFor(() => expect(backend.adoptRule).toHaveBeenCalledWith(REPOSITORY.root, 'Write the test first.', ''));
+    expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, OWN_RULE_COMMIT_MESSAGE, false);
   });
 
   it('commit niet als er al iets anders gestaged is, en onthoudt niets als het toevoegen mislukt', async () => {

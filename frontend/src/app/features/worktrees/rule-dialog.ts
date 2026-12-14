@@ -18,16 +18,18 @@ export interface RuleChoice {
 }
 
 /**
- * Van een notitie een regel voor CLAUDE.md maken. De notitie staat erboven; een korte notitie van één regel staat ook al
- * in het veld. Phrase with Claude vervangt het veld door een voorstel van Claude.
+ * Een regel voor CLAUDE.md maken, uit een notitie of met de hand. De notitie staat erboven; een korte notitie van één regel
+ * staat ook al in het veld. Phrase with Claude vervangt het veld door een voorstel van Claude.
  */
 @Component({
   selector: 'app-rule-dialog',
   imports: [CtrlEnter, InputText],
   template: `
     <form class="dialog dialog--wide rule-dialog" (submit)="submit($event, true)">
-      <h2 id="rule-title" class="dialog__title">Make a rule for CLAUDE.md</h2>
-      <p class="rule-dialog__note selectable">{{ note }}</p>
+      <h2 id="rule-title" class="dialog__title">{{ note ? 'Make a rule for CLAUDE.md' : 'Add a rule to CLAUDE.md' }}</h2>
+      @if (note) {
+        <p class="rule-dialog__note selectable">{{ note }}</p>
+      }
       <label class="dialog__hint" for="rule-text">The rule, as agents will read it</label>
       <textarea
         id="rule-text"
@@ -41,7 +43,7 @@ export interface RuleChoice {
         (appCtrlEnter)="submit($event, true)"
       ></textarea>
       <div class="rule-dialog__phrase">
-        <button type="button" class="button button--small" [disabled]="phrasing()" [attr.aria-busy]="phrasing()" (click)="phrase()">
+        <button type="button" class="button button--small" [disabled]="!canPhrase()" [attr.aria-busy]="phrasing()" (click)="phrase()">
           {{ phrasing() ? 'Asking Claude…' : 'Phrase with Claude' }}
         </button>
         @if (message(); as text) {
@@ -86,6 +88,8 @@ export class RuleDialog {
   protected readonly phrasing = signal(false);
   protected readonly message = signal('');
   protected readonly canSubmit = computed(() => this.rule().trim() !== '');
+  /** Zonder notitie heeft Claude alleen de eigen woorden in het veld. */
+  protected readonly canPhrase = computed(() => !this.phrasing() && (this.note !== '' || this.canSubmit()));
 
   protected async phrase(): Promise<void> {
 
@@ -118,7 +122,7 @@ export class RuleDialog {
   }
 }
 
-/** Vraagt de regel voor `note` en zet hem in CLAUDE.md. Alleen annuleren doet niets. */
+/** Vraagt de regel voor `note` (leeg: een eigen regel) en zet hem in CLAUDE.md. Alleen annuleren doet niets. */
 export async function makeRule(dialog: Dialog, lessons: LessonStore, note: string): Promise<void> {
 
   const choice = await openDialog<RuleChoice | null, string>(dialog, RuleDialog, { data: note, ariaLabelledBy: 'rule-title' });
