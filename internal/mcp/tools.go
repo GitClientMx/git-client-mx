@@ -306,7 +306,7 @@ func (t *Tools) callIn(ctx context.Context, root, client string, item tool, args
 // notForAssistant zijn de leestools die de assistent in de app niet krijgt: ze gaan over de GUI zelf (get_state, show_*), of
 // zijn voor een agent in een worktree (de wachtrij, het dossier en de opmerkingen van de eigen branch).
 var notForAssistant = map[string]bool{
-	"get_state": true, "show_file": true, "show_commit": true, "get_queue_feedback": true, "get_merge_dossier": true,
+	"get_state": true, "show_file": true, "show_commit": true, "get_queue_feedback": true, "wait_for_queue_event": true, "get_merge_dossier": true,
 	"get_review_comments": true,
 }
 

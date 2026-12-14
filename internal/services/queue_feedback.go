@@ -73,7 +73,7 @@ func feedbackPrompt(item QueueItem, base, id string) string {
 
 	closing := "Fix this in your worktree and commit. Fix the cause: do not skip tests or silence checks to get " +
 		"past the queue. Then call the git-client-mx tool report_status with state done; the merge queue tests " +
-		"your branch again."
+		"your branch again. After that, call wait_for_queue_event to hear the result."
 
 	return header + "\n\n" + strings.Join(parts, "\n\n") + "\n\n" + closing
 }

@@ -336,7 +336,7 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	"recall a note that fits; suggest_note leaves one for the next agent without waiting. Tell the user what you are doing with report_status, with your plan and step. Call who_edits before you change files; if " +
 	"a file is inside a boundary the user set for agents, ask the user before you change it. Call scan_secrets before you commit or report done, and " +
 	"record_intent after each commit, so Blame shows which request it answers. After report_status with done the app's merge queue tests your branch: " +
-	"call get_queue_feedback later. Never skip tests or silence checks to get through it; the queue points that out. get_merge_dossier shows what the " +
+	"call wait_for_queue_event: it returns when the queue found something to fix, or when the user merged your branch or the merge failed, so act on it without waiting for the user to paste anything (get_queue_feedback reads the same without waiting). Never skip tests or silence checks to get through it; the queue points that out. get_merge_dossier shows what the " +
 	"user sees before merging, get_review_comments lists their comments on your lines and reply_to_comment answers one.\n\n" +
 	"Actions work only if the user turned their group on under Settings > MCP, and each one waits until the user approves it in the app. A refusal is " +
 	"final: do not retry. If an action is missing from your tool list, say what you want to do and that its group must be turned on, and wait; do not " +

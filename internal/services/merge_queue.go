@@ -288,6 +288,16 @@ type MergeQueue struct {
 	landed listeners[func(root, base string, item QueueItem)]
 	// rejected krijgt de worktree van elke branch die de gebruiker uit de wachtrij afwees (Reject).
 	rejected listeners[func(path string)]
+
+	// outcomes is per worktree wat er met zijn branch gebeurde (landde hij, faalde Land) tot een wachtende agent het hoort, en
+	// waiters hoeveel agents nu op die worktree wachten (queue_events.go). Onder mu.
+	outcomes map[string]queueOutcome
+	waiters  map[string]int
+	// graceNotQueued zet notQueuedGrace; nil is de standaard. Alleen de tests zetten hem.
+	graceNotQueued *time.Duration
+	// wake sluit bij elke verandering van de wachtrij en is dan nieuw; onder wakeMu, want announce roept hem aan zonder mu.
+	wakeMu sync.Mutex
+	wake   chan struct{}
 }
 
 // onFinished laat fn aanroepen als de proef van een item klaar is: ready, conflict of failed.
@@ -319,6 +329,9 @@ type queueEntry struct {
 	// laatste daarvan weer done meldde (of de gebruiker hem opnieuw in de rij zette).
 	sent  int
 	fresh bool
+	// handed: de laatste opdracht van de wachtrij ging naar een agent die met wait_for_queue_event wachtte, en is nog niet door hem
+	// opgehaald (zie sendAuto).
+	handed bool
 	// parent is het item waarop de proef-merge van dit item steunt (QueueItem.Behind); nil is de basis. parentGen is zijn generatie
 	// toen dat besloten werd: is die anders, dan is het item intussen opnieuw begonnen en klopt deze proef niet meer.
 	parent    *queueEntry
@@ -471,6 +484,8 @@ func (q *MergeQueue) Enqueue(ctx context.Context, root, path string) error {
 	}
 
 	q.mu.Lock()
+	// Een nieuwe ronde: wat er met een vorige gebeurde, is geen nieuws meer.
+	q.forgetOutcome(wt.Path)
 	if entry := rq.find(wt.Path); entry != nil {
 		entry.restart()
 		entry.fresh = true
@@ -550,11 +565,12 @@ func (q *MergeQueue) Land(ctx context.Context, root, path string) error {
 	return q.land(ctx, root, path, false)
 }
 
-// land is Land, met of zonder de poort van de tegenspeler.
-func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) error {
+// landItem is Land, met of zonder de poort van de tegenspeler. Het geeft het item dat het probeerde te landen (leeg als het er
+// niet stond), voor wat land van de uitslag onthoudt.
+func (q *MergeQueue) landItem(ctx context.Context, root, path string, anyway bool) (QueueItem, error) {
 	rq, _, err := q.queueOf(ctx, root)
 	if err != nil {
-		return err
+		return QueueItem{}, err
 	}
 
 	q.mu.Lock()
@@ -567,38 +583,38 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 
 	switch {
 	case entry == nil:
-		return &Error{Code: CodeNotFound, Detail: path}
+		return item, &Error{Code: CodeNotFound, Detail: path}
 	case item.State != QueueReady:
-		return &Error{Code: CodeQueueNotReady, Detail: string(item.State)}
+		return item, &Error{Code: CodeQueueNotReady, Detail: string(item.State)}
 	case len(item.Behind) > 0:
 		// Getest op de proef-merge van een voorganger: eerst die, anders landt iets buiten de volgorde.
-		return &Error{Code: CodeQueueNotReady, Detail: "waiting for " + item.Behind[0]}
+		return item, &Error{Code: CodeQueueNotReady, Detail: "waiting for " + item.Behind[0]}
 	}
 	if !anyway && q.adversary != nil {
 		if found := q.adversary(ctx, root, path, item.Head); found != nil && found.Blocking {
-			return &Error{Code: CodeQueueAdversary, Detail: item.Branch}
+			return item, &Error{Code: CodeQueueAdversary, Detail: item.Branch}
 		}
 	}
 
 	release, err := q.workspace.acquire(root)
 	if err != nil {
-		return err
+		return item, err
 	}
 	defer release()
 
 	if op, err := q.workspace.operation(ctx, root); err != nil {
-		return toError(err)
+		return item, toError(err)
 	} else if op.Kind != git.OperationNone {
-		return &Error{Code: CodeOperationInProgress, Detail: string(op.Kind)}
+		return item, &Error{Code: CodeOperationInProgress, Detail: string(op.Kind)}
 	}
 
 	before, err := q.workspace.git.Head(ctx, root)
 	if err != nil {
-		return toError(err)
+		return item, toError(err)
 	}
 	wt, err := q.worktrees.find(ctx, root, path)
 	if err != nil {
-		return err
+		return item, err
 	}
 	if before.Commit != item.Base || wt.Head != item.Head {
 		// Intussen verschoven: wat klaarstaat, is niet meer wat er zou landen.
@@ -607,7 +623,7 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 		q.mu.Unlock()
 		q.changed(rq)
 
-		return &Error{Code: CodeQueueStale, Detail: item.Branch}
+		return item, &Error{Code: CodeQueueStale, Detail: item.Branch}
 	}
 
 	// Wat na deze landing mag blijven staan, moet nu beoordeeld worden: de nieuwe basis is item.Merge.
@@ -616,7 +632,7 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 	err = q.workspace.conflictOr(ctx, root, q.workspace.git.FastForward(ctx, root, item.Merge))
 	q.workspace.afterOperation(ctx, root, UndoMerge, "Merged \""+item.Branch+"\" into "+headLabel(before), before, err)
 	if err != nil {
-		return toError(err)
+		return item, toError(err)
 	}
 
 	// Gemerged: uit de rij. De rest is tegen de oude basis getest en begint opnieuw, behalve wat de
@@ -624,6 +640,8 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 	q.mu.Lock()
 	// Wat op dit item steunde, steunt nu op de basis zelf: dat blijft staan, ook als het nog test (merge_queue_speculative.go).
 	adopted := q.adoptChildren(rq, entry, item)
+	// Tegelijk met het verdwijnen uit de rij, anders ziet een wachtende agent hem even nergens (queue_events.go).
+	q.setOutcome(item.Path, queueOutcome{kind: EventKindMerged, branch: item.Branch, base: before.Branch})
 	entry.stop()
 	rq.items = slices.DeleteFunc(rq.items, func(e *queueEntry) bool { return e == entry })
 	q.settleAfterLand(rq, item, kept, adopted)
@@ -640,7 +658,7 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 	q.prompts.finish(rq.main, item.Branch, PromptMerged, item.Rounds-1)
 	q.changed(rq)
 
-	return nil
+	return item, nil
 }
 
 // TestCommand is het testcommando van de repository in root; leeg als er geen is.
@@ -747,6 +765,7 @@ func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.
 // announce meldt de frontend dat de rij veranderde.
 func (q *MergeQueue) announce(rq *repoQueue) {
 	q.notifier.Emit(EventMergeQueue, rq.main)
+	q.broadcast()
 }
 
 // changed is announce, en zet daarna de planner aan het werk als er iets wacht.
@@ -1157,7 +1176,7 @@ func (e *queueEntry) restart() {
 	e.item.State = QueueWaiting
 	e.item.Head, e.item.Base, e.item.Merge, e.item.Message, e.item.Error = "", "", "", "", ""
 	e.item.Conflicts, e.item.Smells = []string{}, []QueueSmell{}
-	e.item.Behind, e.parent, e.deferred = []string{}, nil, false
+	e.item.Behind, e.parent, e.deferred, e.handed = []string{}, nil, false, false
 	e.item.Test, e.item.Review, e.item.Coverage = nil, nil, nil
 	e.item.ReviewState, e.item.ReviewMs = ReviewNone, 0
 	e.item.SkippedRetestAfter = ""
