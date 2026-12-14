@@ -94,6 +94,9 @@ The agent then appears in the list. Select it, and the bar at the bottom of its 
 | **Continue in Claude Code** | Menu: **Start Claude Code** (terminal), **Start in app**, or **Open in Claude Desktop** |
 | **⋯** (More actions) | **Add to merge queue** (tests and reviews its work before it lands; see [the merge queue](../merge-queue/)), **Create pull request…** (see [below](#review-on-the-forge-instead-of-merging-here)), **Open stacked pull requests…** (for an agent that builds on another; see [Stacked pull requests](../stacked-pull-requests/)), **Fix CI failure**, **New agent on top…**, **Hand over…** (a note from what the app knows about this agent, for a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent)), **Open as tab** (the worktree as its own tab, with Changes, History and the rest), **Copy path** and **Remove…** |
 
+If the agent's commits add nothing to the files of your branch (their content is already in it), the app does not make an empty merge commit,
+neither with **Merge into…** nor in the merge queue. It shows the worktree as already merged and offers to clean it up.
+
 ### Close the tab and clean up
 
 When an agent in the terminal panel is done, close its tab. The app asks first, also when Claude Code has already
@@ -154,7 +157,11 @@ rebase rewrites it: tick the box that says so, and force push the branch afterwa
 
 If you have ten tasks, you do not start ten agents: the machine and your subscription cannot keep that up. Press
 **Queue task…** in the toolbar to put a task in the **task queue** instead. A task has a **title**, the **task** for
-Claude Code, and the number of **attempts** (1 to 3, as in best of N). Nothing starts.
+Claude Code, the number of **attempts** (1 to 3, as in best of N) and **When** it may start: *Now: only when I press Start* (the
+default), *At a time* (you pick a date and a time) or *In the night window*, with the hours of your window in the label. Nothing
+starts at once.
+
+![The Queue a task dialog with a title, the task, the number of attempts and When set to In the night window (23:00 to 06:00)](../../assets/screenshots/queue-task.png)
 
 The queue is on the board under the worktree list (**Around the agents**), the next task on top. Per task you can **Start** it, **Edit…** it, move it
 **up or down**, or **Remove** it. **Start next** starts the top one. Starting makes the agent worktree (or the group
@@ -164,7 +171,10 @@ and branch are named after the title: `Add the DB schema!` becomes `add-the-db-s
 - If that name is already taken, the task stays in the queue and the app says so. Edit the title and start it again.
 - The queue belongs to the repository and is kept in the app's settings, not in the repository. An agent cannot change
   it. It holds at most 50 tasks.
-- The app does not start the next task by itself, and tasks cannot wait for each other yet.
+- A task without a time waits for you. A task with a time or the night window is started by the app itself, while it runs (also
+  when it sits in the tray), within the limits under [Scheduled runs](#limits-for-scheduled-runs). It only starts the agent: you
+  still merge the result.
+- Tasks cannot wait for each other yet.
 
 ### Routines and earlier tasks
 
@@ -182,13 +192,39 @@ of a time and the word at the end of the line say how the run went: *Working*, *
 reported, *Merged* or *Rejected* when the merge queue decided, and *Nothing to do* or *Proposal waiting* for the last run of a
 routine. Hover over a time to see what became of that run. The history stays when you restart the app.
 
+### Limits for scheduled runs
+
+Routines, queued tasks with a time and the scheduled test round of the merge queue all start by themselves, so they have limits.
+Set them in **Settings**, on the **General** tab under **Scheduled runs**, and press **Save**; the planner reads them at every tick, so a change counts at once.
+
+![The Scheduled runs section of Settings: agents at the same time, starts a day, the start and end of the night window, tasks per night and the switch for the publish routine](../../assets/screenshots/settings-scheduled.png)
+
+- **Agents at the same time** (1 to 8): how many scheduled agents may run together.
+- **Starts a day, all sources together** (1 to 50): the daily ceiling for routines, tasks and test rounds added up.
+- **Night window starts at** and **ends at**: the hours of your night, for example 23:00 to 06:00. They cannot be the same hour.
+- **Tasks the night window starts per night** (1 to 10): so a night with twenty tasks does not start twenty agents.
+- **Let the publish routine run by itself**: off by default. Without it, **Publish to GitHub and Codeberg** only runs when you press
+  **Run now** and confirm; with it on, the routine pushes on its own schedule without asking again. The routine card and the Scheduled
+  board warn when a publish routine is set to a schedule while this is off, because it will not start by itself then.
+
+Pausing from the [tray menu](../getting-started/#the-tray-menu) stops all of it. The planner only works while the app runs. The tray menu
+and the Scheduled board show the next scheduled run. Once a day, from 08:00 or the first time you use the app after that, a notification
+says what the planner did since the last one.
+
 ## One task, several attempts (best of N)
 
 Agents differ from run to run. Under **Attempts** in the dialog, choose 2 or 3, and the same task goes
-to that many agents, each in its own worktree. The cockpit groups them and offers *Compare the attempts
-side by side*. When you've seen enough, **Pick this attempt…** asks you to confirm, then puts the one
-you chose in the [merge queue](../merge-queue/) and removes the other attempts. **Undo** brings their
-branches back.
+to that many agents, each in its own worktree. The cockpit groups them on one panel built around your choice.
+
+At the top, **Your move: keep the best attempt** says what is asked of you, with the steps of the task (*Agents worked*, *Tested*,
+*You pick*) and a line of advice about what to do now. Below it is one table with a column per attempt and a row per property:
+*Last commit*, *Changes*, *Commits*, *Uncommitted*, *Ran*, *Merge queue*, *Tests*, *Test rounds*, *Review*, *Smells* and *Conflicts*, and,
+when there is one, what the review and the agent say. A bar shows how large each change is. An attempt without commits has no size and
+the panel does not pretend it was tested: it says so instead of showing zeros.
+
+**Test all in the merge queue** tests every attempt with commits, one at a time, without merging anything. When you've seen enough,
+**Pick this one** under an attempt asks you to confirm, then puts it in the [merge queue](../merge-queue/) and removes the other
+attempts. **Add to merge queue** under an attempt queues that one without choosing yet. **Undo** brings the removed branches back.
 
 ## Knowing when Claude Code needs you
 

@@ -1027,12 +1027,21 @@ async function guideShots() {
   await page.getByRole('link', { name: 'Worktrees' }).click();
   await page.locator('.worktree__name', { hasText: 'rate-limit' }).click();
   await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  await page.getByText('export class RateLimiter').first().waitFor();
   await shot(page, 'cockpit');
 
   await page.getByRole('button', { name: 'New agent…' }).click();
   await page.getByLabel('Name').fill('request-logging');
   await page.getByPlaceholder(/What should Claude Code do/).fill('Log every request with its station and how long it took.');
   await shot(page, 'new-agent');
+  await page.keyboard.press('Escape');
+
+  // Een taak voor later, met het moment waarop de scheduler hem mag starten.
+  await page.getByRole('button', { name: 'Queue task…' }).click();
+  await page.getByLabel('Title').fill('Add request logging');
+  await page.getByLabel('Task', { exact: true }).fill('Log every request with its station and how long it took.');
+  await page.getByLabel('When').selectOption('window');
+  await shot(page, 'queue-task');
   await page.keyboard.press('Escape');
 
   // Het testcommando van de merge-wachtrij, met de keuze voor WSL (alleen de desktop-app op Windows heeft
@@ -1095,6 +1104,14 @@ async function guideShots() {
   await page.keyboard.press('Enter');
   await page.getByText('Long paths').first().waitFor();
   await shot(page, 'health');
+  await page.context().close();
+
+  // De grenzen van de scheduler staan op het tabblad General.
+  page = await open(demo);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByLabel('Agents at the same time').waitFor();
+  await page.getByRole('heading', { name: 'Scheduled runs' }).evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await shot(page, 'settings-scheduled');
   await page.context().close();
 
   // Commits ondertekenen: het plan, voor er iets geschreven is.

@@ -37,6 +37,10 @@ The tab remembers which of the two you looked at last.
 
 ![The Repository tab: the header sentence, CI per branch, on the left the open issues, pull requests and runs by commit, and on the right issue #31 with its description and the buttons New agent on #31…, Close issue…, Copy link and Copy as task](../../assets/screenshots/repository-tab.png)
 
+A repository without a remote has nothing to read from a forge, so the tab says **This repository has no remote** and offers two buttons:
+**Add remote…** for an address you already have, and **Create repository and push…**, which opens [Publish to a forge](../publish-to-a-forge/)
+(it needs a current branch).
+
 You can't comment on or merge a pull request from here, but you can create and close issues and create pull requests.
 All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg).
 
