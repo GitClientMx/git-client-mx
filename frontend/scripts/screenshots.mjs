@@ -854,6 +854,9 @@ async function shot(page, name) {
     return;
   }
 
+  // Een diff of paneel dat nog laadt hoort niet op een plaatje: wacht tot geen "Loading…" meer zichtbaar is. Blijft er een staan,
+  // dan faalt het schot hier in plaats van een halve pagina vast te leggen.
+  await page.getByText(/^Loading/).first().waitFor({ state: 'hidden', timeout: 15_000 });
   await page.waitForTimeout(700);
   await page.screenshot({ path: join(output, `${name}.png`) });
   console.log(`${guide ? 'site/src/assets/screenshots' : 'docs/screenshots'}/${name}.png`);
@@ -1126,8 +1129,16 @@ async function guideShots() {
   await page.getByRole('tab', { name: 'MCP endpoint' }).click();
   await page.getByRole('switch', { name: 'Enable endpoint' }).check();
   // Een eigen poort: de standaardpoort is bezet als de echte app op deze computer draait.
-  await page.getByRole('textbox', { name: 'Port', exact: true }).fill('39777');
-  await page.locator('.endpoint').getByRole('button', { name: 'Save' }).click();
+  // Het formulier ververst zichzelf als het opstarten op de standaardpoort mislukt en wist dan wat er al stond: vul in tot Save aan staat.
+  const portField = page.getByRole('textbox', { name: 'Port', exact: true });
+  const saveEndpoint = page.locator('.endpoint').getByRole('button', { name: 'Save' });
+
+  for (let attempt = 0; attempt < 10 && await saveEndpoint.isDisabled(); attempt++) {
+    await portField.fill('39777');
+    await page.waitForTimeout(500);
+  }
+
+  await saveEndpoint.click();
   await page.locator('.endpoint__detail', { hasText: '39777' }).waitFor();
   // In servermodus staat hier "cannot be copied to the clipboard"; in de echte app staan er kaarten met knoppen.
   await page.evaluate(() => globalThis.document.querySelector('[aria-labelledby="clients-title"]')?.remove());
