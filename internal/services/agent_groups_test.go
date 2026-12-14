@@ -416,7 +416,11 @@ func TestStartTaskGivesNoteTopicsWhenTheUserTurnedItOn(t *testing.T) {
 	w.launcher.stop(1002)
 
 	// Zonder opdracht krijgt een agent niets: een lijst onderwerpen is geen werk.
-	if err := w.service.StartAgent(ctx, w.root, paths[2]); err != nil {
+	bare, err := w.service.Create(ctx, w.root, "bare", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.service.StartAgent(ctx, w.root, bare); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.launcher.tasks[len(w.launcher.tasks)-1]; got != "" {
