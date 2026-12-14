@@ -1,5 +1,6 @@
 import { AgentState, QueueState } from '../../core/wails/backend';
 import { agentWorktree, queueItem, worktree } from '../../testing/fake-backend';
+import { worktreeState } from './worktree-text';
 import { groupSection, rowLook, sectionOf } from './worktree-sections';
 
 describe('worktree-sections', () => {
@@ -16,6 +17,25 @@ describe('worktree-sections', () => {
     expect(sectionOf(agentWorktree('a', { locked: true }), null)).toBe('working');
     expect(sectionOf(agentWorktree('a'), queueItem('a', { state: QueueState.QueueTesting }))).toBe('working');
     expect(sectionOf(agentWorktree('a', { ahead: 0 }), null)).toBe('other');
+  });
+
+  it('zet een agent die vast lijkt te zitten bij Needs you, met de reden in de regel en op het label', () => {
+    const stuck = { kind: 'repeat', reason: 'The same step 5 times in a row: Bash: go test', since: at };
+    const working = { state: AgentState.AgentWorking, message: 'Fixing', options: [], plan: [], step: 0, checks: [], at };
+    const w = agentWorktree('a', { stuck, status: working, locked: true });
+
+    expect(sectionOf(w, null)).toBe('needs');
+    expect(rowLook({ worktree: w, queue: null, semantic: [], base: 'main' })).toMatchObject({
+      tone: 'warning', line: 'Looks stuck: The same step 5 times in a row: Bash: go test', lineTone: 'warning',
+    });
+    expect(worktreeState(w)).toEqual({ label: 'Looks stuck', tone: 'warning', title: stuck.reason });
+
+    // Een agent die zelf vraagt of vastloopt, houdt zijn eigen melding: die is duidelijker dan wat de app van buiten ziet.
+    const asking = agentWorktree('a', { stuck, status: { ...working, state: AgentState.AgentWaiting, message: 'Which database?' } });
+
+    expect(rowLook({ worktree: asking, queue: null, semantic: [], base: 'main' }).line).toBe('Which database?');
+    expect(worktreeState(asking)?.label).toBe('Waiting for you');
+    expect(sectionOf(asking, null)).toBe('needs');
   });
 
   it('zet een opdracht met pogingen bij de poging die het meest van je vraagt', () => {

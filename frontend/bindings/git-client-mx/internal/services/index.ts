@@ -536,6 +536,7 @@ export {
     StructureLines,
     StructureMove,
     StructureSpan,
+    StuckInfo,
     Submodule,
     SubmoduleDiff,
     SubmoduleRange,

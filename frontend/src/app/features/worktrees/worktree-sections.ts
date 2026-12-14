@@ -54,6 +54,7 @@ export function sectionOf(worktree: WorktreeInfo, queue: QueueItem | null): Sect
     worktree.prunable ||
     state === AgentState.AgentWaiting ||
     state === AgentState.AgentBlocked ||
+    worktree.stuck !== null ||
     worktree.conflicts.length > 0 ||
     queue?.state === QueueState.QueueConflict ||
     queue?.state === QueueState.QueueFailed
@@ -99,6 +100,10 @@ export function rowLook(sources: RowSources): RowLook {
       const fallback = state === AgentState.AgentBlocked ? 'Blocked: it cannot continue without help' : 'Waits for your answer';
 
       return { icon, tone, line: message || fallback, lineTone: tone, chip };
+    }
+
+    if (worktree.stuck !== null) {
+      return { icon, tone: 'warning', line: `Looks stuck: ${worktree.stuck.reason}`, lineTone: 'warning', chip };
     }
 
     if (worktree.conflicts.length > 0) {

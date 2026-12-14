@@ -75,6 +75,8 @@ type AgentHooks struct {
 	onSubmit func(terminal, prompt string)
 	// respond zegt wat de app terugzegt op een actie van Claude Code (zie coordinator); nil zonder.
 	respond func(terminal string, call hookCall) hookReply
+	// onTool krijgt elke actie die de agent deed, na afloop (PostToolUse); nil zonder.
+	onTool func(terminal string, call toolCall)
 	// onSession krijgt het model waarmee een sessie van Claude Code begon (SessionStart); leeg als hij het niet meldde.
 	onSession func(terminal, model string)
 
@@ -222,21 +224,30 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		NotificationType string `json:"notification_type"`
-		Prompt           string `json:"prompt"`
-		Model            string `json:"model"`
-		ToolInput        struct {
-			File     string `json:"file_path"`
-			Notebook string `json:"notebook_path"`
-		} `json:"tool_input"`
+		NotificationType string          `json:"notification_type"`
+		Prompt           string          `json:"prompt"`
+		Model            string          `json:"model"`
+		ToolName         string          `json:"tool_name"`
+		ToolInput        json.RawMessage `json:"tool_input"`
+	}
+	var input struct {
+		File     string `json:"file_path"`
+		Notebook string `json:"notebook_path"`
 	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxHookBody))
 	if err == nil {
 		_ = json.Unmarshal(data, &body) //nolint:errcheck // Zonder velden telt alleen de gebeurtenis.
+		if json.Unmarshal(body.ToolInput, &input) != nil {
+			// Invoer die geen object is, noemt geen bestand.
+			input.File, input.Notebook = "", ""
+		}
 	}
 
 	if parts[2] == "UserPromptSubmit" && h.onSubmit != nil {
 		h.onSubmit(target.terminal, body.Prompt)
+	}
+	if parts[2] == "PostToolUse" && h.onTool != nil && body.ToolName != "" {
+		h.onTool(target.terminal, toolCallOf(body.ToolName, body.ToolInput))
 	}
 	if parts[2] == "SessionStart" && h.onSession != nil {
 		h.onSession(target.terminal, body.Model)
@@ -247,7 +258,7 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 
 	var reply hookReply
 	if h.respond != nil && slices.Contains(replyEvents, parts[2]) {
-		reply = h.respond(target.terminal, hookCall{Event: parts[2], File: cmp.Or(body.ToolInput.File, body.ToolInput.Notebook)})
+		reply = h.respond(target.terminal, hookCall{Event: parts[2], File: cmp.Or(input.File, input.Notebook)})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

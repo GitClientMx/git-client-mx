@@ -134,6 +134,8 @@ type TerminalService struct {
 	promptObservers listeners[func(terminal Terminal, state PromptState)]
 	// submitObservers: zie onSubmit.
 	submitObservers listeners[func(terminal Terminal, prompt string)]
+	// toolObservers: zie onTool.
+	toolObservers listeners[func(terminal Terminal, call toolCall)]
 	// sessionObservers: zie onSession.
 	sessionObservers listeners[func(terminal Terminal, model string)]
 	// responder: zie CoordinateAgents; nil zonder.
@@ -170,6 +172,7 @@ func EnableAgentHooks(terminals *TerminalService, dir string) (stop func()) {
 	hooks := NewAgentHooks(dir, terminals.setPrompt)
 	hooks.onSubmit = terminals.promptSubmitted
 	hooks.onSession = terminals.sessionStarted
+	hooks.onTool = terminals.toolUsed
 	hooks.respond = terminals.hookReply
 
 	terminals.mu.Lock()
@@ -201,6 +204,31 @@ func (s *TerminalService) promptSubmitted(id, prompt string) {
 	}
 	for _, fn := range observers {
 		fn(info, prompt)
+	}
+}
+
+// onTool laat fn aanroepen als een agent in een terminal een actie deed (PostToolUse), met die terminal en de actie. fn mag niet lang
+// duren: de hook wacht erop.
+func (s *TerminalService) onTool(fn func(terminal Terminal, call toolCall)) {
+	s.toolObservers.add(fn)
+}
+
+// toolUsed meldt de observers een actie van de agent in terminal id.
+func (s *TerminalService) toolUsed(id string, call toolCall) {
+	s.mu.Lock()
+	t := s.find(id)
+	var info Terminal
+	if t != nil {
+		info = t.info
+	}
+	observers := s.toolObservers.all()
+	s.mu.Unlock()
+
+	if t == nil || !info.Running {
+		return
+	}
+	for _, fn := range observers {
+		fn(info, call)
 	}
 }
 
