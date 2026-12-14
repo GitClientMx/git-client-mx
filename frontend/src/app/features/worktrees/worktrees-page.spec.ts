@@ -355,6 +355,25 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(lastErrorText()).toContain('Claude Desktop was not found'));
   });
 
+  it('zegt dat een item op het nachtvenster wacht en laat het toch nu testen', async () => {
+    const one = agentWorktree('one', { ahead: 1 });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.mergeQueue.mockResolvedValue(
+      mergeQueueList([queueItem('one', { state: QueueState.QueueWaiting, waitsUntil: '23:00' })], 'task test', 0, { nightOnly: true }),
+    );
+
+    const root = await render();
+
+    await openBoard(root, 'Merge queue');
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one']));
+    expect(root.querySelector('.card')?.textContent).toContain('Waits until 23:00');
+    expect(checks(root)?.textContent).toContain('night only');
+
+    button(root, 'Test now')?.click();
+    await vi.waitFor(() => expect(backend.testNow).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+  });
+
   it('toont de merge-wachtrij met per branch zijn stand, en merget wat klaar is na een vraag', async () => {
     const one = agentWorktree('one', { ahead: 1 });
     const two = agentWorktree('two', { ahead: 2 });

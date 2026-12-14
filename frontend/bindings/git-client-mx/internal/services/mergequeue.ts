@@ -98,6 +98,13 @@ export function List(root: string): $CancellablePromise<$models.MergeQueueList> 
 }
 
 /**
+ * NightOnly zegt of de wachtrij van de repository in root alleen in het nachtvenster test.
+ */
+export function NightOnly(root: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2487809231, root);
+}
+
+/**
  * NoteRound noteert bij een herstelronde van de branch op path wat de agent verkeerd deed. De
  * branch blijft in de wachtrij. Zonder tekst valt er niets te noteren.
  */
@@ -211,6 +218,14 @@ export function SetMessage(root: string, path: string, message: string): $Cancel
 }
 
 /**
+ * SetNightOnly bewaart de keuze. Wat al test of klaarstaat, blijft zoals het is; wachtende items volgen de nieuwe keuze
+ * meteen: uit zet ze aan de beurt, aan houdt ze vast tot het venster.
+ */
+export function SetNightOnly(root: string, only: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3406999425, root, only);
+}
+
+/**
  * SetQuickRound bewaart de keuze. Het geldt vanaf de volgende proef-merge van een item.
  */
 export function SetQuickRound(root: string, on: boolean): $CancellablePromise<void> {
@@ -288,6 +303,14 @@ export function SuggestTestCommand(root: string): $CancellablePromise<$models.Te
  */
 export function TestCommand(root: string): $CancellablePromise<string> {
     return $Call.ByID(1105949766, root);
+}
+
+/**
+ * TestNow laat het wachtende item op path nu beginnen, ook buiten het nachtvenster. Het geldt alleen voor dit item en
+ * tot het opnieuw in de rij komt.
+ */
+export function TestNow(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(3938559147, root, path);
 }
 
 /**

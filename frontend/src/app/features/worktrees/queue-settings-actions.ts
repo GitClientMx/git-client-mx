@@ -181,6 +181,12 @@ export class QueueSettingsActions {
     );
   }
 
+  /** Zet in of uit dat de wachtrij alleen in het nachtvenster met testen begint. Landen blijft handmatig. */
+  async toggleNightOnly(): Promise<void> {
+
+    await this.queue.setNightOnly(!this.queue.nightOnly());
+  }
+
   /**
    * Zet in of uit dat een klaar item na een Land niet opnieuw getest wordt, als zijn merge schoon op de nieuwe basis past en
    * zijn bestanden niet overlappen met die van het gelande item. Aanzetten vraagt eerst een bevestiging: het breekt de

@@ -9825,6 +9825,11 @@ export class MergeQueueList {
     "autoFeedback": number;
 
     /**
+     * NightOnly is of de wachtrij alleen in het nachtvenster test (merge_queue_night.go).
+     */
+    "nightOnly": boolean;
+
+    /**
      * SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
      * bestanden niet overlappen met die van het gelande item.
      */
@@ -9864,6 +9869,9 @@ export class MergeQueueList {
         if (!("autoFeedback" in $$source)) {
             this["autoFeedback"] = 0;
         }
+        if (!("nightOnly" in $$source)) {
+            this["nightOnly"] = false;
+        }
         if (!("skipRetest" in $$source)) {
             this["skipRetest"] = false;
         }
@@ -9888,13 +9896,13 @@ export class MergeQueueList {
      */
     static createFrom($$source: any = {}): MergeQueueList {
         const $$createField2_0 = $$createType155;
-        const $$createField9_0 = $$createType156;
+        const $$createField10_0 = $$createType156;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("testEnvironment" in $$parsedSource) {
             $$parsedSource["testEnvironment"] = $$createField2_0($$parsedSource["testEnvironment"]);
         }
         if ("items" in $$parsedSource) {
-            $$parsedSource["items"] = $$createField9_0($$parsedSource["items"]);
+            $$parsedSource["items"] = $$createField10_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
     }
@@ -12844,6 +12852,11 @@ export class QueueItem {
      */
     "coverage": QueueCoverage | null;
 
+    /**
+     * WaitsUntil is het uur waarop het item begint ("23:00") als het wacht op het nachtvenster; anders leeg.
+     */
+    "waitsUntil": string;
+
     /** Creates a new QueueItem instance. */
     constructor($$source: Partial<QueueItem> = {}) {
         if (!("path" in $$source)) {
@@ -12923,6 +12936,9 @@ export class QueueItem {
         }
         if (!("coverage" in $$source)) {
             this["coverage"] = null;
+        }
+        if (!("waitsUntil" in $$source)) {
+            this["waitsUntil"] = "";
         }
 
         Object.assign(this, $$source);

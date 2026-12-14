@@ -86,6 +86,9 @@ type ScheduleOptions struct {
 	Paused func() bool
 	// Notify meldt iets wat de gebruiker moet weten: een start die steeds mislukt. Mag nil zijn.
 	Notify func(title, body string)
+	// Each wordt elke tik voor elke repository aangeroepen, ook als er niets aan de beurt is: voor wat alleen een klok
+	// nodig heeft, zoals het nachtvenster van de merge-wachtrij (113). Mag nil zijn.
+	Each func(ctx context.Context, root string)
 	// Started meldt elke uitkomst, voor een toast in het venster. Mag nil zijn.
 	Started func(ScheduleRecord)
 	// MaxAgents en DailyCap vervangen hun standaard als ze groter dan nul zijn.
@@ -171,6 +174,9 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 			continue
 		}
 
+		if s.options.Each != nil {
+			s.options.Each(ctx, root)
+		}
 		for _, source := range s.options.Sources {
 			s.tickSource(ctx, root, source)
 		}

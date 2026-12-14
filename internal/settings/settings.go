@@ -102,6 +102,8 @@ type data struct {
 	// SkipRetest is per repository (zie repositoryKey) of een klaar item in de merge-wachtrij na Land
 	// niet opnieuw getest wordt als zijn merge schoon past en zijn bestanden niet overlappen.
 	SkipRetest map[string]bool `json:"skipRetest,omitempty"`
+	// NightOnlyTests is per repository (zie repositoryKey) of de merge-wachtrij alleen in het nachtvenster test (113).
+	NightOnlyTests map[string]bool `json:"nightOnlyTests,omitempty"`
 	// SpeculativeDepth is per repository (zie repositoryKey) hoeveel items van de merge-wachtrij tegelijk testen, elk op de proef-merge
 	// van het vorige (de merge-trein, brainstorm 91). Alleen repositories met meer dan 1 staan erin: standaard is het 1, uit.
 	SpeculativeDepth map[string]int `json:"speculativeDepth,omitempty"`
@@ -389,6 +391,17 @@ func (s *Store) SetAutoFeedbackAttempts(repository string, attempts int) error {
 // klaar item niet opnieuw test als het schoon past en niet overlapt; standaard niet.
 func (s *Store) SkipRetest(repository string) (bool, error) {
 	return read(s, func(d data) bool { return d.SkipRetest[repositoryKey(repository)] })
+}
+
+// NightOnlyTests is of de merge-wachtrij van de repository met hoofdwerkmap repository alleen in het nachtvenster
+// test. Standaard uit.
+func (s *Store) NightOnlyTests(repository string) (bool, error) {
+	return read(s, func(d data) bool { return d.NightOnlyTests[repositoryKey(repository)] })
+}
+
+// SetNightOnlyTests bewaart die keuze; uit haalt hem weg.
+func (s *Store) SetNightOnlyTests(repository string, only bool) error {
+	return s.update(func(d *data) { setEntry(&d.NightOnlyTests, repositoryKey(repository), true, !only) })
 }
 
 // SetSkipRetest bewaart die keuze; uit haalt hem weg.

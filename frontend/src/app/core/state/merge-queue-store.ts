@@ -44,6 +44,7 @@ export class MergeQueueStore {
   /** Hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is uit. */
   readonly autoFeedback = computed(() => this.list.value()?.autoFeedback ?? 0);
   /** Of een klaar item na Land blijft staan als zijn merge schoon past en zijn bestanden niet overlappen. */
+  readonly nightOnly = computed(() => this.list.value()?.nightOnly ?? false);
   readonly skipRetest = computed(() => this.list.value()?.skipRetest ?? false);
   /** Hoeveel branches tegelijk testen, elk op de proef-merge van de vorige; 1 is uit. */
   readonly speculativeDepth = computed(() => this.list.value()?.speculativeDepth ?? 1);
@@ -204,6 +205,18 @@ export class MergeQueueStore {
   setSkipRetest(skip: boolean): Promise<boolean> {
 
     return this.act((root) => this.backend.setSkipRetest(root, skip));
+  }
+
+  /** Bewaart of de wachtrij alleen in het nachtvenster met testen begint. */
+  setNightOnly(only: boolean): Promise<boolean> {
+
+    return this.act((root) => this.backend.setNightOnly(root, only));
+  }
+
+  /** Laat een wachtend item nu beginnen, ook buiten het nachtvenster. */
+  testNow(item: QueueItem): Promise<boolean> {
+
+    return this.act((root) => this.backend.testNow(root, item.path));
   }
 
   /** Bewaart hoeveel branches de wachtrij tegelijk test (1 tot 3; 1 is uit). */

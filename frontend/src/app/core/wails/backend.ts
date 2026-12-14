@@ -3567,6 +3567,18 @@ export class Backend {
     return call(() => MergeQueueService.SetSkipRetest(root, skip));
   }
 
+  /** Of de wachtrij alleen in het nachtvenster (23:00 tot 06:00) met testen begint. */
+  setNightOnly(root: string, only: boolean): Promise<void> {
+
+    return call(() => MergeQueueService.SetNightOnly(root, only));
+  }
+
+  /** Laat het wachtende item op `path` nu beginnen, ook buiten het nachtvenster. */
+  testNow(root: string, path: string): Promise<void> {
+
+    return call(() => MergeQueueService.TestNow(root, path));
+  }
+
   /** Hoeveel branches de wachtrij tegelijk test, elk op de proef-merge van de vorige (1 tot 3; 1 is uit). */
   setSpeculativeDepth(root: string, depth: number): Promise<void> {
 

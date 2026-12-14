@@ -285,3 +285,22 @@ func TestRoutineScheduleNeverOffersThePublishRoutine(t *testing.T) {
 		t.Errorf("Due = %v, de publiceerroutine pusht naar buiten en hoort er niet bij", ids)
 	}
 }
+
+func TestScheduleCallsEachForEveryRepositoryEvenWithNothingDue(t *testing.T) {
+	t.Parallel()
+
+	e := newScheduleEnv()
+	var roots []string
+	e.options.Each = func(_ context.Context, root string) { roots = append(roots, root) }
+	e.tick()
+
+	if !slices.Equal(roots, []string{"/repo"}) {
+		t.Errorf("Each kreeg %v", roots)
+	}
+
+	e.paused = true
+	e.tick()
+	if len(roots) != 1 {
+		t.Errorf("gepauzeerd doet de scheduler niets, ook geen Each: %v", roots)
+	}
+}
