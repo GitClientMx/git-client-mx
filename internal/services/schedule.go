@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"git-client-mx/internal/settings"
 )
 
 // De scheduler (roadmap 111): één klok in de backend die bronnen laat starten wat volgens hun ritme aan de beurt is, ook
@@ -99,6 +101,9 @@ type ScheduleOptions struct {
 	// Summarize krijgt eenmaal per dag, vanaf 08:00 en bij het eerste gebruik daarna, een samenvatting van wat de scheduler
 	// sinds de vorige deed (de ochtendsamenvatting). Mag nil zijn; zonder uitkomsten komt er geen.
 	Summarize func(title, body string)
+	// Log bewaart de geschiedenis en de stand van de ochtendsamenvatting over een herstart heen. Mag nil zijn: dan begint de
+	// scheduler bij elke start leeg.
+	Log ScheduleLogStore
 	// Each wordt elke tik voor elke repository aangeroepen, ook als er niets aan de beurt is: voor wat alleen een klok
 	// nodig heeft, zoals het nachtvenster van de merge-wachtrij (113). Mag nil zijn.
 	Each func(ctx context.Context, root string)
@@ -146,6 +151,7 @@ type ScheduleService struct {
 func NewScheduleService(options ScheduleOptions) *ScheduleService {
 	s := &ScheduleService{options: options, now: time.Now, states: map[schedulerKey]*schedulerState{}}
 	s.started = s.now()
+	s.restore()
 	if s.options.Limits == nil {
 		s.options.Limits = func() ScheduleLimits {
 			return ScheduleLimits{MaxAgents: s.options.MaxAgents, DailyCap: s.options.DailyCap}
@@ -331,11 +337,52 @@ func (s *ScheduleService) runningAgents() int {
 	return len(s.running)
 }
 
-// remember zet record achteraan de geschiedenis. Aanroepen onder s.mu.
+// remember zet record achteraan de geschiedenis en bewaart die. Aanroepen onder s.mu.
 func (s *ScheduleService) remember(record ScheduleRecord) {
 	s.history = append(s.history, record)
 	if len(s.history) > maxScheduleHistory {
 		s.history = s.history[len(s.history)-maxScheduleHistory:]
+	}
+	s.save()
+}
+
+// ScheduleLogStore is waar de geschiedenis staat: de instellingen van de app.
+type ScheduleLogStore interface {
+	ScheduleLog() (settings.ScheduleLog, error)
+	SetScheduleLog(log settings.ScheduleLog) error
+}
+
+// restore leest de bewaarde geschiedenis terug. Een fout daarbij is geen reden om niet te starten.
+func (s *ScheduleService) restore() {
+	if s.options.Log == nil {
+		return
+	}
+	log, err := s.options.Log.ScheduleLog()
+	if err != nil {
+		slog.Warn("scheduler: geschiedenis lezen", "error", err)
+
+		return
+	}
+
+	for _, run := range log.Runs {
+		s.history = append(s.history, ScheduleRecord(run))
+	}
+	s.history = s.history[max(len(s.history)-maxScheduleHistory, 0):]
+	s.summarizedAt, s.summaryDay = log.SummarizedAt, log.SummaryDay
+}
+
+// save bewaart de geschiedenis en de stand van de samenvatting. Aanroepen onder s.mu.
+func (s *ScheduleService) save() {
+	if s.options.Log == nil {
+		return
+	}
+
+	log := settings.ScheduleLog{Runs: make([]settings.ScheduleRun, 0, len(s.history)), SummarizedAt: s.summarizedAt, SummaryDay: s.summaryDay}
+	for _, record := range s.history {
+		log.Runs = append(log.Runs, settings.ScheduleRun(record))
+	}
+	if err := s.options.Log.SetScheduleLog(log); err != nil {
+		slog.Warn("scheduler: geschiedenis bewaren", "error", err)
 	}
 }
 
@@ -382,6 +429,7 @@ func (s *ScheduleService) summarize(now time.Time) {
 	s.summaryDay = day
 	since := s.summarizedAt
 	s.summarizedAt = now
+	s.save()
 	var started, failed, passed, red int
 	for _, record := range s.history {
 		if !record.At.After(since) {

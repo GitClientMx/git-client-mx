@@ -68,6 +68,7 @@ func newScheduler(store *settings.Store, limits func() services.ScheduleLimits, 
 	return services.NewScheduleService(services.ScheduleOptions{
 		Sources: sources,
 		Limits:  limits,
+		Log:     store,
 		Each:    func(ctx context.Context, root string) { services.WakeNightQueue(ctx, queue, root) },
 		Repositories: func() []string {
 			recent, err := store.Recent()

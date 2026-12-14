@@ -104,6 +104,8 @@ type data struct {
 	SkipRetest map[string]bool `json:"skipRetest,omitempty"`
 	// Schedule zijn de limieten van de scheduler (111); een nulwaarde betekent de standaard.
 	Schedule ScheduleLimits `json:"schedule,omitzero"`
+	// ScheduleLog is wat de scheduler deed (111), zodat het overzicht en de ochtendsamenvatting een herstart overleven.
+	ScheduleLog ScheduleLog `json:"scheduleLog,omitzero"`
 	// TestRounds is per repository (zie repositoryKey) of en hoe vaak de scheduler het testcommando op main draait (114).
 	TestRounds map[string]TestRound `json:"testRounds,omitempty"`
 	// NightOnlyTests is per repository (zie repositoryKey) of de merge-wachtrij alleen in het nachtvenster test (113).
@@ -408,6 +410,36 @@ type ScheduleLimits struct {
 	NightEnd   int `json:"nightEnd"`
 	// NightStarts is hoeveel taken het venster per nacht start.
 	NightStarts int `json:"nightStarts"`
+}
+
+// ScheduleRun is één uitkomst van de scheduler.
+type ScheduleRun struct {
+	At     time.Time `json:"at"`
+	Root   string    `json:"root"`
+	Source string    `json:"source"`
+	ID     string    `json:"id"`
+	Title  string    `json:"title"`
+	Result string    `json:"result"`
+	Detail string    `json:"detail"`
+}
+
+// ScheduleLog is de geschiedenis van de scheduler en hoe ver de ochtendsamenvatting reikte.
+type ScheduleLog struct {
+	// Runs zijn de uitkomsten, de oudste eerst.
+	Runs []ScheduleRun `json:"runs,omitempty"`
+	// SummarizedAt en SummaryDay zijn tot wanneer de laatste samenvatting reikte en op welke dag (YYYY-MM-DD) ze kwam.
+	SummarizedAt time.Time `json:"summarizedAt,omitzero"`
+	SummaryDay   string    `json:"summaryDay,omitempty"`
+}
+
+// ScheduleLog geeft de geschiedenis van de scheduler.
+func (s *Store) ScheduleLog() (ScheduleLog, error) {
+	return read(s, func(d data) ScheduleLog { return d.ScheduleLog })
+}
+
+// SetScheduleLog bewaart de geschiedenis van de scheduler.
+func (s *Store) SetScheduleLog(log ScheduleLog) error {
+	return s.update(func(d *data) { d.ScheduleLog = log })
 }
 
 // ScheduleLimits geeft de limieten van de scheduler; de nulwaarde is de standaard.

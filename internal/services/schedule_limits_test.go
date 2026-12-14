@@ -154,3 +154,59 @@ func TestTaskScheduleFollowsTheNightWindowAndStartsPerNight(t *testing.T) {
 		t.Errorf("16:00 valt erbuiten: %+v", due)
 	}
 }
+
+func TestScheduleHistorySurvivesARestart(t *testing.T) {
+	t.Parallel()
+
+	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	e := newScheduleEnv(item("a"))
+	e.options.Log = store
+	var summaries []string
+	e.options.Summarize = func(_, body string) { summaries = append(summaries, body) }
+	e.tick()
+
+	// Na 08:00 komt de samenvatting, en die wordt onthouden.
+	e.clock = at(15, 8, 5)
+	e.tick()
+	if len(summaries) != 1 {
+		t.Fatalf("samenvatting = %v", summaries)
+	}
+
+	// Een nieuwe scheduler met dezelfde instellingen, zoals na een herstart van de app.
+	again := newScheduleEnv(item("a"))
+	again.options.Log = store
+	again.restore()
+	again.options.Summarize = func(_, body string) { summaries = append(summaries, body) }
+	again.clock = at(15, 9, 0)
+
+	history := again.History()
+	if len(history) != 2 || history[0].Result != ScheduleStarted || history[0].Title != "Routine a" || !history[0].At.Equal(at(15, 8, 5)) {
+		t.Fatalf("de geschiedenis komt terug: %+v", history)
+	}
+	again.tick()
+	if len(summaries) != 1 {
+		t.Errorf("dezelfde ochtend geen tweede samenvatting na een herstart: %v", summaries)
+	}
+}
+
+func TestScheduleHistoryKeepsTheNewest(t *testing.T) {
+	t.Parallel()
+
+	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	runs := make([]settings.ScheduleRun, 0, maxScheduleHistory+5)
+	for i := range maxScheduleHistory + 5 {
+		runs = append(runs, settings.ScheduleRun{At: at(14, 3, 0).Add(time.Duration(i) * time.Minute), ID: "x", Result: ScheduleStarted})
+	}
+	if err := store.SetScheduleLog(settings.ScheduleLog{Runs: runs}); err != nil {
+		t.Fatal(err)
+	}
+
+	e := newScheduleEnv()
+	e.options.Log = store
+	e.restore()
+
+	history := e.History()
+	if len(history) != maxScheduleHistory || !history[0].At.Equal(runs[len(runs)-1].At) {
+		t.Errorf("%d uitkomsten, de nieuwste eerst: %v", len(history), history[0].At)
+	}
+}
