@@ -20,6 +20,7 @@ func TestStartAgentUsesTheTaskGivenAtCreation(t *testing.T) {
 		t.Fatalf("opdrachten = %q, wil de opdracht van het aanmaken", w.launcher.tasks)
 	}
 	w.launcher.stop(1001)
+	w.waitUnlocked(paths[0])
 
 	// De opdracht is gebruikt: een tweede start begint zonder prompt.
 	if err := w.service.StartAgent(ctx, w.root, paths[0]); err != nil {
