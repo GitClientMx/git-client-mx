@@ -79,6 +79,9 @@ import {
   AgentShare,
   BoundaryService,
   AdoptedRule,
+  GoldenRunState,
+  GoldenService,
+  GoldenSet,
   LessonList,
   LessonService,
   PromptLibrary,
@@ -515,6 +518,11 @@ export type {
   PatchInput,
   PatchSource,
   AdoptedRule,
+  GoldenCandidate,
+  GoldenReplayState,
+  GoldenRunState,
+  GoldenSet,
+  GoldenTaskInfo,
   LessonCandidate,
   LessonList,
   RuleEffect,
@@ -677,7 +685,18 @@ export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
-export type { AgentBoundary, LessonEvent, MCPActions, PromptRecord, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
+export type {
+  AgentBoundary,
+  GoldenCompare,
+  GoldenResult,
+  GoldenRun,
+  LessonEvent,
+  MCPActions,
+  PromptRecord,
+  QueuedTask,
+  TestEnvironment,
+  WorktreeSetup,
+} from '@bindings/git-client-mx/internal/settings';
 export type { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import type { Ecosystem as PackageEcosystem, Facts as PackageFacts } from '@bindings/git-client-mx/internal/registry';
 import type { PackageCheckPlan, VulnerabilityReport } from '@bindings/git-client-mx/internal/services';
@@ -3162,6 +3181,54 @@ export class Backend {
   adoptRules(root: string, rules: AdoptedRule[]): Promise<void> {
 
     return call(() => LessonService.Adopt(root, rules));
+  }
+
+  /** De herhaalset van de repository: de taken, wat erbij kan, de uitslagen (de nieuwste eerst) en de drempel. */
+  golden(root: string): Promise<GoldenSet> {
+
+    return call(() => GoldenService.List(root));
+  }
+
+  /** Zet een afgeronde opdracht uit de promptbibliotheek in de herhaalset; de referentie wordt nu bevroren. */
+  markGolden(root: string, promptId: string): Promise<void> {
+
+    return call(() => GoldenService.Mark(root, promptId));
+  }
+
+  /** Haalt een taak uit de herhaalset. */
+  unmarkGolden(root: string, id: string): Promise<void> {
+
+    return call(() => GoldenService.Unmark(root, id));
+  }
+
+  /** Zet de drempel in procenten: zoveel van de taken moet slagen. */
+  setGoldenBar(root: string, bar: number): Promise<void> {
+
+    return call(() => GoldenService.SetBar(root, bar));
+  }
+
+  /** Maakt de wegwerp-worktrees van een run van de set en geeft per taak de opdracht; Claude Code starten doet de aanroeper. */
+  startGolden(root: string, cause: string): Promise<StartedTask[]> {
+
+    return call(() => GoldenService.Start(root, cause));
+  }
+
+  /** Waar de run van de herhaalset nu staat: geen, bezig, of klaar met uitslag. */
+  goldenState(root: string): Promise<GoldenRunState> {
+
+    return call(() => GoldenService.State(root));
+  }
+
+  /** Oordeelt nu over wat de herhalingen brachten, ook als een agent nog niet done meldde, en bewaart de uitslag. */
+  finishGolden(root: string): Promise<GoldenRunState> {
+
+    return call(() => GoldenService.Finish(root));
+  }
+
+  /** Stopt de run en ruimt alles op, zonder uitslag. */
+  discardGolden(root: string): Promise<void> {
+
+    return call(() => GoldenService.Discard(root));
   }
 
   /** Haalt één gebeurtenis van de leerlus weg. */

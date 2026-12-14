@@ -37,6 +37,9 @@ import {
   Head,
   IdentityInfo,
   LastCall,
+  GoldenRun,
+  GoldenRunState,
+  GoldenSet,
   LessonEvent,
   LessonList,
   PromptLibrary,
@@ -322,6 +325,28 @@ export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFe
 export function lessonList(events: LessonEvent[] = [], candidates: LessonList['candidates'] = [], rules: LessonList['rules'] = []): LessonList {
 
   return { events, candidates, rules };
+}
+
+/** De herhaalset: de taken, de afgeronde opdrachten die erbij kunnen, de uitslagen (de nieuwste eerst) en de drempel. */
+export function goldenSet(extra: Partial<GoldenSet> = {}): GoldenSet {
+
+  return { tasks: [], candidates: [], runs: [], bar: 80, ...extra };
+}
+
+/** De stand van een run van de herhaalset; zonder argumenten loopt er geen. */
+export function goldenRunState(phase = 'idle', extra: Partial<GoldenRunState> = {}): GoldenRunState {
+
+  return { phase, cause: '', started: new Date(0), replays: [], result: null, ...extra };
+}
+
+/** Een uitslag van de herhaalset met één geslaagde taak; `extra` past hem aan. */
+export function goldenRun(extra: Partial<GoldenRun> = {}): GoldenRun {
+
+  return {
+    id: 'run1', at: new Date(2026, 11, 14, 9, 30), cause: '', bar: 80, passed: 1,
+    results: [{ taskId: 't1', task: 'Add a login page', verdict: 'pass', reasons: [], tests: 'passed', smells: [], overlap: 100, files: ['login.ts'], compare: null }],
+    ...extra,
+  };
 }
 
 /** De promptbibliotheek met deze opdrachten (de nieuwste eerst); de aantallen en de drempel komen uit de opdrachten. */
@@ -988,6 +1013,14 @@ export function createFakeBackend(): FakeBackend {
     noteQueueRound: () => vi.fn<Backend['noteQueueRound']>().mockResolvedValue(undefined),
     lessons: () => vi.fn<Backend['lessons']>(() => Promise.resolve(lessonList())),
     removeLesson: () => vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
+    golden: () => vi.fn<Backend['golden']>(() => Promise.resolve(goldenSet())),
+    markGolden: () => vi.fn<Backend['markGolden']>().mockResolvedValue(undefined),
+    unmarkGolden: () => vi.fn<Backend['unmarkGolden']>().mockResolvedValue(undefined),
+    setGoldenBar: () => vi.fn<Backend['setGoldenBar']>().mockResolvedValue(undefined),
+    startGolden: () => vi.fn<Backend['startGolden']>().mockResolvedValue([]),
+    goldenState: () => vi.fn<Backend['goldenState']>(() => Promise.resolve(goldenRunState())),
+    finishGolden: () => vi.fn<Backend['finishGolden']>(() => Promise.resolve(goldenRunState('finished'))),
+    discardGolden: () => vi.fn<Backend['discardGolden']>().mockResolvedValue(undefined),
     adoptRules: () => vi.fn<Backend['adoptRules']>().mockResolvedValue(undefined),
     promptLibrary: () => vi.fn<Backend['promptLibrary']>(() => Promise.resolve(promptLibrary())),
     removePrompt: () => vi.fn<Backend['removePrompt']>().mockResolvedValue(undefined),
