@@ -1000,6 +1000,17 @@ func (q *MergeQueue) testCommit(ctx context.Context, root, commit string) (*Queu
 	return &test, nil
 }
 
+// testing zegt of de wachtrij van de repository met hoofdwerkmap main nu tests draait. Wie zelf tests wil draaien, zoals de herhaalset,
+// wacht daarop: wat de gebruiker wil mergen gaat voor.
+func (q *MergeQueue) testing(main string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	rq := q.queues[pathKey(main)]
+
+	return rq != nil && rq.running > 0
+}
+
 // removeTrial haalt de tijdelijke worktree weg, ook als de context van de tests al voorbij is.
 func (q *MergeQueue) removeTrial(root, dir string) {
 	removeTrialWorktree(q.workspace.git, root, dir)

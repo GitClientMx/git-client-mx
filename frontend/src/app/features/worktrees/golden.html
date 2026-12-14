@@ -15,7 +15,7 @@
           @for (item of golden.run()?.replays ?? []; track item.taskId) {
             <li class="replays__item">
               <span class="replays__task">{{ item.task }}</span>
-              <span class="replays__line" [class.replays__line--done]="item.judged">{{ replay(item.message, item.judged, item.verdict) }}</span>
+              <span class="replays__line" [class.replays__line--done]="item.judged">{{ replay(item) }}</span>
             </li>
           }
         </ul>

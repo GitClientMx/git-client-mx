@@ -388,6 +388,150 @@ func TestGoldenRunFailsWhenTheRepositoryTestsFail(t *testing.T) {
 	}
 }
 
+// testProbe is een testcommando dat bijhoudt hoeveel runs er tegelijk liepen.
+type testProbe struct {
+	mu          sync.Mutex
+	active, max int
+	calls       int
+}
+
+func (p *testProbe) run(_ context.Context, _, _ string, _ io.Writer) (int, error) {
+	p.mu.Lock()
+	p.active++
+	p.calls++
+	p.max = max(p.max, p.active)
+	p.mu.Unlock()
+
+	time.Sleep(80 * time.Millisecond)
+
+	p.mu.Lock()
+	p.active--
+	p.mu.Unlock()
+
+	return 0, nil
+}
+
+func (p *testProbe) counts() (calls, most int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.calls, p.max
+}
+
+func TestGoldenRunsOneTestRunAtATime(t *testing.T) {
+	t.Parallel()
+
+	probe := &testProbe{}
+	g := newGoldenEnv(t, probe.run)
+	if err := g.tests.SetTestCommand(g.root, "run-tests"); err != nil {
+		t.Fatal(err)
+	}
+	g.records(
+		settings.PromptRecord{ID: "p1", Branch: "agent/feat", Base: g.base, Task: "Add f.txt", Outcome: PromptMerged},
+		settings.PromptRecord{ID: "p2", Branch: "agent/feat", Base: g.base, Task: "Add f.txt again", Outcome: PromptMerged},
+		settings.PromptRecord{ID: "p3", Branch: "agent/feat", Base: g.base, Task: "Add f.txt once more", Outcome: PromptMerged},
+	)
+	g.mark("p1")
+	g.mark("p2")
+	g.mark("p3")
+
+	ctx := context.Background()
+	started, err := g.golden.Start(ctx, g.root, "")
+	if err != nil || len(started) != 3 {
+		t.Fatalf("gestart = %+v, %v", started, err)
+	}
+	// Alle agents zijn klaar op hetzelfde moment: zonder slot starten de testruns tegelijk.
+	for _, item := range started {
+		writeFile(t, item.Paths[0], "f.txt", "new\n")
+	}
+
+	state, err := g.golden.Finish(ctx, g.root)
+	if err != nil || state.Result == nil || len(state.Result.Results) != 3 {
+		t.Fatalf("stand = %+v, %v", state, err)
+	}
+
+	calls, most := probe.counts()
+	if calls != 3 || most != 1 {
+		t.Errorf("%d testruns, hoogstens %d tegelijk; wil 3 en 1", calls, most)
+	}
+	for _, result := range state.Result.Results {
+		if result.Tests != "passed" || result.Verdict != GoldenPass {
+			t.Errorf("uitslag = %+v", result)
+		}
+	}
+}
+
+func TestGoldenTestsWaitForTheMergeQueue(t *testing.T) {
+	t.Parallel()
+
+	probe := &testProbe{}
+	g := newGoldenEnv(t, probe.run)
+	if err := g.tests.SetTestCommand(g.root, "run-tests"); err != nil {
+		t.Fatal(err)
+	}
+	g.golden.testPoll = 10 * time.Millisecond
+	g.mark("p1")
+
+	ctx := context.Background()
+
+	// De merge-wachtrij test: een ronde loopt.
+	rq, _, err := g.queue.queueOf(ctx, g.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setRunning := func(n int) {
+		g.queue.mu.Lock()
+		defer g.queue.mu.Unlock()
+
+		rq.running = n
+	}
+	setRunning(1)
+
+	started, err := g.golden.Start(ctx, g.root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, started[0].Paths[0], "f.txt", "new\n")
+
+	done := make(chan GoldenRunState, 1)
+	go func() {
+		state, _ := g.golden.Finish(ctx, g.root)
+		done <- state
+	}()
+
+	// De herhaling staat te wachten, en er is nog geen test gedraaid.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		state, _ := g.golden.State(ctx, g.root)
+		if len(state.Replays) == 1 && state.Replays[0].Waiting {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("de herhaling wacht niet op de tests: %+v", state)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(150 * time.Millisecond)
+	if calls, _ := probe.counts(); calls != 0 {
+		t.Fatalf("de tests draaiden terwijl de merge-wachtrij testte: %d keer", calls)
+	}
+
+	// Zodra de wachtrij klaar is, draaien ze.
+	setRunning(0)
+
+	select {
+	case state := <-done:
+		if state.Result == nil || state.Result.Results[0].Tests != "passed" {
+			t.Errorf("stand = %+v", state)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("de herhaling bleef wachten nadat de merge-wachtrij klaar was")
+	}
+	if calls, _ := probe.counts(); calls != 1 {
+		t.Errorf("%d testruns, wil 1", calls)
+	}
+}
+
 func TestGoldenStartRefusesAnEmptySetAndASecondRunAndDiscardCleansUp(t *testing.T) {
 	t.Parallel()
 

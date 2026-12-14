@@ -79,7 +79,8 @@ export class Golden {
     const ok = await confirm(this.dialog, {
       title: `Run the set: ${plural(count, 'task')}?`,
       message: `This starts ${plural(count, 'Claude Code agent')} at once, in the terminal panel. Each works on a throw-away branch from the commit its task `
-        + 'started from, with the CLAUDE.md, model and tools you have now. Nothing is merged: when they are done the app judges them, saves the score and removes the branches.',
+        + 'started from, with the CLAUDE.md, model and tools you have now. Nothing is merged. When they are done, the app runs the tests one repeat at a time, '
+        + 'and not while the merge queue is testing; then it saves the score and removes the branches.',
       confirm: 'Run the set',
     });
 
