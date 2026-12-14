@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { Backend, RemovedRoutine, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -37,6 +37,11 @@ export class RoutineStore {
         void this.load();
       });
     });
+
+    // Een agent meldt zijn status: een routine die klaar meldde zonder commit is dan niet meer bezig, en de backend ruimt hem pas op bij het ophalen.
+    const stopStatus = this.backend.onWorktreeStatus(() => void this.load());
+
+    inject(DestroyRef).onDestroy(stopStatus);
   }
 
   /** Haalt de routines opnieuw op. */
