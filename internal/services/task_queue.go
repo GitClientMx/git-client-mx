@@ -46,6 +46,8 @@ type TaskInput struct {
 	Title    string `json:"title"`
 	Task     string `json:"task"`
 	Attempts int    `json:"attempts"`
+	// StartAt zie settings.QueuedTask.StartAt; leeg is alleen op verzoek.
+	StartAt string `json:"startAt"`
 }
 
 // StartedTask is wat Start deed: de worktrees die voor de taak kwamen, en de taak zelf, zodat de
@@ -121,6 +123,8 @@ func (s *TaskQueueService) Edit(ctx context.Context, root, id string, input Task
 			return nil, &Error{Code: CodeNotFound, Detail: id}
 		}
 		tasks[i].Title, tasks[i].Task, tasks[i].Attempts = edited.Title, edited.Task, edited.Attempts
+		// Een aangepaste taak krijgt een nieuwe kans bij de scheduler.
+		tasks[i].StartAt, tasks[i].Error = edited.StartAt, ""
 
 		return tasks, nil
 	})
@@ -227,6 +231,10 @@ func newQueuedTask(input TaskInput) (settings.QueuedTask, error) {
 		return settings.QueuedTask{}, invalidArgument("give 1 to 3 attempts")
 	}
 
+	if _, err := parseStartAt(input.StartAt); err != nil {
+		return settings.QueuedTask{}, err
+	}
+
 	task, err := validTask(input.Task)
 	if err != nil {
 		return settings.QueuedTask{}, err
@@ -238,7 +246,7 @@ func newQueuedTask(input TaskInput) (settings.QueuedTask, error) {
 	var random [8]byte
 	_, _ = rand.Read(random[:]) //nolint:errcheck // crypto/rand faalt niet (Go 1.24+).
 
-	return settings.QueuedTask{ID: hex.EncodeToString(random[:]), Title: title, Task: task, Attempts: input.Attempts, Created: time.Now().UTC()}, nil
+	return settings.QueuedTask{ID: hex.EncodeToString(random[:]), Title: title, Task: task, Attempts: input.Attempts, Created: time.Now().UTC(), StartAt: input.StartAt}, nil
 }
 
 var nameRuns = regexp.MustCompile(`[^a-z0-9]+`)

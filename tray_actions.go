@@ -59,11 +59,11 @@ func doTrayAction(id, dataDir string, app *application.App, notices *services.Ag
 	}
 }
 
-// newScheduler maakt de scheduler (111) met de routines als bron. De tray-pauze (die ook de meldingen stilzet) houdt hem
+// newScheduler maakt de scheduler (111) met de routines en de taakrij als bron. De tray-pauze (die ook de meldingen stilzet) houdt hem
 // tegen; wat hij start of niet kan starten, gaat als toast naar het venster en als melding naar het besturingssysteem.
-func newScheduler(store *settings.Store, repositories *services.RepositoryService, terminals *services.TerminalService, notices *services.AgentAttention, notifier *eventNotifier, routines *services.RoutineService, worktrees *services.WorktreeService) *services.ScheduleService {
+func newScheduler(store *settings.Store, repositories *services.RepositoryService, terminals *services.TerminalService, notices *services.AgentAttention, notifier *eventNotifier, sources ...services.ScheduleSource) *services.ScheduleService {
 	return services.NewScheduleService(services.ScheduleOptions{
-		Sources: []services.ScheduleSource{services.NewRoutineSchedule(routines, worktrees)},
+		Sources: sources,
 		Repositories: func() []string {
 			recent, err := store.Recent()
 			if err != nil {

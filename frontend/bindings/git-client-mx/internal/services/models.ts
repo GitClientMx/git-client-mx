@@ -19808,6 +19808,11 @@ export class TaskInput {
     "task": string;
     "attempts": number;
 
+    /**
+     * StartAt zie settings.QueuedTask.StartAt; leeg is alleen op verzoek.
+     */
+    "startAt": string;
+
     /** Creates a new TaskInput instance. */
     constructor($$source: Partial<TaskInput> = {}) {
         if (!("title" in $$source)) {
@@ -19818,6 +19823,9 @@ export class TaskInput {
         }
         if (!("attempts" in $$source)) {
             this["attempts"] = 0;
+        }
+        if (!("startAt" in $$source)) {
+            this["startAt"] = "";
         }
 
         Object.assign(this, $$source);

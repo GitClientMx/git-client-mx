@@ -496,9 +496,10 @@ func main() {
 	// De scheduler (111): start routines op hun ritme, ook terwijl het venster in de tray verborgen is. Alleen in de
 	// desktop-app: de servermodus heeft geen terminals om agents in te starten.
 	repositories := services.NewRepositoryService(workspace, store, watcher)
+	taskQueue := services.NewTaskQueueService(workspace, store, worktrees)
 	var scheduler *services.ScheduleService
 	if !serverMode {
-		scheduler = newScheduler(store, repositories, terminals, notices, notifier, routines, worktrees)
+		scheduler = newScheduler(store, repositories, terminals, notices, notifier, services.NewRoutineSchedule(routines, worktrees), services.NewTaskSchedule(taskQueue, worktrees))
 	}
 
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
@@ -559,7 +560,7 @@ func main() {
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),
 			application.NewService(services.NewProvenanceService(workspace, store)),
-			application.NewService(services.NewTaskQueueService(workspace, store, worktrees)),
+			application.NewService(taskQueue),
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewConfigService(workspace)),
 			application.NewService(search),

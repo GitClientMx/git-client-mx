@@ -930,6 +930,12 @@ type QueuedTask struct {
 	// Attempts is het aantal pogingen (Best-of-N), 1 tot en met 3.
 	Attempts int       `json:"attempts"`
 	Created  time.Time `json:"created"`
+	// StartAt is wanneer de scheduler (111) de taak vanzelf start: leeg (alleen op verzoek), "at:YYYY-MM-DDTHH:MM" in
+	// lokale tijd (eenmalig) of "window" (de eerstvolgende vrije plek in het nachtvenster).
+	StartAt string `json:"startAt"`
+	// Error is waarom de scheduler de taak niet kon starten; de taak blijft staan en start niet nog eens vanzelf tot hij
+	// is aangepast.
+	Error string `json:"error"`
 }
 
 // TaskQueue geeft de rij opdrachten van de repository met hoofdwerkmap repository, de eerstvolgende boven.

@@ -20,6 +20,24 @@ export interface TaskChoice {
   title: string;
   task: string;
   attempts: number;
+  /** Wanneer de scheduler de taak start: leeg (alleen op verzoek), `at:YYYY-MM-DDTHH:MM` of `window`. */
+  startAt: string;
+}
+
+/** Wanneer een taak start, zoals de keuze in de dialoog. */
+type When = 'manual' | 'at' | 'window';
+
+const AT_PREFIX = 'at:';
+const WINDOW = 'window';
+
+/** Splitst `startAt` in de keuze en het tijdstip voor het invoerveld. */
+function splitStartAt(startAt: string): { when: When; time: string } {
+
+  if (startAt === WINDOW) {
+    return { when: 'window', time: '' };
+  }
+
+  return startAt.startsWith(AT_PREFIX) ? { when: 'at', time: startAt.slice(AT_PREFIX.length) } : { when: 'manual', time: '' };
 }
 
 /** Wat de dialoog begint met: een bestaande taak om aan te passen, of niets voor een nieuwe. */
@@ -70,6 +88,23 @@ interface TaskContext {
           }
         </select>
       </label>
+      <label class="field">
+        When
+        <select class="field__input" (appChange)="when.set($event === 'at' || $event === 'window' ? $event : 'manual')">
+          <option value="manual" [selected]="when() === 'manual'">Now: only when I press Start</option>
+          <option value="at" [selected]="when() === 'at'">At a time</option>
+          <option value="window" [selected]="when() === 'window'">In the night window (23:00 to 06:00)</option>
+        </select>
+      </label>
+      @if (when() === 'at') {
+        <label class="field">
+          Start at
+          <input class="field__input" type="datetime-local" [value]="time()" (appInput)="time.set($event)" />
+        </label>
+      }
+      @if (when() !== 'manual') {
+        <p class="dialog__hint">The app starts this task by itself while it runs, also from the tray, within the limit of scheduled agents. It only starts the agent: you merge the result.</p>
+      }
       <div class="dialog__actions">
         <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary" [disabled]="!canSave()">{{ context.initial ? 'Save' : 'Queue task' }}</button>
@@ -94,11 +129,25 @@ export class TaskDialog {
   protected readonly title = signal(this.context.initial?.title ?? '');
   protected readonly task = signal(this.context.initial?.task ?? '');
   protected readonly attempts = signal(this.context.initial?.attempts ?? 1);
+  private readonly initialWhen = splitStartAt(this.context.initial?.startAt ?? '');
+  protected readonly when = signal<When>(this.initialWhen.when);
+  protected readonly time = signal(this.initialWhen.time);
+  private readonly startAt = computed(() => {
+    switch (this.when()) {
+      case 'at':
+        return `${AT_PREFIX}${this.time()}`;
+      case 'window':
+        return WINDOW;
+      default:
+        return '';
+    }
+  });
 
   /** Een lege opdracht mag hier niet: er is dan niets om te starten. */
   protected readonly taskProblem = computed(() => (this.task().trim() === '' ? null : taskError(this.task())));
   protected readonly canSave = computed(
-    () => this.title().trim() !== '' && this.task().trim() !== '' && this.taskProblem() === null && [...this.task()].length <= MAX_TASK,
+    () => this.title().trim() !== '' && this.task().trim() !== '' && this.taskProblem() === null && [...this.task()].length <= MAX_TASK
+      && (this.when() !== 'at' || this.time() !== ''),
   );
 
   protected readonly suggesting = signal(false);
@@ -147,7 +196,7 @@ export class TaskDialog {
     event.preventDefault();
 
     if (this.canSave()) {
-      this.ref.close({ title: this.title().trim(), task: this.task().trim(), attempts: this.attempts() });
+      this.ref.close({ title: this.title().trim(), task: this.task().trim(), attempts: this.attempts(), startAt: this.startAt() });
     }
   }
 }

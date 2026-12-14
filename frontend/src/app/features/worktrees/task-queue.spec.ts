@@ -11,7 +11,7 @@ import { WorktreesPage } from './worktrees-page';
 
 function queued(id: string, title: string, overrides: Partial<QueuedTask> = {}): QueuedTask {
 
-  return { id, title, task: `Please do ${title} properly\nand mind the tests`, attempts: 1, created: new Date('2026-11-20T10:00:00Z'), ...overrides };
+  return { id, title, task: `Please do ${title} properly\nand mind the tests`, attempts: 1, created: new Date('2026-11-20T10:00:00Z'), startAt: '', error: '', ...overrides };
 }
 
 describe('Taakrij op de worktrees-pagina', () => {
@@ -52,6 +52,21 @@ describe('Taakrij op de worktrees-pagina', () => {
     expect(root.querySelectorAll('.task__preview')[0].textContent).toContain('Please do Add schema properly · and mind the tests');
     expect(root.querySelectorAll('.task')[1].textContent).toContain('2 attempts');
     expect(root.querySelector('.tasks__hint')?.textContent).toContain('nothing starts until you press Start');
+  });
+
+  it('toont wanneer een taak vanzelf start en waarom hij dat niet kon', async () => {
+    backend.taskQueue.mockResolvedValue([
+      queued('a1', 'Night job', { startAt: 'window' }),
+      queued('b2', 'Timed job', { startAt: 'at:2026-12-15T02:30' }),
+      queued('c3', 'Broken job', { startAt: 'window', error: 'branch name exists' }),
+    ]);
+    const root = await render();
+    const rows = root.querySelectorAll('.task');
+
+    expect(rows[0].textContent).toContain('starts in the night window');
+    expect(rows[1].textContent).toContain('starts 2026-12-15 02:30');
+    expect(rows[2].textContent).toContain('Could not start: branch name exists');
+    expect(root.querySelector('.tasks__hint')?.textContent).toContain('starts by itself');
   });
 
   it('verschuift en schrapt een taak', async () => {
@@ -108,6 +123,6 @@ describe('Taakrij op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(button(document.body, 'Queue task')?.disabled).toBe(false));
     button(document.body, 'Queue task')?.click();
 
-    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: 'Fix login', task: 'Fix the login redirect loop', attempts: 1 }));
+    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: 'Fix login', task: 'Fix the login redirect loop', attempts: 1, startAt: '' }));
   });
 });
