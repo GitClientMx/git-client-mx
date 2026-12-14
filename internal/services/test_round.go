@@ -1,0 +1,202 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"time"
+
+	"git-client-mx/internal/settings"
+)
+
+// De geplande testronde op main (roadmap 114): 's nachts, of 's nachts in de eerste nacht van de week, draait de scheduler
+// (111) het testcommando van de repository op de HEAD van main, zonder merge. De uitslag komt in de geschiedenis van de
+// scheduler. Is hij rood, dan komt er een melding en vraagt de bron de scheduler om de ingebouwde routine "Fix newly
+// failing tests" te starten, binnen zijn gewone grenzen: niet gepauzeerd, geen open branch, het maximum aan open
+// routine-branches. Het testcommando draait zoals bij de merge-wachtrij (dezelfde omgeving, dezelfde time-out).
+
+// De modi van een testronde.
+const (
+	TestRoundOff     = ""
+	TestRoundNightly = "nightly"
+	TestRoundWeekly  = "weekly"
+)
+
+// weeklyNights is na hoeveel nachten een wekelijkse ronde weer aan de beurt is.
+const weeklyNights = 7
+
+// De ID's van wat deze bron aan de scheduler voorstelt.
+const (
+	testRoundItem = "round"
+	testFixItem   = "fix"
+)
+
+// TestRoundStore is waar de keuze staat: de instellingen van de app.
+type TestRoundStore interface {
+	TestRound(repository string) (settings.TestRound, error)
+	SetTestRound(repository string, round settings.TestRound) error
+}
+
+// TestRoundSchedule is de bron van de geplande testronde voor de scheduler.
+type TestRoundSchedule struct {
+	queue    *MergeQueue
+	routines *RoutineService
+	fix      *RoutineSchedule
+	store    TestRoundStore
+	now      func() time.Time
+
+	mu      sync.Mutex
+	running map[string]bool
+	red     map[string]bool
+	report  func(ScheduleRecord)
+	onRed   func(title, body string)
+}
+
+// NewTestRoundSchedule maakt de bron. onRed (mag nil zijn) meldt een rode ronde aan de gebruiker.
+func NewTestRoundSchedule(queue *MergeQueue, routines *RoutineService, fix *RoutineSchedule, store TestRoundStore, onRed func(title, body string)) *TestRoundSchedule {
+	return &TestRoundSchedule{queue: queue, routines: routines, fix: fix, store: store, now: time.Now, running: map[string]bool{}, red: map[string]bool{}, onRed: onRed}
+}
+
+// SetReporter zet waar de uitslag van een lopende ronde heen gaat: de geschiedenis van de scheduler.
+func (t *TestRoundSchedule) SetReporter(report func(ScheduleRecord)) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.report = report
+}
+
+// Name is de naam van de bron in de geschiedenis.
+func (*TestRoundSchedule) Name() string { return "test-round" }
+
+// roundDue zegt of de ronde nu aan de beurt is: in het nachtvenster, en nog niet in deze nacht (nightly) of minder dan
+// weeklyNights nachten geleden (weekly).
+func roundDue(round settings.TestRound, now time.Time) bool {
+	night, in := inNightWindow(now)
+	if !in || round.Mode == TestRoundOff || round.LastNight == night {
+		return false
+	}
+	if round.LastNight == "" || round.Mode == TestRoundNightly {
+		return true
+	}
+
+	last, err := time.ParseInLocation(time.DateOnly, round.LastNight, time.Local)
+	current, errNow := time.ParseInLocation(time.DateOnly, night, time.Local)
+
+	return err != nil || errNow != nil || !current.Before(last.AddDate(0, 0, weeklyNights))
+}
+
+// Due stelt de ronde zelf voor als hij aan de beurt is, en het herstellen van een rode ronde als de routine kan starten.
+func (t *TestRoundSchedule) Due(ctx context.Context, root string) ([]ScheduledItem, error) {
+	main, err := t.queue.workspace.mainWorktree(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	round, err := t.store.TestRound(main)
+	if err != nil || round.Mode == TestRoundOff {
+		return nil, toError(err)
+	}
+
+	var due []ScheduledItem
+	t.mu.Lock()
+	red, running := t.red[main], t.running[main]
+	t.mu.Unlock()
+
+	if red && t.fixCanStart(ctx, root) {
+		due = append(due, ScheduledItem{ID: testFixItem, Title: "Fix newly failing tests after the red test round", Agents: 1})
+	}
+	if command, _ := t.queue.testCommand(main); !running && command != "" && roundDue(round, t.now()) { //nolint:errcheck // Zonder instellingen: geen testcommando, dus geen ronde.
+		due = append(due, ScheduledItem{ID: testRoundItem, Title: "Test round on main", Agents: 0})
+	}
+
+	return due, nil
+}
+
+// fixCanStart zegt of de routine "Fix newly failing tests" nu mag starten.
+func (t *TestRoundSchedule) fixCanStart(ctx context.Context, root string) bool {
+	list, err := t.routines.List(ctx, root)
+	if err != nil {
+		return false
+	}
+	for _, routine := range list.Routines {
+		if routine.ID == BuiltinRoutineTests {
+			return routine.CanRun
+		}
+	}
+
+	return false
+}
+
+// Start doet wat Due voorstelde. De ronde loopt op de achtergrond: de scheduler wacht er niet op, en de uitslag gaat
+// naar de reporter.
+func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) ([]string, error) {
+	main, err := t.queue.workspace.mainWorktree(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	if id == testFixItem {
+		t.mu.Lock()
+		delete(t.red, main)
+		t.mu.Unlock()
+
+		return t.fix.Start(ctx, root, BuiltinRoutineTests)
+	}
+
+	head, err := t.queue.workspace.git.Head(ctx, main)
+	if err != nil {
+		return nil, toError(err)
+	}
+	round, err := t.store.TestRound(main)
+	if err != nil {
+		return nil, toError(err)
+	}
+	// De nacht telt vanaf het begin: een herstart van de app midden in de ronde start er geen tweede.
+	round.LastNight, _ = inNightWindow(t.now())
+	if err := t.store.SetTestRound(main, round); err != nil {
+		return nil, toError(err)
+	}
+
+	t.mu.Lock()
+	t.running[main] = true
+	t.mu.Unlock()
+	go t.runRound(root, main, head.Commit)
+
+	return nil, nil
+}
+
+// runRound draait de tests en legt de uitslag vast.
+func (t *TestRoundSchedule) runRound(root, main, commit string) {
+	record := ScheduleRecord{At: t.now(), Root: root, Source: t.Name(), ID: testRoundItem, Title: "Test round on main", Result: ScheduleTestPassed}
+
+	test, err := t.queue.testCommit(context.Background(), root, commit)
+	switch {
+	case err != nil:
+		record.Result, record.Detail = ScheduleFailed, err.Error()
+	case test == nil:
+		record.Result, record.Detail = ScheduleFailed, "there is no test command"
+	case !test.Passed:
+		record.Result, record.Detail = ScheduleTestRed, redDetail(test)
+	}
+
+	t.mu.Lock()
+	t.running[main] = false
+	t.red[main] = record.Result == ScheduleTestRed
+	report := t.report
+	t.mu.Unlock()
+
+	if report != nil {
+		report(record)
+	}
+	if record.Result == ScheduleTestRed && t.onRed != nil {
+		t.onRed("The tests on main are red", record.Detail)
+	}
+}
+
+// redDetail zegt in een zin wat er rood was.
+func redDetail(test *QueueTest) string {
+	if test.TimedOut {
+		return fmt.Sprintf("%q timed out", test.Command)
+	}
+
+	return fmt.Sprintf("%q failed with exit code %d", test.Command, test.ExitCode)
+}

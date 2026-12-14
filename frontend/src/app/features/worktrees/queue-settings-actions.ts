@@ -181,6 +181,20 @@ export class QueueSettingsActions {
     );
   }
 
+  /** Schakelt de geplande testronde op main door: uit, nachtelijks, wekelijks, uit. */
+  async cycleTestRound(): Promise<void> {
+
+    const next: Record<string, string> = { '': 'nightly', nightly: 'weekly', weekly: '' };
+
+    await this.queue.setTestRoundMode(next[this.queue.testRound()] ?? '');
+  }
+
+  /** Zet in of uit dat de wachtrij alleen in het nachtvenster met testen begint. Landen blijft handmatig. */
+  async toggleNightOnly(): Promise<void> {
+
+    await this.queue.setNightOnly(!this.queue.nightOnly());
+  }
+
   /**
    * Zet in of uit dat een klaar item na een Land niet opnieuw getest wordt, als zijn merge schoon op de nieuwe basis past en
    * zijn bestanden niet overlappen met die van het gelande item. Aanzetten vraagt eerst een bevestiging: het breekt de

@@ -1,0 +1,346 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+)
+
+// De scheduler (roadmap 111): één klok in de backend die bronnen laat starten wat volgens hun ritme aan de beurt is, ook
+// terwijl het venster in de tray verborgen is. De bronnen (nu de routines) zeggen wat er mag draaien; de scheduler bewaakt
+// wat voor alle bronnen samen geldt: het aantal agents tegelijk, de pauze uit de tray, een dagplafond, de wachttijd
+// na het opstarten en wat er na een mislukte start gebeurt. Hij start alleen agents die voorstellen doen: landen blijft handmatig.
+
+// EventScheduleStarted meldt een uitkomst van de scheduler (een ScheduleRecord) aan het venster, voor een toast.
+const EventScheduleStarted = "schedule:started"
+
+const (
+	// DefaultMaxScheduledAgents is hoeveel door de scheduler gestarte agents tegelijk draaien.
+	DefaultMaxScheduledAgents = 2
+	// DefaultScheduleDailyCap is hoeveel starts de scheduler per dag doet, alle bronnen samen.
+	DefaultScheduleDailyCap = 12
+	// scheduleCatchUpAfter is hoe lang de scheduler na het opstarten wacht voor hij een gemiste beurt inhaalt: de app is
+	// dan net open, en de machine heeft het druk met opstarten.
+	scheduleCatchUpAfter = 2 * time.Minute
+	// scheduleTick is hoe vaak de scheduler kijkt.
+	scheduleTick = time.Minute
+	// scheduleFailureLimit is hoeveel mislukte starts achter elkaar een bron laten pauzeren.
+	scheduleFailureLimit = 3
+	// scheduleBackoffBase en scheduleBackoffMax begrenzen de wachttijd na een mislukte start: base, 2×base, 4×base, tot max.
+	scheduleBackoffBase = 10 * time.Minute
+	scheduleBackoffMax  = 2 * time.Hour
+	// maxScheduleHistory is hoeveel uitkomsten de scheduler onthoudt.
+	maxScheduleHistory = 100
+)
+
+// De uitkomsten van een geplande start, voor ScheduleRecord.Result.
+const (
+	ScheduleStarted = "started"
+	ScheduleFailed  = "failed"
+	// ScheduleSuspended: de bron is na te veel mislukkingen gepauzeerd; hij start pas weer na een herstart van de app.
+	ScheduleSuspended = "suspended"
+	// ScheduleTestPassed en ScheduleTestRed zijn de uitkomsten van een geplande testronde op main (114).
+	ScheduleTestPassed = "passed"
+	ScheduleTestRed    = "red"
+)
+
+// ScheduledItem is iets wat een bron nu wil starten.
+type ScheduledItem struct {
+	ID    string
+	Title string
+	// Agents is hoeveel agents het start; het telt mee voor de limiet. Nul voor iets dat geen agent start, zoals een testronde.
+	Agents int
+}
+
+// ScheduleSource is een bron van geplande runs. Due geeft wat in de repository root aan de beurt is én mag starten (de
+// bron beslist dat zelf, bijvoorbeeld op een pauze of een maximum aan open branches); Start start het en geeft de
+// terminals van de agents terug, zodat de scheduler kan zien wanneer ze klaar zijn.
+type ScheduleSource interface {
+	Name() string
+	Due(ctx context.Context, root string) ([]ScheduledItem, error)
+	Start(ctx context.Context, root, id string) ([]string, error)
+}
+
+// ScheduleRecord is één uitkomst in de geschiedenis.
+type ScheduleRecord struct {
+	At     time.Time `json:"at"`
+	Root   string    `json:"root"`
+	Source string    `json:"source"`
+	ID     string    `json:"id"`
+	Title  string    `json:"title"`
+	Result string    `json:"result"`
+	// Detail is bij een mislukking de reden.
+	Detail string `json:"detail"`
+}
+
+// ScheduleOptions zijn de afhankelijkheden van de ScheduleService.
+type ScheduleOptions struct {
+	Sources []ScheduleSource
+	// Repositories geeft de paden van de recente repositories.
+	Repositories func() []string
+	// Open opent een repository in de backend (zonder venster) en geeft zijn root.
+	Open func(ctx context.Context, path string) (string, error)
+	// Running zegt of de terminal met dit ID nog loopt.
+	Running func(id string) bool
+	// Paused zegt of de gebruiker de scheduler in de tray pauzeerde.
+	Paused func() bool
+	// Notify meldt iets wat de gebruiker moet weten: een start die steeds mislukt. Mag nil zijn.
+	Notify func(title, body string)
+	// Each wordt elke tik voor elke repository aangeroepen, ook als er niets aan de beurt is: voor wat alleen een klok
+	// nodig heeft, zoals het nachtvenster van de merge-wachtrij (113). Mag nil zijn.
+	Each func(ctx context.Context, root string)
+	// Started meldt elke uitkomst, voor een toast in het venster. Mag nil zijn.
+	Started func(ScheduleRecord)
+	// MaxAgents en DailyCap vervangen hun standaard als ze groter dan nul zijn.
+	MaxAgents int
+	DailyCap  int
+}
+
+// schedulerKey is een item van een bron in een repository.
+type schedulerKey struct{ root, source, id string }
+
+// schedulerState is wat de scheduler van één item onthoudt.
+type schedulerState struct {
+	failures int
+	retryAt  time.Time
+	// suspended: te veel mislukkingen achter elkaar.
+	suspended bool
+}
+
+// ScheduleService laat bronnen op hun ritme starten. Hij is geen Wails-service: de frontend hoeft hem niet aan te roepen.
+type ScheduleService struct {
+	options ScheduleOptions
+	now     func() time.Time
+	started time.Time
+
+	mu      sync.Mutex
+	states  map[schedulerKey]*schedulerState
+	running []string
+	history []ScheduleRecord
+	// day en today tellen de starts van de lokale dag.
+	day   string
+	today int
+}
+
+// NewScheduleService maakt een ScheduleService; de klok begint nu.
+func NewScheduleService(options ScheduleOptions) *ScheduleService {
+	if options.MaxAgents <= 0 {
+		options.MaxAgents = DefaultMaxScheduledAgents
+	}
+	if options.DailyCap <= 0 {
+		options.DailyCap = DefaultScheduleDailyCap
+	}
+	s := &ScheduleService{options: options, now: time.Now, states: map[schedulerKey]*schedulerState{}}
+	s.started = s.now()
+
+	return s
+}
+
+// Run tikt elke minuut tot ctx klaar is. Een tik die faalt, schaadt de volgende niet.
+func (s *ScheduleService) Run(ctx context.Context) {
+	ticker := time.NewTicker(scheduleTick)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.Tick(ctx)
+		}
+	}
+}
+
+// Tick doet één ronde over alle recente repositories en bronnen.
+func (s *ScheduleService) Tick(ctx context.Context) {
+	now := s.now()
+	if s.options.Paused != nil && s.options.Paused() {
+		return
+	}
+	// Vlak na het opstarten niets: een gemiste beurt wordt ingehaald, maar niet terwijl de app nog opstart.
+	if now.Sub(s.started) < scheduleCatchUpAfter {
+		return
+	}
+
+	for _, path := range s.options.Repositories() {
+		if ctx.Err() != nil {
+			return
+		}
+
+		root, err := s.options.Open(ctx, path)
+		if err != nil {
+			slog.Debug("scheduler: repository niet te openen", "path", path, "error", err)
+
+			continue
+		}
+
+		if s.options.Each != nil {
+			s.options.Each(ctx, root)
+		}
+		for _, source := range s.options.Sources {
+			s.tickSource(ctx, root, source)
+		}
+	}
+}
+
+func (s *ScheduleService) tickSource(ctx context.Context, root string, source ScheduleSource) {
+	items, err := source.Due(ctx, root)
+	if err != nil {
+		slog.Warn("scheduler: wat aan de beurt is", "root", root, "source", source.Name(), "error", err)
+
+		return
+	}
+
+	for _, item := range items {
+		if ctx.Err() != nil || !s.start(ctx, root, source, item) {
+			return
+		}
+	}
+}
+
+// start probeert item te starten. Het geeft onwaar als de scheduler voor nu klaar is (limiet of plafond bereikt), zodat
+// de ronde stopt; een mislukte start van één item stopt de ronde niet.
+func (s *ScheduleService) start(ctx context.Context, root string, source ScheduleSource, item ScheduledItem) bool {
+	now := s.now()
+	key := schedulerKey{root: root, source: source.Name(), id: item.ID}
+	agents := item.Agents
+
+	s.mu.Lock()
+	state := s.states[key]
+	if state == nil {
+		state = &schedulerState{}
+		s.states[key] = state
+	}
+	s.rollDay(now)
+	switch {
+	case state.suspended || now.Before(state.retryAt):
+		s.mu.Unlock()
+
+		return true
+	case s.today >= s.options.DailyCap:
+		s.mu.Unlock()
+
+		return false
+	case s.runningAgents()+agents > s.options.MaxAgents:
+		s.mu.Unlock()
+
+		return false
+	}
+	// De plek is voor deze start, ook terwijl Start loopt; lukt het niet, dan geven we hem terug.
+	s.today++
+	s.mu.Unlock()
+
+	terminals, err := source.Start(ctx, root, item.ID)
+
+	s.mu.Lock()
+	record := ScheduleRecord{At: now, Root: root, Source: source.Name(), ID: item.ID, Title: item.Title, Result: ScheduleStarted}
+	if err != nil {
+		s.today--
+		s.fail(state, &record, err)
+	} else {
+		state.failures = 0
+		s.running = append(s.running, terminals...)
+	}
+	s.remember(record)
+	s.mu.Unlock()
+
+	if s.options.Started != nil {
+		s.options.Started(record)
+	}
+
+	return true
+}
+
+// fail legt een mislukte start vast: wachttijd, en na te veel mislukkingen een pauze met een melding.
+func (s *ScheduleService) fail(state *schedulerState, record *ScheduleRecord, err error) {
+	state.failures++
+	record.Result, record.Detail = ScheduleFailed, err.Error()
+	state.retryAt = record.At.Add(backoff(state.failures))
+	slog.Warn("scheduler: start mislukt", "root", record.Root, "id", record.ID, "error", err)
+
+	if state.failures < scheduleFailureLimit {
+		return
+	}
+	state.suspended = true
+	record.Result = ScheduleSuspended
+	if s.options.Notify != nil {
+		title := fmt.Sprintf("The scheduled run of %s was paused", record.Title)
+		body := fmt.Sprintf("It failed to start %d times in a row: %s", state.failures, err)
+		// Notify mag niet onder het slot: het kan zelf terug in de scheduler komen.
+		go s.options.Notify(title, body)
+	}
+}
+
+// backoff is de wachttijd na de n-de mislukking achter elkaar.
+func backoff(failures int) time.Duration {
+	wait := scheduleBackoffBase << max(failures-1, 0)
+	if wait <= 0 || wait > scheduleBackoffMax {
+		return scheduleBackoffMax
+	}
+
+	return wait
+}
+
+// rollDay zet de teller op nul bij een nieuwe lokale dag. Aanroepen onder s.mu.
+func (s *ScheduleService) rollDay(now time.Time) {
+	if day := now.Format(time.DateOnly); day != s.day {
+		s.day, s.today = day, 0
+	}
+}
+
+// runningAgents telt de door de scheduler gestarte terminals die nog lopen en laat de rest los. Aanroepen onder s.mu.
+func (s *ScheduleService) runningAgents() int {
+	if s.options.Running != nil {
+		s.running = slices.DeleteFunc(s.running, func(id string) bool { return !s.options.Running(id) })
+	}
+
+	return len(s.running)
+}
+
+// remember zet record achteraan de geschiedenis. Aanroepen onder s.mu.
+func (s *ScheduleService) remember(record ScheduleRecord) {
+	s.history = append(s.history, record)
+	if len(s.history) > maxScheduleHistory {
+		s.history = s.history[len(s.history)-maxScheduleHistory:]
+	}
+}
+
+// Record zet een uitkomst die een bron zelf, buiten Start om, bepaalde in de geschiedenis en meldt hem aan het venster: de
+// uitslag van een testronde die lang loopt.
+func (s *ScheduleService) Record(record ScheduleRecord) {
+	s.mu.Lock()
+	s.remember(record)
+	s.mu.Unlock()
+
+	if s.options.Started != nil {
+		s.options.Started(record)
+	}
+}
+
+// History geeft de uitkomsten van de geplande starts, de nieuwste eerst.
+func (s *ScheduleService) History() []ScheduleRecord {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	out := slices.Clone(s.history)
+	slices.Reverse(out)
+
+	return out
+}
+
+// RunningAgents is hoeveel door de scheduler gestarte agents nu lopen.
+func (s *ScheduleService) RunningAgents() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.runningAgents()
+}
+
+// TerminalRunning zegt of de terminal met dit ID loopt. Een functie en geen methode: Wails maakt van elke methode van
+// een service een binding, en de frontend heeft dit niet nodig.
+func TerminalRunning(terminals *TerminalService, id string) bool {
+	return slices.ContainsFunc(terminals.List(), func(t Terminal) bool { return t.ID == id && t.Running })
+}

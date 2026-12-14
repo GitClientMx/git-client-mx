@@ -248,7 +248,7 @@ export class DossierStart {
     const draft = this.draft();
 
     // De taakrij bewaart geen keuzes: de alinea gaat mee in de opdracht, anders raakt het vinkje kwijt.
-    if (await this.tasks.add({ title: this.name() || 'task', task: askFirstTask(this.task().trim(), this.asking()), attempts: this.attempts() })) {
+    if (await this.tasks.add({ title: this.name() || 'task', task: askFirstTask(this.task().trim(), this.asking()), attempts: this.attempts(), startAt: '' })) {
       this.toasts.success('Queued for later. It waits in the task queue on Worktrees.');
       this.reset(draft);
     }

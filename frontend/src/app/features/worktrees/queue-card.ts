@@ -37,6 +37,10 @@ export function verdictOf(item: QueueItem, base: string, items: readonly QueueIt
     case QueueState.QueueWaiting: {
       const testing = items.find((other) => other.state === QueueState.QueueTesting);
 
+      if (item.waitsUntil) {
+        return { tone: 'idle', title: 'Waiting', look: 0, sentence: `Waits until ${item.waitsUntil}, the night window` };
+      }
+
       return { tone: 'idle', title: 'Waiting', look: 0, sentence: testing === undefined ? 'Waits for its turn' : `Starts when ${testing.name} is done` };
     }
     case QueueState.QueueTesting:

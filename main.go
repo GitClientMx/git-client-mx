@@ -76,6 +76,7 @@ func init() {
 	application.RegisterEvent[string](services.EventSemanticConflicts)
 	application.RegisterEvent[string](services.EventAttentionOpen)
 	application.RegisterEvent[string](services.EventTrayAction)
+	application.RegisterEvent[services.ScheduleRecord](services.EventScheduleStarted)
 	application.RegisterEvent[string](services.EventLaunchOpen)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 	application.RegisterEvent[string](services.EventBisectRepro)
@@ -492,6 +493,18 @@ func main() {
 	// Routines (80): een routine die zichzelf pauzeert, meldt dat.
 	routines := services.NewRoutineService(workspace, store, store, store, worktrees, statuses, notices.Routine)
 
+	// De scheduler (111): start routines op hun ritme, ook terwijl het venster in de tray verborgen is. Alleen in de
+	// desktop-app: de servermodus heeft geen terminals om agents in te starten.
+	repositories := services.NewRepositoryService(workspace, store, watcher)
+	taskQueue := services.NewTaskQueueService(workspace, store, worktrees)
+	var scheduler *services.ScheduleService
+	if !serverMode {
+		routineSchedule := services.NewRoutineSchedule(routines, worktrees)
+		testRound := services.NewTestRoundSchedule(queue, routines, routineSchedule, store, notices.Scheduled)
+		scheduler = newScheduler(store, repositories, terminals, notices, notifier, queue, routineSchedule, services.NewTaskSchedule(taskQueue, worktrees), testRound)
+		testRound.SetReporter(scheduler.Record)
+	}
+
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
 	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell)
 
@@ -522,7 +535,7 @@ func main() {
 		Description: "Desktop GUI for Git",
 		Services: append([]application.Service{
 			application.NewService(services.NewSystemService(runner)),
-			application.NewService(services.NewRepositoryService(workspace, store, watcher)),
+			application.NewService(repositories),
 			application.NewService(services.NewCloneService(runner, notifier)),
 			application.NewService(toolServices.Changes),
 			application.NewService(toolServices.Commits),
@@ -550,7 +563,7 @@ func main() {
 			application.NewService(services.NewLFSService(workspace)),
 			application.NewService(worktrees),
 			application.NewService(services.NewProvenanceService(workspace, store)),
-			application.NewService(services.NewTaskQueueService(workspace, store, worktrees)),
+			application.NewService(taskQueue),
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewConfigService(workspace)),
 			application.NewService(search),
@@ -692,6 +705,12 @@ func main() {
 
 	endpoint.Start()
 	defer endpoint.Stop()
+
+	if scheduler != nil {
+		schedulerContext, stopScheduler := context.WithCancel(context.Background())
+		defer stopScheduler()
+		go scheduler.Run(schedulerContext)
+	}
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err) //nolint:gocritic // De defers hierboven doen bij een crash niets wat telt.

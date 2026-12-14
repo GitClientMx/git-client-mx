@@ -25,7 +25,7 @@ const PREVIEW_LINES = 2;
       <section class="tasks" aria-label="Task queue">
         <h2 class="tasks__title">
           Task queue
-          <span class="tasks__hint">{{ plural(store.tasks().length, 'task') }} waiting; nothing starts until you press Start</span>
+          <span class="tasks__hint">{{ plural(store.tasks().length, 'task') }} waiting; {{ hint() }}</span>
           @if (store.tasks()[0]; as next) {
             <button type="button" class="button button--small" [disabled]="store.busy()" (click)="taskActions.startQueued(next)">
               <app-icon name="send" [size]="14" />
@@ -45,6 +45,12 @@ const PREVIEW_LINES = 2;
                 <span class="task__title selectable">{{ task.title }}</span>
                 @if (task.attempts > 1) {
                   <span class="task__meta">{{ plural(task.attempts, 'attempt') }}</span>
+                }
+                @if (when(task); as text) {
+                  <span class="task__meta">{{ text }}</span>
+                }
+                @if (task.error) {
+                  <span class="task__meta task__error" role="alert">Could not start: {{ task.error }}</span>
                 }
                 <span class="task__preview selectable">{{ preview(task) }}</span>
               </div>
@@ -116,6 +122,10 @@ const PREVIEW_LINES = 2;
       color: var(--color-text-muted);
     }
 
+    .task__error {
+      color: var(--color-danger);
+    }
+
     .task__preview {
       flex-basis: 100%;
       overflow: hidden;
@@ -139,6 +149,24 @@ export class TaskQueue {
 
   protected readonly plural = plural;
   protected readonly describe = describeError;
+
+  /** Wat er vanzelf start: niets, tenzij een taak een tijdstip heeft. */
+  protected hint(): string {
+
+    return this.store.tasks().some((task) => task.startAt !== '' && task.error === '')
+      ? 'a task with a time starts by itself while the app runs; the others wait until you press Start'
+      : 'nothing starts until you press Start';
+  }
+
+  /** Wanneer de scheduler de taak start, voor in de rij; leeg als hij alleen op verzoek start. */
+  protected when(task: QueuedTask): string {
+
+    if (task.startAt === 'window') {
+      return 'starts in the night window';
+    }
+
+    return task.startAt.startsWith('at:') ? `starts ${task.startAt.slice('at:'.length).replace('T', ' ')}` : '';
+  }
 
   /** De eerste regels van de opdracht, op één regel. */
   protected preview(task: QueuedTask): string {

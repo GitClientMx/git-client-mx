@@ -94,6 +94,11 @@ export const NotesSuggested = "notes:suggested";
 export const RepoChanged = "repo:changed";
 
 /**
+ * Name of the custom event "schedule:started".
+ */
+export const ScheduleStarted = "schedule:started";
+
+/**
  * Name of the custom event "semantic:changed".
  */
 export const SemanticChanged = "semantic:changed";

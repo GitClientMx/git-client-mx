@@ -20,8 +20,8 @@ const LIMIT_MAX = 20;
  * zijn branch open staat. Een geschrapte ingebouwde
  * routine zet je onderaan terug.
  *
- * Een routine heeft een ritme (alleen op verzoek, dagelijks, na een merge; de RoutinePlanner start hem dan, terwijl de app
- * open staat). Wat hij oplevert komt in de merge-wachtrij, waar jij mergt of afwijst.
+ * Een routine heeft een ritme (alleen op verzoek, dagelijks, na een merge; de scheduler van de backend start hem dan, ook
+ * terwijl het venster in de tray verborgen is; de RoutinePlanner toont dat). Wat hij oplevert komt in de merge-wachtrij, waar jij mergt of afwijst.
  */
 @Component({
   selector: 'app-routines',

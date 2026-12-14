@@ -38,7 +38,7 @@ export class TaskActions {
   /** Past een taak in de rij aan. */
   async editTask(task: QueuedTask): Promise<void> {
 
-    const choice = await askTask(this.dialog, { title: task.title, task: task.task, attempts: task.attempts });
+    const choice = await askTask(this.dialog, { title: task.title, task: task.task, attempts: task.attempts, startAt: task.startAt });
 
     if (choice !== null) {
       await this.taskQueue.edit(task, choice);

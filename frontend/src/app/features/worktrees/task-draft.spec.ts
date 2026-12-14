@@ -86,7 +86,7 @@ describe('Opdracht uitwerken en eerst vragen stellen', () => {
   });
 
   it('neemt de alinea mee de taakrij in', async () => {
-    backend.addTask.mockResolvedValue({ id: 't1', title: 'task', task: 'Fix the parser', attempts: 1, created: new Date() });
+    backend.addTask.mockResolvedValue({ id: 't1', title: 'task', task: 'Fix the parser', attempts: 1, created: new Date(), startAt: '', error: '' });
 
     const root = await render();
 

@@ -58,3 +58,36 @@ func doTrayAction(id, dataDir string, app *application.App, notices *services.Ag
 		toWindow(id)
 	}
 }
+
+// newScheduler maakt de scheduler (111) met de routines en de taakrij als bron. De tray-pauze (die ook de meldingen stilzet) houdt hem
+// tegen; wat hij start of niet kan starten, gaat als toast naar het venster en als melding naar het besturingssysteem.
+func newScheduler(store *settings.Store, repositories *services.RepositoryService, terminals *services.TerminalService, notices *services.AgentAttention, notifier *eventNotifier, queue *services.MergeQueue, sources ...services.ScheduleSource) *services.ScheduleService {
+	return services.NewScheduleService(services.ScheduleOptions{
+		Sources: sources,
+		Each:    func(ctx context.Context, root string) { services.WakeNightQueue(ctx, queue, root) },
+		Repositories: func() []string {
+			recent, err := store.Recent()
+			if err != nil {
+				slog.Warn("scheduler: recente repositories", "error", err)
+
+				return nil
+			}
+
+			paths := make([]string, 0, len(recent))
+			for _, repository := range recent {
+				paths = append(paths, repository.Path)
+			}
+
+			return paths
+		},
+		Open: func(ctx context.Context, path string) (string, error) {
+			repository, err := repositories.Open(ctx, path)
+
+			return repository.Root, err
+		},
+		Running: func(id string) bool { return services.TerminalRunning(terminals, id) },
+		Paused:  func() bool { return !notices.PausedUntil().IsZero() },
+		Notify:  notices.Scheduled,
+		Started: func(record services.ScheduleRecord) { notifier.Emit(services.EventScheduleStarted, record) },
+	})
+}

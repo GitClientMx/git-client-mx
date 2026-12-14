@@ -458,6 +458,7 @@ export {
     RunInfo,
     SSHKeys,
     SavedScopeCheck,
+    ScheduleRecord,
     ScopeCheck,
     ScopeFile,
     ScopeItem,

@@ -439,6 +439,18 @@ export class QueuedTask {
     "attempts": number;
     "created": Date;
 
+    /**
+     * StartAt is wanneer de scheduler (111) de taak vanzelf start: leeg (alleen op verzoek), "at:YYYY-MM-DDTHH:MM" in
+     * lokale tijd (eenmalig) of "window" (de eerstvolgende vrije plek in het nachtvenster).
+     */
+    "startAt": string;
+
+    /**
+     * Error is waarom de scheduler de taak niet kon starten; de taak blijft staan en start niet nog eens vanzelf tot hij
+     * is aangepast.
+     */
+    "error": string;
+
     /** Creates a new QueuedTask instance. */
     constructor($$source: Partial<QueuedTask> = {}) {
         if (!("id" in $$source)) {
@@ -455,6 +467,12 @@ export class QueuedTask {
         }
         if (!("created" in $$source)) {
             this["created"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("startAt" in $$source)) {
+            this["startAt"] = "";
+        }
+        if (!("error" in $$source)) {
+            this["error"] = "";
         }
 
         Object.assign(this, $$source);

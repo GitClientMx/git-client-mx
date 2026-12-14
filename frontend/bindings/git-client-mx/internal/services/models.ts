@@ -1312,6 +1312,11 @@ export enum AttentionKind {
      * AttentionSemantic: twee agent-branches mergen schoon maar bouwen samen niet (semantische controle, 81).
      */
     AttentionSemantic = "semantic",
+
+    /**
+     * AttentionScheduled: de scheduler (111) startte een agent zonder dat iemand erbij was, of kon dat niet.
+     */
+    AttentionScheduled = "scheduled",
 };
 
 /**
@@ -9820,6 +9825,16 @@ export class MergeQueueList {
     "autoFeedback": number;
 
     /**
+     * TestRound is de geplande testronde op main: "" (uit), "nightly" of "weekly" (test_round.go).
+     */
+    "testRound": string;
+
+    /**
+     * NightOnly is of de wachtrij alleen in het nachtvenster test (merge_queue_night.go).
+     */
+    "nightOnly": boolean;
+
+    /**
      * SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
      * bestanden niet overlappen met die van het gelande item.
      */
@@ -9859,6 +9874,12 @@ export class MergeQueueList {
         if (!("autoFeedback" in $$source)) {
             this["autoFeedback"] = 0;
         }
+        if (!("testRound" in $$source)) {
+            this["testRound"] = "";
+        }
+        if (!("nightOnly" in $$source)) {
+            this["nightOnly"] = false;
+        }
         if (!("skipRetest" in $$source)) {
             this["skipRetest"] = false;
         }
@@ -9883,13 +9904,13 @@ export class MergeQueueList {
      */
     static createFrom($$source: any = {}): MergeQueueList {
         const $$createField2_0 = $$createType155;
-        const $$createField9_0 = $$createType156;
+        const $$createField11_0 = $$createType156;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("testEnvironment" in $$parsedSource) {
             $$parsedSource["testEnvironment"] = $$createField2_0($$parsedSource["testEnvironment"]);
         }
         if ("items" in $$parsedSource) {
-            $$parsedSource["items"] = $$createField9_0($$parsedSource["items"]);
+            $$parsedSource["items"] = $$createField11_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
     }
@@ -12839,6 +12860,11 @@ export class QueueItem {
      */
     "coverage": QueueCoverage | null;
 
+    /**
+     * WaitsUntil is het uur waarop het item begint ("23:00") als het wacht op het nachtvenster; anders leeg.
+     */
+    "waitsUntil": string;
+
     /** Creates a new QueueItem instance. */
     constructor($$source: Partial<QueueItem> = {}) {
         if (!("path" in $$source)) {
@@ -12918,6 +12944,9 @@ export class QueueItem {
         }
         if (!("coverage" in $$source)) {
             this["coverage"] = null;
+        }
+        if (!("waitsUntil" in $$source)) {
+            this["waitsUntil"] = "";
         }
 
         Object.assign(this, $$source);
@@ -16203,6 +16232,62 @@ export class SavedScopeCheck {
             $$parsedSource["at"] = $$createField2_0($$parsedSource["at"]);
         }
         return new SavedScopeCheck($$parsedSource as Partial<SavedScopeCheck>);
+    }
+}
+
+/**
+ * ScheduleRecord is één uitkomst in de geschiedenis.
+ */
+export class ScheduleRecord {
+    "at": Date;
+    "root": string;
+    "source": string;
+    "id": string;
+    "title": string;
+    "result": string;
+
+    /**
+     * Detail is bij een mislukking de reden.
+     */
+    "detail": string;
+
+    /** Creates a new ScheduleRecord instance. */
+    constructor($$source: Partial<ScheduleRecord> = {}) {
+        if (!("at" in $$source)) {
+            this["at"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+        if (!("source" in $$source)) {
+            this["source"] = "";
+        }
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("result" in $$source)) {
+            this["result"] = "";
+        }
+        if (!("detail" in $$source)) {
+            this["detail"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ScheduleRecord instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ScheduleRecord {
+        const $$createField0_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("at" in $$parsedSource) {
+            $$parsedSource["at"] = $$createField0_0($$parsedSource["at"]);
+        }
+        return new ScheduleRecord($$parsedSource as Partial<ScheduleRecord>);
     }
 }
 
@@ -19747,6 +19832,11 @@ export class TaskInput {
     "task": string;
     "attempts": number;
 
+    /**
+     * StartAt zie settings.QueuedTask.StartAt; leeg is alleen op verzoek.
+     */
+    "startAt": string;
+
     /** Creates a new TaskInput instance. */
     constructor($$source: Partial<TaskInput> = {}) {
         if (!("title" in $$source)) {
@@ -19757,6 +19847,9 @@ export class TaskInput {
         }
         if (!("attempts" in $$source)) {
             this["attempts"] = 0;
+        }
+        if (!("startAt" in $$source)) {
+            this["startAt"] = "";
         }
 
         Object.assign(this, $$source);

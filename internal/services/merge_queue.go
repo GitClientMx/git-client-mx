@@ -118,6 +118,8 @@ type QueueItem struct {
 	// Coverage is welke veranderde regels geen test uitvoert (queue_coverage.go); nil als de gebruiker
 	// geen rapport opgaf of het volledige testcommando niet liep.
 	Coverage *QueueCoverage `json:"coverage"`
+	// WaitsUntil is het uur waarop het item begint ("23:00") als het wacht op het nachtvenster; anders leeg.
+	WaitsUntil string `json:"waitsUntil"`
 }
 
 // QueueTest is de uitslag van het testcommando op de proef-merge.
@@ -196,6 +198,10 @@ type MergeQueueList struct {
 	// AutoFeedback is hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is
 	// uit.
 	AutoFeedback int `json:"autoFeedback"`
+	// TestRound is de geplande testronde op main: "" (uit), "nightly" of "weekly" (test_round.go).
+	TestRound string `json:"testRound"`
+	// NightOnly is of de wachtrij alleen in het nachtvenster test (merge_queue_night.go).
+	NightOnly bool `json:"nightOnly"`
 	// SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
 	// bestanden niet overlappen met die van het gelande item.
 	SkipRetest bool `json:"skipRetest"`
@@ -271,6 +277,9 @@ type MergeQueue struct {
 	// vulnerabilities is de lokale kopie van de OSV-database (queue_vulnerability_check.go).
 	vulnerabilities *osv.Store
 
+	// now is de klok; de tests zetten hem.
+	now func() time.Time
+
 	mu     sync.Mutex
 	queues map[string]*repoQueue
 	// finished krijgt elk item waarvan de proef klaar is (zie onFinished).
@@ -312,6 +321,8 @@ type queueEntry struct {
 	// toen dat besloten werd: is die anders, dan is het item intussen opnieuw begonnen en klopt deze proef niet meer.
 	parent    *queueEntry
 	parentGen int
+	// now: de gebruiker koos "Test now": dit item test ook buiten het nachtvenster. Een nieuwe commit of Retry wist het.
+	now bool
 	// slot is de proefmap van de lopende ronde; deferred zegt dat de uitslag voorlopig was en de melding ervan nog moet.
 	slot     int
 	deferred bool
@@ -332,6 +343,7 @@ func NewMergeQueue(workspace *Workspace, worktrees *WorktreeService, statuses *A
 		notifier:  notifierOrSilent(notifier),
 		queues:    map[string]*repoQueue{},
 		packages:  newPackageCheck(),
+		now:       time.Now,
 
 		vulnerabilities: newVulnerabilityStore(),
 	}
@@ -385,6 +397,7 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 	if q.reconcileChains(rq) {
 		changed = true
 	}
+	q.markNightWaits(rq)
 	list := MergeQueueList{
 		Base:             head.Branch,
 		TestCommand:      command,
@@ -392,6 +405,8 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		WSLSupported:     q.wsl != nil,
 		AutoFeedback:     q.autoAttempts(rq.main),
 		SkipRetest:       q.skipRetest(rq.main),
+		NightOnly:        q.nightOnly(rq.main),
+		TestRound:        q.testRoundMode(rq.main),
 		SpeculativeDepth: q.speculativeDepth(rq.main),
 		SecretSmell:      q.secretSmell(rq.main),
 		QuickRound:       q.quickRoundOn(rq.main),
@@ -1134,6 +1149,7 @@ func (e *queueEntry) restart() {
 	e.item.ReviewState, e.item.ReviewMs = ReviewNone, 0
 	e.item.SkippedRetestAfter = ""
 	e.item.StartedAt = time.Time{}
+	e.now = false
 }
 
 // stop breekt een lopende test af en maakt elke uitslag van nu oud.

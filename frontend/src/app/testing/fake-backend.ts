@@ -167,6 +167,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     reviewState: ReviewState.ReviewNone,
     reviewMs: 0,
     skippedRetestAfter: '',
+    waitsUntil: '',
     quickTest: null,
     coverage: null,
     adversary: null,
@@ -305,8 +306,8 @@ export function mergeDossier(name: string, overrides: Partial<MergeDossier> = {}
 export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFeedback = 0, extra: Partial<MergeQueueList> = {}): MergeQueueList {
 
   return {
-    base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, speculativeDepth: 1, secretSmell: true,
-    quickRound: false, items, ...extra,
+    base: 'main', testCommand, testEnvironment: { wsl: false, distro: '', declined: false }, wslSupported: false, autoFeedback, skipRetest: false, nightOnly: false, testRound: '', speculativeDepth: 1,
+    secretSmell: true, quickRound: false, items, ...extra,
   };
 }
 
@@ -1039,6 +1040,9 @@ export function createFakeBackend(): FakeBackend {
     setTestCommand: () => vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     setAutoFeedback: () => vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
     setSkipRetest: () => vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
+    setTestRoundMode: () => vi.fn<Backend['setTestRoundMode']>().mockResolvedValue(undefined),
+    setNightOnly: () => vi.fn<Backend['setNightOnly']>().mockResolvedValue(undefined),
+    testNow: () => vi.fn<Backend['testNow']>().mockResolvedValue(undefined),
     setSpeculativeDepth: () => vi.fn<Backend['setSpeculativeDepth']>().mockResolvedValue(undefined),
     setSecretSmell: () => vi.fn<Backend['setSecretSmell']>().mockResolvedValue(undefined),
     packageCheckPlan: () => vi.fn<Backend['packageCheckPlan']>().mockResolvedValue({ merge: '', names: [], omitted: 0 }),
@@ -1361,6 +1365,7 @@ export function createFakeBackend(): FakeBackend {
     onLaunchOpen: () => vi.fn<Backend['onLaunchOpen']>(() => () => undefined),
     onAttentionOpen: () => vi.fn<Backend['onAttentionOpen']>(() => () => undefined),
     onTrayAction: () => vi.fn<Backend['onTrayAction']>(() => () => undefined),
+    onScheduleStarted: () => vi.fn<Backend['onScheduleStarted']>(() => () => undefined),
     ignorePattern: () => vi.fn<Backend['ignorePattern']>((path, scope) => Promise.resolve(`${scope}:${path}`)),
     ignoreFile: () => vi.fn<Backend['ignoreFile']>((_root, _path, scope) => Promise.resolve({ pattern: `${scope}`, added: true, tracked: [] })),
     stopTracking: () => vi.fn<Backend['stopTracking']>().mockResolvedValue(undefined),

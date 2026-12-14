@@ -126,7 +126,8 @@ func (q *MergeQueue) nextRun(rq *repoQueue, depth int) *queueRun {
 	if rq.running >= depth {
 		return nil
 	}
-	index := slices.IndexFunc(rq.items, func(e *queueEntry) bool { return e.item.State == QueueWaiting })
+	held := q.nightHeld(rq)
+	index := slices.IndexFunc(rq.items, func(e *queueEntry) bool { return e.item.State == QueueWaiting && !held(e) })
 	if index < 0 {
 		return nil
 	}

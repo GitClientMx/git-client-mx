@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { RemovedRoutine, RoutineInfo, RoutineList } from '../../core/wails/backend';
+import { RemovedRoutine, RoutineInfo, RoutineList, ScheduleRecord } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { RoutinePlanner } from './routine-planner';
 import { removedText, routineLastRun, routineRhythm, routineStand, routineStatus, standText, whyNotRemove } from './routines-text';
@@ -361,35 +361,62 @@ describe('Routines op de worktrees-pagina', () => {
 
 describe('RoutinePlanner', () => {
   let backend: FakeBackend;
+  let report: (record: ScheduleRecord) => void;
 
   beforeEach(() => {
     backend = createFakeBackend();
     backend.worktrees.mockResolvedValue(worktreeList([worktree()]));
+    backend.onScheduleStarted.mockImplementation((handler) => {
+      report = handler;
+
+      return () => undefined;
+    });
+    backend.routines.mockResolvedValue(list([routine({ schedule: 'daily' })]));
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
+    TestBed.inject(RoutinePlanner);
   });
 
-  it('start een routine die aan de beurt is, één keer', async () => {
-    const created = agentWorktree('routine-tests-1', { branch: 'agent/routine-tests-1' });
+  function record(overrides: Partial<ScheduleRecord> = {}): ScheduleRecord {
 
-    backend.routines.mockResolvedValue(list([routine({ schedule: 'daily', due: true })]));
-    backend.runRoutine.mockResolvedValue({ paths: [created.path], name: 'routine-tests-1', task: 'Do it' });
-    TestBed.inject(RoutinePlanner);
+    return { at: new Date('2026-12-14T03:00:00'), root: REPOSITORY.root, source: 'routines', id: 'tests', title: 'Fix newly failing tests', result: 'started', detail: '', ...overrides };
+  }
 
-    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
-
-    await vi.waitFor(() => expect(backend.runRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
-    expect(backend.runRoutine).toHaveBeenCalledTimes(1);
-    expect(lastSuccessText()).toContain('Started the routine "Fix newly failing tests" (daily)');
-  });
-
-  it('start niets als geen routine aan de beurt is', async () => {
-    backend.routines.mockResolvedValue(list([routine({ schedule: 'daily', due: false })]));
-    TestBed.inject(RoutinePlanner);
-
+  it('start zelf niets: de backend doet dat', async () => {
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
     await vi.waitFor(() => expect(backend.routines).toHaveBeenCalled());
 
     expect(backend.runRoutine).not.toHaveBeenCalled();
+  });
+
+  it('meldt een start van de scheduler en ververst de routines', async () => {
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    await vi.waitFor(() => expect(backend.routines).toHaveBeenCalled());
+    const loads = backend.routines.mock.calls.length;
+
+    report(record());
+
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Started "Fix newly failing tests" on its schedule'));
+    await vi.waitFor(() => expect(backend.routines.mock.calls.length).toBeGreaterThan(loads));
+  });
+
+  it('meldt een mislukte start met de reden', async () => {
+    report(record({ result: 'failed', detail: 'claude was not found' }));
+
+    await vi.waitFor(() => expect(lastErrorText()).toContain('could not start on its schedule: claude was not found'));
+  });
+
+  it('meldt de uitslag van een geplande testronde op main', async () => {
+    report(record({ source: 'test-round', title: 'Test round on main', result: 'red', detail: '"task test" failed with exit code 3' }));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('The tests on main are red'));
+
+    report(record({ source: 'test-round', title: 'Test round on main', result: 'passed' }));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('test round on main passed'));
+  });
+
+  it('zegt dat een routine na te veel mislukkingen gepauzeerd is', async () => {
+    report(record({ result: 'suspended', detail: 'claude was not found' }));
+
+    await vi.waitFor(() => expect(lastErrorText()).toContain('was paused after failing to start'));
   });
 });
 

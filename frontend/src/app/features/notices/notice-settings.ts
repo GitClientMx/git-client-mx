@@ -13,6 +13,7 @@ const LABELS: Record<string, string> = {
   [AttentionKind.AttentionBlocked]: 'An agent is blocked and needs help',
   [AttentionKind.AttentionQueue]: 'A branch in the merge queue is ready, fails or conflicts',
   [AttentionKind.AttentionSemantic]: 'Two agent branches merge cleanly but cannot build together',
+  [AttentionKind.AttentionScheduled]: 'A scheduled run could not start, or a schedule paused itself',
 };
 
 /**
