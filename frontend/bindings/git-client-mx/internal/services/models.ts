@@ -1312,6 +1312,11 @@ export enum AttentionKind {
      * AttentionSemantic: twee agent-branches mergen schoon maar bouwen samen niet (semantische controle, 81).
      */
     AttentionSemantic = "semantic",
+
+    /**
+     * AttentionScheduled: de scheduler (111) startte een agent zonder dat iemand erbij was, of kon dat niet.
+     */
+    AttentionScheduled = "scheduled",
 };
 
 /**
@@ -16203,6 +16208,62 @@ export class SavedScopeCheck {
             $$parsedSource["at"] = $$createField2_0($$parsedSource["at"]);
         }
         return new SavedScopeCheck($$parsedSource as Partial<SavedScopeCheck>);
+    }
+}
+
+/**
+ * ScheduleRecord is één uitkomst in de geschiedenis.
+ */
+export class ScheduleRecord {
+    "at": Date;
+    "root": string;
+    "source": string;
+    "id": string;
+    "title": string;
+    "result": string;
+
+    /**
+     * Detail is bij een mislukking de reden.
+     */
+    "detail": string;
+
+    /** Creates a new ScheduleRecord instance. */
+    constructor($$source: Partial<ScheduleRecord> = {}) {
+        if (!("at" in $$source)) {
+            this["at"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+        if (!("source" in $$source)) {
+            this["source"] = "";
+        }
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("result" in $$source)) {
+            this["result"] = "";
+        }
+        if (!("detail" in $$source)) {
+            this["detail"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ScheduleRecord instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ScheduleRecord {
+        const $$createField0_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("at" in $$parsedSource) {
+            $$parsedSource["at"] = $$createField0_0($$parsedSource["at"]);
+        }
+        return new ScheduleRecord($$parsedSource as Partial<ScheduleRecord>);
     }
 }
 

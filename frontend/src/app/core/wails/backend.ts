@@ -15,6 +15,7 @@ import {
   MergequeueChanged,
   MutationChanged,
   RepoChanged,
+  ScheduleStarted,
   SemanticChanged,
   SyncProgress as SyncProgressEvent,
   TerminalExited,
@@ -247,6 +248,7 @@ import {
   ReproWriterState,
   RoutineList,
   RoutineService,
+  ScheduleRecord,
   StartedTask,
   TaskInput,
   TaskQueueService,
@@ -547,6 +549,7 @@ export type {
   RoutineInfo,
   RoutineList,
   RoutineService,
+  ScheduleRecord,
   StartedTask,
   TaskInput,
   TaskQueueService,
@@ -852,6 +855,16 @@ export class Backend {
   onTrayAction(handler: (id: string) => void): () => void {
 
     return Events.On(TrayAction, (event) => handler(event.data));
+  }
+
+  /**
+   * Roept `handler` aan als de scheduler van de backend (111) een agent startte of niet kon starten, met de uitkomst.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  onScheduleStarted(handler: (record: ScheduleRecord) => void): () => void {
+
+    return Events.On(ScheduleStarted, (event) => handler(event.data));
   }
 
   /** De bestanden en hunks van de commits van `from` tot HEAD, om over nieuwe commits te verdelen. */

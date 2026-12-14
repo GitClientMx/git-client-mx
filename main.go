@@ -76,6 +76,7 @@ func init() {
 	application.RegisterEvent[string](services.EventSemanticConflicts)
 	application.RegisterEvent[string](services.EventAttentionOpen)
 	application.RegisterEvent[string](services.EventTrayAction)
+	application.RegisterEvent[services.ScheduleRecord](services.EventScheduleStarted)
 	application.RegisterEvent[string](services.EventLaunchOpen)
 	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
 	application.RegisterEvent[string](services.EventBisectRepro)
@@ -492,6 +493,14 @@ func main() {
 	// Routines (80): een routine die zichzelf pauzeert, meldt dat.
 	routines := services.NewRoutineService(workspace, store, store, store, worktrees, statuses, notices.Routine)
 
+	// De scheduler (111): start routines op hun ritme, ook terwijl het venster in de tray verborgen is. Alleen in de
+	// desktop-app: de servermodus heeft geen terminals om agents in te starten.
+	repositories := services.NewRepositoryService(workspace, store, watcher)
+	var scheduler *services.ScheduleService
+	if !serverMode {
+		scheduler = newScheduler(store, repositories, terminals, notices, notifier, routines, worktrees)
+	}
+
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
 	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell)
 
@@ -522,7 +531,7 @@ func main() {
 		Description: "Desktop GUI for Git",
 		Services: append([]application.Service{
 			application.NewService(services.NewSystemService(runner)),
-			application.NewService(services.NewRepositoryService(workspace, store, watcher)),
+			application.NewService(repositories),
 			application.NewService(services.NewCloneService(runner, notifier)),
 			application.NewService(toolServices.Changes),
 			application.NewService(toolServices.Commits),
@@ -692,6 +701,12 @@ func main() {
 
 	endpoint.Start()
 	defer endpoint.Stop()
+
+	if scheduler != nil {
+		schedulerContext, stopScheduler := context.WithCancel(context.Background())
+		defer stopScheduler()
+		go scheduler.Run(schedulerContext)
+	}
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err) //nolint:gocritic // De defers hierboven doen bij een crash niets wat telt.

@@ -1,80 +1,38 @@
-import { Injectable, effect, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 
-import { Poller } from '../../core/state/poller';
-import { RepositoryStore } from '../../core/state/repository-store';
 import { RoutineStore } from '../../core/state/routine-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { TaskActions } from './task-actions';
-
-/** Hoe vaak de planner kijkt of een routine aan de beurt is. */
-const CHECK_EVERY_MS = 60_000;
-/** Hoe lang de planner een routine met rust laat nadat hij hem probeerde te starten; een mislukte poging komt zo niet elke minuut terug. */
-const RETRY_AFTER_MS = 10 * 60_000;
+import { Backend, ScheduleRecord } from '../../core/wails/backend';
 
 /**
- * De planner van de routines (docs/ONTWIKKELEN.md, 80): start een routine die volgens zijn ritme aan de beurt is.
- * De backend zegt per routine of hij `due` is (dagelijks, of na een merge) en of hij mag starten (niet gepauzeerd, geen open
- * branch, binnen het maximum); deze planner doet alleen het starten, zoals Run now. Hij werkt alleen terwijl de app open
- * staat en voor de repository die open is: bij het openen loopt een gemiste beurt in. Er start er één tegelijk.
+ * De luisteraar van de scheduler (docs/ONTWIKKELEN.md, 111): de backend start de routines zelf, ook terwijl het venster in de
+ * tray verborgen is; deze klasse toont alleen wat hij deed. Een geslaagde start krijgt een toast en ververst de lijst
+ * routines, een mislukte start een foutmelding. Er wordt hier niets gestart.
  */
 @Injectable({ providedIn: 'root' })
 export class RoutinePlanner {
 
+  private readonly backend = inject(Backend);
   private readonly store = inject(RoutineStore);
-  private readonly repositories = inject(RepositoryStore);
   private readonly toasts = inject(ToastStore);
-  private readonly taskActions = inject(TaskActions);
-  private readonly poller = new Poller();
-  private readonly tried = new Map<string, number>();
-  private running = false;
 
   constructor() {
 
-    this.poller.every(CHECK_EVERY_MS, () => this.store.load());
+    const stop = this.backend.onScheduleStarted((record) => void this.show(record));
 
-    effect(() => {
-      const due = this.store.list()?.routines.find((routine) => routine.due);
-
-      if (due !== undefined) {
-        void this.start(due.id);
-      }
-    });
+    inject(DestroyRef).onDestroy(stop);
   }
 
-  private async start(id: string): Promise<void> {
+  private async show(record: ScheduleRecord): Promise<void> {
 
-    const now = Date.now();
-    const key = `${this.repositories.repository()?.root ?? ''}:${id}`;
-
-    if (this.running || now - (this.tried.get(key) ?? 0) < RETRY_AFTER_MS || this.store.busy()) {
-      return;
+    if (record.result === 'started') {
+      this.toasts.success(`Started "${record.title}" on its schedule. Its branch comes to the merge queue if it finds something.`);
+    } else if (record.result === 'suspended') {
+      this.toasts.error(`"${record.title}" was paused after failing to start: ${record.detail}`);
+    } else {
+      this.toasts.error(`"${record.title}" could not start on its schedule: ${record.detail}`);
     }
 
-    const routine = this.store.list()?.routines.find((candidate) => candidate.id === id);
-
-    if (routine === undefined) {
-      return;
-    }
-
-    this.running = true;
-    this.tried.set(key, now);
-
-    try {
-      if (await this.taskActions.runRoutine(routine)) {
-        this.toasts.success(`Started the routine "${routine.title}" (${describeSchedule(routine.schedule)}). Its branch comes to the merge queue if it finds something.`);
-      }
-    } finally {
-      this.running = false;
-    }
+    await this.store.load();
   }
-}
-
-/** Het ritme in een zin voor de melding. */
-function describeSchedule(schedule: string): string {
-
-  if (schedule.startsWith('daily@')) {
-    return `daily at ${schedule.slice('daily@'.length)}`;
-  }
-
-  return schedule === 'after_merge' ? 'after a merge' : 'daily';
 }

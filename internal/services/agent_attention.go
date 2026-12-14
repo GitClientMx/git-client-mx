@@ -34,10 +34,12 @@ const (
 	AttentionQueue AttentionKind = "queue"
 	// AttentionSemantic: twee agent-branches mergen schoon maar bouwen samen niet (semantische controle, 81).
 	AttentionSemantic AttentionKind = "semantic"
+	// AttentionScheduled: de scheduler (111) startte een agent zonder dat iemand erbij was, of kon dat niet.
+	AttentionScheduled AttentionKind = "scheduled"
 )
 
 // attentionKinds zijn alle soorten, in de volgorde van Instellingen.
-var attentionKinds = []AttentionKind{AttentionAsking, AttentionDone, AttentionBlocked, AttentionQueue, AttentionSemantic}
+var attentionKinds = []AttentionKind{AttentionAsking, AttentionDone, AttentionBlocked, AttentionQueue, AttentionSemantic, AttentionScheduled}
 
 // attentionRepeat is hoe lang dezelfde melding voor dezelfde worktree wordt onderdrukt: een agent
 // die vraagt meldt dat via de hook én via report_status, en dat is één vraag.
@@ -173,6 +175,12 @@ func (a *AgentAttention) Queue(item QueueItem) {
 // Routine hoort aan te staan als een routine zichzelf pauzeerde (roadmap 80); het valt onder de soort queue.
 func (a *AgentAttention) Routine(title, reason string) {
 	a.notify(AttentionQueue, "queue:routine:"+title, "The routine "+title+" paused itself", reason)
+}
+
+// Scheduled meldt iets van de scheduler: een geplande run die niet kon starten, of een bron die zichzelf pauzeerde.
+// Elke titel is een eigen melding, dus twee verschillende problemen onderdrukken elkaar niet.
+func (a *AgentAttention) Scheduled(title, body string) {
+	a.notify(AttentionScheduled, "scheduled:"+title, title, body)
 }
 
 // notify toont de melding, tenzij de soort uit staat, het venster vooraan staat, of dezelfde melding

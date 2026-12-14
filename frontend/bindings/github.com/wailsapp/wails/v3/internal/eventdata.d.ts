@@ -35,6 +35,7 @@ declare module "@wailsio/runtime" {
             "mutation:changed": string;
             "notes:suggested": string;
             "repo:changed": string;
+            "schedule:started": services$0.ScheduleRecord;
             "semantic:changed": string;
             "sync:progress": services$0.SyncProgress;
             "terminal:exited": services$0.TerminalExit;

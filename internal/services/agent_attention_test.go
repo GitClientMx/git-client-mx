@@ -191,7 +191,7 @@ func TestAttentionSettingsListEveryKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []AttentionSetting{{AttentionAsking, true}, {AttentionDone, true}, {AttentionBlocked, true}, {AttentionQueue, false}, {AttentionSemantic, true}}
+	want := []AttentionSetting{{AttentionAsking, true}, {AttentionDone, true}, {AttentionBlocked, true}, {AttentionQueue, false}, {AttentionSemantic, true}, {AttentionScheduled, true}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Notices() = %+v, want %+v", got, want)
 	}
