@@ -410,6 +410,8 @@ type ScheduleLimits struct {
 	NightEnd   int `json:"nightEnd"`
 	// NightStarts is hoeveel taken het venster per nacht start.
 	NightStarts int `json:"nightStarts"`
+	// PublishByItself laat de scheduler ook de publiceerroutine starten, die main en tags naar buiten pusht. Standaard uit.
+	PublishByItself bool `json:"publishByItself"`
 }
 
 // ScheduleRun is één uitkomst van de scheduler.

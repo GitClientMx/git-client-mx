@@ -10,18 +10,29 @@ import (
 type RoutineSchedule struct {
 	routines  *RoutineService
 	worktrees *WorktreeService
+	limits    func() ScheduleLimits
 }
 
-// NewRoutineSchedule maakt de bron.
-func NewRoutineSchedule(routines *RoutineService, worktrees *WorktreeService) *RoutineSchedule {
-	return &RoutineSchedule{routines: routines, worktrees: worktrees}
+// NewRoutineSchedule maakt de bron. limits zegt of de publiceerroutine ook vanzelf mag starten; nil is de standaard (nee).
+func NewRoutineSchedule(routines *RoutineService, worktrees *WorktreeService, limits func() ScheduleLimits) *RoutineSchedule {
+	if limits == nil {
+		limits = DefaultScheduleLimits
+	}
+
+	return &RoutineSchedule{routines: routines, worktrees: worktrees, limits: limits}
+}
+
+// startsByItself zegt of de scheduler de routine met dit ID mag starten. De publiceerroutine pusht naar buiten en doet dat alleen
+// als de gebruiker dat in Instellingen aanzette.
+func (r *RoutineSchedule) startsByItself(id string) bool {
+	return id != BuiltinRoutinePublish || r.limits().PublishByItself
 }
 
 // Name is de naam van de bron in de geschiedenis.
 func (*RoutineSchedule) Name() string { return "routines" }
 
-// Due geeft de routines die aan de beurt zijn en mogen starten. De publiceerroutine staat er nooit bij: die pusht
-// naar buiten, en dat doet de gebruiker liever zelf met Run now, ook als hij een ritme zonder bevestiging kreeg.
+// Due geeft de routines die aan de beurt zijn en mogen starten. De publiceerroutine staat er alleen bij als de gebruiker
+// in Instellingen koos dat hij vanzelf mag draaien: hij pusht naar buiten, en een ritme alleen is daarvoor niet genoeg.
 func (r *RoutineSchedule) Due(ctx context.Context, root string) ([]ScheduledItem, error) {
 	list, err := r.routines.List(ctx, root)
 	if err != nil {
@@ -30,7 +41,7 @@ func (r *RoutineSchedule) Due(ctx context.Context, root string) ([]ScheduledItem
 
 	var due []ScheduledItem
 	for _, routine := range list.Routines {
-		if routine.Due && routine.ID != BuiltinRoutinePublish {
+		if routine.Due && r.startsByItself(routine.ID) {
 			due = append(due, ScheduledItem{ID: routine.ID, Title: routine.Title, Agents: 1})
 		}
 	}
@@ -59,7 +70,7 @@ func (r *RoutineSchedule) Start(ctx context.Context, root, id string) ([]string,
 }
 
 // Next is de eerstvolgende run van een routine met een ritme op de klok: "daily@HH:MM" op dat uur, "daily" een dag na de
-// laatste run. Gepauzeerde routines, de publiceerroutine en "after_merge" tellen niet mee.
+// laatste run. Gepauzeerde routines, de publiceerroutine (tenzij hij vanzelf mag) en "after_merge" tellen niet mee.
 func (r *RoutineSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
 	list, err := r.routines.List(ctx, root)
 	if err != nil {
@@ -69,7 +80,7 @@ func (r *RoutineSchedule) Next(ctx context.Context, root string, now time.Time) 
 	var next time.Time
 	var title string
 	for _, routine := range list.Routines {
-		if routine.Paused || routine.ID == BuiltinRoutinePublish {
+		if routine.Paused || !r.startsByItself(routine.ID) {
 			continue
 		}
 		hour, minute, timed, ok := parseDaily(routine.Schedule)

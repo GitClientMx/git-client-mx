@@ -83,6 +83,9 @@ type ScheduleLimits struct {
 	DailyCap    int         `json:"dailyCap"`
 	Window      NightWindow `json:"window"`
 	NightStarts int         `json:"nightStarts"`
+	// PublishByItself laat de scheduler ook de publiceerroutine starten. Die pusht main en de tags naar buiten, dus staat dit
+	// standaard uit en kiest de gebruiker het zelf.
+	PublishByItself bool `json:"publishByItself"`
 }
 
 // DefaultScheduleLimits zijn de grenzen zonder instelling.
@@ -93,6 +96,7 @@ func DefaultScheduleLimits() ScheduleLimits {
 // limitsOf maakt van wat bewaard is de grenzen, met de standaard voor wat leeg of onzinnig is.
 func limitsOf(stored settings.ScheduleLimits) ScheduleLimits {
 	limits := DefaultScheduleLimits()
+	limits.PublishByItself = stored.PublishByItself
 	if stored.MaxAgents > 0 {
 		limits.MaxAgents = min(stored.MaxAgents, MaxScheduledAgentsLimit)
 	}
@@ -174,5 +178,6 @@ func (s *ScheduleSettingsService) SetLimits(_ context.Context, limits ScheduleLi
 
 	return toError(s.store.SetScheduleLimits(settings.ScheduleLimits{
 		MaxAgents: limits.MaxAgents, DailyCap: limits.DailyCap, NightStart: limits.Window.Start, NightEnd: limits.Window.End, NightStarts: limits.NightStarts,
+		PublishByItself: limits.PublishByItself,
 	}))
 }

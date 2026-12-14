@@ -210,3 +210,52 @@ func TestScheduleHistoryKeepsTheNewest(t *testing.T) {
 		t.Errorf("%d uitkomsten, de nieuwste eerst: %v", len(history), history[0].At)
 	}
 }
+
+func TestRoutineScheduleOffersThePublishRoutineOnlyWhenAllowed(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutinePublish, ScheduleDaily); err != nil {
+		t.Fatal(err)
+	}
+	r.clock = r.clock.Add(2 * dailyInterval)
+
+	allowed := false
+	schedule := NewRoutineSchedule(r.service, r.worktreeEnv.service, func() ScheduleLimits { return ScheduleLimits{PublishByItself: allowed} })
+
+	due, err := schedule.Due(ctx, r.root)
+	if err != nil || len(due) != 0 {
+		t.Fatalf("zonder toestemming staat de publiceerroutine er niet bij: %+v, %v", due, err)
+	}
+	if next, _ := schedule.Next(ctx, r.root, r.clock); !next.IsZero() {
+		t.Errorf("en wordt ook niet gepland: %v", next)
+	}
+
+	allowed = true
+	due, err = schedule.Due(ctx, r.root)
+	if err != nil || len(due) != 1 || due[0].ID != BuiltinRoutinePublish {
+		t.Errorf("met toestemming wel: %+v, %v", due, err)
+	}
+}
+
+func TestScheduleSettingsServiceRemembersPublishByItself(t *testing.T) {
+	t.Parallel()
+
+	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	service := NewScheduleSettingsService(store)
+	ctx := context.Background()
+
+	if got, _ := service.Limits(ctx); got.PublishByItself {
+		t.Fatal("standaard uit")
+	}
+
+	limits := DefaultScheduleLimits()
+	limits.PublishByItself = true
+	if err := service.SetLimits(ctx, limits); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := service.Limits(ctx); !got.PublishByItself {
+		t.Error("de keuze blijft bewaard")
+	}
+}

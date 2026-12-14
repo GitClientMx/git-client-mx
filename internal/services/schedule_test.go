@@ -274,7 +274,7 @@ func TestRoutineScheduleNeverOffersThePublishRoutine(t *testing.T) {
 	// Een ritme telt vanaf het moment waarop het gezet is.
 	r.clock = r.clock.Add(2 * dailyInterval)
 
-	due, err := NewRoutineSchedule(r.service, r.worktreeEnv.service).Due(ctx, r.root)
+	due, err := NewRoutineSchedule(r.service, r.worktreeEnv.service, nil).Due(ctx, r.root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +407,7 @@ func TestRoutineScheduleForecast(t *testing.T) {
 
 	r := newRoutineEnv(t)
 	ctx := context.Background()
-	schedule := NewRoutineSchedule(r.service, r.worktreeEnv.service)
+	schedule := NewRoutineSchedule(r.service, r.worktreeEnv.service, nil)
 	now := r.clock
 
 	if next, _ := schedule.Next(ctx, r.root, now); !next.IsZero() {

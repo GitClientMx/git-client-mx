@@ -16272,6 +16272,12 @@ export class ScheduleLimits {
     "window": NightWindow;
     "nightStarts": number;
 
+    /**
+     * PublishByItself laat de scheduler ook de publiceerroutine starten. Die pusht main en de tags naar buiten, dus staat dit
+     * standaard uit en kiest de gebruiker het zelf.
+     */
+    "publishByItself": boolean;
+
     /** Creates a new ScheduleLimits instance. */
     constructor($$source: Partial<ScheduleLimits> = {}) {
         if (!("maxAgents" in $$source)) {
@@ -16285,6 +16291,9 @@ export class ScheduleLimits {
         }
         if (!("nightStarts" in $$source)) {
             this["nightStarts"] = 0;
+        }
+        if (!("publishByItself" in $$source)) {
+            this["publishByItself"] = false;
         }
 
         Object.assign(this, $$source);
