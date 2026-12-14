@@ -255,6 +255,34 @@ describe('Routines op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(backend.setRoutineSchedule).toHaveBeenCalledWith(REPOSITORY.root, 'publish', 'daily'));
   });
 
+  it('zet bij die bevestiging ook "Publish by itself" aan, anders start de scheduler hem niet', async () => {
+    backend.routines.mockResolvedValue(list([publish]));
+    const root = await render();
+
+    const message = await chooseDaily(root);
+
+    expect(message).toContain('It pushes the main branch and the tags');
+    await vi.waitFor(() => expect(document.querySelector('.confirm')?.textContent ?? '').toContain('Publish by itself'));
+    await answerSchedule('Publish on a schedule');
+    await vi.waitFor(() => expect(backend.setScheduleLimits).toHaveBeenCalledWith(expect.objectContaining({ publishByItself: true })));
+  });
+
+  it('waarschuwt op de kaart als het ritme van de publiceerroutine niet vanzelf start', async () => {
+    backend.routines.mockResolvedValue(list([routine({ id: 'publish', title: 'Publish to GitHub and Codeberg', schedule: 'daily@13:00' })]));
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.routine__warning')?.textContent).toContain('does not start by itself'));
+    expect(button(root.querySelector('.routine__warning') as HTMLElement, 'Allow it')).toBeDefined();
+  });
+
+  it('waarschuwt niet als de publiceerroutine vanzelf mag, geen ritme heeft of gepauzeerd is', async () => {
+    backend.scheduleLimits.mockResolvedValue({ maxAgents: 2, dailyCap: 12, window: { start: 23, end: 6 }, nightStarts: 2, publishByItself: true });
+    backend.routines.mockResolvedValue(list([routine({ id: 'publish', schedule: 'daily@13:00' })]));
+    const allowed = await render();
+
+    expect(allowed.querySelector('.routine__warning')).toBeNull();
+  });
+
   it('laat de publiceerroutine op verzoek als je de bevestiging afbreekt', async () => {
     backend.routines.mockResolvedValue(list([publish]));
     const root = await render();

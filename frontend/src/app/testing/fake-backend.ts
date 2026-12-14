@@ -153,7 +153,7 @@ type Emitters = {
 /** De stand van de scheduler: aan, niets gepland en nog niets gebeurd. */
 export function scheduleOverview(overrides: Partial<ScheduleOverview> = {}): ScheduleOverview {
 
-  return { enabled: true, paused: false, running: 0, max: 2, nextAt: new Date('0001-01-01T00:00:00Z'), nextTitle: '', history: [], ...overrides };
+  return { enabled: true, paused: false, running: 0, max: 2, nextAt: new Date('0001-01-01T00:00:00Z'), nextTitle: '', blocked: [], history: [], ...overrides };
 }
 
 /** Een agent-branch in de merge-wachtrij, standaard klaar om te mergen. */

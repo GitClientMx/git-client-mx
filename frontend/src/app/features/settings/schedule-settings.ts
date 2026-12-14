@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 
 import { ScheduleStore } from '../../core/state/schedule-store';
 import { inputChecked } from '../../shared/format';
-import { confirm } from '../../shared/ui/confirm-dialog';
+import { confirmPublishByItself } from '../../shared/ui/publish-consent';
 import { ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** De hoogste waarden die de backend toestaat; zoals `MaxScheduledAgentsLimit`, `MaxScheduleDailyCap` en `MaxNightStartsLimit` in Go. */
@@ -167,13 +167,7 @@ export class ScheduleSettings {
 
     const on = inputChecked(event);
 
-    if (on && !(await confirm(this.dialog, {
-      title: 'Publish by itself',
-      message: 'The publish routine pushes your main branch and tags to GitHub and Codeberg. With this on, the scheduler starts it on its own schedule, '
-        + 'also while the window is hidden in the tray, and you are not asked again. It never forces a push and only touches main and tags.',
-      confirm: 'Let it publish',
-      danger: true,
-    }))) {
+    if (on && !(await confirmPublishByItself(this.dialog))) {
       (event.target as HTMLInputElement).checked = false;
 
       return;

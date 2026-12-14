@@ -5,6 +5,15 @@ import { whenText } from '../start/start-recent';
 /** Het ID van de ingebouwde routine die pusht (zoals `BuiltinRoutinePublish` in de backend). */
 export const PUBLISH_ROUTINE_ID = 'publish';
 
+/**
+ * Of de routine een ritme heeft maar de scheduler hem niet start omdat de gebruiker de publiceerroutine niet toestond
+ * vanzelf te draaien (`publishByItself`; `null` zolang de grenzen niet geladen zijn).
+ */
+export function publishBlocked(routine: RoutineInfo, publishByItself: boolean | null): boolean {
+
+  return routine.id === PUBLISH_ROUTINE_ID && routine.schedule !== '' && !routine.paused && publishByItself === false;
+}
+
 /** De stand van een routine, rechts op zijn kaart (canvas D28). */
 export type RoutineStand = 'idle' | 'proposal' | 'running' | 'paused';
 

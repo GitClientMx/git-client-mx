@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ScheduleStore } from '../../core/state/schedule-store';
+import { TaskActions } from './task-actions';
 import { momentText, recordsOf, resultText, resultTone, sourceText } from './scheduled-text';
 
 /**
@@ -17,6 +18,12 @@ import { momentText, recordsOf, resultText, resultTone, sourceText } from './sch
       @if (schedule.value(); as overview) {
         <p class="scheduled__status" [class.scheduled__status--paused]="overview.paused">{{ status() }}</p>
         <p class="scheduled__next">{{ next() }}</p>
+        @if (overview.blocked.length > 0) {
+          <p class="scheduled__blocked" role="alert">
+            <span class="selectable">{{ overview.blocked.join(', ') }} has a schedule, but does not start by itself until you allow publishing by itself.</span>
+            <button type="button" class="scheduled__allow" (click)="taskActions.allowPublishByItself()">Allow it</button>
+          </p>
+        }
 
         @if (records().length > 0) {
           <ol class="scheduled__items">
@@ -52,6 +59,27 @@ import { momentText, recordsOf, resultText, resultTone, sourceText } from './sch
     .scheduled__empty {
       margin: 0 0 var(--space-1);
       color: var(--color-text-muted);
+    }
+
+    .scheduled__blocked {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-2);
+      margin: 0 0 var(--space-1);
+      color: var(--color-warning);
+    }
+
+    .scheduled__allow {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--color-accent);
+      cursor: pointer;
+      font: inherit;
+
+      &:hover {
+        text-decoration: underline;
+      }
     }
 
     .scheduled__status--paused {
@@ -110,6 +138,7 @@ import { momentText, recordsOf, resultText, resultTone, sourceText } from './sch
 export class Scheduled {
 
   protected readonly schedule = inject(ScheduleStore);
+  protected readonly taskActions = inject(TaskActions);
   private readonly repositories = inject(RepositoryStore);
 
   protected readonly result = resultText;

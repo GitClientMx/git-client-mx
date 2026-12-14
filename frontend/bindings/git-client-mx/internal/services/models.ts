@@ -16339,6 +16339,11 @@ export class ScheduleOverview {
     "nextTitle": string;
 
     /**
+     * Blocked zijn de titels van wat een ritme heeft maar niet vanzelf start, omdat de gebruiker dat nog niet toestond.
+     */
+    "blocked": string[];
+
+    /**
      * History zijn de uitkomsten sinds de app startte, de nieuwste eerst.
      */
     "history": ScheduleRecord[];
@@ -16363,6 +16368,9 @@ export class ScheduleOverview {
         if (!("nextTitle" in $$source)) {
             this["nextTitle"] = "";
         }
+        if (!("blocked" in $$source)) {
+            this["blocked"] = [];
+        }
         if (!("history" in $$source)) {
             this["history"] = [];
         }
@@ -16375,13 +16383,17 @@ export class ScheduleOverview {
      */
     static createFrom($$source: any = {}): ScheduleOverview {
         const $$createField4_0 = $Create.DateFromTime;
-        const $$createField6_0 = $$createType237;
+        const $$createField6_0 = $$createType13;
+        const $$createField7_0 = $$createType237;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("nextAt" in $$parsedSource) {
             $$parsedSource["nextAt"] = $$createField4_0($$parsedSource["nextAt"]);
         }
+        if ("blocked" in $$parsedSource) {
+            $$parsedSource["blocked"] = $$createField6_0($$parsedSource["blocked"]);
+        }
         if ("history" in $$parsedSource) {
-            $$parsedSource["history"] = $$createField6_0($$parsedSource["history"]);
+            $$parsedSource["history"] = $$createField7_0($$parsedSource["history"]);
         }
         return new ScheduleOverview($$parsedSource as Partial<ScheduleOverview>);
     }

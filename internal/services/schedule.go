@@ -75,6 +75,12 @@ type ScheduleForecaster interface {
 	Next(ctx context.Context, root string, now time.Time) (time.Time, string)
 }
 
+// ScheduleBlocker is een bron die kan zeggen wat een ritme heeft maar toch niet vanzelf start, omdat de gebruiker het nog
+// niet toestond. Zonder dit lijkt zo'n ritme op eentje dat gewoon nog niet aan de beurt is. Blocked geeft de titels.
+type ScheduleBlocker interface {
+	Blocked(ctx context.Context, root string) []string
+}
+
 // ScheduleRecord is één uitkomst in de geschiedenis.
 type ScheduleRecord struct {
 	At     time.Time `json:"at"`
@@ -138,9 +144,11 @@ type ScheduleService struct {
 	mu       sync.Mutex
 	nextAt   time.Time
 	nextWhat string
-	states   map[schedulerKey]*schedulerState
-	running  []string
-	history  []ScheduleRecord
+	// blocked zijn de titels van wat een ritme heeft maar niet vanzelf mag starten, volgens de laatste tik.
+	blocked []string
+	states  map[schedulerKey]*schedulerState
+	running []string
+	history []ScheduleRecord
 	// summarizedAt is tot welk moment de laatste samenvatting reikte; summaryDay de dag waarop hij kwam.
 	summarizedAt time.Time
 	summaryDay   string
@@ -192,9 +200,10 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 
 	var next time.Time
 	var what string
+	var blocked []string
 	defer func() {
 		s.mu.Lock()
-		s.nextAt, s.nextWhat = next, what
+		s.nextAt, s.nextWhat, s.blocked = next, what, blocked
 		s.mu.Unlock()
 	}()
 
@@ -220,6 +229,9 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 				if at, title := forecaster.Next(ctx, root, now); !at.IsZero() && (next.IsZero() || at.Before(next)) {
 					next, what = at, title
 				}
+			}
+			if blocker, ok := source.(ScheduleBlocker); ok {
+				blocked = append(blocked, blocker.Blocked(ctx, root)...)
 			}
 		}
 	}
@@ -500,6 +512,8 @@ type ScheduleOverview struct {
 	// NextAt en NextTitle zijn de eerstvolgende geplande run; NextAt is de nulwaarde als er niets gepland is.
 	NextAt    time.Time `json:"nextAt"`
 	NextTitle string    `json:"nextTitle"`
+	// Blocked zijn de titels van wat een ritme heeft maar niet vanzelf start, omdat de gebruiker dat nog niet toestond.
+	Blocked []string `json:"blocked"`
 	// History zijn de uitkomsten sinds de app startte, de nieuwste eerst.
 	History []ScheduleRecord `json:"history"`
 }
@@ -509,9 +523,13 @@ func (s *ScheduleService) Overview() ScheduleOverview {
 	next, title := s.Next()
 	paused := s.options.Paused != nil && s.options.Paused()
 
+	s.mu.Lock()
+	blocked := slices.Clone(s.blocked)
+	s.mu.Unlock()
+
 	return ScheduleOverview{
 		Enabled: true, Paused: paused, Running: s.RunningAgents(), Max: s.limits().MaxAgents,
-		NextAt: next, NextTitle: title, History: s.History(),
+		NextAt: next, NextTitle: title, Blocked: blocked, History: s.History(),
 	}
 }
 
@@ -528,10 +546,13 @@ func NewScheduleOverviewService(scheduler *ScheduleService) *ScheduleOverviewSer
 // Overview geeft de stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde.
 func (s *ScheduleOverviewService) Overview() ScheduleOverview {
 	if s.scheduler == nil {
-		return ScheduleOverview{History: []ScheduleRecord{}}
+		return ScheduleOverview{Blocked: []string{}, History: []ScheduleRecord{}}
 	}
 
 	overview := s.scheduler.Overview()
+	if overview.Blocked == nil {
+		overview.Blocked = []string{}
+	}
 	if overview.History == nil {
 		overview.History = []ScheduleRecord{}
 	}

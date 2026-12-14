@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 
 import { RoutineStore } from '../../core/state/routine-store';
+import { ScheduleStore } from '../../core/state/schedule-store';
 import { RoutineInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
-import { removedText, routineRhythm, routineStand, routineStatus, standText, whyNotRemove } from './routines-text';
+import { publishBlocked, removedText, routineRhythm, routineStand, routineStatus, standText, whyNotRemove } from './routines-text';
 import { TaskActions } from './task-actions';
 
 /** De grenzen van het aantal open routine-branches (zoals `MaxRoutineOpen` in de backend). */
@@ -67,6 +68,12 @@ const LIMIT_MAX = 20;
                   <span class="routine__reason selectable">Paused: {{ routine.pausedReason }}</span>
                 } @else if (!routine.canRun && stand === 'idle') {
                   <span class="routine__reason selectable">Cannot run now: {{ routine.whyNot }}</span>
+                }
+                @if (blocked(routine)) {
+                  <span class="routine__warning">
+                    <span class="selectable">It has a schedule, but it does not start by itself until you allow publishing by itself.</span>
+                    <button type="button" class="routines__restore" [disabled]="store.busy()" (click)="taskActions.allowPublishByItself()">Allow it</button>
+                  </span>
                 }
               </div>
               <div class="routine__actions">
@@ -250,6 +257,14 @@ const LIMIT_MAX = 20;
       color: var(--color-accent);
       font-size: 11px;
       font-weight: 500;
+    }
+
+    .routine__warning {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-2);
+      color: var(--color-warning);
+      font-size: var(--font-size-sm);
     }
 
     .routine__status,
@@ -441,6 +456,7 @@ export class Routines {
 
   protected readonly store = inject(RoutineStore);
   protected readonly taskActions = inject(TaskActions);
+  private readonly schedule = inject(ScheduleStore);
 
   /** De gebruiker wil het voorstel van een routine in de merge-wachtrij bekijken. */
   readonly review = output<void>();
@@ -454,6 +470,12 @@ export class Routines {
   protected readonly removedText = removedText;
   protected readonly limitMin = LIMIT_MIN;
   protected readonly limitMax = LIMIT_MAX;
+
+  /** Heeft de routine een ritme dat de scheduler niet uitvoert zolang de gebruiker dat niet toestond. */
+  protected blocked(routine: RoutineInfo): boolean {
+
+    return publishBlocked(routine, this.schedule.limits()?.publishByItself ?? null);
+  }
 
   protected activeTitle(routine: RoutineInfo): string {
 

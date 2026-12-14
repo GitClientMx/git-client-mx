@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, inject } from '@angular/core';
 
 import { RoutineStore } from '../../core/state/routine-store';
+import { ScheduleStore } from '../../core/state/schedule-store';
 import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -11,6 +12,7 @@ import { PUBLISH_ROUTINE_ID } from './routines-text';
 import { askTask } from './task-dialog';
 import { QueuedTask, RoutineInfo, RoutineSchedule, StartedTask } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { confirmPublishByItself } from '../../shared/ui/publish-consent';
 
 /**
  * De taakrij en de routines van de cockpit: opschrijven, aanpassen, starten en schrappen.
@@ -24,6 +26,7 @@ export class TaskActions {
   private readonly terminals = inject(TerminalStore);
   private readonly taskQueue = inject(TaskQueueStore);
   private readonly routines = inject(RoutineStore);
+  private readonly schedule = inject(ScheduleStore);
 
   /** Zet een opdracht onderaan de taakrij; er start niets. */
   async queueTask(): Promise<void> {
@@ -91,18 +94,32 @@ export class TaskActions {
       return;
     }
 
-    await this.routines.setSchedule(routine, choice.schedule);
+    if (await this.routines.setSchedule(routine, choice.schedule) && pushes && choice.schedule !== '') {
+      await this.schedule.allowPublishByItself();
+    }
   }
 
-  /** Met een ritme pusht de publiceerroutine zonder dat de gebruiker erbij is. */
+  /**
+   * Met een ritme pusht de publiceerroutine zonder dat de gebruiker erbij is. Zonder de keuze "Publish by itself" in
+   * Instellingen start de scheduler hem niet, dus deze bevestiging zet die keuze ook aan.
+   */
   private confirmUnattendedPush(): Promise<boolean> {
 
     return confirm(this.dialog, {
       title: 'Publish on a schedule',
-      message: 'With a schedule, this routine pushes your main branch and tags to GitHub and Codeberg by itself, without asking you again.',
+      message: 'With a schedule, this routine pushes your main branch and tags to GitHub and Codeberg by itself, without asking you again. '
+        + 'This also switches on "Publish by itself" in Settings, which the scheduler needs before it starts this routine.',
       confirm: 'Publish on a schedule',
       danger: true,
     });
+  }
+
+  /** Laat de publiceerroutine vanzelf starten, na dezelfde vraag als in Instellingen. */
+  async allowPublishByItself(): Promise<void> {
+
+    if (await confirmPublishByItself(this.dialog)) {
+      await this.schedule.allowPublishByItself();
+    }
   }
 
   /** Voegt een eigen routine toe. */

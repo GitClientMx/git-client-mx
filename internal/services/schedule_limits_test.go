@@ -239,6 +239,31 @@ func TestRoutineScheduleOffersThePublishRoutineOnlyWhenAllowed(t *testing.T) {
 	}
 }
 
+func TestRoutineScheduleReportsWhatIsBlocked(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	allowed := false
+	schedule := NewRoutineSchedule(r.service, r.worktreeEnv.service, func() ScheduleLimits { return ScheduleLimits{PublishByItself: allowed} })
+
+	if blocked := schedule.Blocked(ctx, r.root); len(blocked) != 0 {
+		t.Fatalf("zonder ritme is niets geblokkeerd: %v", blocked)
+	}
+
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutinePublish, "daily@13:00"); err != nil {
+		t.Fatal(err)
+	}
+	if blocked := schedule.Blocked(ctx, r.root); len(blocked) != 1 || blocked[0] != "Publish to GitHub and Codeberg" {
+		t.Errorf("de publiceerroutine met een ritme maar zonder toestemming is geblokkeerd: %v", blocked)
+	}
+
+	allowed = true
+	if blocked := schedule.Blocked(ctx, r.root); len(blocked) != 0 {
+		t.Errorf("met toestemming niet meer: %v", blocked)
+	}
+}
+
 func TestScheduleSettingsServiceRemembersPublishByItself(t *testing.T) {
 	t.Parallel()
 

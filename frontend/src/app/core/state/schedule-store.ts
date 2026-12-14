@@ -80,6 +80,21 @@ export class ScheduleStore {
     }
   }
 
+  /**
+   * Laat de publiceerroutine ook vanzelf starten; de aanroeper vroeg de gebruiker al. `false` als het niet lukte.
+   * Bewaart de andere grenzen zoals ze zijn.
+   */
+  async allowPublishByItself(): Promise<boolean> {
+
+    if (this.limitsState() === null) {
+      await this.loadLimits();
+    }
+
+    const limits = this.limitsState();
+
+    return limits !== null && (limits.publishByItself || (await this.saveLimits({ ...limits, publishByItself: true })));
+  }
+
   /** Bewaart de grenzen. `false` als de backend ze weigerde; de reden staat dan in een toast. */
   async saveLimits(limits: ScheduleLimits): Promise<boolean> {
 

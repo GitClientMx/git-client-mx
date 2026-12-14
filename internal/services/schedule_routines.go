@@ -69,6 +69,24 @@ func (r *RoutineSchedule) Start(ctx context.Context, root, id string) ([]string,
 	return terminals, nil
 }
 
+// Blocked geeft de routines met een ritme die niet vanzelf starten omdat de gebruiker dat niet toestond: nu alleen de
+// publiceerroutine. Gepauzeerd telt niet, want dan start hij ook met toestemming niet.
+func (r *RoutineSchedule) Blocked(ctx context.Context, root string) []string {
+	list, err := r.routines.List(ctx, root)
+	if err != nil {
+		return nil
+	}
+
+	var blocked []string
+	for _, routine := range list.Routines {
+		if routine.Schedule != "" && !routine.Paused && !r.startsByItself(routine.ID) {
+			blocked = append(blocked, routine.Title)
+		}
+	}
+
+	return blocked
+}
+
 // Next is de eerstvolgende run van een routine met een ritme op de klok: "daily@HH:MM" op dat uur, "daily" een dag na de
 // laatste run. Gepauzeerde routines, de publiceerroutine (tenzij hij vanzelf mag) en "after_merge" tellen niet mee.
 func (r *RoutineSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {

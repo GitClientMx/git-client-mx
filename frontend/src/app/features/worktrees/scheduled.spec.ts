@@ -63,6 +63,26 @@ describe('Scheduled', () => {
     expect(root.querySelector('.run__detail')?.textContent).toContain('exit code 3');
   });
 
+  it('waarschuwt voor een ritme dat niet vanzelf start, en laat het toestaan na een bevestiging', async () => {
+    backend.scheduleOverview.mockResolvedValue(scheduleOverview({ blocked: ['Publish to GitHub and Codeberg'] }));
+    const root = await render();
+
+    expect(root.querySelector('.scheduled__blocked')?.textContent).toContain('Publish to GitHub and Codeberg has a schedule, but does not start by itself');
+
+    root.querySelector<HTMLButtonElement>('.scheduled__allow')?.click();
+    await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Publish by itself'));
+    await vi.waitFor(() => expect(document.querySelector('.dialog__actions .button--primary')?.textContent?.trim()).toBe('Let it publish'));
+    document.querySelector<HTMLButtonElement>('.dialog__actions .button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.setScheduleLimits).toHaveBeenCalledWith(expect.objectContaining({ publishByItself: true })));
+  });
+
+  it('zwijgt over wat niet geblokkeerd is', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.scheduled__blocked')).toBeNull();
+  });
+
   it('zegt dat de tray-pauze de scheduler stilzet', async () => {
     backend.scheduleOverview.mockResolvedValue(scheduleOverview({ paused: true }));
     const root = await render();
