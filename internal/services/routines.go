@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -52,6 +53,9 @@ const (
 	maxRoutines = 20
 	// dailyInterval is de tijd tussen twee runs van een dagelijkse routine.
 	dailyInterval = 24 * time.Hour
+	// routineBlockedGrace is hoe lang een run die blocked meldde blijft staan voor hij wordt opgeruimd, zodat de gebruiker
+	// de melding kan lezen en de agent nog kan helpen.
+	routineBlockedGrace = 5 * time.Minute
 )
 
 // De ritmes van een routine.
@@ -657,6 +661,8 @@ func (s *RoutineService) refresh(ctx context.Context, root, main string) (routin
 					view.set.Routines[i].Runs[j].Nothing = true
 					changed = true
 				}
+			} else if s.settleBlocked(ctx, root, run, states[j]) {
+				states[j] = runGone
 			}
 			if states[j].open() {
 				view.open++
@@ -749,10 +755,41 @@ func (s *RoutineService) settleEmpty(ctx context.Context, root string, run setti
 		return false, false
 	}
 
+	// Claude Code blijft na done vaak openstaan in zijn terminal en houdt dan de lock vast; zonder stoppen kan Remove niet.
+	s.worktrees.stopAgent(ctx, root, run.Path)
+
 	// Zonder Force: een worktree met wijzigingen of een branch met commits weigert Remove zelf ook.
 	_ = s.worktrees.Remove(ctx, root, run.Path, WorktreeRemoval{DeleteBranch: true}) //nolint:errcheck // Mislukt het, dan probeert de volgende List het opnieuw.
 
 	return true, state == runWaiting
+}
+
+// settleBlocked ruimt de run op waarvan de agent blocked meldde: de routine is mislukt en er komt niemand meer bij. Eerst
+// stopt het zijn Claude Code (anders houdt de lock van de app de worktree vast), dan gaat de worktree weg met zijn branch.
+// Ongecommit werk gaat naar de prullenbak en de branch is met Undo terug te halen. Het wacht routineBlockedGrace, zodat de
+// gebruiker de melding nog kan lezen en kan antwoorden. Lukt het opruimen niet, dan probeert de volgende List het opnieuw.
+func (s *RoutineService) settleBlocked(ctx context.Context, root string, run settings.RoutineRun, state runState) bool {
+	if (state != runWaiting && state != runProposed) || s.statuses == nil {
+		return false
+	}
+	status, ok := s.statuses.get(run.Path)
+	if !ok || status.State != AgentBlocked || s.statuses.now().Sub(status.At) < routineBlockedGrace {
+		return false
+	}
+	// Wat in de merge-wachtrij staat, haalt de gebruiker er zelf uit.
+	if s.worktrees.isQueued(run.Path) {
+		return false
+	}
+
+	s.worktrees.stopAgent(ctx, root, run.Path)
+	removal := WorktreeRemoval{DeleteBranch: true, Force: true, ForceBranch: true}
+	if err := s.worktrees.Remove(ctx, root, run.Path, removal); err != nil {
+		slog.Warn("routine: mislukte run niet opgeruimd", "path", run.Path, "error", err)
+
+		return false
+	}
+
+	return true
 }
 
 // rejectedInARow telt de afwijzingen achter elkaar, vanaf de nieuwste run die na het laatste
