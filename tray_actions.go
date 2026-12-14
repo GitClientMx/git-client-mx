@@ -14,9 +14,12 @@ import (
 
 // trayState verzamelt wat het menu van het tray-icoon toont. Een fout bij het lezen laat dat deel leeg:
 // het menu hoort er altijd te zijn, ook als de instellingen even niet te lezen zijn.
-func trayState(store *settings.Store, statuses *services.AgentStatuses, notices *services.AgentAttention, autostart *services.AutostartService) desktop.TrayState {
+func trayState(store *settings.Store, statuses *services.AgentStatuses, notices *services.AgentAttention, autostart *services.AutostartService, scheduler *services.ScheduleService) desktop.TrayState {
 	state := desktop.TrayState{Now: time.Now(), PausedUntil: notices.PausedUntil(), Version: appVersion}
 	state.Waiting, state.Blocked = statuses.Counts()
+	if scheduler != nil {
+		state.NextRun, state.NextTitle = scheduler.Next()
+	}
 
 	if recent, err := store.Recent(); err == nil {
 		for _, repository := range recent {
@@ -85,9 +88,10 @@ func newScheduler(store *settings.Store, repositories *services.RepositoryServic
 
 			return repository.Root, err
 		},
-		Running: func(id string) bool { return services.TerminalRunning(terminals, id) },
-		Paused:  func() bool { return !notices.PausedUntil().IsZero() },
-		Notify:  notices.Scheduled,
-		Started: func(record services.ScheduleRecord) { notifier.Emit(services.EventScheduleStarted, record) },
+		Running:   func(id string) bool { return services.TerminalRunning(terminals, id) },
+		Paused:    func() bool { return !notices.PausedUntil().IsZero() },
+		Notify:    notices.Scheduled,
+		Summarize: notices.Scheduled,
+		Started:   func(record services.ScheduleRecord) { notifier.Emit(services.EventScheduleStarted, record) },
 	})
 }

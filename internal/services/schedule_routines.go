@@ -1,6 +1,9 @@
 package services
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // RoutineSchedule is de bron van de routines (80) voor de scheduler (111): wat volgens zijn ritme aan de beurt is,
 // start de backend zelf, in een terminal in de app, zoals Run now het via de frontend deed.
@@ -53,4 +56,41 @@ func (r *RoutineSchedule) Start(ctx context.Context, root, id string) ([]string,
 	}
 
 	return terminals, nil
+}
+
+// Next is de eerstvolgende run van een routine met een ritme op de klok: "daily@HH:MM" op dat uur, "daily" een dag na de
+// laatste run. Gepauzeerde routines, de publiceerroutine en "after_merge" tellen niet mee.
+func (r *RoutineSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
+	list, err := r.routines.List(ctx, root)
+	if err != nil {
+		return time.Time{}, ""
+	}
+
+	var next time.Time
+	var title string
+	for _, routine := range list.Routines {
+		if routine.Paused || routine.ID == BuiltinRoutinePublish {
+			continue
+		}
+		hour, minute, timed, ok := parseDaily(routine.Schedule)
+		if !ok {
+			continue
+		}
+
+		at := now
+		switch {
+		case timed:
+			at = time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
+			if !at.After(now) && !routine.Due {
+				at = at.AddDate(0, 0, 1)
+			}
+		case routine.LastRun != nil && routine.LastRun.Add(dailyInterval).After(now):
+			at = routine.LastRun.Add(dailyInterval)
+		}
+		if next.IsZero() || at.Before(next) {
+			next, title = at, routine.Title
+		}
+	}
+
+	return next, title
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -64,6 +65,12 @@ type ScheduleSource interface {
 	Start(ctx context.Context, root, id string) ([]string, error)
 }
 
+// ScheduleForecaster is een bron die kan zeggen wanneer hij het eerst weer iets start, voor de tray. Next geeft dat moment
+// en wat er dan start; de nulwaarde is niets gepland. Een moment in het verleden telt als "nu aan de beurt".
+type ScheduleForecaster interface {
+	Next(ctx context.Context, root string, now time.Time) (time.Time, string)
+}
+
 // ScheduleRecord is één uitkomst in de geschiedenis.
 type ScheduleRecord struct {
 	At     time.Time `json:"at"`
@@ -89,6 +96,9 @@ type ScheduleOptions struct {
 	Paused func() bool
 	// Notify meldt iets wat de gebruiker moet weten: een start die steeds mislukt. Mag nil zijn.
 	Notify func(title, body string)
+	// Summarize krijgt eenmaal per dag, vanaf 08:00 en bij het eerste gebruik daarna, een samenvatting van wat de scheduler
+	// sinds de vorige deed (de ochtendsamenvatting). Mag nil zijn; zonder uitkomsten komt er geen.
+	Summarize func(title, body string)
 	// Each wordt elke tik voor elke repository aangeroepen, ook als er niets aan de beurt is: voor wat alleen een klok
 	// nodig heeft, zoals het nachtvenster van de merge-wachtrij (113). Mag nil zijn.
 	Each func(ctx context.Context, root string)
@@ -116,10 +126,15 @@ type ScheduleService struct {
 	now     func() time.Time
 	started time.Time
 
-	mu      sync.Mutex
-	states  map[schedulerKey]*schedulerState
-	running []string
-	history []ScheduleRecord
+	mu       sync.Mutex
+	nextAt   time.Time
+	nextWhat string
+	states   map[schedulerKey]*schedulerState
+	running  []string
+	history  []ScheduleRecord
+	// summarizedAt is tot welk moment de laatste samenvatting reikte; summaryDay de dag waarop hij kwam.
+	summarizedAt time.Time
+	summaryDay   string
 	// day en today tellen de starts van de lokale dag.
 	day   string
 	today int
@@ -157,6 +172,7 @@ func (s *ScheduleService) Run(ctx context.Context) {
 // Tick doet één ronde over alle recente repositories en bronnen.
 func (s *ScheduleService) Tick(ctx context.Context) {
 	now := s.now()
+	s.summarize(now)
 	if s.options.Paused != nil && s.options.Paused() {
 		return
 	}
@@ -164,6 +180,14 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 	if now.Sub(s.started) < scheduleCatchUpAfter {
 		return
 	}
+
+	var next time.Time
+	var what string
+	defer func() {
+		s.mu.Lock()
+		s.nextAt, s.nextWhat = next, what
+		s.mu.Unlock()
+	}()
 
 	for _, path := range s.options.Repositories() {
 		if ctx.Err() != nil {
@@ -182,6 +206,12 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 		}
 		for _, source := range s.options.Sources {
 			s.tickSource(ctx, root, source)
+
+			if forecaster, ok := source.(ScheduleForecaster); ok {
+				if at, title := forecaster.Next(ctx, root, now); !at.IsZero() && (next.IsZero() || at.Before(next)) {
+					next, what = at, title
+				}
+			}
 		}
 	}
 }
@@ -329,6 +359,66 @@ func (s *ScheduleService) History() []ScheduleRecord {
 	slices.Reverse(out)
 
 	return out
+}
+
+// summaryHour is vanaf welk uur de ochtendsamenvatting komt.
+const summaryHour = 8
+
+// summarize geeft de ochtendsamenvatting als het 08:00 geweest is en er vandaag nog geen kwam. Een app die om 08:00 niet
+// draaide, haalt hem in bij de eerste tik daarna. Zonder uitkomsten sinds de vorige samenvatting komt er niets.
+func (s *ScheduleService) summarize(now time.Time) {
+	if s.options.Summarize == nil || now.Hour() < summaryHour {
+		return
+	}
+
+	s.mu.Lock()
+	day := now.Format(time.DateOnly)
+	if s.summaryDay == day {
+		s.mu.Unlock()
+
+		return
+	}
+	s.summaryDay = day
+	since := s.summarizedAt
+	s.summarizedAt = now
+	var started, failed, passed, red int
+	for _, record := range s.history {
+		if !record.At.After(since) {
+			continue
+		}
+		switch record.Result {
+		case ScheduleStarted:
+			started++
+		case ScheduleFailed, ScheduleSuspended:
+			failed++
+		case ScheduleTestPassed:
+			passed++
+		case ScheduleTestRed:
+			red++
+		}
+	}
+	s.mu.Unlock()
+
+	var parts []string
+	for _, part := range []struct {
+		count int
+		text  string
+	}{{started, "started"}, {failed, "could not start"}, {passed, "test rounds passed"}, {red, "test rounds red"}} {
+		if part.count > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", part.count, part.text))
+		}
+	}
+	if len(parts) > 0 {
+		s.options.Summarize("Scheduled runs since yesterday", strings.Join(parts, ", "))
+	}
+}
+
+// Next is het eerstvolgende geplande moment volgens de laatste tik, en wat er dan start; de nulwaarde is niets gepland.
+func (s *ScheduleService) Next() (time.Time, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.nextAt, s.nextWhat
 }
 
 // RunningAgents is hoeveel door de scheduler gestarte agents nu lopen.

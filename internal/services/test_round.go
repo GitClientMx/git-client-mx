@@ -200,3 +200,28 @@ func redDetail(test *QueueTest) string {
 
 	return fmt.Sprintf("%q failed with exit code %d", test.Command, test.ExitCode)
 }
+
+// Next is het begin van de eerstvolgende testronde: de eerstvolgende nacht waarin hij aan de beurt is.
+func (t *TestRoundSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
+	main, err := t.queue.workspace.mainWorktree(ctx, root)
+	if err != nil {
+		return time.Time{}, ""
+	}
+	round, err := t.store.TestRound(main)
+	if err != nil || round.Mode == TestRoundOff {
+		return time.Time{}, ""
+	}
+
+	// Hoogstens acht nachten vooruit: een wekelijkse ronde is dan aan de beurt.
+	for day := range weeklyNights + 1 {
+		start := nextNightStart(now.AddDate(0, 0, day))
+		if day > 0 {
+			start = time.Date(now.Year(), now.Month(), now.Day()+day, nightWindowStart, 0, 0, 0, now.Location())
+		}
+		if roundDue(round, start) {
+			return start, "Test round on main"
+		}
+	}
+
+	return time.Time{}, ""
+}

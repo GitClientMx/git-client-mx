@@ -152,3 +152,38 @@ func (s *TaskQueueService) markFailed(ctx context.Context, root, id, reason stri
 		return tasks, nil
 	})
 }
+
+// nextNightStart is het eerstvolgende moment dat het nachtvenster open is: nu als het al open is, anders vanavond om 23:00.
+func nextNightStart(now time.Time) time.Time {
+	if _, in := inNightWindow(now); in {
+		return now
+	}
+
+	return time.Date(now.Year(), now.Month(), now.Day(), nightWindowStart, 0, 0, 0, now.Location())
+}
+
+// Next is de eerstvolgende start van een taak met een tijdstip: het vroegste "at:" of het begin van het nachtvenster.
+func (t *TaskSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
+	tasks, err := t.queue.List(ctx, root)
+	if err != nil {
+		return time.Time{}, ""
+	}
+
+	var next time.Time
+	var title string
+	for _, task := range tasks {
+		if task.Error != "" {
+			continue
+		}
+
+		at, _ := parseStartAt(task.StartAt)
+		if task.StartAt == StartAtWindow {
+			at = nextNightStart(now)
+		}
+		if !at.IsZero() && (next.IsZero() || at.Before(next)) {
+			next, title = at, task.Title
+		}
+	}
+
+	return next, title
+}

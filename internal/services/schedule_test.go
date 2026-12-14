@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"git-client-mx/internal/settings"
 )
 
 // fakeSchedule is een bron die altijd dezelfde items aan de beurt noemt, en een klok die de test zelf verzet.
@@ -302,5 +304,157 @@ func TestScheduleCallsEachForEveryRepositoryEvenWithNothingDue(t *testing.T) {
 	e.tick()
 	if len(roots) != 1 {
 		t.Errorf("gepauzeerd doet de scheduler niets, ook geen Each: %v", roots)
+	}
+}
+
+// forecastSource is een bron die zegt wanneer hij weer iets start.
+type forecastSource struct {
+	fakeSchedule
+	at    time.Time
+	title string
+}
+
+func (f *forecastSource) Name() string { return "forecast" }
+
+func (f *forecastSource) Next(context.Context, string, time.Time) (time.Time, string) {
+	return f.at, f.title
+}
+
+func TestScheduleKeepsTheEarliestForecast(t *testing.T) {
+	t.Parallel()
+
+	e := newScheduleEnv()
+	soon := &forecastSource{at: at(15, 3, 0), title: "Soon"}
+	later := &forecastSource{at: at(16, 3, 0), title: "Later"}
+	none := &forecastSource{}
+	e.options.Sources = []ScheduleSource{later, none, soon}
+
+	if next, _ := e.Next(); !next.IsZero() {
+		t.Fatalf("voor de eerste tik is er niets gepland: %v", next)
+	}
+	e.tick()
+
+	if next, title := e.Next(); !next.Equal(soon.at) || title != "Soon" {
+		t.Errorf("Next = %v, %q; want %v, Soon", next, title, soon.at)
+	}
+}
+
+func TestTaskScheduleForecast(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	queue, _ := newQueueService(w)
+	ctx := context.Background()
+	schedule := NewTaskSchedule(queue, w.service)
+	now := at(14, 10, 0)
+
+	if next, _ := schedule.Next(ctx, w.root, now); !next.IsZero() {
+		t.Fatalf("een lege rij plant niets: %v", next)
+	}
+	for _, input := range []TaskInput{
+		{Title: "Manual", Task: "By hand", Attempts: 1},
+		{Title: "Night", Task: "At night", Attempts: 1, StartAt: StartAtWindow},
+		{Title: "Timed", Task: "At six", Attempts: 1, StartAt: "at:2026-12-14T18:00"},
+	} {
+		if _, err := queue.Add(ctx, w.root, input); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if next, title := schedule.Next(ctx, w.root, now); !next.Equal(at(14, 18, 0)) || title != "Timed" {
+		t.Errorf("Next = %v, %q; het vroegste tijdstip wint", next, title)
+	}
+	if next := nextNightStart(now); !next.Equal(at(14, 23, 0)) {
+		t.Errorf("nextNightStart overdag = %v, want 23:00", next)
+	}
+	if next := nextNightStart(at(15, 2, 0)); !next.Equal(at(15, 2, 0)) {
+		t.Errorf("nextNightStart in het venster = %v, want nu", next)
+	}
+}
+
+func TestTestRoundForecast(t *testing.T) {
+	t.Parallel()
+
+	e := newRoundEnv(t, "exit 0")
+	ctx := context.Background()
+
+	// Nachtelijks, nog geen ronde: vannacht zelf als het venster open is, anders vanavond.
+	if next, title := e.schedule.Next(ctx, e.root, at(15, 1, 0)); !next.Equal(at(15, 1, 0)) || title != "Test round on main" {
+		t.Errorf("in het venster: %v, %q", next, title)
+	}
+	if next, _ := e.schedule.Next(ctx, e.root, at(14, 10, 0)); !next.Equal(at(14, 23, 0)) {
+		t.Errorf("overdag: %v, want 23:00", next)
+	}
+
+	// Wekelijks, ronde van de nacht van 7 dec.: de eerstvolgende is 14 dec. om 23:00.
+	if err := e.tests.SetTestRound(e.root, settings.TestRound{Mode: TestRoundWeekly, LastNight: "2026-12-07"}); err != nil {
+		t.Fatal(err)
+	}
+	if next, _ := e.schedule.Next(ctx, e.root, at(9, 10, 0)); !next.Equal(at(14, 23, 0)) {
+		t.Errorf("wekelijks: %v, want 14 dec. 23:00", next)
+	}
+
+	if err := e.tests.SetTestRound(e.root, settings.TestRound{}); err != nil {
+		t.Fatal(err)
+	}
+	if next, _ := e.schedule.Next(ctx, e.root, at(14, 10, 0)); !next.IsZero() {
+		t.Errorf("uit plant niets: %v", next)
+	}
+}
+
+func TestRoutineScheduleForecast(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+	schedule := NewRoutineSchedule(r.service, r.worktreeEnv.service)
+	now := r.clock
+
+	if next, _ := schedule.Next(ctx, r.root, now); !next.IsZero() {
+		t.Fatalf("zonder ritme niets gepland: %v", next)
+	}
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, "daily@23:30"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutinePublish, "daily@00:01"); err != nil {
+		t.Fatal(err)
+	}
+
+	next, title := schedule.Next(ctx, r.root, now)
+	if title != "Fix newly failing tests" || next.Hour() != 23 || next.Minute() != 30 {
+		t.Errorf("Next = %v, %q; de publiceerroutine telt niet mee", next, title)
+	}
+}
+
+func TestScheduleSummarizesOncePerMorning(t *testing.T) {
+	t.Parallel()
+
+	e := newScheduleEnv(item("a"))
+	var titles, bodies []string
+	e.options.Summarize = func(title, body string) { titles, bodies = append(titles, title), append(bodies, body) }
+	e.source.fail = errors.New("claude not found")
+
+	// Nacht: een mislukte en een geslaagde start. Voor 08:00 komt er nog niets.
+	e.tick()
+	e.source.fail = nil
+	e.advance(scheduleBackoffBase + time.Minute)
+	e.tick()
+	if len(titles) != 0 {
+		t.Fatalf("voor 08:00 geen samenvatting: %v", titles)
+	}
+
+	e.clock = at(14, 8, 5)
+	e.tick()
+	e.advance(time.Minute)
+	e.tick()
+	if len(titles) != 1 || bodies[0] != "1 started, 1 could not start" {
+		t.Fatalf("samenvatting = %v %v, één keer per ochtend", titles, bodies)
+	}
+
+	// De volgende ochtend zonder nieuwe uitkomsten: niets.
+	e.clock = at(15, 9, 0)
+	e.tick()
+	if len(titles) != 1 {
+		t.Errorf("zonder nieuwe uitkomsten geen samenvatting: %v", titles)
 	}
 }

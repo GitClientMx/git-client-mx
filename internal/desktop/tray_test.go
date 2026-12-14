@@ -161,3 +161,32 @@ func TestStartFor(t *testing.T) {
 		}
 	}
 }
+
+func TestTrayMenuNextScheduledRun(t *testing.T) {
+	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.Local)
+
+	for _, label := range labels(TrayMenu(TrayState{Now: now})) {
+		if strings.HasPrefix(label, "Next scheduled run") {
+			t.Fatalf("zonder geplande run staat er geen regel: %q", label)
+		}
+	}
+
+	for name, test := range map[string]struct {
+		at   time.Time
+		want string
+	}{
+		"vandaag": {now.Add(5 * time.Hour), "Next scheduled run: Fix newly failing tests, 15:00"},
+		"morgen":  {now.Add(17 * time.Hour), "Next scheduled run: Fix newly failing tests, Tue 03:00"},
+	} {
+		entries := TrayMenu(TrayState{Now: now, NextRun: test.at, NextTitle: "Fix newly failing tests"})
+		var found TrayEntry
+		for _, entry := range entries {
+			if entry.Disabled && entry.Label == test.want {
+				found = entry
+			}
+		}
+		if found.Label == "" {
+			t.Errorf("%s: geen regel %q in %v", name, test.want, labels(entries))
+		}
+	}
+}
