@@ -19,6 +19,15 @@ import * as settings$0 from "../settings/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Adopt legt vast dat de gebruiker rules aan CLAUDE.md van de repository in root toevoegde. De patronen komen uit de bronnen: wat
+ * minstens twee ervan gemeen hebben (dezelfde regel als voor een kandidaat in LessonsOf). Een regel die er al staat (zelfde tekst,
+ * hoofdletters tellen niet) wordt niet dubbel bewaard: de eerste telling blijft de maatstaf.
+ */
+export function Adopt(root: string, rules: $models.AdoptedRule[]): $CancellablePromise<void> {
+    return $Call.ByID(3607833229, root, rules);
+}
+
+/**
  * Events geeft de gebeurtenissen van de repository in root, de oudste eerst; voor wie ze verwerkt.
  */
 export function Events(root: string): $CancellablePromise<settings$0.LessonEvent[]> {

@@ -1,9 +1,12 @@
-import { LessonEvent, SmellKind } from '../../core/wails/backend';
+import { LessonEvent, RuleEffect, SmellKind } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { smellKindName } from './merge-queue-text';
 
 /** Hoeveel notities een patroon nodig heeft om een regel te worden (MinLessonEvents in internal/services/lessons.go). */
 export const READY_AT = 3;
+
+/** Hoeveel dagen een regel in CLAUDE.md staat voordat de app een oordeel geeft (MinRuleAge in internal/services/lessons_rules.go). */
+export const RULE_MIN_DAYS = 7;
 
 /** Wat een agent deed als een teken in de wachtrij steeds terugkomt, als gewoonte in gewone woorden (canvas D31). */
 const HABITS: Record<SmellKind, string> = {
@@ -90,6 +93,59 @@ export function lessonSentence(events: number, ready: number): string {
   }
 
   return `${first} ${ready === 1 ? '1 pattern' : `${ready} patterns`} came back often enough to become a rule in CLAUDE.md.`;
+}
+
+/** Wat de app van een toegevoegde regel zegt, als label met een kleur (RuleEarly, RuleQuiet, RuleRecurring en RuleUnmeasured in Go). */
+export function ruleVerdict(rule: RuleEffect): { label: string; tone: string } {
+
+  switch (rule.verdict) {
+    case 'early':
+      return { label: 'Too early to say', tone: 'early' };
+    case 'quiet':
+      return { label: 'Has not come back', tone: 'quiet' };
+    case 'recurring':
+      return { label: 'Came back', tone: 'recurring' };
+    default:
+      return { label: 'Not measurable', tone: 'unmeasured' };
+  }
+}
+
+/** Waarop een regel geteld wordt: de gewoonten en bestanden die de notities erachter gemeen hadden. */
+export function ruleSubject(rule: RuleEffect): string {
+
+  if (rule.patterns.length === 0) {
+
+    return 'The notes behind this rule had no sign or file in common, so there is nothing to count.';
+  }
+
+  const names = rule.patterns.map((pattern) => {
+    const [kind, ...name] = pattern.split(':');
+
+    return kind === 'smell' ? habitOf(name.join(':')) : name.join(':');
+  });
+
+  return listOf(names);
+}
+
+/** Het aantal notities met dat patroon vóór en na het toevoegen: "3 before · 1 since". */
+export function ruleCounts(rule: RuleEffect): string {
+
+  return `${plural(rule.before, 'note')} before · ${rule.after} since`;
+}
+
+/** Wat een oordeel betekent, voor onder de muis. */
+export function ruleHint(rule: RuleEffect): string {
+
+  switch (rule.verdict) {
+    case 'early':
+      return `The rule has been in CLAUDE.md less than ${RULE_MIN_DAYS} days. A quiet pattern may only mean no agent got to it yet.`;
+    case 'quiet':
+      return 'No note with this pattern since the rule was added. That is a good sign, not a proof.';
+    case 'recurring':
+      return 'Notes with this pattern still came in after the rule was added. The rule may be too vague, or agents may not read it.';
+    default:
+      return 'Only rules that came from a suggestion with a pattern behind it can be counted. The app does not guess a pattern from the text.';
+  }
 }
 
 /** Hoeveel notities een patroon nog nodig heeft; 0 als het klaar is. */

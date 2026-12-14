@@ -130,6 +130,14 @@ type data struct {
 	// Lessons zijn per repository (zie repositoryKey) de gebeurtenissen waarvan een agent kan leren: een
 	// afgewezen branch, een herstelronde (zie services.LessonService).
 	Lessons map[string][]LessonEvent `json:"lessons,omitempty"`
+	// AdoptedRules zijn per repository (zie repositoryKey) de regels die de gebruiker uit de leerlus in CLAUDE.md zette, met het
+	// moment en de patronen erachter, zodat de app kan meten of het patroon daarna nog terugkomt (zie services.LessonService).
+	AdoptedRules map[string][]AdoptedRule `json:"adoptedRules,omitempty"`
+	// GoldenTasks zijn per repository (zie repositoryKey) de taken van de herhaalset, GoldenRuns hun uitslagen en GoldenBars de
+	// drempel in procenten (zie golden.go).
+	GoldenTasks map[string][]GoldenTask `json:"goldenTasks,omitempty"`
+	GoldenRuns  map[string][]GoldenRun  `json:"goldenRuns,omitempty"`
+	GoldenBars  map[string]int          `json:"goldenBars,omitempty"`
 	// Routines zijn per repository (zie repositoryKey) de routines voor achtergrond-agents (zie routines.go).
 	Routines map[string]RoutineSet `json:"routines,omitempty"`
 	// Prompts zijn per repository (zie repositoryKey) de opdrachten met hun uitkomst (zie prompts.go).
@@ -240,6 +248,28 @@ type LessonFinding struct {
 	File string `json:"file"`
 	Line int    `json:"line,omitempty"`
 	Text string `json:"text,omitempty"`
+}
+
+// AdoptedRule is een regel die de gebruiker uit een voorstel van de leerlus in CLAUDE.md zette. At is het moment van toevoegen;
+// Patterns zijn de sleutels ("smell:<soort>" of "file:<pad>", zie services.LessonCandidate) die de bronnen van de regel gemeen
+// hadden. Ze worden bij het toevoegen vastgelegd: de bronnen zelf kunnen later wegvallen (Remove, of de grens van het aantal).
+type AdoptedRule struct {
+	ID   string    `json:"id"`
+	At   time.Time `json:"at"`
+	Rule string    `json:"rule"`
+	// Sources zijn de ID's van de gebeurtenissen waaruit de regel kwam; Patterns wat die gemeen hadden.
+	Sources  []string `json:"sources"`
+	Patterns []string `json:"patterns"`
+}
+
+// AdoptedRules zijn de regels van de repository met hoofdwerkmap repository die uit de leerlus kwamen, de oudste eerst.
+func (s *Store) AdoptedRules(repository string) ([]AdoptedRule, error) {
+	return read(s, func(d data) []AdoptedRule { return d.AdoptedRules[repositoryKey(repository)] })
+}
+
+// SetAdoptedRules bewaart de regels van de repository; een lege lijst haalt ze weg.
+func (s *Store) SetAdoptedRules(repository string, rules []AdoptedRule) error {
+	return s.update(func(d *data) { setEntry(&d.AdoptedRules, repositoryKey(repository), rules, len(rules) == 0) })
 }
 
 // LessonEvents zijn de gebeurtenissen van de repository met hoofdwerkmap repository, de oudste eerst.

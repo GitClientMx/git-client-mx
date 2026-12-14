@@ -36,6 +36,201 @@ export class AgentBoundary {
 }
 
 /**
+ * GoldenCompare is het oordeel van Claude over een herhaling naast de referentie.
+ */
+export class GoldenCompare {
+    /**
+     * Verdict is "same", "partly" of "different".
+     */
+    "verdict": string;
+    "note": string;
+
+    /** Creates a new GoldenCompare instance. */
+    constructor($$source: Partial<GoldenCompare> = {}) {
+        if (!("verdict" in $$source)) {
+            this["verdict"] = "";
+        }
+        if (!("note" in $$source)) {
+            this["note"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GoldenCompare instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GoldenCompare {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GoldenCompare($$parsedSource as Partial<GoldenCompare>);
+    }
+}
+
+/**
+ * GoldenResult is de uitslag van één taak in één run.
+ */
+export class GoldenResult {
+    "taskId": string;
+
+    /**
+     * Task is het begin van de opdracht, zodat de uitslag leesbaar blijft als de taak is weggehaald.
+     */
+    "task": string;
+
+    /**
+     * Verdict is "pass", "fail" of "error" (de herhaling kwam niet tot een oordeel).
+     */
+    "verdict": string;
+
+    /**
+     * Reasons zijn de redenen van een fail of error, in gewone woorden.
+     */
+    "reasons": string[];
+
+    /**
+     * Tests is "passed", "failed" of "none" (geen testcommando, of niet gedraaid).
+     */
+    "tests": string;
+
+    /**
+     * Smells zijn de soorten smell die de wachtrij in de herhaling zou zien.
+     */
+    "smells": string[];
+
+    /**
+     * Overlap is het deel van de bestanden van de referentie dat de herhaling ook raakte, in procenten.
+     */
+    "overlap": number;
+
+    /**
+     * Files zijn de bestanden die de herhaling veranderde.
+     */
+    "files": string[];
+
+    /**
+     * Compare is het oordeel van Claude; nil als Claude niet gevraagd kon worden.
+     */
+    "compare": GoldenCompare | null;
+
+    /** Creates a new GoldenResult instance. */
+    constructor($$source: Partial<GoldenResult> = {}) {
+        if (!("taskId" in $$source)) {
+            this["taskId"] = "";
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+        if (!("verdict" in $$source)) {
+            this["verdict"] = "";
+        }
+        if (!("reasons" in $$source)) {
+            this["reasons"] = [];
+        }
+        if (!("tests" in $$source)) {
+            this["tests"] = "";
+        }
+        if (!("smells" in $$source)) {
+            this["smells"] = [];
+        }
+        if (!("overlap" in $$source)) {
+            this["overlap"] = 0;
+        }
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("compare" in $$source)) {
+            this["compare"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GoldenResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GoldenResult {
+        const $$createField3_0 = $$createType0;
+        const $$createField5_0 = $$createType0;
+        const $$createField7_0 = $$createType0;
+        const $$createField8_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("reasons" in $$parsedSource) {
+            $$parsedSource["reasons"] = $$createField3_0($$parsedSource["reasons"]);
+        }
+        if ("smells" in $$parsedSource) {
+            $$parsedSource["smells"] = $$createField5_0($$parsedSource["smells"]);
+        }
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField7_0($$parsedSource["files"]);
+        }
+        if ("compare" in $$parsedSource) {
+            $$parsedSource["compare"] = $$createField8_0($$parsedSource["compare"]);
+        }
+        return new GoldenResult($$parsedSource as Partial<GoldenResult>);
+    }
+}
+
+/**
+ * GoldenRun is één keer de hele set draaien: wanneer, om welke reden, en wat eruit kwam.
+ */
+export class GoldenRun {
+    "id": string;
+    "at": Date;
+
+    /**
+     * Cause is waarom de gebruiker de set draaide, bijvoorbeeld "reworded the lint rule"; mag leeg zijn.
+     */
+    "cause": string;
+
+    /**
+     * Bar is de drempel in procenten die op dat moment gold.
+     */
+    "bar": number;
+    "passed": number;
+    "results": GoldenResult[];
+
+    /** Creates a new GoldenRun instance. */
+    constructor($$source: Partial<GoldenRun> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+        if (!("cause" in $$source)) {
+            this["cause"] = "";
+        }
+        if (!("bar" in $$source)) {
+            this["bar"] = 0;
+        }
+        if (!("passed" in $$source)) {
+            this["passed"] = 0;
+        }
+        if (!("results" in $$source)) {
+            this["results"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GoldenRun instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GoldenRun {
+        const $$createField1_0 = $Create.DateFromTime;
+        const $$createField5_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("at" in $$parsedSource) {
+            $$parsedSource["at"] = $$createField1_0($$parsedSource["at"]);
+        }
+        if ("results" in $$parsedSource) {
+            $$parsedSource["results"] = $$createField5_0($$parsedSource["results"]);
+        }
+        return new GoldenRun($$parsedSource as Partial<GoldenRun>);
+    }
+}
+
+/**
  * LessonEvent is een gebeurtenis die zegt "dit ging niet goed": een afgewezen branch uit de
  * merge-wachtrij, of een herstelronde die de gebruiker toelichtte. De store bewaart ze lokaal, per
  * repository; de app stuurt ze nooit zonder opdracht van de gebruiker ergens heen.
@@ -101,7 +296,7 @@ export class LessonEvent {
         const $$createField2_0 = $Create.DateFromTime;
         const $$createField5_0 = $$createType0;
         const $$createField6_0 = $$createType0;
-        const $$createField7_0 = $$createType2;
+        const $$createField7_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("at" in $$parsedSource) {
             $$parsedSource["at"] = $$createField2_0($$parsedSource["at"]);
@@ -512,7 +707,7 @@ export class ShotRoute {
      * Creates a new ShotRoute instance from a string or object.
      */
     static createFrom($$source: any = {}): ShotRoute {
-        const $$createField1_0 = $$createType4;
+        const $$createField1_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField1_0($$parsedSource["steps"]);
@@ -654,7 +849,7 @@ export class WorktreeSetup {
      */
     static createFrom($$source: any = {}): WorktreeSetup {
         const $$createField0_0 = $$createType0;
-        const $$createField6_0 = $$createType6;
+        const $$createField6_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
@@ -668,9 +863,13 @@ export class WorktreeSetup {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = LessonFinding.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = ShotStep.createFrom;
+const $$createType1 = GoldenCompare.createFrom;
+const $$createType2 = $Create.Nullable($$createType1);
+const $$createType3 = GoldenResult.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = ShotRoute.createFrom;
+const $$createType5 = LessonFinding.createFrom;
 const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = ShotStep.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = ShotRoute.createFrom;
+const $$createType10 = $Create.Array($$createType9);

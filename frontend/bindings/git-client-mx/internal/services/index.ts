@@ -24,6 +24,7 @@ import * as DiffToolService from "./difftoolservice.js";
 import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
 import * as GitFlowService from "./gitflowservice.js";
+import * as GoldenService from "./goldenservice.js";
 import * as GroupService from "./groupservice.js";
 import * as HandoverService from "./handoverservice.js";
 import * as HealthService from "./healthservice.js";
@@ -99,6 +100,7 @@ export {
     DossierService,
     ForgeService,
     GitFlowService,
+    GoldenService,
     GroupService,
     HandoverService,
     HealthService,
@@ -159,6 +161,7 @@ export {
     AcrossLocal,
     AcrossRepository,
     ActionPreview,
+    AdoptedRule,
     AdversaryCheck,
     AdversaryFile,
     AdversaryProposal,
@@ -270,6 +273,12 @@ export {
     GitFlowFinish,
     GitFlowSettings,
     GitInfo,
+    GoldenCandidate,
+    GoldenCompareInput,
+    GoldenReplayState,
+    GoldenRunState,
+    GoldenSet,
+    GoldenTaskInfo,
     GraphEdge,
     GraphRow,
     GraphView,
@@ -460,6 +469,7 @@ export {
     RouteShots,
     RoutineInfo,
     RoutineList,
+    RuleEffect,
     RunInfo,
     SSHKeys,
     SavedScopeCheck,

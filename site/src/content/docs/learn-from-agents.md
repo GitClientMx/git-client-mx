@@ -85,6 +85,54 @@ what is there), or the notes behind it have no words to learn from.
 What it does not do: take a smell that you simply clicked away as a note, write to the `.claude/` folder, or suggest rules by
 itself after a merge. You ask for them.
 
+## Did the rule work?
+
+When you add rules from a suggestion (**Add to CLAUDE.md** or **Add and commit**), the app writes down which rules they were,
+when you added them, and which patterns the notes behind each rule had in common. Under the two columns, **Rules you added**
+then shows for each rule how many notes with that pattern came in **before** you added it, and how many **since**:
+
+- **Too early to say**: the rule has been in `CLAUDE.md` for less than 7 days. A quiet pattern may only mean that no agent got
+  to it yet.
+- **Has not come back**: no note with that pattern since the rule was added. A good sign, not a proof.
+- **Came back**: notes with that pattern still arrived after the rule. The rule may be too vague, or agents are not reading it:
+  reword it, or make it more concrete.
+- **Not measurable**: the notes behind the rule had nothing in common, so there is nothing to count.
+
+The same rules as for patterns apply: a file only counts from a note in which you said something. Only rules that came from a
+suggestion are measured. A rule you wrote by hand, or added before this existed, does not show up: the app does not guess a
+pattern from the text. The counts are kept on your computer with the rest of the notes, and **Forget** on a note changes them.
+
+## Repeat finished tasks: the golden set
+
+A rule in `CLAUDE.md`, a new model or a changed MCP tool can make agents better or worse, and you only find out by running into
+it. The **Golden set** board (also on the Worktrees view) lets you check on purpose: it takes tasks that went well, lets agents do
+them again, and gives you a score.
+
+**What can go in.** A task from the [prompt library](#a-library-of-the-tasks-you-gave) that landed through the merge queue without
+repair rounds, on a branch this app started, so the app knows which commit it began from. Press **Add to the set**. At that moment
+the app freezes what landed (the files and the diff), so the branch can go later. The set holds at most 10 tasks.
+
+**Run it.** After you changed `CLAUDE.md`, the model or the tools, press **Run the set…** and, if you like, write what changed. The
+app asks first: it starts one Claude Code agent per task, all at once, in the terminal panel. Each works on a throw-away branch from
+the commit its task started from, with the instructions and tools you have now. Nothing is merged.
+
+**How a task is judged.** When an agent says it is done (or you press **Judge what is there now** for one that is stuck), the app
+checks:
+
+- the repository tests pass on what the agent made, run like the merge queue runs them;
+- the merge queue would flag no shortcut, such as skipped tests or silenced warnings;
+- the agent changed at least 50% of the files the original change touched;
+- and when all of that holds, Claude lays the repeat next to the original diff and says whether it is the same change, part of it or
+  something else. Only *something else* fails the task. When Claude cannot be asked (no API key, or the repository is set to always
+  show what is sent), that is shown as *unknown* and the other checks decide. If anything above fails, Claude is not asked at all.
+
+Every failed task says why. When all tasks are judged, the app removes the branches and keeps the score: how many passed, the
+percentage against your **bar** (80% unless you change it), what you wrote about the change, and whether it went up or down against
+the run before. That is the number to look at before and after you change an instruction.
+
+Two things to know. The repeat is the same task, not the same answer: another way to the same result counts as *the same*, which is
+why Claude gets the last word on tasks that otherwise pass. And a run costs what ten agents cost: it only starts when you press the button.
+
 ## A library of the tasks you gave
 
 Some tasks work every time ("add a test that fails first, then the fix"), others end in repair rounds. Once you start agents

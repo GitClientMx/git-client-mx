@@ -143,6 +143,26 @@
       }
     </div>
   </div>
+
+  @if (lessons.rules().length > 0) {
+    <div class="rules">
+      <h4 class="caps">Rules you added <span class="caps__hint">· did the pattern come back?</span></h4>
+      <ul class="rules__list">
+        @for (rule of lessons.rules(); track rule.id) {
+          @let verdict = ruleVerdict(rule);
+          <li class="rule">
+            <div class="rule__head">
+              <span [class]="'rule__verdict rule__verdict--' + verdict.tone" [title]="ruleHint(rule)">{{ verdict.label }}</span>
+              <span class="rule__counts">{{ rule.patterns.length > 0 ? ruleCounts(rule) : '' }}</span>
+              <span class="rule__date">added {{ rule.at | date: 'd MMM' }}</span>
+            </div>
+            <p class="rule__text selectable">{{ rule.rule }}</p>
+            <p class="rule__subject">{{ ruleSubject(rule) }}</p>
+          </li>
+        }
+      </ul>
+    </div>
+  }
 </section>
 
 <ng-template #pattern let-candidate>

@@ -332,6 +332,21 @@ func lastOpen(records []settings.PromptRecord, match func(settings.PromptRecord)
 }
 
 // update past de opdrachten van de repository met hoofdwerkmap main aan onder het slot.
+// forget haalt de opdrachten van deze branches uit de bibliotheek: wegwerp-agents, zoals de herhalingen van de herhaalset, horen er niet in.
+// Zonder PromptService, of zonder dat er iets te vergeten valt, doet het niets; een fout komt in het log.
+func (s *PromptService) forget(main string, branches []string) {
+	if s == nil || len(branches) == 0 {
+		return
+	}
+
+	err := s.update(main, func(records []settings.PromptRecord) ([]settings.PromptRecord, error) {
+		return slices.DeleteFunc(slices.Clone(records), func(r settings.PromptRecord) bool { return slices.Contains(branches, r.Branch) }), nil
+	})
+	if err != nil {
+		slog.Warn("prompt library", "action", "forget", "error", err)
+	}
+}
+
 func (s *PromptService) update(main string, edit func([]settings.PromptRecord) ([]settings.PromptRecord, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

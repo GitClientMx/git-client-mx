@@ -1,0 +1,161 @@
+<section class="golden" aria-labelledby="golden-title">
+  <header class="golden__head">
+    <span class="golden__tile" aria-hidden="true"><app-icon name="check" [size]="17" /></span>
+    <span class="golden__headline">
+      <h3 id="golden-title" class="golden__title">Golden set</h3>
+      <span class="golden__lead">{{ sentence() }}</span>
+    </span>
+  </header>
+
+  <div class="golden__body">
+    <div class="golden__run">
+      @if (golden.running()) {
+        <h4 class="caps">Running <span class="caps__hint">· the agents are repeating the tasks</span></h4>
+        <ul class="replays">
+          @for (item of golden.run()?.replays ?? []; track item.taskId) {
+            <li class="replays__item">
+              <span class="replays__task">{{ item.task }}</span>
+              <span class="replays__line" [class.replays__line--done]="item.judged">{{ replay(item.message, item.judged, item.verdict) }}</span>
+            </li>
+          }
+        </ul>
+        <div class="golden__actions">
+          <button
+            type="button"
+            class="button button--small"
+            title="Judge what is in the branches now, also for an agent that is not done. Use this when one is stuck."
+            [disabled]="golden.busy()"
+            (click)="golden.finish()"
+          >
+            Judge what is there now
+          </button>
+          <button type="button" class="button button--small button--danger" title="Stop the agents and throw everything away, without a score" [disabled]="golden.busy()" (click)="golden.discard()">
+            Stop and discard
+          </button>
+        </div>
+      } @else {
+        <h4 class="caps">Run <span class="caps__hint">· after you changed CLAUDE.md, the model or the tools</span></h4>
+        <div class="golden__form">
+          <input
+            type="text"
+            class="golden__cause"
+            placeholder="What changed? (optional, kept with the score)"
+            maxlength="200"
+            aria-label="What changed"
+            [value]="cause()"
+            (appInput)="cause.set($event)"
+          />
+          <label class="golden__bar" title="This share of the tasks has to pass for a run to count as good">
+            Bar
+            <input type="number" min="1" max="100" aria-label="Pass bar in percent" [value]="golden.bar()" (appChange)="changeBar($event)" />%
+          </label>
+          <button type="button" class="button button--primary" [disabled]="golden.busy() || golden.tasks().length === 0" (click)="start()">
+            <app-icon name="play" [size]="14" /> Run the set…
+          </button>
+        </div>
+        <p class="golden__hint">
+          A task passes when the repository tests pass, the merge queue would flag no shortcut, the repeat touches at least {{ minOverlap }}% of the files the
+          original touched, and Claude does not say it is something else than the original.
+        </p>
+      }
+    </div>
+
+    <div class="golden__cols">
+      <div class="golden__left">
+        <h4 class="caps">The set <span class="caps__count">{{ golden.tasks().length }} of {{ maxTasks }}</span></h4>
+        @if (golden.tasks().length === 0) {
+          <p class="golden__empty">No tasks yet. Add a finished task from the list below.</p>
+        }
+        <ul class="tasks">
+          @for (task of golden.tasks(); track task.id) {
+            <li class="task">
+              <p class="task__text selectable">{{ task.task }}</p>
+              <p class="task__detail">
+                {{ plural(task.refFiles.length, 'file') }} changed then
+                @if (task.label) {
+                  · {{ task.label }}
+                }
+                · added {{ task.added | date: 'd MMM' }}
+                <button type="button" class="golden__link" [disabled]="golden.busy() || golden.running()" (click)="take(task)">Take out</button>
+              </p>
+            </li>
+          }
+        </ul>
+
+        <h4 class="caps">Finished tasks that can be added</h4>
+        @if (golden.candidates().length === 0) {
+          <p class="golden__empty">
+            Only a task that landed through the merge queue without repair rounds, from a branch this app started, can be added.
+          </p>
+        }
+        <ul class="tasks">
+          @for (candidate of candidates(); track candidate.promptId) {
+            <li class="task">
+              <p class="task__text selectable">{{ candidate.task }}</p>
+              <p class="task__detail">
+                finished {{ candidate.finished | date: 'd MMM' }}
+                <button type="button" class="golden__link" [disabled]="golden.busy() || full()" [title]="full() ? 'The set is full' : 'Keep what landed as the answer to compare repeats with'" (click)="golden.mark(candidate)">
+                  Add to the set
+                </button>
+              </p>
+            </li>
+          }
+        </ul>
+        @if (hiddenCandidates() > 0) {
+          <button type="button" class="golden__link" (click)="allCandidates.set(true)">Show {{ hiddenCandidates() }} more</button>
+        }
+      </div>
+
+      <div class="golden__right">
+        <h4 class="caps">Runs <span class="caps__count">{{ plural(golden.runs().length, 'run') }}</span></h4>
+        @if (golden.runs().length === 0) {
+          <p class="golden__empty">No runs yet. The score of every run is kept here, so you can see whether a change helped or hurt.</p>
+        }
+        <ul class="runs">
+          @for (run of golden.runs(); track run.id) {
+            @let result = score(run);
+            <li class="run">
+              <button type="button" class="run__head" [attr.aria-expanded]="isOpen(run)" (click)="toggle(run)">
+                <span [class]="'run__score run__score--' + (result.met ? 'met' : 'missed')">{{ result.percent }}%</span>
+                <span class="run__what">{{ result.label }} · bar {{ run.bar }}%</span>
+                <span class="run__date">{{ run.at | date: 'd MMM HH:mm' }}</span>
+              </button>
+              @if (run.cause || trend(run, previous(run))) {
+                <p class="run__cause">
+                  @if (run.cause) {
+                    <span class="selectable">{{ run.cause }}</span>
+                  }
+                  @if (trend(run, previous(run))) {
+                    <span class="run__trend">{{ trend(run, previous(run)) }}</span>
+                  }
+                </p>
+              }
+              @if (isOpen(run)) {
+                <ul class="results">
+                  @for (item of run.results; track item.taskId) {
+                    @let mark = verdict(item);
+                    <li class="result">
+                      <div class="result__head">
+                        <span [class]="'result__verdict result__verdict--' + mark.tone">{{ mark.label }}</span>
+                        <span class="result__task">{{ item.task }}</span>
+                      </div>
+                      <p class="result__detail">{{ detail(item) }}</p>
+                      @for (reason of item.reasons; track $index) {
+                        <p class="result__reason selectable">{{ reason }}</p>
+                      }
+                      @if (item.compare; as compare) {
+                        @if (compare.note) {
+                          <p class="result__note selectable">Claude: {{ compare.note }}</p>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>

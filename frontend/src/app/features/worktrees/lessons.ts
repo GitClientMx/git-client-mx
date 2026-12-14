@@ -9,7 +9,7 @@ import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { sentGate } from '../assistant/sent-dialog';
-import { eventDetail, eventKind, habitOf, lessonSentence, READY_AT, silentText, stillNeeded } from './lessons-text';
+import { eventDetail, eventKind, habitOf, lessonSentence, READY_AT, ruleCounts, ruleHint, ruleSubject, ruleVerdict, silentText, stillNeeded } from './lessons-text';
 import { smellKindName } from './merge-queue-text';
 
 /** Zoveel notities toont de lijst; de rest op verzoek. */
@@ -44,6 +44,10 @@ export class Lessons {
   protected readonly eventDetail = eventDetail;
   protected readonly silentText = silentText;
   protected readonly stillNeeded = stillNeeded;
+  protected readonly ruleVerdict = ruleVerdict;
+  protected readonly ruleSubject = ruleSubject;
+  protected readonly ruleCounts = ruleCounts;
+  protected readonly ruleHint = ruleHint;
   protected readonly readyAt = READY_AT;
   protected readonly allEvents = signal(false);
   protected readonly allFiles = signal(false);
