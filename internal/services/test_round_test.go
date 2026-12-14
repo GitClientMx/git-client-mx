@@ -30,7 +30,7 @@ func TestRoundDue(t *testing.T) {
 		{"wekelijks: na zeven nachten wel", weekly, at(14, 23, 30), true},
 	}
 	for _, c := range cases {
-		if got := roundDue(c.round, c.now); got != c.want {
+		if got := roundDue(c.round, c.now, DefaultNightWindow); got != c.want {
 			t.Errorf("%s: roundDue = %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -51,7 +51,7 @@ func newRoundEnv(t *testing.T, command string) *roundEnv {
 	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
 	routines := NewRoutineService(q.workspace, store, store, store, q.service, q.statuses, nil)
 	e := &roundEnv{queueEnv: q, records: make(chan ScheduleRecord, 2), reds: make(chan string, 2)}
-	e.schedule = NewTestRoundSchedule(q.queue, routines, NewRoutineSchedule(routines, q.service), q.tests, func(title, _ string) { e.reds <- title })
+	e.schedule = NewTestRoundSchedule(q.queue, routines, NewRoutineSchedule(routines, q.service), q.tests, nil, func(title, _ string) { e.reds <- title })
 	e.schedule.now = func() time.Time { return at(15, 1, 0) }
 	e.schedule.SetReporter(func(record ScheduleRecord) { e.records <- record })
 

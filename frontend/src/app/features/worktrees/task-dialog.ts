@@ -5,6 +5,7 @@ import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { sendGated } from '../../core/state/prompt-gate';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ScheduleStore } from '../../core/state/schedule-store';
 import { Backend } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -93,7 +94,7 @@ interface TaskContext {
         <select class="field__input" (appChange)="when.set($event === 'at' || $event === 'window' ? $event : 'manual')">
           <option value="manual" [selected]="when() === 'manual'">Now: only when I press Start</option>
           <option value="at" [selected]="when() === 'at'">At a time</option>
-          <option value="window" [selected]="when() === 'window'">In the night window (23:00 to 06:00)</option>
+          <option value="window" [selected]="when() === 'window'">In the night window ({{ schedule.windowText() }})</option>
         </select>
       </label>
       @if (when() === 'at') {
@@ -122,6 +123,7 @@ export class TaskDialog {
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
   private readonly assistant = inject(AssistantStore);
+  protected readonly schedule = inject(ScheduleStore);
 
   protected readonly maxTitle = MAX_TITLE;
   protected readonly attemptChoices = Array.from({ length: MAX_ATTEMPTS }, (_unused, index) => index + 1);

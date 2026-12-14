@@ -43,7 +43,7 @@ func TestNightWindow(t *testing.T) {
 		{at(15, 12, 0), "", false},
 	}
 	for _, c := range cases {
-		if night, in := inNightWindow(c.when); night != c.night || in != c.in {
+		if night, in := DefaultNightWindow.contains(c.when); night != c.night || in != c.in {
 			t.Errorf("inNightWindow(%v) = %q, %v; want %q, %v", c.when, night, in, c.night, c.in)
 		}
 	}
@@ -74,7 +74,7 @@ func TestTaskDue(t *testing.T) {
 		{"mislukte taak wacht op een aanpassing", failed, at(15, 3, 0), 0, false},
 	}
 	for _, c := range cases {
-		if got := taskDue(c.task, c.now, c.nights, DefaultNightStarts); got != c.want {
+		if got := taskDue(c.task, c.now, DefaultNightWindow, c.nights, DefaultNightStarts); got != c.want {
 			t.Errorf("%s: taskDue = %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -86,7 +86,7 @@ func TestTaskScheduleOffersTheFirstDueTaskAndKeepsTheFailure(t *testing.T) {
 	w := newWorktreeEnv(t)
 	queue, _ := newQueueService(w)
 	ctx := context.Background()
-	schedule := NewTaskSchedule(queue, w.service)
+	schedule := NewTaskSchedule(queue, w.service, nil)
 	schedule.now = func() time.Time { return at(15, 3, 0) }
 
 	manual, err := queue.Add(ctx, w.root, TaskInput{Title: "Manual", Task: "Do it by hand", Attempts: 1})

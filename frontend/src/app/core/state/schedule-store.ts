@@ -1,0 +1,98 @@
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+
+import { Backend, ScheduleLimits, ScheduleOverview } from '../wails/backend';
+import { ToastStore } from './toast-store';
+import { RepositoryStore } from './repository-store';
+import { Resource } from './resource';
+
+const DEFAULT_START = 23;
+const DEFAULT_END = 6;
+
+/** Een uur als "07:00". */
+function hour(value: number): string {
+
+  return `${String(value).padStart(2, '0')}:00`;
+}
+
+/** Hoe vaak het overzicht zichzelf ververst terwijl het nodig is: de scheduler tikt elke minuut. */
+const REFRESH_MS = 60_000;
+
+/**
+ * De stand van de scheduler van de backend (docs/ONTWIKKELEN.md, 111): wat er loopt, wat er gepland is en wat er gebeurde.
+ * De backend start zelf; deze store laat het zien. Het overzicht ververst zich bij elke uitkomst die de scheduler meldt en
+ * elke minuut, en wordt alleen geladen zolang er een repository open is.
+ */
+@Injectable({ providedIn: 'root' })
+export class ScheduleStore {
+
+  private readonly backend = inject(Backend);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
+  private readonly overview = new Resource<ScheduleOverview | null>(null);
+  private readonly limitsState = signal<ScheduleLimits | null>(null);
+
+  /** De stand; `null` zolang hij niet geladen is. */
+  readonly value = this.overview.value;
+  /** Waarom laden niet lukte. */
+  readonly error = this.overview.error;
+  /** De grenzen van de scheduler; `null` zolang ze niet geladen zijn. */
+  readonly limits = this.limitsState.asReadonly();
+  /** Het nachtvenster als tekst, zoals "23:00 to 06:00"; de standaard zolang de grenzen niet geladen zijn. */
+  readonly windowText = computed(() => {
+    const window = this.limitsState()?.window;
+
+    return `${hour(window?.start ?? DEFAULT_START)} to ${hour(window?.end ?? DEFAULT_END)}`;
+  });
+
+  constructor() {
+
+    const stop = this.backend.onScheduleStarted(() => void this.load());
+    const timer = setInterval(() => void this.load(), REFRESH_MS);
+
+    inject(DestroyRef).onDestroy(() => {
+      stop();
+      clearInterval(timer);
+    });
+
+    effect(() => {
+      this.repositories.repository();
+      untracked(() => void this.load());
+    });
+  }
+
+  /** Haalt de stand opnieuw op. */
+  async load(): Promise<void> {
+
+    if (this.repositories.isOpen()) {
+      await this.overview.load(() => this.backend.scheduleOverview());
+    }
+
+    await this.loadLimits();
+  }
+
+  /** Haalt de grenzen van de scheduler op; ze horen bij de app, niet bij een repository. */
+  async loadLimits(): Promise<void> {
+
+    try {
+      this.limitsState.set(await this.backend.scheduleLimits());
+    } catch {
+      // De grenzen zijn een hulpmiddel voor labels; zonder ze blijft de standaard staan.
+    }
+  }
+
+  /** Bewaart de grenzen. `false` als de backend ze weigerde; de reden staat dan in een toast. */
+  async saveLimits(limits: ScheduleLimits): Promise<boolean> {
+
+    try {
+      await this.backend.setScheduleLimits(limits);
+    } catch (error) {
+      this.toasts.failure(error);
+
+      return false;
+    }
+
+    await this.load();
+
+    return true;
+  }
+}

@@ -53,6 +53,8 @@ import * as ReproWriterService from "./reprowriterservice.js";
 import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
 import * as RoutineService from "./routineservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
+import * as ScheduleOverviewService from "./scheduleoverviewservice.js";
+import * as ScheduleSettingsService from "./schedulesettingsservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SemanticService from "./semanticservice.js";
@@ -126,6 +128,8 @@ export {
     ReviewFeedbackService,
     RoutineService,
     SSHKeyService,
+    ScheduleOverviewService,
+    ScheduleSettingsService,
     SearchService,
     SecretService,
     SemanticService,
@@ -347,6 +351,7 @@ export {
     MutationResult,
     MutationRun,
     NewAgents,
+    NightWindow,
     NormalizationCheck,
     NormalizationCollision,
     NoteSuggestion,
@@ -458,6 +463,8 @@ export {
     RunInfo,
     SSHKeys,
     SavedScopeCheck,
+    ScheduleLimits,
+    ScheduleOverview,
     ScheduleRecord,
     ScopeCheck,
     ScopeFile,

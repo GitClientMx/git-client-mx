@@ -43,6 +43,7 @@ type TestRoundSchedule struct {
 	routines *RoutineService
 	fix      *RoutineSchedule
 	store    TestRoundStore
+	limits   func() ScheduleLimits
 	now      func() time.Time
 
 	mu      sync.Mutex
@@ -52,9 +53,14 @@ type TestRoundSchedule struct {
 	onRed   func(title, body string)
 }
 
-// NewTestRoundSchedule maakt de bron. onRed (mag nil zijn) meldt een rode ronde aan de gebruiker.
-func NewTestRoundSchedule(queue *MergeQueue, routines *RoutineService, fix *RoutineSchedule, store TestRoundStore, onRed func(title, body string)) *TestRoundSchedule {
-	return &TestRoundSchedule{queue: queue, routines: routines, fix: fix, store: store, now: time.Now, running: map[string]bool{}, red: map[string]bool{}, onRed: onRed}
+// NewTestRoundSchedule maakt de bron. onRed (mag nil zijn) meldt een rode ronde aan de gebruiker. limits geeft het
+// nachtvenster; nil is de standaard.
+func NewTestRoundSchedule(queue *MergeQueue, routines *RoutineService, fix *RoutineSchedule, store TestRoundStore, limits func() ScheduleLimits, onRed func(title, body string)) *TestRoundSchedule {
+	if limits == nil {
+		limits = DefaultScheduleLimits
+	}
+
+	return &TestRoundSchedule{queue: queue, routines: routines, fix: fix, store: store, limits: limits, now: time.Now, running: map[string]bool{}, red: map[string]bool{}, onRed: onRed}
 }
 
 // SetReporter zet waar de uitslag van een lopende ronde heen gaat: de geschiedenis van de scheduler.
@@ -70,8 +76,8 @@ func (*TestRoundSchedule) Name() string { return "test-round" }
 
 // roundDue zegt of de ronde nu aan de beurt is: in het nachtvenster, en nog niet in deze nacht (nightly) of minder dan
 // weeklyNights nachten geleden (weekly).
-func roundDue(round settings.TestRound, now time.Time) bool {
-	night, in := inNightWindow(now)
+func roundDue(round settings.TestRound, now time.Time, window NightWindow) bool {
+	night, in := window.contains(now)
 	if !in || round.Mode == TestRoundOff || round.LastNight == night {
 		return false
 	}
@@ -104,7 +110,7 @@ func (t *TestRoundSchedule) Due(ctx context.Context, root string) ([]ScheduledIt
 	if red && t.fixCanStart(ctx, root) {
 		due = append(due, ScheduledItem{ID: testFixItem, Title: "Fix newly failing tests after the red test round", Agents: 1})
 	}
-	if command, _ := t.queue.testCommand(main); !running && command != "" && roundDue(round, t.now()) { //nolint:errcheck // Zonder instellingen: geen testcommando, dus geen ronde.
+	if command, _ := t.queue.testCommand(main); !running && command != "" && roundDue(round, t.now(), t.limits().Window) { //nolint:errcheck // Zonder instellingen: geen testcommando, dus geen ronde.
 		due = append(due, ScheduledItem{ID: testRoundItem, Title: "Test round on main", Agents: 0})
 	}
 
@@ -151,7 +157,7 @@ func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) ([]strin
 		return nil, toError(err)
 	}
 	// De nacht telt vanaf het begin: een herstart van de app midden in de ronde start er geen tweede.
-	round.LastNight, _ = inNightWindow(t.now())
+	round.LastNight, _ = t.limits().Window.contains(t.now())
 	if err := t.store.SetTestRound(main, round); err != nil {
 		return nil, toError(err)
 	}
@@ -213,12 +219,13 @@ func (t *TestRoundSchedule) Next(ctx context.Context, root string, now time.Time
 	}
 
 	// Hoogstens acht nachten vooruit: een wekelijkse ronde is dan aan de beurt.
+	window := t.limits().Window
 	for day := range weeklyNights + 1 {
-		start := nextNightStart(now.AddDate(0, 0, day))
+		start := window.nextStart(now)
 		if day > 0 {
-			start = time.Date(now.Year(), now.Month(), now.Day()+day, nightWindowStart, 0, 0, 0, now.Location())
+			start = window.startOf(now.AddDate(0, 0, day))
 		}
-		if roundDue(round, start) {
+		if roundDue(round, start, window) {
 			return start, "Test round on main"
 		}
 	}

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"git-client-mx/internal/settings"
 )
 
 // De scheduler (roadmap 111): één klok in de backend die bronnen laat starten wat volgens hun ritme aan de beurt is, ook
@@ -99,12 +101,17 @@ type ScheduleOptions struct {
 	// Summarize krijgt eenmaal per dag, vanaf 08:00 en bij het eerste gebruik daarna, een samenvatting van wat de scheduler
 	// sinds de vorige deed (de ochtendsamenvatting). Mag nil zijn; zonder uitkomsten komt er geen.
 	Summarize func(title, body string)
+	// Log bewaart de geschiedenis en de stand van de ochtendsamenvatting over een herstart heen. Mag nil zijn: dan begint de
+	// scheduler bij elke start leeg.
+	Log ScheduleLogStore
 	// Each wordt elke tik voor elke repository aangeroepen, ook als er niets aan de beurt is: voor wat alleen een klok
 	// nodig heeft, zoals het nachtvenster van de merge-wachtrij (113). Mag nil zijn.
 	Each func(ctx context.Context, root string)
 	// Started meldt elke uitkomst, voor een toast in het venster. Mag nil zijn.
 	Started func(ScheduleRecord)
-	// MaxAgents en DailyCap vervangen hun standaard als ze groter dan nul zijn.
+	// Limits geeft de grenzen bij elke tik, zodat een wijziging in Instellingen meteen geldt. Nil gebruikt MaxAgents en
+	// DailyCap, en voor wat nul is de standaard.
+	Limits    func() ScheduleLimits
 	MaxAgents int
 	DailyCap  int
 }
@@ -142,14 +149,14 @@ type ScheduleService struct {
 
 // NewScheduleService maakt een ScheduleService; de klok begint nu.
 func NewScheduleService(options ScheduleOptions) *ScheduleService {
-	if options.MaxAgents <= 0 {
-		options.MaxAgents = DefaultMaxScheduledAgents
-	}
-	if options.DailyCap <= 0 {
-		options.DailyCap = DefaultScheduleDailyCap
-	}
 	s := &ScheduleService{options: options, now: time.Now, states: map[schedulerKey]*schedulerState{}}
 	s.started = s.now()
+	s.restore()
+	if s.options.Limits == nil {
+		s.options.Limits = func() ScheduleLimits {
+			return ScheduleLimits{MaxAgents: s.options.MaxAgents, DailyCap: s.options.DailyCap}
+		}
+	}
 
 	return s
 }
@@ -236,7 +243,7 @@ func (s *ScheduleService) tickSource(ctx context.Context, root string, source Sc
 func (s *ScheduleService) start(ctx context.Context, root string, source ScheduleSource, item ScheduledItem) bool {
 	now := s.now()
 	key := schedulerKey{root: root, source: source.Name(), id: item.ID}
-	agents := item.Agents
+	agents, limits := item.Agents, s.limits()
 
 	s.mu.Lock()
 	state := s.states[key]
@@ -250,11 +257,11 @@ func (s *ScheduleService) start(ctx context.Context, root string, source Schedul
 		s.mu.Unlock()
 
 		return true
-	case s.today >= s.options.DailyCap:
+	case s.today >= limits.DailyCap:
 		s.mu.Unlock()
 
 		return false
-	case s.runningAgents()+agents > s.options.MaxAgents:
+	case s.runningAgents()+agents > limits.MaxAgents:
 		s.mu.Unlock()
 
 		return false
@@ -330,11 +337,52 @@ func (s *ScheduleService) runningAgents() int {
 	return len(s.running)
 }
 
-// remember zet record achteraan de geschiedenis. Aanroepen onder s.mu.
+// remember zet record achteraan de geschiedenis en bewaart die. Aanroepen onder s.mu.
 func (s *ScheduleService) remember(record ScheduleRecord) {
 	s.history = append(s.history, record)
 	if len(s.history) > maxScheduleHistory {
 		s.history = s.history[len(s.history)-maxScheduleHistory:]
+	}
+	s.save()
+}
+
+// ScheduleLogStore is waar de geschiedenis staat: de instellingen van de app.
+type ScheduleLogStore interface {
+	ScheduleLog() (settings.ScheduleLog, error)
+	SetScheduleLog(log settings.ScheduleLog) error
+}
+
+// restore leest de bewaarde geschiedenis terug. Een fout daarbij is geen reden om niet te starten.
+func (s *ScheduleService) restore() {
+	if s.options.Log == nil {
+		return
+	}
+	log, err := s.options.Log.ScheduleLog()
+	if err != nil {
+		slog.Warn("scheduler: geschiedenis lezen", "error", err)
+
+		return
+	}
+
+	for _, run := range log.Runs {
+		s.history = append(s.history, ScheduleRecord(run))
+	}
+	s.history = s.history[max(len(s.history)-maxScheduleHistory, 0):]
+	s.summarizedAt, s.summaryDay = log.SummarizedAt, log.SummaryDay
+}
+
+// save bewaart de geschiedenis en de stand van de samenvatting. Aanroepen onder s.mu.
+func (s *ScheduleService) save() {
+	if s.options.Log == nil {
+		return
+	}
+
+	log := settings.ScheduleLog{Runs: make([]settings.ScheduleRun, 0, len(s.history)), SummarizedAt: s.summarizedAt, SummaryDay: s.summaryDay}
+	for _, record := range s.history {
+		log.Runs = append(log.Runs, settings.ScheduleRun(record))
+	}
+	if err := s.options.Log.SetScheduleLog(log); err != nil {
+		slog.Warn("scheduler: geschiedenis bewaren", "error", err)
 	}
 }
 
@@ -381,6 +429,7 @@ func (s *ScheduleService) summarize(now time.Time) {
 	s.summaryDay = day
 	since := s.summarizedAt
 	s.summarizedAt = now
+	s.save()
 	var started, failed, passed, red int
 	for _, record := range s.history {
 		if !record.At.After(since) {
@@ -433,4 +482,69 @@ func (s *ScheduleService) RunningAgents() int {
 // een service een binding, en de frontend heeft dit niet nodig.
 func TerminalRunning(terminals *TerminalService, id string) bool {
 	return slices.ContainsFunc(terminals.List(), func(t Terminal) bool { return t.ID == id && t.Running })
+}
+
+// ScheduleOverview is wat het overzicht "Scheduled" toont.
+type ScheduleOverview struct {
+	// Enabled is onwaar zonder scheduler (de servermodus): dan is er niets te zien.
+	Enabled bool `json:"enabled"`
+	// Paused is waar zolang de gebruiker de scheduler in de tray pauzeerde.
+	Paused bool `json:"paused"`
+	// Running is hoeveel door de scheduler gestarte agents nu lopen, van hoogstens Max.
+	Running int `json:"running"`
+	Max     int `json:"max"`
+	// NextAt en NextTitle zijn de eerstvolgende geplande run; NextAt is de nulwaarde als er niets gepland is.
+	NextAt    time.Time `json:"nextAt"`
+	NextTitle string    `json:"nextTitle"`
+	// History zijn de uitkomsten sinds de app startte, de nieuwste eerst.
+	History []ScheduleRecord `json:"history"`
+}
+
+// Overview geeft de stand van de scheduler voor het overzicht.
+func (s *ScheduleService) Overview() ScheduleOverview {
+	next, title := s.Next()
+	paused := s.options.Paused != nil && s.options.Paused()
+
+	return ScheduleOverview{
+		Enabled: true, Paused: paused, Running: s.RunningAgents(), Max: s.limits().MaxAgents,
+		NextAt: next, NextTitle: title, History: s.History(),
+	}
+}
+
+// ScheduleOverviewService geeft de frontend het overzicht van de scheduler. De scheduler zelf is geen Wails-service.
+type ScheduleOverviewService struct {
+	scheduler *ScheduleService
+}
+
+// NewScheduleOverviewService maakt de service. scheduler mag nil zijn (de servermodus).
+func NewScheduleOverviewService(scheduler *ScheduleService) *ScheduleOverviewService {
+	return &ScheduleOverviewService{scheduler: scheduler}
+}
+
+// Overview geeft de stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde.
+func (s *ScheduleOverviewService) Overview() ScheduleOverview {
+	if s.scheduler == nil {
+		return ScheduleOverview{History: []ScheduleRecord{}}
+	}
+
+	overview := s.scheduler.Overview()
+	if overview.History == nil {
+		overview.History = []ScheduleRecord{}
+	}
+
+	return overview
+}
+
+// limits geeft de grenzen van nu, met de standaard voor wat nul is.
+func (s *ScheduleService) limits() ScheduleLimits {
+	limits := s.options.Limits()
+	defaults := DefaultScheduleLimits()
+	if limits.MaxAgents <= 0 {
+		limits.MaxAgents = defaults.MaxAgents
+	}
+	if limits.DailyCap <= 0 {
+		limits.DailyCap = defaults.DailyCap
+	}
+
+	return limits
 }

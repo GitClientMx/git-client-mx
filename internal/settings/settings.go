@@ -102,6 +102,10 @@ type data struct {
 	// SkipRetest is per repository (zie repositoryKey) of een klaar item in de merge-wachtrij na Land
 	// niet opnieuw getest wordt als zijn merge schoon past en zijn bestanden niet overlappen.
 	SkipRetest map[string]bool `json:"skipRetest,omitempty"`
+	// Schedule zijn de limieten van de scheduler (111); een nulwaarde betekent de standaard.
+	Schedule ScheduleLimits `json:"schedule,omitzero"`
+	// ScheduleLog is wat de scheduler deed (111), zodat het overzicht en de ochtendsamenvatting een herstart overleven.
+	ScheduleLog ScheduleLog `json:"scheduleLog,omitzero"`
 	// TestRounds is per repository (zie repositoryKey) of en hoe vaak de scheduler het testcommando op main draait (114).
 	TestRounds map[string]TestRound `json:"testRounds,omitempty"`
 	// NightOnlyTests is per repository (zie repositoryKey) of de merge-wachtrij alleen in het nachtvenster test (113).
@@ -393,6 +397,59 @@ func (s *Store) SetAutoFeedbackAttempts(repository string, attempts int) error {
 // klaar item niet opnieuw test als het schoon past en niet overlapt; standaard niet.
 func (s *Store) SkipRetest(repository string) (bool, error) {
 	return read(s, func(d data) bool { return d.SkipRetest[repositoryKey(repository)] })
+}
+
+// ScheduleLimits zijn de instelbare grenzen van de scheduler. Elke nulwaarde is de standaard van de app.
+type ScheduleLimits struct {
+	// MaxAgents is hoeveel door de scheduler gestarte agents tegelijk draaien.
+	MaxAgents int `json:"maxAgents"`
+	// DailyCap is hoeveel starts de scheduler per dag doet, alle bronnen samen.
+	DailyCap int `json:"dailyCap"`
+	// NightStart en NightEnd zijn het begin en eind van het nachtvenster in hele uren (0 tot 23); allebei 0 is de standaard.
+	NightStart int `json:"nightStart"`
+	NightEnd   int `json:"nightEnd"`
+	// NightStarts is hoeveel taken het venster per nacht start.
+	NightStarts int `json:"nightStarts"`
+}
+
+// ScheduleRun is één uitkomst van de scheduler.
+type ScheduleRun struct {
+	At     time.Time `json:"at"`
+	Root   string    `json:"root"`
+	Source string    `json:"source"`
+	ID     string    `json:"id"`
+	Title  string    `json:"title"`
+	Result string    `json:"result"`
+	Detail string    `json:"detail"`
+}
+
+// ScheduleLog is de geschiedenis van de scheduler en hoe ver de ochtendsamenvatting reikte.
+type ScheduleLog struct {
+	// Runs zijn de uitkomsten, de oudste eerst.
+	Runs []ScheduleRun `json:"runs,omitempty"`
+	// SummarizedAt en SummaryDay zijn tot wanneer de laatste samenvatting reikte en op welke dag (YYYY-MM-DD) ze kwam.
+	SummarizedAt time.Time `json:"summarizedAt,omitzero"`
+	SummaryDay   string    `json:"summaryDay,omitempty"`
+}
+
+// ScheduleLog geeft de geschiedenis van de scheduler.
+func (s *Store) ScheduleLog() (ScheduleLog, error) {
+	return read(s, func(d data) ScheduleLog { return d.ScheduleLog })
+}
+
+// SetScheduleLog bewaart de geschiedenis van de scheduler.
+func (s *Store) SetScheduleLog(log ScheduleLog) error {
+	return s.update(func(d *data) { d.ScheduleLog = log })
+}
+
+// ScheduleLimits geeft de limieten van de scheduler; de nulwaarde is de standaard.
+func (s *Store) ScheduleLimits() (ScheduleLimits, error) {
+	return read(s, func(d data) ScheduleLimits { return d.Schedule })
+}
+
+// SetScheduleLimits bewaart de limieten van de scheduler.
+func (s *Store) SetScheduleLimits(limits ScheduleLimits) error {
+	return s.update(func(d *data) { d.Schedule = limits })
 }
 
 // TestRound is de geplande testronde op main van één repository.

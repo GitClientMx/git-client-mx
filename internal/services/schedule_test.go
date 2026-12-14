@@ -345,7 +345,7 @@ func TestTaskScheduleForecast(t *testing.T) {
 	w := newWorktreeEnv(t)
 	queue, _ := newQueueService(w)
 	ctx := context.Background()
-	schedule := NewTaskSchedule(queue, w.service)
+	schedule := NewTaskSchedule(queue, w.service, nil)
 	now := at(14, 10, 0)
 
 	if next, _ := schedule.Next(ctx, w.root, now); !next.IsZero() {
@@ -364,11 +364,11 @@ func TestTaskScheduleForecast(t *testing.T) {
 	if next, title := schedule.Next(ctx, w.root, now); !next.Equal(at(14, 18, 0)) || title != "Timed" {
 		t.Errorf("Next = %v, %q; het vroegste tijdstip wint", next, title)
 	}
-	if next := nextNightStart(now); !next.Equal(at(14, 23, 0)) {
-		t.Errorf("nextNightStart overdag = %v, want 23:00", next)
+	if next := DefaultNightWindow.nextStart(now); !next.Equal(at(14, 23, 0)) {
+		t.Errorf("nextStart overdag = %v, want 23:00", next)
 	}
-	if next := nextNightStart(at(15, 2, 0)); !next.Equal(at(15, 2, 0)) {
-		t.Errorf("nextNightStart in het venster = %v, want nu", next)
+	if next := DefaultNightWindow.nextStart(at(15, 2, 0)); !next.Equal(at(15, 2, 0)) {
+		t.Errorf("nextStart in het venster = %v, want nu", next)
 	}
 }
 
@@ -456,5 +456,29 @@ func TestScheduleSummarizesOncePerMorning(t *testing.T) {
 	e.tick()
 	if len(titles) != 1 {
 		t.Errorf("zonder nieuwe uitkomsten geen samenvatting: %v", titles)
+	}
+}
+
+func TestScheduleOverview(t *testing.T) {
+	t.Parallel()
+
+	if overview := NewScheduleOverviewService(nil).Overview(); overview.Enabled || overview.History == nil {
+		t.Errorf("zonder scheduler is er niets en geen nil-lijst: %+v", overview)
+	}
+
+	e := newScheduleEnv(item("a"))
+	e.options.Sources = []ScheduleSource{e.source, &forecastSource{at: at(15, 3, 0), title: "Soon"}}
+	e.tick()
+	e.paused = true
+
+	overview := NewScheduleOverviewService(e.ScheduleService).Overview()
+	if !overview.Enabled || !overview.Paused || overview.Running != 1 || overview.Max != DefaultMaxScheduledAgents {
+		t.Errorf("stand = %+v", overview)
+	}
+	if overview.NextTitle != "Soon" || !overview.NextAt.Equal(at(15, 3, 0)) {
+		t.Errorf("volgende = %v %q", overview.NextAt, overview.NextTitle)
+	}
+	if len(overview.History) != 1 || overview.History[0].Result != ScheduleStarted {
+		t.Errorf("geschiedenis = %+v", overview.History)
 	}
 }
