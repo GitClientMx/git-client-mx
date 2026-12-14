@@ -3,9 +3,9 @@
 Stand van 2 dec. 2026: wat er gebouwd is (op nummer, zoals de code ernaar verwijst), wat open staat
 en wat bewust niet gebeurt. Hoe de app werkt, staat in [ONTWIKKELEN.md](ONTWIKKELEN.md).
 
-## Nummers 1 tot en met 110
+## Nummers 1 tot en met 114
 
-K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 komen uit de oude roadmap, 40-61 en 62-88 uit latere ideeënlijsten, 89-95 uit de brainstorm van 1 dec. 2026, 96-100 uit de ronde over vibe coding van 2 dec. 2026, 101-110 uit de wensenlijst van 7 dec. 2026.
+K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 komen uit de oude roadmap, 40-61 en 62-88 uit latere ideeënlijsten, 89-95 uit de brainstorm van 1 dec. 2026, 96-100 uit de ronde over vibe coding van 2 dec. 2026, 101-110 uit de wensenlijst van 7 dec. 2026, 111-114 uit het voorstel over geplande taken van 14 dec. 2026.
 
 | # | Onderdeel | Status | # | Onderdeel | Status |
 |---|---|---|---|---|---|
@@ -51,7 +51,7 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | 40 | Commit-splitser | K | 88 | Conflicten met intentie | K |
 | 41 | Terugspoelen per prompt | K | 89 | Intent-keten per verzoek | grotendeels er al; rest open |
 | 42 | Meldingen als een agent wacht | K | 90 | Semantische merge voor Go | voorstel |
-| 43 | Taakrij voor agents | K | 91 | Speculatief testen (merge-trein) | K (v0.43.0), rest |
+| 43 | Taakrij voor agents | K; vanzelf starten: zie 112 | 91 | Speculatief testen (merge-trein) | K (v0.43.0), rest |
 | 44 | Agent-ketens | K | 92 | Notities die tussen machines reizen | voorstel |
 | 45 | Fixup en absorb | K | 93 | Ondertekende herkomst | voorstel |
 | 46 | Merge-botsing voorspellen | K | 94 | Alles dicteerbaar | voorstel, eerst nalopen |
@@ -71,6 +71,10 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | | | | 108 | Agents op een eigen server | voorstel |
 | | | | 109 | Goedkeuren vanaf de telefoon | N |
 | | | | 110 | Voorvertoning in de graph en Redo | K, rest |
+| | | | 111 | Scheduler in de backend, routines vanuit de tray | voorstel |
+| | | | 112 | Tijdstip voor taken in de taakrij | voorstel |
+| | | | 113 | Nachtvenster voor de merge-wachtrij | voorstel |
+| | | | 114 | Geplande testronde op main | voorstel |
 
 Details waar code op leunt (nummers en regels behouden):
 
@@ -164,6 +168,23 @@ Volgorde (besluit 7 dec. 2026). Ronde 1: 105 (voorstel van Claude in de splitsdi
 - 108 Agents op een eigen server (L): worktrees en Claude Code via SSH op een andere machine (bv. de thuisserver); cockpit, terminals en dossiers blijven in de app. Reden: het geheugen van de laptop (WSL 4 GB). Geen cloud of account, en het blijft Claude Code (geen tweede runtime). Uit te zoeken: pseudoconsole over SSH, notities, snapshots en wachtrij aan de juiste kant.
 - 109 Goedkeuren vanaf de telefoon (M): werkt 95 uit. Servermodus als installeerbare webapp met meldingen, voor wat de app zelf vraagt: MCP-acties, een vraag van een agent, Land na een groene wachtrij. Remote Control van Claude Code dekt alleen diens eigen sessie. Eerst de beveiliging: servermodus luistert nu alleen op 127.0.0.1; geen meldingsdienst van derden zonder akkoord. Beveiligingsontwerp (7 dec. 2026, niets gebouwd): `docs/ontwerp-goedkeuren-telefoon.md`; de servermodus gaat daarin niet open (geen aanmelding), in plaats daarvan een eigen kleine listener. **Besluit (7 dec. 2026): niet doen.** De app is er ook voor anderen, zonder thuisserver en met onbekende telefoons: zij zouden zelf een tunnel moeten inrichten, zonder meldingen heeft het weinig nut, en het is een deur naar hun computer die onderhouden moet worden. Remote Control van Claude Code dekt de wachtende agent. Het ontwerp blijft bewaard voor als gebruikers erom vragen.
 - 110 (Redo gebouwd, in het Undo-menu en het palet): alleen acties die HEAD verplaatsen; geen sneltoets; in de draaiende app geprobeerd na een harde reset en een splitsing (7 dec. 2026). Undo overschrijft sinds 7 dec. 2026 geen niet-gevolgd of genegeerd bestand meer (`file_in_way`, dezelfde controle als Redo). Rest (M): vóór rebase, merge, reset of cherry-pick grijze schaduwcommits in de graph, en een tijdlijn van de acties. De graph is virtueel gescrold (zie 87 onder Doen we niet); de schaduwcommits moeten daarin passen. Rest gebouwd (ronde 4): schaduwcommits in History bij reset, merge, rebase en cherry-pick, en een tijdlijn van de acties. Niet bij revert, pull, interactieve rebase of vanuit Branches, Compare of dossiers. In de draaiende app gezien: de voorvertoning bij reset en cherry-pick en de tijdlijn (7 dec. 2026); niet bij merge of rebase, niet Undo of Redo vanuit de tijdlijn, en niet in een klein venster.
+
+### Geplande taken (111-114)
+
+Voorstel van 14 dec. 2026: één scheduler in de Go-backend laat routines, taken uit de taakrij en queue-tests op een vast moment draaien, ook terwijl het venster in de tray verborgen is. Landen blijft altijd handmatig: geplande agents leveren branches op die de gebruiker mergt, en de queue test alleen. Voorstelpagina: "Voorstel: geplande taken, ook vanuit de tray".
+
+**Besluit (14 dec. 2026):** het "niet" bij 43 (taken vanzelf starten) vervalt. Het stond bij de eerste stap van de taakrij als afbakening ("geen vanzelf starten en geen afhankelijkheden", 21 nov.) en kreeg bij het samenvoegen van de docs (2 dec.) de plek onder Doen we niet, zonder reden. Het bezwaar dat in de code staat (tien taken tegelijk houden machine en abonnement niet vol) wordt opgelost met de limiet van 111. Routines (80) starten al vanzelf terwijl de app open staat.
+
+Gekozen: geplande taken mogen altijd draaien; taken krijgen zowel een vast tijdstip als een nachtvenster; `MaxScheduledAgents` is standaard 2; een melding is gewenst, als ochtendsamenvatting op een vaste tijd (08:00) met inhalen bij het eerste gebruik als de app dan niet draaide.
+
+Volgorde: 111 eerst; daarna 112 en 113 parallel (weinig overlap in bestanden); dan 114. Meldingen en het overzicht "Scheduled" bouwt elk item voor zijn eigen bron.
+
+- 111 Scheduler in de backend, routines vanuit de tray (M): een `ScheduleService` in de app-process die elke minuut tikt, voor alle recente repositories. Bronnen (routines, taakrij, queue-venster) zeggen wat er mag draaien; de gedeelde limiet `MaxScheduledAgents` (standaard 2), de tray-pauze (`PauseUntil`), inhalen van een gemiste beurt (één keer, na een wachttijd van ongeveer 2 minuten), backoff na een mislukte start en drie mislukkingen achter elkaar pauzeren de bron, een dagplafond voor starts en een geschiedenis van runs. Routines: `Due`, `whyNot` en `Run` blijven; na `Run` start de backend zelf Claude Code (`startTaskInApp`) en de Angular-`RoutinePlanner` wordt een luisteraar die een toast toont. Melding: nieuwe soort `AttentionScheduled` in `AgentAttention`, de ochtendsamenvatting, directe meldingen bij uitzonderingen, een regel "Volgende geplande run" in het tray-menu en het overzicht "Scheduled" in Worktrees. Eerst nagaan (code): of `startTaskInApp` zonder open venster werkt (standaardgrootte voor de PTY), of de volgorde worktree, terminal, status robuust is zonder frontend, en of een terminal zonder luisterend venster niet vastloopt op een volle buffer. Bestanden: `internal/services/routines.go`, nieuw `internal/services/schedule*.go`, `agent_attention.go`, `main.go`, `tray_actions.go`, `internal/desktop/tray_menu.go`, frontend `routine-planner.ts`. Tests: een fake klok en een fake `TerminalService`, in de stijl van `routines_test.go`. De publiceerroutine staat in de scheduler standaard uit, ook met een ritme zonder bevestiging.
+- 112 Tijdstip voor taken in de taakrij (S-M): vervolg op 43. `QueuedTask` krijgt `StartAt`: leeg (handmatig, zoals nu), `at:YYYY-MM-DDTHH:MM` (eenmalig) of `window` (de eerstvolgende vrije plek in het nachtvenster, standaard 23:00-06:00, met een instelbaar aantal starts per nacht). De scheduler (111) roept `TaskQueueService.Start` aan voor de eerstvolgende taak met `StartAt` in het verleden; een taak met `Attempts` 3 telt voor drie agents in de limiet. Mislukt het maken van de worktrees (bijvoorbeeld een bestaande naam), dan blijft de taak staan met een foutmelding. Zonder `StartAt` start een taak nooit vanzelf. UI: keuze "Wanneer: nu / op een tijdstip / in het nachtvenster" in de taakdialoog en een klokje met tijd in de rij. Hangt af van 111. Bestanden: `internal/services/task_queue.go`, `internal/settings/settings.go` (`QueuedTask`), frontend taakdialoog en rij.
+- 113 Nachtvenster voor de merge-wachtrij (S): een instelling per repository "Tests alleen in het nachtvenster". Een item dat buiten het venster binnenkomt blijft `waiting` met de aanduiding "wacht tot 23:00"; `QueueWaiting` wordt alleen later verlaten, `MaxSpeculativeDepth` en de proefmappen blijven ongewijzigd. Een knop "Nu testen" overschrijft het venster per item. Hangt af van 111 (klok en limiet). Bestanden: `internal/services/merge_queue.go`, instellingen, de queuekaart in de frontend. Landen blijft handmatig.
+- 114 Geplande testronde op main (M): optioneel wekelijks of nachtelijks het testcommando op `main` zonder merge, met het resultaat in de geschiedenis (hergebruikt `testCommit`). Koppeling met de ingebouwde routine "Fix newly failing tests" (80): een rode nachtronde start die routine, binnen zijn gewone grenzen (niet gepauzeerd, geen open branch, maximum aan open routine-branches). Hangt af van 111 en 113. Risico: lokaal testen op de laptop knelt door de 4 GB van WSL; een nachtronde via `scripts/queue-remote.sh` op de thuisserver is een vervolgstap.
+
+Buiten dit voorstel: een Windows Task Scheduler-taak (de app moet draaien; met autostart staat hij na het inloggen in de tray, maar niet bij uitloggen of uitschakelen) en dagen kiezen (`weekdays@HH:MM`), dat naast `daily@HH:MM` past zonder omwerking.
 
 ### CI en tests
 
@@ -274,7 +295,6 @@ Open, in deze volgorde:
 - **59 `gcmx://`-links**: schrijft een URL-handler in het register en een link kan van elders komen; pas bij een echte aanleiding.
 - **61 vervolgvragen**: één vraag, één antwoord, geen gesprek.
 - **40 voorstel van Claude voor de splitsing** en ongecommitte wijzigingen: de keuzelijst per hunk dekt het.
-- **43 taken vanzelf starten**: niet.
 - **21 een kleiner aantal testfuncties tellen**: onbetrouwbaar zonder de code te parsen.
 - **24 dezelfde tree met nieuw bericht landen zonder test**: de belofte van de wachtrij is de geteste hash.
 - **30 Restore zet de index niet terug**: bewust (een snapshot legt de index niet apart vast).
