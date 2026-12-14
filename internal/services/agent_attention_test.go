@@ -191,13 +191,34 @@ func TestAttentionSettingsListEveryKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []AttentionSetting{{AttentionAsking, true}, {AttentionDone, true}, {AttentionBlocked, true}, {AttentionQueue, false}, {AttentionSemantic, true}, {AttentionScheduled, true}}
+	want := []AttentionSetting{{AttentionAsking, true}, {AttentionDone, true}, {AttentionBlocked, true}, {AttentionQueue, false}, {AttentionSemantic, true}, {AttentionScheduled, true}, {AttentionStuck, true}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Notices() = %+v, want %+v", got, want)
 	}
 
 	if err := h.attention.SetNotice("bogus", true); err == nil {
 		t.Error("an unknown kind must be refused")
+	}
+}
+
+func TestAttentionNoticesAnAgentThatLooksStuckUnlessTheKindIsOff(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	h.attention.Stuck("agent-one", `C:\work\agent-one`, "The same step 5 times in a row: Bash: go test")
+	if len(h.sent) != 1 || h.sent[0].Kind != AttentionStuck || h.sent[0].Title != "agent-one looks stuck" ||
+		h.sent[0].Path != `C:\work\agent-one` || h.sent[0].Body != "The same step 5 times in a row: Bash: go test" {
+		t.Fatalf("sent = %+v", h.sent)
+	}
+
+	if err := h.attention.SetNotice(AttentionStuck, false); err != nil {
+		t.Fatal(err)
+	}
+	h.now = h.now.Add(time.Hour)
+	h.attention.Stuck("agent-two", `C:\work\agent-two`, "No progress")
+	if len(h.sent) != 1 {
+		t.Errorf("a muted kind still sent: %+v", h.sent)
 	}
 }
 

@@ -489,6 +489,10 @@ func main() {
 	notices := services.NewAgentAttention(noticeOptions)
 	notices.Watch(terminals, statuses, queue)
 	notices.WatchSemantic(semantic)
+	// Een agent die in een kringetje loopt of niets meer opschiet, komt in de cockpit onder Needs you en geeft een melding.
+	if !serverMode {
+		defer services.WatchStuckAgents(terminals, worktrees, notices.Stuck)()
+	}
 
 	// Routines (80): een routine die zichzelf pauzeert, meldt dat.
 	routines := services.NewRoutineService(workspace, store, store, store, worktrees, statuses, notices.Routine)

@@ -1349,6 +1349,11 @@ export enum AttentionKind {
      * AttentionScheduled: de scheduler (111) startte een agent zonder dat iemand erbij was, of kon dat niet.
      */
     AttentionScheduled = "scheduled",
+
+    /**
+     * AttentionStuck: een agent die werkt loopt in een kringetje of schiet niets meer op (zie StuckWatch).
+     */
+    AttentionStuck = "stuck",
 };
 
 /**
@@ -19836,6 +19841,49 @@ export class StructureSpan {
 }
 
 /**
+ * StuckInfo is waarom een agent vast lijkt te zitten.
+ */
+export class StuckInfo {
+    /**
+     * Kind is StuckRepeat of StuckQuiet.
+     */
+    "kind": string;
+
+    /**
+     * Reason zegt in gewone woorden wat de app zag.
+     */
+    "reason": string;
+    "since": Date;
+
+    /** Creates a new StuckInfo instance. */
+    constructor($$source: Partial<StuckInfo> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+        if (!("since" in $$source)) {
+            this["since"] = new Date("0001-01-01T00:00:00.000Z");
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StuckInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StuckInfo {
+        const $$createField2_0 = $Create.DateFromTime;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("since" in $$parsedSource) {
+            $$parsedSource["since"] = $$createField2_0($$parsedSource["since"]);
+        }
+        return new StuckInfo($$parsedSource as Partial<StuckInfo>);
+    }
+}
+
+/**
  * Submodule is één submodule, op het eerste niveau of dieper.
  */
 export class Submodule {
@@ -22118,6 +22166,11 @@ export class WorktreeInfo {
     "status": AgentStatus | null;
 
     /**
+     * Stuck zegt waarom de agent in deze worktree vast lijkt te zitten (zie StuckWatch); nil als hij dat niet doet.
+     */
+    "stuck": StuckInfo | null;
+
+    /**
      * Boundaries zijn de bestanden die de worktree raakt binnen een grens voor agents (zie
      * BoundaryService); leeg voor de hoofdwerkmap en zonder grenzen.
      */
@@ -22209,6 +22262,9 @@ export class WorktreeInfo {
         if (!("status" in $$source)) {
             this["status"] = null;
         }
+        if (!("stuck" in $$source)) {
+            this["stuck"] = null;
+        }
         if (!("boundaries" in $$source)) {
             this["boundaries"] = [];
         }
@@ -22237,6 +22293,7 @@ export class WorktreeInfo {
         const $$createField23_0 = $$createType319;
         const $$createField24_0 = $$createType21;
         const $$createField25_0 = $$createType321;
+        const $$createField26_0 = $$createType323;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
             $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
@@ -22259,8 +22316,11 @@ export class WorktreeInfo {
         if ("status" in $$parsedSource) {
             $$parsedSource["status"] = $$createField24_0($$parsedSource["status"]);
         }
+        if ("stuck" in $$parsedSource) {
+            $$parsedSource["stuck"] = $$createField25_0($$parsedSource["stuck"]);
+        }
         if ("boundaries" in $$parsedSource) {
-            $$parsedSource["boundaries"] = $$createField25_0($$parsedSource["boundaries"]);
+            $$parsedSource["boundaries"] = $$createField26_0($$parsedSource["boundaries"]);
         }
         return new WorktreeInfo($$parsedSource as Partial<WorktreeInfo>);
     }
@@ -22305,8 +22365,8 @@ export class WorktreeList {
      * Creates a new WorktreeList instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeList {
-        const $$createField2_0 = $$createType323;
-        const $$createField3_0 = $$createType325;
+        const $$createField2_0 = $$createType325;
+        const $$createField3_0 = $$createType327;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktrees" in $$parsedSource) {
             $$parsedSource["worktrees"] = $$createField2_0($$parsedSource["worktrees"]);
@@ -22721,9 +22781,11 @@ const $$createType316 = DiffStat.createFrom;
 const $$createType317 = $Create.Nullable($$createType316);
 const $$createType318 = WorktreeOverlap.createFrom;
 const $$createType319 = $Create.Array($$createType318);
-const $$createType320 = BoundaryFile.createFrom;
-const $$createType321 = $Create.Array($$createType320);
-const $$createType322 = WorktreeInfo.createFrom;
+const $$createType320 = StuckInfo.createFrom;
+const $$createType321 = $Create.Nullable($$createType320);
+const $$createType322 = BoundaryFile.createFrom;
 const $$createType323 = $Create.Array($$createType322);
-const $$createType324 = WorktreeGroup.createFrom;
+const $$createType324 = WorktreeInfo.createFrom;
 const $$createType325 = $Create.Array($$createType324);
+const $$createType326 = WorktreeGroup.createFrom;
+const $$createType327 = $Create.Array($$createType326);

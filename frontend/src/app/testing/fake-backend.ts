@@ -903,6 +903,7 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     overlaps: [],
     editing: [],
     status: null,
+    stuck: null,
     boundaries: [],
     parent: '',
     parentName: '',

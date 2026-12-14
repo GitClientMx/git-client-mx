@@ -26,6 +26,13 @@ const AGENT_STATES: Record<AgentState, WorktreeState> = {
  */
 export function worktreeState(worktree: WorktreeInfo): WorktreeState | null {
 
+  // Wat de agent zelf meldt, gaat voor: een vraag of een blokkade is duidelijker dan wat de app van buiten ziet.
+  const asks = worktree.status?.state === AgentState.AgentWaiting || worktree.status?.state === AgentState.AgentBlocked;
+
+  if (worktree.stuck !== null && !asks) {
+    return { label: 'Looks stuck', tone: 'warning', title: worktree.stuck.reason };
+  }
+
   if (worktree.status !== null) {
     return AGENT_STATES[worktree.status.state];
   }

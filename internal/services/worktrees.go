@@ -102,6 +102,8 @@ type WorktreeInfo struct {
 	Editing []WorktreeOverlap `json:"editing"`
 	// Status is wat de agent zelf meldde (de MCP-tool report_status); nil als hij niets meldde.
 	Status *AgentStatus `json:"status"`
+	// Stuck zegt waarom de agent in deze worktree vast lijkt te zitten (zie StuckWatch); nil als hij dat niet doet.
+	Stuck *StuckInfo `json:"stuck"`
 	// Boundaries zijn de bestanden die de worktree raakt binnen een grens voor agents (zie
 	// BoundaryService); leeg voor de hoofdwerkmap en zonder grenzen.
 	Boundaries []BoundaryFile `json:"boundaries"`
@@ -228,6 +230,8 @@ type WorktreeService struct {
 	queued func(path string) bool
 	// boundaries zijn de grenzen voor agents; nil zonder (zie NewBoundaryService).
 	boundaries *BoundaryService
+	// stuck weet welke agents vast lijken te zitten; nil zonder (zie WatchStuckAgents).
+	stuck *StuckWatch
 	// trials is de map met de tijdelijke worktrees van de merge-wachtrij (defaultTrialRoot); List
 	// laat ze weg.
 	trials string
@@ -345,6 +349,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 		if status, ok := s.statuses.get(wt.Path); ok {
 			info.Status = &status
 		}
+		info.Stuck = s.stuck.get(wt.Path)
 
 		list.Worktrees = append(list.Worktrees, info)
 	}

@@ -36,10 +36,12 @@ const (
 	AttentionSemantic AttentionKind = "semantic"
 	// AttentionScheduled: de scheduler (111) startte een agent zonder dat iemand erbij was, of kon dat niet.
 	AttentionScheduled AttentionKind = "scheduled"
+	// AttentionStuck: een agent die werkt loopt in een kringetje of schiet niets meer op (zie StuckWatch).
+	AttentionStuck AttentionKind = "stuck"
 )
 
 // attentionKinds zijn alle soorten, in de volgorde van Instellingen.
-var attentionKinds = []AttentionKind{AttentionAsking, AttentionDone, AttentionBlocked, AttentionQueue, AttentionSemantic, AttentionScheduled}
+var attentionKinds = []AttentionKind{AttentionAsking, AttentionDone, AttentionBlocked, AttentionQueue, AttentionSemantic, AttentionScheduled, AttentionStuck}
 
 // attentionRepeat is hoe lang dezelfde melding voor dezelfde worktree wordt onderdrukt: een agent
 // die vraagt meldt dat via de hook én via report_status, en dat is één vraag.
@@ -157,6 +159,11 @@ func (a *AgentAttention) Status(path string, status AgentStatus) {
 		a.notify(AttentionBlocked, path, title+" is blocked", status.Message)
 	case AgentWorking:
 	}
+}
+
+// Stuck meldt een agent die vast lijkt te zitten (zie StuckWatch). title is de naam van de worktree, path de map en reason wat de app zag.
+func (a *AgentAttention) Stuck(title, path, reason string) {
+	a.notify(AttentionStuck, path, title+" looks stuck", reason)
 }
 
 // Queue hoort aan te staan als een item in de merge-wachtrij zijn proef afrondde.
