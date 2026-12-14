@@ -2,7 +2,7 @@ package desktop
 
 import (
 	"fmt"
-	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -133,6 +133,14 @@ func agentSummary(waiting, blocked int) string {
 	}
 }
 
+// folderName is de naam van de laatste map in een pad, met / of \ als scheiding. filepath.Base kent alleen het
+// scheidingsteken van het besturingssysteem; een pad uit de recente lijst kan ook van een ander systeem komen.
+func folderName(path string) string {
+	path = strings.TrimRight(path, `/\`)
+
+	return path[strings.LastIndexAny(path, `/\`)+1:]
+}
+
 // recentSubmenu is het submenu met recente repositories; zonder zijn er geen items om in een submenu te zetten,
 // dus dan staat er een uitgeschakelde regel.
 func recentSubmenu(recent []TrayRecent) TrayEntry {
@@ -141,7 +149,7 @@ func recentSubmenu(recent []TrayRecent) TrayEntry {
 	for _, repository := range recent[:min(len(recent), MaxTrayRecent)] {
 		label := repository.Name
 		if label == "" {
-			label = filepath.Base(repository.Path)
+			label = folderName(repository.Path)
 		}
 
 		menu.Children = append(menu.Children, trayAction(TrayOpenPrefix+repository.Path, label))
