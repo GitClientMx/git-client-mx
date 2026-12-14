@@ -665,7 +665,14 @@ func (s *TerminalService) submit(dir, text, echo string) (Terminal, bool) {
 	return info, true
 }
 
-// waitForEcho wacht tot want in de uitvoer van t sinds mark staat, of tot echoTimeout voorbij is.
+// pastedPlaceholder is hoe Claude Code een lange plak in zijn invoer toont: "[Pasted text #1 +40 lines]" in plaats van de tekst
+// zelf (zonder witruimte, zoals squashTerminalText het vergelijkt). De eerste regel met het kenmerk staat dan nergens in de
+// uitvoer, hoewel de plak er wel is; zonder deze uitzondering bleef een lange opdracht, zoals een testuitvoer, in de invoer staan
+// tot de gebruiker Enter drukte.
+const pastedPlaceholder = "[Pastedtext#"
+
+// waitForEcho wacht tot want, of de plaats van een lange plak (pastedPlaceholder), in de uitvoer van t sinds mark staat, of tot
+// echoTimeout voorbij is.
 func (s *TerminalService) waitForEcho(t *terminal, mark int64, want string) bool {
 	deadline := time.Now().Add(s.echoTimeout)
 	for {
@@ -674,7 +681,7 @@ func (s *TerminalService) waitForEcho(t *terminal, mark int64, want string) bool
 		running := t.info.Running
 		s.mu.Unlock()
 
-		if want != "" && strings.Contains(squashTerminalText(output), want) {
+		if squashed := squashTerminalText(output); want != "" && (strings.Contains(squashed, want) || strings.Contains(squashed, pastedPlaceholder)) {
 			return true
 		}
 		if !running || time.Now().After(deadline) {

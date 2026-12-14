@@ -99,6 +99,9 @@ func (q *MergeQueue) autoFeedbackDue(entry *queueEntry, attempts int) bool {
 	}
 	entry.fresh = false
 	entry.sent++
+	// Wacht de agent al met wait_for_queue_event, dan krijgt hij de uitslag daar (claimRepair): een opdracht in zijn terminal erbij
+	// zou hem twee keer aan het werk zetten. Alleen onder q.mu, net als q.waiters.
+	entry.handed = q.waiters[pathKey(entry.item.Path)] > 0
 
 	return true
 }
@@ -111,8 +114,13 @@ func (q *MergeQueue) sendAuto(rq *repoQueue, entry *queueEntry, generation int) 
 	defer cancel()
 
 	q.mu.Lock()
-	root, item := rq.root, entry.item
+	root, item, handed := rq.root, entry.item, entry.handed
 	q.mu.Unlock()
+
+	// De wachtende agent haalt de uitslag zelf op; de poging telt, en er gaat niets naar zijn terminal.
+	if handed {
+		return
+	}
 
 	sent := false
 	if base, err := q.workspace.git.Head(ctx, root); err == nil && q.worktrees != nil && q.worktrees.terminals != nil {
