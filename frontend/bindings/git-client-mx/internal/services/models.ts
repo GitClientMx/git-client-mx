@@ -9825,6 +9825,11 @@ export class MergeQueueList {
     "autoFeedback": number;
 
     /**
+     * TestRound is de geplande testronde op main: "" (uit), "nightly" of "weekly" (test_round.go).
+     */
+    "testRound": string;
+
+    /**
      * NightOnly is of de wachtrij alleen in het nachtvenster test (merge_queue_night.go).
      */
     "nightOnly": boolean;
@@ -9869,6 +9874,9 @@ export class MergeQueueList {
         if (!("autoFeedback" in $$source)) {
             this["autoFeedback"] = 0;
         }
+        if (!("testRound" in $$source)) {
+            this["testRound"] = "";
+        }
         if (!("nightOnly" in $$source)) {
             this["nightOnly"] = false;
         }
@@ -9896,13 +9904,13 @@ export class MergeQueueList {
      */
     static createFrom($$source: any = {}): MergeQueueList {
         const $$createField2_0 = $$createType155;
-        const $$createField10_0 = $$createType156;
+        const $$createField11_0 = $$createType156;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("testEnvironment" in $$parsedSource) {
             $$parsedSource["testEnvironment"] = $$createField2_0($$parsedSource["testEnvironment"]);
         }
         if ("items" in $$parsedSource) {
-            $$parsedSource["items"] = $$createField10_0($$parsedSource["items"]);
+            $$parsedSource["items"] = $$createField11_0($$parsedSource["items"]);
         }
         return new MergeQueueList($$parsedSource as Partial<MergeQueueList>);
     }

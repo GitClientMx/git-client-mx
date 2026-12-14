@@ -198,6 +198,8 @@ type MergeQueueList struct {
 	// AutoFeedback is hoe vaak de wachtrij een fout hoogstens vanzelf aan de agent doorgeeft; 0 is
 	// uit.
 	AutoFeedback int `json:"autoFeedback"`
+	// TestRound is de geplande testronde op main: "" (uit), "nightly" of "weekly" (test_round.go).
+	TestRound string `json:"testRound"`
 	// NightOnly is of de wachtrij alleen in het nachtvenster test (merge_queue_night.go).
 	NightOnly bool `json:"nightOnly"`
 	// SkipRetest is of een klaar item na Land blijft staan als zijn merge schoon past en zijn
@@ -404,6 +406,7 @@ func (q *MergeQueue) List(ctx context.Context, root string) (MergeQueueList, err
 		AutoFeedback:     q.autoAttempts(rq.main),
 		SkipRetest:       q.skipRetest(rq.main),
 		NightOnly:        q.nightOnly(rq.main),
+		TestRound:        q.testRoundMode(rq.main),
 		SpeculativeDepth: q.speculativeDepth(rq.main),
 		SecretSmell:      q.secretSmell(rq.main),
 		QuickRound:       q.quickRoundOn(rq.main),

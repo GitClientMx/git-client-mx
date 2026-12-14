@@ -181,6 +181,14 @@ export class QueueSettingsActions {
     );
   }
 
+  /** Schakelt de geplande testronde op main door: uit, nachtelijks, wekelijks, uit. */
+  async cycleTestRound(): Promise<void> {
+
+    const next: Record<string, string> = { '': 'nightly', nightly: 'weekly', weekly: '' };
+
+    await this.queue.setTestRoundMode(next[this.queue.testRound()] ?? '');
+  }
+
   /** Zet in of uit dat de wachtrij alleen in het nachtvenster met testen begint. Landen blijft handmatig. */
   async toggleNightOnly(): Promise<void> {
 

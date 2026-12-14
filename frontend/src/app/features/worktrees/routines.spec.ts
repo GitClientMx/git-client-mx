@@ -405,6 +405,14 @@ describe('RoutinePlanner', () => {
     await vi.waitFor(() => expect(lastErrorText()).toContain('could not start on its schedule: claude was not found'));
   });
 
+  it('meldt de uitslag van een geplande testronde op main', async () => {
+    report(record({ source: 'test-round', title: 'Test round on main', result: 'red', detail: '"task test" failed with exit code 3' }));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('The tests on main are red'));
+
+    report(record({ source: 'test-round', title: 'Test round on main', result: 'passed' }));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('test round on main passed'));
+  });
+
   it('zegt dat een routine na te veel mislukkingen gepauzeerd is', async () => {
     report(record({ result: 'suspended', detail: 'claude was not found' }));
 

@@ -3573,6 +3573,12 @@ export class Backend {
     return call(() => MergeQueueService.SetNightOnly(root, only));
   }
 
+  /** Bewaart de geplande testronde op main: `''` (uit), `nightly` of `weekly`. */
+  setTestRoundMode(root: string, mode: string): Promise<void> {
+
+    return call(() => MergeQueueService.SetTestRoundMode(root, mode));
+  }
+
   /** Laat het wachtende item op `path` nu beginnen, ook buiten het nachtvenster. */
   testNow(root: string, path: string): Promise<void> {
 

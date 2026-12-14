@@ -69,6 +69,56 @@ func (q *MergeQueue) TestNow(ctx context.Context, root, path string) error {
 	return nil
 }
 
+// TestRoundMode geeft de geplande testronde op main van de repository in root: "" (uit), "nightly" of "weekly".
+func (q *MergeQueue) TestRoundMode(ctx context.Context, root string) (string, error) {
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return "", err
+	}
+
+	return q.testRoundMode(rq.main), nil
+}
+
+// SetTestRoundMode bewaart de keuze. De laatste ronde blijft onthouden, zodat omschakelen niet meteen een ronde start.
+func (q *MergeQueue) SetTestRoundMode(ctx context.Context, root, mode string) error {
+	if mode != TestRoundOff && mode != TestRoundNightly && mode != TestRoundWeekly {
+		return invalidArgument("choose off, nightly or weekly")
+	}
+	rq, _, err := q.queueOf(ctx, root)
+	if err != nil {
+		return err
+	}
+	store, ok := q.tests.(TestRoundStore)
+	if !ok {
+		return &Error{Code: CodeUnsupported, Detail: "a scheduled test round is only possible in the desktop app"}
+	}
+	round, err := store.TestRound(rq.main)
+	if err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	round.Mode = mode
+	if err := store.SetTestRound(rq.main, round); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	q.announce(rq)
+
+	return nil
+}
+
+// testRoundMode is de keuze voor de repository met hoofdwerkmap main; zonder instellingen uit.
+func (q *MergeQueue) testRoundMode(main string) string {
+	store, ok := q.tests.(TestRoundStore)
+	if !ok {
+		return TestRoundOff
+	}
+	round, err := store.TestRound(main)
+	if err != nil {
+		return TestRoundOff
+	}
+
+	return round.Mode
+}
+
 // nightOnly is de keuze voor de repository met hoofdwerkmap main; zonder instellingen uit.
 func (q *MergeQueue) nightOnly(main string) bool {
 	settings, ok := q.tests.(NightOnlySettings)

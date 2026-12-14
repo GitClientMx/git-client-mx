@@ -102,6 +102,8 @@ type data struct {
 	// SkipRetest is per repository (zie repositoryKey) of een klaar item in de merge-wachtrij na Land
 	// niet opnieuw getest wordt als zijn merge schoon past en zijn bestanden niet overlappen.
 	SkipRetest map[string]bool `json:"skipRetest,omitempty"`
+	// TestRounds is per repository (zie repositoryKey) of en hoe vaak de scheduler het testcommando op main draait (114).
+	TestRounds map[string]TestRound `json:"testRounds,omitempty"`
 	// NightOnlyTests is per repository (zie repositoryKey) of de merge-wachtrij alleen in het nachtvenster test (113).
 	NightOnlyTests map[string]bool `json:"nightOnlyTests,omitempty"`
 	// SpeculativeDepth is per repository (zie repositoryKey) hoeveel items van de merge-wachtrij tegelijk testen, elk op de proef-merge
@@ -391,6 +393,24 @@ func (s *Store) SetAutoFeedbackAttempts(repository string, attempts int) error {
 // klaar item niet opnieuw test als het schoon past en niet overlapt; standaard niet.
 func (s *Store) SkipRetest(repository string) (bool, error) {
 	return read(s, func(d data) bool { return d.SkipRetest[repositoryKey(repository)] })
+}
+
+// TestRound is de geplande testronde op main van één repository.
+type TestRound struct {
+	// Mode is "" (uit), "nightly" of "weekly".
+	Mode string `json:"mode"`
+	// LastNight is de nacht (de datum waarop hij begon, YYYY-MM-DD) waarin de laatste ronde begon; leeg als er nog geen was.
+	LastNight string `json:"lastNight"`
+}
+
+// TestRound geeft de geplande testronde van de repository met hoofdwerkmap repository; de nulwaarde is uit.
+func (s *Store) TestRound(repository string) (TestRound, error) {
+	return read(s, func(d data) TestRound { return d.TestRounds[repositoryKey(repository)] })
+}
+
+// SetTestRound bewaart de geplande testronde; modus "" haalt hem weg.
+func (s *Store) SetTestRound(repository string, round TestRound) error {
+	return s.update(func(d *data) { setEntry(&d.TestRounds, repositoryKey(repository), round, round.Mode == "") })
 }
 
 // NightOnlyTests is of de merge-wachtrij van de repository met hoofdwerkmap repository alleen in het nachtvenster

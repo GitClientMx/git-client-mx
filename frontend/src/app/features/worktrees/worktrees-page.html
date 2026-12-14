@@ -199,6 +199,11 @@
       <span class="checks__row"><span>Test only at night</span><span class="checks__value">{{ queue.nightOnly() ? '23:00 to 06:00' : 'Off' }}</span></span>
       <span class="menu__hint">A branch that comes in during the day waits for the night window; you can still test one now</span>
     </button>
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.cycleTestRound()">
+      <app-icon [name]="queue.testRound() ? 'check' : 'minus'" [size]="14" />
+      <span class="checks__row"><span>Test main on a schedule</span><span class="checks__value">{{ queue.testRound() === 'nightly' ? 'Every night' : queue.testRound() === 'weekly' ? 'Every week' : 'Off' }}</span></span>
+      <span class="menu__hint">Run the test command on main at night, without merging. A red round starts the routine "Fix newly failing tests"</span>
+    </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.toggleSpeculative()">
       <app-icon [name]="queue.speculativeDepth() > 1 ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Test ahead</span><span class="checks__value">{{ queue.speculativeDepth() > 1 ? queue.speculativeDepth() + ' at a time' : 'Off' }}</span></span>

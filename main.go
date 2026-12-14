@@ -499,7 +499,10 @@ func main() {
 	taskQueue := services.NewTaskQueueService(workspace, store, worktrees)
 	var scheduler *services.ScheduleService
 	if !serverMode {
-		scheduler = newScheduler(store, repositories, terminals, notices, notifier, queue, services.NewRoutineSchedule(routines, worktrees), services.NewTaskSchedule(taskQueue, worktrees))
+		routineSchedule := services.NewRoutineSchedule(routines, worktrees)
+		testRound := services.NewTestRoundSchedule(queue, routines, routineSchedule, store, notices.Scheduled)
+		scheduler = newScheduler(store, repositories, terminals, notices, notifier, queue, routineSchedule, services.NewTaskSchedule(taskQueue, worktrees), testRound)
+		testRound.SetReporter(scheduler.Record)
 	}
 
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).

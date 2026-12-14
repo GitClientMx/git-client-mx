@@ -273,6 +273,13 @@ export function SetTestEnvironment(root: string, environment: settings$0.TestEnv
 }
 
 /**
+ * SetTestRoundMode bewaart de keuze. De laatste ronde blijft onthouden, zodat omschakelen niet meteen een ronde start.
+ */
+export function SetTestRoundMode(root: string, mode: string): $CancellablePromise<void> {
+    return $Call.ByID(2306405094, root, mode);
+}
+
+/**
  * SkipRetest zegt of de wachtrij van de repository in root na Land de klare items laat staan als
  * hun merge schoon past en hun bestanden niet overlappen.
  */
@@ -311,6 +318,13 @@ export function TestCommand(root: string): $CancellablePromise<string> {
  */
 export function TestNow(root: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(3938559147, root, path);
+}
+
+/**
+ * TestRoundMode geeft de geplande testronde op main van de repository in root: "" (uit), "nightly" of "weekly".
+ */
+export function TestRoundMode(root: string): $CancellablePromise<string> {
+    return $Call.ByID(3367580256, root);
 }
 
 /**

@@ -42,13 +42,16 @@ const (
 	ScheduleFailed  = "failed"
 	// ScheduleSuspended: de bron is na te veel mislukkingen gepauzeerd; hij start pas weer na een herstart van de app.
 	ScheduleSuspended = "suspended"
+	// ScheduleTestPassed en ScheduleTestRed zijn de uitkomsten van een geplande testronde op main (114).
+	ScheduleTestPassed = "passed"
+	ScheduleTestRed    = "red"
 )
 
 // ScheduledItem is iets wat een bron nu wil starten.
 type ScheduledItem struct {
 	ID    string
 	Title string
-	// Agents is hoeveel agents het start; het telt mee voor de limiet.
+	// Agents is hoeveel agents het start; het telt mee voor de limiet. Nul voor iets dat geen agent start, zoals een testronde.
 	Agents int
 }
 
@@ -203,7 +206,7 @@ func (s *ScheduleService) tickSource(ctx context.Context, root string, source Sc
 func (s *ScheduleService) start(ctx context.Context, root string, source ScheduleSource, item ScheduledItem) bool {
 	now := s.now()
 	key := schedulerKey{root: root, source: source.Name(), id: item.ID}
-	agents := max(item.Agents, 1)
+	agents := item.Agents
 
 	s.mu.Lock()
 	state := s.states[key]
@@ -302,6 +305,18 @@ func (s *ScheduleService) remember(record ScheduleRecord) {
 	s.history = append(s.history, record)
 	if len(s.history) > maxScheduleHistory {
 		s.history = s.history[len(s.history)-maxScheduleHistory:]
+	}
+}
+
+// Record zet een uitkomst die een bron zelf, buiten Start om, bepaalde in de geschiedenis en meldt hem aan het venster: de
+// uitslag van een testronde die lang loopt.
+func (s *ScheduleService) Record(record ScheduleRecord) {
+	s.mu.Lock()
+	s.remember(record)
+	s.mu.Unlock()
+
+	if s.options.Started != nil {
+		s.options.Started(record)
 	}
 }
 

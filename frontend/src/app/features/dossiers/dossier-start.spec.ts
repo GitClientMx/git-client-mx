@@ -117,7 +117,7 @@ describe('DossierStart', () => {
     const now = new Date();
     const day = `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
 
-    backend.addTask.mockResolvedValue({ id: 't1', title: 'docs-parser', task: 'Write the docs for the parser', attempts: 1, created: new Date() });
+    backend.addTask.mockResolvedValue({ id: 't1', title: 'docs-parser', task: 'Write the docs for the parser', attempts: 1, created: new Date(), startAt: '', error: '' });
 
     const root = await render();
 
@@ -128,7 +128,7 @@ describe('DossierStart', () => {
     // "Ask me questions first" staat standaard aan en gaat mee de taakrij in.
     const queued = askFirstTask('Write the docs for the parser', true);
 
-    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: `task-${day}`, task: queued, attempts: 1 }));
+    await vi.waitFor(() => expect(backend.addTask).toHaveBeenCalledWith(REPOSITORY.root, { title: `task-${day}`, task: queued, attempts: 1, startAt: '' }));
   });
 
   it('toont je activiteit van het laatste jaar, en telt opnieuw niet zonder reden', async () => {

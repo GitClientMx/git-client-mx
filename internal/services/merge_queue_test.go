@@ -23,6 +23,7 @@ type fakeTestCommands struct {
 	attempts     map[string]int
 	skip         map[string]bool
 	night        map[string]bool
+	rounds       map[string]settings.TestRound
 	secretOff    map[string]bool
 	quick        map[string]bool
 	depth        map[string]int

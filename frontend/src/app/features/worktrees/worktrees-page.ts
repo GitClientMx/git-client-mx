@@ -232,6 +232,7 @@ export class WorktreesPage {
       this.queue.autoFeedback() > 0 ? 'auto-send' : '',
       this.queue.skipRetest() ? 'no retest' : '',
       this.queue.nightOnly() ? 'night only' : '',
+      this.queue.testRound() ? 'main tested on a schedule' : '',
       this.queue.speculativeDepth() > 1 ? 'test ahead' : '',
       this.semantic.command() ? 'build' : '',
       this.boundaries.boundaries().length > 0 ? plural(this.boundaries.boundaries().length, 'boundary', 'boundaries') : '',

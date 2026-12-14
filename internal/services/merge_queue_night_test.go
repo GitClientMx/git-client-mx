@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"git-client-mx/internal/settings"
 )
 
 func (f *fakeTestCommands) NightOnlyTests(repository string) (bool, error) {
@@ -115,4 +117,23 @@ func TestMergeQueueRemembersTheNightChoiceAndReleasesWaitingItems(t *testing.T) 
 		t.Errorf("NightOnly = %v, %v; uit na zetten", on, err)
 	}
 	q.waitFor("one ready", itemState("one", QueueReady))
+}
+
+func (f *fakeTestCommands) TestRound(repository string) (settings.TestRound, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.rounds[pathKey(repository)], nil
+}
+
+func (f *fakeTestCommands) SetTestRound(repository string, round settings.TestRound) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.rounds == nil {
+		f.rounds = map[string]settings.TestRound{}
+	}
+	f.rounds[pathKey(repository)] = round
+
+	return nil
 }
