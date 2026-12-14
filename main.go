@@ -511,6 +511,9 @@ func main() {
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
 	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell)
 
+	// De herhaalset: afgeronde taken die de app opnieuw door wegwerp-agents laat doen, met Claude als tweede oordeel naast de mechanische controles.
+	golden := services.NewGoldenService(workspace, worktrees, statuses, queue, prompts, store, helper)
+
 	// Een agent die de reproductie voor een bisect schrijft (77); het script bevestigt de gebruiker zelf.
 	reproWriter := services.NewReproWriterService(workspace, worktrees, statuses, queue, bisectRepro)
 
@@ -581,6 +584,7 @@ func main() {
 			application.NewService(boundaries),
 			application.NewService(routines),
 			application.NewService(adversary),
+			application.NewService(golden),
 			application.NewService(terminals),
 			application.NewService(queue),
 			application.NewService(semantic),

@@ -133,6 +133,11 @@ type data struct {
 	// AdoptedRules zijn per repository (zie repositoryKey) de regels die de gebruiker uit de leerlus in CLAUDE.md zette, met het
 	// moment en de patronen erachter, zodat de app kan meten of het patroon daarna nog terugkomt (zie services.LessonService).
 	AdoptedRules map[string][]AdoptedRule `json:"adoptedRules,omitempty"`
+	// GoldenTasks zijn per repository (zie repositoryKey) de taken van de herhaalset, GoldenRuns hun uitslagen en GoldenBars de
+	// drempel in procenten (zie golden.go).
+	GoldenTasks map[string][]GoldenTask `json:"goldenTasks,omitempty"`
+	GoldenRuns  map[string][]GoldenRun  `json:"goldenRuns,omitempty"`
+	GoldenBars  map[string]int          `json:"goldenBars,omitempty"`
 	// Routines zijn per repository (zie repositoryKey) de routines voor achtergrond-agents (zie routines.go).
 	Routines map[string]RoutineSet `json:"routines,omitempty"`
 	// Prompts zijn per repository (zie repositoryKey) de opdrachten met hun uitkomst (zie prompts.go).
