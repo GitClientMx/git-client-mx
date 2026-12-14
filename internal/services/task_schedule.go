@@ -19,11 +19,6 @@ const (
 	// startAtPrefix begint een eenmalig tijdstip: "at:2026-12-15T02:30", in lokale tijd.
 	startAtPrefix = "at:"
 	startAtLayout = "2006-01-02T15:04"
-	// nightWindowStart en nightWindowEnd begrenzen het nachtvenster (lokale tijd); het loopt over middernacht heen.
-	nightWindowStart = 23
-	nightWindowEnd   = 6
-	// DefaultNightStarts is hoeveel taken het venster per nacht start.
-	DefaultNightStarts = 2
 )
 
 // parseStartAt controleert StartAt. Voor "at:" geeft het het tijdstip; anders de nulwaarde.
@@ -43,25 +38,13 @@ func parseStartAt(startAt string) (time.Time, error) {
 	return time.Time{}, invalidArgument("start at a time, in the night window, or leave it empty")
 }
 
-// inNightWindow zegt of now in het nachtvenster valt, en geeft de datum waarop die nacht begon, als sleutel voor de telling.
-func inNightWindow(now time.Time) (string, bool) {
-	switch hour := now.Hour(); {
-	case hour >= nightWindowStart:
-		return now.Format(time.DateOnly), true
-	case hour < nightWindowEnd:
-		return now.AddDate(0, 0, -1).Format(time.DateOnly), true
-	}
-
-	return "", false
-}
-
 // taskDue zegt of de taak nu aan de beurt is, los van de limieten van de scheduler.
-func taskDue(task settings.QueuedTask, now time.Time, nightStarts, perNight int) bool {
+func taskDue(task settings.QueuedTask, now time.Time, window NightWindow, nightStarts, perNight int) bool {
 	if task.Error != "" {
 		return false
 	}
 	if task.StartAt == StartAtWindow {
-		_, in := inNightWindow(now)
+		_, in := window.contains(now)
 
 		return in && nightStarts < perNight
 	}
@@ -74,6 +57,7 @@ func taskDue(task settings.QueuedTask, now time.Time, nightStarts, perNight int)
 type TaskSchedule struct {
 	queue     *TaskQueueService
 	worktrees *WorktreeService
+	limits    func() ScheduleLimits
 	now       func() time.Time
 
 	mu sync.Mutex
@@ -81,9 +65,13 @@ type TaskSchedule struct {
 	nights map[string]int
 }
 
-// NewTaskSchedule maakt de bron.
-func NewTaskSchedule(queue *TaskQueueService, worktrees *WorktreeService) *TaskSchedule {
-	return &TaskSchedule{queue: queue, worktrees: worktrees, now: time.Now, nights: map[string]int{}}
+// NewTaskSchedule maakt de bron. limits geeft het nachtvenster en de plekken per nacht; nil is de standaard.
+func NewTaskSchedule(queue *TaskQueueService, worktrees *WorktreeService, limits func() ScheduleLimits) *TaskSchedule {
+	if limits == nil {
+		limits = DefaultScheduleLimits
+	}
+
+	return &TaskSchedule{queue: queue, worktrees: worktrees, limits: limits, now: time.Now, nights: map[string]int{}}
 }
 
 // Name is de naam van de bron in de geschiedenis.
@@ -97,13 +85,15 @@ func (t *TaskSchedule) Due(ctx context.Context, root string) ([]ScheduledItem, e
 		return nil, err
 	}
 
-	now := t.now()
-	night, _ := inNightWindow(now)
+	now, limits := t.now(), t.limits()
+	night, _ := limits.Window.contains(now)
 	t.mu.Lock()
 	started := t.nights[night]
 	t.mu.Unlock()
 
-	i := slices.IndexFunc(tasks, func(task settings.QueuedTask) bool { return taskDue(task, now, started, DefaultNightStarts) })
+	i := slices.IndexFunc(tasks, func(task settings.QueuedTask) bool {
+		return taskDue(task, now, limits.Window, started, limits.NightStarts)
+	})
 	if i < 0 {
 		return nil, nil
 	}
@@ -123,7 +113,7 @@ func (t *TaskSchedule) Start(ctx context.Context, root, id string) ([]string, er
 		return nil, err
 	}
 
-	if night, in := inNightWindow(t.now()); in {
+	if night, in := t.limits().Window.contains(t.now()); in {
 		t.mu.Lock()
 		t.nights[night]++
 		t.mu.Unlock()
@@ -153,15 +143,6 @@ func (s *TaskQueueService) markFailed(ctx context.Context, root, id, reason stri
 	})
 }
 
-// nextNightStart is het eerstvolgende moment dat het nachtvenster open is: nu als het al open is, anders vanavond om 23:00.
-func nextNightStart(now time.Time) time.Time {
-	if _, in := inNightWindow(now); in {
-		return now
-	}
-
-	return time.Date(now.Year(), now.Month(), now.Day(), nightWindowStart, 0, 0, 0, now.Location())
-}
-
 // Next is de eerstvolgende start van een taak met een tijdstip: het vroegste "at:" of het begin van het nachtvenster.
 func (t *TaskSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
 	tasks, err := t.queue.List(ctx, root)
@@ -169,6 +150,7 @@ func (t *TaskSchedule) Next(ctx context.Context, root string, now time.Time) (ti
 		return time.Time{}, ""
 	}
 
+	window := t.limits().Window
 	var next time.Time
 	var title string
 	for _, task := range tasks {
@@ -178,7 +160,7 @@ func (t *TaskSchedule) Next(ctx context.Context, root string, now time.Time) (ti
 
 		at, _ := parseStartAt(task.StartAt)
 		if task.StartAt == StartAtWindow {
-			at = nextNightStart(now)
+			at = window.nextStart(now)
 		}
 		if !at.IsZero() && (next.IsZero() || at.Before(next)) {
 			next, title = at, task.Title

@@ -104,7 +104,9 @@ type ScheduleOptions struct {
 	Each func(ctx context.Context, root string)
 	// Started meldt elke uitkomst, voor een toast in het venster. Mag nil zijn.
 	Started func(ScheduleRecord)
-	// MaxAgents en DailyCap vervangen hun standaard als ze groter dan nul zijn.
+	// Limits geeft de grenzen bij elke tik, zodat een wijziging in Instellingen meteen geldt. Nil gebruikt MaxAgents en
+	// DailyCap, en voor wat nul is de standaard.
+	Limits    func() ScheduleLimits
 	MaxAgents int
 	DailyCap  int
 }
@@ -142,14 +144,13 @@ type ScheduleService struct {
 
 // NewScheduleService maakt een ScheduleService; de klok begint nu.
 func NewScheduleService(options ScheduleOptions) *ScheduleService {
-	if options.MaxAgents <= 0 {
-		options.MaxAgents = DefaultMaxScheduledAgents
-	}
-	if options.DailyCap <= 0 {
-		options.DailyCap = DefaultScheduleDailyCap
-	}
 	s := &ScheduleService{options: options, now: time.Now, states: map[schedulerKey]*schedulerState{}}
 	s.started = s.now()
+	if s.options.Limits == nil {
+		s.options.Limits = func() ScheduleLimits {
+			return ScheduleLimits{MaxAgents: s.options.MaxAgents, DailyCap: s.options.DailyCap}
+		}
+	}
 
 	return s
 }
@@ -236,7 +237,7 @@ func (s *ScheduleService) tickSource(ctx context.Context, root string, source Sc
 func (s *ScheduleService) start(ctx context.Context, root string, source ScheduleSource, item ScheduledItem) bool {
 	now := s.now()
 	key := schedulerKey{root: root, source: source.Name(), id: item.ID}
-	agents := item.Agents
+	agents, limits := item.Agents, s.limits()
 
 	s.mu.Lock()
 	state := s.states[key]
@@ -250,11 +251,11 @@ func (s *ScheduleService) start(ctx context.Context, root string, source Schedul
 		s.mu.Unlock()
 
 		return true
-	case s.today >= s.options.DailyCap:
+	case s.today >= limits.DailyCap:
 		s.mu.Unlock()
 
 		return false
-	case s.runningAgents()+agents > s.options.MaxAgents:
+	case s.runningAgents()+agents > limits.MaxAgents:
 		s.mu.Unlock()
 
 		return false
@@ -457,7 +458,7 @@ func (s *ScheduleService) Overview() ScheduleOverview {
 	paused := s.options.Paused != nil && s.options.Paused()
 
 	return ScheduleOverview{
-		Enabled: true, Paused: paused, Running: s.RunningAgents(), Max: s.options.MaxAgents,
+		Enabled: true, Paused: paused, Running: s.RunningAgents(), Max: s.limits().MaxAgents,
 		NextAt: next, NextTitle: title, History: s.History(),
 	}
 }
@@ -484,4 +485,18 @@ func (s *ScheduleOverviewService) Overview() ScheduleOverview {
 	}
 
 	return overview
+}
+
+// limits geeft de grenzen van nu, met de standaard voor wat nul is.
+func (s *ScheduleService) limits() ScheduleLimits {
+	limits := s.options.Limits()
+	defaults := DefaultScheduleLimits()
+	if limits.MaxAgents <= 0 {
+		limits.MaxAgents = defaults.MaxAgents
+	}
+	if limits.DailyCap <= 0 {
+		limits.DailyCap = defaults.DailyCap
+	}
+
+	return limits
 }

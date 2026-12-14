@@ -500,8 +500,9 @@ func main() {
 	var scheduler *services.ScheduleService
 	if !serverMode {
 		routineSchedule := services.NewRoutineSchedule(routines, worktrees)
-		testRound := services.NewTestRoundSchedule(queue, routines, routineSchedule, store, notices.Scheduled)
-		scheduler = newScheduler(store, repositories, terminals, notices, notifier, queue, routineSchedule, services.NewTaskSchedule(taskQueue, worktrees), testRound)
+		limits := services.LimitsFrom(store)
+		testRound := services.NewTestRoundSchedule(queue, routines, routineSchedule, store, limits, notices.Scheduled)
+		scheduler = newScheduler(store, limits, repositories, terminals, notices, notifier, queue, routineSchedule, services.NewTaskSchedule(taskQueue, worktrees, limits), testRound)
 		testRound.SetReporter(scheduler.Record)
 	}
 
@@ -564,6 +565,7 @@ func main() {
 			application.NewService(worktrees),
 			application.NewService(services.NewProvenanceService(workspace, store)),
 			application.NewService(taskQueue),
+			application.NewService(services.NewScheduleSettingsService(store)),
 			application.NewService(services.NewScheduleOverviewService(scheduler)),
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewConfigService(workspace)),

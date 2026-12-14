@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"fmt"
 )
 
 // Het nachtvenster voor de merge-wachtrij (roadmap 113). Met "Tests alleen in het nachtvenster" blijft een item dat
@@ -119,6 +118,16 @@ func (q *MergeQueue) testRoundMode(main string) string {
 	return round.Mode
 }
 
+// nightWindow is het nachtvenster van de instellingen; zonder instellingen de standaard.
+func (q *MergeQueue) nightWindow() NightWindow {
+	store, ok := q.tests.(ScheduleLimitsStore)
+	if !ok {
+		return DefaultNightWindow
+	}
+
+	return limitsFunc(store)().Window
+}
+
 // nightOnly is de keuze voor de repository met hoofdwerkmap main; zonder instellingen uit.
 func (q *MergeQueue) nightOnly(main string) bool {
 	settings, ok := q.tests.(NightOnlySettings)
@@ -135,7 +144,7 @@ func (q *MergeQueue) nightHeld(rq *repoQueue) func(*queueEntry) bool {
 	if !q.nightOnly(rq.main) {
 		return func(*queueEntry) bool { return false }
 	}
-	_, inWindow := inNightWindow(q.now())
+	_, inWindow := q.nightWindow().contains(q.now())
 
 	return func(e *queueEntry) bool { return !inWindow && !e.now }
 }
@@ -143,11 +152,11 @@ func (q *MergeQueue) nightHeld(rq *repoQueue) func(*queueEntry) bool {
 // markNightWaits zet bij elk wachtend item dat op het venster wacht het uur waarop het begint, en wist het bij de rest.
 // Alleen onder q.mu aanroepen.
 func (q *MergeQueue) markNightWaits(rq *repoQueue) {
-	held := q.nightHeld(rq)
+	held, window := q.nightHeld(rq), q.nightWindow()
 	for _, entry := range rq.items {
 		entry.item.WaitsUntil = ""
 		if entry.item.State == QueueWaiting && held(entry) {
-			entry.item.WaitsUntil = fmt.Sprintf("%02d:00", nightWindowStart)
+			entry.item.WaitsUntil = window.startLabel()
 		}
 	}
 }
@@ -159,7 +168,7 @@ func WakeNightQueue(ctx context.Context, q *MergeQueue, root string) {
 	if err != nil {
 		return
 	}
-	if _, inWindow := inNightWindow(q.now()); inWindow && q.nightOnly(rq.main) {
+	if _, inWindow := q.nightWindow().contains(q.now()); inWindow && q.nightOnly(rq.main) {
 		q.schedule(rq)
 	}
 }
