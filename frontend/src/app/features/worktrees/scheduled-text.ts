@@ -14,6 +14,8 @@ export function resultText(result: string): string {
       return 'Tests passed';
     case 'red':
       return 'Tests red';
+    case 'not-run':
+      return 'Tests not run';
     default:
       return result;
   }

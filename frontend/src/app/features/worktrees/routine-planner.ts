@@ -29,6 +29,8 @@ export class RoutinePlanner {
       this.toasts.success(`Started "${record.title}" on its schedule. Its branch comes to the merge queue if it finds something.`);
     } else if (record.result === 'passed') {
       this.toasts.success('The scheduled test round on main passed.');
+    } else if (record.result === 'not-run') {
+      this.toasts.error(`The scheduled test round on main did not run: ${record.detail}`);
     } else if (record.result === 'red') {
       this.toasts.error(`The tests on main are red: ${record.detail}`);
     } else if (record.result === 'suspended') {

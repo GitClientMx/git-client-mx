@@ -94,6 +94,8 @@ describe('scheduled-text', () => {
     expect(resultTone('red')).toBe('danger');
     expect(resultTone('passed')).toBe('success');
     expect(sourceText('tasks')).toBe('Task queue');
+    expect(resultText('not-run')).toBe('Tests not run');
+    expect(resultTone('not-run')).toBe('muted');
   });
 
   it('noemt een moment vandaag met het uur en een ander moment met de dag, en de nulwaarde als niets', () => {
