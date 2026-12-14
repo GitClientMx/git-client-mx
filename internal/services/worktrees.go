@@ -1041,13 +1041,25 @@ func (s *WorktreeService) startAgent(ctx context.Context, root, path, task strin
 		return err
 	}
 
+	task = s.taskOrPending(ctx, root, wt.Branch, task)
 	agent, err := s.launch.Launch(wt.Path, s.withNotes(ctx, root, task))
 	if err != nil {
 		return launchError(err, CodeClaudeNotFound)
 	}
+	s.workspace.forgetPendingTask(ctx, root, wt.Branch)
 	s.lockWhileRunning(ctx, root, wt.Path, agent)
 
 	return nil
+}
+
+// taskOrPending is task, of zonder opdracht die van de branch: de agent is aangemaakt met "Do not start it" en
+// wordt nu pas gestart.
+func (s *WorktreeService) taskOrPending(ctx context.Context, root, branch, task string) string {
+	if task != "" {
+		return task
+	}
+
+	return s.workspace.pendingTaskOf(ctx, root, branch)
 }
 
 // GiveNotesTopicsTo laat worktrees de onderwerpen van het notitieblok in notes achter de opdracht van een nieuwe agent zetten,
@@ -1120,10 +1132,12 @@ func (s *WorktreeService) startAgentInApp(ctx context.Context, root, path, task 
 		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
+	task = s.taskOrPending(ctx, root, wt.Branch, task)
 	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path), s.withNotes(ctx, root, task))
 	if err != nil {
 		return Terminal{}, launchError(err, CodeClaudeNotFound)
 	}
+	s.workspace.forgetPendingTask(ctx, root, wt.Branch)
 	s.terminals.bindRoot(terminal.ID, root)
 	s.lockWhileRunning(ctx, root, wt.Path, agent)
 
