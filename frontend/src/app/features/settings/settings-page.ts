@@ -20,6 +20,7 @@ import { SigningSettings } from '../credentials/signing-settings';
 import { SshKeySettings } from '../credentials/ssh-key-settings';
 import { AutostartSettings } from '../autostart/autostart-settings';
 import { NoticeSettings } from '../notices/notice-settings';
+import { ScheduleSettings } from './schedule-settings';
 import { DictationSettings } from './dictation-settings';
 import { DiffToolSettings } from './diff-tool-settings';
 import { EditorSettings } from './editor-settings';
@@ -136,6 +137,7 @@ const PROBLEMS: Record<string, string> = {
     UpdateSettings,
     AutostartSettings,
     NoticeSettings,
+    ScheduleSettings,
     InputText,
     ChangedText,
   ],

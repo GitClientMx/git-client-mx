@@ -199,7 +199,7 @@
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.toggleNightOnly()">
       <app-icon [name]="queue.nightOnly() ? 'check' : 'minus'" [size]="14" />
-      <span class="checks__row"><span>Test only at night</span><span class="checks__value">{{ queue.nightOnly() ? '23:00 to 06:00' : 'Off' }}</span></span>
+      <span class="checks__row"><span>Test only at night</span><span class="checks__value">{{ queue.nightOnly() ? schedule.windowText() : 'Off' }}</span></span>
       <span class="menu__hint">A branch that comes in during the day waits for the night window; you can still test one now</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.cycleTestRound()">

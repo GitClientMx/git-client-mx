@@ -248,8 +248,10 @@ import {
   ReproWriterState,
   RoutineList,
   RoutineService,
+  ScheduleLimits,
   ScheduleOverview,
   ScheduleOverviewService,
+  ScheduleSettingsService,
   ScheduleRecord,
   StartedTask,
   TaskInput,
@@ -551,8 +553,10 @@ export type {
   RoutineInfo,
   RoutineList,
   RoutineService,
+  ScheduleLimits,
   ScheduleOverview,
   ScheduleOverviewService,
+  ScheduleSettingsService,
   ScheduleRecord,
   StartedTask,
   TaskInput,
@@ -1004,6 +1008,18 @@ export class Backend {
   proposeAdversaryTest(root: string, path: string): Promise<AdversaryProposal> {
 
     return call(() => AdversaryService.Propose(root, path));
+  }
+
+  /** De grenzen van de scheduler: agents tegelijk, starts per dag en het nachtvenster, met de standaard ingevuld. */
+  scheduleLimits(): Promise<ScheduleLimits> {
+
+    return call(() => ScheduleSettingsService.Limits());
+  }
+
+  /** Bewaart de grenzen van de scheduler; een waarde buiten zijn bereik wordt geweigerd. */
+  setScheduleLimits(limits: ScheduleLimits): Promise<void> {
+
+    return call(() => ScheduleSettingsService.SetLimits(limits));
   }
 
   /** De stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde. */
@@ -3577,7 +3593,7 @@ export class Backend {
     return call(() => MergeQueueService.SetSkipRetest(root, skip));
   }
 
-  /** Of de wachtrij alleen in het nachtvenster (23:00 tot 06:00) met testen begint. */
+  /** Of de wachtrij alleen in het nachtvenster (standaard 23:00 tot 06:00, instelbaar) met testen begint. */
   setNightOnly(root: string, only: boolean): Promise<void> {
 
     return call(() => MergeQueueService.SetNightOnly(root, only));
