@@ -76,6 +76,23 @@ app-dossier-layout {
   }
 }
 
+// De agent lijkt vast te zitten: een waarschuwing met de reden en de knop die haar wegklikt.
+.stuck {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-3);
+  border-left: 3px solid var(--color-warning);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 // Wat je vroeg: een citaat met een streep in de accentkleur.
 .asked {
   display: flex;

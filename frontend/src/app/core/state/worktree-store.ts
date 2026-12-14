@@ -330,6 +330,12 @@ export class WorktreeStore {
     return started;
   }
 
+  /** Klikt de melding "Looks stuck" van de agent in deze worktree weg; een volgende keer vastzitten is een nieuwe melding. */
+  async dismissStuck(worktree: WorktreeInfo): Promise<boolean> {
+
+    return this.act((root) => this.backend.dismissStuck(root, worktree.path));
+  }
+
   /**
    * Kiest een poging: de andere pogingen van zijn groep gaan weg, met hun branch (terug te halen
    * met Undo) en ongecommit werk naar de prullenbak. De gekozen poging blijft gekozen.

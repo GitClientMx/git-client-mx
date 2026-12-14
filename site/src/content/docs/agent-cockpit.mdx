@@ -52,10 +52,11 @@ puts one under **Needs you**, labelled **Looks stuck** with the reason, in two c
 - **No progress.** The agent says it is working, but for 20 minutes there was no commit and no file in its worktree changed. A
   long test run or a long think looks the same from the outside, so the reason says only what the app saw.
 
-It is a signal, not an action: the app never stops an agent by itself. The label goes away as soon as the agent does something
-different, changes a file, commits, asks you something or is done, or when you send it a new prompt. You also get a desktop
-notification, once per episode; switch it off under Settings with *An agent seems stuck*. An agent that asks a question or reports
-that it is blocked keeps that message, which is clearer than what the app sees from outside.
+It is a signal, not an action: the app never stops an agent by itself. The notice stays until you click **Dismiss** in the agent's
+dossier, even when the agent has gone on to something else in the meantime, so you can still see afterwards that it happened and why.
+After you dismiss it, the count starts over: if the agent gets stuck again, you are told again. You also get a desktop notification,
+once per episode; switch it off under Settings with *An agent seems stuck*. An agent that asks a question or reports that it is
+blocked keeps that message, which is clearer than what the app sees from outside.
 
 A command that fails every time is not counted by the first signal, because Claude Code reports only the actions that succeeded.
 The second signal catches that case.

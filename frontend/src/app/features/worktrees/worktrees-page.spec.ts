@@ -196,6 +196,30 @@ describe('WorktreesPage', () => {
     expect(backend.worktreeDiff).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('one').path, 'src/a.txt', '', false);
   });
 
+  it('toont in het dossier waarom een agent vast lijkt te zitten, en laat je dat wegklikken', async () => {
+    const stuck = { kind: 'repeat', reason: 'The same step 5 times in a row: Read: README.md', since: new Date(2026, 11, 14, 17, 38) };
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { stuck })]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.stuck')).not.toBeNull());
+    expect(root.querySelector('.stuck')?.textContent).toContain('Looks stuck. The same step 5 times in a row: Read: README.md');
+    expect(texts(root, '.badge')).toContain('Looks stuck');
+
+    button(root.querySelector('.stuck') as HTMLElement, 'Dismiss')?.click();
+    await vi.waitFor(() => expect(backend.dismissStuck).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('one').path));
+  });
+
+  it('toont geen waarschuwing voor een agent die niet vast lijkt te zitten', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one')]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('app-dossier-layout')).not.toBeNull());
+    expect(root.querySelector('.stuck')).toBeNull();
+  });
+
   it('ververst de bestanden en het dossier als main de agent binnenkrijgt', async () => {
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { ahead: 2 })]));
     backend.worktreeFiles.mockResolvedValue([{ path: 'src/a.txt', origPath: '', change: ChangeKind.ChangeModified, lines: null }]);

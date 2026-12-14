@@ -43,6 +43,20 @@
     }
 
     <div dossierOrder class="order">
+      @if (w.stuck; as stuck) {
+        <div class="stuck" role="status">
+          <span class="stuck__text selectable"><strong>Looks stuck.</strong> {{ stuck.reason }}</span>
+          <button
+            type="button"
+            class="button button--small"
+            title="Hide this notice. The agent keeps running; if it gets stuck again you are told again."
+            [disabled]="store.busy()"
+            (click)="store.dismissStuck(w)"
+          >
+            Dismiss
+          </button>
+        </div>
+      }
       @if (w.group) {
         <p class="attempt-of">
           Attempt {{ w.attempt }} of the task

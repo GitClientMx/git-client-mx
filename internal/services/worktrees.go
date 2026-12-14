@@ -290,6 +290,8 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 		return WorktreeList{}, err
 	}
 
+	s.stuck.prune()
+
 	runner := s.workspace.git
 
 	worktrees, err := runner.Worktrees(ctx, root)
@@ -916,6 +918,18 @@ func (s *WorktreeService) baseCommit(ctx context.Context, root, base string) (st
 	}
 
 	return "", invalidArgument("unknown branch: " + base)
+}
+
+// DismissStuck haalt de melding weg dat de agent in de worktree op path vast lijkt te zitten, omdat de gebruiker haar wegklikte (zie
+// StuckWatch). Zonder melding is dat geen fout. Een volgende keer vastzitten is een nieuwe melding.
+func (s *WorktreeService) DismissStuck(ctx context.Context, root, path string) error {
+	if _, err := s.find(ctx, root, path); err != nil {
+		return err
+	}
+
+	s.stuck.dismiss(path)
+
+	return nil
 }
 
 // Remove haalt de worktree op path weg. Draait er een agent (locked), dan weigert Remove. Met
