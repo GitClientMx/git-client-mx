@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { RoutineStore } from '../../core/state/routine-store';
 import { AppError } from '../../core/wails/app-error';
 import { RemovedRoutine, RoutineInfo, RoutineList, ScheduleRecord } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
@@ -424,6 +425,17 @@ describe('RoutinePlanner', () => {
     report(record());
 
     await vi.waitFor(() => expect(lastSuccessText()).toContain('Started "Fix newly failing tests" on its schedule'));
+    await vi.waitFor(() => expect(backend.routines.mock.calls.length).toBeGreaterThan(loads));
+  });
+
+  it('ververst de routines als een agent zijn status meldt: een routine die niets vond staat dan niet meer op running', async () => {
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    await vi.waitFor(() => expect(backend.routines).toHaveBeenCalled());
+    TestBed.inject(RoutineStore);
+    const loads = backend.routines.mock.calls.length;
+
+    backend.emitWorktreeStatus('C:/repo/.claude/worktrees/routine-tests-1');
+
     await vi.waitFor(() => expect(backend.routines.mock.calls.length).toBeGreaterThan(loads));
   });
 
