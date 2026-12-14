@@ -236,6 +236,12 @@ func (q *MergeQueue) runEntry(rq *repoQueue, run *queueRun, depth int) {
 		}
 		current = true
 	}
+	failedTwice := false
+	if current && !provisional && testsFailed(entry.item) {
+		entry.item.Failures++
+		result.Failures = entry.item.Failures
+		failedTwice = entry.item.Failures == 2
+	}
 	if !current || pending == nil {
 		run.reviewCancel()
 	}
@@ -244,6 +250,10 @@ func (q *MergeQueue) runEntry(rq *repoQueue, run *queueRun, depth int) {
 	finished := q.finished.all()
 	q.mu.Unlock()
 	q.announce(rq)
+	if failedTwice {
+		// Los van de wachtrij: het noteren vraagt git om de bestanden.
+		go q.recordFailures(context.Background(), run.root, rq.main, result)
+	}
 
 	// Een proef die de gebruiker intussen afbrak of die al achterhaald is, is geen nieuws. Een voorlopige uitslag ook niet: die
 	// kan aan de voorganger liggen, en wordt gemeld zodra de voorganger geland is (announceReleased).

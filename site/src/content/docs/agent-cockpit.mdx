@@ -65,7 +65,7 @@ The second signal catches that case.
 
 Press **New agent…**.
 
-![The New agent dialog with a task, a name, the kind of task, the number of attempts and where to start Claude Code](../../assets/screenshots/new-agent.png)
+![The New agent dialog with a task, a name, the number of attempts and where to start Claude Code](../../assets/screenshots/new-agent.png)
 
 The dialog says at the top that Claude Code works on its own branch, and that your working folder stays as it is.
 
@@ -73,8 +73,6 @@ The dialog says at the top that Claude Code works on its own branch, and that yo
   [Write a better task](#write-a-better-task) for the two helpers next to it.
 - **Name** becomes the branch `agent/<name>` (the field shows `agent/` in front of it) and the folder
   `.claude/worktrees/<name>`, made from your current branch.
-- **Kind of task** (optional) is one of the chips, such as *refactor* or *bugfix*, or **+ your own** for a word of your
-  own, to find the task back in the [prompt library](../learn-from-agents/). Click a chip again to turn it off.
 - **Attempts** is 1, 2 or 3; see [Try the same task more than once](#one-task-several-attempts-best-of-n) below.
 - **Start Claude Code** says where it runs: **In the app** (the default: in the terminal panel, next to the cockpit),
   **In a terminal window** (its own window, outside the app) or **Do not start it** (only the branch and the worktree).
@@ -96,8 +94,7 @@ have not changed the result. Claude gets only your text, not your code, with rec
 
 **Ask me questions first** is on until you turn it off; the app remembers your choice for the next agent. It is left
 out when the task is too long to add it. It has the agent read the code, ask what is unclear (or say what it is going to do) and wait for
-your answer before it changes anything. The app adds that request behind the task that Claude Code gets; the
-[prompt library](../learn-from-agents/) keeps your task without it. With more than one attempt, each agent asks for
+your answer before it changes anything. The app adds that request behind the task that Claude Code gets. With more than one attempt, each agent asks for
 itself. **Queue for later** stores the request as part of the task.
 
 ### Start one from Dossiers
@@ -201,8 +198,7 @@ On the same board is a list of **Routines**: ready-made tasks, such as **Fix new
 propose a branch for the merge queue (only **Publish to GitHub and Codeberg** pushes). **+ Add routine** makes your own, and the red bin on a routine removes it again, built-in ones too (the list then says *1 built-in routine removed · Add it back*). The bin is off while the routine's branch is still open. Each
 routine has a schedule: only when you press Run now, every day (optionally after a fixed time, such as 06:30), or after every merge into the main branch. A schedule only works while the app is
 open: when you start the app, a routine that was due in the meantime starts once. When the planner starts a routine, a notification says so at the bottom right. Paused routines, routines with an open branch and the limit on open
-routine branches hold a scheduled routine back, just as they hold back Run now. Next to it is the **Prompt library** with every task you gave an agent and how it ended, and **Use as template** puts
-one of them in **New agent…**. Both are explained in [Learn from what agents get wrong](../learn-from-agents/).
+routine branches hold a scheduled routine back, just as they hold back Run now. Routines are explained in [Learn from what agents get wrong](../learn-from-agents/).
 
 The **Scheduled** board shows what the planner does in this repository. At the top right it says whether a scheduled agent is
 running and how many may run at once. Below that is the next run, with **Run now** and **Edit schedule** when it is a routine, and

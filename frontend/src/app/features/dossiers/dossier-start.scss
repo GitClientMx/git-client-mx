@@ -146,12 +146,6 @@ app-contribution-graph {
     font-weight: 500;
   }
 
-  &__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
   &__run {
     display: flex;
     align-items: center;
@@ -241,29 +235,6 @@ app-contribution-graph {
   &__button {
     flex: none;
     height: 32px;
-  }
-}
-
-.chip {
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-
-  &:hover {
-    border-color: color-mix(in srgb, var(--graph-4) 50%, var(--color-border));
-  }
-
-  &[aria-pressed='true'] {
-    border-color: color-mix(in srgb, var(--graph-4) 40%, transparent);
-    background: color-mix(in srgb, var(--graph-4) 14%, transparent);
-    color: var(--graph-4);
-    font-weight: 500;
   }
 }
 

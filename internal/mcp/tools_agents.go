@@ -37,7 +37,6 @@ func (t *Tools) agentActionTools() []tool {
 					"task":     stringProperty("The task for the agent, in a few sentences or more"),
 					"base":     stringProperty("The local branch to start from; leave out for the branch that is open in the app"),
 					"attempts": map[string]any{"type": "integer", "minimum": 1, "maximum": services.MaxAttempts, "description": "Run the task this many times in separate worktrees (default 1)"},
-					"label":    stringProperty("The kind of task (refactor, test, ...), for the prompt library; may be left out"),
 				}, "name", "task"),
 			},
 			group:         groupAgents,
@@ -96,7 +95,6 @@ func (t *Tools) startAgent(ctx context.Context, c call) (any, error) {
 		Task     string `json:"task"`
 		Base     string `json:"base"`
 		Attempts int    `json:"attempts"`
-		Label    string `json:"label"`
 	}
 	if err := decode(c.args, &in); err != nil {
 		return nil, err
@@ -136,7 +134,7 @@ func (t *Tools) startAgent(ctx context.Context, c call) (any, error) {
 	guard := func(ctx context.Context) error { return t.checkRunning(ctx, c.root, attempts) }
 
 	return t.actGuarded(ctx, c, groupAgents, "start_agent", request, guard, func() (any, error) {
-		return t.launchAgents(ctx, c.root, services.NewAgents{Name: name, Base: strings.TrimSpace(in.Base), Attempts: attempts, Task: task, Label: in.Label})
+		return t.launchAgents(ctx, c.root, services.NewAgents{Name: name, Base: strings.TrimSpace(in.Base), Attempts: attempts, Task: task})
 	})
 }
 

@@ -30,13 +30,12 @@ export function allClearText(agents: number, status: Status | null): string {
 }
 
 /**
- * Een naam voor de agent die niet uit de tekst van de opdracht komt: de soort taak (of "task") en de datum, zoals "bugfix-1203".
- * De soort wordt klein en met streepjes ("new feature" wordt "new-feature"). Bestaat de naam al, dan komt er een nummer achter.
+ * Een naam voor de agent die niet uit de tekst van de opdracht komt: "task" en de datum, zoals "task-1203".
+ * Bestaat de naam al, dan komt er een nummer achter.
  */
-export function agentName(kind: string, now: Date, taken: readonly string[] = []): string {
+export function agentName(now: Date, taken: readonly string[] = []): string {
 
-  const slug = kind.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-  const base = `${slug || 'task'}-${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+  const base = `task-${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
 
   if (!taken.includes(base)) {
 

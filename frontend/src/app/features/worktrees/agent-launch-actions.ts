@@ -59,7 +59,7 @@ export class AgentLaunchActions {
   async start(choice: NewAgentChoice, base = ''): Promise<boolean> {
 
     // Zonder commits maakt de backend zelf een lege eerste commit; een fout komt in actionError.
-    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.label);
+    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base);
 
     if (paths === null) {
       return false;

@@ -65,8 +65,7 @@ when the branch has moved since then it says that the answer is about an earlier
 not a summary of file names.
 
 When files fall outside the request, a button **Note N outside files as a rejection** (the files from the fixed patterns and from
-Claude, at most 20) records them in [Lessons](../learn-from-agents/). A file that falls outside the request more than once becomes a
-candidate rule for your CLAUDE.md, in the same way as a rejected branch. Nothing is sent anywhere by this. This check has no preview window: if the repository is set to
+Claude, at most 20) records them on the [Rules board](../learn-from-agents/). There you can make a rule for your CLAUDE.md of it. Nothing is sent anywhere by this. This check has no preview window: if the repository is set to
 [always show what is sent](../what-claude-sees/#what-always-show-this-covers), it refuses instead.
 
 ### Reading order

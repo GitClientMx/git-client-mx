@@ -132,7 +132,6 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_local_problem: 'The local model could not give an answer.',
   assistant_local_endpoint: 'The local model endpoint cannot be used.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
-  assistant_no_recurring: 'No rule has three events behind it yet. Suggest rules needs at least three rejections or corrections that share a sign or a file.',
   assistant_confirm_required:
     'This repository is set to show what is sent to Claude first, and this function cannot show that beforehand. ' +
     'Clear "Always show this before sending anything" in the Show what is sent window to use it.',

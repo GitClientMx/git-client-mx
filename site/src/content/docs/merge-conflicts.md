@@ -59,7 +59,7 @@ has something, and it never makes anything up:
 
 1. **Request** and the short hash of a commit: the question and approach that an agent recorded for the commits of that side that touched
    the file (see [Why this commit](../history/#why-this-commit));
-2. otherwise **Agent task**: the task that a best-of-N group gave the agent of that branch, or else the task the [prompt library](../learn-from-agents/) stored for that branch (an agent you started on its own with New agent or the task queue);
+2. otherwise **Agent task**: the task that a best-of-N group gave the agent of that branch, or else the task the app stored for that branch (an agent you started on its own with New agent or the task queue);
 3. otherwise the short hash and the subject line of the commit;
 4. otherwise nothing.
 

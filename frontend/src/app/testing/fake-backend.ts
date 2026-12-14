@@ -37,14 +37,9 @@ import {
   Head,
   IdentityInfo,
   LastCall,
-  GoldenRun,
-  GoldenRunState,
-  GoldenSet,
   LessonEvent,
   LessonList,
-  PromptLibrary,
   PromptPreview,
-  PromptRecord,
   LogEntry,
   LogPage,
   Login,
@@ -177,6 +172,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     reviewState: ReviewState.ReviewNone,
     reviewMs: 0,
     skippedRetestAfter: '',
+    failures: 0,
     waitsUntil: '',
     quickTest: null,
     coverage: null,
@@ -324,51 +320,7 @@ export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFe
 /** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */
 export function lessonList(events: LessonEvent[] = [], candidates: LessonList['candidates'] = [], rules: LessonList['rules'] = []): LessonList {
 
-  return { events, candidates, rules };
-}
-
-/** De herhaalset: de taken, de afgeronde opdrachten die erbij kunnen, de uitslagen (de nieuwste eerst) en de drempel. */
-export function goldenSet(extra: Partial<GoldenSet> = {}): GoldenSet {
-
-  return { tasks: [], candidates: [], runs: [], bar: 80, ...extra };
-}
-
-/** De stand van een run van de herhaalset; zonder argumenten loopt er geen. */
-export function goldenRunState(phase = 'idle', extra: Partial<GoldenRunState> = {}): GoldenRunState {
-
-  return { phase, cause: '', started: new Date(0), replays: [], result: null, ...extra };
-}
-
-/** Een uitslag van de herhaalset met één geslaagde taak; `extra` past hem aan. */
-export function goldenRun(extra: Partial<GoldenRun> = {}): GoldenRun {
-
-  return {
-    id: 'run1', at: new Date(2026, 11, 14, 9, 30), cause: '', bar: 80, passed: 1,
-    results: [{ taskId: 't1', task: 'Add a login page', verdict: 'pass', reasons: [], tests: 'passed', smells: [], overlap: 100, files: ['login.ts'], compare: null }],
-    ...extra,
-  };
-}
-
-/** De promptbibliotheek met deze opdrachten (de nieuwste eerst); de aantallen en de drempel komen uit de opdrachten. */
-export function promptLibrary(records: PromptRecord[] = [], extra: Partial<PromptLibrary> = {}): PromptLibrary {
-
-  const counts = { open: 0, clean: 0, repaired: 0, rejected: 0, outside: 0 };
-
-  for (const record of records) {
-    if (record.outcome === 'rejected') {
-      counts.rejected++;
-    } else if (record.outcome === 'merged' && record.outside) {
-      counts.outside++;
-    } else if (record.outcome === 'merged') {
-      counts[record.rounds === 0 ? 'clean' : 'repaired']++;
-    } else {
-      counts.open++;
-    }
-  }
-
-  const finished = counts.clean + counts.repaired + counts.rejected + counts.outside;
-
-  return { records, counts, finished, minSample: 5, enough: finished >= 5, labels: [], suggestions: [], ...extra };
+  return { events, notes: events, candidates, rules };
 }
 
 /** Wat er bij de agent van `terminal()` op te ruimen valt: zijn worktree, zonder los werk. */
@@ -1014,21 +966,9 @@ export function createFakeBackend(): FakeBackend {
     noteQueueRound: () => vi.fn<Backend['noteQueueRound']>().mockResolvedValue(undefined),
     lessons: () => vi.fn<Backend['lessons']>(() => Promise.resolve(lessonList())),
     removeLesson: () => vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
-    golden: () => vi.fn<Backend['golden']>(() => Promise.resolve(goldenSet())),
-    markGolden: () => vi.fn<Backend['markGolden']>().mockResolvedValue(undefined),
-    unmarkGolden: () => vi.fn<Backend['unmarkGolden']>().mockResolvedValue(undefined),
-    setGoldenBar: () => vi.fn<Backend['setGoldenBar']>().mockResolvedValue(undefined),
-    startGolden: () => vi.fn<Backend['startGolden']>().mockResolvedValue([]),
-    goldenState: () => vi.fn<Backend['goldenState']>(() => Promise.resolve(goldenRunState())),
-    finishGolden: () => vi.fn<Backend['finishGolden']>(() => Promise.resolve(goldenRunState('finished'))),
-    discardGolden: () => vi.fn<Backend['discardGolden']>().mockResolvedValue(undefined),
-    adoptRules: () => vi.fn<Backend['adoptRules']>().mockResolvedValue(undefined),
-    promptLibrary: () => vi.fn<Backend['promptLibrary']>(() => Promise.resolve(promptLibrary())),
-    removePrompt: () => vi.fn<Backend['removePrompt']>().mockResolvedValue(undefined),
-    setPromptMinSample: () => vi.fn<Backend['setPromptMinSample']>().mockResolvedValue(undefined),
-    addPromptBranch: () => vi.fn<Backend['addPromptBranch']>().mockResolvedValue(undefined),
-    setPromptLabel: () => vi.fn<Backend['setPromptLabel']>().mockResolvedValue(undefined),
-    suggestRules: () => vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
+    adoptRule: () => vi.fn<Backend['adoptRule']>().mockResolvedValue(undefined),
+    ruleDiff: () => vi.fn<Backend['ruleDiff']>((_root, rule) => Promise.resolve({ file: 'CLAUDE.md', rule, diff: '--- a/CLAUDE.md' })),
+    suggestRules: () => vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rule: '', diff: '' }),
     retryMerge: () => vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMergeAnyway: () => vi.fn<Backend['landMergeAnyway']>().mockResolvedValue(undefined),
     landMerge: () => vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
@@ -1394,7 +1334,7 @@ export function createFakeBackend(): FakeBackend {
     previewResolution: () => vi.fn<Backend['previewResolution']>().mockResolvedValue(fakePreview('p4', 'resolve', 'conflict resolution')),
     sendResolution: () => vi.fn<Backend['sendResolution']>().mockResolvedValue([]),
     previewRules: () => vi.fn<Backend['previewRules']>().mockResolvedValue(fakePreview('p5', 'rules', 'rules for CLAUDE.md')),
-    sendRules: () => vi.fn<Backend['sendRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
+    sendRules: () => vi.fn<Backend['sendRules']>().mockResolvedValue({ file: 'CLAUDE.md', rule: '', diff: '' }),
     discardPreview: () => vi.fn<Backend['discardPreview']>().mockResolvedValue(undefined),
     confirmBeforeSending: () => vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
     setConfirmBeforeSending: () => vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),

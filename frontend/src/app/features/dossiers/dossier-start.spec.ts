@@ -38,7 +38,7 @@ describe('DossierStart', () => {
     field.dispatchEvent(new Event('input'));
   }
 
-  it('start een agent uit het vak, met een naam uit de soort en de datum', async () => {
+  it('start een agent uit het vak, met een naam met de datum', async () => {
     const now = new Date();
     const day = `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
 
@@ -46,8 +46,8 @@ describe('DossierStart', () => {
     const task = root.querySelector<HTMLTextAreaElement>('.compose__task') as HTMLTextAreaElement;
 
     expect(button(root, 'Start agent')?.disabled).toBe(true);
-    // Eén labelkolom: Kind, Run en Branch, elk met de velden ernaast.
-    expect([...root.querySelectorAll('.compose__label')].map((label) => label.textContent?.trim())).toEqual(['Kind', 'Run', 'Branch']);
+    // Eén labelkolom: Run en Branch, elk met de velden ernaast.
+    expect([...root.querySelectorAll('.compose__label')].map((label) => label.textContent?.trim())).toEqual(['Run', 'Branch']);
 
     type(task, 'Fix the crash on an empty repository');
     await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.compose__name-input')?.value).toBe(`task-${day}`));
@@ -56,13 +56,11 @@ describe('DossierStart', () => {
 
     runs.value = 'none';
     runs.dispatchEvent(new Event('change'));
-    button(root, 'bugfix')?.click();
-    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.compose__name-input')?.value).toBe(`bugfix-${day}`));
     await vi.waitFor(() => expect(button(root, 'Start agent')?.disabled).toBe(false));
     button(root, 'Start agent')?.click();
 
     await vi.waitFor(() =>
-      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `bugfix-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository', label: 'bugfix' }),
+      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `task-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository' }),
     );
     await vi.waitFor(() => expect(task.value).toBe(''));
     expect(backend.startTaskInApp).not.toHaveBeenCalled();
@@ -103,14 +101,12 @@ describe('DossierStart', () => {
 
     await first.whenStable();
     type((first.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>('.compose__task') as HTMLTextAreaElement, '# Spec: Min');
-    button(first.nativeElement as HTMLElement, 'bugfix')?.click();
     await first.whenStable();
     first.destroy();
 
     const root = await render();
 
     expect(root.querySelector<HTMLTextAreaElement>('.compose__task')?.value).toBe('# Spec: Min');
-    expect(button(root, 'bugfix')?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('zet een opdracht in de taakrij voor later', async () => {

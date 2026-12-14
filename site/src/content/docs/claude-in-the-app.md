@@ -104,15 +104,15 @@ These use the same key, and they are single questions, not conversations. Each s
 - **Claude review**, next to it, checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The result is a list of findings (**Error**, **Warning**, **Tip**) with file and line, and a **View** button that selects the file. It looks at the staged lines only and can be wrong; the decision is yours.
 - **Suggest with Claude** in the merge editor proposes a resolution for each conflict, with a short explanation, inside the card of that conflict. Nothing changes until you press **Accept** (or **Accept all**), you save the file yourself, and `Ctrl+Z` in the editor undoes it. See [Resolve a merge conflict](../merge-conflicts/).
 
-- **Compare with Claude** in a merge dossier compares the request of an agent with its diff, **Suggest rules…** turns your notes about rejected
-  work into rules for `CLAUDE.md`, **Story** tells how a file became what it is, and **Why are these here?** writes a sentence per changed file. See
+- **Compare with Claude** in a merge dossier compares the request of an agent with its diff, **Phrase with Claude** turns a note about rejected
+  work into a rule for `CLAUDE.md`, **Story** tells how a file became what it is, and **Why are these here?** writes a sentence per changed file. See
   [Review an agent's work](../review-agent-work/), [Learn from what agents get wrong](../learn-from-agents/) and
   [Get to know a repository](../repository-insights/).
 
 ## What is sent to Anthropic
 
 Everything goes to api.anthropic.com with your key (except the commit message, the branch title and the task label when you chose a local model). What Claude reads about the
-repository goes along. For the commit message, **Claude review**, the merge editor, **Suggest rules…**, **Story** and **Why are these here?** you can look at the exact text first with
+repository goes along. For the commit message, **Claude review**, the merge editor, **Phrase with Claude**, **Story** and **Why are these here?** you can look at the exact text first with
 **Show what is sent**, and you can make that mandatory per repository: the functions that run in the background, and the conversation and the questions to the history, then ask in the same dialog before each round; see [See what is sent to Claude](../what-claude-sees/#what-always-show-this-covers).
 
 - in the panel: your question, `git status`, the error you ran into, and the output of each git command Claude runs, including file contents when it runs `git show` or `git diff`; and what the tools of the app return, such as hotspots, the text of an issue or the output of a failed CI job,

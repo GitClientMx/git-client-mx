@@ -78,14 +78,8 @@ import {
   BlameOptions,
   AgentShare,
   BoundaryService,
-  AdoptedRule,
-  GoldenRunState,
-  GoldenService,
-  GoldenSet,
   LessonList,
   LessonService,
-  PromptLibrary,
-  PromptService,
   BranchList,
   CleanupPlan,
   CleanupResult,
@@ -517,20 +511,9 @@ export type {
   PatchFile,
   PatchInput,
   PatchSource,
-  AdoptedRule,
-  GoldenCandidate,
-  GoldenReplayState,
-  GoldenRunState,
-  GoldenSet,
-  GoldenTaskInfo,
   LessonCandidate,
   LessonList,
-  RuleEffect,
-  PromptCounts,
-  PromptLabel,
-  PromptLabelModel,
-  PromptSuggestion,
-  PromptLibrary,
+  Rule,
   MergeQueueList,
   NewAgents,
   OperationState,
@@ -687,12 +670,8 @@ export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
 export type {
   AgentBoundary,
-  GoldenCompare,
-  GoldenResult,
-  GoldenRun,
   LessonEvent,
   MCPActions,
-  PromptRecord,
   QueuedTask,
   TestEnvironment,
   WorktreeSetup,
@@ -737,7 +716,6 @@ export type {
   RestorePoint,
   Review,
   RuleSuggestion,
-  SuggestedRule,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 export { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
@@ -3183,58 +3161,14 @@ export class Backend {
     return call(() => LessonService.List(root));
   }
 
-  /** Legt vast dat de gebruiker regels uit een voorstel aan CLAUDE.md toevoegde, zodat de app kan meten of het patroon terugkomt. */
-  adoptRules(root: string, rules: AdoptedRule[]): Promise<void> {
+  adoptRule(root: string, rule: string, note: string): Promise<void> {
 
-    return call(() => LessonService.Adopt(root, rules));
+    return call(() => LessonService.Adopt(root, rule, note));
   }
 
-  /** De herhaalset van de repository: de taken, wat erbij kan, de uitslagen (de nieuwste eerst) en de drempel. */
-  golden(root: string): Promise<GoldenSet> {
+  ruleDiff(root: string, rule: string): Promise<RuleSuggestion> {
 
-    return call(() => GoldenService.List(root));
-  }
-
-  /** Zet een afgeronde opdracht uit de promptbibliotheek in de herhaalset; de referentie wordt nu bevroren. */
-  markGolden(root: string, promptId: string): Promise<void> {
-
-    return call(() => GoldenService.Mark(root, promptId));
-  }
-
-  /** Haalt een taak uit de herhaalset. */
-  unmarkGolden(root: string, id: string): Promise<void> {
-
-    return call(() => GoldenService.Unmark(root, id));
-  }
-
-  /** Zet de drempel in procenten: zoveel van de taken moet slagen. */
-  setGoldenBar(root: string, bar: number): Promise<void> {
-
-    return call(() => GoldenService.SetBar(root, bar));
-  }
-
-  /** Maakt de wegwerp-worktrees van een run van de set en geeft per taak de opdracht; Claude Code starten doet de aanroeper. */
-  startGolden(root: string, cause: string): Promise<StartedTask[]> {
-
-    return call(() => GoldenService.Start(root, cause));
-  }
-
-  /** Waar de run van de herhaalset nu staat: geen, bezig, of klaar met uitslag. */
-  goldenState(root: string): Promise<GoldenRunState> {
-
-    return call(() => GoldenService.State(root));
-  }
-
-  /** Oordeelt nu over wat de herhalingen brachten, ook als een agent nog niet done meldde, en bewaart de uitslag. */
-  finishGolden(root: string): Promise<GoldenRunState> {
-
-    return call(() => GoldenService.Finish(root));
-  }
-
-  /** Stopt de run en ruimt alles op, zonder uitslag. */
-  discardGolden(root: string): Promise<void> {
-
-    return call(() => GoldenService.Discard(root));
+    return call(() => AssistantService.RuleDiff(root, rule));
   }
 
   /** Haalt één gebeurtenis van de leerlus weg. */
@@ -3243,40 +3177,10 @@ export class Backend {
     return call(() => LessonService.Remove(root, id));
   }
 
-  /** De promptbibliotheek van de repository: opdrachten met uitkomst en model, en de aantallen per uitkomst. */
-  promptLibrary(root: string): Promise<PromptLibrary> {
-
-    return call(() => PromptService.List(root));
-  }
-
-  /** Geeft een opdracht in de promptbibliotheek een ander label (soort taak); leeg haalt het weg. */
-  setPromptLabel(root: string, id: string, label: string): Promise<void> {
-
-    return call(() => PromptService.SetLabel(root, id, label));
-  }
-
-  /** Stelt de drempel van de promptbibliotheek in (1 tot 100); 0 zet hem terug op de standaard. */
-  setPromptMinSample(root: string, n: number): Promise<void> {
-
-    return call(() => PromptService.SetMinSample(root, n));
-  }
-
-  /** Zet een lokale branch die niet via de app ontstond in de promptbibliotheek, met een label (mag leeg zijn). */
-  addPromptBranch(root: string, branch: string, label: string): Promise<void> {
-
-    return call(() => PromptService.AddBranch(root, branch, label));
-  }
-
-  /** Haalt één opdracht uit de promptbibliotheek. */
-  removePrompt(root: string, id: string): Promise<void> {
-
-    return call(() => PromptService.Remove(root, id));
-  }
-
   /** Laat Claude regels voorstellen voor CLAUDE.md uit de herhalende gebeurtenissen; het antwoord is een diff, de app schrijft niets. */
-  suggestRules(root: string): Promise<RuleSuggestion> {
+  suggestRules(root: string, note: string): Promise<RuleSuggestion> {
 
-    return call(() => AssistantService.SuggestRules(root));
+    return call(() => AssistantService.SuggestRules(root, note));
   }
 
   /** Zet de worktree in de merge-wachtrij opnieuw klaar. */
@@ -4501,13 +4405,13 @@ export class Backend {
     return call(() => AssistantService.SendResolution(root, id, excluded));
   }
 
-  /** Bouwt de tekst die naar Claude zou gaan voor Suggest rules. */
-  previewRules(root: string): Promise<PromptPreview> {
+  /** Bouwt de tekst die naar Claude zou gaan om een regel te formuleren. */
+  previewRules(root: string, note: string): Promise<PromptPreview> {
 
-    return call(() => AssistantService.PreviewRules(root));
+    return call(() => AssistantService.PreviewRules(root, note));
   }
 
-  /** Verstuurt de geziene preview van Suggest rules, zonder de doorgestreepte stukken. */
+  /** Verstuurt de geziene preview van een regel, zonder de doorgestreepte stukken. */
   sendRules(root: string, id: string, excluded: string[]): Promise<RuleSuggestion> {
 
     return call(() => AssistantService.SendRules(root, id, excluded));

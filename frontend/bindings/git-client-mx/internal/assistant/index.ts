@@ -41,7 +41,6 @@ export {
     Status,
     Story,
     StorySentence,
-    SuggestedRule,
     TaskLabel,
     TaskProposal,
     TourFolderNote,

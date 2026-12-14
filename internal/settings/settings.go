@@ -131,20 +131,12 @@ type data struct {
 	// afgewezen branch, een herstelronde (zie services.LessonService).
 	Lessons map[string][]LessonEvent `json:"lessons,omitempty"`
 	// AdoptedRules zijn per repository (zie repositoryKey) de regels die de gebruiker uit de leerlus in CLAUDE.md zette, met het
-	// moment en de patronen erachter, zodat de app kan meten of het patroon daarna nog terugkomt (zie services.LessonService).
+	// moment en de notitie erachter (zie services.LessonService).
 	AdoptedRules map[string][]AdoptedRule `json:"adoptedRules,omitempty"`
-	// GoldenTasks zijn per repository (zie repositoryKey) de taken van de herhaalset, GoldenRuns hun uitslagen en GoldenBars de
-	// drempel in procenten (zie golden.go).
-	GoldenTasks map[string][]GoldenTask `json:"goldenTasks,omitempty"`
-	GoldenRuns  map[string][]GoldenRun  `json:"goldenRuns,omitempty"`
-	GoldenBars  map[string]int          `json:"goldenBars,omitempty"`
 	// Routines zijn per repository (zie repositoryKey) de routines voor achtergrond-agents (zie routines.go).
 	Routines map[string]RoutineSet `json:"routines,omitempty"`
-	// Prompts zijn per repository (zie repositoryKey) de opdrachten met hun uitkomst (zie prompts.go).
+	// Prompts zijn per repository (zie repositoryKey) de opdrachten van de agent-branches (zie prompts.go).
 	Prompts map[string][]PromptRecord `json:"prompts,omitempty"`
-	// PromptSamples is per repository (zie repositoryKey) de drempel van de promptbibliotheek: hoeveel afgeronde
-	// opdrachten er minstens moeten zijn voordat de aantallen iets zeggen. Ontbreekt hij, dan geldt de standaard.
-	PromptSamples map[string]int `json:"promptSamples,omitempty"`
 	// Forges is per host (met poort als die niet de standaard is) de forge die de app herkende,
 	// zoals "gitlab", of "none" (zie internal/forge).
 	Forges map[string]string `json:"forges,omitempty"`
@@ -257,9 +249,8 @@ type AdoptedRule struct {
 	ID   string    `json:"id"`
 	At   time.Time `json:"at"`
 	Rule string    `json:"rule"`
-	// Sources zijn de ID's van de gebeurtenissen waaruit de regel kwam; Patterns wat die gemeen hadden.
-	Sources  []string `json:"sources"`
-	Patterns []string `json:"patterns"`
+	// Note is de tekst van de notitie waaruit de regel kwam; leeg als er geen was.
+	Note string `json:"note,omitempty"`
 }
 
 // AdoptedRules zijn de regels van de repository met hoofdwerkmap repository die uit de leerlus kwamen, de oudste eerst.

@@ -2,193 +2,56 @@
   <header class="lessons__head">
     <span class="lessons__tile" aria-hidden="true"><app-icon name="eye" [size]="17" /></span>
     <span class="lessons__headline">
-      <h3 id="lessons-title" class="lessons__title">Lessons</h3>
+      <h3 id="lessons-title" class="lessons__title">Rules</h3>
       <span class="lessons__lead">{{ sentence() }}</span>
-    </span>
-    <span class="lessons__ask">
-      <button
-        type="button"
-        class="button button--primary"
-        title="Ask Claude for rules for CLAUDE.md from what came back at least three times. The notes go to Anthropic without secrets; you get a diff and nothing is written."
-        [disabled]="lessons.busy() || !lessons.canSuggest()"
-        (click)="suggest()"
-      >
-        <app-icon name="sparkles" [size]="14" />
-        {{ lessons.busy() ? 'Asking Claude…' : ready() > 0 ? 'Suggest rules from ' + plural(ready(), 'pattern') + '…' : 'Suggest rules…' }}
-      </button>
-      <span class="lessons__hint">you get a diff · nothing is written</span>
     </span>
   </header>
 
-  <ol class="steps" aria-label="How it works">
-    <li class="steps__step">
-      <span class="steps__number" aria-hidden="true">1</span>
-      <strong class="steps__title">You turn work back</strong>
-      <span class="steps__text">A Reject, a correction or a comment in the merge queue becomes a note here, with the files and signs of that branch.</span>
-    </li>
-    <li class="steps__step">
-      <span class="steps__number" aria-hidden="true">2</span>
-      <strong class="steps__title">The app sees what repeats</strong>
-      <span class="steps__text">The same sign in two notes is a pattern, and so is the same file in two notes with your words. From {{ readyAt }} notes it is ready for a rule.</span>
-    </li>
-    <li class="steps__step">
-      <span class="steps__number" aria-hidden="true">3</span>
-      <strong class="steps__title">Claude proposes rules</strong>
-      <span class="steps__text">For CLAUDE.md, as a diff. You read it and apply it yourself, so the next agent does not do it again.</span>
-    </li>
-  </ol>
-
   <div class="lessons__cols">
     <div class="lessons__left">
-      <h4 class="caps">What keeps coming back <span class="caps__hint">· click one to see its notes</span></h4>
-
-      @if (lessons.candidates().length === 0) {
-        <p class="lessons__empty">Nothing repeats yet. A sign that comes back in two notes, or a file in two notes with your words, shows up here.</p>
+      <h4 class="caps">In CLAUDE.md</h4>
+      @if (lessons.rules().length === 0) {
+        <p class="lessons__empty">Turn a note into a rule, or tick "Make a rule from this" when you reject or correct an agent.</p>
       }
-
-      @if (habits().length > 0) {
-        <h5 class="lessons__group">Habits the queue caught</h5>
-        @for (candidate of habits(); track candidate.key) {
-          <ng-container *ngTemplateOutlet="pattern; context: { $implicit: candidate }" />
-        }
-      }
-
-      @if (files().length > 0) {
-        @if (habits().length > 0) {
-          <hr class="lessons__sep" />
-        }
-        <h5 class="lessons__group">Files that keep needing a correction</h5>
-        @for (candidate of shownFiles(); track candidate.key) {
-          <ng-container *ngTemplateOutlet="pattern; context: { $implicit: candidate }" />
-        }
-        @if (files().length > shownFiles().length) {
-          <button type="button" class="lessons__link lessons__more" (click)="allFiles.set(true)">{{ plural(files().length - shownFiles().length, 'more file') }}</button>
-        }
-        <p class="lessons__foot">
-          Only notes with your words, or files you marked as outside the request, count here: that a branch changed a file says nothing by
-          itself.
-        </p>
-      }
-    </div>
-
-    <div class="lessons__right">
-      @if (lessons.suggestion(); as suggestion) {
-        <div class="proposal lessons__suggestion">
-          <h4 class="caps caps--claude"><app-icon name="sparkles" [size]="12" /> Proposed for {{ suggestion.file }} <span class="caps__hint">· by Claude, from your notes</span></h4>
-          @if (suggestion.rules.length === 0) {
-            <p class="lessons__empty">
-              Claude found no new rule. What came back may already be in {{ suggestion.file }}, or the notes behind it have no words to learn from.
-            </p>
-          } @else {
-            <ul class="proposal__rules">
-              @for (rule of suggestion.rules; track rule.rule) {
-                <li class="proposal__rule">
-                  <span class="selectable">{{ rule.rule }}</span>&ngsp;<span class="proposal__from">from {{ plural(rule.sources.length, 'note') }}</span>
-                </li>
-              }
-            </ul>
-            <pre class="proposal__diff lessons__diff selectable">{{ suggestion.diff }}</pre>
-          }
-          @if (suggestion.diff !== '') {
-            <p class="lessons__hint proposal__hint">
-              Nothing changes until you choose. Add puts the rules at the end of {{ suggestion.file }}, with a restore point first; Add and commit
-              also commits that one file.
-              <button type="button" class="lessons__link" (click)="copyDiff(suggestion.diff)">{{ copied() ? 'Copied' : 'Copy the diff' }}</button>
-            </p>
-          }
-          <div class="proposal__actions">
-            <button type="button" class="button button--small" [disabled]="lessons.busy()" (click)="lessons.dismissSuggestion()">Close</button>
-            @if (suggestion.diff !== '') {
-              <button type="button" class="button button--small" [disabled]="lessons.busy()" (click)="addRules(false)">Add to {{ suggestion.file }}</button>
-              <button type="button" class="button button--small button--primary" [disabled]="lessons.busy()" (click)="addRules(true)">
-                <app-icon name="commit" [size]="12" /> Add and commit
-              </button>
-            }
-          </div>
-        </div>
-      } @else {
-        @let current = focus();
-        <h4 class="caps">
-          Notes
-          @if (current) {
-            <button type="button" class="filter" title="Show all notes again" (click)="toggleFocus(current)">{{ label(current) }} ✕</button>
-          }
-          <span class="caps__count">{{ current ? total() + ' of ' + lessons.events().length : plural(lessons.events().length, 'note') }}</span>
-        </h4>
-        <ul class="notes">
-          @for (event of events(); track event.id) {
-            @let kind = eventKind(event);
-            @let detail = eventDetail(event);
-            <li class="note">
-              <div class="note__head">
-                <span class="note__kind" [class]="'note__kind note__kind--' + kind.tone">{{ kind.label }}</span>
-                <span class="note__branch mono">{{ event.branch }}</span>
-                <span class="note__date">{{ event.at | date: 'd MMM' }}</span>
-                <button type="button" class="note__forget" title="Forget this note" [disabled]="lessons.busy()" (click)="lessons.remove(event)">Forget</button>
-              </div>
-              @if (event.note) {
-                <p class="note__text note__text--quote selectable">{{ event.note }}</p>
-              } @else {
-                <p class="note__text note__text--silent">{{ silentText(event) }}</p>
-              }
-              @if (detail) {
-                <p class="note__detail">{{ detail }}</p>
-              }
-            </li>
-          }
-        </ul>
-        @if (hiddenEvents() > 0) {
-          <button type="button" class="lessons__link lessons__more" (click)="allEvents.set(true)">Show all {{ total() }}</button>
-        }
-      }
-    </div>
-  </div>
-
-  @if (lessons.rules().length > 0) {
-    <div class="rules">
-      <h4 class="caps">Rules you added <span class="caps__hint">· did the pattern come back?</span></h4>
       <ul class="rules__list">
-        @for (rule of lessons.rules(); track rule.id) {
-          @let verdict = ruleVerdict(rule);
+        @for (rule of lessons.rules(); track rule.text) {
           <li class="rule">
-            <div class="rule__head">
-              <span [class]="'rule__verdict rule__verdict--' + verdict.tone" [title]="ruleHint(rule)">{{ verdict.label }}</span>
-              <span class="rule__counts">{{ rule.patterns.length > 0 ? ruleCounts(rule) : '' }}</span>
-              <span class="rule__date">added {{ rule.at | date: 'd MMM' }}</span>
-            </div>
-            <p class="rule__text selectable">{{ rule.rule }}</p>
-            <p class="rule__subject">{{ ruleSubject(rule) }}</p>
+            <p class="rule__text selectable">{{ rule.text }}</p>
+            @if (added(rule); as date) {
+              <span class="rule__date">added {{ date | date: 'd MMM' }}</span>
+            }
           </li>
         }
       </ul>
     </div>
-  }
-</section>
 
-<ng-template #pattern let-candidate>
-  <button
-    type="button"
-    class="pattern lessons__candidate"
-    [attr.aria-pressed]="focus()?.key === candidate.key"
-    [title]="candidate.kind === 'smell' ? 'The queue saw a ' + smellKindName(candidate.label) + ' in these notes' : 'These notes are about ' + candidate.label"
-    (click)="toggleFocus(candidate)"
-  >
-    <span class="pattern__what" [class.mono]="candidate.kind !== 'smell'">{{ label(candidate) }}</span>
-    <span class="pattern__count">{{ plural(candidate.count, 'note') }}</span>
-    @if (candidate.enough) {
-      <span class="pattern__ready">✦ ready for a rule</span>
-    } @else {
-      <span class="pattern__need" [title]="'A rule needs ' + readyAt + ' notes'">
-        <span class="dots" aria-hidden="true">
-          @for (full of dots(candidate); track $index) {
-            <span class="dots__dot" [class.dots__dot--full]="full"></span>
-          }
-        </span>
-        {{ stillNeeded(candidate.count) === 1 ? 'one more' : stillNeeded(candidate.count) + ' more' }}
-      </span>
-    }
-    @if (candidate.kind === 'smell') {
-      <span class="pattern__sign">sign: {{ smellKindName(candidate.label) }}</span>
-    }
-  </button>
-</ng-template>
+    <div class="lessons__right">
+      <h4 class="caps">Notes without a rule <span class="caps__count">{{ lessons.events().length }}</span></h4>
+      @if (lessons.events().length === 0) {
+        <p class="lessons__empty">Nothing waiting. What you write when you reject or correct an agent shows up here.</p>
+      }
+      <ul class="notes">
+        @for (event of events(); track event.id) {
+          @let kind = eventKind(event);
+          @let detail = eventDetail(event);
+          <li class="note">
+            <div class="note__head">
+              <span class="note__kind" [class]="'note__kind note__kind--' + kind.tone">{{ kind.label }}</span>
+              <span class="note__branch mono">{{ event.branch }}</span>
+              <span class="note__date">{{ event.at | date: 'd MMM' }}</span>
+              <button type="button" class="note__forget" title="Forget this note" [disabled]="lessons.busy()" (click)="lessons.remove(event)">Forget</button>
+            </div>
+            <p class="note__text note__text--quote selectable">{{ noteText(event) }}</p>
+            @if (detail) {
+              <p class="note__detail">{{ detail }}</p>
+            }
+            <button type="button" class="button button--small" [disabled]="lessons.busy()" (click)="make(event)">Make a rule…</button>
+          </li>
+        }
+      </ul>
+      @if (hiddenEvents() > 0) {
+        <button type="button" class="lessons__link lessons__more" (click)="allEvents.set(true)">Show all {{ lessons.events().length }}</button>
+      }
+    </div>
+  </div>
+</section>

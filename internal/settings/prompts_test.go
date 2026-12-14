@@ -12,8 +12,8 @@ func TestPromptRecordsPerRepository(t *testing.T) {
 	store := NewStore(path)
 	repo := filepath.Join(t.TempDir(), "Repo")
 	records := []PromptRecord{
-		{ID: "a", Branch: "agent/x", Path: "/r/x", Task: "Fix the parser", Model: "claude-opus", Created: time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC), Outcome: "merged", Rounds: 1, Finished: time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)},
-		{ID: "b", Branch: "agent/y", Task: "Add a test", Outcome: "open"},
+		{Branch: "agent/x", Task: "Fix the parser", Created: time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)},
+		{Branch: "agent/y", Task: "Add a test"},
 	}
 
 	if list, err := store.PromptRecords(repo); err != nil || len(list) != 0 {

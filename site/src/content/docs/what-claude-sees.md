@@ -54,7 +54,7 @@ Nothing goes around it. What you notice depends on the function.
 - **Suggest with Claude** for a conflict in the [merge editor](../merge-conflicts/). The text of the file now goes through the same
   removal of secrets. If the answer still contains `<redacted>`, the app refuses it: accepting it would write the placeholder
   over the real value, and the secret would be gone from your file;
-- **Suggest rules…**, see [Learn from what agents get wrong](../learn-from-agents/);
+- **Phrase with Claude** on a rule, see [Learn from what agents get wrong](../learn-from-agents/);
 - **Story** (see [Get to know a repository](../repository-insights/#the-story-of-a-file));
 - **Work out with Claude** for the [task of an agent](../agent-cockpit/#write-a-better-task): only the text in the task
   field;

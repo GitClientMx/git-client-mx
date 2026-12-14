@@ -1,9 +1,8 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { AskFirstStore } from '../../core/state/ask-first-store';
-import { PromptStore } from '../../core/state/prompt-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend } from '../../core/wails/backend';
 import { DictateButton } from '../../shared/ui/dictate-button';
@@ -12,7 +11,6 @@ import { openDialog } from '../../shared/ui/open-dialog';
 import { agentFormState } from './agent-form-state';
 import { MAX_ATTEMPTS } from './agent-rules';
 import { canAskFirst, tooLongToAsk } from './ask-first';
-import { labelOptions } from './prompt-library-text';
 import { TaskDraft } from './task-draft';
 import { InputText } from '../../shared/ui/field-events';
 
@@ -26,8 +24,6 @@ export interface NewAgentChoice {
   task: string;
   attempts: number;
   start: AgentStart;
-  /** De soort taak (refactor, test, ...), klein geschreven; leeg als de gebruiker er geen koos. */
-  label: string;
   /** "Ask me questions first": de agent vraagt en wacht voordat hij iets verandert. */
   askFirst: boolean;
 }
@@ -47,7 +43,6 @@ export interface NewAgentIssue {
 export interface NewAgentInitial {
   name: string;
   task: string;
-  label?: string;
   issue?: NewAgentIssue;
   failure?: NewAgentFailure;
 }
@@ -84,7 +79,7 @@ const STARTS: readonly StartOption[] = [
 
 /**
  * Een nieuwe agent (canvas D24): eerst de opdracht waarmee Claude Code meteen begint, dan de naam met `agent/` ervoor
- * (de branch die het wordt), de soort taak als chips, hoeveel pogingen (Best-of-N) en waar Claude Code start; standaard
+ * (de branch die het wordt), hoeveel pogingen (Best-of-N) en waar Claude Code start; standaard
  * in de app. Met meer dan één poging maakt de app de worktrees `<naam>-1` tot en met `-N`, met dezelfde opdracht, en zet
  * de cockpit ze als groep naast elkaar. Komt de agent uit een issue, dan staat die als kaartje bovenaan. Enter in de naam
  * bevestigt; in de opdracht is Enter een nieuwe regel en bevestigt Ctrl+Enter.
@@ -150,9 +145,6 @@ const STARTS: readonly StartOption[] = [
           @if (taskError(); as error) {
             <p id="new-agent-task-error" class="dialog__hint dialog__error">{{ error }}</p>
           }
-          @if (fields().length > 0) {
-            <p class="dialog__hint">Fill in before you create the agent: {{ fields().join(', ') }}</p>
-          }
           <label class="new-agent__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
             <input type="checkbox" [checked]="askFirst.enabled()" [disabled]="!canAsk()" (change)="askFirst.set(!askFirst.enabled())" />
             Ask me questions first
@@ -180,38 +172,6 @@ const STARTS: readonly StartOption[] = [
           </span>
           @if (nameError(); as error) {
             <p id="new-agent-name-error" class="dialog__hint dialog__error">{{ error }}</p>
-          }
-        </div>
-
-        <div class="new-agent__part">
-          <span id="new-agent-kind" class="new-agent__caps">Kind of task <i>· optional, for the suggestions later</i></span>
-          <div class="new-agent__chips" role="group" aria-labelledby="new-agent-kind">
-            @for (option of options(); track option) {
-              <button type="button" class="new-agent__chip" [attr.aria-pressed]="chosen() === option" (click)="toggle(option)">{{ option }}</button>
-            }
-            @if (own(); as custom) {
-              <button type="button" class="new-agent__chip" aria-pressed="true" (click)="toggle(custom)">{{ custom }}</button>
-            }
-            @if (typing()) {
-              <input
-                #ownInput
-                class="field__input new-agent__own"
-                aria-label="Your own kind of task"
-                placeholder="your own"
-                maxlength="30"
-                autocomplete="off"
-                spellcheck="false"
-                [value]="label()"
-                (appInput)="label.set($event)"
-                (keydown.enter)="finishOwn($event)"
-                (blur)="typing.set(false)"
-              />
-            } @else {
-              <button type="button" class="new-agent__chip new-agent__chip--add" (click)="startOwn()">+ your own</button>
-            }
-          </div>
-          @if (suggestion(); as hint) {
-            <p class="dialog__hint new-agent__suggestion">{{ hint }}</p>
           }
         </div>
 
@@ -275,35 +235,18 @@ export class NewAgentDialog {
   protected readonly task = signal(this.context.initial?.task ?? '');
   protected readonly attempts = signal(1);
   protected readonly start = signal<AgentStart>('app');
-  protected readonly label = signal(this.context.initial?.label ?? '');
   protected readonly askFirst = inject(AskFirstStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
   protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
   /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
   protected readonly asking = computed(() => this.askFirst.enabled() && this.canAsk());
   protected readonly root = inject(RepositoryStore).repository()?.root ?? '';
-  /** Het veldje achter "+ your own" staat open. */
-  protected readonly typing = signal(false);
 
   private readonly backend = inject(Backend);
-  private readonly injector = inject(Injector);
-  private readonly ownInput = viewChild<ElementRef<HTMLInputElement>>('ownInput');
-  private readonly prompts = inject(PromptStore);
-  protected readonly options = computed(() => labelOptions(this.prompts.labels()));
-  private readonly form = agentFormState({ task: this.task, name: this.name, label: this.label, attempts: this.attempts });
-  protected readonly chosen = this.form.chosen;
-  protected readonly suggestion = this.form.suggestion;
+  private readonly form = agentFormState({ task: this.task, name: this.name, attempts: this.attempts });
   protected readonly nameError = this.form.nameError;
   protected readonly taskError = this.form.taskError;
-  protected readonly fields = this.form.fields;
   protected readonly canSubmit = this.form.complete;
-  /** Een eigen label dat (nog) niet bij de chips staat, als chip ernaast; niet zolang het veldje ervoor open is. */
-  protected readonly own = computed(() => {
-    const label = this.chosen();
-
-    return label === '' || this.typing() || this.options().includes(label) ? null : label;
-  });
-
   protected readonly confirm = computed(() => (this.attempts() > 1 ? `Create ${this.attempts()} agents` : 'Create agent'));
 
   /** Wat er gebeurt, met de namen van de branches en de map. */
@@ -335,28 +278,6 @@ export class NewAgentDialog {
     void this.backend.openUrl(url).catch(() => undefined);
   }
 
-  /** Eén soort tegelijk: een klik op de gekozen chip zet hem uit. */
-  protected toggle(option: string): void {
-
-    this.typing.set(false);
-    this.label.set(this.chosen() === option ? '' : option);
-  }
-
-  /** "+ your own": een leeg veldje in plaats van de knop, met de focus erin. */
-  protected startOwn(): void {
-
-    this.label.set('');
-    this.typing.set(true);
-    afterNextRender(() => this.ownInput()?.nativeElement.focus(), { injector: this.injector });
-  }
-
-  /** Enter in het eigen veldje sluit het (het label blijft staan); het formulier bevestigt dan nog niet. */
-  protected finishOwn(event: Event): void {
-
-    event.preventDefault();
-    this.typing.set(false);
-  }
-
   protected submit(event: Event): void {
 
     event.preventDefault();
@@ -370,7 +291,6 @@ export class NewAgentDialog {
       task: this.task().trim(),
       attempts: this.attempts(),
       start: this.start(),
-      label: this.chosen(),
       askFirst: this.asking(),
     });
   }

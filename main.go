@@ -328,9 +328,6 @@ func main() {
 		IsOpen:   workspace.IsOpen,
 		// Wat elke kant van een conflict wilde, voor het voorstel van Claude.
 		Intents: toolServices.Conflicts.Intents,
-		Lessons: func(ctx context.Context, root string) ([]settings.LessonEvent, error) {
-			return lessons.Events(ctx, root)
-		},
 		Tour: func(ctx context.Context, root string) (services.Tour, error) {
 			return tours.Tour(ctx, root, services.TourQuery{})
 		},
@@ -371,9 +368,8 @@ func main() {
 	options.Services.Lessons = lessons
 	secrets := services.NewSecretService(workspace, store)
 	options.Services.Secrets = secrets
-	// De promptbibliotheek: opdracht, model en uitkomst van elke agent-branch, lokaal per repository.
-	prompts := services.NewPromptService(workspace, store, worktrees, queue)
-	services.RecordModels(terminals, prompts)
+	// De opdracht van elke agent-branch, lokaal per repository; de conflicthulp leest hem.
+	services.NewPromptService(workspace, store, worktrees)
 	// Proef-worktrees van een eerder proces dat tijdens een test stopte; op de achtergrond, want
 	// git kan er even over doen en de app hoeft er niet op te wachten.
 	go services.RemoveStaleTrials(runner)
@@ -515,9 +511,6 @@ func main() {
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).
 	adversary := services.NewAdversaryService(workspace, worktrees, statuses, store, queue, runShell)
 
-	// De herhaalset: afgeronde taken die de app opnieuw door wegwerp-agents laat doen, met Claude als tweede oordeel naast de mechanische controles.
-	golden := services.NewGoldenService(workspace, worktrees, statuses, queue, prompts, store, helper)
-
 	// Een agent die de reproductie voor een bisect schrijft (77); het script bevestigt de gebruiker zelf.
 	reproWriter := services.NewReproWriterService(workspace, worktrees, statuses, queue, bisectRepro)
 
@@ -588,12 +581,10 @@ func main() {
 			application.NewService(boundaries),
 			application.NewService(routines),
 			application.NewService(adversary),
-			application.NewService(golden),
 			application.NewService(terminals),
 			application.NewService(queue),
 			application.NewService(semantic),
 			application.NewService(lessons),
-			application.NewService(prompts),
 			application.NewService(bisect),
 			application.NewService(bisectRepro),
 			application.NewService(reproWriter),

@@ -227,12 +227,24 @@
         <span>Known vulnerabilities…</span>
       </button>
     }
+    @if (item.failures >= 2) {
+      <button
+        type="button"
+        class="menu__item"
+        cdkMenuItem
+        title="The tests failed more than once: make a rule of it for CLAUDE.md"
+        [disabled]="queue.busy()"
+        (cdkMenuItemTriggered)="actions.ruleFromFailures(item)"
+      >
+        <span>Make a rule…</span>
+      </button>
+    }
     @if (canNote(item)) {
       <button
         type="button"
         class="menu__item"
         cdkMenuItem
-        title="Write down what the agent did wrong, for the rules the app can suggest later"
+        title="Write down what the agent did wrong, and make a rule of it if you like"
         [disabled]="queue.busy()"
         (cdkMenuItemTriggered)="actions.noteRound(item)"
       >
@@ -243,7 +255,7 @@
       type="button"
       class="menu__item"
       cdkMenuItem
-      title="Take the branch out of the queue and note why, so repeated mistakes can become rules"
+      title="Take the branch out of the queue and note why"
       [disabled]="queue.busy()"
       (cdkMenuItemTriggered)="actions.reject(item)"
     >

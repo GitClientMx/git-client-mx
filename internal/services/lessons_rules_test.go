@@ -2,149 +2,92 @@ package services
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"git-client-mx/internal/settings"
 )
 
-// ruleDay is het moment waarop de regels in deze tests aan CLAUDE.md werden toegevoegd.
-var ruleDay = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-
-// eventAt is een afwijzing met woorden, op moment at.
-func eventAt(id string, at time.Time, smells []string, files ...string) settings.LessonEvent {
-	event := lessonEvent(id, smells, files...)
-	event.At = at
-
-	return event
-}
-
-func TestRuleEffectsOfCountsBeforeAndAfter(t *testing.T) {
-	t.Parallel()
-
-	events := []settings.LessonEvent{
-		eventAt("1", ruleDay.Add(-72*time.Hour), []string{"skipped-test"}),
-		eventAt("2", ruleDay.Add(-48*time.Hour), []string{"skipped-test"}, "a.go"),
-		eventAt("3", ruleDay.Add(-24*time.Hour), []string{"skipped-test", "suppressed"}),
-		eventAt("4", ruleDay.Add(24*time.Hour), []string{"skipped-test"}),
-		eventAt("5", ruleDay.Add(48*time.Hour), []string{"suppressed"}),
-	}
-	adopted := []settings.AdoptedRule{{ID: "r", At: ruleDay, Rule: "Fix tests.", Patterns: []string{"smell:skipped-test"}}}
-
-	got := RuleEffectsOf(adopted, events, ruleDay.Add(30*24*time.Hour))[0]
-
-	if got.Before != 3 || got.After != 1 || got.Verdict != RuleRecurring {
-		t.Errorf("effect = %+v, wil 3 vóór, 1 erna en recurring", got)
-	}
-}
-
-func TestRuleEffectsOfVerdicts(t *testing.T) {
-	t.Parallel()
-
-	before := []settings.LessonEvent{eventAt("1", ruleDay.Add(-time.Hour), []string{"suppressed"})}
-	rule := settings.AdoptedRule{ID: "r", At: ruleDay, Rule: "Fix, do not silence.", Patterns: []string{"smell:suppressed"}}
-
-	for name, test := range map[string]struct {
-		rule   settings.AdoptedRule
-		events []settings.LessonEvent
-		now    time.Time
-		want   string
-	}{
-		"nog geen week":            {rule, before, ruleDay.Add(MinRuleAge - time.Minute), RuleEarly},
-		"precies een week, rustig": {rule, before, ruleDay.Add(MinRuleAge), RuleQuiet},
-		"terug na de regel": {
-			rule, append(slices.Clone(before), eventAt("2", ruleDay.Add(time.Hour), []string{"suppressed"})), ruleDay.Add(MinRuleAge), RuleRecurring,
-		},
-		"zonder patroon": {settings.AdoptedRule{ID: "r", At: ruleDay, Rule: "By hand."}, before, ruleDay.Add(MinRuleAge), RuleUnmeasured},
-	} {
-		got := RuleEffectsOf([]settings.AdoptedRule{test.rule}, test.events, test.now)[0]
-		if got.Verdict != test.want {
-			t.Errorf("%s: oordeel = %q, wil %q", name, got.Verdict, test.want)
-		}
-		if got.Patterns == nil {
-			t.Errorf("%s: Patterns hoort een lege lijst te zijn, geen nil", name)
-		}
-	}
-}
-
-func TestRuleEffectsOfCountsFilesOnlyWhereTheUserSaidSomething(t *testing.T) {
-	t.Parallel()
-
-	silent := settings.LessonEvent{ID: "s", Kind: LessonSmell, At: ruleDay.Add(time.Hour), Files: []string{"go.sum"}}
-	spoke := eventAt("w", ruleDay.Add(2*time.Hour), nil, "go.sum")
-	adopted := []settings.AdoptedRule{{ID: "r", At: ruleDay, Rule: "Leave go.sum alone.", Patterns: []string{"file:go.sum"}}}
-
-	got := RuleEffectsOf(adopted, []settings.LessonEvent{silent, spoke}, ruleDay.Add(MinRuleAge))[0]
-
-	if got.After != 1 {
-		t.Errorf("na = %d, wil 1: een woordloze merge zegt niets over het bestand", got.After)
-	}
-}
-
-func TestRuleEffectsOfPutsTheNewestRuleFirst(t *testing.T) {
-	t.Parallel()
-
-	adopted := []settings.AdoptedRule{{ID: "old", At: ruleDay, Rule: "A."}, {ID: "new", At: ruleDay.Add(time.Hour), Rule: "B."}}
-
-	got := RuleEffectsOf(adopted, nil, ruleDay)
-
-	if len(got) != 2 || got[0].ID != "new" || adopted[0].ID != "old" {
-		t.Errorf("volgorde = %v, invoer = %v", got, adopted)
-	}
-	if empty := RuleEffectsOf(nil, nil, ruleDay); empty == nil || len(empty) != 0 {
-		t.Errorf("RuleEffectsOf(nil) = %#v, wil een lege lijst", empty)
-	}
-}
-
-func TestAdoptKeepsThePatternsOfTheSources(t *testing.T) {
+func TestRulesAreReadFromTheSectionInClaudeMD(t *testing.T) {
 	t.Parallel()
 
 	q := newQueueEnv(t, nil)
 	lessons := withLessons(q)
 	ctx := context.Background()
 
-	for _, branch := range []string{"agent/one", "agent/two", "agent/three"} {
-		if err := lessons.NoteScopeRejection(ctx, q.root, branch, []string{"go.sum"}, "Not this file"); err != nil {
+	list, err := lessons.List(ctx, q.root)
+	if err != nil || list.Rules == nil || len(list.Rules) != 0 {
+		t.Fatalf("zonder CLAUDE.md = %+v, %v", list.Rules, err)
+	}
+
+	content := "# Project\r\n\r\n- Not a rule.\r\n\r\n## Rules from rejected agent work\r\n\r\n- Use tabs.\r\n- Run the tests.\r\n\r\n## Other\r\n\r\n- Nor this.\r\n"
+	if err := os.WriteFile(filepath.Join(q.root, RulesFile), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := lessons.Adopt(ctx, q.root, "- Run   the tests.", "You did not run them"); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err = lessons.List(ctx, q.root)
+	if err != nil || len(list.Rules) != 2 {
+		t.Fatalf("regels = %+v, %v", list.Rules, err)
+	}
+	if list.Rules[0].Text != "Use tabs." || !list.Rules[0].Added.IsZero() {
+		t.Errorf("met de hand = %+v", list.Rules[0])
+	}
+	if list.Rules[1].Text != "Run the tests." || list.Rules[1].Added.IsZero() {
+		t.Errorf("via de app = %+v", list.Rules[1])
+	}
+}
+
+func TestANoteThatBecameARuleLeavesTheBoard(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	lessons := withLessons(q)
+	ctx := context.Background()
+
+	for _, note := range []string{"Not this file", "Keep the lockfile"} {
+		if err := lessons.NoteScopeRejection(ctx, q.root, "agent/one", []string{"go.sum"}, note); err != nil {
 			t.Fatal(err)
 		}
 	}
-	events, err := lessons.Events(ctx, q.root)
-	if err != nil || len(events) != 3 {
-		t.Fatalf("events = %+v, %v", events, err)
-	}
-	sources := []string{events[0].ID, events[1].ID, events[2].ID}
-
-	rules := []AdoptedRule{
-		{Rule: "  Leave   go.sum alone.  ", Sources: sources},
-		{Rule: "LEAVE GO.SUM ALONE.", Sources: sources},
-		{Rule: "   ", Sources: sources},
-		{Rule: "No pattern.", Sources: []string{"missing"}},
-	}
-	if err := lessons.Adopt(ctx, q.root, rules); err != nil {
-		t.Fatal(err)
-	}
-	// Dezelfde regel nog eens toevoegen verandert de eerste telling niet.
-	if err := lessons.Adopt(ctx, q.root, rules[:1]); err != nil {
+	if err := lessons.Adopt(ctx, q.root, "Leave go.sum alone.", "  Not this file  "); err != nil {
 		t.Fatal(err)
 	}
 
 	list, err := lessons.List(ctx, q.root)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(list.Notes) != 1 || list.Notes[0].Note != "Keep the lockfile" {
+		t.Fatalf("notities = %+v, %v", list.Notes, err)
 	}
-	if len(list.Rules) != 2 {
-		t.Fatalf("regels = %+v, wil er twee: de dubbele en de lege vallen weg", list.Rules)
+	// Voor get_lessons en de routines blijft de gebeurtenis bestaan.
+	if len(list.Events) != 2 {
+		t.Errorf("events = %+v", list.Events)
+	}
+}
+
+func TestOpenNotesLeavesOutEventsWithNothingToLearnFrom(t *testing.T) {
+	t.Parallel()
+
+	events := []settings.LessonEvent{
+		{ID: "smell", Kind: LessonSmell}, {ID: "silent", Kind: LessonRejected}, {ID: "scope", Kind: LessonScope},
+		{ID: "words", Kind: LessonRejected, Note: "no"}, {ID: "failed", Kind: LessonFailed, Note: "boom"},
 	}
 
-	measured, unmeasured := list.Rules[1], list.Rules[0]
-	if measured.Rule != "Leave go.sum alone." || !slices.Equal(measured.Patterns, []string{"file:go.sum"}) || measured.Before != 3 || measured.After != 0 {
-		t.Errorf("meetbare regel = %+v", measured)
+	var got []string
+	for _, e := range openNotes(events, nil) {
+		got = append(got, e.ID)
 	}
-	if measured.Verdict != RuleEarly || unmeasured.Verdict != RuleUnmeasured || len(unmeasured.Patterns) != 0 {
-		t.Errorf("oordelen = %q en %q", measured.Verdict, unmeasured.Verdict)
+	if !slices.Equal(got, []string{"scope", "words", "failed"}) {
+		t.Errorf("open notities = %v", got)
+	}
+	// Een testuitslag is niet wat de gebruiker zei: zijn bestanden tellen niet.
+	if LessonSpoke(events[4]) {
+		t.Error("een falende testronde telt als woorden van de gebruiker")
 	}
 }
 
@@ -155,23 +98,65 @@ func TestAdoptCapsTheStoreAndTheText(t *testing.T) {
 	lessons := withLessons(q)
 	ctx := context.Background()
 
-	rules := make([]AdoptedRule, 0, MaxAdoptedRules+3)
 	for i := range MaxAdoptedRules + 3 {
-		rules = append(rules, AdoptedRule{Rule: strconv.Itoa(i) + strings.Repeat("é", MaxAdoptedRule+10)})
+		if err := lessons.Adopt(ctx, q.root, strconv.Itoa(i)+strings.Repeat("é", MaxAdoptedRule+10), ""); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := lessons.Adopt(ctx, q.root, rules); err != nil {
+	if err := lessons.Adopt(ctx, q.root, "   ", ""); err == nil {
+		t.Error("een lege regel werd aangenomen")
+	}
+
+	adopted, err := lessons.store.AdoptedRules(q.root)
+	if err != nil || len(adopted) != MaxAdoptedRules {
+		t.Fatalf("%d regels, %v", len(adopted), err)
+	}
+	if !strings.HasPrefix(adopted[0].Rule, "3é") || len([]rune(adopted[0].Rule)) > MaxAdoptedRule+1 {
+		t.Errorf("oudste = %.8q met %d tekens", adopted[0].Rule, len([]rune(adopted[0].Rule)))
+	}
+}
+
+func TestTheSecondFailingTestRunBecomesANote(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	lessons := withLessons(q)
+	ctx := context.Background()
+	path := q.create("one")
+	q.commitIn(path, "one.txt", "one\n")
+	if err := q.queue.SetTestCommand(ctx, q.root, "exit 3"); err != nil {
 		t.Fatal(err)
 	}
 
-	list, err := lessons.List(ctx, q.root)
-	if err != nil || len(list.Rules) != MaxAdoptedRules {
-		t.Fatalf("%d regels, %v", len(list.Rules), err)
+	if err := q.queue.Enqueue(ctx, q.root, path); err != nil {
+		t.Fatal(err)
 	}
-	// De nieuwste eerst; de drie oudste vielen weg.
-	if !strings.HasPrefix(list.Rules[0].Rule, strconv.Itoa(MaxAdoptedRules+2)) || !strings.HasPrefix(list.Rules[len(list.Rules)-1].Rule, "3é") {
-		t.Errorf("eerste = %.8q, laatste = %.8q", list.Rules[0].Rule, list.Rules[len(list.Rules)-1].Rule)
+	q.waitFor("eerste keer rood", itemState("one", QueueFailed))
+	if events, _ := lessons.Events(ctx, q.root); len(events) != 0 {
+		t.Fatalf("na één keer al een notitie: %+v", events)
 	}
-	if n := len([]rune(list.Rules[0].Rule)); n != MaxAdoptedRule {
-		t.Errorf("tekst is %d tekens, wil %d", n, MaxAdoptedRule)
+
+	if err := q.queue.Retry(ctx, q.root, path); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("tweede keer rood", func(l MergeQueueList) bool { return len(l.Items) == 1 && l.Items[0].Failures == 2 })
+
+	q.waitFor("de notitie", func(MergeQueueList) bool {
+		events, _ := lessons.Events(ctx, q.root)
+
+		return len(events) == 1 && events[0].Kind == LessonFailed && strings.Contains(events[0].Note, "exit 3")
+	})
+}
+
+func TestATestRunThatDidNotRunIsNoFailure(t *testing.T) {
+	t.Parallel()
+
+	failed := QueueItem{State: QueueFailed, Test: &QueueTest{ExitCode: 3}}
+	if !testsFailed(failed) {
+		t.Error("een falende test telt niet")
+	}
+	failed.Test = &QueueTest{ExitCode: exitNotRun}
+	if testsFailed(failed) || testsFailed(QueueItem{State: QueueFailed, Error: "no WSL"}) {
+		t.Error("een ronde zonder tests telt als mislukking")
 	}
 }

@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -10,93 +12,130 @@ import (
 	"git-client-mx/internal/textutil"
 )
 
-// Meten of een regel werkt (agent-setup, stap 9 van de infographic: elke fout wordt een nieuwe rij, elke wijziging wordt gemeten).
-// Voegt de gebruiker regels uit een voorstel toe aan CLAUDE.md, dan legt de frontend ze hier vast (Adopt): de tekst, het moment en
-// de patronen die hun bronnen gemeen hadden. Daarna telt de app per regel hoeveel gebeurtenissen met die patronen er vóór en na
-// dat moment kwamen. Een regel die de leerlus niet voorstelde, of met de hand is geschreven, is niet meetbaar: de app weet dan
-// niet welk patroon erbij hoort, en raadt dat niet uit de tekst.
+// Regels (het bord Rules): wat onder RulesHeading in CLAUDE.md staat. De app leest dat bestand, en onthoudt van elke
+// regel die de gebruiker via de app toevoegde wanneer dat was en uit welke notitie hij kwam. Een notitie waar een regel
+// uit kwam, staat niet meer op het bord.
 
 const (
-	// RuleEarly zegt dat de regel nog geen MinRuleAge in CLAUDE.md staat; er valt nog niets over te zeggen.
-	RuleEarly = "early"
-	// RuleQuiet zegt dat het patroon niet meer terugkwam sinds de regel erin staat.
-	RuleQuiet = "quiet"
-	// RuleRecurring zegt dat het patroon ook na de regel nog terugkwam.
-	RuleRecurring = "recurring"
-	// RuleUnmeasured zegt dat de bronnen van de regel geen patroon gemeen hadden, dus er is niets om te tellen.
-	RuleUnmeasured = "unmeasured"
-
-	// MinRuleAge is hoe lang een regel in CLAUDE.md moet staan voordat de app een oordeel geeft: eerder kan een rustig patroon
-	// gewoon betekenen dat er nog geen agent aan toe kwam.
-	MinRuleAge = 7 * 24 * time.Hour
-	// MaxAdoptedRules is hoeveel regels een repository houdt; de oudste vallen weg.
+	// RulesFile is het bestand met de regels.
+	RulesFile = "CLAUDE.md"
+	// RulesHeading is de kop waaronder de regels uit de app staan.
+	RulesHeading = "## Rules from rejected agent work"
+	// MaxAdoptedRules is hoeveel toegevoegde regels een repository onthoudt; de oudste vallen weg.
 	MaxAdoptedRules = 100
-	// MaxAdoptedRule is hoe lang de tekst van een regel mag zijn.
+	// MaxAdoptedRule is hoe lang een regel mag zijn.
 	MaxAdoptedRule = 300
 )
 
-// AdoptedRule is een regel zoals de frontend hem bij het toevoegen meldt: de tekst en de bronnen uit het voorstel.
-type AdoptedRule struct {
-	Rule    string   `json:"rule"`
-	Sources []string `json:"sources"`
+// Rule is één regel in CLAUDE.md.
+type Rule struct {
+	Text string `json:"text"`
+	// Added is wanneer de gebruiker hem via de app toevoegde; nul voor een regel die er anders in kwam of daarna veranderde.
+	Added time.Time `json:"added"`
 }
 
-// RuleEffect is wat de app van één toegevoegde regel meet.
-type RuleEffect struct {
-	ID   string    `json:"id"`
-	At   time.Time `json:"at"`
-	Rule string    `json:"rule"`
-	// Patterns zijn de sleutels ("smell:<soort>" of "file:<pad>") waarop geteld wordt; leeg als de regel niet meetbaar is.
-	Patterns []string `json:"patterns"`
-	// Before telt de gebeurtenissen met een van die patronen vóór het toevoegen (de bronnen horen erbij), After de gebeurtenissen erna.
-	Before int `json:"before"`
-	After  int `json:"after"`
-	// Verdict is een van RuleEarly, RuleQuiet, RuleRecurring en RuleUnmeasured.
-	Verdict string `json:"verdict"`
+// RulesSection geeft de regel in lines waarvóór nieuwe regels horen: na de laatste niet-lege regel onder RulesHeading.
+// start is de regel van de kop; zonder die kop is start -1 en at het eind van het bestand.
+func RulesSection(lines []string) (start, at int) {
+	start = slices.IndexFunc(lines, func(line string) bool { return strings.TrimSpace(line) == RulesHeading })
+	if start < 0 {
+		return -1, len(lines)
+	}
+
+	at = start + 1
+	for i := start + 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "# ") || strings.HasPrefix(lines[i], "## ") {
+			break
+		}
+		if strings.TrimSpace(lines[i]) != "" {
+			at = i + 1
+		}
+	}
+
+	return start, at
 }
 
-// Adopt legt vast dat de gebruiker rules aan CLAUDE.md van de repository in root toevoegde. De patronen komen uit de bronnen: wat
-// minstens twee ervan gemeen hebben (dezelfde regel als voor een kandidaat in LessonsOf). Een regel die er al staat (zelfde tekst,
-// hoofdletters tellen niet) wordt niet dubbel bewaard: de eerste telling blijft de maatstaf.
-func (s *LessonService) Adopt(ctx context.Context, root string, rules []AdoptedRule) error {
+// OneRule maakt van text één regel zoals hij in CLAUDE.md komt: zonder opsommingsteken en op één regel.
+func OneRule(text string) string {
+	return strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(text), "- ")), " ")
+}
+
+// rulesOf zijn de regels onder RulesHeading in content, met wanneer ze volgens adopted zijn toegevoegd.
+func rulesOf(content string, adopted []settings.AdoptedRule) []Rule {
+	rules := []Rule{}
+	lines := strings.Split(content, "\n")
+	start, end := RulesSection(lines)
+	if start < 0 {
+		return rules
+	}
+
+	for _, line := range lines[start+1 : end] {
+		text, ok := strings.CutPrefix(strings.TrimSpace(line), "- ")
+		if !ok {
+			continue
+		}
+
+		rule := Rule{Text: text}
+		if i := slices.IndexFunc(adopted, func(a settings.AdoptedRule) bool { return strings.EqualFold(a.Rule, text) }); i >= 0 {
+			rule.Added = adopted[i].At
+		}
+		rules = append(rules, rule)
+	}
+
+	return rules
+}
+
+// readRules leest de regels uit CLAUDE.md in root; zonder bestand zijn het er geen.
+func readRules(root string, adopted []settings.AdoptedRule) []Rule {
+	content, err := os.ReadFile(filepath.Join(root, RulesFile))
+	if err != nil {
+		content = nil
+	}
+
+	return rulesOf(string(content), adopted)
+}
+
+// openNotes zijn de gebeurtenissen die op het bord staan (de nieuwste eerst, zoals events): met woorden van de gebruiker
+// of de uitslag van een testronde, of een bestand buiten de opdracht, en nog niet tot een regel gemaakt.
+func openNotes(events []settings.LessonEvent, adopted []settings.AdoptedRule) []settings.LessonEvent {
+	return slices.DeleteFunc(slices.Clone(events), func(e settings.LessonEvent) bool {
+		if e.Note == "" {
+			return e.Kind != LessonScope
+		}
+
+		return slices.ContainsFunc(adopted, func(a settings.AdoptedRule) bool { return a.Note == e.Note })
+	})
+}
+
+// lessonNote is de tekst van een notitie zoals hij bewaard wordt.
+func lessonNote(text string) string {
+	return textutil.Cut(strings.TrimSpace(text), MaxLessonNote)
+}
+
+// Adopt legt vast dat de gebruiker rule aan CLAUDE.md van de repository in root toevoegde, en uit welke notitie (note, mag
+// leeg zijn). Een regel die er al staat (zelfde tekst, hoofdletters tellen niet) houdt zijn eerste moment.
+func (s *LessonService) Adopt(ctx context.Context, root, rule, note string) error {
 	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
+	}
+	text := textutil.Cut(OneRule(rule), MaxAdoptedRule)
+	if text == "" {
+		return invalidArgument("write the rule")
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	events, err := s.store.LessonEvents(main)
-	if err != nil {
-		return &Error{Code: CodeInternal, Detail: err.Error()}
-	}
 	adopted, err := s.store.AdoptedRules(main)
 	if err != nil {
 		return &Error{Code: CodeInternal, Detail: err.Error()}
 	}
-
-	now := time.Now().UTC()
-	changed := false
-	for _, rule := range rules {
-		text := textutil.Cut(strings.Join(strings.Fields(rule.Rule), " "), MaxAdoptedRule)
-		if text == "" || adoptedHas(adopted, text) {
-			continue
-		}
-
-		adopted = append(adopted, settings.AdoptedRule{
-			ID:       lessonID(),
-			At:       now,
-			Rule:     text,
-			Sources:  slices.Clone(rule.Sources),
-			Patterns: sharedPatterns(events, rule.Sources),
-		})
-		changed = true
-	}
-	if !changed {
+	if slices.ContainsFunc(adopted, func(a settings.AdoptedRule) bool { return strings.EqualFold(a.Rule, text) }) {
 		return nil
 	}
 
+	adopted = append(adopted, settings.AdoptedRule{ID: lessonID(), At: time.Now().UTC(), Rule: text, Note: lessonNote(note)})
 	if len(adopted) > MaxAdoptedRules {
 		adopted = adopted[len(adopted)-MaxAdoptedRules:]
 	}
@@ -105,79 +144,4 @@ func (s *LessonService) Adopt(ctx context.Context, root string, rules []AdoptedR
 	}
 
 	return nil
-}
-
-// adoptedHas zegt of er al een regel met deze tekst is.
-func adoptedHas(adopted []settings.AdoptedRule, text string) bool {
-	return slices.ContainsFunc(adopted, func(a settings.AdoptedRule) bool { return strings.EqualFold(a.Rule, text) })
-}
-
-// sharedPatterns zijn de sleutels die minstens twee van de gebeurtenissen met een ID in sources gemeen hebben.
-func sharedPatterns(events []settings.LessonEvent, sources []string) []string {
-	var picked []settings.LessonEvent
-	for _, event := range events {
-		if slices.Contains(sources, event.ID) {
-			picked = append(picked, event)
-		}
-	}
-
-	patterns := []string{}
-	for _, candidate := range LessonsOf(picked).Candidates {
-		patterns = append(patterns, candidate.Key)
-	}
-
-	return patterns
-}
-
-// eventMatches zegt of event een van de patronen heeft. Een bestand telt alleen als de gebruiker erbij iets zei (LessonSpoke).
-func eventMatches(event settings.LessonEvent, patterns []string) bool {
-	for _, pattern := range patterns {
-		kind, name, _ := strings.Cut(pattern, ":")
-
-		switch {
-		case kind == "smell" && slices.Contains(event.Smells, name):
-			return true
-		case kind == "file" && LessonSpoke(event) && slices.Contains(event.Files, name):
-			return true
-		}
-	}
-
-	return false
-}
-
-// RuleEffectsOf meet elke regel in adopted tegen events op het moment now: de nieuwste regel eerst.
-func RuleEffectsOf(adopted []settings.AdoptedRule, events []settings.LessonEvent, now time.Time) []RuleEffect {
-	effects := make([]RuleEffect, 0, len(adopted))
-
-	for _, rule := range adopted {
-		effect := RuleEffect{ID: rule.ID, At: rule.At, Rule: rule.Rule, Patterns: slices.Clone(rule.Patterns), Verdict: RuleUnmeasured}
-		if effect.Patterns == nil {
-			effect.Patterns = []string{}
-		}
-
-		for _, event := range events {
-			switch {
-			case !eventMatches(event, rule.Patterns):
-			case event.At.Before(rule.At):
-				effect.Before++
-			default:
-				effect.After++
-			}
-		}
-
-		switch {
-		case len(rule.Patterns) == 0:
-		case now.Sub(rule.At) < MinRuleAge:
-			effect.Verdict = RuleEarly
-		case effect.After == 0:
-			effect.Verdict = RuleQuiet
-		default:
-			effect.Verdict = RuleRecurring
-		}
-
-		effects = append(effects, effect)
-	}
-	slices.Reverse(effects)
-
-	return effects
 }

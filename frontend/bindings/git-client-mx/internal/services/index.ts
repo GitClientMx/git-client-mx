@@ -24,7 +24,6 @@ import * as DiffToolService from "./difftoolservice.js";
 import * as DossierService from "./dossierservice.js";
 import * as ForgeService from "./forgeservice.js";
 import * as GitFlowService from "./gitflowservice.js";
-import * as GoldenService from "./goldenservice.js";
 import * as GroupService from "./groupservice.js";
 import * as HandoverService from "./handoverservice.js";
 import * as HealthService from "./healthservice.js";
@@ -43,7 +42,6 @@ import * as NotesService from "./notesservice.js";
 import * as NoticeService from "./noticeservice.js";
 import * as OperationService from "./operationservice.js";
 import * as PatchService from "./patchservice.js";
-import * as PromptService from "./promptservice.js";
 import * as ProvenanceService from "./provenanceservice.js";
 import * as QuitService from "./quitservice.js";
 import * as ReadOrderService from "./readorderservice.js";
@@ -100,7 +98,6 @@ export {
     DossierService,
     ForgeService,
     GitFlowService,
-    GoldenService,
     GroupService,
     HandoverService,
     HealthService,
@@ -119,7 +116,6 @@ export {
     NoticeService,
     OperationService,
     PatchService,
-    PromptService,
     ProvenanceService,
     QuitService,
     ReadOrderService,
@@ -161,7 +157,6 @@ export {
     AcrossLocal,
     AcrossRepository,
     ActionPreview,
-    AdoptedRule,
     AdversaryCheck,
     AdversaryFile,
     AdversaryProposal,
@@ -273,12 +268,6 @@ export {
     GitFlowFinish,
     GitFlowSettings,
     GitInfo,
-    GoldenCandidate,
-    GoldenCompareInput,
-    GoldenReplayState,
-    GoldenRunState,
-    GoldenSet,
-    GoldenTaskInfo,
     GraphEdge,
     GraphRow,
     GraphView,
@@ -389,12 +378,7 @@ export {
     PreviewOutcome,
     PreviewRequest,
     PreviewState,
-    PromptCounts,
-    PromptLabel,
-    PromptLabelModel,
-    PromptLibrary,
     PromptState,
-    PromptSuggestion,
     PublishHost,
     PublishInput,
     PublishOwner,
@@ -469,7 +453,7 @@ export {
     RouteShots,
     RoutineInfo,
     RoutineList,
-    RuleEffect,
+    Rule,
     RunInfo,
     SSHKeys,
     SavedScopeCheck,

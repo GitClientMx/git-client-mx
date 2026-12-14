@@ -133,24 +133,16 @@ func resolutionError(err error) error {
 	return promptError(err)
 }
 
-// PreviewRules bouwt de tekst die naar Claude zou gaan voor Suggest rules, en bewaart hem onder een id. SendRules
-// verstuurt precies dit object.
-func (s *Service) PreviewRules(ctx context.Context, root string) (PromptPreview, error) {
+// PreviewRules bouwt de tekst die naar Claude zou gaan om van note een regel te maken, en bewaart hem onder een id.
+// SendRules verstuurt precies dit object.
+func (s *Service) PreviewRules(root, note string) (PromptPreview, error) {
 	if err := s.requireOpen(root); err != nil {
 		return PromptPreview{}, err
 	}
-	if s.options.Lessons == nil {
-		return PromptPreview{}, &services.Error{Code: services.CodeUnsupported, Detail: "suggesting rules is only possible in the desktop app"}
-	}
 
-	events, err := s.options.Lessons(ctx, root)
+	prompt, err := BuildRulesPrompt(root, note, s.currentModel())
 	if err != nil {
 		return PromptPreview{}, err
-	}
-
-	prompt, err := BuildRulesPrompt(root, events, s.currentModel())
-	if err != nil {
-		return PromptPreview{}, rulesError(err)
 	}
 
 	return s.offer(root, prompt), nil
@@ -163,21 +155,10 @@ func (s *Service) SendRules(ctx context.Context, root, id string, excluded []str
 		return RuleSuggestion{}, err
 	}
 
-	events, err := s.options.Lessons(ctx, root)
+	suggestion, err := CompleteRules(ctx, s.commandLog(), prompt, root, key, excluded, s.options.Client...)
 	if err != nil {
-		return RuleSuggestion{}, err
+		return RuleSuggestion{}, promptError(err)
 	}
 
-	suggestion, err := CompleteRules(ctx, s.commandLog(), prompt, root, events, key, excluded, s.options.Client...)
-
-	return suggestion, rulesError(err)
-}
-
-// rulesError vertaalt de fouten van Suggest rules naar die van de service.
-func rulesError(err error) error {
-	if errors.Is(err, ErrNoRecurring) {
-		return &services.Error{Code: CodeNoRecurring}
-	}
-
-	return promptError(err)
+	return suggestion, nil
 }
