@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -27,6 +28,10 @@ import (
 //
 // Zo kost Claude alleen een aanroep voor wat mechanisch slaagde, en blijft het oordeel te verklaren: elke fail noemt zijn redenen. Zijn alle
 // taken beoordeeld, dan ruimt de app de worktrees en branches op en bewaart de uitslag. Er landt nooit iets, en niets komt in de merge-wachtrij.
+//
+// De agents zelf mogen tegelijk werken; het zijn de testruns die de machine zwaar belasten. Daarom draait er van de herhaalset hoogstens één
+// testrun tegelijk, en geen zolang de merge-wachtrij van de repository zelf test: wat de gebruiker wil mergen gaat voor. Een herhaling die
+// wacht, staat als "waiting for tests" in de stand.
 
 // De fasen van een run.
 const (
@@ -67,6 +72,12 @@ const (
 	maxGoldenDiff = maxGoldenRefDiff
 	// maxGoldenNote is hoe lang een toelichting van Claude in de uitslag mag zijn.
 	maxGoldenNote = 400
+	// goldenJudgeTimeout is hoe lang het oordeel over één herhaling duurt, zonder het wachten op en het draaien van de tests.
+	goldenJudgeTimeout = 10 * time.Minute
+	// goldenMaxWait is hoe lang een herhaling op een vrij testslot wacht; daarna kan hij niet getest worden en staat dat in de uitslag.
+	goldenMaxWait = time.Hour
+	// goldenTestPoll is hoe vaak een wachtende herhaling kijkt of de merge-wachtrij nog test.
+	goldenTestPoll = 2 * time.Second
 )
 
 // GoldenCompareInput is wat Claude te lezen krijgt om een herhaling naast de referentie te leggen. De diffs zijn al door redact.
@@ -93,6 +104,9 @@ type GoldenReplayState struct {
 	// Judged zegt dat de app over deze herhaling heeft geoordeeld; Verdict is dan het oordeel.
 	Judged  bool   `json:"judged"`
 	Verdict string `json:"verdict"`
+	// Judging zegt dat de agent klaar is en de app er mee bezig is; Waiting dat hij daarbij op een vrij testslot wacht.
+	Judging bool `json:"judging"`
+	Waiting bool `json:"waiting"`
 }
 
 // GoldenRunState is waar de run van de repository nu staat.
@@ -112,7 +126,9 @@ type goldenReplay struct {
 	disposableAgent
 	task   settings.GoldenTask
 	judged bool
-	result *settings.GoldenResult
+	// waiting zegt dat de herhaling wacht op een vrij testslot.
+	waiting bool
+	result  *settings.GoldenResult
 }
 
 // goldenRun is een run in het geheugen.
@@ -135,6 +151,9 @@ type GoldenService struct {
 	comparer  GoldenComparer
 
 	now func() time.Time
+	// testGate laat hoogstens één testrun van de herhaalset tegelijk toe; testPoll is hoe vaak een wachtende kijkt of de wachtrij nog test.
+	testGate chan struct{}
+	testPoll time.Duration
 
 	mu sync.Mutex
 	// byRoot: de run per hoofdwerkmap; agents: dezelfde herhalingen, op hun worktree.
@@ -149,7 +168,7 @@ type GoldenService struct {
 func NewGoldenService(workspace *Workspace, worktrees *WorktreeService, statuses *AgentStatuses, queue *MergeQueue, prompts *PromptService, store GoldenStore, comparer GoldenComparer) *GoldenService {
 	s := &GoldenService{
 		workspace: workspace, worktrees: worktrees, statuses: statuses, queue: queue, prompts: prompts, store: store, comparer: comparer,
-		now: time.Now, byRoot: map[string]*goldenRun{},
+		now: time.Now, byRoot: map[string]*goldenRun{}, testGate: make(chan struct{}, 1), testPoll: goldenTestPoll,
 	}
 	s.agents.mu = &s.mu
 	if queue != nil {
@@ -278,7 +297,10 @@ func (s *GoldenService) State(ctx context.Context, root string) (GoldenRunState,
 
 	state := GoldenRunState{Phase: run.phase, Cause: run.cause, Started: run.started, Result: run.saved, Replays: make([]GoldenReplayState, 0, len(run.replays))}
 	for _, replay := range run.replays {
-		item := GoldenReplayState{TaskID: replay.task.ID, Task: goldenTaskLabel(replay.task.Task), Judged: replay.result != nil}
+		item := GoldenReplayState{
+			TaskID: replay.task.ID, Task: goldenTaskLabel(replay.task.Task), Judged: replay.result != nil,
+			Judging: replay.judged && replay.result == nil, Waiting: replay.waiting,
+		}
 		if replay.report != nil {
 			item.Message = replay.report.Message
 		}
@@ -303,7 +325,7 @@ func (s *GoldenService) replayDone(run *goldenRun, replay *goldenReplay) {
 	replay.judged = true
 	s.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), testTimeout+2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), goldenJudgeTimeout)
 	result := s.judge(ctx, run, replay)
 	cancel()
 
@@ -469,7 +491,7 @@ func (s *GoldenService) judge(ctx context.Context, run *goldenRun, replay *golde
 		}
 	}
 
-	s.mechanical(ctx, run, base, tip.Commit, replay.task, &result)
+	s.mechanical(ctx, run, replay, base, tip.Commit, &result)
 
 	if len(result.Reasons) == 0 {
 		s.compare(ctx, run, base, tip.Commit, replay.task, &result)
@@ -484,7 +506,7 @@ func (s *GoldenService) judge(ctx context.Context, run *goldenRun, replay *golde
 }
 
 // mechanical voert de controles uit die geen Claude nodig hebben en zet de redenen van wat niet klopt in result.
-func (s *GoldenService) mechanical(ctx context.Context, run *goldenRun, base, head string, task settings.GoldenTask, result *settings.GoldenResult) {
+func (s *GoldenService) mechanical(ctx context.Context, run *goldenRun, replay *goldenReplay, base, head string, result *settings.GoldenResult) {
 	if s.queue == nil {
 		result.Reasons = append(result.Reasons, "The tests and the checks for shortcuts could not be run from here.")
 
@@ -504,7 +526,7 @@ func (s *GoldenService) mechanical(ctx context.Context, run *goldenRun, base, he
 		result.Reasons = append(result.Reasons, "The merge queue would flag it: "+strings.Join(result.Smells, ", ")+".")
 	}
 
-	test, err := s.queue.testCommit(ctx, run.root, head)
+	test, err := s.runTests(run, replay, head)
 	switch {
 	case err != nil:
 		result.Reasons = append(result.Reasons, "Could not run the tests: "+err.Error())
@@ -516,9 +538,61 @@ func (s *GoldenService) mechanical(ctx context.Context, run *goldenRun, base, he
 		result.Reasons = append(result.Reasons, "The tests fail on the repeat.")
 	}
 
-	result.Overlap = overlapOf(task.RefFiles, result.Files)
+	result.Overlap = overlapOf(replay.task.RefFiles, result.Files)
 	if result.Overlap < MinGoldenOverlap {
 		result.Reasons = append(result.Reasons, fmt.Sprintf("It changed %d%% of the files the original changed, and %d%% is the least.", result.Overlap, MinGoldenOverlap))
+	}
+}
+
+// runTests draait de tests van de repository op head, als het testslot vrij is: een herhaling tegelijk, en niet zolang de merge-wachtrij
+// van de repository zelf test. Het wachten heeft een eigen grens (goldenMaxWait) en telt niet mee in de tijd van het oordeel.
+func (s *GoldenService) runTests(run *goldenRun, replay *goldenReplay, head string) (*QueueTest, error) {
+	s.setWaiting(replay, true)
+
+	waitCtx, stopWaiting := context.WithTimeout(context.Background(), goldenMaxWait)
+	release, err := s.acquireTests(waitCtx, run.main)
+	stopWaiting()
+	s.setWaiting(replay, false)
+	if err != nil {
+		return nil, errors.New("no free place to run the tests came up in time")
+	}
+	defer release()
+
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout+time.Minute)
+	defer cancel()
+
+	return s.queue.testCommit(ctx, run.root, head)
+}
+
+// setWaiting zet of de herhaling op een testslot wacht, en meldt de frontend dat zijn stand veranderde.
+func (s *GoldenService) setWaiting(replay *goldenReplay, waiting bool) {
+	s.mu.Lock()
+	replay.waiting = waiting
+	s.mu.Unlock()
+
+	s.statuses.changed(replay.path)
+}
+
+// acquireTests wacht tot het testslot van de herhaalset vrij is en de merge-wachtrij van de repository met hoofdwerkmap main niet test, en
+// geeft dan de functie die het slot loslaat. Test de wachtrij net weer, dan geeft het slot los en kijkt het zo dadelijk opnieuw.
+func (s *GoldenService) acquireTests(ctx context.Context, main string) (func(), error) {
+	for {
+		select {
+		case s.testGate <- struct{}{}:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+
+		if s.queue == nil || !s.queue.testing(main) {
+			return func() { <-s.testGate }, nil
+		}
+		<-s.testGate
+
+		select {
+		case <-time.After(s.testPoll):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 }
 

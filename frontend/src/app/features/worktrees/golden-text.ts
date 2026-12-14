@@ -1,4 +1,4 @@
-import { GoldenResult, GoldenRun } from '../../core/wails/backend';
+import { GoldenReplayState, GoldenResult, GoldenRun } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 
 /** Hoeveel taken tegelijk starten bij een run (MaxGoldenTasks in internal/services/golden.go). */
@@ -88,13 +88,23 @@ export function resultDetail(result: GoldenResult): string {
   return parts.join(' · ');
 }
 
-/** Wat een agent van een lopende herhaling meldde, of dat hij nog niets meldde. */
-export function replayLine(message: string, judged: boolean, verdict: string): string {
+/** Waar een lopende herhaling staat: wat de agent meldde, dat hij op een testslot wacht, dat de app oordeelt, of het oordeel. */
+export function replayLine(replay: GoldenReplayState): string {
 
-  if (judged) {
+  if (replay.judged) {
 
-    return verdict === 'pass' ? 'judged: passed' : verdict === 'fail' ? 'judged: failed' : 'judged: no verdict';
+    return replay.verdict === 'pass' ? 'judged: passed' : replay.verdict === 'fail' ? 'judged: failed' : 'judged: no verdict';
   }
 
-  return message === '' ? 'working…' : message;
+  if (replay.waiting) {
+
+    return 'waiting for tests';
+  }
+
+  if (replay.judging) {
+
+    return 'judging…';
+  }
+
+  return replay.message === '' ? 'working…' : replay.message;
 }

@@ -6187,6 +6187,12 @@ export class GoldenReplayState {
     "judged": boolean;
     "verdict": string;
 
+    /**
+     * Judging zegt dat de agent klaar is en de app er mee bezig is; Waiting dat hij daarbij op een vrij testslot wacht.
+     */
+    "judging": boolean;
+    "waiting": boolean;
+
     /** Creates a new GoldenReplayState instance. */
     constructor($$source: Partial<GoldenReplayState> = {}) {
         if (!("taskId" in $$source)) {
@@ -6203,6 +6209,12 @@ export class GoldenReplayState {
         }
         if (!("verdict" in $$source)) {
             this["verdict"] = "";
+        }
+        if (!("judging" in $$source)) {
+            this["judging"] = false;
+        }
+        if (!("waiting" in $$source)) {
+            this["waiting"] = false;
         }
 
         Object.assign(this, $$source);

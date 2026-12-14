@@ -148,16 +148,18 @@ describe('Herhaalset op de worktrees-pagina', () => {
     backend.golden.mockResolvedValue(goldenSet({ tasks: [TASK] }));
     backend.goldenState.mockResolvedValue(goldenRunState('running', {
       replays: [
-        { taskId: 't1', task: 'Add a login page', message: 'Writing the form', judged: false, verdict: '' },
-        { taskId: 't2', task: 'Fix the date format', message: '', judged: true, verdict: 'pass' },
+        { taskId: 't1', task: 'Add a login page', message: 'Writing the form', judged: false, verdict: '', judging: false, waiting: false },
+        { taskId: 't2', task: 'Fix the date format', message: '', judged: true, verdict: 'pass', judging: false, waiting: false },
+        { taskId: 't3', task: 'Rename the helper', message: 'Done', judged: false, verdict: '', judging: true, waiting: true },
+        { taskId: 't4', task: 'Remove the flag', message: 'Done', judged: false, verdict: '', judging: true, waiting: false },
       ],
     }));
 
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.replays__item')).toHaveLength(2));
+    await vi.waitFor(() => expect(root.querySelectorAll('.replays__item')).toHaveLength(4));
 
-    expect(texts(root, '.replays__line')).toEqual(['Writing the form', 'judged: passed']);
+    expect(texts(root, '.replays__line')).toEqual(['Writing the form', 'judged: passed', 'waiting for tests', 'judging…']);
     expect(button(root, 'Run the set…')).toBeUndefined();
 
     button(root, 'Judge what is there now')?.click();
@@ -223,8 +225,12 @@ describe('Tekst van de herhaalset', () => {
 
     expect(resultDetail(result)).toBe('tests passed · 100% of the files');
     expect(resultDetail({ ...result, tests: 'none', compare: { verdict: 'unknown', note: '' } })).toBe('100% of the files · Claude: unknown');
-    expect(replayLine('', false, '')).toBe('working…');
-    expect(replayLine('Almost there', false, '')).toBe('Almost there');
-    expect(replayLine('Almost there', true, 'fail')).toBe('judged: failed');
+    const replay = { taskId: 't', task: 'x', message: '', judged: false, verdict: '', judging: false, waiting: false };
+
+    expect(replayLine(replay)).toBe('working…');
+    expect(replayLine({ ...replay, message: 'Almost there' })).toBe('Almost there');
+    expect(replayLine({ ...replay, message: 'Done', judging: true })).toBe('judging…');
+    expect(replayLine({ ...replay, message: 'Done', judging: true, waiting: true })).toBe('waiting for tests');
+    expect(replayLine({ ...replay, judged: true, verdict: 'fail' })).toBe('judged: failed');
   });
 });

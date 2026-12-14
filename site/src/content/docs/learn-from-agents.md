@@ -115,6 +115,9 @@ the app freezes what landed (the files and the diff), so the branch can go later
 **Run it.** After you changed `CLAUDE.md`, the model or the tools, press **Run the set…** and, if you like, write what changed. The
 app asks first: it starts one Claude Code agent per task, all at once, in the terminal panel. Each works on a throw-away branch from
 the commit its task started from, with the instructions and tools you have now. Nothing is merged.
+The agents work side by side, but their tests do not: the app runs the tests of one repeat at a time, and not while the
+[merge queue](../merge-queue/) is testing, so work you want to merge always goes first. A repeat that is done and waits for its turn
+says *waiting for tests*.
 
 **How a task is judged.** When an agent says it is done (or you press **Judge what is there now** for one that is stuck), the app
 checks:
@@ -131,7 +134,7 @@ percentage against your **bar** (80% unless you change it), what you wrote about
 the run before. That is the number to look at before and after you change an instruction.
 
 Two things to know. The repeat is the same task, not the same answer: another way to the same result counts as *the same*, which is
-why Claude gets the last word on tasks that otherwise pass. And a run costs what ten agents cost: it only starts when you press the button.
+why Claude gets the last word on tasks that otherwise pass. And a run is as heavy as the agents you start: it only starts when you press the button.
 
 ## A library of the tasks you gave
 
