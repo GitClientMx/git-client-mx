@@ -425,3 +425,36 @@ func TestRoutineScheduleForecast(t *testing.T) {
 		t.Errorf("Next = %v, %q; de publiceerroutine telt niet mee", next, title)
 	}
 }
+
+func TestScheduleSummarizesOncePerMorning(t *testing.T) {
+	t.Parallel()
+
+	e := newScheduleEnv(item("a"))
+	var titles, bodies []string
+	e.options.Summarize = func(title, body string) { titles, bodies = append(titles, title), append(bodies, body) }
+	e.source.fail = errors.New("claude not found")
+
+	// Nacht: een mislukte en een geslaagde start. Voor 08:00 komt er nog niets.
+	e.tick()
+	e.source.fail = nil
+	e.advance(scheduleBackoffBase + time.Minute)
+	e.tick()
+	if len(titles) != 0 {
+		t.Fatalf("voor 08:00 geen samenvatting: %v", titles)
+	}
+
+	e.clock = at(14, 8, 5)
+	e.tick()
+	e.advance(time.Minute)
+	e.tick()
+	if len(titles) != 1 || bodies[0] != "1 started, 1 could not start" {
+		t.Fatalf("samenvatting = %v %v, één keer per ochtend", titles, bodies)
+	}
+
+	// De volgende ochtend zonder nieuwe uitkomsten: niets.
+	e.clock = at(15, 9, 0)
+	e.tick()
+	if len(titles) != 1 {
+		t.Errorf("zonder nieuwe uitkomsten geen samenvatting: %v", titles)
+	}
+}

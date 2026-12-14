@@ -88,9 +88,10 @@ func newScheduler(store *settings.Store, repositories *services.RepositoryServic
 
 			return repository.Root, err
 		},
-		Running: func(id string) bool { return services.TerminalRunning(terminals, id) },
-		Paused:  func() bool { return !notices.PausedUntil().IsZero() },
-		Notify:  notices.Scheduled,
-		Started: func(record services.ScheduleRecord) { notifier.Emit(services.EventScheduleStarted, record) },
+		Running:   func(id string) bool { return services.TerminalRunning(terminals, id) },
+		Paused:    func() bool { return !notices.PausedUntil().IsZero() },
+		Notify:    notices.Scheduled,
+		Summarize: notices.Scheduled,
+		Started:   func(record services.ScheduleRecord) { notifier.Emit(services.EventScheduleStarted, record) },
 	})
 }
