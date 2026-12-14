@@ -120,6 +120,9 @@
           <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Routines', icon: 'refresh', text: 'No routines in this repository.' }" />
         }
       }
+      @case ('scheduled') {
+        <app-scheduled />
+      }
       @case ('library') {
         @if (prompts.records().length > 0) {
           <app-prompt-library />

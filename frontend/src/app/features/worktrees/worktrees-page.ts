@@ -10,6 +10,7 @@ import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { PromptStore } from '../../core/state/prompt-store';
 import { RoutineStore } from '../../core/state/routine-store';
+import { ScheduleStore } from '../../core/state/schedule-store';
 import { SemanticStore } from '../../core/state/semantic-store';
 import { TaskQueueStore } from '../../core/state/task-queue-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -27,6 +28,8 @@ import { MergeQueue } from './merge-queue';
 import { wslLabel } from './merge-queue-text';
 import { PromptLibrary } from './prompt-library';
 import { Routines } from './routines';
+import { Scheduled } from './scheduled';
+import { momentText } from './scheduled-text';
 import { TaskQueue } from './task-queue';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
@@ -39,10 +42,10 @@ import { PullRequestActions } from './pull-request-actions';
 import { AgentLaunchActions } from './agent-launch-actions';
 
 /** Een bord rond de agents, rechts in plaats van een worktree. */
-export type BoardKey = 'queue' | 'tasks' | 'routines' | 'library' | 'lessons';
+export type BoardKey = 'queue' | 'tasks' | 'routines' | 'scheduled' | 'library' | 'lessons';
 
 /** De borden, voor `?show=` in de route. */
-const BOARDS: readonly BoardKey[] = ['queue', 'tasks', 'routines', 'library', 'lessons'];
+const BOARDS: readonly BoardKey[] = ['queue', 'tasks', 'routines', 'scheduled', 'library', 'lessons'];
 
 /** Een rij in de lijst: een worktree, of een opdracht met pogingen (Best-of-N) met die pogingen eronder. */
 interface ListRow {
@@ -101,6 +104,7 @@ const LIST_WIDTH_KEY = 'worktrees-list-width';
     NgTemplateOutlet,
     PromptLibrary,
     Routines,
+    Scheduled,
     Splitter,
     TaskQueue,
     WorktreeDetails,
@@ -118,6 +122,7 @@ export class WorktreesPage {
   protected readonly prompts = inject(PromptStore);
   protected readonly tasks = inject(TaskQueueStore);
   protected readonly routines = inject(RoutineStore);
+  protected readonly schedule = inject(ScheduleStore);
   protected readonly forge = inject(ForgeStore);
   protected readonly actions = inject(WorktreeActions);
   protected readonly queueSettings = inject(QueueSettingsActions);
@@ -208,10 +213,27 @@ export class WorktreesPage {
       { key: 'queue', name: 'Merge queue', icon: 'merge', hint: queueHint, tone: failed > 0 ? 'danger' : ready > 0 ? 'success' : 'muted' },
       { key: 'tasks', name: 'Task queue', icon: 'list', hint: this.tasks.tasks().length === 0 ? 'empty' : `${this.tasks.tasks().length} waiting`, tone: 'muted' },
       { key: 'routines', name: 'Routines', icon: 'refresh', hint: routines.length === 0 ? 'none' : String(routines.length), tone: 'muted' },
+      { key: 'scheduled', name: 'Scheduled', icon: 'play', hint: this.scheduledHint(), tone: 'muted' },
       { key: 'library', name: 'Prompt library', icon: 'book', hint: plural(this.prompts.records().length, 'task'), tone: 'muted' },
       { key: 'lessons', name: 'Lessons', icon: 'eye', hint: plural(this.lessons.events().length, 'note'), tone: 'muted' },
     ];
   });
+
+  /** Wat het bord Scheduled in één woord zegt: gepauzeerd, het eerstvolgende uur, of leeg. */
+  private scheduledHint(): string {
+
+    const overview = this.schedule.value();
+
+    if (overview === null || !overview.enabled) {
+      return 'off';
+    }
+
+    if (overview.paused) {
+      return 'paused';
+    }
+
+    return momentText(overview.nextAt, new Date()) ?? 'none';
+  }
 
   /** Het testcommando in Checks, met waar het draait als dat WSL is; Off zonder commando. */
   protected readonly testsValue = computed(() => {

@@ -9,6 +9,7 @@ import {
   AskpassRequest,
   AssistantEventData,
   AssistantStatus,
+  ScheduleOverview,
   SmallThings,
   Backend,
   BisectRun,
@@ -148,6 +149,12 @@ type Emitters = {
   /** Doet alsof de mutatiecheck van `root` veranderde. */
   emitMutationCheck(root: string): void;
 };
+
+/** De stand van de scheduler: aan, niets gepland en nog niets gebeurd. */
+export function scheduleOverview(overrides: Partial<ScheduleOverview> = {}): ScheduleOverview {
+
+  return { enabled: true, paused: false, running: 0, max: 2, nextAt: new Date('0001-01-01T00:00:00Z'), nextTitle: '', history: [], ...overrides };
+}
 
 /** Een agent-branch in de merge-wachtrij, standaard klaar om te mergen. */
 export function queueItem(name: string, overrides: Partial<QueueItem> = {}): QueueItem {
@@ -1040,6 +1047,7 @@ export function createFakeBackend(): FakeBackend {
     setTestCommand: () => vi.fn<Backend['setTestCommand']>().mockResolvedValue(undefined),
     setAutoFeedback: () => vi.fn<Backend['setAutoFeedback']>().mockResolvedValue(undefined),
     setSkipRetest: () => vi.fn<Backend['setSkipRetest']>().mockResolvedValue(undefined),
+    scheduleOverview: () => vi.fn<Backend['scheduleOverview']>().mockResolvedValue(scheduleOverview()),
     setTestRoundMode: () => vi.fn<Backend['setTestRoundMode']>().mockResolvedValue(undefined),
     setNightOnly: () => vi.fn<Backend['setNightOnly']>().mockResolvedValue(undefined),
     testNow: () => vi.fn<Backend['testNow']>().mockResolvedValue(undefined),

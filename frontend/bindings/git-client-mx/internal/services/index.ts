@@ -53,6 +53,7 @@ import * as ReproWriterService from "./reprowriterservice.js";
 import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
 import * as RoutineService from "./routineservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
+import * as ScheduleOverviewService from "./scheduleoverviewservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SemanticService from "./semanticservice.js";
@@ -126,6 +127,7 @@ export {
     ReviewFeedbackService,
     RoutineService,
     SSHKeyService,
+    ScheduleOverviewService,
     SearchService,
     SecretService,
     SemanticService,
@@ -458,6 +460,7 @@ export {
     RunInfo,
     SSHKeys,
     SavedScopeCheck,
+    ScheduleOverview,
     ScheduleRecord,
     ScopeCheck,
     ScopeFile,

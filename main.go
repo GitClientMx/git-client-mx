@@ -564,6 +564,7 @@ func main() {
 			application.NewService(worktrees),
 			application.NewService(services.NewProvenanceService(workspace, store)),
 			application.NewService(taskQueue),
+			application.NewService(services.NewScheduleOverviewService(scheduler)),
 			application.NewService(services.NewPatchService(workspace)),
 			application.NewService(services.NewConfigService(workspace)),
 			application.NewService(search),

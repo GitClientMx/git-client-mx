@@ -248,6 +248,8 @@ import {
   ReproWriterState,
   RoutineList,
   RoutineService,
+  ScheduleOverview,
+  ScheduleOverviewService,
   ScheduleRecord,
   StartedTask,
   TaskInput,
@@ -549,6 +551,8 @@ export type {
   RoutineInfo,
   RoutineList,
   RoutineService,
+  ScheduleOverview,
+  ScheduleOverviewService,
   ScheduleRecord,
   StartedTask,
   TaskInput,
@@ -1000,6 +1004,12 @@ export class Backend {
   proposeAdversaryTest(root: string, path: string): Promise<AdversaryProposal> {
 
     return call(() => AdversaryService.Propose(root, path));
+  }
+
+  /** De stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde. */
+  scheduleOverview(): Promise<ScheduleOverview> {
+
+    return call(() => ScheduleOverviewService.Overview());
   }
 
   /** De routines van de repository (80), de ingebouwde erbij, met of ze nu kunnen starten. */

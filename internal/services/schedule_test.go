@@ -458,3 +458,27 @@ func TestScheduleSummarizesOncePerMorning(t *testing.T) {
 		t.Errorf("zonder nieuwe uitkomsten geen samenvatting: %v", titles)
 	}
 }
+
+func TestScheduleOverview(t *testing.T) {
+	t.Parallel()
+
+	if overview := NewScheduleOverviewService(nil).Overview(); overview.Enabled || overview.History == nil {
+		t.Errorf("zonder scheduler is er niets en geen nil-lijst: %+v", overview)
+	}
+
+	e := newScheduleEnv(item("a"))
+	e.options.Sources = []ScheduleSource{e.source, &forecastSource{at: at(15, 3, 0), title: "Soon"}}
+	e.tick()
+	e.paused = true
+
+	overview := NewScheduleOverviewService(e.ScheduleService).Overview()
+	if !overview.Enabled || !overview.Paused || overview.Running != 1 || overview.Max != DefaultMaxScheduledAgents {
+		t.Errorf("stand = %+v", overview)
+	}
+	if overview.NextTitle != "Soon" || !overview.NextAt.Equal(at(15, 3, 0)) {
+		t.Errorf("volgende = %v %q", overview.NextAt, overview.NextTitle)
+	}
+	if len(overview.History) != 1 || overview.History[0].Result != ScheduleStarted {
+		t.Errorf("geschiedenis = %+v", overview.History)
+	}
+}
