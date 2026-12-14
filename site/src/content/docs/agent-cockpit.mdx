@@ -175,6 +175,13 @@ open: when you start the app, a routine that was due in the meantime starts once
 routine branches hold a scheduled routine back, just as they hold back Run now. Next to it is the **Prompt library** with every task you gave an agent and how it ended, and **Use as template** puts
 one of them in **New agent…**. Both are explained in [Learn from what agents get wrong](../learn-from-agents/).
 
+The **Scheduled** board shows what the planner does in this repository. At the top right it says whether a scheduled agent is
+running and how many may run at once. Below that is the next run, with **Run now** and **Edit schedule** when it is a routine, and
+the two runs after it. Then come the runs per day: a routine that ran four times today is one line with four times. The colour
+of a time and the word at the end of the line say how the run went: *Working*, *Waiting for you*, *Done* or *Blocked* as its agent
+reported, *Merged* or *Rejected* when the merge queue decided, and *Nothing to do* or *Proposal waiting* for the last run of a
+routine. Hover over a time to see what became of that run. The history stays when you restart the app.
+
 ## One task, several attempts (best of N)
 
 Agents differ from run to run. Under **Attempts** in the dialog, choose 2 or 3, and the same task goes

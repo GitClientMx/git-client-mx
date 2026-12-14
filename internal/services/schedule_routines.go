@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -51,22 +52,28 @@ func (r *RoutineSchedule) Due(ctx context.Context, root string) ([]ScheduledItem
 
 // Start maakt de worktree van de routine en start Claude Code erin. Mislukt het starten, dan staat de run wel in de
 // instellingen: de branch telt als open, en de routine start niet nog eens tot de gebruiker hem opruimt.
-func (r *RoutineSchedule) Start(ctx context.Context, root, id string) ([]string, error) {
+func (r *RoutineSchedule) Start(ctx context.Context, root, id string) (ScheduleLaunch, error) {
 	started, err := r.routines.Run(ctx, root, id)
 	if err != nil {
-		return nil, err
+		return ScheduleLaunch{}, err
 	}
 
-	terminals := make([]string, 0, len(started.Paths))
+	return startAgents(ctx, r.worktrees, root, started)
+}
+
+// startAgents start Claude Code in de worktrees van started, elk in een terminal in de app. Het stopt bij de eerste
+// terminal die niet start, en geeft dan wat al liep met de fout. De worktrees staan er al: ze horen altijd bij de run.
+func startAgents(ctx context.Context, worktrees *WorktreeService, root string, started StartedTask) (ScheduleLaunch, error) {
+	launch := ScheduleLaunch{Terminals: make([]string, 0, len(started.Paths)), Paths: slices.Clone(started.Paths)}
 	for _, path := range started.Paths {
-		terminal, err := r.worktrees.StartTaskInApp(ctx, root, path, started.Task)
+		terminal, err := worktrees.StartTaskInApp(ctx, root, path, started.Task)
 		if err != nil {
-			return terminals, err
+			return launch, err
 		}
-		terminals = append(terminals, terminal.ID)
+		launch.Terminals = append(launch.Terminals, terminal.ID)
 	}
 
-	return terminals, nil
+	return launch, nil
 }
 
 // Blocked geeft de routines met een ritme die niet vanzelf starten omdat de gebruiker dat niet toestond: nu alleen de
@@ -87,16 +94,15 @@ func (r *RoutineSchedule) Blocked(ctx context.Context, root string) []string {
 	return blocked
 }
 
-// Next is de eerstvolgende run van een routine met een ritme op de klok: "daily@HH:MM" op dat uur, "daily" een dag na de
+// Upcoming is per routine met een ritme op de klok de eerstvolgende run: "daily@HH:MM" op dat uur, "daily" een dag na de
 // laatste run. Gepauzeerde routines, de publiceerroutine (tenzij hij vanzelf mag) en "after_merge" tellen niet mee.
-func (r *RoutineSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
+func (r *RoutineSchedule) Upcoming(ctx context.Context, root string, now time.Time) []ScheduleForecast {
 	list, err := r.routines.List(ctx, root)
 	if err != nil {
-		return time.Time{}, ""
+		return nil
 	}
 
-	var next time.Time
-	var title string
+	var upcoming []ScheduleForecast
 	for _, routine := range list.Routines {
 		if routine.Paused || !r.startsByItself(routine.ID) {
 			continue
@@ -116,10 +122,8 @@ func (r *RoutineSchedule) Next(ctx context.Context, root string, now time.Time) 
 		case routine.LastRun != nil && routine.LastRun.Add(dailyInterval).After(now):
 			at = routine.LastRun.Add(dailyInterval)
 		}
-		if next.IsZero() || at.Before(next) {
-			next, title = at, routine.Title
-		}
+		upcoming = append(upcoming, ScheduleForecast{At: at, ID: routine.ID, Title: routine.Title})
 	}
 
-	return next, title
+	return upcoming
 }

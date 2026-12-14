@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, ScheduleLimits, ScheduleOverview } from '../wails/backend';
+import { Backend, ScheduleForecast, ScheduleLimits, ScheduleOverview } from '../wails/backend';
 import { ToastStore } from './toast-store';
 import { RepositoryStore } from './repository-store';
 import { Resource } from './resource';
@@ -37,6 +37,12 @@ export class ScheduleStore {
   readonly error = this.overview.error;
   /** De grenzen van de scheduler; `null` zolang ze niet geladen zijn. */
   readonly limits = this.limitsState.asReadonly();
+  /** De geplande runs van de open repository, de vroegste eerst; de backend plant voor alle recente repositories. */
+  readonly upcoming = computed((): ScheduleForecast[] => {
+    const root = this.repositories.repository()?.root;
+
+    return (this.overview.value()?.upcoming ?? []).filter((forecast) => forecast.root === root);
+  });
   /** Het nachtvenster als tekst, zoals "23:00 to 06:00"; de standaard zolang de grenzen niet geladen zijn. */
   readonly windowText = computed(() => {
     const window = this.limitsState()?.window;
@@ -47,10 +53,13 @@ export class ScheduleStore {
   constructor() {
 
     const stop = this.backend.onScheduleStarted(() => void this.load());
+    // Een agent meldt zijn status: de backend zette dan bij zijn run wat ervan werd (ScheduleRecord.outcome).
+    const stopStatus = this.backend.onWorktreeStatus(() => void this.load());
     const timer = setInterval(() => void this.load(), REFRESH_MS);
 
     inject(DestroyRef).onDestroy(() => {
       stop();
+      stopStatus();
       clearInterval(timer);
     });
 

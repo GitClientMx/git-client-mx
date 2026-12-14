@@ -504,6 +504,8 @@ func main() {
 		testRound := services.NewTestRoundSchedule(queue, routines, routineSchedule, store, limits, notices.Scheduled)
 		scheduler = newScheduler(store, limits, repositories, terminals, notices, notifier, queue, routineSchedule, services.NewTaskSchedule(taskQueue, worktrees, limits), testRound)
 		testRound.SetReporter(scheduler.Record)
+		// De geschiedenis volgt hoe een gestarte run afloopt: de meldingen van zijn agents en de merge-wachtrij.
+		scheduler.Watch(statuses, queue)
 	}
 
 	// Een tegenspeler die op verzoek probeert een agent-branch te breken (68).

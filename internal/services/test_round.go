@@ -140,10 +140,10 @@ func (t *TestRoundSchedule) fixCanStart(ctx context.Context, root string) bool {
 
 // Start doet wat Due voorstelde. De ronde loopt op de achtergrond: de scheduler wacht er niet op, en de uitslag gaat
 // naar de reporter.
-func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) ([]string, error) {
+func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) (ScheduleLaunch, error) {
 	main, err := t.queue.workspace.mainWorktree(ctx, root)
 	if err != nil {
-		return nil, err
+		return ScheduleLaunch{}, err
 	}
 
 	if id == testFixItem {
@@ -156,17 +156,17 @@ func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) ([]strin
 
 	head, err := t.queue.workspace.git.Head(ctx, main)
 	if err != nil {
-		return nil, toError(err)
+		return ScheduleLaunch{}, toError(err)
 	}
 	round, err := t.store.TestRound(main)
 	if err != nil {
-		return nil, toError(err)
+		return ScheduleLaunch{}, toError(err)
 	}
 	previousNight := round.LastNight
 	// De nacht telt vanaf het begin: een herstart van de app midden in de ronde start er geen tweede.
 	round.LastNight, _ = t.limits().Window.contains(t.now())
 	if err := t.store.SetTestRound(main, round); err != nil {
-		return nil, toError(err)
+		return ScheduleLaunch{}, toError(err)
 	}
 
 	t.mu.Lock()
@@ -174,7 +174,7 @@ func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) ([]strin
 	t.mu.Unlock()
 	go t.runRound(root, main, head.Commit, previousNight)
 
-	return nil, nil
+	return ScheduleLaunch{}, nil
 }
 
 // runRound draait de tests en legt de uitslag vast.
@@ -246,15 +246,15 @@ func redDetail(test *QueueTest) string {
 	return fmt.Sprintf("%q failed with exit code %d", test.Command, test.ExitCode)
 }
 
-// Next is het begin van de eerstvolgende testronde: de eerstvolgende nacht waarin hij aan de beurt is.
-func (t *TestRoundSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
+// Upcoming is het begin van de eerstvolgende testronde: de eerstvolgende nacht waarin hij aan de beurt is.
+func (t *TestRoundSchedule) Upcoming(ctx context.Context, root string, now time.Time) []ScheduleForecast {
 	main, err := t.queue.workspace.mainWorktree(ctx, root)
 	if err != nil {
-		return time.Time{}, ""
+		return nil
 	}
 	round, err := t.store.TestRound(main)
 	if err != nil || round.Mode == TestRoundOff {
-		return time.Time{}, ""
+		return nil
 	}
 
 	// Hoogstens acht nachten vooruit: een wekelijkse ronde is dan aan de beurt.
@@ -265,9 +265,9 @@ func (t *TestRoundSchedule) Next(ctx context.Context, root string, now time.Time
 			start = window.startOf(now.AddDate(0, 0, day))
 		}
 		if roundDue(round, start, window) {
-			return start, "Test round on main"
+			return []ScheduleForecast{{At: start, ID: testRoundItem, Title: "Test round on main"}}
 		}
 	}
 
-	return time.Time{}, ""
+	return nil
 }

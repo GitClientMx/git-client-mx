@@ -407,7 +407,18 @@ describe('RoutinePlanner', () => {
 
   function record(overrides: Partial<ScheduleRecord> = {}): ScheduleRecord {
 
-    return { at: new Date('2026-12-14T03:00:00'), root: REPOSITORY.root, source: 'routines', id: 'tests', title: 'Fix newly failing tests', result: 'started', detail: '', ...overrides };
+    return {
+      at: new Date('2026-12-14T03:00:00'),
+      root: REPOSITORY.root,
+      source: 'routines',
+      id: 'tests',
+      title: 'Fix newly failing tests',
+      result: 'started',
+      detail: '',
+      paths: [],
+      outcome: '',
+      ...overrides,
+    };
   }
 
   it('start zelf niets: de backend doet dat', async () => {

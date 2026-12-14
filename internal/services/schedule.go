@@ -37,6 +37,15 @@ const (
 	scheduleBackoffMax  = 2 * time.Hour
 	// maxScheduleHistory is hoeveel uitkomsten de scheduler onthoudt.
 	maxScheduleHistory = 100
+	// maxScheduleUpcoming is hoeveel geplande runs de scheduler onthoudt, alle repositories samen.
+	maxScheduleUpcoming = 50
+)
+
+// Wat er van een gestarte run werd, voor ScheduleRecord.Outcome, naast de toestanden die een agent zelf meldt (working,
+// waiting, done, blocked): wat de merge-wachtrij met zijn branch deed. Leeg zolang er niets bekend is.
+const (
+	ScheduleOutcomeMerged   = "merged"
+	ScheduleOutcomeRejected = "rejected"
 )
 
 // De uitkomsten van een geplande start, voor ScheduleRecord.Result.
@@ -60,19 +69,38 @@ type ScheduledItem struct {
 	Agents int
 }
 
+// ScheduleLaunch is wat een start van een bron opleverde: de terminals van de agents, zodat de scheduler ziet wanneer ze
+// klaar zijn, en hun worktrees, zodat de geschiedenis kan volgen wat er van de run werd. Allebei leeg voor iets dat geen
+// agent start, zoals een testronde.
+type ScheduleLaunch struct {
+	Terminals []string
+	Paths     []string
+}
+
 // ScheduleSource is een bron van geplande runs. Due geeft wat in de repository root aan de beurt is én mag starten (de
-// bron beslist dat zelf, bijvoorbeeld op een pauze of een maximum aan open branches); Start start het en geeft de
-// terminals van de agents terug, zodat de scheduler kan zien wanneer ze klaar zijn.
+// bron beslist dat zelf, bijvoorbeeld op een pauze of een maximum aan open branches); Start start het. Lukt een deel van
+// de start, dan geeft Start ook bij een fout terug wat er al liep.
 type ScheduleSource interface {
 	Name() string
 	Due(ctx context.Context, root string) ([]ScheduledItem, error)
-	Start(ctx context.Context, root, id string) ([]string, error)
+	Start(ctx context.Context, root, id string) (ScheduleLaunch, error)
 }
 
-// ScheduleForecaster is een bron die kan zeggen wanneer hij het eerst weer iets start, voor de tray. Next geeft dat moment
-// en wat er dan start; de nulwaarde is niets gepland. Een moment in het verleden telt als "nu aan de beurt".
+// ScheduleForecast is een geplande run: wanneer, en wat er dan start. Een bron vult At, ID en Title; Root en Source vult de
+// scheduler in.
+type ScheduleForecast struct {
+	At     time.Time `json:"at"`
+	Root   string    `json:"root"`
+	Source string    `json:"source"`
+	ID     string    `json:"id"`
+	Title  string    `json:"title"`
+}
+
+// ScheduleForecaster is een bron die kan zeggen wanneer hij weer iets start, voor de tray en het overzicht. Upcoming geeft
+// per item dat een ritme of tijdstip heeft de eerstvolgende run; leeg is niets gepland. Een moment in het verleden telt als
+// "nu aan de beurt".
 type ScheduleForecaster interface {
-	Next(ctx context.Context, root string, now time.Time) (time.Time, string)
+	Upcoming(ctx context.Context, root string, now time.Time) []ScheduleForecast
 }
 
 // ScheduleBlocker is een bron die kan zeggen wat een ritme heeft maar toch niet vanzelf start, omdat de gebruiker het nog
@@ -91,6 +119,11 @@ type ScheduleRecord struct {
 	Result string    `json:"result"`
 	// Detail is bij een mislukking de reden.
 	Detail string `json:"detail"`
+	// Paths zijn de worktrees van de agents die de run startte; leeg voor wat geen agent start.
+	Paths []string `json:"paths"`
+	// Outcome is wat er van de gestarte run werd: de laatste melding van een van zijn agents (working, waiting, done,
+	// blocked) of wat de merge-wachtrij met zijn branch deed (merged, rejected). Leeg zolang er niets bekend is.
+	Outcome string `json:"outcome"`
 }
 
 // ScheduleOptions zijn de afhankelijkheden van de ScheduleService.
@@ -141,9 +174,9 @@ type ScheduleService struct {
 	now     func() time.Time
 	started time.Time
 
-	mu       sync.Mutex
-	nextAt   time.Time
-	nextWhat string
+	mu sync.Mutex
+	// upcoming zijn de geplande runs van alle repositories volgens de laatste tik, de vroegste eerst.
+	upcoming []ScheduleForecast
 	// blocked zijn de titels van wat een ritme heeft maar niet vanzelf mag starten, volgens de laatste tik.
 	blocked []string
 	states  map[schedulerKey]*schedulerState
@@ -198,12 +231,12 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 		return
 	}
 
-	var next time.Time
-	var what string
+	var upcoming []ScheduleForecast
 	var blocked []string
 	defer func() {
+		slices.SortStableFunc(upcoming, func(a, b ScheduleForecast) int { return a.At.Compare(b.At) })
 		s.mu.Lock()
-		s.nextAt, s.nextWhat, s.blocked = next, what, blocked
+		s.upcoming, s.blocked = upcoming[:min(len(upcoming), maxScheduleUpcoming)], blocked
 		s.mu.Unlock()
 	}()
 
@@ -226,8 +259,11 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 			s.tickSource(ctx, root, source)
 
 			if forecaster, ok := source.(ScheduleForecaster); ok {
-				if at, title := forecaster.Next(ctx, root, now); !at.IsZero() && (next.IsZero() || at.Before(next)) {
-					next, what = at, title
+				for _, forecast := range forecaster.Upcoming(ctx, root, now) {
+					if !forecast.At.IsZero() {
+						forecast.Root, forecast.Source = root, source.Name()
+						upcoming = append(upcoming, forecast)
+					}
 				}
 			}
 			if blocker, ok := source.(ScheduleBlocker); ok {
@@ -284,16 +320,17 @@ func (s *ScheduleService) start(ctx context.Context, root string, source Schedul
 	s.today++
 	s.mu.Unlock()
 
-	terminals, err := source.Start(ctx, root, item.ID)
+	launch, err := source.Start(ctx, root, item.ID)
 
 	s.mu.Lock()
-	record := ScheduleRecord{At: now, Root: root, Source: source.Name(), ID: item.ID, Title: item.Title, Result: ScheduleStarted}
+	record := ScheduleRecord{At: now, Root: root, Source: source.Name(), ID: item.ID, Title: item.Title, Result: ScheduleStarted, Paths: launch.Paths}
+	// Wat al liep, telt mee voor de limiet, ook als de rest van de start mislukte.
+	s.running = append(s.running, launch.Terminals...)
 	if err != nil {
 		s.today--
 		s.fail(state, &record, err)
 	} else {
 		state.failures = 0
-		s.running = append(s.running, terminals...)
 	}
 	s.remember(record)
 	s.mu.Unlock()
@@ -478,12 +515,59 @@ func (s *ScheduleService) summarize(now time.Time) {
 	}
 }
 
-// Next is het eerstvolgende geplande moment volgens de laatste tik, en wat er dan start; de nulwaarde is niets gepland.
+// Next is het eerstvolgende geplande moment volgens de laatste tik, in welke repository ook, en wat er dan start; de
+// nulwaarde is niets gepland.
 func (s *ScheduleService) Next() (time.Time, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.nextAt, s.nextWhat
+	if len(s.upcoming) == 0 {
+		return time.Time{}, ""
+	}
+
+	return s.upcoming[0].At, s.upcoming[0].Title
+}
+
+// Upcoming zijn de geplande runs volgens de laatste tik, de vroegste eerst.
+func (s *ScheduleService) Upcoming() []ScheduleForecast {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return slices.Clone(s.upcoming)
+}
+
+// Watch volgt wat er van de gestarte runs wordt: de meldingen van hun agents en wat de merge-wachtrij met hun branch doet.
+// Zo staat in de geschiedenis niet alleen dat een run startte, maar ook hoe hij afliep. statuses en queue mogen nil zijn.
+func (s *ScheduleService) Watch(statuses *AgentStatuses, queue *MergeQueue) {
+	if statuses != nil {
+		statuses.observe(func(path string, status AgentStatus) { s.settle(path, string(status.State)) })
+	}
+	if queue != nil {
+		queue.landed.add(func(_, _ string, item QueueItem) { s.settle(item.Path, ScheduleOutcomeMerged) })
+		queue.rejected.add(func(path string) { s.settle(path, ScheduleOutcomeRejected) })
+	}
+}
+
+// settle zet outcome bij de nieuwste run die een agent in de worktree op path startte. Een gemergede run blijft gemerged:
+// bij een taak met meer pogingen meldt een andere poging zich misschien later nog.
+func (s *ScheduleService) settle(path, outcome string) {
+	key := pathKey(path)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i := len(s.history) - 1; i >= 0; i-- {
+		record := &s.history[i]
+		if !slices.ContainsFunc(record.Paths, func(p string) bool { return pathKey(p) == key }) {
+			continue
+		}
+		if record.Outcome != outcome && record.Outcome != ScheduleOutcomeMerged {
+			record.Outcome = outcome
+			s.save()
+		}
+
+		return
+	}
 }
 
 // RunningAgents is hoeveel door de scheduler gestarte agents nu lopen.
@@ -509,18 +593,16 @@ type ScheduleOverview struct {
 	// Running is hoeveel door de scheduler gestarte agents nu lopen, van hoogstens Max.
 	Running int `json:"running"`
 	Max     int `json:"max"`
-	// NextAt en NextTitle zijn de eerstvolgende geplande run; NextAt is de nulwaarde als er niets gepland is.
-	NextAt    time.Time `json:"nextAt"`
-	NextTitle string    `json:"nextTitle"`
+	// Upcoming zijn de geplande runs van alle repositories, de vroegste eerst; leeg als er niets gepland is.
+	Upcoming []ScheduleForecast `json:"upcoming"`
 	// Blocked zijn de titels van wat een ritme heeft maar niet vanzelf start, omdat de gebruiker dat nog niet toestond.
 	Blocked []string `json:"blocked"`
-	// History zijn de uitkomsten sinds de app startte, de nieuwste eerst.
+	// History zijn de uitkomsten, de nieuwste eerst; ze blijven over een herstart van de app bewaard.
 	History []ScheduleRecord `json:"history"`
 }
 
 // Overview geeft de stand van de scheduler voor het overzicht.
 func (s *ScheduleService) Overview() ScheduleOverview {
-	next, title := s.Next()
 	paused := s.options.Paused != nil && s.options.Paused()
 
 	s.mu.Lock()
@@ -529,7 +611,7 @@ func (s *ScheduleService) Overview() ScheduleOverview {
 
 	return ScheduleOverview{
 		Enabled: true, Paused: paused, Running: s.RunningAgents(), Max: s.limits().MaxAgents,
-		NextAt: next, NextTitle: title, Blocked: blocked, History: s.History(),
+		Upcoming: s.Upcoming(), Blocked: blocked, History: s.History(),
 	}
 }
 
@@ -546,15 +628,24 @@ func NewScheduleOverviewService(scheduler *ScheduleService) *ScheduleOverviewSer
 // Overview geeft de stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde.
 func (s *ScheduleOverviewService) Overview() ScheduleOverview {
 	if s.scheduler == nil {
-		return ScheduleOverview{Blocked: []string{}, History: []ScheduleRecord{}}
+		return ScheduleOverview{Upcoming: []ScheduleForecast{}, Blocked: []string{}, History: []ScheduleRecord{}}
 	}
 
 	overview := s.scheduler.Overview()
+	if overview.Upcoming == nil {
+		overview.Upcoming = []ScheduleForecast{}
+	}
 	if overview.Blocked == nil {
 		overview.Blocked = []string{}
 	}
 	if overview.History == nil {
 		overview.History = []ScheduleRecord{}
+	}
+	// Een run van voor de paden, of een testronde, heeft er geen: de frontend krijgt een lege lijst, geen null.
+	for i := range overview.History {
+		if overview.History[i].Paths == nil {
+			overview.History[i].Paths = []string{}
+		}
 	}
 
 	return overview

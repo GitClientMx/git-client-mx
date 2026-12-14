@@ -463,6 +463,7 @@ export {
     RunInfo,
     SSHKeys,
     SavedScopeCheck,
+    ScheduleForecast,
     ScheduleLimits,
     ScheduleOverview,
     ScheduleRecord,

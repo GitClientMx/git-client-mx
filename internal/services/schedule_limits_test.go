@@ -228,8 +228,8 @@ func TestRoutineScheduleOffersThePublishRoutineOnlyWhenAllowed(t *testing.T) {
 	if err != nil || len(due) != 0 {
 		t.Fatalf("zonder toestemming staat de publiceerroutine er niet bij: %+v, %v", due, err)
 	}
-	if next, _ := schedule.Next(ctx, r.root, r.clock); !next.IsZero() {
-		t.Errorf("en wordt ook niet gepland: %v", next)
+	if upcoming := schedule.Upcoming(ctx, r.root, r.clock); len(upcoming) != 0 {
+		t.Errorf("en wordt ook niet gepland: %+v", upcoming)
 	}
 
 	allowed = true

@@ -170,11 +170,16 @@ func TestRejectWithoutLessonServiceStillRemoves(t *testing.T) {
 	if err := q.queue.NoteRound(ctx, q.root, one, "x"); err == nil {
 		t.Error("NoteRound zonder store gaf geen fout")
 	}
+	var rejected []string
+	q.queue.rejected.add(func(path string) { rejected = append(rejected, path) })
 	if err := q.queue.Reject(ctx, q.root, one, "x"); err != nil {
 		t.Fatal(err)
 	}
 	if err := q.queue.Reject(ctx, q.root, one, "x"); err == nil {
 		t.Error("Reject van een branch die er niet staat gaf geen fout")
+	}
+	if !slices.Equal(rejected, []string{one}) {
+		t.Errorf("wie meeluistert hoort de afgewezen worktree één keer: %v", rejected)
 	}
 }
 

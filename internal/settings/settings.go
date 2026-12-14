@@ -423,6 +423,9 @@ type ScheduleRun struct {
 	Title  string    `json:"title"`
 	Result string    `json:"result"`
 	Detail string    `json:"detail"`
+	// Paths en Outcome zijn de worktrees van de gestarte agents en wat er van de run werd; leeg in een log van voor ze.
+	Paths   []string `json:"paths,omitempty"`
+	Outcome string   `json:"outcome,omitempty"`
 }
 
 // ScheduleLog is de geschiedenis van de scheduler en hoe ver de ochtendsamenvatting reikte.

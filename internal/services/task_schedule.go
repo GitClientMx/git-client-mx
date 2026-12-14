@@ -103,14 +103,14 @@ func (t *TaskSchedule) Due(ctx context.Context, root string) ([]ScheduledItem, e
 
 // Start start de taak. Mislukt het maken van de worktrees, dan blijft de taak staan met de fout, en start hij niet nog
 // eens tot de gebruiker hem aanpast; de scheduler telt dat niet als een mislukte start van de bron.
-func (t *TaskSchedule) Start(ctx context.Context, root, id string) ([]string, error) {
+func (t *TaskSchedule) Start(ctx context.Context, root, id string) (ScheduleLaunch, error) {
 	started, err := t.queue.Start(ctx, root, id)
 	if err != nil {
 		if mark := t.queue.markFailed(ctx, root, id, err.Error()); mark != nil {
-			return nil, mark
+			return ScheduleLaunch{}, mark
 		}
 
-		return nil, err
+		return ScheduleLaunch{}, err
 	}
 
 	if night, in := t.limits().Window.contains(t.now()); in {
@@ -119,16 +119,7 @@ func (t *TaskSchedule) Start(ctx context.Context, root, id string) ([]string, er
 		t.mu.Unlock()
 	}
 
-	terminals := make([]string, 0, len(started.Paths))
-	for _, path := range started.Paths {
-		terminal, err := t.worktrees.StartTaskInApp(ctx, root, path, started.Task)
-		if err != nil {
-			return terminals, err
-		}
-		terminals = append(terminals, terminal.ID)
-	}
-
-	return terminals, nil
+	return startAgents(ctx, t.worktrees, root, started)
 }
 
 // markFailed zet de fout bij de taak met dit ID.
@@ -143,16 +134,15 @@ func (s *TaskQueueService) markFailed(ctx context.Context, root, id, reason stri
 	})
 }
 
-// Next is de eerstvolgende start van een taak met een tijdstip: het vroegste "at:" of het begin van het nachtvenster.
-func (t *TaskSchedule) Next(ctx context.Context, root string, now time.Time) (time.Time, string) {
+// Upcoming zijn de starts van de taken met een tijdstip: hun "at:" of het begin van het nachtvenster, in de volgorde van de rij.
+func (t *TaskSchedule) Upcoming(ctx context.Context, root string, now time.Time) []ScheduleForecast {
 	tasks, err := t.queue.List(ctx, root)
 	if err != nil {
-		return time.Time{}, ""
+		return nil
 	}
 
 	window := t.limits().Window
-	var next time.Time
-	var title string
+	var upcoming []ScheduleForecast
 	for _, task := range tasks {
 		if task.Error != "" {
 			continue
@@ -162,10 +152,10 @@ func (t *TaskSchedule) Next(ctx context.Context, root string, now time.Time) (ti
 		if task.StartAt == StartAtWindow {
 			at = window.nextStart(now)
 		}
-		if !at.IsZero() && (next.IsZero() || at.Before(next)) {
-			next, title = at, task.Title
+		if !at.IsZero() {
+			upcoming = append(upcoming, ScheduleForecast{At: at, ID: task.ID, Title: task.Title})
 		}
 	}
 
-	return next, title
+	return upcoming
 }

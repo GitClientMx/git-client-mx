@@ -232,7 +232,9 @@ export class WorktreesPage {
       return 'paused';
     }
 
-    return momentText(overview.nextAt, new Date()) ?? 'none';
+    const next = this.schedule.upcoming()[0];
+
+    return next === undefined ? 'none' : (momentText(next.at, new Date()) ?? 'none');
   }
 
   /** Het testcommando in Checks, met waar het draait als dat WSL is; Off zonder commando. */

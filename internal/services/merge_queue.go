@@ -286,6 +286,8 @@ type MergeQueue struct {
 	finished listeners[func(QueueItem)]
 	// landed krijgt elke branch die net landde, met de repository en de branch waar hij op kwam (zie coordinator).
 	landed listeners[func(root, base string, item QueueItem)]
+	// rejected krijgt de worktree van elke branch die de gebruiker uit de wachtrij afwees (Reject).
+	rejected listeners[func(path string)]
 }
 
 // onFinished laat fn aanroepen als de proef van een item klaar is: ready, conflict of failed.

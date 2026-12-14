@@ -121,7 +121,7 @@
         }
       }
       @case ('scheduled') {
-        <app-scheduled />
+        <app-scheduled (open)="board.set($event)" />
       }
       @case ('library') {
         @if (prompts.records().length > 0) {

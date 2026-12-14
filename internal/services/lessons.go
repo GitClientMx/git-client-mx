@@ -294,6 +294,9 @@ func (q *MergeQueue) Reject(ctx context.Context, root, path, reason string) erro
 		return err
 	}
 	q.prompts.finish(main, item.Branch, PromptRejected, 0)
+	for _, fn := range q.rejected.all() {
+		fn(path)
+	}
 
 	return nil
 }

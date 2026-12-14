@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -26,14 +27,24 @@ func (f *fakeSchedule) Due(context.Context, string) ([]ScheduledItem, error) {
 	return f.items, nil
 }
 
-func (f *fakeSchedule) Start(_ context.Context, _, id string) ([]string, error) {
+func (f *fakeSchedule) Start(_ context.Context, _, id string) (ScheduleLaunch, error) {
 	if f.fail != nil {
-		return nil, f.fail
+		return ScheduleLaunch{}, f.fail
 	}
 	f.next++
 	f.started = append(f.started, id)
 
-	return []string{fmt.Sprintf("terminal-%d", f.next)}, nil
+	return ScheduleLaunch{Terminals: []string{fmt.Sprintf("terminal-%d", f.next)}, Paths: []string{fmt.Sprintf("/repo/.claude/worktrees/%s-%d", id, f.next)}}, nil
+}
+
+// first is de vroegste geplande run uit upcoming: het moment en de titel, of de nulwaarde.
+func first(upcoming []ScheduleForecast) (time.Time, string) {
+	if len(upcoming) == 0 {
+		return time.Time{}, ""
+	}
+	earliest := slices.MinFunc(upcoming, func(a, b ScheduleForecast) int { return a.At.Compare(b.At) })
+
+	return earliest.At, earliest.Title
 }
 
 type scheduleEnv struct {
@@ -316,8 +327,12 @@ type forecastSource struct {
 
 func (f *forecastSource) Name() string { return "forecast" }
 
-func (f *forecastSource) Next(context.Context, string, time.Time) (time.Time, string) {
-	return f.at, f.title
+func (f *forecastSource) Upcoming(context.Context, string, time.Time) []ScheduleForecast {
+	if f.at.IsZero() {
+		return nil
+	}
+
+	return []ScheduleForecast{{At: f.at, ID: f.title, Title: f.title}}
 }
 
 func TestScheduleKeepsTheEarliestForecast(t *testing.T) {
@@ -337,6 +352,14 @@ func TestScheduleKeepsTheEarliestForecast(t *testing.T) {
 	if next, title := e.Next(); !next.Equal(soon.at) || title != "Soon" {
 		t.Errorf("Next = %v, %q; want %v, Soon", next, title, soon.at)
 	}
+
+	upcoming := e.Upcoming()
+	if len(upcoming) != 2 || upcoming[0].Title != "Soon" || upcoming[1].Title != "Later" {
+		t.Fatalf("Upcoming = %+v, de vroegste eerst", upcoming)
+	}
+	if upcoming[0].Root != "/repo" || upcoming[0].Source != "forecast" || upcoming[0].ID != "Soon" {
+		t.Errorf("de scheduler vult de repository en de bron in: %+v", upcoming[0])
+	}
 }
 
 func TestTaskScheduleForecast(t *testing.T) {
@@ -348,8 +371,8 @@ func TestTaskScheduleForecast(t *testing.T) {
 	schedule := NewTaskSchedule(queue, w.service, nil)
 	now := at(14, 10, 0)
 
-	if next, _ := schedule.Next(ctx, w.root, now); !next.IsZero() {
-		t.Fatalf("een lege rij plant niets: %v", next)
+	if upcoming := schedule.Upcoming(ctx, w.root, now); len(upcoming) != 0 {
+		t.Fatalf("een lege rij plant niets: %+v", upcoming)
 	}
 	for _, input := range []TaskInput{
 		{Title: "Manual", Task: "By hand", Attempts: 1},
@@ -361,8 +384,12 @@ func TestTaskScheduleForecast(t *testing.T) {
 		}
 	}
 
-	if next, title := schedule.Next(ctx, w.root, now); !next.Equal(at(14, 18, 0)) || title != "Timed" {
-		t.Errorf("Next = %v, %q; het vroegste tijdstip wint", next, title)
+	upcoming := schedule.Upcoming(ctx, w.root, now)
+	if len(upcoming) != 2 || upcoming[0].Title != "Night" || !upcoming[0].At.Equal(at(14, 23, 0)) || upcoming[1].Title != "Timed" {
+		t.Errorf("Upcoming = %+v; elke taak met een tijdstip, in de volgorde van de rij, zonder de handmatige", upcoming)
+	}
+	if next, title := first(upcoming); !next.Equal(at(14, 18, 0)) || title != "Timed" {
+		t.Errorf("de vroegste = %v, %q; want 18:00, Timed", next, title)
 	}
 	if next := DefaultNightWindow.nextStart(now); !next.Equal(at(14, 23, 0)) {
 		t.Errorf("nextStart overdag = %v, want 23:00", next)
@@ -379,10 +406,10 @@ func TestTestRoundForecast(t *testing.T) {
 	ctx := context.Background()
 
 	// Nachtelijks, nog geen ronde: vannacht zelf als het venster open is, anders vanavond.
-	if next, title := e.schedule.Next(ctx, e.root, at(15, 1, 0)); !next.Equal(at(15, 1, 0)) || title != "Test round on main" {
+	if next, title := first(e.schedule.Upcoming(ctx, e.root, at(15, 1, 0))); !next.Equal(at(15, 1, 0)) || title != "Test round on main" {
 		t.Errorf("in het venster: %v, %q", next, title)
 	}
-	if next, _ := e.schedule.Next(ctx, e.root, at(14, 10, 0)); !next.Equal(at(14, 23, 0)) {
+	if next, _ := first(e.schedule.Upcoming(ctx, e.root, at(14, 10, 0))); !next.Equal(at(14, 23, 0)) {
 		t.Errorf("overdag: %v, want 23:00", next)
 	}
 
@@ -390,15 +417,15 @@ func TestTestRoundForecast(t *testing.T) {
 	if err := e.tests.SetTestRound(e.root, settings.TestRound{Mode: TestRoundWeekly, LastNight: "2026-12-07"}); err != nil {
 		t.Fatal(err)
 	}
-	if next, _ := e.schedule.Next(ctx, e.root, at(9, 10, 0)); !next.Equal(at(14, 23, 0)) {
+	if next, _ := first(e.schedule.Upcoming(ctx, e.root, at(9, 10, 0))); !next.Equal(at(14, 23, 0)) {
 		t.Errorf("wekelijks: %v, want 14 dec. 23:00", next)
 	}
 
 	if err := e.tests.SetTestRound(e.root, settings.TestRound{}); err != nil {
 		t.Fatal(err)
 	}
-	if next, _ := e.schedule.Next(ctx, e.root, at(14, 10, 0)); !next.IsZero() {
-		t.Errorf("uit plant niets: %v", next)
+	if upcoming := e.schedule.Upcoming(ctx, e.root, at(14, 10, 0)); len(upcoming) != 0 {
+		t.Errorf("uit plant niets: %+v", upcoming)
 	}
 }
 
@@ -410,8 +437,8 @@ func TestRoutineScheduleForecast(t *testing.T) {
 	schedule := NewRoutineSchedule(r.service, r.worktreeEnv.service, nil)
 	now := r.clock
 
-	if next, _ := schedule.Next(ctx, r.root, now); !next.IsZero() {
-		t.Fatalf("zonder ritme niets gepland: %v", next)
+	if upcoming := schedule.Upcoming(ctx, r.root, now); len(upcoming) != 0 {
+		t.Fatalf("zonder ritme niets gepland: %+v", upcoming)
 	}
 	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineTests, "daily@23:30"); err != nil {
 		t.Fatal(err)
@@ -420,9 +447,9 @@ func TestRoutineScheduleForecast(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	next, title := schedule.Next(ctx, r.root, now)
-	if title != "Fix newly failing tests" || next.Hour() != 23 || next.Minute() != 30 {
-		t.Errorf("Next = %v, %q; de publiceerroutine telt niet mee", next, title)
+	upcoming := schedule.Upcoming(ctx, r.root, now)
+	if len(upcoming) != 1 || upcoming[0].ID != BuiltinRoutineTests || upcoming[0].At.Hour() != 23 || upcoming[0].At.Minute() != 30 {
+		t.Errorf("Upcoming = %+v; de publiceerroutine telt niet mee", upcoming)
 	}
 }
 
@@ -462,7 +489,7 @@ func TestScheduleSummarizesOncePerMorning(t *testing.T) {
 func TestScheduleOverview(t *testing.T) {
 	t.Parallel()
 
-	if overview := NewScheduleOverviewService(nil).Overview(); overview.Enabled || overview.History == nil {
+	if overview := NewScheduleOverviewService(nil).Overview(); overview.Enabled || overview.History == nil || overview.Upcoming == nil {
 		t.Errorf("zonder scheduler is er niets en geen nil-lijst: %+v", overview)
 	}
 
@@ -475,10 +502,64 @@ func TestScheduleOverview(t *testing.T) {
 	if !overview.Enabled || !overview.Paused || overview.Running != 1 || overview.Max != DefaultMaxScheduledAgents {
 		t.Errorf("stand = %+v", overview)
 	}
-	if overview.NextTitle != "Soon" || !overview.NextAt.Equal(at(15, 3, 0)) {
-		t.Errorf("volgende = %v %q", overview.NextAt, overview.NextTitle)
+	if len(overview.Upcoming) != 1 || overview.Upcoming[0].Title != "Soon" || !overview.Upcoming[0].At.Equal(at(15, 3, 0)) {
+		t.Errorf("gepland = %+v", overview.Upcoming)
 	}
 	if len(overview.History) != 1 || overview.History[0].Result != ScheduleStarted {
 		t.Errorf("geschiedenis = %+v", overview.History)
+	}
+}
+
+func TestScheduleFollowsWhatBecameOfARun(t *testing.T) {
+	t.Parallel()
+
+	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	e := newScheduleEnv(item("a"))
+	e.options.Log = store
+	statuses := NewAgentStatuses(nil)
+	e.Watch(statuses, nil)
+	e.tick()
+
+	path := "/repo/.claude/worktrees/a-1"
+	outcome := func() string { return e.History()[0].Outcome }
+	if got := e.History()[0].Paths; !slices.Equal(got, []string{path}) {
+		t.Fatalf("Paths = %v, de worktree van de gestarte agent", got)
+	}
+
+	statuses.set("/repo/.claude/worktrees/elsewhere", AgentDone, "Not started by the scheduler")
+	if got := outcome(); got != "" {
+		t.Errorf("een andere worktree verandert niets: %q", got)
+	}
+
+	for _, state := range []AgentState{AgentWorking, AgentBlocked, AgentDone} {
+		statuses.set(path, state, "Report")
+		if got := outcome(); got != string(state) {
+			t.Errorf("na %s is de uitkomst %q", state, got)
+		}
+	}
+
+	e.settle(path, ScheduleOutcomeMerged)
+	statuses.set(path, AgentDone, "Done again")
+	if got := outcome(); got != ScheduleOutcomeMerged {
+		t.Errorf("gemerged blijft gemerged: %q", got)
+	}
+
+	again := newScheduleEnv()
+	again.options.Log = store
+	again.restore()
+	if history := again.History(); len(history) != 1 || history[0].Outcome != ScheduleOutcomeMerged || !slices.Equal(history[0].Paths, []string{path}) {
+		t.Errorf("de uitkomst blijft na een herstart bewaard: %+v", history)
+	}
+}
+
+func TestScheduleOverviewGivesEmptyPathsInsteadOfNil(t *testing.T) {
+	t.Parallel()
+
+	e := newScheduleEnv()
+	e.Record(ScheduleRecord{At: e.clock, Root: "/repo", Source: "test-round", ID: testRoundItem, Title: "Test round on main", Result: ScheduleTestPassed})
+
+	history := NewScheduleOverviewService(e.ScheduleService).Overview().History
+	if len(history) != 1 || history[0].Paths == nil {
+		t.Errorf("een run zonder agents heeft een lege lijst paden: %+v", history)
 	}
 }

@@ -553,6 +553,7 @@ export type {
   RoutineInfo,
   RoutineList,
   RoutineService,
+  ScheduleForecast,
   ScheduleLimits,
   ScheduleOverview,
   ScheduleOverviewService,
