@@ -85,6 +85,23 @@ what is there), or the notes behind it have no words to learn from.
 What it does not do: take a smell that you simply clicked away as a note, write to the `.claude/` folder, or suggest rules by
 itself after a merge. You ask for them.
 
+## Did the rule work?
+
+When you add rules from a suggestion (**Add to CLAUDE.md** or **Add and commit**), the app writes down which rules they were,
+when you added them, and which patterns the notes behind each rule had in common. Under the two columns, **Rules you added**
+then shows for each rule how many notes with that pattern came in **before** you added it, and how many **since**:
+
+- **Too early to say**: the rule has been in `CLAUDE.md` for less than 7 days. A quiet pattern may only mean that no agent got
+  to it yet.
+- **Has not come back**: no note with that pattern since the rule was added. A good sign, not a proof.
+- **Came back**: notes with that pattern still arrived after the rule. The rule may be too vague, or agents are not reading it:
+  reword it, or make it more concrete.
+- **Not measurable**: the notes behind the rule had nothing in common, so there is nothing to count.
+
+The same rules as for patterns apply: a file only counts from a note in which you said something. Only rules that came from a
+suggestion are measured. A rule you wrote by hand, or added before this existed, does not show up: the app does not guess a
+pattern from the text. The counts are kept on your computer with the rest of the notes, and **Forget** on a note changes them.
+
 ## A library of the tasks you gave
 
 Some tasks work every time ("add a test that fails first, then the fix"), others end in repair rounds. Once you start agents

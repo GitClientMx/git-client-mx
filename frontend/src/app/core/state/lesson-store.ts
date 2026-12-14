@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
-import { Backend, ChangeKind, LessonCandidate, LessonEvent, LessonList, RuleSuggestion } from '../wails/backend';
+import { Backend, ChangeKind, LessonCandidate, LessonEvent, LessonList, RuleEffect, RuleSuggestion } from '../wails/backend';
 import { plural } from '../../shared/format';
 import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
@@ -44,6 +44,8 @@ export class LessonStore {
   readonly events = computed<LessonEvent[]>(() => this.list.value()?.events ?? []);
   /** De groepen met dezelfde smell of hetzelfde bestand. */
   readonly candidates = computed<LessonCandidate[]>(() => this.list.value()?.candidates ?? []);
+  /** De regels die uit de leerlus in CLAUDE.md kwamen, met wat daarna terugkwam; de nieuwste eerst. */
+  readonly rules = computed<RuleEffect[]>(() => this.list.value()?.rules ?? []);
   /** Of een groep genoeg gebeurtenissen heeft om Claude naar regels te vragen. */
   readonly canSuggest = computed(() => this.candidates().some((candidate) => candidate.enough));
   /** Het laatste voorstel van Claude; `null` zolang er geen is, of na `dismissSuggestion`. */
@@ -163,6 +165,11 @@ export class LessonStore {
 
     if (result.ok) {
       this.suggestionState.set(null);
+      // Pas na het toevoegen: alleen een regel die echt in CLAUDE.md staat, wordt gemeten. Een fout hier laat de regels staan en meldt zich als toast.
+      await this.action.run(
+        () => this.backend.adoptRules(root, suggestion.rules.map(({ rule, sources }) => ({ rule, sources }))),
+        { after: () => this.load() },
+      );
       this.toasts.success(commit ? `Added ${rules} to ${suggestion.file} and committed it.` : `Added ${rules} to ${suggestion.file}. Review and commit it in Changes.`);
     }
 

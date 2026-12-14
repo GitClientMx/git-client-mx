@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { RULES_COMMIT_MESSAGE } from '../../core/state/lesson-store';
-import { ChangeKind, LessonCandidate, LessonEvent, QueueState } from '../../core/wails/backend';
+import { ChangeKind, LessonCandidate, LessonEvent, QueueState, RuleEffect } from '../../core/wails/backend';
 import {
   agentWorktree,
   createFakeBackend,
@@ -287,6 +287,29 @@ describe('Leerlus op de worktrees-pagina', () => {
       await vi.waitFor(() => expect(root.querySelector('.lessons__suggestion')).toBeNull());
     });
 
+    it('legt de regels vast om te meten, pas nadat ze in CLAUDE.md staan', async () => {
+      const root = await propose();
+
+      button(root, 'Add to CLAUDE.md')?.click();
+      await answer('Add 1 rule to CLAUDE.md?', 'Add to CLAUDE.md');
+
+      await vi.waitFor(() => expect(backend.adoptRules).toHaveBeenCalledWith(REPOSITORY.root, [{ rule: 'Never skip a test to make it pass.', sources: ['1', '2', '3'] }]));
+      expect(backend.applyPatch.mock.invocationCallOrder[0]).toBeLessThan(backend.adoptRules.mock.invocationCallOrder[0]);
+    });
+
+    it('meet niets als het toevoegen mislukt', async () => {
+      backend.applyPatch.mockRejectedValue(new Error('the file changed'));
+
+      const root = await propose();
+
+      button(root, 'Add to CLAUDE.md')?.click();
+      await answer('Add 1 rule to CLAUDE.md?', 'Add to CLAUDE.md');
+
+      await vi.waitFor(() => expect(backend.applyPatch).toHaveBeenCalled());
+      await vi.waitFor(() => expect(root.querySelector('.lessons__suggestion')).not.toBeNull());
+      expect(backend.adoptRules).not.toHaveBeenCalled();
+    });
+
     it('voegt ze alleen toe als er al iets anders gestaged is, want dat zou meegaan', async () => {
       backend.status.mockResolvedValue(status([file('src/a.ts', { staged: ChangeKind.ChangeModified })]));
 
@@ -308,7 +331,47 @@ describe('Leerlus op de worktrees-pagina', () => {
 
       await vi.waitFor(() => expect(document.querySelector('.confirm')).toBeNull());
       expect(backend.applyPatch).not.toHaveBeenCalled();
+      expect(backend.adoptRules).not.toHaveBeenCalled();
       expect(root.querySelector('.lessons__suggestion')).not.toBeNull();
+    });
+  });
+
+  describe('regels die je toevoegde', () => {
+
+    function rule(id: string, overrides: Partial<RuleEffect> = {}): RuleEffect {
+
+      return { id, at: new Date(2026, 10, 21), rule: `Rule ${id}`, patterns: ['smell:skipped-test'], before: 3, after: 0, verdict: 'quiet', ...overrides };
+    }
+
+    it('toont per regel of het patroon terugkwam, met de aantallen ervoor en erna', async () => {
+      backend.lessons.mockResolvedValue(lessonList([lessonEvent('1')], [], [
+        rule('a', { verdict: 'recurring', after: 2 }),
+        rule('b', { verdict: 'early' }),
+        rule('c'),
+        rule('d', { verdict: 'unmeasured', patterns: [], before: 0 }),
+      ]));
+
+      const root = await render();
+
+      await openBoard(root, 'Lessons');
+      await vi.waitFor(() => expect(root.querySelectorAll('.rule')).toHaveLength(4));
+
+      expect(texts(root, '.rule__verdict')).toEqual(['Came back', 'Too early to say', 'Has not come back', 'Not measurable']);
+      expect(texts(root, '.rule__counts')[0]).toBe('3 notes before · 2 since');
+      expect(texts(root, '.rule__counts')[3]).toBe('');
+      expect(texts(root, '.rule__subject')[0]).toBe('Skips tests to get a branch through');
+      expect(texts(root, '.rule__subject')[3]).toContain('nothing to count');
+    });
+
+    it('toont geen kop zolang er geen regel is toegevoegd', async () => {
+      backend.lessons.mockResolvedValue(lessonList([lessonEvent('1')]));
+
+      const root = await render();
+
+      await openBoard(root, 'Lessons');
+      await vi.waitFor(() => expect(root.querySelector('.lessons')).not.toBeNull());
+
+      expect(root.querySelector('.rules')).toBeNull();
     });
   });
 });

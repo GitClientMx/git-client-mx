@@ -319,9 +319,9 @@ export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFe
 }
 
 /** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */
-export function lessonList(events: LessonEvent[] = [], candidates: LessonList['candidates'] = []): LessonList {
+export function lessonList(events: LessonEvent[] = [], candidates: LessonList['candidates'] = [], rules: LessonList['rules'] = []): LessonList {
 
-  return { events, candidates };
+  return { events, candidates, rules };
 }
 
 /** De promptbibliotheek met deze opdrachten (de nieuwste eerst); de aantallen en de drempel komen uit de opdrachten. */
@@ -988,6 +988,7 @@ export function createFakeBackend(): FakeBackend {
     noteQueueRound: () => vi.fn<Backend['noteQueueRound']>().mockResolvedValue(undefined),
     lessons: () => vi.fn<Backend['lessons']>(() => Promise.resolve(lessonList())),
     removeLesson: () => vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
+    adoptRules: () => vi.fn<Backend['adoptRules']>().mockResolvedValue(undefined),
     promptLibrary: () => vi.fn<Backend['promptLibrary']>(() => Promise.resolve(promptLibrary())),
     removePrompt: () => vi.fn<Backend['removePrompt']>().mockResolvedValue(undefined),
     setPromptMinSample: () => vi.fn<Backend['setPromptMinSample']>().mockResolvedValue(undefined),

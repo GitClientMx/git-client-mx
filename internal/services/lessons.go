@@ -59,6 +59,8 @@ const (
 type LessonStore interface {
 	LessonEvents(repository string) ([]settings.LessonEvent, error)
 	SetLessonEvents(repository string, events []settings.LessonEvent) error
+	AdoptedRules(repository string) ([]settings.AdoptedRule, error)
+	SetAdoptedRules(repository string, rules []settings.AdoptedRule) error
 }
 
 // LessonCandidate is een groep gebeurtenissen die iets gemeen hebben: dezelfde smell of hetzelfde
@@ -80,6 +82,8 @@ type LessonList struct {
 	// Events staan met de nieuwste eerst.
 	Events     []settings.LessonEvent `json:"events"`
 	Candidates []LessonCandidate      `json:"candidates"`
+	// Rules zijn de regels die de gebruiker uit de leerlus in CLAUDE.md zette, met wat daarna terugkwam (zie RuleEffectsOf).
+	Rules []RuleEffect `json:"rules"`
 }
 
 // LessonService bewaart en toont de gebeurtenissen per repository.
@@ -113,7 +117,15 @@ func (s *LessonService) List(ctx context.Context, root string) (LessonList, erro
 		return LessonList{}, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
 
-	return LessonsOf(events), nil
+	adopted, err := s.store.AdoptedRules(main)
+	if err != nil {
+		return LessonList{}, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	list := LessonsOf(events)
+	list.Rules = RuleEffectsOf(adopted, events, time.Now().UTC())
+
+	return list, nil
 }
 
 // Events geeft de gebeurtenissen van de repository in root, de oudste eerst; voor wie ze verwerkt.
@@ -232,7 +244,7 @@ func LessonSpoke(event settings.LessonEvent) bool {
 // of een bestand dat in minstens twee gebeurtenissen voorkomt waarbij de gebruiker iets zei (LessonSpoke);
 // elke gebeurtenis telt één keer per groep. De zwaarste groep staat bovenaan, bij gelijk aantal op sleutel.
 func LessonsOf(events []settings.LessonEvent) LessonList {
-	list := LessonList{Events: slices.Clone(events), Candidates: []LessonCandidate{}}
+	list := LessonList{Events: slices.Clone(events), Candidates: []LessonCandidate{}, Rules: []RuleEffect{}}
 	slices.Reverse(list.Events)
 	if list.Events == nil {
 		list.Events = []settings.LessonEvent{}

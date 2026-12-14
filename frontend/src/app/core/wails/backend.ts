@@ -78,6 +78,7 @@ import {
   BlameOptions,
   AgentShare,
   BoundaryService,
+  AdoptedRule,
   LessonList,
   LessonService,
   PromptLibrary,
@@ -513,8 +514,10 @@ export type {
   PatchFile,
   PatchInput,
   PatchSource,
+  AdoptedRule,
   LessonCandidate,
   LessonList,
+  RuleEffect,
   PromptCounts,
   PromptLabel,
   PromptLabelModel,
@@ -3153,6 +3156,12 @@ export class Backend {
   lessons(root: string): Promise<LessonList> {
 
     return call(() => LessonService.List(root));
+  }
+
+  /** Legt vast dat de gebruiker regels uit een voorstel aan CLAUDE.md toevoegde, zodat de app kan meten of het patroon terugkomt. */
+  adoptRules(root: string, rules: AdoptedRule[]): Promise<void> {
+
+    return call(() => LessonService.Adopt(root, rules));
   }
 
   /** Haalt één gebeurtenis van de leerlus weg. */
