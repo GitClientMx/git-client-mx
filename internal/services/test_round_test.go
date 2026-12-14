@@ -186,3 +186,57 @@ func TestMergeQueueRemembersTheTestRoundMode(t *testing.T) {
 		t.Error("een onbekende modus geeft een fout")
 	}
 }
+
+// notRunCommand is een testcommando dat zegt wat scripts/queue-remote.sh zegt als de thuisserver uit is en lokaal draaien niet mag.
+func notRunCommand() string {
+	return `echo "==> GEEN TESTS GEDRAAID: de thuisserver is niet bereikbaar"; exit 75`
+}
+
+func TestTestRoundNotRunIsNotRed(t *testing.T) {
+	t.Parallel()
+
+	e := newRoundEnv(t, notRunCommand())
+	record := e.round()
+
+	if record.Result != ScheduleTestNotRun || record.Detail != "de thuisserver is niet bereikbaar" {
+		t.Fatalf("uitslag = %+v", record)
+	}
+	select {
+	case title := <-e.reds:
+		t.Errorf("niet gedraaid geeft geen rode melding: %q", title)
+	default:
+	}
+	if got := e.due(); len(got) != 0 {
+		t.Errorf("geen herstelroutine na een ronde die niet liep, en nachtelijks pas de volgende nacht weer: %v", got)
+	}
+}
+
+func TestTestRoundNotRunRetriesAWeeklyRoundTheNextNight(t *testing.T) {
+	t.Parallel()
+
+	e := newRoundEnv(t, notRunCommand())
+	if err := e.tests.SetTestRound(e.root, settings.TestRound{Mode: TestRoundWeekly, LastNight: "2026-12-07"}); err != nil {
+		t.Fatal(err)
+	}
+	e.schedule.now = func() time.Time { return at(15, 1, 0) }
+
+	if record := e.round(); record.Result != ScheduleTestNotRun {
+		t.Fatalf("uitslag = %+v", record)
+	}
+
+	round, _ := e.tests.TestRound(e.root)
+	if round.LastNight != "2026-12-07" {
+		t.Errorf("LastNight = %q; een wekelijkse ronde die niet liep blijft aan de beurt", round.LastNight)
+	}
+}
+
+func TestTestRoundOtherExitCodeStaysRed(t *testing.T) {
+	t.Parallel()
+
+	// Code 75 zonder de tekst van het script is gewoon een falende test.
+	e := newRoundEnv(t, "exit 75")
+
+	if record := e.round(); record.Result != ScheduleTestRed {
+		t.Errorf("uitslag = %+v", record)
+	}
+}

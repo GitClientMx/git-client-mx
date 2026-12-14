@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +23,10 @@ const (
 	TestRoundNightly = "nightly"
 	TestRoundWeekly  = "weekly"
 )
+
+// testsNotRunExit is de exitcode waarmee scripts/queue-remote.sh zegt dat het niets heeft kunnen draaien (QUEUE_LOCAL_FALLBACK=0 en de
+// thuisserver is uit). Dat is geen rode ronde: er is niets getest, en de herstelroutine hoort er niet van te starten.
+const testsNotRunExit = 75
 
 // weeklyNights is na hoeveel nachten een wekelijkse ronde weer aan de beurt is.
 const weeklyNights = 7
@@ -156,6 +162,7 @@ func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) ([]strin
 	if err != nil {
 		return nil, toError(err)
 	}
+	previousNight := round.LastNight
 	// De nacht telt vanaf het begin: een herstart van de app midden in de ronde start er geen tweede.
 	round.LastNight, _ = t.limits().Window.contains(t.now())
 	if err := t.store.SetTestRound(main, round); err != nil {
@@ -165,13 +172,13 @@ func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) ([]strin
 	t.mu.Lock()
 	t.running[main] = true
 	t.mu.Unlock()
-	go t.runRound(root, main, head.Commit)
+	go t.runRound(root, main, head.Commit, previousNight)
 
 	return nil, nil
 }
 
 // runRound draait de tests en legt de uitslag vast.
-func (t *TestRoundSchedule) runRound(root, main, commit string) {
+func (t *TestRoundSchedule) runRound(root, main, commit, previousNight string) {
 	record := ScheduleRecord{At: t.now(), Root: root, Source: t.Name(), ID: testRoundItem, Title: "Test round on main", Result: ScheduleTestPassed}
 
 	test, err := t.queue.testCommit(context.Background(), root, commit)
@@ -180,6 +187,9 @@ func (t *TestRoundSchedule) runRound(root, main, commit string) {
 		record.Result, record.Detail = ScheduleFailed, err.Error()
 	case test == nil:
 		record.Result, record.Detail = ScheduleFailed, "there is no test command"
+	case notRun(test):
+		record.Result, record.Detail = ScheduleTestNotRun, notRunReason(test)
+		t.retryNextNight(main, previousNight)
 	case !test.Passed:
 		record.Result, record.Detail = ScheduleTestRed, redDetail(test)
 	}
@@ -195,6 +205,35 @@ func (t *TestRoundSchedule) runRound(root, main, commit string) {
 	}
 	if record.Result == ScheduleTestRed && t.onRed != nil {
 		t.onRed("The tests on main are red", record.Detail)
+	}
+}
+
+// notRun zegt of het testcommando zelf meldde dat het niets kon draaien.
+func notRun(test *QueueTest) bool {
+	return test.ExitCode == testsNotRunExit && !test.Passed && strings.Contains(test.Output, "GEEN TESTS GEDRAAID")
+}
+
+// notRunReason is de reden uit de uitvoer van het testcommando, zonder het voorvoegsel.
+func notRunReason(test *QueueTest) string {
+	for _, line := range strings.Split(test.Output, "\n") {
+		if reason, found := strings.CutPrefix(strings.TrimSpace(line), "==> GEEN TESTS GEDRAAID:"); found {
+			return strings.TrimSpace(reason)
+		}
+	}
+
+	return "the test command could not run the tests"
+}
+
+// retryNextNight zet de laatste nacht terug op wat hij was, zodat een wekelijkse ronde die niet liep de volgende nacht opnieuw
+// aan de beurt is in plaats van pas over een week. Een nachtelijkse ronde probeert het sowieso de volgende nacht weer.
+func (t *TestRoundSchedule) retryNextNight(main, previousNight string) {
+	round, err := t.store.TestRound(main)
+	if err != nil || round.Mode != TestRoundWeekly {
+		return
+	}
+	round.LastNight = previousNight
+	if err := t.store.SetTestRound(main, round); err != nil {
+		slog.Warn("scheduler: laatste nacht terugzetten", "error", err)
 	}
 }
 

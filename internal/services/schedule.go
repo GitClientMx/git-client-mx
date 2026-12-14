@@ -48,6 +48,8 @@ const (
 	// ScheduleTestPassed en ScheduleTestRed zijn de uitkomsten van een geplande testronde op main (114).
 	ScheduleTestPassed = "passed"
 	ScheduleTestRed    = "red"
+	// ScheduleTestNotRun: het testcommando zei zelf dat het niets kon draaien (de thuisserver was uit); dat is geen rode ronde.
+	ScheduleTestNotRun = "not-run"
 )
 
 // ScheduledItem is iets wat een bron nu wil starten.
@@ -430,7 +432,7 @@ func (s *ScheduleService) summarize(now time.Time) {
 	since := s.summarizedAt
 	s.summarizedAt = now
 	s.save()
-	var started, failed, passed, red int
+	var started, failed, passed, red, notRun int
 	for _, record := range s.history {
 		if !record.At.After(since) {
 			continue
@@ -444,6 +446,8 @@ func (s *ScheduleService) summarize(now time.Time) {
 			passed++
 		case ScheduleTestRed:
 			red++
+		case ScheduleTestNotRun:
+			notRun++
 		}
 	}
 	s.mu.Unlock()
@@ -452,7 +456,7 @@ func (s *ScheduleService) summarize(now time.Time) {
 	for _, part := range []struct {
 		count int
 		text  string
-	}{{started, "started"}, {failed, "could not start"}, {passed, "test rounds passed"}, {red, "test rounds red"}} {
+	}{{started, "started"}, {failed, "could not start"}, {passed, "test rounds passed"}, {red, "test rounds red"}, {notRun, "test rounds not run"}} {
 		if part.count > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", part.count, part.text))
 		}

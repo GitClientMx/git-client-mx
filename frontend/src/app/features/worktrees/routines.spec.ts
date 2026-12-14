@@ -409,6 +409,9 @@ describe('RoutinePlanner', () => {
     report(record({ source: 'test-round', title: 'Test round on main', result: 'red', detail: '"task test" failed with exit code 3' }));
     await vi.waitFor(() => expect(lastErrorText()).toContain('The tests on main are red'));
 
+    report(record({ source: 'test-round', title: 'Test round on main', result: 'not-run', detail: 'the home server cannot be reached' }));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('did not run: the home server cannot be reached'));
+
     report(record({ source: 'test-round', title: 'Test round on main', result: 'passed' }));
     await vi.waitFor(() => expect(lastSuccessText()).toContain('test round on main passed'));
   });

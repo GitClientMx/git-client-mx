@@ -63,6 +63,7 @@ const HOURS = Array.from({ length: 24 }, (_unused, hour) => hour);
       <p class="schedule__hint">
         Routines, queued tasks with a time and the test round start by themselves while the app runs, also from the tray, and only up to these limits.
         The night window also holds the merge queue when it tests only at night. Pausing from the tray stops all of it.
+        The test round uses the test command of the merge queue: with a command that runs on the home server (scripts/queue-remote.sh), pick a window in which that server is on.
       </p>
       <div>
         <button type="button" class="button" [disabled]="!changed() || problem() !== null" (click)="save()">Save</button>
