@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
 	"git-client-mx/internal/settings"
 	"git-client-mx/internal/textutil"
 )
@@ -39,6 +40,9 @@ const (
 	// (NoteScopeRejection). Het telt mee zoals elke gebeurtenis: hetzelfde bestand een paar keer buiten de opdracht wordt
 	// een kandidaat-regel.
 	LessonScope = "scope"
+	// LessonFailed is een branch waarvan de tests in de wachtrij voor de tweede keer faalden. De tekst komt uit de
+	// testuitvoer, niet van de gebruiker (zie LessonSpoke).
+	LessonFailed = "failed"
 
 	// MinLessonEvents is hoeveel gebeurtenissen een kandidaat-regel minstens heeft om aan Claude te
 	// mogen: een regel die uit één of twee gevallen komt, is te specifiek en vervuilt CLAUDE.md.
@@ -77,13 +81,15 @@ type LessonCandidate struct {
 	Enough bool `json:"enough"`
 }
 
-// LessonList zijn de gebeurtenissen van een repository, en de kandidaat-regels daaruit.
+// LessonList zijn de notities en de regels van een repository.
 type LessonList struct {
 	// Events staan met de nieuwste eerst.
-	Events     []settings.LessonEvent `json:"events"`
+	Events []settings.LessonEvent `json:"events"`
+	// Notes zijn de gebeurtenissen die op het bord staan: die waar nog een regel van te maken is (zie openNotes).
+	Notes      []settings.LessonEvent `json:"notes"`
 	Candidates []LessonCandidate      `json:"candidates"`
-	// Rules zijn de regels die de gebruiker uit de leerlus in CLAUDE.md zette, met wat daarna terugkwam (zie RuleEffectsOf).
-	Rules []RuleEffect `json:"rules"`
+	// Rules zijn de regels onder RulesHeading in CLAUDE.md.
+	Rules []Rule `json:"rules"`
 }
 
 // LessonService bewaart en toont de gebeurtenissen per repository.
@@ -123,7 +129,8 @@ func (s *LessonService) List(ctx context.Context, root string) (LessonList, erro
 	}
 
 	list := LessonsOf(events)
-	list.Rules = RuleEffectsOf(adopted, events, time.Now().UTC())
+	list.Notes = openNotes(list.Events, adopted)
+	list.Rules = readRules(root, adopted)
 
 	return list, nil
 }
@@ -171,7 +178,7 @@ func (s *LessonService) Remove(ctx context.Context, root, id string) error {
 // record legt event vast voor de repository met hoofdwerkmap main. Hij maakt de ID en de tijd, kapt
 // de tekst in en houdt hoogstens MaxLessonEvents over.
 func (s *LessonService) record(main string, event settings.LessonEvent) error {
-	event.Note = textutil.Cut(strings.TrimSpace(event.Note), MaxLessonNote)
+	event.Note = lessonNote(event.Note)
 	if len(event.Files) > maxLessonFiles {
 		event.Files = event.Files[:maxLessonFiles]
 	}
@@ -236,7 +243,7 @@ func (s *LessonService) NoteScopeRejection(ctx context.Context, root, branch str
 // Alleen dan zeggen de bestanden van de gebeurtenis iets. Dat een branch een bestand veranderde, is op zich geen les:
 // een bestand dat vaak verandert (een models-bestand, de bindings) kwam anders bij elke woordloze merge terug.
 func LessonSpoke(event settings.LessonEvent) bool {
-	return event.Note != "" || event.Kind == LessonScope
+	return (event.Note != "" && event.Kind != LessonFailed) || event.Kind == LessonScope
 }
 
 // LessonsOf zet events (de oudste eerst) om naar de lijst voor de gebruiker: de nieuwste eerst, en
@@ -244,7 +251,7 @@ func LessonSpoke(event settings.LessonEvent) bool {
 // of een bestand dat in minstens twee gebeurtenissen voorkomt waarbij de gebruiker iets zei (LessonSpoke);
 // elke gebeurtenis telt één keer per groep. De zwaarste groep staat bovenaan, bij gelijk aantal op sleutel.
 func LessonsOf(events []settings.LessonEvent) LessonList {
-	list := LessonList{Events: slices.Clone(events), Candidates: []LessonCandidate{}, Rules: []RuleEffect{}}
+	list := LessonList{Events: slices.Clone(events), Notes: []settings.LessonEvent{}, Candidates: []LessonCandidate{}, Rules: []Rule{}}
 	slices.Reverse(list.Events)
 	if list.Events == nil {
 		list.Events = []settings.LessonEvent{}
@@ -337,6 +344,38 @@ func (q *MergeQueue) recordLandedSmells(ctx context.Context, root, main string, 
 	}
 	if err := q.lessons.record(main, q.lessonEvent(ctx, root, LessonSmell, "", item)); err != nil {
 		slog.Warn("lessons", "action", "landed smells", "branch", item.Branch, "error", err)
+	}
+}
+
+// exitNotRun is de exitcode waarmee een testcommando zegt dat er geen tests gedraaid zijn (EX_TEMPFAIL), zoals
+// scripts/queue-remote.sh als de server niet bereikbaar is.
+const exitNotRun = 75
+
+// testsFailed zegt of de tests van item echt faalden; een ronde die niet kon testen, telt niet.
+func testsFailed(item QueueItem) bool {
+	return item.State == QueueFailed && item.Test != nil && !item.Test.Passed && item.Test.ExitCode != exitNotRun
+}
+
+// failureNote is de tekst van een notitie over een falende testronde: het commando en het eind van de uitvoer, waar
+// meestal de fout staat.
+func failureNote(test QueueTest) string {
+	const head = MaxLessonNote - 200
+
+	output := []rune(strings.TrimSpace(redact.Secrets(test.Output)))
+	if len(output) > head {
+		output = output[len(output)-head:]
+	}
+
+	return "The tests failed twice (" + textutil.Cut(redact.Secrets(test.Command), 100) + "):\n" + string(output)
+}
+
+// recordFailures noteert dat de tests van item voor de tweede keer faalden. Een fout komt in het log.
+func (q *MergeQueue) recordFailures(ctx context.Context, root, main string, item QueueItem) {
+	if q.lessons == nil || item.Test == nil {
+		return
+	}
+	if err := q.lessons.record(main, q.lessonEvent(ctx, root, LessonFailed, failureNote(*item.Test), item)); err != nil {
+		slog.Warn("lessons", "action", "failed twice", "branch", item.Branch, "error", err)
 	}
 }
 

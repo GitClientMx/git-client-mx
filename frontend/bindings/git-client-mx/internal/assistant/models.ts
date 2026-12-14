@@ -1113,14 +1113,18 @@ export class Review {
 }
 
 /**
- * RuleSuggestion is het voorstel: de regels, en de diff die ze aan CLAUDE.md toevoegt.
+ * RuleSuggestion is het voorstel: de regel, en de diff die hem aan CLAUDE.md toevoegt.
  */
 export class RuleSuggestion {
     "file": string;
-    "rules": SuggestedRule[];
 
     /**
-     * Diff is een unified diff van RulesFile; de app past hem nooit toe.
+     * Rule is leeg als er niets te leren viel.
+     */
+    "rule": string;
+
+    /**
+     * Diff is een unified diff van services.RulesFile; de app past hem nooit uit zichzelf toe.
      */
     "diff": string;
 
@@ -1129,8 +1133,8 @@ export class RuleSuggestion {
         if (!("file" in $$source)) {
             this["file"] = "";
         }
-        if (!("rules" in $$source)) {
-            this["rules"] = [];
+        if (!("rule" in $$source)) {
+            this["rule"] = "";
         }
         if (!("diff" in $$source)) {
             this["diff"] = "";
@@ -1143,11 +1147,7 @@ export class RuleSuggestion {
      * Creates a new RuleSuggestion instance from a string or object.
      */
     static createFrom($$source: any = {}): RuleSuggestion {
-        const $$createField1_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("rules" in $$parsedSource) {
-            $$parsedSource["rules"] = $$createField1_0($$parsedSource["rules"]);
-        }
         return new RuleSuggestion($$parsedSource as Partial<RuleSuggestion>);
     }
 }
@@ -1280,7 +1280,7 @@ export class SmallThings {
      * Creates a new SmallThings instance from a string or object.
      */
     static createFrom($$source: any = {}): SmallThings {
-        const $$createField7_0 = $$createType28;
+        const $$createField7_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("functions" in $$parsedSource) {
             $$parsedSource["functions"] = $$createField7_0($$parsedSource["functions"]);
@@ -1419,7 +1419,7 @@ export class SpecRequest {
      * Creates a new SpecRequest instance from a string or object.
      */
     static createFrom($$source: any = {}): SpecRequest {
-        const $$createField2_0 = $$createType30;
+        const $$createField2_0 = $$createType28;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("comments" in $$parsedSource) {
             $$parsedSource["comments"] = $$createField2_0($$parsedSource["comments"]);
@@ -1450,7 +1450,7 @@ export class SplitSuggestion {
      * Creates a new SplitSuggestion instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitSuggestion {
-        const $$createField0_0 = $$createType32;
+        const $$createField0_0 = $$createType30;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField0_0($$parsedSource["commits"]);
@@ -1502,9 +1502,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType34;
-        const $$createField3_0 = $$createType35;
-        const $$createField4_0 = $$createType36;
+        const $$createField2_0 = $$createType32;
+        const $$createField3_0 = $$createType33;
+        const $$createField4_0 = $$createType34;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -1538,7 +1538,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType38;
+        const $$createField0_0 = $$createType36;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1580,42 +1580,6 @@ export class StorySentence {
             $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
         }
         return new StorySentence($$parsedSource as Partial<StorySentence>);
-    }
-}
-
-/**
- * SuggestedRule is één voorgestelde regel, met de gebeurtenissen erachter.
- */
-export class SuggestedRule {
-    "rule": string;
-
-    /**
-     * Sources zijn de ID's van de gebeurtenissen (settings.LessonEvent) waaruit de regel komt.
-     */
-    "sources": string[];
-
-    /** Creates a new SuggestedRule instance. */
-    constructor($$source: Partial<SuggestedRule> = {}) {
-        if (!("rule" in $$source)) {
-            this["rule"] = "";
-        }
-        if (!("sources" in $$source)) {
-            this["sources"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new SuggestedRule instance from a string or object.
-     */
-    static createFrom($$source: any = {}): SuggestedRule {
-        const $$createField1_0 = $$createType0;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("sources" in $$parsedSource) {
-            $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
-        }
-        return new SuggestedRule($$parsedSource as Partial<SuggestedRule>);
     }
 }
 
@@ -1670,7 +1634,7 @@ export class TaskProposal {
      * Creates a new TaskProposal instance from a string or object.
      */
     static createFrom($$source: any = {}): TaskProposal {
-        const $$createField0_0 = $$createType40;
+        const $$createField0_0 = $$createType38;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tasks" in $$parsedSource) {
             $$parsedSource["tasks"] = $$createField0_0($$parsedSource["tasks"]);
@@ -1733,7 +1697,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType42;
+        const $$createField1_0 = $$createType40;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1807,21 +1771,19 @@ const $$createType21 = Finding.createFrom;
 const $$createType22 = $Create.Array($$createType21);
 const $$createType23 = SmellVerdict.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = SuggestedRule.createFrom;
+const $$createType25 = SmallFunction.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = SmallFunction.createFrom;
+const $$createType27 = SpecComment.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = SpecComment.createFrom;
+const $$createType29 = services$0.SplitCommit.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = services$0.SplitCommit.createFrom;
+const $$createType31 = Model.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = Model.createFrom;
-const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = SmallThings.createFrom;
-const $$createType36 = settings$0.MCPActions.createFrom;
-const $$createType37 = StorySentence.createFrom;
+const $$createType33 = SmallThings.createFrom;
+const $$createType34 = settings$0.MCPActions.createFrom;
+const $$createType35 = StorySentence.createFrom;
+const $$createType36 = $Create.Array($$createType35);
+const $$createType37 = services$0.PlannedTask.createFrom;
 const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = services$0.PlannedTask.createFrom;
+const $$createType39 = TourFolderNote.createFrom;
 const $$createType40 = $Create.Array($$createType39);
-const $$createType41 = TourFolderNote.createFrom;
-const $$createType42 = $Create.Array($$createType41);

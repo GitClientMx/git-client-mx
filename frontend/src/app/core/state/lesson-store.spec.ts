@@ -1,9 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, lessonList, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
-import { lastErrorToast, messageOf } from '../../testing/toasts';
-import { AppError } from '../wails/app-error';
-import { LessonCandidate, LessonEvent } from '../wails/backend';
+import { LessonEvent } from '../wails/backend';
 import { LessonStore } from './lesson-store';
 import { MergeQueueStore } from './merge-queue-store';
 import { RepositoryStore } from './repository-store';
@@ -11,11 +9,6 @@ import { RepositoryStore } from './repository-store';
 function lessonEvent(id: string, overrides: Partial<LessonEvent> = {}): LessonEvent {
 
   return { id, kind: 'rejected', at: new Date(2026, 10, 21), branch: `agent/${id}`, note: 'Used fmt.Println', files: ['a.go'], smells: [], ...overrides };
-}
-
-function candidate(count: number, overrides: Partial<LessonCandidate> = {}): LessonCandidate {
-
-  return { key: 'file:a.go', kind: 'file', label: 'a.go', eventIds: ['1', '2', '3'].slice(0, count), count, enough: count >= 3, ...overrides };
 }
 
 describe('LessonStore', () => {
@@ -35,17 +28,16 @@ describe('LessonStore', () => {
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
   });
 
-  it('laadt de gebeurtenissen en de kandidaten, en opnieuw als de wachtrij verandert', async () => {
-    backend.lessons.mockResolvedValue(lessonList([lessonEvent('2'), lessonEvent('1')], [candidate(2)]));
+  it('laadt de notities en de regels, en opnieuw als de wachtrij verandert', async () => {
+    backend.lessons.mockResolvedValue(lessonList([lessonEvent('1')]));
     await open();
 
-    await vi.waitFor(() => expect(store.events().map((event) => event.id)).toEqual(['2', '1']));
-    expect(store.candidates()).toHaveLength(1);
-    expect(store.canSuggest()).toBe(false);
+    await vi.waitFor(() => expect(store.events().map((event) => event.id)).toEqual(['1']));
+    expect(store.rules()).toEqual([]);
 
-    backend.lessons.mockResolvedValue(lessonList([lessonEvent('3'), lessonEvent('2'), lessonEvent('1')], [candidate(3)]));
+    backend.lessons.mockResolvedValue(lessonList([], [], [{ text: 'Use tabs.', added: new Date(2026, 11, 14) }]));
     backend.emitMergeQueue(REPOSITORY.root);
-    await vi.waitFor(() => expect(store.canSuggest()).toBe(true));
+    await vi.waitFor(() => expect(store.rules().map((rule) => rule.text)).toEqual(['Use tabs.']));
   });
 
   it('haalt een gebeurtenis weg en laadt opnieuw', async () => {
@@ -57,20 +49,15 @@ describe('LessonStore', () => {
     expect(backend.lessons).toHaveBeenCalled();
   });
 
-  it('vraagt om regels en bewaart het voorstel; een fout blijft staan tot hij weg mag', async () => {
+  it('geeft de regel van Claude, en een fout aan de aanroeper', async () => {
     await open();
 
-    backend.suggestRules.mockResolvedValueOnce({ file: 'CLAUDE.md', rules: [{ rule: 'Use the logger.', sources: ['1', '2', '3'] }], diff: '--- a/CLAUDE.md' });
-    expect(await store.suggest()).toBe(true);
-    expect(backend.suggestRules).toHaveBeenCalledWith(REPOSITORY.root);
-    expect(store.suggestion()?.rules[0].rule).toBe('Use the logger.');
+    backend.suggestRules.mockResolvedValueOnce({ file: 'CLAUDE.md', rule: 'Use the logger.', diff: '' });
+    expect(await store.phrase('Used fmt.Println')).toBe('Use the logger.');
+    expect(backend.suggestRules).toHaveBeenCalledWith(REPOSITORY.root, 'Used fmt.Println');
 
-    store.dismissSuggestion();
-    expect(store.suggestion()).toBeNull();
-
-    backend.suggestRules.mockRejectedValueOnce(new AppError('assistant_no_recurring', ''));
-    expect(await store.suggest()).toBe(false);
-    expect(lastErrorToast()?.message).toBe(messageOf('assistant_no_recurring'));
+    backend.suggestRules.mockRejectedValueOnce(new Error('no key'));
+    await expect(store.phrase('Used fmt.Println')).rejects.toThrow('no key');
   });
 
   it('wordt bijgewerkt na een afwijzing of notitie in de wachtrij', async () => {

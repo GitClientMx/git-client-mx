@@ -19,12 +19,11 @@ import * as settings$0 from "../settings/models.js";
 import * as $models from "./models.js";
 
 /**
- * Adopt legt vast dat de gebruiker rules aan CLAUDE.md van de repository in root toevoegde. De patronen komen uit de bronnen: wat
- * minstens twee ervan gemeen hebben (dezelfde regel als voor een kandidaat in LessonsOf). Een regel die er al staat (zelfde tekst,
- * hoofdletters tellen niet) wordt niet dubbel bewaard: de eerste telling blijft de maatstaf.
+ * Adopt legt vast dat de gebruiker rule aan CLAUDE.md van de repository in root toevoegde, en uit welke notitie (note, mag
+ * leeg zijn). Een regel die er al staat (zelfde tekst, hoofdletters tellen niet) houdt zijn eerste moment.
  */
-export function Adopt(root: string, rules: $models.AdoptedRule[]): $CancellablePromise<void> {
-    return $Call.ByID(3607833229, root, rules);
+export function Adopt(root: string, rule: string, note: string): $CancellablePromise<void> {
+    return $Call.ByID(3607833229, root, rule, note);
 }
 
 /**

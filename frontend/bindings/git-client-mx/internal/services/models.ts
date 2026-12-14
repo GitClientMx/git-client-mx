@@ -425,38 +425,6 @@ export class ActionPreview {
 }
 
 /**
- * AdoptedRule is een regel zoals de frontend hem bij het toevoegen meldt: de tekst en de bronnen uit het voorstel.
- */
-export class AdoptedRule {
-    "rule": string;
-    "sources": string[];
-
-    /** Creates a new AdoptedRule instance. */
-    constructor($$source: Partial<AdoptedRule> = {}) {
-        if (!("rule" in $$source)) {
-            this["rule"] = "";
-        }
-        if (!("sources" in $$source)) {
-            this["sources"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new AdoptedRule instance from a string or object.
-     */
-    static createFrom($$source: any = {}): AdoptedRule {
-        const $$createField1_0 = $$createType13;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("sources" in $$parsedSource) {
-            $$parsedSource["sources"] = $$createField1_0($$parsedSource["sources"]);
-        }
-        return new AdoptedRule($$parsedSource as Partial<AdoptedRule>);
-    }
-}
-
-/**
  * AdversaryCheck is wat de app zelf controleerde: dezelfde tests op de branch en op de basis.
  */
 export class AdversaryCheck {
@@ -8175,24 +8143,32 @@ export class LessonCandidate {
 }
 
 /**
- * LessonList zijn de gebeurtenissen van een repository, en de kandidaat-regels daaruit.
+ * LessonList zijn de notities en de regels van een repository.
  */
 export class LessonList {
     /**
      * Events staan met de nieuwste eerst.
      */
     "events": settings$0.LessonEvent[];
+
+    /**
+     * Notes zijn de gebeurtenissen die op het bord staan: die waar nog een regel van te maken is (zie openNotes).
+     */
+    "notes": settings$0.LessonEvent[];
     "candidates": LessonCandidate[];
 
     /**
-     * Rules zijn de regels die de gebruiker uit de leerlus in CLAUDE.md zette, met wat daarna terugkwam (zie RuleEffectsOf).
+     * Rules zijn de regels onder RulesHeading in CLAUDE.md.
      */
-    "rules": RuleEffect[];
+    "rules": Rule[];
 
     /** Creates a new LessonList instance. */
     constructor($$source: Partial<LessonList> = {}) {
         if (!("events" in $$source)) {
             this["events"] = [];
+        }
+        if (!("notes" in $$source)) {
+            this["notes"] = [];
         }
         if (!("candidates" in $$source)) {
             this["candidates"] = [];
@@ -8209,17 +8185,21 @@ export class LessonList {
      */
     static createFrom($$source: any = {}): LessonList {
         const $$createField0_0 = $$createType125;
-        const $$createField1_0 = $$createType127;
-        const $$createField2_0 = $$createType129;
+        const $$createField1_0 = $$createType125;
+        const $$createField2_0 = $$createType127;
+        const $$createField3_0 = $$createType129;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("events" in $$parsedSource) {
             $$parsedSource["events"] = $$createField0_0($$parsedSource["events"]);
         }
+        if ("notes" in $$parsedSource) {
+            $$parsedSource["notes"] = $$createField1_0($$parsedSource["notes"]);
+        }
         if ("candidates" in $$parsedSource) {
-            $$parsedSource["candidates"] = $$createField1_0($$parsedSource["candidates"]);
+            $$parsedSource["candidates"] = $$createField2_0($$parsedSource["candidates"]);
         }
         if ("rules" in $$parsedSource) {
-            $$parsedSource["rules"] = $$createField2_0($$parsedSource["rules"]);
+            $$parsedSource["rules"] = $$createField3_0($$parsedSource["rules"]);
         }
         return new LessonList($$parsedSource as Partial<LessonList>);
     }
@@ -12606,6 +12586,12 @@ export class QueueItem {
     "rounds": number;
 
     /**
+     * Failures telt hoe vaak de tests van de branch faalden sinds hij in de rij kwam. Vanaf twee biedt de kaart aan er
+     * een regel van te maken.
+     */
+    "failures": number;
+
+    /**
      * RoundTips zijn de tips van de branch per testronde, de oudste eerst, elke tip één keer en hoogstens maxRoundTips. Voor de
      * vergelijking van een ronde met een eerdere (range-diff, nice 66).
      */
@@ -12710,6 +12696,9 @@ export class QueueItem {
         if (!("rounds" in $$source)) {
             this["rounds"] = 0;
         }
+        if (!("failures" in $$source)) {
+            this["failures"] = 0;
+        }
         if (!("roundTips" in $$source)) {
             this["roundTips"] = [];
         }
@@ -12747,9 +12736,9 @@ export class QueueItem {
         const $$createField15_0 = $$createType179;
         const $$createField17_0 = $Create.DateFromTime;
         const $$createField18_0 = $Create.DateFromTime;
-        const $$createField20_0 = $$createType13;
-        const $$createField24_0 = $$createType13;
-        const $$createField25_0 = $$createType181;
+        const $$createField21_0 = $$createType13;
+        const $$createField25_0 = $$createType13;
+        const $$createField26_0 = $$createType181;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("conflicts" in $$parsedSource) {
             $$parsedSource["conflicts"] = $$createField8_0($$parsedSource["conflicts"]);
@@ -12776,13 +12765,13 @@ export class QueueItem {
             $$parsedSource["startedAt"] = $$createField18_0($$parsedSource["startedAt"]);
         }
         if ("roundTips" in $$parsedSource) {
-            $$parsedSource["roundTips"] = $$createField20_0($$parsedSource["roundTips"]);
+            $$parsedSource["roundTips"] = $$createField21_0($$parsedSource["roundTips"]);
         }
         if ("behind" in $$parsedSource) {
-            $$parsedSource["behind"] = $$createField24_0($$parsedSource["behind"]);
+            $$parsedSource["behind"] = $$createField25_0($$parsedSource["behind"]);
         }
         if ("coverage" in $$parsedSource) {
-            $$parsedSource["coverage"] = $$createField25_0($$parsedSource["coverage"]);
+            $$parsedSource["coverage"] = $$createField26_0($$parsedSource["coverage"]);
         }
         return new QueueItem($$parsedSource as Partial<QueueItem>);
     }
@@ -15867,70 +15856,38 @@ export class RoutineList {
 }
 
 /**
- * RuleEffect is wat de app van één toegevoegde regel meet.
+ * Rule is één regel in CLAUDE.md.
  */
-export class RuleEffect {
-    "id": string;
-    "at": Date;
-    "rule": string;
+export class Rule {
+    "text": string;
 
     /**
-     * Patterns zijn de sleutels ("smell:<soort>" of "file:<pad>") waarop geteld wordt; leeg als de regel niet meetbaar is.
+     * Added is wanneer de gebruiker hem via de app toevoegde; nul voor een regel die er anders in kwam of daarna veranderde.
      */
-    "patterns": string[];
+    "added": Date;
 
-    /**
-     * Before telt de gebeurtenissen met een van die patronen vóór het toevoegen (de bronnen horen erbij), After de gebeurtenissen erna.
-     */
-    "before": number;
-    "after": number;
-
-    /**
-     * Verdict is een van RuleEarly, RuleQuiet, RuleRecurring en RuleUnmeasured.
-     */
-    "verdict": string;
-
-    /** Creates a new RuleEffect instance. */
-    constructor($$source: Partial<RuleEffect> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
+    /** Creates a new Rule instance. */
+    constructor($$source: Partial<Rule> = {}) {
+        if (!("text" in $$source)) {
+            this["text"] = "";
         }
-        if (!("at" in $$source)) {
-            this["at"] = new Date("0001-01-01T00:00:00.000Z");
-        }
-        if (!("rule" in $$source)) {
-            this["rule"] = "";
-        }
-        if (!("patterns" in $$source)) {
-            this["patterns"] = [];
-        }
-        if (!("before" in $$source)) {
-            this["before"] = 0;
-        }
-        if (!("after" in $$source)) {
-            this["after"] = 0;
-        }
-        if (!("verdict" in $$source)) {
-            this["verdict"] = "";
+        if (!("added" in $$source)) {
+            this["added"] = new Date("0001-01-01T00:00:00.000Z");
         }
 
         Object.assign(this, $$source);
     }
 
     /**
-     * Creates a new RuleEffect instance from a string or object.
+     * Creates a new Rule instance from a string or object.
      */
-    static createFrom($$source: any = {}): RuleEffect {
+    static createFrom($$source: any = {}): Rule {
         const $$createField1_0 = $Create.DateFromTime;
-        const $$createField3_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("at" in $$parsedSource) {
-            $$parsedSource["at"] = $$createField1_0($$parsedSource["at"]);
+        if ("added" in $$parsedSource) {
+            $$parsedSource["added"] = $$createField1_0($$parsedSource["added"]);
         }
-        if ("patterns" in $$parsedSource) {
-            $$parsedSource["patterns"] = $$createField3_0($$parsedSource["patterns"]);
-        }
-        return new RuleEffect($$parsedSource as Partial<RuleEffect>);
+        return new Rule($$parsedSource as Partial<Rule>);
     }
 }
 
@@ -21976,7 +21933,7 @@ const $$createType124 = settings$0.LessonEvent.createFrom;
 const $$createType125 = $Create.Array($$createType124);
 const $$createType126 = LessonCandidate.createFrom;
 const $$createType127 = $Create.Array($$createType126);
-const $$createType128 = RuleEffect.createFrom;
+const $$createType128 = Rule.createFrom;
 const $$createType129 = $Create.Array($$createType128);
 const $$createType130 = FileDiff.createFrom;
 const $$createType131 = LineEndingFile.createFrom;

@@ -124,10 +124,10 @@
         <app-scheduled (open)="board.set($event)" />
       }
       @case ('lessons') {
-        @if (lessons.events().length > 0) {
+        @if (lessons.events().length > 0 || lessons.rules().length > 0) {
           <app-lessons />
         } @else {
-          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Lessons', icon: 'eye', text: 'No notes yet. When you reject an agent’s work, a note about what went wrong ends up here.' }" />
+          <ng-container [ngTemplateOutlet]="emptyBoard" [ngTemplateOutletContext]="{ title: 'Rules', icon: 'eye', text: 'No rules or notes yet. When you reject or correct an agent’s work, what you write ends up here.' }" />
         }
       }
       @default {

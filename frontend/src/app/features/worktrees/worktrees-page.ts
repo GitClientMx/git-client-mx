@@ -210,7 +210,7 @@ export class WorktreesPage {
       { key: 'tasks', name: 'Task queue', icon: 'list', hint: this.tasks.tasks().length === 0 ? 'empty' : `${this.tasks.tasks().length} waiting`, tone: 'muted' },
       { key: 'routines', name: 'Routines', icon: 'refresh', hint: routines.length === 0 ? 'none' : String(routines.length), tone: 'muted' },
       { key: 'scheduled', name: 'Scheduled', icon: 'play', hint: this.scheduledHint(), tone: 'muted' },
-      { key: 'lessons', name: 'Lessons', icon: 'eye', hint: plural(this.lessons.events().length, 'note'), tone: 'muted' },
+      { key: 'lessons', name: 'Rules', icon: 'eye', hint: plural(this.lessons.rules().length, 'rule'), tone: 'muted' },
     ];
   });
 

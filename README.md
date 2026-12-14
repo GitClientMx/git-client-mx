@@ -202,8 +202,8 @@ that touch the diff first, **Check the tests** flips comparisons on the changed 
 whether any test notices, and **Try to break it** starts a second agent that looks for a failing
 test, for Go, JavaScript, TypeScript and PHP.
 
-What you reject teaches the next run: **Reject…** and **Note…** feed a list of lessons, and
-**Suggest rules…** proposes lines for `CLAUDE.md` as a diff you apply yourself. **Hand over…** puts a note together for a new agent
+What you reject teaches the next run: from **Reject…**, **Note…** or tests that failed
+twice you make a rule for `CLAUDE.md` in one step, phrased by Claude if you like. **Hand over…** puts a note together for a new agent
 when one gets stuck, and agents can leave each other notes in a shared notebook.
 
 ### Claude Code, connected
@@ -233,7 +233,7 @@ have Claude review your staged changes before you commit. It uses your own Anthr
 Passwords and tokens in remote URLs are removed before anything is sent.
 
 **Show what is sent** displays the exact text of a commit-message suggestion, a review, a conflict
-proposal, **Suggest rules…** or **Story** first, with what was removed marked. You can make that
+proposal, **Phrase with Claude** or **Story** first, with what was removed marked. You can make that
 mandatory per repository: every other function that sends repository text then refuses instead of
 sending. Small jobs such as commit messages can go to a local model (Ollama, llama.cpp, LM
 Studio) so the diff stays on your computer. And a box above the commit panel warns when something

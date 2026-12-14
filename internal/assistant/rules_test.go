@@ -3,7 +3,6 @@ package assistant
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,29 +12,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
-	"git-client-mx/internal/settings"
+	"git-client-mx/internal/services"
 )
-
-// lessonEvents zijn n afwijzingen met dezelfde smell, de laatste met een token in de tekst.
-func lessonEvents(n int) []settings.LessonEvent {
-	var events []settings.LessonEvent
-	for i := 1; i <= n; i++ {
-		e := settings.LessonEvent{
-			ID: fmt.Sprintf("e%d", i), Kind: "rejected", At: time.Now(), Branch: fmt.Sprintf("agent/x%d", i),
-			Note: "Left fmt.Println in the code", Files: []string{"a.go"}, Smells: []string{"suppressed"},
-		}
-		if i == n {
-			e.Note = "Used the token ghp_abcdefghijklmnopqrstuvwxyz0123 in a test"
-		}
-		events = append(events, e)
-	}
-
-	return events
-}
 
 // rulesServer is een nepserver van de API die answer teruggeeft, en onthoudt hoe vaak en wat er kwam.
 func rulesServer(t *testing.T, answer string, calls *atomic.Int32, body *string) []option.RequestOption {
@@ -57,64 +38,33 @@ func rulesServer(t *testing.T, answer string, calls *atomic.Int32, body *string)
 	return []option.RequestOption{option.WithBaseURL(api.URL), option.WithMaxRetries(0)}
 }
 
-func TestSuggestRulesNeedsThreeEventsAndAsksNothingBefore(t *testing.T) {
-	var calls atomic.Int32
-	var body string
-	client := rulesServer(t, `{"rules":[]}`, &calls, &body)
+const ruleNote = "Left fmt.Println in the code, with the token ghp_abcdefghijklmnopqrstuvwxyz0123 next to it"
 
-	_, err := SuggestRules(context.Background(), t.TempDir(), lessonEvents(2), DefaultModel, testKey, client...)
-	if !errors.Is(err, ErrNoRecurring) || calls.Load() != 0 {
-		t.Errorf("SuggestRules(2 gebeurtenissen) = %v na %d aanroepen", err, calls.Load())
-	}
-}
-
-// Drie woordloze merges die hetzelfde bestand raakten, zijn geen les: Claude wordt niet gevraagd.
-func TestSuggestRulesIgnoresFilesWithoutWords(t *testing.T) {
-	events := lessonEvents(3)
-	for i := range events {
-		events[i].Kind, events[i].Note, events[i].Smells = "smell", "", nil
-	}
-
-	var calls atomic.Int32
-	var body string
-	_, err := SuggestRules(context.Background(), t.TempDir(), events, DefaultModel, testKey, rulesServer(t, `{"rules":[]}`, &calls, &body)...)
-	if !errors.Is(err, ErrNoRecurring) || calls.Load() != 0 {
-		t.Errorf("SuggestRules(woordloos) = %v na %d aanroepen", err, calls.Load())
-	}
-}
-
-func TestSuggestRulesGivesADiffAndRedacts(t *testing.T) {
+func TestMakingARuleOfANoteGivesADiffAndRedacts(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, RulesFile), []byte("# Project\n\nUse tabs.\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, services.RulesFile), []byte("# Project\n\nUse tabs.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	var calls atomic.Int32
 	var body string
-	client := rulesServer(t, "```json\n"+
-		`{"rules":[`+
-		`{"rule":"- Use the logger package, never fmt.Println.","sources":["e1","e2","e3"]},`+
-		`{"rule":"Too few sources.","sources":["e1","e2"]},`+
-		`{"rule":"Invented sources.","sources":["e1","x","y"]},`+
-		`{"rule":"use the logger package, never fmt.println.","sources":["e1","e2","e3"]}]}`+
-		"\n```", &calls, &body)
+	client := rulesServer(t, "```json\n"+`{"rule":"- Use the logger package, never fmt.Println."}`+"\n```", &calls, &body)
 
-	got, err := SuggestRules(context.Background(), root, lessonEvents(3), DefaultModel, testKey, client...)
+	prompt, err := BuildRulesPrompt(root, ruleNote, DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := CompleteRules(context.Background(), nil, prompt, root, testKey, nil, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// Alleen de regel met drie echte bronnen, en niet twee keer.
-	if len(got.Rules) != 1 || got.Rules[0].Rule != "Use the logger package, never fmt.Println." || len(got.Rules[0].Sources) != 3 {
-		t.Fatalf("regels = %+v", got.Rules)
-	}
-
 	want := "--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -1,3 +1,7 @@\n # Project\n \n Use tabs.\n+\n+## Rules from rejected agent work\n+\n+- Use the logger package, never fmt.Println.\n"
-	if got.File != RulesFile || got.Diff != want {
-		t.Errorf("diff = %q, wil %q", got.Diff, want)
+	if got.File != services.RulesFile || got.Rule != "Use the logger package, never fmt.Println." || got.Diff != want {
+		t.Errorf("voorstel = %+v", got)
 	}
 
-	// Wat naar Claude ging: de tekst van de gebruiker en CLAUDE.md, zonder het token.
+	// Wat naar Claude ging: de notitie en CLAUDE.md, zonder het token.
 	if calls.Load() != 1 || !strings.Contains(body, "Left fmt.Println") || !strings.Contains(body, "Use tabs.") {
 		t.Errorf("aanroepen = %d, verzoek = %s", calls.Load(), body)
 	}
@@ -123,31 +73,38 @@ func TestSuggestRulesGivesADiffAndRedacts(t *testing.T) {
 	}
 
 	// De app schreef niets.
-	if data, _ := os.ReadFile(filepath.Join(root, RulesFile)); string(data) != "# Project\n\nUse tabs.\n" {
+	if data, _ := os.ReadFile(filepath.Join(root, services.RulesFile)); string(data) != "# Project\n\nUse tabs.\n" {
 		t.Errorf("CLAUDE.md is veranderd: %q", data)
 	}
 }
 
-func TestSuggestRulesWithoutRulesGivesNoDiff(t *testing.T) {
+func TestMakingARuleWithNothingToLearnGivesNoDiff(t *testing.T) {
+	if _, err := BuildRulesPrompt(t.TempDir(), "  ", DefaultModel); err == nil {
+		t.Error("een lege notitie ging naar Claude")
+	}
+
 	var calls atomic.Int32
 	var body string
-	client := rulesServer(t, `{"rules":[]}`, &calls, &body)
-
-	got, err := SuggestRules(context.Background(), t.TempDir(), lessonEvents(3), DefaultModel, testKey, client...)
-	if err != nil || len(got.Rules) != 0 || got.Diff != "" {
-		t.Errorf("SuggestRules = %+v, %v", got, err)
+	root := t.TempDir()
+	prompt, err := BuildRulesPrompt(root, "just merge", DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := CompleteRules(context.Background(), nil, prompt, root, testKey, nil, rulesServer(t, `{"rule":""}`, &calls, &body)...)
+	if err != nil || got.Rule != "" || got.Diff != "" {
+		t.Errorf("voorstel = %+v, %v", got, err)
 	}
 	if !strings.Contains(body, "no CLAUDE.md yet") {
 		t.Errorf("verzoek noemt het ontbrekende bestand niet: %s", body)
 	}
 
-	if _, err := SuggestRules(context.Background(), t.TempDir(), lessonEvents(3), DefaultModel, testKey, rulesServer(t, "geen json", &calls, &body)...); err == nil {
+	if _, err := CompleteRules(context.Background(), nil, prompt, root, testKey, nil, rulesServer(t, "geen json", &calls, &body)...); err == nil {
 		t.Error("een antwoord zonder JSON gaf geen fout")
 	}
 }
 
 func TestRulesDiffForNewAndUnfinishedFiles(t *testing.T) {
-	rules := []SuggestedRule{{Rule: "Run the tests.", Sources: []string{"a", "b", "c"}}}
+	rules := "Run the tests."
 
 	fresh := "--- /dev/null\n+++ b/CLAUDE.md\n@@ -0,0 +1,3 @@\n+## Rules from rejected agent work\n+\n+- Run the tests.\n"
 	if got := rulesDiff("", rules); got != fresh {
@@ -166,7 +123,7 @@ func TestRulesDiffForNewAndUnfinishedFiles(t *testing.T) {
 		t.Errorf("lang bestand: %q", got)
 	}
 
-	if rulesDiff("x\n", nil) != "" {
+	if rulesDiff("x\n", "") != "" {
 		t.Error("zonder regels moet de diff leeg zijn")
 	}
 	if got := rulesDiff("a\r\n", rules); !strings.Contains(got, "+- Run the tests.\r\n") {
@@ -175,7 +132,7 @@ func TestRulesDiffForNewAndUnfinishedFiles(t *testing.T) {
 }
 
 func TestRulesDiffAddsToTheExistingSection(t *testing.T) {
-	rules := []SuggestedRule{{Rule: "Run the tests."}}
+	rules := "Run the tests."
 
 	current := "# Project\n\n## Rules from rejected agent work\n\n- Use tabs.\n\n## Other\n\nText.\n"
 	want := "--- a/CLAUDE.md\n+++ b/CLAUDE.md\n@@ -3,6 +3,7 @@\n ## Rules from rejected agent work\n \n - Use tabs.\n+- Run the tests.\n \n ## Other\n \n"

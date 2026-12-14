@@ -131,7 +131,7 @@ type data struct {
 	// afgewezen branch, een herstelronde (zie services.LessonService).
 	Lessons map[string][]LessonEvent `json:"lessons,omitempty"`
 	// AdoptedRules zijn per repository (zie repositoryKey) de regels die de gebruiker uit de leerlus in CLAUDE.md zette, met het
-	// moment en de patronen erachter, zodat de app kan meten of het patroon daarna nog terugkomt (zie services.LessonService).
+	// moment en de notitie erachter (zie services.LessonService).
 	AdoptedRules map[string][]AdoptedRule `json:"adoptedRules,omitempty"`
 	// Routines zijn per repository (zie repositoryKey) de routines voor achtergrond-agents (zie routines.go).
 	Routines map[string]RoutineSet `json:"routines,omitempty"`
@@ -249,9 +249,8 @@ type AdoptedRule struct {
 	ID   string    `json:"id"`
 	At   time.Time `json:"at"`
 	Rule string    `json:"rule"`
-	// Sources zijn de ID's van de gebeurtenissen waaruit de regel kwam; Patterns wat die gemeen hadden.
-	Sources  []string `json:"sources"`
-	Patterns []string `json:"patterns"`
+	// Note is de tekst van de notitie waaruit de regel kwam; leeg als er geen was.
+	Note string `json:"note,omitempty"`
 }
 
 // AdoptedRules zijn de regels van de repository met hoofdwerkmap repository die uit de leerlus kwamen, de oudste eerst.

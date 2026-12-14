@@ -1,3 +1,5 @@
+import { LessonStore } from '../../core/state/lesson-store';
+import { makeRule } from './rule-dialog';
 import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -36,6 +38,7 @@ export class WorktreeActions {
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly queueSettings = inject(QueueSettingsActions);
   private readonly dialog = inject(Dialog);
+  private readonly lessons = inject(LessonStore);
   private readonly router = inject(Router);
   private readonly store = inject(WorktreeStore);
   private readonly toasts = inject(ToastStore);
@@ -206,7 +209,8 @@ export class WorktreeActions {
     const answer = await prompt(this.dialog, {
       title: `Reject ${item.name}`,
       label: 'What was wrong with it? (optional)',
-      hint: 'The branch leaves the queue and stays as it is. Your words are kept on this computer, and when the same thing keeps coming back, Suggest rules can turn it into a rule for CLAUDE.md.',
+      hint: 'The branch leaves the queue and stays as it is. Your words are kept on this computer.',
+      checkbox: { label: 'Make a rule from this', value: false },
       confirm: 'Reject',
       command: true,
       optional: true,
@@ -214,7 +218,19 @@ export class WorktreeActions {
 
     if (answer !== null && (await this.queue.reject(item, answer.value))) {
       this.toasts.success(`Rejected ${item.name}. It is out of the merge queue.`);
+
+      if (answer.checked && answer.value !== '') {
+        await makeRule(this.dialog, this.lessons, answer.value);
+      }
     }
+  }
+
+  /** Van de falende tests van een kaart een regel voor CLAUDE.md maken. */
+  async ruleFromFailures(item: QueueItem): Promise<void> {
+
+    const noted = this.lessons.events().find((event) => event.kind === 'failed' && event.branch === item.branch);
+
+    await makeRule(this.dialog, this.lessons, noted?.note ?? item.feedback);
   }
 
   /** Noteert bij een herstelronde van een kaart wat de agent verkeerd deed; de branch blijft in de rij. */
@@ -223,13 +239,18 @@ export class WorktreeActions {
     const answer = await prompt(this.dialog, {
       title: `Note a correction for ${item.name}`,
       label: 'What did the agent do wrong?',
-      hint: 'Kept on this computer next to your rejections, to find what keeps coming back.',
+      hint: 'Kept on this computer next to your rejections.',
+      checkbox: { label: 'Make a rule from this', value: false },
       confirm: 'Note',
       command: true,
     });
 
     if (answer !== null && (await this.queue.noteRound(item, answer.value))) {
       this.toasts.success(`Noted the correction for ${item.name}.`);
+
+      if (answer.checked) {
+        await makeRule(this.dialog, this.lessons, answer.value);
+      }
     }
   }
 

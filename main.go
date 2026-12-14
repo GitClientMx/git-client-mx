@@ -328,9 +328,6 @@ func main() {
 		IsOpen:   workspace.IsOpen,
 		// Wat elke kant van een conflict wilde, voor het voorstel van Claude.
 		Intents: toolServices.Conflicts.Intents,
-		Lessons: func(ctx context.Context, root string) ([]settings.LessonEvent, error) {
-			return lessons.Events(ctx, root)
-		},
 		Tour: func(ctx context.Context, root string) (services.Tour, error) {
 			return tours.Tour(ctx, root, services.TourQuery{})
 		},

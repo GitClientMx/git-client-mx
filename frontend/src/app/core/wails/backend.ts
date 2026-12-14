@@ -78,7 +78,6 @@ import {
   BlameOptions,
   AgentShare,
   BoundaryService,
-  AdoptedRule,
   LessonList,
   LessonService,
   BranchList,
@@ -512,10 +511,9 @@ export type {
   PatchFile,
   PatchInput,
   PatchSource,
-  AdoptedRule,
   LessonCandidate,
   LessonList,
-  RuleEffect,
+  Rule,
   MergeQueueList,
   NewAgents,
   OperationState,
@@ -718,7 +716,6 @@ export type {
   RestorePoint,
   Review,
   RuleSuggestion,
-  SuggestedRule,
   Trouble,
 } from '@bindings/git-client-mx/internal/assistant';
 export { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summary as ConversationSummary } from '@bindings/git-client-mx/internal/chatlog';
@@ -3164,10 +3161,14 @@ export class Backend {
     return call(() => LessonService.List(root));
   }
 
-  /** Legt vast dat de gebruiker regels uit een voorstel aan CLAUDE.md toevoegde, zodat de app kan meten of het patroon terugkomt. */
-  adoptRules(root: string, rules: AdoptedRule[]): Promise<void> {
+  adoptRule(root: string, rule: string, note: string): Promise<void> {
 
-    return call(() => LessonService.Adopt(root, rules));
+    return call(() => LessonService.Adopt(root, rule, note));
+  }
+
+  ruleDiff(root: string, rule: string): Promise<RuleSuggestion> {
+
+    return call(() => AssistantService.RuleDiff(root, rule));
   }
 
   /** Haalt één gebeurtenis van de leerlus weg. */
@@ -3177,9 +3178,9 @@ export class Backend {
   }
 
   /** Laat Claude regels voorstellen voor CLAUDE.md uit de herhalende gebeurtenissen; het antwoord is een diff, de app schrijft niets. */
-  suggestRules(root: string): Promise<RuleSuggestion> {
+  suggestRules(root: string, note: string): Promise<RuleSuggestion> {
 
-    return call(() => AssistantService.SuggestRules(root));
+    return call(() => AssistantService.SuggestRules(root, note));
   }
 
   /** Zet de worktree in de merge-wachtrij opnieuw klaar. */
@@ -4404,13 +4405,13 @@ export class Backend {
     return call(() => AssistantService.SendResolution(root, id, excluded));
   }
 
-  /** Bouwt de tekst die naar Claude zou gaan voor Suggest rules. */
-  previewRules(root: string): Promise<PromptPreview> {
+  /** Bouwt de tekst die naar Claude zou gaan om een regel te formuleren. */
+  previewRules(root: string, note: string): Promise<PromptPreview> {
 
-    return call(() => AssistantService.PreviewRules(root));
+    return call(() => AssistantService.PreviewRules(root, note));
   }
 
-  /** Verstuurt de geziene preview van Suggest rules, zonder de doorgestreepte stukken. */
+  /** Verstuurt de geziene preview van een regel, zonder de doorgestreepte stukken. */
   sendRules(root: string, id: string, excluded: string[]): Promise<RuleSuggestion> {
 
     return call(() => AssistantService.SendRules(root, id, excluded));

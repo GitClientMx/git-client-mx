@@ -272,8 +272,9 @@ func TestLandingWithSmellsIsALesson(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Zonder woorden staat de merge niet op het bord, maar hij blijft bewaard voor get_lessons.
 	got, err := lessons.List(ctx, q.root)
-	if err != nil || len(got.Events) != 1 {
+	if err != nil || len(got.Events) != 1 || len(got.Notes) != 0 {
 		t.Fatalf("List = %+v, %v", got, err)
 	}
 	event := got.Events[0]

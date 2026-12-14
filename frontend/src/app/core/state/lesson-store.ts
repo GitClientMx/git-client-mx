@@ -1,7 +1,6 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 
-import { Backend, ChangeKind, LessonCandidate, LessonEvent, LessonList, RuleEffect, RuleSuggestion } from '../wails/backend';
-import { plural } from '../../shared/format';
+import { Backend, ChangeKind, LessonEvent, LessonList, Rule } from '../wails/backend';
 import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
@@ -10,22 +9,13 @@ import { ToastStore } from './toast-store';
 import { onRepositoryChange } from './on-repository-change';
 import { Resource } from './resource';
 
-/** Het bericht van de commit die de regels in CLAUDE.md zet. */
+/** Het bericht van de commit die een regel in CLAUDE.md zet. */
 export const RULES_COMMIT_MESSAGE = 'Add rules from rejected agent work to CLAUDE.md';
 
-/** Wat er nu gestaged is naast het bestand van de regels, en op welke branch een commit zou komen. */
-export interface RulesTarget {
-  /** De andere gestagede bestanden: die zouden mee in dezelfde commit gaan. */
-  others: string[];
-  branch: string;
-}
-
 /**
- * De leerlus (`LessonService` in Go): wat de gebruiker afwees of corrigeerde aan het werk van een
- * agent, per repository, met de kandidaat-regels die daaruit komen. Het groeperen doet Go met vaste
- * patronen. Alleen `suggest` vraagt Claude, op verzoek, en geeft een diff terug. Pas als de gebruiker
- * erom vraagt, zet `applySuggestion` die diff in CLAUDE.md (met een snapshot vooraf, zoals elke patch)
- * en commit hem desgewenst, alleen dat bestand.
+ * De regels (`LessonService` in Go): wat onder de kop van de app in CLAUDE.md staat, en de notities over het werk van agents
+ * waar nog geen regel van gemaakt is. Claude formuleert alleen op verzoek (`phrase`). Pas als de gebruiker erom vraagt,
+ * zet `add` de regel in CLAUDE.md (met een snapshot vooraf, zoals elke patch) en commit hem desgewenst, alleen dat bestand.
  */
 @Injectable({ providedIn: 'root' })
 export class LessonStore {
@@ -36,39 +26,31 @@ export class LessonStore {
   private readonly toasts = inject(ToastStore);
 
   private readonly list = new Resource<LessonList | null>(null);
-  private readonly suggestionState = signal<RuleSuggestion | null>(null);
   private readonly action = ActionState.toasting(this.toasts);
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
 
-  /** De gebeurtenissen, de nieuwste eerst. */
-  readonly events = computed<LessonEvent[]>(() => this.list.value()?.events ?? []);
-  /** De groepen met dezelfde smell of hetzelfde bestand. */
-  readonly candidates = computed<LessonCandidate[]>(() => this.list.value()?.candidates ?? []);
-  /** De regels die uit de leerlus in CLAUDE.md kwamen, met wat daarna terugkwam; de nieuwste eerst. */
-  readonly rules = computed<RuleEffect[]>(() => this.list.value()?.rules ?? []);
-  /** Of een groep genoeg gebeurtenissen heeft om Claude naar regels te vragen. */
-  readonly canSuggest = computed(() => this.candidates().some((candidate) => candidate.enough));
-  /** Het laatste voorstel van Claude; `null` zolang er geen is, of na `dismissSuggestion`. */
-  readonly suggestion = this.suggestionState.asReadonly();
-  /** Of Claude bezig is of een gebeurtenis wordt weggehaald. */
+  /** De notities zonder regel, de nieuwste eerst. */
+  readonly events = computed<LessonEvent[]>(() => this.list.value()?.notes ?? []);
+  /** De regels in CLAUDE.md, in de volgorde van het bestand. */
+  readonly rules = computed<Rule[]>(() => this.list.value()?.rules ?? []);
+  /** Of er een regel wordt toegevoegd of een notitie wordt weggehaald. */
   readonly busy = this.action.busy;
 
   constructor() {
 
     onRepositoryChange(this.root, () => {
       this.list.reset();
-      this.suggestionState.set(null);
       this.action.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });
 
-    // Een afwijzing haalt de branch uit de rij en meldt dat; dan is er ook een gebeurtenis bij.
+    // Een afwijzing haalt de branch uit de rij en meldt dat; dan is er ook een notitie bij.
     const stop = this.backend.onMergeQueue(() => void this.load());
 
     inject(DestroyRef).onDestroy(stop);
   }
 
-  /** Leest de gebeurtenissen opnieuw; een fout laat de oude lijst staan. */
+  /** Leest opnieuw; een fout laat de oude lijst staan. */
   async load(): Promise<void> {
 
     const root = this.root();
@@ -77,11 +59,11 @@ export class LessonStore {
       return;
     }
 
-    // De leerlus is bijzaak: een fout wordt niet getoond.
+    // Bijzaak: een fout wordt niet getoond.
     await this.list.load(() => this.backend.lessons(root));
   }
 
-  /** Haalt één gebeurtenis weg. */
+  /** Haalt één notitie weg. */
   async remove(event: LessonEvent): Promise<boolean> {
 
     const root = this.root();
@@ -95,8 +77,34 @@ export class LessonStore {
     return result.ok;
   }
 
-  /** Vraagt Claude om regels voor CLAUDE.md; het voorstel komt in `suggestion`. */
-  async suggest(gate?: SentGate): Promise<boolean> {
+  /**
+   * Laat Claude van `note` een regel maken. Geeft de regel, leeg als er niets te leren viel, en `null` als de gebruiker het
+   * versturen annuleerde. Een fout gaat naar de aanroeper: de dialoog toont hem bij de knop.
+   */
+  async phrase(note: string, gate?: SentGate): Promise<string | null> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    // Vraagt de repository om bevestiging vooraf (nice 72), dan toont `gate` eerst wat er naar Claude gaat.
+    const suggestion = await sendGated(this.backend, root, gate, {
+      preview: () => this.backend.previewRules(root, note),
+      send: (id, excluded) => this.backend.sendRules(root, id, excluded),
+      direct: () => this.backend.suggestRules(root, note),
+    });
+
+    return suggestion?.rule ?? null;
+  }
+
+  /**
+   * Zet `rule` in CLAUDE.md, als patch met een snapshot vooraf en een regel in Undo. Met `commit` commit hij daarna alleen
+   * dat bestand; staat er al iets anders gestaged, dan zou dat meegaan, en dan voegt de app de regel alleen toe. `note` is
+   * de notitie waaruit de regel kwam: die verdwijnt dan van het bord.
+   */
+  async add(rule: string, note: string, commit: boolean): Promise<boolean> {
 
     const root = this.root();
 
@@ -104,76 +112,43 @@ export class LessonStore {
       return false;
     }
 
-    // Vraagt de repository om bevestiging vooraf (nice 72), dan toont `gate` eerst wat er naar Claude gaat.
-    const result = await this.action.run(() => sendGated(this.backend, root, gate, {
-      preview: () => this.backend.previewRules(root),
-      send: (id, excluded) => this.backend.sendRules(root, id, excluded),
-      direct: () => this.backend.suggestRules(root),
-    }));
-
-    if (result.ok && result.value !== null) {
-      this.suggestionState.set(result.value);
-    }
-
-    return result.ok && result.value !== null;
-  }
-
-  dismissSuggestion(): void {
-
-    this.suggestionState.set(null);
-  }
-
-  /** Wat er naast het bestand van het voorstel gestaged is, en de branch: een commit van alleen dat bestand kan pas als er niets anders klaarstaat. */
-  async rulesTarget(): Promise<RulesTarget | null> {
-
-    const root = this.root();
-    const suggestion = this.suggestionState();
-
-    if (root === null || suggestion === null) {
-      return null;
-    }
-
-    const status = await this.backend.status(root);
-    const others = status.files.filter((file) => file.staged !== ChangeKind.ChangeNone && file.path !== suggestion.file).map((file) => file.path);
-
-    return { others, branch: status.head.branch };
-  }
-
-  /**
-   * Zet de regels van het voorstel in CLAUDE.md: de diff gaat erop als patch, met een snapshot vooraf en een regel in Undo. Faalt
-   * hij (het bestand veranderde sinds het voorstel), dan zegt een toast dat. Met `commit` staget hij daarna alleen dat bestand en
-   * commit het; de aanroeper zorgt dat er verder niets gestaged is (`rulesTarget`).
-   */
-  async applySuggestion(commit: boolean): Promise<boolean> {
-
-    const root = this.root();
-    const suggestion = this.suggestionState();
-
-    if (root === null || suggestion === null || suggestion.diff === '' || this.action.busy()) {
-      return false;
-    }
-
-    const rules = plural(suggestion.rules.length, 'rule');
+    let file = '';
+    let others = 0;
     const result = await this.action.run(async () => {
-      await this.backend.applyPatch(root, { text: suggestion.diff, file: '' }, { threeWay: false, commit: false });
+      const proposal = await this.backend.ruleDiff(root, rule);
+
+      file = proposal.file;
 
       if (commit) {
-        await this.backend.stage(root, [suggestion.file]);
+        const status = await this.backend.status(root);
+
+        others = status.files.filter((item) => item.staged !== ChangeKind.ChangeNone && item.path !== file).length;
+      }
+
+      await this.backend.applyPatch(root, { text: proposal.diff, file: '' }, { threeWay: false, commit: false });
+
+      if (commit && others === 0) {
+        await this.backend.stage(root, [file]);
         await this.backend.commit(root, RULES_COMMIT_MESSAGE, false);
       }
     }, { after: () => this.changes.refresh() });
 
-    if (result.ok) {
-      this.suggestionState.set(null);
-      // Pas na het toevoegen: alleen een regel die echt in CLAUDE.md staat, wordt gemeten. Een fout hier laat de regels staan en meldt zich als toast.
-      await this.action.run(
-        () => this.backend.adoptRules(root, suggestion.rules.map(({ rule, sources }) => ({ rule, sources }))),
-        { after: () => this.load() },
-      );
-      this.toasts.success(commit ? `Added ${rules} to ${suggestion.file} and committed it.` : `Added ${rules} to ${suggestion.file}. Review and commit it in Changes.`);
+    if (!result.ok) {
+      return false;
     }
 
-    return result.ok;
+    // Pas na het toevoegen: alleen een regel die echt in CLAUDE.md staat, wordt onthouden.
+    await this.action.run(() => this.backend.adoptRule(root, rule, note), { after: () => this.load() });
+
+    if (commit && others === 0) {
+      this.toasts.success(`Added the rule to ${file} and committed it.`);
+    } else if (commit) {
+      this.toasts.success(`Added the rule to ${file}. Other files are staged, so commit it yourself in Changes.`);
+    } else {
+      this.toasts.success(`Added the rule to ${file}. Review and commit it in Changes.`);
+    }
+
+    return true;
   }
 
 }

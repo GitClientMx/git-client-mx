@@ -98,6 +98,9 @@ type QueueItem struct {
 	// Rounds telt hoe vaak de wachtrij de branch klaarzette, sinds hij in de rij kwam: elke
 	// testronde, ook na Retry of een nieuwe commit. Voor de vergelijking van Best-of-N.
 	Rounds int `json:"rounds"`
+	// Failures telt hoe vaak de tests van de branch faalden sinds hij in de rij kwam. Vanaf twee biedt de kaart aan er
+	// een regel van te maken.
+	Failures int `json:"failures"`
 	// RoundTips zijn de tips van de branch per testronde, de oudste eerst, elke tip één keer en hoogstens maxRoundTips. Voor de
 	// vergelijking van een ronde met een eerdere (range-diff, nice 66).
 	RoundTips []string `json:"roundTips"`

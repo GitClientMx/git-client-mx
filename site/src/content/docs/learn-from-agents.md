@@ -1,6 +1,6 @@
 ---
 title: Learn from what agents get wrong
-description: Turn rejected work into rules for CLAUDE.md, let a routine propose a fix in the background, and hand a stuck agent's work to a new one.
+description: Turn what agents got wrong into rules for CLAUDE.md, let a routine propose a fix in the background, and hand a stuck agent's work to a new one.
 ---
 
 ## The problem
@@ -28,78 +28,45 @@ On a card in the [merge queue](../merge-queue/) there are two buttons next to **
 - **Reject…** takes the branch out of the queue and notes why (the reason may be empty). The branch and its worktree
   stay, so nothing is lost; the agent is simply not going to land.
 
-Both open a free text box. Each note also remembers which files the branch changed and which
-[smells](../merge-queue/#agent-smells) the queue found, such as skipped tests. You can keep at most 300 notes per repository.
+Both open a free text box, with **Make a rule from this** under it. Tick it and the app opens the rule window right after.
+Each note also remembers which files the branch changed and which [smells](../merge-queue/#agent-smells) the queue found.
+You can keep at most 300 notes per repository.
 
-Three other things become a note by themselves:
+Other things become a note by themselves:
 
 - comments on lines that you send to the agent with **Send to agent** (see [Review an agent's work](../review-agent-work/)),
   as **Comment**, with your text and the files they are on;
 - files you note in the merge dossier with **Note N outside files as a rejection**, as **Outside the request**;
-- a branch that lands while the queue saw smells you did not click away, as **Merged with signs**. That note has no text of
-  yours, only the files and smells of the branch.
+- a branch whose tests fail for the second time in the merge queue, as **Tests failed twice**, with the end of the test
+  output. A round in which no tests ran (exit code 75, for example a test server that is off) does not count.
 
-## From notes to rules
+## The Rules board
 
-Open **Lessons** on the Worktrees page. At the top it says in one sentence how often you turned work back and how many
-patterns are ready for a rule, with the three steps of how it works under it.
+Open **Rules** on the Worktrees page. On the left, **In CLAUDE.md** lists the rules under *Rules from rejected agent work*,
+with the date for those you added through the app. On the right, **Notes without a rule** shows each note with what happened,
+the branch, the date and the text. A note disappears from the board once you made a rule from it. **Forget** removes a note
+that is not worth keeping. A branch that merged with smells and no words from you is not listed here: there is nothing to
+learn a rule from, though agents still hear about it.
 
-On the left, **What keeps coming back** lists the patterns: notes that share a kind of smell, or the same file.
+## Make a rule
 
-- **Habits the queue caught** names a smell as what the agent did, such as *Skips tests to get a branch through* (with
-  *sign: skipped test* under it).
-- **Files that keep needing a correction** lists the files; after the first five, *N more files* shows the rest. A file
-  only counts from a note in which you said something: one with your text, or one from **Outside the request**. That a
-  branch changed a file says nothing by itself, so a file that is simply changed a lot does not fill this list through
-  notes without words, such as *Merged with signs* or a **Reject…** without a reason.
+One note is enough. Press **Make a rule…** on a note, on a card in the merge queue whose tests failed twice (under ⋯), or
+tick the box when you reject or correct. The window shows the note and one field for the rule.
 
-A pattern appears from two notes; it shows dots and *one more* until it has three, and then **ready for a rule**. Click a
-pattern to see only its notes on the right, and the ✕ on the filter to see all of them again.
+- Write the rule yourself: one sentence, as agents will read it, at most 300 characters.
+- Or press **Phrase with Claude**. Claude gets the note (or what you typed), your `CLAUDE.md` and `.claude/rules`, without
+  secrets (you can read them first, see [Show what is sent](../what-claude-sees/#show-what-is-sent)). It answers with one rule,
+  or says there is no general rule in it. It needs an API key in Settings; writing the rule yourself does not.
 
-On the right, each note is a card: what happened (**Rejected**, **Correction**, **Comment**, **Merged with signs** or
-**Outside the request**), the branch, the date, your text, and the files and smells of that branch. **Forget** removes a note
-that is not worth keeping.
+Then choose:
 
-Press **Suggest rules from N patterns…** to have Claude write rules for `CLAUDE.md`. Only patterns with at least three notes are used, and
-the notes go to Anthropic without secrets (and you can read them first, see [Show what is sent](../what-claude-sees/#show-what-is-sent)). Claude
-also sees your current `CLAUDE.md`, so it does not repeat what is there. What you get takes the place of the notes on the right:
+- **Add and commit** puts the rule in `CLAUDE.md`, under *Rules from rejected agent work*, and commits only that file on the
+  branch you are on. If other files are already staged, they would go into the same commit, so the app then only adds the rule
+  and you commit in [Changes](../changes-and-commits/) yourself.
+- **Add to CLAUDE.md** only adds it; read it in Changes and commit when you are happy.
 
-- the **suggested rules**, each with *from N notes* behind it. A rule with fewer than three notes behind it is dropped;
-- a **diff** against `CLAUDE.md`, made by the app, not by Claude.
-
-Nothing changes until you choose what to do with it:
-
-- **Add and commit** puts the rules at the end of `CLAUDE.md`, under *Rules from rejected agent work*, and commits only that
-  file on the branch you are on, as *Add rules from rejected agent work to CLAUDE.md*. A question says this first. If other
-  files are already staged, they would go into the same commit, so the app then only adds the rules and you commit in
-  [Changes](../changes-and-commits/) yourself.
-- **Add to CLAUDE.md** only adds the rules; read them in Changes and commit when you are happy.
-- **Copy the diff** puts the diff on the clipboard, to apply it somewhere else.
-
-Adding works like applying a patch: the app makes a restore point first, and **Undo** takes it back (and the commit too). If
-`CLAUDE.md` changed since Claude made the proposal, the diff no longer fits and nothing is written; ask again. When Claude
-finds nothing new, it says *Claude found no new rule*: what came back may already be in `CLAUDE.md` (Claude does not repeat
-what is there), or the notes behind it have no words to learn from.
-
-What it does not do: take a smell that you simply clicked away as a note, write to the `.claude/` folder, or suggest rules by
-itself after a merge. You ask for them.
-
-## Did the rule work?
-
-When you add rules from a suggestion (**Add to CLAUDE.md** or **Add and commit**), the app writes down which rules they were,
-when you added them, and which patterns the notes behind each rule had in common. Under the two columns, **Rules you added**
-then shows for each rule how many notes with that pattern came in **before** you added it, and how many **since**:
-
-- **Too early to say**: the rule has been in `CLAUDE.md` for less than 7 days. A quiet pattern may only mean that no agent got
-  to it yet.
-- **Has not come back**: no note with that pattern since the rule was added. A good sign, not a proof.
-- **Came back**: notes with that pattern still arrived after the rule. The rule may be too vague, or agents are not reading it:
-  reword it, or make it more concrete.
-- **Not measurable**: the notes behind the rule had nothing in common, so there is nothing to count.
-
-The same rules as for patterns apply: a file only counts from a note in which you said something. Only rules that came from a
-suggestion are measured. A rule you wrote by hand, or added before this existed, does not show up: the app does not guess a
-pattern from the text. The counts are kept on your computer with the rest of the notes, and **Forget** on a note changes them.
+Adding works like applying a patch: the app makes a restore point first, and **Undo** takes it back. The app never writes
+to `CLAUDE.md` by itself, and never to the `.claude/` folder. To change or remove a rule, edit `CLAUDE.md`.
 
 ## Routines: an agent that only proposes
 
@@ -164,9 +131,8 @@ When you press **Start new agent**, the app first saves a [snapshot](../lost-and
 
 ## When it goes wrong
 
-- **There are no Lessons.** Lessons need notes, from **Note…**, **Reject…** or one of the other sources above.
-- **Suggest rules is grey.** No pattern has three notes yet; the sentence at the top says so too.
-- **Claude found no new rule, every time.** The patterns that are ready are probably in `CLAUDE.md` already, or most notes behind them have no text. Write why when you press **Reject…** or **Note…**: your words are what Claude learns from.
+- **The Rules board is empty.** It fills from **Note…**, **Reject…** and the other sources above, and shows the rules already in `CLAUDE.md`.
+- **Phrase with Claude finds no rule.** The note holds nothing general, such as *just merge* or a flaky test, or `CLAUDE.md` says it already. Say what the agent should do instead.
 - **A routine says "Cannot run now".** It has an open branch, a limit was reached, or it is paused; the line gives the reason.
 - **Hand over has an empty note.** The app has nothing recorded for the agent yet: no task, commits, changes or prompts.
 - **Summarize with Claude says there is nothing to summarize.** The note is empty, or Claude gave no usable answer. Try again, or keep the note as it is.

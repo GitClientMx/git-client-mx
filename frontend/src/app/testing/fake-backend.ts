@@ -172,6 +172,7 @@ export function queueItem(name: string, overrides: Partial<QueueItem> = {}): Que
     reviewState: ReviewState.ReviewNone,
     reviewMs: 0,
     skippedRetestAfter: '',
+    failures: 0,
     waitsUntil: '',
     quickTest: null,
     coverage: null,
@@ -319,7 +320,7 @@ export function mergeQueueList(items: QueueItem[] = [], testCommand = '', autoFe
 /** De gebeurtenissen van de leerlus (de nieuwste eerst), met de kandidaat-regels daaruit. */
 export function lessonList(events: LessonEvent[] = [], candidates: LessonList['candidates'] = [], rules: LessonList['rules'] = []): LessonList {
 
-  return { events, candidates, rules };
+  return { events, notes: events, candidates, rules };
 }
 
 /** Wat er bij de agent van `terminal()` op te ruimen valt: zijn worktree, zonder los werk. */
@@ -965,8 +966,9 @@ export function createFakeBackend(): FakeBackend {
     noteQueueRound: () => vi.fn<Backend['noteQueueRound']>().mockResolvedValue(undefined),
     lessons: () => vi.fn<Backend['lessons']>(() => Promise.resolve(lessonList())),
     removeLesson: () => vi.fn<Backend['removeLesson']>().mockResolvedValue(undefined),
-    adoptRules: () => vi.fn<Backend['adoptRules']>().mockResolvedValue(undefined),
-    suggestRules: () => vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
+    adoptRule: () => vi.fn<Backend['adoptRule']>().mockResolvedValue(undefined),
+    ruleDiff: () => vi.fn<Backend['ruleDiff']>((_root, rule) => Promise.resolve({ file: 'CLAUDE.md', rule, diff: '--- a/CLAUDE.md' })),
+    suggestRules: () => vi.fn<Backend['suggestRules']>().mockResolvedValue({ file: 'CLAUDE.md', rule: '', diff: '' }),
     retryMerge: () => vi.fn<Backend['retryMerge']>().mockResolvedValue(undefined),
     landMergeAnyway: () => vi.fn<Backend['landMergeAnyway']>().mockResolvedValue(undefined),
     landMerge: () => vi.fn<Backend['landMerge']>().mockResolvedValue(undefined),
@@ -1332,7 +1334,7 @@ export function createFakeBackend(): FakeBackend {
     previewResolution: () => vi.fn<Backend['previewResolution']>().mockResolvedValue(fakePreview('p4', 'resolve', 'conflict resolution')),
     sendResolution: () => vi.fn<Backend['sendResolution']>().mockResolvedValue([]),
     previewRules: () => vi.fn<Backend['previewRules']>().mockResolvedValue(fakePreview('p5', 'rules', 'rules for CLAUDE.md')),
-    sendRules: () => vi.fn<Backend['sendRules']>().mockResolvedValue({ file: 'CLAUDE.md', rules: [], diff: '' }),
+    sendRules: () => vi.fn<Backend['sendRules']>().mockResolvedValue({ file: 'CLAUDE.md', rule: '', diff: '' }),
     discardPreview: () => vi.fn<Backend['discardPreview']>().mockResolvedValue(undefined),
     confirmBeforeSending: () => vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
     setConfirmBeforeSending: () => vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),

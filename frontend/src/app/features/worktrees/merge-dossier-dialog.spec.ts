@@ -328,7 +328,7 @@ describe('MergeDossierDialog', () => {
     button('Note 1 outside file as a rejection')?.click();
 
     await vi.waitFor(() => expect(backend.noteScopeRejection).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', ['src/b.go'], ''));
-    await vi.waitFor(() => expect(panel()?.textContent).toContain('Noted: these files count in Lessons.'));
+    await vi.waitFor(() => expect(panel()?.textContent).toContain('Noted: you find it under Rules.'));
     expect(button('Note 1 outside file as a rejection')).toBeUndefined();
   });
 

@@ -143,12 +143,12 @@
                 @if (outside.length > 0) {
                   <p class="dossier__line">
                     @if (rejectionNoted()) {
-                      Noted: these files count in Lessons.
+                      Noted: you find it under Rules.
                     } @else {
                       <button
                         type="button"
                         class="button button--small"
-                        title="Counts in Lessons: a file that falls outside the request more than once becomes a candidate rule for CLAUDE.md."
+                        title="Kept as a note under Rules, to make a rule of"
                         [disabled]="notingRejection()"
                         (click)="noteRejection(d)"
                       >

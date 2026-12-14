@@ -42,8 +42,6 @@ const (
 	CodeConfirmRequired = "assistant_confirm_required"
 	// CodeNoPreview: de preview is al verstuurd of verlopen; vraag een nieuwe.
 	CodeNoPreview = "assistant_no_preview"
-	// CodeNoRecurring: er is geen groep van minstens drie gebeurtenissen om regels uit te halen.
-	CodeNoRecurring = "assistant_no_recurring"
 	// CodeNoSources: Claude gaf geen antwoord met een commit als bron; zo'n antwoord wordt niet getoond.
 	CodeNoSources = "assistant_no_sources"
 	// CodeProblem: de API gaf een fout; Detail is "soort: melding" (zie Problem).
@@ -76,9 +74,6 @@ type ServiceOptions struct {
 	// Intents geeft wat elke kant van de conflicten in een bestand wilde (ConflictService.Intents); het
 	// voorstel voor een conflict krijgt dat mee. Nil zonder: dan geen intenties.
 	Intents func(ctx context.Context, root, path string) (services.ConflictIntents, error)
-	// Lessons geeft de gebeurtenissen van de leerlus van de repository in root (de oudste eerst); nil
-	// betekent dat Suggest rules niet kan.
-	Lessons func(ctx context.Context, root string) ([]settings.LessonEvent, error)
 	// Tour geeft de kaart van de Repository tour van de repository in root (TourService.Tour); nil betekent dat de
 	// samenvatting niet kan.
 	Tour func(ctx context.Context, root string) (services.Tour, error)
@@ -776,16 +771,11 @@ func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier se
 	return message, promptError(err)
 }
 
-// SuggestRules laat Claude uit de herhalende afwijzingen en herstelrondes van root regels voorstellen
-// voor CLAUDE.md, als diff. De tekst van de gebruiker, de branchnamen en de eerste bestandsnamen per
-// gebeurtenis gaan daarvoor, door redact, naar Anthropic, met de bestaande CLAUDE.md; zonder groep
-// van drie gebeurtenissen gaat er niets weg. De app schrijft het bestand nooit zelf.
-func (s *Service) SuggestRules(ctx context.Context, root string) (RuleSuggestion, error) {
+// SuggestRules laat Claude van note één regel voor CLAUDE.md in root maken, als diff. De notitie gaat daarvoor, door
+// redact, naar Anthropic, met de bestaande CLAUDE.md. De app schrijft het bestand nooit zelf.
+func (s *Service) SuggestRules(ctx context.Context, root, note string) (RuleSuggestion, error) {
 	if err := s.requireOpen(root); err != nil {
 		return RuleSuggestion{}, err
-	}
-	if s.options.Lessons == nil {
-		return RuleSuggestion{}, &services.Error{Code: services.CodeUnsupported, Detail: "suggesting rules is only possible in the desktop app"}
 	}
 
 	key, err := s.requireKey()
@@ -793,23 +783,30 @@ func (s *Service) SuggestRules(ctx context.Context, root string) (RuleSuggestion
 		return RuleSuggestion{}, err
 	}
 
-	if err := s.refuseWhileConfirming(root, "suggest rules"); err != nil {
+	if err := s.refuseWhileConfirming(root, "make a rule"); err != nil {
 		return RuleSuggestion{}, err
 	}
 
-	events, err := s.options.Lessons(ctx, root)
+	prompt, err := BuildRulesPrompt(root, note, s.currentModel())
 	if err != nil {
 		return RuleSuggestion{}, err
 	}
 
-	prompt, err := BuildRulesPrompt(root, events, s.currentModel())
+	suggestion, err := CompleteRules(ctx, s.commandLog(), prompt, root, key, nil, s.options.Client...)
 	if err != nil {
-		return RuleSuggestion{}, rulesError(err)
+		return RuleSuggestion{}, promptError(err)
 	}
 
-	suggestion, err := CompleteRules(ctx, s.commandLog(), prompt, root, events, key, nil, s.options.Client...)
+	return suggestion, nil
+}
 
-	return suggestion, rulesError(err)
+// RuleDiff geeft de diff die rule, zoals de gebruiker hem schreef, aan CLAUDE.md in root toevoegt. Er gaat niets naar Claude.
+func (s *Service) RuleDiff(root, rule string) (RuleSuggestion, error) {
+	if err := s.requireOpen(root); err != nil {
+		return RuleSuggestion{}, err
+	}
+
+	return NewRuleSuggestion(root, rule), nil
 }
 
 // Restore zet root terug naar een herstelpunt.

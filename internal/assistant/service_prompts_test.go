@@ -82,7 +82,6 @@ func routeService(t *testing.T, answer string) (*Service, *routeAPI, string) {
 		Runner:   git.NewRunner(),
 		IsOpen:   func(string) bool { return true },
 		Client:   api.client(t),
-		Lessons:  func(context.Context, string) ([]settings.LessonEvent, error) { return lessonEvents(3), nil },
 	}, key: testKey}
 	s.manager = NewManager(Options{Runner: s.options.Runner, Key: s.currentKey, Model: s.currentModel, Client: s.options.Client, Approve: s.approve})
 
@@ -126,7 +125,7 @@ func TestEveryRouteRefusesWhileConfirming(t *testing.T) {
 		},
 		"merge":    func() error { _, err := s.WriteMergeMessage(ctx, dir, dossier); return err },
 		"scope":    func() error { _, err := s.CheckScope(ctx, dir, dossier); return err },
-		"rules":    func() error { _, err := s.SuggestRules(ctx, dir); return err },
+		"rules":    func() error { _, err := s.SuggestRules(ctx, dir, "Left fmt.Println in the code"); return err },
 		"history":  func() error { _, err := s.AskHistory(ctx, dir, "Waarom?"); return err },
 		"handover": func() error { _, err := s.SummarizeHandover(ctx, dir, dir); return err },
 		"commit":   func() error { _, err := s.SuggestCommitMessage(ctx, dir); return err },
@@ -198,10 +197,10 @@ func TestRoutesLogWhatTheySend(t *testing.T) {
 	})
 
 	t.Run("rules", func(t *testing.T) {
-		s, api, dir := routeService(t, `{"rules":[{"rule":"Use the logger.","sources":["e1","e2","e3"]}]}`)
+		s, api, dir := routeService(t, `{"rule":"Use the logger."}`)
 
-		suggestion, err := s.SuggestRules(ctx, dir)
-		if err != nil || len(suggestion.Rules) != 1 {
+		suggestion, err := s.SuggestRules(ctx, dir, "Left fmt.Println in the code")
+		if err != nil || suggestion.Rule != "Use the logger." {
 			t.Fatalf("SuggestRules = %+v, %v", suggestion, err)
 		}
 		if entries := claudeEntries(s.options.Runner); len(entries) != 1 || !strings.Contains(entries[0].Sent, api.userText()) {
@@ -308,10 +307,10 @@ func TestResolutionWithRedactedAnswerIsRefused(t *testing.T) {
 }
 
 func TestPreviewRulesThenSend(t *testing.T) {
-	s, api, dir := routeService(t, `{"rules":[{"rule":"Use the logger.","sources":["e1","e2","e3"]}]}`)
+	s, api, dir := routeService(t, `{"rule":"Use the logger."}`)
 	ctx := context.Background()
 
-	preview, err := s.PreviewRules(ctx, dir)
+	preview, err := s.PreviewRules(dir, "Left fmt.Println, token ghp_abcdefghijklmnopqrstuvwxyz0123")
 	if err != nil || preview.Prompt.Function != "rules" || api.hits.Load() != 0 {
 		t.Fatalf("PreviewRules = %+v, %v", preview, err)
 	}
@@ -321,25 +320,25 @@ func TestPreviewRulesThenSend(t *testing.T) {
 
 	var groups []string
 	for _, part := range preview.Prompt.Parts {
-		if part.Optional && strings.HasPrefix(part.ID, "group:") {
+		if part.Optional && part.ID == "note" {
 			groups = append(groups, part.ID)
 		}
 	}
 	if len(groups) == 0 {
-		t.Fatalf("no group parts in %+v", preview.Prompt.Parts)
+		t.Fatalf("no note part in %+v", preview.Prompt.Parts)
 	}
 
 	if _, err := s.SendRules(ctx, dir, preview.Prompt.ID, groups); code(err) != CodeNothingSelected {
-		// Het bestand CLAUDE.md ontbreekt, dus alleen de groepen zijn optioneel: alles doorgestreept is niets om te lezen.
+		// Het bestand CLAUDE.md ontbreekt, dus alleen de notitie is optioneel: alles doorgestreept is niets om te lezen.
 		t.Errorf("SendRules(all struck) = %v", err)
 	}
 
-	preview, err = s.PreviewRules(ctx, dir)
+	preview, err = s.PreviewRules(dir, "Left fmt.Println, token ghp_abcdefghijklmnopqrstuvwxyz0123")
 	if err != nil {
 		t.Fatal(err)
 	}
 	suggestion, err := s.SendRules(ctx, dir, preview.Prompt.ID, nil)
-	if err != nil || len(suggestion.Rules) != 1 {
+	if err != nil || suggestion.Rule != "Use the logger." {
 		t.Fatalf("SendRules = %+v, %v", suggestion, err)
 	}
 	if entries := claudeEntries(s.options.Runner); len(entries) != 1 {
