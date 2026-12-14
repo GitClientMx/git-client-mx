@@ -1129,6 +1129,7 @@ export function createFakeBackend(): FakeBackend {
     moveWorktree: () => vi.fn<Backend['moveWorktree']>().mockResolvedValue(undefined),
     repairWorktrees: () => vi.fn<Backend['repairWorktrees']>().mockResolvedValue(undefined),
     startAgent: () => vi.fn<Backend['startAgent']>().mockResolvedValue(undefined),
+    dismissStuck: () => vi.fn<Backend['dismissStuck']>().mockResolvedValue(undefined),
     openInClaudeDesktop: () => vi.fn<Backend['openInClaudeDesktop']>().mockResolvedValue(undefined),
     onWorktreeStatus: () => vi.fn<Backend['onWorktreeStatus']>((handler) => {
       worktreeListeners.add(handler);

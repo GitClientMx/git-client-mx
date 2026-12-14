@@ -105,6 +105,14 @@ export function Diff(root: string, path: string, file: string, origPath: string,
 }
 
 /**
+ * DismissStuck haalt de melding weg dat de agent in de worktree op path vast lijkt te zitten, omdat de gebruiker haar wegklikte (zie
+ * StuckWatch). Zonder melding is dat geen fout. Een volgende keer vastzitten is een nieuwe melding.
+ */
+export function DismissStuck(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(352618720, root, path);
+}
+
+/**
  * Files geeft de bestanden die de branch van de worktree op path veranderde sinds hij van de
  * basis afsplitste: wat een merge zou binnenbrengen.
  */

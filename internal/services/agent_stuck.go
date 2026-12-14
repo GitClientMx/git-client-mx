@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -20,7 +21,8 @@ import (
 
 // Een agent die vastzit (agent-setup, de bewaking van lang-lopende agents): de app ziet wat een agent doet via de hooks van Claude Code, en
 // meldt een agent die in een kringetje loopt of niets meer opschiet onder "Needs you", met de reden. Het is een melding en geen ingreep:
-// de app stopt niets zelf. Twee signalen, onafhankelijk van elkaar:
+// de app stopt niets zelf. De melding blijft staan tot de gebruiker haar wegklikt (Dismiss): een agent die even vastzat en daarna toch
+// doorging, laat zo toch zien dat het gebeurde. Twee signalen, onafhankelijk van elkaar:
 //
 //   - herhaling: dezelfde tool met dezelfde invoer StuckRepeats keer achter elkaar (PostToolUse). Zo'n agent probeert steeds hetzelfde;
 //   - geen voortgang: de agent zegt dat hij werkt, maar er is StuckQuietAfter geen commit en geen bestand veranderd. Een agent die lang
@@ -136,7 +138,7 @@ func WatchStuckAgents(terminals *TerminalService, worktrees *WorktreeService, al
 	worktrees.stuck = w
 	terminals.onTool(w.tool)
 	terminals.onPrompt(w.prompt)
-	terminals.onSubmit(func(terminal Terminal, _ string) { w.reset(terminal) })
+	terminals.onSubmit(func(terminal Terminal, _ string) { w.forget(terminal) })
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go w.run(ctx)
@@ -171,19 +173,16 @@ func (w *StuckWatch) get(path string) *StuckInfo {
 // tool onthoudt een actie van de agent in terminal, en meldt hem als hij zich StuckRepeats keer achter elkaar herhaalt.
 func (w *StuckWatch) tool(terminal Terminal, call toolCall) {
 	w.mu.Lock()
-	cleared := false
 	trail := w.trails[terminal.ID]
 	if trail == nil || trail.key != call.Key {
-		if trail != nil {
-			cleared = w.dropLocked(terminal, StuckRepeat)
-		}
 		trail = &toolTrail{key: call.Key, label: call.Label}
 		w.trails[terminal.ID] = trail
 	}
 	trail.count++
 
-	// Precies bij de drempel: een agent die doorgaat, meldt zich niet nog eens.
-	flag := trail.count == StuckRepeats
+	// Precies bij de drempel, en alleen als hij nog niet gemeld is: een agent die doorgaat, meldt zich niet nog eens.
+	_, already := w.stuck[pathKey(terminal.Path)]
+	flag := trail.count == StuckRepeats && !already
 	var reason string
 	if flag {
 		reason = fmt.Sprintf("The same step %d times in a row: %s", trail.count, trail.label)
@@ -191,18 +190,16 @@ func (w *StuckWatch) tool(terminal Terminal, call toolCall) {
 	}
 	w.mu.Unlock()
 
-	switch {
-	case flag:
+	if flag {
 		w.raise(terminal, reason)
-	case cleared:
-		w.changed(terminal.Path)
 	}
 }
 
-// prompt volgt de stand van een terminal: alleen een agent die werkt kan vastzitten. Wie vraagt of klaar is, heeft de aandacht van de gebruiker al.
+// prompt volgt de stand van een terminal: alleen een agent die werkt kan vastzitten. Een agent die vraagt of klaar is, begint straks met een
+// schone teller; een melding die er al stond, blijft staan tot de gebruiker haar wegklikt.
 func (w *StuckWatch) prompt(terminal Terminal, state PromptState) {
 	if state != PromptWorking {
-		w.reset(terminal)
+		w.forget(terminal)
 
 		return
 	}
@@ -213,31 +210,54 @@ func (w *StuckWatch) prompt(terminal Terminal, state PromptState) {
 	w.mu.Unlock()
 }
 
-// reset vergeet wat de app van de terminal wist, en haalt hem uit Needs you: de gebruiker of de agent zelf zette de zaak in beweging.
-func (w *StuckWatch) reset(terminal Terminal) {
+// forget vergeet wat de app van de terminal telde: de reeks gelijke acties en de stand van de voortgang. Een melding blijft staan.
+func (w *StuckWatch) forget(terminal Terminal) {
 	w.mu.Lock()
+	defer w.mu.Unlock()
+
 	delete(w.trails, terminal.ID)
 	delete(w.marks, terminal.ID)
-	_, was := w.stuck[pathKey(terminal.Path)]
-	delete(w.stuck, pathKey(terminal.Path))
+}
+
+// dismiss haalt de melding van de worktree op path weg, omdat de gebruiker haar wegklikte, en zegt of er een was. Wat de app van de agents in
+// die worktree telde begint opnieuw: een volgende keer vastzitten is een nieuwe melding.
+func (w *StuckWatch) dismiss(path string) bool {
+	if w == nil {
+		return false
+	}
+
+	w.mu.Lock()
+	_, was := w.stuck[pathKey(path)]
+	delete(w.stuck, pathKey(path))
+	for _, terminal := range w.list() {
+		if samePath(terminal.Path, path) {
+			delete(w.trails, terminal.ID)
+			delete(w.marks, terminal.ID)
+		}
+	}
 	w.mu.Unlock()
 
 	if was {
-		w.changed(terminal.Path)
+		w.changed(path)
 	}
+
+	return was
 }
 
-// dropLocked haalt de melding van een soort weg en zegt of er een was; de aanroeper houdt mu vast en laat de cockpit zelf bijwerken, na
-// het loslaten van het slot. Een andere soort blijft staan.
-func (w *StuckWatch) dropLocked(terminal Terminal, kind string) bool {
-	key := pathKey(terminal.Path)
-	if info, ok := w.stuck[key]; ok && info.Kind == kind {
-		delete(w.stuck, key)
-
-		return true
+// prune vergeet meldingen van een worktree die niet meer bestaat: een nieuwe met dezelfde map erft er anders een.
+func (w *StuckWatch) prune() {
+	if w == nil {
+		return
 	}
 
-	return false
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	for key := range w.stuck {
+		if _, err := os.Stat(key); errors.Is(err, os.ErrNotExist) {
+			delete(w.stuck, key)
+		}
+	}
 }
 
 // raise meldt de agent aan de gebruiker: de cockpit leest de worktree opnieuw, en er komt een melding.
@@ -278,22 +298,14 @@ func (w *StuckWatch) check(ctx context.Context) {
 		w.checkOne(ctx, terminal)
 	}
 
-	// Een terminal die stopte of niet meer werkt, kan niet vastzitten.
-	w.mu.Lock()
-	var gone []Terminal
+	// Een terminal die stopte of niet meer werkt, telt niet meer; wat al gemeld was, blijft staan.
 	for _, terminal := range terminals {
-		_, marked := w.marks[terminal.ID]
-		_, trailed := w.trails[terminal.ID]
-		_, flagged := w.stuck[pathKey(terminal.Path)]
-		if !alive[terminal.ID] && (marked || trailed || flagged) {
-			gone = append(gone, terminal)
+		if !alive[terminal.ID] {
+			w.forget(terminal)
 		}
 	}
-	w.mu.Unlock()
 
-	for _, terminal := range gone {
-		w.reset(terminal)
-	}
+	w.prune()
 }
 
 // checkOne leest de voortgang van één werkende agent.
@@ -313,12 +325,7 @@ func (w *StuckWatch) checkOne(ctx context.Context, terminal Terminal) {
 	mark, known := w.marks[terminal.ID]
 	if !known || mark.fingerprint != fingerprint {
 		w.marks[terminal.ID] = progressMark{fingerprint: fingerprint, since: now}
-		cleared := w.dropLocked(terminal, StuckQuiet)
 		w.mu.Unlock()
-
-		if cleared {
-			w.changed(terminal.Path)
-		}
 
 		return
 	}

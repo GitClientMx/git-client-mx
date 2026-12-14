@@ -3075,6 +3075,12 @@ export class Backend {
     return call(() => WorktreeService.Create(root, name, base));
   }
 
+  /** Haalt de melding "Looks stuck" van de agent in de worktree op `path` weg, omdat de gebruiker haar wegklikte. */
+  dismissStuck(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.DismissStuck(root, path));
+  }
+
   /** Haalt een worktree weg; met wijzigingen alleen met `force` (de map gaat dan naar de prullenbak). */
   removeWorktree(root: string, path: string, removal: WorktreeRemoval): Promise<void> {
 

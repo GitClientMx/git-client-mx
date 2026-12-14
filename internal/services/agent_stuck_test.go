@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -29,7 +30,7 @@ func newStuckEnv(t *testing.T) *stuckEnv {
 	e := &stuckEnv{
 		clock:    time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC),
 		progress: "a",
-		terminal: Terminal{ID: "t1", Title: "one", Path: `C:\repo\.claude\worktrees\one`, Running: true, Prompt: PromptWorking},
+		terminal: Terminal{ID: "t1", Title: "one", Path: t.TempDir(), Running: true, Prompt: PromptWorking},
 	}
 	e.StuckWatch = newStuckWatch(
 		func() []Terminal {
@@ -147,17 +148,12 @@ func TestAnAgentThatRepeatsTheSameStepIsFlaggedOnce(t *testing.T) {
 		t.Fatalf("meldingen = %v", e.alerts)
 	}
 
-	// Doorgaan geeft geen tweede melding.
+	// Doorgaan geeft geen tweede melding, en een andere stap haalt de melding niet weg: de gebruiker klikt haar zelf weg.
 	e.call("go test ./...", 3)
-	if e.alertCount() != 1 {
-		t.Errorf("%d meldingen na doorgaan", e.alertCount())
-	}
-
-	// Een andere stap haalt hem weer weg, en de cockpit leest opnieuw.
-	changes := e.changeCount()
 	e.call("go vet ./...", 1)
-	if e.get(e.terminal.Path) != nil || e.changeCount() == changes {
-		t.Errorf("na een andere stap: %+v, %d veranderingen (was %d)", e.get(e.terminal.Path), e.changeCount(), changes)
+	e.call("go test ./...", StuckRepeats)
+	if e.alertCount() != 1 || e.get(e.terminal.Path) == nil {
+		t.Errorf("%d meldingen, stand %+v", e.alertCount(), e.get(e.terminal.Path))
 	}
 }
 
@@ -209,12 +205,11 @@ func TestAWorkingAgentWithoutProgressIsFlaggedAfterTwentyMinutes(t *testing.T) {
 		t.Errorf("%d meldingen voor dezelfde stilte", e.alertCount())
 	}
 
-	// Zodra er iets verandert, is hij weer op weg.
-	changes := e.changeCount()
+	// Voortgang haalt de melding niet weg: wat er gebeurde, blijft zichtbaar tot de gebruiker het wegklikt.
 	e.set(func(e *stuckEnv) { e.progress = "b" })
 	e.check(ctx)
-	if e.get(e.terminal.Path) != nil || e.changeCount() == changes {
-		t.Errorf("na voortgang: %+v, %d veranderingen (was %d)", e.get(e.terminal.Path), e.changeCount(), changes)
+	if e.get(e.terminal.Path) == nil {
+		t.Error("de melding verdween vanzelf toen er weer voortgang was")
 	}
 }
 
@@ -240,13 +235,13 @@ func TestAnAgentThatIsNotWorkingCannotBeStuck(t *testing.T) {
 	}
 }
 
-func TestAFlaggedAgentLeavesNeedsYouWhenItStopsWorkingOrYouSpeakToIt(t *testing.T) {
+func TestAFlaggedAgentStaysUntilTheUserDismissesIt(t *testing.T) {
 	t.Parallel()
 
-	for name, leave := range map[string]func(*stuckEnv){
+	for name, event := range map[string]func(*stuckEnv){
 		"vraagt nu":       func(e *stuckEnv) { e.prompt(e.terminal, PromptAsking) },
 		"is klaar":        func(e *stuckEnv) { e.prompt(e.terminal, PromptIdle) },
-		"nieuwe opdracht": func(e *stuckEnv) { e.reset(e.terminal) },
+		"nieuwe opdracht": func(e *stuckEnv) { e.forget(e.terminal) },
 		"terminal weg": func(e *stuckEnv) {
 			e.set(func(e *stuckEnv) { e.terminal.Running = false })
 			e.check(context.Background())
@@ -258,11 +253,68 @@ func TestAFlaggedAgentLeavesNeedsYouWhenItStopsWorkingOrYouSpeakToIt(t *testing.
 			t.Fatalf("%s: niet gemeld", name)
 		}
 
-		leave(e)
+		event(e)
 
-		if e.get(e.terminal.Path) != nil {
-			t.Errorf("%s: staat er nog: %+v", name, e.get(e.terminal.Path))
+		if e.get(e.terminal.Path) == nil {
+			t.Errorf("%s: de melding verdween zonder dat de gebruiker haar wegklikte", name)
 		}
+	}
+}
+
+func TestDismissingStartsOverAndANewEpisodeIsAFreshNotice(t *testing.T) {
+	t.Parallel()
+
+	e := newStuckEnv(t)
+
+	if e.dismiss(e.terminal.Path) {
+		t.Error("wegklikken zonder melding hoort niets te zijn")
+	}
+	if e.changeCount() != 0 {
+		t.Errorf("de cockpit werd bijgewerkt voor niets: %d", e.changeCount())
+	}
+
+	e.call("go test ./...", StuckRepeats)
+	changes := e.changeCount()
+
+	if !e.dismiss(e.terminal.Path) || e.get(e.terminal.Path) != nil {
+		t.Fatalf("na wegklikken: %+v", e.get(e.terminal.Path))
+	}
+	if e.changeCount() == changes {
+		t.Error("de cockpit werd niet bijgewerkt na het wegklikken")
+	}
+
+	// De teller begon opnieuw: nog vier keer is geen melding, vijf keer wel, en dat is een tweede melding.
+	e.call("go test ./...", StuckRepeats-1)
+	if e.get(e.terminal.Path) != nil || e.alertCount() != 1 {
+		t.Fatalf("te vroeg opnieuw gemeld: %+v, %d meldingen", e.get(e.terminal.Path), e.alertCount())
+	}
+	e.call("go test ./...", 1)
+	if e.get(e.terminal.Path) == nil || e.alertCount() != 2 {
+		t.Errorf("een nieuwe keer vastzitten hoort een nieuwe melding te zijn: %+v, %d meldingen", e.get(e.terminal.Path), e.alertCount())
+	}
+}
+
+func TestAFlagForAWorktreeThatIsGoneIsForgotten(t *testing.T) {
+	t.Parallel()
+
+	e := newStuckEnv(t)
+	e.call("go test ./...", StuckRepeats)
+
+	// De map bestaat nog: de melding blijft.
+	e.prune()
+	if e.get(e.terminal.Path) == nil {
+		t.Fatal("een worktree die er nog is, hoort zijn melding te houden")
+	}
+
+	// Een nieuwe worktree met dezelfde naam mag er geen erven.
+	gone := filepath.Join(t.TempDir(), "removed")
+	e.stuck[pathKey(gone)] = StuckInfo{Kind: StuckRepeat, Reason: "old"}
+	e.prune()
+	if e.get(gone) != nil {
+		t.Errorf("een melding van een verdwenen worktree bleef staan: %+v", e.get(gone))
+	}
+	if e.get(e.terminal.Path) == nil {
+		t.Error("prune haalde de melding van een bestaande worktree weg")
 	}
 }
 
@@ -362,5 +414,50 @@ func TestTheCockpitListShowsWhyAnAgentLooksStuck(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("de worktree staat niet in de lijst")
+	}
+}
+
+func TestDismissStuckClearsTheMarkInTheCockpitList(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+
+	path, err := w.service.Create(ctx, w.root, "one", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	watch := newStuckWatch(func() []Terminal { return nil }, nil, func(string) {})
+	watch.stuck[pathKey(path)] = StuckInfo{Kind: StuckQuiet, Reason: "No progress"}
+	w.service.stuck = watch
+
+	if err := w.service.DismissStuck(ctx, w.root, path); err != nil {
+		t.Fatal(err)
+	}
+	list, err := w.service.List(ctx, w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, info := range list.Worktrees {
+		if info.Stuck != nil {
+			t.Errorf("%s staat nog als vast: %+v", info.Name, info.Stuck)
+		}
+	}
+
+	// Een pad dat geen worktree is, wordt geweigerd; zonder melding is wegklikken geen fout.
+	if err := w.service.DismissStuck(ctx, w.root, filepath.Join(t.TempDir(), "nope")); err == nil {
+		t.Error("een onbekende worktree hoort een fout te geven")
+	}
+	if err := w.service.DismissStuck(ctx, w.root, path); err != nil {
+		t.Errorf("wegklikken zonder melding: %v", err)
+	}
+
+	bare := newWorktreeEnv(t)
+	barePath, err := bare.service.Create(ctx, bare.root, "two", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bare.service.DismissStuck(ctx, bare.root, barePath); err != nil {
+		t.Errorf("zonder bewaking: %v", err)
 	}
 }
