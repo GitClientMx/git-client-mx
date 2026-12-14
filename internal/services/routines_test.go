@@ -235,6 +235,67 @@ func TestRoutineBranchWithUncommittedChangesIsNotCleanedUp(t *testing.T) {
 	}
 }
 
+func TestRoutineThatReportedBlockedIsCleanedUpAfterTheGracePeriod(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+	branch := "agent/" + started.Name
+	path := started.Paths[0]
+	r.propose(path)
+	r.writeIn(path, "draft.txt", "half werk\n")
+
+	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	r.statuses.now = func() time.Time { return now }
+	r.statuses.set(path, AgentBlocked, "tests cannot start")
+
+	// Binnen de wachttijd kan de gebruiker de melding nog lezen.
+	now = now.Add(routineBlockedGrace - time.Second)
+	if info := r.info(BuiltinRoutineTests); info.CanRun || !slices.Contains(r.branchNames(), branch) {
+		t.Fatalf("te vroeg opgeruimd: %+v", info)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("de worktree is te vroeg weg: %v", err)
+	}
+
+	now = now.Add(2 * time.Second)
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenBranch != "" || !info.CanRun || r.list().Open != 0 {
+		t.Fatalf("na de wachttijd = %+v", info)
+	}
+	if slices.Contains(r.branchNames(), branch) {
+		t.Errorf("de branch %s staat er nog", branch)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("de worktree staat er nog: %v", err)
+	}
+	if len(r.trashed) != 1 || !samePath(r.trashed[0], path) {
+		t.Errorf("het ongecommitte werk ging niet naar de prullenbak: %v", r.trashed)
+	}
+}
+
+func TestRoutineStillRunningClaudeCodeDoesNotStopItsCleanup(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+	path := started.Paths[0]
+
+	// De agent meldde done, maar zijn Claude Code staat nog open: de lock van de app blijft dan staan.
+	lock := agentLockReason(LaunchedAgent{PID: 4242, Started: fakeStart})
+	r.launcher.running[4242] = make(chan struct{})
+	runIn(t, r.root, "worktree", "lock", "--reason", lock, path)
+	r.statuses.set(path, AgentDone, "no regression found")
+
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenBranch != "" || !info.CanRun || info.LastResult != "nothing" {
+		t.Fatalf("na done met een openstaande Claude Code = %+v", info)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("de gelockte worktree staat er nog: %v", err)
+	}
+}
+
 func TestRoutineStartsAgainWhenItsBranchWasMerged(t *testing.T) {
 	t.Parallel()
 

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"log/slog"
 	"path/filepath"
 	"time"
 )
@@ -134,6 +135,25 @@ func (s *WorktreeService) CleanUpAgent(ctx context.Context, seen AgentCleanup) e
 		if waitErr := pause(ctx, cleanupPause); waitErr != nil {
 			return err
 		}
+	}
+}
+
+// stopAgent sluit de terminals in de worktree op path en haalt de lock weg die de app voor zijn Claude Code zette. Zonder
+// dat houdt een Claude Code die na done of blocked openstaat de worktree vast. Een lock van iemand anders blijft staan.
+func (s *WorktreeService) stopAgent(ctx context.Context, root, path string) {
+	if s.terminals != nil {
+		s.terminals.closeIn(path)
+	}
+
+	wt, err := s.find(ctx, root, path)
+	if err != nil || !wt.Locked {
+		return
+	}
+	if _, _, ok := parseAgentLock(wt.LockReason); !ok {
+		return
+	}
+	if err := s.workspace.git.UnlockWorktree(ctx, root, wt.Path); err != nil {
+		slog.Warn("worktree-lock niet weggehaald", "path", wt.Path, "error", err)
 	}
 }
 
