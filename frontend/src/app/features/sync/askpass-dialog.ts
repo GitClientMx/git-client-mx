@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { AskpassRequest, Backend } from '../../core/wails/backend';
+import { AskpassRequest, Backend, BackendEvent } from '../../core/wails/backend';
 import { InputText } from '../../shared/ui/field-events';
 
 /** Het antwoord uit de dialoog; `null` is annuleren. */
@@ -70,7 +70,7 @@ export class AskpassPrompter {
 
   constructor() {
 
-    const stopListening = this.backend.onAskpassRequest((request) => void this.ask(request));
+    const stopListening = this.backend.on(BackendEvent.AskpassRequest, (request) => void this.ask(request));
 
     inject(DestroyRef).onDestroy(stopListening);
   }

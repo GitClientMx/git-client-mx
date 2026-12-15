@@ -6,7 +6,7 @@ import { ReproStore } from '../../core/state/repro-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { Backend, ReproPhase, ReproWriterState } from '../../core/wails/backend';
+import { Backend, BackendEvent, ReproPhase, ReproWriterState } from '../../core/wails/backend';
 import { describeCaught, errorText } from '../../core/wails/error-messages';
 import { inputChecked, plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -281,7 +281,7 @@ export class ReproDialog {
     void this.store.load();
 
     // De agent meldt zich via de worktree-melding; het script komt dan vanzelf in het tekstveld.
-    const stop = this.backend.onWorktreeStatus(() => void this.refreshWriter());
+    const stop = this.backend.on(BackendEvent.WorktreesStatus, () => void this.refreshWriter());
 
     inject(DestroyRef).onDestroy(stop);
     queueMicrotask(() => void this.refreshWriter());

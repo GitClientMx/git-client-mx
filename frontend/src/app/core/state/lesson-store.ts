@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 
-import { Backend, ChangeKind, LessonEvent, LessonList, Rule } from '../wails/backend';
+import { Backend, BackendEvent, ChangeKind, LessonEvent, LessonList, Rule } from '../wails/backend';
 import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
@@ -47,7 +47,7 @@ export class LessonStore {
     }, { whenOpen: () => void this.load() });
 
     // Een afwijzing haalt de branch uit de rij en meldt dat; dan is er ook een notitie bij.
-    const stop = this.backend.onMergeQueue(() => void this.load());
+    const stop = this.backend.on(BackendEvent.MergequeueChanged, () => void this.load());
 
     inject(DestroyRef).onDestroy(stop);
   }

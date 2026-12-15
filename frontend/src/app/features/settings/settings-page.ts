@@ -8,7 +8,7 @@ import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-
 import { DictationStore } from '../../core/state/dictation-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { AuditEntry, Backend, EndpointStatus, MCPActions } from '../../core/wails/backend';
+import { AuditEntry, Backend, BackendEvent, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -232,7 +232,7 @@ export class SettingsPage {
     });
 
     // Een aanroep van een client: de laatste aanroep en het auditlog bijwerken.
-    const stop = this.backend.onMcpActivity(() => void this.load(false));
+    const stop = this.backend.on(BackendEvent.McpActivity, () => void this.load(false));
 
     inject(DestroyRef).onDestroy(stop);
   }

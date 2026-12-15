@@ -316,13 +316,8 @@ describe('App', () => {
   });
 
   it('opent een map uit de commandoregel terwijl de app al draait, één keer', async () => {
-    let launched: () => void = () => undefined;
+    const launched = (): void => backend.emitLaunchOpen();
 
-    backend.onLaunchOpen.mockImplementation((handler) => {
-      launched = handler;
-
-      return () => undefined;
-    });
     await render();
     backend.openRepository.mockClear();
     backend.takeLaunchPath.mockResolvedValueOnce('/work/tweede').mockResolvedValue('');

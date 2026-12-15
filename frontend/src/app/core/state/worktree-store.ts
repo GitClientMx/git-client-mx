@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, CommitFile, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
+import { Backend, BackendEvent, CommitFile, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
 import { listText } from '../../shared/format';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
@@ -108,7 +108,7 @@ export class WorktreeStore {
     const destroyRef = inject(DestroyRef);
     whenRepositoryChanged(this.root, () => this.load());
     // Een agent meldt zijn status: altijd opnieuw laden, de melding kan bij elke tab horen.
-    const stopStatus = this.backend.onWorktreeStatus(() => void this.load());
+    const stopStatus = this.backend.on(BackendEvent.WorktreesStatus, () => void this.load());
 
     destroyRef.onDestroy(stopStatus);
   }

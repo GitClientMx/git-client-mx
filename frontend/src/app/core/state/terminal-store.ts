@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
 
 import { toAppError } from '../wails/app-error';
-import { Backend, PromptState, Terminal, TerminalExit, TerminalPrompt } from '../wails/backend';
+import { Backend, BackendEvent, PromptState, Terminal, TerminalExit, TerminalPrompt } from '../wails/backend';
 import { ToastStore } from './toast-store';
 import { readStored, writeStored } from '../../shared/storage';
 
@@ -52,8 +52,8 @@ export class TerminalStore {
   constructor() {
 
     const stopOutput = this.backend.onTerminalOutput((id, data) => this.receive(id, data));
-    const stopExit = this.backend.onTerminalExited((exit) => this.exited(exit));
-    const stopPrompt = this.backend.onTerminalPrompt((change) => this.prompted(change));
+    const stopExit = this.backend.on(BackendEvent.TerminalExited, (exit) => this.exited(exit));
+    const stopPrompt = this.backend.on(BackendEvent.TerminalPrompt, (change) => this.prompted(change));
 
     inject(DestroyRef).onDestroy(() => {
       stopOutput();

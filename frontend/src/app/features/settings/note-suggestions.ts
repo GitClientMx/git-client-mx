@@ -5,7 +5,7 @@ import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, NoteSuggestion } from '../../core/wails/backend';
+import { Backend, BackendEvent, NoteSuggestion } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 
@@ -146,7 +146,7 @@ export class NoteSuggestions {
       });
     });
 
-    inject(DestroyRef).onDestroy(this.backend.onNoteSuggested((root) => {
+    inject(DestroyRef).onDestroy(this.backend.on(BackendEvent.NotesSuggested, (root) => {
       if (root === this.root()) {
         void this.load(root);
       }

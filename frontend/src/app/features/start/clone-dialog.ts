@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, ForgeRepository, Operation, SyncOperation, SyncProgress } from '../../core/wails/backend';
+import { Backend, BackendEvent, ForgeRepository, Operation, SyncOperation, SyncProgress } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { cloneUrlError, defaultLocation, folderNameError, joinPath, rememberLocation } from './new-repository';
@@ -443,7 +443,7 @@ export class CloneDialog {
 
   constructor() {
 
-    const stopListening = this.backend.onSyncProgress((progress) => {
+    const stopListening = this.backend.on(BackendEvent.SyncProgress, (progress) => {
       if (this.running() && progress.operation === SyncOperation.SyncClone) {
         this.progress.set(progress);
       }

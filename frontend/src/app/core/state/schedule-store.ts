@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, ScheduleForecast, ScheduleLimits, ScheduleOverview } from '../wails/backend';
+import { Backend, BackendEvent, ScheduleForecast, ScheduleLimits, ScheduleOverview } from '../wails/backend';
 import { ToastStore } from './toast-store';
 import { RepositoryStore } from './repository-store';
 import { Resource } from './resource';
@@ -52,9 +52,9 @@ export class ScheduleStore {
 
   constructor() {
 
-    const stop = this.backend.onScheduleStarted(() => void this.load());
+    const stop = this.backend.on(BackendEvent.ScheduleStarted, () => void this.load());
     // Een agent meldt zijn status: de backend zette dan bij zijn run wat ervan werd (ScheduleRecord.outcome).
-    const stopStatus = this.backend.onWorktreeStatus(() => void this.load());
+    const stopStatus = this.backend.on(BackendEvent.WorktreesStatus, () => void this.load());
     const timer = setInterval(() => void this.load(), REFRESH_MS);
 
     inject(DestroyRef).onDestroy(() => {

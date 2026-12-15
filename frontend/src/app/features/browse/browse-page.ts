@@ -12,7 +12,7 @@ import { Resource } from '../../core/state/resource';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, BrowseInfo, FileContent, ImageContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
+import { Backend, BackendEvent, BrowseInfo, FileContent, ImageContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { isImagePath } from '../../shared/diff/diff-preferences';
@@ -360,7 +360,7 @@ export class BrowsePage {
       });
     });
 
-    const stopListening = this.backend.onFileChanged(({ root, path }) => {
+    const stopListening = this.backend.on(BackendEvent.BrowseFileChanged, ({ root, path }) => {
       if (root === this.repositoryRoot() && path === this.watched()) {
         void this.loadImage();
 

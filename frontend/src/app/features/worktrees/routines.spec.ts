@@ -395,11 +395,7 @@ describe('RoutinePlanner', () => {
   beforeEach(() => {
     backend = createFakeBackend();
     backend.worktrees.mockResolvedValue(worktreeList([worktree()]));
-    backend.onScheduleStarted.mockImplementation((handler) => {
-      report = handler;
-
-      return () => undefined;
-    });
+    report = (record) => backend.emitScheduleStarted(record);
     backend.routines.mockResolvedValue(list([routine({ schedule: 'daily' })]));
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
     TestBed.inject(RoutinePlanner);

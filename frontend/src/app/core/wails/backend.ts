@@ -1,31 +1,5 @@
 import { Injectable } from '@angular/core';
-import {
-  AskpassRequest as AskpassRequestEvent,
-  AttentionOpen,
-  BisectRepro as BisectReproEvent,
-  LaunchOpen,
-  AssistantEvent,
-  BisectRun as BisectRunEvent,
-  ForgeChanged as ForgeChangedEvent,
-  GroupFetch as GroupFetchEvent,
-  McpActivity,
-  McpConfirm,
-  McpConfirmClosed,
-  McpShow,
-  MergequeueChanged,
-  MutationChanged,
-  RepoChanged,
-  ScheduleStarted,
-  SemanticChanged,
-  SyncProgress as SyncProgressEvent,
-  TerminalExited,
-  TerminalOutput as TerminalOutputEvent,
-  TerminalPrompt as TerminalPromptEvent,
-  TrayAction,
-  WorktreesStatus,
-  BrowseFileChanged,
-  NotesSuggested,
-} from '@bindings/events';
+import { TerminalOutput as TerminalOutputEvent } from '@bindings/events';
 import {
   BlockResolution,
   BranchTitle,
@@ -33,7 +7,6 @@ import {
   TaskLabel,
   PromptPreview,
   FileReasons,
-  Event as AssistantEventData,
   HistoryAnswer,
   Story,
   SplitSuggestion,
@@ -53,7 +26,6 @@ import { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summar
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import { CommandEntry } from '@bindings/git-client-mx/internal/git';
 import { CIState } from '@bindings/git-client-mx/internal/forge';
-import { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
 import { AuditEntry, EndpointService, EndpointStatus, GuiState } from '@bindings/git-client-mx/internal/mcp';
 import {
   AcrossRepository,
@@ -70,7 +42,6 @@ import {
   BackgroundFetch,
   BisectRepro,
   BisectReproService,
-  BisectRun,
   BisectService,
   BisectState,
   BisectVerdict,
@@ -249,7 +220,6 @@ import {
   ScheduleOverview,
   ScheduleOverviewService,
   ScheduleSettingsService,
-  ScheduleRecord,
   StartedTask,
   TaskInput,
   TaskQueueService,
@@ -317,7 +287,6 @@ import {
   TagOnRemote,
   TagRequest,
   Terminal,
-  TerminalPrompt,
   TerminalService,
   TestSuggestion,
   UndoItem,
@@ -343,6 +312,16 @@ import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup }
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
+
+// De namen van de events van de backend, zoals `BackendEvent.WorktreesStatus`: gegenereerd uit de registratie in Go
+// (internal/events/wails). Luisteren gaat met `Backend.on`.
+export * as BackendEvent from '@bindings/events';
+
+/** De events van de backend op naam, met het type van hun data. Wails vult dit aan uit dezelfde registratie. */
+export type BackendEvents = Events.CustomEvents;
+
+/** De naam van een event van de backend. */
+export type BackendEventName = keyof BackendEvents;
 
 import { toAppError } from './app-error';
 import { checkedWebUrl } from './web-url';
@@ -825,49 +804,6 @@ export class Backend {
   takeLaunchPath(): Promise<string> {
 
     return call(() => LaunchService.Take());
-  }
-
-  /**
-   * Roept `handler` aan als de app, terwijl hij draait, een map via de commandoregel kreeg: haal hem dan op met
-   * `takeLaunchPath`.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onLaunchOpen(handler: () => void): () => void {
-
-    return Events.On(LaunchOpen, () => handler());
-  }
-
-  /**
-   * Roept `handler` aan als de gebruiker op een melding klikte, met het pad van de worktree (leeg
-   * bij een melding over de wachtrij).
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onAttentionOpen(handler: (path: string) => void): () => void {
-
-    return Events.On(AttentionOpen, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan als de gebruiker in het menu van het tray-icoon iets koos wat het venster uitvoert, met het ID van de
-   * actie (`fetch`, `settings`, `terminal`, `cockpit`, `update`, of `open:<pad>` voor een recente repository).
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onTrayAction(handler: (id: string) => void): () => void {
-
-    return Events.On(TrayAction, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan als de scheduler van de backend (111) een agent startte of niet kon starten, met de uitkomst.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onScheduleStarted(handler: (record: ScheduleRecord) => void): () => void {
-
-    return Events.On(ScheduleStarted, (event) => handler(event.data));
   }
 
   /** De bestanden en hunks van de commits van `from` tot HEAD, om over nieuwe commits te verdelen. */
@@ -1812,12 +1748,6 @@ export class Backend {
     return call(() => BrowseService.UnwatchFile(root, path));
   }
 
-  /** Meldt dat het gevolgde bestand op schijf veranderde. Geeft de functie die het abonnement stopt. */
-  onFileChanged(handler: (changed: { root: string; path: string }) => void): () => void {
-
-    return Events.On(BrowseFileChanged, (event) => handler(event.data));
-  }
-
   /**
    * Opent een bestand zoals het in commit `hash` stond als alleen-lezen kopie in de editor van de gebruiker. `editor` is de
    * commandoregel uit de instellingen; leeg opent het programma dat het systeem voor dit bestandstype kent.
@@ -2688,26 +2618,6 @@ export class Backend {
     return call(() => BisectService.Stop(root));
   }
 
-  /**
-   * Roept `handler` aan bij voortgang van de automatische bisect van een repository.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onBisectRun(handler: (root: string, run: BisectRun) => void): () => void {
-
-    return Events.On(BisectRunEvent, (event) => handler(event.data.root, event.data.run));
-  }
-
-  /**
-   * Roept `handler` aan als de stand van een zoektocht met een script veranderde; haal hem dan op met `reproStatus`.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onRepro(handler: (root: string) => void): () => void {
-
-    return Events.On(BisectReproEvent, (event) => handler(event.data));
-  }
-
   /** De zoektocht met een script van de gebruiker (bisect met een reproductie) die loopt of het laatst liep; `null` als er geen is. */
   reproStatus(root: string): Promise<BisectRepro | null> {
 
@@ -3303,12 +3213,6 @@ export class Backend {
     return call(() => NotesService.Dismiss(root, ids));
   }
 
-  /** Een agent stelde een notitie voor in de repository op `root`. */
-  onNoteSuggested(handler: (root: string) => void): () => void {
-
-    return Events.On(NotesSuggested, (event) => handler(event.data));
-  }
-
   /** Geeft de agent in de worktree op `path` de gekozen lokale gesprekken als één opdracht. */
   sendLocalReview(root: string, path: string, ids: string[]): Promise<FeedbackDelivery> {
 
@@ -3519,16 +3423,6 @@ export class Backend {
     return call(() => DossierService.RunRelatedTests(root, path));
   }
 
-  /**
-   * Roept `handler` aan als de stand van een mutatiecheck veranderde; haal hem dan op met `mutationStatus`.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onMutationCheck(handler: (root: string) => void): () => void {
-
-    return Events.On(MutationChanged, (event) => handler(event.data));
-  }
-
   /** De mutatiecheck van deze repository die loopt of het laatst liep (69); `null` als er geen is. */
   mutationStatus(root: string): Promise<MutationRun | null> {
 
@@ -3682,16 +3576,6 @@ export class Backend {
     return call(() => BoundaryService.Save(root, boundaries));
   }
 
-  /**
-   * Roept `handler` aan als de merge-wachtrij van een repository verandert, met zijn hoofdwerkmap.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onMergeQueue(handler: (main: string) => void): () => void {
-
-    return Events.On(MergequeueChanged, (event) => handler(event.data));
-  }
-
   /** De stand van de semantische controle van paren agent-branches; een aanroep start ook de controle van wat een nieuwe commit kreeg. */
   semanticConflicts(root: string): Promise<SemanticReport> {
 
@@ -3726,16 +3610,6 @@ export class Backend {
   setBuildCommand(root: string, command: string): Promise<void> {
 
     return call(() => SemanticService.SetBuildCommand(root, command));
-  }
-
-  /**
-   * Roept `handler` aan als de uitslagen van de semantische controle van een repository veranderen, met zijn hoofdwerkmap.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onSemanticConflicts(handler: (main: string) => void): () => void {
-
-    return Events.On(SemanticChanged, (event) => handler(event.data));
   }
 
   /** Start Claude Code in de worktree op `path`, in een terminal in de app zelf; geeft die terminal. */
@@ -3864,6 +3738,17 @@ export class Backend {
   }
 
   /**
+   * Luistert naar een event van de backend: `handler` krijgt de data van het event. De namen staan in `BackendEvent`. Naam en type
+   * van de data komen uit de registratie in Go (internal/events), dus een onbekende naam of een handler voor ander data is een typefout.
+   *
+   * @returns een functie die het luisteren stopt.
+   */
+  on<E extends BackendEventName>(event: E, handler: (data: BackendEvents[E]) => void): () => void {
+
+    return Events.On(event, (received) => handler(received.data));
+  }
+
+  /**
    * Roept `handler` aan bij nieuwe uitvoer van een terminal: bytes met VT-escapecodes, voor xterm.js.
    *
    * @returns een functie die het luisteren stopt.
@@ -3873,41 +3758,10 @@ export class Backend {
     return Events.On(TerminalOutputEvent, (event) => handler(event.data.id, decodeBase64(event.data.data)));
   }
 
-  /**
-   * Roept `handler` aan als Claude Code in een terminal stopt, na zijn laatste uitvoer.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onTerminalExited(handler: (exit: TerminalExit) => void): () => void {
-
-    return Events.On(TerminalExited, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan als een hook van Claude Code de stand van een terminal verandert: aan het
-   * werk, klaar voor een opdracht, of wachtend op de gebruiker.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onTerminalPrompt(handler: (change: TerminalPrompt) => void): () => void {
-
-    return Events.On(TerminalPromptEvent, (event) => handler(event.data));
-  }
-
   /** Opent in Claude Desktop een nieuwe Claude Code-sessie in de worktree op `path`; de app volgt die sessie niet. */
   openInClaudeDesktop(root: string, path: string): Promise<void> {
 
     return call(() => WorktreeService.OpenInClaudeDesktop(root, path));
-  }
-
-  /**
-   * Roept `handler` aan als een agent zijn status meldt, met het pad van zijn worktree.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onWorktreeStatus(handler: (path: string) => void): () => void {
-
-    return Events.On(WorktreesStatus, (event) => handler(event.data));
   }
 
   /** De SSH-sleutels in ~/.ssh. */
@@ -4024,47 +3878,6 @@ export class Backend {
     return operation(() => GroupService.Fetch(name));
   }
 
-  /**
-   * Roept `handler` aan bij elke voortgangsmelding van het ophalen van een groep.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onGroupFetch(handler: (progress: GroupFetchProgress) => void): () => void {
-
-    return Events.On(GroupFetchEvent, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan met de repository waarvan de runs, issues of pull requests op de forge veranderden. Komt alleen
-   * zolang `watchActivity` voor die repository loopt.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onForgeChanged(handler: (root: string) => void): () => void {
-
-    return Events.On(ForgeChangedEvent, (event) => handler(event.data.root));
-  }
-
-  /**
-   * Roept `handler` aan bij elke voortgangsmelding van fetch, pull of push.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onSyncProgress(handler: (progress: SyncProgress) => void): () => void {
-
-    return Events.On(SyncProgressEvent, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan als git de gebruiker iets vraagt, zoals een wachtwoord.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onAskpassRequest(handler: (request: AskpassRequest) => void): () => void {
-
-    return Events.On(AskpassRequestEvent, (event) => handler(event.data));
-  }
-
   /** De stand van het MCP-endpoint. */
   mcpStatus(): Promise<EndpointStatus> {
 
@@ -4111,46 +3924,6 @@ export class Backend {
   reportGuiState(state: GuiState): Promise<void> {
 
     return call(() => EndpointService.ReportState(state));
-  }
-
-  /**
-   * Roept `handler` aan als een MCP-client om bevestiging van een actie vraagt.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onMcpConfirm(handler: (request: ConfirmRequest) => void): () => void {
-
-    return Events.On(McpConfirm, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan als een vraag niet meer beantwoord hoeft te worden (te laat, of de client ging weg).
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onMcpConfirmClosed(handler: (id: string) => void): () => void {
-
-    return Events.On(McpConfirmClosed, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan als een MCP-client de app iets wil laten tonen.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onMcpShow(handler: (request: ShowRequest) => void): () => void {
-
-    return Events.On(McpShow, (event) => handler(event.data));
-  }
-
-  /**
-   * Roept `handler` aan na elke aanroep van een MCP-tool.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onMcpActivity(handler: (call: LastCall) => void): () => void {
-
-    return Events.On(McpActivity, (event) => handler(event.data));
   }
 
   /** De bewaarde gesprekken met Claude waarin `query` voorkomt, de nieuwste eerst; leeg geeft ze alle. */
@@ -4495,16 +4268,6 @@ export class Backend {
     return call(() => AssistantService.Restore(root, id));
   }
 
-  /**
-   * Roept `handler` aan bij elk event van een gesprek met Claude.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onAssistantEvent(handler: (event: AssistantEventData) => void): () => void {
-
-    return Events.On(AssistantEvent, (event) => handler(event.data));
-  }
-
   /** Of de app met Windows kan starten, en of dat aan staat. */
   autostartStatus(): Promise<AutostartStatus> {
 
@@ -4658,15 +4421,6 @@ export class Backend {
     return call(() => Window.SetTitle(title));
   }
 
-  /**
-   * Roept `handler` aan als de git-metadata van een geopende repository verandert.
-   *
-   * @returns een functie die het luisteren stopt.
-   */
-  onRepositoryChanged(handler: (root: string) => void): () => void {
-
-    return Events.On(RepoChanged, (event) => handler(event.data));
-  }
 }
 
 /**

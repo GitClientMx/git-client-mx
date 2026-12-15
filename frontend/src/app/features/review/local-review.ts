@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { Backend, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
+import { Backend, BackendEvent, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { plural, shortHash } from '../../shared/format';
 import { RequestActions } from '../requests/request-actions';
@@ -332,7 +332,7 @@ export class LocalReview {
     });
 
     // Een agent antwoordt met reply_to_comment en meldt daarna zijn status: dan staan de antwoorden er.
-    const stop = this.backend.onWorktreeStatus(() => void this.read(this.repositories.repository()?.root, this.branch(), false));
+    const stop = this.backend.on(BackendEvent.WorktreesStatus, () => void this.read(this.repositories.repository()?.root, this.branch(), false));
 
     inject(DestroyRef).onDestroy(stop);
   }

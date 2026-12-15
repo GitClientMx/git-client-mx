@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, BisectPhase, BisectState, BisectVerdict, OperationKind } from '../wails/backend';
+import { Backend, BackendEvent, BisectPhase, BisectState, BisectVerdict, OperationKind } from '../wails/backend';
 import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { Latest } from './latest';
@@ -118,7 +118,7 @@ export class BisectStore {
 
     // Hoeveel stappen van de lus al een oordeel hadden: bij een nieuw oordeel verschoof git.
     let judged = 0;
-    const stop = this.backend.onBisectRun((root, run) => {
+    const stop = this.backend.on(BackendEvent.BisectRun, ({ root, run }) => {
       if (root !== this.root()) {
         return;
       }

@@ -10,8 +10,12 @@ import {
   AssistantEventData,
   AssistantStatus,
   ScheduleOverview,
+  ScheduleRecord,
   SmallThings,
   Backend,
+  BackendEvent,
+  BackendEventName,
+  BackendEvents,
   BisectRun,
   BranchList,
   GitFlowSettings,
@@ -96,6 +100,9 @@ import { signingInfo, signingPlan } from './fake-signing';
 import { rebaseCommit, rebasePlan } from './rebase-fixture';
 import { noStructure } from './structure-fixture';
 
+/** Een handler van Backend.on voor event E. */
+type EventHandler<E extends BackendEventName> = (data: BackendEvents[E]) => void;
+
 /** Methodes van Backend die een gewone vi.fn() zijn. */
 type Mocked = { [K in keyof Backend]: Mock<Backend[K]> };
 
@@ -146,6 +153,10 @@ type Emitters = {
   emitRepro(root: string): void;
   /** Doet alsof de mutatiecheck van `root` veranderde. */
   emitMutationCheck(root: string): void;
+  /** Doet alsof er een map aan de draaiende app gegeven is (`launch:open`). */
+  emitLaunchOpen(): void;
+  /** Doet alsof de scheduler een uitkomst meldt. */
+  emitScheduleStarted(record: ScheduleRecord): void;
 };
 
 /** De stand van de scheduler: aan, niets gepland en nog niets gebeurd. */
@@ -936,27 +947,28 @@ function cleanBackport(target: string): Awaited<ReturnType<Backend['backportRun'
  */
 export function createFakeBackend(): FakeBackend {
 
-  const listeners = new Set<(root: string) => void>();
-  const fileListeners = new Set<Parameters<Backend['onFileChanged']>[0]>();
-  const progressListeners = new Set<(progress: SyncProgress) => void>();
-  const forgeListeners = new Set<(root: string) => void>();
-  const groupFetchListeners = new Set<(progress: GroupFetchProgress) => void>();
-  const askpassListeners = new Set<(request: AskpassRequest) => void>();
-  const confirmListeners = new Set<(request: ConfirmRequest) => void>();
-  const closedListeners = new Set<(id: string) => void>();
-  const showListeners = new Set<(request: ShowRequest) => void>();
-  const activityListeners = new Set<(call: LastCall) => void>();
-  const assistantListeners = new Set<(event: AssistantEventData) => void>();
-  const worktreeListeners = new Set<(path: string) => void>();
-  const noteListeners = new Set<(root: string) => void>();
   const outputListeners = new Set<(id: string, data: Uint8Array) => void>();
-  const exitListeners = new Set<(exit: TerminalExit) => void>();
-  const promptListeners = new Set<(change: TerminalPrompt) => void>();
-  const queueListeners = new Set<(main: string) => void>();
-  const semanticListeners = new Set<(main: string) => void>();
-  const bisectListeners = new Set<(root: string, run: BisectRun) => void>();
-  const reproListeners = new Set<(root: string) => void>();
-  const mutationListeners = new Set<(root: string) => void>();
+  // Per event de handlers. De lijst kent het type van de data niet per naam; listen en send houden naam en data bij elkaar.
+  const handlers = new Map<BackendEventName, Set<EventHandler<BackendEventName>>>();
+
+  // listen is Backend.on: onthoudt de handler, zodat een test het event kan sturen.
+  function listen<E extends BackendEventName>(event: E, handler: (data: BackendEvents[E]) => void): () => void {
+
+    const set = handlers.get(event) ?? new Set<EventHandler<BackendEventName>>();
+    const stored = handler as EventHandler<BackendEventName>;
+
+    handlers.set(event, set);
+    set.add(stored);
+
+    return () => set.delete(stored);
+  }
+
+  // send doet alsof de Go-kant het event stuurt.
+  function send<E extends BackendEventName>(event: E, data: BackendEvents[E]): void {
+
+    handlers.get(event)?.forEach((handler) => handler(data));
+  }
+
 
   return lazyMocks<Mocked, Emitters>({
     mergeQueue: () => vi.fn<Backend['mergeQueue']>(() => Promise.resolve(mergeQueueList())),
@@ -983,11 +995,6 @@ export function createFakeBackend(): FakeBackend {
     testsForFile: () => vi.fn<Backend['testsForFile']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
     relatedTests: () => vi.fn<Backend['relatedTests']>().mockResolvedValue({ tests: [], more: 0, command: '', unrunnable: 0 }),
     runRelatedTests: () => vi.fn<Backend['runRelatedTests']>().mockRejectedValue(new Error('runRelatedTests is not mocked')),
-    onMutationCheck: () => vi.fn<Backend['onMutationCheck']>((handler) => {
-      mutationListeners.add(handler);
-
-      return () => mutationListeners.delete(handler);
-    }),
     mutationStatus: () => vi.fn<Backend['mutationStatus']>().mockResolvedValue(null),
     startMutationCheck: () => vi.fn<Backend['startMutationCheck']>().mockResolvedValue(undefined),
     cancelMutationCheck: () => vi.fn<Backend['cancelMutationCheck']>().mockResolvedValue(undefined),
@@ -1044,22 +1051,12 @@ export function createFakeBackend(): FakeBackend {
     suggestTestCommand: () => vi.fn<Backend['suggestTestCommand']>().mockResolvedValue({ command: '', from: [] }),
     agentBoundaries: () => vi.fn<Backend['agentBoundaries']>().mockResolvedValue([]),
     saveAgentBoundaries: () => vi.fn<Backend['saveAgentBoundaries']>((_root, boundaries) => Promise.resolve(boundaries)),
-    onMergeQueue: () => vi.fn<Backend['onMergeQueue']>((handler) => {
-      queueListeners.add(handler);
-
-      return () => queueListeners.delete(handler);
-    }),
     semanticConflicts: () => vi.fn<Backend['semanticConflicts']>().mockResolvedValue({ command: '', withTests: false, warnings: [], checking: false, pairs: 0, skipped: 0 }),
     sendSemanticFeedback: () => vi.fn<Backend['sendSemanticFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     stopSemanticCheck: () => vi.fn<Backend['stopSemanticCheck']>().mockResolvedValue(undefined),
     setBuildCommand: () => vi.fn<Backend['setBuildCommand']>().mockResolvedValue(undefined),
     suggestBuildCommand: () => vi.fn<Backend['suggestBuildCommand']>().mockResolvedValue(''),
     setBuildWithTests: () => vi.fn<Backend['setBuildWithTests']>().mockResolvedValue(undefined),
-    onSemanticConflicts: () => vi.fn<Backend['onSemanticConflicts']>((handler) => {
-      semanticListeners.add(handler);
-
-      return () => semanticListeners.delete(handler);
-    }),
     worktrees: () => vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
     worktreeFiles: () => vi.fn<Backend['worktreeFiles']>().mockResolvedValue([]),
     worktreeDiff: () => vi.fn<Backend['worktreeDiff']>().mockResolvedValue(EMPTY_DIFF),
@@ -1071,11 +1068,6 @@ export function createFakeBackend(): FakeBackend {
     startAgent: () => vi.fn<Backend['startAgent']>().mockResolvedValue(undefined),
     dismissStuck: () => vi.fn<Backend['dismissStuck']>().mockResolvedValue(undefined),
     openInClaudeDesktop: () => vi.fn<Backend['openInClaudeDesktop']>().mockResolvedValue(undefined),
-    onWorktreeStatus: () => vi.fn<Backend['onWorktreeStatus']>((handler) => {
-      worktreeListeners.add(handler);
-
-      return () => worktreeListeners.delete(handler);
-    }),
     startAgentInApp: () => vi.fn<Backend['startAgentInApp']>((_root, path) => Promise.resolve(terminal({ path, title: path.split('\\').pop() ?? path }))),
     startShellInApp: () => vi.fn<Backend['startShellInApp']>((root) => Promise.resolve(terminal({ path: root, title: 'Terminal', shell: true }))),
     createAgents: () => vi.fn<Backend['createAgents']>((_root, request) => Promise.resolve(request.attempts === 1
@@ -1103,20 +1095,11 @@ export function createFakeBackend(): FakeBackend {
     closeTerminal: () => vi.fn<Backend['closeTerminal']>().mockResolvedValue(undefined),
     agentCleanup: () => vi.fn<Backend['agentCleanup']>().mockResolvedValue(agentCleanup({ name: '' })),
     cleanUpAgent: () => vi.fn<Backend['cleanUpAgent']>().mockResolvedValue(undefined),
+    on: () => vi.fn<Backend['on']>(listen),
     onTerminalOutput: () => vi.fn<Backend['onTerminalOutput']>((handler) => {
       outputListeners.add(handler);
 
       return () => outputListeners.delete(handler);
-    }),
-    onTerminalExited: () => vi.fn<Backend['onTerminalExited']>((handler) => {
-      exitListeners.add(handler);
-
-      return () => exitListeners.delete(handler);
-    }),
-    onTerminalPrompt: () => vi.fn<Backend['onTerminalPrompt']>((handler) => {
-      promptListeners.add(handler);
-
-      return () => promptListeners.delete(handler);
     }),
     branches: () => vi.fn<Backend['branches']>(() => Promise.resolve(branchList())),
     switchBranch: () => vi.fn<Backend['switchBranch']>().mockResolvedValue(undefined),
@@ -1203,24 +1186,9 @@ export function createFakeBackend(): FakeBackend {
     sshKeys: () => vi.fn<Backend['sshKeys']>(() => Promise.resolve(sshKeys())),
     generateSshKey: () => vi.fn<Backend['generateSshKey']>((name, comment) => Promise.resolve(sshKey({ name, comment, default: false }))),
     removeSshKey: () => vi.fn<Backend['removeSshKey']>().mockResolvedValue(undefined),
-    onSyncProgress: () => vi.fn<Backend['onSyncProgress']>((handler) => {
-      progressListeners.add(handler);
-
-      return () => progressListeners.delete(handler);
-    }),
-    onAskpassRequest: () => vi.fn<Backend['onAskpassRequest']>((handler) => {
-      askpassListeners.add(handler);
-
-      return () => askpassListeners.delete(handler);
-    }),
     watchActivity: () => vi.fn<Backend['watchActivity']>().mockResolvedValue(undefined),
     unwatchActivity: () => vi.fn<Backend['unwatchActivity']>().mockResolvedValue(undefined),
     boostActivity: () => vi.fn<Backend['boostActivity']>().mockResolvedValue(undefined),
-    onForgeChanged: () => vi.fn<Backend['onForgeChanged']>((handler) => {
-      forgeListeners.add(handler);
-
-      return () => forgeListeners.delete(handler);
-    }),
     acrossMembers: () => vi.fn<Backend['acrossMembers']>().mockResolvedValue([]),
     acrossRepository: () => vi.fn<Backend['acrossRepository']>((_group, path) => Promise.resolve(acrossRepository(path))),
     acrossLocal: () => vi.fn<Backend['acrossLocal']>((_group, path) => Promise.resolve(acrossRepository(path))),
@@ -1236,11 +1204,6 @@ export function createFakeBackend(): FakeBackend {
     addGroupFolder: () => vi.fn<Backend['addGroupFolder']>().mockResolvedValue(undefined),
     removeGroupFolder: () => vi.fn<Backend['removeGroupFolder']>().mockResolvedValue(undefined),
     fetchGroup: () => vi.fn<Backend['fetchGroup']>((name) => operation({ group: name, results: [], fetched: 0, failed: 0, skipped: 0 })),
-    onGroupFetch: () => vi.fn<Backend['onGroupFetch']>((handler) => {
-      groupFetchListeners.add(handler);
-
-      return () => groupFetchListeners.delete(handler);
-    }),
     mcpStatus: () => vi.fn<Backend['mcpStatus']>(() => Promise.resolve(endpointStatus())),
     saveMcp: () => vi.fn<Backend['saveMcp']>((enabled, port) => Promise.resolve(endpointStatus({ enabled, running: enabled, port, url: `http://127.0.0.1:${port}/mcp` }))),
     saveMcpActions: () => vi.fn<Backend['saveMcpActions']>((actions) => Promise.resolve(endpointStatus({ actions }))),
@@ -1249,26 +1212,6 @@ export function createFakeBackend(): FakeBackend {
     mcpAuditLog: () => vi.fn<Backend['mcpAuditLog']>().mockResolvedValue([]),
     answerMcp: () => vi.fn<Backend['answerMcp']>().mockResolvedValue(undefined),
     reportGuiState: () => vi.fn<Backend['reportGuiState']>().mockResolvedValue(undefined),
-    onMcpConfirm: () => vi.fn<Backend['onMcpConfirm']>((handler) => {
-      confirmListeners.add(handler);
-
-      return () => confirmListeners.delete(handler);
-    }),
-    onMcpConfirmClosed: () => vi.fn<Backend['onMcpConfirmClosed']>((handler) => {
-      closedListeners.add(handler);
-
-      return () => closedListeners.delete(handler);
-    }),
-    onMcpShow: () => vi.fn<Backend['onMcpShow']>((handler) => {
-      showListeners.add(handler);
-
-      return () => showListeners.delete(handler);
-    }),
-    onMcpActivity: () => vi.fn<Backend['onMcpActivity']>((handler) => {
-      activityListeners.add(handler);
-
-      return () => activityListeners.delete(handler);
-    }),
     assistantStatus: () => vi.fn<Backend['assistantStatus']>(() => Promise.resolve(assistantStatus())),
     saveAssistantKey: () => vi.fn<Backend['saveAssistantKey']>(() => Promise.resolve(assistantStatus())),
     removeAssistantKey: () => vi.fn<Backend['removeAssistantKey']>(() => Promise.resolve(assistantStatus({ hasKey: false }))),
@@ -1339,19 +1282,10 @@ export function createFakeBackend(): FakeBackend {
     confirmBeforeSending: () => vi.fn<Backend['confirmBeforeSending']>().mockResolvedValue(false),
     setConfirmBeforeSending: () => vi.fn<Backend['setConfirmBeforeSending']>().mockResolvedValue(undefined),
     restore: () => vi.fn<Backend['restore']>().mockResolvedValue(undefined),
-    onAssistantEvent: () => vi.fn<Backend['onAssistantEvent']>((handler) => {
-      assistantListeners.add(handler);
-
-      return () => assistantListeners.delete(handler);
-    }),
     gitInfo: () => vi.fn<Backend['gitInfo']>().mockResolvedValue(GIT_INFO),
     notices: () => vi.fn<Backend['notices']>().mockResolvedValue([]),
     setNotice: () => vi.fn<Backend['setNotice']>().mockResolvedValue(undefined),
     takeLaunchPath: () => vi.fn<Backend['takeLaunchPath']>().mockResolvedValue(''),
-    onLaunchOpen: () => vi.fn<Backend['onLaunchOpen']>(() => () => undefined),
-    onAttentionOpen: () => vi.fn<Backend['onAttentionOpen']>(() => () => undefined),
-    onTrayAction: () => vi.fn<Backend['onTrayAction']>(() => () => undefined),
-    onScheduleStarted: () => vi.fn<Backend['onScheduleStarted']>(() => () => undefined),
     ignorePattern: () => vi.fn<Backend['ignorePattern']>((path, scope) => Promise.resolve(`${scope}:${path}`)),
     ignoreFile: () => vi.fn<Backend['ignoreFile']>((_root, _path, scope) => Promise.resolve({ pattern: `${scope}`, added: true, tracked: [] })),
     stopTracking: () => vi.fn<Backend['stopTracking']>().mockResolvedValue(undefined),
@@ -1499,11 +1433,6 @@ export function createFakeBackend(): FakeBackend {
     stopBisect: () => vi.fn<Backend['stopBisect']>().mockResolvedValue(undefined),
     bisectLog: () => vi.fn<Backend['bisectLog']>().mockResolvedValue('git bisect start'),
     replayBisect: () => vi.fn<Backend['replayBisect']>().mockResolvedValue(undefined),
-    onRepro: () => vi.fn<Backend['onRepro']>((handler) => {
-      reproListeners.add(handler);
-
-      return () => reproListeners.delete(handler);
-    }),
     reproStatus: () => vi.fn<Backend['reproStatus']>().mockResolvedValue(null),
     runRepro: () => vi.fn<Backend['runRepro']>().mockResolvedValue(undefined),
     cancelRepro: () => vi.fn<Backend['cancelRepro']>().mockResolvedValue(undefined),
@@ -1512,11 +1441,6 @@ export function createFakeBackend(): FakeBackend {
     reproWriterState: () => vi.fn<Backend['reproWriterState']>().mockResolvedValue({ phase: 'idle', started: new Date(0), bad: '', good: '', status: null, result: null }),
     finishReproWriter: () => vi.fn<Backend['finishReproWriter']>().mockRejectedValue(new Error('finishReproWriter is not mocked')),
     discardReproWriter: () => vi.fn<Backend['discardReproWriter']>().mockResolvedValue(undefined),
-    onBisectRun: () => vi.fn<Backend['onBisectRun']>((handler) => {
-      bisectListeners.add(handler);
-
-      return () => bisectListeners.delete(handler);
-    }),
     undoList: () => vi.fn<Backend['undoList']>().mockResolvedValue([]),
     undo: () => vi.fn<Backend['undo']>().mockResolvedValue(undefined),
     redoList: () => vi.fn<Backend['redoList']>().mockResolvedValue([]),
@@ -1636,11 +1560,6 @@ export function createFakeBackend(): FakeBackend {
     noteSuggestions: () => vi.fn<Backend['noteSuggestions']>().mockResolvedValue([]),
     approveNoteSuggestions: () => vi.fn<Backend['approveNoteSuggestions']>().mockResolvedValue(undefined),
     dismissNoteSuggestions: () => vi.fn<Backend['dismissNoteSuggestions']>().mockResolvedValue(undefined),
-    onNoteSuggested: () => vi.fn<Backend['onNoteSuggested']>((handler) => {
-      noteListeners.add(handler);
-
-      return () => noteListeners.delete(handler);
-    }),
     localReviewThreads: () => vi.fn<Backend['localReviewThreads']>().mockResolvedValue([]),
     addScreenshotComment: () => vi.fn<Backend['addScreenshotComment']>().mockResolvedValue(localThread()),
     addLocalReviewComment: () => vi.fn<Backend['addLocalReviewComment']>().mockResolvedValue(localThread()),
@@ -1814,42 +1733,40 @@ export function createFakeBackend(): FakeBackend {
     openUrl: () => vi.fn<Backend['openUrl']>().mockResolvedValue(undefined),
     chooseDirectory: () => vi.fn<Backend['chooseDirectory']>().mockResolvedValue(null),
     setWindowTitle: () => vi.fn<Backend['setWindowTitle']>().mockResolvedValue(undefined),
-    onRepositoryChanged: () => vi.fn<Backend['onRepositoryChanged']>((handler) => {
-      listeners.add(handler);
-
-      return () => listeners.delete(handler);
-    }),
     watchFile: () => vi.fn<Backend['watchFile']>().mockResolvedValue(undefined),
     unwatchFile: () => vi.fn<Backend['unwatchFile']>().mockResolvedValue(undefined),
-    onFileChanged: () => vi.fn<Backend['onFileChanged']>((handler) => {
-      fileListeners.add(handler);
-
-      return () => fileListeners.delete(handler);
-    }),
   }, {
+    emitLaunchOpen(): void {
+
+      send(BackendEvent.LaunchOpen, undefined);
+    },
+    emitScheduleStarted(record: ScheduleRecord): void {
+
+      send(BackendEvent.ScheduleStarted, record);
+    },
     emitMutationCheck(root: string): void {
 
-      mutationListeners.forEach((listener) => listener(root));
+      send(BackendEvent.MutationChanged, root);
     },
     emitMergeQueue(main: string): void {
 
-      queueListeners.forEach((listener) => listener(main));
+      send(BackendEvent.MergequeueChanged, main);
     },
     emitSemantic(main: string): void {
 
-      semanticListeners.forEach((listener) => listener(main));
+      send(BackendEvent.SemanticChanged, main);
     },
     emitNoteSuggested(root: string): void {
 
-      noteListeners.forEach((listener) => listener(root));
+      send(BackendEvent.NotesSuggested, root);
     },
     emitWorktreeStatus(path: string): void {
 
-      worktreeListeners.forEach((listener) => listener(path));
+      send(BackendEvent.WorktreesStatus, path);
     },
     emitTerminalPrompt(change: TerminalPrompt): void {
 
-      promptListeners.forEach((listener) => listener(change));
+      send(BackendEvent.TerminalPrompt, change);
     },
     emitTerminalOutput(id: string, text: string): void {
 
@@ -1859,39 +1776,39 @@ export function createFakeBackend(): FakeBackend {
     },
     emitTerminalExited(exit: TerminalExit): void {
 
-      exitListeners.forEach((listener) => listener(exit));
+      send(BackendEvent.TerminalExited, exit);
     },
     emitGroupFetch(progress: GroupFetchProgress): void {
 
-      groupFetchListeners.forEach((listener) => listener(progress));
+      send(BackendEvent.GroupFetch, progress);
     },
     emitForgeChanged(root: string): void {
 
-      forgeListeners.forEach((listener) => listener(root));
+      send(BackendEvent.ForgeChanged, { root });
     },
     emitSyncProgress(progress: SyncProgress): void {
 
-      progressListeners.forEach((listener) => listener(progress));
+      send(BackendEvent.SyncProgress, progress);
     },
     emitAskpassRequest(request: AskpassRequest): void {
 
-      askpassListeners.forEach((listener) => listener(request));
+      send(BackendEvent.AskpassRequest, request);
     },
     emitMcpConfirm(request: ConfirmRequest): void {
 
-      confirmListeners.forEach((listener) => listener(request));
+      send(BackendEvent.McpConfirm, request);
     },
     emitMcpConfirmClosed(id: string): void {
 
-      closedListeners.forEach((listener) => listener(id));
+      send(BackendEvent.McpConfirmClosed, id);
     },
     emitMcpShow(request: ShowRequest): void {
 
-      showListeners.forEach((listener) => listener(request));
+      send(BackendEvent.McpShow, request);
     },
     emitMcpActivity(call: LastCall): void {
 
-      activityListeners.forEach((listener) => listener(call));
+      send(BackendEvent.McpActivity, call);
     },
     emitAssistantEvent(event): void {
 
@@ -1910,27 +1827,23 @@ export function createFakeBackend(): FakeBackend {
         ...event,
       };
 
-      assistantListeners.forEach((listener) => listener(full));
+      send(BackendEvent.AssistantEvent, full);
     },
     emitRepro(root: string): void {
 
-      reproListeners.forEach((listener) => listener(root));
+      send(BackendEvent.BisectRepro, root);
     },
     emitBisectRun(root: string, run: BisectRun): void {
 
-      bisectListeners.forEach((listener) => listener(root, run));
+      send(BackendEvent.BisectRun, { root, run });
     },
     emitFileChanged(root: string, path: string): void {
 
-      for (const listener of fileListeners) {
-        listener({ root, path });
-      }
+      send(BackendEvent.BrowseFileChanged, { root, path });
     },
     emitRepositoryChanged(root: string): void {
 
-      for (const listener of listeners) {
-        listener(root);
-      }
+      send(BackendEvent.RepoChanged, root);
     },
   });
 }
