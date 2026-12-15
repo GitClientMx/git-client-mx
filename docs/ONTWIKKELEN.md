@@ -192,6 +192,7 @@ Stap voor stap, van het insteken van de kaartlezer tot de release op de drie ser
 | `GIT_CLIENT_MX_CREDENTIAL_TEST=1` | Ook de test die echt in Windows Referentiebeheer schrijft (eigen voorvoegsel) |
 | `GIT_CLIENT_MX_ASKPASS_EXE` | Askpass testen met de echte app-binary |
 | `GIT_CLIENT_MX_MCP_TOKEN` | Alleen servermodus: vast token voor het MCP-endpoint |
+| `WAILS_SERVER_HOST` | Alleen servermodus: moet loopback zijn (`localhost`, `127.0.0.1`, `::1`); een ander adres weigert de start, want de servermodus heeft geen aanmelding |
 | `GIT_CLIENT_MX_WSL_TEST=<distro>` | `go test -run InRealWSL ./internal/services` op Windows |
 | `GCMX_REAL_CLAUDE=1`, `GCMX_REAL_CLAUDE_DIR` | Tests in `internal/desktop` met een echte Claude Code |
 

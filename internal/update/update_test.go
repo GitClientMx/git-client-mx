@@ -384,3 +384,29 @@ func TestConcurrentDownloadsKeepAValidInstaller(t *testing.T) {
 		t.Errorf("er staan %d bestanden in dir, verwacht 1", len(entries))
 	}
 }
+
+func TestFetchHashCatchesReplacedInstaller(t *testing.T) {
+	f := newForge(t)
+	client := f.client()
+
+	release, err := client.Latest(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := client.Fetch(context.Background(), release, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyFile(got.Path, got.SHA256); err != nil {
+		t.Fatalf("VerifyFile of the fetched installer = %v", err)
+	}
+
+	// Een ander proces vervangt het bestand tussen ophalen en starten.
+	if err := os.WriteFile(got.Path, []byte("MZ vervangen"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyFile(got.Path, got.SHA256); !errors.Is(err, ErrChecksum) {
+		t.Fatalf("VerifyFile of a replaced installer = %v, want ErrChecksum", err)
+	}
+}
