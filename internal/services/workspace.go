@@ -32,11 +32,16 @@ type Workspace struct {
 	origins *originRegistry
 	// configTrust onthoudt welke risicovolle config de gebruiker vertrouwt (zie configtrust.go); nil als er geen is.
 	configTrust ConfigTrustStore
+	// guardCache onthoudt kort per map welke opties de config-bewaking gaf, zodat niet elke git-aanroep de config leest.
+	guardCache map[string]guardEntry
 }
 
 // NewWorkspace maakt een Workspace zonder open repositories.
 func NewWorkspace(runner *git.Runner) *Workspace {
-	return &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}, undo: newUndoLog(), origins: newOriginRegistry()}
+	w := &Workspace{git: runner, open: map[string]struct{}{}, busy: map[string]bool{}, gitDirs: map[string]string{}, undo: newUndoLog(), origins: newOriginRegistry(), guardCache: map[string]guardEntry{}}
+	runner.SetConfigGuard(w.configGuard)
+
+	return w
 }
 
 // SetHelper zet de binary die git als editor van een interactieve rebase start: de app zelf, die

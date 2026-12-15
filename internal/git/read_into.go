@@ -19,7 +19,7 @@ func (r *Runner) ReadInto(ctx context.Context, dir string, w io.Writer, args ...
 		return err
 	}
 
-	cmd := exec.CommandContext(ctx, binary, append(baseArgs(true), withSafeDiff(args)...)...)
+	cmd := exec.CommandContext(ctx, binary, append(r.baseArgsFor(ctx, dir, true), withSafeDiff(args)...)...)
 	cmd.Dir = dir
 	cmd.Env = r.environment()
 	cmd.SysProcAttr = sysProcAttr()
