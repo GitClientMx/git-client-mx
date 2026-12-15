@@ -2,6 +2,8 @@ package git
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -38,15 +40,47 @@ func (r *Runner) ActiveCommitHooks(ctx context.Context, root string) ([]string, 
 
 	var active []string
 	for _, name := range commitHooks {
-		info, err := os.Stat(filepath.Join(dir, name))
-		if err != nil || info.IsDir() {
-			continue
+		if hookRuns(filepath.Join(dir, name)) {
+			active = append(active, name)
 		}
-		if runtime.GOOS != "windows" && info.Mode()&0o111 == 0 {
-			continue
-		}
-		active = append(active, name)
 	}
 
 	return active, nil
+}
+
+// ActiveHooks geeft alle hooks die in deze repository bestaan en die git zou starten, op naam. Voorbeelden (".sample") en
+// bestanden die niet uitvoerbaar zijn tellen niet mee, zoals bij ActiveCommitHooks.
+func (r *Runner) ActiveHooks(ctx context.Context, root string) ([]string, error) {
+	dir, err := r.HooksDir(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		// Geen hooks-map: geen hooks.
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var active []string
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".sample") && hookRuns(filepath.Join(dir, entry.Name())) {
+			active = append(active, entry.Name())
+		}
+	}
+
+	return active, nil
+}
+
+// hookRuns zegt of het bestand een hook is die git start: een bestand, en buiten Windows uitvoerbaar.
+func hookRuns(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return false
+	}
+
+	return runtime.GOOS == "windows" || info.Mode()&0o111 != 0
 }

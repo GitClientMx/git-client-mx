@@ -6,11 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
+
+	"git-client-mx/internal/git"
 )
 
 type fakeToolbox struct {
@@ -334,5 +339,53 @@ func TestTheLoopSurvivesToolSearch(t *testing.T) {
 	}
 	if result, isError := toolResult(t, h.api.request(t, 1), "t1"); isError || result != "uitkomst van tool_05" {
 		t.Errorf("tool result = %q, %v", result, isError)
+	}
+}
+
+// Een stap die hooks van de repository start (commit, merge, checkout, …) krijgt een waarschuwing boven het plan, als de repository hooks
+// heeft; een voorbeeldhook (.sample) en een stap die geen hooks start (add) niet.
+func TestAPlanWithAHookRunningStepGetsANotice(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	if out, err := exec.CommandContext(context.Background(), "git", "init", "-q", root).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+	hooks := filepath.Join(root, ".git", "hooks")
+	if err := os.MkdirAll(hooks, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hooks, "pre-commit.sample"), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	m := NewManager(Options{Runner: git.NewRunner()})
+	c := &conversation{id: "c1", root: root, waiting: map[string]chan decision{}}
+	propose := func(args string) *Plan {
+		var plan *Plan
+		ctx, cancel := context.WithCancel(context.Background())
+		m.options.Emit = func(e Event) {
+			if e.Type == EventPlan {
+				plan = e.Plan
+				cancel()
+			}
+		}
+		m.planTool(ctx, c, json.RawMessage(`{"summary":"s","steps":[{"args":`+args+`,"explanation":"e"}]}`))
+
+		return plan
+	}
+
+	if plan := propose(`["commit","-m","x"]`); plan == nil || plan.Notice != "" {
+		t.Fatalf("a commit in a repository with only a sample hook: %+v", plan)
+	}
+
+	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if plan := propose(`["add","a.txt"]`); plan == nil || plan.Notice != "" {
+		t.Errorf("add runs no hooks, but the plan has a notice: %+v", plan)
+	}
+	if plan := propose(`["commit","-m","x"]`); plan == nil || !strings.Contains(plan.Notice, "pre-commit") || strings.Contains(plan.Notice, "sample") {
+		t.Errorf("a commit with a pre-commit hook: %+v", plan)
 	}
 }
