@@ -58,6 +58,7 @@ func TestCheck(t *testing.T) {
 		{"gc --prune=now", "", "not on the list"},
 		{"update-ref -d refs/heads/main", "", "not on the list"},
 		{"filter-branch", "", "not on the list"},
+		{"range-diff main feature", "", "not on the list"},
 		{"push --mirror", "", "--mirror"},
 
 		// Wat wel moet blijven werken, ook al lijkt het op wat hieronder verboden is.

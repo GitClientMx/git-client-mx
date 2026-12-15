@@ -40,8 +40,11 @@ const (
 var readOnly = []string{
 	"status", "log", "show", "diff", "rev-parse", "rev-list", "ls-files", "ls-tree", "cat-file", "merge-base",
 	"describe", "shortlog", "blame", "for-each-ref", "name-rev", "count-objects", "check-ignore", "check-attr",
-	"grep", "whatchanged", "version", "cherry", "range-diff", "show-ref", "var",
+	"grep", "whatchanged", "version", "cherry", "show-ref", "var",
 }
+
+// range-diff staat hier bewust niet: het start de textconv-filters van de repository (git 2.43) en kent geen optie om dat uit te zetten
+// (--no-textconv wordt genegeerd, en wat na "--" staat is een pathspec). Zonder plan of vraag mag Claude het dus niet draaien.
 
 // changing zijn subcommando's die de repository veranderen, terug te zetten met het herstelpunt.
 var changing = []string{
