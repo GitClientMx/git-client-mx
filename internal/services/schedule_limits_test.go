@@ -219,6 +219,10 @@ func TestRoutineScheduleOffersThePublishRoutineOnlyWhenAllowed(t *testing.T) {
 	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutinePublish, ScheduleDaily); err != nil {
 		t.Fatal(err)
 	}
+	// De health-routine heeft een ritme van zichzelf; hier gaat het alleen om de publiceerroutine.
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineHealth, ScheduleManual); err != nil {
+		t.Fatal(err)
+	}
 	r.clock = r.clock.Add(2 * dailyInterval)
 
 	allowed := false

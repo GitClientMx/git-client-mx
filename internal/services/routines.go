@@ -24,7 +24,8 @@ import (
 // Een routine heeft een ritme: alleen op verzoek, dagelijks of na een merge. De app plant niets
 // buiten zichzelf: List zegt per routine of hij aan de beurt is (RoutineInfo.Due) en de frontend
 // start hem dan, alleen terwijl de app open staat. Eigen routines zijn toe te voegen en te schrappen.
-// Twee beperkingen houden de
+// De ingebouwde health-routine
+// (BuiltinRoutineHealth) begint met een ritme: elke dag om 10:00. Twee beperkingen houden de
 // branches in toom: hoogstens MaxOpen open routine-branches per repository, en een routine start
 // niet zolang zijn vorige branch open staat. Eén ingebouwde routine mag wel naar buiten: BuiltinRoutinePublish
 // pusht main en de tags naar GitHub en Codeberg. Een routine waarvan de laatste routineRejectLimit
@@ -41,6 +42,11 @@ const (
 	// BuiltinRoutinePublish is het ID van de ingebouwde routine die main en de tags op GitHub en Codeberg zet. Het is
 	// de enige routine die mag pushen.
 	BuiltinRoutinePublish = "publish"
+	// BuiltinRoutineHealth is het ID van de ingebouwde routine die de repository naloopt en het veilige onderhoud doet. Het
+	// is de enige ingebouwde routine met een ritme van zichzelf: builtinHealthSchedule.
+	BuiltinRoutineHealth = "health"
+	// builtinHealthSchedule is het ritme waarmee de health-routine begint; de gebruiker kan het wijzigen.
+	builtinHealthSchedule = ScheduleDaily + "@10:00"
 	// MaxRoutineOpen is de bovengrens die de gebruiker voor open routine-branches kan instellen.
 	MaxRoutineOpen = 20
 	// routineRejectLimit is hoeveel afwijzingen achter elkaar een routine laten pauzeren.
@@ -99,6 +105,17 @@ const builtinPublishTask = `Publish the branch main and the tags of this reposit
 2. If the repository has scripts/sync-remotes.sh, run "bash scripts/sync-remotes.sh <remote>..." with those remote names. Without that script, push the local branch main to each of them with "git push <remote> refs/heads/main:refs/heads/main" (without a local branch main, say so and stop: push no other branch in its place), then each tag that is missing there (for a tag v1.0.0: "git push <remote> refs/tags/v1.0.0:refs/tags/v1.0.0").
 3. Report per remote what was pushed, or that it was already up to date.
 If a push is refused or authentication fails, do not work around it and do not change any git configuration: report the error.`
+
+// builtinHealthTask is de opdracht van de routine die de repository naloopt en optimaliseert. Het onderhoud is dat van
+// git.OptimiseTasks (de knop Optimise onder Repository health): het gooit niets weg. Wat wel iets weggooit of buiten de
+// repository komt (gc, prune, de config), noemt de opdracht als verboden; een bevinding die een bestand oplost, wordt een
+// voorstel op de branch, zoals bij elke routine.
+const builtinHealthTask = `Check the health of this git repository and do the safe upkeep.
+1. Read the state before you change anything: "git count-objects -v" (loose objects, packs, prune-packable, garbage), "git fsck --connectivity-only --no-dangling" and "git worktree list --porcelain" (entries marked prunable). If you have the get_health tool of Git Client MX, read it too: paths that are too long for Windows, names that differ only in case, CRLF in the index, lines missing in .gitattributes and large files.
+2. Optimise: run "git maintenance run --task=commit-graph --task=loose-objects" and then, only if count-objects shows at least one pack, "git maintenance run --task=incremental-repack". This throws nothing away and sends nothing over the network. If git says another process holds the maintenance lock, do not remove the lock: say so and go on.
+3. If the check found something that a file in the repository fixes, such as lines missing in .gitattributes, make that change and commit it on this branch. Otherwise make no commit.
+4. Report the numbers before and after, what fsck said, and what is left for the user to decide, such as stale worktrees, large files or a corrupt object.
+Never run "git gc", "git prune", "git worktree prune" or "git reflog expire", never delete a branch, a tag, a stash or a worktree, never change the git configuration, never push, and never merge.`
 
 // De regels die Run onder de opdracht zet. Alleen de ingebouwde publiceerroutine krijgt publishRules.
 const (
@@ -574,6 +591,8 @@ func builtinRoutines() []settings.Routine {
 		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
 		{ID: BuiltinRoutinePrune, Title: "Prune old releases", Task: builtinPruneTask, Builtin: true, Runs: []settings.RoutineRun{}},
 		{ID: BuiltinRoutinePublish, Title: "Publish to GitHub and Codeberg", Task: builtinPublishTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		// ScheduledAt blijft leeg: refresh zet het op het moment dat de repository de routine voor het eerst ziet.
+		{ID: BuiltinRoutineHealth, Title: "Check and optimise the repository", Task: builtinHealthTask, Builtin: true, Schedule: builtinHealthSchedule, Runs: []settings.RoutineRun{}},
 	}
 }
 
@@ -652,6 +671,14 @@ func (s *RoutineService) refresh(ctx context.Context, root, main string) (routin
 
 	changed := false
 	for i, routine := range view.set.Routines {
+		// Een ingebouwde routine met een eigen ritme (health) is nieuw voor deze repository: het ritme telt vanaf nu,
+		// zoals bij applySchedule, zodat hij niet meteen start maar op zijn eerstvolgende tijdstip. Alleen ingebouwde:
+		// het ritme van een eigen routine zet applySchedule altijd met zijn beginpunt.
+		if routine.Builtin && routine.Schedule != ScheduleManual && routine.ScheduledAt.IsZero() {
+			view.set.Routines[i].ScheduledAt = view.now.UTC()
+			changed = true
+		}
+
 		states := make([]runState, len(routine.Runs))
 		for j, run := range routine.Runs {
 			states[j] = s.classify(ctx, root, run, branches, rejected)

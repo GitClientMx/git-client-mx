@@ -722,7 +722,9 @@ De app is een schil om `git` (waar git een commando heeft, geen eigen algoritme)
 
 ### 80: routines
 
-`services/routines.go`, `features/worktrees/routine-planner.ts`. Een routine is een gewone agent (worktree `routine-<id>-<tijd>`); hij levert hooguit een branch in de wachtrij, er landt niets vanzelf. Ingebouwd: tests, release voorbereiden (tagt en pusht nooit), oude releases (alleen proefrun van `prune.sh`), publiceren naar GitHub en Codeberg.
+`services/routines.go`, `features/worktrees/routine-planner.ts`. Een routine is een gewone agent (worktree `routine-<id>-<tijd>`); hij levert hooguit een branch in de wachtrij, er landt niets vanzelf. Ingebouwd: tests, release voorbereiden (tagt en pusht nooit), oude releases (alleen proefrun van `prune.sh`), publiceren naar GitHub en Codeberg, repository nalopen en optimaliseren (`health`).
+
+- `health` is de enige ingebouwde routine met een ritme van zichzelf: `daily@10:00`. `load` zet een ingebouwde routine er bij elke aanroep opnieuw bij zolang hij niet bewaard is, dus `refresh` stempelt `ScheduledAt` één keer en bewaart dat; daardoor start hij niet meteen na een update maar op de eerstvolgende 10:00. Het onderhoud is dat van `git.OptimiseTasks` (niets weggooien); `gc`, `prune` en de config zijn in de opdracht verboden.
 
 - Publiceren is de enige routine die pusht (`routineRules`: alleen ingebouwd met ID `publish`): main en tags, nooit geforceerd. Standaard op verzoek; een ritme vraagt eerst een bevestiging (`task-actions.ts`). De grenzen van de push zijn alleen opdrachttekst. Bij een fout meldt de agent `blocked`, zodat zijn worktree blijft staan.
 
