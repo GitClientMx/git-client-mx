@@ -6,7 +6,7 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
- * AskpassRequest is een vraag van git of ssh aan de gebruiker: de data van NameAskpass.
+ * AskpassRequest is een vraag van git of ssh aan de gebruiker: de data van NameAskpassRequest.
  */
 export class AskpassRequest {
     /**
@@ -119,7 +119,7 @@ export class ConfirmRequest {
 }
 
 /**
- * FileChanged zegt welk bestand veranderde: de data van NameFileChanged.
+ * FileChanged zegt welk bestand veranderde: de data van NameBrowseFileChanged.
  */
 export class FileChanged {
     "root": string;
@@ -172,7 +172,7 @@ export class ForgeChanged {
 }
 
 /**
- * GroupFetchProgress is één voortgangsmelding van het ophalen van een groep: de data van NameGroupFetch.
+ * GroupFetchProgress is één voortgangsmelding van het ophalen van een groep: de data van NameGroupFetchProgress.
  */
 export class GroupFetchProgress {
     "group": string;

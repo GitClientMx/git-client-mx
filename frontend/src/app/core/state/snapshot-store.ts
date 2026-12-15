@@ -9,7 +9,7 @@ import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { DiffLoader, withImages } from './diff-loader';
 
 /** Hoe lang de backend snapshots bewaart (SnapshotDays in internal/services/snapshots.go). */
@@ -57,7 +57,7 @@ export function snapshotWorktree(snapshot: Snapshot): string {
  * een actie die werk kan weggooien en elke paar minuten zolang de repository open is; deze store
  * toont ze, met per snapshot de bestanden en de diff, en zet er een terug.
  *
- * Laadt pas als de lijst voor het eerst getoond wordt, en ververst daarna bij `repo:changed`: een
+ * Laadt pas als de lijst voor het eerst getoond wordt, en ververst daarna bij `repository:changed`: een
  * nieuwe snapshot verandert een ref in de .git-map.
  */
 @Injectable({ providedIn: 'root' })
@@ -119,7 +119,7 @@ export class SnapshotStore {
     });
 
     // Bij een andere repository opnieuw beginnen; de eerste keer is het dezelfde.
-    onRepositoryChange(this.root, () => this.reset());
+    onRepositorySwitch(this.root, () => this.reset());
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {

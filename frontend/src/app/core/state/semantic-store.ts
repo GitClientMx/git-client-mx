@@ -8,13 +8,13 @@ import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De semantische controle van de cockpit (`SemanticService` in Go): paren open agent-branches die
  * schoon mergen maar samen niet bouwen. Een aanroep van `load` laat Go kijken welke paren een nieuwe
  * commit kregen en die op de achtergrond controleren; Go meldt elke verandering van een uitslag
- * (`semantic:changed`). Het blijft een waarschuwing: er wordt niets geblokkeerd.
+ * (`semantic-conflicts:changed`). Het blijft een waarschuwing: er wordt niets geblokkeerd.
  */
 @Injectable({ providedIn: 'root' })
 export class SemanticStore {
@@ -45,7 +45,7 @@ export class SemanticStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.report.reset();
       this.action.reset();
 
@@ -54,7 +54,7 @@ export class SemanticStore {
       }
     });
 
-    const stop = this.backend.on(BackendEvent.SemanticChanged, (main) => {
+    const stop = this.backend.on(BackendEvent.SemanticConflictsChanged, (main) => {
       if (this.watching.active && main === this.root()) {
         void this.load();
       }

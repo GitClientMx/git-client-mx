@@ -111,7 +111,7 @@ type BisectRunStep struct {
 	DurationMs int64  `json:"durationMs"`
 }
 
-// BisectRunEvent is de data van events.NameBisectRun.
+// BisectRunEvent is de data van events.NameBisectRunChanged.
 type BisectRunEvent struct {
 	Root string    `json:"root"`
 	Run  BisectRun `json:"run"`
@@ -313,7 +313,7 @@ func (s *BisectService) Mark(ctx context.Context, root string, verdict BisectVer
 
 // Run start de automatische bisect: het testcommando op de commit die getest wordt, het oordeel
 // uit de exitcode, en zo verder tot de eerste foute commit gevonden is. Run keert meteen terug;
-// de voortgang komt als events.NameBisectRun, en State geeft hem ook. Zolang de lus loopt, is de
+// de voortgang komt als events.NameBisectRunChanged, en State geeft hem ook. Zolang de lus loopt, is de
 // repository bezig (busy). CancelRun of Stop breekt hem af.
 func (s *BisectService) Run(ctx context.Context, root string) error {
 	if err := s.workspace.require(root); err != nil {

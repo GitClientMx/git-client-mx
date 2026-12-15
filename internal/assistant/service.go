@@ -22,9 +22,9 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// FrontendEvent brengt een Event naar de frontend: zie events.NameAssistant. De definitie staat hier omdat package events het
+// FrontendEvent brengt een Event naar de frontend: zie events.NameAssistantEvent. De definitie staat hier omdat package events het
 // type Event niet kan importeren.
-var FrontendEvent = events.Define[Event](events.NameAssistant)
+var FrontendEvent = events.Define[Event](events.NameAssistantEvent)
 
 // keyName is de naam van de sleutel in assistant-secrets.dat.
 const keyName = "anthropic"

@@ -24,7 +24,7 @@ export interface BisectMark {
  * Dat er een bisect loopt, komt uit de status (OperationStore), net als bij een merge: zo ziet de
  * app ook een bisect die in de terminal begon. De rest (welke commits gemarkeerd zijn, hoeveel
  * stappen er nog zijn) laadt deze store als die status verandert. De automatische bisect meldt
- * zijn voortgang zelf (`bisect:run`).
+ * zijn voortgang zelf (`bisect:run-changed`).
  */
 @Injectable({ providedIn: 'root' })
 export class BisectStore {
@@ -118,7 +118,7 @@ export class BisectStore {
 
     // Hoeveel stappen van de lus al een oordeel hadden: bij een nieuw oordeel verschoof git.
     let judged = 0;
-    const stop = this.backend.on(BackendEvent.BisectRun, ({ root, run }) => {
+    const stop = this.backend.on(BackendEvent.BisectRunChanged, ({ root, run }) => {
       if (root !== this.root()) {
         return;
       }

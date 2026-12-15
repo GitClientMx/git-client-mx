@@ -54,7 +54,7 @@ export class ScheduleStore {
 
     const stop = this.backend.on(BackendEvent.ScheduleStarted, () => void this.load());
     // Een agent meldt zijn status: de backend zette dan bij zijn run wat ervan werd (ScheduleRecord.outcome).
-    const stopStatus = this.backend.on(BackendEvent.WorktreesStatus, () => void this.load());
+    const stopStatus = this.backend.on(BackendEvent.WorktreeStatus, () => void this.load());
     const timer = setInterval(() => void this.load(), REFRESH_MS);
 
     inject(DestroyRef).onDestroy(() => {

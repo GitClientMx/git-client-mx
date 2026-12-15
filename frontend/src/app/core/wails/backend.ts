@@ -313,7 +313,7 @@ import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
 import { Browser, CancellablePromise, Events, Window } from '@wailsio/runtime';
 
-// De namen van de events van de backend, zoals `BackendEvent.WorktreesStatus`: gegenereerd uit de registratie in Go
+// De namen van de events van de backend, zoals `BackendEvent.WorktreeStatus`: gegenereerd uit de registratie in Go
 // (internal/events/wails). Luisteren gaat met `Backend.on`.
 export * as BackendEvent from '@bindings/events';
 

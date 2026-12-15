@@ -11,14 +11,14 @@ import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
 import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De merge-wachtrij van de cockpit (`MergeQueue` in Go): agent-branches die één voor één een
  * proef-merge krijgen, getest met het testcommando van de repository en nagekeken door Claude.
  * Mergen is altijd een klik van de gebruiker, en zet precies de geteste commit in de basis.
  *
- * Go meldt elke verandering (`mergequeue:changed`). Opnieuw kijken op een vaste tijd (`watch`) is
+ * Go meldt elke verandering (`merge-queue:changed`). Opnieuw kijken op een vaste tijd (`watch`) is
  * er voor wat Go niet ziet zonder te kijken: een basis of branch die intussen verschoof.
  */
 @Injectable({ providedIn: 'root' })
@@ -62,14 +62,14 @@ export class MergeQueueStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.list.reset();
       this.action.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });
 
     // Elke verandering in Go; ook een commit op de basis, want dan begint de rij opnieuw.
-    const stopQueue = this.backend.on(BackendEvent.MergequeueChanged, () => void this.load());
+    const stopQueue = this.backend.on(BackendEvent.MergeQueueChanged, () => void this.load());
     whenRepositoryChanged(this.root, () => this.load());
 
     inject(DestroyRef).onDestroy(stopQueue);

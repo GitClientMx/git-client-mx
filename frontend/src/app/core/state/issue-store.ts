@@ -5,7 +5,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, IssueDetails, IssueTracker } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De links van issues voor de repository in de tab (`IssueService` in Go): het sjabloon van de forge voor `#123` en de
@@ -34,7 +34,7 @@ export class IssueStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.request.invalidate();
       this.cache.clear();
       this.trackerCache.clear();

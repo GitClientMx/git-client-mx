@@ -332,7 +332,7 @@ export class LocalReview {
     });
 
     // Een agent antwoordt met reply_to_comment en meldt daarna zijn status: dan staan de antwoorden er.
-    const stop = this.backend.on(BackendEvent.WorktreesStatus, () => void this.read(this.repositories.repository()?.root, this.branch(), false));
+    const stop = this.backend.on(BackendEvent.WorktreeStatus, () => void this.read(this.repositories.repository()?.root, this.branch(), false));
 
     inject(DestroyRef).onDestroy(stop);
   }

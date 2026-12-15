@@ -6,7 +6,7 @@ import { CiProgress, progressOfRun } from './ci-progress';
 import { sameFolder } from './command-log-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { writeStored, writeStoredJson, readStoredJson } from '../../shared/storage';
 
 /** Zo lang wacht hij op een run bij een push voor hij opgeeft: veel repositories hebben geen CI. */
@@ -124,7 +124,7 @@ export class RepositoryActivityStore {
       this.resume(opened);
     }
 
-    onRepositoryChange(this.root, (root) => {
+    onRepositorySwitch(this.root, (root) => {
       this.reset();
 
       if (root !== null) {

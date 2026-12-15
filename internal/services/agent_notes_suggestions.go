@@ -135,7 +135,7 @@ func (a *AgentNotes) Suggest(ctx context.Context, root, agent, topic, text strin
 	}
 	// Buiten het slot: wie luistert, leest de lijst meteen opnieuw.
 	if notifier != nil {
-		events.NotesSuggestedEvent.Emit(notifier, events.Root(root))
+		events.NoteSuggestedEvent.Emit(notifier, events.Root(root))
 	}
 
 	return suggestion, replaced, nil

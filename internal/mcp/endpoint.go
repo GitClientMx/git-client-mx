@@ -198,7 +198,7 @@ func (e *Endpoint) Audit(entry AuditEntry) {
 //     Windows op hoofdletters of schuine strepen kan verschillen en dan een echte verandering mist.
 //   - NameWorktreeStatus: een agent meldde iets over zichzelf (report_status). Dan verandert de lijst met worktrees.
 //
-// NameMergeQueue staat er bewust niet in: list_worktrees toont de wachtrij niet, en een branch die landt verandert de repository,
+// NameMergeQueueChanged staat er bewust niet in: list_worktrees toont de wachtrij niet, en een branch die landt verandert de repository,
 // wat de watcher al meldt.
 var eventResources = map[string][]string{
 	events.NameRepositoryChanged: {resourceStatus, resourceWorktrees},

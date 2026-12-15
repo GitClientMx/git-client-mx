@@ -6,7 +6,7 @@ import { CiProgress, isFinished, progressOfState } from './ci-progress';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /** Zo vaak vraagt de store de CI-status van de commit van een release. */
 export const RELEASE_POLL_MS = 20_000;
@@ -55,7 +55,7 @@ export class ReleaseStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => this.stop());
+    onRepositorySwitch(this.root, () => this.stop());
   }
 
   /** Het plan voor de branch van de tab; `null` als het niet lukte (de fout staat in een toast). */

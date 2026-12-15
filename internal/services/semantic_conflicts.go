@@ -432,7 +432,7 @@ func (s *SemanticService) work(repo *semanticRepo) {
 
 // announce meldt de frontend dat de uitslag voor de repository met hoofdwerkmap main veranderde.
 func (s *SemanticService) announce(main string) {
-	events.SemanticConflictsEvent.Emit(s.notifier, events.MainPath(main))
+	events.SemanticConflictsChangedEvent.Emit(s.notifier, events.MainPath(main))
 }
 
 // check controleert één paar: een proef-merge, en daarop het controlecommando. Het geeft een

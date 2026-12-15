@@ -73,7 +73,7 @@ Elke git-aanroep komt in de **Command log**, zodat zichtbaar blijft wat de app d
 
 De richting terug loopt via events, niet via polling:
 
-- `internal/repo` watcht `.git` en `refs/` (fsnotify, met debounce) en meldt `repo:changed`.
+- `internal/repo` watcht `.git` en `refs/` (fsnotify, met debounce) en meldt `repository:changed`.
   Wijzigingen in de werkmap ziet de app niet via de watcher maar bij focus van het venster.
 - Services sturen voortgang en meldingen via een `Notifier` (in `main.go`: `eventNotifier`):
   synchronisatie, askpass-vragen, terminaluitvoer, merge queue, bisect, bevestigingen van MCP en

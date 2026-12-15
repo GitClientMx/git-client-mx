@@ -281,7 +281,7 @@ export class ReproDialog {
     void this.store.load();
 
     // De agent meldt zich via de worktree-melding; het script komt dan vanzelf in het tekstveld.
-    const stop = this.backend.on(BackendEvent.WorktreesStatus, () => void this.refreshWriter());
+    const stop = this.backend.on(BackendEvent.WorktreeStatus, () => void this.refreshWriter());
 
     inject(DestroyRef).onDestroy(stop);
     queueMicrotask(() => void this.refreshWriter());

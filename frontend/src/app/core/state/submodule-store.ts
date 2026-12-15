@@ -12,7 +12,7 @@ import { ToastStore } from './toast-store';
 /**
  * De submodules van de geopende repository, en of die Git LFS gebruikt zonder dat git-lfs er is.
  *
- * De lijst ververst als de status ververst: bij `repo:changed` en als het venster de focus krijgt.
+ * De lijst ververst als de status ververst: bij `repository:changed` en als het venster de focus krijgt.
  * Een commit ín een submodule meldt de watcher niet (die volgt alleen `.git` zelf), maar wie in
  * een terminal commit, komt daarna terug in het venster. Zonder `.gitmodules` start de backend geen
  * git, dus dat kost bijna niets. LFS kijkt de store alleen na bij het openen, of met `checkLfs`.

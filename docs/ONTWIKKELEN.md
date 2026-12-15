@@ -209,7 +209,7 @@ internal/mcp         MCP-endpoint: JSON-RPC over HTTP, tools, bevestiging, audit
 internal/assistant   Claude in de app: agentlus, toegestane git-commando's, herstelpunten
 internal/desktop     wat Wails of Windows nodig heeft: dialogen, klembord, terminal, ConPTY
 internal/forge       forge herkennen en bevragen (GitHub, GitLab, Forgejo/Gitea, Bitbucket Cloud)
-internal/repo        watcher op de git-metadata (meldt repo:changed)
+internal/repo        watcher op de git-metadata (meldt repository:changed)
 internal/settings    recente repositories, instellingen, de kluis met tokens en sleutel
 internal/askpass     git en ssh vragen via een dialoog om wachtwoord of passphrase
 internal/rebaseedit  de app als editor bij een interactieve rebase
@@ -251,7 +251,7 @@ scripts/, build/     test-, bench-, sync- en releasescripts; icon en Windows-bui
 - **Vertaalbare meldingen** niet parsen waar het anders kan (porcelain, `diff --cached --quiet`, de toestand na een aanroep). Waar het niet anders kan (`local_changes`), herkent de app de Engelse tekst.
 - **Foutcodes**: `services.Error{code, detail}`; Wails zet die als `cause`, de frontend maakt er een `AppError` van en vertaalt de code. Remote-fouten: `auth_failed`, `host_unknown`, `remote_not_found` (ook een privérepository zonder toegang), `remote_unreachable`.
 - **Workspace**: services werken alleen in een via `Open` geopende repository; paden uit de frontend moeten `filepath.IsLocal` zijn. Eén synchronisatie, merge of rebase per repository tegelijk (`busy`).
-- **Watcher** (`internal/repo`, fsnotify op `.git` en `refs/`, debounce) meldt `repo:changed`. fsnotify watcht niet recursief: bewerkingen in de werkmap ziet de app bij focus van het venster.
+- **Watcher** (`internal/repo`, fsnotify op `.git` en `refs/`, debounce) meldt `repository:changed`. fsnotify watcht niet recursief: bewerkingen in de werkmap ziet de app bij focus van het venster.
 - **Git for Windows zet `pull.rebase=false` in de systeemconfig**: `PullRebase` negeert de scope `system`, anders zou de app nooit vragen.
 - **Askpass**: de app-binary is zelf `GIT_ASKPASS` en `SSH_ASKPASS` (`SSH_ASKPASS_REQUIRE=force`) en vraagt via TCP op 127.0.0.1 met een geheim token aan de draaiende app. Werkt ook als GUI-exe. Het antwoord wordt nergens bewaard.
 - **Vanzelf ophalen** (`Runner.RunQuietly`) leegt askpass en zet `GCM_INTERACTIVE=never`: nooit een dialoog.
@@ -364,12 +364,12 @@ Runs, issues en pull requests van de forge. De backend-poller (`ForgeService.Wat
 
 `internal/git/pickaxe.go`: **Text** is `git log -S` (aantal voorkomens verandert), **Regex** is `-G`. De waarde zit vast aan de optie in één argument. Hoofdletterongevoelig, omdat `--regexp-ignore-case` ook voor `-S`/`-G` geldt. Bewust niet: `--pickaxe-regex`, `--text` en een maximum aantal commits. Merge-commits vindt het niet.
 
-- Traag, dus met voortgang en Cancel (context stopt git); ververst niet vanzelf bij `repo:changed`; zonder graph en dus zonder de graph-mutex.
+- Traag, dus met voortgang en Cancel (context stopt git); ververst niet vanzelf bij `repository:changed`; zonder graph en dus zonder de graph-mutex.
 - `git log -S` is niet te hervatten (`--skip` telt treffers). Daarom: `rev-list --date-order` geeft alle commits, en `log --no-walk=unsorted --stdin -S…` zoekt in stukken van 500 (`searchscan.go`, `pickaxescan.go`). Uitzondering: `--follow` (één bestand over hernoemingen) werkt niet met `--no-walk` en gebruikt `--skip`; MCP `get_log` ook.
 
 ## Twee refs vergelijken
 
-Route `/compare?a=…&b=…[&diff=direct]`, ingangen via `openCompare` (houdt de weergave buiten de eerste bundel). `HistoryService.Compare` lost beide namen één keer op tot hashes (`unknown_revision` bij iets anders dan een hash of gewone refnaam) en werkt daarna alleen op hashes. Standaard de diff sinds de merge-base (`A...B`, zoals een pull request), anders direct; zonder gemeenschappelijke geschiedenis altijd direct. Hoogstens 1000 bestanden, 200 commits per richting per pagina. Verversen gebeurt alleen als de tip van een gekozen branch of tag verschuift (via `BranchStore`), niet op `repo:changed`: dat zou bij elke opgeslagen wijziging vijf git-aanroepen kosten.
+Route `/compare?a=…&b=…[&diff=direct]`, ingangen via `openCompare` (houdt de weergave buiten de eerste bundel). `HistoryService.Compare` lost beide namen één keer op tot hashes (`unknown_revision` bij iets anders dan een hash of gewone refnaam) en werkt daarna alleen op hashes. Standaard de diff sinds de merge-base (`A...B`, zoals een pull request), anders direct; zonder gemeenschappelijke geschiedenis altijd direct. Hoogstens 1000 bestanden, 200 commits per richting per pagina. Verversen gebeurt alleen als de tip van een gekozen branch of tag verschuift (via `BranchStore`), niet op `repository:changed`: dat zou bij elke opgeslagen wijziging vijf git-aanroepen kosten.
 
 ## Lost & found
 
@@ -588,7 +588,7 @@ Stap B uit het ontwerp (`resources.go`). Tools zijn voor het model, resources (`
 - Vast: `gitmx://state`, `status`, `branches`, `stashes`, `worktrees`, `diff/unstaged`, `diff/staged` (diffstats), `notes`. Templates: `gitmx://commit/{hash}`, `gitmx://log{?limit,all}`, `gitmx://notes/{topic}`.
 - Een resource staat alleen in de lijst als zijn tool er is. Geen aparte schakelaar: zelfde aan/uit en token als de leestools.
 
-**Abonnementen** (`subscriptions.go`) alleen op `gitmx://status` en `gitmx://worktrees`: de rest verandert niet vanzelf of zo vaak dat een melding niets waard is. Een melding zegt alleen dát iets veranderde; de client leest opnieuw, dus er zit niets in de stroom wat niet in een tool zit. Bron: `repo:changed` (voor elke repository, omdat padvergelijking op Windows een echte verandering kan missen) en `worktrees:status`. Eén stroom per sessie (tweede GET: 409), hoogstens 8 (503), ping elke 20 s met tokencontrole, samenvoegen binnen 400 ms, geen herhaling na een verbroken verbinding.
+**Abonnementen** (`subscriptions.go`) alleen op `gitmx://status` en `gitmx://worktrees`: de rest verandert niet vanzelf of zo vaak dat een melding niets waard is. Een melding zegt alleen dát iets veranderde; de client leest opnieuw, dus er zit niets in de stroom wat niet in een tool zit. Bron: `repository:changed` (voor elke repository, omdat padvergelijking op Windows een echte verandering kan missen) en `worktree:status`. Eén stroom per sessie (tweede GET: 409), hoogstens 8 (503), ping elke 20 s met tokencontrole, samenvoegen binnen 400 ms, geen herhaling na een verbroken verbinding.
 
 ### Prompts
 

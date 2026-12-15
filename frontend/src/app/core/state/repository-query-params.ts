@@ -2,7 +2,7 @@ import { Signal, computed, inject, linkedSignal, untracked } from '@angular/core
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
 
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { RepositoryStore } from './repository-store';
 
 const NOTHING = convertToParamMap({});
@@ -35,7 +35,7 @@ export function repositoryQueryParams(): Signal<ParamMap> {
 
   untracked(current);
 
-  onRepositoryChange(root, (next) => {
+  onRepositorySwitch(root, (next) => {
     // Zonder repository gaat de app zelf naar het startscherm.
     if (next !== null) {
       void router.navigate([], { relativeTo: route, queryParams: {}, replaceUrl: true });

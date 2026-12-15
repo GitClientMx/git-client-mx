@@ -65,6 +65,15 @@ tasks:
     cmds:
       - bash build/release/windows.sh {{.CLI_ARGS}}
 
+  # De tabellen in docs/events.md komen uit de code. De tests die ze maken, falen als het document afwijkt; deze taak schrijft
+  # ze opnieuw. -p 1: de drie pakketten schrijven in hetzelfde bestand.
+  docs:events:
+    summary: Rewrites the generated tables in docs/events.md from the code
+    env:
+      UPDATE_DOCS: "1"
+    cmds:
+      - go test -p 1 -count=1 -run "Table$" ./internal/events/wails/ ./internal/services/ ./internal/mcp/
+
   test:changed:
     summary: Runs only the tests that your changes can affect (see scripts/test-changed.sh)
     cmds:

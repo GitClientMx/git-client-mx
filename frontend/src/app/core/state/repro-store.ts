@@ -4,14 +4,14 @@ import { Backend, BackendEvent, BisectRepro } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De bisect met een reproductie (`BisectReproService` in Go): een script van de gebruiker dat
  * `git bisect run` in een wegwerp-worktree laat zoeken. De werkmap van de gebruiker en zijn eigen
  * bisect blijven buiten beeld, dus deze store staat los van `BisectStore`.
  *
- * De backend meldt met `bisect:repro` dat de stand veranderde; dan vraagt de store hem op.
+ * De backend meldt met `bisect:repro-changed` dat de stand veranderde; dan vraagt de store hem op.
  */
 @Injectable({ providedIn: 'root' })
 export class ReproStore {
@@ -35,14 +35,14 @@ export class ReproStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.request.invalidate();
       this.action.reset();
       this.loaded.set(null);
       void this.load();
     });
 
-    const stop = this.backend.on(BackendEvent.BisectRepro, (root) => {
+    const stop = this.backend.on(BackendEvent.BisectReproChanged, (root) => {
       if (root === this.root()) {
         void this.load();
       }

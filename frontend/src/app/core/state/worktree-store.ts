@@ -11,7 +11,7 @@ import { ToastStore } from './toast-store';
 import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { DiffLoader } from './diff-loader';
 
 /**
@@ -100,7 +100,7 @@ export class WorktreeStore {
       });
     });
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });
@@ -108,7 +108,7 @@ export class WorktreeStore {
     const destroyRef = inject(DestroyRef);
     whenRepositoryChanged(this.root, () => this.load());
     // Een agent meldt zijn status: altijd opnieuw laden, de melding kan bij elke tab horen.
-    const stopStatus = this.backend.on(BackendEvent.WorktreesStatus, () => void this.load());
+    const stopStatus = this.backend.on(BackendEvent.WorktreeStatus, () => void this.load());
 
     destroyRef.onDestroy(stopStatus);
   }

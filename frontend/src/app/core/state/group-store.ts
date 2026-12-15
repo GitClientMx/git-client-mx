@@ -139,7 +139,7 @@ export class GroupStore {
 
     this.fetchState.set({ group: name, running: true, done: 0, total, rows: {}, summary: null });
 
-    const stop = this.backend.on(BackendEvent.GroupFetch, (progress) => {
+    const stop = this.backend.on(BackendEvent.GroupFetchProgress, (progress) => {
       this.fetchState.update((view) => {
         if (view === null || view.group.toLowerCase() !== progress.group.toLowerCase()) {
           return view;

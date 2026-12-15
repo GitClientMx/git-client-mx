@@ -6,7 +6,7 @@ import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { Resource } from './resource';
 
 /** Het bericht van de commit die een regel in CLAUDE.md zet. */
@@ -40,14 +40,14 @@ export class LessonStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.list.reset();
       this.action.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });
 
     // Een afwijzing haalt de branch uit de rij en meldt dat; dan is er ook een notitie bij.
-    const stop = this.backend.on(BackendEvent.MergequeueChanged, () => void this.load());
+    const stop = this.backend.on(BackendEvent.MergeQueueChanged, () => void this.load());
 
     inject(DestroyRef).onDestroy(stop);
   }

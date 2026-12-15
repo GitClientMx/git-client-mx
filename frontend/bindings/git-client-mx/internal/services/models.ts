@@ -2090,7 +2090,7 @@ export class BisectRun {
 }
 
 /**
- * BisectRunEvent is de data van events.NameBisectRun.
+ * BisectRunEvent is de data van events.NameBisectRunChanged.
  */
 export class BisectRunEvent {
     "root": string;

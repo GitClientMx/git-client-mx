@@ -4,7 +4,7 @@ import { AppError, toAppError } from '../wails/app-error';
 import { Backend, DiffHotspots, HotspotReport, HotspotThresholds, Operation } from '../wails/backend';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
 /** De vensters die de keuzelijst biedt, in maanden. 12 is de standaard van de backend (DefaultHotspotMonths). */
@@ -111,7 +111,7 @@ export class HotspotStore {
 
     // Een andere repository: het oude rapport en een lopende telling vervallen. De eerste run van het
     // effect telt niet, anders breekt hij een telling af die al gestart is.
-    onRepositoryChange(this.root, () => this.reset());
+    onRepositorySwitch(this.root, () => this.reset());
 
     inject(DestroyRef).onDestroy(() => this.running?.cancel());
   }

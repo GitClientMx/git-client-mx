@@ -24,14 +24,14 @@ export const AssistantEvent = "assistant:event";
 export const AttentionOpen = "attention:open";
 
 /**
- * Name of the custom event "bisect:repro".
+ * Name of the custom event "bisect:repro-changed".
  */
-export const BisectRepro = "bisect:repro";
+export const BisectReproChanged = "bisect:repro-changed";
 
 /**
- * Name of the custom event "bisect:run".
+ * Name of the custom event "bisect:run-changed".
  */
-export const BisectRun = "bisect:run";
+export const BisectRunChanged = "bisect:run-changed";
 
 /**
  * Name of the custom event "browse:file-changed".
@@ -44,9 +44,9 @@ export const BrowseFileChanged = "browse:file-changed";
 export const ForgeChanged = "forge:changed";
 
 /**
- * Name of the custom event "group:fetch".
+ * Name of the custom event "group:fetch-progress".
  */
-export const GroupFetch = "group:fetch";
+export const GroupFetchProgress = "group:fetch-progress";
 
 /**
  * Name of the custom event "launch:open".
@@ -74,24 +74,24 @@ export const McpConfirmClosed = "mcp:confirm-closed";
 export const McpShow = "mcp:show";
 
 /**
- * Name of the custom event "mergequeue:changed".
+ * Name of the custom event "merge-queue:changed".
  */
-export const MergequeueChanged = "mergequeue:changed";
+export const MergeQueueChanged = "merge-queue:changed";
 
 /**
- * Name of the custom event "mutation:changed".
+ * Name of the custom event "mutation-check:changed".
  */
-export const MutationChanged = "mutation:changed";
+export const MutationCheckChanged = "mutation-check:changed";
 
 /**
- * Name of the custom event "notes:suggested".
+ * Name of the custom event "note:suggested".
  */
-export const NotesSuggested = "notes:suggested";
+export const NoteSuggested = "note:suggested";
 
 /**
- * Name of the custom event "repo:changed".
+ * Name of the custom event "repository:changed".
  */
-export const RepoChanged = "repo:changed";
+export const RepositoryChanged = "repository:changed";
 
 /**
  * Name of the custom event "schedule:started".
@@ -99,9 +99,9 @@ export const RepoChanged = "repo:changed";
 export const ScheduleStarted = "schedule:started";
 
 /**
- * Name of the custom event "semantic:changed".
+ * Name of the custom event "semantic-conflicts:changed".
  */
-export const SemanticChanged = "semantic:changed";
+export const SemanticConflictsChanged = "semantic-conflicts:changed";
 
 /**
  * Name of the custom event "sync:progress".
@@ -129,7 +129,7 @@ export const TerminalPrompt = "terminal:prompt";
 export const TrayAction = "tray:action";
 
 /**
- * Name of the custom event "worktrees:status".
+ * Name of the custom event "worktree:status".
  */
-export const WorktreesStatus = "worktrees:status";
+export const WorktreeStatus = "worktree:status";
 

@@ -32,7 +32,7 @@ describe('BranchStore', () => {
     expect(store.remotes()).toEqual(['origin']);
   });
 
-  it('ververst na een actie en bij repo:changed', async () => {
+  it('ververst na een actie en bij repository:changed', async () => {
     store.activate();
     await vi.waitFor(() => expect(store.loaded()).toBe(true));
 

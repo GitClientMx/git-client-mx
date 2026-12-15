@@ -13,7 +13,7 @@ package events
 const (
 	// NameRepositoryChanged meldt dat de git-metadata van een geopende repository veranderd is. De data is de root van die
 	// repository.
-	NameRepositoryChanged = "repo:changed"
+	NameRepositoryChanged = "repository:changed"
 
 	// NameSyncProgress meldt voortgang van fetch, pull of push; de data is een SyncProgress.
 	NameSyncProgress = "sync:progress"
@@ -21,11 +21,11 @@ const (
 	// NameForgeChanged meldt dat de activiteit van de forge achter een repository veranderde; de data is een ForgeChanged.
 	NameForgeChanged = "forge:changed"
 
-	// NameGroupFetch meldt de voortgang van het ophalen van een groep repositories; de data is een GroupFetchProgress.
-	NameGroupFetch = "group:fetch"
+	// NameGroupFetchProgress meldt de voortgang van het ophalen van een groep repositories; de data is een GroupFetchProgress.
+	NameGroupFetchProgress = "group:fetch-progress"
 
-	// NameAskpass vraagt de frontend om een antwoord voor git; de data is een AskpassRequest.
-	NameAskpass = "askpass:request"
+	// NameAskpassRequest vraagt de frontend om een antwoord voor git; de data is een AskpassRequest.
+	NameAskpassRequest = "askpass:request"
 
 	// NameMCPConfirm vraagt de gebruiker om een actie van een MCP-client goed te keuren; de data is een ConfirmRequest.
 	NameMCPConfirm = "mcp:confirm"
@@ -40,11 +40,11 @@ const (
 	// NameMCPActivity meldt een aanroep van een MCP-tool, voor Instellingen; de data is een LastCall.
 	NameMCPActivity = "mcp:activity"
 
-	// NameAssistant brengt een assistant.Event naar de frontend. Het soort staat in het veld Type van die data.
-	NameAssistant = "assistant:event"
+	// NameAssistantEvent brengt een assistant.Event naar de frontend. Het soort staat in het veld Type van die data.
+	NameAssistantEvent = "assistant:event"
 
 	// NameWorktreeStatus meldt dat een agent zijn status doorgaf; de data is het pad van de worktree.
-	NameWorktreeStatus = "worktrees:status"
+	NameWorktreeStatus = "worktree:status"
 
 	// NameTerminalOutput meldt nieuwe uitvoer van een terminal in de app; de data is een TerminalOutput.
 	NameTerminalOutput = "terminal:output"
@@ -57,13 +57,13 @@ const (
 	// services.TerminalPrompt.
 	NameTerminalPrompt = "terminal:prompt"
 
-	// NameMergeQueue meldt dat de merge-wachtrij van een repository veranderde. De data is het pad van de hoofdwerkmap van
+	// NameMergeQueueChanged meldt dat de merge-wachtrij van een repository veranderde. De data is het pad van de hoofdwerkmap van
 	// die repository.
-	NameMergeQueue = "mergequeue:changed"
+	NameMergeQueueChanged = "merge-queue:changed"
 
-	// NameSemanticConflicts meldt dat de uitslagen van de semantische controle van een repository veranderden. De data is het
+	// NameSemanticConflictsChanged meldt dat de uitslagen van de semantische controle van een repository veranderden. De data is het
 	// pad van de hoofdwerkmap.
-	NameSemanticConflicts = "semantic:changed"
+	NameSemanticConflictsChanged = "semantic-conflicts:changed"
 
 	// NameAttentionOpen meldt dat de gebruiker op een melding klikte; de data is het pad van de worktree (leeg bij een
 	// melding over de wachtrij). De frontend opent dan de cockpit.
@@ -81,19 +81,19 @@ const (
 	// halen.
 	NameLaunchOpen = "launch:open"
 
-	// NameBisectRun meldt voortgang van de automatische bisect: een stap begon, schreef uitvoer of eindigde, of de lus
+	// NameBisectRunChanged meldt voortgang van de automatische bisect: een stap begon, schreef uitvoer of eindigde, of de lus
 	// stopte. De data is een services.BisectRunEvent.
-	NameBisectRun = "bisect:run"
+	NameBisectRunChanged = "bisect:run-changed"
 
-	// NameBisectRepro meldt dat de stand van de zoektocht met een script veranderde; de data is de root van de repository.
-	NameBisectRepro = "bisect:repro"
+	// NameBisectReproChanged meldt dat de stand van de zoektocht met een script veranderde; de data is de root van de repository.
+	NameBisectReproChanged = "bisect:repro-changed"
 
-	// NameMutationCheck meldt dat de stand van de mutatiecheck veranderde; de data is de root van de repository.
-	NameMutationCheck = "mutation:changed"
+	// NameMutationCheckChanged meldt dat de stand van de mutatiecheck veranderde; de data is de root van de repository.
+	NameMutationCheckChanged = "mutation-check:changed"
 
-	// NameFileChanged meldt dat het bestand dat Browse files volgt, op schijf veranderde. De data is een FileChanged.
-	NameFileChanged = "browse:file-changed"
+	// NameBrowseFileChanged meldt dat het bestand dat Browse files volgt, op schijf veranderde. De data is een FileChanged.
+	NameBrowseFileChanged = "browse:file-changed"
 
-	// NameNotesSuggested meldt dat er een voorstel voor een notitie bij kwam; de data is de root van de repository.
-	NameNotesSuggested = "notes:suggested"
+	// NameNoteSuggested meldt dat er een voorstel voor een notitie bij kwam; de data is de root van de repository.
+	NameNoteSuggested = "note:suggested"
 )
