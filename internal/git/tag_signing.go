@@ -60,7 +60,7 @@ var (
 // bekend, B fout, E niet te controleren. Dat start ssh-keygen of gpg.
 func (r *Runner) VerifyTag(ctx context.Context, root, name string) (SignatureCheck, error) {
 	// De volledige ref: een naam die met - begint, wordt dan nooit een optie.
-	result, err := r.Exec(ctx, root, true, "verify-tag", "refs/tags/"+name)
+	result, err := r.Exec(ctx, root, true, append(signingArgs(ctx), "verify-tag", "refs/tags/"+name)...)
 	if err != nil {
 		return SignatureCheck{}, err
 	}

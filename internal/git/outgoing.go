@@ -30,9 +30,10 @@ func (r *Runner) OutgoingLog(ctx context.Context, root, upstream, head string, l
 		return nil, ErrInvalidRevision
 	}
 
-	out, err := r.Read(ctx, root, "log", "-n", strconv.Itoa(limit),
+	args := append(signingArgs(ctx), "log", "-n", strconv.Itoa(limit),
 		"--format=%x1e%H%x00%P%x00%s%x00%an%x00%at%x00%G?%x00",
 		"--numstat", "--diff-merges=first-parent", "--no-renames", "--end-of-options", upstream+".."+head, "--")
+	out, err := r.Read(ctx, root, args...)
 	if err != nil {
 		return nil, err
 	}

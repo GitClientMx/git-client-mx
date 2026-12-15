@@ -263,6 +263,39 @@ type SignatureCheck struct {
 	Trust string
 }
 
+type signingArgsKey struct{}
+
+// WithSigningArgs geeft een context waarin git handtekeningen controleert met de opties args (-c gpg.program=…), vóór het
+// subcommando. Zonder blijft het zoals git het uit de config van de repository leest.
+func WithSigningArgs(ctx context.Context, args []string) context.Context {
+	return context.WithValue(ctx, signingArgsKey{}, args)
+}
+
+// signingArgs zijn de opties uit WithSigningArgs, of geen.
+func signingArgs(ctx context.Context) []string {
+	args, _ := ctx.Value(signingArgsKey{}).([]string)
+
+	return args
+}
+
+// GlobalSigningArgs zijn de -c-opties die de programma's voor het controleren van handtekeningen (gpg, ssh-keygen, gpgsm) uit de
+// globale en de systeemconfig nemen, met de standaard als die niet gezet zijn. Een repository die zijn eigen .git meebrengt, kan
+// in zijn eigen config een ander programma zetten; git start dat bij elke controle van een handtekening (git log %G?, verify-tag).
+func (r *Runner) GlobalSigningArgs(ctx context.Context) []string {
+	var args []string
+	for _, program := range []struct{ key, fallback string }{
+		{"gpg.program", "gpg"}, {"gpg.ssh.program", "ssh-keygen"}, {"gpg.x509.program", "gpgsm"},
+	} {
+		value, err := r.GlobalConfig(ctx, program.key)
+		if err != nil || value == "" {
+			value = program.fallback
+		}
+		args = append(args, "-c", program.key+"="+value)
+	}
+	// gpg.openpgp.program is de andere naam voor gpg.program; de laatste wint, dus ook die van de repository overschrijven.
+	return append(args, "-c", "gpg.openpgp.program="+strings.TrimPrefix(args[1], "gpg.program="))
+}
+
 // VerifySignatures laat git de handtekeningen van commits hashes controleren. Dat start per
 // ondertekende commit ssh-keygen of gpg, dus alleen voor de commits die het nodig hebben.
 func (r *Runner) VerifySignatures(ctx context.Context, root string, hashes []string) (map[string]SignatureCheck, error) {
@@ -281,10 +314,11 @@ func (r *Runner) VerifySignatures(ctx context.Context, root string, hashes []str
 
 	// --no-walk=unsorted: precies deze commits, in deze volgorde. --no-show-signature: ook met
 	// log.showSignature aan alleen het formaat.
-	args := append([]string{
+	args := append(signingArgs(ctx), []string{
 		"log", "--no-walk=unsorted", "--no-show-signature",
 		"--format=%H%x00%G?%x00%GS%x00%GK%x00%GF%x00%GT%x1e",
-	}, hashes...)
+	}...)
+	args = append(args, hashes...)
 	out, err := r.Read(ctx, root, args...)
 	if err != nil {
 		return nil, err

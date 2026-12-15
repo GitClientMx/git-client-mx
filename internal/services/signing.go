@@ -757,7 +757,7 @@ func (s *SigningService) Signatures(ctx context.Context, root string, hashes []s
 
 	if len(verify) > 0 {
 		verifyCtx, cancel := context.WithTimeout(ctx, verifyTimeout)
-		checks, err := runner.VerifySignatures(verifyCtx, root, verify)
+		checks, err := runner.VerifySignatures(s.workspace.signingContext(verifyCtx, root), root, verify)
 		cancel()
 		if err != nil {
 			// Niet onthouden: de volgende keer opnieuw.
@@ -950,7 +950,7 @@ func (s *SigningService) checkTag(ctx context.Context, root, name string, tag gi
 
 	verifyCtx, cancel := context.WithTimeout(ctx, verifyTimeout)
 	defer cancel()
-	check, err := s.workspace.git.VerifyTag(verifyCtx, root, name)
+	check, err := s.workspace.git.VerifyTag(s.workspace.signingContext(verifyCtx, root), root, name)
 	if err != nil {
 		return Signature{}, false
 	}
