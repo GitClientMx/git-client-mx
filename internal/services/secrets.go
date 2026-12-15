@@ -232,7 +232,7 @@ func (s *SecretService) historyOf(ctx context.Context, root string, matches []se
 
 	// De waarde gaat als argument naar git, maar komt niet in het commandolog en niet in een foutmelding: argument 1
 	// (na "log") is het -S-argument.
-	out, err := s.workspace.git.Read(git.WithHiddenArgs(ctx, 1), root, "log", "-S"+value, "--branches", "--remotes", "--tags",
+	out, err := s.workspace.git.Read(git.WithHiddenArgs(ctx, 1), root, "log", "-S"+value, "--no-textconv", "--branches", "--remotes", "--tags",
 		"--max-count="+strconv.Itoa(maxSecretHistory+1), "--format=%H%x00%ct%x00%s%x1e")
 	if err != nil {
 		return SecretHistory{}, toError(err)

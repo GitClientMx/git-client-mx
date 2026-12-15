@@ -48,6 +48,17 @@ func (w *Workspace) untrustedConfig(ctx context.Context, root string) ([]RiskyCo
 	return risky, nil
 }
 
+// signingContext geeft ctx waarin git handtekeningen alleen controleert met de programma's uit de globale config, zolang de gebruiker de
+// risicovolle instellingen in de config van de repository niet vertrouwt (of dat niet te bepalen is). Zo start een repository die zijn eigen
+// .git meebrengt geen gpg.program of gpg.ssh.program, alleen omdat de geschiedenis in beeld komt. Na TrustConfig geldt de eigen config weer.
+func (w *Workspace) signingContext(ctx context.Context, root string) context.Context {
+	if risks, err := w.untrustedConfig(ctx, root); err == nil && len(risks) == 0 {
+		return ctx
+	}
+
+	return git.WithSigningArgs(ctx, w.git.GlobalSigningArgs(ctx))
+}
+
 // ConfigRisks geeft de risicovolle instellingen in de eigen config van de repository die de gebruiker nog niet
 // vertrouwt; leeg als alles in orde is. De frontend toont ze als waarschuwing met de keuze TrustConfig.
 func (s *RepositoryService) ConfigRisks(ctx context.Context, root string) ([]RiskyConfig, error) {

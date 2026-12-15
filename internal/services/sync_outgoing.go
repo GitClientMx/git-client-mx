@@ -133,7 +133,7 @@ func (s *SyncService) Outgoing(ctx context.Context, root string) (Outgoing, erro
 func (s *SyncService) outgoingCommits(ctx context.Context, root, upstream, head string, result *Outgoing) error {
 	runner := s.workspace.git
 
-	entries, err := runner.OutgoingLog(ctx, root, upstream, head, maxOutgoingCommits+1)
+	entries, err := runner.OutgoingLog(s.workspace.signingContext(ctx, root), root, upstream, head, maxOutgoingCommits+1)
 	if err != nil {
 		return toError(err)
 	}

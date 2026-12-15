@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -246,7 +245,12 @@ func (s *NotesService) ImportClaudeMD(ctx context.Context, root string) (AgentNo
 		return AgentNote{}, err
 	}
 
-	data, err := os.ReadFile(filepath.Join(root, "CLAUDE.md"))
+	// Een CLAUDE.md die een symlink is naar een bestand buiten de repository (een sleutel, credentials) wordt niet gelezen.
+	claudeMD, err := joinReadable(root, "CLAUDE.md")
+	if err != nil {
+		return AgentNote{}, err
+	}
+	data, err := os.ReadFile(claudeMD)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return AgentNote{}, &Error{Code: CodeNotFound, Detail: "this repository has no CLAUDE.md in its top folder"}
@@ -254,7 +258,8 @@ func (s *NotesService) ImportClaudeMD(ctx context.Context, root string) (AgentNo
 		return AgentNote{}, &Error{Code: CodeInternal, Detail: err.Error()}
 	}
 
-	text := strings.TrimSpace(strings.ToValidUTF8(strings.ReplaceAll(string(data), "\r\n", "\n"), ""))
+	// Agents lezen de notitie zonder goedkeuring (recall): wat op een geheim lijkt, gaat er net als bij Remember niet in.
+	text := redact.Secrets(strings.TrimSpace(strings.ToValidUTF8(strings.ReplaceAll(string(data), "\r\n", "\n"), "")))
 	if runes := []rune(text); len(runes) > MaxNoteText {
 		keep := MaxNoteText - utf8.RuneCountInString(claudeMDTruncated)
 		text = strings.TrimSpace(string(runes[:keep])) + claudeMDTruncated
