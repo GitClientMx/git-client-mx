@@ -59,8 +59,8 @@ const mcpTokenEnv = "GIT_CLIENT_MX_MCP_TOKEN"
 // eventNotifier stuurt events van de services via Wails naar de frontend.
 type eventNotifier struct {
 	app *application.App
-	// tap hoort elk event dat de services versturen, naast de frontend: het MCP-endpoint maakt er meldingen voor zijn abonnees van. Hij wordt gezet
-	// in main, vóór er events zijn; nil daarvoor.
+	// tap hoort de naam van elk event dat de services versturen, naast de frontend: het MCP-endpoint maakt er meldingen voor zijn abonnees van
+	// (mcp.Endpoint.EventEmitted). Hij wordt gezet in main, vóór er events zijn; nil daarvoor.
 	tap func(name string)
 }
 
@@ -425,15 +425,8 @@ func main() {
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)
 	toolEndpoint = endpoint
-	// Wat de watcher en de agents melden, hoort ook een MCP-client die op gitmx://status of gitmx://worktrees abonneerde.
-	notifier.tap = func(name string) {
-		switch name {
-		case events.NameRepositoryChanged:
-			endpoint.RepositoryChanged()
-		case events.NameWorktreeStatus:
-			endpoint.WorktreesChanged()
-		}
-	}
+	// Het endpoint hoort elk event en weet zelf welke een melding voor zijn abonnees is (mcp.Endpoint.EventEmitted).
+	notifier.tap = endpoint.EventEmitted
 
 	releases := services.NewReleaseService(workspace, forges, store)
 
