@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -164,7 +165,13 @@ func optionalScope(ctx context.Context) context.Context {
 // job door naar opslag op een andere host. De redirect volgt alleen over hetzelfde schema, nooit naar een privéadres, en
 // zonder het token: de link is zelf ondertekend.
 func (c *Client) getDownload(ctx context.Context, target string, header http.Header) (string, error) {
-	return c.getText(context.WithValue(ctx, downloadKey{}, true), target, header)
+	// De waarde is de host van dit verzoek: alleen die mag bij een redirect naar een privé-adres wijzen (zie downloadClient).
+	first := ""
+	if parsed, err := url.Parse(target); err == nil {
+		first = parsed.Hostname()
+	}
+
+	return c.getText(context.WithValue(ctx, downloadKey{}, first), target, header)
 }
 
 // getText haalt target op als tekst, zoals de log van een job. Is die langer dan maxLogBytes, dan

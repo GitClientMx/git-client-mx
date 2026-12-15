@@ -211,6 +211,8 @@ func TestCloneWithSubmodules(t *testing.T) {
 	runner := git.NewRunner()
 	runner.SetExtraEnv(fileProtocolEnv)
 	clones := NewCloneService(runner, nil)
+	// De test gaat over de submodules zelf; de versiecontrole heeft zijn eigen test (clone_version_test.go).
+	clones.versionOK = func(git.Version) bool { return true }
 	parent := t.TempDir()
 
 	dest, err := clones.Clone(context.Background(), s.super, parent, "kloon", true)

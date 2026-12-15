@@ -720,7 +720,7 @@ func (q *MergeQueue) testCommand(main string) (string, error) {
 }
 
 // agentDone zet een agent die done meldde in de rij van zijn repository. Lukt dat niet, omdat hij
-// niets te mergen heeft of in de hoofdwerkmap werkt, dan gebeurt er niets.
+// niets te mergen heeft, in de hoofdwerkmap werkt of niet onder .claude/worktrees staat, dan gebeurt er niets.
 func (q *MergeQueue) agentDone(path string) {
 	if q.skip != nil && q.skip(path) {
 		return
@@ -730,7 +730,12 @@ func (q *MergeQueue) agentDone(path string) {
 	defer cancel()
 
 	root, worktree := q.workspace.worktreeOf(ctx, path)
-	if root == "" {
+	if root == "" || q.worktrees == nil {
+		return
+	}
+	// Alleen een agent-worktree gaat vanzelf in de rij: een done-melding komt van een MCP-client en start het testcommando op
+	// die branch. Een worktree die de gebruiker zelf uitcheckte (een PR ter review) zet hij met de hand in de rij.
+	if _, _, err := FindAgentWorktree(ctx, q.worktrees, root, worktree); err != nil {
 		return
 	}
 	_ = q.Enqueue(ctx, root, worktree) //nolint:errcheck // Zie hierboven: dan niet in de rij.

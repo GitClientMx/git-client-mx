@@ -574,6 +574,32 @@ func TestAgentThatReportsDoneJoinsTheQueue(t *testing.T) {
 	}
 }
 
+// Een done-melding komt van een MCP-client en start het testcommando op de branch: een worktree die de gebruiker zelf
+// uitcheckte (een PR ter review, buiten .claude/worktrees) gaat dus niet vanzelf in de rij.
+func TestDoneFromAWorktreeOutsideTheAgentFolderDoesNotStartTests(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+
+	review := filepath.Join(t.TempDir(), "review")
+	q.out("worktree", "add", "--quiet", "-b", "pr/review", review, "HEAD")
+	q.commitIn(review, "b.txt", "b\n")
+
+	if _, err := NewAgentReporter(q.workspace, q.statuses).Report(ctx, review, AgentDone, "Klaar"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if list, err := q.queue.List(ctx, q.root); err != nil || len(list.Items) != 0 {
+		t.Errorf("rij na done buiten .claude/worktrees = %+v, %v", list.Items, err)
+	}
+
+	// Met de hand kan het wel: de gebruiker kiest het zelf.
+	if err := q.queue.Enqueue(ctx, q.root, review); err != nil {
+		t.Errorf("Enqueue met de hand: %v", err)
+	}
+}
+
 func TestTrialWorktreesStayOutOfTheCockpit(t *testing.T) {
 	t.Parallel()
 
