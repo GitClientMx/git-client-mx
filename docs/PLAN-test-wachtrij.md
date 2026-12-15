@@ -1,6 +1,8 @@
 # Plan: een testwachtrij voor agents (en minder geheugen per worktree)
 
-Status: onderzoek en plan, 15 dec. 2026. Er is niets gebouwd.
+Status: onderzoek en plan, 15 dec. 2026. **Fase 1 (lokale lock) is gebouwd** op 15 dec. (`scripts/local-lock.sh`, `scripts/local-lock-hold.sh`, `internal/queuetest/local_lock_test.go`); de rest nog niet.
+
+Wat fase 1 nog niet doet: `nice` en een lagere `GOMAXPROCS` onder een lokale run, en de lock om een run die niet via deze scripts loopt (een kale `go test` of `ng test`; dat is fase 3).
 
 ## Het probleem in één alinea
 

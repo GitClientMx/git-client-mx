@@ -64,6 +64,15 @@ run_local() {
     exit 75
   fi
 
+  # De lokale testlock (scripts/local-lock.sh), vóór de melding "tests lokaal": een run die wacht draait nog niets. De lock blijft bij de exec hieronder
+  # in handen van dit proces; QUEUE_LOCAL_LOCK_HELD=1 zorgt dat queue-test.sh hem niet nog eens neemt.
+  # shellcheck source=scripts/local-lock.sh
+  . "$root/scripts/local-lock.sh"
+  if ! take_local_lock "queue-remote.sh (terugval: $1)"; then
+    local_lock_refused
+    exit 75
+  fi
+
   say "tests lokaal in WSL: $1"
   QUEUE_WHERE="local:$1" exec bash scripts/queue-test.sh
 }
