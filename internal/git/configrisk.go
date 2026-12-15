@@ -143,9 +143,8 @@ var safeDiffOptions = map[string][]string{
 }
 
 // withSafeDiff zet de opties van safeDiffOptions achter het subcommando (diff, show, log, blame, grep, …): zonder die
-// opties start git het programma uit diff.external en de textconv-filters uit de config van de repository. Bij range-diff
-// komen ze achteraan, na "--": range-diff kent --no-textconv zelf niet en geeft alleen wat na "--" staat door aan de git log
-// die de patches maakt. Andere subcommando's blijven zoals ze zijn.
+// opties start git het programma uit diff.external en de textconv-filters uit de config van de repository. Andere
+// subcommando's blijven zoals ze zijn.
 func withSafeDiff(args []string) []string {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -155,14 +154,6 @@ func withSafeDiff(args []string) []string {
 			i++
 		case strings.HasPrefix(arg, "-"):
 			// Een globale optie als --literal-pathspecs of --no-pager.
-		case arg == "range-diff":
-			// range-diff leest --no-textconv zelf niet; het geeft alleen de opties na "--" door aan de git log die de patches maakt.
-			out := slices.Clone(args)
-			if !slices.Contains(args[i+1:], "--") {
-				out = append(out, "--")
-			}
-
-			return append(out, "--no-ext-diff", "--no-textconv")
 		case safeDiffOptions[arg] != nil:
 			return slices.Concat(args[:i+1], safeDiffOptions[arg], args[i+1:])
 		default:

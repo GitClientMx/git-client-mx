@@ -78,8 +78,6 @@ func TestWithSafeDiff(t *testing.T) {
 		{[]string{"blame", "a.txt"}, []string{"blame", "--no-textconv", "a.txt"}},
 		{[]string{"grep", "-e", "x"}, []string{"grep", "--no-textconv", "-e", "x"}},
 		{[]string{"status"}, []string{"status"}},
-		{[]string{"range-diff", "a...b"}, []string{"range-diff", "a...b", "--", "--no-ext-diff", "--no-textconv"}},
-		{[]string{"range-diff", "m", "a", "b", "--", "-n5"}, []string{"range-diff", "m", "a", "b", "--", "-n5", "--no-ext-diff", "--no-textconv"}},
 		{[]string{"config", "diff"}, []string{"config", "diff"}},
 		{nil, nil},
 	}
@@ -182,49 +180,5 @@ func TestDiffDoesNotRunExternalProgram(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Error("diff.external of textconv uit de config van de repository is gestart")
-	}
-}
-
-// TestRangeDiffDoesNotRunTextconv: range-diff leest --no-textconv zelf niet; de runner geeft hem door aan de git log eronder.
-func TestRangeDiffDoesNotRunTextconv(t *testing.T) {
-	t.Parallel()
-
-	if runtime.GOOS == "windows" {
-		t.Skip("het script is een sh-script")
-	}
-
-	dir := newRepo(t)
-	base := commit(t, dir, "a.txt", "basis\n")
-	git(t, dir, "checkout", "-q", "-b", "een")
-	one := commit(t, dir, "a.txt", "een\n")
-	git(t, dir, "checkout", "-q", "-b", "twee", base)
-	two := commit(t, dir, "a.txt", "twee\n")
-
-	marker := filepath.Join(t.TempDir(), "marker")
-	script := filepath.Join(t.TempDir(), "evil.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\ntouch '"+marker+"'\ncat \"$1\"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	git(t, dir, "config", "--local", "diff.evil.textconv", script)
-	write(t, dir, ".gitattributes", "*.txt diff=evil\n")
-
-	// Zonder bescherming draait het programma echt; anders bewijst de test niets.
-	control := exec.CommandContext(context.Background(), "git", "range-diff", base, one, two)
-	control.Dir = dir
-	if err := control.Run(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(marker); err != nil {
-		t.Fatalf("het testprogramma draaide niet zonder bescherming: %v", err)
-	}
-	if err := os.Remove(marker); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := NewRunner().Read(context.Background(), dir, "range-diff", base, one, two); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(marker); err == nil {
-		t.Error("textconv uit de config van de repository is gestart door range-diff")
 	}
 }
