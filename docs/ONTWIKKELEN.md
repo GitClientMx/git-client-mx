@@ -59,7 +59,7 @@ de [README](../README.md) en de handleiding in `site/`.
 - `wails3` v3.1.0: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
 - `golangci-lint` v2 (CI: v2.15.0)
 - WSL met Ubuntu-24.04 voor de Go-tests (andere distributie: `WSL_DISTRO`)
-- Een nieuwe worktree heeft eerst `npm ci` in `frontend` nodig
+- Een nieuwe worktree heeft `npm ci` in `frontend` alleen nodig om de frontend lokaal te draaien (`ng serve`), te bouwen of te linten. Voor tests niet: `bash scripts/agent-test.sh` draait de frontendtests op de thuisserver, en `--all` ook ESLint, de build en `golangci-lint`
 
 ## Commando's
 

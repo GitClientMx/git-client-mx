@@ -1,6 +1,6 @@
 # Plan: een testwachtrij voor agents (en minder geheugen per worktree)
 
-Status: onderzoek en plan, 15 dec. 2026. **Fase 1 (lokale lock) is gebouwd**, en na fase 0 **gewogen gemaakt** (Go-runs twee tegelijk, queue-run alleen), op 15 dec. (`scripts/local-lock.sh`, `scripts/local-lock-hold.sh`, `internal/queuetest/local_lock_test.go`); **Fase 2 is gebouwd** op 15 dec. (`scripts/agent-test.sh`, `scripts/agent-test-run.sh`, `QUEUE_ROLE=agent` in `scripts/queue-remote.sh`, `--emit` in `scripts/test-changed.sh`); de rest nog niet.
+Status: onderzoek en plan, 15 dec. 2026. **Fase 1 (lokale lock) is gebouwd**, en na fase 0 **gewogen gemaakt** (Go-runs twee tegelijk, queue-run alleen), op 15 dec. (`scripts/local-lock.sh`, `scripts/local-lock-hold.sh`, `internal/queuetest/local_lock_test.go`); **Fase 2 is gebouwd** op 15 dec. (`scripts/agent-test.sh`, `scripts/agent-test-run.sh`, `QUEUE_ROLE=agent` in `scripts/queue-remote.sh`, `--emit` in `scripts/test-changed.sh`); **Fase 3 is gebouwd** op 15 dec. (regel in `CLAUDE.md`, `docs/ONTWIKKELEN.md`: `npm ci` is in een nieuwe worktree niet meer nodig voor tests). De hook en de symlink van `node_modules` (fase 4) zijn bewust niet gebouwd: eerst kijken of de regel volstaat.
 
 Wat fase 1 nog niet doet: `nice` en een lagere `GOMAXPROCS` onder een lokale run, en de lock om een run die niet via deze scripts loopt (een kale `go test` of `ng test`; dat is fase 3).
 
