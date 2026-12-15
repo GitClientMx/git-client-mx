@@ -189,18 +189,28 @@ func (e *Endpoint) Audit(entry AuditEntry) {
 	}
 }
 
-// RepositoryChanged is de melding van de watcher van de app dat er in een repository iets veranderde (bestanden, de index, branches).
-// Voor abonnees verandert dan de status en de lijst met worktrees. Voor elke repository, ook een die niet de open is: een client die
-// `gitmx://status` leest krijgt er dan soms een melding bij die niets blijkt te veranderen, wat goedkoper is dan een pad dat bij Windows
-// op hoofdletters of schuine strepen kan verschillen en dan een echte verandering mist.
-func (e *Endpoint) RepositoryChanged() {
-	e.server.Notify("gitmx://status")
-	e.server.Notify("gitmx://worktrees")
+// eventResources zegt bij welk event van de app welke resources voor abonnees veranderen. Een melding erbij is een regel hier;
+// main geeft elk event door en kent deze lijst niet.
+//
+//   - NameRepositoryChanged komt van de watcher van de app: er veranderde iets in een repository (bestanden, de index, branches). Dan
+//     veranderen de status en de lijst met worktrees. Voor elke repository, ook een die niet de open is: een client die
+//     `gitmx://status` leest krijgt er dan soms een melding bij die niets blijkt te veranderen, wat goedkoper is dan een pad dat bij
+//     Windows op hoofdletters of schuine strepen kan verschillen en dan een echte verandering mist.
+//   - NameWorktreeStatus: een agent meldde iets over zichzelf (report_status). Dan verandert de lijst met worktrees.
+//
+// NameMergeQueue staat er bewust niet in: list_worktrees toont de wachtrij niet, en een branch die landt verandert de repository,
+// wat de watcher al meldt.
+var eventResources = map[string][]string{
+	events.NameRepositoryChanged: {resourceStatus, resourceWorktrees},
+	events.NameWorktreeStatus:    {resourceWorktrees},
 }
 
-// WorktreesChanged is de melding dat een agent iets over zichzelf meldde (report_status): voor abonnees verandert dan de lijst met worktrees.
-func (e *Endpoint) WorktreesChanged() {
-	e.server.Notify("gitmx://worktrees")
+// EventEmitted hoort elk event dat de app naar de frontend stuurt, op naam, en meldt de abonnees de resources die erdoor
+// veranderen (eventResources). Een event dat daar niet in staat, meldt niets.
+func (e *Endpoint) EventEmitted(name string) {
+	for _, uri := range eventResources[name] {
+		e.server.Notify(uri)
+	}
 }
 
 func (e *Endpoint) attention() {

@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/settings"
 )
 
@@ -620,14 +622,38 @@ func TestEndpointNotifiesSubscribers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	endpoint.WorktreesChanged()
+	endpoint.EventEmitted(events.NameWorktreeStatus)
 	if got := h.take(sub); len(got) != 1 || got[0] != "gitmx://worktrees" {
 		t.Errorf("een melding van een agent: %v", got)
 	}
 
-	endpoint.RepositoryChanged()
+	endpoint.EventEmitted(events.NameRepositoryChanged)
 	if got := h.take(sub); len(got) != 2 {
 		t.Errorf("een verandering in de repository: %v", got)
+	}
+
+	// Een event dat voor abonnees niets verandert, meldt niets.
+	endpoint.EventEmitted(events.NameMergeQueue)
+	endpoint.EventEmitted(events.NameSyncProgress)
+	if got := h.take(sub); len(got) != 0 {
+		t.Errorf("een event zonder melding: %v", got)
+	}
+}
+
+// Elke resource die een event meldt, is er een waar een client op kan abonneren: anders gaat de melding naar niemand.
+func TestEventResourcesAreSubscribable(t *testing.T) {
+	t.Parallel()
+
+	for name, resources := range eventResources {
+		if len(resources) == 0 {
+			t.Errorf("%s meldt geen resource", name)
+		}
+
+		for _, uri := range resources {
+			if !slices.Contains(subscribable, uri) {
+				t.Errorf("%s meldt %s, waar een client niet op kan abonneren", name, uri)
+			}
+		}
 	}
 }
 

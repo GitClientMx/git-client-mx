@@ -48,8 +48,14 @@ const (
 	streamWriteTimeout = 10 * time.Second
 )
 
+// De resources waar je op kunt abonneren.
+const (
+	resourceStatus    = "gitmx://status"
+	resourceWorktrees = "gitmx://worktrees"
+)
+
 // subscribable zijn de resources waar je op kunt abonneren.
-var subscribable = []string{"gitmx://status", "gitmx://worktrees"}
+var subscribable = []string{resourceStatus, resourceWorktrees}
 
 var (
 	errStreamOpen      = errors.New("a stream is already open for this session")

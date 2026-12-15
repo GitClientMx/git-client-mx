@@ -12,8 +12,8 @@ Er zijn drie kanalen:
    (`frontend/src/app/core/wails/backend.ts`).
 2. **Go naar Go**: een service houdt een lijst `listeners[F]` bij en roept die functies zelf aan. Andere services melden zich
    aan met een methode zoals `onFinished`, of rechtstreeks met `.add`.
-3. **Go naar MCP-abonnees**: `eventNotifier.tap` (`main.go`) ziet de naam van elk event uit kanaal 1 en geeft er twee door aan
-   het MCP-endpoint.
+3. **Go naar MCP-abonnees**: `eventNotifier.tap` (`main.go`) geeft de naam van elk event uit kanaal 1 door aan het MCP-endpoint
+   (`Endpoint.EventEmitted`), dat zelf weet welke events een melding voor zijn abonnees zijn.
 
 ## 1. Go naar de frontend
 
@@ -119,11 +119,17 @@ De vier terminal-lijsten worden gevoed door de hooks van Claude Code (`AgentHook
 
 ## 3. Go naar MCP-abonnees
 
-| Event | Wat `tap` doet (`main.go:458`) | Gevolg |
-|---|---|---|
-| `repo:changed` | `endpoint.RepositoryChanged()` | melding op `gitmx://status` en `gitmx://worktrees` |
-| `worktrees:status` | `endpoint.WorktreesChanged()` | melding op `gitmx://worktrees` |
-| alle andere | niets | - |
+Welk event welke resource meldt, staat in `eventResources` in `internal/mcp/endpoint.go` (issue #108). Een melding erbij is een
+regel daar; `main.go` hoeft niet mee. Een test controleert dat elke gemelde resource er een is waar een client op kan abonneren.
+
+| Event | Melding voor abonnees op |
+|---|---|
+| `repo:changed` | `gitmx://status` en `gitmx://worktrees` |
+| `worktrees:status` | `gitmx://worktrees` |
+| alle andere | niets |
+
+`mergequeue:changed` meldt bewust niets: `list_worktrees` toont de wachtrij niet, en een branch die landt verandert de repository,
+wat de watcher al als `repo:changed` meldt.
 
 ## Wat geen event is, maar er wel op lijkt
 
@@ -146,5 +152,6 @@ De vier terminal-lijsten worden gevoed door de hooks van Claude Code (`AgentHook
 5. `assistant:event` is een event in een event, met twee luisteraars die elk een deel van de soorten oppakken.
 6. Bij de interne lijsten bestonden twee manieren van aanmelden naast elkaar: een methode (`onFinished`) en rechtstreeks
    `landed.add`. Opgelost in #107: aanmelden gaat altijd via een methode van de eigenaar, en een test bewaakt dat.
-7. `tap` kijkt met een `switch` op naam; een derde MCP-melding vraagt een wijziging in `main.go`.
+7. `tap` keek met een `switch` op naam; een derde MCP-melding vroeg een wijziging in `main.go`. Opgelost in #108: de lijst staat
+   bij het MCP-endpoint.
 8. `worktrees:status` heeft zes luisteraars in de frontend en vier in de backend (via `observers`): het drukste event.
