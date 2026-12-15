@@ -1,6 +1,6 @@
 # Plan: een testwachtrij voor agents (en minder geheugen per worktree)
 
-Status: onderzoek en plan, 15 dec. 2026. **Fase 1 (lokale lock) is gebouwd** op 15 dec. (`scripts/local-lock.sh`, `scripts/local-lock-hold.sh`, `internal/queuetest/local_lock_test.go`); de rest nog niet.
+Status: onderzoek en plan, 15 dec. 2026. **Fase 1 (lokale lock) is gebouwd**, en na fase 0 **gewogen gemaakt** (Go-runs twee tegelijk, queue-run alleen), op 15 dec. (`scripts/local-lock.sh`, `scripts/local-lock-hold.sh`, `internal/queuetest/local_lock_test.go`); de rest nog niet.
 
 Wat fase 1 nog niet doet: `nice` en een lagere `GOMAXPROCS` onder een lokale run, en de lock om een run die niet via deze scripts loopt (een kale `go test` of `ng test`; dat is fase 3).
 
@@ -133,13 +133,12 @@ Niet gemeten, en waarom:
 ### Wat de metingen veranderen aan het plan
 
 1. **De Go-suite is niet het geheugenprobleem.** Een run gebruikt ~0,85 GB in WSL, en twee tegelijk passen ruim in 3,9 GB. Wat ze samen kosten is **rekenkracht** (load 14 op 8 processors) en de bouwfase op Windows. De frontendsuite is de echte geheugenverbruiker: twee van die runs naast elkaar (2 workers x 1,9 GB elk) passen niet in 3,9 GB.
-2. **De lock van fase 1 is daardoor te grof voor alleen Go-tests.** Twee Go-runs tegelijk zijn samen sneller dan achter elkaar en veilig voor het geheugen; de lock zet ze toch achter elkaar. Voor de frontend is hij wel precies goed. **Voorstel voor een vervolgstap:** een gewogen lock: een Go-run neemt één van twee plekken, een frontendrun (of `--all`) neemt beide. Dat is een kleine uitbreiding van `local-lock.sh` (twee lockbestanden).
+2. **De lock van fase 1 was daardoor te grof voor alleen Go-tests (inmiddels opgelost: gewogen lock).** Twee Go-runs tegelijk zijn samen sneller dan achter elkaar en veilig voor het geheugen; de lock zet ze toch achter elkaar. Voor de frontend is hij wel precies goed. **Voorstel voor een vervolgstap:** een gewogen lock: een Go-run neemt één van twee plekken, een frontendrun (of `--all`) neemt beide. Dat is een kleine uitbreiding van `local-lock.sh` (twee lockbestanden).
 3. **Een agent zelf kost weinig (~200 MB).** "Elke agent heeft zijn eigen worktree nodig en gebruikt veel geheugen" klopt dus niet voor het werkgeheugen van de agent. Het wordt veroorzaakt door wat hij **start**: tests, `npm ci` (400 MB `node_modules` op schijf per worktree) en builds. Onderdeel 4 optie 1 (frontend op de server testen, geen `npm ci` per worktree) blijft daarom de beste winst; een gedeelde `node_modules` via een symlink levert vooral schijf op en weinig RAM.
 4. **De server heeft veel ruimte** (14 GB beschikbaar, load 0,2 overdag), en 20 MB uploaden kost niets. Het budget van 8 kernen en 10 GB voor de queue is niet krap; de enige beperking is dat hij om 21.00 uur uitgaat.
 5. **Prioriteit:** fase 2 en 3 (agents via de server, frontend daar) leveren meer dan verder sleutelen aan de lokale lock. De lokale lock blijft nodig als terugval, maar met de gewogen vorm.
 
 ## Open vragen
 
-- Wil je dat de lock gewogen wordt (Go-runs twee tegelijk, frontend alleen)? Zie punt 2 hierboven.
 - Past het budget van de server (8 kernen, 10 GB) bij twee agent-slots plus een queue-slot terwijl de CI-runner (drie jobs) ook draait? Overdag lijkt het ruim; dit is met echte parallelle runs op de server nog niet geprobeerd.
 - Wil je dat agents buiten kantooruren (server uit) wachten op de server, of direct lokaal verder (met lock)? Nu is het laatste het voorstel.

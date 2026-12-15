@@ -28,11 +28,11 @@ wsl_root="$(echo "$winroot" | sed -E 's#^([A-Za-z]):#/mnt/\L\1#')"
 
 cd "$root"
 
-# De lokale testlock (scripts/local-lock.sh): hoogstens één zware testrun tegelijk op deze machine, ook als meer agents tegelijk testen. Hij moet in WSL
+# De lokale testlock (scripts/local-lock.sh): hoogstens twee Go-runs tegelijk op deze machine (een queue-run neemt alle plekken), ook als meer agents tegelijk testen. Hij moet in WSL
 # genomen worden (Git Bash heeft geen flock) en ook de bouw hieronder dekken, want dat zijn tientallen go-processen tegelijk. Daarom start dit een hulpproces in
 # WSL dat de lock neemt en vasthoudt tot zijn stdin dichtgaat: sluit dit script (ook als het wordt afgebroken), dan laat WSL de lock los.
 if [ "${QUEUE_LOCAL_LOCK:-1}" != "0" ]; then
-  coproc lockholder { wsl.exe -d "$distro" -- bash "$wsl_root/scripts/local-lock-hold.sh" "test-linux.sh"; }
+  coproc lockholder { wsl.exe -d "$distro" -- bash "$wsl_root/scripts/local-lock-hold.sh" "test-linux.sh" light; }
   while IFS= read -r line <&"${lockholder[0]}"; do
     line="${line%$'\r'}"
     case "$line" in

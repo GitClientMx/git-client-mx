@@ -68,6 +68,7 @@ func newProject(t *testing.T) *project {
 	p.copy(filepath.Join("..", "..", "scripts", "queue-test.sh"), "scripts/queue-test.sh")
 	p.copy(filepath.Join("..", "..", "scripts", "queue-remote.sh"), "scripts/queue-remote.sh")
 	p.copy(filepath.Join("..", "..", "scripts", "local-lock.sh"), "scripts/local-lock.sh")
+	p.copy(filepath.Join("..", "..", "scripts", "local-lock-hold.sh"), "scripts/local-lock-hold.sh")
 	p.copy(filepath.Join("..", "..", "scripts", "queue-remote", "Dockerfile"), "scripts/queue-remote/Dockerfile")
 	p.copy(filepath.Join("..", "..", "frontend", "scripts", "inputs-hash.mjs"), "frontend/scripts/inputs-hash.mjs")
 	for name, content := range map[string]string{

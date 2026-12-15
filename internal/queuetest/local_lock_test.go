@@ -3,11 +3,15 @@
 package queuetest
 
 import (
+	"bufio"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -19,19 +23,35 @@ import (
 // busyForever is een lock die langer bezet blijft dan elke test duurt: hij gaat los als de test eindigt.
 const busyForever = "600"
 
-// holdLock houdt de lokale lock van p vast, zoals een andere testrun op deze machine, tot de test eindigt.
+// slotFile is het slotbestand van plek n van p, zoals scripts/local-lock.sh het kiest.
+func slotFile(t *testing.T, p *project, n int) string {
+	t.Helper()
+
+	dir := filepath.Join(p.cache, "git-client-mx")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	return filepath.Join(dir, "test-local-"+strconv.Itoa(n)+".lock")
+}
+
+// holdLock houdt alle plekken van de lokale lock van p vast (twee, de standaard), zoals een andere queue-run op deze machine, tot de test eindigt.
 func holdLock(t *testing.T, p *project, seconds string) {
+	t.Helper()
+
+	holdSlot(t, p, 0, seconds)
+	holdSlot(t, p, 1, seconds)
+}
+
+// holdSlot houdt één plek vast.
+func holdSlot(t *testing.T, p *project, n int, seconds string) {
 	t.Helper()
 
 	if _, err := exec.LookPath("flock"); err != nil {
 		t.Fatalf("flock ontbreekt: de lokale testlock heeft het nodig: %v", err)
 	}
 
-	dir := filepath.Join(p.cache, "git-client-mx")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	lock := filepath.Join(dir, "test-local.lock")
+	lock := slotFile(t, p, n)
 
 	// flock voert zijn commando uit zonder te forken, dus het stoppen van dit proces laat de lock los.
 	holder := exec.CommandContext(t.Context(), "flock", lock, "sleep", seconds)
@@ -48,6 +68,74 @@ func holdLock(t *testing.T, p *project, seconds string) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatal("de houder kreeg de lock niet")
+}
+
+// holder is een lopende scripts/local-lock-hold.sh: wat scripts/test-linux.sh in WSL start. Hij houdt de lock tot zijn stdin dichtgaat.
+type holder struct {
+	t     *testing.T
+	stdin io.WriteCloser
+	lines chan string
+	done  chan struct{}
+}
+
+// startHolder start local-lock-hold.sh als een Go-run (light, zoals test-linux.sh) met de extra omgeving. De queue-run (heavy) is queue-test.sh zelf.
+func startHolder(t *testing.T, p *project, extraEnv ...string) *holder {
+	t.Helper()
+
+	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join(p.dir, "scripts", "local-lock-hold.sh"), "test", "light")
+	cmd.Env = append(ownEnv(), "XDG_CACHE_HOME="+p.cache, "QUEUE_LOCAL_LOCK_POLL=1")
+	cmd.Env = append(cmd.Env, extraEnv...)
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+
+	h := &holder{t: t, stdin: stdin, lines: make(chan string, 64), done: make(chan struct{})}
+	go func() {
+		scanner := bufio.NewScanner(stdout)
+		for scanner.Scan() {
+			h.lines <- scanner.Text()
+		}
+		_ = cmd.Wait()
+		close(h.done)
+	}()
+	t.Cleanup(h.release)
+
+	return h
+}
+
+// outcome wacht op LOCKED of DENIED en geeft het woord.
+func (h *holder) outcome() string {
+	h.t.Helper()
+
+	timeout := time.After(30 * time.Second)
+	for {
+		select {
+		case line := <-h.lines:
+			if line == "LOCKED" || line == "DENIED" {
+				return line
+			}
+		case <-timeout:
+			h.t.Fatal("de houder zei niet LOCKED of DENIED")
+		}
+	}
+}
+
+// release sluit stdin, zoals test-linux.sh dat doet als het stopt, en wacht tot de houder weg is.
+func (h *holder) release() {
+	_ = h.stdin.Close()
+	select {
+	case <-h.done:
+	case <-time.After(10 * time.Second):
+	}
 }
 
 // exitCode is de exitcode van een gefaald script, of -1 als het geen exitcode was.
@@ -198,5 +286,125 @@ func TestARunOnTheServerIgnoresTheLocalLock(t *testing.T) {
 	}
 	if !hasCall(calls, " run --rm -i ") {
 		t.Fatalf("de run ging niet naar de server: %q", calls)
+	}
+}
+
+// Twee Go-runs naast elkaar, want twee passen samen in het geheugen en zijn samen sneller dan achter elkaar (gemeten 15 dec. 2026). Een derde wacht.
+func TestTwoLightRunsShareTheLockAndAThirdWaits(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t)
+	first := startHolder(t, p)
+	second := startHolder(t, p)
+
+	if got := first.outcome(); got != "LOCKED" {
+		t.Fatalf("de eerste kreeg %s", got)
+	}
+	if got := second.outcome(); got != "LOCKED" {
+		t.Fatalf("de tweede kreeg %s: twee light-runs horen naast elkaar te kunnen", got)
+	}
+
+	third := startHolder(t, p, "QUEUE_LOCAL_LOCK_WAIT=2")
+	if got := third.outcome(); got != "DENIED" {
+		t.Fatalf("de derde kreeg %s, terwijl beide plekken bezet zijn", got)
+	}
+}
+
+// Met een plek is elke run uitsluitend, zoals de eerste versie van de lock.
+func TestOneSlotMakesEveryRunExclusive(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t)
+	first := startHolder(t, p, "QUEUE_LOCAL_LOCK_SLOTS=1")
+	if got := first.outcome(); got != "LOCKED" {
+		t.Fatalf("de eerste kreeg %s", got)
+	}
+
+	second := startHolder(t, p, "QUEUE_LOCAL_LOCK_SLOTS=1", "QUEUE_LOCAL_LOCK_WAIT=2")
+	if got := second.outcome(); got != "DENIED" {
+		t.Fatalf("de tweede kreeg %s met één plek", got)
+	}
+}
+
+// Een queue-run is heavy: hij draait niet naast een Go-run (de frontend past er niet naast), en start zodra die klaar is.
+func TestAHeavyRunWaitsForALightRunAndThenRuns(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t)
+	light := startHolder(t, p)
+	if got := light.outcome(); got != "LOCKED" {
+		t.Fatalf("de light-run kreeg %s", got)
+	}
+
+	var (
+		group  sync.WaitGroup
+		output string
+		calls  []string
+		err    error
+	)
+	group.Add(1)
+	go func() {
+		defer group.Done()
+
+		output, calls, err = p.run("QUEUE_LOCAL_LOCK_WAIT=60", "QUEUE_LOCAL_LOCK_POLL=1")
+	}()
+
+	time.Sleep(1500 * time.Millisecond)
+	light.release()
+	group.Wait()
+
+	if err != nil {
+		t.Fatalf("de queue-run faalde: %v\n%s", err, output)
+	}
+	if !strings.Contains(output, "wachten op de lokale testlock (heavy)") {
+		t.Fatalf("de queue-run meldde niet dat hij wacht:\n%s", output)
+	}
+	if !hasCall(calls, callGoTest) {
+		t.Fatalf("de tests draaiden niet na het wachten: %q", calls)
+	}
+}
+
+// En andersom: een light-run draait niet naast een queue-run, die alle plekken heeft.
+func TestALightRunWaitsForAHeavyRun(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t)
+	holdLock(t, p, busyForever)
+
+	light := startHolder(t, p, "QUEUE_LOCAL_LOCK_WAIT=2")
+	if got := light.outcome(); got != "DENIED" {
+		t.Fatalf("de light-run kreeg %s naast een queue-run", got)
+	}
+}
+
+// Een queue-run die wacht op een Go-run mag niet door nieuwe Go-runs worden uitgehongerd: hij houdt plek 0 vast terwijl hij wacht, dus nieuwe light-runs
+// moeten de andere plek nemen en daar wachten.
+func TestAWaitingHeavyRunKeepsNewLightRunsFromStarvingIt(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t)
+	holdSlot(t, p, 1, busyForever)
+
+	var (
+		group sync.WaitGroup
+		err   error
+	)
+	group.Add(1)
+	go func() {
+		defer group.Done()
+
+		_, _, err = p.run("QUEUE_LOCAL_LOCK_WAIT=4", "QUEUE_LOCAL_LOCK_POLL=1")
+	}()
+
+	// Zodra de queue-run wacht, heeft hij plek 0: een light-run vindt dan niets vrij (plek 1 is van de houder).
+	time.Sleep(1500 * time.Millisecond)
+	light := startHolder(t, p, "QUEUE_LOCAL_LOCK_WAIT=1")
+	if got := light.outcome(); got != "DENIED" {
+		t.Fatalf("de light-run kreeg %s terwijl een queue-run wacht en de andere plek bezet is", got)
+	}
+	group.Wait()
+
+	if code := exitCode(err); code != 75 {
+		t.Fatalf("de queue-run kreeg exitcode %d, verwacht 75: de andere plek bleef bezet", code)
 	}
 }

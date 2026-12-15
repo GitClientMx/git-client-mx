@@ -68,7 +68,7 @@ run_local() {
   # in handen van dit proces; QUEUE_LOCAL_LOCK_HELD=1 zorgt dat queue-test.sh hem niet nog eens neemt.
   # shellcheck source=scripts/local-lock.sh
   . "$root/scripts/local-lock.sh"
-  if ! take_local_lock "queue-remote.sh (terugval: $1)"; then
+  if ! take_local_lock "queue-remote.sh (terugval: $1)" heavy; then
     local_lock_refused
     exit 75
   fi

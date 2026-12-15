@@ -1,29 +1,35 @@
 #!/usr/bin/env bash
-# De lokale testlock: hoogstens één zware testrun tegelijk op deze machine (Linux/WSL). Wordt gesourced door scripts/queue-test.sh, scripts/queue-remote.sh
+# De lokale testlock: begrenst hoeveel zware testruns tegelijk op deze machine draaien (Linux/WSL). Wordt gesourced door scripts/queue-test.sh, scripts/queue-remote.sh
 # (alleen als hij lokaal verdergaat) en gebruikt door scripts/local-lock-hold.sh (voor scripts/test-linux.sh). Zie docs/PLAN-test-wachtrij.md, fase 1.
 #
 # Waarom: elke agent die tegelijk de Go-suite (tienduizenden git-processen) of de frontendsuite (Vitest-workers van tot ~1,9 GB) draait, deelt dezelfde 4 GB van
-# WSL. Twee runs gaan nog net, drie zetten de laptop op tilt. Met de lock wacht een tweede run op de eerste in plaats van ernaast te draaien.
+# WSL en dezelfde processors. Een tweede Go-suite past naast een eerste (gemeten 15 dec. 2026: ~0,85 GB per run, samen sneller dan achter elkaar), de
+# frontendsuite niet, en een derde run zet de laptop op tilt. Daarom twee soorten runs:
+#   light  een Go-run (scripts/test-linux.sh): neemt één plek van QUEUE_LOCAL_LOCK_SLOTS (standaard 2), dus twee tegelijk
+#   heavy  de queue-run (queue-test.sh: Go, frontend en lint): neemt alle plekken, dus alleen, en niet naast een light-run
 #
 # Gebruik:   . scripts/local-lock.sh
-#            take_local_lock "wat dit is" || exit 75
+#            take_local_lock "wat dit is" light|heavy || { local_lock_refused; exit 75; }
 #
-# Hoe: een flock op ${XDG_CACHE_HOME:-~/.cache}/git-client-mx/test-local.lock. De file descriptor blijft open tot het script (en zijn kindprocessen, ook na
-# een exec) stopt; een dood script laat de lock dus vanzelf los, en er blijft nooit een verouderd slotbestand staan dat iemand moet opruimen.
+# Hoe: een flock per plek op ${XDG_CACHE_HOME:-~/.cache}/git-client-mx/test-local-<n>.lock. De file descriptors blijven open tot het script (en zijn
+# kindprocessen, ook na een exec) stopt; een dood script laat de lock dus vanzelf los, en er blijft nooit een verouderd slotbestand staan. Een heavy-run neemt de
+# plekken altijd in dezelfde volgorde (0, 1, ...), dus twee heavy-runs blokkeren elkaar niet wederzijds; light-runs zoeken van achter naar voren, zodat plek 0
+# vrij blijft voor een heavy-run die wacht.
 #
 # Instellingen:
-#   QUEUE_LOCAL_LOCK=0         geen lock (een bewuste keuze)
-#   QUEUE_LOCAL_LOCK_WAIT=1800 hoeveel seconden hooguit wachten; daarna geeft take_local_lock 1 terug en draait er niets
-#   QUEUE_LOCAL_LOCK_POLL=5    elke hoeveel seconden de wachtmelding opnieuw wordt overwogen (niet de lock zelf: flock -w wacht op het moment dat hij vrijkomt)
+#   QUEUE_LOCAL_LOCK=0           geen lock (een bewuste keuze)
+#   QUEUE_LOCAL_LOCK_SLOTS=2     hoeveel light-runs tegelijk (1 tot 4); met 1 is alles uitsluitend, zoals de eerste versie
+#   QUEUE_LOCAL_LOCK_WAIT=1800   hoeveel seconden hooguit wachten; daarna geeft take_local_lock 1 terug en draait er niets
+#   QUEUE_LOCAL_LOCK_POLL=2      elke hoeveel seconden een light-run opnieuw kijkt of er een plek vrij is
 #
 # Er is geen lock als: QUEUE_LOCAL_LOCK=0; de run al op de thuisserver in een eigen container draait (QUEUE_WHERE=thuisserver: dat budget is al per slot
 # begrensd, en het cachevolume wordt door alle slots gedeeld, dus een lock daar zou de slots achter elkaar zetten); er geen flock is (er komt dan een melding);
-# of dit proces de lock al heeft (QUEUE_LOCAL_LOCK_HELD=1, zodat queue-remote.sh en het queue-test.sh waar het naar doorgaat elkaar niet blokkeren).
+# of dit proces de lock al heeft (QUEUE_LOCAL_LOCK_HELD, zodat queue-remote.sh en het queue-test.sh waar het naar doorgaat elkaar niet blokkeren).
 
 take_local_lock() {
-  local label="${1:-testrun}"
+  local label="${1:-testrun}" kind="${2:-light}"
 
-  [ "${QUEUE_LOCAL_LOCK_HELD:-}" = "1" ] && return 0
+  [ -n "${QUEUE_LOCAL_LOCK_HELD:-}" ] && return 0
   [ "${QUEUE_LOCAL_LOCK:-1}" = "0" ] && return 0
   [ "${QUEUE_WHERE:-}" = "thuisserver" ] && return 0
 
@@ -35,27 +41,68 @@ take_local_lock() {
   local dir="${XDG_CACHE_HOME:-$HOME/.cache}/git-client-mx"
   mkdir -p "$dir" 2> /dev/null || return 0
 
-  # Toevoegen en niet leegmaken (>>): wie wacht opent hetzelfde bestand, en dat mag de houder niet raken.
-  local fd
-  exec {fd}>> "$dir/test-local.lock" || return 0
+  local slots="${QUEUE_LOCAL_LOCK_SLOTS:-2}"
+  case "$slots" in 1 | 2 | 3 | 4) ;; *) slots=2 ;; esac
+  local limit="${QUEUE_LOCAL_LOCK_WAIT:-1800}" poll="${QUEUE_LOCAL_LOCK_POLL:-2}" waited=0 said=0
+  local i fd
+  local -a fds=() taken=()
 
-  if ! flock -n "$fd"; then
-    local holder limit waited=0 poll="${QUEUE_LOCAL_LOCK_POLL:-5}"
-    limit="${QUEUE_LOCAL_LOCK_WAIT:-1800}"
-    holder="$(cat "$dir/test-local.holder" 2> /dev/null || true)"
-    printf '\n==> wachten op de lokale testlock: %s draait al een zware testrun (hooguit %s s wachten)\n' "${holder:-een ander proces}" "$limit"
-    until flock -w "$poll" "$fd"; do
-      waited=$((waited + poll))
-      if [ "$waited" -ge "$limit" ]; then
-        exec {fd}>&-
-        return 1
+  # Eén plek openen. Toevoegen en niet leegmaken (>>): wie wacht opent hetzelfde bestand, en dat mag de houder niet raken.
+  open_slot() {
+    exec {fd}>> "$dir/test-local-$1.lock"
+  }
+  say_waiting() {
+    [ "$said" -eq 1 ] && return
+    said=1
+    local holder
+    holder="$(cat "$dir"/test-local-*.holder 2> /dev/null | sort -u | paste -sd ';' - || true)"
+    printf '\n==> wachten op de lokale testlock (%s): %s draait al een zware testrun (hooguit %s s wachten)\n' "$kind" "${holder:-een ander proces}" "$limit"
+  }
+  give_up() {
+    local f
+    for f in "${fds[@]}"; do exec {f}>&-; done
+    unset -f open_slot say_waiting give_up
+    return 1
+  }
+
+  if [ "$kind" = "heavy" ]; then
+    for ((i = 0; i < slots; i++)); do
+      open_slot "$i" || continue
+      fds+=("$fd")
+      taken+=("$i")
+      if ! flock -n "$fd"; then
+        say_waiting
+        until flock -w "$poll" "$fd"; do
+          waited=$((waited + poll))
+          [ "$waited" -ge "$limit" ] && { give_up; return 1; }
+        done
       fi
+    done
+  else
+    while :; do
+      for ((i = slots - 1; i >= 0; i--)); do
+        open_slot "$i" || continue
+        if flock -n "$fd"; then
+          fds+=("$fd")
+          taken+=("$i")
+          break 2
+        fi
+        exec {fd}>&-
+      done
+
+      say_waiting
+      [ "$waited" -ge "$limit" ] && { give_up; return 1; }
+      sleep "$poll"
+      waited=$((waited + poll))
     done
   fi
 
-  # Wie de lock heeft, voor de melding van wie na ons komt. Alleen een hulpmiddel: lukt het schrijven niet, dan blijft de lock gewoon van ons.
-  printf '%s (pid %s, sinds %s)\n' "$label" "$$" "$(date +%H:%M:%S)" > "$dir/test-local.holder" 2> /dev/null || true
-  export QUEUE_LOCAL_LOCK_HELD=1
+  # Wie de plekken heeft, voor de melding van wie na ons komt. Alleen een hulpmiddel: lukt het schrijven niet, dan blijft de lock gewoon van ons.
+  for i in "${taken[@]}"; do
+    printf '%s %s (pid %s, sinds %s)\n' "$label" "$kind" "$$" "$(date +%H:%M:%S)" > "$dir/test-local-$i.holder" 2> /dev/null || true
+  done
+  unset -f open_slot say_waiting give_up
+  export QUEUE_LOCAL_LOCK_HELD="$kind"
 
   return 0
 }
