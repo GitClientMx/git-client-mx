@@ -4,19 +4,16 @@ import (
 	"context"
 	"reflect"
 	"time"
+
+	"git-client-mx/internal/events"
 )
 
 // De poller van de tab Repository. Eén goroutine per geopende repository vraagt de forge met een eigen ritme en meldt met
-// EventForgeChanged dat er iets veranderde. De frontend hoeft zelf niet te pollen: hij haalt het nieuwe antwoord op als de
+// events.NameForgeChanged dat er iets veranderde. De frontend hoeft zelf niet te pollen: hij haalt het nieuwe antwoord op als de
 // melding komt, en dat komt dan uit de cache die de poller net vulde.
 
-// EventForgeChanged meldt dat de activiteit van de forge achter een repository veranderde; de data is een ForgeChanged.
-const EventForgeChanged = "forge:changed"
-
-// ForgeChanged zegt van welke repository de activiteit (runs, issues of pull requests) veranderde.
-type ForgeChanged struct {
-	Root string `json:"root"`
-}
+// ForgeChanged is de data van events.NameForgeChanged; het type staat bij de events.
+type ForgeChanged = events.ForgeChanged
 
 // activityPoll is het ritme van de poller.
 type activityPoll struct {
@@ -46,7 +43,7 @@ type activityWatch struct {
 	boostUntil time.Time
 }
 
-// WatchActivity laat de forge achter root pollen en meldt een verandering met EventForgeChanged. Een tweede aanroep voor
+// WatchActivity laat de forge achter root pollen en meldt een verandering met events.NameForgeChanged. Een tweede aanroep voor
 // dezelfde repository doet niets: de frontend telt zelf wie meekijkt en roept UnwatchActivity aan als dat er niemand meer is.
 // De poller stopt ook als de repository sluit.
 func (s *ForgeService) WatchActivity(root string) error {
@@ -129,7 +126,7 @@ func (s *ForgeService) watchLoop(ctx context.Context, root string, watch *activi
 
 		if err == nil && (!have || !reflect.DeepEqual(last, activity)) {
 			last, have = activity, true
-			s.notifier.Emit(EventForgeChanged, ForgeChanged{Root: root})
+			s.notifier.Emit(events.NameForgeChanged, ForgeChanged{Root: root})
 		}
 
 		timer := time.NewTimer(s.pause(watch, activity))

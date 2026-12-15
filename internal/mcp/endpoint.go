@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
@@ -81,7 +82,7 @@ func NewEndpoint(options Options) *Endpoint {
 	}
 	e.tools = NewTools(e, options.Services)
 	e.server = NewServer(e.tools, options.Version, e.ensureToken, func(last LastCall) {
-		e.emit(EventActivity, last)
+		e.emit(events.NameMCPActivity, last)
 	})
 
 	return e
@@ -117,7 +118,7 @@ func (e *Endpoint) State() GuiState {
 
 // Show laat de app iets tonen, en haalt het venster naar voren.
 func (e *Endpoint) Show(request ShowRequest) {
-	e.emit(EventShow, request)
+	e.emit(events.NameMCPShow, request)
 	e.attention()
 }
 
@@ -146,7 +147,7 @@ func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, e
 		e.mu.Unlock()
 	}()
 
-	e.emit(EventConfirm, request)
+	e.emit(events.NameMCPConfirm, request)
 	e.attention()
 
 	timer := time.NewTimer(e.timeout)
@@ -156,11 +157,11 @@ func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, e
 	case approved := <-answer:
 		return approved, nil
 	case <-timer.C:
-		e.emit(EventConfirmClosed, request.ID)
+		e.emit(events.NameMCPConfirmClosed, request.ID)
 
 		return false, ErrNoAnswer
 	case <-ctx.Done():
-		e.emit(EventConfirmClosed, request.ID)
+		e.emit(events.NameMCPConfirmClosed, request.ID)
 
 		return false, ctx.Err()
 	}

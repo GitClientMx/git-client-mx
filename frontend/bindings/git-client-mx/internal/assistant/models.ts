@@ -683,7 +683,7 @@ export class Plan {
     "steps": PlanStep[];
 
     /**
-     * Notice is een waarschuwing boven het plan, of leeg: nu alleen dat Claude tekst van anderen las voordat hij dit voorstelde.
+     * Notice is een waarschuwing boven het plan, of leeg: dat Claude tekst van anderen las voordat hij dit voorstelde, en/of dat een stap hooks van de repository start.
      */
     "notice": string;
 

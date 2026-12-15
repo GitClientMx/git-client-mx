@@ -7,19 +7,11 @@ import (
 	"sync"
 
 	"git-client-mx/internal/askpass"
+	"git-client-mx/internal/events"
 )
 
-// EventAskpass vraagt de frontend om een antwoord voor git; de data is een AskpassRequest.
-const EventAskpass = "askpass:request"
-
-// AskpassRequest is een vraag van git of ssh aan de gebruiker.
-type AskpassRequest struct {
-	// ID hoort terug te komen in AskpassService.Answer.
-	ID     string `json:"id"`
-	Prompt string `json:"prompt"`
-	// Secret betekent: verberg wat de gebruiker typt.
-	Secret bool `json:"secret"`
-}
+// AskpassRequest is de data van events.NameAskpass; het type staat bij de events.
+type AskpassRequest = events.AskpassRequest
 
 type askpassAnswer struct {
 	answer string
@@ -56,7 +48,7 @@ func (b *AskpassBroker) Prompt(ctx context.Context, req askpass.Request) (string
 		b.mu.Unlock()
 	}()
 
-	b.notifier.Emit(EventAskpass, AskpassRequest{ID: id, Prompt: req.Prompt, Secret: req.Secret})
+	b.notifier.Emit(events.NameAskpass, AskpassRequest{ID: id, Prompt: req.Prompt, Secret: req.Secret})
 
 	select {
 	case a := <-answers:

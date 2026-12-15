@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 )
 
@@ -114,12 +115,9 @@ type reproRun struct {
 	done chan struct{}
 }
 
-// EventBisectRepro meldt dat de stand van de zoektocht met een script veranderde; de data is de root van de repository.
-const EventBisectRepro = "bisect:repro"
-
 // changed meldt de frontend dat de stand van de zoektocht van root veranderde.
 func (s *BisectReproService) changed(root string) {
-	s.notifier.Emit(EventBisectRepro, root)
+	s.notifier.Emit(events.NameBisectRepro, root)
 }
 
 // NewBisectReproService maakt een BisectReproService. queue levert de shell waarin scripts draaien

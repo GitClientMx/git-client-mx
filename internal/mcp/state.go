@@ -5,20 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/settings"
-)
-
-// De events van het endpoint naar de frontend.
-const (
-	// EventConfirm vraagt de gebruiker om een actie goed te keuren; de data is een ConfirmRequest.
-	EventConfirm = "mcp:confirm"
-	// EventConfirmClosed sluit een vraag die geen antwoord meer nodig heeft (te laat, of de client
-	// ging weg); de data is het id.
-	EventConfirmClosed = "mcp:confirm-closed"
-	// EventShow laat de app een bestand of commit tonen; de data is een ShowRequest.
-	EventShow = "mcp:show"
-	// EventActivity meldt een aanroep van een tool, voor Instellingen; de data is een LastCall.
-	EventActivity = "mcp:activity"
 )
 
 // GuiState is wat de gebruiker in de app ziet; de frontend meldt het bij elke verandering.
@@ -43,32 +31,11 @@ type FileSelection struct {
 	Area string `json:"area"`
 }
 
-// ShowRequest laat de app iets tonen: een bestand bij Wijzigingen, of een commit bij Historie.
-type ShowRequest struct {
-	Root string `json:"root"`
-	// Kind is "file" of "commit".
-	Kind string `json:"kind"`
-	Path string `json:"path"`
-	// Area is bij een bestand de lijst: staged, unstaged of conflicted.
-	Area string `json:"area"`
-	Hash string `json:"hash"`
-}
+// ShowRequest is de data van events.NameMCPShow; het type staat bij de events.
+type ShowRequest = events.ShowRequest
 
-// ConfirmRequest vraagt de gebruiker een actie van een MCP-client goed te keuren. De teksten zijn
-// voor de gebruiker, en Engels zoals de rest van de app.
-type ConfirmRequest struct {
-	ID string `json:"id"`
-	// Client is de naam die de client opgaf, of leeg.
-	Client     string `json:"client"`
-	Tool       string `json:"tool"`
-	Repository string `json:"repository"`
-	// Title is wat er gebeurt, zoals "Commit to main".
-	Title string `json:"title"`
-	// Details zijn de regels eronder: paden, het commitbericht.
-	Details []string `json:"details"`
-	// Danger: na de actie is het niet zomaar terug te draaien (een push).
-	Danger bool `json:"danger"`
-}
+// ConfirmRequest is de data van events.NameMCPConfirm; het type staat bij de events.
+type ConfirmRequest = events.ConfirmRequest
 
 // Uitkomsten van een actie in het auditlog.
 const (

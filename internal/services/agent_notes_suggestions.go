@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/redact"
 )
 
@@ -17,12 +18,8 @@ import (
 //
 // Goedkeuren en afwijzen gaan op id: wat binnenkomt terwijl de gebruiker de lijst leest, gaat niet ongezien mee.
 
-const (
-	// EventNotesSuggested meldt dat er een voorstel bij kwam; de data is de root van de repository.
-	EventNotesSuggested = "notes:suggested"
-	// MaxNoteSuggestions is hoeveel voorstellen een repository hoogstens heeft.
-	MaxNoteSuggestions = 20
-)
+// MaxNoteSuggestions is hoeveel voorstellen een repository hoogstens heeft.
+const MaxNoteSuggestions = 20
 
 // NoteSuggestion is een notitie die een agent voorstelde.
 type NoteSuggestion struct {
@@ -138,7 +135,7 @@ func (a *AgentNotes) Suggest(ctx context.Context, root, agent, topic, text strin
 	}
 	// Buiten het slot: wie luistert, leest de lijst meteen opnieuw.
 	if notifier != nil {
-		notifier.Emit(EventNotesSuggested, root)
+		notifier.Emit(events.NameNotesSuggested, root)
 	}
 
 	return suggestion, replaced, nil

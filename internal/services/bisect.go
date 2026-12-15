@@ -11,12 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 )
-
-// EventBisectRun meldt voortgang van de automatische bisect: een stap begon, schreef uitvoer of
-// eindigde, of de lus stopte. De data is een BisectRunEvent.
-const EventBisectRun = "bisect:run"
 
 // BisectVerdict is het oordeel over een commit in een bisect.
 type BisectVerdict string
@@ -115,7 +112,7 @@ type BisectRunStep struct {
 	DurationMs int64  `json:"durationMs"`
 }
 
-// BisectRunEvent is de data van EventBisectRun.
+// BisectRunEvent is de data van events.NameBisectRun.
 type BisectRunEvent struct {
 	Root string    `json:"root"`
 	Run  BisectRun `json:"run"`
@@ -317,7 +314,7 @@ func (s *BisectService) Mark(ctx context.Context, root string, verdict BisectVer
 
 // Run start de automatische bisect: het testcommando op de commit die getest wordt, het oordeel
 // uit de exitcode, en zo verder tot de eerste foute commit gevonden is. Run keert meteen terug;
-// de voortgang komt als EventBisectRun, en State geeft hem ook. Zolang de lus loopt, is de
+// de voortgang komt als events.NameBisectRun, en State geeft hem ook. Zolang de lus loopt, is de
 // repository bezig (busy). CancelRun of Stop breekt hem af.
 func (s *BisectService) Run(ctx context.Context, root string) error {
 	if err := s.workspace.require(root); err != nil {
@@ -682,7 +679,7 @@ func (s *BisectService) snapshot(root string) *BisectRun {
 // emit meldt de frontend de stand van de automatische bisect van root.
 func (s *BisectService) emit(root string) {
 	if run := s.snapshot(root); run != nil {
-		s.notifier.Emit(EventBisectRun, BisectRunEvent{Root: root, Run: *run})
+		s.notifier.Emit(events.NameBisectRun, BisectRunEvent{Root: root, Run: *run})
 	}
 }
 

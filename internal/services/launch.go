@@ -1,13 +1,13 @@
 package services
 
-import "sync"
+import (
+	"sync"
+
+	"git-client-mx/internal/events"
+)
 
 // De commandoregel (roadmap 59): `git-client-mx <map>` opent die map als tab in de lopende app, of start de app en opent hem
 // daar. Wat de gebruiker in zijn terminal typte, komt hier als pad aan; de weergave haalt het op en opent de repository.
-
-// EventLaunchOpen meldt dat er een map aan de app gegeven is terwijl hij draait; de weergave haalt hem dan op met
-// LaunchService.Take. De data is leeg: het pad zelf gaat nooit door het event, zodat er maar één weg is om het op te halen.
-const EventLaunchOpen = "launch:open"
 
 // LaunchQueue houdt de map vast die de gebruiker aan de app gaf, tot de weergave hem ophaalt. Het is geen service: de
 // app zelf zet er een pad in (Offer), de weergave haalt het eruit via LaunchService.
@@ -33,7 +33,7 @@ func (q *LaunchQueue) Offer(path string) {
 	q.path = path
 	q.mu.Unlock()
 
-	q.notifier.Emit(EventLaunchOpen, "")
+	q.notifier.Emit(events.NameLaunchOpen, "")
 }
 
 // LaunchService geeft de weergave de map die de gebruiker via de commandoregel meegaf.

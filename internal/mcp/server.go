@@ -19,6 +19,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"git-client-mx/internal/events"
 )
 
 const (
@@ -58,13 +60,8 @@ const (
 	wsaeacces     syscall.Errno = 10013
 )
 
-// LastCall is de laatste aanroep van een tool, voor Instellingen.
-type LastCall struct {
-	At     time.Time `json:"at"`
-	Tool   string    `json:"tool"`
-	Client string    `json:"client"`
-	Failed bool      `json:"failed"`
-}
+// LastCall is de data van events.NameMCPActivity; het type staat bij de events.
+type LastCall = events.LastCall
 
 // Status is de stand van het endpoint.
 type Status struct {

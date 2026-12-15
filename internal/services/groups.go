@@ -8,14 +8,12 @@ import (
 	"strings"
 	"sync"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/settings"
 )
 
 // Groepen van repositories: een naam en een lijst mappen, met beheer en één Fetch voor de hele groep. Het openen van een groep als
 // tabs doet de frontend met RepositoryService.Open; hier staat wat de groep is en wat er van elke map te zeggen valt.
-
-// EventGroupFetch meldt de voortgang van GroupService.Fetch; de data is een GroupFetchProgress.
-const EventGroupFetch = "group:fetch"
 
 // groupFetchConcurrency is hoeveel repositories van een groep tegelijk ophalen. Een paar tegelijk is sneller, maar elke fetch
 // start git-processen en praat met een server.
@@ -57,18 +55,8 @@ type Group struct {
 	Folders []GroupFolder `json:"folders"`
 }
 
-// GroupFetchProgress is één voortgangsmelding van het ophalen van een groep.
-type GroupFetchProgress struct {
-	Group string `json:"group"`
-	Path  string `json:"path"`
-	Name  string `json:"name"`
-	State string `json:"state"`
-	// Detail zegt bij "failed" en "skipped" waarom.
-	Detail string `json:"detail"`
-	// Done en Total zijn hoeveel repositories klaar zijn en hoeveel er zijn.
-	Done  int `json:"done"`
-	Total int `json:"total"`
-}
+// GroupFetchProgress is de data van events.NameGroupFetch; het type staat bij de events.
+type GroupFetchProgress = events.GroupFetchProgress
 
 // GroupFetchResult is wat het ophalen van één repository deed.
 type GroupFetchResult struct {
@@ -217,7 +205,7 @@ func (s *GroupService) folders(name string) ([]string, string, error) {
 
 // Fetch haalt alle remotes van alle repositories in de groep op, een paar tegelijk, en geeft per repository de uitkomst. Een
 // repository die mislukt, stopt de rest niet. Zoals vanzelf ophalen vraagt het nooit om een wachtwoord en slaat het een
-// repository met niet-vertrouwde config over. De voortgang komt via EventGroupFetch.
+// repository met niet-vertrouwde config over. De voortgang komt via events.NameGroupFetch.
 func (s *GroupService) Fetch(ctx context.Context, name string) (GroupFetch, error) {
 	paths, group, err := s.folders(name)
 	if err != nil {
@@ -240,7 +228,7 @@ func (s *GroupService) Fetch(ctx context.Context, name string) (GroupFetch, erro
 		progress := GroupFetchProgress{Group: group, Path: paths[index], Name: filepath.Base(paths[index]), State: state, Detail: detail, Done: done, Total: len(paths)}
 		mu.Unlock()
 
-		s.notifier.Emit(EventGroupFetch, progress)
+		s.notifier.Emit(events.NameGroupFetch, progress)
 	}
 
 	for index, path := range paths {

@@ -11,14 +11,6 @@ import (
 // een agent een vraag heeft, klaar is of vastloopt, of als een item in de merge-wachtrij klaar of
 // mislukt is. Zo merk je het ook als het venster niet vooraan staat.
 
-// EventAttentionOpen meldt dat de gebruiker op een melding klikte; de data is het pad van de worktree
-// (leeg bij een melding over de wachtrij). De frontend opent dan de cockpit.
-const EventAttentionOpen = "attention:open"
-
-// EventTrayAction meldt dat de gebruiker in het menu van het tray-icoon iets koos wat het venster uitvoert; de data is het
-// ID van de actie (zie desktop.TrayMenu), bij een recente repository "open:<pad>".
-const EventTrayAction = "tray:action"
-
 // AttentionKind is een soort melding; per soort is ze aan of uit te zetten.
 type AttentionKind string
 

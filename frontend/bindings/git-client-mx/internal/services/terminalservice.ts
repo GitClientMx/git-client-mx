@@ -3,7 +3,7 @@
 
 /**
  * TerminalService houdt de terminals in de app bij: elk een Claude Code in een pseudoconsole.
- * De uitvoer gaat als EventTerminalOutput naar de frontend, die hem met xterm.js toont; wat de
+ * De uitvoer gaat als events.NameTerminalOutput naar de frontend, die hem met xterm.js toont; wat de
  * gebruiker daar typt, komt via Write terug. Een terminal start via
  * WorktreeService.StartAgentInApp, die de worktree locked zolang Claude Code loopt.
  * 

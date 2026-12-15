@@ -11,11 +11,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/textutil"
 )
-
-// EventWorktreeStatus meldt dat een agent zijn status doorgaf; de data is het pad van de worktree.
-const EventWorktreeStatus = "worktrees:status"
 
 // AgentState is wat een agent in een worktree aan het doen is, zoals hij het zelf meldt.
 type AgentState string
@@ -144,7 +142,7 @@ func (s *AgentStatuses) setWithPlan(path string, state AgentState, message strin
 
 // changed meldt de frontend dat er iets aan de worktree op path veranderde, zoals een lock.
 func (s *AgentStatuses) changed(path string) {
-	s.notifier.Emit(EventWorktreeStatus, path)
+	s.notifier.Emit(events.NameWorktreeStatus, path)
 }
 
 // get geeft de laatste melding voor de worktree op path.

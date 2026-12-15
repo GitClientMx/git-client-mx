@@ -27,6 +27,7 @@ import (
 	"git-client-mx/internal/chatlog"
 	"git-client-mx/internal/credstore"
 	"git-client-mx/internal/desktop"
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/mcp"
 	"git-client-mx/internal/rebaseedit"
@@ -36,6 +37,9 @@ import (
 	"git-client-mx/internal/sshkeys"
 	"git-client-mx/internal/trash"
 	"git-client-mx/internal/voice"
+
+	// De events worden bij Wails geregistreerd door dit package te laden.
+	_ "git-client-mx/internal/events/wails"
 )
 
 // Het icoon van de app in de tray, hetzelfde als dat van de exe.
@@ -51,39 +55,6 @@ var assets embed.FS
 // mcpTokenEnv geeft in de servermodus het token van het MCP-endpoint, voor tests: daar is geen
 // klembord om de configuratie met het token op te zetten.
 const mcpTokenEnv = "GIT_CLIENT_MX_MCP_TOKEN"
-
-// EventRepositoryChanged meldt dat de git-metadata van een geopende repository veranderd is.
-// De data is de root van die repository.
-const EventRepositoryChanged = "repo:changed"
-
-func init() {
-	// Geregistreerd, zodat de bindings er getypeerde events voor maken.
-	application.RegisterEvent[string](EventRepositoryChanged)
-	application.RegisterEvent[services.SyncProgress](services.EventSyncProgress)
-	application.RegisterEvent[services.ForgeChanged](services.EventForgeChanged)
-	application.RegisterEvent[services.GroupFetchProgress](services.EventGroupFetch)
-	application.RegisterEvent[services.AskpassRequest](services.EventAskpass)
-	application.RegisterEvent[mcp.ConfirmRequest](mcp.EventConfirm)
-	application.RegisterEvent[string](mcp.EventConfirmClosed)
-	application.RegisterEvent[mcp.ShowRequest](mcp.EventShow)
-	application.RegisterEvent[mcp.LastCall](mcp.EventActivity)
-	application.RegisterEvent[assistant.Event](assistant.EventAssistant)
-	application.RegisterEvent[string](services.EventWorktreeStatus)
-	application.RegisterEvent[services.TerminalOutput](services.EventTerminalOutput)
-	application.RegisterEvent[services.TerminalExit](services.EventTerminalExited)
-	application.RegisterEvent[services.TerminalPrompt](services.EventTerminalPrompt)
-	application.RegisterEvent[string](services.EventMergeQueue)
-	application.RegisterEvent[string](services.EventSemanticConflicts)
-	application.RegisterEvent[string](services.EventAttentionOpen)
-	application.RegisterEvent[string](services.EventTrayAction)
-	application.RegisterEvent[services.ScheduleRecord](services.EventScheduleStarted)
-	application.RegisterEvent[string](services.EventLaunchOpen)
-	application.RegisterEvent[services.BisectRunEvent](services.EventBisectRun)
-	application.RegisterEvent[string](services.EventBisectRepro)
-	application.RegisterEvent[string](services.EventMutationCheck)
-	application.RegisterEvent[services.FileChanged](services.EventFileChanged)
-	application.RegisterEvent[string](services.EventNotesSuggested)
-}
 
 // eventNotifier stuurt events van de services via Wails naar de frontend.
 type eventNotifier struct {
@@ -211,7 +182,7 @@ func main() {
 
 	// De watcher meldt pas iets na Open, en dan draait de app al.
 	watcher := repo.NewWatcher(func(root string) {
-		notifier.Emit(EventRepositoryChanged, root)
+		notifier.Emit(events.NameRepositoryChanged, root)
 	}, repo.DefaultDebounce)
 	defer watcher.StopAll()
 
@@ -342,7 +313,7 @@ func main() {
 		Handover: func(ctx context.Context, root, path string) (services.Handover, error) {
 			return handovers.Note(ctx, root, path)
 		},
-		Emit: func(event assistant.Event) { notifier.Emit(assistant.EventAssistant, event) },
+		Emit: func(event assistant.Event) { notifier.Emit(events.NameAssistant, event) },
 	})
 
 	// De merge-wachtrij van de cockpit: proef-merges met het testcommando per repository uit de
@@ -457,9 +428,9 @@ func main() {
 	// Wat de watcher en de agents melden, hoort ook een MCP-client die op gitmx://status of gitmx://worktrees abonneerde.
 	notifier.tap = func(name string) {
 		switch name {
-		case EventRepositoryChanged:
+		case events.NameRepositoryChanged:
 			endpoint.RepositoryChanged()
-		case services.EventWorktreeStatus:
+		case events.NameWorktreeStatus:
 			endpoint.WorktreesChanged()
 		}
 	}
@@ -697,7 +668,7 @@ func main() {
 				doTrayAction(id, filepath.Dir(settingsPath), app, notices, autostart, func(id string) {
 					// Wat het venster uitvoert: eerst naar voren, dan de actie.
 					attention()
-					notifier.Emit(services.EventTrayAction, id)
+					notifier.Emit(events.NameTrayAction, id)
 				})
 			},
 		})
@@ -711,7 +682,7 @@ func main() {
 			}
 			path, _ := result.Response.UserInfo["path"].(string)
 			attention()
-			notifier.Emit(services.EventAttentionOpen, path)
+			notifier.Emit(events.NameAttentionOpen, path)
 		})
 	}
 

@@ -1,6 +1,10 @@
 package services
 
-import "testing"
+import (
+	"testing"
+
+	"git-client-mx/internal/events"
+)
 
 type launchNotifier struct{ events []string }
 
@@ -24,8 +28,8 @@ func TestLaunchQueueGivesAPathOnceAndTellsTheView(t *testing.T) {
 
 	queue.Offer(`C:\code\app`)
 	queue.Offer("")
-	if len(notifier.events) != 1 || notifier.events[0] != EventLaunchOpen {
-		t.Errorf("events = %v, want one %s (an empty path says nothing)", notifier.events, EventLaunchOpen)
+	if len(notifier.events) != 1 || notifier.events[0] != events.NameLaunchOpen {
+		t.Errorf("events = %v, want one %s (an empty path says nothing)", notifier.events, events.NameLaunchOpen)
 	}
 
 	if got := service.Take(); got != `C:\code\app` {

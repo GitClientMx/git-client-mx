@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/repo"
 )
@@ -17,14 +18,8 @@ import (
 // terecht, en niets via een link buiten de repository. Opslaan weigert als het bestand intussen anders is, en kan met
 // Ongedaan maken terug. De editor slaat vanzelf op; WatchFile meldt wat anderen intussen aan het open bestand doen.
 
-// EventFileChanged meldt dat het bestand dat met WatchFile gevolgd wordt, op schijf veranderde. De data is een FileChanged.
-const EventFileChanged = "browse:file-changed"
-
-// FileChanged zegt welk bestand veranderde.
-type FileChanged struct {
-	Root string `json:"root"`
-	Path string `json:"path"`
-}
+// FileChanged is de data van events.NameFileChanged; het type staat bij de events.
+type FileChanged = events.FileChanged
 
 // WatchFilesWith laat browse met notifier melden dat een gevolgd bestand veranderde.
 func WatchFilesWith(browse *BrowseService, notifier Notifier) {
@@ -43,7 +38,7 @@ func (s *BrowseService) WatchFile(ctx context.Context, root, path string) error 
 
 	notifier := notifierOrSilent(s.notifier)
 	watcher, err := repo.WatchFile(full, repo.DefaultDebounce, func() {
-		notifier.Emit(EventFileChanged, FileChanged{Root: root, Path: path})
+		notifier.Emit(events.NameFileChanged, FileChanged{Root: root, Path: path})
 	})
 	if err != nil {
 		return toError(err)

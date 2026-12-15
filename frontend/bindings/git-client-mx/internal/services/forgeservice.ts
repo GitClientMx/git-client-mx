@@ -378,7 +378,7 @@ export function UnwatchActivity(root: string): $CancellablePromise<void> {
 }
 
 /**
- * WatchActivity laat de forge achter root pollen en meldt een verandering met EventForgeChanged. Een tweede aanroep voor
+ * WatchActivity laat de forge achter root pollen en meldt een verandering met events.NameForgeChanged. Een tweede aanroep voor
  * dezelfde repository doet niets: de frontend telt zelf wie meekijkt en roept UnwatchActivity aan als dat er niemand meer is.
  * De poller stopt ook als de repository sluit.
  */

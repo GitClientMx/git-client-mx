@@ -8,19 +8,9 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"git-client-mx/internal/events"
 )
-
-// EventTerminalOutput meldt nieuwe uitvoer van een terminal in de app; de data is een
-// TerminalOutput.
-const EventTerminalOutput = "terminal:output"
-
-// EventTerminalPrompt meldt dat een hook van Claude Code de stand van een terminal veranderde
-// (PromptState); de data is een TerminalPrompt.
-const EventTerminalPrompt = "terminal:prompt"
-
-// EventTerminalExited meldt dat het programma in een terminal in de app stopte; de data is een
-// TerminalExit. Het komt na de laatste uitvoer.
-const EventTerminalExited = "terminal:exited"
 
 // De maat van een nieuwe terminal, tot de frontend hem past in het paneel (Resize).
 const (
@@ -60,19 +50,11 @@ type TerminalPrompt struct {
 	Prompt PromptState `json:"prompt"`
 }
 
-// TerminalOutput is wat het programma in een terminal schreef.
-type TerminalOutput struct {
-	ID string `json:"id"`
-	// Data is tekst met VT-escapecodes, voor xterm.js. In JSON is het base64: een stuk kan midden
-	// in een UTF-8-teken ophouden.
-	Data []byte `json:"data"`
-}
+// TerminalOutput is de data van events.NameTerminalOutput; het type staat bij de events.
+type TerminalOutput = events.TerminalOutput
 
-// TerminalExit meldt dat het programma in een terminal stopte.
-type TerminalExit struct {
-	ID       string `json:"id"`
-	ExitCode int    `json:"exitCode"`
-}
+// TerminalExit is de data van events.NameTerminalExited; het type staat bij de events.
+type TerminalExit = events.TerminalExit
 
 // PTY is een programma in een pseudoconsole; in de desktop-app is dat desktop.PseudoConsole.
 type PTY interface {
@@ -110,7 +92,7 @@ func EnableCommandTerminals(terminals *TerminalService, start CommandStarter) {
 }
 
 // TerminalService houdt de terminals in de app bij: elk een Claude Code in een pseudoconsole.
-// De uitvoer gaat als EventTerminalOutput naar de frontend, die hem met xterm.js toont; wat de
+// De uitvoer gaat als events.NameTerminalOutput naar de frontend, die hem met xterm.js toont; wat de
 // gebruiker daar typt, komt via Write terug. Een terminal start via
 // WorktreeService.StartAgentInApp, die de worktree locked zolang Claude Code loopt.
 //
@@ -297,7 +279,7 @@ func (s *TerminalService) setPrompt(id string, state PromptState) {
 	s.mu.Unlock()
 
 	if changed {
-		s.notifier.Emit(EventTerminalPrompt, TerminalPrompt{ID: id, Prompt: state})
+		s.notifier.Emit(events.NameTerminalPrompt, TerminalPrompt{ID: id, Prompt: state})
 		for _, fn := range observers {
 			fn(info, state)
 		}
@@ -501,7 +483,7 @@ func (s *TerminalService) pump(t *terminal, done chan<- struct{}) {
 			s.mu.Lock()
 			t.remember(chunk)
 			s.mu.Unlock()
-			s.notifier.Emit(EventTerminalOutput, TerminalOutput{ID: t.info.ID, Data: chunk})
+			s.notifier.Emit(events.NameTerminalOutput, TerminalOutput{ID: t.info.ID, Data: chunk})
 		}
 		if err != nil {
 			return
@@ -527,7 +509,7 @@ func (s *TerminalService) wait(t *terminal, pumped <-chan struct{}) {
 		hooks.Release(t.info.ID)
 	}
 
-	s.notifier.Emit(EventTerminalExited, TerminalExit{ID: t.info.ID, ExitCode: code})
+	s.notifier.Emit(events.NameTerminalExited, TerminalExit{ID: t.info.ID, ExitCode: code})
 	close(t.exited)
 }
 

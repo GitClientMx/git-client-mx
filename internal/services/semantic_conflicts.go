@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
 )
@@ -31,10 +32,6 @@ import (
 //   - één controle tegelijk per repository, en afbreekbaar (Stop).
 
 const (
-	// EventSemanticConflicts meldt dat de uitslagen van de semantische controle van een repository
-	// veranderden. De data is het pad van de hoofdwerkmap.
-	EventSemanticConflicts = "semantic:changed"
-
 	// maxSemanticPairs is het grootste aantal paren dat de app per repository controleert; de rest
 	// telt Skipped. Elk paar is een build in een eigen worktree.
 	maxSemanticPairs = 10
@@ -435,7 +432,7 @@ func (s *SemanticService) work(repo *semanticRepo) {
 
 // announce meldt de frontend dat de uitslag voor de repository met hoofdwerkmap main veranderde.
 func (s *SemanticService) announce(main string) {
-	s.notifier.Emit(EventSemanticConflicts, main)
+	s.notifier.Emit(events.NameSemanticConflicts, main)
 }
 
 // check controleert één paar: een proef-merge, en daarop het controlecommando. Het geeft een

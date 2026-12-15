@@ -38,7 +38,7 @@ export function DeleteGroup(name: string): $CancellablePromise<void> {
 /**
  * Fetch haalt alle remotes van alle repositories in de groep op, een paar tegelijk, en geeft per repository de uitkomst. Een
  * repository die mislukt, stopt de rest niet. Zoals vanzelf ophalen vraagt het nooit om een wachtwoord en slaat het een
- * repository met niet-vertrouwde config over. De voortgang komt via EventGroupFetch.
+ * repository met niet-vertrouwde config over. De voortgang komt via events.NameGroupFetch.
  */
 export function Fetch(name: string): $CancellablePromise<$models.GroupFetch> {
     return $Call.ByID(691956538, name).then(($result: any) => {

@@ -17,9 +17,6 @@ import (
 // wat voor alle bronnen samen geldt: het aantal agents tegelijk, de pauze uit de tray, een dagplafond, de wachttijd
 // na het opstarten en wat er na een mislukte start gebeurt. Hij start alleen agents die voorstellen doen: landen blijft handmatig.
 
-// EventScheduleStarted meldt een uitkomst van de scheduler (een ScheduleRecord) aan het venster, voor een toast.
-const EventScheduleStarted = "schedule:started"
-
 const (
 	// DefaultMaxScheduledAgents is hoeveel door de scheduler gestarte agents tegelijk draaien.
 	DefaultMaxScheduledAgents = 2

@@ -68,7 +68,7 @@ export function Resolve(root: string, rev: string): $CancellablePromise<$models.
 /**
  * Run start de automatische bisect: het testcommando op de commit die getest wordt, het oordeel
  * uit de exitcode, en zo verder tot de eerste foute commit gevonden is. Run keert meteen terug;
- * de voortgang komt als EventBisectRun, en State geeft hem ook. Zolang de lus loopt, is de
+ * de voortgang komt als events.NameBisectRun, en State geeft hem ook. Zolang de lus loopt, is de
  * repository bezig (busy). CancelRun of Stop breekt hem af.
  */
 export function Run(root: string): $CancellablePromise<void> {
