@@ -99,11 +99,25 @@ Opties, van veilig naar ingrijpend:
 
 ## Fase 2 zoals gebouwd (afwijkingen van het voorstel)
 
-- **Geen "gereserveerd queue-slot", maar een eigen pool voor agents.** Een slot van de queue reserveren zou de bestaande slotlogica (`QUEUE_SLOTS`, het budget dat over de slots wordt gedeeld, de merge-trein) verstrikken. In plaats daarvan heeft `QUEUE_ROLE=agent` eigen containers (`git-client-mx-queue-agent-<n>`), volumes en slotbestanden, en een eigen budget per slot (3 kernen, 4 GB). De queue kan dus niet worden uitgehongerd, en een agent breekt nooit een queue-run af. Het kost dat de server in het ergste geval queue (8 kernen, 10 GB) plus twee agents (6 kernen, 8 GB) tegelijk draagt: meer dan de 12 kernen en 15,6 GB. De cpu's zijn een plafond, het geheugen een harde grens met een hogere oom-score voor deze containers, en elke run wacht eerst tot de belasting laag is. Bij twee agents met zware frontendruns tegelijk kan dat knellen; verlaag dan `QUEUE_AGENT_SLOTS` of `QUEUE_AGENT_MEMORY`.
+- **Geen "gereserveerd queue-slot", maar een eigen pool voor agents.** Een slot van de queue reserveren zou de bestaande slotlogica (`QUEUE_SLOTS`, het budget dat over de slots wordt gedeeld, de merge-trein) verstrikken. In plaats daarvan heeft `QUEUE_ROLE=agent` eigen containers (`git-client-mx-queue-agent-<n>`), volumes en slotbestanden, en een eigen budget per slot (3 kernen, 6 GB; zie de volledige test hieronder: 4 GB was te weinig). De queue kan dus niet worden uitgehongerd, en een agent breekt nooit een queue-run af. Het kost dat de server in het ergste geval queue (8 kernen, 10 GB) plus twee agents (6 kernen, 12 GB) tegelijk draagt: meer dan de 12 kernen en 15,6 GB (22 GB aan plafonds). De cpu's zijn een plafond, het geheugen een harde grens met een hogere oom-score voor deze containers, en elke run wacht eerst tot de belasting laag is. Bij twee agents met zware frontendruns tegelijk kan dat knellen; verlaag dan `QUEUE_AGENT_SLOTS` of `QUEUE_AGENT_MEMORY`.
 - **Het plan wordt aan de laptopkant gemaakt**, omdat de container geen `.git` heeft (`test-changed.sh --emit` schrijft het, base64 gaat mee in `AGENT_PLAN_B64`).
 - **Lokale terugval zit in `agent-test.sh`, niet in `queue-remote.sh`.** Er is geen Go in WSL, dus `queue-remote.sh` kan een agentplan daar niet draaien; het eindigt met 76 en `agent-test.sh` gaat lokaal verder (Go via `test-linux.sh`, de frontend achter de zware lock).
 - **Gemeten op de echte server (15 dec.):** een Go-pakket met `--shallow`: 18 s van commando tot uitslag; twaalf frontendspecs (met eerste `npm ci` in het slot): 42 s; frontend-run zelf 9 s. Servers overdag bijna leeg (belasting 0,3).
 - **Niet automatisch getest:** `agent-test.sh` zelf en `test-changed.sh --emit` (ze hebben een echte repository, `go list`, `git` en op Windows `wsl.exe` nodig). Wel met de hand op de echte server en in de terugval geprobeerd; de rest (`queue-remote.sh` in de agentrol en `agent-test-run.sh`) heeft tests in `internal/queuetest`.
+
+## Volledige test met meerdere agents (15 dec. 2026)
+
+Twee `agent-test.sh --all` tegelijk op de server, plus een derde met `QUEUE_LOCAL_FALLBACK=0` (pool vol); server en laptop gemeten, met een noodrem bij minder dan 2 GB op de server.
+
+| | 4 GB per slot | 6 GB per slot |
+|---|---|---|
+| Agent 1 | mislukt: exitcode 137 (OOM, 3,98 van 4 GiB) | geslaagd, 200 s |
+| Agent 2 | mislukt: 287 van 288 specs, "Worker exited unexpectedly" | geslaagd, 200 s |
+| Agent 3 | wachtte 15 s, exitcode 75, niets lokaal | idem |
+| Laptop | WSL-belasting max 0,2; Windows minstens 2,8 GB vrij | belasting max 0,3; minstens 2,5 GB vrij |
+| Server | belasting max 4 op 12; minstens 5,6 GB beschikbaar | belasting max 4,9; minstens 5,6 GB beschikbaar |
+
+Conclusie: de hele frontendsuite haalt ~4 GB per container, dus **de standaard van `QUEUE_AGENT_MEMORY` is 6g**. Met 6 GB halen beide runs 288 van 288 specs (2229 tests) en geeft `golangci-lint` 0 issues; de laptop merkt niets van de agents. Niet geprobeerd: een queue-run (8 kernen, 10 GB) tegelijk met twee agents op de server (22 GB aan plafonds op 15,6 GB); dat kan de server in de problemen brengen.
 
 ## Volgorde
 

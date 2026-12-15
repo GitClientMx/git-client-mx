@@ -46,7 +46,7 @@ func TestAnAgentRunHasItsOwnContainerVolumeBudgetAndPlan(t *testing.T) {
 	for _, want := range []string{
 		"--name git-client-mx-queue-agent-0",
 		"--cpus 3",
-		"--memory 4g",
+		"--memory 6g",
 		"-v git-client-mx-queue-work-agent-0:/work",
 		"-e QUEUE_CMD=bash scripts/agent-test-run.sh",
 		"-e AGENT_PLAN_B64=" + plan,

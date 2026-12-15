@@ -13,7 +13,7 @@
 #   --local          niet naar de server, direct lokaal (achter de lokale testlock)
 #
 # Hoe: het plan (welke pakketten en specs) wordt hier bepaald, want de container op de server heeft geen .git. Het gaat daarna door scripts/queue-remote.sh met
-# QUEUE_ROLE=agent: een eigen pool van QUEUE_AGENT_SLOTS (2) slots op de server, los van die van de merge queue, met per slot 3 kernen en 4 GB. In de container draait
+# QUEUE_ROLE=agent: een eigen pool van QUEUE_AGENT_SLOTS (2) slots op de server, los van die van de merge queue, met per slot 3 kernen en 6 GB (de hele frontendsuite haalt ~4 GB: 4 GB gaf een OOM). In de container draait
 # scripts/agent-test-run.sh. De exitcode is die van de tests.
 #
 # Kan de server niet (hij is uit, alle slots zijn bezet, de verbinding viel weg), dan draait dit zelf lokaal verder, met de reden in de uitvoer:
