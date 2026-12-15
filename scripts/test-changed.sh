@@ -106,7 +106,8 @@ if [ -n "$fe" ]; then
   elif [ -z "$specs" ]; then echo "Frontend: geen specs raken de wijziging."
   else
     args=""; for s in $specs; do args="$args --include $s"; done
-    [ -n "$emit" ] && plan "FE_SPECS $specs"
+    # related-specs.mjs geeft een spec per regel; het plan is een regel per onderdeel.
+    [ -n "$emit" ] && plan "FE_SPECS $(echo $specs)"
     run npm test -- --watch=false $args || status=1
   fi
 else
