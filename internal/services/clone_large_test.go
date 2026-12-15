@@ -87,6 +87,8 @@ func TestCloneWithBothAndWithSubmodulesKeepsTheSwitches(t *testing.T) {
 
 	c := newCloneEnv(t)
 	largeSource(t, c)
+	// Het gaat hier om de schakelaars; de versiecontrole heeft zijn eigen test (clone_version_test.go).
+	c.clones.versionOK = func(git.Version) bool { return true }
 
 	dest, err := c.clones.CloneWith(context.Background(), fileURL(c.bare), c.parent, "klein", CloneOptions{Blobless: true, Depth: 1, Submodules: true})
 	if err != nil {

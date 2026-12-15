@@ -38,6 +38,9 @@ const forbiddenNameChars = `/\:*?"<>|`
 type CloneService struct {
 	git      *git.Runner
 	notifier Notifier
+	// versionOK zegt of deze git veilig submodules kloont (git.Version.SafeForSubmoduleClone); de tests met een oudere
+	// git in WSL zetten hem.
+	versionOK func(git.Version) bool
 
 	mu sync.Mutex
 	// busy zijn de mappen waarin nu een clone of init loopt.
@@ -46,7 +49,7 @@ type CloneService struct {
 
 // NewCloneService maakt een CloneService. notifier mag nil zijn; dan is er geen voortgang.
 func NewCloneService(runner *git.Runner, notifier Notifier) *CloneService {
-	return &CloneService{git: runner, notifier: notifierOrSilent(notifier), busy: map[string]bool{}}
+	return &CloneService{git: runner, notifier: notifierOrSilent(notifier), versionOK: git.Version.SafeForSubmoduleClone, busy: map[string]bool{}}
 }
 
 // Clone kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
@@ -96,6 +99,12 @@ func (s *CloneService) CloneWith(ctx context.Context, url, parent, name string, 
 	}
 	defer release()
 
+	if options.Submodules {
+		if err := s.requireSafeGit(ctx); err != nil {
+			return "", err
+		}
+	}
+
 	created, err := emptyDestination(dest)
 	if err != nil {
 		return "", err
@@ -107,6 +116,20 @@ func (s *CloneService) CloneWith(ctx context.Context, url, parent, name string, 
 	}
 
 	return dest, nil
+}
+
+// requireSafeGit weigert een kloon met submodules met een git die daar niet veilig voor is. Zonder submodules is er niets aan de hand.
+func (s *CloneService) requireSafeGit(ctx context.Context) error {
+	version, err := s.git.Version(ctx)
+	if err != nil {
+		return toError(err)
+	}
+	if !s.versionOK(version) {
+		return &Error{Code: CodeUnsupported, Detail: "git " + version.Raw + " is too old to clone submodules safely (CVE-2024-32002, CVE-2025-48384); " +
+			"update git, or clone without submodules and run `git submodule update --init` after you checked .gitmodules"}
+	}
+
+	return nil
 }
 
 // Init maakt een repository in de map name in parent, met branch als eerste branch (leeg is

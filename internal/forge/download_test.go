@@ -175,3 +175,26 @@ func TestANotFoundWithTheRightScopeKeepsItsMessage(t *testing.T) {
 		t.Errorf("AddSigningKey error = %v, want the plain Not Found", err)
 	}
 }
+
+// CheckRedirect ziet alleen IP-adressen en "localhost"; een naam die naar een privé-adres wijst, moet de dial zelf weigeren,
+// behalve de host van het eerste verzoek (een forge op het eigen netwerk).
+func TestDownloadDialRefusesAForeignNameThatResolvesToAPrivateAddress(t *testing.T) {
+	t.Parallel()
+
+	transport, ok := downloadClient(&http.Client{Transport: &http.Transport{}}).Transport.(*http.Transport)
+	if !ok {
+		t.Fatal("the download client has no *http.Transport")
+	}
+
+	// "localhost" staat hier voor een naam van de aanvaller die naar 127.0.0.1 wijst.
+	foreign := context.WithValue(context.Background(), downloadKey{}, "forge.example")
+	if _, err := transport.DialContext(foreign, "tcp", "localhost:1"); !errors.Is(err, errPrivateAddress) {
+		t.Errorf("dial to a foreign name that resolves to loopback = %v, want errPrivateAddress", err)
+	}
+
+	// De eigen host mag privé zijn: de verbinding wordt geprobeerd (poort 1 is dicht), en geweigerd door het systeem, niet door ons.
+	own := context.WithValue(context.Background(), downloadKey{}, "localhost")
+	if _, err := transport.DialContext(own, "tcp", "localhost:1"); errors.Is(err, errPrivateAddress) {
+		t.Errorf("dial to the host of the first request was refused as private: %v", err)
+	}
+}

@@ -62,7 +62,13 @@ func downloadClient(client *http.Client) *http.Client {
 		return nil
 	}
 
-	return &copied
+	// Een redirect naar een naam die naar een privé-adres wijst, komt langs CheckRedirect (dat ziet alleen IP-adressen); de dial
+	// weigert het adres zelf. Alleen de host van het eerste verzoek mag privé zijn: een forge op het eigen netwerk.
+	return guardPrivateCtx(&copied, func(ctx context.Context, host string) bool {
+		first, _ := ctx.Value(downloadKey{}).(string)
+
+		return first != "" && strings.EqualFold(first, host)
+	})
 }
 
 // safeClient geeft client met checkRedirect, tenzij de aanroeper zelf een CheckRedirect koos.
@@ -90,6 +96,16 @@ var errPrivateAddress = errors.New("forge: de naam wijst naar een privé- of loo
 // controle en verbinding kan niet. allow mag een host alsnog toestaan. Een client met een eigen
 // Transport die geen *http.Transport is (tests), blijft zoals hij is.
 func guardPrivate(client *http.Client, allow func(host string) bool) *http.Client {
+	if allow == nil {
+		return guardPrivateCtx(client, nil)
+	}
+
+	return guardPrivateCtx(client, func(_ context.Context, host string) bool { return allow(host) })
+}
+
+// guardPrivateCtx is guardPrivate waarbij allow ook de context van het verzoek krijgt: downloadClient laat zo alleen de host
+// van het eerste verzoek naar een privé-adres wijzen.
+func guardPrivateCtx(client *http.Client, allow func(ctx context.Context, host string) bool) *http.Client {
 	if client == nil {
 		client = http.DefaultClient
 	}
@@ -117,7 +133,7 @@ func guardPrivate(client *http.Client, allow func(host string) bool) *http.Clien
 			return nil, err
 		}
 
-		permitted := allow != nil && allow(host)
+		permitted := allow != nil && allow(ctx, host)
 		var last error
 		for _, addr := range addrs {
 			if !permitted && IsPrivateHost(addr.IP.String()) {

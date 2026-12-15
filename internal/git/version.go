@@ -31,6 +31,24 @@ func (v Version) AtLeast(other Version) bool {
 	return v.Patch >= other.Patch
 }
 
+// submoduleFixes is per git-lijn (major.minor) de eerste patchversie met de fixes voor CVE-2024-32002 en CVE-2025-48384: een
+// kloon met --recurse-submodules van een kwaadaardige repository kan anders bestanden buiten de werkmap schrijven, en zo hooks
+// uitvoeren. De fixes zijn per lijn teruggezet, dus alleen "2.50.1 of nieuwer" zou een gepatchte 2.47.3 ten onrechte weigeren.
+var submoduleFixes = map[int]int{43: 7, 44: 4, 45: 4, 46: 4, 47: 3, 48: 2, 49: 1, 50: 1}
+
+// SafeForSubmoduleClone zegt of deze versie veilig `clone --recurse-submodules` doet van een repository die we niet vertrouwen.
+// Een lijn die niet in de tabel staat is te oud, tenzij hij nieuwer is dan de nieuwste lijn erin.
+func (v Version) SafeForSubmoduleClone() bool {
+	if v.Major != 2 {
+		return v.Major > 2
+	}
+	if fix, ok := submoduleFixes[v.Minor]; ok {
+		return v.Patch >= fix
+	}
+
+	return v.Minor > 50
+}
+
 // ParseVersion leest de uitvoer van `git version`, bijvoorbeeld "git version 2.54.0.windows.1"
 // of "git version 2.39.3 (Apple Git-146)".
 func ParseVersion(output string) (Version, error) {

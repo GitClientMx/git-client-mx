@@ -77,3 +77,35 @@ func TestVersionOfInstalledGit(t *testing.T) {
 		t.Errorf("Version() = %+v: onverwacht oud", v)
 	}
 }
+
+func TestSafeForSubmoduleClone(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]bool{
+		"git version 2.39.4":                 false, // geen fix voor CVE-2025-48384 in deze lijn
+		"git version 2.40.2":                 false,
+		"git version 2.43.0":                 false,
+		"git version 2.43.7":                 true,
+		"git version 2.44.3":                 false,
+		"git version 2.45.4":                 true,
+		"git version 2.47.2":                 false,
+		"git version 2.47.3":                 true,
+		"git version 2.49.0":                 false,
+		"git version 2.49.1":                 true,
+		"git version 2.50.0":                 false,
+		"git version 2.50.1.windows.1":       true,
+		"git version 2.51.0":                 true,
+		"git version 2.54.0.windows.1":       true,
+		"git version 3.0.0":                  true,
+		"git version 2.39.3 (Apple Git-146)": false,
+	}
+	for output, want := range cases {
+		version, err := ParseVersion(output)
+		if err != nil {
+			t.Fatalf("ParseVersion(%q): %v", output, err)
+		}
+		if got := version.SafeForSubmoduleClone(); got != want {
+			t.Errorf("%s: SafeForSubmoduleClone = %v, want %v", output, got, want)
+		}
+	}
+}
