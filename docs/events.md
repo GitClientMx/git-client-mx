@@ -6,8 +6,9 @@ functie zijn leidend.
 
 Er zijn drie kanalen:
 
-1. **Go naar de frontend**: een service roept `Notifier.Emit(naam, data)` aan (`internal/services/events.go`). In de app is de
-   Notifier `eventNotifier` in `main.go`, die het event via Wails naar Angular stuurt. Angular luistert met `Events.On` in
+1. **Go naar de frontend**: een service roept `Emit` aan op de definitie van het event, zoals
+   `events.SyncProgressEvent.Emit(notifier, data)`. In de app is de Notifier `eventNotifier` in `main.go`, die het event via
+   Wails naar Angular stuurt. Angular luistert met `Events.On` in
    `frontend/src/app/core/wails/backend.ts`.
 2. **Go naar Go**: een service houdt een lijst `listeners[F]` bij en roept die functies zelf aan. Andere services melden zich
    aan met een methode zoals `onFinished`, of rechtstreeks met `.add`.
@@ -16,9 +17,19 @@ Er zijn drie kanalen:
 
 ## 1. Go naar de frontend
 
-Elke naam staat op drie plekken: de constante in `internal/events/events.go`, een regel `application.RegisterEvent[T]` in
-`internal/events/wails/register.go` en een wrapper in `backend.ts`. De test in `internal/events/wails` faalt als de eerste twee
-niet bij elkaar passen.
+Elke naam staat op vier plekken: de constante in `internal/events/events.go`, een definitie met het type van de data
+(`events.Define[T]`, in `internal/events/definitions.go`), een regel `application.RegisterEvent[T]` in
+`internal/events/wails/register.go` en een wrapper in `backend.ts`. De test in `internal/events/wails` faalt als de eerste drie
+niet bij elkaar passen: elke naam één definitie en één registratie, met hetzelfde type.
+
+Versturen gaat alleen via de definitie (issue #105): `events.SyncProgressEvent.Emit(notifier, data)` neemt alleen een
+`SyncProgress` aan. Wails weigert bij het versturen data van een ander type dan het geregistreerde, dus de test op het type
+voorkomt een fout die anders pas in de draaiende app zou blijken. De events die alleen een tekst meegeven, hebben een benoemd
+type dat zegt wat die tekst is (`Root`, `MainPath`, `WorktreePath`, `ConfirmID`, `TrayActionID`); naar de frontend gaat het als
+een gewone string. `launch:open` heeft geen data (`events.DefineSignal`, bij Wails `application.Void`).
+
+De definities van de vier events met een domeinpayload staan bij hun service: `services.TerminalPromptEvent`,
+`services.ScheduleStartedEvent`, `services.BisectRunChangedEvent` en `assistant.FrontendEvent`.
 
 De registratie moet een rechtstreekse aanroep met een constante naam en een concreet type blijven: `wails3 generate bindings`
 leest de broncode en ziet een lus of een eigen generieke functie niet. Ze staat in een eigen package omdat ze de types van de
@@ -31,31 +42,31 @@ De payloads die alleen als data van een event bestaan, staan in `internal/events
 
 | Event | Constante (`internal/events`) | Payload | Zender | Wrapper in `backend.ts` | Luisteraars in Angular |
 |---|---|---|---|---|---|
-| `repo:changed` | `NameRepositoryChanged` | `string` (root) | `main.go:214`, de callback van `repo.Watcher` | `onRepositoryChanged` | alleen `when-repository-changed.ts`; via `whenRepositoryChanged` luisteren `branch-store`, `changes-store`, `history-store`, `lost-found-store`, `merge-queue-store`, `remote-url-store`, `snapshot-store`, `stash-store`, `undo-store`, `worktree-store`, `remotes-model` |
+| `repo:changed` | `NameRepositoryChanged` | `Root` | `main.go:214`, de callback van `repo.Watcher` | `onRepositoryChanged` | alleen `when-repository-changed.ts`; via `whenRepositoryChanged` luisteren `branch-store`, `changes-store`, `history-store`, `lost-found-store`, `merge-queue-store`, `remote-url-store`, `snapshot-store`, `stash-store`, `undo-store`, `worktree-store`, `remotes-model` |
 | `sync:progress` | `NameSyncProgress` | `SyncProgress` | `events.go:37` (`progressEvents`) | `onSyncProgress` | `sync-store`, `clone-dialog` |
 | `forge:changed` | `NameForgeChanged` | `ForgeChanged{Root}` | `forge_watch.go:132` | `onForgeChanged` (geeft alleen `root` door) | `repository-activity-store` |
 | `group:fetch` | `NameGroupFetch` | `GroupFetchProgress` | `groups.go:243` | `onGroupFetch` | `group-store` |
 | `askpass:request` | `NameAskpass` | `AskpassRequest` | `askpass.go:59` | `onAskpassRequest` | `askpass-dialog` |
 | `mcp:confirm` | `NameMCPConfirm` | `mcp.ConfirmRequest` | `mcp/endpoint.go:149` | `onMcpConfirm` | `mcp-confirm` |
-| `mcp:confirm-closed` | `NameMCPConfirmClosed` | `string` (id) | `mcp/endpoint.go:159`, `:163` | `onMcpConfirmClosed` | `mcp-confirm` |
+| `mcp:confirm-closed` | `NameMCPConfirmClosed` | `ConfirmID` | `mcp/endpoint.go:159`, `:163` | `onMcpConfirmClosed` | `mcp-confirm` |
 | `mcp:show` | `NameMCPShow` | `mcp.ShowRequest` | `mcp/endpoint.go:120` | `onMcpShow` | `mcp-bridge` |
 | `mcp:activity` | `NameMCPActivity` | `mcp.LastCall` | `mcp/endpoint.go:84` | `onMcpActivity` | `settings-page` |
 | `assistant:event` | `NameAssistant` | `assistant.Event` met een eigen `Type` (zie hieronder) | `main.go:345` geeft door wat `assistant` meldt: `manager.go:359`, `:395`, `approval.go:77`, `:90`, `:94`, `small_functions.go:147` | `onAssistantEvent` | `assistant-store`, `approval-prompter` |
-| `worktrees:status` | `NameWorktreeStatus` | `string` (pad van de worktree) | `agent_status.go:147` | `onWorktreeStatus` | `worktree-store`, `routine-store`, `schedule-store`, `repro-dialog`, `local-review`, `adversary` |
+| `worktrees:status` | `NameWorktreeStatus` | `WorktreePath` | `agent_status.go:147` | `onWorktreeStatus` | `worktree-store`, `routine-store`, `schedule-store`, `repro-dialog`, `local-review`, `adversary` |
 | `terminal:output` | `NameTerminalOutput` | `TerminalOutput{ID, Data}` (base64) | `terminals.go:504` | `onTerminalOutput` (decodeert base64) | `terminal-store` |
 | `terminal:exited` | `NameTerminalExited` | `TerminalExit` | `terminals.go:530` | `onTerminalExited` | `terminal-store` |
 | `terminal:prompt` | `NameTerminalPrompt` | `TerminalPrompt` | `terminals.go:300` | `onTerminalPrompt` | `terminal-store` |
-| `mergequeue:changed` | `NameMergeQueue` | `string` (main) | `merge_queue.go:771` | `onMergeQueue` | `merge-queue-store`, `lesson-store` |
-| `semantic:changed` | `NameSemanticConflicts` | `string` (main) | `semantic_conflicts.go:438` | `onSemanticConflicts` | `semantic-store` |
-| `attention:open` | `NameAttentionOpen` | `string` (pad) | `main.go:714` | `onAttentionOpen` | `app.ts` |
-| `tray:action` | `NameTrayAction` | `string` (id) | `main.go:700` | `onTrayAction` | `app.ts` |
+| `mergequeue:changed` | `NameMergeQueue` | `MainPath` | `merge_queue.go:771` | `onMergeQueue` | `merge-queue-store`, `lesson-store` |
+| `semantic:changed` | `NameSemanticConflicts` | `MainPath` | `semantic_conflicts.go:438` | `onSemanticConflicts` | `semantic-store` |
+| `attention:open` | `NameAttentionOpen` | `WorktreePath` (mag leeg zijn) | `main.go:714` | `onAttentionOpen` | `app.ts` |
+| `tray:action` | `NameTrayAction` | `TrayActionID` | `main.go:700` | `onTrayAction` | `app.ts` |
 | `schedule:started` | `NameScheduleStarted` | `ScheduleRecord` | `tray_actions.go:97` | `onScheduleStarted` | `schedule-store`, `routine-planner` |
-| `launch:open` | `NameLaunchOpen` | `string` (leeg) | `launch.go:36` | `onLaunchOpen` | `app.ts` |
+| `launch:open` | `NameLaunchOpen` | geen (`Void`) | `launch.go:36` | `onLaunchOpen` | `app.ts` |
 | `bisect:run` | `NameBisectRun` | `BisectRunEvent{Root, Run}` | `bisect.go:685` | `onBisectRun` | `bisect-store` |
-| `bisect:repro` | `NameBisectRepro` | `string` (root) | `bisect_repro.go:122` | `onRepro` | `repro-store` |
-| `mutation:changed` | `NameMutationCheck` | `string` (root) | `mutation_check.go:147` | `onMutationCheck` | `mutation-check` |
+| `bisect:repro` | `NameBisectRepro` | `Root` | `bisect_repro.go:122` | `onRepro` | `repro-store` |
+| `mutation:changed` | `NameMutationCheck` | `Root` | `mutation_check.go:147` | `onMutationCheck` | `mutation-check` |
 | `browse:file-changed` | `NameFileChanged` | `FileChanged{Root, Path}` | `browse_edit.go:46` | `onFileChanged` | `browse-page` |
-| `notes:suggested` | `NameNotesSuggested` | `string` (root) | `agent_notes_suggestions.go:141` | `onNoteSuggested` | `note-suggestions` |
+| `notes:suggested` | `NameNotesSuggested` | `Root` | `agent_notes_suggestions.go:141` | `onNoteSuggested` | `note-suggestions` |
 
 Waar geen map staat, is het bestand in Go `internal/services/` en in Angular `core/state/` of `features/…`.
 
@@ -108,7 +119,8 @@ De vier terminal-lijsten worden gevoed door de hooks van Claude Code (`agent_hoo
 2. De namen volgen geen vast patroon: `repo:changed`, `mergequeue:changed`, `worktrees:status`, `bisect:run`,
    `browse:file-changed`. De wrappers wijken daar weer van af (`onRepro` voor `bisect:repro`, `onMergeQueue` voor
    `mergequeue:changed`).
-3. Elf events dragen alleen een `string`. Of dat een root, een main, een worktree-pad of een id is, staat alleen in commentaar.
+3. Elf events droegen alleen een `string`, en wat die betekende stond alleen in commentaar. Opgelost in #105: tien hebben een
+   benoemd type en `launch:open` heeft geen data meer. In de frontend zijn het nog gewone strings.
 4. De constanten stonden in 21 bestanden en vier pakketten (`main`, `services`, `mcp`, `assistant`). Opgelost in #104: ze staan
    nu in `internal/events`.
 5. `assistant:event` is een event in een event, met twee luisteraars die elk een deel van de soorten oppakken.

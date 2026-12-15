@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/textutil"
 )
@@ -625,10 +626,10 @@ func TestStartAgentLocksTheWorktreeWhileClaudeRuns(t *testing.T) {
 	// net na de unlock (unlockWhenDone): wacht erop, anders hangt het af van hoe druk de machine is.
 	w.notifier.waitForMore(1, 10*time.Second)
 	w.notifier.mu.Lock()
-	events := slices.Clone(w.notifier.events)
+	seen := slices.Clone(w.notifier.events)
 	w.notifier.mu.Unlock()
-	if len(events) != 2 || events[0] != one || events[1] != one {
-		t.Errorf("events = %v", events)
+	if len(seen) != 2 || seen[0] != events.WorktreePath(one) || seen[1] != events.WorktreePath(one) {
+		t.Errorf("events = %v", seen)
 	}
 
 	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{}); err != nil {
@@ -725,7 +726,7 @@ func TestListShowsTheStatusOfAnAgent(t *testing.T) {
 	if got.Status == nil || got.Status.State != AgentWaiting || got.Status.Message != "Wacht op goedkeuring van het plan" {
 		t.Errorf("Status = %+v", got.Status)
 	}
-	if len(w.notifier.events) != 1 || w.notifier.events[0] != one {
+	if len(w.notifier.events) != 1 || w.notifier.events[0] != events.WorktreePath(one) {
 		t.Errorf("events = %v", w.notifier.events)
 	}
 }

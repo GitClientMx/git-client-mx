@@ -45,6 +45,11 @@ export class AskpassRequest {
 }
 
 /**
+ * ConfirmID is het id van een vraag aan de gebruiker om een actie van een MCP-client goed te keuren (ConfirmRequest.ID).
+ */
+export type ConfirmID = string;
+
+/**
  * ConfirmRequest vraagt de gebruiker een actie van een MCP-client goed te keuren: de data van NameMCPConfirm. De teksten
  * zijn voor de gebruiker, en Engels zoals de rest van de app.
  */
@@ -263,6 +268,16 @@ export class LastCall {
 }
 
 /**
+ * MainPath is het pad van de hoofdwerkmap van een repository: de werkmap waar zijn worktrees bij horen.
+ */
+export type MainPath = string;
+
+/**
+ * Root is de root van een geopende repository.
+ */
+export type Root = string;
+
+/**
  * ShowRequest laat de app iets tonen: een bestand bij Wijzigingen, of een commit bij Historie. De data van NameMCPShow.
  */
 export class ShowRequest {
@@ -455,6 +470,18 @@ export class TerminalOutput {
         return new TerminalOutput($$parsedSource as Partial<TerminalOutput>);
     }
 }
+
+/**
+ * TrayActionID is het ID van een actie uit het menu van het tray-icoon (zie desktop.TrayMenu), bij een recente repository
+ * "open:<pad>".
+ */
+export type TrayActionID = string;
+
+/**
+ * WorktreePath is het pad van een worktree van een agent. Bij AttentionOpenEvent mag het leeg zijn: dan ging de melding over
+ * de wachtrij.
+ */
+export type WorktreePath = string;
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);

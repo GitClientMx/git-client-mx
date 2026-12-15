@@ -142,7 +142,7 @@ type mutationRun struct {
 
 // changed meldt de frontend dat de stand van de mutatiecheck van root veranderde.
 func (s *MutationService) changed(root string) {
-	s.notifier.Emit(events.NameMutationCheck, root)
+	events.MutationCheckEvent.Emit(s.notifier, events.Root(root))
 }
 
 // NewMutationService maakt een MutationService. dossiers levert de basis en de kop van de branch,

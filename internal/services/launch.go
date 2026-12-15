@@ -33,7 +33,7 @@ func (q *LaunchQueue) Offer(path string) {
 	q.path = path
 	q.mu.Unlock()
 
-	q.notifier.Emit(events.NameLaunchOpen, "")
+	events.LaunchOpenEvent.Emit(q.notifier)
 }
 
 // LaunchService geeft de weergave de map die de gebruiker via de commandoregel meegaf.

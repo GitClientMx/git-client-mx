@@ -48,7 +48,7 @@ func (b *AskpassBroker) Prompt(ctx context.Context, req askpass.Request) (string
 		b.mu.Unlock()
 	}()
 
-	b.notifier.Emit(events.NameAskpass, AskpassRequest{ID: id, Prompt: req.Prompt, Secret: req.Secret})
+	events.AskpassEvent.Emit(b.notifier, AskpassRequest{ID: id, Prompt: req.Prompt, Secret: req.Secret})
 
 	select {
 	case a := <-answers:

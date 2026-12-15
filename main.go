@@ -182,7 +182,7 @@ func main() {
 
 	// De watcher meldt pas iets na Open, en dan draait de app al.
 	watcher := repo.NewWatcher(func(root string) {
-		notifier.Emit(events.NameRepositoryChanged, root)
+		events.RepositoryChangedEvent.Emit(notifier, events.Root(root))
 	}, repo.DefaultDebounce)
 	defer watcher.StopAll()
 
@@ -313,7 +313,7 @@ func main() {
 		Handover: func(ctx context.Context, root, path string) (services.Handover, error) {
 			return handovers.Note(ctx, root, path)
 		},
-		Emit: func(event assistant.Event) { notifier.Emit(events.NameAssistant, event) },
+		Emit: func(event assistant.Event) { assistant.FrontendEvent.Emit(notifier, event) },
 	})
 
 	// De merge-wachtrij van de cockpit: proef-merges met het testcommando per repository uit de
@@ -668,7 +668,7 @@ func main() {
 				doTrayAction(id, filepath.Dir(settingsPath), app, notices, autostart, func(id string) {
 					// Wat het venster uitvoert: eerst naar voren, dan de actie.
 					attention()
-					notifier.Emit(events.NameTrayAction, id)
+					events.TrayActionEvent.Emit(notifier, events.TrayActionID(id))
 				})
 			},
 		})
@@ -682,7 +682,7 @@ func main() {
 			}
 			path, _ := result.Response.UserInfo["path"].(string)
 			attention()
-			notifier.Emit(events.NameAttentionOpen, path)
+			events.AttentionOpenEvent.Emit(notifier, events.WorktreePath(path))
 		})
 	}
 
