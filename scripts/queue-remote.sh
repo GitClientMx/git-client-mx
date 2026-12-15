@@ -33,7 +33,7 @@
 #
 # Voor agents (QUEUE_ROLE=agent, via scripts/agent-test.sh): een eigen pool naast die van de queue, zodat een agent de queue nooit uithongert of afbreekt. Het commando
 # in de container is dan scripts/agent-test-run.sh, met het plan in AGENT_PLAN_B64 (QUEUE_CMD vervangt het). De pool heeft QUEUE_AGENT_SLOTS slots (1-3, standaard 2), elk met
-# een eigen container (git-client-mx-queue-agent-<n>), work-volume en slotbestand, en elk met zijn eigen budget (QUEUE_AGENT_CPUS, 3, en QUEUE_AGENT_MEMORY, 4g),
+# een eigen container (git-client-mx-queue-agent-<n>), work-volume en slotbestand, en elk met zijn eigen budget (QUEUE_AGENT_CPUS, 3, en QUEUE_AGENT_MEMORY, 6g),
 # niet gedeeld: dit is geen "Test ahead" van één run. Draait de queue ondertussen, dan wacht een agentrun net als een queuerun op een lage belasting. Is er
 # geen server, geen slot of geen flock, dan draait dit script NIETS lokaal maar eindigt met exitcode 76 ("de server kan niet"): lokaal verdergaan is aan
 # scripts/agent-test.sh, dat daar zijn eigen lock voor heeft (er is geen Go in WSL). QUEUE_LOCAL_FALLBACK=0 geeft ook hier 75.
@@ -201,7 +201,7 @@ memory="${QUEUE_MEMORY:-10g}"
 if [ "$role" = "agent" ]; then
   # Eigen budget per slot, niet gedeeld.
   cpus="${QUEUE_AGENT_CPUS:-3}"
-  memory="${QUEUE_AGENT_MEMORY:-4g}"
+  memory="${QUEUE_AGENT_MEMORY:-6g}"
 elif [ "$slots" -gt 1 ]; then
   cpus="$(awk -v c="$cpus" -v s="$slots" 'BEGIN {printf "%.2f", c / s}')"
   if ! memory="$(awk -v m="$memory" -v s="$slots" 'BEGIN {n = m + 0; u = tolower(substr(m, length(m))); if (u == "g") n *= 1024; else if (u != "m") exit 1; printf "%dm", n / s}')"; then
