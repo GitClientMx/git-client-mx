@@ -1,0 +1,117 @@
+@if (shown()) {
+  <section class="issues" aria-labelledby="dossier-issues-title">
+    <header class="issues__head">
+      <h2 id="dossier-issues-title" class="issues__title">Open issues</h2>
+      @if (!locked()) {
+        <span class="issues__count">· {{ all().length }} on {{ host() }}</span>
+      }
+      <span class="issues__space"></span>
+      @if (!locked()) {
+        @if (user() !== '') {
+          <span class="view-switch" role="radiogroup" aria-label="Which issues">
+            <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'mine'" (click)="view.set('mine')">
+              Assigned to me · {{ mineCount() }}
+            </button>
+            <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'all'" (click)="view.set('all')">
+              All · {{ all().length }}
+            </button>
+          </span>
+        }
+        <input class="issues__filter" type="search" aria-label="Filter issues" placeholder="Filter issues" [value]="filter()" (appInput)="filter.set($event)" />
+        <button type="button" class="quiet quiet--icon" title="Refresh" aria-label="Refresh the issues" [disabled]="store.loading()" (click)="refresh()">
+          <app-icon name="refresh" [size]="14" />
+        </button>
+      }
+    </header>
+
+    @if (locked()) {
+      <p class="issues__state">
+        <strong>The forge did not let the app read its issues.</strong> For an SSH remote, or a private repository, the app needs a token.
+        <button type="button" class="issues__link" (click)="addToken()">Add a token under Credentials</button>
+      </p>
+    } @else {
+      @if (stale(); as text) {
+        <p class="issues__stale" role="status">
+          <app-icon name="cloud" [size]="14" />
+          <span><strong>{{ text }}</strong> The list may be out of date; the app tries again by itself. Starting an agent still works.</span>
+          <button type="button" class="issues__link" (click)="refresh()">Try again</button>
+        </p>
+      }
+
+      @if (issues().length > 0) {
+        <div class="issues__columns row" aria-hidden="true">
+          <span></span>
+          <span>Issue</span>
+          <span>Assigned</span>
+          <span>Talk</span>
+          <span class="row__agent">Agent</span>
+        </div>
+        <ul class="issues__list" aria-label="Open issues">
+          @for (issue of issues(); track issue.number) {
+            @let agent = agentOf(issue);
+            <li class="issues__item" [class.issues__item--open]="launching() === issue.number">
+              <div class="row">
+                <span class="row__mark" aria-hidden="true"></span>
+                <span class="row__main">
+                  <span class="row__title" [title]="issue.title">{{ issue.title }}</span>
+                  <span class="row__meta"><span class="mono">#{{ issue.number }}</span> · {{ issue.author }}@if (updated(issue); as when) { · {{ when }}}</span>
+                </span>
+                <span class="row__who" [class.row__who--none]="assignees(issue) === ''">{{ assignees(issue) || 'no one' }}</span>
+                <span class="row__talk">
+                  @if (issue.comments > 0) {
+                    <app-icon name="message" [size]="12" /> {{ issue.comments }}
+                  }
+                </span>
+                <span class="row__agent">
+                  @switch (agent.kind) {
+                    @case ('working') {
+                      <span class="row__working"><span class="row__pulse" aria-hidden="true"></span>{{ agent.text }}</span>
+                      <button type="button" class="button button--small" [attr.aria-label]="'Open the agent of #' + issue.number" (click)="openWorktree(agent.agent.worktree)">Open</button>
+                    }
+                    @case ('turn') {
+                      <span class="chip">{{ turnText(agent.item) }}</span>
+                      <button type="button" class="button button--small" [attr.aria-label]="'Open the dossier of #' + issue.number" (click)="opened.emit(agent.item.target)">Open</button>
+                    }
+                    @case ('idle') {
+                      <span class="row__idle mono" [title]="agent.worktree.branch">{{ agent.worktree.name }}</span>
+                      <button type="button" class="button button--small" [attr.aria-label]="'Open the agent of #' + issue.number" (click)="openWorktree(agent.worktree.path)">Open</button>
+                    }
+                    @default {
+                      <button
+                        type="button"
+                        class="button button--small"
+                        [class.row__start--open]="launching() === issue.number"
+                        [attr.aria-expanded]="launching() === issue.number"
+                        [attr.aria-label]="'Start an agent on #' + issue.number"
+                        (click)="toggle(issue)"
+                      >
+                        <app-icon name="sparkles" [size]="12" /> Start agent
+                      </button>
+                    }
+                  }
+                </span>
+              </div>
+              @if (launching() === issue.number) {
+                <app-issue-launch [issue]="issue" [user]="user()" (closed)="launching.set(null)" />
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="issues__empty">
+          {{ emptyText() }}
+          @if (view() === 'mine' && all().length > 0 && filter().trim() === '') {
+            <button type="button" class="issues__link" (click)="view.set('all')">Show all</button>
+          }
+        </p>
+      }
+    }
+
+    <footer class="issues__foot">
+      <span>Newest activity first</span>
+      <span class="issues__space"></span>
+      <button type="button" class="issues__link" (click)="openInRepository()">Open in Repository</button>
+      <button type="button" class="issues__link" (click)="fromKey()">From a number or key…</button>
+    </footer>
+  </section>
+}

@@ -91,6 +91,31 @@ is not asked.
 The box and the activity stand side by side (in a narrow window under each other), and they are always there: when
 something needs you, they come under *Your turn*.
 
+### Open issues
+
+Under the box and the activity is **Open issues**: the open issues of the forge behind the remote (GitHub, GitLab,
+Forgejo, Gitea, Codeberg or Azure DevOps), the newest activity first. It is the same list as **Repository → Open issues**;
+while Dossiers is open the app keeps it up to date. Each row has the title, the number, who opened it and when it last
+changed, who it is assigned to (*you* if it is you) and how many comments it has. With a token for the forge, **Assigned to
+me** shows only yours; the field next to it filters on the title, the author or the number.
+
+The last column says what an agent does with the issue:
+
+- **Start agent**: no agent yet. The box opens in the row itself. The title and the description of the issue become the
+  task, to read and change before anything starts: the text comes from someone else. The branch is `agent/issue-<number>`,
+  and Run, where it runs, **Spec first…** and **Queue for later** work as in the box above. On the right is the issue, with
+  **Open on the forge**.
+- **Agent · step 2 of 4** (or *Working*): an agent on `issue-<number>` is at work. **Open** goes to it in the cockpit.
+- **Waiting for your review**, or **Asks you something**: the agent needs you; it is also under *Your turn*. **Open** opens
+  that dossier.
+
+If the forge does not answer (offline, or your own server is off), the last list stays with a line that says so, and the
+app tries again by itself. Starting an agent still works; when the app cannot read the description, the task has only the
+title and the address of the issue, and the box says so. If the forge does not let the app in, the section points to a
+token under **Settings → Credentials → Forge tokens**. Without a forge, or on a forge without issues, the section is not
+there. **From a number or key…** starts from an issue number or a key such as `PROJ-45` of Jira or Linear, like **New
+agent from issue…**.
+
 ## Inside a dossier
 
 Every dossier has the same shape. At the top: what it is and its steps. Below that, from left to right: the order to

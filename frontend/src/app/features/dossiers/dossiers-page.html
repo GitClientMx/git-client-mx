@@ -68,6 +68,7 @@
   }
 
   <app-dossier-start />
+  <app-dossier-issues [overview]="overview()" (opened)="open($event)" />
 </section>
 
 <aside class="lookup" aria-labelledby="dossiers-look-up">

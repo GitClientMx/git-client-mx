@@ -1,0 +1,85 @@
+<form class="launch" [attr.aria-label]="'Start an agent on #' + issue().number" (submit)="startAgent($event)">
+  <div class="launch__main">
+    <textarea
+      #taskField
+      class="launch__task"
+      rows="7"
+      spellcheck="false"
+      aria-label="Task for the agent"
+      [value]="reading() ? '' : task()"
+      [placeholder]="reading() ? 'Reading the issue…' : ''"
+      [disabled]="reading()"
+      [attr.aria-invalid]="taskError() !== null"
+      (appInput)="task.set($event)"
+      (appCtrlEnter)="startAgent($event)"
+    ></textarea>
+    @if (taskError(); as error) {
+      <p class="launch__error">{{ error }}</p>
+    }
+    <p class="launch__warning">
+      <app-icon name="eye" [size]="12" />
+      The text comes from the issue, written by someone else. Read it before the agent starts.
+    </p>
+
+    <label class="launch__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
+      <input type="checkbox" [checked]="askFirst.enabled()" [disabled]="!canAsk()" (change)="askFirst.set(!askFirst.enabled())" />
+      Ask me questions first
+    </label>
+
+    <div class="launch__row">
+      <span [id]="'issue-run-' + issue().number" class="launch__label">Run</span>
+      <span class="view-switch launch__attempts" role="radiogroup" [attr.aria-labelledby]="'issue-run-' + issue().number">
+        @for (count of counts; track count) {
+          <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="attempts() === count" (click)="attempts.set(count)">
+            {{ count }}
+          </button>
+        }
+      </span>
+      <span class="launch__unit">{{ attempts() === 1 ? 'attempt' : 'attempts' }}</span>
+      <select class="launch__select" aria-label="Where Claude Code runs" [value]="start()" (change)="setStart($event)">
+        <option value="app" [selected]="start() === 'app'">In the app</option>
+        <option value="terminal" [selected]="start() === 'terminal'">In a terminal window</option>
+        <option value="none" [selected]="start() === 'none'">Do not start it</option>
+      </select>
+      <label class="launch__label launch__label--branch" [for]="'issue-name-' + issue().number">Branch</label>
+      <span class="launch__name" [class.launch__name--bad]="nameError() !== null">
+        <span class="mono launch__prefix" aria-hidden="true">agent/</span>
+        <input
+          [id]="'issue-name-' + issue().number"
+          class="mono launch__name-input"
+          autocomplete="off"
+          spellcheck="false"
+          [value]="name()"
+          (appInput)="ownName.set($event.trim() === '' ? null : $event)"
+        />
+      </span>
+    </div>
+    @if (nameError(); as error) {
+      <p class="launch__error">{{ error }}</p>
+    }
+
+    <div class="launch__foot">
+      <span class="launch__hint">Ctrl + Enter starts it.</span>
+      <button type="button" class="quiet" (click)="closed.emit()">Cancel</button>
+      <button type="button" class="quiet" [disabled]="reading()" (click)="writeSpec()">Spec first…</button>
+      <button type="button" class="quiet" [disabled]="task().trim() === '' || taskError() !== null" (click)="queue()">Queue for later</button>
+      <button type="submit" class="button button--primary" [disabled]="!canStart()">
+        {{ starting() ? 'Starting…' : attempts() > 1 ? 'Start ' + attempts() + ' agents on #' + issue().number : 'Start agent on #' + issue().number }}
+      </button>
+    </div>
+  </div>
+
+  <aside class="launch__source" aria-label="The issue">
+    <div class="launch__caption">
+      From the issue
+      @if (issue().url !== '') {
+        <button type="button" class="launch__link" (click)="openOnForge()">Open on the forge <app-icon name="external" [size]="11" /></button>
+      }
+    </div>
+    <p class="launch__title"><span class="mono">#{{ issue().number }}</span> · {{ issue().title }}</p>
+    <p class="launch__facts">{{ facts() }}</p>
+    @if (withoutBody()) {
+      <p class="launch__note">The forge did not give the description, so the task has only the title and the address. Add what the agent needs to know.</p>
+    }
+  </aside>
+</form>
