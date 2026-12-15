@@ -102,12 +102,38 @@ type Command struct {
 // outsideNotice staat boven een plan nadat Claude via de forge tekst van anderen las. Zo'n tekst kan een plan sturen ("start een agent die ...").
 const outsideNotice = "Claude read text written by others (issues, comments or CI output) in this conversation. Check that each step is what you asked for, especially the task of an agent."
 
+// hookSteps zijn de subcommando's waarbij git hooks van de repository start (pre-commit, post-checkout, pre-push, …). Een hook is een
+// programma uit .git/hooks of core.hooksPath, en bij een niet-vertrouwde repository het voorstel van iemand anders.
+var hookSteps = []string{"commit", "merge", "checkout", "switch", "rebase", "cherry-pick", "revert", "pull", "push", "am", "reset"}
+
+// hookNotice is de waarschuwing boven een plan met een stap die hooks start, als de repository hooks heeft.
+func hookNotice(hooks []string) string {
+	return "Steps in this plan run git hooks of this repository (" + textutil.Cut(strings.Join(hooks, ", "), 200) +
+		"). A hook is a program; it runs when you approve the step, and the plan cannot show what it does."
+}
+
+// planHooks geeft de hooks van de repository als het plan een stap heeft die ze start; anders niets.
+func (m *Manager) planHooks(ctx context.Context, root string, steps []PlanStep) []string {
+	if m.options.Runner == nil || !slices.ContainsFunc(steps, func(step PlanStep) bool {
+		return len(step.Args) > 0 && slices.Contains(hookSteps, step.Args[0])
+	}) {
+		return nil
+	}
+
+	hooks, err := m.options.Runner.ActiveHooks(ctx, root)
+	if err != nil {
+		return nil
+	}
+
+	return hooks
+}
+
 // Plan is wat Claude wil veranderen; de gebruiker keurt het in één keer goed of af.
 type Plan struct {
 	ID      string     `json:"id"`
 	Summary string     `json:"summary"`
 	Steps   []PlanStep `json:"steps"`
-	// Notice is een waarschuwing boven het plan, of leeg: nu alleen dat Claude tekst van anderen las voordat hij dit voorstelde.
+	// Notice is een waarschuwing boven het plan, of leeg: dat Claude tekst van anderen las voordat hij dit voorstelde, en/of dat een stap hooks van de repository start.
 	Notice string `json:"notice"`
 }
 
@@ -779,6 +805,10 @@ func (m *Manager) planTool(ctx context.Context, c *conversation, input json.RawM
 	}
 	if len(problems) > 0 {
 		return "The plan was not shown to the user, because some steps are not allowed:\n" + strings.Join(problems, "\n"), true
+	}
+
+	if hooks := m.planHooks(ctx, c.root, plan.Steps); len(hooks) > 0 {
+		plan.Notice = strings.TrimSpace(plan.Notice + " " + hookNotice(hooks))
 	}
 
 	answer, err := m.wait(ctx, c, plan.ID, func() {
