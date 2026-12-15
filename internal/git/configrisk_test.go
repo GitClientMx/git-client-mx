@@ -73,7 +73,11 @@ func TestWithSafeDiff(t *testing.T) {
 		{[]string{"diff", "--cached"}, []string{"diff", "--no-ext-diff", "--no-textconv", "--cached"}},
 		{[]string{"-c", "core.quotepath=false", "diff", "-U0"}, []string{"-c", "core.quotepath=false", "diff", "--no-ext-diff", "--no-textconv", "-U0"}},
 		{[]string{"--literal-pathspecs", "diff"}, []string{"--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv"}},
-		{[]string{"log", "-p"}, []string{"log", "-p"}},
+		{[]string{"log", "-p"}, []string{"log", "--no-ext-diff", "--no-textconv", "-p"}},
+		{[]string{"show", "HEAD"}, []string{"show", "--no-ext-diff", "--no-textconv", "HEAD"}},
+		{[]string{"blame", "a.txt"}, []string{"blame", "--no-textconv", "a.txt"}},
+		{[]string{"grep", "-e", "x"}, []string{"grep", "--no-textconv", "-e", "x"}},
+		{[]string{"status"}, []string{"status"}},
 		{[]string{"config", "diff"}, []string{"config", "diff"}},
 		{nil, nil},
 	}
@@ -167,6 +171,12 @@ func TestDiffDoesNotRunExternalProgram(t *testing.T) {
 	}
 	if _, err := r.Exec(ctx, dir, true, "diff", "--cached"); err != nil {
 		t.Fatal(err)
+	}
+	// De assistent en MCP lezen ook met show, log -p en blame: ook daar draait het programma niet.
+	for _, args := range [][]string{{"show", second}, {"log", "-p"}, {"blame", "--", "a.txt"}, {"show", "--stat", "--patch", second}} {
+		if _, err := r.Read(ctx, dir, args...); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Error("diff.external of textconv uit de config van de repository is gestart")

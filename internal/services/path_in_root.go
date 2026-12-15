@@ -21,6 +21,17 @@ func joinReadable(root, path string) (string, error) {
 	return full, nil
 }
 
+// ReadRepoFile leest het bestand path (relatief, met /) in root, voor tekst die de app naar buiten stuurt (een prompt aan
+// Claude). Een symlink die buiten root uitkomt (`CLAUDE.md -> ~/.ssh/id_ed25519`) wordt niet gelezen.
+func ReadRepoFile(root, path string) ([]byte, error) {
+	full, err := joinReadable(root, path)
+	if err != nil {
+		return nil, err
+	}
+
+	return os.ReadFile(full)
+}
+
 // joinInRoot geeft het volledige pad van path (relatief, met /) in root, op voorwaarde dat de mappen
 // erboven na het volgen van symlinks binnen root blijven. filepath.Join(root, pad) volgt een symlink
 // in een map van het pad stilzwijgend: staat "data" als symlink naar een map buiten de repository,

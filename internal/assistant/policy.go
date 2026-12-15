@@ -58,6 +58,11 @@ var forbiddenAnywhere = []string{
 	"--exec", "--upload-pack", "--receive-pack", "--config", "--output", "--git-dir", "--work-tree",
 	"--namespace", "--no-index", "--no-verify", "--ext-diff", "--edit-todo", "--mirror",
 	"--open-files-in-pager", "--contents", "--ignore-revs-file",
+	// --textconv laat git een filter uit de config of .gitattributes van de repository uitvoeren; de runner zet
+	// --no-textconv erbij, maar een latere --textconv zou die weer opheffen.
+	"--textconv",
+	// --pathspec-from-file leest de paden uit een bestand van overal, en een regel die geen pad is staat in de foutmelding.
+	"--pathspec-from-file", "--pathspec-file-nul",
 }
 
 // fullOptions zijn bestaande opties die ook het begin van een verboden optie zijn: --edit is geen
@@ -108,9 +113,12 @@ func Check(args []string) (Verdict, error) {
 	case sub == "blame" && hasShort(rest, "S"):
 		// blame -S <bestand> zet elke regel van dat bestand in een foutmelding ("bad graft data").
 		return Verdict{}, errors.New("blame -S reads a file outside the repository; that is not allowed")
+	case sub == "cat-file" && hasAny(rest, "--filters"):
+		// --filters laat git de smudge-filter uit de config van de repository uitvoeren.
+		return Verdict{}, errors.New("cat-file --filters runs a filter from the repository config; that is not allowed")
 	case slices.Contains(readOnly, sub):
 		return Verdict{Class: ClassRead}, nil
-	case (sub == "commit" || sub == "tag") && readsMessageFile(sub, rest):
+	case (sub == "commit" || sub == "tag" || sub == "merge") && readsMessageFile(sub, rest):
 		// -F en --template lezen een bestand van overal en zetten de inhoud in het bericht; git log
 		// toont die daarna.
 		return Verdict{}, fmt.Errorf("%s -F/--file and -t/--template read a file outside the repository; that is not allowed (give the text with -m)", sub)
@@ -160,7 +168,11 @@ func Check(args []string) (Verdict, error) {
 
 		return Verdict{Class: ClassDanger, Reason: "Deletes untracked files; the restore point does not keep ignored or very large ones."}, nil
 	case "push":
-		reason := "Pushes to the remote; the restore point cannot undo this."
+		target, err := checkPushTarget(rest)
+		if err != nil {
+			return Verdict{}, err
+		}
+		reason := "Pushes to " + target + "; the restore point cannot undo this."
 		if hasAny(rest, "-f", "--force", "--force-with-lease", "--force-if-includes") || anyPrefix(rest, "+", "--force-with-lease=") {
 			reason = "Force-pushes to the remote: commits there may be lost."
 		}
@@ -288,6 +300,53 @@ func checkFetchTarget(sub string, rest []string) error {
 	return nil
 }
 
+// checkPushTarget geeft de remote waar push naartoe gaat (voor de vraag aan de gebruiker), en weigert een adres: `push
+// https://host/x HEAD` of `push --repo=…` stuurt de commits naar elke server. Het eerste positionele argument is de remote;
+// wat erna komt zijn refspecs, die een ":" mogen hebben. De waarde van -o/--push-option is geen remote.
+func checkPushTarget(rest []string) (string, error) {
+	if hasOption(rest, "--repo") || abbreviatesAny(rest, "--repo") {
+		return "", errors.New("push --repo is not allowed: push to a remote of this repository, by name")
+	}
+
+	var names []string
+	for i := 0; i < len(rest); i++ {
+		arg := rest[i]
+		if arg == "--" {
+			// Wat volgt zijn namen, ook als het met "-" begint.
+			names = append(names, rest[i+1:]...)
+
+			break
+		}
+		if arg == "-o" || arg == "--push-option" {
+			// De waarde is geen remote.
+			i++
+
+			continue
+		}
+		if !strings.HasPrefix(arg, "-") {
+			names = append(names, arg)
+		}
+	}
+
+	for i, name := range names {
+		// De naam van de remote mag geen adres zijn; een refspec kan geen "://" of begin met een pad hebben.
+		if strings.Contains(name, "://") || (i == 0 && (strings.ContainsAny(name, ":\\") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/"))) {
+			return "", fmt.Errorf("push takes the name of a remote of this repository, not a URL or path: %q", textutil.Cut(name, 80))
+		}
+	}
+
+	if len(names) == 0 {
+		return "the default remote", nil
+	}
+
+	return "the remote " + textutil.Cut(names[0], 80), nil
+}
+
+// abbreviatesAny zegt of een van args een afkorting van option is.
+func abbreviatesAny(args []string, option string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool { return abbreviates(arg, option) })
+}
+
 func checkRemote(rest []string) (Verdict, error) {
 	if len(rest) == 0 || hasAny(rest, "-v", "--verbose") && len(rest) == 1 {
 		return Verdict{Class: ClassRead}, nil
@@ -358,10 +417,14 @@ func readsMessageFile(sub string, rest []string) bool {
 	// Korte opties met een waarde: wat erna in hetzelfde argument staat, is die waarde ("-mFix").
 	withValue, banned := "mFCcuSn", "F"
 	longs := []string{"--file"}
-	if sub == "commit" {
+	switch sub {
+	case "commit":
 		banned += "t"
 		withValue += "t"
 		longs = append(longs, "--template")
+	case "merge":
+		// -s (strategie) en -X (strategie-optie) hebben ook een waarde: "-XFoo" is geen -F.
+		withValue += "sX"
 	}
 
 	for _, arg := range options(rest) {

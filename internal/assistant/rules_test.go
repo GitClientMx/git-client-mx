@@ -146,3 +146,35 @@ func TestRulesDiffAddsToTheExistingSection(t *testing.T) {
 		t.Errorf("onderaan zonder slotregel: %q", got)
 	}
 }
+
+// Een CLAUDE.md of regelbestand dat een symlink naar een bestand buiten de repository is, gaat niet als prompt naar Claude.
+func TestRulesFilesThroughASymlinkLeavingTheRepositoryAreNotRead(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "geheim.txt")
+	if err := os.WriteFile(outside, []byte("niet van de repository\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".claude", "rules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".claude", "rules", "echt.md"), []byte("Use tabs.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Symlinks in een tijdelijke map, nooit in de repository (Vite loopt er anders over).
+	if err := os.Symlink(outside, filepath.Join(root, services.RulesFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, ".claude", "rules", "link.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readRulesFile(root); got != "" {
+		t.Errorf("readRulesFile(symlink to a file outside) = %q, want nothing", got)
+	}
+	local := readLocalRules(root)
+	if strings.Contains(local, "niet van de repository") || !strings.Contains(local, "Use tabs.") {
+		t.Errorf("readLocalRules = %q, want only the real file", local)
+	}
+}
