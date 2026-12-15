@@ -437,6 +437,14 @@ func TestRoutineScheduleForecast(t *testing.T) {
 	schedule := NewRoutineSchedule(r.service, r.worktreeEnv.service, nil)
 	now := r.clock
 
+	// Alleen de health-routine heeft een ritme van zichzelf: om 10:00. De klok staat op 3:00, dus vandaag nog.
+	upcoming := schedule.Upcoming(ctx, r.root, now)
+	if len(upcoming) != 1 || upcoming[0].ID != BuiltinRoutineHealth || upcoming[0].At.Hour() != 10 || upcoming[0].At.Minute() != 0 || upcoming[0].At.Day() != now.Day() {
+		t.Fatalf("zonder ingesteld ritme alleen de health-routine om 10:00: %+v", upcoming)
+	}
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineHealth, ScheduleManual); err != nil {
+		t.Fatal(err)
+	}
 	if upcoming := schedule.Upcoming(ctx, r.root, now); len(upcoming) != 0 {
 		t.Fatalf("zonder ritme niets gepland: %+v", upcoming)
 	}
@@ -447,7 +455,7 @@ func TestRoutineScheduleForecast(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	upcoming := schedule.Upcoming(ctx, r.root, now)
+	upcoming = schedule.Upcoming(ctx, r.root, now)
 	if len(upcoming) != 1 || upcoming[0].ID != BuiltinRoutineTests || upcoming[0].At.Hour() != 23 || upcoming[0].At.Minute() != 30 {
 		t.Errorf("Upcoming = %+v; de publiceerroutine telt niet mee", upcoming)
 	}

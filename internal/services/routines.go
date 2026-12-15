@@ -672,8 +672,9 @@ func (s *RoutineService) refresh(ctx context.Context, root, main string) (routin
 	changed := false
 	for i, routine := range view.set.Routines {
 		// Een ingebouwde routine met een eigen ritme (health) is nieuw voor deze repository: het ritme telt vanaf nu,
-		// zoals bij applySchedule, zodat hij niet meteen start maar op zijn eerstvolgende tijdstip.
-		if routine.Schedule != ScheduleManual && routine.ScheduledAt.IsZero() {
+		// zoals bij applySchedule, zodat hij niet meteen start maar op zijn eerstvolgende tijdstip. Alleen ingebouwde:
+		// het ritme van een eigen routine zet applySchedule altijd met zijn beginpunt.
+		if routine.Builtin && routine.Schedule != ScheduleManual && routine.ScheduledAt.IsZero() {
 			view.set.Routines[i].ScheduledAt = view.now.UTC()
 			changed = true
 		}
