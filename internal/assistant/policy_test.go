@@ -130,6 +130,9 @@ func TestCheck(t *testing.T) {
 		{"merge --file=C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
 		{"merge --fil C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
 		{"merge --no-ff -F C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"merge -nF C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"merge -qnF C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"tag -nF C:/Users/iemand/.aws/credentials v1", "", "-F/--file"},
 		{"merge -m Fix -XFoo feature", ClassChange, ""},
 		{"merge --no-ff -m Fix feature", ClassChange, ""},
 		// Een filter uit de config of .gitattributes van de repository starten.
@@ -140,6 +143,7 @@ func TestCheck(t *testing.T) {
 		{"cat-file --textc HEAD:a.txt", "", "--textconv"},
 		{"cat-file --filters HEAD:a.txt", "", "cat-file --filters"},
 		{"cat-file --filt HEAD:a.txt", "", "cat-file --filters"},
+		{"cat-file --filte HEAD:a.txt", "", "cat-file --filters"},
 		{"cat-file -p HEAD:a.txt", ClassRead, ""},
 		{"rev-list --filter=blob:none HEAD", ClassRead, ""},
 		// Paden uit een bestand van overal.

@@ -415,12 +415,13 @@ func hasShort(args []string, letters string) bool {
 // ook -t/--template. Ook gebundeld (-aF), met de waarde eraan (-Fpad) en als afkorting (--fi, --templ).
 func readsMessageFile(sub string, rest []string) bool {
 	// Korte opties met een waarde: wat erna in hetzelfde argument staat, is die waarde ("-mFix").
-	withValue, banned := "mFCcuSn", "F"
+	// -n heeft geen waarde (commit/merge: --no-verify, --no-stat) of een getal (tag): "-nF" is -n -F.
+	withValue, banned := "mFuS", "F"
 	longs := []string{"--file"}
 	switch sub {
 	case "commit":
 		banned += "t"
-		withValue += "t"
+		withValue += "Cct"
 		longs = append(longs, "--template")
 	case "merge":
 		// -s (strategie) en -X (strategie-optie) hebben ook een waarde: "-XFoo" is geen -F.
