@@ -31,6 +31,13 @@
 # eindregel). Een test die faalt op de server valt NOOIT terug: dat is een echte fout en wordt gemeld. docker.exe en niet docker: de docker in WSL is een andere,
 # lokale engine die de context niet kent.
 #
+# Voor agents (QUEUE_ROLE=agent, via scripts/agent-test.sh): een eigen pool naast die van de queue, zodat een agent de queue nooit uithongert of afbreekt. QUEUE_CMD is
+# dan het commando in de container (scripts/agent-test-run.sh, met het plan in AGENT_PLAN_B64). De pool heeft QUEUE_AGENT_SLOTS slots (1-3, standaard 2), elk met
+# een eigen container (git-client-mx-queue-agent-<n>), work-volume en slotbestand, en elk met zijn eigen budget (QUEUE_AGENT_CPUS, 3, en QUEUE_AGENT_MEMORY, 4g),
+# niet gedeeld: dit is geen "Test ahead" van één run. Draait de queue ondertussen, dan wacht een agentrun net als een queuerun op een lage belasting. Is er
+# geen server, geen slot of geen flock, dan draait dit script NIETS lokaal maar eindigt met exitcode 76 ("de server kan niet"): lokaal verdergaan is aan
+# scripts/agent-test.sh, dat daar zijn eigen lock voor heeft (er is geen Go in WSL). QUEUE_LOCAL_FALLBACK=0 geeft ook hier 75.
+#
 # Nooit op de laptop: QUEUE_LOCAL_FALLBACK=0. Dan eindigt elk van die redenen met "GEEN TESTS GEDRAAID", de reden en exitcode 75 in plaats van een lokale run.
 # De queue telt dat als rood; opnieuw in de wachtrij zetten als de server weer kan.
 
@@ -45,9 +52,22 @@ log="${XDG_CACHE_HOME:-$HOME/.cache}/git-client-mx/queue-test.log"
 name="git-client-mx-queue"
 work_volume="git-client-mx-queue-work"
 started="$(date +%s)"
-slots="${QUEUE_SLOTS:-1}"
-case "$slots" in 1 | 2 | 3) ;; *) slots=1 ;; esac
+role="${QUEUE_ROLE:-queue}"
+if [ "$role" = "agent" ]; then
+  slots="${QUEUE_AGENT_SLOTS:-2}"
+else
+  role="queue"
+  slots="${QUEUE_SLOTS:-1}"
+fi
+case "$slots" in 1 | 2 | 3) ;; *) slots="$([ "$role" = agent ] && echo 2 || echo 1)" ;; esac
 slot=0
+# De namen en het slotbestand per rol: de pool van de agents deelt niets met die van de queue.
+slot_prefix="queue-remote-slot"
+role_suffix=""
+if [ "$role" = "agent" ]; then
+  slot_prefix="queue-remote-agent-slot"
+  role_suffix="-agent"
+fi
 
 say() {
   printf '\n==> %s\n' "$*"
@@ -56,6 +76,14 @@ say() {
 # Lokaal draaien, met de reden. Vervangt dit proces: de exitcode is die van de tests. Met QUEUE_LOCAL_FALLBACK=0 wordt een terugval geweigerd (exitcode 75);
 # QUEUE_LOCAL=1 is geen terugval maar een keuze, en draait dus wel.
 run_local() {
+  if [ "$role" = "agent" ] && [ "${QUEUE_LOCAL_FALLBACK:-1}" != "0" ]; then
+    mkdir -p "$(dirname "$log")" 2> /dev/null || true
+    printf '%s mode=agent-no-server key= seconds=%s exit=76 where=none:%s\n' "$(date -Iseconds)" "$(($(date +%s) - started))" "$1" >> "$log" 2> /dev/null || true
+    say "DE THUISSERVER KAN NIET: $1"
+    printf 'Deze run draait hier niets lokaal (QUEUE_ROLE=agent): scripts/agent-test.sh gaat zelf lokaal verder, achter de lokale testlock.\n'
+    exit 76
+  fi
+
   if [ "${QUEUE_LOCAL_FALLBACK:-1}" = "0" ] && [ "${QUEUE_LOCAL:-}" != "1" ]; then
     mkdir -p "$(dirname "$log")" 2> /dev/null || true
     printf '%s mode=refused key= seconds=%s exit=75 where=none:%s\n' "$(date -Iseconds)" "$(($(date +%s) - started))" "$1" >> "$log" 2> /dev/null || true
@@ -115,7 +143,7 @@ take_slot() {
   local i fd
   mkdir -p "$(dirname "$log")" 2> /dev/null || return 1
   for ((i = 0; i < slots; i++)); do
-    exec {fd}> "$(dirname "$log")/queue-remote-slot-$i.lock" || continue
+    exec {fd}> "$(dirname "$log")/$slot_prefix-$i.lock" || continue
     if flock -n "$fd"; then
       slot=$i
       return 0
@@ -126,7 +154,12 @@ take_slot() {
   return 1
 }
 
-if [ "$slots" -gt 1 ] && command -v flock > /dev/null 2>&1; then
+if [ "$role" = "agent" ] && ! command -v flock > /dev/null 2>&1; then
+  # Zonder slot zou een tweede agentrun de container van de eerste opruimen (dezelfde naam): liever geen run dan een afgebroken run.
+  run_local "flock ontbreekt, dus geen slots voor agents"
+fi
+
+if { [ "$slots" -gt 1 ] || [ "$role" = "agent" ]; } && command -v flock > /dev/null 2>&1; then
   slot_waited=0
   until take_slot; do
     if [ "$slot_waited" -ge "${QUEUE_SLOT_WAIT:-1800}" ]; then
@@ -142,7 +175,13 @@ elif [ "$slots" -gt 1 ]; then
 fi
 
 container_of() {
-  if [ "$1" -eq 0 ]; then printf '%s' "$name"; else printf '%s-s%s' "$name" "$1"; fi
+  if [ "$role" = "agent" ]; then
+    printf '%s-agent-%s' "$name" "$1"
+  elif [ "$1" -eq 0 ]; then
+    printf '%s' "$name"
+  else
+    printf '%s-s%s' "$name" "$1"
+  fi
 }
 
 # Draait er naast deze run een andere? Dan is de belasting van die van ons, en past het budget al: niet wachten tot hij weg is.
@@ -159,13 +198,20 @@ sibling_running() {
 # Het budget is van alle slots samen: elke run krijgt zijn deel. Eén slot houdt de waarden zoals ze zijn.
 cpus="${QUEUE_CPUS:-8}"
 memory="${QUEUE_MEMORY:-10g}"
-if [ "$slots" -gt 1 ]; then
+if [ "$role" = "agent" ]; then
+  # Eigen budget per slot, niet gedeeld.
+  cpus="${QUEUE_AGENT_CPUS:-3}"
+  memory="${QUEUE_AGENT_MEMORY:-4g}"
+elif [ "$slots" -gt 1 ]; then
   cpus="$(awk -v c="$cpus" -v s="$slots" 'BEGIN {printf "%.2f", c / s}')"
   if ! memory="$(awk -v m="$memory" -v s="$slots" 'BEGIN {n = m + 0; u = tolower(substr(m, length(m))); if (u == "g") n *= 1024; else if (u != "m") exit 1; printf "%dm", n / s}')"; then
     run_local "QUEUE_MEMORY (${QUEUE_MEMORY:-10g}) is niet te delen over $slots slots: gebruik g of m"
   fi
 fi
-if [ "$slot" -gt 0 ]; then
+if [ "$role" = "agent" ]; then
+  name="$(container_of "$slot")"
+  work_volume="$work_volume-agent-$slot"
+elif [ "$slot" -gt 0 ]; then
   name="$(container_of "$slot")"
   work_volume="$work_volume-s$slot"
 fi
@@ -201,11 +247,15 @@ set +e
 ( while read -r -t "${QUEUE_HEARTBEAT_GRACE:-60}" _; do :; done; kill -KILL -1 ) <&3 > /dev/null 2>&1 &
 watch=$!
 exec 3<&-
-timeout "${QUEUE_TIMEOUT:-1500}" bash scripts/queue-test.sh < /dev/null
+timeout "${QUEUE_TIMEOUT:-1500}" bash -c "${QUEUE_CMD:-bash scripts/queue-test.sh}" < /dev/null
 code=$?
 kill "$watch" 2> /dev/null
 echo "QUEUE_REMOTE_EXIT=$code"
 exit "$code"'
+
+# Het commando in de container: de hele queue-run, of voor een agent het plan van scripts/agent-test.sh.
+default_cmd="bash scripts/queue-test.sh"
+[ "$role" = "agent" ] && default_cmd="bash scripts/agent-test-run.sh"
 
 out="$(mktemp)"
 bundle="$(mktemp)"
@@ -233,13 +283,14 @@ remote rm -f "$name" > /dev/null 2>&1
 
 where="belasting ${load:-onbekend}, $cpus kernen, $memory geheugen"
 [ "$slots" -gt 1 ] && where="slot $((slot + 1)) van $slots, $where"
+[ "$role" = "agent" ] && where="agent-$where"
 say "tests op de thuisserver ($where)"
 feed \
   | "$docker_bin" --context "$context" run --rm -i --name "$name" \
     --cpus "$cpus" --memory "$memory" --memory-swap "$memory" --oom-score-adj 500 --pids-limit 8192 \
     -v "$work_volume":/work -v git-client-mx-queue-cache:/cache \
     -e XDG_CACHE_HOME=/cache -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e npm_config_cache=/cache/npm \
-    -e GIT_CONFIG_GLOBAL=/dev/null -e GIT_CONFIG_NOSYSTEM=1 -e QUEUE_WHERE=thuisserver -e QUEUE_TIMEOUT="${QUEUE_TIMEOUT:-1500}" -e QUEUE_HEARTBEAT_GRACE="${QUEUE_HEARTBEAT_GRACE:-60}" \
+    -e GIT_CONFIG_GLOBAL=/dev/null -e GIT_CONFIG_NOSYSTEM=1 -e QUEUE_WHERE=thuisserver -e QUEUE_CMD="${QUEUE_CMD:-$default_cmd}" -e AGENT_PLAN_B64="${AGENT_PLAN_B64:-}" -e QUEUE_TIMEOUT="${QUEUE_TIMEOUT:-1500}" -e QUEUE_HEARTBEAT_GRACE="${QUEUE_HEARTBEAT_GRACE:-60}" \
     "$tag" bash -c "$inner" 2>&1 | tee "$out"
 
 code="$(sed -n 's/^QUEUE_REMOTE_EXIT=\([0-9][0-9]*\).*/\1/p' "$out" | tail -1)"
@@ -252,6 +303,6 @@ result="$(grep '^QUEUE_TEST_RESULT ' "$out" | tail -1)"
 mode="$(printf '%s' "$result" | sed -n 's/.* mode=\([a-z]*\).*/\1/p')"
 key="$(printf '%s' "$result" | sed -n 's/.* key=\([0-9a-f]*\).*/\1/p')"
 mkdir -p "$(dirname "$log")" 2> /dev/null || true
-printf '%s mode=%s key=%s seconds=%s exit=%s where=thuisserver\n' "$(date -Iseconds)" "${mode:-unknown}" "$key" "$(($(date +%s) - started))" "$code" >> "$log" 2> /dev/null || true
+printf '%s mode=%s key=%s seconds=%s exit=%s where=%s\n' "$(date -Iseconds)" "${mode:-unknown}" "$key" "$(($(date +%s) - started))" "$code" "thuisserver${role_suffix}" >> "$log" 2> /dev/null || true
 
 exit "$code"
