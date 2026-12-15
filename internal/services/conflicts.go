@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -157,7 +156,11 @@ func (s *ConflictService) addRemembered(ctx context.Context, root string, file *
 	if err != nil || slices.Contains(remaining, file.Path) {
 		return
 	}
-	content, err := os.ReadFile(s.abs(root, file.Path))
+	full, err := joinReadable(root, file.Path)
+	if err != nil {
+		return
+	}
+	content, err := os.ReadFile(full)
 	if err != nil || git.HasConflictMarkers(content) || !utf8.Valid(content) {
 		return
 	}
@@ -229,7 +232,11 @@ func (s *ConflictService) Resolve(ctx context.Context, root, path string, resolu
 	runner := s.workspace.git
 	if !entry.Exists() {
 		// Die kant heeft het bestand verwijderd: weghalen en de verwijdering stagen.
-		if err := os.Remove(s.abs(root, path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		full, err := joinInRoot(root, path)
+		if err != nil {
+			return toError(err)
+		}
+		if err := os.Remove(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return toError(err)
 		}
 
@@ -284,7 +291,11 @@ func (s *ConflictService) MarkResolved(ctx context.Context, root, path string, f
 		return err
 	}
 
-	content, err := os.ReadFile(s.abs(root, path))
+	full, err := joinReadable(root, path)
+	if err != nil {
+		return toError(err)
+	}
+	content, err := os.ReadFile(full)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return toError(err)
 	}
@@ -326,7 +337,10 @@ func (s *ConflictService) stagesUseCRLF(ctx context.Context, root string, stages
 
 // saveWorktreeCopy legt een kopie van het bestand in de werkmap in de prullenbak, als het er is.
 func (s *ConflictService) saveWorktreeCopy(root, path string) error {
-	abs := s.abs(root, path)
+	abs, err := joinInRoot(root, path)
+	if err != nil {
+		return toError(err)
+	}
 	info, err := os.Lstat(abs)
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
 		return nil
@@ -336,10 +350,6 @@ func (s *ConflictService) saveWorktreeCopy(root, path string) error {
 	}
 
 	return toError(trashCopy(s.trash, abs))
-}
-
-func (s *ConflictService) abs(root, path string) string {
-	return filepath.Join(root, filepath.FromSlash(path))
 }
 
 // conflictKindOf leidt het soort conflict af uit welke versies er zijn, zoals git status dat doet.

@@ -201,7 +201,10 @@ func (s *DiffToolService) sideData(ctx context.Context, root string, side DiffSi
 	}
 
 	if side.Rev == "" {
-		file := filepath.Join(root, filepath.FromSlash(side.Path))
+		file, err := joinInRoot(root, side.Path)
+		if err != nil {
+			return nil, err
+		}
 		info, err := os.Lstat(file)
 		switch {
 		case errors.Is(err, os.ErrNotExist):

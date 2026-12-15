@@ -682,7 +682,11 @@ func (s *AdversaryService) runOn(ctx context.Context, run *adversaryRun, commit 
 	}()
 
 	for _, file := range added {
-		target := filepath.Join(dir, filepath.FromSlash(file.path))
+		// De worktree is van de BASE-commit: een symlink daarin (testdata -> buiten) mag het geplaatste bestand niet naar buiten leiden.
+		target, err := joinReadable(dir, file.path)
+		if err != nil {
+			return fail("Could not place " + file.path + ": " + err.Error())
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 			return fail("Could not place " + file.path + ": " + err.Error())
 		}

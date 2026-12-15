@@ -313,6 +313,10 @@ func (r *Runner) SyncSubmodules(ctx context.Context, root string, paths []string
 // toestaat, zoals ext::.
 var ErrUnsafeURL = errors.New("git: unsafe submodule URL")
 
+// ErrDashHost is een ErrUnsafeURL: de host van het adres begint met "-", en ssh zou hem als optie lezen
+// (`ssh://-oProxyCommand=…/x`, `-oProxyCommand=…:x`). Ook voor een kloon van een adres dat de gebruiker typte.
+var ErrDashHost = fmt.Errorf("%w: a host that starts with \"-\"", ErrUnsafeURL)
+
 // safeSchemes zijn de schema's die een submodule mag hebben: wat git zelf veilig noemt, plus file.
 var safeSchemes = []string{"https", "http", "ssh", "git", "git+ssh", "ssh+git", "file"}
 
@@ -354,7 +358,7 @@ func CheckSubmoduleURL(url string) error {
 			host = after
 		}
 		if strings.HasPrefix(host, "-") {
-			return unsafe(`a host that starts with "-"`)
+			return ErrDashHost
 		}
 
 		return nil
@@ -370,7 +374,7 @@ func CheckSubmoduleURL(url string) error {
 			host = after
 		}
 		if strings.HasPrefix(host, "-") {
-			return unsafe(`a host that starts with "-"`)
+			return ErrDashHost
 		}
 	}
 

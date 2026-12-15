@@ -241,6 +241,9 @@ func validCloneURL(url string) error {
 		return invalidArgument(`an address cannot start with "-"`)
 	case strings.IndexFunc(url, unicode.IsControl) >= 0:
 		return invalidArgument("an address cannot contain control characters")
+	case errors.Is(git.CheckSubmoduleURL(url), git.ErrDashHost):
+		// git ≥ 2.17.1 weigert dit zelf; de app wacht daar niet op.
+		return invalidArgument(`the host of an address cannot start with "-"`)
 	}
 
 	return nil

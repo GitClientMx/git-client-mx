@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -60,7 +59,11 @@ func (s *SearchService) Context(ctx context.Context, root, repository, path stri
 		return SearchContext{}, invalidArgument("not a repository to search: " + repository)
 	}
 
-	lines, err := readAround(filepath.Join(repository, filepath.FromSlash(path)), line)
+	full, err := joinReadable(repository, path)
+	if err != nil {
+		return SearchContext{}, err
+	}
+	lines, err := readAround(full, line)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return SearchContext{}, &Error{Code: CodeNotFound, Detail: path}

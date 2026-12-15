@@ -5,6 +5,22 @@ import (
 	"path/filepath"
 )
 
+// joinReadable is joinInRoot voor een bestand dat de app leest of overschrijft: is het zelf een symlink, dan moet ook wat daarachter
+// staat binnen root liggen. Een symlink naar een bestand daarbuiten (`x.txt -> ~/.ssh/id_rsa` in een repository) wordt zo niet gelezen,
+// en niet vervangen. Een symlink die binnen root blijft, mag.
+func joinReadable(root, path string) (string, error) {
+	full, err := joinInRoot(root, path)
+	if err != nil {
+		return "", err
+	}
+
+	if info, err := os.Lstat(full); err == nil && info.Mode()&os.ModeSymlink != 0 && !withinRoot(root, full) {
+		return "", invalidArgument("path leaves the repository through a symlink: " + path)
+	}
+
+	return full, nil
+}
+
 // joinInRoot geeft het volledige pad van path (relatief, met /) in root, op voorwaarde dat de mappen
 // erboven na het volgen van symlinks binnen root blijven. filepath.Join(root, pad) volgt een symlink
 // in een map van het pad stilzwijgend: staat "data" als symlink naar een map buiten de repository,

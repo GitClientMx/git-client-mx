@@ -31,3 +31,18 @@ func TestCloneWithSubmodulesRefusesAGitThatIsNotSafe(t *testing.T) {
 		t.Errorf("Clone zonder submodules = %v", err)
 	}
 }
+
+func TestValidCloneURLRefusesAHostThatStartsWithADash(t *testing.T) {
+	t.Parallel()
+
+	for _, url := range []string{"ssh://-oProxyCommand=touch%20x/repo", "ssh://git@-oProxyCommand=x/repo", "-oProxyCommand=x:repo", "git@-oProxyCommand=x:repo"} {
+		if err := validCloneURL(url); err == nil {
+			t.Errorf("validCloneURL(%q) = nil, want an error", url)
+		}
+	}
+	for _, url := range []string{"https://example.com/a/b.git", "git@example.com:a/b.git", "ssh://git@example.com/a/b.git", `C:\repos\x`, "/tmp/x.git"} {
+		if err := validCloneURL(url); err != nil {
+			t.Errorf("validCloneURL(%q) = %v, want nil", url, err)
+		}
+	}
+}
