@@ -61,6 +61,9 @@ type AttentionOptions struct {
 	Send func(Notice)
 	// Focused zegt of het venster vooraan staat; dan is een melding overbodig. Nil telt als nee.
 	Focused func() bool
+	// Ask laat het venster het question-dossier van de worktree op path openen: een agent stelde daar een vraag. Anders dan
+	// Send ook als het venster vooraan staat; juist dan ziet de gebruiker het. Nil in de servermodus.
+	Ask func(path string)
 }
 
 // AttentionSetting is een soort melding met of ze aan staat, voor Instellingen.
@@ -144,6 +147,7 @@ func (a *AgentAttention) Status(path string, status AgentStatus) {
 
 	switch status.State {
 	case AgentWaiting:
+		a.ask(path)
 		a.notify(AttentionAsking, path, title+" is waiting for you", status.Message)
 	case AgentDone:
 		a.notify(AttentionDone, path, title+" is done", status.Message)
@@ -180,6 +184,24 @@ func (a *AgentAttention) Routine(title, reason string) {
 // Elke titel is een eigen melding, dus twee verschillende problemen onderdrukken elkaar niet.
 func (a *AgentAttention) Scheduled(title, body string) {
 	a.notify(AttentionScheduled, "scheduled:"+title, title, body)
+}
+
+// ask laat het venster het question-dossier van de worktree op path openen, tenzij de soort asking uit staat of de meldingen
+// stil staan. Of het venster vooraan staat telt hier niet, en een herhaling ook niet: wie al in dat dossier is, blijft er.
+func (a *AgentAttention) ask(path string) {
+	if a.options.Ask == nil {
+		return
+	}
+
+	muted, err := a.options.Settings.MutedNotices()
+	if err != nil || slices.Contains(muted, string(AttentionAsking)) {
+		return
+	}
+	if !a.PausedUntil().IsZero() {
+		return
+	}
+
+	a.options.Ask(path)
 }
 
 // notify toont de melding, tenzij de soort uit staat, het venster vooraan staat, of dezelfde melding

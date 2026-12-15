@@ -23,6 +23,7 @@ type attentionHarness struct {
 	attention *AgentAttention
 	settings  *fakeNoticeSettings
 	sent      []Notice
+	asked     []string
 	focused   bool
 	now       time.Time
 }
@@ -33,6 +34,7 @@ func newAttentionHarness() *attentionHarness {
 		Settings: h.settings,
 		Send:     func(notice Notice) { h.sent = append(h.sent, notice) },
 		Focused:  func() bool { return h.focused },
+		Ask:      func(path string) { h.asked = append(h.asked, path) },
 	})
 	h.attention.now = func() time.Time { return h.now }
 
@@ -82,6 +84,56 @@ func TestAttentionCountsTheHookAndReportStatusAsOneQuestion(t *testing.T) {
 	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWaiting, Message: "which database?"})
 	if len(h.sent) != 2 {
 		t.Fatalf("%d notices after the window, want 2", len(h.sent))
+	}
+}
+
+func TestAttentionOpensTheQuestionAlsoWhenTheWindowIsInFront(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+	h.focused = true
+
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWaiting, Message: "which database?"})
+	if len(h.asked) != 1 || h.asked[0] != `C:\work\a` {
+		t.Fatalf("asked = %v, want the worktree of the question", h.asked)
+	}
+	if len(h.sent) != 0 {
+		t.Fatalf("sent = %+v, want no notice while the window is in front", h.sent)
+	}
+
+	// Alleen een vraag via report_status heeft een question-dossier met die vraag erin.
+	h.attention.Status(`C:\work\b`, AgentStatus{State: AgentWorking})
+	h.attention.Status(`C:\work\b`, AgentStatus{State: AgentDone})
+	h.attention.Status(`C:\work\b`, AgentStatus{State: AgentBlocked})
+	h.attention.Prompt("c", `C:\work\c`, PromptAsking)
+	if len(h.asked) != 1 {
+		t.Fatalf("asked = %v, want only the question", h.asked)
+	}
+}
+
+func TestAttentionDoesNotOpenTheQuestionWhenAskingIsOffOrPaused(t *testing.T) {
+	t.Parallel()
+
+	h := newAttentionHarness()
+
+	if err := h.attention.SetNotice(AttentionAsking, false); err != nil {
+		t.Fatal(err)
+	}
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWaiting})
+	if err := h.attention.SetNotice(AttentionAsking, true); err != nil {
+		t.Fatal(err)
+	}
+
+	h.attention.PauseUntil(h.now.Add(time.Hour))
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWaiting})
+	if len(h.asked) != 0 {
+		t.Fatalf("asked = %v, want nothing while asking is off or paused", h.asked)
+	}
+
+	h.attention.PauseUntil(time.Time{})
+	h.attention.Status(`C:\work\a`, AgentStatus{State: AgentWaiting})
+	if len(h.asked) != 1 {
+		t.Fatalf("asked = %v, want the question once both are back on", h.asked)
 	}
 }
 

@@ -89,6 +89,11 @@ export const MutationCheckChanged = "mutation-check:changed";
 export const NoteSuggested = "note:suggested";
 
 /**
+ * Name of the custom event "question:show".
+ */
+export const QuestionShow = "question:show";
+
+/**
  * Name of the custom event "repository:changed".
  */
 export const RepositoryChanged = "repository:changed";

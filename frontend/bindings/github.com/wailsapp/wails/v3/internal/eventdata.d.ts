@@ -34,6 +34,7 @@ declare module "@wailsio/runtime" {
             "merge-queue:changed": events$0.MainPath;
             "mutation-check:changed": events$0.Root;
             "note:suggested": events$0.Root;
+            "question:show": events$0.WorktreePath;
             "repository:changed": events$0.Root;
             "schedule:started": services$0.ScheduleRecord;
             "semantic-conflicts:changed": events$0.MainPath;

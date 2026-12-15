@@ -69,6 +69,10 @@ const (
 	// melding over de wachtrij). De frontend opent dan de cockpit.
 	NameAttentionOpen = "attention:open"
 
+	// NameQuestionShow laat het venster het question-dossier van een agent openen: hij stelde net een vraag (report_status met
+	// waiting). De data is het pad van zijn worktree. Anders dan NameAttentionOpen klikte de gebruiker nergens op.
+	NameQuestionShow = "question:show"
+
 	// NameTrayAction meldt dat de gebruiker in het menu van het tray-icoon iets koos wat het venster uitvoert; de data is
 	// het ID van de actie (zie desktop.TrayMenu), bij een recente repository "open:<pad>".
 	NameTrayAction = "tray:action"

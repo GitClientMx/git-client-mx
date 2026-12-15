@@ -56,6 +56,8 @@ var (
 	SemanticConflictsChangedEvent = Define[MainPath](NameSemanticConflictsChanged)
 	// AttentionOpenEvent: zie NameAttentionOpen.
 	AttentionOpenEvent = Define[WorktreePath](NameAttentionOpen)
+	// QuestionShowEvent: zie NameQuestionShow.
+	QuestionShowEvent = Define[WorktreePath](NameQuestionShow)
 	// TrayActionEvent: zie NameTrayAction.
 	TrayActionEvent = Define[TrayActionID](NameTrayAction)
 	// LaunchOpenEvent: zie NameLaunchOpen. Zonder data: het pad gaat nooit door het event.

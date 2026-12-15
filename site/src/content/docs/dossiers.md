@@ -127,6 +127,13 @@ Pick one of the answers or write your own. When Claude Code runs in a terminal o
 there. Otherwise the button says **Copy answer**, and you paste it into its session yourself. **Stop the agent…** is
 only available for an agent in a terminal of the app; uncommitted work stays in its worktree.
 
+You do not have to look for the question. The moment an agent asks one, the app opens this dossier by itself, from
+whatever page you are on. It stays where you are in two cases: while a dialog is open, and while you are in the question
+dossier of another agent; the new question is then the top row under **Your turn**. An agent that is blocked, or that
+asks for permission in its terminal, does not open a dossier by itself. Turn the notification **An agent asks for
+permission or an answer** off under **Settings → General → Notifications** and the app no longer does this; pausing
+the notifications from the tray menu pauses it too.
+
 ### Your own work
 
 Steps: *Changed, Staged, Committed, Pushed*, and on a branch of your own *In main*.

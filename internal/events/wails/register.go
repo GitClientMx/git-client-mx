@@ -35,6 +35,7 @@ func init() {
 	application.RegisterEvent[events.MainPath](events.NameMergeQueueChanged)
 	application.RegisterEvent[events.MainPath](events.NameSemanticConflictsChanged)
 	application.RegisterEvent[events.WorktreePath](events.NameAttentionOpen)
+	application.RegisterEvent[events.WorktreePath](events.NameQuestionShow)
 	application.RegisterEvent[events.TrayActionID](events.NameTrayAction)
 	application.RegisterEvent[services.ScheduleRecord](events.NameScheduleStarted)
 	application.RegisterEvent[application.Void](events.NameLaunchOpen)
