@@ -37,10 +37,8 @@ func (f *ForgejoAdapter) CurrentUser(ctx context.Context) (string, error) {
 
 // CurrentUser geeft de gebruiker van het token bij GitLab.
 func (g *GitLabAdapter) CurrentUser(ctx context.Context) (string, error) {
-	var user struct {
-		Username string `json:"username"`
-	}
-	if err := g.Client.getJSON(ctx, g.API+"/user", nil, &user); err != nil {
+	user, err := g.user(ctx)
+	if err != nil {
 		return "", err
 	}
 	if user.Username == "" {
@@ -48,4 +46,17 @@ func (g *GitLabAdapter) CurrentUser(ctx context.Context) (string, error) {
 	}
 
 	return user.Username, nil
+}
+
+// gitlabUser is de gebruiker van het token bij GitLab: zijn naam, en het nummer waarop GitLab een issue toewijst.
+type gitlabUser struct {
+	ID       int    `json:"id"`
+	Username string `json:"username"`
+}
+
+func (g *GitLabAdapter) user(ctx context.Context) (gitlabUser, error) {
+	var user gitlabUser
+	err := g.Client.getJSON(ctx, g.API+"/user", nil, &user)
+
+	return user, err
 }

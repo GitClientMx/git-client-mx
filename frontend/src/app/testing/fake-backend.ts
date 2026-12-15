@@ -1585,7 +1585,7 @@ export function createFakeBackend(): FakeBackend {
     pullRequestTemplate: () => vi.fn<Backend['pullRequestTemplate']>().mockResolvedValue(''),
     pullRequestSupport: () => vi.fn<Backend['pullRequestSupport']>().mockResolvedValue({ supported: false, name: 'pull request', host: '', hasToken: false }),
     createPullRequest: () => vi.fn<Backend['createPullRequest']>().mockResolvedValue({ url: 'https://forge.example/pulls/1', number: 1, name: 'pull request', existing: false, warnings: [] }),
-    createIssue: () => vi.fn<Backend['createIssue']>().mockResolvedValue({ url: 'https://forge.example/issues/8', number: 8 }),
+    createIssue: () => vi.fn<Backend['createIssue']>().mockResolvedValue({ url: 'https://forge.example/issues/8', number: 8, assignee: 'me' }),
     closeIssue: () => vi.fn<Backend['closeIssue']>().mockImplementation((_root, number) => Promise.resolve({ url: `https://forge.example/issues/${number}`, number })),
     commentOnIssue: () => vi.fn<Backend['commentOnIssue']>().mockResolvedValue({ id: '1', url: 'https://forge.example/issues/7#c1', author: '', body: '', name: 'issue' }),
     lfsPull: () => vi.fn<Backend['lfsPull']>().mockResolvedValue(undefined),

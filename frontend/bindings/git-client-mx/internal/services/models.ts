@@ -7537,6 +7537,12 @@ export class IssueResult {
     "url": string;
     "number": number;
 
+    /**
+     * Assignee is de gebruiker aan wie de forge de nieuwe issue toewees: die van het token. Leeg als de forge dat niet
+     * deed, en bij een gesloten issue.
+     */
+    "assignee"?: string;
+
     /** Creates a new IssueResult instance. */
     constructor($$source: Partial<IssueResult> = {}) {
         if (!("url" in $$source)) {
