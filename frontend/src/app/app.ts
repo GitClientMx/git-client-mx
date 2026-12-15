@@ -49,6 +49,7 @@ import { Splitter } from './shared/ui/splitter';
 import { TextMenu } from './shared/ui/text-menu';
 import { ToastViewport } from './shared/ui/toast-viewport';
 import { START_VIEW } from './core/start-view';
+import { configRiskMessage } from './core/state/config-risk-message';
 
 /** Een tab boven de weergave. */
 interface View {
@@ -304,6 +305,27 @@ export class App {
 
     if (confirmed) {
       await this.backend.quit();
+    }
+  }
+
+  /** Toont de instellingen die de repository meebrengt en vraagt of de gebruiker ze vertrouwt; pas dan haalt de app op. */
+  protected async reviewConfig(): Promise<void> {
+
+    const risks = this.autoFetch.untrusted();
+
+    if (risks.length === 0) {
+      return;
+    }
+
+    const trusted = await confirm(this.dialog, {
+      title: 'Trust this repository\'s settings?',
+      message: configRiskMessage(risks),
+      confirm: 'Trust settings',
+      danger: true,
+    });
+
+    if (trusted) {
+      await this.autoFetch.trust();
     }
   }
 

@@ -1,6 +1,6 @@
 # Security-review (issue 101)
 
-Stand 15 dec. 2026. Handmatige review van de code, geen volledige audit. Elke reparatie staat in een commit op de agent-branch en is door `scripts/agent-test.sh --all` (met lint) gekomen. Niets is in de draaiende app geprobeerd: alles is met tests gecontroleerd. Een vervolg over het reageren op een issue staat in #103.
+Stand 15 dec. 2026, na ronde 9. Handmatige review van de code, geen volledige audit. Elke reparatie staat in een commit op de agent-branch en is door `scripts/agent-test.sh --all` (met lint) gekomen. Niets is in de draaiende app geprobeerd: alles is met tests gecontroleerd. Een vervolg over het reageren op een issue staat in #103.
 
 ## De zeven punten uit het issue
 
@@ -34,6 +34,10 @@ Toegepast op undo, snapshot-restore, conflicts, adversary, images, zoekcontext, 
 | `blame`, `log -S/-G` en de geheimen-zoekactie starten een `diff.<x>.textconv` uit de repo-config | `d3f8f274` | `--no-textconv`, met git 2.54 bewezen. |
 | `ImportClaudeMD` volgde een symlink en bewaarde geheimen in een notitie voor agents | `d3f8f274` | `joinReadable` en `redact.Secrets`. |
 | De omschrijving van een stap in de "vast"-melding kon een geheim tonen | `d3f8f274` | `redact.Secrets`. |
+| `git status` startte een `filter.<x>.clean` uit de eigen `.git/config` al bij het openen, vóór de waarschuwing (met git 2.54 bewezen) | `3f9d4236` | Config-bewaking in de `Runner` (`Workspace.configGuard`): zolang de risicovolle config niet vertrouwd is, krijgt elke git-aanroep de `filter.*`- en `alias.*`-commando's leeg mee. `alias.lfs` en `alias.subtree` tellen nu als risicovol. Een repository met `git lfs install --local` toont zonder Trust mogelijk LFS-bestanden als gewijzigd. |
+| Gewone `git push` volgde `remote.<x>.push`, `push.default` en `push.followTags` uit de repo-config | `dc6c13b3` | Push met expliciete refspec naar de remote en ref waar git hem heen zou sturen (`%(push:remotename)`), zonder tags. |
+| Skip-retest miste hernoemde bestanden | `dc6c13b3` | `ChangedFiles` met `--no-renames`. |
+| De configwaarschuwing was een tooltip en één klik op Trust | ronde 9 | De knop heet nu "Review settings" en opent een bevestiging met alle instellingen, hun waarden en wat uit blijft; pas "Trust settings" vertrouwt. |
 | Handtekeningcontrole start `gpg.program` uit de eigen config van een onvertrouwde repository | `733d8015` | `-c`-opties met de programma's uit de globale config, zolang de gebruiker de risicovolle config niet vertrouwt (`Workspace.signingContext`). Voor `VerifySignatures`, `VerifyTag` en `OutgoingLog`. |
 
 ## Bewust niet gewijzigd
@@ -46,6 +50,8 @@ Toegepast op undo, snapshot-restore, conflicts, adversary, images, zoekcontext, 
 - `cmd.exe` zoekt eerst in de werkmap (`services/shell_windows.go`, `desktop/shell_windows.go`).
 - `guardPrivate` werkt niet achter een proxy (`ProxyFromEnvironment` blijft actief), en de forge-API-verzoeken na detectie zijn niet tegen privé-adressen beschermd.
 - De auditlog van MCP toont geen parameters, en de clientnaam is wat de client zelf opgeeft.
+- De persistente WSL-kopie laat `node_modules` staan tussen testrondes, en rsync gebruikt geen `--checksum` (alleen relevant als agents niet vertrouwd worden).
+- De servermodus heeft geen Origin- of Host-controle op de webserver (onbewezen, alleen de testbuild).
 - `commit.template` leest elk gewoon bestand uit de repo-config; de inhoud komt ook bij de assistent en MCP.
 - #6 en de herkomstregel bij askpass.
 - `images.go` en `search_context.go` hebben geen eigen symlink-test, alleen de helper heeft er een. De handtekeningcontrole heeft geen service-test voor vertrouwd tegenover onvertrouwd, alleen een git-test.
@@ -54,6 +60,8 @@ Toegepast op undo, snapshot-restore, conflicts, adversary, images, zoekcontext, 
 
 Door mij en door alleen-lezen reviewers; elke bevinding is daarna nagelopen. Gelezen: de MCP-server en -tools, de updater, alle forge-adapters, het beleid van de assistent, `credstore`, de voice-download, de frontend op gevaarlijke plekken (geen `innerHTML`, `bypassSecurityTrust` of eigen markdown-renderer), hooks, het landpad van de merge-wachtrij en de bestandspaden in de services.
 
-## Wat niet gelezen is (aanbevolen voor een volgende ronde)
+Ronde 7 las de rest van de merge queue, het push-pad, de WSL-scripts (vaste scripts, argumenten positioneel: geen injectie), `lfs_locks.go` en de frontend (geen XSS-bron, geen eval of innerHTML).
 
-`task_queue.go`, `trialMerge` en de speculatieve, night- en skip-bestanden van de merge queue, het eigenlijke `git push`-pad, de WSL-scriptstrings (`wslCopy`, `wslSync`), `lfs_locks.go` (regels 1-224) en de configwaarschuwingsflow in de frontend.
+## Wat niet gelezen is
+
+`task_waves.go` (alleen een grep), `ResetDetachedWorktree`, `desktop.RunWSL`, `adversary_langs.go`, `forge_publish.go` (push naar `PublishRemote`), `git/remotes.go` na regel 460, de Wails-vendorcode (Origin, `window.open`) en de padvalidatie van Browse, Config, Terminal en DiffTool.
