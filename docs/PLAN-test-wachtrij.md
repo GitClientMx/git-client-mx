@@ -119,6 +119,12 @@ Twee `agent-test.sh --all` tegelijk op de server, plus een derde met `QUEUE_LOCA
 
 Conclusie: de hele frontendsuite haalt ~4 GB per container, dus **de standaard van `QUEUE_AGENT_MEMORY` is 6g**. Met 6 GB halen beide runs 288 van 288 specs (2229 tests) en geeft `golangci-lint` 0 issues; de laptop merkt niets van de agents. Niet geprobeerd: een queue-run (8 kernen, 10 GB) tegelijk met twee agents op de server (22 GB aan plafonds op 15,6 GB); dat kan de server in de problemen brengen.
 
+## Fase 4 zoals gebouwd (15 dec. 2026)
+
+- **PreToolUse-hook** `scripts/hooks/deny-bare-tests.mjs`, aangesloten in `.claude/settings.json` voor Bash en PowerShell. Weigert alleen brede, kale runs aan het begin van een opdracht: `go test` met `...`, `ng test`, `npm test`, `npx vitest`, `task test*`, ook binnen `wsl ... bash -lc '...'`. Een `go test` op één pakket, alle scripts, `npm ci` en commitberichten blijven toegestaan; `AGENT_TEST_BYPASS=1` is de nooduitgang. Kapotte invoer blokkeert nooit. De reden wijst naar `agent-test.sh`. Getest in `internal/queuetest/deny_bare_tests_test.go`.
+- **Gedeelde `node_modules` (symlink) niet gebouwd.** Na fase 3 hoeft een worktree geen `npm ci` meer voor tests; de symlink zou alleen 400 MB schijf per worktree sparen en risico geven (`package-lock.json`, Vite). Pas doen als schijf een probleem blijkt.
+- Een hook geldt pas na een nieuwe Claude Code-sessie; lopende sessies houden hun oude instellingen.
+
 ## Volgorde
 
 | Fase | Wat | Omvang | Risico |
