@@ -66,6 +66,7 @@
         @if (issue.state !== 'closed') {
           <button type="button" class="button" [disabled]="actions.busy()" (click)="actions.closeIssue(item)"><app-icon name="check" [size]="12" /> Close issue…</button>
         }
+        <button type="button" class="button" [disabled]="actions.busy()" (click)="actions.commentOnIssue(item)"><app-icon name="message" [size]="12" /> Comment…</button>
         <span class="spacer"></span>
         <button type="button" class="quiet" (click)="copy(issue.url)"><app-icon [name]="copied() ? 'check' : 'copy'" [size]="12" /> {{ copied() ? 'Copied' : 'Copy link' }}</button>
         <button type="button" class="quiet" (click)="copyTask(issue)"><app-icon name="copy" [size]="12" /> Copy as task</button>

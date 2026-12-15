@@ -266,6 +266,48 @@ describe('RepositoryPage', () => {
       expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
     });
 
+    it('reageert op een issue, en zegt het', async () => {
+      const root = await render();
+
+      button(aside(root), 'Comment').click();
+      await vi.waitFor(async () => {
+        await stable();
+        expect(document.querySelector('#issue-comment-text')).not.toBeNull();
+      });
+
+      // Zonder tekst valt er niets te plaatsen.
+      expect((document.querySelector('form button[type=submit]') as HTMLButtonElement).disabled).toBe(true);
+
+      const text = document.querySelector('#issue-comment-text') as HTMLTextAreaElement;
+      text.value = '  Voortgang: **half klaar**. ';
+      text.dispatchEvent(new Event('input'));
+      await stable();
+      (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
+
+      await vi.waitFor(() => expect(backend.commentOnIssue).toHaveBeenCalledWith(REPOSITORY.root, 7, 'Voortgang: **half klaar**.'));
+      await vi.waitFor(() => expect(texts(root, '.note--ok')[0]).toContain('Commented on issue #7.'));
+      expect(backend.closeIssue).not.toHaveBeenCalled();
+    });
+
+    it('vraagt eerst een token voor een reactie, in plaats van om tekst', async () => {
+      backend.repositoryActivity.mockResolvedValue(activity({ hasToken: false }));
+      const root = await render();
+
+      button(aside(root), 'Comment').click();
+
+      await vi.waitFor(() => expect(texts(root, '.note')[0]).toContain('needs a token for forge.example'));
+      expect(document.querySelector('#issue-comment-text')).toBeNull();
+      expect(backend.commentOnIssue).not.toHaveBeenCalled();
+    });
+
+    it('biedt ook bij een gesloten issue een reactie', async () => {
+      backend.issueDetails.mockResolvedValue({ ...DETAILS, state: 'closed' });
+      const root = await render();
+
+      await vi.waitFor(() => expect(texts(aside(root), '.head__summary')[0]).toContain('Closed'));
+      expect(button(aside(root), 'Comment')).toBeDefined();
+    });
+
     it('biedt geen Close issue voor een issue die al dicht is', async () => {
       backend.issueDetails.mockResolvedValue({ ...DETAILS, state: 'closed' });
       const root = await render();

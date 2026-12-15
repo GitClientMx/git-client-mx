@@ -15,6 +15,7 @@ type fakeForge struct {
 	mu      sync.Mutex
 	closed  []string
 	created []services.IssueInput
+	posted  []string
 	err     error
 }
 
@@ -40,6 +41,18 @@ func (f *fakeForge) CloseIssue(_ context.Context, _ string, number int, comment 
 	f.closed = append(f.closed, strings.TrimSpace(comment))
 
 	return services.IssueResult{URL: "https://forge.example/team/app/issues/14", Number: number}, nil
+}
+
+func (f *fakeForge) CommentOnIssue(_ context.Context, _ string, number int, body string) (services.PostedComment, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.err != nil {
+		return services.PostedComment{}, f.err
+	}
+	f.posted = append(f.posted, body)
+
+	return services.PostedComment{URL: "https://forge.example/team/app/issues/14#comment-9", Name: "issue"}, nil
 }
 
 func TestCloseIssueTool(t *testing.T) {
@@ -210,5 +223,92 @@ func TestIssueTextLongerThanTheDialogIsRefused(t *testing.T) {
 	r.ok("create_issue", `{"title":"x","body":"token ghp_abcdefghijklmnopqrstuvwxyz0123456789"}`)
 	if got := forge.created[0].Body; strings.Contains(got, "ghp_") {
 		t.Errorf("the body kept its secret: %q", got)
+	}
+}
+
+func TestCommentOnIssueTool(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+
+	if r.tools.Has("comment_on_issue") {
+		t.Fatal("comment_on_issue hoort er zonder forge niet te zijn")
+	}
+
+	forge := &fakeForge{}
+	svc := r.tools.services
+	svc.Issues = forge
+	r.tools = NewTools(r.app, svc)
+
+	args := `{"number":14,"body":"  Voortgang: de adapters staan.  "}`
+
+	if text, failed := r.call("comment_on_issue", args); !failed || !strings.Contains(text, "turned off") {
+		t.Errorf("comment_on_issue while the group is off: %v, %q", failed, text)
+	}
+
+	// Zonder goedkeuring gebeurt er niets op de forge.
+	r.app.actions = settings.MCPActions{Issues: true}
+	if text, failed := r.call("comment_on_issue", args); !failed || !strings.Contains(text, "refused") {
+		t.Errorf("comment_on_issue refused: %v, %q", failed, text)
+	}
+	if len(forge.posted) != 0 {
+		t.Fatalf("een geweigerde actie plaatste toch een reactie: %v", forge.posted)
+	}
+	if len(r.app.asked) != 1 {
+		t.Fatalf("de gebruiker kreeg %d vragen, want 1", len(r.app.asked))
+	}
+
+	r.app.approve = true
+	if text := r.ok("comment_on_issue", args); !strings.Contains(text, "Posted a comment on issue #14") || !strings.Contains(text, "#comment-9") {
+		t.Errorf("comment_on_issue = %s", text)
+	}
+	if len(forge.posted) != 1 || forge.posted[0] != "Voortgang: de adapters staan." {
+		t.Errorf("de forge kreeg %v", forge.posted)
+	}
+
+	asked := r.app.asked[len(r.app.asked)-1]
+	if asked.Title != "Comment on issue #14" || !strings.Contains(strings.Join(asked.Details, "\n"), "Voortgang: de adapters staan.") {
+		t.Errorf("confirmation = %+v", asked)
+	}
+	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "comment_on_issue" || last.Outcome != OutcomeDone {
+		t.Errorf("audit = %+v", last)
+	}
+
+	for in, want := range map[string]string{
+		`{"number":0,"body":"x"}`:       "1 or higher",
+		`{"number":1,"body":"   "}`:     "must not be empty",
+		`{"number":1}`:                  "must not be empty",
+		`{"number":1,"body":"x","a":1}`: "Invalid arguments",
+		`{"number":1,"body":"` + strings.Repeat("a", maxIssueText+1) + `"}`: "too long",
+	} {
+		if text, failed := r.call("comment_on_issue", in); !failed || !strings.Contains(text, want) {
+			t.Errorf("comment_on_issue(%.40s) = %v, %q; wil %q", in, failed, text, want)
+		}
+	}
+	if len(forge.posted) != 1 {
+		t.Errorf("een ongeldige aanroep bereikte de forge: %v", forge.posted)
+	}
+}
+
+func TestCommentOnIssueRemovesSecretsAndExplainsAMissingToken(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	forge := &fakeForge{}
+	svc := r.tools.services
+	svc.Issues = forge
+	r.tools = NewTools(r.app, svc)
+	r.app.actions = settings.MCPActions{Issues: true}
+	r.app.approve = true
+
+	r.ok("comment_on_issue", `{"number":3,"body":"token ghp_`+strings.Repeat("a", 36)+`"}`)
+	if got := forge.posted[0]; strings.Contains(got, "ghp_") {
+		t.Errorf("de reactie hield zijn geheim: %q", got)
+	}
+
+	forge.err = &services.Error{Code: services.CodeForgeNoToken}
+	text, failed := r.call("comment_on_issue", `{"number":3,"body":"x"}`)
+	if !failed || !strings.Contains(text, services.CodeForgeNoToken) || !strings.Contains(text, "only the user can sign in") {
+		t.Errorf("zonder token: %v, %q", failed, text)
 	}
 }

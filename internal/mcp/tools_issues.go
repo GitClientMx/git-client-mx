@@ -25,6 +25,7 @@ const (
 type IssueDesk interface {
 	CreateIssue(ctx context.Context, root string, input services.IssueInput) (services.IssueResult, error)
 	CloseIssue(ctx context.Context, root string, number int, comment string) (services.IssueResult, error)
+	CommentOnIssue(ctx context.Context, root string, number int, body string) (services.PostedComment, error)
 }
 
 // issueTools zijn er alleen met Services.Issues.
@@ -63,6 +64,23 @@ func (t *Tools) issueTools() []tool {
 			},
 			group: groupIssues,
 			run:   t.closeIssue,
+		},
+		{
+			Tool: Tool{
+				Name: "comment_on_issue",
+				Description: "Post a comment on an issue on the forge (GitHub, GitLab, Forgejo, Gitea, Codeberg or Azure DevOps) behind the remote of the open " +
+					"repository, for instance a progress report. Markdown text only: labels, assignees and milestones are not set. The app uses " +
+					"the token the user stored in it; you do not need one. Without a token for that forge, it says so and nothing is done. " +
+					"Bitbucket is not supported. The comment is posted in the name of the user, who can delete it on the forge." + confirmNote2,
+				InputSchema: schema(map[string]any{
+					"number": map[string]any{"type": "integer", "minimum": 1, "description": "The number of the issue on the forge, as shown in its URL"},
+					"body":   stringProperty("The comment, in Markdown"),
+				}, "number", "body"),
+				Destructive: false,
+				OpenWorld:   true,
+			},
+			group: groupIssues,
+			run:   t.commentOnIssue,
 		},
 	}
 }
@@ -133,5 +151,48 @@ func (t *Tools) closeIssue(ctx context.Context, c call) (any, error) {
 		}
 
 		return fmt.Sprintf("Closed issue #%d: %s", closed.Number, closed.URL), nil
+	})
+}
+
+func (t *Tools) commentOnIssue(ctx context.Context, c call) (any, error) {
+	var in struct {
+		Number int    `json:"number"`
+		Body   string `json:"body"`
+	}
+	if err := decode(c.args, &in); err != nil {
+		return nil, err
+	}
+	if in.Number < 1 {
+		return nil, toolError("number must be the number of the issue, 1 or higher.")
+	}
+
+	body := redact.Secrets(strings.TrimSpace(in.Body))
+	if body == "" {
+		return nil, toolError("body must not be empty.")
+	}
+	if err := errTooLong("body", body, maxIssueText); err != nil {
+		return nil, err
+	}
+
+	request := ConfirmRequest{
+		Title: fmt.Sprintf("Comment on issue #%d", in.Number),
+		Details: []string{
+			"On the forge behind the remote of this repository, in your name. You can delete it there.",
+			"",
+			"Comment: " + body,
+		},
+	}
+
+	return t.act(ctx, c, groupIssues, "comment_on_issue", request, func() (any, error) {
+		posted, err := t.services.Issues.CommentOnIssue(ctx, c.root, in.Number, body)
+		if err != nil {
+			return nil, err
+		}
+
+		if posted.URL == "" {
+			return fmt.Sprintf("Posted a comment on issue #%d.", in.Number), nil
+		}
+
+		return fmt.Sprintf("Posted a comment on issue #%d: %s", in.Number, posted.URL), nil
 	})
 }

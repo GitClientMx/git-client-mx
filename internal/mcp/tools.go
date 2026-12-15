@@ -66,7 +66,7 @@ type Services struct {
 	Reviews *services.LocalReviewService
 	// Notes is het notitieblok van de repository (remember, recall, list_notes); zonder ontbreken die tools.
 	Notes *services.AgentNotes
-	// Issues maakt en sluit issues op de forge (create_issue, close_issue), met het token uit de kluis van de app; zonder ontbreken die tools.
+	// Issues maakt en sluit issues op de forge (create_issue, close_issue, comment_on_issue), met het token uit de kluis van de app; zonder ontbreken die tools.
 	Issues IssueDesk
 	// Requests opent een pull of merge request en reageert erop (create_pull_request, comment_on_pull_request); zonder ontbreken die tools.
 	Requests RequestDesk

@@ -201,7 +201,7 @@ export class MCPActions {
     "notes": boolean;
 
     /**
-     * Issues: een issue aanmaken of sluiten op de forge achter de remote (create_issue, close_issue), met het token uit de kluis van de app.
+     * Issues: een issue aanmaken, sluiten of erop reageren op de forge achter de remote (create_issue, close_issue, comment_on_issue), met het token uit de kluis van de app.
      */
     "issues": boolean;
 

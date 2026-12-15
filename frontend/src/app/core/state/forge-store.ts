@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Backend, IssueInput, IssueResult, PullRequestInput, PullRequestResult, PullRequestSupport } from '../wails/backend';
+import { Backend, IssueInput, IssueResult, PostedComment, PullRequestInput, PullRequestResult, PullRequestSupport } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -87,6 +87,19 @@ export class ForgeStore {
     return result.ok ? result.value : null;
   }
 
+  /** Zet de reactie onder de issue; `null` als het niet lukte (de fout staat in een toast). */
+  async commentOnIssue(number: number, body: string): Promise<PostedComment | null> {
+
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return null;
+    }
+
+    const result = await this.action.run(() => this.backend.commentOnIssue(root, number, body));
+
+    return result.ok ? result.value : null;
+  }
 
   private async load(root: string | null): Promise<void> {
 

@@ -113,6 +113,48 @@ func (s *ForgeService) CloseIssue(ctx context.Context, root string, number int, 
 	return IssueResult{URL: closed.URL, Number: number}, nil
 }
 
+// CommentOnIssue zet een reactie onder issue number op de forge achter de remote van root; alleen tekst, geen labels of
+// toewijzing. Zonder token is de fout CodeForgeNoToken, voor er iets gevraagd wordt; een forge die het niet kan (Bitbucket)
+// geeft CodeForgeUnsupported. Het antwoord in de cache van de tab Repository geldt daarna niet meer: het aantal reacties
+// verandert.
+func (s *ForgeService) CommentOnIssue(ctx context.Context, root string, number int, body string) (PostedComment, error) {
+	if err := s.workspace.require(root); err != nil {
+		return PostedComment{}, err
+	}
+	if number < 1 || number > maxIssueNumber {
+		return PostedComment{}, invalidArgument("an issue number is a positive number")
+	}
+	text, err := cleanComment(body)
+	if err != nil {
+		return PostedComment{}, err
+	}
+
+	target := s.target(ctx, root)
+	if target == nil {
+		return PostedComment{}, &Error{Code: CodeForgeUnsupported}
+	}
+
+	commenter, ok := target.adapter.(forge.IssueCommenter)
+	if !ok {
+		return PostedComment{}, &Error{Code: CodeForgeUnsupported}
+	}
+
+	if !target.hasToken {
+		return PostedComment{}, &Error{Code: CodeForgeNoToken}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, activityTimeout)
+	defer cancel()
+
+	comment, err := commenter.CommentOnIssue(ctx, number, text)
+	if err != nil {
+		return PostedComment{}, forgeRequestError(err)
+	}
+	s.activityChanged(root, target.url)
+
+	return posted(comment, "issue"), nil
+}
+
 // activityChanged is wat een schrijfactie op de forge doet voor de tab Repository van root: het antwoord laten verlopen en de
 // poller een tijd lang snel laten vragen. Alleen verlopen is niet genoeg: de forge loopt een paar seconden achter (GitHub
 // toonde een nieuwe issue pas na zo'n vijf seconden), dus het antwoord van meteen erna mist de wijziging en komt dan een
