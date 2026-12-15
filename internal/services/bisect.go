@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 )
 
@@ -679,7 +678,7 @@ func (s *BisectService) snapshot(root string) *BisectRun {
 // emit meldt de frontend de stand van de automatische bisect van root.
 func (s *BisectService) emit(root string) {
 	if run := s.snapshot(root); run != nil {
-		s.notifier.Emit(events.NameBisectRun, BisectRunEvent{Root: root, Run: *run})
+		BisectRunChangedEvent.Emit(s.notifier, BisectRunEvent{Root: root, Run: *run})
 	}
 }
 

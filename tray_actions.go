@@ -8,7 +8,6 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"git-client-mx/internal/desktop"
-	"git-client-mx/internal/events"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
@@ -95,6 +94,6 @@ func newScheduler(store *settings.Store, limits func() services.ScheduleLimits, 
 		Paused:    func() bool { return !notices.PausedUntil().IsZero() },
 		Notify:    notices.Scheduled,
 		Summarize: notices.Scheduled,
-		Started:   func(record services.ScheduleRecord) { notifier.Emit(events.NameScheduleStarted, record) },
+		Started:   func(record services.ScheduleRecord) { services.ScheduleStartedEvent.Emit(notifier, record) },
 	})
 }

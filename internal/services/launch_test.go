@@ -10,8 +10,8 @@ type launchNotifier struct{ events []string }
 
 func (n *launchNotifier) Emit(name string, data any) {
 	n.events = append(n.events, name)
-	if data != "" {
-		panic("the path must not go through the event")
+	if data != nil {
+		panic("the event carries no data: the path must not go through it")
 	}
 }
 

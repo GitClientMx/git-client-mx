@@ -228,7 +228,7 @@ func (s *GroupService) Fetch(ctx context.Context, name string) (GroupFetch, erro
 		progress := GroupFetchProgress{Group: group, Path: paths[index], Name: filepath.Base(paths[index]), State: state, Detail: detail, Done: done, Total: len(paths)}
 		mu.Unlock()
 
-		s.notifier.Emit(events.NameGroupFetch, progress)
+		events.GroupFetchEvent.Emit(s.notifier, progress)
 	}
 
 	for index, path := range paths {

@@ -8,13 +8,22 @@ import (
 	"git-client-mx/internal/git"
 )
 
-// Events gaan twee kanten op: naar de frontend via een Notifier, en tussen de services via listeners. De namen en de data
-// van de events staan bij de service die ze stuurt; main registreert ze bij Wails.
+// Events gaan twee kanten op: naar de frontend via een Notifier, en tussen de services via listeners. De namen, de definities
+// en de losse data van de events naar de frontend staan in package events; versturen gaat met Emit op de definitie.
 
-// Notifier stuurt een event naar de frontend. In de app is dat Wails; in tests een nep-versie.
-type Notifier interface {
-	Emit(name string, data any)
-}
+// Notifier stuurt een event naar de frontend: events.Notifier, hier onder de naam die de services gebruiken.
+type Notifier = events.Notifier
+
+// De definities van de events waarvan de data bij het domein van een service hoort. Package events kan die types niet
+// importeren, dus staan ze hier; de andere definities staan in package events.
+var (
+	// TerminalPromptEvent: zie events.NameTerminalPrompt.
+	TerminalPromptEvent = events.Define[TerminalPrompt](events.NameTerminalPrompt)
+	// ScheduleStartedEvent: zie events.NameScheduleStarted.
+	ScheduleStartedEvent = events.Define[ScheduleRecord](events.NameScheduleStarted)
+	// BisectRunChangedEvent: zie events.NameBisectRun.
+	BisectRunChangedEvent = events.Define[BisectRunEvent](events.NameBisectRun)
+)
 
 // silent is de Notifier van een service die niets te melden heeft.
 type silent struct{}
@@ -35,7 +44,7 @@ func notifierOrSilent(notifier Notifier) Notifier {
 // progressEvents meldt de voortgang van operation in root als events.NameSyncProgress.
 func progressEvents(notifier Notifier, root string, operation SyncOperation) func(git.Progress) {
 	return func(p git.Progress) {
-		notifier.Emit(events.NameSyncProgress, SyncProgress{Root: root, Operation: operation, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
+		events.SyncProgressEvent.Emit(notifier, SyncProgress{Root: root, Operation: operation, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
 	}
 }
 

@@ -765,7 +765,7 @@ func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.
 
 // announce meldt de frontend dat de rij veranderde.
 func (q *MergeQueue) announce(rq *repoQueue) {
-	q.notifier.Emit(events.NameMergeQueue, rq.main)
+	events.MergeQueueEvent.Emit(q.notifier, events.MainPath(rq.main))
 	q.broadcast()
 }
 

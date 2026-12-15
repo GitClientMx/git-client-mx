@@ -14,3 +14,11 @@ export {
     TerminalExit,
     TerminalOutput
 } from "./models.js";
+
+export type {
+    ConfirmID,
+    MainPath,
+    Root,
+    TrayActionID,
+    WorktreePath
+} from "./models.js";

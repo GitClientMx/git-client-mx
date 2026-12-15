@@ -82,7 +82,7 @@ func NewEndpoint(options Options) *Endpoint {
 	}
 	e.tools = NewTools(e, options.Services)
 	e.server = NewServer(e.tools, options.Version, e.ensureToken, func(last LastCall) {
-		e.emit(events.NameMCPActivity, last)
+		events.MCPActivityEvent.Emit(e.options.Notifier, last)
 	})
 
 	return e
@@ -118,7 +118,7 @@ func (e *Endpoint) State() GuiState {
 
 // Show laat de app iets tonen, en haalt het venster naar voren.
 func (e *Endpoint) Show(request ShowRequest) {
-	e.emit(events.NameMCPShow, request)
+	events.MCPShowEvent.Emit(e.options.Notifier, request)
 	e.attention()
 }
 
@@ -147,7 +147,7 @@ func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, e
 		e.mu.Unlock()
 	}()
 
-	e.emit(events.NameMCPConfirm, request)
+	events.MCPConfirmEvent.Emit(e.options.Notifier, request)
 	e.attention()
 
 	timer := time.NewTimer(e.timeout)
@@ -157,11 +157,11 @@ func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, e
 	case approved := <-answer:
 		return approved, nil
 	case <-timer.C:
-		e.emit(events.NameMCPConfirmClosed, request.ID)
+		events.MCPConfirmClosedEvent.Emit(e.options.Notifier, events.ConfirmID(request.ID))
 
 		return false, ErrNoAnswer
 	case <-ctx.Done():
-		e.emit(events.NameMCPConfirmClosed, request.ID)
+		events.MCPConfirmClosedEvent.Emit(e.options.Notifier, events.ConfirmID(request.ID))
 
 		return false, ctx.Err()
 	}
@@ -201,12 +201,6 @@ func (e *Endpoint) RepositoryChanged() {
 // WorktreesChanged is de melding dat een agent iets over zichzelf meldde (report_status): voor abonnees verandert dan de lijst met worktrees.
 func (e *Endpoint) WorktreesChanged() {
 	e.server.Notify("gitmx://worktrees")
-}
-
-func (e *Endpoint) emit(name string, data any) {
-	if e.options.Notifier != nil {
-		e.options.Notifier.Emit(name, data)
-	}
 }
 
 func (e *Endpoint) attention() {

@@ -5,8 +5,8 @@
 // type van de data nodig heeft, staat daarom in het package events/wails. Data die bij het domein van een service hoort
 // (assistant.Event, services.BisectRunEvent, services.ScheduleRecord, services.TerminalPrompt) blijft bij die service.
 //
-// Een event toevoegen: een naam hier, en een regel in events/wails. De test in events/wails faalt als een van de twee
-// ontbreekt. Het overzicht van wie stuurt en wie luistert staat in docs/events.md.
+// Een event toevoegen: een naam hier, een definitie met het type van de data (definitions.go) en een regel in events/wails.
+// De test in events/wails faalt als een van de drie ontbreekt of als de types verschillen. Het overzicht van wie stuurt en wie luistert staat in docs/events.md.
 package events
 
 // De namen van de events. Bij elke naam staat wat de data is.

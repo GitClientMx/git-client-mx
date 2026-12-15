@@ -16,10 +16,15 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"git-client-mx/internal/chatlog"
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
+
+// FrontendEvent brengt een Event naar de frontend: zie events.NameAssistant. De definitie staat hier omdat package events het
+// type Event niet kan importeren.
+var FrontendEvent = events.Define[Event](events.NameAssistant)
 
 // keyName is de naam van de sleutel in assistant-secrets.dat.
 const keyName = "anthropic"

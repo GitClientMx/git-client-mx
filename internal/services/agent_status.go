@@ -142,7 +142,7 @@ func (s *AgentStatuses) setWithPlan(path string, state AgentState, message strin
 
 // changed meldt de frontend dat er iets aan de worktree op path veranderde, zoals een lock.
 func (s *AgentStatuses) changed(path string) {
-	s.notifier.Emit(events.NameWorktreeStatus, path)
+	events.WorktreeStatusEvent.Emit(s.notifier, events.WorktreePath(path))
 }
 
 // get geeft de laatste melding voor de worktree op path.

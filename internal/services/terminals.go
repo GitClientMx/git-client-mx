@@ -279,7 +279,7 @@ func (s *TerminalService) setPrompt(id string, state PromptState) {
 	s.mu.Unlock()
 
 	if changed {
-		s.notifier.Emit(events.NameTerminalPrompt, TerminalPrompt{ID: id, Prompt: state})
+		TerminalPromptEvent.Emit(s.notifier, TerminalPrompt{ID: id, Prompt: state})
 		for _, fn := range observers {
 			fn(info, state)
 		}
@@ -483,7 +483,7 @@ func (s *TerminalService) pump(t *terminal, done chan<- struct{}) {
 			s.mu.Lock()
 			t.remember(chunk)
 			s.mu.Unlock()
-			s.notifier.Emit(events.NameTerminalOutput, TerminalOutput{ID: t.info.ID, Data: chunk})
+			events.TerminalOutputEvent.Emit(s.notifier, TerminalOutput{ID: t.info.ID, Data: chunk})
 		}
 		if err != nil {
 			return
@@ -509,7 +509,7 @@ func (s *TerminalService) wait(t *terminal, pumped <-chan struct{}) {
 		hooks.Release(t.info.ID)
 	}
 
-	s.notifier.Emit(events.NameTerminalExited, TerminalExit{ID: t.info.ID, ExitCode: code})
+	events.TerminalExitedEvent.Emit(s.notifier, TerminalExit{ID: t.info.ID, ExitCode: code})
 	close(t.exited)
 }
 

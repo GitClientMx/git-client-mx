@@ -38,7 +38,7 @@ func (s *BrowseService) WatchFile(ctx context.Context, root, path string) error 
 
 	notifier := notifierOrSilent(s.notifier)
 	watcher, err := repo.WatchFile(full, repo.DefaultDebounce, func() {
-		notifier.Emit(events.NameFileChanged, FileChanged{Root: root, Path: path})
+		events.FileChangedEvent.Emit(notifier, FileChanged{Root: root, Path: path})
 	})
 	if err != nil {
 		return toError(err)

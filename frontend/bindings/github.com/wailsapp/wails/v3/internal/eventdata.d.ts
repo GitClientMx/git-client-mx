@@ -20,29 +20,29 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "askpass:request": events$0.AskpassRequest;
             "assistant:event": assistant$0.Event;
-            "attention:open": string;
-            "bisect:repro": string;
+            "attention:open": events$0.WorktreePath;
+            "bisect:repro": events$0.Root;
             "bisect:run": services$0.BisectRunEvent;
             "browse:file-changed": events$0.FileChanged;
             "forge:changed": events$0.ForgeChanged;
             "group:fetch": events$0.GroupFetchProgress;
-            "launch:open": string;
+            "launch:open": void;
             "mcp:activity": events$0.LastCall;
             "mcp:confirm": events$0.ConfirmRequest;
-            "mcp:confirm-closed": string;
+            "mcp:confirm-closed": events$0.ConfirmID;
             "mcp:show": events$0.ShowRequest;
-            "mergequeue:changed": string;
-            "mutation:changed": string;
-            "notes:suggested": string;
-            "repo:changed": string;
+            "mergequeue:changed": events$0.MainPath;
+            "mutation:changed": events$0.Root;
+            "notes:suggested": events$0.Root;
+            "repo:changed": events$0.Root;
             "schedule:started": services$0.ScheduleRecord;
-            "semantic:changed": string;
+            "semantic:changed": events$0.MainPath;
             "sync:progress": events$0.SyncProgress;
             "terminal:exited": events$0.TerminalExit;
             "terminal:output": events$0.TerminalOutput;
             "terminal:prompt": services$0.TerminalPrompt;
-            "tray:action": string;
-            "worktrees:status": string;
+            "tray:action": events$0.TrayActionID;
+            "worktrees:status": events$0.WorktreePath;
         }
     }
 }

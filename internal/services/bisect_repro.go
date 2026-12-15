@@ -117,7 +117,7 @@ type reproRun struct {
 
 // changed meldt de frontend dat de stand van de zoektocht van root veranderde.
 func (s *BisectReproService) changed(root string) {
-	s.notifier.Emit(events.NameBisectRepro, root)
+	events.BisectReproEvent.Emit(s.notifier, events.Root(root))
 }
 
 // NewBisectReproService maakt een BisectReproService. queue levert de shell waarin scripts draaien
