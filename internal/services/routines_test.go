@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
 )
 
@@ -115,7 +116,7 @@ func TestRoutinesListHasTheBuiltinRoutine(t *testing.T) {
 	r := newRoutineEnv(t)
 	list := r.list()
 
-	if len(list.Routines) != 4 || list.MaxOpen != settings.DefaultRoutineLimit || list.Open != 0 {
+	if len(list.Routines) != 5 || list.MaxOpen != settings.DefaultRoutineLimit || list.Open != 0 {
 		t.Fatalf("lijst = %+v", list)
 	}
 	builtin := list.Routines[0]
@@ -520,8 +521,8 @@ func TestRoutineRemoveDeletesWithoutOpenBranch(t *testing.T) {
 	if err := r.service.Remove(ctx, r.root, id); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(r.list().Routines); got != 4 {
-		t.Errorf("routines = %d, wil 4", got)
+	if got := len(r.list().Routines); got != 5 {
+		t.Errorf("routines = %d, wil 5", got)
 	}
 	assertCode(t, r.service.Remove(ctx, r.root, id), CodeNotFound)
 }
@@ -536,7 +537,7 @@ func TestRoutineRemoveABuiltinAndRestoreIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := r.list()
-	if len(list.Routines) != 3 || list.Routines[0].ID != BuiltinRoutineTests {
+	if len(list.Routines) != 4 || list.Routines[0].ID != BuiltinRoutineTests {
 		t.Fatalf("na Remove: %+v", list.Routines)
 	}
 	if len(list.Removed) != 1 || list.Removed[0].ID != BuiltinRoutineRelease || list.Removed[0].Title != "Prepare a release" {
@@ -546,8 +547,8 @@ func TestRoutineRemoveABuiltinAndRestoreIt(t *testing.T) {
 	if err := r.service.Pause(ctx, r.root, BuiltinRoutineTests); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(r.list().Routines); got != 3 {
-		t.Errorf("routines = %d, wil 3", got)
+	if got := len(r.list().Routines); got != 4 {
+		t.Errorf("routines = %d, wil 4", got)
 	}
 	assertCode(t, r.service.Remove(ctx, r.root, BuiltinRoutineRelease), CodeNotFound)
 
@@ -555,7 +556,7 @@ func TestRoutineRemoveABuiltinAndRestoreIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	list = r.list()
-	if len(list.Routines) != 4 || len(list.Removed) != 0 || list.Routines[1].ID != BuiltinRoutineRelease || !list.Routines[1].CanRun {
+	if len(list.Routines) != 5 || len(list.Removed) != 0 || list.Routines[1].ID != BuiltinRoutineRelease || !list.Routines[1].CanRun {
 		t.Errorf("na Restore: %+v", list)
 	}
 	assertCode(t, r.service.Restore(ctx, r.root, BuiltinRoutineRelease), CodeNotFound)
@@ -572,7 +573,7 @@ func TestRoutineRemoveABuiltinWithAnOpenBranchIsRefused(t *testing.T) {
 	assertCode(t, r.service.Remove(ctx, r.root, BuiltinRoutineTests), CodeInvalidArgument)
 
 	list := r.list()
-	if len(list.Routines) != 4 || len(list.Removed) != 0 {
+	if len(list.Routines) != 5 || len(list.Removed) != 0 {
 		t.Errorf("na de geweigerde Remove: %+v", list)
 	}
 }
@@ -672,6 +673,76 @@ func TestPruneRoutineOnlyProposesAndNeverDeletes(t *testing.T) {
 	}
 	for _, want := range []string{"prune.sh", "Never pass --delete", "make no commit"} {
 		if !strings.Contains(info.Task, want) {
+			t.Errorf("opdracht mist %q", want)
+		}
+	}
+}
+
+// De health-routine is de enige ingebouwde routine met een ritme van zichzelf: elke dag om 10:00, geteld vanaf het moment
+// dat de repository hem voor het eerst ziet.
+func TestHealthRoutineRunsEveryDayAtTen(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	ctx := context.Background()
+
+	// De klok staat op 3:00: voor tienen is hij niet aan de beurt.
+	info := r.info(BuiltinRoutineHealth)
+	if info.Title != "Check and optimise the repository" || !info.Builtin || !info.CanRun || info.Schedule != "daily@10:00" || info.Due {
+		t.Fatalf("routine = %+v", info)
+	}
+
+	r.clock = time.Date(2026, 11, 21, 10, 5, 0, 0, time.UTC)
+	if !r.info(BuiltinRoutineHealth).Due {
+		t.Fatal("na 10:00 niet aan de beurt")
+	}
+	started := r.run(BuiltinRoutineHealth)
+	r.statuses.set(started.Paths[0], AgentDone, "nothing")
+	if r.info(BuiltinRoutineHealth).Due {
+		t.Error("direct na de run van vandaag weer aan de beurt")
+	}
+	r.clock = time.Date(2026, 11, 22, 10, 5, 0, 0, time.UTC)
+	if !r.info(BuiltinRoutineHealth).Due {
+		t.Error("de volgende dag na 10:00 niet aan de beurt")
+	}
+
+	// Het ritme is van de gebruiker: handmatig blijft handmatig, ook na een volgende List.
+	if err := r.service.SetSchedule(ctx, r.root, BuiltinRoutineHealth, ScheduleManual); err != nil {
+		t.Fatal(err)
+	}
+	if info := r.info(BuiltinRoutineHealth); info.Schedule != ScheduleManual || info.Due {
+		t.Errorf("na handmatig: %+v", info)
+	}
+}
+
+// Een repository die de routine pas na tienen voor het eerst ziet, start hem niet meteen: het ritme telt vanaf dat moment.
+func TestHealthRoutineDoesNotStartWhenFirstSeenAfterTen(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	r.clock = time.Date(2026, 11, 21, 14, 0, 0, 0, time.UTC)
+
+	if r.info(BuiltinRoutineHealth).Due {
+		t.Fatal("aan de beurt op de dag dat hij voor het eerst gezien is, na 10:00")
+	}
+	r.clock = time.Date(2026, 11, 22, 10, 5, 0, 0, time.UTC)
+	if !r.info(BuiltinRoutineHealth).Due {
+		t.Error("de volgende dag na 10:00 niet aan de beurt")
+	}
+}
+
+func TestHealthRoutineOptimisesWithoutThrowingAnythingAway(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineHealth)
+
+	wants := []string{"git count-objects -v", "git fsck", `Never run "git gc", "git prune"`, "never change the git configuration", "do not push or merge"}
+	for _, task := range git.OptimiseTasks {
+		wants = append(wants, "--task="+task)
+	}
+	for _, want := range wants {
+		if !strings.Contains(started.Task, want) {
 			t.Errorf("opdracht mist %q", want)
 		}
 	}
