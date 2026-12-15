@@ -3,7 +3,6 @@ package assistant
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -92,7 +91,7 @@ func CompleteRules(ctx context.Context, log *git.CommandLog, prompt Prompt, root
 
 // readRulesFile leest CLAUDE.md in root; leeg als hij er niet is.
 func readRulesFile(root string) string {
-	data, err := os.ReadFile(filepath.Join(root, services.RulesFile))
+	data, err := services.ReadRepoFile(root, services.RulesFile)
 	if err != nil {
 		return ""
 	}
@@ -112,7 +111,8 @@ func readLocalRules(root string) string {
 
 	var b strings.Builder
 	for _, file := range files {
-		data, err := os.ReadFile(file)
+		// Een symlink naar een bestand buiten de repository wordt overgeslagen.
+		data, err := services.ReadRepoFile(root, localRulesDir+"/"+filepath.Base(file))
 		if err != nil {
 			continue
 		}

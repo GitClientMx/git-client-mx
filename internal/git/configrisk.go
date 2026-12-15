@@ -130,8 +130,21 @@ func RiskyConfigFingerprint(items []RiskyConfig) string {
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
-// withSafeDiff zet --no-ext-diff en --no-textconv achter `diff`: zonder die opties start git het programma uit
-// diff.external en de textconv-filters uit de config van de repository. Andere subcommando's blijven zoals ze zijn.
+// safeDiffOptions zijn per subcommando de opties die voorkomen dat git een programma uit de config of .gitattributes van de
+// repository start: diff.external (--no-ext-diff) en de textconv-filters (--no-textconv). Blame en grep kennen alleen
+// --no-textconv. Een subcommando dat hier niet staat, toont geen diff of leest geen bestandsinhoud door een filter.
+var safeDiffOptions = map[string][]string{
+	"diff":        {"--no-ext-diff", "--no-textconv"},
+	"show":        {"--no-ext-diff", "--no-textconv"},
+	"log":         {"--no-ext-diff", "--no-textconv"},
+	"whatchanged": {"--no-ext-diff", "--no-textconv"},
+	"blame":       {"--no-textconv"},
+	"grep":        {"--no-textconv"},
+}
+
+// withSafeDiff zet de opties van safeDiffOptions achter het subcommando (diff, show, log, blame, grep, …): zonder die
+// opties start git het programma uit diff.external en de textconv-filters uit de config van de repository. Andere
+// subcommando's blijven zoals ze zijn.
 func withSafeDiff(args []string) []string {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -141,8 +154,8 @@ func withSafeDiff(args []string) []string {
 			i++
 		case strings.HasPrefix(arg, "-"):
 			// Een globale optie als --literal-pathspecs of --no-pager.
-		case arg == "diff":
-			return slices.Concat(args[:i+1], []string{"--no-ext-diff", "--no-textconv"}, args[i+1:])
+		case safeDiffOptions[arg] != nil:
+			return slices.Concat(args[:i+1], safeDiffOptions[arg], args[i+1:])
 		default:
 			return args
 		}

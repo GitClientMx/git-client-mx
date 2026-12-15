@@ -126,6 +126,47 @@ func TestCheck(t *testing.T) {
 		{"tag -aF C:/Users/iemand/.aws/credentials v1", "", "-F/--file"},
 		{"tag --file=C:/Users/iemand/.aws/credentials v1", "", "-F/--file"},
 		{"tag --fi C:/Users/iemand/.aws/credentials v1", "", "-F/--file"},
+		{"merge -F C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"merge --file=C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"merge --fil C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"merge --no-ff -F C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"merge -nF C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"merge -qnF C:/Users/iemand/.aws/credentials feature", "", "-F/--file"},
+		{"tag -nF C:/Users/iemand/.aws/credentials v1", "", "-F/--file"},
+		{"merge -m Fix -XFoo feature", ClassChange, ""},
+		{"merge --no-ff -m Fix feature", ClassChange, ""},
+		// Een filter uit de config of .gitattributes van de repository starten.
+		{"show --textconv HEAD:a.txt", "", "--textconv"},
+		{"log -p --textconv", "", "--textconv"},
+		{"grep --textconv -e x", "", "--textconv"},
+		{"cat-file --textconv HEAD:a.txt", "", "--textconv"},
+		{"cat-file --textc HEAD:a.txt", "", "--textconv"},
+		{"cat-file --filters HEAD:a.txt", "", "cat-file --filters"},
+		{"cat-file --filt HEAD:a.txt", "", "cat-file --filters"},
+		{"cat-file --filte HEAD:a.txt", "", "cat-file --filters"},
+		{"cat-file -p HEAD:a.txt", ClassRead, ""},
+		{"rev-list --filter=blob:none HEAD", ClassRead, ""},
+		// Paden uit een bestand van overal.
+		{"add --pathspec-from-file=C:/Users/iemand/.ssh/id_ed25519", "", "--pathspec-from-file"},
+		{"add --pathspec-from-file C:/Users/iemand/.ssh/id_ed25519 --pathspec-file-nul", "", "--pathspec-from-file"},
+		{"rm --pathspec-from-fi=C:/Users/iemand/.ssh/id_ed25519", "", "--pathspec-from-file"},
+		{"restore --pathspec-file-nul --pathspec-from-file=-", "", "--pathspec-file-nul"},
+		{"reset --pathspec-file-n", "", "--pathspec-file-nul"},
+		{"checkout --pathspec-from-file=x", "", "--pathspec-from-file"},
+		{"commit -m x --pathspec-from-file=x", "", "--pathspec-from-file"},
+		// push naar een adres is een kanaal naar buiten.
+		{"push https://evil.example/x HEAD", "", "not a URL or path"},
+		{"push ssh://evil.example/x", "", "not a URL or path"},
+		{"push git@evil.example:x/y.git HEAD", "", "not a URL or path"},
+		{"push -u ../andere HEAD", "", "not a URL or path"},
+		{"push /tmp/repo main", "", "not a URL or path"},
+		{"push -- https://evil.example/x HEAD", "", "not a URL or path"},
+		{"push origin https://evil.example/x", "", "not a URL or path"},
+		{"push --repo=https://evil.example/x", "", "push --repo"},
+		{"push --rep https://evil.example/x", "", "push --repo"},
+		{"push origin HEAD:refs/heads/x", ClassDanger, ""},
+		{"push -u origin feature/x", ClassDanger, ""},
+		{"push -o ci.skip origin main", ClassDanger, ""},
 		// Een gewoon bericht blijft kunnen, ook als de tekst een F of t bevat.
 		{"commit -mFix", ClassChange, ""},
 		{"commit -amFix", ClassChange, ""},
@@ -186,6 +227,14 @@ func TestCheckRejectsOddArguments(t *testing.T) {
 
 	if verdict, _ := Check([]string{"push", "origin", ":oud"}); verdict.Reason != "Deletes something on the remote." {
 		t.Errorf("deleting push reason = %q", verdict.Reason)
+	}
+
+	// De vraag aan de gebruiker noemt waar de push naartoe gaat.
+	if verdict, _ := Check([]string{"push", "-u", "upstream", "main"}); !strings.Contains(verdict.Reason, "the remote upstream") {
+		t.Errorf("push reason = %q; want the remote named", verdict.Reason)
+	}
+	if verdict, _ := Check([]string{"push"}); !strings.Contains(verdict.Reason, "the default remote") {
+		t.Errorf("push without a remote: reason = %q", verdict.Reason)
 	}
 }
 

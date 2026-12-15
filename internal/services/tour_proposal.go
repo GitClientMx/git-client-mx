@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -229,7 +227,7 @@ func existingAtHead(ctx context.Context, runner *git.Runner, root string, names 
 
 // readArchitecture leest ARCHITECTURE.md in root; exists is false als hij er niet is.
 func readArchitecture(root string) (text string, exists bool) {
-	data, err := os.ReadFile(filepath.Join(root, ArchitectureFile))
+	data, err := ReadRepoFile(root, ArchitectureFile)
 	if err != nil {
 		return "", false
 	}
