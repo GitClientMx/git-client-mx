@@ -324,7 +324,7 @@ func (r *Runner) streamLines(ctx context.Context, dir string, args []string, onL
 		return err
 	}
 
-	cmd := exec.CommandContext(ctx, binary, append(baseArgs(true), args...)...)
+	cmd := exec.CommandContext(ctx, binary, append(r.baseArgsFor(ctx, dir, true), args...)...)
 	cmd.Dir = dir
 	cmd.Env = r.environment()
 	cmd.SysProcAttr = sysProcAttr()

@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -77,5 +79,47 @@ func TestFetchInBackgroundSkipsUntrustedConfig(t *testing.T) {
 	}
 	if result, err := s.sync.FetchInBackground(ctx, s.root); err != nil || result.Untrusted || !result.Fetched {
 		t.Errorf("FetchInBackground after trusting = %+v, %v; want fetched", result, err)
+	}
+}
+
+// Een filter in de eigen config van een repository start git bij elke `git status`. Zolang de gebruiker de config niet vertrouwt,
+// mag dat niet gebeuren, ook niet vóór de waarschuwing getoond is; na TrustConfig wel weer.
+func TestUntrustedFilterDoesNotRunOnStatusUntilTrusted(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+	ctx := context.Background()
+	e.git("init", "--quiet", "--initial-branch=main")
+	e.commit("a.txt", "a\n")
+	e.workspace.SetConfigTrustStore(&fakeTrust{})
+
+	marker := filepath.ToSlash(filepath.Join(t.TempDir(), "gestart"))
+	if err := os.WriteFile(filepath.Join(e.dir, ".gitattributes"), []byte("a.txt filter=x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.git("config", "--local", "filter.x.clean", "sh -c 'touch "+marker+"; cat'")
+
+	repo, err := e.repos.Open(ctx, e.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := func() {
+		t.Helper()
+		if _, err := e.workspace.git.Read(ctx, repo.Root, "status", "--porcelain"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	status()
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("het filter uit de onvertrouwde config is gestart (%v)", err)
+	}
+
+	if err := e.repos.TrustConfig(ctx, repo.Root); err != nil {
+		t.Fatal(err)
+	}
+	status()
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("na vertrouwen start het filter niet: de test meet niets (%v)", err)
 	}
 }

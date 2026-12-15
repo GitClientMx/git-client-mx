@@ -78,6 +78,8 @@ type Runner struct {
 	pause func(ctx context.Context, d time.Duration) error
 	// treeDiffArgBytes vervangt de constante met die naam als hij groter is dan 0; voor tests.
 	treeDiffArgBytes int
+	// guard geeft per map de -c-opties die niet-vertrouwde commando's uit de config dempen; nil als er geen is.
+	guard func(ctx context.Context, dir string) []string
 	// log onthoudt elke aanroep voor het commandolog; nil als er geen is.
 	log *CommandLog
 }
@@ -186,7 +188,7 @@ func (r *Runner) runTee(ctx context.Context, dir string, readOnly bool, input []
 		return nil, err
 	}
 
-	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), withSafeDiff(args)...)...)
+	cmd := exec.CommandContext(ctx, binary, append(r.baseArgsFor(ctx, dir, readOnly), withSafeDiff(args)...)...)
 	cmd.Dir = dir
 	cmd.Env = append(r.environment(), extraEnv...)
 	cmd.SysProcAttr = sysProcAttr()
@@ -253,7 +255,7 @@ func (r *Runner) Exec(ctx context.Context, dir string, readOnly bool, args ...st
 		return Result{}, err
 	}
 
-	cmd := exec.CommandContext(ctx, binary, append(baseArgs(readOnly), withSafeDiff(args)...)...)
+	cmd := exec.CommandContext(ctx, binary, append(r.baseArgsFor(ctx, dir, readOnly), withSafeDiff(args)...)...)
 	cmd.Dir = dir
 	cmd.Env = append(r.environment(), noAbbreviations)
 	cmd.SysProcAttr = sysProcAttr()
@@ -304,6 +306,37 @@ func baseArgs(readOnly bool) []string {
 	}
 
 	return args
+}
+
+type guardSkipKey struct{}
+
+// WithoutConfigGuard geeft een context waarin de config-bewaking (SetConfigGuard) niet meedoet: voor de aanroep die zelf de
+// config van de repository leest om te bepalen wat er gedempt moet worden.
+func WithoutConfigGuard(ctx context.Context) context.Context {
+	return context.WithValue(ctx, guardSkipKey{}, true)
+}
+
+// SetConfigGuard zet een functie die per map de -c-opties geeft waarmee commando's uit de eigen config van een repository (filter.<x>.clean,
+// alias.lfs) worden gedempt, zolang de gebruiker die niet vertrouwt. Zonder bewaking draait alles zoals git het uit de config leest.
+func (r *Runner) SetConfigGuard(guard func(ctx context.Context, dir string) []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.guard = guard
+}
+
+// baseArgsFor zijn baseArgs, voorafgegaan door de opties van de config-bewaking voor dir.
+func (r *Runner) baseArgsFor(ctx context.Context, dir string, readOnly bool) []string {
+	r.mu.Lock()
+	guard := r.guard
+	r.mu.Unlock()
+
+	args := baseArgs(readOnly)
+	if guard == nil || ctx.Value(guardSkipKey{}) != nil {
+		return args
+	}
+
+	return append(guard(ctx, dir), args...)
 }
 
 // maxMessage is hoeveel van de uitvoer van een mislukte aanroep in Error terechtkomt.

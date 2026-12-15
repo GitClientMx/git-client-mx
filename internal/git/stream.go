@@ -47,7 +47,7 @@ func (r *Runner) RunProgress(ctx context.Context, dir string, onProgress func(Pr
 		return nil, err
 	}
 
-	cmd := exec.CommandContext(ctx, binary, append(baseArgs(false), args...)...)
+	cmd := exec.CommandContext(ctx, binary, append(r.baseArgsFor(ctx, dir, false), args...)...)
 	cmd.Dir = dir
 	cmd.Env = r.environment()
 	cmd.SysProcAttr = sysProcAttr()

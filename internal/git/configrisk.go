@@ -21,6 +21,8 @@ var riskyDirect = []string{
 	"core.sshcommand", "core.hookspath", "core.editor", "core.pager", "core.askpass", "core.gitproxy",
 	"core.alternaterefscommand", "credential.helper", "gpg.program", "gpg.defaultkeycommand", "diff.external",
 	"sequence.editor", "ssh.program",
+	// lfs en subtree zijn geen ingebouwde commando's: een alias met die naam wint van git-lfs en git-subtree.
+	"alias.lfs", "alias.subtree",
 	// Met protocol.ext.allow=always kan een remote-URL een commando zijn.
 	"protocol.ext.allow",
 }
