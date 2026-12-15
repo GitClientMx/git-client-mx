@@ -1,6 +1,6 @@
 # Plan: een testwachtrij voor agents (en minder geheugen per worktree)
 
-Status: onderzoek en plan, 15 dec. 2026. **Fase 1 (lokale lock) is gebouwd**, en na fase 0 **gewogen gemaakt** (Go-runs twee tegelijk, queue-run alleen), op 15 dec. (`scripts/local-lock.sh`, `scripts/local-lock-hold.sh`, `internal/queuetest/local_lock_test.go`); de rest nog niet.
+Status: onderzoek en plan, 15 dec. 2026. **Fase 1 (lokale lock) is gebouwd**, en na fase 0 **gewogen gemaakt** (Go-runs twee tegelijk, queue-run alleen), op 15 dec. (`scripts/local-lock.sh`, `scripts/local-lock-hold.sh`, `internal/queuetest/local_lock_test.go`); **Fase 2 is gebouwd** op 15 dec. (`scripts/agent-test.sh`, `scripts/agent-test-run.sh`, `QUEUE_ROLE=agent` in `scripts/queue-remote.sh`, `--emit` in `scripts/test-changed.sh`); de rest nog niet.
 
 Wat fase 1 nog niet doet: `nice` en een lagere `GOMAXPROCS` onder een lokale run, en de lock om een run die niet via deze scripts loopt (een kale `go test` of `ng test`; dat is fase 3).
 
@@ -96,6 +96,14 @@ Opties, van veilig naar ingrijpend:
 - **Alleen `maxWorkers` of `GOMAXPROCS` verder verlagen.** Dat is al geprobeerd (1 december: `isolate:false` en `maxWorkers: 1` maakten het erger)
   en verplaatst het probleem alleen.
 - **Meer WSL-geheugen.** De laptop heeft 15 GB en had op 28 nov. maar 1,1 GB beschikbaar; zie de notitie in `.wslconfig`.
+
+## Fase 2 zoals gebouwd (afwijkingen van het voorstel)
+
+- **Geen "gereserveerd queue-slot", maar een eigen pool voor agents.** Een slot van de queue reserveren zou de bestaande slotlogica (`QUEUE_SLOTS`, het budget dat over de slots wordt gedeeld, de merge-trein) verstrikken. In plaats daarvan heeft `QUEUE_ROLE=agent` eigen containers (`git-client-mx-queue-agent-<n>`), volumes en slotbestanden, en een eigen budget per slot (3 kernen, 4 GB). De queue kan dus niet worden uitgehongerd, en een agent breekt nooit een queue-run af. Het kost dat de server in het ergste geval queue (8 kernen, 10 GB) plus twee agents (6 kernen, 8 GB) tegelijk draagt: meer dan de 12 kernen en 15,6 GB. De cpu's zijn een plafond, het geheugen een harde grens met een hogere oom-score voor deze containers, en elke run wacht eerst tot de belasting laag is. Bij twee agents met zware frontendruns tegelijk kan dat knellen; verlaag dan `QUEUE_AGENT_SLOTS` of `QUEUE_AGENT_MEMORY`.
+- **Het plan wordt aan de laptopkant gemaakt**, omdat de container geen `.git` heeft (`test-changed.sh --emit` schrijft het, base64 gaat mee in `AGENT_PLAN_B64`).
+- **Lokale terugval zit in `agent-test.sh`, niet in `queue-remote.sh`.** Er is geen Go in WSL, dus `queue-remote.sh` kan een agentplan daar niet draaien; het eindigt met 76 en `agent-test.sh` gaat lokaal verder (Go via `test-linux.sh`, de frontend achter de zware lock).
+- **Gemeten op de echte server (15 dec.):** een Go-pakket met `--shallow`: 18 s van commando tot uitslag; twaalf frontendspecs (met eerste `npm ci` in het slot): 42 s; frontend-run zelf 9 s. Servers overdag bijna leeg (belasting 0,3).
+- **Niet automatisch getest:** `agent-test.sh` zelf en `test-changed.sh --emit` (ze hebben een echte repository, `go list`, `git` en op Windows `wsl.exe` nodig). Wel met de hand op de echte server en in de terugval geprobeerd; de rest (`queue-remote.sh` in de agentrol en `agent-test-run.sh`) heeft tests in `internal/queuetest`.
 
 ## Volgorde
 

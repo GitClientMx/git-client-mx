@@ -31,8 +31,8 @@
 # eindregel). Een test die faalt op de server valt NOOIT terug: dat is een echte fout en wordt gemeld. docker.exe en niet docker: de docker in WSL is een andere,
 # lokale engine die de context niet kent.
 #
-# Voor agents (QUEUE_ROLE=agent, via scripts/agent-test.sh): een eigen pool naast die van de queue, zodat een agent de queue nooit uithongert of afbreekt. QUEUE_CMD is
-# dan het commando in de container (scripts/agent-test-run.sh, met het plan in AGENT_PLAN_B64). De pool heeft QUEUE_AGENT_SLOTS slots (1-3, standaard 2), elk met
+# Voor agents (QUEUE_ROLE=agent, via scripts/agent-test.sh): een eigen pool naast die van de queue, zodat een agent de queue nooit uithongert of afbreekt. Het commando
+# in de container is dan scripts/agent-test-run.sh, met het plan in AGENT_PLAN_B64 (QUEUE_CMD vervangt het). De pool heeft QUEUE_AGENT_SLOTS slots (1-3, standaard 2), elk met
 # een eigen container (git-client-mx-queue-agent-<n>), work-volume en slotbestand, en elk met zijn eigen budget (QUEUE_AGENT_CPUS, 3, en QUEUE_AGENT_MEMORY, 4g),
 # niet gedeeld: dit is geen "Test ahead" van één run. Draait de queue ondertussen, dan wacht een agentrun net als een queuerun op een lage belasting. Is er
 # geen server, geen slot of geen flock, dan draait dit script NIETS lokaal maar eindigt met exitcode 76 ("de server kan niet"): lokaal verdergaan is aan

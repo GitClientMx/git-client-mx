@@ -51,7 +51,16 @@ func holdSlot(t *testing.T, p *project, n int, seconds string) {
 		t.Fatalf("flock ontbreekt: de lokale testlock heeft het nodig: %v", err)
 	}
 
-	lock := slotFile(t, p, n)
+	holdFile(t, slotFile(t, p, n), seconds)
+}
+
+// holdFile houdt de flock op dit bestand vast tot de test eindigt.
+func holdFile(t *testing.T, lock, seconds string) {
+	t.Helper()
+
+	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	// flock voert zijn commando uit zonder te forken, dus het stoppen van dit proces laat de lock los.
 	holder := exec.CommandContext(t.Context(), "flock", lock, "sleep", seconds)
