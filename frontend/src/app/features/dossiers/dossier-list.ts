@@ -184,6 +184,16 @@ export function attentionTarget(path: string, sources: DossierSources): { route:
   return item === undefined ? { route: WORKTREES_VIEW, worktree: null } : item.target;
 }
 
+/**
+ * Of de app naar het question-dossier springt als een agent een vraag stelt. Niet als er een dialoog open staat (daar is de
+ * gebruiker midden in iets) en niet vanuit een ander question-dossier (daar schrijft hij misschien een antwoord); de vraag
+ * staat dan onder Your turn. `url` is waar de gebruiker nu is, `openDialogs` hoeveel dialogen er open staan.
+ */
+export function jumpsToQuestion(url: string, openDialogs: number): boolean {
+
+  return openDialogs === 0 && !url.startsWith(QUESTION_DOSSIER);
+}
+
 /** Een agent die wacht op een antwoord of vastzit. */
 function questionItem(worktree: WorktreeInfo, blocked: boolean): DossierItem {
 
