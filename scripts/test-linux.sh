@@ -23,7 +23,18 @@ winout="$winroot/bin/linux-tests"
 # `go test`, en Go staat niet in WSL.
 skip="${LINUX_TEST_SKIP:-^TestMutationCheckKillsAndSurvivesWithRealGoTests\$}"
 
+# Windows-pad naar het WSL-pad (C:/x/y wordt /mnt/c/x/y).
+wsl_root="$(echo "$winroot" | sed -E 's#^([A-Za-z]):#/mnt/\L\1#')"
+
 cd "$root"
+
+# De lokale testlock (scripts/local-lock.sh): hoogstens twee Go-runs tegelijk op deze machine (een queue-run neemt alle plekken), ook als meer agents tegelijk testen. Hij moet in WSL
+# genomen worden (Git Bash heeft geen flock) en ook de bouw hieronder dekken, want dat zijn tientallen go-processen tegelijk. Daarom start dit een hulpproces in
+# WSL dat de lock neemt en vasthoudt tot zijn stdin dichtgaat: sluit dit script (ook als het wordt afgebroken), dan laat WSL de lock los.
+# shellcheck source=scripts/lock-from-windows.sh
+. "$root/scripts/lock-from-windows.sh"
+acquire_wsl_lock "test-linux.sh" light "$distro" "$wsl_root" || exit 75
+
 mkdir -p "$out"
 rm -f "$out"/*.test
 
@@ -42,9 +53,6 @@ done
 for pid in "${pids[@]}"; do
   wait "$pid" || { echo "bouwen mislukt" >&2; exit 1; }
 done
-
-# Windows-pad naar het WSL-pad (C:/x/y wordt /mnt/c/x/y).
-wsl_root="$(echo "$winroot" | sed -E 's#^([A-Za-z]):#/mnt/\L\1#')"
 
 # Een script in WSL dat één pakket draait, vanuit zijn eigen map. De globale git-config is leeg: die kan in
 # WSL naar de Windows Credential Manager wijzen (dat wist echte logins; zie de notitie over helper=manager).

@@ -101,6 +101,15 @@ finish() {
 }
 trap finish EXIT
 
+# Hoogstens één zware run tegelijk op deze machine (scripts/local-lock.sh). Niet op de thuisserver (QUEUE_WHERE=thuisserver): daar heeft elk slot zijn eigen
+# container en budget. queue-remote.sh neemt de lock zelf als hij lokaal verdergaat; dan staat QUEUE_LOCAL_LOCK_HELD=1 en is dit een no-op.
+# shellcheck source=scripts/local-lock.sh
+. "$root/scripts/local-lock.sh"
+if ! take_local_lock "queue-test.sh" heavy; then
+  local_lock_refused
+  exit 75
+fi
+
 section "go test"
 CGO_ENABLED=0 go test -tags purego ./internal/... 2>&1 | tee "$captures/go"
 

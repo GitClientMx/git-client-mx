@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Draait alleen de tests die door je wijzigingen geraakt kunnen zijn.
 #
-#   scripts/test-changed.sh [--base <ref>] [--shallow] [--dry-run]
+#   scripts/test-changed.sh [--base <ref>] [--shallow] [--dry-run] [--emit <bestand>]
 #
 # Wijzigingen = alles sinds de merge-base met <ref> (standaard main), plus wat nog niet
 # gecommit is. Go: de gewijzigde pakketten en alle pakketten die ze (ook indirect) importeren.
@@ -10,22 +10,29 @@
 #
 # --shallow : pakketten die alleen indirect geraakt zijn slaan we over (sneller, minder zeker)
 # --dry-run : laat zien wat er zou draaien, zonder te draaien
+# --emit <bestand> : draai niets, maar schrijf het plan voor scripts/agent-test.sh: een regel per onderdeel (GO_PKGS <pakketten>, GO_RUN <regex> <pakket>,
+#                    FE_SPECS <specs>, FE_ALL, of FULL als de reikwijdte niet te bepalen is). De pakketten zijn die voor Linux (GOOS=linux): het plan draait daar.
 #
 # Dit is voor tijdens het werken. `task test` en de CI draaien altijd alles.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-base=main; head=HEAD; shallow=0; dry=0
+base=main; head=HEAD; shallow=0; dry=0; emit=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) base="$2"; shift ;;
     --head) head="$2"; shift ;;
     --shallow) shallow=1 ;;
     --dry-run) dry=1 ;;
+    --emit) emit="$2"; shift ;;
     *) echo "onbekende optie: $1" >&2; exit 2 ;;
   esac
   shift
 done
+
+# Het plan van --emit draait op Linux: kies de pakketten en imports van daar (bestanden met een buildconstraint voor Windows horen er niet bij).
+if [ -n "$emit" ]; then export GOOS=linux; : > "$emit"; fi
+plan() { printf '%s\n' "$*" >> "$emit"; }
 
 module=$(go list -m)
 mb=$(git merge-base "$base" "$head")
@@ -35,8 +42,8 @@ changed=$( { git diff --name-only --diff-filter=ACMR "$mb" "$head"
 
 if [ -z "$changed" ]; then echo "Geen wijzigingen t.o.v. $base: niets te testen."; exit 0; fi
 
-run() { echo "+ $*"; if [ "$dry" = 0 ]; then "$@"; fi; }
-full() { echo "Terugval op alles: $1"; run task test; exit $?; }
+run() { echo "+ $*"; if [ "$dry" = 0 ] && [ -z "$emit" ]; then "$@"; fi; }
+full() { echo "Terugval op alles: $1"; if [ -n "$emit" ]; then plan FULL; exit 0; fi; run task test; exit $?; }
 
 # Bestanden waarvan we de reikwijdte niet kunnen bepalen.
 if echo "$changed" | grep -qE '^(go\.mod|go\.sum|Taskfile\.yml|scripts/|internal/lfsfake/|frontend/(package(-lock)?\.json|angular\.json|tsconfig[^/]*|vitest[^/]*))|/testdata/'; then
@@ -82,8 +89,8 @@ if [ -n "$gofiles" ]; then
       if [ "$ok" = 1 ]; then svcrun=$(echo $names | tr ' ' '\n' | sort -u | paste -sd'|'); else pkgs="$pkgs $p"; fi
     else pkgs="$pkgs $p"; fi
   done
-  [ -n "$pkgs" ] && { run go test -timeout 15m -parallel 8 $pkgs || status=1; }
-  [ -n "$svcrun" ] && { run go test -timeout 15m -parallel 8 -run "^($svcrun)\$" "$svc" || status=1; }
+  [ -n "$pkgs" ] && { [ -n "$emit" ] && plan "GO_PKGS $pkgs"; run go test -timeout 15m -parallel 8 $pkgs || status=1; }
+  [ -n "$svcrun" ] && { [ -n "$emit" ] && plan "GO_RUN ^($svcrun)\$ $svc"; run go test -timeout 15m -parallel 8 -run "^($svcrun)\$" "$svc" || status=1; }
   [ -z "$pkgs$svcrun" ] && echo "Go: geen pakketten om te draaien."
 else
   echo "Go: geen gewijzigde bestanden onder internal/."
@@ -95,10 +102,12 @@ if [ -n "$fe" ]; then
   # Specs die de gewijzigde bestanden direct of via imports raken (importgraaf).
   specs=$(echo "$fe" | xargs node scripts/related-specs.mjs)
   cd frontend
-  if [ "$specs" = "ALL" ]; then echo "Frontend: reikwijdte onbekend, draait helemaal"; run npm test -- --watch=false || status=1
+  if [ "$specs" = "ALL" ]; then echo "Frontend: reikwijdte onbekend, draait helemaal"; [ -n "$emit" ] && plan FE_ALL; run npm test -- --watch=false || status=1
   elif [ -z "$specs" ]; then echo "Frontend: geen specs raken de wijziging."
   else
     args=""; for s in $specs; do args="$args --include $s"; done
+    # related-specs.mjs geeft een spec per regel; het plan is een regel per onderdeel.
+    [ -n "$emit" ] && plan "FE_SPECS $(echo $specs)"
     run npm test -- --watch=false $args || status=1
   fi
 else
