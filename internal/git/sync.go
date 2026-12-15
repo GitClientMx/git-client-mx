@@ -302,7 +302,15 @@ func (r *Runner) SetPullRebase(ctx context.Context, root string, rebase bool) er
 // Push pusht de huidige branch naar zijn upstream. Zonder upstream pusht hij naar remote en stelt
 // hem daar als upstream in. Een weigering van de server is ErrPushRejected.
 func (r *Runner) Push(ctx context.Context, root, remote string, setUpstream bool, onProgress func(Progress)) error {
-	args := []string{"push", "--progress", "--porcelain"}
+	// Geen tags erbij, wat push.followTags ook zegt.
+	args := []string{"-c", "push.followTags=false", "push", "--progress", "--porcelain"}
+	if !setUpstream {
+		// Naar waar git zelf zou pushen (branch.<x>.pushRemote, remote.pushDefault, de upstream), maar met een expliciete refspec: een
+		// remote.<x>.push of push.default=matching in de config kan er anders meer of geforceerd mee laten gaan dan de gebruiker zag.
+		if target, err := r.pushTarget(ctx, root); err == nil && target != nil {
+			args = append(args, "--end-of-options", target[0], "refs/heads/"+target[1]+":"+target[2])
+		}
+	}
 	if setUpstream {
 		branch, err := r.currentBranch(ctx, root)
 		if err != nil {
@@ -322,6 +330,26 @@ func (r *Runner) Push(ctx context.Context, root, remote string, setUpstream bool
 	}
 
 	return err
+}
+
+// pushTarget geeft de huidige branch, de remote en de ref waar `git push` hem heen zou sturen, of nil als dat niet te bepalen is.
+func (r *Runner) pushTarget(ctx context.Context, root string) ([]string, error) {
+	branch, err := r.currentBranch(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+
+	out, err := r.Read(ctx, root, "for-each-ref", "--format=%(push:remotename)%00%(push:remoteref)", "refs/heads/"+branch)
+	if err != nil {
+		return nil, err
+	}
+
+	remote, ref, _ := strings.Cut(strings.TrimSpace(string(out)), "\x00")
+	if remote == "" || strings.HasPrefix(remote, "-") || !strings.HasPrefix(ref, "refs/heads/") {
+		return nil, nil
+	}
+
+	return []string{remote, branch, ref}, nil
 }
 
 func (r *Runner) currentBranch(ctx context.Context, root string) (string, error) {
