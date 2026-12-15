@@ -69,7 +69,10 @@ func (s *BrowseService) OpenWorkingFile(_ context.Context, root, path, editor st
 		return err
 	}
 
-	file := filepath.Join(root, filepath.FromSlash(path))
+	file, err := joinReadable(root, path)
+	if err != nil {
+		return err
+	}
 	if info, err := os.Stat(file); err != nil || info.IsDir() {
 		return &Error{Code: CodeNotFound, Detail: path}
 	}

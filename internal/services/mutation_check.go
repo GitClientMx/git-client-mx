@@ -329,7 +329,7 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 
 	var candidates []mutationSite
 	for _, name := range names {
-		full, err := joinInRoot(dir, name)
+		full, err := joinReadable(dir, name)
 		if err != nil {
 			continue
 		}
@@ -371,7 +371,13 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 func (s *MutationService) try(ctx context.Context, worktree string, site mutationSite, baselines map[string]string) MutationResult {
 	result := MutationResult{File: site.File, Line: site.Line, Original: textutil.ClipBytes(site.Original, 60), Replacement: textutil.ClipBytes(site.Replacement, 60), Snippet: site.Snippet}
 
-	file := filepath.Join(worktree, filepath.FromSlash(site.File))
+	// Een symlink naar een bestand buiten de worktree wordt niet gemuteerd: de mutatie schrijft naar dat bestand.
+	file, err := joinReadable(worktree, site.File)
+	if err != nil {
+		result.Outcome, result.Detail = MutationUntested, err.Error()
+
+		return result
+	}
 	module, pkg, ok := goPackageOf(worktree, site.File)
 	if !ok {
 		result.Outcome, result.Detail = MutationUntested, "no go.mod found, or the package path is not supported"

@@ -157,7 +157,10 @@ func readImageBlob(ctx context.Context, runner *git.Runner, root, spec string) (
 
 // readImageFile leest de afbeelding path uit de werkmap, hoogstens maxImageBytes.
 func readImageFile(ctx context.Context, runner *git.Runner, root, path string) (imageSide, error) {
-	full := filepath.Join(root, filepath.FromSlash(path))
+	full, err := joinReadable(root, path)
+	if err != nil {
+		return imageSide{}, err
+	}
 	info, err := os.Stat(full)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
