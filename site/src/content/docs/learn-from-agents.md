@@ -50,7 +50,9 @@ learn a rule from, though agents still hear about it.
 
 ## Make a rule
 
-One note is enough. Press **Make a rule…** on a note, on a card in the merge queue whose tests failed twice (under ⋯), or
+To write a rule of your own, press **Add a rule…** at the top of the board. You do not need a note for that.
+
+A rule from a note works the same way. One note is enough. Press **Make a rule…** on a note, on a card in the merge queue whose tests failed twice (under ⋯), or
 tick the box when you reject or correct. The window shows the note and one field for the rule.
 
 - Write the rule yourself: one sentence, as agents will read it, at most 300 characters.
@@ -131,7 +133,7 @@ When you press **Start new agent**, the app first saves a [snapshot](../lost-and
 
 ## When it goes wrong
 
-- **The Rules board is empty.** It fills from **Note…**, **Reject…** and the other sources above, and shows the rules already in `CLAUDE.md`.
+- **The Rules board is empty.** Press **Add a rule…**, or let it fill from **Note…**, **Reject…** and the other sources above. It also shows the rules already in `CLAUDE.md`.
 - **Phrase with Claude finds no rule.** The note holds nothing general, such as *just merge* or a flaky test, or `CLAUDE.md` says it already. Say what the agent should do instead.
 - **A routine says "Cannot run now".** It has an open branch, a limit was reached, or it is paused; the line gives the reason.
 - **Hand over has an empty note.** The app has nothing recorded for the agent yet: no task, commits, changes or prompts.

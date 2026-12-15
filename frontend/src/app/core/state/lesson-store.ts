@@ -11,6 +11,8 @@ import { Resource } from './resource';
 
 /** Het bericht van de commit die een regel in CLAUDE.md zet. */
 export const RULES_COMMIT_MESSAGE = 'Add rules from rejected agent work to CLAUDE.md';
+/** Het bericht voor een regel die de gebruiker zonder notitie schreef. */
+export const OWN_RULE_COMMIT_MESSAGE = 'Add a rule to CLAUDE.md';
 
 /**
  * De regels (`LessonService` in Go): wat onder de kop van de app in CLAUDE.md staat, en de notities over het werk van agents
@@ -102,7 +104,7 @@ export class LessonStore {
   /**
    * Zet `rule` in CLAUDE.md, als patch met een snapshot vooraf en een regel in Undo. Met `commit` commit hij daarna alleen
    * dat bestand; staat er al iets anders gestaged, dan zou dat meegaan, en dan voegt de app de regel alleen toe. `note` is
-   * de notitie waaruit de regel kwam: die verdwijnt dan van het bord.
+   * de notitie waaruit de regel kwam: die verdwijnt dan van het bord. Leeg is een regel die de gebruiker zelf schreef.
    */
   async add(rule: string, note: string, commit: boolean): Promise<boolean> {
 
@@ -129,7 +131,7 @@ export class LessonStore {
 
       if (commit && others === 0) {
         await this.backend.stage(root, [file]);
-        await this.backend.commit(root, RULES_COMMIT_MESSAGE, false);
+        await this.backend.commit(root, note === '' ? OWN_RULE_COMMIT_MESSAGE : RULES_COMMIT_MESSAGE, false);
       }
     }, { after: () => this.changes.refresh() });
 
