@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 	"time"
 
@@ -127,7 +128,7 @@ func (s *UpdateService) Install(ctx context.Context) error {
 		return &Error{Code: CodeUnsupported, Detail: "no newer version found; check first"}
 	}
 
-	path, err := s.options.Client.Download(ctx, *latest, s.options.Dir)
+	got, err := s.options.Client.Fetch(ctx, *latest, s.options.Dir)
 	switch {
 	case errors.Is(err, update.ErrChecksum):
 		return &Error{Code: CodeUpdateChecksum}
@@ -141,7 +142,18 @@ func (s *UpdateService) Install(ctx context.Context) error {
 		return &Error{Code: CodeUpdateFailed, Detail: err.Error()}
 	}
 
-	if err := s.options.Launch(path); err != nil {
+	// Vlak voor het starten nog eens: het bestand kan sinds Fetch zijn vervangen.
+	if err := update.VerifyFile(got.Path, got.SHA256); err != nil {
+		_ = os.Remove(got.Path)
+
+		if errors.Is(err, update.ErrChecksum) {
+			return &Error{Code: CodeUpdateChecksum}
+		}
+
+		return &Error{Code: CodeUpdateFailed, Detail: err.Error()}
+	}
+
+	if err := s.options.Launch(got.Path); err != nil {
 		return &Error{Code: CodeUpdateFailed, Detail: err.Error()}
 	}
 	s.options.Quit()

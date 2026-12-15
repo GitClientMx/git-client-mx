@@ -175,6 +175,14 @@ func main() {
 		log.Fatalf("%s must be a token as made by the app (43 characters of A-Z, a-z, 0-9, - and _)", mcpTokenEnv)
 	}
 
+	// De servermodus heeft geen aanmelding: alleen loopback. Wails leest WAILS_SERVER_HOST zelf, dus de controle
+	// moet hier, vóór het starten van de server.
+	if serverMode {
+		if err := desktop.CheckServerHost(os.Getenv(desktop.ServerHostEnv)); err != nil {
+			log.Fatal(err)
+		}
+	}
+
 	notifier := &eventNotifier{}
 	// De map uit de commandoregel (git-client-mx .): bij een koude start staat hij hier klaar voor de weergave; een
 	// tweede start geeft hem door via de instantie die al draait.

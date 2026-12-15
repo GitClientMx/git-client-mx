@@ -290,52 +290,75 @@ func parseVersion(s string) (version, bool) {
 // bestand (twee gelijktijdige aanroepen delen dus nooit een bestand), hernoemt dat na de controle,
 // en hasht het resultaat nog eens. Het geeft het pad van de installer; bij een fout staat er niets.
 func (c *Client) Download(ctx context.Context, r Release, dir string) (string, error) {
+	got, err := c.Fetch(ctx, r, dir)
+
+	return got.Path, err
+}
+
+// Verified is een opgehaalde installer: het pad en de hex-sha256 uit de ondertekende SHA256SUMS.
+// Wie hem start, controleert hem eerst opnieuw met VerifyFile.
+type Verified struct {
+	Path   string
+	SHA256 string
+}
+
+// Fetch doet wat Download doet, en geeft ook de hash waartegen de installer gecontroleerd is.
+func (c *Client) Fetch(ctx context.Context, r Release, dir string) (Verified, error) {
+	path, want, err := c.download(ctx, r, dir)
+	if err != nil {
+		return Verified{}, err
+	}
+
+	return Verified{Path: path, SHA256: want}, nil
+}
+
+func (c *Client) download(ctx context.Context, r Release, dir string) (string, string, error) {
 	if r.Installer.URL == "" || r.Checksums.URL == "" || r.Signature.URL == "" {
-		return "", ErrNoInstaller
+		return "", "", ErrNoInstaller
 	}
 	if len(c.PublicKey) != ed25519.PublicKeySize {
-		return "", ErrSignature
+		return "", "", ErrSignature
 	}
 
 	sums, err := c.fetchAll(ctx, r.Checksums.URL, 64<<10)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	sig, err := c.fetchAll(ctx, r.Signature.URL, 4<<10)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := verifySignature(c.PublicKey, sums, sig); err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	// De tag uit de API is niet ondertekend; de versie in SHA256SUMS wel. Zonder deze controle kan
 	// iemand met schrijfrechten een oude, wel ondertekende release onder een hoog tagnummer zetten.
 	signed, ok := signedVersion(sums)
 	if !ok || signed != r.Version || !Newer(signed, c.Current) {
-		return "", ErrVersion
+		return "", "", ErrVersion
 	}
 
 	want, err := checksumFor(bytes.NewReader(sums), r.Installer.Name)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	body, err := c.fetch(ctx, r.Installer.URL, maxInstaller)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer func() { _ = body.Close() }()
 
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+	if err := PrepareDir(dir); err != nil {
+		return "", "", err
 	}
 	// Alleen de bestandsnaam: een naam uit de API mag niet buiten dir schrijven.
 	name := filepath.Base(r.Installer.Name)
 
 	file, err := os.CreateTemp(dir, name+".*.part")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	partial := file.Name()
 	defer func() { _ = os.Remove(partial) }() // na een geslaagde rename is er niets meer te verwijderen
@@ -346,25 +369,25 @@ func (c *Client) Download(ctx context.Context, r Release, dir string) (string, e
 		err = closeErr
 	}
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if hex.EncodeToString(hash.Sum(nil)) != want {
-		return "", ErrChecksum
+		return "", "", ErrChecksum
 	}
 
 	path := filepath.Join(dir, name)
 	if err := os.Rename(partial, path); err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	// Nog eens hashen: dit is het bestand dat gestart wordt, en een ander proces kon eraan zitten.
 	if err := verifyFile(path, want); err != nil {
 		_ = os.Remove(path)
 
-		return "", err
+		return "", "", err
 	}
 
-	return path, nil
+	return path, want, nil
 }
 
 // versionPrefix begint de regel in SHA256SUMS met de ondertekende versie. Het is een commentaarregel
@@ -396,6 +419,12 @@ func verifySignature(key ed25519.PublicKey, sums, sig []byte) error {
 	}
 
 	return nil
+}
+
+// VerifyFile hasht het bestand op path en vergelijkt met want (hex). Roep het vlak voor het starten
+// aan: het verkleint de tijd waarin een ander proces het bestand kan vervangen.
+func VerifyFile(path, want string) error {
+	return verifyFile(path, want)
 }
 
 // verifyFile hasht het bestand op path en vergelijkt met want (hex).

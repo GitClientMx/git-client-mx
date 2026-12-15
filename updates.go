@@ -35,13 +35,13 @@ func newUpdateService(store *settings.Store, quit func()) *services.UpdateServic
 	options := services.UpdateOptions{
 		Version:  appVersion,
 		Settings: store,
-		Dir:      filepath.Join(os.TempDir(), "git-client-mx-update"),
+		Dir:      updateDir(),
 		Launch:   launchInstaller,
 		Quit:     quit,
 	}
 
 	key, keyErr := base64.StdEncoding.DecodeString(updateKey)
-	if source, ok := update.ParseSource(updateSource); ok && keyErr == nil && len(key) == ed25519.PublicKeySize && !serverMode && runtime.GOOS == "windows" {
+	if source, ok := update.ParseSource(updateSource); ok && keyErr == nil && len(key) == ed25519.PublicKeySize && options.Dir != "" && !serverMode && runtime.GOOS == "windows" {
 		options.Client = &update.Client{
 			HTTP:      &http.Client{Timeout: 10 * time.Minute},
 			Source:    source,
@@ -53,6 +53,18 @@ func newUpdateService(store *settings.Store, quit func()) *services.UpdateServic
 	}
 
 	return services.NewUpdateService(options)
+}
+
+// updateDir is de map voor de installer: in de cache van de gebruiker (%LocalAppData% op Windows,
+// niet roamend), niet in het voorspelbare, gedeelde os.TempDir(). Leeg als die map niet bekend is:
+// dan zoekt de app niet naar updates.
+func updateDir() string {
+	cache, err := os.UserCacheDir()
+	if err != nil || cache == "" {
+		return ""
+	}
+
+	return filepath.Join(cache, "git-client-mx", "update")
 }
 
 // launchInstaller start de installer los van de app, die meteen daarna sluit. De installer is
