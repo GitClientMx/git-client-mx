@@ -19,7 +19,7 @@ import { UpdateStore } from './core/state/update-store';
 import { RoutinePlanner } from './features/worktrees/routine-planner';
 import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
-import { Backend } from './core/wails/backend';
+import { Backend, BackendEvent } from './core/wails/backend';
 import { AssistantPanel } from './features/assistant/assistant-panel';
 import { attentionTarget, buildDossiers, DossierSources } from './features/dossiers/dossier-list';
 import { McpBridge } from './features/mcp/mcp-bridge';
@@ -175,7 +175,7 @@ export class App {
     this.commands.openPalette = () => openPalette(this.dialog, this.overlay);
     // Een klik op een melding van het besturingssysteem: naar het dossier dat bij de stand van die agent
     // hoort, anders naar de cockpit, bij de agent die het was.
-    const stopAttention = this.backend.onAttentionOpen((path) => {
+    const stopAttention = this.backend.on(BackendEvent.AttentionOpen, (path) => {
       const target = attentionTarget(path, this.dossierSources());
 
       if (target.worktree === null) {
@@ -190,10 +190,10 @@ export class App {
     });
     inject(DestroyRef).onDestroy(stopAttention);
     // Een keuze in het menu van het tray-icoon die het venster moet uitvoeren.
-    const stopTray = this.backend.onTrayAction((id) => void this.runTrayAction(id));
+    const stopTray = this.backend.on(BackendEvent.TrayAction, (id) => void this.runTrayAction(id));
     inject(DestroyRef).onDestroy(stopTray);
     // Een map uit de commandoregel (`git-client-mx .`) terwijl de app al draait: als tab openen.
-    const stopLaunch = this.backend.onLaunchOpen(() => void this.openLaunched());
+    const stopLaunch = this.backend.on(BackendEvent.LaunchOpen, () => void this.openLaunched());
     inject(DestroyRef).onDestroy(stopLaunch);
     void this.system.load();
     // Zonder antwoord geen knop; afsluiten kan dan nog via het icoon in de tray.

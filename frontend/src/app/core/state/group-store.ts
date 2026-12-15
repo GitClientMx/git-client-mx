@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, Group, GroupFetch, GroupFetchProgress, GroupFolder, Operation } from '../wails/backend';
+import { Backend, BackendEvent, Group, GroupFetch, GroupFetchProgress, GroupFolder, Operation } from '../wails/backend';
 import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
@@ -139,7 +139,7 @@ export class GroupStore {
 
     this.fetchState.set({ group: name, running: true, done: 0, total, rows: {}, summary: null });
 
-    const stop = this.backend.onGroupFetch((progress) => {
+    const stop = this.backend.on(BackendEvent.GroupFetch, (progress) => {
       this.fetchState.update((view) => {
         if (view === null || view.group.toLowerCase() !== progress.group.toLowerCase()) {
           return view;

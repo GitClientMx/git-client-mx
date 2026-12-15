@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
 import { Latest } from '../../core/state/latest';
-import { Backend, MutationRun } from '../../core/wails/backend';
+import { Backend, BackendEvent, MutationRun } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mutation-check-text';
@@ -68,7 +68,7 @@ export class MutationCheckSection {
   constructor() {
 
     // De backend meldt met `mutation:changed` dat de stand veranderde.
-    const stop = this.backend.onMutationCheck((root) => {
+    const stop = this.backend.on(BackendEvent.MutationChanged, (root) => {
       if (root === this.root()) {
         void this.refresh();
       }

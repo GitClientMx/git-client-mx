@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, Operation, PullOutcome, PullStrategy, SubmoduleRequest, SubtreeRequest, SyncOperation, SyncProgress } from '../wails/backend';
+import { Backend, BackendEvent, Operation, PullOutcome, PullStrategy, SubmoduleRequest, SubtreeRequest, SyncOperation, SyncProgress } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryActivityStore } from './repository-activity-store';
 import { RepositoryStore } from './repository-store';
@@ -55,7 +55,7 @@ export class SyncStore {
 
   constructor() {
 
-    const stopListening = this.backend.onSyncProgress((progress) => {
+    const stopListening = this.backend.on(BackendEvent.SyncProgress, (progress) => {
       if (progress.root === this.repositories.repository()?.root && progress.operation === this.runningState()) {
         this.progressState.set(progress);
       }

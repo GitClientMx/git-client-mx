@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 
-import { Backend, FeedbackDelivery, SemanticReport, SemanticWarning, WorktreeInfo } from '../wails/backend';
+import { Backend, BackendEvent, FeedbackDelivery, SemanticReport, SemanticWarning, WorktreeInfo } from '../wails/backend';
 import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 import { Resource } from './resource';
@@ -54,7 +54,7 @@ export class SemanticStore {
       }
     });
 
-    const stop = this.backend.onSemanticConflicts((main) => {
+    const stop = this.backend.on(BackendEvent.SemanticChanged, (main) => {
       if (this.watching.active && main === this.root()) {
         void this.load();
       }

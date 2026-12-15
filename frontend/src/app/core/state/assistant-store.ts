@@ -7,7 +7,7 @@ import {
   AssistantEventData,
   AssistantPlan,
   AssistantStatus,
-  Backend,
+  Backend, BackendEvent,
   MCPActions,
   RestorePoint,
   Trouble,
@@ -151,7 +151,7 @@ export class AssistantStore {
 
   constructor() {
 
-    const stop = this.backend.onAssistantEvent((event) => this.receive(event));
+    const stop = this.backend.on(BackendEvent.AssistantEvent, (event) => this.receive(event));
 
     inject(DestroyRef).onDestroy(stop);
 

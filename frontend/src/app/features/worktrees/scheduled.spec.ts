@@ -203,13 +203,8 @@ describe('Scheduled', () => {
   });
 
   it('ververst zichzelf als de scheduler iets meldt of een agent zijn status doorgeeft', async () => {
-    let report: () => void = () => undefined;
+    const report = (): void => backend.emitScheduleStarted(record());
 
-    backend.onScheduleStarted.mockImplementation((handler) => {
-      report = () => handler(record());
-
-      return () => undefined;
-    });
     await render();
     let loads = backend.scheduleOverview.mock.calls.length;
 

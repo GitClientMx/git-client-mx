@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 
 import { TerminalStore } from '../../core/state/terminal-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { AdversaryProposal, AdversaryState, Backend } from '../../core/wails/backend';
+import { AdversaryProposal, AdversaryState, Backend, BackendEvent } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { checkText, untouchedText, verdictLabel } from './adversary-text';
 import { CheckTone, DossierCheck } from './dossier-check';
@@ -68,7 +68,7 @@ export class AdversarySection {
 
   constructor() {
 
-    const stop = this.backend.onWorktreeStatus(() => void this.refresh());
+    const stop = this.backend.on(BackendEvent.WorktreesStatus, () => void this.refresh());
 
     inject(DestroyRef).onDestroy(stop);
     queueMicrotask(() => void this.refresh());

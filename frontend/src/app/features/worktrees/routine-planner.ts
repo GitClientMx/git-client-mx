@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 
 import { RoutineStore } from '../../core/state/routine-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { Backend, ScheduleRecord } from '../../core/wails/backend';
+import { Backend, BackendEvent, ScheduleRecord } from '../../core/wails/backend';
 
 /**
  * De luisteraar van de scheduler (docs/ONTWIKKELEN.md, 111): de backend start de routines zelf, ook terwijl het venster in de
@@ -18,7 +18,7 @@ export class RoutinePlanner {
 
   constructor() {
 
-    const stop = this.backend.onScheduleStarted((record) => void this.show(record));
+    const stop = this.backend.on(BackendEvent.ScheduleStarted, (record) => void this.show(record));
 
     inject(DestroyRef).onDestroy(stop);
   }

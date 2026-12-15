@@ -7,7 +7,7 @@ import { Poller } from '../../core/state/poller';
 import { Area, ChangesStore } from '../../core/state/changes-store';
 import { HistoryStore } from '../../core/state/history-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { Backend, GuiState, ShowRequest } from '../../core/wails/backend';
+import { Backend, BackendEvent, GuiState, ShowRequest } from '../../core/wails/backend';
 
 /** Zo lang wacht de melding na een verandering; klikken door een lijst geeft dan één melding. */
 const REPORT_DELAY = 150;
@@ -58,7 +58,7 @@ export class McpBridge {
 
     effect(() => this.schedule(this.state()));
 
-    const stopShow = this.backend.onMcpShow((request) => void this.show(request));
+    const stopShow = this.backend.on(BackendEvent.McpShow, (request) => void this.show(request));
 
     inject(DestroyRef).onDestroy(() => {
       stopShow();

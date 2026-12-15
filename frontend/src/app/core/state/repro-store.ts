@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
-import { Backend, BisectRepro } from '../wails/backend';
+import { Backend, BackendEvent, BisectRepro } from '../wails/backend';
 import { ActionState } from './action-state';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
@@ -42,7 +42,7 @@ export class ReproStore {
       void this.load();
     });
 
-    const stop = this.backend.onRepro((root) => {
+    const stop = this.backend.on(BackendEvent.BisectRepro, (root) => {
       if (root === this.root()) {
         void this.load();
       }

@@ -1,6 +1,6 @@
 import { DestroyRef, inject } from '@angular/core';
 
-import { Backend } from '../wails/backend';
+import { Backend, BackendEvent } from '../wails/backend';
 
 /**
  * Doet `work` als de backend meldt dat er iets veranderde in de repository die `root` nu noemt; een melding van een
@@ -8,7 +8,7 @@ import { Backend } from '../wails/backend';
  */
 export function whenRepositoryChanged(root: () => string | null | undefined, work: (root: string) => unknown): void {
 
-  const stop = inject(Backend).onRepositoryChanged((changed) => {
+  const stop = inject(Backend).on(BackendEvent.RepoChanged, (changed) => {
     if (changed === root()) {
       void work(changed);
     }

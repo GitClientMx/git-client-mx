@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, RepositoryActivity, RunInfo } from '../wails/backend';
+import { Backend, BackendEvent, RepositoryActivity, RunInfo } from '../wails/backend';
 import { CiProgress, progressOfRun } from './ci-progress';
 import { sameFolder } from './command-log-store';
 import { Poller } from './poller';
@@ -132,8 +132,8 @@ export class RepositoryActivityStore {
       }
     });
 
-    const stopListening = this.backend.onForgeChanged((changed) => {
-      if (changed === this.root()) {
+    const stopListening = this.backend.on(BackendEvent.ForgeChanged, ({ root }) => {
+      if (root === this.root()) {
         void this.refresh();
       }
     });

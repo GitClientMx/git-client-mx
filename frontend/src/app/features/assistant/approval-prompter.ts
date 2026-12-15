@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DestroyRef, Injectable, WritableSignal, inject, signal } from '@angular/core';
 
-import { AssistantEventData, Backend, PromptPreview } from '../../core/wails/backend';
+import { AssistantEventData, Backend, BackendEvent, PromptPreview } from '../../core/wails/backend';
 import { showSent } from './sent-dialog';
 
 /** Een preview die de backend toont en waarop hij wacht. */
@@ -26,7 +26,7 @@ export class ApprovalPrompter {
 
   constructor() {
 
-    const stop = this.backend.onAssistantEvent((event) => this.receive(event));
+    const stop = this.backend.on(BackendEvent.AssistantEvent, (event) => this.receive(event));
 
     inject(DestroyRef).onDestroy(stop);
   }

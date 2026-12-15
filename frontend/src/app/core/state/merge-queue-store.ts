@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 
 import { toAppError } from '../wails/app-error';
-import { Backend, FeedbackDelivery, MergeQueueList, QueueItem, TestEnvironment, TestSuggestion, WorktreeInfo } from '../wails/backend';
+import { Backend, BackendEvent, FeedbackDelivery, MergeQueueList, QueueItem, TestEnvironment, TestSuggestion, WorktreeInfo } from '../wails/backend';
 import { ActionState } from './action-state';
 import { LessonStore } from './lesson-store';
 import { RepositoryStore } from './repository-store';
@@ -69,7 +69,7 @@ export class MergeQueueStore {
     }, { whenOpen: () => void this.load() });
 
     // Elke verandering in Go; ook een commit op de basis, want dan begint de rij opnieuw.
-    const stopQueue = this.backend.onMergeQueue(() => void this.load());
+    const stopQueue = this.backend.on(BackendEvent.MergequeueChanged, () => void this.load());
     whenRepositoryChanged(this.root, () => this.load());
 
     inject(DestroyRef).onDestroy(stopQueue);

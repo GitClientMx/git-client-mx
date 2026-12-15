@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { Backend, ConfirmRequest } from '../../core/wails/backend';
+import { Backend, BackendEvent, ConfirmRequest } from '../../core/wails/backend';
 
 /**
  * De vraag of een actie van een MCP-client (zoals Claude Code) door mag. Weigeren heeft de focus:
@@ -61,8 +61,8 @@ export class McpPrompter {
 
   constructor() {
 
-    const stopConfirm = this.backend.onMcpConfirm((request) => void this.ask(request));
-    const stopClosed = this.backend.onMcpConfirmClosed((id) => this.expire(id));
+    const stopConfirm = this.backend.on(BackendEvent.McpConfirm, (request) => void this.ask(request));
+    const stopClosed = this.backend.on(BackendEvent.McpConfirmClosed, (id) => this.expire(id));
 
     inject(DestroyRef).onDestroy(() => {
       stopConfirm();
