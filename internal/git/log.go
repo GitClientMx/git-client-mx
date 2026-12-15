@@ -127,7 +127,8 @@ func (r *Runner) Log(ctx context.Context, root string, opt LogOptions) ([]Commit
 		args = append(args, "--author="+opt.Author)
 	}
 	if opt.Content != "" {
-		args = append(args, pickaxeArg(opt.Content, opt.ContentRegex))
+		// --no-textconv: zonder start git een diff.<driver>.textconv uit de config van de repository, ook bij zoeken.
+		args = append(args, "--no-textconv", pickaxeArg(opt.Content, opt.ContentRegex))
 	}
 	// --regexp-ignore-case geldt in git ook voor -S en -G, en --fixed-strings alleen voor --grep en
 	// --author. Content is daarom altijd zonder onderscheid in hoofdletters: anders zou dat

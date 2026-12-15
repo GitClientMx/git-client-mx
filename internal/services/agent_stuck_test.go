@@ -461,3 +461,12 @@ func TestDismissStuckClearsTheMarkInTheCockpitList(t *testing.T) {
 		t.Errorf("zonder bewaking: %v", err)
 	}
 }
+
+func TestToolCallLabelHidesSecrets(t *testing.T) {
+	t.Parallel()
+
+	call := toolCallOf("Bash", json.RawMessage(`{"command":"curl https://jan:ghp_abcdefghijklmnopqrstuvwxyz0123456789@example.com/x"}`))
+	if strings.Contains(call.Label, "ghp_abcdefghijklmnopqrstuvwxyz0123456789") {
+		t.Errorf("de omschrijving toont een token: %q", call.Label)
+	}
+}

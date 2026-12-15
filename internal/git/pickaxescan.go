@@ -64,7 +64,8 @@ func (r *Runner) LogAmong(ctx context.Context, root string, hashes []string, opt
 		args = append(args, "--author="+opt.Author)
 	}
 	if opt.Content != "" {
-		args = append(args, pickaxeArg(opt.Content, opt.ContentRegex))
+		// --no-textconv: zonder start git een diff.<driver>.textconv uit de config van de repository, ook bij zoeken.
+		args = append(args, "--no-textconv", pickaxeArg(opt.Content, opt.ContentRegex))
 	}
 	// Zie Log: onderscheid in hoofdletters geldt in git voor alle filters tegelijk.
 	if opt.Grep != "" || opt.Author != "" || opt.Content != "" {

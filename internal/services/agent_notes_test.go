@@ -211,3 +211,35 @@ func TestNotesPreambleWithoutNotesIsEmpty(t *testing.T) {
 		t.Errorf("zonder notities hoort de preambule leeg te zijn: %q", got)
 	}
 }
+
+func TestNotesServiceImportClaudeMDHidesSecretsAndRefusesASymlinkOutside(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	notes := NewNotesService(e.workspace)
+	ctx := t.Context()
+	path := filepath.Join(e.root, "CLAUDE.md")
+
+	if err := os.WriteFile(path, []byte("deploy with ghp_abcdefghijklmnopqrstuvwxyz0123456789 please\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	note, err := notes.ImportClaudeMD(ctx, e.root)
+	if err != nil || strings.Contains(note.Text, "ghp_abcdefghijklmnopqrstuvwxyz0123456789") {
+		t.Fatalf("import = %q, %v; a token must not reach the note", note.Text, err)
+	}
+
+	// Een CLAUDE.md die naar een bestand buiten de repository wijst. De symlink staat in een tijdelijke map, niet in de repository.
+	outside := filepath.Join(t.TempDir(), "sleutel")
+	if err := os.WriteFile(outside, []byte("niet van de repository\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := notes.ImportClaudeMD(ctx, e.root); err == nil {
+		t.Error("ImportClaudeMD followed a symlink to a file outside the repository")
+	}
+}

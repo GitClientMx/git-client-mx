@@ -83,7 +83,8 @@ func (r *Runner) Blame(ctx context.Context, root, path, rev string) ([]BlameLine
 
 // BlameWith is Blame met keuzes: commits overslaan en verplaatste regels volgen.
 func (r *Runner) BlameWith(ctx context.Context, root, path, rev string, opts BlameOptions) ([]BlameLine, []BlameCommit, error) {
-	args := []string{"blame", "--porcelain"}
+	// --no-textconv: zonder start git een diff.<driver>.textconv uit de config van de repository.
+	args := []string{"blame", "--porcelain", "--no-textconv"}
 	switch opts.Moves {
 	case BlameMovesOff:
 	case BlameMovesFile:

@@ -3,6 +3,8 @@ package git
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -221,5 +223,30 @@ func TestLogFollowsARenamedFile(t *testing.T) {
 	}
 	if len(commits) != 2 {
 		t.Errorf("log of nieuw.txt = %d commits, want 2 (with the commit before the rename)", len(commits))
+	}
+}
+
+// Een diff.<driver>.textconv in de config van de repository is een commando; blame en zoeken in de geschiedenis (-S, -G) mogen het
+// niet starten. Het commando maakt een bestand: staat dat er na afloop, dan is het gestart.
+func TestBlameAndPickaxeDoNotRunTextconv(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	write(t, dir, ".gitattributes", "*.txt diff=x\n")
+	commit(t, dir, "a.txt", "een\ntwee\n")
+
+	marker := filepath.Join(t.TempDir(), "gestart")
+	git(t, dir, "config", "diff.x.textconv", "sh -c 'touch "+filepath.ToSlash(marker)+"; cat \"$1\"' --")
+
+	runner := NewRunner()
+	ctx := context.Background()
+	if _, _, err := runner.Blame(ctx, dir, "a.txt", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.Log(ctx, dir, LogOptions{Content: "twee", Limit: 10}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("textconv is gestart (%v)", err)
 	}
 }

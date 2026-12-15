@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"git-client-mx/internal/redact"
 	"git-client-mx/internal/textutil"
 )
 
@@ -87,7 +88,8 @@ func toolCallOf(name string, input json.RawMessage) toolCall {
 	if json.Unmarshal(input, &fields) == nil {
 		for _, field := range []string{"command", "file_path", "notebook_path", "path", "pattern", "url", "query", "description", "prompt"} {
 			if text, ok := fields[field].(string); ok && strings.TrimSpace(text) != "" {
-				call.Label = name + ": " + textutil.Cut(strings.Join(strings.Fields(text), " "), maxStuckLabel)
+				// Gaat in een melding op het scherm: een commando als `curl -H "Authorization: …"` mag geen geheim tonen.
+				call.Label = name + ": " + textutil.Cut(redact.Secrets(strings.Join(strings.Fields(text), " ")), maxStuckLabel)
 
 				break
 			}
