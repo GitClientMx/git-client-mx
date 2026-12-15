@@ -25,7 +25,7 @@ export interface Selection {
  * De wijzigingen in de geopende repository: status, de selectie met zijn diff, en stagen,
  * unstagen en weggooien.
  *
- * De status ververst zichzelf als de backend `repo:changed` meldt (index, HEAD of refs
+ * De status ververst zichzelf als de backend `repository:changed` meldt (index, HEAD of refs
  * veranderd) en als het venster de focus krijgt; dat laatste vangt bewerkingen in de werkmap,
  * die de backend niet ziet.
  */
@@ -41,7 +41,7 @@ export class ChangesStore {
   private readonly selectionState = signal<Selection | null>(null);
   private readonly pane = new DiffLoader((next) => {
 
-    // Een verversing (focus, repo:changed) mag de gekozen regels niet weggooien zolang ze nog op dezelfde plek staan.
+    // Een verversing (focus, repository:changed) mag de gekozen regels niet weggooien zolang ze nog op dezelfde plek staan.
     if (next === null || !sameShape(this.pane.diff(), next)) {
       this.clearLines();
     }

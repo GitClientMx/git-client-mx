@@ -8,7 +8,7 @@ import { Backend, BackendEvent } from '../wails/backend';
  */
 export function whenRepositoryChanged(root: () => string | null | undefined, work: (root: string) => unknown): void {
 
-  const stop = inject(Backend).on(BackendEvent.RepoChanged, (changed) => {
+  const stop = inject(Backend).on(BackendEvent.RepositoryChanged, (changed) => {
     if (changed === root()) {
       void work(changed);
     }

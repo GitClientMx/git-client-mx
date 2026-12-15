@@ -6,11 +6,12 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+
+	"git-client-mx/internal/doctable"
 )
 
 // De lijsten met luisteraars tussen de services (listeners[F]) hebben geen centrale plek: elke service meldt zich aan waar hij
@@ -20,13 +21,10 @@ import (
 //     alleen de eigenaar roept de luisteraars aan;
 //   - de tabel in docs/events.md die zegt wie op welke lijst luistert, klopt met de code.
 //
-// De tabel bijwerken: UPDATE_DOCS=1 go test -run TestListenersTable ./internal/services/
+// De tabel bijwerken: wails3 task docs:events
 
-const (
-	listenersDoc   = "../../docs/events.md"
-	listenersBegin = "<!-- listeners:begin (gegenereerd door TestListenersTable in internal/services; niet met de hand wijzigen) -->"
-	listenersEnd   = "<!-- listeners:end -->"
-)
+// listenersDoc is het document met de tabel, tussen de markeringen listeners:begin en listeners:end.
+const listenersDoc = "../../docs/events.md"
 
 // listenerList is één lijst listeners[F] van een service.
 type listenerList struct {
@@ -317,41 +315,5 @@ func TestListenersAreOnlyTouchedByTheirOwner(t *testing.T) {
 func TestListenersTable(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile(listenersDoc)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// De werkkopie kan CRLF hebben; de tabel wordt met LF gemaakt en bij het schrijven weer omgezet.
-	crlf := strings.Contains(string(raw), "\r\n")
-	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
-
-	begin := strings.Index(doc, listenersBegin)
-	end := strings.Index(doc, listenersEnd)
-
-	if begin < 0 || end < begin {
-		t.Fatalf("%s mist de markeringen %q en %q", listenersDoc, listenersBegin, listenersEnd)
-	}
-
-	want := listenersTable(readListeners(t))
-	got := doc[begin+len(listenersBegin) : end]
-
-	if strings.TrimSpace(got) == strings.TrimSpace(want) {
-		return
-	}
-
-	if os.Getenv("UPDATE_DOCS") == "" {
-		t.Fatalf("de tabel van de interne luisteraars in %s klopt niet meer met de code.\nWerk hem bij met: UPDATE_DOCS=1 go test -run TestListenersTable ./internal/services/\n\nverwacht:\n%s", listenersDoc, want)
-	}
-
-	updated := doc[:begin] + listenersBegin + "\n" + want + doc[end:]
-	if crlf {
-		updated = strings.ReplaceAll(updated, "\n", "\r\n")
-	}
-
-	if err := os.WriteFile(listenersDoc, []byte(updated), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Logf("%s bijgewerkt", listenersDoc)
+	doctable.Check(t, listenersDoc, "listeners", listenersTable(readListeners(t)), "wails3 task docs:events")
 }

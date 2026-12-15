@@ -20,10 +20,10 @@ function configure() {
     Object.freeze(Object.assign($Create.Events, {
         "askpass:request": $$createType0,
         "assistant:event": $$createType1,
-        "bisect:run": $$createType2,
+        "bisect:run-changed": $$createType2,
         "browse:file-changed": $$createType3,
         "forge:changed": $$createType4,
-        "group:fetch": $$createType5,
+        "group:fetch-progress": $$createType5,
         "mcp:activity": $$createType6,
         "mcp:confirm": $$createType7,
         "mcp:show": $$createType8,

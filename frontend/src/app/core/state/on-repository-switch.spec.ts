@@ -1,9 +1,9 @@
 import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
-describe('onRepositoryChange', () => {
+describe('onRepositorySwitch', () => {
 
   function listen(initial: string | null): { root: ReturnType<typeof signal<string | null>>; seen: (string | null)[]; opened: () => number } {
 
@@ -11,7 +11,7 @@ describe('onRepositoryChange', () => {
     const seen: (string | null)[] = [];
     let opened = 0;
 
-    runInInjectionContext(TestBed.inject(Injector), () => onRepositoryChange(root, (next) => seen.push(next), { whenOpen: () => opened++ }));
+    runInInjectionContext(TestBed.inject(Injector), () => onRepositorySwitch(root, (next) => seen.push(next), { whenOpen: () => opened++ }));
     TestBed.inject(ApplicationRef).tick();
 
     return { root, seen, opened: () => opened };

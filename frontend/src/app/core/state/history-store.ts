@@ -6,7 +6,7 @@ import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { readStored, writeStored } from '../../shared/storage';
 import { DiffLoader, withImages } from './diff-loader';
 
@@ -23,7 +23,7 @@ const ALL_KEY = 'history-all';
  * met zijn bestanden, en de diff van het gekozen bestand.
  *
  * De historie laadt pas als de weergave voor het eerst getoond wordt, en ververst daarna bij
- * `repo:changed`. Is het begin van de log dan nog hetzelfde, dan blijft alles staan.
+ * `repository:changed`. Is het begin van de log dan nog hetzelfde, dan blijft alles staan.
  *
  * Zoeken in de wijzigingen zelf (`content`, git log -S of -G) kan op een grote repository lang
  * duren. Een nieuwe zoekopdracht breekt de vorige daarom af, en `cancel()` breekt hem zo af.
@@ -117,7 +117,7 @@ export class HistoryStore {
     // Alleen bij een andere repository opnieuw beginnen. De eerste keer dat dit effect draait,
     // is de root nog dezelfde als bij het maken van de store; een reset zou dan het laden afbreken
     // dat activate() net gestart heeft.
-    onRepositoryChange(this.root, (root) => this.reset(root));
+    onRepositorySwitch(this.root, (root) => this.reset(root));
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {

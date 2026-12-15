@@ -39,7 +39,7 @@ type ForgeChanged struct {
 	Root string `json:"root"`
 }
 
-// GroupFetchProgress is één voortgangsmelding van het ophalen van een groep: de data van NameGroupFetch.
+// GroupFetchProgress is één voortgangsmelding van het ophalen van een groep: de data van NameGroupFetchProgress.
 type GroupFetchProgress struct {
 	Group string `json:"group"`
 	Path  string `json:"path"`
@@ -52,7 +52,7 @@ type GroupFetchProgress struct {
 	Total int `json:"total"`
 }
 
-// AskpassRequest is een vraag van git of ssh aan de gebruiker: de data van NameAskpass.
+// AskpassRequest is een vraag van git of ssh aan de gebruiker: de data van NameAskpassRequest.
 type AskpassRequest struct {
 	// ID hoort terug te komen in AskpassService.Answer.
 	ID     string `json:"id"`
@@ -75,7 +75,7 @@ type TerminalExit struct {
 	ExitCode int    `json:"exitCode"`
 }
 
-// FileChanged zegt welk bestand veranderde: de data van NameFileChanged.
+// FileChanged zegt welk bestand veranderde: de data van NameBrowseFileChanged.
 type FileChanged struct {
 	Root string `json:"root"`
 	Path string `json:"path"`

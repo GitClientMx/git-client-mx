@@ -8,7 +8,7 @@ import { whenRepositoryChanged } from './when-repository-changed';
 /**
  * Het adres van de remote van de actieve repository, voor de statusbalk: dat van de upstream van de
  * huidige branch, anders origin. Het blijft bij wisselen van branch of een nieuwe remote kloppen,
- * want het wordt bij elke `repo:changed` opnieuw opgevraagd.
+ * want het wordt bij elke `repository:changed` opnieuw opgevraagd.
  */
 @Injectable({ providedIn: 'root' })
 export class RemoteUrlStore {

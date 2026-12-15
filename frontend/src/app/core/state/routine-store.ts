@@ -39,7 +39,7 @@ export class RoutineStore {
     });
 
     // Een agent meldt zijn status: een routine die klaar meldde zonder commit is dan niet meer bezig, en de backend ruimt hem pas op bij het ophalen.
-    const stopStatus = this.backend.on(BackendEvent.WorktreesStatus, () => void this.load());
+    const stopStatus = this.backend.on(BackendEvent.WorktreeStatus, () => void this.load());
 
     inject(DestroyRef).onDestroy(stopStatus);
   }

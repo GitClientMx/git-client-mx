@@ -9,7 +9,7 @@ import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { DiffLoader } from './diff-loader';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
@@ -102,7 +102,7 @@ export class StashStore {
       });
     });
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });

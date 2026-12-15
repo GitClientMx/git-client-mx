@@ -5,7 +5,7 @@ import { AgentBoundary, Backend } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { Resource } from './resource';
 import { WorktreeStore } from './worktree-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De grenzen voor agents van de repository in de tab (`BoundaryService` in Go): paden waar een
@@ -32,7 +32,7 @@ export class BoundaryStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.list.reset();
       void this.load();
     }, { whenOpen: () => void this.load() });

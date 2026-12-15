@@ -6,7 +6,7 @@ import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 import { DiffLoader, withImages } from './diff-loader';
 
 /** Hoeveel dagen de backend terugkijkt (ReflogDays in internal/services/reflog.go). */
@@ -52,7 +52,7 @@ export function reflogReason(entry: ReflogEntry): string {
  * meer staan. Te filteren op ref en op alleen de verloren commits. De gekozen regel toont zijn
  * commit met bestanden en diff, zoals in Historie.
  *
- * Laadt pas als de weergave voor het eerst getoond wordt, en ververst daarna bij `repo:changed`:
+ * Laadt pas als de weergave voor het eerst getoond wordt, en ververst daarna bij `repository:changed`:
  * ook een reset of checkout in de terminal komt zo vanzelf in de lijst.
  */
 @Injectable({ providedIn: 'root' })
@@ -128,7 +128,7 @@ export class LostFoundStore {
     });
 
     // Bij een andere repository opnieuw beginnen; de eerste keer is het dezelfde.
-    onRepositoryChange(this.root, () => this.reset());
+    onRepositorySwitch(this.root, () => this.reset());
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {

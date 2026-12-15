@@ -26,7 +26,7 @@ describe('SnapshotStore', () => {
     expect(snapshotReason(snapshot('a', { reason: 'nieuw' as SnapshotReason }))).toBe('Snapshot');
   });
 
-  it('laadt pas bij activate, ververst bij repo:changed en begint opnieuw bij een andere repository', async () => {
+  it('laadt pas bij activate, ververst bij repository:changed en begint opnieuw bij een andere repository', async () => {
     backend.snapshots.mockResolvedValue([snapshot('a'), snapshot('b', { current: false, worktree: 'C:\\elders' })]);
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
     const store = TestBed.inject(SnapshotStore);

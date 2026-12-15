@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Poller } from './poller';
 import { Backend, Signature } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /** Zo lang nadat de commits in beeld veranderden, vraagt de store pas: niet bij elke scrollstap. */
 export const SIGNATURE_ASK_DELAY = 300;
@@ -41,7 +41,7 @@ export class SignatureStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => this.reset(true));
+    onRepositorySwitch(this.root, () => this.reset(true));
 
   }
 

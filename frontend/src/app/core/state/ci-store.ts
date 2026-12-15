@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Backend, CIState, CiStatuses } from '../wails/backend';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /** Zo lang nadat de commits in beeld veranderden, vraagt de store pas: niet bij elke scrollstap. */
 export const CI_ASK_DELAY = 250;
@@ -42,7 +42,7 @@ export class CiStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => this.reset());
+    onRepositorySwitch(this.root, () => this.reset());
 
   }
 

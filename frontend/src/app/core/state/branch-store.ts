@@ -10,12 +10,12 @@ import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * Branches, tags en remotes van de geopende repository, en de acties erop.
  *
- * Laadt pas als de weergave voor het eerst getoond wordt, en ververst daarna bij `repo:changed`
+ * Laadt pas als de weergave voor het eerst getoond wordt, en ververst daarna bij `repository:changed`
  * (fetch, commit en wisselen veranderen allemaal refs).
  */
 @Injectable({ providedIn: 'root' })
@@ -55,7 +55,7 @@ export class BranchStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => this.reset());
+    onRepositorySwitch(this.root, () => this.reset());
 
     whenRepositoryChanged(this.root, () => {
       if (this.activated) {

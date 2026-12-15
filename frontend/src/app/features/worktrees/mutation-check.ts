@@ -67,8 +67,8 @@ export class MutationCheckSection {
 
   constructor() {
 
-    // De backend meldt met `mutation:changed` dat de stand veranderde.
-    const stop = this.backend.on(BackendEvent.MutationChanged, (root) => {
+    // De backend meldt met `mutation-check:changed` dat de stand veranderde.
+    const stop = this.backend.on(BackendEvent.MutationCheckChanged, (root) => {
       if (root === this.root()) {
         void this.refresh();
       }

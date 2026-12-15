@@ -55,7 +55,7 @@ type Group struct {
 	Folders []GroupFolder `json:"folders"`
 }
 
-// GroupFetchProgress is de data van events.NameGroupFetch; het type staat bij de events.
+// GroupFetchProgress is de data van events.NameGroupFetchProgress; het type staat bij de events.
 type GroupFetchProgress = events.GroupFetchProgress
 
 // GroupFetchResult is wat het ophalen van één repository deed.
@@ -205,7 +205,7 @@ func (s *GroupService) folders(name string) ([]string, string, error) {
 
 // Fetch haalt alle remotes van alle repositories in de groep op, een paar tegelijk, en geeft per repository de uitkomst. Een
 // repository die mislukt, stopt de rest niet. Zoals vanzelf ophalen vraagt het nooit om een wachtwoord en slaat het een
-// repository met niet-vertrouwde config over. De voortgang komt via events.NameGroupFetch.
+// repository met niet-vertrouwde config over. De voortgang komt via events.NameGroupFetchProgress.
 func (s *GroupService) Fetch(ctx context.Context, name string) (GroupFetch, error) {
 	paths, group, err := s.folders(name)
 	if err != nil {
@@ -228,7 +228,7 @@ func (s *GroupService) Fetch(ctx context.Context, name string) (GroupFetch, erro
 		progress := GroupFetchProgress{Group: group, Path: paths[index], Name: filepath.Base(paths[index]), State: state, Detail: detail, Done: done, Total: len(paths)}
 		mu.Unlock()
 
-		events.GroupFetchEvent.Emit(s.notifier, progress)
+		events.GroupFetchProgressEvent.Emit(s.notifier, progress)
 	}
 
 	for index, path := range paths {

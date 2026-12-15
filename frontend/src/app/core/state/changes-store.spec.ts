@@ -89,7 +89,7 @@ describe('ChangesStore', () => {
     expect(store.actionError()).toBeNull();
   });
 
-  it('ververst op repo:changed voor de eigen repository, niet voor een andere', async () => {
+  it('ververst op repository:changed voor de eigen repository, niet voor een andere', async () => {
     await open();
     const calls = backend.status.mock.calls.length;
 

@@ -32,10 +32,10 @@ var (
 	SyncProgressEvent = Define[SyncProgress](NameSyncProgress)
 	// ForgeChangedEvent: zie NameForgeChanged.
 	ForgeChangedEvent = Define[ForgeChanged](NameForgeChanged)
-	// GroupFetchEvent: zie NameGroupFetch.
-	GroupFetchEvent = Define[GroupFetchProgress](NameGroupFetch)
-	// AskpassEvent: zie NameAskpass.
-	AskpassEvent = Define[AskpassRequest](NameAskpass)
+	// GroupFetchProgressEvent: zie NameGroupFetchProgress.
+	GroupFetchProgressEvent = Define[GroupFetchProgress](NameGroupFetchProgress)
+	// AskpassRequestEvent: zie NameAskpassRequest.
+	AskpassRequestEvent = Define[AskpassRequest](NameAskpassRequest)
 	// MCPConfirmEvent: zie NameMCPConfirm.
 	MCPConfirmEvent = Define[ConfirmRequest](NameMCPConfirm)
 	// MCPConfirmClosedEvent: zie NameMCPConfirmClosed.
@@ -50,22 +50,22 @@ var (
 	TerminalOutputEvent = Define[TerminalOutput](NameTerminalOutput)
 	// TerminalExitedEvent: zie NameTerminalExited.
 	TerminalExitedEvent = Define[TerminalExit](NameTerminalExited)
-	// MergeQueueEvent: zie NameMergeQueue.
-	MergeQueueEvent = Define[MainPath](NameMergeQueue)
-	// SemanticConflictsEvent: zie NameSemanticConflicts.
-	SemanticConflictsEvent = Define[MainPath](NameSemanticConflicts)
+	// MergeQueueChangedEvent: zie NameMergeQueueChanged.
+	MergeQueueChangedEvent = Define[MainPath](NameMergeQueueChanged)
+	// SemanticConflictsChangedEvent: zie NameSemanticConflictsChanged.
+	SemanticConflictsChangedEvent = Define[MainPath](NameSemanticConflictsChanged)
 	// AttentionOpenEvent: zie NameAttentionOpen.
 	AttentionOpenEvent = Define[WorktreePath](NameAttentionOpen)
 	// TrayActionEvent: zie NameTrayAction.
 	TrayActionEvent = Define[TrayActionID](NameTrayAction)
 	// LaunchOpenEvent: zie NameLaunchOpen. Zonder data: het pad gaat nooit door het event.
 	LaunchOpenEvent = DefineSignal(NameLaunchOpen)
-	// BisectReproEvent: zie NameBisectRepro.
-	BisectReproEvent = Define[Root](NameBisectRepro)
-	// MutationCheckEvent: zie NameMutationCheck.
-	MutationCheckEvent = Define[Root](NameMutationCheck)
-	// FileChangedEvent: zie NameFileChanged.
-	FileChangedEvent = Define[FileChanged](NameFileChanged)
-	// NotesSuggestedEvent: zie NameNotesSuggested.
-	NotesSuggestedEvent = Define[Root](NameNotesSuggested)
+	// BisectReproChangedEvent: zie NameBisectReproChanged.
+	BisectReproChangedEvent = Define[Root](NameBisectReproChanged)
+	// MutationCheckChangedEvent: zie NameMutationCheckChanged.
+	MutationCheckChangedEvent = Define[Root](NameMutationCheckChanged)
+	// BrowseFileChangedEvent: zie NameBrowseFileChanged.
+	BrowseFileChangedEvent = Define[FileChanged](NameBrowseFileChanged)
+	// NoteSuggestedEvent: zie NameNoteSuggested.
+	NoteSuggestedEvent = Define[Root](NameNoteSuggested)
 )

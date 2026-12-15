@@ -146,7 +146,7 @@ export class NoteSuggestions {
       });
     });
 
-    inject(DestroyRef).onDestroy(this.backend.on(BackendEvent.NotesSuggested, (root) => {
+    inject(DestroyRef).onDestroy(this.backend.on(BackendEvent.NoteSuggested, (root) => {
       if (root === this.root()) {
         void this.load(root);
       }

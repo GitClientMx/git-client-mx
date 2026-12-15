@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"git-client-mx/internal/doctable"
 	"git-client-mx/internal/events"
 	"git-client-mx/internal/settings"
 )
@@ -633,7 +635,7 @@ func TestEndpointNotifiesSubscribers(t *testing.T) {
 	}
 
 	// Een event dat voor abonnees niets verandert, meldt niets.
-	endpoint.EventEmitted(events.NameMergeQueue)
+	endpoint.EventEmitted(events.NameMergeQueueChanged)
 	endpoint.EventEmitted(events.NameSyncProgress)
 	if got := h.take(sub); len(got) != 0 {
 		t.Errorf("een event zonder melding: %v", got)
@@ -681,4 +683,29 @@ func TestSubscriptionIsRecordedInTheActivity(t *testing.T) {
 	if len(recorded) != 2 || recorded[0].Tool != "resources/subscribe gitmx://status" || recorded[1].Tool != "resources/unsubscribe gitmx://status" || recorded[0].Client != "claude-code" {
 		t.Errorf("activiteit = %+v", recorded)
 	}
+}
+
+// De tabel in docs/events.md die zegt welk event welke resource meldt, komt uit eventResources.
+// Bijwerken: wails3 task docs:events
+func TestEventResourcesTable(t *testing.T) {
+	t.Parallel()
+
+	names := make([]string, 0, len(eventResources))
+	for name := range eventResources {
+		names = append(names, name)
+	}
+
+	sort.Strings(names)
+
+	var table strings.Builder
+
+	table.WriteString("| Event | Melding voor abonnees op |\n|---|---|\n")
+
+	for _, name := range names {
+		table.WriteString("| `" + name + "` | `" + strings.Join(eventResources[name], "`, `") + "` |\n")
+	}
+
+	table.WriteString("| alle andere | niets |\n")
+
+	doctable.Check(t, "../../docs/events.md", "mcp", table.String(), "wails3 task docs:events")
 }

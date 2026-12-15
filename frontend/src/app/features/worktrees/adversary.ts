@@ -68,7 +68,7 @@ export class AdversarySection {
 
   constructor() {
 
-    const stop = this.backend.on(BackendEvent.WorktreesStatus, () => void this.refresh());
+    const stop = this.backend.on(BackendEvent.WorktreeStatus, () => void this.refresh());
 
     inject(DestroyRef).onDestroy(stop);
     queueMicrotask(() => void this.refresh());

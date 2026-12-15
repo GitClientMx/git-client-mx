@@ -6,7 +6,7 @@ import { BranchStore } from './branch-store';
 import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
-import { onRepositoryChange } from './on-repository-change';
+import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De git-flow-configuratie van de geopende repository, en het starten en afronden van branches. Alles loopt over de
@@ -35,7 +35,7 @@ export class GitFlowStore {
 
   constructor() {
 
-    onRepositoryChange(this.root, () => {
+    onRepositorySwitch(this.root, () => {
       this.settingsState.set(null);
       this.loadErrorState.set(null);
       this.action.reset();

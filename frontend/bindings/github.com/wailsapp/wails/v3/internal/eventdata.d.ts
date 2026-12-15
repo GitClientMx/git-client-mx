@@ -21,28 +21,28 @@ declare module "@wailsio/runtime" {
             "askpass:request": events$0.AskpassRequest;
             "assistant:event": assistant$0.Event;
             "attention:open": events$0.WorktreePath;
-            "bisect:repro": events$0.Root;
-            "bisect:run": services$0.BisectRunEvent;
+            "bisect:repro-changed": events$0.Root;
+            "bisect:run-changed": services$0.BisectRunEvent;
             "browse:file-changed": events$0.FileChanged;
             "forge:changed": events$0.ForgeChanged;
-            "group:fetch": events$0.GroupFetchProgress;
+            "group:fetch-progress": events$0.GroupFetchProgress;
             "launch:open": void;
             "mcp:activity": events$0.LastCall;
             "mcp:confirm": events$0.ConfirmRequest;
             "mcp:confirm-closed": events$0.ConfirmID;
             "mcp:show": events$0.ShowRequest;
-            "mergequeue:changed": events$0.MainPath;
-            "mutation:changed": events$0.Root;
-            "notes:suggested": events$0.Root;
-            "repo:changed": events$0.Root;
+            "merge-queue:changed": events$0.MainPath;
+            "mutation-check:changed": events$0.Root;
+            "note:suggested": events$0.Root;
+            "repository:changed": events$0.Root;
             "schedule:started": services$0.ScheduleRecord;
-            "semantic:changed": events$0.MainPath;
+            "semantic-conflicts:changed": events$0.MainPath;
             "sync:progress": events$0.SyncProgress;
             "terminal:exited": events$0.TerminalExit;
             "terminal:output": events$0.TerminalOutput;
             "terminal:prompt": services$0.TerminalPrompt;
             "tray:action": events$0.TrayActionID;
-            "worktrees:status": events$0.WorktreePath;
+            "worktree:status": events$0.WorktreePath;
         }
     }
 }

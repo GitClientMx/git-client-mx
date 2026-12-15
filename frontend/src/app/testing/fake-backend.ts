@@ -111,13 +111,13 @@ export type FakeBackend = Mocked & Emitters;
 
 /** De events die een test zelf kan sturen. */
 type Emitters = {
-  /** Doet alsof de Go-kant `repo:changed` meldt. */
+  /** Doet alsof de Go-kant `repository:changed` meldt. */
   emitRepositoryChanged(root: string): void;
   /** Speelt na dat het gevolgde bestand op schijf veranderde. */
   emitFileChanged(root: string, path: string): void;
   /** Doet alsof de Go-kant `forge:changed` meldt. */
   emitForgeChanged(root: string): void;
-  /** Doet alsof de Go-kant `group:fetch` meldt. */
+  /** Doet alsof de Go-kant `group:fetch-progress` meldt. */
   emitGroupFetch(progress: GroupFetchProgress): void;
   /** Doet alsof de Go-kant `sync:progress` meldt. */
   emitSyncProgress(progress: SyncProgress): void;
@@ -1746,23 +1746,23 @@ export function createFakeBackend(): FakeBackend {
     },
     emitMutationCheck(root: string): void {
 
-      send(BackendEvent.MutationChanged, root);
+      send(BackendEvent.MutationCheckChanged, root);
     },
     emitMergeQueue(main: string): void {
 
-      send(BackendEvent.MergequeueChanged, main);
+      send(BackendEvent.MergeQueueChanged, main);
     },
     emitSemantic(main: string): void {
 
-      send(BackendEvent.SemanticChanged, main);
+      send(BackendEvent.SemanticConflictsChanged, main);
     },
     emitNoteSuggested(root: string): void {
 
-      send(BackendEvent.NotesSuggested, root);
+      send(BackendEvent.NoteSuggested, root);
     },
     emitWorktreeStatus(path: string): void {
 
-      send(BackendEvent.WorktreesStatus, path);
+      send(BackendEvent.WorktreeStatus, path);
     },
     emitTerminalPrompt(change: TerminalPrompt): void {
 
@@ -1780,7 +1780,7 @@ export function createFakeBackend(): FakeBackend {
     },
     emitGroupFetch(progress: GroupFetchProgress): void {
 
-      send(BackendEvent.GroupFetch, progress);
+      send(BackendEvent.GroupFetchProgress, progress);
     },
     emitForgeChanged(root: string): void {
 
@@ -1831,11 +1831,11 @@ export function createFakeBackend(): FakeBackend {
     },
     emitRepro(root: string): void {
 
-      send(BackendEvent.BisectRepro, root);
+      send(BackendEvent.BisectReproChanged, root);
     },
     emitBisectRun(root: string, run: BisectRun): void {
 
-      send(BackendEvent.BisectRun, { root, run });
+      send(BackendEvent.BisectRunChanged, { root, run });
     },
     emitFileChanged(root: string, path: string): void {
 
@@ -1843,7 +1843,7 @@ export function createFakeBackend(): FakeBackend {
     },
     emitRepositoryChanged(root: string): void {
 
-      send(BackendEvent.RepoChanged, root);
+      send(BackendEvent.RepositoryChanged, root);
     },
   });
 }

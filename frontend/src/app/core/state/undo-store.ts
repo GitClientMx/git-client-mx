@@ -132,7 +132,7 @@ export class UndoStore {
       });
     });
 
-    // Na elke actie ververst de status; weggooien raakt alleen de werkmap en geeft geen repo:changed.
+    // Na elke actie ververst de status; weggooien raakt alleen de werkmap en geeft geen repository:changed.
     effect(() => {
       this.changes.status();
       untracked(() => void this.load());

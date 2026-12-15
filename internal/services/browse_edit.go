@@ -18,7 +18,7 @@ import (
 // terecht, en niets via een link buiten de repository. Opslaan weigert als het bestand intussen anders is, en kan met
 // Ongedaan maken terug. De editor slaat vanzelf op; WatchFile meldt wat anderen intussen aan het open bestand doen.
 
-// FileChanged is de data van events.NameFileChanged; het type staat bij de events.
+// FileChanged is de data van events.NameBrowseFileChanged; het type staat bij de events.
 type FileChanged = events.FileChanged
 
 // WatchFilesWith laat browse met notifier melden dat een gevolgd bestand veranderde.
@@ -38,7 +38,7 @@ func (s *BrowseService) WatchFile(ctx context.Context, root, path string) error 
 
 	notifier := notifierOrSilent(s.notifier)
 	watcher, err := repo.WatchFile(full, repo.DefaultDebounce, func() {
-		events.FileChangedEvent.Emit(notifier, FileChanged{Root: root, Path: path})
+		events.BrowseFileChangedEvent.Emit(notifier, FileChanged{Root: root, Path: path})
 	})
 	if err != nil {
 		return toError(err)

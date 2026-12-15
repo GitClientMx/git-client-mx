@@ -21,8 +21,8 @@ var (
 	TerminalPromptEvent = events.Define[TerminalPrompt](events.NameTerminalPrompt)
 	// ScheduleStartedEvent: zie events.NameScheduleStarted.
 	ScheduleStartedEvent = events.Define[ScheduleRecord](events.NameScheduleStarted)
-	// BisectRunChangedEvent: zie events.NameBisectRun.
-	BisectRunChangedEvent = events.Define[BisectRunEvent](events.NameBisectRun)
+	// BisectRunChangedEvent: zie events.NameBisectRunChanged.
+	BisectRunChangedEvent = events.Define[BisectRunEvent](events.NameBisectRunChanged)
 )
 
 // silent is de Notifier van een service die niets te melden heeft.

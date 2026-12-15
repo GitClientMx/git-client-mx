@@ -10,7 +10,7 @@ import (
 	"git-client-mx/internal/events"
 )
 
-// AskpassRequest is de data van events.NameAskpass; het type staat bij de events.
+// AskpassRequest is de data van events.NameAskpassRequest; het type staat bij de events.
 type AskpassRequest = events.AskpassRequest
 
 type askpassAnswer struct {
@@ -48,7 +48,7 @@ func (b *AskpassBroker) Prompt(ctx context.Context, req askpass.Request) (string
 		b.mu.Unlock()
 	}()
 
-	events.AskpassEvent.Emit(b.notifier, AskpassRequest{ID: id, Prompt: req.Prompt, Secret: req.Secret})
+	events.AskpassRequestEvent.Emit(b.notifier, AskpassRequest{ID: id, Prompt: req.Prompt, Secret: req.Secret})
 
 	select {
 	case a := <-answers:
