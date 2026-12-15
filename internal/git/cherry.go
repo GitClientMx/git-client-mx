@@ -82,9 +82,9 @@ func (r *Runner) PatchID(ctx context.Context, root, hash string) (string, error)
 }
 
 // ChangedFiles geeft de paden die van from tot to zijn veranderd (`git diff --name-only from...to`, dus
-// vanaf de gemeenschappelijke voorouder).
+// vanaf de gemeenschappelijke voorouder). Zonder rename-detectie: een hernoemd bestand telt met zijn oude én zijn nieuwe pad.
 func (r *Runner) ChangedFiles(ctx context.Context, root, from, to string) ([]string, error) {
-	out, err := r.Read(ctx, root, "diff", "--name-only", "-z", "--no-ext-diff", from+"..."+to, "--")
+	out, err := r.Read(ctx, root, "diff", "--name-only", "-z", "--no-ext-diff", "--no-renames", from+"..."+to, "--")
 	if err != nil {
 		return nil, err
 	}

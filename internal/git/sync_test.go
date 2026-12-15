@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -236,5 +238,51 @@ func TestExtraEnvReachesGit(t *testing.T) {
 	}
 	if author := trim(git(t, dir, "log", "-1", "--format=%an")); author != "Uit De Omgeving" {
 		t.Errorf("auteur = %q", author)
+	}
+}
+
+// Een remote.<x>.push of push.followTags in de config van de repository mag een gewone push niet laten versturen wat de gebruiker
+// niet zag: alleen de huidige branch gaat naar zijn upstream.
+func TestPushSendsOnlyTheCurrentBranchWhateverTheConfigSays(t *testing.T) {
+	t.Parallel()
+
+	work, _ := remoteSetup(t)
+	r := NewRunner()
+	ctx := context.Background()
+
+	git(t, work, "branch", "ander")
+	git(t, work, "tag", "etiket")
+	git(t, work, "config", "remote.origin.push", "+refs/heads/*:refs/heads/*")
+	git(t, work, "config", "push.followTags", "true")
+	commit(t, work, "c.txt", "c\n")
+
+	if err := r.Push(ctx, work, "", false, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	remote := trim(git(t, work, "config", "remote.origin.url"))
+	if heads := string(git(t, remote, "for-each-ref", "refs/heads/ander", "refs/tags/etiket")); strings.TrimSpace(heads) != "" {
+		t.Errorf("de push stuurde meer dan de huidige branch: %q", heads)
+	}
+	if got := trim(git(t, remote, "rev-parse", "main")); got != trim(git(t, work, "rev-parse", "main")) {
+		t.Errorf("main op de remote = %s, de push kwam niet aan", got)
+	}
+}
+
+func TestChangedFilesNamesBothSidesOfARename(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	r := NewRunner()
+	base := commit(t, dir, "a.txt", "een\ntwee\ndrie\nvier\n")
+	git(t, dir, "mv", "a.txt", "b.txt")
+	git(t, dir, "commit", "--quiet", "--no-gpg-sign", "-m", "hernoem")
+
+	files, err := r.ChangedFiles(context.Background(), dir, base, "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(files, "a.txt") || !slices.Contains(files, "b.txt") {
+		t.Errorf("ChangedFiles = %v, want a.txt and b.txt", files)
 	}
 }
