@@ -109,8 +109,37 @@ Opties, van veilig naar ingrijpend:
 
 Fase 1 kan los en meteen: ze helpt ook zonder server. Fase 0 beslist of fase 4 ooit nodig is.
 
-## Open vragen voor fase 0
+## Meetresultaten (fase 0, 15 dec. 2026)
 
-- Hoeveel RAM gebruikt een lopende agent zelf, los van tests? (Dat bepaalt of drie agents zonder tests al krap zijn.)
-- Is de server genoeg om twee agent-slots plus een queue-slot én de CI-runner aan te kunnen? De budgetten (8 kernen, 10 GB) zijn nu voor één queue-run bedacht.
+Gemeten op de laptop (Ryzen 7 8840U, 16 threads, 15,6 GB; WSL 8 processors en 3,9 GB) terwijl er één agent en de app draaiden. Samplers elke seconde:
+vrij geheugen en vmmemWSL in Windows, `MemAvailable`, swap en load in WSL. De ruwe reeksen zijn niet bewaard; de cijfers hieronder zijn de samenvatting.
+
+| Meting | Uitkomst |
+|---|---|
+| Een lopende agent (`claude.exe` van deze worktree) | **~200 MB** werkgeheugen. De app met zijn hulpprocessen samen ~1,4 GB. Een agent kost zelf dus weinig. |
+| Windows in rust | 3,2 GB van 15,6 GB vrij, pagefile 0,5 GB |
+| WSL in rust | 3,3 GB van 3,9 GB beschikbaar, swap 0 |
+| Bron voor de server (`tar`, zonder `.git`, `node_modules`, `dist`) | **20,3 MB**, 2,4 s om te maken. Op het LAN verwaarloosbaar. |
+| Thuisserver overdag | 12 kernen, 15,6 GB, **14,0 GB beschikbaar**, belasting 0,2; acht containers (Forgejo, runner, postgres, ...). Bereikbaar in 1,1 s. |
+| **Go-suite, één run** (bouw + run) | **60 s** (bouw ~20 s op Windows, run 40 s in WSL). WSL: laagste beschikbaar **3065 MB** (dus ~0,85 GB gebruikt), geen swap, load 4,8 op 8. Windows: vrij zakt van ~3,3 naar **2,2 GB** (de bouw, ~1 GB). |
+| **Go-suite, twee runs tegelijk** (alleen de run-fase) | Elk **58 s** in plaats van 40 s, samen dus sneller dan achter elkaar (58 s tegen 80 s). WSL: laagste beschikbaar **2848 MB**, geen swap, maar **load 14,2 op 8 processors**. Windows: laagste vrij 2,5 GB. |
+
+Niet gemeten, en waarom:
+
+- **Drie runs tegelijk.** Dat is precies wat de laptop op tilt zet; ik heb hem niet bewust die kant op geduwd.
+- **De frontendsuite.** Een volledige run duurt ~175 s en overschrijdt de grens van twee minuten, en de worktree heeft geen `node_modules`. De cijfers hieronder komen uit `.wslconfig` en `docs/ONTWIKKELEN.md` (28 nov.): één jsdom-worker tot ~1,9 GB; met 3 workers daalde het beschikbare WSL-geheugen tot 156 MB met 471 MB naar swap en willekeurige timeouts; met 2 workers 522 MB, geen swap, piek ~4,5 GB.
+- **Wachttijd voor een slot** en **de duur van een run op de server.** `~/.cache/git-client-mx/queue-test.log` in WSL is leeg, dus er is geen geschiedenis om uit te lezen.
+
+### Wat de metingen veranderen aan het plan
+
+1. **De Go-suite is niet het geheugenprobleem.** Een run gebruikt ~0,85 GB in WSL, en twee tegelijk passen ruim in 3,9 GB. Wat ze samen kosten is **rekenkracht** (load 14 op 8 processors) en de bouwfase op Windows. De frontendsuite is de echte geheugenverbruiker: twee van die runs naast elkaar (2 workers x 1,9 GB elk) passen niet in 3,9 GB.
+2. **De lock van fase 1 is daardoor te grof voor alleen Go-tests.** Twee Go-runs tegelijk zijn samen sneller dan achter elkaar en veilig voor het geheugen; de lock zet ze toch achter elkaar. Voor de frontend is hij wel precies goed. **Voorstel voor een vervolgstap:** een gewogen lock: een Go-run neemt één van twee plekken, een frontendrun (of `--all`) neemt beide. Dat is een kleine uitbreiding van `local-lock.sh` (twee lockbestanden).
+3. **Een agent zelf kost weinig (~200 MB).** "Elke agent heeft zijn eigen worktree nodig en gebruikt veel geheugen" klopt dus niet voor het werkgeheugen van de agent. Het wordt veroorzaakt door wat hij **start**: tests, `npm ci` (400 MB `node_modules` op schijf per worktree) en builds. Onderdeel 4 optie 1 (frontend op de server testen, geen `npm ci` per worktree) blijft daarom de beste winst; een gedeelde `node_modules` via een symlink levert vooral schijf op en weinig RAM.
+4. **De server heeft veel ruimte** (14 GB beschikbaar, load 0,2 overdag), en 20 MB uploaden kost niets. Het budget van 8 kernen en 10 GB voor de queue is niet krap; de enige beperking is dat hij om 21.00 uur uitgaat.
+5. **Prioriteit:** fase 2 en 3 (agents via de server, frontend daar) leveren meer dan verder sleutelen aan de lokale lock. De lokale lock blijft nodig als terugval, maar met de gewogen vorm.
+
+## Open vragen
+
+- Wil je dat de lock gewogen wordt (Go-runs twee tegelijk, frontend alleen)? Zie punt 2 hierboven.
+- Past het budget van de server (8 kernen, 10 GB) bij twee agent-slots plus een queue-slot terwijl de CI-runner (drie jobs) ook draait? Overdag lijkt het ruim; dit is met echte parallelle runs op de server nog niet geprobeerd.
 - Wil je dat agents buiten kantooruren (server uit) wachten op de server, of direct lokaal verder (met lock)? Nu is het laatste het voorstel.
