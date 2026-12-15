@@ -44,11 +44,23 @@ func hookFile(t *testing.T, path string) map[string]string {
 		hook := groups[0].Hooks[0]
 		want, url := "http", hook.URL
 		if event == "SessionStart" {
-			fields := strings.Fields(hook.Command)
 			if !strings.HasPrefix(hook.Command, "curl.exe ") || !strings.Contains(hook.Command, `--data-binary "@-"`) {
 				t.Fatalf("hook %s stuurt de melding niet door: %q", event, hook.Command)
 			}
-			want, url = "command", fields[len(fields)-1]
+			_, configPath, found := strings.Cut(hook.Command, `--config "`)
+			configPath = strings.TrimSuffix(configPath, `"`)
+			if !found {
+				t.Fatalf("hook %s leest zijn url niet uit een bestand: %q", event, hook.Command)
+			}
+			config, err := os.ReadFile(configPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			url = strings.Trim(strings.TrimSpace(strings.TrimPrefix(string(config), "url =")), `"`)
+			if strings.Contains(hook.Command, "/hook/") {
+				t.Fatalf("het geheim staat op de commandoregel: %q", hook.Command)
+			}
+			want = "command"
 		}
 		if hook.Type != want {
 			t.Fatalf("hook %s has type %q, want %q", event, hook.Type, want)
@@ -363,5 +375,35 @@ func TestEscapeInterruptsTheWorkingState(t *testing.T) {
 	time.Sleep(3 * q.terminals.interruptGrace)
 	if got := prompt(); got != PromptWorking {
 		t.Errorf("na Esc en een hook: stand %q; want %q", got, PromptWorking)
+	}
+}
+
+func TestAgentHooksRefuseAForeignHost(t *testing.T) {
+	t.Parallel()
+
+	hooks := NewAgentHooks(filepath.Join(t.TempDir(), "hooks"), func(string, PromptState) {})
+	t.Cleanup(hooks.Close)
+
+	file, err := hooks.Prepare("terminal-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := hookFile(t, file)["Stop"]
+
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "evil.example"
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close() //nolint:errcheck // Een test.
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("andere Host: HTTP %d, want 404", resp.StatusCode)
+	}
+	if code := postHook(t, url, `{}`); code != http.StatusOK {
+		t.Errorf("eigen Host: HTTP %d, want 200", code)
 	}
 }

@@ -388,7 +388,11 @@ func (s *SnapshotService) applyRestore(ctx context.Context, root string, entry g
 		return nil, toError(err)
 	}
 	for _, path := range plan.remove {
-		if err := os.Remove(filepath.Join(root, filepath.FromSlash(path))); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		full, err := joinInRoot(root, path)
+		if err != nil {
+			return nil, toError(err)
+		}
+		if err := os.Remove(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, toError(err)
 		}
 	}
