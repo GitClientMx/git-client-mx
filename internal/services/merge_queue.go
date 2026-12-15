@@ -282,9 +282,9 @@ type MergeQueue struct {
 	queues map[string]*repoQueue
 	// finished krijgt elk item waarvan de proef klaar is (zie onFinished).
 	finished listeners[func(QueueItem)]
-	// landed krijgt elke branch die net landde, met de repository en de branch waar hij op kwam (zie coordinator).
+	// landed krijgt elke branch die net landde, met de repository en de branch waar hij op kwam (zie onLanded).
 	landed listeners[func(root, base string, item QueueItem)]
-	// rejected krijgt de worktree van elke branch die de gebruiker uit de wachtrij afwees (Reject).
+	// rejected krijgt de worktree van elke branch die de gebruiker uit de wachtrij afwees (zie onRejected).
 	rejected listeners[func(path string)]
 
 	// outcomes is per worktree wat er met zijn branch gebeurde (landde hij, faalde Land) tot een wachtende agent het hoort, en
@@ -301,6 +301,24 @@ type MergeQueue struct {
 // onFinished laat fn aanroepen als de proef van een item klaar is: ready, conflict of failed.
 func (q *MergeQueue) onFinished(fn func(QueueItem)) {
 	q.finished.add(fn)
+}
+
+// onLanded laat fn aanroepen als een branch landde, met de repository, de branch waar hij op kwam en het item. Dat gebeurt naast
+// Land: de gebruiker wacht er niet op.
+func (q *MergeQueue) onLanded(fn func(root, base string, item QueueItem)) {
+	q.landed.add(fn)
+}
+
+// onRejected laat fn aanroepen als de gebruiker een branch uit de wachtrij afwees (Reject), met het pad van zijn worktree.
+func (q *MergeQueue) onRejected(fn func(path string)) {
+	q.rejected.add(fn)
+}
+
+// announceRejected meldt wie meeluistert dat de branch van de worktree op path is afgewezen (zie onRejected).
+func (q *MergeQueue) announceRejected(path string) {
+	for _, fn := range q.rejected.all() {
+		fn(path)
+	}
 }
 
 // repoQueue is de wachtrij van één repository, op de sleutel van zijn hoofdwerkmap.

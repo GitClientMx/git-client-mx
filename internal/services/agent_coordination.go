@@ -87,7 +87,7 @@ func CoordinateAgents(terminals *TerminalService, worktrees *WorktreeService, qu
 	}
 
 	if queue != nil {
-		queue.landed.add(c.landed)
+		queue.onLanded(c.landed)
 	}
 
 	terminals.mu.Lock()

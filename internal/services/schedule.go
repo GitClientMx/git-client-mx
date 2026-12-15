@@ -540,8 +540,8 @@ func (s *ScheduleService) Watch(statuses *AgentStatuses, queue *MergeQueue) {
 		statuses.observe(func(path string, status AgentStatus) { s.settle(path, string(status.State)) })
 	}
 	if queue != nil {
-		queue.landed.add(func(_, _ string, item QueueItem) { s.settle(item.Path, ScheduleOutcomeMerged) })
-		queue.rejected.add(func(path string) { s.settle(path, ScheduleOutcomeRejected) })
+		queue.onLanded(func(_, _ string, item QueueItem) { s.settle(item.Path, ScheduleOutcomeMerged) })
+		queue.onRejected(func(path string) { s.settle(path, ScheduleOutcomeRejected) })
 	}
 }
 

@@ -88,20 +88,34 @@ Eén Wails-event draagt twaalf soorten in `Event.Type`. De frontend splitst ze z
 
 ## 2. Go naar Go (`listeners[F]`)
 
-| Lijst | Eigenaar | Signatuur | Wordt aangeroepen in | Aanmelden via | Luisteraars |
-|---|---|---|---|---|---|
-| `done` | `AgentStatuses` (`agent_status.go:81`) | `func(path string)` | `agent_status.go:130` | `onDone` | `MergeQueue.agentDone` (`merge_queue.go:367`) |
-| `observers` | `AgentStatuses` (`agent_status.go:83`) | `func(path string, status AgentStatus)` | `agent_status.go:130` | `observe` | `AgentAttention.Status` (`agent_attention.go:237`), `ScheduleService.settle` (`schedule.go:543`), adversary-agents (`adversary.go:200`), repro-agents (`bisect_repro_agent.go:130`) |
-| `finished` | `MergeQueue` (`merge_queue.go:287`) | `func(QueueItem)` | `merge_queue_speculative.go:250`, `:361` | `onFinished` | `AgentAttention.Queue` (`agent_attention.go:240`) |
-| `landed` | `MergeQueue` (`merge_queue.go:289`) | `func(root, base string, item QueueItem)` | `merge_queue.go:655` | rechtstreeks `landed.add` | coordinator (`agent_coordination.go:90`), `ScheduleService.settle` (`schedule.go:546`) |
-| `rejected` | `MergeQueue` (`merge_queue.go:291`) | `func(path string)` | `lessons.go:315` | rechtstreeks `rejected.add` | `ScheduleService.settle` (`schedule.go:547`) |
-| `warned` | `SemanticService` (`semantic_conflicts.go:115`) | `func(SemanticWarning)` | `semantic_conflicts.go:424` | `onWarning` | `AgentAttention.Semantic` (`agent_attention.go:254`) |
-| `promptObservers` | `TerminalService` (`terminals.go:134`) | `func(Terminal, PromptState)` | `terminals.go:296` | `onPrompt` | `AgentAttention.Prompt` (`agent_attention.go:234`), stuck-watcher (`agent_stuck.go:142`) |
-| `submitObservers` | `TerminalService` (`terminals.go:136`) | `func(Terminal, prompt string)` | `terminals.go:199` | `onSubmit` | stuck-watcher (`agent_stuck.go:143`), prompt-snapshots (`prompt_snapshots.go:29`), provenance (`provenance.go:84`) |
-| `toolObservers` | `TerminalService` (`terminals.go:138`) | `func(Terminal, toolCall)` | `terminals.go:224` | `onTool` | stuck-watcher (`agent_stuck.go:141`) |
-| `sessionObservers` | `TerminalService` (`terminals.go:140`) | `func(Terminal, model string)` | `terminals.go:249` | `onSession` | provenance (`provenance.go:78`) |
+Een service houdt een lijst `listeners[F]` bij (`internal/services/events.go`) en roept die functies zelf aan. De lijsten zijn
+getypeerde functies, geen events op naam. Er is geen centrale plek waar de aanmeldingen staan: elke service meldt zich aan waar
+hij gemaakt of gestart wordt. Deze tabel maakt dat zichtbaar en komt uit de code.
 
-De vier terminal-lijsten worden gevoed door de hooks van Claude Code (`agent_hooks.go:265-274`).
+Twee regels, bewaakt door `internal/services/listeners_test.go` (issue #107):
+
+- Aanmelden gaat via een methode van de eigenaar (`onLanded`, `observe`, …), nooit rechtstreeks op het veld.
+- Alleen de eigenaar roept de luisteraars aan.
+
+De tabel bijwerken: `UPDATE_DOCS=1 go test -run TestListenersTable ./internal/services/`. De test faalt als de tabel niet meer
+klopt.
+
+<!-- listeners:begin (gegenereerd door TestListenersTable in internal/services; niet met de hand wijzigen) -->
+| Eigenaar | Lijst | Signatuur | Aanmelden via | Luisteraars | Wordt aangeroepen in |
+|---|---|---|---|---|---|
+| `AgentStatuses` | `done` | `func(path string)` | `onDone` | `q.agentDone` in `NewMergeQueue` (`merge_queue.go`) | `AgentStatuses.setWithPlan` (`agent_status.go`) |
+| `AgentStatuses` | `observers` | `func(path string, status AgentStatus)` | `observe` | `a.Status` in `AgentAttention.Watch` (`agent_attention.go`)<br>`s.agents.observe` in `NewAdversaryService` (`adversary.go`)<br>`s.agents.observe` in `NewReproWriterService` (`bisect_repro_agent.go`)<br>een functie ter plekke in `ScheduleService.Watch` (`schedule.go`) | `AgentStatuses.setWithPlan` (`agent_status.go`) |
+| `MergeQueue` | `finished` | `func(QueueItem)` | `onFinished` | `a.Queue` in `AgentAttention.Watch` (`agent_attention.go`) | `MergeQueue.announceReleased` (`merge_queue_speculative.go`)<br>`MergeQueue.runEntry` (`merge_queue_speculative.go`) |
+| `MergeQueue` | `landed` | `func(root, base string, item QueueItem)` | `onLanded` | `c.landed` in `CoordinateAgents` (`agent_coordination.go`)<br>een functie ter plekke in `ScheduleService.Watch` (`schedule.go`) | `MergeQueue.landItem` (`merge_queue.go`) |
+| `MergeQueue` | `rejected` | `func(path string)` | `onRejected` | een functie ter plekke in `ScheduleService.Watch` (`schedule.go`) | `MergeQueue.announceRejected` (`merge_queue.go`) |
+| `SemanticService` | `warned` | `func(SemanticWarning)` | `onWarning` | `a.Semantic` in `AgentAttention.WatchSemantic` (`agent_attention.go`) | `SemanticService.work` (`semantic_conflicts.go`) |
+| `TerminalService` | `promptObservers` | `func(terminal Terminal, state PromptState)` | `onPrompt` | `w.prompt` in `WatchStuckAgents` (`agent_stuck.go`)<br>een functie ter plekke in `AgentAttention.Watch` (`agent_attention.go`) | `TerminalService.setPrompt` (`terminals.go`) |
+| `TerminalService` | `sessionObservers` | `func(terminal Terminal, model string)` | `onSession` | een functie ter plekke in `EnableOrigins` (`provenance.go`) | `TerminalService.sessionStarted` (`terminals.go`) |
+| `TerminalService` | `submitObservers` | `func(terminal Terminal, prompt string)` | `onSubmit` | een functie ter plekke in `EnableOrigins` (`provenance.go`)<br>een functie ter plekke in `RecordPrompts` (`prompt_snapshots.go`)<br>een functie ter plekke in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.promptSubmitted` (`terminals.go`) |
+| `TerminalService` | `toolObservers` | `func(terminal Terminal, call toolCall)` | `onTool` | `w.tool` in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.toolUsed` (`terminals.go`) |
+<!-- listeners:end -->
+
+De vier terminal-lijsten worden gevoed door de hooks van Claude Code (`AgentHooks` in `agent_hooks.go`).
 
 ## 3. Go naar MCP-abonnees
 
@@ -130,7 +144,7 @@ De vier terminal-lijsten worden gevoed door de hooks van Claude Code (`agent_hoo
 4. De constanten stonden in 21 bestanden en vier pakketten (`main`, `services`, `mcp`, `assistant`). Opgelost in #104: ze staan
    nu in `internal/events`.
 5. `assistant:event` is een event in een event, met twee luisteraars die elk een deel van de soorten oppakken.
-6. Bij de interne lijsten bestaan twee manieren van aanmelden naast elkaar: een methode (`onFinished`) en rechtstreeks
-   `landed.add`. `rejected` wordt afgevuurd vanuit `lessons.go`, niet vanuit het bestand van de eigenaar.
+6. Bij de interne lijsten bestonden twee manieren van aanmelden naast elkaar: een methode (`onFinished`) en rechtstreeks
+   `landed.add`. Opgelost in #107: aanmelden gaat altijd via een methode van de eigenaar, en een test bewaakt dat.
 7. `tap` kijkt met een `switch` op naam; een derde MCP-melding vraagt een wijziging in `main.go`.
 8. `worktrees:status` heeft zes luisteraars in de frontend en vier in de backend (via `observers`): het drukste event.

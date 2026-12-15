@@ -312,9 +312,7 @@ func (q *MergeQueue) Reject(ctx context.Context, root, path, reason string) erro
 	if err := q.Remove(ctx, root, path); err != nil {
 		return err
 	}
-	for _, fn := range q.rejected.all() {
-		fn(path)
-	}
+	q.announceRejected(path)
 
 	return nil
 }

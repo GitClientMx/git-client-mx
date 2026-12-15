@@ -171,7 +171,7 @@ func TestRejectWithoutLessonServiceStillRemoves(t *testing.T) {
 		t.Error("NoteRound zonder store gaf geen fout")
 	}
 	var rejected []string
-	q.queue.rejected.add(func(path string) { rejected = append(rejected, path) })
+	q.queue.onRejected(func(path string) { rejected = append(rejected, path) })
 	if err := q.queue.Reject(ctx, q.root, one, "x"); err != nil {
 		t.Fatal(err)
 	}
