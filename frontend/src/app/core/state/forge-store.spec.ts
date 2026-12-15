@@ -61,7 +61,7 @@ describe('ForgeStore', () => {
     const store = await open();
     const input = { title: 'Add dark mode', body: '' };
 
-    expect(await store.createIssue(input)).toEqual({ url: 'https://forge.example/issues/8', number: 8 });
+    expect(await store.createIssue(input)).toEqual({ url: 'https://forge.example/issues/8', number: 8, assignee: 'me' });
     expect(backend.createIssue).toHaveBeenCalledWith(REPOSITORY.root, input);
 
     backend.createIssue.mockRejectedValue(new AppError('forge_no_token', ''));

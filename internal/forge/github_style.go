@@ -44,8 +44,13 @@ func (s githubStyle) readIssue(ctx context.Context, number int) (Issue, bool, er
 }
 
 func (s githubStyle) createIssue(ctx context.Context, req IssueRequest) (Issue, error) {
+	body := map[string]any{"title": req.Title, "body": req.Body}
+	if req.Assignee != "" {
+		body["assignees"] = []string{req.Assignee}
+	}
+
 	var reply githubStyleIssue
-	if err := s.client.postJSON(ctx, s.repository+"/issues", s.header, map[string]any{"title": req.Title, "body": req.Body}, &reply); err != nil {
+	if err := s.client.postJSON(ctx, s.repository+"/issues", s.header, body, &reply); err != nil {
 		return Issue{}, err
 	}
 

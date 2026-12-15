@@ -126,7 +126,9 @@ is an open request for the branch and base, the tab says so and links to that on
 
 **New issue…** in the header asks for a title and an optional description (Ctrl+Enter in the description confirms).
 The app creates the issue on the forge (GitHub, GitLab, Forgejo, Gitea or Codeberg), shows its number with a link to
-open it, and refreshes the list. Labels, assignees and milestones stay on the forge, where they belong.
+open it, and refreshes the list. The issue is assigned to you: the user of the token that creates it. Where the forge
+doesn't allow that (on GitHub, a repository you can't write to), or the token may not read who you are, the issue is
+still created and the note says it wasn't assigned. Labels and milestones stay on the forge, where they belong.
 
 It needs a login for the forge, like creating a pull request does: a token under
 [Forge tokens](../logins-and-privacy/#forge-tokens-for-ssh-remotes-and-your-own-server), or, for an HTTPS remote, the

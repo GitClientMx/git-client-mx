@@ -156,6 +156,12 @@ func (a *AzureAdapter) DeleteRemoteBranch(ctx context.Context, branch string) er
 type azureUser struct {
 	ID   string `json:"id"`
 	Name string `json:"providerDisplayName"`
+	// Properties.Account is de unieke naam van het account (meestal het e-mailadres): een weergavenaam kan dubbel zijn.
+	Properties struct {
+		Account struct {
+			Value string `json:"$value"`
+		} `json:"Account"`
+	} `json:"properties"`
 }
 
 // connectedUser is de gebruiker van het token.

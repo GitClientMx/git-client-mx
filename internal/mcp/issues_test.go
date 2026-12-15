@@ -17,6 +17,8 @@ type fakeForge struct {
 	created []services.IssueInput
 	posted  []string
 	err     error
+	// assignee is aan wie de forge een nieuwe issue toewijst; leeg is niemand.
+	assignee string
 }
 
 func (f *fakeForge) CreateIssue(_ context.Context, _ string, input services.IssueInput) (services.IssueResult, error) {
@@ -28,7 +30,7 @@ func (f *fakeForge) CreateIssue(_ context.Context, _ string, input services.Issu
 	}
 	f.created = append(f.created, input)
 
-	return services.IssueResult{URL: "https://forge.example/team/app/issues/21", Number: 21}, nil
+	return services.IssueResult{URL: "https://forge.example/team/app/issues/21", Number: 21, Assignee: f.assignee}, nil
 }
 
 func (f *fakeForge) CloseIssue(_ context.Context, _ string, number int, comment string) (services.IssueResult, error) {
@@ -145,7 +147,7 @@ func TestCreateIssueTool(t *testing.T) {
 		t.Fatal("create_issue hoort er zonder forge niet te zijn")
 	}
 
-	forge := &fakeForge{}
+	forge := &fakeForge{assignee: "martijn"}
 	svc := r.tools.services
 	svc.Issues = forge
 	r.tools = NewTools(r.app, svc)
@@ -165,7 +167,7 @@ func TestCreateIssueTool(t *testing.T) {
 	}
 
 	r.app.approve = true
-	if text := r.ok("create_issue", args); !strings.Contains(text, "Created issue #21") || !strings.Contains(text, "/issues/21") {
+	if text := r.ok("create_issue", args); !strings.Contains(text, "Created issue #21 (assigned to martijn)") || !strings.Contains(text, "/issues/21") {
 		t.Errorf("create_issue = %s", text)
 	}
 	if len(forge.created) != 1 || forge.created[0].Title != "Crash on start" || !strings.HasPrefix(forge.created[0].Body, "Steps:") {
@@ -173,15 +175,20 @@ func TestCreateIssueTool(t *testing.T) {
 	}
 
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "Create issue: Crash on start" || !strings.Contains(strings.Join(asked.Details, "\n"), "Steps:") {
+	if asked.Title != "Create issue: Crash on start" || !strings.Contains(strings.Join(asked.Details, "\n"), "Steps:") || !strings.Contains(asked.Details[0], "assigned to you") {
 		t.Errorf("confirmation = %+v", asked)
 	}
 	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "create_issue" || last.Outcome != OutcomeDone {
 		t.Errorf("audit = %+v", last)
 	}
 
-	// Alleen een titel kan ook.
-	r.ok("create_issue", `{"title":"Only a title"}`)
+	// Alleen een titel kan ook; en wijst de forge niet toe, dan zegt het antwoord dat.
+	forge.mu.Lock()
+	forge.assignee = ""
+	forge.mu.Unlock()
+	if text := r.ok("create_issue", `{"title":"Only a title"}`); !strings.Contains(text, "not assigned to anyone") {
+		t.Errorf("create_issue zonder toewijzing = %s", text)
+	}
 	if len(forge.created) != 2 || forge.created[1].Body != "" {
 		t.Errorf("de forge kreeg %+v", forge.created)
 	}

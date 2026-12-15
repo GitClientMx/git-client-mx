@@ -60,7 +60,8 @@ export class RepositoryActions {
 
   /**
    * Vraagt titel en beschrijving, maakt de issue en ververst de lijst. Annuleren is geen fout. Zonder token zegt de tab eerst
-   * hoe je er een zet: anders typt de gebruiker een issue die de forge daarna niet aanneemt.
+   * hoe je er een zet: anders typt de gebruiker een issue die de forge daarna niet aanneemt. De backend wijst de issue toe
+   * aan de gebruiker van het token; de bevestiging zegt of de forge dat aannam.
    */
   async newIssue(): Promise<void> {
 
@@ -77,7 +78,10 @@ export class RepositoryActions {
     const result = await this.forge.createIssue(choice);
 
     if (result !== null) {
-      this.finish({ text: `Created issue #${result.number}.`, url: result.url });
+      const created = `Created issue #${result.number}`;
+      const text = result.assignee ? `${created} and assigned it to you.` : `${created}. The forge did not assign it to you.`;
+
+      this.finish({ text, url: result.url });
     }
   }
 

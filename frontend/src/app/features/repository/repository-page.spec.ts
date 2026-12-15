@@ -493,10 +493,23 @@ describe('RepositoryPage', () => {
       submit.click();
 
       await vi.waitFor(() => expect(backend.createIssue).toHaveBeenCalledWith(REPOSITORY.root, { title: 'Add dark mode', body: 'Please' }));
-      await vi.waitFor(() => expect(texts(root, '.note--ok')[0]).toContain('Created issue #8'));
+      await vi.waitFor(() => expect(texts(root, '.note--ok')[0]).toContain('Created issue #8 and assigned it to you.'));
       button(root.querySelector('.note--ok') as HTMLElement, 'Open it on the forge').click();
       expect(backend.openUrl).toHaveBeenCalledWith('https://forge.example/issues/8');
       expect(backend.repositoryActivity).toHaveBeenCalledTimes(2);
+    });
+
+    it('zegt het als de forge de issue niet aan de gebruiker toewees', async () => {
+      backend.createIssue.mockResolvedValue({ url: 'https://forge.example/issues/8', number: 8 });
+      const root = await render();
+
+      button(root.querySelector('.head') as HTMLElement, 'New issue').click();
+      await vi.waitFor(() => expect(document.querySelector('#issue-title')).not.toBeNull());
+      fillIn('Broken');
+      await vi.waitFor(() => expect((document.querySelector('form button[type=submit]') as HTMLButtonElement).disabled).toBe(false));
+      (document.querySelector('form button[type=submit]') as HTMLButtonElement).click();
+
+      await vi.waitFor(() => expect(texts(root, '.note--ok')[0]).toContain('Created issue #8. The forge did not assign it to you.'));
     });
 
     it('toont wat de forge zei als het mislukt', async () => {

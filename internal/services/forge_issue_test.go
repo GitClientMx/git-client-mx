@@ -150,3 +150,84 @@ func TestCommentOnIssueWithoutAKnownForgeIsUnsupported(t *testing.T) {
 		t.Errorf("zonder forge = %v; want %s", err, CodeForgeUnsupported)
 	}
 }
+
+func TestCreateIssueAssignsItToTheUserOfTheToken(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.user = "martijn"
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "geheim")
+
+	result, err := service.CreateIssue(context.Background(), e.root, IssueInput{Title: "  Crash on start ", Body: "Steps"})
+	if err != nil || result.Number != 8 || result.URL != "https://forge.example/team/app/issues/8" || result.Assignee != "martijn" {
+		t.Fatalf("CreateIssue = %+v, %v", result, err)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if want := `{"assignees":["martijn"],"body":"Steps","title":"Crash on start"}`; len(f.created) != 1 || f.created[0] != want {
+		t.Errorf("de forge kreeg %v, want %s", f.created, want)
+	}
+}
+
+func TestCreateIssueWithoutAKnownUserStaysUnassigned(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "geheim")
+
+	result, err := service.CreateIssue(context.Background(), e.root, IssueInput{Title: "Crash on start"})
+	if err != nil || result.Number != 8 || result.Assignee != "" {
+		t.Fatalf("CreateIssue = %+v, %v", result, err)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if want := `{"body":"","title":"Crash on start"}`; len(f.created) != 1 || f.created[0] != want {
+		t.Errorf("de forge kreeg %v, want %s", f.created, want)
+	}
+}
+
+func TestCreateIssueStillCreatesItWhenTheForgeRefusesTheAssignee(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.user, f.refuseAssignee = "martijn", true
+	e, _ := requestRepo(t, f)
+	service := requestService(e, f, "geheim")
+
+	result, err := service.CreateIssue(context.Background(), e.root, IssueInput{Title: "Crash on start"})
+	if err != nil || result.Number != 8 || result.Assignee != "" {
+		t.Fatalf("CreateIssue = %+v, %v", result, err)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.created) != 2 || !strings.Contains(f.created[0], "assignees") || strings.Contains(f.created[1], "assignees") {
+		t.Errorf("de forge kreeg %v, want eerst met en dan zonder toewijzing", f.created)
+	}
+}
+
+func TestCreateIssueRefusesWithoutATokenOrATitle(t *testing.T) {
+	t.Parallel()
+
+	f := newRequestForge(t)
+	f.user = "martijn"
+	e, _ := requestRepo(t, f)
+	ctx := context.Background()
+
+	if _, err := requestService(e, f, "").CreateIssue(ctx, e.root, IssueInput{Title: "x"}); errorCode(err) != CodeForgeNoToken {
+		t.Errorf("zonder token = %v; want %s", err, CodeForgeNoToken)
+	}
+	if _, err := requestService(e, f, "geheim").CreateIssue(ctx, e.root, IssueInput{Title: "  "}); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("zonder titel = %v; want %s", err, CodeInvalidArgument)
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.created) != 0 {
+		t.Errorf("de forge kreeg %v, want niets", f.created)
+	}
+}

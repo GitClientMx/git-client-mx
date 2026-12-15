@@ -35,7 +35,8 @@ func (t *Tools) issueTools() []tool {
 			Tool: Tool{
 				Name: "create_issue",
 				Description: "Create an issue on the forge (GitHub, GitLab, Forgejo, Gitea or Codeberg) behind the remote of the open repository, " +
-					"with a title and an optional description. Labels, assignees and milestones are not set; the user does that on the forge. " +
+					"with a title and an optional description. The issue is assigned to the user, whose token creates it, when the forge allows that. " +
+					"Labels and milestones are not set; the user does that on the forge. " +
 					"The app uses the token the user stored in it; you do not need one. Without a token for that forge, it says so and nothing " +
 					"is done. It returns the number and the URL of the new issue. The user can close it on the forge." + confirmNote2,
 				InputSchema: schema(map[string]any{
@@ -106,7 +107,7 @@ func (t *Tools) createIssue(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	details := []string{"On the forge behind the remote of this repository. It can be closed there."}
+	details := []string{"On the forge behind the remote of this repository, assigned to you. It can be closed there."}
 	if body != "" {
 		details = append(details, "Description: "+body)
 	}
@@ -118,7 +119,12 @@ func (t *Tools) createIssue(ctx context.Context, c call) (any, error) {
 			return nil, err
 		}
 
-		return fmt.Sprintf("Created issue #%d: %s", created.Number, created.URL), nil
+		assigned := "not assigned to anyone: the forge did not accept that"
+		if created.Assignee != "" {
+			assigned = "assigned to " + created.Assignee
+		}
+
+		return fmt.Sprintf("Created issue #%d (%s): %s", created.Number, assigned, created.URL), nil
 	})
 }
 
