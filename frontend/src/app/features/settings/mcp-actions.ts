@@ -18,7 +18,7 @@ export const ACTIONS: readonly ActionOption[] = [
   { key: 'undo', label: 'Undo', hint: 'Undo an action from the Undo list, such as a commit, a merge or a dropped stash.' },
   { key: 'snapshots', label: 'Restore snapshots', hint: 'Put a snapshot of uncommitted work back in the working tree. It never overwrites newer changes.' },
   { key: 'notes', label: 'Write notes', hint: 'Let agents write notes in the shared notebook of the repository. Reading the notes is always allowed.' },
-  { key: 'issues', label: 'Create and close issues', hint: 'Let agents create or close an issue on the forge, using the token you stored in this app. They never see the token.' },
+  { key: 'issues', label: 'Create and close issues', hint: 'Let agents create, close or comment on an issue on the forge, using the token you stored in this app. They never see the token.' },
   { key: 'rebase', label: 'Fold into earlier commits and rebase', hint: 'Let agents fold changes into earlier commits, or rebase the current or an agent branch. Pushed commits are never rewritten.' },
   { key: 'merge', label: 'Merge into the current branch', hint: 'Let agents merge a branch or tag into the current branch. You see a trial merge first, and conflicts stay yours.' },
   { key: 'operation', label: 'Continue or abort a merge or rebase', hint: 'Let agents continue, skip or abort what is in progress, after resolving conflicts. It may be one you started yourself.' },

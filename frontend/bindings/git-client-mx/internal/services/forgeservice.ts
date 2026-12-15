@@ -71,6 +71,18 @@ export function CloseIssue(root: string, $number: number, comment: string): $Can
 }
 
 /**
+ * CommentOnIssue zet een reactie onder issue number op de forge achter de remote van root; alleen tekst, geen labels of
+ * toewijzing. Zonder token is de fout CodeForgeNoToken, voor er iets gevraagd wordt; een forge die het niet kan (Bitbucket)
+ * geeft CodeForgeUnsupported. Het antwoord in de cache van de tab Repository geldt daarna niet meer: het aantal reacties
+ * verandert.
+ */
+export function CommentOnIssue(root: string, $number: number, body: string): $CancellablePromise<$models.PostedComment> {
+    return $Call.ByID(3998872397, root, $number, body).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * CommentOnLine zet een reactie bij de regels line tot en met endLine (0 voor één regel) van path in de diff van request number, aan
  * de kant side ("new" of "old"). expectedSHA is de tip van de bronbranch waar de gebruiker naar keek; de forge hangt de reactie
  * daaraan. Staat de regel niet in de diff van de forge (de branch is lokaal verder of anders), dan weigert de forge en komt zijn

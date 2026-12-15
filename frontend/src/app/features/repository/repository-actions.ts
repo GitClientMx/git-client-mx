@@ -15,6 +15,7 @@ import { CommitRuns } from './repository-runs';
 import { issueInitial } from '../worktrees/issue-task';
 import { askPullRequest } from '../worktrees/pull-request-dialog';
 import { askCloseIssue } from './issue-close-dialog';
+import { askIssueComment } from './issue-comment-dialog';
 import { askIssue } from './issue-dialog';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
 
@@ -147,6 +148,26 @@ export class RepositoryActions {
       // De tooltip bij #nummer elders in de app hoort niet meer "open" te zeggen.
       this.issues.forget(item.number);
       this.finish({ text: `Closed issue #${item.number}.`, url: result.url });
+    }
+  }
+
+  /** Vraagt de tekst van een reactie en zet die onder de issue; de lijst in de tab telt de reactie bij het volgende antwoord. */
+  async commentOnIssue(item: IssueItem): Promise<void> {
+
+    if (!this.canChange()) {
+      return;
+    }
+
+    const text = await askIssueComment(this.dialog, { number: item.number, title: item.title, host: this.store.activity().host });
+
+    if (text === null) {
+      return;
+    }
+
+    const result = await this.forge.commentOnIssue(item.number, text);
+
+    if (result !== null) {
+      this.finish({ text: `Commented on issue #${item.number}.`, url: result.url });
     }
   }
 

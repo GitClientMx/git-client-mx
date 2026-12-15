@@ -351,7 +351,7 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	"create_tag, rename_branch, delete_branch, rebase, fetch, pull, push, stash_push, stash_apply, stash_drop, cherry_pick (cherry-pick), revert, " +
 	"merge, fixup, absorb, chain_rebase (these three after their plan tool), continue_operation, skip_commit, abort_operation, bisect_start, " +
 	"bisect_mark, bisect_run, bisect_stop (a bisect changes the files in the working tree), undo_action (undo), restore_snapshot, create_issue, " +
-	"close_issue, create_pull_request, comment_on_pull_request, remember (a note for other agents).\n\n" +
+	"close_issue, comment_on_issue, create_pull_request, comment_on_pull_request, remember (a note for other agents).\n\n" +
 	"The user can also start prompts, such as a review of the staged changes. A client can subscribe to gitmx://status and gitmx://worktrees."
 
 // maxInstructions is waar Claude Code de instructies van een MCP-server afkapt; wat erna komt, leest het model niet.

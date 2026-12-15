@@ -41,8 +41,8 @@ A repository without a remote has nothing to read from a forge, so the tab says 
 **Add remote…** for an address you already have, and **Create repository and push…**, which opens [Publish to a forge](../publish-to-a-forge/)
 (it needs a current branch).
 
-You can't comment on or merge a pull request from here, but you can create and close issues and create pull requests.
-All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg).
+You can't comment on or merge a pull request from here, but you can create, comment on and close issues and create pull requests.
+All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg); commenting on an issue also works on Azure DevOps.
 
 On Azure DevOps the runs are those of Azure Pipelines, and the issues are the work items of the whole project.
 
@@ -63,6 +63,9 @@ Below it, **In this repository** lists the commits whose message mentions the is
   who can edit the issue can influence what the agent is asked to do.
 - **Close issue…** closes the issue on the forge, after you confirm (see below). It is not there for an issue that is
   closed already.
+- **Comment…** asks for a text in Markdown and posts it under the issue, in your name (Ctrl+Enter posts it). It is also
+  there for a closed issue. Labels, assignees and milestones stay with the forge. Without a token for the forge the tab
+  first says how to add one. Bitbucket has no issues in the app.
 - **Open on the forge** opens the issue in your browser. That is where the comments are; the tab only counts them.
 - **Copy link** copies its address; **Copy as task** copies the same task text that New agent starts with.
 

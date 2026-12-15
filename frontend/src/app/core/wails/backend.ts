@@ -2180,6 +2180,12 @@ export class Backend {
     return call(() => ForgeService.CloseIssue(root, number, comment));
   }
 
+  /** Zet een reactie in Markdown onder een issue op de forge achter de remote; labels en toewijzing blijven bij de forge. */
+  commentOnIssue(root: string, number: number, body: string): Promise<PostedComment> {
+
+    return call(() => ForgeService.CommentOnIssue(root, number, body));
+  }
+
   /** Hoe de forge deze repository laat mergen: alleen de manieren die hij toestaat. Alleen lezen. */
   mergeOptions(root: string): Promise<MergeOptionsInfo> {
 
