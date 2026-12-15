@@ -307,7 +307,10 @@ func (w *Workspace) snapshot(ctx context.Context, root string, paths []string) (
 	for _, path := range paths {
 		file := undoFile{Path: path}
 
-		full := filepath.Join(root, filepath.FromSlash(path))
+		full, err := joinInRoot(root, path)
+		if err != nil {
+			return nil, err
+		}
 		info, err := os.Lstat(full)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -342,7 +345,11 @@ func (w *Workspace) afterSnapshot(ctx context.Context, root string, files []undo
 
 // currentHash is de hash van het bestand zoals het nu in de werkmap staat, of leeg als het er niet is.
 func (w *Workspace) currentHash(ctx context.Context, root, path string) (string, error) {
-	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+	full, err := joinInRoot(root, path)
+	if err != nil {
+		return "", err
+	}
+	content, err := os.ReadFile(full)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
@@ -670,10 +677,10 @@ func (w *Workspace) hasTrackedChanges(ctx context.Context, root string) (bool, e
 // restoreFiles zet bestanden terug zoals ze voor het weggooien waren.
 func (s *UndoService) restoreFiles(ctx context.Context, root string, files []undoFile) error {
 	for _, f := range files {
-		if err := validPath(f.Path); err != nil {
+		full, err := joinInRoot(root, f.Path)
+		if err != nil {
 			return err
 		}
-		full := filepath.Join(root, filepath.FromSlash(f.Path))
 
 		if f.Before == "" {
 			if err := os.Remove(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -689,6 +696,10 @@ func (s *UndoService) restoreFiles(ctx context.Context, root string, files []und
 		}
 		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
 			return err
+		}
+		// Een symlink als bestand: WriteFile zou hem volgen naar wat daarachter staat.
+		if info, err := os.Lstat(full); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return invalidArgument("path is a symlink: " + f.Path)
 		}
 		mode := f.Mode
 		if mode == 0 {

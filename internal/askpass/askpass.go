@@ -14,6 +14,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -120,7 +121,8 @@ func (s *Server) handle(conn net.Conn) {
 	if err := json.NewDecoder(io.LimitReader(conn, 64<<10)).Decode(&req); err != nil {
 		return
 	}
-	if req.Token != s.token {
+	// In vaste tijd: de lengte van het token is bekend, de inhoud niet.
+	if subtle.ConstantTimeCompare([]byte(req.Token), []byte(s.token)) != 1 {
 		return
 	}
 

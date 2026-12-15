@@ -189,3 +189,21 @@ Het certificaat is een jaar geldig. Handtekeningen met een tijdstempel blijven d
 
 3. Zet de nieuwe regel bovenaan in [build/release/signing-certificate.txt](../build/release/signing-certificate.txt): `<sha256> <thumbprint> <geldig tot>`. Laat de oude staan tot de eerste release met het nieuwe certificaat uit is. Commit dat, en zorg dat het in de getagde commit zit: de CI aanvaardt alleen certificaten uit de lijst van die commit.
 4. Een nieuw certificaat begint bij SmartScreen zonder reputatie. De eerste downloads kunnen weer **Windows protected your PC** geven.
+
+## De updatesleutel vervangen of intrekken
+
+Dit is een andere sleutel dan het certificaat hierboven: het ed25519-paar (`UPDATE_SIGN_KEY` en `UPDATE_PUBLIC_KEY`) waarmee `SHA256SUMS` ondertekend wordt. De publieke sleutel zit in elke build (`-X main.updateKey`); een geïnstalleerde app vertrouwt dus alleen de sleutel waarmee hij gebouwd is. Er is geen ingebouwde intrekking: een app die de oude sleutel heeft, controleert nooit tegen een nieuwe.
+
+**Geplande vervanging (de sleutel is niet gelekt):**
+
+1. Maak een nieuw paar: `go run ./build/release/sumsign -generate`. Bewaar de nieuwe geheime sleutel buiten de repository.
+2. Bouw een release (versie N) met de **nieuwe** publieke sleutel in `UPDATE_PUBLIC_KEY`, maar onderteken `SHA256SUMS` nog met de **oude** geheime sleutel. Geïnstalleerde apps accepteren die update, en daarna vertrouwen ze de nieuwe sleutel.
+3. Zet pas daarna `UPDATE_SIGN_KEY` op de nieuwe geheime sleutel; release N+1 en later zijn met de nieuwe sleutel ondertekend.
+4. Wacht met het weggooien van de oude geheime sleutel tot de meeste gebruikers op N of nieuwer zitten. Een app die N overslaat, kan N+1 niet meer controleren: die gebruiker moet de installer van N of nieuwer zelf downloaden.
+
+**Gelekte of vermoedelijk gelekte geheime sleutel:**
+
+1. Zet de oude `UPDATE_SIGN_KEY` meteen uit de CI-geheimen en publiceer niets meer daarmee.
+2. Maak een nieuw paar en bouw een release met de nieuwe publieke sleutel. Een aanvaller met de oude sleutel kan nog steeds updates tekenen die bestaande installaties aanvaarden; die installaties kunnen we niet op afstand intrekken.
+3. Zeg de gebruikers in de release-notes en op de site dat ze de nieuwe installer **met de hand** downloaden en dat de automatische update van oudere versies niet te vertrouwen is. Dit is de enige manier om de oude sleutel uit een bestaande installatie te krijgen.
+4. Ondertekende installers (het Certum-certificaat) blijven een tweede controle: een installer zonder geldige handtekening geeft Windows SmartScreen.

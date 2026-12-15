@@ -63,6 +63,8 @@ const maxHookBody = 1 << 20
 type hookTarget struct {
 	terminal string
 	file     string
+	// curl is het configuratiebestand van curl.exe met de url (en dus het geheim) voor de SessionStart-hook.
+	curl string
 }
 
 // AgentHooks ontvangt de hooks van Claude Code in de terminals van de app. De listener start bij
@@ -112,10 +114,17 @@ func (h *AgentHooks) Prepare(terminal string) (string, error) {
 		return "", err
 	}
 	file := filepath.Join(h.dir, secret+".json")
-	if err := os.WriteFile(file, h.settings(secret), 0o600); err != nil {
+	curl := filepath.Join(h.dir, secret+".curl")
+	// Het geheim staat in een bestand voor de gebruiker alleen, niet op de commandoregel: die staat in de processenlijst.
+	if err := os.WriteFile(curl, []byte(fmt.Sprintf("url = %q\n", h.hookURL(secret, "SessionStart"))), 0o600); err != nil {
 		return "", err
 	}
-	h.targets[secret] = hookTarget{terminal: terminal, file: file}
+	if err := os.WriteFile(file, h.settings(secret, curl), 0o600); err != nil {
+		_ = os.Remove(curl) //nolint:errcheck // Opruimen is een gunst.
+
+		return "", err
+	}
+	h.targets[secret] = hookTarget{terminal: terminal, file: file, curl: curl}
 
 	return file, nil
 }
@@ -128,6 +137,7 @@ func (h *AgentHooks) Release(terminal string) {
 	for secret, target := range h.targets {
 		if target.terminal == terminal {
 			_ = os.Remove(target.file) //nolint:errcheck // Een bestand dat er niet meer is, is ook goed.
+			_ = os.Remove(target.curl) //nolint:errcheck // Idem.
 			delete(h.targets, secret)
 		}
 	}
@@ -139,6 +149,7 @@ func (h *AgentHooks) Close() {
 	server := h.server
 	for secret, target := range h.targets {
 		_ = os.Remove(target.file) //nolint:errcheck // Zie Release.
+		_ = os.Remove(target.curl) //nolint:errcheck // Idem.
 		delete(h.targets, secret)
 	}
 	h.server, h.listener = nil, nil
@@ -158,9 +169,11 @@ func (h *AgentHooks) listenLocked() error {
 	}
 
 	// Bestanden van een vorig proces dat niet netjes stopte: hun geheimen werken toch niet meer.
-	if old, err := filepath.Glob(filepath.Join(h.dir, "*.json")); err == nil {
-		for _, file := range old {
-			_ = os.Remove(file) //nolint:errcheck // Opruimen is een gunst.
+	for _, pattern := range []string{"*.json", "*.curl"} {
+		if old, err := filepath.Glob(filepath.Join(h.dir, pattern)); err == nil {
+			for _, file := range old {
+				_ = os.Remove(file) //nolint:errcheck // Opruimen is een gunst.
+			}
 		}
 	}
 
@@ -173,7 +186,7 @@ func (h *AgentHooks) listenLocked() error {
 	}
 
 	server := &http.Server{
-		Handler:           http.HandlerFunc(h.serve),
+		Handler:           onlyHost(listener.Addr().String(), http.HandlerFunc(h.serve)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 	}
@@ -184,15 +197,15 @@ func (h *AgentHooks) listenLocked() error {
 }
 
 // settings is het instellingenbestand voor Claude Code: per hook een aanroep naar de app.
-func (h *AgentHooks) settings(secret string) []byte {
+func (h *AgentHooks) settings(secret, curlConfig string) []byte {
 	hooks := map[string]any{}
 	for _, event := range hookEvents {
-		url := fmt.Sprintf("http://%s/hook/%s/%s", h.listener.Addr(), secret, event)
+		url := h.hookURL(secret, event)
 		hook := map[string]any{"type": "http", "url": url, "timeout": 5}
 		if event == "SessionStart" {
 			// Bij SessionStart roept Claude Code geen http-hooks aan, alleen opdrachten; curl.exe (onderdeel van Windows) stuurt
 			// dan dezelfde melding van stdin door. De aanhalingstekens om @- zijn voor PowerShell, zonder Git Bash.
-			hook = map[string]any{"type": "command", "command": `curl.exe --silent --noproxy "*" --max-time 5 --data-binary "@-" ` + url, "timeout": 10}
+			hook = map[string]any{"type": "command", "command": `curl.exe --silent --noproxy "*" --max-time 5 --data-binary "@-" --config "` + filepath.ToSlash(curlConfig) + `"`, "timeout": 10}
 		}
 		group := map[string]any{"hooks": []any{hook}}
 		if event == "PreToolUse" {
@@ -203,6 +216,11 @@ func (h *AgentHooks) settings(secret string) []byte {
 	data, _ := json.Marshal(map[string]any{"hooks": hooks}) //nolint:errcheck // Alleen strings en getallen.
 
 	return data
+}
+
+// hookURL is het adres van de hook voor dit geheim en deze gebeurtenis. Onder h.mu, met een listener.
+func (h *AgentHooks) hookURL(secret, event string) string {
+	return fmt.Sprintf("http://%s/hook/%s/%s", h.listener.Addr(), secret, event)
 }
 
 // serve neemt een hook aan: /hook/<geheim>/<gebeurtenis>, met de JSON van Claude Code als body.
@@ -320,4 +338,18 @@ func (h *AgentHooks) PrepareOrNone(terminal string) string {
 	}
 
 	return file
+}
+
+// onlyHost laat alleen verzoeken door met de kop Host van de eigen listener. Tegen DNS-rebinding: een
+// webpagina kan een naam naar 127.0.0.1 laten wijzen, maar de Host blijft die naam.
+func onlyHost(host string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != host {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }

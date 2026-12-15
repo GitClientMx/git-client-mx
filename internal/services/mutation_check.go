@@ -329,7 +329,11 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 
 	var candidates []mutationSite
 	for _, name := range names {
-		src, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		full, err := joinInRoot(dir, name)
+		if err != nil {
+			continue
+		}
+		src, err := os.ReadFile(full)
 		if err != nil {
 			continue
 		}
