@@ -21,9 +21,6 @@ import (
 	"git-client-mx/internal/settings"
 )
 
-// EventAssistant brengt een Event naar de frontend.
-const EventAssistant = "assistant:event"
-
 // keyName is de naam van de sleutel in assistant-secrets.dat.
 const keyName = "anthropic"
 

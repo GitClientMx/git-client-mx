@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
@@ -772,7 +773,7 @@ func TestConfirmWaitsForAnswer(t *testing.T) {
 		done <- approved && err == nil
 	}()
 
-	request := notifier.wait(t, EventConfirm).(ConfirmRequest)
+	request := notifier.wait(t, events.NameMCPConfirm).(ConfirmRequest)
 	service.Answer(context.Background(), "onbekend", false)
 	service.Answer(context.Background(), request.ID, true)
 	if !<-done {
@@ -784,7 +785,7 @@ func TestConfirmWaitsForAnswer(t *testing.T) {
 	if _, err := endpoint.Confirm(context.Background(), ConfirmRequest{Title: "Te laat"}); !errors.Is(err, ErrNoAnswer) {
 		t.Errorf("Confirm without an answer = %v", err)
 	}
-	if notifier.wait(t, EventConfirmClosed) == nil {
+	if notifier.wait(t, events.NameMCPConfirmClosed) == nil {
 		t.Error("no close event")
 	}
 }

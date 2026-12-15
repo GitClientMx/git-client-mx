@@ -53,11 +53,11 @@ import { Conversation as SavedConversation, Excerpt as TranscriptExcerpt, Summar
 import { DialogService } from '@bindings/git-client-mx/internal/desktop';
 import { CommandEntry } from '@bindings/git-client-mx/internal/git';
 import { CIState } from '@bindings/git-client-mx/internal/forge';
-import { AuditEntry, ConfirmRequest, EndpointService, EndpointStatus, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
+import { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
+import { AuditEntry, EndpointService, EndpointStatus, GuiState } from '@bindings/git-client-mx/internal/mcp';
 import {
   AcrossRepository,
   AcrossService,
-  AskpassRequest,
   AdversaryService,
   AdversaryProposal,
   AdversaryState,
@@ -123,7 +123,6 @@ import {
   ForgeService,
   Group,
   GroupFetch,
-  GroupFetchProgress,
   GroupService,
   GitFlowFinish,
   GitFlowService,
@@ -284,7 +283,6 @@ import {
   SubtreeRequest,
   SubmoduleService,
   Status,
-  SyncProgress,
   SyncService,
   SystemService,
   ReleasePageInfo,
@@ -320,7 +318,6 @@ import {
   TagRequest,
   Terminal,
   TerminalPrompt,
-  TerminalExit,
   TerminalService,
   TestSuggestion,
   UndoItem,
@@ -362,7 +359,6 @@ export type {
   AgentStatus,
   Origin,
   ShareRow,
-  AskpassRequest,
   AttentionSetting,
   AutostartStatus,
   BackgroundFetch,
@@ -585,7 +581,6 @@ export type {
   SubmoduleRange,
   SubmoduleRequest,
   SubtreeRequest,
-  SyncProgress,
   TagDetails,
   TagOnRemote,
   TagInfo,
@@ -612,7 +607,6 @@ export type {
   Group,
   GroupFolder,
   GroupFetch,
-  GroupFetchProgress,
   GroupFetchResult,
   ReviewThread,
   ReviewThreads,
@@ -637,7 +631,6 @@ export type {
   TagRequest,
   Terminal,
   TerminalPrompt,
-  TerminalExit,
   TestSuggestion,
   UndoItem,
   UpdateStatus,
@@ -667,7 +660,9 @@ export type RoutineSchedule = '' | 'daily' | `daily@${string}` | 'after_merge';
 export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
-export type { AuditEntry, ConfirmRequest, EndpointStatus, FileSelection, GuiState, LastCall, ShowRequest } from '@bindings/git-client-mx/internal/mcp';
+export type { AuditEntry, EndpointStatus, FileSelection, GuiState } from '@bindings/git-client-mx/internal/mcp';
+export type { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
+export { SyncOperation } from '@bindings/git-client-mx/internal/events';
 export type {
   AgentBoundary,
   LessonEvent,
@@ -767,7 +762,6 @@ export {
   SnapshotReason,
   SubmoduleState,
   SubtreeAction,
-  SyncOperation,
   UndoKind,
 } from '@bindings/git-client-mx/internal/services';
 

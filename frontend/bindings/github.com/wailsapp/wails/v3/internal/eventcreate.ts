@@ -11,7 +11,7 @@ import { Create as $Create } from "@wailsio/runtime";
 import * as assistant$0 from "../../../../../git-client-mx/internal/assistant/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as mcp$0 from "../../../../../git-client-mx/internal/mcp/models.js";
+import * as events$0 from "../../../../../git-client-mx/internal/events/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as services$0 from "../../../../../git-client-mx/internal/services/models.js";
@@ -36,19 +36,19 @@ function configure() {
 }
 
 // Private type creation functions
-const $$createType0 = services$0.AskpassRequest.createFrom;
+const $$createType0 = events$0.AskpassRequest.createFrom;
 const $$createType1 = assistant$0.Event.createFrom;
 const $$createType2 = services$0.BisectRunEvent.createFrom;
-const $$createType3 = services$0.FileChanged.createFrom;
-const $$createType4 = services$0.ForgeChanged.createFrom;
-const $$createType5 = services$0.GroupFetchProgress.createFrom;
-const $$createType6 = mcp$0.LastCall.createFrom;
-const $$createType7 = mcp$0.ConfirmRequest.createFrom;
-const $$createType8 = mcp$0.ShowRequest.createFrom;
+const $$createType3 = events$0.FileChanged.createFrom;
+const $$createType4 = events$0.ForgeChanged.createFrom;
+const $$createType5 = events$0.GroupFetchProgress.createFrom;
+const $$createType6 = events$0.LastCall.createFrom;
+const $$createType7 = events$0.ConfirmRequest.createFrom;
+const $$createType8 = events$0.ShowRequest.createFrom;
 const $$createType9 = services$0.ScheduleRecord.createFrom;
-const $$createType10 = services$0.SyncProgress.createFrom;
-const $$createType11 = services$0.TerminalExit.createFrom;
-const $$createType12 = services$0.TerminalOutput.createFrom;
+const $$createType10 = events$0.SyncProgress.createFrom;
+const $$createType11 = events$0.TerminalExit.createFrom;
+const $$createType12 = events$0.TerminalOutput.createFrom;
 const $$createType13 = services$0.TerminalPrompt.createFrom;
 
 configure();

@@ -7,6 +7,9 @@ import { Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as events$0 from "../events/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as settings$0 from "../settings/models.js";
 
 /**
@@ -71,75 +74,6 @@ export class AuditEntry {
             $$parsedSource["at"] = $$createField0_0($$parsedSource["at"]);
         }
         return new AuditEntry($$parsedSource as Partial<AuditEntry>);
-    }
-}
-
-/**
- * ConfirmRequest vraagt de gebruiker een actie van een MCP-client goed te keuren. De teksten zijn
- * voor de gebruiker, en Engels zoals de rest van de app.
- */
-export class ConfirmRequest {
-    "id": string;
-
-    /**
-     * Client is de naam die de client opgaf, of leeg.
-     */
-    "client": string;
-    "tool": string;
-    "repository": string;
-
-    /**
-     * Title is wat er gebeurt, zoals "Commit to main".
-     */
-    "title": string;
-
-    /**
-     * Details zijn de regels eronder: paden, het commitbericht.
-     */
-    "details": string[];
-
-    /**
-     * Danger: na de actie is het niet zomaar terug te draaien (een push).
-     */
-    "danger": boolean;
-
-    /** Creates a new ConfirmRequest instance. */
-    constructor($$source: Partial<ConfirmRequest> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("client" in $$source)) {
-            this["client"] = "";
-        }
-        if (!("tool" in $$source)) {
-            this["tool"] = "";
-        }
-        if (!("repository" in $$source)) {
-            this["repository"] = "";
-        }
-        if (!("title" in $$source)) {
-            this["title"] = "";
-        }
-        if (!("details" in $$source)) {
-            this["details"] = [];
-        }
-        if (!("danger" in $$source)) {
-            this["danger"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new ConfirmRequest instance from a string or object.
-     */
-    static createFrom($$source: any = {}): ConfirmRequest {
-        const $$createField5_0 = $$createType0;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("details" in $$parsedSource) {
-            $$parsedSource["details"] = $$createField5_0($$parsedSource["details"]);
-        }
-        return new ConfirmRequest($$parsedSource as Partial<ConfirmRequest>);
     }
 }
 
@@ -218,8 +152,8 @@ export class EndpointStatus {
      * Creates a new EndpointStatus instance from a string or object.
      */
     static createFrom($$source: any = {}): EndpointStatus {
-        const $$createField7_0 = $$createType2;
-        const $$createField8_0 = $$createType0;
+        const $$createField7_0 = $$createType1;
+        const $$createField8_0 = $$createType2;
         const $$createField9_0 = $$createType3;
         const $$createField10_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
@@ -336,97 +270,19 @@ export class GuiState {
 }
 
 /**
- * LastCall is de laatste aanroep van een tool, voor Instellingen.
+ * LastCall is de data van events.NameMCPActivity; het type staat bij de events.
  */
-export class LastCall {
-    "at": Date;
-    "tool": string;
-    "client": string;
-    "failed": boolean;
-
-    /** Creates a new LastCall instance. */
-    constructor($$source: Partial<LastCall> = {}) {
-        if (!("at" in $$source)) {
-            this["at"] = new Date("0001-01-01T00:00:00.000Z");
-        }
-        if (!("tool" in $$source)) {
-            this["tool"] = "";
-        }
-        if (!("client" in $$source)) {
-            this["client"] = "";
-        }
-        if (!("failed" in $$source)) {
-            this["failed"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new LastCall instance from a string or object.
-     */
-    static createFrom($$source: any = {}): LastCall {
-        const $$createField0_0 = $Create.DateFromTime;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("at" in $$parsedSource) {
-            $$parsedSource["at"] = $$createField0_0($$parsedSource["at"]);
-        }
-        return new LastCall($$parsedSource as Partial<LastCall>);
-    }
-}
+export const LastCall = events$0.LastCall;
 
 /**
- * ShowRequest laat de app iets tonen: een bestand bij Wijzigingen, of een commit bij Historie.
+ * LastCall is de data van events.NameMCPActivity; het type staat bij de events.
  */
-export class ShowRequest {
-    "root": string;
-
-    /**
-     * Kind is "file" of "commit".
-     */
-    "kind": string;
-    "path": string;
-
-    /**
-     * Area is bij een bestand de lijst: staged, unstaged of conflicted.
-     */
-    "area": string;
-    "hash": string;
-
-    /** Creates a new ShowRequest instance. */
-    constructor($$source: Partial<ShowRequest> = {}) {
-        if (!("root" in $$source)) {
-            this["root"] = "";
-        }
-        if (!("kind" in $$source)) {
-            this["kind"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("area" in $$source)) {
-            this["area"] = "";
-        }
-        if (!("hash" in $$source)) {
-            this["hash"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new ShowRequest instance from a string or object.
-     */
-    static createFrom($$source: any = {}): ShowRequest {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new ShowRequest($$parsedSource as Partial<ShowRequest>);
-    }
-}
+export type LastCall = events$0.LastCall;
 
 // Private type creation functions
-const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = LastCall.createFrom;
-const $$createType2 = $Create.Nullable($$createType1);
+const $$createType0 = events$0.LastCall.createFrom;
+const $$createType1 = $Create.Nullable($$createType0);
+const $$createType2 = $Create.Array($Create.Any);
 const $$createType3 = $Create.Map($Create.Any, $Create.Any);
 const $$createType4 = settings$0.MCPActions.createFrom;
 const $$createType5 = FileSelection.createFrom;

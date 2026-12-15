@@ -1239,45 +1239,6 @@ export class ApplyResult {
 }
 
 /**
- * AskpassRequest is een vraag van git of ssh aan de gebruiker.
- */
-export class AskpassRequest {
-    /**
-     * ID hoort terug te komen in AskpassService.Answer.
-     */
-    "id": string;
-    "prompt": string;
-
-    /**
-     * Secret betekent: verberg wat de gebruiker typt.
-     */
-    "secret": boolean;
-
-    /** Creates a new AskpassRequest instance. */
-    constructor($$source: Partial<AskpassRequest> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("prompt" in $$source)) {
-            this["prompt"] = "";
-        }
-        if (!("secret" in $$source)) {
-            this["secret"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new AskpassRequest instance from a string or object.
-     */
-    static createFrom($$source: any = {}): AskpassRequest {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new AskpassRequest($$parsedSource as Partial<AskpassRequest>);
-    }
-}
-
-/**
  * AttentionKind is een soort melding; per soort is ze aan of uit te zetten.
  */
 export enum AttentionKind {
@@ -2129,7 +2090,7 @@ export class BisectRun {
 }
 
 /**
- * BisectRunEvent is de data van EventBisectRun.
+ * BisectRunEvent is de data van events.NameBisectRun.
  */
 export class BisectRunEvent {
     "root": string;
@@ -4907,34 +4868,6 @@ export class FeedbackDelivery {
 }
 
 /**
- * FileChanged zegt welk bestand veranderde.
- */
-export class FileChanged {
-    "root": string;
-    "path": string;
-
-    /** Creates a new FileChanged instance. */
-    constructor($$source: Partial<FileChanged> = {}) {
-        if (!("root" in $$source)) {
-            this["root"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new FileChanged instance from a string or object.
-     */
-    static createFrom($$source: any = {}): FileChanged {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new FileChanged($$parsedSource as Partial<FileChanged>);
-    }
-}
-
-/**
  * FileContent is een bestand zoals het in een commit stond.
  */
 export class FileContent {
@@ -5744,30 +5677,6 @@ export class ForgeAccount {
 }
 
 /**
- * ForgeChanged zegt van welke repository de activiteit (runs, issues of pull requests) veranderde.
- */
-export class ForgeChanged {
-    "root": string;
-
-    /** Creates a new ForgeChanged instance. */
-    constructor($$source: Partial<ForgeChanged> = {}) {
-        if (!("root" in $$source)) {
-            this["root"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new ForgeChanged instance from a string or object.
-     */
-    static createFrom($$source: any = {}): ForgeChanged {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new ForgeChanged($$parsedSource as Partial<ForgeChanged>);
-    }
-}
-
-/**
  * ForgeRepository is een repository bij een forge, om te kiezen bij Clone.
  */
 export class ForgeRepository {
@@ -6256,62 +6165,6 @@ export class GroupFetch {
             $$parsedSource["results"] = $$createField1_0($$parsedSource["results"]);
         }
         return new GroupFetch($$parsedSource as Partial<GroupFetch>);
-    }
-}
-
-/**
- * GroupFetchProgress is één voortgangsmelding van het ophalen van een groep.
- */
-export class GroupFetchProgress {
-    "group": string;
-    "path": string;
-    "name": string;
-    "state": string;
-
-    /**
-     * Detail zegt bij "failed" en "skipped" waarom.
-     */
-    "detail": string;
-
-    /**
-     * Done en Total zijn hoeveel repositories klaar zijn en hoeveel er zijn.
-     */
-    "done": number;
-    "total": number;
-
-    /** Creates a new GroupFetchProgress instance. */
-    constructor($$source: Partial<GroupFetchProgress> = {}) {
-        if (!("group" in $$source)) {
-            this["group"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("state" in $$source)) {
-            this["state"] = "";
-        }
-        if (!("detail" in $$source)) {
-            this["detail"] = "";
-        }
-        if (!("done" in $$source)) {
-            this["done"] = 0;
-        }
-        if (!("total" in $$source)) {
-            this["total"] = 0;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new GroupFetchProgress instance from a string or object.
-     */
-    static createFrom($$source: any = {}): GroupFetchProgress {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new GroupFetchProgress($$parsedSource as Partial<GroupFetchProgress>);
     }
 }
 
@@ -19567,87 +19420,6 @@ export class SubtreeRequest {
 }
 
 /**
- * SyncOperation is wat er gesynchroniseerd wordt.
- */
-export enum SyncOperation {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * De synchronisaties.
-     */
-    SyncFetch = "fetch",
-    SyncPull = "pull",
-    SyncPush = "push",
-
-    /**
-     * SyncClone is een clone van CloneService; Root is dan de nieuwe map.
-     */
-    SyncClone = "clone",
-
-    /**
-     * SyncSubmodules is het ophalen en bijwerken van submodules (SubmoduleService.Update).
-     */
-    SyncSubmodules = "submodules",
-
-    /**
-     * SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree). Alle waarden staan in dit blok:
-     * over twee bestanden verdeeld wisselt hun volgorde in de bindings per build.
-     */
-    SyncSubtree = "subtree",
-};
-
-/**
- * SyncProgress is één voortgangsmelding.
- */
-export class SyncProgress {
-    "root": string;
-    "operation": SyncOperation;
-
-    /**
-     * Phase is wat git doet, zoals "Receiving objects"; leeg als de regel geen fase had.
-     */
-    "phase": string;
-
-    /**
-     * Percent is 0 tot en met 100, of -1 zonder percentage.
-     */
-    "percent": number;
-    "text": string;
-
-    /** Creates a new SyncProgress instance. */
-    constructor($$source: Partial<SyncProgress> = {}) {
-        if (!("root" in $$source)) {
-            this["root"] = "";
-        }
-        if (!("operation" in $$source)) {
-            this["operation"] = SyncOperation.$zero;
-        }
-        if (!("phase" in $$source)) {
-            this["phase"] = "";
-        }
-        if (!("percent" in $$source)) {
-            this["percent"] = 0;
-        }
-        if (!("text" in $$source)) {
-            this["text"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new SyncProgress instance from a string or object.
-     */
-    static createFrom($$source: any = {}): SyncProgress {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new SyncProgress($$parsedSource as Partial<SyncProgress>);
-    }
-}
-
-/**
  * TagDetails is de detailweergave van een tag. De handtekening en de uitslag van de controle
  * komen van SigningService.TagSignatures (op dezelfde naam).
  */
@@ -20112,71 +19884,6 @@ export class Terminal {
     static createFrom($$source: any = {}): Terminal {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new Terminal($$parsedSource as Partial<Terminal>);
-    }
-}
-
-/**
- * TerminalExit meldt dat het programma in een terminal stopte.
- */
-export class TerminalExit {
-    "id": string;
-    "exitCode": number;
-
-    /** Creates a new TerminalExit instance. */
-    constructor($$source: Partial<TerminalExit> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("exitCode" in $$source)) {
-            this["exitCode"] = 0;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new TerminalExit instance from a string or object.
-     */
-    static createFrom($$source: any = {}): TerminalExit {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new TerminalExit($$parsedSource as Partial<TerminalExit>);
-    }
-}
-
-/**
- * TerminalOutput is wat het programma in een terminal schreef.
- */
-export class TerminalOutput {
-    "id": string;
-
-    /**
-     * Data is tekst met VT-escapecodes, voor xterm.js. In JSON is het base64: een stuk kan midden
-     * in een UTF-8-teken ophouden.
-     */
-    "data": string;
-
-    /** Creates a new TerminalOutput instance. */
-    constructor($$source: Partial<TerminalOutput> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("data" in $$source)) {
-            this["data"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new TerminalOutput instance from a string or object.
-     */
-    static createFrom($$source: any = {}): TerminalOutput {
-        const $$createField1_0 = $Create.ByteSlice;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("data" in $$parsedSource) {
-            $$parsedSource["data"] = $$createField1_0($$parsedSource["data"]);
-        }
-        return new TerminalOutput($$parsedSource as Partial<TerminalOutput>);
     }
 }
 

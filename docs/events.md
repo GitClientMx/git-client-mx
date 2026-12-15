@@ -1,7 +1,8 @@
 # Events: wie stuurt wat en wie luistert
 
-Stand: 15 december 2026, met de hand opgesteld uit de code (commit `35812244`). Regelnummers verschuiven; de bestandsnaam en
-de naam van de constante of functie zijn leidend.
+Stand: 15 december 2026, met de hand opgesteld uit de code. De regelnummers zijn die van commit `35812244`, van vóór de
+verhuizing van de namen naar `internal/events` (issue #104); ze verschuiven, dus de bestandsnaam en de naam van de constante of
+functie zijn leidend.
 
 Er zijn drie kanalen:
 
@@ -15,36 +16,46 @@ Er zijn drie kanalen:
 
 ## 1. Go naar de frontend
 
-Elke naam staat op drie plekken: de constante bij de zender, `application.RegisterEvent[T]` in `main.go` (regel 61-85) en een
-wrapper in `backend.ts`.
+Elke naam staat op drie plekken: de constante in `internal/events/events.go`, een regel `application.RegisterEvent[T]` in
+`internal/events/wails/register.go` en een wrapper in `backend.ts`. De test in `internal/events/wails` faalt als de eerste twee
+niet bij elkaar passen.
 
-| Event | Constante (Go) | Payload | Zender | Wrapper in `backend.ts` | Luisteraars in Angular |
+De registratie moet een rechtstreekse aanroep met een constante naam en een concreet type blijven: `wails3 generate bindings`
+leest de broncode en ziet een lus of een eigen generieke functie niet. Ze staat in een eigen package omdat ze de types van de
+services en de assistent nodig heeft, terwijl die packages `internal/events` gebruiken voor de namen.
+
+De payloads die alleen als data van een event bestaan, staan in `internal/events/payloads.go` (`SyncProgress`, `ForgeChanged`,
+`GroupFetchProgress`, `AskpassRequest`, `TerminalOutput`, `TerminalExit`, `FileChanged`, `ConfirmRequest`, `ShowRequest`,
+`LastCall`); de services en het MCP-endpoint gebruiken ze onder hun oude naam via een alias. `assistant.Event`,
+`BisectRunEvent`, `ScheduleRecord` en `TerminalPrompt` horen bij het domein van hun service en blijven daar.
+
+| Event | Constante (`internal/events`) | Payload | Zender | Wrapper in `backend.ts` | Luisteraars in Angular |
 |---|---|---|---|---|---|
-| `repo:changed` | `EventRepositoryChanged` (`main.go`) | `string` (root) | `main.go:214`, de callback van `repo.Watcher` | `onRepositoryChanged` | alleen `when-repository-changed.ts`; via `whenRepositoryChanged` luisteren `branch-store`, `changes-store`, `history-store`, `lost-found-store`, `merge-queue-store`, `remote-url-store`, `snapshot-store`, `stash-store`, `undo-store`, `worktree-store`, `remotes-model` |
-| `sync:progress` | `EventSyncProgress` (`sync.go`) | `SyncProgress` | `events.go:37` (`progressEvents`) | `onSyncProgress` | `sync-store`, `clone-dialog` |
-| `forge:changed` | `EventForgeChanged` (`forge_watch.go`) | `ForgeChanged{Root}` | `forge_watch.go:132` | `onForgeChanged` (geeft alleen `root` door) | `repository-activity-store` |
-| `group:fetch` | `EventGroupFetch` (`groups.go`) | `GroupFetchProgress` | `groups.go:243` | `onGroupFetch` | `group-store` |
-| `askpass:request` | `EventAskpass` (`askpass.go`) | `AskpassRequest` | `askpass.go:59` | `onAskpassRequest` | `askpass-dialog` |
-| `mcp:confirm` | `mcp.EventConfirm` (`mcp/state.go`) | `mcp.ConfirmRequest` | `mcp/endpoint.go:149` | `onMcpConfirm` | `mcp-confirm` |
-| `mcp:confirm-closed` | `mcp.EventConfirmClosed` | `string` (id) | `mcp/endpoint.go:159`, `:163` | `onMcpConfirmClosed` | `mcp-confirm` |
-| `mcp:show` | `mcp.EventShow` | `mcp.ShowRequest` | `mcp/endpoint.go:120` | `onMcpShow` | `mcp-bridge` |
-| `mcp:activity` | `mcp.EventActivity` | `mcp.LastCall` | `mcp/endpoint.go:84` | `onMcpActivity` | `settings-page` |
-| `assistant:event` | `assistant.EventAssistant` (`assistant/service.go`) | `assistant.Event` met een eigen `Type` (zie hieronder) | `main.go:345` geeft door wat `assistant` meldt: `manager.go:359`, `:395`, `approval.go:77`, `:90`, `:94`, `small_functions.go:147` | `onAssistantEvent` | `assistant-store`, `approval-prompter` |
-| `worktrees:status` | `EventWorktreeStatus` (`agent_status.go`) | `string` (pad van de worktree) | `agent_status.go:147` | `onWorktreeStatus` | `worktree-store`, `routine-store`, `schedule-store`, `repro-dialog`, `local-review`, `adversary` |
-| `terminal:output` | `EventTerminalOutput` (`terminals.go`) | `TerminalOutput{ID, Data}` (base64) | `terminals.go:504` | `onTerminalOutput` (decodeert base64) | `terminal-store` |
-| `terminal:exited` | `EventTerminalExited` | `TerminalExit` | `terminals.go:530` | `onTerminalExited` | `terminal-store` |
-| `terminal:prompt` | `EventTerminalPrompt` | `TerminalPrompt` | `terminals.go:300` | `onTerminalPrompt` | `terminal-store` |
-| `mergequeue:changed` | `EventMergeQueue` (`merge_queue.go`) | `string` (main) | `merge_queue.go:771` | `onMergeQueue` | `merge-queue-store`, `lesson-store` |
-| `semantic:changed` | `EventSemanticConflicts` (`semantic_conflicts.go`) | `string` (main) | `semantic_conflicts.go:438` | `onSemanticConflicts` | `semantic-store` |
-| `attention:open` | `EventAttentionOpen` (`agent_attention.go`) | `string` (pad) | `main.go:714` | `onAttentionOpen` | `app.ts` |
-| `tray:action` | `EventTrayAction` (`agent_attention.go`) | `string` (id) | `main.go:700` | `onTrayAction` | `app.ts` |
-| `schedule:started` | `EventScheduleStarted` (`schedule.go`) | `ScheduleRecord` | `tray_actions.go:97` | `onScheduleStarted` | `schedule-store`, `routine-planner` |
-| `launch:open` | `EventLaunchOpen` (`launch.go`) | `string` (leeg) | `launch.go:36` | `onLaunchOpen` | `app.ts` |
-| `bisect:run` | `EventBisectRun` (`bisect.go`) | `BisectRunEvent{Root, Run}` | `bisect.go:685` | `onBisectRun` | `bisect-store` |
-| `bisect:repro` | `EventBisectRepro` (`bisect_repro.go`) | `string` (root) | `bisect_repro.go:122` | `onRepro` | `repro-store` |
-| `mutation:changed` | `EventMutationCheck` (`mutation_check.go`) | `string` (root) | `mutation_check.go:147` | `onMutationCheck` | `mutation-check` |
-| `browse:file-changed` | `EventFileChanged` (`browse_edit.go`) | `FileChanged{Root, Path}` | `browse_edit.go:46` | `onFileChanged` | `browse-page` |
-| `notes:suggested` | `EventNotesSuggested` (`agent_notes_suggestions.go`) | `string` (root) | `agent_notes_suggestions.go:141` | `onNoteSuggested` | `note-suggestions` |
+| `repo:changed` | `NameRepositoryChanged` | `string` (root) | `main.go:214`, de callback van `repo.Watcher` | `onRepositoryChanged` | alleen `when-repository-changed.ts`; via `whenRepositoryChanged` luisteren `branch-store`, `changes-store`, `history-store`, `lost-found-store`, `merge-queue-store`, `remote-url-store`, `snapshot-store`, `stash-store`, `undo-store`, `worktree-store`, `remotes-model` |
+| `sync:progress` | `NameSyncProgress` | `SyncProgress` | `events.go:37` (`progressEvents`) | `onSyncProgress` | `sync-store`, `clone-dialog` |
+| `forge:changed` | `NameForgeChanged` | `ForgeChanged{Root}` | `forge_watch.go:132` | `onForgeChanged` (geeft alleen `root` door) | `repository-activity-store` |
+| `group:fetch` | `NameGroupFetch` | `GroupFetchProgress` | `groups.go:243` | `onGroupFetch` | `group-store` |
+| `askpass:request` | `NameAskpass` | `AskpassRequest` | `askpass.go:59` | `onAskpassRequest` | `askpass-dialog` |
+| `mcp:confirm` | `NameMCPConfirm` | `mcp.ConfirmRequest` | `mcp/endpoint.go:149` | `onMcpConfirm` | `mcp-confirm` |
+| `mcp:confirm-closed` | `NameMCPConfirmClosed` | `string` (id) | `mcp/endpoint.go:159`, `:163` | `onMcpConfirmClosed` | `mcp-confirm` |
+| `mcp:show` | `NameMCPShow` | `mcp.ShowRequest` | `mcp/endpoint.go:120` | `onMcpShow` | `mcp-bridge` |
+| `mcp:activity` | `NameMCPActivity` | `mcp.LastCall` | `mcp/endpoint.go:84` | `onMcpActivity` | `settings-page` |
+| `assistant:event` | `NameAssistant` | `assistant.Event` met een eigen `Type` (zie hieronder) | `main.go:345` geeft door wat `assistant` meldt: `manager.go:359`, `:395`, `approval.go:77`, `:90`, `:94`, `small_functions.go:147` | `onAssistantEvent` | `assistant-store`, `approval-prompter` |
+| `worktrees:status` | `NameWorktreeStatus` | `string` (pad van de worktree) | `agent_status.go:147` | `onWorktreeStatus` | `worktree-store`, `routine-store`, `schedule-store`, `repro-dialog`, `local-review`, `adversary` |
+| `terminal:output` | `NameTerminalOutput` | `TerminalOutput{ID, Data}` (base64) | `terminals.go:504` | `onTerminalOutput` (decodeert base64) | `terminal-store` |
+| `terminal:exited` | `NameTerminalExited` | `TerminalExit` | `terminals.go:530` | `onTerminalExited` | `terminal-store` |
+| `terminal:prompt` | `NameTerminalPrompt` | `TerminalPrompt` | `terminals.go:300` | `onTerminalPrompt` | `terminal-store` |
+| `mergequeue:changed` | `NameMergeQueue` | `string` (main) | `merge_queue.go:771` | `onMergeQueue` | `merge-queue-store`, `lesson-store` |
+| `semantic:changed` | `NameSemanticConflicts` | `string` (main) | `semantic_conflicts.go:438` | `onSemanticConflicts` | `semantic-store` |
+| `attention:open` | `NameAttentionOpen` | `string` (pad) | `main.go:714` | `onAttentionOpen` | `app.ts` |
+| `tray:action` | `NameTrayAction` | `string` (id) | `main.go:700` | `onTrayAction` | `app.ts` |
+| `schedule:started` | `NameScheduleStarted` | `ScheduleRecord` | `tray_actions.go:97` | `onScheduleStarted` | `schedule-store`, `routine-planner` |
+| `launch:open` | `NameLaunchOpen` | `string` (leeg) | `launch.go:36` | `onLaunchOpen` | `app.ts` |
+| `bisect:run` | `NameBisectRun` | `BisectRunEvent{Root, Run}` | `bisect.go:685` | `onBisectRun` | `bisect-store` |
+| `bisect:repro` | `NameBisectRepro` | `string` (root) | `bisect_repro.go:122` | `onRepro` | `repro-store` |
+| `mutation:changed` | `NameMutationCheck` | `string` (root) | `mutation_check.go:147` | `onMutationCheck` | `mutation-check` |
+| `browse:file-changed` | `NameFileChanged` | `FileChanged{Root, Path}` | `browse_edit.go:46` | `onFileChanged` | `browse-page` |
+| `notes:suggested` | `NameNotesSuggested` | `string` (root) | `agent_notes_suggestions.go:141` | `onNoteSuggested` | `note-suggestions` |
 
 Waar geen map staat, is het bestand in Go `internal/services/` en in Angular `core/state/` of `features/…`.
 
@@ -92,14 +103,14 @@ De vier terminal-lijsten worden gevoed door de hooks van Claude Code (`agent_hoo
 
 ## Wat opvalt
 
-1. Een nieuw event vraagt drie handmatige stappen in drie bestanden (constante, `RegisterEvent`, wrapper). Vergeet je er een,
-   dan merkt de compiler dat niet.
+1. Een nieuw event vraagt drie handmatige stappen in drie bestanden (constante, `RegisterEvent`, wrapper). Sinds #104 bewaakt
+   een test de eerste twee; een vergeten wrapper in `backend.ts` merkt nog niemand.
 2. De namen volgen geen vast patroon: `repo:changed`, `mergequeue:changed`, `worktrees:status`, `bisect:run`,
    `browse:file-changed`. De wrappers wijken daar weer van af (`onRepro` voor `bisect:repro`, `onMergeQueue` voor
    `mergequeue:changed`).
 3. Elf events dragen alleen een `string`. Of dat een root, een main, een worktree-pad of een id is, staat alleen in commentaar.
-4. De constanten staan in 21 bestanden en vier pakketten (`main`, `services`, `mcp`, `assistant`); `EventRepositoryChanged` staat
-   in `main.go` en is daardoor voor de services niet bereikbaar.
+4. De constanten stonden in 21 bestanden en vier pakketten (`main`, `services`, `mcp`, `assistant`). Opgelost in #104: ze staan
+   nu in `internal/events`.
 5. `assistant:event` is een event in een event, met twee luisteraars die elk een deel van de soorten oppakken.
 6. Bij de interne lijsten bestaan twee manieren van aanmelden naast elkaar: een methode (`onFinished`) en rechtstreeks
    `landed.add`. `rejected` wordt afgevuurd vanuit `lessons.go`, niet vanuit het bestand van de eigenaar.

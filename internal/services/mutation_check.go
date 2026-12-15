@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/textutil"
 )
@@ -139,12 +140,9 @@ type mutationRun struct {
 	done chan struct{}
 }
 
-// EventMutationCheck meldt dat de stand van de mutatiecheck veranderde; de data is de root van de repository.
-const EventMutationCheck = "mutation:changed"
-
 // changed meldt de frontend dat de stand van de mutatiecheck van root veranderde.
 func (s *MutationService) changed(root string) {
-	s.notifier.Emit(EventMutationCheck, root)
+	s.notifier.Emit(events.NameMutationCheck, root)
 }
 
 // NewMutationService maakt een MutationService. dossiers levert de basis en de kop van de branch,

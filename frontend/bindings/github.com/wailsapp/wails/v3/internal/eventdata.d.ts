@@ -10,7 +10,7 @@ import type { Events } from "@wailsio/runtime";
 import type * as assistant$0 from "../../../../../git-client-mx/internal/assistant/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import type * as mcp$0 from "../../../../../git-client-mx/internal/mcp/models.js";
+import type * as events$0 from "../../../../../git-client-mx/internal/events/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import type * as services$0 from "../../../../../git-client-mx/internal/services/models.js";
@@ -18,28 +18,28 @@ import type * as services$0 from "../../../../../git-client-mx/internal/services
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
-            "askpass:request": services$0.AskpassRequest;
+            "askpass:request": events$0.AskpassRequest;
             "assistant:event": assistant$0.Event;
             "attention:open": string;
             "bisect:repro": string;
             "bisect:run": services$0.BisectRunEvent;
-            "browse:file-changed": services$0.FileChanged;
-            "forge:changed": services$0.ForgeChanged;
-            "group:fetch": services$0.GroupFetchProgress;
+            "browse:file-changed": events$0.FileChanged;
+            "forge:changed": events$0.ForgeChanged;
+            "group:fetch": events$0.GroupFetchProgress;
             "launch:open": string;
-            "mcp:activity": mcp$0.LastCall;
-            "mcp:confirm": mcp$0.ConfirmRequest;
+            "mcp:activity": events$0.LastCall;
+            "mcp:confirm": events$0.ConfirmRequest;
             "mcp:confirm-closed": string;
-            "mcp:show": mcp$0.ShowRequest;
+            "mcp:show": events$0.ShowRequest;
             "mergequeue:changed": string;
             "mutation:changed": string;
             "notes:suggested": string;
             "repo:changed": string;
             "schedule:started": services$0.ScheduleRecord;
             "semantic:changed": string;
-            "sync:progress": services$0.SyncProgress;
-            "terminal:exited": services$0.TerminalExit;
-            "terminal:output": services$0.TerminalOutput;
+            "sync:progress": events$0.SyncProgress;
+            "terminal:exited": events$0.TerminalExit;
+            "terminal:output": events$0.TerminalOutput;
             "terminal:prompt": services$0.TerminalPrompt;
             "tray:action": string;
             "worktrees:status": string;

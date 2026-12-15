@@ -5,39 +5,25 @@ import (
 	"errors"
 	"slices"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 )
 
-// EventSyncProgress meldt voortgang van fetch, pull of push; de data is een SyncProgress.
-const EventSyncProgress = "sync:progress"
-
-// SyncOperation is wat er gesynchroniseerd wordt.
-type SyncOperation string
+// SyncOperation is wat er gesynchroniseerd wordt; het type en zijn waarden staan bij de events.
+type SyncOperation = events.SyncOperation
 
 // De synchronisaties.
 const (
-	SyncFetch SyncOperation = "fetch"
-	SyncPull  SyncOperation = "pull"
-	SyncPush  SyncOperation = "push"
-	// SyncClone is een clone van CloneService; Root is dan de nieuwe map.
-	SyncClone SyncOperation = "clone"
-	// SyncSubmodules is het ophalen en bijwerken van submodules (SubmoduleService.Update).
-	SyncSubmodules SyncOperation = "submodules"
-	// SyncSubtree is een `git subtree` die iets ophaalt of verstuurt (SyncService.Subtree). Alle waarden staan in dit blok:
-	// over twee bestanden verdeeld wisselt hun volgorde in de bindings per build.
-	SyncSubtree SyncOperation = "subtree"
+	SyncFetch      = events.SyncFetch
+	SyncPull       = events.SyncPull
+	SyncPush       = events.SyncPush
+	SyncClone      = events.SyncClone
+	SyncSubmodules = events.SyncSubmodules
+	SyncSubtree    = events.SyncSubtree
 )
 
-// SyncProgress is één voortgangsmelding.
-type SyncProgress struct {
-	Root      string        `json:"root"`
-	Operation SyncOperation `json:"operation"`
-	// Phase is wat git doet, zoals "Receiving objects"; leeg als de regel geen fase had.
-	Phase string `json:"phase"`
-	// Percent is 0 tot en met 100, of -1 zonder percentage.
-	Percent int    `json:"percent"`
-	Text    string `json:"text"`
-}
+// SyncProgress is de data van events.NameSyncProgress; het type staat bij de events.
+type SyncProgress = events.SyncProgress
 
 // PullStrategy zegt hoe pull eigen en binnenkomende commits samenvoegt.
 type PullStrategy string

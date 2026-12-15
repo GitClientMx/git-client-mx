@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sync"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 )
 
@@ -31,10 +32,10 @@ func notifierOrSilent(notifier Notifier) Notifier {
 	return notifier
 }
 
-// progressEvents meldt de voortgang van operation in root als EventSyncProgress.
+// progressEvents meldt de voortgang van operation in root als events.NameSyncProgress.
 func progressEvents(notifier Notifier, root string, operation SyncOperation) func(git.Progress) {
 	return func(p git.Progress) {
-		notifier.Emit(EventSyncProgress, SyncProgress{Root: root, Operation: operation, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
+		notifier.Emit(events.NameSyncProgress, SyncProgress{Root: root, Operation: operation, Phase: p.Phase, Percent: p.Percent, Text: p.Text})
 	}
 }
 

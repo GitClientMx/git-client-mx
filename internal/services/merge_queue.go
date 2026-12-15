@@ -15,14 +15,11 @@ import (
 	"time"
 	"unicode"
 
+	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/osv"
 	"git-client-mx/internal/settings"
 )
-
-// EventMergeQueue meldt dat de merge-wachtrij van een repository veranderde. De data is het pad
-// van de hoofdwerkmap van die repository.
-const EventMergeQueue = "mergequeue:changed"
 
 // QueueState is waar een agent-branch in de merge-wachtrij is.
 type QueueState string
@@ -768,7 +765,7 @@ func (q *MergeQueue) queueOf(ctx context.Context, root string) (*repoQueue, git.
 
 // announce meldt de frontend dat de rij veranderde.
 func (q *MergeQueue) announce(rq *repoQueue) {
-	q.notifier.Emit(EventMergeQueue, rq.main)
+	q.notifier.Emit(events.NameMergeQueue, rq.main)
 	q.broadcast()
 }
 

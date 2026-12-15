@@ -8,10 +8,8 @@ export {
 
 export {
     AuditEntry,
-    ConfirmRequest,
     EndpointStatus,
     FileSelection,
     GuiState,
-    LastCall,
-    ShowRequest
+    LastCall
 } from "./models.js";
