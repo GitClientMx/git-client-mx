@@ -147,6 +147,9 @@ it.
 - **Reading order** on the left lists the changed files, grouped. Read a file and press **Mark as read**: the next
   unread one opens. The marks are remembered for this branch on this computer, and a file that changed afterwards says
   **Changed since you read it**. Below the list is **What you asked**.
+- **+** next to a line in the diff (or **C** with lines selected) opens a box under the diff to write a comment for
+  the agent; a click on a comment row opens it there again. **Your comments on this branch** under the diff lists them,
+  with **Send to agent**.
 - **Changed since last round** shows what the agent changed since you last sent it comments.
 - **Evidence** lists what holds you back first (conflicts, failed tests, review remarks, files outside the request),
   then what is fine. **More checks…** shows the commits, related tests and the other checks of the
@@ -162,6 +165,9 @@ Steps: *Working, Asks you, Continues, You review*. An agent that reports through
 can say that it waits, with the answers it proposes.
 
 ![A question dossier: the plan of the agent on the left with the step it waits at, the question with two proposed answers and room for your own in the middle, and Stop the agent, Open in Worktrees and Copy answer at the bottom](../../assets/screenshots/dossier-question.png)
+
+When the agent already committed work, **Review N commits** at the bottom opens its review dossier, so you can read and
+comment on it before you answer.
 
 Pick one of the answers or write your own. When Claude Code runs in a terminal of the app, **Send answer** types it
 there. Otherwise the button says **Copy answer**, and you paste it into its session yourself. **Stop the agent…** is

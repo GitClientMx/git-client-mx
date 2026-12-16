@@ -102,7 +102,7 @@ export function wasSent(thread: LocalThread): boolean {
         <p class="local__line local__line--error">Could not read the comments: {{ failure }}</p>
       } @else if (threads().length === 0) {
         <p class="local__line">
-          No comments yet. In Compare, select lines of this branch's diff, open the context menu and choose Comment on this line.
+          No comments yet. Point at a line in the diff and click +, or select lines and press C.
         </p>
       } @else {
         <div class="local__filter" role="group" aria-label="Show comments">
@@ -380,7 +380,8 @@ export class LocalReview {
     try {
       await this.backend.markLocalReview(root, this.branch(), id, state);
       this.selected.update((current) => toggled(current, id, state === 'open'));
-      await this.read(root, this.branch(), false);
+      // De rijen in de diff en de composer volgen; deze lijst leest daardoor zelf ook opnieuw.
+      this.reviews.changed();
     } catch (error) {
       this.toasts.failure(error);
     }
@@ -396,7 +397,7 @@ export class LocalReview {
 
     try {
       await this.backend.deleteLocalReviewComment(root, this.branch(), id);
-      await this.read(root, this.branch(), false);
+      this.reviews.changed();
     } catch (error) {
       this.toasts.failure(error);
     }

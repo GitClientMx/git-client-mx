@@ -120,6 +120,7 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
   }
 
   &__cell {
+    position: relative;
     min-width: 0;
     overflow: hidden;
   }
@@ -201,6 +202,41 @@ $gutter: $number-width * 2 + $check-width + $marker-width;
     color: var(--color-accent);
     font-weight: 600;
     user-select: none;
+  }
+
+  // De + om commentaar te schrijven: op de plek van het vinkje, alleen zichtbaar als de regel aangewezen wordt of hij
+  // de focus heeft. Naast elkaar ligt hij over de rand van het regelnummer, want daar is geen vinkjeskolom.
+  &__comment {
+    flex: none;
+    width: $check-width;
+    height: 100%;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+    color: var(--color-bg);
+    cursor: pointer;
+    font-weight: 600;
+    line-height: var(--diff-row-height);
+    opacity: 0;
+
+    &:focus-visible {
+      opacity: 1;
+    }
+
+    &--split {
+      position: absolute;
+      left: 0;
+    }
+  }
+
+  &__line:hover &__comment,
+  &__cell:hover &__comment {
+    opacity: 1;
+  }
+
+  &__note[data-note^='thread:'] {
+    cursor: pointer;
   }
 
   &__marker {

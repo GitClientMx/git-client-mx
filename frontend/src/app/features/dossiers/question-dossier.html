@@ -95,6 +95,12 @@
           <app-icon name="stop" [size]="14" />
           Stop the agent…
         </button>
+        @if (w.ahead > 0 && !w.contained) {
+          <a class="button" routerLink="/dossiers/review" [queryParams]="{ worktree: w.path }" title="Read and comment on what the agent committed so far">
+            <app-icon name="check" [size]="14" />
+            Review {{ w.ahead }} {{ w.ahead === 1 ? 'commit' : 'commits' }}
+          </a>
+        }
         <a class="button" routerLink="/worktrees">
           <app-icon name="worktree" [size]="14" />
           Open in Worktrees

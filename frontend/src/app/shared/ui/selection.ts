@@ -59,6 +59,26 @@ export function linesAt(event: MouseEvent, name: string): { from: string; to: st
   return clicked === null ? null : { from: clicked, to: clicked };
 }
 
+/**
+ * De regels van de tekstselectie binnen `root`: waar de selectie begint en eindigt, als elementen met `data-<name>`.
+ * `null` zonder selectie, of als die niet (helemaal) in `root` ligt of niet op regels valt. Voor een toets in plaats
+ * van een klik, zoals C om commentaar te schrijven.
+ */
+export function selectedLinesIn(root: Element, name: string): { from: string; to: string } | null {
+
+  const selection = window.getSelection();
+
+  if (selection === null || selection.isCollapsed || !root.contains(selection.anchorNode) || !root.contains(selection.focusNode)) {
+    return null;
+  }
+
+  const attribute = `data-${name}`;
+  const from = valueAt(selection.anchorNode, attribute);
+  const to = valueAt(selection.focusNode, attribute);
+
+  return from === null || to === null ? null : { from, to };
+}
+
 /** De waarde van een attribuut op het dichtstbijzijnde element eromheen dat het heeft. */
 function valueAt(node: Node | null, attribute: string): string | null {
 

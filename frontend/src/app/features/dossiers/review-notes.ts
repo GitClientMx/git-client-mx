@@ -2,6 +2,9 @@ import { LocalThread, LocalThreadStatus, QueueFinding } from '../../core/wails/b
 import { DiffNote } from '../../shared/diff/diff-rows';
 import { describeStatus, threadState } from '../review/local-review';
 
+/** Het begin van de id van een rij voor een gesprek van de gebruiker; erachter staat de id van het gesprek. */
+export const THREAD_NOTE = 'thread:';
+
 /** Hoe lang een opmerking in de diff mag zijn voor hij een "…" krijgt; de volledige tekst staat in de title. */
 const MAX_NOTE = 240;
 
@@ -37,7 +40,7 @@ export function reviewNotes(
     }
 
     notes.push({
-      id: `thread:${thread.id}`,
+      id: `${THREAD_NOTE}${thread.id}`,
       author: 'you',
       side: thread.side === 'old' ? 'old' : 'new',
       line: thread.endLine > thread.line ? thread.endLine : thread.line,

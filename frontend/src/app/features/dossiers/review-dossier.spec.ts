@@ -3,7 +3,21 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ChangeKind, QueueState, ReadEntry, ReadGroup } from '../../core/wails/backend';
-import { agentWorktree, createFakeBackend, FakeBackend, mergeQueueList, provideFakeBackend, queueItem, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
+import { TWO_HUNKS } from '../../testing/diff-fixture';
+import {
+  agentWorktree,
+  createFakeBackend,
+  FakeBackend,
+  localStatus,
+  localThread,
+  mergeQueueList,
+  provideFakeBackend,
+  queueItem,
+  REPOSITORY,
+  worktree,
+  worktreeList,
+} from '../../testing/fake-backend';
+import { ReviewComments } from '../review/review-comments';
 import { ReviewDossier } from './review-dossier';
 
 const PATH = `${REPOSITORY.root}\\.claude\\worktrees\\rate-limit`;
@@ -105,6 +119,34 @@ describe('ReviewDossier', () => {
 
     await vi.waitFor(() => expect(backend.roundDiff).toHaveBeenCalledWith(REPOSITORY.root, PATH));
     expect(root.querySelector('.material__round')).not.toBeNull();
+  });
+
+  it('schrijft commentaar met de + in de diff, en opent een eigen opmerking in de composer', async () => {
+    // jsdom rekent geen layout uit; zonder hoogte tekent virtual scroll geen enkele rij.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    backend.worktreeDiff.mockResolvedValue({ ...TWO_HUNKS, oldPath: 'src/rate-limit.ts', newPath: 'src/rate-limit.ts' });
+    backend.localReviewThreads.mockResolvedValue([localThread({ path: 'src/rate-limit.ts', line: 21, body: 'Why a new line?' })]);
+    backend.localReviewStatuses.mockResolvedValue([localStatus()]);
+
+    try {
+      const root = await render();
+
+      await vi.waitFor(() => expect(root.querySelector('[data-line="1:1"] [data-comment]')).not.toBeNull());
+      root.querySelector<HTMLElement>('[data-line="1:1"] [data-comment]')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('app-review-composer .composer__title')?.textContent).toContain('src/rate-limit.ts, line 21'));
+      expect(root.querySelector('app-review-composer textarea')).not.toBeNull();
+
+      // De opmerking onder regel 21 aanklikken: de composer toont dat gesprek in plaats van het nieuwe commentaar.
+      await vi.waitFor(() => expect(root.querySelector('[data-note="thread:t1"]')).not.toBeNull());
+      root.querySelector<HTMLElement>('[data-note="thread:t1"]')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('app-review-composer .composer__body')?.textContent).toBe('Why a new line?'));
+      expect(root.querySelector('app-review-composer textarea')).toBeNull();
+    } finally {
+      TestBed.inject(ReviewComments).close();
+      vi.restoreAllMocks();
+    }
   });
 
   it('zegt het als de agent er niet meer is', async () => {

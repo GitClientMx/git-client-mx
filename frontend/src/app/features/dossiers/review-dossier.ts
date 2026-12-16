@@ -16,13 +16,14 @@ import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { LocalReview } from '../review/local-review';
 import { ReviewComments } from '../review/review-comments';
+import { ReviewComposer } from '../review/review-composer';
 import { RoundDiff } from '../review/round-diff';
 import { readSections, readStat } from '../review/read-order-text';
 import { mergedBoundaryFiles } from '../worktrees/boundaries';
 import { confirmMergeDossier, dossierSummary } from '../worktrees/merge-dossier-dialog';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { askedText, reviewEvidence, reviewSteps, ReviewSources } from './review-evidence';
-import { reviewNotes } from './review-notes';
+import { THREAD_NOTE, reviewNotes } from './review-notes';
 
 /**
  * Het review-dossier van een agent-branch (docs/ONTWIKKELEN.md, Review): links de bestanden in
@@ -36,7 +37,7 @@ import { reviewNotes } from './review-notes';
  */
 @Component({
   selector: 'app-review-dossier',
-  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, LocalReview, RoundDiff, RouterLink],
+  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, LocalReview, ReviewComposer, RoundDiff, RouterLink],
   templateUrl: './review-dossier.html',
   styleUrl: './review-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -166,9 +167,21 @@ export class ReviewDossier {
     return (lines: DiffLines): DiffMenuAction[] => (agent === null || path === null ? [] : this.reviews.actions(agent.branch, path, diff, lines));
   });
 
+  /** De + en de toets C in de diff: een commentaar in wording, in de composer onder de diff. */
+  protected readonly diffComment = computed(() => {
+    const agent = this.agent();
+    const path = this.store.selectedFile()?.path ?? null;
+    const diff = this.store.diff();
+
+    return agent === null || path === null ? null : (lines: DiffLines): void => this.reviews.start(agent.branch, path, diff, lines);
+  });
+
   constructor() {
 
     const destroyRef = inject(DestroyRef);
+
+    // Weg uit het dossier: een half geschreven commentaar hoort niet bij de volgende pagina.
+    destroyRef.onDestroy(() => this.reviews.close());
 
     // Een gesprek dat in de diff geschreven is, staat meteen als rij onder zijn regel.
     effect(() => {
@@ -198,6 +211,14 @@ export class ReviewDossier {
         }
       });
     });
+  }
+
+  /** Een klik op een eigen opmerking in de diff toont dat gesprek in de composer; een bevinding van Claude niet. */
+  protected openNote(branch: string, id: string): void {
+
+    if (id.startsWith(THREAD_NOTE)) {
+      this.reviews.open(branch, id.slice(THREAD_NOTE.length));
+    }
   }
 
   /** Kiest een bestand uit de leesvolgorde en toont zijn diff. */

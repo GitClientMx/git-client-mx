@@ -53,7 +53,7 @@
 
     <div dossierMaterial class="material">
       <div class="material__bar">
-        <span class="material__hint">Read each file, then mark it: the next unread file opens.</span>
+        <span class="material__hint">Read each file, then mark it: the next unread file opens. Click + next to a line to comment on it.</span>
         <span class="material__spacer"></span>
         <button
           type="button"
@@ -81,7 +81,10 @@
         [error]="store.diffError()"
         [notes]="notes()"
         [lineMenu]="diffLineMenu()"
+        [comment]="diffComment()"
+        (noteClick)="openNote(w.branch, $event)"
       ></app-diff-panel>
+      <app-review-composer [branch]="w.branch" />
       @if (showRound()) {
         <section class="material__round" aria-label="Changed since the previous round">
           <app-round-diff [path]="w.path" [auto]="true" />

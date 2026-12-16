@@ -9,7 +9,7 @@ import { Backend, FileDiff, ImagePair, LineKind, Structure } from '../../core/wa
 import { errorText } from '../../core/wails/error-messages';
 import { splitPath } from '../paths';
 import { Icon, IconName } from '../ui/icon';
-import { beforeContextMenus, linesAt, selectedTextAt } from '../ui/selection';
+import { beforeContextMenus, linesAt, selectedLinesIn, selectedTextAt } from '../ui/selection';
 import { DiffPreferences } from './diff-preferences';
 import { DiffLines, DiffNote, diffLinesBetween } from './diff-rows';
 import { DiffSummary } from './diff-summary';
@@ -28,6 +28,12 @@ export interface DiffMenuAction {
   hint?: string;
   disabled?: boolean;
   run: () => void;
+}
+
+/** Of de gebruiker in een tekstveld typt: dan is C gewoon een letter. */
+function typing(target: EventTarget | null): boolean {
+
+  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 }
 
 /**
@@ -53,6 +59,7 @@ export interface DiffMenuAction {
   templateUrl: './diff-panel.html',
   styleUrl: './diff-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'onKey($event)' },
 })
 export class DiffPanel {
 
@@ -80,6 +87,11 @@ export class DiffPanel {
   readonly menuActions = input<DiffMenuAction[][]>([]);
   /** De acties voor de regels onder de muis of in de selectie, zoals "History of these lines". */
   readonly lineMenu = input<((lines: DiffLines) => DiffMenuAction[]) | null>(null);
+  /**
+   * Commentaar schrijven bij regels: met een functie heeft elke regel een + bij aanwijzen, en schrijft de toets C bij
+   * de geselecteerde regels. De functie krijgt de regels (de selectie als de + daarin valt, anders die ene regel).
+   */
+  readonly comment = input<((lines: DiffLines) => void) | null>(null);
 
   /**
    * Waar de structuurweergave over gaat. Met een scope heeft de kop de schakelaar "Structure"; zonder
@@ -89,6 +101,8 @@ export class DiffPanel {
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
+  /** Een klik op een opmerking onder een regel, met de id van die opmerking. */
+  readonly noteClick = output<string>();
 
   protected readonly preferences = inject(DiffPreferences);
   protected readonly clipboard = inject(Clipboard);
@@ -157,9 +171,11 @@ export class DiffPanel {
   protected readonly mode = linkedSignal<DiffMode>(() => (readStored(this.storageKey()) === 'split' ? 'split' : 'unified'));
   protected readonly errorMessage = errorText(this.error);
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   constructor() {
 
-    beforeContextMenus(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, (event) => this.onContextMenu(event), inject(DestroyRef));
+    beforeContextMenus(this.host, (event) => this.onContextMenu(event), inject(DestroyRef));
 
     effect((onCleanup) => {
       const scope = this.structureScope();
@@ -214,6 +230,43 @@ export class DiffPanel {
     const lines = diff === null || this.lineMenu() === null ? null : diffLinesBetween(diff, at?.from ?? null, at?.to ?? null, hunk);
 
     this.menuTarget.set({ text: selectedTextAt(event), hunk, lines });
+  }
+
+  /** De + van een regel: de selectie als de klik daarin valt, anders die ene regel (zoals het contextmenu). */
+  protected onComment(event: MouseEvent): void {
+
+    const comment = this.comment();
+    const diff = this.diff();
+    const at = linesAt(event, 'line');
+
+    if (comment === null || diff === null || at === null) {
+      return;
+    }
+
+    const lines = diffLinesBetween(diff, at.from, at.to);
+
+    if (lines !== null) {
+      comment(lines);
+    }
+  }
+
+  /** C met regels geselecteerd in deze diff: commentaar bij die regels. Niet in een tekstveld en niet met een modifier. */
+  protected onKey(event: KeyboardEvent): void {
+
+    const comment = this.comment();
+    const diff = this.diff();
+
+    if (comment === null || diff === null || event.key.toLowerCase() !== 'c' || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) {
+      return;
+    }
+
+    const at = selectedLinesIn(this.host, 'line');
+    const lines = at === null ? null : diffLinesBetween(diff, at.from, at.to);
+
+    if (lines !== null) {
+      event.preventDefault();
+      comment(lines);
+    }
   }
 
   protected setMode(mode: DiffMode): void {

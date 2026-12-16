@@ -68,6 +68,8 @@ const LINE_DELTA = 20;
     '[style.--diff-shift-right]': "-shift().right + 'px'",
     // Eén handler voor alle regels; de rijen zelf komen en gaan met virtual scroll.
     '(click)': 'onClick($event)',
+    // De + niet de tekstselectie laten opheffen: met een selectie gaat het commentaar over al die regels.
+    '(mousedown)': 'onMouseDown($event)',
   },
 })
 export class DiffViewer {
@@ -82,9 +84,15 @@ export class DiffViewer {
   readonly moved = input<MovedSets | null>(null);
   /** Opmerkingen die als eigen rij onder hun regel staan (review-dossier). */
   readonly notes = input<readonly DiffNote[]>([]);
+  /** Of elke regel bij aanwijzen een + heeft om er commentaar bij te schrijven (review van een agent-branch). */
+  readonly commentable = input(false);
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
+  /** Een klik op de + van een regel; het event zelf, zodat de ontvanger ook de selectie eromheen kan lezen. */
+  readonly comment = output<MouseEvent>();
+  /** Een klik op een opmerking onder een regel, met de id van die opmerking. */
+  readonly noteClick = output<string>();
 
   protected readonly preferences = inject(DiffPreferences);
   protected readonly rowHeight = ROW_HEIGHT;
@@ -270,7 +278,26 @@ export class DiffViewer {
 
   protected onClick(event: MouseEvent): void {
 
-    if (!this.selectable() || !(event.target instanceof Element)) {
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+
+    if (this.commentable() && event.target.closest('[data-comment]') !== null) {
+      event.preventDefault();
+      this.comment.emit(event);
+
+      return;
+    }
+
+    const note = event.target.closest<HTMLElement>('[data-note]')?.dataset['note'];
+
+    if (note !== undefined) {
+      this.noteClick.emit(note);
+
+      return;
+    }
+
+    if (!this.selectable()) {
       return;
     }
 
@@ -280,6 +307,13 @@ export class DiffViewer {
     if (key !== undefined) {
       event.preventDefault();
       this.toggleLine.emit({ key, extend: event.shiftKey });
+    }
+  }
+
+  protected onMouseDown(event: MouseEvent): void {
+
+    if (event.target instanceof Element && event.target.closest('[data-comment]') !== null) {
+      event.preventDefault();
     }
   }
 

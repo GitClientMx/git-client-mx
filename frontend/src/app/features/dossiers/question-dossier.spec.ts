@@ -58,7 +58,9 @@ describe('QuestionDossier', () => {
     expect(text(root, '.answer')).toEqual(['Use RFC 9457', 'Keep { error }', 'Something else']);
     await vi.waitFor(() => expect(root.querySelector('.asked')?.textContent).toContain('Add rate limiting to the login'));
     expect(text(root, 'app-evidence-card .heading')).toEqual(['Not running in this app', '1 commit so far']);
-    expect(text(root, '.decision .button')).toEqual(['Stop the agent…', 'Open in Worktrees', 'Copy answer']);
+    expect(text(root, '.decision .button')).toEqual(['Stop the agent…', 'Review 1 commit', 'Open in Worktrees', 'Copy answer']);
+    // De commits die er al zijn, lees je in het review-dossier: een vraag en een review sluiten elkaar niet uit.
+    expect(decodeURIComponent(root.querySelector('.decision a[href*="/dossiers/review"]')?.getAttribute('href') ?? '')).toBe(`/dossiers/review?worktree=${PATH}`);
     // Het plan ontbreekt zolang de agent er geen meldde; Stop the agent… kan niet voor een agent buiten de app.
     expect(root.querySelector('.plan')).toBeNull();
     expect(root.querySelector<HTMLButtonElement>('.decision__quiet')?.disabled).toBe(true);

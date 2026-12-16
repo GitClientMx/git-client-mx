@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ChangeKind, CompareMode, Comparison } from '../../core/wails/backend';
-import { branchList, comparison, createFakeBackend, entry, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { agentWorktree, branchList, comparison, createFakeBackend, entry, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { olderFirst } from './compare-link';
 import { ComparePage } from './compare-page';
 
@@ -361,6 +361,18 @@ describe('ComparePage', () => {
     await vi.waitFor(() => expect(text(root, '.decision__text')).toBe("2 commits on feature aren't in main yet"));
     expect(button(root, 'Merge into main…')).toBeDefined();
     expect([...root.querySelectorAll('.decision button')].map((b) => b.textContent?.trim())).toEqual(['Open in History', 'Merge into main…']);
+  });
+
+  it('wijst naar het review-dossier als To de branch van een agent is', async () => {
+    const path = `${REPOSITORY.root}\\.claude\\worktrees\\feature`;
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('feature', { branch: 'feature' })]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, '.decision__text')).toBe("2 commits on feature aren't in main yet"));
+    await vi.waitFor(() => expect(root.querySelector('.decision a')?.textContent?.trim()).toBe('Review feature'));
+    expect(decodeURIComponent(root.querySelector('.decision a')?.getAttribute('href') ?? '')).toBe(`/dossiers/review?worktree=${path}`);
   });
 
   it('biedt aan een branch weg te gooien die helemaal in From zit', async () => {
