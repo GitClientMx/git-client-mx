@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { BoundaryFile } from '../../core/wails/backend';
+import { BoundaryFile, TreeItem } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, mergeQueueList, provideFakeBackend, queueItem, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { boundaryChange, boundaryLine, boundaryText, mergedBoundaryFiles } from './boundaries';
 import { checksButton, fromChecks, openBoard } from '../../testing/worktrees-page';
@@ -86,8 +86,10 @@ describe('Grenzen voor agents in de cockpit', () => {
     return [...document.querySelectorAll<HTMLInputElement>('.boundaries input')];
   }
 
+  /** Typt zoals een gebruiker: met de focus in het veld. */
   function type(input: HTMLInputElement, value: string): void {
 
+    input.focus();
     input.value = value;
     input.dispatchEvent(new Event('input'));
   }
@@ -385,6 +387,27 @@ describe('Grenzen voor agents in de cockpit', () => {
     type(fields()[0], '*.lo');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(document.querySelector('.completion')).toBeNull();
+  });
+
+  it('opent de lijst niet meer als het padveld de focus al kwijt is wanneer de map binnenkomt', async () => {
+    let answer: (entries: TreeItem[]) => void = () => undefined;
+
+    backend.browseTree.mockReturnValue(new Promise((resolve) => {
+      answer = (entries) => resolve({ hash: '', dir: '', entries });
+    }));
+    const root = await render();
+
+    (await fromChecks(root, 'Boundaries')).click();
+    await vi.waitFor(() => expect(fields()).toHaveLength(2));
+
+    type(fields()[0], 'f');
+    await vi.waitFor(() => expect(backend.browseTree).toHaveBeenCalled());
+    fields()[1].focus();
+    answer([{ name: 'frontend', path: 'frontend', kind: 'directory', size: 0 }]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(document.querySelector('.completion')).toBeNull();
+    expect(fields()[0].getAttribute('aria-expanded')).toBe('false');
   });
 
   it('telt meer grenzen als boundaries en zegt dat je vóór een bewerking gevraagd wordt', async () => {

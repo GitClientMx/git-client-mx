@@ -52,6 +52,6 @@ export class Lessons {
 
   protected async make(event: LessonEvent): Promise<void> {
 
-    await makeRule(this.dialog, this.lessons, noteText(event));
+    await makeRule(this.dialog, this.lessons, noteText(event), event.id);
   }
 }

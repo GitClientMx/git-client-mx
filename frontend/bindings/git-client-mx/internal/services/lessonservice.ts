@@ -19,11 +19,12 @@ import * as settings$0 from "../settings/models.js";
 import * as $models from "./models.js";
 
 /**
- * Adopt legt vast dat de gebruiker rule aan CLAUDE.md van de repository in root toevoegde, en uit welke notitie (note, mag
- * leeg zijn). Een regel die er al staat (zelfde tekst, hoofdletters tellen niet) houdt zijn eerste moment.
+ * Adopt legt vast dat de gebruiker rule aan CLAUDE.md van de repository in root toevoegde, en uit welke notitie: note is
+ * haar tekst en event haar ID (beide mogen leeg zijn: een regel zonder notitie). Een regel die er al staat (zelfde tekst,
+ * hoofdletters tellen niet) houdt zijn eerste moment.
  */
-export function Adopt(root: string, rule: string, note: string): $CancellablePromise<void> {
-    return $Call.ByID(3607833229, root, rule, note);
+export function Adopt(root: string, rule: string, note: string, event: string): $CancellablePromise<void> {
+    return $Call.ByID(3607833229, root, rule, note, event);
 }
 
 /**

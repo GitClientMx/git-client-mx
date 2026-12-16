@@ -15,10 +15,11 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * Overview geeft de stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde.
+ * Overview geeft de stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde. root is de repository die
+ * de gebruiker open heeft (leeg: geen): alleen daarvan staat erbij wat niet vanzelf start.
  */
-export function Overview(): $CancellablePromise<$models.ScheduleOverview> {
-    return $Call.ByID(2091387960).then(($result: any) => {
+export function Overview(root: string): $CancellablePromise<$models.ScheduleOverview> {
+    return $Call.ByID(2091387960, root).then(($result: any) => {
         return $$createType0($result);
     });
 }

@@ -96,14 +96,18 @@ func readRules(root string, adopted []settings.AdoptedRule) []Rule {
 }
 
 // openNotes zijn de gebeurtenissen die op het bord staan (de nieuwste eerst, zoals events): met woorden van de gebruiker
-// of de uitslag van een testronde, of een bestand buiten de opdracht, en nog niet tot een regel gemaakt.
+// of de uitslag van een testronde, of een bestand buiten de opdracht, en nog niet tot een regel gemaakt. Een regel wijst
+// zijn notitie aan met haar ID; een bestand buiten de opdracht heeft geen eigen woorden om op te vergelijken. Dezelfde
+// woorden bij een andere gebeurtenis gaan mee: daar is die regel ook het antwoord op.
 func openNotes(events []settings.LessonEvent, adopted []settings.AdoptedRule) []settings.LessonEvent {
 	return slices.DeleteFunc(slices.Clone(events), func(e settings.LessonEvent) bool {
-		if e.Note == "" {
-			return e.Kind != LessonScope
+		if e.Note == "" && e.Kind != LessonScope {
+			return true
 		}
 
-		return slices.ContainsFunc(adopted, func(a settings.AdoptedRule) bool { return a.Note == e.Note })
+		return slices.ContainsFunc(adopted, func(a settings.AdoptedRule) bool {
+			return (a.Event != "" && a.Event == e.ID) || (e.Note != "" && a.Note == e.Note)
+		})
 	})
 }
 
@@ -112,9 +116,10 @@ func lessonNote(text string) string {
 	return textutil.Cut(strings.TrimSpace(text), MaxLessonNote)
 }
 
-// Adopt legt vast dat de gebruiker rule aan CLAUDE.md van de repository in root toevoegde, en uit welke notitie (note, mag
-// leeg zijn). Een regel die er al staat (zelfde tekst, hoofdletters tellen niet) houdt zijn eerste moment.
-func (s *LessonService) Adopt(ctx context.Context, root, rule, note string) error {
+// Adopt legt vast dat de gebruiker rule aan CLAUDE.md van de repository in root toevoegde, en uit welke notitie: note is
+// haar tekst en event haar ID (beide mogen leeg zijn: een regel zonder notitie). Een regel die er al staat (zelfde tekst,
+// hoofdletters tellen niet) houdt zijn eerste moment.
+func (s *LessonService) Adopt(ctx context.Context, root, rule, note, event string) error {
 	main, err := s.workspace.mainWorktree(ctx, root)
 	if err != nil {
 		return err
@@ -135,7 +140,7 @@ func (s *LessonService) Adopt(ctx context.Context, root, rule, note string) erro
 		return nil
 	}
 
-	adopted = append(adopted, settings.AdoptedRule{ID: lessonID(), At: time.Now().UTC(), Rule: text, Note: lessonNote(note)})
+	adopted = append(adopted, settings.AdoptedRule{ID: lessonID(), At: time.Now().UTC(), Rule: text, Note: lessonNote(note), Event: event})
 	if len(adopted) > MaxAdoptedRules {
 		adopted = adopted[len(adopted)-MaxAdoptedRules:]
 	}

@@ -268,6 +268,11 @@ export class BoundariesDialog {
       return;
     }
 
+    // Intussen het veld verlaten: een lijst onder een veld zonder focus reageert op geen toets en gaat niet meer dicht.
+    if (document.activeElement?.id !== `boundary-path-${rowId}`) {
+      return;
+    }
+
     const exact = (entry: TreeItem): boolean => entry.path.toLowerCase() === value.toLowerCase();
     // Wat precies zo getypt is, staat vooraan: Enter laat het dan staan in plaats van er een langere naam van te maken.
     const matches = entries.filter((entry) => entry.name.toLowerCase().startsWith(prefix)).sort((a, b) => Number(exact(b)) - Number(exact(a)));

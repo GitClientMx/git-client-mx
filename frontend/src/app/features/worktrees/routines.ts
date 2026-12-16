@@ -87,7 +87,7 @@ const LIMIT_MAX = 20;
                       [attr.aria-label]="'Active: ' + routine.title"
                       [checked]="!routine.paused"
                       [disabled]="store.busy()"
-                      (change)="toggle(routine)"
+                      (change)="toggle(routine, $event)"
                     />
                     <span class="switch__track" aria-hidden="true"></span>
                   </span>
@@ -483,9 +483,15 @@ export class Routines {
   }
 
   /** De schakelaar Active: uit pauzeert de routine, aan hervat hem. */
-  protected toggle(routine: RoutineInfo): void {
+  protected async toggle(routine: RoutineInfo, event: Event): Promise<void> {
 
-    void (routine.paused ? this.store.resume(routine) : this.store.pause(routine));
+    const input = event.target as HTMLInputElement;
+    const changed = await (routine.paused ? this.store.resume(routine) : this.store.pause(routine));
+
+    // Mislukt: de routine bleef zoals hij was, en `[checked]` verandert dan niet, dus de klik moet hier terug.
+    if (!changed) {
+      input.checked = !routine.paused;
+    }
   }
 
   protected setLimit(limit: number): void {

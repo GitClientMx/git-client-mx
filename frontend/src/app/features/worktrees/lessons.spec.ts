@@ -196,11 +196,31 @@ describe('Regels op de worktrees-pagina', () => {
     expect(ruleField(dialog).value).toBe('Never skip a test.');
     button(dialog, 'Add and commit')?.click();
 
-    await vi.waitFor(() => expect(backend.adoptRule).toHaveBeenCalledWith(REPOSITORY.root, 'Never skip a test.', 'Never skip a test.'));
+    await vi.waitFor(() => expect(backend.adoptRule).toHaveBeenCalledWith(REPOSITORY.root, 'Never skip a test.', 'Never skip a test.', '1'));
     expect(backend.applyPatch).toHaveBeenCalledWith(REPOSITORY.root, { text: '--- a/CLAUDE.md', file: '' }, { threeWay: false, commit: false });
     expect(backend.stage).toHaveBeenCalledWith(REPOSITORY.root, ['CLAUDE.md']);
     expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, RULES_COMMIT_MESSAGE, false);
     expect(backend.applyPatch.mock.invocationCallOrder[0]).toBeLessThan(backend.adoptRule.mock.invocationCallOrder[0]);
+  });
+
+  it('geeft bij een notitie zonder eigen woorden haar id mee, zodat ze van het bord gaat', async () => {
+    backend.lessons.mockResolvedValue(lessonList([lessonEvent('7', { kind: 'scope', note: '', files: ['go.sum'] })]));
+
+    const root = await render();
+
+    await openBoard(root, 'Rules');
+    await vi.waitFor(() => expect(button(root, 'Make a rule…')).toBeDefined());
+    button(root, 'Make a rule…')?.click();
+
+    const dialog = await ruleDialog();
+
+    ruleField(dialog).value = 'Leave go.sum alone.';
+    ruleField(dialog).dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(button(dialog, 'Add to CLAUDE.md')?.disabled).toBe(false));
+    button(dialog, 'Add to CLAUDE.md')?.click();
+
+    await vi.waitFor(() =>
+      expect(backend.adoptRule).toHaveBeenCalledWith(REPOSITORY.root, 'Leave go.sum alone.', 'Changed files outside the request: go.sum', '7'));
   });
 
   it('voegt op een leeg bord met de hand een regel toe', async () => {
@@ -220,7 +240,7 @@ describe('Regels op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(button(dialog, 'Phrase with Claude')?.disabled).toBe(false));
     button(dialog, 'Add and commit')?.click();
 
-    await vi.waitFor(() => expect(backend.adoptRule).toHaveBeenCalledWith(REPOSITORY.root, 'Write the test first.', ''));
+    await vi.waitFor(() => expect(backend.adoptRule).toHaveBeenCalledWith(REPOSITORY.root, 'Write the test first.', '', ''));
     expect(backend.commit).toHaveBeenCalledWith(REPOSITORY.root, OWN_RULE_COMMIT_MESSAGE, false);
   });
 

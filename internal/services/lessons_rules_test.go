@@ -28,7 +28,7 @@ func TestRulesAreReadFromTheSectionInClaudeMD(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(q.root, RulesFile), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := lessons.Adopt(ctx, q.root, "- Run   the tests.", "You did not run them"); err != nil {
+	if err := lessons.Adopt(ctx, q.root, "- Run   the tests.", "You did not run them", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,7 +56,7 @@ func TestANoteThatBecameARuleLeavesTheBoard(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := lessons.Adopt(ctx, q.root, "Leave go.sum alone.", "  Not this file  "); err != nil {
+	if err := lessons.Adopt(ctx, q.root, "Leave go.sum alone.", "  Not this file  ", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,6 +91,29 @@ func TestOpenNotesLeavesOutEventsWithNothingToLearnFrom(t *testing.T) {
 	}
 }
 
+func TestOpenNotesLeavesOutTheEventARuleCameFrom(t *testing.T) {
+	t.Parallel()
+
+	// Een bestand buiten de opdracht heeft geen eigen woorden: alleen het ID wijst het aan.
+	events := []settings.LessonEvent{
+		{ID: "scope", Kind: LessonScope, Files: []string{"go.sum"}}, {ID: "other", Kind: LessonScope, Files: []string{"go.mod"}},
+		{ID: "words", Kind: LessonRejected, Note: "no"},
+	}
+	adopted := []settings.AdoptedRule{
+		{Rule: "Leave go.sum alone.", Note: "Changed files outside the request: go.sum", Event: "scope"},
+		// Een regel zonder notitie haalt niets weg, ook geen notitie zonder woorden.
+		{Rule: "Write the test first."},
+	}
+
+	var got []string
+	for _, e := range openNotes(events, adopted) {
+		got = append(got, e.ID)
+	}
+	if !slices.Equal(got, []string{"other", "words"}) {
+		t.Errorf("open notities = %v", got)
+	}
+}
+
 func TestAdoptCapsTheStoreAndTheText(t *testing.T) {
 	t.Parallel()
 
@@ -99,11 +122,11 @@ func TestAdoptCapsTheStoreAndTheText(t *testing.T) {
 	ctx := context.Background()
 
 	for i := range MaxAdoptedRules + 3 {
-		if err := lessons.Adopt(ctx, q.root, strconv.Itoa(i)+strings.Repeat("é", MaxAdoptedRule+10), ""); err != nil {
+		if err := lessons.Adopt(ctx, q.root, strconv.Itoa(i)+strings.Repeat("é", MaxAdoptedRule+10), "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := lessons.Adopt(ctx, q.root, "   ", ""); err == nil {
+	if err := lessons.Adopt(ctx, q.root, "   ", "", ""); err == nil {
 		t.Error("een lege regel werd aangenomen")
 	}
 

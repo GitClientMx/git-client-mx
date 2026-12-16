@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { ScheduleStore } from '../../core/state/schedule-store';
 import { createFakeBackend, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
 import { ScheduleSettings } from './schedule-settings';
 
@@ -52,6 +53,25 @@ describe('ScheduleSettings', () => {
     save(root).click();
 
     await vi.waitFor(() => expect(backend.setScheduleLimits).toHaveBeenCalledWith({ maxAgents: 4, dailyCap: 12, window: { start: 23, end: 6 }, nightStarts: 2, publishByItself: false }));
+  });
+
+  it('houdt wat je invult als het overzicht de grenzen opnieuw leest', async () => {
+    // Elke lezing geeft een nieuw object met dezelfde waarden, zoals de backend.
+    backend.scheduleLimits.mockImplementation(() =>
+      Promise.resolve({ maxAgents: 2, dailyCap: 12, window: { start: 23, end: 6 }, nightStarts: 2, publishByItself: false }));
+
+    const root = await render();
+    const agents = root.querySelector<HTMLInputElement>('input[type="number"]') as HTMLInputElement;
+
+    type(agents, '4');
+    await vi.waitFor(() => expect(save(root).disabled).toBe(false));
+
+    // De tik van elke minuut en elke WorktreeStatus komen hier uit.
+    await TestBed.inject(ScheduleStore).load();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(agents.value).toBe('4');
+    expect(save(root).disabled).toBe(false);
   });
 
   it('vraagt een bevestiging voor de publiceerroutine en laat hem uit als je weigert', async () => {

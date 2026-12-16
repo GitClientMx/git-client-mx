@@ -497,7 +497,7 @@ func TestScheduleSummarizesOncePerMorning(t *testing.T) {
 func TestScheduleOverview(t *testing.T) {
 	t.Parallel()
 
-	if overview := NewScheduleOverviewService(nil).Overview(); overview.Enabled || overview.History == nil || overview.Upcoming == nil {
+	if overview := NewScheduleOverviewService(nil).Overview(context.Background(), ""); overview.Enabled || overview.History == nil || overview.Upcoming == nil {
 		t.Errorf("zonder scheduler is er niets en geen nil-lijst: %+v", overview)
 	}
 
@@ -506,7 +506,7 @@ func TestScheduleOverview(t *testing.T) {
 	e.tick()
 	e.paused = true
 
-	overview := NewScheduleOverviewService(e.ScheduleService).Overview()
+	overview := NewScheduleOverviewService(e.ScheduleService).Overview(context.Background(), "/repo")
 	if !overview.Enabled || !overview.Paused || overview.Running != 1 || overview.Max != DefaultMaxScheduledAgents {
 		t.Errorf("stand = %+v", overview)
 	}
@@ -515,6 +515,37 @@ func TestScheduleOverview(t *testing.T) {
 	}
 	if len(overview.History) != 1 || overview.History[0].Result != ScheduleStarted {
 		t.Errorf("geschiedenis = %+v", overview.History)
+	}
+}
+
+// blockedSource is een bron die per repository zegt wat niet vanzelf start.
+type blockedSource struct {
+	fakeSchedule
+	titles map[string][]string
+}
+
+func (b *blockedSource) Blocked(_ context.Context, root string) []string { return b.titles[root] }
+
+func TestScheduleOverviewNamesWhatIsBlockedInTheAskedRepositoryOnly(t *testing.T) {
+	t.Parallel()
+
+	e := newScheduleEnv()
+	source := &blockedSource{titles: map[string][]string{"/repo": {"Publish"}, "/other": {"Publish elsewhere"}}}
+	e.options.Sources = []ScheduleSource{source}
+	ctx := context.Background()
+
+	// Zonder tik: het wordt bij de vraag bepaald, niet onthouden.
+	if blocked := e.Overview(ctx, "/repo").Blocked; !slices.Equal(blocked, []string{"Publish"}) {
+		t.Errorf("alleen van de gevraagde repository: %v", blocked)
+	}
+	if blocked := e.Overview(ctx, "").Blocked; len(blocked) != 0 {
+		t.Errorf("zonder repository niets: %v", blocked)
+	}
+
+	// Toegestaan: de volgende vraag ziet het meteen, zonder op een tik te wachten.
+	source.titles["/repo"] = nil
+	if blocked := NewScheduleOverviewService(e.ScheduleService).Overview(ctx, "/repo").Blocked; blocked == nil || len(blocked) != 0 {
+		t.Errorf("na toestaan een lege lijst, geen nil: %v", blocked)
 	}
 }
 
@@ -566,7 +597,7 @@ func TestScheduleOverviewGivesEmptyPathsInsteadOfNil(t *testing.T) {
 	e := newScheduleEnv()
 	e.Record(ScheduleRecord{At: e.clock, Root: "/repo", Source: "test-round", ID: testRoundItem, Title: "Test round on main", Result: ScheduleTestPassed})
 
-	history := NewScheduleOverviewService(e.ScheduleService).Overview().History
+	history := NewScheduleOverviewService(e.ScheduleService).Overview(context.Background(), "/repo").History
 	if len(history) != 1 || history[0].Paths == nil {
 		t.Errorf("een run zonder agents heeft een lege lijst paden: %+v", history)
 	}
