@@ -198,6 +198,12 @@ type RoutineService struct {
 // afwijzing mee, en noemt de opdracht geen grenzen. statuses mag nil zijn: dan houdt een routine die
 // niets vond zijn slot tot de lege branch weg is.
 func NewRoutineService(workspace *Workspace, store RoutineStore, lessons LessonStore, boundaries BoundaryStore, worktrees *WorktreeService, statuses *AgentStatuses, onPaused func(title, reason string)) *RoutineService {
+	// Een opdracht in de terminal van een agent telt als antwoord op zijn melding: zo ruimt settleBlocked geen run op waar
+	// de gebruiker na blocked nog mee verder ging.
+	if terminals := worktrees.agentTerminals(); terminals != nil && statuses != nil {
+		terminals.onSubmit(func(terminal Terminal, _ string) { statuses.notePrompt(terminal.Path) })
+	}
+
 	return &RoutineService{workspace: workspace, store: store, lessons: lessons, boundaries: boundaries, worktrees: worktrees, statuses: statuses, now: time.Now, onPaused: onPaused}
 }
 
@@ -794,7 +800,9 @@ func (s *RoutineService) settleEmpty(ctx context.Context, root string, run setti
 // settleBlocked ruimt de run op waarvan de agent blocked meldde: de routine is mislukt en er komt niemand meer bij. Eerst
 // stopt het zijn Claude Code (anders houdt de lock van de app de worktree vast), dan gaat de worktree weg met zijn branch.
 // Ongecommit werk gaat naar de prullenbak en de branch is met Undo terug te halen. Het wacht routineBlockedGrace, zodat de
-// gebruiker de melding nog kan lezen en kan antwoorden. Lukt het opruimen niet, dan probeert de volgende List het opnieuw.
+// gebruiker de melding nog kan lezen en kan antwoorden. Kreeg de agent na zijn melding nog een opdracht (de gebruiker
+// antwoordde in de terminal), dan blijft de run staan, ook als de agent daarna niets meer meldt: er is iemand mee bezig.
+// Lukt het opruimen niet, dan probeert de volgende List het opnieuw.
 func (s *RoutineService) settleBlocked(ctx context.Context, root string, run settings.RoutineRun, state runState) bool {
 	if (state != runWaiting && state != runProposed) || s.statuses == nil {
 		return false
@@ -804,7 +812,7 @@ func (s *RoutineService) settleBlocked(ctx context.Context, root string, run set
 		return false
 	}
 	// Wat in de merge-wachtrij staat, haalt de gebruiker er zelf uit.
-	if s.worktrees.isQueued(run.Path) {
+	if s.worktrees.isQueued(run.Path) || s.statuses.promptedSince(run.Path, status.At) {
 		return false
 	}
 

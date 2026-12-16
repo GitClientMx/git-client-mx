@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,7 +87,9 @@ func TestTaskScheduleOffersTheFirstDueTaskAndKeepsTheFailure(t *testing.T) {
 	w := newWorktreeEnv(t)
 	queue, _ := newQueueService(w)
 	ctx := context.Background()
-	schedule := NewTaskSchedule(queue, w.service, nil)
+	limits := DefaultScheduleLimits()
+	limits.MaxAgents = 3
+	schedule := NewTaskSchedule(queue, w.service, func() ScheduleLimits { return limits })
 	schedule.now = func() time.Time { return at(15, 3, 0) }
 
 	manual, err := queue.Add(ctx, w.root, TaskInput{Title: "Manual", Task: "Do it by hand", Attempts: 1})
@@ -124,5 +127,44 @@ func TestTaskScheduleOffersTheFirstDueTaskAndKeepsTheFailure(t *testing.T) {
 	list, _ := queue.List(ctx, w.root)
 	if len(list) != 2 || list[0].ID != manual.ID || list[1].Error != "" {
 		t.Errorf("rij = %+v", list)
+	}
+}
+
+func TestTaskScheduleSkipsATaskThatNeverFitsTheAgentLimit(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	queue, _ := newQueueService(w)
+	ctx := context.Background()
+	schedule := NewTaskSchedule(queue, w.service, nil)
+	schedule.now = func() time.Time { return at(15, 3, 0) }
+	var reported []ScheduleRecord
+	schedule.SetReporter(func(record ScheduleRecord) { reported = append(reported, record) })
+
+	big, err := queue.Add(ctx, w.root, TaskInput{Title: "Big", Task: "Try it three ways", Attempts: DefaultMaxScheduledAgents + 1, StartAt: "at:2026-12-15T02:30"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	small, err := queue.Add(ctx, w.root, TaskInput{Title: "Small", Task: "Try it once", Attempts: 1, StartAt: "at:2026-12-15T02:45"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		due, err := schedule.Due(ctx, w.root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(due) != 1 || due[0].ID != small.ID {
+			t.Fatalf("Due = %+v; de taak die niet past houdt de volgende niet tegen", due)
+		}
+	}
+
+	list, _ := queue.List(ctx, w.root)
+	if len(list) != 2 || list[0].ID != big.ID || !strings.Contains(list[0].Error, "at most 2") || list[1].Error != "" {
+		t.Errorf("de taak die niet past krijgt de reden: %+v", list)
+	}
+	if len(reported) != 1 || reported[0].ID != big.ID || reported[0].Result != ScheduleFailed || reported[0].Detail == "" || reported[0].Source != "tasks" {
+		t.Errorf("een keer in de geschiedenis: %+v", reported)
 	}
 }

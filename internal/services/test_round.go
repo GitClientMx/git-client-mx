@@ -54,7 +54,6 @@ type TestRoundSchedule struct {
 
 	mu      sync.Mutex
 	running map[string]bool
-	red     map[string]bool
 	report  func(ScheduleRecord)
 	onRed   func(title, body string)
 }
@@ -66,7 +65,7 @@ func NewTestRoundSchedule(queue *MergeQueue, routines *RoutineService, fix *Rout
 		limits = DefaultScheduleLimits
 	}
 
-	return &TestRoundSchedule{queue: queue, routines: routines, fix: fix, store: store, limits: limits, now: time.Now, running: map[string]bool{}, red: map[string]bool{}, onRed: onRed}
+	return &TestRoundSchedule{queue: queue, routines: routines, fix: fix, store: store, limits: limits, now: time.Now, running: map[string]bool{}, onRed: onRed}
 }
 
 // SetReporter zet waar de uitslag van een lopende ronde heen gaat: de geschiedenis van de scheduler.
@@ -81,10 +80,11 @@ func (t *TestRoundSchedule) SetReporter(report func(ScheduleRecord)) {
 func (*TestRoundSchedule) Name() string { return "test-round" }
 
 // roundDue zegt of de ronde nu aan de beurt is: in het nachtvenster, en nog niet in deze nacht (nightly) of minder dan
-// weeklyNights nachten geleden (weekly).
+// weeklyNights nachten geleden (weekly). Een nacht waarin de ronde het al probeerde maar niets kon draaien, telt ook als
+// geweest: de volgende poging is de volgende nacht.
 func roundDue(round settings.TestRound, now time.Time, window NightWindow) bool {
 	night, in := window.contains(now)
-	if !in || round.Mode == TestRoundOff || round.LastNight == night {
+	if !in || round.Mode == TestRoundOff || round.LastNight == night || round.TriedNight == night {
 		return false
 	}
 	if round.LastNight == "" || round.Mode == TestRoundNightly {
@@ -110,10 +110,10 @@ func (t *TestRoundSchedule) Due(ctx context.Context, root string) ([]ScheduledIt
 
 	var due []ScheduledItem
 	t.mu.Lock()
-	red, running := t.red[main], t.running[main]
+	running := t.running[main]
 	t.mu.Unlock()
 
-	if red && t.fixCanStart(ctx, root) {
+	if round.Red && t.fixCanStart(ctx, root) {
 		due = append(due, ScheduledItem{ID: testFixItem, Title: "Fix newly failing tests after the red test round", Agents: 1})
 	}
 	if command, _ := t.queue.testCommand(main); !running && command != "" && roundDue(round, t.now(), t.limits().Window) { //nolint:errcheck // Zonder instellingen: geen testcommando, dus geen ronde.
@@ -147,11 +147,13 @@ func (t *TestRoundSchedule) Start(ctx context.Context, root, id string) (Schedul
 	}
 
 	if id == testFixItem {
-		t.mu.Lock()
-		delete(t.red, main)
-		t.mu.Unlock()
+		// Rood blijft staan tot de routine echt loopt: een start die mislukt, probeert de scheduler na zijn wachttijd opnieuw.
+		launch, err := t.fix.Start(ctx, root, BuiltinRoutineTests)
+		if err == nil || len(launch.Paths) > 0 {
+			t.settle(main, func(round *settings.TestRound) { round.Red = false })
+		}
 
-		return t.fix.Start(ctx, root, BuiltinRoutineTests)
+		return launch, err
 	}
 
 	head, err := t.queue.workspace.git.Head(ctx, main)
@@ -189,14 +191,20 @@ func (t *TestRoundSchedule) runRound(root, main, commit, previousNight string) {
 		record.Result, record.Detail = ScheduleFailed, "there is no test command"
 	case notRun(test):
 		record.Result, record.Detail = ScheduleTestNotRun, notRunReason(test)
-		t.retryNextNight(main, previousNight)
 	case !test.Passed:
 		record.Result, record.Detail = ScheduleTestRed, redDetail(test)
 	}
 
+	// Rood staat bij de instellingen en niet in het geheugen: na een herstart van de app start de herstelroutine nog.
+	t.settle(main, func(round *settings.TestRound) {
+		round.Red = record.Result == ScheduleTestRed
+		if record.Result == ScheduleTestNotRun {
+			retryNextNight(round, previousNight)
+		}
+	})
+
 	t.mu.Lock()
 	t.running[main] = false
-	t.red[main] = record.Result == ScheduleTestRed
 	report := t.report
 	t.mu.Unlock()
 
@@ -225,15 +233,27 @@ func notRunReason(test *QueueTest) string {
 }
 
 // retryNextNight zet de laatste nacht terug op wat hij was, zodat een wekelijkse ronde die niet liep de volgende nacht opnieuw
-// aan de beurt is in plaats van pas over een week. Een nachtelijkse ronde probeert het sowieso de volgende nacht weer.
-func (t *TestRoundSchedule) retryNextNight(main, previousNight string) {
-	round, err := t.store.TestRound(main)
-	if err != nil || round.Mode != TestRoundWeekly {
+// aan de beurt is in plaats van pas over een week. De nacht van de poging blijft als TriedNight staan: anders is de ronde
+// de volgende tik alweer aan de beurt, zolang het venster open is. Een nachtelijkse ronde probeert het sowieso de volgende
+// nacht weer.
+func retryNextNight(round *settings.TestRound, previousNight string) {
+	if round.Mode != TestRoundWeekly {
 		return
 	}
-	round.LastNight = previousNight
+	round.TriedNight, round.LastNight = round.LastNight, previousNight
+}
+
+// settle past de bewaarde stand van de ronde aan. Een fout daarbij is geen reden om de uitslag niet te melden.
+func (t *TestRoundSchedule) settle(main string, edit func(round *settings.TestRound)) {
+	round, err := t.store.TestRound(main)
+	if err != nil {
+		slog.Warn("scheduler: stand van de testronde lezen", "error", err)
+
+		return
+	}
+	edit(&round)
 	if err := t.store.SetTestRound(main, round); err != nil {
-		slog.Warn("scheduler: laatste nacht terugzetten", "error", err)
+		slog.Warn("scheduler: stand van de testronde bewaren", "error", err)
 	}
 }
 
@@ -257,16 +277,20 @@ func (t *TestRoundSchedule) Upcoming(ctx context.Context, root string, now time.
 		return nil
 	}
 
-	// Hoogstens acht nachten vooruit: een wekelijkse ronde is dan aan de beurt.
+	// Hoogstens acht nachten vooruit: een wekelijkse ronde is dan aan de beurt. Elke stap is het eerstvolgende begin van het
+	// venster na de vorige: na middernacht in een open venster is dat vanavond, niet morgenavond.
 	window := t.limits().Window
-	for day := range weeklyNights + 1 {
-		start := window.nextStart(now)
-		if day > 0 {
-			start = window.startOf(now.AddDate(0, 0, day))
-		}
+	start := window.nextStart(now)
+	for range weeklyNights + 1 {
 		if roundDue(round, start, window) {
 			return []ScheduleForecast{{At: start, ID: testRoundItem, Title: "Test round on main"}}
 		}
+
+		next := window.startOf(start)
+		if !next.After(start) {
+			next = next.AddDate(0, 0, 1)
+		}
+		start = next
 	}
 
 	return nil

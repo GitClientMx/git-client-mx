@@ -150,7 +150,7 @@ klopt.
 | `SemanticService` | `warned` | `func(SemanticWarning)` | `onWarning` | `a.Semantic` in `AgentAttention.WatchSemantic` (`agent_attention.go`) | `SemanticService.work` (`semantic_conflicts.go`) |
 | `TerminalService` | `promptObservers` | `func(terminal Terminal, state PromptState)` | `onPrompt` | `w.prompt` in `WatchStuckAgents` (`agent_stuck.go`)<br>een functie ter plekke in `AgentAttention.Watch` (`agent_attention.go`) | `TerminalService.setPrompt` (`terminals.go`) |
 | `TerminalService` | `sessionObservers` | `func(terminal Terminal, model string)` | `onSession` | een functie ter plekke in `EnableOrigins` (`provenance.go`) | `TerminalService.sessionStarted` (`terminals.go`) |
-| `TerminalService` | `submitObservers` | `func(terminal Terminal, prompt string)` | `onSubmit` | een functie ter plekke in `EnableOrigins` (`provenance.go`)<br>een functie ter plekke in `RecordPrompts` (`prompt_snapshots.go`)<br>een functie ter plekke in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.promptSubmitted` (`terminals.go`) |
+| `TerminalService` | `submitObservers` | `func(terminal Terminal, prompt string)` | `onSubmit` | een functie ter plekke in `EnableOrigins` (`provenance.go`)<br>een functie ter plekke in `NewRoutineService` (`routines.go`)<br>een functie ter plekke in `RecordPrompts` (`prompt_snapshots.go`)<br>een functie ter plekke in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.promptSubmitted` (`terminals.go`) |
 | `TerminalService` | `toolObservers` | `func(terminal Terminal, call toolCall)` | `onTool` | `w.tool` in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.toolUsed` (`terminals.go`) |
 <!-- listeners:end -->
 

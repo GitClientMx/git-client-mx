@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -63,6 +65,8 @@ type TaskSchedule struct {
 	mu sync.Mutex
 	// nights telt per nacht (de datum waarop hij begon) hoeveel taken het venster startte; alleen in het geheugen.
 	nights map[string]int
+	// report: zie SetReporter.
+	report func(ScheduleRecord)
 }
 
 // NewTaskSchedule maakt de bron. limits geeft het nachtvenster en de plekken per nacht; nil is de standaard.
@@ -78,7 +82,7 @@ func NewTaskSchedule(queue *TaskQueueService, worktrees *WorktreeService, limits
 func (*TaskSchedule) Name() string { return "tasks" }
 
 // Due geeft de eerstvolgende taak die aan de beurt is: de rij gaat in volgorde, dus een taak achter een niet-geplande
-// taak mag wel voor.
+// taak mag wel voor. Een taak die nooit binnen de limiet van de scheduler past, krijgt de reden en telt niet mee.
 func (t *TaskSchedule) Due(ctx context.Context, root string) ([]ScheduledItem, error) {
 	tasks, err := t.queue.List(ctx, root)
 	if err != nil {
@@ -91,14 +95,49 @@ func (t *TaskSchedule) Due(ctx context.Context, root string) ([]ScheduledItem, e
 	started := t.nights[night]
 	t.mu.Unlock()
 
-	i := slices.IndexFunc(tasks, func(task settings.QueuedTask) bool {
-		return taskDue(task, now, limits.Window, started, limits.NightStarts)
-	})
-	if i < 0 {
-		return nil, nil
+	for _, task := range tasks {
+		if !taskDue(task, now, limits.Window, started, limits.NightStarts) {
+			continue
+		}
+		// Meer pogingen dan er agents tegelijk mogen draaien past nooit: de scheduler zou elke tik op deze taak wachten en de
+		// taken erachter nooit bereiken. De taak krijgt de reden en de rij gaat verder.
+		if limits.MaxAgents > 0 && task.Attempts > limits.MaxAgents {
+			t.reject(ctx, root, task, limits.MaxAgents)
+
+			continue
+		}
+
+		return []ScheduledItem{{ID: task.ID, Title: task.Title, Agents: task.Attempts}}, nil
 	}
 
-	return []ScheduledItem{{ID: tasks[i].ID, Title: tasks[i].Title, Agents: tasks[i].Attempts}}, nil
+	return nil, nil
+}
+
+// reject zet bij de taak waarom hij niet vanzelf kan starten en meldt dat in de geschiedenis. Hij start niet meer tot de
+// gebruiker hem aanpast, zoals na een mislukte start.
+func (t *TaskSchedule) reject(ctx context.Context, root string, task settings.QueuedTask, maxAgents int) {
+	reason := fmt.Sprintf("it needs %d agents at the same time and the scheduler runs at most %d: lower its attempts, or raise the limit in Settings and save the task again", task.Attempts, maxAgents)
+	if err := t.queue.markFailed(ctx, root, task.ID, reason); err != nil {
+		slog.Warn("scheduler: taak die niet past", "id", task.ID, "error", err)
+
+		return
+	}
+
+	t.mu.Lock()
+	report := t.report
+	t.mu.Unlock()
+
+	if report != nil {
+		report(ScheduleRecord{At: t.now(), Root: root, Source: t.Name(), ID: task.ID, Title: task.Title, Result: ScheduleFailed, Detail: reason})
+	}
+}
+
+// SetReporter zet waar een taak die niet kan starten gemeld wordt: de geschiedenis van de scheduler.
+func (t *TaskSchedule) SetReporter(report func(ScheduleRecord)) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.report = report
 }
 
 // Start start de taak. Mislukt het maken van de worktrees, dan blijft de taak staan met de fout, en start hij niet nog
