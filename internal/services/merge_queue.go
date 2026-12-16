@@ -383,6 +383,7 @@ func NewMergeQueue(workspace *Workspace, worktrees *WorktreeService, statuses *A
 	}
 	if worktrees != nil {
 		worktrees.queued = q.holds
+		worktrees.awaited = q.waiting
 	}
 
 	return q

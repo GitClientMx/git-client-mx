@@ -120,6 +120,16 @@ func TestGetQueueFeedback(t *testing.T) {
 		}
 	}
 
+	// Wie daarna wacht, krijgt de ronde. Wie nog eens wacht zonder te herstellen, krijgt de tekst opnieuw: de wachtrij kan haar
+	// eerder alleen naar zijn terminal gestuurd hebben, waar hij haar midden in een beurt nog niet las.
+	wait := `{"worktree":` + quoted(x) + `,"timeout_seconds":5}`
+	if text := r.ok("wait_for_queue_event", wait); !strings.Contains(text, "broken-test") || !strings.Contains(text, "Repair round 1") {
+		t.Errorf("wait_for_queue_event: %s", text)
+	}
+	if text := r.ok("wait_for_queue_event", wait); !strings.Contains(text, "already passed on to you") || !strings.Contains(text, "broken-test") {
+		t.Errorf("wait_for_queue_event, opnieuw: %s", text)
+	}
+
 	// Gerepareerd: geslaagd, niets te doen.
 	if err := queue.SetTestCommand(ctx, r.dir, "exit 0"); err != nil {
 		t.Fatal(err)

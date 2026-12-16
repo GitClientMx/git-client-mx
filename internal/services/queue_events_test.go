@@ -71,7 +71,8 @@ func TestAgentWaitsForTheQueueAndActsOnIt(t *testing.T) {
 		}
 
 		// Dezelfde uitslag hoort hij niet nog eens: eerst herstellen en done melden.
-		if again, err := agents.Wait(ctx, one, time.Second); err != nil || again.Kind != EventKindSeen {
+		// De tekst gaat wel mee: kwam ze eerder alleen in zijn terminal, dan las hij haar midden in een beurt nog niet.
+		if again, err := agents.Wait(ctx, one, time.Second); err != nil || again.Kind != EventKindSeen || !strings.Contains(again.Feedback, "broken-test") {
 			t.Errorf("ronde %d, opnieuw wachten: %+v, %v", round, again, err)
 		}
 	}

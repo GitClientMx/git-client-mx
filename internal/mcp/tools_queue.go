@@ -50,6 +50,7 @@ func (t *Tools) queueTools() []tool {
 					"timeout_seconds": map[string]any{"type": "integer", "description": "How long to wait at most, in seconds; default 300, at most 600", "minimum": 0},
 				}, "worktree"),
 				ReadOnly: true,
+				Waits:    true,
 			},
 			noRepository: true,
 			run:          t.waitForQueueEvent,
@@ -140,8 +141,16 @@ func (t *Tools) waitForQueueEvent(ctx context.Context, c call) (any, error) {
 		return fmt.Sprintf("The merge queue found something in your branch %s again, but you already had %d repair rounds, the most the user allows. "+
 			"Do not start another round yourself: tell the user what is still wrong and wait for their answer.\n\n%s", event.Branch, event.Attempt, event.Feedback), nil
 	case services.EventKindSeen:
-		return fmt.Sprintf("The merge queue still has the failure you were told about for %s. Fix it in your worktree, commit, and call report_status "+
-			"with state done; then call wait_for_queue_event again.", event.Branch), nil
+		// Met de tekst erbij: de wachtrij kan de uitslag al naar de terminal gestuurd hebben terwijl de agent nog in zijn beurt zat, en
+		// dan heeft hij haar nog niet gelezen.
+		text := fmt.Sprintf("The merge queue still has a failure for %s that it already passed on to you. Fix it in your worktree, commit, and call "+
+			"report_status with state done; then call wait_for_queue_event again. The same failure may also arrive as a prompt in your "+
+			"terminal: that is this one, so fix it once.", event.Branch)
+		if event.Feedback != "" {
+			text += "\n\n" + event.Feedback
+		}
+
+		return text, nil
 	case services.EventKindQueueError:
 		return fmt.Sprintf("The merge queue could not test your branch %s: %s. That is not something in your branch: tell the user, who can retry "+
 			"it in the app.", event.Branch, textutil.Cut(event.Detail, 500)), nil

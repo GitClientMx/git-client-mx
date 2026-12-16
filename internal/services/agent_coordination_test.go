@@ -33,7 +33,7 @@ func coordinated(t *testing.T) (w *worktreeEnv, one, two Terminal) {
 
 // edit is de hook van de agent in terminal voor of na een bewerking van file in zijn worktree.
 func edit(w *worktreeEnv, terminal Terminal, event, file string) hookReply {
-	return w.terminals.hookReply(terminal.ID, hookCall{Event: event, File: filepath.Join(terminal.Path, file)})
+	return w.terminals.hookReply(terminal.ID, hookCall{Event: event, File: filepath.Join(terminal.Path, file), Tool: "Edit"})
 }
 
 func TestAgentsHearAboutEachOtherWhenTheyTouchTheSameFile(t *testing.T) {
@@ -98,6 +98,23 @@ func TestAnEditInsideABoundaryIsPutToTheUser(t *testing.T) {
 	edit(w, one, "PostToolUse", "a.txt")
 	if after := edit(w, one, "PreToolUse", "a.txt"); after.Ask != "" {
 		t.Errorf("asked again after the user allowed it: %q", after.Ask)
+	}
+}
+
+func TestReadingAFileIsNotTheUsersYesToAnEdit(t *testing.T) {
+	t.Parallel()
+
+	w, one, _ := coordinated(t)
+	withBoundaries(w, settings.AgentBoundary{Pattern: "a.txt"})
+
+	// De gebruiker weigert de bewerking; daarna leest de agent het bestand. PostToolUse komt ook voor Read.
+	if reply := edit(w, one, "PreToolUse", "a.txt"); reply.Ask == "" {
+		t.Fatal("an edit inside a boundary must be put to the user")
+	}
+	w.terminals.hookReply(one.ID, hookCall{Event: "PostToolUse", File: filepath.Join(one.Path, "a.txt"), Tool: "Read"})
+
+	if after := edit(w, one, "PreToolUse", "a.txt"); after.Ask == "" {
+		t.Error("reading the file counted as the user's yes to the edit")
 	}
 }
 
