@@ -275,6 +275,47 @@ func TestRoutineThatReportedBlockedIsCleanedUpAfterTheGracePeriod(t *testing.T) 
 	}
 }
 
+func TestRoutineThatGotAPromptAfterBlockedIsKept(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+	branch := "agent/" + started.Name
+	path := started.Paths[0]
+	r.propose(path)
+	r.writeIn(path, "draft.txt", "half werk\n")
+	terminal, err := r.worktreeEnv.service.StartTaskInApp(context.Background(), r.root, path, "Fix the tests")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	r.statuses.now = func() time.Time { return now }
+	r.statuses.set(path, AgentBlocked, "tests cannot start")
+
+	// De gebruiker antwoordt in de terminal; de agent meldt daarna niets meer.
+	now = now.Add(time.Minute)
+	r.terminals.promptSubmitted(terminal.ID, "Use the other test command")
+
+	now = now.Add(2 * routineBlockedGrace)
+	if info := r.info(BuiltinRoutineTests); info.CanRun || info.OpenBranch != branch {
+		t.Fatalf("een beantwoorde run is opgeruimd: %+v", info)
+	}
+	if _, err := os.Stat(filepath.Join(path, "draft.txt")); err != nil {
+		t.Errorf("de worktree met het ongecommitte werk is weg: %v", err)
+	}
+	if len(r.trashed) != 0 {
+		t.Errorf("er ging iets naar de prullenbak: %v", r.trashed)
+	}
+
+	// Meldt de agent daarna opnieuw blocked en blijft het stil, dan is de run alsnog verlaten.
+	r.statuses.set(path, AgentBlocked, "still cannot start")
+	now = now.Add(2 * routineBlockedGrace)
+	if info := r.info(BuiltinRoutineTests); !info.CanRun {
+		t.Errorf("een nieuwe melding zonder antwoord wordt wel opgeruimd: %+v", info)
+	}
+}
+
 func TestRoutineStillRunningClaudeCodeDoesNotStopItsCleanup(t *testing.T) {
 	t.Parallel()
 

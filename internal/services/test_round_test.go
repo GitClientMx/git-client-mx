@@ -228,6 +228,90 @@ func TestTestRoundNotRunRetriesAWeeklyRoundTheNextNight(t *testing.T) {
 	if round.LastNight != "2026-12-07" {
 		t.Errorf("LastNight = %q; een wekelijkse ronde die niet liep blijft aan de beurt", round.LastNight)
 	}
+
+	// Maar niet meer in dezelfde nacht: anders start hij elke tik opnieuw zolang het venster open is.
+	e.schedule.now = func() time.Time { return at(15, 1, 1) }
+	if got := e.due(); len(got) != 0 {
+		t.Errorf("dezelfde nacht geen tweede poging: %v", got)
+	}
+	if upcoming := e.schedule.Upcoming(context.Background(), e.root, at(15, 1, 1)); len(upcoming) != 1 || !upcoming[0].At.Equal(at(15, 23, 0)) {
+		t.Errorf("de volgende poging is vanavond: %+v", upcoming)
+	}
+
+	e.schedule.now = func() time.Time { return at(15, 23, 30) }
+	if got := e.due(); len(got) != 1 || got[0] != testRoundItem {
+		t.Errorf("de volgende nacht weer aan de beurt: %v", got)
+	}
+}
+
+func TestTestRoundUpcomingAfterMidnightIsTonight(t *testing.T) {
+	t.Parallel()
+
+	e := newRoundEnv(t, "exit 0")
+	ctx := context.Background()
+
+	// De ronde van deze nacht (begonnen op de 14e) is geweest: de volgende begint vanavond om 23:00, niet morgenavond.
+	if err := e.tests.SetTestRound(e.root, settings.TestRound{Mode: TestRoundNightly, LastNight: "2026-12-14"}); err != nil {
+		t.Fatal(err)
+	}
+	if upcoming := e.schedule.Upcoming(ctx, e.root, at(15, 1, 0)); len(upcoming) != 1 || !upcoming[0].At.Equal(at(15, 23, 0)) {
+		t.Errorf("Upcoming = %+v, want 15 dec. 23:00", upcoming)
+	}
+
+	// Nog niet geweest en het venster is open: nu.
+	if err := e.tests.SetTestRound(e.root, settings.TestRound{Mode: TestRoundNightly, LastNight: "2026-12-13"}); err != nil {
+		t.Fatal(err)
+	}
+	if upcoming := e.schedule.Upcoming(ctx, e.root, at(15, 1, 0)); len(upcoming) != 1 || !upcoming[0].At.Equal(at(15, 1, 0)) {
+		t.Errorf("Upcoming = %+v, want nu", upcoming)
+	}
+
+	// Wekelijks, zes nachten na de vorige: de zevende nacht begint vanavond.
+	if err := e.tests.SetTestRound(e.root, settings.TestRound{Mode: TestRoundWeekly, LastNight: "2026-12-08"}); err != nil {
+		t.Fatal(err)
+	}
+	if upcoming := e.schedule.Upcoming(ctx, e.root, at(15, 1, 0)); len(upcoming) != 1 || !upcoming[0].At.Equal(at(15, 23, 0)) {
+		t.Errorf("Upcoming = %+v, want 15 dec. 23:00", upcoming)
+	}
+}
+
+func TestTestRoundRedSurvivesAFailedStartAndARestart(t *testing.T) {
+	t.Parallel()
+
+	e := newRoundEnv(t, "exit 3")
+	ctx := context.Background()
+	if record := e.round(); record.Result != ScheduleTestRed {
+		t.Fatalf("uitslag = %+v", record)
+	}
+
+	// De start van de herstelroutine mislukt: een gepauzeerde routine start niet.
+	if err := e.schedule.routines.Pause(ctx, e.root, BuiltinRoutineTests); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.schedule.Start(ctx, e.root, testFixItem); err == nil {
+		t.Fatal("een gepauzeerde routine start niet")
+	}
+	if err := e.schedule.routines.Resume(ctx, e.root, BuiltinRoutineTests); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.due(); len(got) != 1 || got[0] != testFixItem {
+		t.Fatalf("Due = %v; na een mislukte start blijft het herstel aan de beurt", got)
+	}
+
+	// Een nieuwe bron met dezelfde instellingen, zoals na een herstart van de app.
+	again := NewTestRoundSchedule(e.queue, e.schedule.routines, e.schedule.fix, e.tests, nil, nil)
+	again.now = e.schedule.now
+	items, err := again.Due(ctx, e.root)
+	if err != nil || len(items) != 1 || items[0].ID != testFixItem {
+		t.Fatalf("Due na een herstart = %+v, %v", items, err)
+	}
+
+	if _, err := again.Start(ctx, e.root, testFixItem); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.due(); len(got) != 0 {
+		t.Errorf("na de start is er niets meer te herstellen: %v", got)
+	}
 }
 
 func TestTestRoundOtherExitCodeStaysRed(t *testing.T) {

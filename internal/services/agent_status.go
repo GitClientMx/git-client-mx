@@ -75,6 +75,8 @@ type AgentStatuses struct {
 	byPath map[string]AgentStatus
 	// criteria zijn per worktree de acceptatiecriteria van zijn spec; ze gaan voor de stappen van de agent.
 	criteria map[string][]string
+	// prompted is per worktree wanneer de agent erin voor het laatst een opdracht kreeg (zie prompted).
+	prompted map[string]time.Time
 	// done krijgt de worktree van een agent die done meldt (zie MergeQueue).
 	done listeners[func(path string)]
 	// observers krijgen elke melding, ook die van een agent die nog bezig is (zie AgentAttention).
@@ -94,7 +96,7 @@ func (s *AgentStatuses) onDone(fn func(path string)) {
 
 // NewAgentStatuses maakt een leeg register. notifier mag nil zijn.
 func NewAgentStatuses(notifier Notifier) *AgentStatuses {
-	return &AgentStatuses{notifier: notifierOrSilent(notifier), now: time.Now, byPath: map[string]AgentStatus{}, criteria: map[string][]string{}}
+	return &AgentStatuses{notifier: notifierOrSilent(notifier), now: time.Now, byPath: map[string]AgentStatus{}, criteria: map[string][]string{}, prompted: map[string]time.Time{}}
 }
 
 // set bewaart een melding voor de worktree op path en meldt dat aan de frontend. path is een
@@ -196,6 +198,26 @@ func (s *AgentStatuses) forget(path string) {
 
 	delete(s.byPath, pathKey(path))
 	delete(s.criteria, pathKey(path))
+	delete(s.prompted, pathKey(path))
+}
+
+// notePrompt onthoudt dat de agent in de worktree op path nu een opdracht kreeg: van de gebruiker in zijn terminal, of van
+// de app. Wie na een melding nog iets te doen kreeg, is niet verlaten (zie promptedSince).
+func (s *AgentStatuses) notePrompt(path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.prompted[pathKey(path)] = s.now()
+}
+
+// promptedSince zegt of de agent in de worktree op path op of na at nog een opdracht kreeg.
+func (s *AgentStatuses) promptedSince(path string, at time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	prompted, ok := s.prompted[pathKey(path)]
+
+	return ok && !prompted.Before(at)
 }
 
 // AgentReporter neemt de meldingen van agents aan: de MCP-tool report_status. Hij hoort niet bij

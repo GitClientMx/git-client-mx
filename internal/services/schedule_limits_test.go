@@ -189,6 +189,36 @@ func TestScheduleHistorySurvivesARestart(t *testing.T) {
 	}
 }
 
+func TestScheduleDailyCapSurvivesARestart(t *testing.T) {
+	t.Parallel()
+
+	store := settings.NewStore(filepath.Join(t.TempDir(), "settings.json"))
+	e := newScheduleEnv(item("a"))
+	e.options.Log = store
+	e.options.DailyCap = 2
+	e.tick()
+	e.tick()
+	if len(e.source.started) != 2 {
+		t.Fatalf("twee starts tot het plafond: %v", e.source.started)
+	}
+
+	// Een nieuwe scheduler met dezelfde instellingen, zoals na een herstart van de app: de agents van daarnet lopen niet meer.
+	again := newScheduleEnv(item("a"))
+	again.options.Log = store
+	again.options.DailyCap = 2
+	again.restore()
+	again.tick()
+	if len(again.source.started) != 0 {
+		t.Fatalf("het plafond van vandaag is al bereikt: %v", again.source.started)
+	}
+
+	again.advance(24 * time.Hour)
+	again.tick()
+	if len(again.source.started) != 1 {
+		t.Errorf("de volgende dag begint de teller opnieuw: %v", again.source.started)
+	}
+}
+
 func TestScheduleHistoryKeepsTheNewest(t *testing.T) {
 	t.Parallel()
 

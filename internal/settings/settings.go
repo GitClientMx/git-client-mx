@@ -484,6 +484,11 @@ type TestRound struct {
 	Mode string `json:"mode"`
 	// LastNight is de nacht (de datum waarop hij begon, YYYY-MM-DD) waarin de laatste ronde begon; leeg als er nog geen was.
 	LastNight string `json:"lastNight"`
+	// TriedNight is de nacht waarin een ronde begon maar niets kon draaien (de testserver was uit). LastNight gaat dan terug,
+	// zodat een wekelijkse ronde de volgende nacht opnieuw aan de beurt is; deze nacht zelf niet meer.
+	TriedNight string `json:"triedNight,omitempty"`
+	// Red is waar zolang de laatste ronde rood was en de herstelroutine daarvoor nog niet startte.
+	Red bool `json:"red,omitempty"`
 }
 
 // TestRound geeft de geplande testronde van de repository met hoofdwerkmap repository; de nulwaarde is uit.

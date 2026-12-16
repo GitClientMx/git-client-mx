@@ -115,6 +115,23 @@ func (s *RepositoryService) Open(ctx context.Context, path string) (Repository, 
 	return Repository{Root: root, Name: name, Head: Head(head), UntrustedConfig: risks}, nil
 }
 
+// OpenQuietly maakt de werkmap waar path in ligt bekend bij de backend en geeft zijn root, zonder wat bij openen door de
+// gebruiker hoort: de recente lijst blijft zoals hij is en er start geen watcher. Voor de scheduler, die elke minuut langs
+// alle recente repositories gaat. Een functie en geen methode: een methode van de service zou ook een binding zijn.
+func OpenQuietly(ctx context.Context, repositories *RepositoryService, path string) (string, error) {
+	if path == "" || !filepath.IsAbs(path) {
+		return "", invalidArgument("path must be absolute")
+	}
+
+	root, err := repositories.workspace.git.Toplevel(ctx, filepath.Clean(path))
+	if err != nil {
+		return "", toError(err)
+	}
+	repositories.workspace.add(root)
+
+	return root, nil
+}
+
 // removed meldt of path echt verwijderd is: de map is weg, maar die erboven staat er nog. Ontbreekt
 // die ook, dan kan het een schijf of share zijn die er alleen even niet is.
 func removed(path string) bool {

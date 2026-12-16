@@ -476,8 +476,10 @@ func main() {
 		limits := services.LimitsFrom(store)
 		routineSchedule := services.NewRoutineSchedule(routines, worktrees, limits)
 		testRound := services.NewTestRoundSchedule(queue, routines, routineSchedule, store, limits, notices.Scheduled)
-		scheduler = newScheduler(store, limits, repositories, terminals, notices, notifier, queue, routineSchedule, services.NewTaskSchedule(taskQueue, worktrees, limits), testRound)
+		taskSchedule := services.NewTaskSchedule(taskQueue, worktrees, limits)
+		scheduler = newScheduler(store, limits, repositories, terminals, notices, notifier, queue, routineSchedule, taskSchedule, testRound)
 		testRound.SetReporter(scheduler.Record)
+		taskSchedule.SetReporter(scheduler.Record)
 		// De geschiedenis volgt hoe een gestarte run afloopt: de meldingen van zijn agents en de merge-wachtrij.
 		scheduler.Watch(statuses, queue)
 	}

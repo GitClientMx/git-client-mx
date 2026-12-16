@@ -182,7 +182,7 @@ type ScheduleService struct {
 	// summarizedAt is tot welk moment de laatste samenvatting reikte; summaryDay de dag waarop hij kwam.
 	summarizedAt time.Time
 	summaryDay   string
-	// day en today tellen de starts van de lokale dag.
+	// day en today tellen de starts van de lokale dag; na een herstart komen ze uit de geschiedenis (restore).
 	day   string
 	today int
 }
@@ -417,6 +417,16 @@ func (s *ScheduleService) restore() {
 	}
 	s.history = s.history[max(len(s.history)-maxScheduleHistory, 0):]
 	s.summarizedAt, s.summaryDay = log.SummarizedAt, log.SummaryDay
+
+	// Het dagplafond geldt over een herstart heen: wat vandaag al startte, telt weer mee. Een mislukte start gaf zijn plek
+	// terug en staat hier dus niet bij.
+	now := s.now()
+	s.day, s.today = now.Format(time.DateOnly), 0
+	for _, record := range s.history {
+		if record.Result == ScheduleStarted && record.At.In(now.Location()).Format(time.DateOnly) == s.day {
+			s.today++
+		}
+	}
 }
 
 // save bewaart de geschiedenis en de stand van de samenvatting. Aanroepen onder s.mu.

@@ -85,10 +85,9 @@ func newScheduler(store *settings.Store, limits func() services.ScheduleLimits, 
 
 			return paths
 		},
+		// Stil: Open zou de repository elke tik bovenaan de recente lijst zetten en een watcher starten.
 		Open: func(ctx context.Context, path string) (string, error) {
-			repository, err := repositories.Open(ctx, path)
-
-			return repository.Root, err
+			return services.OpenQuietly(ctx, repositories, path)
 		},
 		Running:   func(id string) bool { return services.TerminalRunning(terminals, id) },
 		Paused:    func() bool { return !notices.PausedUntil().IsZero() },
