@@ -132,7 +132,8 @@ func RiskyConfigFingerprint(items []RiskyConfig) string {
 
 // safeDiffOptions zijn per subcommando de opties die voorkomen dat git een programma uit de config of .gitattributes van de
 // repository start: diff.external (--no-ext-diff) en de textconv-filters (--no-textconv). Blame en grep kennen alleen
-// --no-textconv. Een subcommando dat hier niet staat, toont geen diff of leest geen bestandsinhoud door een filter.
+// --no-textconv. Een subcommando dat hier niet staat, toont geen diff of leest geen bestandsinhoud door een filter;
+// reflog en stash staan in logInDisguise, omdat de opties daar achter het tweede woord horen.
 var safeDiffOptions = map[string][]string{
 	"diff":        {"--no-ext-diff", "--no-textconv"},
 	"show":        {"--no-ext-diff", "--no-textconv"},
@@ -157,9 +158,33 @@ func withSafeDiff(args []string) []string {
 		case safeDiffOptions[arg] != nil:
 			return slices.Concat(args[:i+1], safeDiffOptions[arg], args[i+1:])
 		default:
+			if at := logInDisguise(args[i:]); at > 0 {
+				return slices.Concat(args[:i+at], safeDiffOptions["log"], args[i+at:])
+			}
+
 			return args
 		}
 	}
 
 	return args
+}
+
+// logInDisguise zegt achter welk woord van args (dat met het subcommando begint) de opties van log horen, bij een
+// subcommando dat zelf `git log` draait: `reflog [show]` en `stash list` zijn `log -g`, en met -p of -S starten ze de
+// textconv-filters net zo (gedraaid met git 2.43 en 2.54). `stash show` toont een diff en neemt dezelfde opties aan. 0
+// bij elk ander commando: `reflog expire`, `reflog exists` en `stash push` kennen deze opties niet.
+func logInDisguise(args []string) int {
+	next := ""
+	if len(args) > 1 {
+		next = args[1]
+	}
+
+	switch {
+	case args[0] == "reflog" && (next == "" || strings.HasPrefix(next, "-")):
+		return 1
+	case args[0] == "reflog" && next == "show", args[0] == "stash" && (next == "list" || next == "show"):
+		return 2
+	default:
+		return 0
+	}
 }

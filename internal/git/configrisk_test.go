@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -77,6 +78,18 @@ func TestWithSafeDiff(t *testing.T) {
 		{[]string{"show", "HEAD"}, []string{"show", "--no-ext-diff", "--no-textconv", "HEAD"}},
 		{[]string{"blame", "a.txt"}, []string{"blame", "--no-textconv", "a.txt"}},
 		{[]string{"grep", "-e", "x"}, []string{"grep", "--no-textconv", "-e", "x"}},
+		// reflog en stash list zijn log -g: de opties horen achter het woord dat er een log van maakt.
+		{[]string{"reflog"}, []string{"reflog", "--no-ext-diff", "--no-textconv"}},
+		{[]string{"reflog", "-p"}, []string{"reflog", "--no-ext-diff", "--no-textconv", "-p"}},
+		{[]string{"reflog", "show", "-p", "main"}, []string{"reflog", "show", "--no-ext-diff", "--no-textconv", "-p", "main"}},
+		{[]string{"-c", "x=y", "stash", "list", "-U1"}, []string{"-c", "x=y", "stash", "list", "--no-ext-diff", "--no-textconv", "-U1"}},
+		{[]string{"stash", "show", "-p"}, []string{"stash", "show", "--no-ext-diff", "--no-textconv", "-p"}},
+		// Wat die opties niet kent, blijft zoals het is.
+		{[]string{"reflog", "expire", "--all"}, []string{"reflog", "expire", "--all"}},
+		{[]string{"reflog", "exists", "HEAD"}, []string{"reflog", "exists", "HEAD"}},
+		{[]string{"reflog", "main"}, []string{"reflog", "main"}},
+		{[]string{"stash"}, []string{"stash"}},
+		{[]string{"stash", "push", "-m", "x"}, []string{"stash", "push", "-m", "x"}},
 		{[]string{"status"}, []string{"status"}},
 		{[]string{"config", "diff"}, []string{"config", "diff"}},
 		{nil, nil},
@@ -180,5 +193,36 @@ func TestDiffDoesNotRunExternalProgram(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Error("diff.external of textconv uit de config van de repository is gestart")
+	}
+
+	// reflog en stash list zijn log -g: met -p starten ze de textconv-filter net zo. Eerst weer zonder bescherming.
+	git(t, dir, "stash")
+	for _, args := range [][]string{{"reflog", "-p"}, {"stash", "list", "-p"}} {
+		if err := os.Remove(marker); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+		control := exec.CommandContext(ctx, "git", args...)
+		control.Dir = dir
+		if err := control.Run(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(marker); err != nil {
+			t.Fatalf("git %v startte het testprogramma niet zonder bescherming: %v", args, err)
+		}
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, args := range [][]string{
+		{"reflog", "-p"}, {"reflog", "show", "-p"}, {"reflog", "show", "-p", "HEAD"}, {"stash", "list", "-p"}, {"stash", "list", "-U1"},
+		{"stash", "show", "-p"}, {"stash", "show", "-p", "stash@{0}"},
+	} {
+		if _, err := r.Read(ctx, dir, args...); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("reflog of stash heeft diff.external of textconv uit de config van de repository gestart")
 	}
 }

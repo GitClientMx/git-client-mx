@@ -201,6 +201,39 @@ func TestCheck(t *testing.T) {
 		// Korte opties samen in één argument.
 		{"commit -nm x", "", "hooks"},
 		{"rebase -xmake main", "", "runs commands"},
+		// diff schakelt zelf over op --no-index als een pad buiten de werkmap ligt, en toont dan elk bestand.
+		{"diff C:/Users/iemand/a.ini C:/Windows/win.ini", "", "inside the repository"},
+		{"diff --stat C:\\Users\\iemand\\a.ini a.txt", "", "inside the repository"},
+		{"diff /etc/passwd a.txt", "", "inside the repository"},
+		{"diff a.txt ../buiten.txt", "", "inside the repository"},
+		{"diff -- src/../../buiten.txt a.txt", "", "inside the repository"},
+		{"diff src\\..\\..\\buiten.txt a.txt", "", "inside the repository"},
+		{"diff c:buiten.txt a.txt", "", "inside the repository"},
+		{"diff main..feature", ClassRead, ""},
+		{"diff main...feature -- src/a.txt", ClassRead, ""},
+		{"diff HEAD~1.. --stat", ClassRead, ""},
+		{"diff HEAD:a.txt main:src/b.txt", ClassRead, ""},
+		{"diff a.txt src/b.txt", ClassRead, ""},
+		// --text is een eigen optie, geen afkorting van --textconv.
+		{"diff --text", ClassRead, ""},
+		{"log -p --text", ClassRead, ""},
+		{"show --text HEAD", ClassRead, ""},
+		{"grep --text -e x", ClassRead, ""},
+		{"diff --textc", "", "--textconv"},
+		// stash show en stash list tonen met -p de diff; alleen opbergen vraagt iets.
+		{"stash show -p", ClassRead, ""},
+		{"stash show --patch stash@{1}", ClassRead, ""},
+		{"stash list -p", ClassRead, ""},
+		{"stash -p", "", "interactive"},
+		{"stash push -p", "", "interactive"},
+		{"stash save --patch", "", "interactive"},
+		{"stash -p show", "", "interactive"},
+		{"reflog -p", ClassRead, ""},
+		// Een pad dat met .. naar buiten klimt is geen remote.
+		{"fetch src/../../andere-repo", "", "not a URL or path"},
+		{"pull src/../../andere-repo main", "", "not a URL or path"},
+		{"push src/../../andere-repo HEAD", "", "not a URL or path"},
+		{"push -u vendor/.. main", "", "not a URL or path"},
 		// De reflog veranderen.
 		{"reflog write refs/heads/main a b x", "", "only reading the reflog"},
 		{"reflog delete HEAD@{1}", "", "only reading the reflog"},
@@ -223,6 +256,19 @@ func TestCheckRejectsOddArguments(t *testing.T) {
 	for _, args := range [][]string{nil, {"commit", "-m", "a\nb"}, {"log", strings.Repeat("x", maxArgLen+1)}} {
 		if _, err := Check(args); err == nil {
 			t.Errorf("Check(%q) = nil error", args)
+		}
+	}
+
+	// "--" kan de waarde van een optie zijn: git leest -F erna gewoon als optie.
+	for _, args := range [][]string{
+		{"merge", "-m", "--", "-F", "C:/Users/iemand/.aws/credentials", "feature"},
+		{"merge", "-m", "--", "--file=C:/Users/iemand/.aws/credentials", "feature"},
+		{"tag", "-m", "--", "-aF", "C:/Users/iemand/.aws/credentials", "v1"},
+		{"commit", "-m", "--", "-F", "C:/Users/iemand/.aws/credentials"},
+		{"commit", "-m", "--", "--template", "C:/Users/iemand/.aws/credentials"},
+	} {
+		if _, err := Check(args); err == nil || !strings.Contains(err.Error(), "-F/--file") {
+			t.Errorf("Check(%q) = %v; want an error about -F/--file", args, err)
 		}
 	}
 

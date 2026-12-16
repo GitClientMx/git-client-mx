@@ -125,8 +125,11 @@ func (s *CloneService) requireSafeGit(ctx context.Context) error {
 		return toError(err)
 	}
 	if !s.versionOK(version) {
-		return &Error{Code: CodeUnsupported, Detail: "git " + version.Raw + " is too old to clone submodules safely (CVE-2024-32002, CVE-2025-48384); " +
-			"update git, or clone without submodules and run `git submodule update --init` after you checked .gitmodules"}
+		// Een distro-git (Ubuntu 24.04: 2.43.0) kan de fix hebben onder een ouder nummer; dat is aan `git version` niet te
+		// zien. "Update git" alleen helpt daar niet, dus de melding noemt het en geeft de weg eromheen.
+		return &Error{Code: CodeUnsupported, Detail: "going by its version number, git " + version.Raw + " is too old to clone submodules safely " +
+			"(CVE-2024-32002, CVE-2025-48384). Update git. A git from a Linux distribution can have the fix under an older number, which the app " +
+			"cannot see: then clone without submodules and run `git submodule update --init` after you checked .gitmodules"}
 	}
 
 	return nil
