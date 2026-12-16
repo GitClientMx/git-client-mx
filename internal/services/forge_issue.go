@@ -2,13 +2,15 @@ package services
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 
 	"git-client-mx/internal/forge"
 )
 
-// Een issue aanmaken vanuit de tab Repository. Alleen een titel en een beschrijving: labels, toewijzing en
-// mijlpalen blijven bij de forge zelf, waar ze horen.
+// Een issue aanmaken vanuit de tab Repository. Alleen een titel en een beschrijving, en de issue gaat naar wie hem
+// maakt: de gebruiker van het token. Labels en mijlpalen blijven bij de forge zelf, waar ze horen.
 
 // IssueInput is de issue die de gebruiker wil.
 type IssueInput struct {
@@ -20,11 +22,17 @@ type IssueInput struct {
 type IssueResult struct {
 	URL    string `json:"url"`
 	Number int    `json:"number"`
+	// Assignee is de gebruiker aan wie de forge de nieuwe issue toewees: die van het token. Leeg als de forge dat niet
+	// deed, en bij een gesloten issue.
+	Assignee string `json:"assignee,omitempty"`
 }
 
 // CreateIssue maakt een issue op de forge achter de remote van root. Zonder token is de fout CodeForgeNoToken, voor er iets
 // gevraagd wordt; een forge die het niet kan (Bitbucket) geeft CodeForgeUnsupported. De lijst in de tab
 // toont de nieuwe issue bij het volgende antwoord: het antwoord in de cache geldt niet meer.
+//
+// De issue wordt toegewezen aan de gebruiker van het token. Dat is een gunst: weet de app niet wie dat is, of wil de forge
+// de toewijzing niet, dan komt de issue er zonder, en IssueResult.Assignee blijft leeg.
 func (s *ForgeService) CreateIssue(ctx context.Context, root string, input IssueInput) (IssueResult, error) {
 	if err := s.workspace.require(root); err != nil {
 		return IssueResult{}, err
@@ -60,13 +68,26 @@ func (s *ForgeService) CreateIssue(ctx context.Context, root string, input Issue
 	ctx, cancel := context.WithTimeout(ctx, activityTimeout)
 	defer cancel()
 
-	created, err := creator.CreateIssue(ctx, forge.IssueRequest{Title: title, Body: body})
+	user, _ := s.userOf(ctx, target)
+	created, err := creator.CreateIssue(ctx, forge.IssueRequest{Title: title, Body: body, Assignee: user})
+
+	var rejected *forge.RejectedError
+	if user != "" && errors.As(err, &rejected) {
+		// De forge maakte niets. Dat kan aan de toewijzing liggen (een gebruiker die de forge daar niet toelaat): nog één
+		// keer zonder. Lag het aan iets anders, dan zegt het tweede antwoord dat.
+		created, err = creator.CreateIssue(ctx, forge.IssueRequest{Title: title, Body: body})
+	}
 	if err != nil {
 		return IssueResult{}, forgeRequestError(err)
 	}
 	s.activityChanged(root, target.url)
 
-	return IssueResult{URL: created.URL, Number: created.Number}, nil
+	result := IssueResult{URL: created.URL, Number: created.Number}
+	if slices.ContainsFunc(created.Assignees, func(assignee string) bool { return sameUser(assignee, user) }) {
+		result.Assignee = user
+	}
+
+	return result, nil
 }
 
 // CloseIssue sluit issue number op de forge achter de remote van root, met comment als reactie erbij als die niet leeg is.

@@ -438,6 +438,8 @@ func main() {
 	if !serverMode {
 		toasts = notifications.New()
 		noticeOptions.Focused = func() bool { return window != nil && window.IsFocused() }
+		// Een vraag van een agent opent zijn question-dossier in het venster, ook als dat al vooraan staat.
+		noticeOptions.Ask = func(path string) { events.QuestionShowEvent.Emit(notifier, events.WorktreePath(path)) }
 		noticeOptions.Send = func(notice services.Notice) {
 			err := toasts.SendNotification(notifications.NotificationOptions{
 				ID:    strconv.FormatInt(time.Now().UnixNano(), 36),

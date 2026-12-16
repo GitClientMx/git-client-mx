@@ -117,6 +117,9 @@ export function CommitURL(root: string, hash: string): $CancellablePromise<strin
  * CreateIssue maakt een issue op de forge achter de remote van root. Zonder token is de fout CodeForgeNoToken, voor er iets
  * gevraagd wordt; een forge die het niet kan (Bitbucket) geeft CodeForgeUnsupported. De lijst in de tab
  * toont de nieuwe issue bij het volgende antwoord: het antwoord in de cache geldt niet meer.
+ * 
+ * De issue wordt toegewezen aan de gebruiker van het token. Dat is een gunst: weet de app niet wie dat is, of wil de forge
+ * de toewijzing niet, dan komt de issue er zonder, en IssueResult.Assignee blijft leeg.
  */
 export function CreateIssue(root: string, input: $models.IssueInput): $CancellablePromise<$models.IssueResult> {
     return $Call.ByID(1648065281, root, input).then(($result: any) => {

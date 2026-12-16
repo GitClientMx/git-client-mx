@@ -1,0 +1,256 @@
+// De open issues op Dossiers (canvas D48): een kaart over de volle breedte, één regel per issue. De kolommen: een stip, de issue,
+// bij wie hij ligt, de reacties en wat een agent ermee doet. In een smal paneel vallen Assigned en Talk weg.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.issues {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 12px 16px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  &__count {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__space {
+    flex: 1;
+  }
+
+  &__filter {
+    width: 200px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+
+    &:focus {
+      border-color: var(--color-accent);
+      outline: none;
+    }
+  }
+
+  &__stale,
+  &__state,
+  &__empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 0;
+    padding: 10px 16px;
+    border-top: 1px solid var(--color-border);
+    font-size: 12.5px;
+  }
+
+  &__stale {
+    background: color-mix(in srgb, var(--color-warning) 8%, transparent);
+
+    app-icon[data-icon] {
+      color: var(--color-warning);
+    }
+
+    span {
+      flex: 1 1 300px;
+    }
+  }
+
+  &__empty {
+    color: var(--color-text-muted);
+  }
+
+  &__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  // Dubbele klasse: de kop is ook een .row, die verderop 46 hoog is.
+  &__columns.row {
+    min-height: 0;
+    padding-block: 6px;
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    border-top: 1px solid var(--color-border);
+
+    &:hover > .row {
+      background: var(--color-bg-subtle);
+    }
+
+    &--open,
+    &--open:hover > .row {
+      background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+    }
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 130px 52px 236px;
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--color-border);
+  font-size: 12.5px;
+
+  &__mark {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--color-success);
+    border-radius: 50%;
+    background: radial-gradient(var(--color-success) 2px, transparent 2.5px);
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  &__title,
+  &__who,
+  &__idle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__title {
+    font-weight: 500;
+  }
+
+  &__meta,
+  &__talk,
+  &__who--none {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__talk {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &__agent {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    text-align: right;
+  }
+
+  &__working {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  &__pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 20%, transparent);
+  }
+
+  &__idle {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__start--open {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+}
+
+.issues__list > .issues__item:first-child,
+.issues__item > .row {
+  border-top: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+  color: var(--color-warning);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@container (max-width: 720px) {
+  .row {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+  }
+
+  .issues__columns.row {
+    display: none;
+  }
+
+  .row__who,
+  .row__talk {
+    display: none;
+  }
+}

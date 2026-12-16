@@ -74,10 +74,15 @@ func (a *AzureAdapter) issue(item azureWorkItem) Issue {
 		body = item.Fields.ReproSteps
 	}
 
-	return Issue{
+	issue := Issue{
 		Number: item.ID, URL: a.workItemPage(item.ID), Title: item.Fields.Title, Body: plainText(body), State: state,
 		Author: item.Fields.Author.Name,
 	}
+	if item.Fields.Assigned != nil {
+		issue.Assignees = []string{item.Fields.Assigned.Name}
+	}
+
+	return issue
 }
 
 func (a *AzureAdapter) readWorkItem(ctx context.Context, id int) (azureWorkItem, error) {
@@ -210,6 +215,9 @@ func (a *AzureAdapter) CreateIssue(ctx context.Context, req IssueRequest) (Issue
 		}
 		fields = append(fields, azureField(field, azureHTML(req.Body)))
 	}
+	if req.Assignee != "" {
+		fields = append(fields, azureField("System.AssignedTo", a.assignee(ctx, req.Assignee)))
+	}
 
 	var item azureWorkItem
 	target := project + "/workitems/$" + url.PathEscape(kind) + "?api-version=" + azureVersion
@@ -218,6 +226,17 @@ func (a *AzureAdapter) CreateIssue(ctx context.Context, req IssueRequest) (Issue
 	}
 
 	return a.issue(item), nil
+}
+
+// assignee is hoe Azure DevOps de gebruiker van het token kent bij een toewijzing: de naam van zijn account, die uniek
+// is. Geeft Azure die niet, dan de weergavenaam name; is die dubbel, dan weigert Azure het work item.
+func (a *AzureAdapter) assignee(ctx context.Context, name string) string {
+	user, err := a.connectedUser(ctx)
+	if err != nil || user.Properties.Account.Value == "" {
+		return name
+	}
+
+	return user.Properties.Account.Value
 }
 
 // CloseIssue zet een work item in de eindstatus van zijn soort, met de reactie in dezelfde wijziging. Alleen een work

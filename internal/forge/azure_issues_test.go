@@ -2,6 +2,7 @@ package forge
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -82,5 +83,39 @@ func TestAzureWorkItems(t *testing.T) {
 	}
 	if body := sent["PATCH /_apis/wit/workitems/5"]; !strings.Contains(body, `"value":"Done"`) || !strings.Contains(body, "System.History") {
 		t.Errorf("sluiten: %s", body)
+	}
+}
+
+func TestAzureAssignsTheWorkItemToTheAccountOfTheToken(t *testing.T) {
+	const item = `{"id":6,"fields":{"System.Title":"t","System.State":"To Do","System.AssignedTo":{"displayName":"Ik Zelf"}}}`
+	for account, want := range map[string]string{
+		`,"properties":{"Account":{"$type":"System.String","$value":"ik@example.com"}}`: "ik@example.com",
+		// Zonder accountnaam blijft de weergavenaam over.
+		``: "Ik Zelf",
+	} {
+		var fields []azurePatch
+		adapter := azureServer(t, func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method + " " + r.URL.Path {
+			case "GET /_apis/connectionData":
+				_, _ = io.WriteString(w, `{"authenticatedUser":{"id":"u","providerDisplayName":"Ik Zelf"`+account+`}}`)
+			case "GET /My Project/_apis/wit/workitemtypes":
+				_, _ = io.WriteString(w, `{"value":[{"name":"Task"}]}`)
+			case "POST /My Project/_apis/wit/workitems/$Task":
+				if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
+					t.Error(err)
+				}
+				_, _ = io.WriteString(w, item)
+			default:
+				t.Errorf("onverwacht %s %s", r.Method, r.URL.Path)
+			}
+		})
+
+		created, err := adapter.CreateIssue(context.Background(), IssueRequest{Title: "t", Assignee: "Ik Zelf"})
+		if err != nil || len(created.Assignees) != 1 || created.Assignees[0] != "Ik Zelf" {
+			t.Fatalf("CreateIssue = %+v, %v", created, err)
+		}
+		if last := fields[len(fields)-1]; last.Path != "/fields/System.AssignedTo" || last.Value != want {
+			t.Errorf("toewijzing = %+v, wil %q", last, want)
+		}
 	}
 }

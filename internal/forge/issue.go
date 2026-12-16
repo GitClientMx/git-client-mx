@@ -28,6 +28,8 @@ type Issue struct {
 	Body   string
 	State  IssueState
 	Author string
+	// Assignees zijn de gebruikersnamen aan wie de issue is toegewezen; leeg als niemand.
+	Assignees []string
 }
 
 // IssueReader is een Adapter die ook een issue kan lezen. Een forge die dat niet kan (Bitbucket), levert
@@ -58,10 +60,18 @@ type githubStyleIssue struct {
 	User   struct {
 		Login string `json:"login"`
 	} `json:"user"`
+	Assignees []struct {
+		Login string `json:"login"`
+	} `json:"assignees"`
 }
 
 func (i githubStyleIssue) issue() Issue {
-	return Issue{Number: i.Number, URL: i.URL, Title: i.Title, Body: i.Body, State: issueState(i.State), Author: i.User.Login}
+	issue := Issue{Number: i.Number, URL: i.URL, Title: i.Title, Body: i.Body, State: issueState(i.State), Author: i.User.Login}
+	for _, user := range i.Assignees {
+		issue.Assignees = append(issue.Assignees, user.Login)
+	}
+
+	return issue
 }
 
 // ReadIssue leest een issue van GitHub. Een pull request heeft ook een nummer in dezelfde reeks en komt hier als

@@ -153,7 +153,7 @@ Under **What a client may do**, turn on the actions Claude Code may ask for. The
 | **Undo** | Undo an action from the Undo list, such as a commit, a merge or a dropped stash (`undo_action`; `list_undo` reads the list). |
 | **Restore snapshots** | Put a snapshot of uncommitted work back in the working tree (`restore_snapshot`). It never overwrites newer changes. |
 | **Write notes** | Let agents write notes in the shared notebook of the repository (`remember`). |
-| **Create and close issues** | Create an issue (`create_issue`), close one with a comment (`close_issue`), or post a comment under one (`comment_on_issue`) on the forge behind the remote; Bitbucket has no issues in the app. The question shows the text that will be posted, with secrets removed. The app uses the token you stored in it; the agent never sees a token. Labels, assignees and milestones are for you. |
+| **Create and close issues** | Create an issue (`create_issue`), close one with a comment (`close_issue`), or post a comment under one (`comment_on_issue`) on the forge behind the remote; Bitbucket has no issues in the app. The question shows the text that will be posted, with secrets removed. The app uses the token you stored in it; the agent never sees a token. A new issue is assigned to you, as with **New issue…**; labels and milestones are for you. |
 
 ### 6. Every action asks you first
 

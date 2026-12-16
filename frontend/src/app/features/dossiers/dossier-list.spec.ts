@@ -1,7 +1,7 @@
 import { AgentState, AgentStatus, ChangeKind, ConflictKind, OperationKind, QueueState, SmellKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
 import { agentWorktree, file, HEAD, queueItem, requestInfo, runningOperation, status, worktree } from '../../testing/fake-backend';
-import { attentionTarget, buildDossiers, DossierSources, QUESTION_DOSSIER, REVIEW_DOSSIER, WORKTREES_VIEW } from './dossier-list';
+import { attentionTarget, buildDossiers, DossierSources, jumpsToQuestion, QUESTION_DOSSIER, REVIEW_DOSSIER, WORKTREES_VIEW } from './dossier-list';
 
 /** Een melding van een agent, zoals report_status die geeft. */
 function reported(state: AgentState, message = '', at = '2026-11-22T09:00:00Z'): AgentStatus {
@@ -212,5 +212,22 @@ describe('attentionTarget', () => {
 
     expect(attentionTarget(busy?.path ?? '', agents)).toEqual({ route: WORKTREES_VIEW, worktree: null });
     expect(attentionTarget('', agents)).toEqual({ route: WORKTREES_VIEW, worktree: null });
+  });
+});
+
+describe('jumpsToQuestion', () => {
+
+  it('springt naar de vraag vanaf elke pagina, ook vanaf de werkbak', () => {
+    expect(jumpsToQuestion('/dossiers', 0)).toBe(true);
+    expect(jumpsToQuestion('/changes', 0)).toBe(true);
+    expect(jumpsToQuestion(`${REVIEW_DOSSIER}?worktree=C%3A%5Cwork%5Ca`, 0)).toBe(true);
+  });
+
+  it('blijft staan als er een dialoog open is', () => {
+    expect(jumpsToQuestion('/changes', 1)).toBe(false);
+  });
+
+  it('blijft staan in een ander question-dossier, waar je misschien een antwoord schrijft', () => {
+    expect(jumpsToQuestion(`${QUESTION_DOSSIER}?worktree=C%3A%5Cwork%5Ca`, 0)).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
 import { Backend, BackendEvent } from './core/wails/backend';
 import { AssistantPanel } from './features/assistant/assistant-panel';
-import { attentionTarget, buildDossiers, DossierSources } from './features/dossiers/dossier-list';
+import { attentionTarget, buildDossiers, DossierSources, jumpsToQuestion, QUESTION_DOSSIER } from './features/dossiers/dossier-list';
 import { McpBridge } from './features/mcp/mcp-bridge';
 import { openPalette } from './features/palette/command-palette';
 import { Commands } from './features/palette/commands';
@@ -189,6 +189,13 @@ export class App {
       }
     });
     inject(DestroyRef).onDestroy(stopAttention);
+    // Een agent stelt een vraag: zijn question-dossier krijgt de focus, zonder klik op een melding.
+    const stopQuestion = this.backend.on(BackendEvent.QuestionShow, (path) => {
+      if (jumpsToQuestion(this.router.url, this.dialog.openDialogs.length)) {
+        void this.router.navigate([QUESTION_DOSSIER], { queryParams: { worktree: path } });
+      }
+    });
+    inject(DestroyRef).onDestroy(stopQuestion);
     // Een keuze in het menu van het tray-icoon die het venster moet uitvoeren.
     const stopTray = this.backend.on(BackendEvent.TrayAction, (id) => void this.runTrayAction(id));
     inject(DestroyRef).onDestroy(stopTray);

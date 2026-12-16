@@ -1,0 +1,231 @@
+// Een agent starten op een issue, in de rij zelf (canvas D48): links de opdracht en de velden, rechts de issue. Dezelfde maten
+// als het vak erboven (canvas D34): velden van 28 hoog, 12 ertussen. In een smal paneel komt de issue onder de velden.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+  padding: 4px 16px 16px 46px;
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  &__task {
+    display: block;
+    width: 100%;
+    min-height: 120px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    user-select: text;
+
+    &:focus {
+      border-color: var(--color-accent);
+      outline: none;
+    }
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 12px;
+  }
+
+  &__warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: -2px 0 0;
+    color: var(--color-warning);
+    font-size: 12px;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+
+  &__ask {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    cursor: pointer;
+
+    input {
+      margin: 0;
+      accent-color: var(--color-accent);
+    }
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+
+    &--branch {
+      margin-left: 4px;
+    }
+  }
+
+  &__attempts .view-switch__option {
+    width: 28px;
+  }
+
+  &__unit {
+    margin-left: -6px;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__select {
+    width: 168px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+  }
+
+  &__name {
+    display: flex;
+    flex: 1 1 180px;
+    align-items: center;
+    min-width: 0;
+    height: 28px;
+    padding: 0 0 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+
+    &:focus-within {
+      border-color: var(--color-accent);
+    }
+
+    &--bad,
+    &--bad:focus-within {
+      border-color: var(--color-danger);
+    }
+  }
+
+  &__prefix {
+    color: var(--color-text-muted);
+    font-size: 12.5px;
+  }
+
+  &__name-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 10px 0 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 12.5px;
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  &__hint {
+    flex: 1;
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__source {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-self: start;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    font-size: 12px;
+  }
+
+  &__caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: 11.5px;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+
+    app-icon[data-icon] {
+      color: inherit;
+    }
+  }
+
+  &__title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  &__facts,
+  &__note {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  &__note {
+    margin-top: 6px;
+    color: var(--color-warning);
+  }
+}
+
+@container (max-width: 760px) {
+  .launch {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 16px;
+  }
+}

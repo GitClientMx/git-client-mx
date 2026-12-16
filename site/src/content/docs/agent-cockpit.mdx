@@ -281,6 +281,9 @@ Clicking a notification brings the app forward and opens the dossier that fits t
 turned off under **Settings → General → Notifications**. The same question reported twice, by the hook and by the agent, gives one
 notification. The app registers itself with Windows to show them, which is a few entries under your own user in the registry.
 
+A question through `report_status` also opens its [question dossier](../dossiers/#answer-a-question) in the app by itself, whether or not the
+app is the window in front. The window itself stays where it is.
+
 ## Move a worktree, or repair its links
 
 In the **⋯** menu of a worktree, **Move…** moves its folder to a new path that does not exist yet. The main folder, a
