@@ -13,9 +13,10 @@ you, and then collect what you need to decide.
 
 The **Dossiers** tab is your inbox for the repository. It lists what needs you, and each item opens as a **dossier**:
 one page with everything for that one decision, and the buttons that make it. The number on the tab is how many items
-wait for you.
+wait for you. Under your own work are the [open issues](#open-issues) and the [open pull requests](#open-pull-requests) of
+your forge, so what others ask of the repository is on the same page.
 
-![The Dossiers tab: under Your turn an agent that needs an answer, an agent to review and your own work, below it an agent at work with its plan, the box Start an agent, your activity, and the list Look up on the right](../../assets/screenshots/dossiers.png)
+![The Dossiers tab: under Your turn an agent that needs an answer, an agent to review and your own work, below it two agents at work with their plan, the box Start an agent, your activity, and the list Look up on the right](../../assets/screenshots/dossiers.png)
 
 ## Your turn
 
@@ -98,6 +99,8 @@ Forgejo, Gitea, Codeberg or Azure DevOps), the newest activity first. It is the 
 while Dossiers is open the app keeps it up to date. Each row has the title, the number, who opened it and when it last
 changed, who it is assigned to (*you* if it is you) and how many comments it has. With a token for the forge, **Assigned to
 me** shows only yours; the field next to it filters on the title, the author or the number.
+
+![Open issues and Open pull requests on Dossiers: issue #31 assigned to you with Start agent, issue #28 with an agent at step 2 of 4 and Open, and below them pull request #34 that asks you and jo for a review and the draft #33, each with Open](../../assets/screenshots/dossiers-forge.png)
 
 The last column says what an agent does with the issue:
 
@@ -213,5 +216,9 @@ that agent selected.
 ## Under the hood
 
 The list is built from what the app already knows: the worktrees, the reports of the agents, the merge queue and the
-status of your own folder. Nothing is saved for it, and the forge is only asked for the open pull request of your own
-branch.
+status of your own folder. Nothing is saved for it.
+
+The forge is asked for the open pull request of your own branch, for the open issues and pull requests (the same
+question as the [Repository tab](../repository-tab/), repeated while Dossiers is open), with a token for who you are
+there (once per repository, for **Assigned to me** and **Awaiting my review**), and for the description of an issue when
+you press **Start agent** in its row.

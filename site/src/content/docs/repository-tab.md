@@ -41,6 +41,10 @@ A repository without a remote has nothing to read from a forge, so the tab says 
 **Add remote…** for an address you already have, and **Create repository and push…**, which opens [Publish to a forge](../publish-to-a-forge/)
 (it needs a current branch).
 
+The same two lists, open issues and open pull requests, are also on [Dossiers](../dossiers/#open-issues), with who an
+issue is assigned to, from whom a review is asked, and what an agent does with an issue. **Open** on a pull request there
+brings you here.
+
 You can't comment on or merge a pull request from here, but you can create, comment on and close issues and create pull requests.
 All of that works the same on GitHub, GitLab and Forgejo (and so Gitea and Codeberg); commenting on an issue also works on Azure DevOps.
 
