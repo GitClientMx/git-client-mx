@@ -236,3 +236,24 @@
 .gone {
   @extend %gone;
 }
+
+// De groene knop met zijn pijltje (canvas D49): één knop met twee delen, het pijltje opent direct mergen en weghalen.
+.finish {
+  display: inline-flex;
+
+  &__main {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  &__more {
+    padding-inline: var(--space-2);
+    border-left-color: color-mix(in srgb, var(--color-accent-text) 35%, var(--color-success));
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  &__remove {
+    color: var(--color-danger);
+  }
+}

@@ -148,8 +148,8 @@ it.
   unread one opens. The marks are remembered for this branch on this computer, and a file that changed afterwards says
   **Changed since you read it**. Below the list is **What you asked**.
 - **+** next to a line in the diff (or **C** with lines selected) opens a box under the diff to write a comment for
-  the agent; a click on a comment row opens it there again. **Your comments on this branch** under the diff lists them;
-  click the place of one to jump to its line. The line above the reading order counts what you read and how many
+  the agent; a click on a comment row opens it there again. **Your comments on this branch** under the diff lists them,
+  open ones first in orange and what the agent dealt with below in green; click the place of one to jump to its line. The line above the reading order counts what you read and how many
   comments are open or not sent, and a file shows the number of its open comments.
 - While you have comments the agent has not had yet, **Send N comments to** the agent is the main button at the bottom.
   After sending, the bottom line says you wait for the agent; once it commits again, how many comments it addressed.
@@ -157,8 +157,10 @@ it.
 - **Evidence** lists what holds you back first (conflicts, failed tests, review remarks, files outside the request),
   then what is fine. **More checks…** shows the commits, related tests and the other checks of the
   [merge dossier](../merge-queue/#the-merge-dossier).
-- **At the bottom**: **Remove…**, **Add to merge queue** and **Merge into main…**. When the branch is in the queue
-  these become **Reject…**, **Send back to** the agent (after a failed test or a conflict) and **Land in main…**.
+- **At the bottom** are at most two buttons: the green **Add to merge queue**, and **Send N comments to** the agent while
+  there is something to send. The arrow next to the green button has **Merge into main now…** (without the trial merge
+  of the queue) and **Remove the agent and its branch…**. When the branch is in the queue the bottom shows **Reject…**,
+  **Send back to** the agent (after a failed test or a conflict) and **Land in main…**.
 
 Commenting on lines and sending them back is explained in [Review an agent's work](../review-agent-work/).
 

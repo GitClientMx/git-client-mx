@@ -23,6 +23,8 @@ const SENT = new Date('2026-11-21T10:00:00Z');
 describe('LocalReview', () => {
   let backend: FakeBackend;
 
+  afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = '')));
+
   beforeEach(async () => {
     backend = createFakeBackend();
     backend.localReviewThreads.mockResolvedValue([
@@ -50,6 +52,14 @@ describe('LocalReview', () => {
     return root;
   }
 
+  /** Kiest een regel uit het menu ⋯ van een gesprek (canvas D49). */
+  async function menu(root: HTMLElement, place: string, item: string): Promise<void> {
+
+    root.querySelector<HTMLButtonElement>(`[aria-label="More for ${place}"]`)?.click();
+    await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container .menu')).not.toBeNull());
+    [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu__item')].find((b) => b.textContent?.trim() === item)?.click();
+  }
+
   function button(root: HTMLElement, text: string): HTMLButtonElement {
 
     return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim().startsWith(text)) as HTMLButtonElement;
@@ -60,14 +70,18 @@ describe('LocalReview', () => {
     expect(localPlace(localThread({ line: 3, endLine: 5, side: 'old' }))).toBe('internal/a.go, lines 3 to 5 (old version)');
   });
 
-  it('kiest vooraf alleen de open gesprekken, en toont tekst als tekst', async () => {
+  it('zet open gesprekken eerst, zonder vinkjes, en toont tekst als tekst', async () => {
     const root = await render();
 
     expect(backend.localReviewThreads).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one');
-    expect(button(root, 'Send').textContent).toContain('Send 1 to agent');
+    expect(root.querySelector('input[type="checkbox"]')).toBeNull();
+    expect([...root.querySelectorAll('.local__state')].map((state) => state.textContent?.trim())).toEqual(['Open', 'Addressed']);
+    expect(root.querySelector('.local__group')?.textContent?.trim()).toBe('Addressed · 1');
+    expect(button(root, 'Send').textContent?.trim()).toBe('Send 1 open comment to the agent');
     expect(root.querySelector('b')).toBeNull();
     expect(root.textContent).toContain('<b>Drop</b> this');
-    expect(root.textContent).toContain('sent');
+    expect([...root.querySelectorAll('.local__status')].map((status) => status.textContent?.trim())[0]).toBe('Not sent yet');
+    expect(root.querySelectorAll('.local__status')[1].textContent).toContain('Sent to the agent');
   });
 
   it('toont de antwoorden van de agent als tekst en leest ze opnieuw als de agent zijn status meldt', async () => {
@@ -97,8 +111,8 @@ describe('LocalReview', () => {
     const root = await render();
 
     expect(root.textContent).toContain('addressed in abcdef1 Handle the error');
-    expect(root.textContent).toContain('still open');
     expect(root.querySelectorAll('.local__thread')).toHaveLength(2);
+    expect(button(root, 'Open').textContent?.trim()).toBe('Open · 1');
 
     button(root, 'Addressed').click();
     await vi.waitFor(() => expect(root.querySelectorAll('.local__thread')).toHaveLength(1));
@@ -117,8 +131,9 @@ describe('LocalReview', () => {
 
     await vi.waitFor(() => expect(root.textContent).toContain('unknown: the file is binary'));
     expect(root.textContent).toContain('return nil');
-    // Wat onbekend is, wordt niet vooraf gekozen.
-    expect(button(root, 'Send').textContent).toContain('Send 0 to agent');
+    expect(root.querySelector('.local__state')?.textContent?.trim()).toBe('Unknown');
+    // Wat niet afgehandeld en niet verstuurd is, gaat mee, zoals in het review-dossier.
+    expect(button(root, 'Send').textContent?.trim()).toBe('Send 1 open comment to the agent');
   });
 
   it('laat een gesprek met de hand heropenen of afhandelen', async () => {
@@ -127,7 +142,6 @@ describe('LocalReview', () => {
     button(root, 'Reopen').click();
 
     await vi.waitFor(() => expect(backend.markLocalReview).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 't2', 'open'));
-    await vi.waitFor(() => expect(button(root, 'Send').textContent).toContain('Send 2 to agent'));
 
     button(root, 'Mark addressed').click();
 
@@ -152,10 +166,22 @@ describe('LocalReview', () => {
     await vi.waitFor(() => expect(lastSuccessText()).toContain('Sent 1 comment to Claude Code.'));
   });
 
+  it('stuurt vanuit het menu alleen dat ene gesprek', async () => {
+    backend.localReviewThreads.mockResolvedValue([localThread(), localThread({ id: 't3', line: 20, body: 'And this' })]);
+    backend.localReviewStatuses.mockResolvedValue([localStatus(), localStatus({ id: 't3' })]);
+    backend.sendLocalReview.mockResolvedValue({ sent: true, terminal: 't1', prompt: 'p' });
+    const root = await render();
+
+    expect(button(root, 'Send').textContent?.trim()).toBe('Send 2 open comments to the agent');
+    await menu(root, 'internal/a.go, line 20', 'Send only this one to the agent');
+
+    await vi.waitFor(() => expect(backend.sendLocalReview).toHaveBeenCalledWith(REPOSITORY.root, '/work/one', ['t3']));
+  });
+
   it('haalt een gesprek weg en leest de lijst opnieuw', async () => {
     const root = await render();
 
-    button(root, 'Delete').click();
+    await menu(root, 'internal/a.go, line 12', 'Delete comment');
 
     await vi.waitFor(() => expect(backend.deleteLocalReviewComment).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', 't1'));
     await vi.waitFor(() => expect(backend.localReviewThreads).toHaveBeenCalledTimes(2));

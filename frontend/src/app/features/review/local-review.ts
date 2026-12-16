@@ -1,14 +1,15 @@
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, BackendEvent, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { shortHash } from '../../shared/format';
+import { plural, shortHash, timeAgo } from '../../shared/format';
+import { Icon } from '../../shared/ui/icon';
 import { RequestActions } from '../requests/request-actions';
 import { MAX_SEND } from '../requests/request-comments';
 import { ReviewComments } from './review-comments';
-import { toggled } from '../../shared/toggled';
 
 /** Waar een lokaal gesprek staat, in woorden: `internal/a.go, lines 12 to 15`. */
 export function localPlace(thread: LocalThread): string {
@@ -32,9 +33,9 @@ export type ThreadFilter = 'all' | 'open' | 'addressed';
 
 /** De filters, met hun opschrift. */
 export const THREAD_FILTERS: readonly { readonly id: ThreadFilter; readonly label: string }[] = [
-  { id: 'all', label: 'All' },
   { id: 'open', label: 'Open' },
   { id: 'addressed', label: 'Addressed' },
+  { id: 'all', label: 'All' },
 ];
 
 /**
@@ -87,217 +88,37 @@ export function wasSent(thread: LocalThread): boolean {
 }
 
 /**
- * De gesprekken die de gebruiker zelf bij een agent-branch schreef (nice 65): commentaar bij regels in de diff van Compare,
- * lokaal bewaard bij de branch. Elk gesprek heeft een stand (open, addressed of unknown), uit de commits van de branch na het
- * gesprek, met de hand te wijzigen. Gekozen gesprekken gaan als één opdracht naar de agent (Send to agent), in zijn terminal
- * als hij in de app draait, anders naar het klembord; vooraf zijn alleen de open gesprekken gekozen. De tekst van de
- * gebruiker staat als gewone tekst, nooit als HTML.
+ * De regel onder een gesprek (canvas D49): of het naar de agent ging en wanneer, en wat ervan werd. "Open" staat al in het
+ * label erboven, dus een open gesprek zonder meer zegt alleen of het verstuurd is.
+ */
+export function threadFoot(thread: LocalThread, status: LocalThreadStatus | undefined, now: Date = new Date()): string {
+
+  const state = threadState(status);
+  const sent = wasSent(thread) ? `Sent to the agent ${timeAgo(thread.sent, now)}` : state === 'addressed' ? '' : 'Not sent yet';
+  const outcome = state === 'open' ? (status?.manual ? 'reopened by you' : '') : describeStatus(status);
+
+  return [sent, outcome].filter((part) => part !== '').join(' · ');
+}
+
+/** Wat nog naar de agent moet: niet afgehandeld en nooit verstuurd, zoals Send N comments in het review-dossier. */
+export function unsentThreads(threads: readonly LocalThread[], statuses: ReadonlyMap<string, LocalThreadStatus>): string[] {
+
+  return threads.filter((thread) => !wasSent(thread) && threadState(statuses.get(thread.id)) !== 'addressed').map((thread) => thread.id);
+}
+
+/**
+ * De gesprekken die de gebruiker zelf bij een agent-branch schreef (nice 65; canvas D49): commentaar bij regels in de diff,
+ * lokaal bewaard bij de branch. Wat nog open is staat bovenaan in oranje, wat de agent afhandelde eronder in groen. Elk
+ * gesprek heeft één knop (Mark addressed of Reopen) en een menu met de rest: alleen dit gesprek naar de agent sturen, op de
+ * forge zetten, weghalen. Alle open gesprekken die de agent nog niet had gaan samen naar de agent: in het review-dossier met
+ * de knop in de balk onderaan, elders (`sendHere`) met de knop onder de lijst. De tekst van de gebruiker staat als gewone
+ * tekst, nooit als HTML.
  */
 @Component({
   selector: 'app-local-review',
-  template: `
-    <section class="local" aria-label="Your comments on this branch">
-      @if (error(); as failure) {
-        <p class="local__line local__line--error">Could not read the comments: {{ failure }}</p>
-      } @else if (threads().length === 0) {
-        <p class="local__line">
-          No comments yet. Point at a line in the diff and click +, or select lines and press C.
-        </p>
-      } @else {
-        <div class="local__filter" role="group" aria-label="Show comments">
-          @for (option of filters; track option.id) {
-            <button
-              type="button"
-              class="button button--small"
-              [class.button--primary]="filter() === option.id"
-              [attr.aria-pressed]="filter() === option.id"
-              (click)="filter.set(option.id)"
-            >
-              {{ option.label }}
-            </button>
-          }
-        </div>
-        @if (visible().length === 0) {
-          <p class="local__line">No {{ filter() }} comments.</p>
-        }
-        <ul class="local__list">
-          @for (thread of visible(); track thread.id) {
-            <li class="local__thread">
-              <div class="local__place">
-                <input
-                  type="checkbox"
-                  [checked]="selected().has(thread.id)"
-                  [attr.aria-label]="'Send ' + place(thread) + ' to the agent'"
-                  (change)="toggle(thread.id)"
-                />
-                @if (jumps()) {
-                  <button type="button" class="local__jump" title="Show this line in the diff" (click)="jump.emit(thread)">
-                    <code>{{ place(thread) }}</code>
-                  </button>
-                } @else {
-                  <code>{{ place(thread) }}</code>
-                }
-                <span class="local__badge">{{ state(thread) }}</span>
-                @if (sent(thread)) {
-                  <span class="local__badge">sent</span>
-                }
-                @if (state(thread) === 'addressed') {
-                  <button type="button" class="button button--small" title="Mark this comment as not dealt with" (click)="mark(thread.id, 'open')">Reopen</button>
-                } @else {
-                  <button type="button" class="button button--small" title="Mark this comment as dealt with" (click)="mark(thread.id, 'addressed')">Mark addressed</button>
-                }
-                @if (thread.side !== 'screenshot') {
-                  <button
-                    type="button"
-                    class="button button--small"
-                    title="Put this comment on the pull request on the forge, after a confirmation"
-                    (click)="postToForge(thread)"
-                  >
-                    Post to forge…
-                  </button>
-                }
-                <button type="button" class="button button--small local__delete" title="Delete this comment" (click)="remove(thread.id)">Delete</button>
-              </div>
-              @if (thread.code) {
-                <pre class="local__code selectable">{{ thread.code }}</pre>
-              }
-              <p class="local__body selectable">{{ thread.body }}</p>
-              @for (reply of thread.replies; track $index) {
-                <p class="local__reply selectable"><strong>The agent:</strong> {{ reply.body }}</p>
-              }
-              <p class="local__status">{{ describe(thread) }}</p>
-            </li>
-          }
-        </ul>
-        <div class="local__bar">
-          @if (chosen().length > maxSend) {
-            <span class="local__line local__line--error">An agent gets at most {{ maxSend }} comments at a time: untick some.</span>
-          }
-          <button
-            type="button"
-            class="button button--small button--primary local__send"
-            [disabled]="chosen().length === 0 || chosen().length > maxSend || sending()"
-            title="Give the agent of this branch the chosen comments as its task"
-            (click)="send()"
-          >
-            Send {{ chosen().length }} to agent
-          </button>
-        </div>
-      }
-    </section>
-  `,
-  styles: `
-    .local {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-
-    .local__line {
-      margin: 0;
-      color: var(--color-text-muted);
-
-      &--error {
-        color: var(--color-danger);
-      }
-    }
-
-    .local__filter {
-      display: flex;
-      gap: var(--space-1);
-    }
-
-    .local__list {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      max-height: 18rem;
-      margin: 0;
-      padding: 0;
-      overflow-y: auto;
-      list-style: none;
-    }
-
-    .local__thread {
-      padding: var(--space-1) var(--space-2);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-    }
-
-    .local__place {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-      font-size: var(--font-size-sm);
-    }
-
-    .local__jump {
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--color-accent);
-      cursor: pointer;
-      font: inherit;
-      text-align: left;
-
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-
-    .local__delete {
-      margin-left: auto;
-    }
-
-    .local__badge {
-      padding: 0 var(--space-1);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-      color: var(--color-text-muted);
-    }
-
-    .local__code {
-      margin: var(--space-1) 0 0;
-      padding: var(--space-1);
-      overflow-x: auto;
-      font-family: var(--font-mono);
-      font-size: var(--font-size-sm);
-      color: var(--color-text-muted);
-    }
-
-    .local__body {
-      margin: var(--space-1) 0 0;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-
-    .local__reply {
-      margin: var(--space-1) 0 0 var(--space-3);
-      padding-left: var(--space-2);
-      border-left: 2px solid var(--color-border);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-
-    .local__status {
-      margin: var(--space-1) 0 0;
-      font-size: var(--font-size-sm);
-      color: var(--color-text-muted);
-      overflow-wrap: anywhere;
-    }
-
-    .local__bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .local__send {
-      margin-left: auto;
-    }
-  `,
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, Icon],
+  templateUrl: './local-review.html',
+  styleUrl: './local-review.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LocalReview {
@@ -310,10 +131,12 @@ export class LocalReview {
 
   /** De branch waarvan de gesprekken getoond worden. */
   readonly branch = input.required<string>();
-  /** De worktree van de agent van deze branch; Send to agent gaat daarheen. */
+  /** De worktree van de agent van deze branch; versturen gaat daarheen. */
   readonly path = input.required<string>();
   /** Of de plaats van een gesprek een knop is die naar zijn regel in de diff springt (review-dossier). */
   readonly jumps = input(false);
+  /** Of de lijst zelf een knop heeft om de open gesprekken te versturen; het review-dossier heeft die in zijn balk. */
+  readonly sendHere = input(true);
 
   /** Een klik op de plaats van een gesprek, als `jumps` aan staat. */
   readonly jump = output<LocalThread>();
@@ -323,16 +146,33 @@ export class LocalReview {
   protected readonly filter = signal<ThreadFilter>('all');
   protected readonly error = signal<string | null>(null);
   protected readonly sending = signal(false);
-  protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly maxSend = MAX_SEND;
   protected readonly filters = THREAD_FILTERS;
   protected readonly place = localPlace;
-  protected readonly sent = wasSent;
 
+  /** Open eerst (ook wat onbekend is: dat vraagt aandacht), dan wat afgehandeld is; elk in de volgorde van schrijven. */
+  private readonly sorted = computed(() => {
+    const done = (thread: LocalThread): boolean => this.state(thread) === 'addressed';
+
+    return [...this.threads().filter((thread) => !done(thread)), ...this.threads().filter(done)];
+  });
+  protected readonly counts = computed<Record<ThreadFilter, number>>(() => {
+    const addressed = this.threads().filter((thread) => this.state(thread) === 'addressed').length;
+
+    return { open: this.threads().length - addressed, addressed, all: this.threads().length };
+  });
   /** De gesprekken die het filter toont. */
-  protected readonly visible = computed(() => this.threads().filter((thread) => matchesFilter(this.statuses().get(thread.id), this.filter())));
-  /** De gekozen gesprekken die er nog zijn en getoond worden: wat verborgen is gaat nooit ongezien mee. */
-  protected readonly chosen = computed(() => this.visible().filter((thread) => this.selected().has(thread.id)).map((thread) => thread.id));
+  protected readonly visible = computed(() => this.sorted().filter((thread) => matchesFilter(this.statuses().get(thread.id), this.filter())));
+  /** Waar in de lijst de kop "Addressed" komt: bij All, voor het eerste afgehandelde gesprek als er ook open zijn. */
+  protected readonly firstDone = computed(() => {
+    if (this.filter() !== 'all' || this.counts().open === 0) {
+      return null;
+    }
+
+    return this.visible().find((thread) => this.state(thread) === 'addressed')?.id ?? null;
+  });
+  /** Wat de knop onder de lijst verstuurt: de open gesprekken die de agent nog niet had, hoogstens `MAX_SEND`. */
+  protected readonly unsent = computed(() => unsentThreads(this.threads(), this.statuses()).slice(0, MAX_SEND));
 
   constructor() {
 
@@ -340,22 +180,22 @@ export class LocalReview {
       const root = this.repositories.repository()?.root;
       const branch = this.branch();
 
-      untracked(() => void this.read(root, branch, true));
+      untracked(() => void this.read(root, branch));
     });
 
-    // Een gesprek dat elders (in de diff) is geschreven: de lijst leest opnieuw, en de keuze blijft staan.
+    // Een gesprek dat elders (in de diff) is geschreven: de lijst leest opnieuw.
     effect(() => {
       const saved = this.reviews.saved();
       const root = this.repositories.repository()?.root;
       const branch = this.branch();
 
       if (saved > 0) {
-        untracked(() => void this.read(root, branch, false));
+        untracked(() => void this.read(root, branch));
       }
     });
 
     // Een agent antwoordt met reply_to_comment en meldt daarna zijn status: dan staan de antwoorden er.
-    const stop = this.backend.on(BackendEvent.WorktreeStatus, () => void this.read(this.repositories.repository()?.root, this.branch(), false));
+    const stop = this.backend.on(BackendEvent.WorktreeStatus, () => void this.read(this.repositories.repository()?.root, this.branch()));
 
     inject(DestroyRef).onDestroy(stop);
   }
@@ -381,17 +221,22 @@ export class LocalReview {
     return threadState(this.statuses().get(thread.id));
   }
 
-  protected describe(thread: LocalThread): string {
+  protected foot(thread: LocalThread): string {
 
-    return describeStatus(this.statuses().get(thread.id));
+    return threadFoot(thread, this.statuses().get(thread.id));
   }
 
-  protected toggle(id: string): void {
+  protected written(thread: LocalThread): string {
 
-    this.selected.update((current) => toggled(current, id));
+    return thread.created.getFullYear() > 1971 ? timeAgo(thread.created) : '';
   }
 
-  /** Zet de stand van een gesprek met de hand. Wat afgehandeld is valt uit de keuze; wat heropend wordt komt erin. */
+  protected filterLabel(id: ThreadFilter, label: string): string {
+
+    return `${label} · ${this.counts()[id]}`;
+  }
+
+  /** Zet de stand van een gesprek met de hand. */
   protected async mark(id: string, state: 'open' | 'addressed'): Promise<void> {
 
     const root = this.repositories.repository()?.root;
@@ -402,7 +247,6 @@ export class LocalReview {
 
     try {
       await this.backend.markLocalReview(root, this.branch(), id, state);
-      this.selected.update((current) => toggled(current, id, state === 'open'));
       // De rijen in de diff en de composer volgen; deze lijst leest daardoor zelf ook opnieuw.
       this.reviews.changed();
     } catch (error) {
@@ -427,23 +271,32 @@ export class LocalReview {
   }
 
   /**
-   * Geeft de agent de gekozen gesprekken als één opdracht. Draait hij in een terminal van de app, dan zet Go de opdracht
-   * daar in; anders gaat hij naar het klembord.
+   * Geeft de agent gesprekken als één opdracht: alle open die hij nog niet had, of één uit het menu. Draait hij in een terminal
+   * van de app, dan zet Go de opdracht daar in; anders gaat hij naar het klembord.
    */
-  protected async send(): Promise<void> {
+  protected async send(ids: string[] = this.unsent()): Promise<void> {
+
+    if (ids.length === 0) {
+      return;
+    }
 
     this.sending.set(true);
 
     try {
-      // Na het versturen leest de lijst opnieuw via ReviewComments.saved; de badge "sent" volgt daaruit.
-      await this.reviews.send(this.path(), this.chosen());
+      // Na het versturen leest de lijst opnieuw via ReviewComments.saved; de regel "Sent to the agent" volgt daaruit.
+      await this.reviews.send(this.path(), ids);
     } finally {
       this.sending.set(false);
     }
   }
 
-  /** Leest de gesprekken en hun stand. `initial` kiest vooraf de open gesprekken; anders blijft de keuze van de gebruiker staan. */
-  private async read(root: string | undefined, branch: string, initial: boolean): Promise<void> {
+  protected sendLabel(): string {
+
+    return `Send ${plural(this.unsent().length, 'open comment')} to the agent`;
+  }
+
+  /** Leest de gesprekken en hun stand. */
+  private async read(root: string | undefined, branch: string): Promise<void> {
 
     this.error.set(null);
 
@@ -461,11 +314,6 @@ export class LocalReview {
       if (branch === this.branch()) {
         this.threads.set(found);
         this.statuses.set(states);
-
-        if (initial) {
-          // Vooraf gekozen: alleen wat nog open is; de gebruiker kan het wijzigen.
-          this.selected.set(new Set(found.filter((thread) => threadState(states.get(thread.id)) === 'open').map((thread) => thread.id)));
-        }
       }
     } catch (error) {
       if (branch === this.branch()) {

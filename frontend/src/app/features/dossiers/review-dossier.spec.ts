@@ -73,7 +73,16 @@ describe('ReviewDossier', () => {
     expect(root.querySelector('.asked')?.textContent).toContain('Add rate limiting to the login');
     expect(text(root, 'app-evidence-card .heading')).toEqual(['Merges cleanly into main', 'Not tested yet', 'What the agent reported']);
     expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 file left to read');
-    expect(text(root, '.decision button')).toEqual(['Remove…', 'Add to merge queue', 'Merge into main…']);
+    // Canvas D49: de groene knop met een pijltje; direct mergen en weghalen staan in het menu van het pijltje.
+    expect(text(root, '.decision button')).toEqual(['Add to merge queue', '']);
+    expect(root.querySelector('.decision .button--success')?.textContent?.trim()).toBe('Add to merge queue');
+    root.querySelector<HTMLButtonElement>('[aria-label="Other ways to finish"]')?.click();
+    // De cdk-menu staat meteen na de klik in de overlay.
+    expect(text(document, '.cdk-overlay-container .menu__item')).toEqual([
+      'Merge into main now…Without the trial merge of the queue',
+      'Remove the agent and its branch…',
+    ]);
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 
   it('vinkt het gekozen bestand af en gaat door naar het volgende ongelezen bestand', async () => {
@@ -164,7 +173,7 @@ describe('ReviewDossier', () => {
     expect(text(root, '.file__comments')).toEqual(['2']);
     expect(root.querySelector('.comments__count')?.textContent?.trim()).toBe('3');
     expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 file left to read · 2 comments not sent yet');
-    expect(text(root, '.decision button')).toEqual(['Remove…', 'Add to merge queue', 'Merge into main…', 'Send 2 comments to rate-limit']);
+    expect(text(root, '.decision button')).toEqual(['Add to merge queue', '', 'Send 2 comments to rate-limit']);
     expect(root.querySelector('.decision .button--primary')?.textContent?.trim()).toBe('Send 2 comments to rate-limit');
 
     // Versturen gaat naar de worktree van de agent; daarna zijn ze verstuurd en is mergen weer de hoofdknop.
@@ -177,7 +186,8 @@ describe('ReviewDossier', () => {
     root.querySelector<HTMLButtonElement>('.decision .button--primary')?.click();
 
     await vi.waitFor(() => expect(backend.sendLocalReview).toHaveBeenCalledWith(REPOSITORY.root, PATH, ['a', 'b']));
-    await vi.waitFor(() => expect(root.querySelector('.decision .button--primary')?.textContent?.trim()).toBe('Merge into main…'));
+    await vi.waitFor(() => expect(root.querySelector('.decision .button--primary')).toBeNull());
+    expect(text(root, '.decision button')).toEqual(['Add to merge queue', '']);
     expect(root.querySelector('.decision__text')?.textContent).toContain('waiting for the agent');
   });
 

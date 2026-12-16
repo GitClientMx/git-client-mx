@@ -105,7 +105,7 @@
             <span class="comments__count">{{ round().total }}</span>
           }
         </h2>
-        <app-local-review [branch]="w.branch" [path]="w.path" [jumps]="true" (jump)="jumpTo(w.branch, $event)" />
+        <app-local-review [branch]="w.branch" [path]="w.path" [jumps]="true" [sendHere]="false" (jump)="jumpTo(w.branch, $event)" />
       </section>
     </div>
 
@@ -128,40 +128,42 @@
       <span class="decision__spacer"></span>
       @if (item(); as queued) {
         <button type="button" class="button decision__quiet decision__quiet--danger" (click)="actions.reject(queued)">Reject…</button>
-      } @else {
-        <button type="button" class="button decision__quiet decision__quiet--danger" [disabled]="!actions.canRemove(w)" [title]="actions.removeHint(w)" (click)="remove(w)">Remove…</button>
-      }
-      @if (item(); as queued) {
         @if (canSendBack()) {
           <button type="button" class="button" title="The agent gets what the merge queue found, to fix it" (click)="actions.sendToAgent(queued)">
             <app-icon name="send" [size]="14" />
             Send back to {{ w.name }}
           </button>
         }
-      } @else {
-        <button type="button" class="button" [disabled]="!actions.canQueue(w)" title="Test a trial merge first, with the test command and a review" (click)="actions.queueMerge(w)">
-          <app-icon name="list" [size]="14" />
-          Add to merge queue
-        </button>
-      }
-      @if (item(); as queued) {
         <button type="button" class="button button--primary" [disabled]="!canLand()" [title]="canLand() ? 'Adds the tested trial merge to ' + base() : landHint()" (click)="land(queued)">
           <app-icon name="merge" [size]="14" />
           Land in {{ base() }}…
         </button>
       } @else {
-        <!-- Met commentaar dat nog niet verstuurd is, is terugsturen de volgende stap en mergen niet. -->
-        <button
-          type="button"
-          class="button"
-          [class.button--primary]="toSend().length === 0"
-          [disabled]="!actions.canMerge(w)"
-          [title]="actions.chainHint(w)"
-          (click)="merge(w)"
-        >
-          <app-icon name="merge" [size]="14" />
-          Merge into {{ base() }}…
-        </button>
+        <!-- Canvas D49: hooguit twee knoppen. Groen de wachtrij, met achter het pijltje direct mergen en weghalen; blauw alleen
+             als er commentaar te versturen is. -->
+        <span class="finish">
+          <button type="button" class="button button--success finish__main" [disabled]="!actions.canQueue(w)" title="Test a trial merge first, with the test command and a review" (click)="actions.queueMerge(w)">
+            <app-icon name="list" [size]="14" />
+            Add to merge queue
+          </button>
+          <button type="button" class="button button--success finish__more" aria-label="Other ways to finish" title="Merge straight away, or remove" [cdkMenuTriggerFor]="finishMenu">
+            <app-icon name="chevron" [size]="12" />
+          </button>
+        </span>
+        <ng-template #finishMenu>
+          <div class="menu" cdkMenu>
+            <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (cdkMenuItemTriggered)="merge(w)">
+              <app-icon name="merge" [size]="14" />
+              <span>Merge into {{ base() }} now…</span>
+              <span class="menu__hint">Without the trial merge of the queue</span>
+            </button>
+            <div class="menu__separator"></div>
+            <button type="button" class="menu__item finish__remove" cdkMenuItem [disabled]="!actions.canRemove(w)" [title]="actions.removeHint(w)" (cdkMenuItemTriggered)="remove(w)">
+              <app-icon name="trash" [size]="14" />
+              <span>Remove the agent and its branch…</span>
+            </button>
+          </div>
+        </ng-template>
         @if (toSend().length > 0) {
           <button
             type="button"

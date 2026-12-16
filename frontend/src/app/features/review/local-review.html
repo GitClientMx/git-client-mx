@@ -1,0 +1,124 @@
+<section class="local" aria-label="Your comments on this branch">
+  @if (error(); as failure) {
+    <p class="local__line local__line--error">Could not read the comments: {{ failure }}</p>
+  } @else if (threads().length === 0) {
+    <p class="local__line">No comments yet. Point at a line in the diff and click +, or select lines and press C.</p>
+  } @else {
+    <div class="local__head">
+      <p class="local__line local__hint">
+        Point at a line in the diff and click +, or select lines and press C. Open comments go to the agent together{{ sendHere() ? ', with the button below' : ', with the button at the bottom' }}.
+      </p>
+      <span class="view-switch" role="radiogroup" aria-label="Show comments">
+        @for (option of filters; track option.id) {
+          <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="filter() === option.id" (click)="filter.set(option.id)">
+            {{ filterLabel(option.id, option.label) }}
+          </button>
+        }
+      </span>
+    </div>
+
+    @if (visible().length === 0) {
+      <p class="local__line">{{ filter() === 'open' ? 'Nothing open: the agent dealt with every comment.' : 'Nothing addressed yet.' }}</p>
+    }
+
+    <ul class="local__list">
+      @for (thread of visible(); track thread.id) {
+        @let current = state(thread);
+        @if (firstDone() === thread.id) {
+          <li class="local__group" aria-hidden="true">Addressed · {{ counts().addressed }}</li>
+        }
+        <li class="local__thread" [class.local__thread--open]="current !== 'addressed'">
+          <div class="local__place">
+            @switch (current) {
+              @case ('addressed') {
+                <span class="local__state local__state--done"><app-icon name="check" [size]="11" /> Addressed</span>
+              }
+              @case ('open') {
+                <span class="local__state local__state--open">Open</span>
+              }
+              @default {
+                <span class="local__state">Unknown</span>
+              }
+            }
+            @if (jumps()) {
+              <button type="button" class="local__jump" title="Show this line in the diff" (click)="jump.emit(thread)">
+                <code>{{ place(thread) }}</code>
+              </button>
+            } @else {
+              <code class="local__where">{{ place(thread) }}</code>
+            }
+            @if (written(thread); as when) {
+              <span class="local__when">· {{ when }}</span>
+            }
+            <span class="local__spacer"></span>
+            @if (current === 'addressed') {
+              <button type="button" class="quiet local__action" title="Mark this comment as not dealt with" (click)="mark(thread.id, 'open')">Reopen</button>
+            } @else {
+              <button type="button" class="quiet local__action" title="Mark this comment as dealt with" (click)="mark(thread.id, 'addressed')">Mark addressed</button>
+            }
+            <button
+              type="button"
+              class="quiet quiet--icon"
+              [attr.aria-label]="'More for ' + place(thread)"
+              title="More"
+              [cdkMenuTriggerFor]="more"
+              [cdkMenuTriggerData]="{ $implicit: thread }"
+            >
+              <app-icon name="more" [size]="14" />
+            </button>
+          </div>
+          @if (thread.code) {
+            <pre class="local__code selectable">{{ thread.code }}</pre>
+          }
+          <p class="local__body selectable">{{ thread.body }}</p>
+          @for (reply of thread.replies; track $index) {
+            <div class="local__reply">
+              <span class="local__avatar" aria-hidden="true"><app-icon name="sparkles" [size]="11" /></span>
+              <p class="selectable"><strong>The agent:</strong> {{ reply.body }}</p>
+            </div>
+          }
+          @if (foot(thread); as text) {
+            <p class="local__status">{{ text }}</p>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (sendHere() && unsent().length > 0) {
+      <div class="local__bar">
+        <button
+          type="button"
+          class="button button--small button--primary"
+          [disabled]="sending()"
+          title="Give the agent of this branch your open comments that it has not had yet, as one task"
+          (click)="send()"
+        >
+          <app-icon name="send" [size]="12" />
+          {{ sendLabel() }}
+        </button>
+      </div>
+    }
+  }
+</section>
+
+<ng-template #more let-thread>
+  <div class="menu" cdkMenu>
+    @if (state(thread) !== 'addressed') {
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="sending()" (cdkMenuItemTriggered)="send([thread.id])">
+        <app-icon name="send" [size]="14" />
+        <span>Send only this one to the agent</span>
+      </button>
+    }
+    @if (thread.side !== 'screenshot') {
+      <button type="button" class="menu__item" cdkMenuItem title="Put this comment on the pull request on the forge, after a confirmation" (cdkMenuItemTriggered)="postToForge(thread)">
+        <app-icon name="external" [size]="14" />
+        <span>Post to the forge…</span>
+      </button>
+    }
+    <div class="menu__separator"></div>
+    <button type="button" class="menu__item menu__item--danger" cdkMenuItem (cdkMenuItemTriggered)="remove(thread.id)">
+      <app-icon name="trash" [size]="14" />
+      <span>Delete comment</span>
+    </button>
+  </div>
+</ng-template>

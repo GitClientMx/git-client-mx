@@ -64,10 +64,18 @@ describe('Posting a line comment to the forge', () => {
 
   const dialog = (): HTMLElement => (document.querySelector('.cdk-overlay-container') ?? document.body);
 
+  /** Post to the forge… staat in het menu ⋯ van het gesprek (canvas D49). */
+  async function openForge(root: HTMLElement): Promise<void> {
+
+    root.querySelector<HTMLButtonElement>('[aria-label^="More for"]')?.click();
+    await vi.waitFor(() => expect(dialog().querySelector('.menu')).not.toBeNull());
+    button(dialog(), 'Post to the forge…').click();
+  }
+
   it('zet een lokaal gesprek op de forge na een bevestiging met bestand, regel en request, met de tekst al ingevuld', async () => {
     const root = await render();
 
-    button(root, 'Post to forge…').click();
+    await openForge(root);
     await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
 
     expect(dialog().querySelector('.dialog__message')?.textContent).toContain('internal/a.go, line 12 of pull request #7 "Add retries" on codeberg.org/team/app');
@@ -84,7 +92,7 @@ describe('Posting a line comment to the forge', () => {
     backend.pullRequestStatus.mockResolvedValue({ ...OPEN, found: false });
     const root = await render();
 
-    button(root, 'Post to forge…').click();
+    await openForge(root);
 
     await vi.waitFor(() => expect(lastErrorText()).toContain('There is no pull request for agent/one yet'));
     expect(backend.commentOnLine).not.toHaveBeenCalled();
@@ -94,7 +102,7 @@ describe('Posting a line comment to the forge', () => {
     backend.requestAbilities.mockResolvedValue(requestAbilities({ supported: true, hasToken: true, lineComment: false }));
     const root = await render();
 
-    button(root, 'Post to forge…').click();
+    await openForge(root);
 
     await vi.waitFor(() => expect(lastErrorText()).toContain('cannot take a comment on a line'));
     expect(backend.commentOnLine).not.toHaveBeenCalled();
@@ -104,7 +112,7 @@ describe('Posting a line comment to the forge', () => {
     backend.commentOnLine.mockRejectedValue(new AppError('forge_rejected', 'The forge says: position is not part of the diff'));
     const root = await render();
 
-    button(root, 'Post to forge…').click();
+    await openForge(root);
     await vi.waitFor(() => expect(dialog().querySelector('.dialog__message')?.textContent).toBeTruthy());
     button(dialog(), 'Post comment').click();
 

@@ -32,6 +32,18 @@
     filter: brightness(1.1);
   }
 
+  // Groen: de stap die werk veilig verder brengt, zoals Add to merge queue (canvas D49).
+  &--success {
+    border-color: var(--color-success);
+    background: var(--color-success);
+    color: var(--color-accent-text);
+  }
+
+  &--success:hover:not(:disabled) {
+    background: var(--color-success);
+    filter: brightness(1.1);
+  }
+
   &--danger,
   &--danger:hover:not(:disabled) {
     border-color: var(--color-danger);

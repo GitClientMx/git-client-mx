@@ -1,4 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -40,7 +41,7 @@ import { THREAD_NOTE, reviewNotes } from './review-notes';
  */
 @Component({
   selector: 'app-review-dossier',
-  imports: [DiffPanel, DossierLayout, EvidenceCard, Icon, LocalReview, ReviewComposer, RoundDiff, RouterLink],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, DiffPanel, DossierLayout, EvidenceCard, Icon, LocalReview, ReviewComposer, RoundDiff, RouterLink],
   templateUrl: './review-dossier.html',
   styleUrl: './review-dossier.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

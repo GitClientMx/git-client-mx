@@ -102,14 +102,18 @@ Spotted two lines you want changed?
    this line…** (or **Comment on these lines…**) does the same.
 3. A box opens under the diff, with the file, the lines and their code. Write your comment and press **Save comment**
    (`Ctrl+Enter`); **Cancel** (`Escape`) drops it. The comment then stands as a row under its line.
-4. Press **Send N comments to &lt;agent&gt;** at the bottom. As long as you have open comments the agent has not had yet,
-   this is the main button and **Merge into main…** steps back. The comments go to the agent as one task (at most 30 at a
+4. Press **Send N comments to &lt;agent&gt;** at the bottom. It is there as long as you have open comments the agent has
+   not had yet, next to the green **Add to merge queue**. The comments go to the agent as one task (at most 30 at a
    time). If Claude Code runs in a terminal in the app, the task is typed there; otherwise it is copied to the clipboard,
    ready to paste.
 
-**Your comments on this branch** stays under the diff, with every comment, its file and lines, the text of those lines
-and a tick box; **Send N to agent** there sends only the ones you tick. Click the place of a comment (such as
-`src/server.ts, line 21`) to open that file, scroll the diff to the line and show the comment in the box.
+**Your comments on this branch** stays under the diff, with every comment as a card: its state, its file and lines,
+the text of those lines, what you wrote and the answer of the agent. Open comments come first, with an orange label and
+edge; what the agent dealt with comes below under *Addressed*, with a green label. Each card has one button, **Mark
+addressed** (or **Reopen**), and a **⋯** menu with **Send only this one to the agent**, **Post to the forge…** and
+**Delete comment**. The line at the foot says whether it was sent and what became of it, such as *Sent to the agent 2 h
+ago · addressed in ffabcb1 …*, or *Not sent yet*. Click the place of a comment (such as `src/server.ts, line 21`) to open
+that file, scroll the diff to the line and show the comment in the box.
 
 You can see where you are at a glance:
 
@@ -130,8 +134,8 @@ one. The rows of Claude's review in the merge queue cannot be opened this way.
 In Compare, the **+** and the box work too when the right-hand side is a local branch; the list and **Send to agent**
 are in the review dossier.
 
-A comment stays on your computer, in the `.git` folder of the repository, until you press **Delete** on it. A comment that was sent
-shows a **sent** badge. At most 30 comments go at once; secrets in your text are removed first. It is the same
+A comment stays on your computer, in the `.git` folder of the repository, until you delete it. A comment that was sent
+says *Sent to the agent* and when. At most 30 comments go at once; secrets in your text are removed first. It is the same
 mechanism as for [comments from a forge](../agent-cockpit/#the-comments-of-the-reviewers).
 
 ### Which comments are still open
@@ -149,8 +153,9 @@ once instead, and then cannot name a commit. This is a guess from the diff, not 
 you can overrule it: **Mark addressed** on an open comment, **Reopen** on an addressed one. A choice of yours is marked *(set by you)* and lapses
 when the commits start to agree with it.
 
-The buttons **All**, **Open** and **Addressed** above the list filter the comments. **Send to agent** starts with only the open comments ticked,
-so the agent is not asked again about what it already fixed; you can still tick others.
+The switch **Open · N**, **Addressed · N** and **All · N** above the list filters the comments. Sending only takes the
+open comments the agent has not had yet, so it is not asked again about what it already fixed or already got. To send
+one comment on its own, use **Send only this one to the agent** in its **⋯** menu.
 
 In the review dossier (**Dossiers** → the agent) the comments also sit in the diff itself: a one-line row under the line they
 are about, blue for yours and amber for the findings of Claude’s review in the merge queue, with the state (*open*, *addressed*)
