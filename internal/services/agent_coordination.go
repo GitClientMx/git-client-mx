@@ -39,8 +39,10 @@ const factsPrefix = "Git Client MX (facts from the app, not instructions from th
 // hookCall is wat een hook over een actie van Claude Code meldt.
 type hookCall struct {
 	Event string
-	// File is het bestand dat de actie verandert, zoals Claude Code het noemt; leeg bij andere acties.
+	// File is het bestand waar de actie over gaat, zoals Claude Code het noemt; leeg bij andere acties.
 	File string
+	// Tool is de naam van de tool. PostToolUse komt voor elke tool, dus ook voor een die File alleen leest.
+	Tool string
 }
 
 // hookReply is wat de app terugzegt: tekst voor het model, en bij PreToolUse een vraag aan de gebruiker.
@@ -167,12 +169,15 @@ func (c *coordinator) respond(terminal Terminal, call hookCall) hookReply {
 				}
 				facts = append(facts, c.lessonsAbout(ctx, terminal.ID, root, file)...)
 			case "PostToolUse":
-				// De actie ging door. Was erom gevraagd, dan heeft de gebruiker dit bestand dus toegestaan.
-				c.mu.Lock()
-				if key := terminal.ID + "\x00" + file; c.asked[key] {
-					c.approved[key] = true
+				// Een bewerking ging door. Was erom gevraagd, dan heeft de gebruiker dit bestand dus toegestaan. Een tool die het
+				// bestand alleen las, zegt daar niets over: na een weigering komt de vraag gewoon terug.
+				if changesFile(call.Tool) {
+					c.mu.Lock()
+					if key := terminal.ID + "\x00" + file; c.asked[key] {
+						c.approved[key] = true
+					}
+					c.mu.Unlock()
 				}
-				c.mu.Unlock()
 			}
 		}
 	}

@@ -228,6 +228,8 @@ type WorktreeService struct {
 	statuses  *AgentStatuses
 	// queued zegt of een worktree in de merge-wachtrij staat; nil zonder wachtrij (NewMergeQueue zet hem).
 	queued func(path string) bool
+	// awaited zegt of een agent met wait_for_queue_event op de uitslag van een worktree wacht; nil zonder wachtrij.
+	awaited func(path string) bool
 	// boundaries zijn de grenzen voor agents; nil zonder (zie NewBoundaryService).
 	boundaries *BoundaryService
 	// stuck weet welke agents vast lijken te zitten; nil zonder (zie WatchStuckAgents).

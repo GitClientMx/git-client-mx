@@ -29,6 +29,9 @@ import (
 //   - geen voortgang: de agent zegt dat hij werkt, maar er is StuckQuietAfter geen commit en geen bestand veranderd. Een agent die lang
 //     nadenkt of een lange test draait, kan dit ook zijn: de reden zegt alleen wat de app zag.
 //
+// Een agent die met wait_for_queue_event op de merge-wachtrij wacht, zit niet vast: hij is klaar en wacht op de gebruiker. Die
+// tijd telt voor geen van beide signalen mee.
+//
 // PostToolUse komt alleen na een gelukte actie, dus een commando dat steeds faalt, valt onder het tweede signaal. Alles staat in het geheugen: na een
 // herstart van de app zijn de agents van de terminals ook weg.
 
@@ -54,6 +57,10 @@ const (
 	// maxStuckFiles is hoeveel gewijzigde bestanden meetellen voor de voortgang.
 	maxStuckFiles = 300
 )
+
+// queueWaitTool is waar de naam van de wachtende tool van de merge-wachtrij op eindigt, zoals Claude Code hem meldt
+// (mcp__<server>__wait_for_queue_event; de naam van de server kiest de gebruiker).
+const queueWaitTool = "__wait_for_queue_event"
 
 // StuckInfo is waarom een agent vast lijkt te zitten.
 type StuckInfo struct {
@@ -120,6 +127,8 @@ type StuckWatch struct {
 	alert    func(title, path, reason string)
 	changed  func(path string)
 	now      func() time.Time
+	// waiting zegt of de agent van een worktree op de merge-wachtrij wacht; nil zonder wachtrij.
+	waiting func(path string) bool
 
 	mu     sync.Mutex
 	trails map[string]*toolTrail
@@ -136,6 +145,9 @@ func WatchStuckAgents(terminals *TerminalService, worktrees *WorktreeService, al
 	w.progress = func(ctx context.Context, path string) (string, error) {
 		return progressOf(ctx, worktrees.workspace, path)
 	}
+
+	// De wachtrij komt na deze functie of helemaal niet: daarom pas kijken op het moment zelf.
+	w.waiting = func(path string) bool { return worktrees.awaited != nil && worktrees.awaited(path) }
 
 	worktrees.stuck = w
 	terminals.onTool(w.tool)
@@ -174,6 +186,13 @@ func (w *StuckWatch) get(path string) *StuckInfo {
 
 // tool onthoudt een actie van de agent in terminal, en meldt hem als hij zich StuckRepeats keer achter elkaar herhaalt.
 func (w *StuckWatch) tool(terminal Terminal, call toolCall) {
+	// Wachten op de merge-wachtrij is telkens dezelfde aanroep, en geen kringetje.
+	if strings.HasSuffix(call.Name, queueWaitTool) {
+		w.forget(terminal)
+
+		return
+	}
+
 	w.mu.Lock()
 	trail := w.trails[terminal.ID]
 	if trail == nil || trail.key != call.Key {
@@ -312,6 +331,13 @@ func (w *StuckWatch) check(ctx context.Context) {
 
 // checkOne leest de voortgang van één werkende agent.
 func (w *StuckWatch) checkOne(ctx context.Context, terminal Terminal) {
+	// Tijdens wait_for_queue_event zegt de terminal dat hij werkt en verandert er niets: dat is wachten, geen vastzitten.
+	if w.waiting != nil && w.waiting(terminal.Path) {
+		w.forget(terminal)
+
+		return
+	}
+
 	readCtx, cancel := context.WithTimeout(ctx, stuckCheckTimeout)
 	fingerprint, err := w.progress(readCtx, terminal.Path)
 	cancel()

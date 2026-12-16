@@ -213,6 +213,47 @@ func TestAWorkingAgentWithoutProgressIsFlaggedAfterTwentyMinutes(t *testing.T) {
 	}
 }
 
+func TestAnAgentThatWaitsForTheMergeQueueIsNotStuck(t *testing.T) {
+	t.Parallel()
+
+	e := newStuckEnv(t)
+	waiting := true
+	e.waiting = func(path string) bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+
+		return waiting && path == e.terminal.Path
+	}
+
+	// Tijdens wait_for_queue_event zegt de terminal dat hij werkt, en er verandert niets op schijf.
+	for range 45 {
+		e.check(context.Background())
+		e.advance(time.Minute)
+	}
+	// Elke ronde die verloopt is dezelfde aanroep.
+	wait := toolCallOf("mcp__git-client-mx__wait_for_queue_event", json.RawMessage(`{"worktree":"x"}`))
+	for range StuckRepeats + 1 {
+		e.tool(e.terminal, wait)
+	}
+	if e.alertCount() != 0 || e.get(e.terminal.Path) != nil {
+		t.Fatalf("an agent that waits for the merge queue was flagged: %v", e.alerts)
+	}
+
+	// Wacht hij niet meer en gebeurt er daarna niets, dan telt de tijd vanaf dat moment.
+	e.set(func(*stuckEnv) { waiting = false })
+	e.check(context.Background())
+	e.advance(StuckQuietAfter - time.Minute)
+	e.check(context.Background())
+	if e.alertCount() != 0 {
+		t.Fatalf("the time spent waiting counted: %v", e.alerts)
+	}
+	e.advance(time.Minute)
+	e.check(context.Background())
+	if info := e.get(e.terminal.Path); info == nil || info.Kind != StuckQuiet {
+		t.Errorf("after the wait the agent can be stuck again, got %+v", info)
+	}
+}
+
 func TestAnAgentThatIsNotWorkingCannotBeStuck(t *testing.T) {
 	t.Parallel()
 

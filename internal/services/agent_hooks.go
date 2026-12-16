@@ -56,6 +56,11 @@ var hookEvents = []string{"UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop
 // ziet de app zo niet.
 const editTools = "Edit|Write|NotebookEdit"
 
+// changesFile zegt of tool een van de editTools is.
+func changesFile(tool string) bool {
+	return tool != "" && slices.Contains(strings.Split(editTools, "|"), tool)
+}
+
 // maxHookBody is hoe groot een melding van een hook mag zijn: ruim de velden die de app leest.
 const maxHookBody = 1 << 20
 
@@ -276,7 +281,7 @@ func (h *AgentHooks) serve(w http.ResponseWriter, r *http.Request) {
 
 	var reply hookReply
 	if h.respond != nil && slices.Contains(replyEvents, parts[2]) {
-		reply = h.respond(target.terminal, hookCall{Event: parts[2], File: cmp.Or(input.File, input.Notebook)})
+		reply = h.respond(target.terminal, hookCall{Event: parts[2], File: cmp.Or(input.File, input.Notebook), Tool: body.ToolName})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

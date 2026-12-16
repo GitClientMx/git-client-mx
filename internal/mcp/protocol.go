@@ -41,6 +41,9 @@ const (
 	// maxInFlight: zoveel tools tegelijk, voor alle clients samen. Een actie wacht soms minuten op
 	// de gebruiker.
 	maxInFlight = 4
+	// maxWaiting: zoveel tools die met opzet wachten (Tool.Waits) tegelijk. Ze tellen niet mee in maxInFlight: een agent die op de
+	// merge-wachtrij wacht, houdt anders minutenlang een plek bezet die een ander voor een gewone aanroep nodig heeft.
+	maxWaiting = 16
 	// maxClientName: de naam van een client, zoals hij in de instellingen en het log komt.
 	maxClientName = 40
 )
@@ -66,6 +69,9 @@ type Tool struct {
 	ReadOnly    bool
 	Destructive bool
 	OpenWorld   bool
+	// Waits: de tool wacht met opzet lang op iets wat buiten hem gebeurt, zoals wait_for_queue_event. Zulke aanroepen hebben een eigen
+	// grens (maxWaiting) en tellen niet mee in maxInFlight.
+	Waits bool
 	// OutputSchema is het schema van het object dat de tool teruggeeft (zie output_schema.go); nil bij een tool die tekst of een lijst geeft.
 	OutputSchema map[string]any
 }
@@ -124,6 +130,7 @@ type Protocol struct {
 	mu       sync.Mutex
 	sessions map[string]session
 	inFlight int
+	waiting  int
 
 	// hub houdt de abonnementen op resources bij en geeft meldingen door aan de stromen (subscriptions.go).
 	hub *hub
@@ -427,10 +434,16 @@ func (p *Protocol) call(ctx context.Context, id, params json.RawMessage, client 
 		return errorBody(id, codeInvalidParams, "Invalid params: the arguments must be an object.")
 	}
 
+	// Buiten p.mu: een Toolset mag bij List zijn eigen slot nemen.
+	counter, limit := &p.inFlight, maxInFlight
+	if p.waits(given.Name) {
+		counter, limit = &p.waiting, maxWaiting
+	}
+
 	p.mu.Lock()
-	busy := p.inFlight >= maxInFlight
+	busy := *counter >= limit
 	if !busy {
-		p.inFlight++
+		*counter++
 	}
 	p.mu.Unlock()
 
@@ -439,7 +452,7 @@ func (p *Protocol) call(ctx context.Context, id, params json.RawMessage, client 
 	}
 	defer func() {
 		p.mu.Lock()
-		p.inFlight--
+		*counter--
 		p.mu.Unlock()
 	}()
 
@@ -455,6 +468,11 @@ func (p *Protocol) call(ctx context.Context, id, params json.RawMessage, client 
 	}
 
 	return resultBody(id, toolOutcome(outcome))
+}
+
+// waits zegt of de tool name met opzet lang wacht (Tool.Waits).
+func (p *Protocol) waits(name string) bool {
+	return slices.ContainsFunc(p.tools.List(), func(tool Tool) bool { return tool.Name == name && tool.Waits })
 }
 
 // getPrompt beantwoordt prompts/get. Het komt in de activiteit als "prompt <naam>", zonder argumenten.
