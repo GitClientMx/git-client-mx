@@ -1,6 +1,6 @@
 // Iconen in knoppen en tabbladen krijgen een kleur: het accent, of een eigen kleur waar het icoon
-// iets betekent. Alles via de tokens, zodat het licht en donker klopt. Een primaire of gevaarlijke
-// knop houdt de kleur van zijn tekst: daar is de achtergrond al gekleurd.
+// iets betekent. Alles via de tokens, zodat het licht en donker klopt. Een primaire, groene of
+// gevaarlijke knop houdt de kleur van zijn tekst: daar is de achtergrond al gekleurd.
 //
 // Het icoon zet zijn naam in data-icon (src/app/shared/ui/icon.ts), dus een icoon heeft overal
 // dezelfde kleur: Branches als tabblad en in het keuzemenu Branch.
@@ -39,7 +39,7 @@ $colors: (
 
 // Ook de knoppen rechts in de top bar, waarvan Instellingen een link is, de tabbladen en de items
 // van een menu (dat zijn knoppen).
-:is(button, .topbar__icon, .tabs__link):not(.button--primary, .button--danger) app-icon {
+:is(button, .topbar__icon, .tabs__link):not(.button--primary, .button--success, .button--danger) app-icon {
   color: var(--color-accent);
 
   @each $name, $color in $colors {
@@ -57,6 +57,6 @@ $colors: (
 
 // Alleen in de top bar, waar geen tekst naast staat, is de hoed rood: het rood van de graph, niet dat
 // van gevaar.
-.topbar__icon:not(.button--primary, .button--danger) app-icon[data-icon='hat'] {
+.topbar__icon:not(.button--primary, .button--success, .button--danger) app-icon[data-icon='hat'] {
   color: var(--graph-1);
 }
