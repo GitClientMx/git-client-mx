@@ -49,6 +49,11 @@
   >
     <app-icon name="settings" />
   </a>
+  @if (repository.isOpen()) {
+    <button type="button" class="topbar__icon" title="New agent: a worktree of its own with Claude Code in it" aria-label="New agent" (click)="newAgent()">
+      <app-icon name="bot" />
+    </button>
+  }
   @if (canQuit()) {
     <span class="topbar__divider" aria-hidden="true"></span>
     <button type="button" class="topbar__icon" title="Quit: closing the window only hides the app in the tray" aria-label="Quit" (click)="quit()">

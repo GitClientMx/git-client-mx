@@ -69,7 +69,8 @@ export type IconName =
   | 'filter'
   | 'external'
   | 'activity'
-  | 'cloud';
+  | 'cloud'
+  | 'bot';
 
 /**
  * Een klein lijnicoon (16 px) in de kleur van de tekst eromheen. Alleen decoratie: de knop
@@ -372,6 +373,14 @@ export type IconName =
         }
         @case ('cloud') {
           <svg:path d="M7 19a5 5 0 0 1-.7-9.95A6.5 6.5 0 0 1 18.5 9a4.5 4.5 0 0 1-.5 10z" />
+        }
+        @case ('bot') {
+          <!-- Een robotkop: een agent die het werk doet. -->
+          <svg:rect x="4" y="8" width="16" height="12" rx="2" />
+          <svg:path d="M12 8V5" />
+          <svg:circle cx="12" cy="4" r="1" />
+          <svg:path d="M9 13v2M15 13v2" />
+          <svg:path d="M2 13v3M22 13v3" />
         }
       }
     </svg>
