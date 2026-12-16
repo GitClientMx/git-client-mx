@@ -87,7 +87,10 @@ func TestWithSafeDiff(t *testing.T) {
 		// Wat die opties niet kent, blijft zoals het is.
 		{[]string{"reflog", "expire", "--all"}, []string{"reflog", "expire", "--all"}},
 		{[]string{"reflog", "exists", "HEAD"}, []string{"reflog", "exists", "HEAD"}},
-		{[]string{"reflog", "main"}, []string{"reflog", "main"}},
+		{[]string{"reflog", "delete", "HEAD@{1}"}, []string{"reflog", "delete", "HEAD@{1}"}},
+		{[]string{"reflog", "list"}, []string{"reflog", "list"}},
+		// Een ander eerste woord is een ref: reflog main -p is reflog show main -p.
+		{[]string{"reflog", "main", "-p"}, []string{"reflog", "--no-ext-diff", "--no-textconv", "main", "-p"}},
 		{[]string{"stash"}, []string{"stash"}},
 		{[]string{"stash", "push", "-m", "x"}, []string{"stash", "push", "-m", "x"}},
 		{[]string{"status"}, []string{"status"}},
@@ -215,7 +218,8 @@ func TestDiffDoesNotRunExternalProgram(t *testing.T) {
 	}
 
 	for _, args := range [][]string{
-		{"reflog", "-p"}, {"reflog", "show", "-p"}, {"reflog", "show", "-p", "HEAD"}, {"stash", "list", "-p"}, {"stash", "list", "-U1"},
+		{"reflog", "-p"}, {"reflog", "show", "-p"}, {"reflog", "show", "-p", "HEAD"}, {"reflog", "HEAD", "-p"}, {"stash", "list", "-p"},
+		{"stash", "list", "-U1"},
 		{"stash", "show", "-p"}, {"stash", "show", "-p", "stash@{0}"},
 	} {
 		if _, err := r.Read(ctx, dir, args...); err != nil {

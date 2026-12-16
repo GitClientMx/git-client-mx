@@ -172,7 +172,10 @@ func withSafeDiff(args []string) []string {
 // logInDisguise zegt achter welk woord van args (dat met het subcommando begint) de opties van log horen, bij een
 // subcommando dat zelf `git log` draait: `reflog [show]` en `stash list` zijn `log -g`, en met -p of -S starten ze de
 // textconv-filters net zo (gedraaid met git 2.43 en 2.54). `stash show` toont een diff en neemt dezelfde opties aan. 0
-// bij elk ander commando: `reflog expire`, `reflog exists` en `stash push` kennen deze opties niet.
+// bij elk ander commando: de subcommando's van reflogOther en `stash push` kennen deze opties niet.
+//
+// Bij reflog is elk ander eerste woord een ref: `reflog main -p` is `reflog show main -p`. De opties staan dan voor de
+// ref, direct achter "reflog"; dat neemt git aan.
 func logInDisguise(args []string) int {
 	next := ""
 	if len(args) > 1 {
@@ -180,11 +183,14 @@ func logInDisguise(args []string) int {
 	}
 
 	switch {
-	case args[0] == "reflog" && (next == "" || strings.HasPrefix(next, "-")):
-		return 1
 	case args[0] == "reflog" && next == "show", args[0] == "stash" && (next == "list" || next == "show"):
 		return 2
+	case args[0] == "reflog" && !slices.Contains(reflogOther, next):
+		return 1
 	default:
 		return 0
 	}
 }
+
+// reflogOther zijn de subcommando's van reflog die geen log tonen; drop kent git sinds 2.51.
+var reflogOther = []string{"expire", "delete", "drop", "exists", "list", "write"}
