@@ -94,13 +94,41 @@ the files when the right-hand side is a local branch.
 
 Spotted two lines you want changed?
 
-1. Open [Compare](../compare/) with the agent's branch on the right-hand side.
-2. Select one or more lines in the diff and right-click. Choose **Comment on this line…** (or **Comment on these
-   lines…**), write your comment and press **Save comment**.
-3. Open the dossier of that branch. Under **Your review** every comment is listed, with the file, the lines and the
-   text of those lines, and a tick box.
-4. Press **Send N to agent**. The comments go to the agent as one task. If Claude Code runs in a terminal in the
-   app, the task is typed there; otherwise it is copied to the clipboard, ready to paste.
+1. Open the review dossier of the agent. **Review** in the [cockpit](../agent-cockpit/), the row *Review …* under
+   **Dossiers**, **Review N commits** in the dossier of a question the agent asks you, and **Review …** at the bottom of
+   [Compare](../compare/) when the right-hand side is the branch of an agent all open it.
+2. Point at a line in the diff and click the **+** that appears next to its number. To comment on several lines,
+   select their text first and click the **+** of one of them, or press **C**. Right-clicking and choosing **Comment on
+   this line…** (or **Comment on these lines…**) does the same.
+3. A box opens under the diff, with the file, the lines and their code. Write your comment and press **Save comment**
+   (`Ctrl+Enter`); **Cancel** (`Escape`) drops it. The comment then stands as a row under its line.
+4. Press **Send N comments to &lt;agent&gt;** at the bottom. As long as you have open comments the agent has not had yet,
+   this is the main button and **Merge into main…** steps back. The comments go to the agent as one task (at most 30 at a
+   time). If Claude Code runs in a terminal in the app, the task is typed there; otherwise it is copied to the clipboard,
+   ready to paste.
+
+**Your comments on this branch** stays under the diff, with every comment, its file and lines, the text of those lines
+and a tick box; **Send N to agent** there sends only the ones you tick. Click the place of a comment (such as
+`src/server.ts, line 21`) to open that file, scroll the diff to the line and show the comment in the box.
+
+You can see where you are at a glance:
+
+- the line above the reading order says how much you read and how many comments are open and not sent, such as
+  *1 of 2 read · 2 open comments · 1 not sent*;
+- a file with open comments shows their number in the reading order;
+- the line at the bottom says *Comments sent at 14:32; waiting for the agent* until the agent commits again, and then
+  *2 of 3 comments addressed*.
+
+When the agent comes back with new commits, the row under **Dossiers** says **Review &lt;agent&gt; again** with how many of
+your comments were addressed, and the dossier opens with **Changed since last round** already shown. While you wait,
+the row says *Comments sent, no new commits yet*.
+
+Click one of your own comment rows in the diff to open it in the same box: the whole text, the replies of the agent and
+its state, with **Mark addressed** (or **Reopen**) and **Delete**. A comment cannot be edited; delete it and write a new
+one. The rows of Claude's review in the merge queue cannot be opened this way.
+
+In Compare, the **+** and the box work too when the right-hand side is a local branch; the list and **Send to agent**
+are in the review dossier.
 
 A comment stays on your computer, in the `.git` folder of the repository, until you press **Delete** on it. A comment that was sent
 shows a **sent** badge. At most 30 comments go at once; secrets in your text are removed first. It is the same
@@ -133,7 +161,7 @@ tool `reply_to_comment` with that id. The reply shows under your comment in the 
 the dossier. A reply never closes a comment and never changes its state: the commits decide that, or you. Secrets in a reply are
 removed, and a comment holds at most 20 replies. The list reads again when the agent reports its status.
 
-You can write a comment in Compare or in the diff of the review dossier: select the lines, right-click and choose **Comment on these lines…**. The list reads again at once.
+You can write a comment in Compare or in the diff of the review dossier, with the **+**, the key **C** or the context menu. The list reads again at once.
 
 What it does not do: follow a line through code that was rewritten, or moved in pieces smaller than git recognises as a block.
 

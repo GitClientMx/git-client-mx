@@ -4,7 +4,7 @@
       <div class="order__head">
         <span class="order__title-row">
           <span class="order__title">Reading order</span>
-          <span class="order__count">{{ loaded() ? total() - unread() + ' of ' + total() + ' read' : 'Loading…' }}</span>
+          <span class="order__count">{{ countText() }}</span>
         </span>
         <span class="order__bar" aria-hidden="true"><span class="order__fill" [style.width.%]="progress()"></span></span>
       </div>
@@ -29,7 +29,14 @@
                 <span class="file__badge" [title]="badge(entry.change, entry.origPath).title">{{ badge(entry.change, entry.origPath).letter }}</span>
                 <span class="file__path mono">{{ entry.path }}</span>
               </button>
-              <span class="file__stat">{{ stat(entry) }}</span>
+              <span class="file__stat">
+                @if (openIn(entry.path); as open) {
+                  <span class="file__comments" [title]="open === 1 ? '1 open comment' : open + ' open comments'" [attr.aria-label]="open === 1 ? '1 open comment' : open + ' open comments'">
+                    <app-icon name="message" [size]="12" />{{ open }}
+                  </span>
+                }
+                {{ stat(entry) }}
+              </span>
               @if (entry.changed) {
                 <span class="file__changed">Changed since you read it</span>
               }
@@ -53,7 +60,7 @@
 
     <div dossierMaterial class="material">
       <div class="material__bar">
-        <span class="material__hint">Read each file, then mark it: the next unread file opens.</span>
+        <span class="material__hint">Read each file, then mark it: the next unread file opens. Click + next to a line to comment on it.</span>
         <span class="material__spacer"></span>
         <button
           type="button"
@@ -81,16 +88,25 @@
         [error]="store.diffError()"
         [notes]="notes()"
         [lineMenu]="diffLineMenu()"
+        [comment]="diffComment()"
+        [reveal]="reveal()"
+        (noteClick)="openNote(w.branch, $event)"
       ></app-diff-panel>
+      <app-review-composer [branch]="w.branch" />
       @if (showRound()) {
         <section class="material__round" aria-label="Changed since the previous round">
           <app-round-diff [path]="w.path" [auto]="true" />
         </section>
       }
-      <details class="comments">
-        <summary class="comments__summary">Your comments on this branch</summary>
-        <app-local-review [branch]="w.branch" [path]="w.path" />
-      </details>
+      <section class="comments" aria-labelledby="review-comments-title">
+        <h2 id="review-comments-title" class="comments__title">
+          Your comments on this branch
+          @if (round().total > 0) {
+            <span class="comments__count">{{ round().total }}</span>
+          }
+        </h2>
+        <app-local-review [branch]="w.branch" [path]="w.path" [jumps]="true" (jump)="jumpTo(w.branch, $event)" />
+      </section>
     </div>
 
     <div dossierEvidence class="evidence">
@@ -134,10 +150,30 @@
           Land in {{ base() }}…
         </button>
       } @else {
-        <button type="button" class="button button--primary" [disabled]="!actions.canMerge(w)" [title]="actions.chainHint(w)" (click)="merge(w)">
+        <!-- Met commentaar dat nog niet verstuurd is, is terugsturen de volgende stap en mergen niet. -->
+        <button
+          type="button"
+          class="button"
+          [class.button--primary]="toSend().length === 0"
+          [disabled]="!actions.canMerge(w)"
+          [title]="actions.chainHint(w)"
+          (click)="merge(w)"
+        >
           <app-icon name="merge" [size]="14" />
           Merge into {{ base() }}…
         </button>
+        @if (toSend().length > 0) {
+          <button
+            type="button"
+            class="button button--primary"
+            [disabled]="sendingComments()"
+            title="Give the agent your open comments that it has not had yet, as one task"
+            (click)="sendComments(w)"
+          >
+            <app-icon name="send" [size]="14" />
+            Send {{ toSend().length }} {{ toSend().length === 1 ? 'comment' : 'comments' }} to {{ w.name }}
+          </button>
+        }
       }
     </div>
   </app-dossier-layout>

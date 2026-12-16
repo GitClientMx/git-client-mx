@@ -194,6 +194,12 @@
       <button type="button" class="quiet quiet--icon decision__more" aria-label="More actions" title="More actions" [cdkMenuTriggerFor]="moreMenu">
         <app-icon name="more" [size]="16" />
       </button>
+      @if (w.ahead > 0 && !w.contained) {
+        <a class="button" routerLink="/dossiers/review" [queryParams]="{ worktree: w.path }" title="Read the changes file by file, comment on lines and send the comments to the agent">
+          <app-icon name="check" [size]="14" />
+          Review
+        </a>
+      }
       <button type="button" class="button" [disabled]="!actions.canStart(w)" title="Continue the work in Claude Code" [cdkMenuTriggerFor]="claudeMenu">
         <app-icon name="terminal" [size]="14" />
         Continue in Claude Code

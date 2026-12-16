@@ -127,6 +127,15 @@
     white-space: nowrap;
   }
 
+  &__comments {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-right: var(--space-1);
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
   &__changed {
     grid-column: 2 / -1;
     color: var(--color-warning);
@@ -176,13 +185,29 @@
   }
 }
 
+// Je commentaar staat vast onder de diff: wat open is en wat nog naar de agent moet, hoort in beeld.
 .comments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--color-border);
 
-  &__summary {
-    padding: var(--space-2) var(--space-4);
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: inherit;
     font-weight: 600;
-    cursor: pointer;
+  }
+
+  &__count {
+    padding: 0 var(--space-1);
+    border-radius: 999px;
+    background: var(--color-bg-sunken);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
 }
 

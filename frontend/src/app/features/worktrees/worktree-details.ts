@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { FileNavigation } from '../../core/state/file-navigation';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
@@ -53,7 +54,7 @@ const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
  */
 @Component({
   selector: 'app-worktree-details',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PromptTimeline, RequestStatus, Screenshots],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PromptTimeline, RequestStatus, RouterLink, Screenshots],
   templateUrl: './worktree-details.html',
   styleUrl: './worktree-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

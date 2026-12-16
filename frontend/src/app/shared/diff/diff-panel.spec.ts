@@ -20,6 +20,19 @@ class Host {
   };
 }
 
+@Component({
+  imports: [DiffPanel],
+  template: `<app-diff-panel path="a.txt" storageKey="diff-panel-spec" [diff]="diff" [comment]="comment" />`,
+})
+class CommentHost {
+
+  readonly diff = TWO_HUNKS;
+  readonly commented: DiffLines[] = [];
+  readonly comment = (lines: DiffLines): void => {
+    this.commented.push(lines);
+  };
+}
+
 describe('DiffPanel', () => {
   beforeEach(() => {
     // jsdom rekent geen layout uit; zonder hoogte tekent virtual scroll geen enkele rij.
@@ -84,5 +97,67 @@ describe('DiffPanel', () => {
     // Een klik buiten de selectie: alleen die regel.
     rightClick(root.querySelector('[data-line="1:1"] .diff__content') as Element);
     await vi.waitFor(() => expect(hint('History of these lines')).toBe('21-21'));
+  });
+
+  it('heeft geen + zonder comment', async () => {
+    const { root } = await render();
+
+    expect(root.querySelector('[data-comment]')).toBeNull();
+  });
+
+  describe('commentaar', () => {
+    async function renderComment(): Promise<{ root: HTMLElement; host: CommentHost }> {
+
+      const fixture = TestBed.createComponent(CommentHost);
+
+      fixture.autoDetectChanges();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+
+      await vi.waitFor(() => expect(root.querySelectorAll('[data-line]').length).toBe(7));
+
+      return { root, host: fixture.componentInstance };
+    }
+
+    function select(root: HTMLElement, from: string, to: string): void {
+
+      const first = root.querySelector(`[data-line="${from}"] .diff__content`)?.firstChild as Node;
+      const last = root.querySelector(`[data-line="${to}"] .diff__content`)?.firstChild as Node;
+
+      window.getSelection()?.setBaseAndExtent(first, 0, last, 1);
+    }
+
+    it('geeft met de + de regel ervan, of de selectie als de regel erin valt', async () => {
+      const { root, host } = await renderComment();
+
+      root.querySelector<HTMLElement>('[data-line="1:1"] [data-comment]')?.click();
+      expect(host.commented.at(-1)).toEqual({ old: null, new: { start: 21, end: 21 }, functionLine: '' });
+
+      select(root, '0:0', '0:2');
+      root.querySelector<HTMLElement>('[data-line="0:2"] [data-comment]')?.click();
+      expect(host.commented.at(-1)).toEqual({ old: { start: 1, end: 2 }, new: { start: 1, end: 2 }, functionLine: '' });
+    });
+
+    it('schrijft met C bij de geselecteerde regels, maar niet in een tekstveld en niet zonder selectie', async () => {
+      const { root, host } = await renderComment();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+      expect(host.commented).toEqual([]);
+
+      select(root, '1:0', '1:1');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+      expect(host.commented).toEqual([]);
+
+      const field = document.createElement('textarea');
+
+      document.body.appendChild(field);
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+      field.remove();
+      expect(host.commented).toEqual([]);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+      expect(host.commented).toEqual([{ old: { start: 20, end: 20 }, new: { start: 20, end: 21 }, functionLine: '' }]);
+    });
   });
 });

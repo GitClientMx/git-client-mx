@@ -314,6 +314,20 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(backend.moveWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, 'C:/elders/one'));
   });
 
+  it('opent het review-dossier van een agent met eigen commits, en niet zonder', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one')]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.decision a[href*="/dossiers/review"]')?.textContent?.trim()).toBe('Review'));
+    expect(decodeURIComponent(root.querySelector('.decision a[href*="/dossiers/review"]')?.getAttribute('href') ?? '')).toBe(`/dossiers/review?worktree=${agentWorktree('one').path}`);
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { ahead: 0 })]));
+    backend.emitWorktreeStatus(agentWorktree('one').path);
+
+    await vi.waitFor(() => expect(root.querySelector('.decision a[href*="/dossiers/review"]')).toBeNull());
+  });
+
   it('laat een worktree staan waar een agent in draait', async () => {
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { locked: true })]));
 

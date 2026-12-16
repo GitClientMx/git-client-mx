@@ -1,10 +1,12 @@
+import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
 import { DiffPreferences } from './diff-preferences';
-import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
+import { DiffNote } from './diff-rows';
+import { DiffMode, DiffReveal, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 
 @Component({
   imports: [DiffViewer],
@@ -83,6 +85,29 @@ class ColorHost {
   };
 }
 
+/** Een review: een + per regel en een opmerking onder regel 2. */
+@Component({
+  imports: [DiffViewer],
+  template: `<app-diff-viewer
+    [diff]="diff"
+    [mode]="mode()"
+    [notes]="notes()"
+    [commentable]="true"
+    [reveal]="reveal()"
+    (comment)="comments.push($event)"
+    (noteClick)="opened.push($event)"
+  />`,
+})
+class CommentHost {
+
+  readonly diff = TWO_HUNKS;
+  readonly mode = signal<DiffMode>('unified');
+  readonly reveal = signal<DiffReveal | null>(null);
+  readonly notes = signal<DiffNote[]>([{ id: 'thread:t1', author: 'you', side: 'new', line: 2, text: 'Why upper case?', badge: 'open' }]);
+  readonly comments: MouseEvent[] = [];
+  readonly opened: string[] = [];
+}
+
 describe('DiffViewer', () => {
   beforeEach(() => {
     // jsdom rekent geen layout uit; zonder hoogte tekent virtual scroll geen enkele rij.
@@ -121,6 +146,65 @@ describe('DiffViewer', () => {
       { key: '0:1', extend: false },
       { key: '1:1', extend: true },
     ]);
+  });
+
+  it('heeft zonder commentable geen +', async () => {
+    const { root } = await render();
+
+    expect(root.querySelector('[data-comment]')).toBeNull();
+  });
+
+  it('meldt de + van een regel en een klik op een opmerking, onder elkaar en naast elkaar', async () => {
+    const fixture = TestBed.createComponent(CommentHost);
+    const root = fixture.nativeElement as HTMLElement;
+    const host = fixture.componentInstance;
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.diff__row').length).toBeGreaterThan(0));
+
+    // Elke regel heeft een +; de opmerking staat als rij onder regel 2.
+    expect(root.querySelectorAll('.diff__line [data-comment]')).toHaveLength(7);
+    root.querySelector<HTMLElement>('[data-line="0:2"] [data-comment]')?.click();
+    expect(host.comments).toHaveLength(1);
+
+    root.querySelector<HTMLElement>('[data-note="thread:t1"] .diff__note-text')?.click();
+    expect(host.opened).toEqual(['thread:t1']);
+
+    // Een mousedown op de + mag de tekstselectie niet opheffen.
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+    root.querySelector<HTMLElement>('[data-line="0:2"] [data-comment]')?.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+
+    host.mode.set('split');
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(root.querySelector('.diff__cell [data-comment]')).not.toBeNull());
+    root.querySelector<HTMLElement>('.diff__cell [data-comment]')?.click();
+    expect(host.comments).toHaveLength(2);
+  });
+
+  it('scrolt één keer naar een gevraagde regel, met wat context erboven', async () => {
+    // jsdom heeft geen Element.scrollTo; het scrollen zelf is van de CDK, hier telt waarheen.
+    const scroll = vi.spyOn(CdkVirtualScrollViewport.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent(CommentHost);
+    const root = fixture.nativeElement as HTMLElement;
+    const host = fixture.componentInstance;
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.diff__row').length).toBeGreaterThan(0));
+
+    // De rijen: kop, een, twee, TWEE, de opmerking, drie, kop, twintig, nieuw (nieuwe regel 21), eenentwintig.
+    host.reveal.set({ side: 'new', line: 21 });
+    await fixture.whenStable();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith(5);
+
+    // Andere rijen (een opmerking erbij) scrollen niet opnieuw; een nieuwe vraag wel.
+    host.notes.set([]);
+    await fixture.whenStable();
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    host.reveal.set({ side: 'old', line: 2 });
+    await fixture.whenStable();
+    expect(scroll).toHaveBeenLastCalledWith(0);
   });
 
   it('heeft knoppen per hunk', async () => {

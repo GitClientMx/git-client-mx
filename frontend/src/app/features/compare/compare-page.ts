@@ -1,13 +1,14 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { OperationStore } from '../../core/state/operation-store';
 import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { WorktreeStore } from '../../core/state/worktree-store';
 import { ChangeKind, CommitFile, CompareMode, Comparison, MergeOutlookKind, PatchSource } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
@@ -27,6 +28,7 @@ import { CommitList } from '../history/commit-list';
 import { PatchActions, diffPatch } from '../patches/patch-actions';
 import { ReadOrderList, ReadSource } from '../review/read-order';
 import { ReviewComments } from '../review/review-comments';
+import { ReviewComposer } from '../review/review-composer';
 import { openCompare } from './compare-link';
 import { CompareSideKey, CompareStore } from './compare-store';
 import { ChangedText } from '../../shared/ui/field-events';
@@ -87,7 +89,7 @@ interface Decision {
  */
 @Component({
   selector: 'app-compare-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, Splitter, ChangedText, ShortHashPipe],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, ReviewComposer, RouterLink, Splitter, ChangedText, ShortHashPipe],
   providers: [CompareStore],
   templateUrl: './compare-page.html',
   styleUrl: './compare-page.scss',
@@ -106,6 +108,7 @@ export class ComparePage {
   protected readonly copyText = inject(CopyText);
   protected readonly patches = inject(PatchActions);
   protected readonly reviews = inject(ReviewComments);
+  private readonly worktrees = inject(WorktreeStore);
   private readonly operations = inject(OperationStore);
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
@@ -337,14 +340,39 @@ export class ComparePage {
 
     sources.fn = sources.new ?? sources.old;
 
-    // Commentaar voor de agent kan als B een lokale branch is: dat is de branch van de agent.
-    const branch = this.isLocal(comparison.b.rev) ? comparison.b.rev : null;
+    const branch = this.commentBranch();
     const path = file.path;
 
     return (lines: DiffLines): DiffMenuAction[] => [
       ...lineHistoryActions(lines, sources, this.navigation),
       ...(branch === null ? [] : this.reviews.actions(branch, path, this.store.diff(), lines)),
     ];
+  });
+
+  /** Commentaar voor de agent kan als B een lokale branch is: dat is de branch van de agent. */
+  protected readonly commentBranch = computed(() => {
+    const rev = this.comparison()?.b.rev;
+
+    return rev !== undefined && this.isLocal(rev) ? rev : null;
+  });
+
+  /** De + en de toets C in de diff: een commentaar in wording, in de composer onder de diff. */
+  protected readonly diffComment = computed(() => {
+    const branch = this.commentBranch();
+    const path = this.store.selectedFile()?.path ?? null;
+    const diff = this.store.diff();
+
+    return branch === null || path === null ? null : (lines: DiffLines): void => this.reviews.start(branch, path, diff, lines);
+  });
+
+  /**
+   * De worktree van een agent als To diens branch is, met eigen commits: dan is er een review-dossier met leesvolgorde,
+   * commentaar en Send to agent, en wijst de onderbalk ernaar.
+   */
+  protected readonly reviewAgent = computed(() => {
+    const rev = this.comparison()?.b.rev;
+
+    return this.worktrees.worktrees().find((worktree) => !worktree.current && worktree.branch === rev && worktree.ahead > 0 && !worktree.contained) ?? null;
   });
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
@@ -371,6 +399,9 @@ export class ComparePage {
       this.root();
       untracked(() => this.branches.activate());
     });
+
+    // Weg uit Compare: een half geschreven commentaar hoort niet bij de volgende pagina.
+    inject(DestroyRef).onDestroy(() => this.reviews.close());
 
     effect(() => writeStored(COMMITS_HEIGHT_KEY, String(this.commitsHeight())));
     effect(() => writeStored(COMMITS_OPEN_KEY, String(this.commitsOpen())));

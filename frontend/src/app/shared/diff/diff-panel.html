@@ -134,8 +134,12 @@
           [hunkActions]="hunkActions()"
           [moved]="moved()"
           [notes]="notes()"
+          [commentable]="comment() !== null"
+          [reveal]="reveal()"
           (toggleLine)="toggleLine.emit($event)"
           (hunkAction)="hunkAction.emit($event)"
+          (comment)="onComment($event)"
+          (noteClick)="noteClick.emit($event)"
         />
       }
     } @else if (loading()) {

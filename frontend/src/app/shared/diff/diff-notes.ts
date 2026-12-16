@@ -1,7 +1,7 @@
 import { DiffNote, DiffRow } from './diff-rows';
 
 /** Het regelnummer waar een rij bij hoort aan de oude of nieuwe kant; 0 als de rij daar geen regel heeft. */
-function numberOf(row: DiffRow, side: 'new' | 'old'): number {
+export function numberOf(row: DiffRow, side: 'new' | 'old'): number {
 
   if (row.type === 'line') {
     return side === 'new' ? row.newNumber : row.oldNumber;

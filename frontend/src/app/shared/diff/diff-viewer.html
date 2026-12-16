@@ -38,7 +38,11 @@
             <span class="diff__gutter">
               <span class="diff__number">{{ row.oldNumber || '' }}</span>
               <span class="diff__number">{{ row.newNumber || '' }}</span>
-              <span class="diff__check"></span>
+              @if (commentable()) {
+                <button type="button" class="diff__comment" data-comment aria-label="Comment on this line" title="Comment on this line, or on the selected lines">+</button>
+              } @else {
+                <span class="diff__check"></span>
+              }
             </span>
           }
           <span class="diff__marker">{{ marker(row.kind) }}</span>
@@ -54,7 +58,7 @@
         </div>
       }
       @case ('note') {
-        <div class="diff__note" [class.diff__note--claude]="row.note.author === 'claude'" [attr.title]="row.note.text">
+        <div class="diff__note" [class.diff__note--claude]="row.note.author === 'claude'" [attr.title]="row.note.text" [attr.data-note]="row.note.id">
           <span class="diff__note-author">{{ row.note.author === 'claude' ? 'Claude' : 'You' }}</span>
           <span class="diff__note-text selectable">{{ row.note.text }}</span>
           @if (row.note.badge) {
@@ -82,6 +86,9 @@
                   </span>
                 } @else {
                   <span class="diff__number">{{ cell.number || '' }}</span>
+                }
+                @if (commentable() && !selectable()) {
+                  <button type="button" class="diff__comment diff__comment--split" data-comment aria-label="Comment on this line" title="Comment on this line, or on the selected lines">+</button>
                 }
                 <span class="diff__marker">{{ marker(cell.kind) }}</span>
                 <!-- Alleen de tekst schuift opzij als de kant horizontaal scrolt; nummer en +/- blijven staan. -->

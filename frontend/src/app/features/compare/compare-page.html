@@ -233,27 +233,39 @@
 
     <div appSplitter class="splitter" [(size)]="filesWidth" [min]="240" [max]="640" aria-label="Width of the commits and files"></div>
 
-    <app-diff-panel
-      class="diff"
-      storageKey="compare-diff-mode"
-      [structureScope]="structureScope()"
-      emptyMessage="Select a file to see its changes."
-      [path]="store.selectedFile()?.path ?? null"
-      [origPath]="store.selectedFile()?.origPath ?? ''"
-      [label]="diffLabel()"
-      [diff]="store.diff()"
-      [images]="store.images()"
-      [loading]="store.diffLoading()"
-      [error]="store.diffError()"
-      [menuActions]="diffMenu()"
-      [lineMenu]="diffLineMenu()"
-    ></app-diff-panel>
+    <div class="diff__column">
+      <app-diff-panel
+        class="diff"
+        storageKey="compare-diff-mode"
+        [structureScope]="structureScope()"
+        emptyMessage="Select a file to see its changes."
+        [path]="store.selectedFile()?.path ?? null"
+        [origPath]="store.selectedFile()?.origPath ?? ''"
+        [label]="diffLabel()"
+        [diff]="store.diff()"
+        [images]="store.images()"
+        [loading]="store.diffLoading()"
+        [error]="store.diffError()"
+        [menuActions]="diffMenu()"
+        [lineMenu]="diffLineMenu()"
+        [comment]="diffComment()"
+      ></app-diff-panel>
+      @if (commentBranch(); as branch) {
+        <app-review-composer [branch]="branch" />
+      }
+    </div>
   </div>
 
   @if (decision(); as d) {
     <footer class="decision">
       <span class="decision__text">{{ d.text }}</span>
       <span class="decision__spacer"></span>
+      @if (reviewAgent(); as agent) {
+        <a class="button" routerLink="/dossiers/review" [queryParams]="{ worktree: agent.path }" title="Read the files in order, comment on lines and send the comments to the agent">
+          <app-icon name="check" [size]="14" />
+          Review {{ agent.name }}
+        </a>
+      }
       <button type="button" class="button" title="Show the commits of To in History" (click)="navigation.showCommit(c.b.hash)">Open in History</button>
       @if (d.remove) {
         <button type="button" class="button decision__delete" (click)="deleteTo()">Delete {{ names().b }}…</button>
