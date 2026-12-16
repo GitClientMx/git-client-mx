@@ -10272,6 +10272,12 @@ export class NewAgents {
      */
     "task": string;
 
+    /**
+     * Model is de alias van het model voor Claude Code ("fable", "opus", "sonnet", "haiku"); leeg is de standaard van
+     * Claude Code. Elke poging bewaart hem bij zijn branch, ook voor een latere start.
+     */
+    "model": string;
+
     /** Creates a new NewAgents instance. */
     constructor($$source: Partial<NewAgents> = {}) {
         if (!("name" in $$source)) {
@@ -10285,6 +10291,9 @@ export class NewAgents {
         }
         if (!("task" in $$source)) {
             this["task"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
         }
 
         Object.assign(this, $$source);

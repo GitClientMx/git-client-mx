@@ -136,7 +136,7 @@ func TestClaudeCodeReportsItsHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	console, err := StartClaudeInPseudoConsole(dir, "Reply with the single word OK", settings, 120, 30)
+	console, err := StartClaudeInPseudoConsole(dir, "Reply with the single word OK", "", settings, 120, 30)
 	if err != nil {
 		t.Fatal(err)
 	}

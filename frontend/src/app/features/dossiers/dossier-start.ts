@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, signal, viewChild } from '@angular/core';
 
+import { AGENT_MODELS, AgentModelStore } from '../../core/state/agent-model-store';
 import { AskFirstStore } from '../../core/state/ask-first-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StartDraftFields, StartDraftStore } from '../../core/state/start-draft-store';
@@ -91,6 +92,8 @@ export class DossierStart {
   }
 
   protected readonly askFirst = inject(AskFirstStore);
+  protected readonly models = AGENT_MODELS;
+  protected readonly model = inject(AgentModelStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
   protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
   /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
@@ -130,6 +133,11 @@ export class DossierStart {
     this.start.set((event.target as HTMLSelectElement).value as AgentStart);
   }
 
+  protected setModel(event: Event): void {
+
+    this.model.set((event.target as HTMLSelectElement).value);
+  }
+
   /** Maakt de agent(s) en start Claude Code, zoals New agent; daarna is het vak weer leeg. */
   protected async startAgent(event?: Event): Promise<void> {
 
@@ -151,6 +159,7 @@ export class DossierStart {
         attempts: this.attempts(),
         start: this.start(),
         askFirst: this.asking(),
+        model: this.model.model(),
       });
 
       // De cockpit meldt zelf dat de worktree er is; het vak wordt weer leeg.

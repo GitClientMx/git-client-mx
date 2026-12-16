@@ -29,6 +29,7 @@ describe('Best-of-N in de cockpit', () => {
 
   beforeEach(() => {
     localStorage.removeItem('agent-ask-first');
+    localStorage.removeItem('agent-model');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
   });
@@ -201,7 +202,27 @@ describe('Best-of-N in de cockpit', () => {
       await fill(form, 'fix', 'Fix the parser', 1, 'none');
       form.querySelector('textarea')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', model: '' }));
+    });
+
+    it('geeft het gekozen model mee en onthoudt het voor de volgende keer', async () => {
+      const root = await render();
+      const form = await openDialog(root);
+      const model = form.querySelector<HTMLSelectElement>('#new-agent-model') ?? undefined;
+
+      expect(model?.value).toBe('');
+      expect([...(model?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(['Default', 'Fable', 'Opus', 'Sonnet', 'Haiku']);
+
+      await fill(form, 'fix', 'Fix the parser', 1, 'none');
+      choose(model, 'sonnet');
+      button(form, 'Create agent')?.click();
+
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', model: 'sonnet' }));
+      await vi.waitFor(() => expect(document.querySelector('form.new-agent')).toBeNull());
+
+      const again = await openDialog(root);
+
+      expect(again.querySelector<HTMLSelectElement>('#new-agent-model')?.value).toBe('sonnet');
     });
 
     it('houdt een ongeldige naam of een opdracht van één woord tegen', async () => {
@@ -231,7 +252,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(await openDialog(root), 'login', task, 1, 'terminal');
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create agent')?.click();
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, model: '' }));
       await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, `${task}\n\n${ASK_FIRST}`));
       expect(backend.startAgent).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(lastSuccessText()).toContain('Started Claude Code in login.'));
@@ -262,7 +283,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(await openDialog(root), 'fix', 'Fix the parser', 3, 'app');
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create 3 agents')?.click();
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 3, task: 'Fix the parser' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 3, task: 'Fix the parser', model: '' }));
       await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledTimes(3));
       expect(backend.startTaskInApp.mock.calls.map((call) => call[1])).toEqual(worktrees.map((attempt) => attempt.path));
       expect(TestBed.inject(TerminalStore).terminals().map((terminal) => terminal.path)).toEqual(worktrees.map((attempt) => attempt.path));

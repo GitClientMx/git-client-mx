@@ -18,9 +18,10 @@ import (
 // sluit. De app wacht er niet op om af te sluiten: Claude Code leeft verder als de app dichtgaat.
 //
 // dir komt van git (een worktree). task is de eerste prompt van Claude Code (leeg: zonder); die
-// gaat als los argument mee, nooit via een shell (zie resolveClaude).
-func OpenTerminal(dir, task string) (Claude, error) {
-	claude, args, err := claudeCommand(task)
+// gaat als los argument mee, nooit via een shell (zie resolveClaude). model is de alias voor
+// `--model` (leeg: de standaard van Claude Code).
+func OpenTerminal(dir, task, model string) (Claude, error) {
+	claude, args, err := claudeCommand(task, modelOptions(model)...)
 	if err != nil {
 		return Claude{}, err
 	}

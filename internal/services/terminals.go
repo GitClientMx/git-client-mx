@@ -75,8 +75,9 @@ type PTY interface {
 
 // PTYStarter start Claude Code in dir, in een pseudoconsole van cols bij rows, met task als eerste
 // prompt (leeg: zonder). De opdracht gaat als los argument naar Claude Code, nooit via een shell.
-// settings is een instellingenbestand voor `claude --settings` (zie AgentHooks); leeg zonder.
-type PTYStarter func(dir, task, settings string, cols, rows int) (PTY, error)
+// model is de alias voor `claude --model` (leeg: de standaard van Claude Code). settings is een
+// instellingenbestand voor `claude --settings` (zie AgentHooks); leeg zonder.
+type PTYStarter func(dir, task, model, settings string, cols, rows int) (PTY, error)
 
 // CommandStarter start command via de shell in dir, in een pseudoconsole van cols bij rows. env zijn
 // variabelen ("NAAM=waarde") boven op de omgeving van de app.
@@ -372,9 +373,9 @@ func (s *TerminalService) Close(id string) error {
 }
 
 // startClaude start Claude Code in dir, in een nieuwe terminal met title als naam, met task als
-// eerste prompt (leeg: zonder). Het LaunchedAgent is voor de lock op de worktree: zijn Wait keert
+// eerste prompt (leeg: zonder) en model als `--model` (leeg: de standaard). Het LaunchedAgent is voor de lock op de worktree: zijn Wait keert
 // terug als Claude Code stopt.
-func (s *TerminalService) startClaude(dir, title, task string) (Terminal, LaunchedAgent, error) {
+func (s *TerminalService) startClaude(dir, title, task, model string) (Terminal, LaunchedAgent, error) {
 	if s.start == nil {
 		return Terminal{}, LaunchedAgent{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
@@ -387,7 +388,7 @@ func (s *TerminalService) startClaude(dir, title, task string) (Terminal, Launch
 
 	// Het instellingenbestand met de hooks hoort bij dit id; lukt het niet, dan start Claude Code
 	// zonder en blijft de echo het vangnet.
-	pty, err := s.start(dir, task, hooks.PrepareOrNone(id), defaultTerminalCols, defaultTerminalRows)
+	pty, err := s.start(dir, task, model, hooks.PrepareOrNone(id), defaultTerminalCols, defaultTerminalRows)
 	if err != nil {
 		if hooks != nil {
 			hooks.Release(id)

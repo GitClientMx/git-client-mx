@@ -201,6 +201,7 @@ Explained in [The cockpit](../agent-cockpit/) and [Learn from agents](../learn-f
 | Lessons | Reasons for rejected work, and suggested rules for `CLAUDE.md` (**API key** for the suggestions) |
 | Work out a task | Claude turns rough or dictated text into goal, done when and open questions (**API key**) |
 | Ask me questions first | The agent asks and waits before it changes anything |
+| Model per agent | Default, Fable, Opus, Sonnet or Haiku when you start an agent; the app remembers your choice |
 | Hand over | A note for a new agent when one is stuck |
 
 ## Checking agent work before it lands

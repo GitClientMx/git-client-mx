@@ -148,6 +148,7 @@ app-contribution-graph {
 
   &__run {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     min-width: 0;
@@ -174,6 +175,10 @@ app-contribution-graph {
     color: var(--color-text);
     font: inherit;
     font-size: 12.5px;
+
+    &--model {
+      width: 128px;
+    }
   }
 
   &__name {

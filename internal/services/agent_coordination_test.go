@@ -20,7 +20,7 @@ func coordinated(t *testing.T) (w *worktreeEnv, one, two Terminal) {
 	CoordinateAgents(w.terminals, w.service, nil)
 
 	start := func(name string) Terminal {
-		terminal, _, err := w.terminals.startClaude(w.create(name), name, "")
+		terminal, _, err := w.terminals.startClaude(w.create(name), name, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,7 +175,7 @@ func TestALandingIsToldToTheAgentsItTouches(t *testing.T) {
 	ctx := context.Background()
 
 	start := func(name string) Terminal {
-		terminal, _, err := q.terminals.startClaude(q.create(name), name, "")
+		terminal, _, err := q.terminals.startClaude(q.create(name), name, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -246,7 +246,7 @@ func TestAnEditComesWithWhatTheUserSaidAboutThatFile(t *testing.T) {
 		}
 	}
 
-	terminal, _, err := q.terminals.startClaude(q.create("one"), "one", "")
+	terminal, _, err := q.terminals.startClaude(q.create("one"), "one", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

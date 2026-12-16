@@ -2,6 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
+import { AGENT_MODELS, AgentModel, AgentModelStore } from '../../core/state/agent-model-store';
 import { AskFirstStore } from '../../core/state/ask-first-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend } from '../../core/wails/backend';
@@ -26,6 +27,8 @@ export interface NewAgentChoice {
   start: AgentStart;
   /** "Ask me questions first": de agent vraagt en wacht voordat hij iets verandert. */
   askFirst: boolean;
+  /** Het model voor Claude Code; leeg is de standaard van Claude Code. */
+  model: AgentModel;
 }
 
 /** De issue waar een agent vandaan komt: staat als kaartje bovenaan de dialoog. */
@@ -79,7 +82,7 @@ const STARTS: readonly StartOption[] = [
 
 /**
  * Een nieuwe agent (canvas D24): eerst de opdracht waarmee Claude Code meteen begint, dan de naam met `agent/` ervoor
- * (de branch die het wordt), hoeveel pogingen (Best-of-N) en waar Claude Code start; standaard
+ * (de branch die het wordt), hoeveel pogingen (Best-of-N), welk model en waar Claude Code start; standaard
  * in de app. Met meer dan één poging maakt de app de worktrees `<naam>-1` tot en met `-N`, met dezelfde opdracht, en zet
  * de cockpit ze als groep naast elkaar. Komt de agent uit een issue, dan staat die als kaartje bovenaan. Enter in de naam
  * bevestigt; in de opdracht is Enter een nieuwe regel en bevestigt Ctrl+Enter.
@@ -176,22 +179,39 @@ const STARTS: readonly StartOption[] = [
         </div>
 
         <div class="new-agent__row">
-          <div class="new-agent__part">
-            <span id="new-agent-attempts" class="new-agent__caps">Attempts</span>
-            <span class="view-switch new-agent__attempts" role="radiogroup" aria-labelledby="new-agent-attempts">
-              @for (count of counts; track count) {
-                <button
-                  type="button"
-                  role="radio"
-                  class="view-switch__option view-switch__option--text"
-                  [attr.aria-checked]="attempts() === count"
-                  (click)="attempts.set(count)"
-                >{{ count }}</button>
+          <div class="new-agent__side">
+            <div class="new-agent__part">
+              <span id="new-agent-attempts" class="new-agent__caps">Attempts</span>
+              <span class="view-switch new-agent__attempts" role="radiogroup" aria-labelledby="new-agent-attempts">
+                @for (count of counts; track count) {
+                  <button
+                    type="button"
+                    role="radio"
+                    class="view-switch__option view-switch__option--text"
+                    [attr.aria-checked]="attempts() === count"
+                    (click)="attempts.set(count)"
+                  >{{ count }}</button>
+                }
+              </span>
+              @if (attempts() > 1) {
+                <p class="dialog__hint new-agent__best">Best of {{ attempts() }}: side by side in the cockpit, keep the best</p>
               }
-            </span>
-            @if (attempts() > 1) {
-              <p class="dialog__hint new-agent__best">Best of {{ attempts() }}: side by side in the cockpit, keep the best</p>
-            }
+            </div>
+
+            <div class="new-agent__part">
+              <label class="new-agent__caps" for="new-agent-model">Model</label>
+              <select
+                id="new-agent-model"
+                class="new-agent__model"
+                title="The model Claude Code runs on; Default leaves the choice to Claude Code"
+                [value]="model.model()"
+                (change)="setModel($event)"
+              >
+                @for (option of models; track option.value) {
+                  <option [value]="option.value" [selected]="model.model() === option.value">{{ option.title }}</option>
+                }
+              </select>
+            </div>
           </div>
 
           <fieldset class="new-agent__part new-agent__starts">
@@ -228,6 +248,8 @@ export class NewAgentDialog {
   protected readonly ref = inject<DialogRef<NewAgentChoice | null>>(DialogRef);
   protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
   protected readonly starts = STARTS;
+  protected readonly models = AGENT_MODELS;
+  protected readonly model = inject(AgentModelStore);
   protected readonly issue = this.context.initial?.issue ?? null;
   protected readonly failure = this.context.initial?.failure ?? null;
 
@@ -278,6 +300,11 @@ export class NewAgentDialog {
     void this.backend.openUrl(url).catch(() => undefined);
   }
 
+  protected setModel(event: Event): void {
+
+    this.model.set((event.target as HTMLSelectElement).value);
+  }
+
   protected submit(event: Event): void {
 
     event.preventDefault();
@@ -292,6 +319,7 @@ export class NewAgentDialog {
       attempts: this.attempts(),
       start: this.start(),
       askFirst: this.asking(),
+      model: this.model.model(),
     });
   }
 }

@@ -68,19 +68,22 @@ type fakeLauncher struct {
 	mu       sync.Mutex
 	launched []string
 	// tasks zijn de opdrachten waarmee Launch Claude Code startte, in dezelfde volgorde.
-	tasks   []string
+	tasks []string
+	// models zijn de modellen waarmee Launch Claude Code startte; leeg is de standaard.
+	models  []string
 	err     error
 	running map[int]chan struct{}
 	// desktop zijn de mappen die OpenDesktop in Claude Desktop opende.
 	desktop []string
 }
 
-func (f *fakeLauncher) Launch(dir, task string) (LaunchedAgent, error) {
+func (f *fakeLauncher) Launch(dir, task, model string) (LaunchedAgent, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.launched = append(f.launched, dir)
 	f.tasks = append(f.tasks, task)
+	f.models = append(f.models, model)
 	if f.err != nil {
 		return LaunchedAgent{}, f.err
 	}

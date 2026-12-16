@@ -23,7 +23,7 @@ type fakeConsoles struct {
 	err     error
 }
 
-func (f *fakeConsoles) start(dir, task, settings string, cols, rows int) (PTY, error) {
+func (f *fakeConsoles) start(dir, task, model, settings string, cols, rows int) (PTY, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -34,6 +34,7 @@ func (f *fakeConsoles) start(dir, task, settings string, cols, rows int) (PTY, e
 		pid:      2001 + len(f.started),
 		dir:      dir,
 		task:     task,
+		model:    model,
 		settings: settings,
 		size:     [2]int{cols, rows},
 		output:   make(chan []byte, 16),
@@ -72,6 +73,8 @@ type fakeConsole struct {
 	dir string
 	// task is de opdracht waarmee Claude Code startte; leeg zonder.
 	task string
+	// model is het model waarmee Claude Code startte; leeg is de standaard.
+	model string
 	// settings is het instellingenbestand met hooks waarmee Claude Code startte; leeg zonder.
 	settings string
 	output   chan []byte

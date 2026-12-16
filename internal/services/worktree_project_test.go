@@ -101,7 +101,7 @@ func TestSetupCommandsGetTheProjectOfTheWorktree(t *testing.T) {
 	EnableCommandTerminals(terminals, func(dir, command string, env []string, cols, rows int) (PTY, error) {
 		envs = append(envs, env)
 
-		return consoles.start(dir, command, "", cols, rows)
+		return consoles.start(dir, command, "", "", cols, rows)
 	})
 	e.service.terminals = terminals
 	GiveSetupsTo(e.service, shotSetups{settings.WorktreeSetup{Command: "up -p {project}", Run: "run {project}", URL: "http://{project}.localhost/"}})

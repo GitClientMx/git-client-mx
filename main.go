@@ -77,8 +77,8 @@ func (n *eventNotifier) Emit(name string, data any) {
 // in een terminal, of als sessie in Claude Desktop.
 type terminal struct{}
 
-func (terminal) Launch(dir, task string) (services.LaunchedAgent, error) {
-	claude, err := desktop.OpenTerminal(dir, task)
+func (terminal) Launch(dir, task, model string) (services.LaunchedAgent, error) {
+	claude, err := desktop.OpenTerminal(dir, task, model)
 	if err != nil {
 		return services.LaunchedAgent{}, claudeError(err)
 	}
@@ -95,8 +95,8 @@ func (terminal) OpenDesktop(dir string) error {
 }
 
 // startPseudoConsole start Claude Code voor het terminalpaneel van de app (services.PTYStarter).
-func startPseudoConsole(dir, task, settings string, cols, rows int) (services.PTY, error) {
-	console, err := desktop.StartClaudeInPseudoConsole(dir, task, settings, cols, rows)
+func startPseudoConsole(dir, task, model, settings string, cols, rows int) (services.PTY, error) {
+	console, err := desktop.StartClaudeInPseudoConsole(dir, task, model, settings, cols, rows)
 	if err != nil {
 		return nil, claudeError(err)
 	}
