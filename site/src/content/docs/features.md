@@ -177,7 +177,7 @@ and [Dossiers](../dossiers/).
 | Groups | Open a set of repositories together and fetch them all |
 | Across repositories | CI of the main branch, review requests, your requests, assigned issues, local state |
 | Bulk actions | Fetch, move to another host, switch to SSH, set the default remote |
-| Dossiers | One inbox of what is waiting for you, each item with the material and the decision |
+| Dossiers | One inbox of what is waiting for you, each item with the material and the decision; below it the open issues (start an agent from one) and the open pull requests of the forge |
 
 ## Parallel agents
 

@@ -895,7 +895,7 @@ async function openStart({ width = 1400, height = 860 } = {}) {
 }
 
 /** Wacht tot de weergave klaar is met laden en neemt de screenshot. */
-async function shot(page, name) {
+async function shot(page, name, clip) {
 
   if (only.length > 0 && !only.includes(name)) {
     return;
@@ -905,7 +905,7 @@ async function shot(page, name) {
   // dan faalt het schot hier in plaats van een halve pagina vast te leggen.
   await page.getByText(/^Loading/).first().waitFor({ state: 'hidden', timeout: 15_000 });
   await page.waitForTimeout(700);
-  await page.screenshot({ path: join(output, `${name}.png`) });
+  await page.screenshot({ path: join(output, `${name}.png`), clip: clip === undefined ? undefined : await clip() });
   console.log(`${guide ? 'site/src/assets/screenshots' : 'docs/screenshots'}/${name}.png`);
 }
 
@@ -1296,6 +1296,15 @@ async function fakeAgentStatuses(page) {
       checks: [],
       at: at(2),
     },
+    'agent/issue-28': {
+      state: 'working',
+      message: 'Adding the constituents for Vlissingen',
+      options: [],
+      plan: ['Read how a station is defined', 'Add the constituents for Vlissingen', 'Add tests', 'Update the README'],
+      step: 2,
+      checks: [],
+      at: at(4),
+    },
   };
 
   await page.route('**/wails/runtime', async (route) => {
@@ -1358,13 +1367,52 @@ async function dossierShots() {
     git(demo, ['worktree', 'lock', names]);
   }
 
+  // Een agent op issue 28: de lijst Open issues zegt in die rij hoe ver hij is.
+  const vlissingen = join(demo, '.claude', 'worktrees', 'issue-28');
+
+  if (!existsSync(vlissingen)) {
+    git(demo, ['worktree', 'add', '--quiet', '-b', 'agent/issue-28', vlissingen, 'main']);
+    write(vlissingen, { 'src/vlissingen.ts': 'export const vlissingen = { name: "Vlissingen", constituents: [] };\n' });
+    git(demo, ['worktree', 'lock', vlissingen]);
+  }
+
   let page = await open(demo, { height: 1100 });
   await fakeAgentStatuses(page);
+  // De demo heeft geen forge: Open issues en Open pull requests krijgen het verzonnen antwoord van de tab Repository.
+  await fakeForge(page);
+  // De pagina vroeg de forge al voordat de route er was: opnieuw laden.
+  await page.reload();
+  await page.getByRole('navigation', { name: 'Views' }).waitFor();
   await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Dossiers/ }).click();
   await page.locator('.turn', { hasText: 'needs an answer' }).waitFor();
   await page.locator('.agent__plan').first().waitFor();
   await page.locator('.graph__day').first().waitFor();
+
+  const issues = page.locator('app-dossier-issues section');
+  const requests = page.locator('app-dossier-requests section');
+
+  await issues.getByRole('radio', { name: /^Assigned to me/ }).waitFor();
+  await issues.getByText(/^Agent · step 2 of 4/).waitFor();
+  await requests.getByRole('radio', { name: /^Awaiting my review/ }).waitFor();
+
+  // Het bovenste plaatje houdt op in de ruimte boven Open issues, zodat er geen halve kaart onder in beeld staat.
+  const bar = await page.locator('.statusbar').boundingBox();
+  const first = await issues.boundingBox();
+
+  await page.setViewportSize({ width: 1400, height: Math.round(first.y - 8 + bar.height) });
   await shot(page, 'dossiers');
+
+  // De twee lijsten van de forge, onder het vak en de activiteit: alleen die twee kaarten. Het venster is zo hoog dat de hele
+  // pagina erin past: een uitsnede buiten het venster plakt Playwright uit stukken aan elkaar, met de statusbalk erdoor.
+  await page.setViewportSize({ width: 1400, height: 1900 });
+  await shot(page, 'dossiers-forge', async () => {
+    const top = await issues.boundingBox();
+    const bottom = await requests.boundingBox();
+    // Minder dan de ruimte tussen twee kaarten: anders staat de schaduw van de kaart erboven in beeld.
+    const margin = 10;
+
+    return { x: top.x - margin, y: top.y - margin, width: top.width + 2 * margin, height: bottom.y + bottom.height - top.y + 2 * margin };
+  });
   await page.setViewportSize({ width: 1400, height: 860 });
 
   await openDossier(page, 'Review api-docs');
@@ -1489,7 +1537,10 @@ async function fakeWsl(page) {
   });
 }
 
-/** Laat de tab Repository een verzonnen antwoord van de forge zien (de demo-repository heeft geen forge). */
+/**
+ * Laat de tab Repository en de lijsten op Dossiers een verzonnen antwoord van de forge zien (de demo-repository heeft geen
+ * forge). De gebruiker van het token is sam: Dossiers vraagt dat via AcrossService.Repository (methode 959917904).
+ */
 async function fakeForge(page) {
 
   const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -1510,12 +1561,12 @@ async function fakeForge(page) {
       run('Add harmonic constituents for three Dutch stations', 'main', '9e8d7c6b5a493827', 'passed', 1500),
     ],
     issues: [
-      { number: 31, url: 'https://forge.example/tidewatch/issues/31', title: 'Tide table is one hour off after the clocks change', author: 'jo', comments: 4, updated: ago(300) },
-      { number: 28, url: 'https://forge.example/tidewatch/issues/28', title: 'Support Vlissingen', author: 'priya', comments: 0, updated: ago(2000) },
+      { number: 31, url: 'https://forge.example/tidewatch/issues/31', title: 'Tide table is one hour off after the clocks change', author: 'jo', comments: 4, updated: ago(300), assignees: ['sam'] },
+      { number: 28, url: 'https://forge.example/tidewatch/issues/28', title: 'Support Vlissingen', author: 'priya', comments: 0, updated: ago(2000), assignees: [] },
     ],
     requests: [
-      { number: 34, url: 'https://forge.example/tidewatch/pulls/34', title: 'Show the next high tide on the start page', author: 'priya', draft: false, head: 'feature/next-tide', base: 'main', updated: ago(120) },
-      { number: 33, url: 'https://forge.example/tidewatch/pulls/33', title: 'Cache station data between runs', author: 'jo', draft: true, head: 'feature/cache', base: 'main', updated: ago(900) },
+      { number: 34, url: 'https://forge.example/tidewatch/pulls/34', title: 'Show the next high tide on the start page', author: 'priya', draft: false, head: 'feature/next-tide', base: 'main', updated: ago(120), reviewers: ['sam', 'jo'] },
+      { number: 33, url: 'https://forge.example/tidewatch/pulls/33', title: 'Cache station data between runs', author: 'jo', draft: true, head: 'feature/cache', base: 'main', updated: ago(900), reviewers: [] },
     ],
     reason: '',
     running: true,
@@ -1547,8 +1598,13 @@ async function fakeForge(page) {
       const details = { supported: true, found: true, number: item.number, url: item.url, title: item.title, body: descriptions[item.number] ?? '', state: 'open', author: item.author };
 
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(details) });
+    } else if (methodID === 959917904) {
+      const across = { path: call?.args?.[1] ?? '', name: 'tidewatch', problem: '', local: null, forge: { reason: '', host: activity.host, name: activity.name, user: 'sam', base: 'main', ci: null, review: [], mine: [], issues: [] } };
+
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(across) });
     } else {
-      await route.continue();
+      // Niet `continue`: een andere route op dezelfde aanroepen (de meldingen van de agents) moet ook aan de beurt komen.
+      await route.fallback();
     }
   });
 }
