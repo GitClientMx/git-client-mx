@@ -69,12 +69,39 @@ var forbiddenAnywhere = []string{
 }
 
 // fullOptions zijn bestaande opties die ook het begin van een verboden optie zijn: --edit is geen
-// afkorting van --edit-todo, en --ignore-rev niet van --ignore-revs-file.
-var fullOptions = []string{"--edit", "--ignore-rev"}
+// afkorting van --edit-todo, --ignore-rev niet van --ignore-revs-file, en --text (-a: behandel elk
+// bestand als tekst, bij diff, log, show en grep) niet van --textconv.
+var fullOptions = []string{"--edit", "--ignore-rev", "--text"}
 
 // interactive zijn subcommando's waar -i, -p, --interactive en --patch om antwoorden vragen; daar is
-// niemand om te antwoorden. Bij log, show en diff is -p gewoon de diff tonen.
+// niemand om te antwoorden. Bij log, show en diff is -p gewoon de diff tonen, en bij stash show en
+// stash list ook (asksQuestions).
 var interactive = []string{"add", "checkout", "reset", "restore", "stash", "commit", "clean", "rebase"}
+
+// asksQuestions zegt of sub met deze argumenten om antwoorden vraagt. Bij stash doet alleen het
+// opbergen dat (push, save, of zonder subcommando); show en list tonen met -p de diff.
+func asksQuestions(sub string, rest []string) bool {
+	if !slices.Contains(interactive, sub) || !hasAny(rest, "-i", "-p", "--interactive", "--patch") {
+		return false
+	}
+
+	return sub != "stash" || (rest[0] != "show" && rest[0] != "list")
+}
+
+// outsideWorktree zegt of name een pad is dat buiten de werkmap kan liggen: absoluut, met een
+// schijfletter, of met een deel "..". Het kijkt naar de vorm, niet naar de schijf: Check kent de map
+// van de repository niet. Een bereik als main..feature heeft geen deel dat alleen ".." is.
+func outsideWorktree(name string) bool {
+	if strings.HasPrefix(name, "/") || strings.HasPrefix(name, "\\") {
+		return true
+	}
+	// "C:/…" en "C:bestand"; een branch van één letter met een pad erachter (a:bestand) valt er ook onder.
+	if len(name) > 1 && name[1] == ':' && (name[0]|0x20) >= 'a' && (name[0]|0x20) <= 'z' {
+		return true
+	}
+
+	return slices.Contains(strings.FieldsFunc(name, func(r rune) bool { return r == '/' || r == '\\' }), "..")
+}
 
 // Check zegt wat args doet (args begint met het subcommando, zonder "git"), of waarom het niet mag.
 // De fout is Engels: hij gaat naar Claude.
@@ -102,7 +129,7 @@ func Check(args []string) (Verdict, error) {
 	if strings.HasPrefix(sub, "-") {
 		return Verdict{}, errors.New("start with the subcommand; global options such as -c or -C are not allowed")
 	}
-	if slices.Contains(interactive, sub) && hasAny(rest, "-i", "-p", "--interactive", "--patch") {
+	if asksQuestions(sub, rest) {
 		return Verdict{}, errors.New("interactive options (-i, -p, --interactive, --patch) are not possible: nobody can answer git's questions")
 	}
 
@@ -119,6 +146,9 @@ func Check(args []string) (Verdict, error) {
 	case sub == "cat-file" && hasAny(rest, "--filters"):
 		// --filters laat git de smudge-filter uit de config van de repository uitvoeren.
 		return Verdict{}, errors.New("cat-file --filters runs a filter from the repository config; that is not allowed")
+	case sub == "diff" && slices.ContainsFunc(positional(rest), outsideWorktree):
+		// Met een pad buiten de werkmap schakelt diff zelf over op --no-index en toont dan elk bestand op schijf.
+		return Verdict{}, errors.New("diff takes paths inside the repository, relative to its root; an absolute path or one with .. is not allowed")
 	case slices.Contains(readOnly, sub):
 		return Verdict{Class: ClassRead}, nil
 	case (sub == "commit" || sub == "tag" || sub == "merge") && readsMessageFile(sub, rest):
@@ -292,10 +322,12 @@ func checkConfig(rest []string) (Verdict, error) {
 // elke server, en URL, pad of query is dan een kanaal naar buiten. Het zijn alle positionele
 // argumenten die gecontroleerd worden, want de waarde van een optie (`--depth 5`) is ook zo'n
 // argument en we weten niet welke de repository is. Een refspec met ":" kan hierdoor niet; een
-// branchnaam met "/" wel.
+// branchnaam met "/" wel. Een naam met ".." is een pad dat naar buiten klimt (src/../../andere-repo);
+// de naam van een ref mag ".." in git niet hebben.
 func checkFetchTarget(sub string, rest []string) error {
 	for _, name := range positional(rest) {
-		if strings.Contains(name, "://") || strings.ContainsAny(name, ":\\") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/") {
+		if strings.Contains(name, "://") || strings.ContainsAny(name, ":\\") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/") ||
+			strings.Contains(name, "..") {
 			return fmt.Errorf("%s takes the name of a remote of this repository, not a URL or path: %q", sub, textutil.Cut(name, 80))
 		}
 	}
@@ -332,8 +364,10 @@ func checkPushTarget(rest []string) (string, error) {
 	}
 
 	for i, name := range names {
-		// De naam van de remote mag geen adres zijn; een refspec kan geen "://" of begin met een pad hebben.
-		if strings.Contains(name, "://") || (i == 0 && (strings.ContainsAny(name, ":\\") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/"))) {
+		// De naam van de remote mag geen adres zijn, ook geen pad dat met ".." naar buiten klimt; een refspec kan geen
+		// "://" of begin met een pad hebben.
+		isPath := strings.ContainsAny(name, ":\\") || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/") || strings.Contains(name, "..")
+		if strings.Contains(name, "://") || (i == 0 && isPath) {
 			return "", fmt.Errorf("push takes the name of a remote of this repository, not a URL or path: %q", textutil.Cut(name, 80))
 		}
 	}
@@ -416,6 +450,8 @@ func hasShort(args []string, letters string) bool {
 
 // readsMessageFile zegt of commit of tag een bericht uit een bestand haalt: -F/--file, en bij commit
 // ook -t/--template. Ook gebundeld (-aF), met de waarde eraan (-Fpad) en als afkorting (--fi, --templ).
+// Het kijkt ook na "--": dat kan de waarde van een optie zijn (-m -- -F bestand), en dan leest git wat
+// volgt gewoon als opties. Een pad dat zelf -F… heet kan daardoor niet mee; dat is strenger dan git.
 func readsMessageFile(sub string, rest []string) bool {
 	// Korte opties met een waarde: wat erna in hetzelfde argument staat, is die waarde ("-mFix").
 	// -n heeft geen waarde (commit/merge: --no-verify, --no-stat) of een getal (tag): "-nF" is -n -F.
@@ -431,7 +467,7 @@ func readsMessageFile(sub string, rest []string) bool {
 		withValue += "sX"
 	}
 
-	for _, arg := range options(rest) {
+	for _, arg := range rest {
 		if strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") {
 			for _, letter := range arg[1:] {
 				if strings.ContainsRune(banned, letter) {
@@ -444,7 +480,7 @@ func readsMessageFile(sub string, rest []string) bool {
 		}
 	}
 
-	return hasAny(options(rest), longs...) || anyPrefix(options(rest), "--file=", "--template=")
+	return hasAny(rest, longs...) || anyPrefix(rest, "--file=", "--template=")
 }
 
 // optionName is de naam van een lange optie zonder waarde: "--sort" uit "--sort=-date". Leeg als

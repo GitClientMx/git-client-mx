@@ -37,7 +37,9 @@ func (v Version) AtLeast(other Version) bool {
 var submoduleFixes = map[int]int{43: 7, 44: 4, 45: 4, 46: 4, 47: 3, 48: 2, 49: 1, 50: 1}
 
 // SafeForSubmoduleClone zegt of deze versie veilig `clone --recurse-submodules` doet van een repository die we niet vertrouwen.
-// Een lijn die niet in de tabel staat is te oud, tenzij hij nieuwer is dan de nieuwste lijn erin.
+// Een lijn die niet in de tabel staat is te oud, tenzij hij nieuwer is dan de nieuwste lijn erin. Een distro-git die de fix
+// onder een ouder nummer heeft (Ubuntu 24.04 meldt 2.43.0) is hier niet van een kwetsbare te onderscheiden en geldt als
+// onveilig; de melding van de kloon zegt dat erbij.
 func (v Version) SafeForSubmoduleClone() bool {
 	if v.Major != 2 {
 		return v.Major > 2
