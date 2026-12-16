@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
@@ -135,6 +135,47 @@ describe('DossierIssues', () => {
     expect(root.querySelector('.launch__note')?.textContent).toContain('did not give the description');
 
     button(root, 'Cancel')?.click();
+    await vi.waitFor(() => expect(root.querySelector('app-issue-launch')).toBeNull());
+  });
+
+  it('houdt "Assigned to me" bij een verversing van de lijst, zonder opnieuw te vragen wie de gebruiker is', async () => {
+    const { root } = await render(activity({ issues: [issue(9, { assignees: ['Sam'] }), issue(7)] }));
+
+    await vi.waitFor(() => expect(button(root, 'Assigned to me · 1')).toBeDefined());
+    expect(backend.acrossRepository).toHaveBeenCalledTimes(1);
+
+    backend.emitForgeChanged(REPOSITORY.root);
+    await vi.waitFor(() => expect(backend.repositoryActivity.mock.calls.length).toBeGreaterThan(1));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(backend.acrossRepository).toHaveBeenCalledTimes(1);
+    expect(button(root, 'Assigned to me · 1')).toBeDefined();
+  });
+
+  it('vraagt na een mislukte poging bij de volgende verversing opnieuw wie de gebruiker is', async () => {
+    backend.acrossRepository.mockRejectedValueOnce(new Error('forge is weg'));
+
+    const { root } = await render(activity({ issues: [issue(9, { assignees: ['Sam'] })] }));
+
+    await vi.waitFor(() => expect(backend.acrossRepository).toHaveBeenCalledTimes(1));
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(button(root, 'Assigned to me · 1')).toBeUndefined();
+
+    backend.emitForgeChanged(REPOSITORY.root);
+    await vi.waitFor(() => expect(button(root, 'Assigned to me · 1')).toBeDefined());
+    expect(backend.acrossRepository).toHaveBeenCalledTimes(2);
+  });
+
+  it('sluit het vak van een issue als de repository wisselt: hetzelfde nummer is daar een ander issue', async () => {
+    const { root } = await render(activity({ issues: [issue(9)] }));
+
+    await vi.waitFor(() => expect(button(root, 'Start an agent on #9')).toBeDefined());
+    button(root, 'Start an agent on #9')?.click();
+    await vi.waitFor(() => expect(root.querySelector('app-issue-launch')).not.toBeNull());
+
+    backend.openRepository.mockResolvedValue({ ...REPOSITORY, root: 'C:\\projects\\other', name: 'other' });
+    await TestBed.inject(RepositoryStore).open('C:\\projects\\other');
+
     await vi.waitFor(() => expect(root.querySelector('app-issue-launch')).toBeNull());
   });
 

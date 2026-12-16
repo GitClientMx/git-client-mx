@@ -83,6 +83,24 @@ func TestTheHookDeniesABroadBareTestRunAndPointsToTheScript(t *testing.T) {
 		"wsl.exe -d Ubuntu-24.04 -- bash -lc 'cd /x && go test ./internal/...'",
 		"bash -c \"cd frontend && ng test\"",
 		"echo klaar; go test ./...",
+		// Een commit naast de testrun geeft de run niet vrij (issue 115, punt 1).
+		"go test ./internal/... && git commit -m x",
+		"git commit -m \"klaar\" && npm test",
+		"cat <<EOF && go test ./...\ntekst\nEOF",
+		// Een voorvoegsel verbergt de testrun niet (issue 115, punt 2).
+		"timeout 120 go test ./...",
+		"timeout -k 5 120 go test ./...",
+		"nice -n 10 time go test ./...",
+		"env NO_COLOR=1 npm test",
+		"wsl -d Ubuntu-24.04 -- npm test",
+		"wsl -d Ubuntu-24.04 npm test",
+		"(cd frontend && npm test)",
+		"go.exe test ./...",
+		"C:/Go/bin/go.exe test ./...",
+		"npm.cmd test",
+		"npm --prefix frontend test",
+		"$env:NO_COLOR=1; npm test",
+		"powershell -Command \"cd frontend; npm test\"",
 	}
 
 	for _, command := range denied {
@@ -120,6 +138,13 @@ func TestTheHookLetsLegitimateCommandsThrough(t *testing.T) {
 		"git status",
 		"git commit -m \"Fase 4: weiger go test ./... en ng test\"",
 		"echo go test ./...",
+		// Een commitbericht is tekst, ook over meer regels, in een heredoc of in een here-string van PowerShell.
+		"git commit -m 'npm test; go test ./...'",
+		"git commit -m \"$(cat <<'EOF'\nHook: weiger ook\ngo test ./...\nnpm test\nEOF\n)\"",
+		"git commit -m @'\nniet doen:\nnpm test\n'@",
+		"grep -rn 'npm test' docs",
+		"timeout 120 go test ./internal/textutil/",
+		"npm run lint",
 		"AGENT_TEST_BYPASS=1 go test ./...",
 		"AGENT_TEST_BYPASS=1 ng test",
 		"",

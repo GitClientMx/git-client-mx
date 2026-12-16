@@ -217,17 +217,25 @@ describe('attentionTarget', () => {
 
 describe('jumpsToQuestion', () => {
 
+  const asking = agentWorktree('issue-3');
+  const open = [worktree(), asking];
+
   it('springt naar de vraag vanaf elke pagina, ook vanaf de werkbak', () => {
-    expect(jumpsToQuestion('/dossiers', 0)).toBe(true);
-    expect(jumpsToQuestion('/changes', 0)).toBe(true);
-    expect(jumpsToQuestion(`${REVIEW_DOSSIER}?worktree=C%3A%5Cwork%5Ca`, 0)).toBe(true);
+    expect(jumpsToQuestion('/dossiers', 0, asking.path, open)).toBe(true);
+    expect(jumpsToQuestion('/changes', 0, asking.path, open)).toBe(true);
+    expect(jumpsToQuestion(`${REVIEW_DOSSIER}?worktree=C%3A%5Cwork%5Ca`, 0, asking.path, open)).toBe(true);
   });
 
   it('blijft staan als er een dialoog open is', () => {
-    expect(jumpsToQuestion('/changes', 1)).toBe(false);
+    expect(jumpsToQuestion('/changes', 1, asking.path, open)).toBe(false);
   });
 
   it('blijft staan in een ander question-dossier, waar je misschien een antwoord schrijft', () => {
-    expect(jumpsToQuestion(`${QUESTION_DOSSIER}?worktree=C%3A%5Cwork%5Ca`, 0)).toBe(false);
+    expect(jumpsToQuestion(`${QUESTION_DOSSIER}?worktree=C%3A%5Cwork%5Ca`, 0, asking.path, open)).toBe(false);
+  });
+
+  it('blijft staan bij een vraag van een agent in een andere repository: het dossier hier kent hem niet', () => {
+    expect(jumpsToQuestion('/changes', 0, 'C:\\projects\\other\\.worktrees\\issue-3', open)).toBe(false);
+    expect(jumpsToQuestion('/changes', 0, asking.path, [])).toBe(false);
   });
 });

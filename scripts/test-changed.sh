@@ -4,9 +4,11 @@
 #   scripts/test-changed.sh [--base <ref>] [--shallow] [--dry-run] [--emit <bestand>]
 #
 # Wijzigingen = alles sinds de merge-base met <ref> (standaard main), plus wat nog niet
-# gecommit is. Go: de gewijzigde pakketten en alle pakketten die ze (ook indirect) importeren.
-# In internal/services alleen de tests uit de bij de wijziging horende *_test.go, tenzij dat
-# niet te bepalen is. Dan draait services helemaal. Frontend: alleen de specs die de wijziging via imports raken.
+# gecommit is; een verwijderd bestand telt mee. Go: de gewijzigde pakketten en alle pakketten die ze (ook indirect)
+# importeren. Een ander bestand onder internal/ (een sjabloon, een ingebed bestand) telt als wijziging van het pakket
+# waar het in ligt. In internal/services alleen de tests uit de bij de wijziging horende *_test.go, tenzij dat niet te
+# bepalen is of een pakket waar services van afhangt mee wijzigde. Dan draait services helemaal. Frontend: alleen de
+# specs die de wijziging via imports raken. De configuratie van een linter geeft alles, want alleen dan draait de lint.
 #
 # --shallow : pakketten die alleen indirect geraakt zijn slaan we over (sneller, minder zeker)
 # --dry-run : laat zien wat er zou draaien, zonder te draaien
@@ -36,8 +38,10 @@ plan() { printf '%s\n' "$*" >> "$emit"; }
 
 module=$(go list -m)
 mb=$(git merge-base "$base" "$head")
-changed=$( { git diff --name-only --diff-filter=ACMR "$mb" "$head"
-             [ "$head" = HEAD ] && git diff --name-only --diff-filter=ACMR HEAD
+# Ook verwijderde bestanden (D): de tests van hun pakket kunnen erdoor breken. Zonder hernoemingen te volgen, zodat een verplaatst bestand ook op zijn oude
+# plek telt.
+changed=$( { git diff --name-only --no-renames --diff-filter=ACMD "$mb" "$head"
+             [ "$head" = HEAD ] && git diff --name-only --no-renames --diff-filter=ACMD HEAD
              [ "$head" = HEAD ] && git ls-files --others --exclude-standard; true; } | sort -u )
 
 if [ -z "$changed" ]; then echo "Geen wijzigingen t.o.v. $base: niets te testen."; exit 0; fi
@@ -49,16 +53,34 @@ full() { echo "Terugval op alles: $1"; if [ -n "$emit" ]; then plan FULL; exit 0
 if echo "$changed" | grep -qE '^(go\.mod|go\.sum|Taskfile\.yml|scripts/|internal/lfsfake/|frontend/(package(-lock)?\.json|angular\.json|tsconfig[^/]*|vitest[^/]*))|/testdata/'; then
   full "go.mod/go.sum, Taskfile, testhulp, testdata of frontend-config gewijzigd"
 fi
+# De regels van een linter raken geen test, maar wel de lint: die draait alleen in de volledige run.
+if echo "$changed" | grep -qE '^(\.golangci\.ya?ml|frontend/(eslint\.config\.[^/]*|eslint-rules/.*|scripts/lint\.mjs))$'; then
+  full "de configuratie van golangci-lint of ESLint gewijzigd"
+fi
 
 # ---- Go ----
-gofiles=$(echo "$changed" | grep -E '^internal/.*\.go$' || true)
+# Alles onder internal/, niet alleen *.go: een sjabloon of ingebed bestand hoort bij het pakket waar het in ligt.
+infiles=$(echo "$changed" | grep -E '^internal/' || true)
 status=0
-if [ -n "$gofiles" ]; then
-  direct=$(echo "$gofiles" | xargs -n1 dirname | sort -u | sed "s#^#$module/#")
+if [ -n "$infiles" ]; then
   # "pakket import1 import2 ..." per regel, inclusief test-imports.
   graph=$(go list -f '{{.ImportPath}} {{join .Imports " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./internal/...)
-  if [ "$shallow" = 1 ]; then affected="$direct"; else
-    affected=$(echo "$graph" | awk -v seeds="$direct" '
+  known=$(echo "$graph" | cut -d' ' -f1)
+
+  # Het pakket van een bestand: zijn map, of de eerste map daarboven die een pakket is (een ingebed bestand in een submap, of een pakket dat verwijderd is).
+  package_of() {
+    local dir
+    dir=$(dirname "$1")
+    while [ "$dir" != "internal" ] && [ "$dir" != "." ]; do
+      if echo "$known" | grep -qx "$module/$dir"; then echo "$module/$dir"; return; fi
+      dir=$(dirname "$dir")
+    done
+  }
+  direct=$(for f in $infiles; do package_of "$f"; done | sort -u)
+
+  # De pakketten van $1 en alles wat ze (ook indirect) importeert.
+  dependents() {
+    echo "$graph" | awk -v seeds="$1" '
       BEGIN { n = split(seeds, s, "\n"); for (i = 1; i <= n; i++) if (s[i] != "") hit[s[i]] = 1 }
       { pkg[NR] = $1; line[NR] = $0 }
       END {
@@ -66,10 +88,19 @@ if [ -n "$gofiles" ]; then
           for (i = 1; i <= NR; i++) { if (pkg[i] in hit) continue
             m = split(line[i], f, " ")
             for (j = 2; j <= m; j++) if (f[j] in hit) { hit[pkg[i]] = 1; grew = 1; break } } } while (grew)
-        for (p in hit) print p }' | sort)
-  fi
+        for (p in hit) print p }' | sort
+  }
+  if [ "$shallow" = 1 ]; then affected="$direct"; else affected=$(dependents "$direct"); fi
 
   svc="$module/internal/services"
+  # Wijzigde er ook een pakket waar services van afhangt, dan zegt de naam van het gewijzigde bestand in services niet meer welke tests geraakt zijn.
+  others=$(echo "$direct" | grep -vx "$svc" || true)
+  svcdeps=0
+  if [ -n "$others" ]; then
+    reached=$(dependents "$others")
+    if echo "$reached" | grep -qx "$svc"; then svcdeps=1; fi
+  fi
+
   pkgs=""; svcrun=""
   for p in $affected; do
     if [ "$p" = "$svc" ]; then
@@ -77,9 +108,13 @@ if [ -n "$gofiles" ]; then
         if [ "$shallow" = 1 ]; then continue; fi
         echo "services alleen indirect geraakt: draait helemaal (of gebruik --shallow)"; pkgs="$pkgs $p"; continue
       fi
+      if [ "$svcdeps" = 1 ] && [ "$shallow" = 0 ]; then
+        echo "services en een pakket waar het van afhangt gewijzigd: draait helemaal (of gebruik --shallow)"; pkgs="$pkgs $p"; continue
+      fi
       # Direct gewijzigd: tests van de bijbehorende *_test.go, anders alles.
       names=""; ok=1
-      for f in $(echo "$gofiles" | grep '^internal/services/'); do
+      for f in $(echo "$infiles" | grep '^internal/services/'); do
+        case "$f" in *.go) ;; *) ok=0; echo "$f is geen Go-bestand: welke tests het raakt is niet te bepalen"; break ;; esac
         t="${f%_test.go}"; t="${t%.go}_test.go"
         if [ ! -f "$t" ]; then ok=0; echo "geen $t voor $f"; break; fi
         n=$(grep -ohE '^func (Test[A-Za-z0-9_]+)' "$t" | sed 's/^func //' || true)

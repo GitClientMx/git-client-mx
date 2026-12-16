@@ -4,6 +4,7 @@ package queuetest
 
 import (
 	"encoding/base64"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -271,5 +272,59 @@ func TestAnEmptyPlanRunsNothing(t *testing.T) {
 	}
 	if len(localCalls(calls)) != 0 {
 		t.Errorf("er draaide iets: %q", calls)
+	}
+}
+
+// De rest gaat over de lokale terugval van scripts/agent-test.sh op Windows (er is een wsl.exe): die voert het plan zelf uit, zonder agent-test-run.sh.
+
+// runLocalAll draait `agent-test.sh --all --local` alsof het op Windows is: met een nepversie van wsl.exe en van scripts/test-linux.sh, en zonder de lokale lock.
+func (p *project) runLocalAll(extraEnv ...string) (output string, calls []string, err error) {
+	p.t.Helper()
+
+	p.copy(filepath.Join("..", "..", "scripts", "agent-test.sh"), "scripts/agent-test.sh")
+	p.copy(filepath.Join("..", "..", "scripts", "lock-from-windows.sh"), "scripts/lock-from-windows.sh")
+	p.write("scripts/test-linux.sh", shim)
+	p.write("bin/wsl.exe", shim)
+	p.write("scripts/local-all.sh", "#!/usr/bin/env bash\nexec bash \"$(dirname \"$0\")/agent-test.sh\" --all --local\n")
+
+	return p.runScript("local-all.sh", append([]string{"QUEUE_LOCAL_LOCK=0"}, extraEnv...)...)
+}
+
+// --all belooft alles wat de merge queue draait. Lokaal waren dat alleen de tests: lint en build vielen stil weg (issue 115, punt 3).
+func TestALocalAllRunAlsoLintsAndBuilds(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t)
+	output, calls, err := p.runLocalAll()
+	if err != nil {
+		t.Fatalf("de lokale run faalde: %v\n%s", err, output)
+	}
+
+	for _, want := range []string{"test-linux.sh", callLint, "npm test -- --watch=false", callNgBuild, callGolangci} {
+		if !hasCall(calls, want) {
+			t.Errorf("de aanroep ontbreekt: %q\n%q", want, calls)
+		}
+	}
+
+	// De root embedt frontend/dist: golangci-lint heeft het bestand nodig.
+	if _, err := os.Stat(filepath.Join(p.dir, "frontend", "dist", "index.html")); err != nil {
+		t.Errorf("er is geen frontend/dist/index.html voor de root van de repository: %v", err)
+	}
+}
+
+// Een rode lint of build maakt de lokale run rood, en de rest draait nog: een agent wil in één run alles weten.
+func TestALocalAllRunFailsOnLintOrBuild(t *testing.T) {
+	t.Parallel()
+
+	for name, failing := range map[string]string{"ESLint": callLint, "ng build": callNgBuild, "golangci-lint": callGolangci} {
+		p := newProject(t)
+		output, calls, err := p.runLocalAll("QT_FAIL=" + failing)
+
+		if code := exitCode(err); code != 1 {
+			t.Errorf("%s faalde, maar de exitcode is %d:\n%s", name, code, output)
+		}
+		if !hasCall(calls, callGolangci) || !hasCall(calls, "npm test -- --watch=false") {
+			t.Errorf("%s: de rest draaide niet meer: %q", name, calls)
+		}
 	}
 }

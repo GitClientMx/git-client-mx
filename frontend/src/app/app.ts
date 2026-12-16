@@ -191,7 +191,7 @@ export class App {
     inject(DestroyRef).onDestroy(stopAttention);
     // Een agent stelt een vraag: zijn question-dossier krijgt de focus, zonder klik op een melding.
     const stopQuestion = this.backend.on(BackendEvent.QuestionShow, (path) => {
-      if (jumpsToQuestion(this.router.url, this.dialog.openDialogs.length)) {
+      if (jumpsToQuestion(this.router.url, this.dialog.openDialogs.length, path, this.worktrees.worktrees())) {
         void this.router.navigate([QUESTION_DOSSIER], { queryParams: { worktree: path } });
       }
     });

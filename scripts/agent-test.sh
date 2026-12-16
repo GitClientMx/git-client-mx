@@ -18,7 +18,9 @@
 #
 # Kan de server niet (hij is uit, alle slots zijn bezet, de verbinding viel weg), dan draait dit zelf lokaal verder, met de reden in de uitvoer:
 #   - Go via scripts/test-linux.sh (Linux-binaries in WSL, achter een lichte plek van de lokale testlock);
-#   - de frontend op deze machine, achter de zware lock (alle plekken): hij past niet naast een andere run.
+#   - de frontend op deze machine, achter de zware lock (alle plekken): hij past niet naast een andere run;
+#   - bij --all daarna ook ESLint, ng build en golangci-lint (voor Linux), zoals scripts/queue-test.sh: een lokale --all slaat niets over. Staat golangci-lint
+#     niet op het pad, dan zegt de uitvoer dat en is de exitcode niet 0.
 # QUEUE_LOCAL_FALLBACK=0 geeft dan exitcode 75 en "GEEN TESTS GEDRAAID" in plaats van een lokale run. Een falende test op de server valt NOOIT terug.
 
 set -uo pipefail
@@ -109,7 +111,7 @@ run_on_server() {
 # Het plan lokaal uitvoeren. Op Windows: Go via test-linux.sh (de lichte lock zit daarin), de frontend hier achter de zware lock. Zonder WSL (Linux): het script van de
 # container zelf, achter de zware lock.
 run_locally() {
-  local status=0 go_pkgs=() full_go=0 fe_all=0 fe_specs="" line kind rest pkg
+  local status=0 go_pkgs=() full=0 fe_all=0 fe_specs="" line kind rest pkg
 
   if [ "$on_windows" = 0 ]; then
     # shellcheck source=scripts/local-lock.sh
@@ -125,7 +127,7 @@ run_locally() {
     rest="${line#"$kind"}"
     rest="${rest# }"
     case "$kind" in
-      FULL) full_go=1; fe_all=1 ;;
+      FULL) full=1; fe_all=1 ;;
       GO_PKGS) for pkg in $rest; do go_pkgs+=("${pkg#*/internal/}"); done ;;
       # test-linux.sh draait een pakket als geheel; de selectie van tests binnen services vervalt lokaal.
       GO_RUN) go_pkgs+=("${rest#* }") ;;
@@ -138,7 +140,7 @@ run_locally() {
   local short=()
   for pkg in "${go_pkgs[@]}"; do short+=("${pkg#*/internal/}"); done
 
-  if [ "$full_go" = 1 ]; then
+  if [ "$full" = 1 ]; then
     say "lokaal: alle Go-tests (test-linux.sh)"
     bash scripts/test-linux.sh || status=$?
   elif [ "${#short[@]}" -gt 0 ]; then
@@ -159,12 +161,39 @@ run_locally() {
       (cd frontend && npm ci --no-audit --no-fund) || return 1
     fi
 
+    # FULL is alles wat de merge queue draait (scripts/queue-test.sh): naast de tests ook ESLint, ng build en golangci-lint. Achter dezelfde zware lock, en
+    # een onderdeel dat faalt stopt de rest niet.
+    if [ "$full" = 1 ]; then
+      say "lokaal: ESLint"
+      (cd frontend && npm run lint) || status=1
+    fi
+
     local include=()
     if [ "$fe_all" = 0 ]; then
       for pkg in $fe_specs; do include+=(--include "$pkg"); done
     fi
     say "lokaal: frontendtests ${fe_specs:-(alles)}"
     (cd frontend && npm test -- --watch=false "${include[@]}") || status=1
+
+    if [ "$full" = 1 ]; then
+      say "lokaal: ng build"
+      (cd frontend && npx ng build) || status=1
+
+      # De root van de repository embedt frontend/dist, en golangci-lint laadt dat pakket mee: het bestand moet er zijn, ook na een build die faalde.
+      if [ ! -e frontend/dist/index.html ]; then
+        mkdir -p frontend/dist
+        printf '<!doctype html>\n' > frontend/dist/index.html
+      fi
+
+      if command -v golangci-lint > /dev/null 2>&1; then
+        # Voor Linux, zoals de queue: de bestanden met een buildconstraint voor Unix horen erbij.
+        say "lokaal: golangci-lint (GOOS=linux)"
+        GOOS=linux CGO_ENABLED=0 golangci-lint run --build-tags purego . ./internal/... || status=1
+      else
+        say "GEEN GOLANGCI-LINT GEDRAAID: golangci-lint staat niet op het pad (de versie staat in scripts/queue-remote/Dockerfile); deze run telt als mislukt"
+        status=1
+      fi
+    fi
   fi
 
   return "$status"
