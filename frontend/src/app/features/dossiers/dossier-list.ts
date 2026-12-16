@@ -187,11 +187,13 @@ export function attentionTarget(path: string, sources: DossierSources): { route:
 /**
  * Of de app naar het question-dossier springt als een agent een vraag stelt. Niet als er een dialoog open staat (daar is de
  * gebruiker midden in iets) en niet vanuit een ander question-dossier (daar schrijft hij misschien een antwoord); de vraag
- * staat dan onder Your turn. `url` is waar de gebruiker nu is, `openDialogs` hoeveel dialogen er open staan.
+ * staat dan onder Your turn. Ook niet voor een agent van een andere repository dan de open tab: het dossier kent die agent
+ * niet en zou "This agent is gone" zeggen. `url` is waar de gebruiker nu is, `openDialogs` hoeveel dialogen er open staan,
+ * `path` de worktree van de agent en `worktrees` die van de open repository.
  */
-export function jumpsToQuestion(url: string, openDialogs: number): boolean {
+export function jumpsToQuestion(url: string, openDialogs: number, path: string, worktrees: readonly Pick<WorktreeInfo, 'path'>[]): boolean {
 
-  return openDialogs === 0 && !url.startsWith(QUESTION_DOSSIER);
+  return openDialogs === 0 && !url.startsWith(QUESTION_DOSSIER) && worktrees.some((worktree) => worktree.path === path);
 }
 
 /** Een agent die wacht op een antwoord of vastzit. */
