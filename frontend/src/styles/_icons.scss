@@ -29,8 +29,6 @@ $colors: (
   // Een kers is rood.
   cherry-pick: var(--graph-1),
   trash: var(--color-danger),
-  // Een nieuwe agent: een rode gleufhoed met een bril eronder. Het rood van de graph, niet dat van gevaar.
-  hat: var(--graph-1),
   // Claude.
   sparkles: var(--graph-4),
   stop: var(--color-danger),
@@ -49,4 +47,16 @@ $colors: (
       color: $color;
     }
   }
+
+  // Een nieuwe agent: een gleufhoed met een bril eronder. In een knop met tekst heeft hij de kleur
+  // van die tekst.
+  &[data-icon='hat'] {
+    color: inherit;
+  }
+}
+
+// Alleen in de top bar, waar geen tekst naast staat, is de hoed rood: het rood van de graph, niet dat
+// van gevaar.
+.topbar__icon:not(.button--primary, .button--danger) app-icon[data-icon='hat'] {
+  color: var(--graph-1);
 }

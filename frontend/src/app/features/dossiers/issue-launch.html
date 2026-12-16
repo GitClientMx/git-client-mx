@@ -64,6 +64,7 @@
       <button type="button" class="quiet" [disabled]="reading()" (click)="writeSpec()">Spec first…</button>
       <button type="button" class="quiet" [disabled]="task().trim() === '' || taskError() !== null" (click)="queue()">Queue for later</button>
       <button type="submit" class="button button--primary" [disabled]="!canStart()">
+        <app-icon name="hat" [size]="14" />
         {{ starting() ? 'Starting…' : attempts() > 1 ? 'Start ' + attempts() + ' agents on #' + issue().number : 'Start agent on #' + issue().number }}
       </button>
     </div>

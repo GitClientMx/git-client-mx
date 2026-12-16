@@ -82,6 +82,7 @@
     }
     <button type="button" class="quiet compose__button" [disabled]="task().trim() === '' || taskError() !== null" (click)="queue()">Queue for later</button>
     <button type="submit" class="button button--primary compose__button" [disabled]="!canStart()">
+      <app-icon name="hat" [size]="14" />
       {{ starting() ? 'Starting…' : attempts() > 1 ? 'Start ' + attempts() + ' agents' : 'Start agent' }}
     </button>
   </footer>
