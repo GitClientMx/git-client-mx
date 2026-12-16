@@ -319,7 +319,7 @@
     <div class="menu__separator" role="separator"></div>
     @if (m.agent && m.branch) {
       <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="agentLaunch.newAgent(m)">
-        <app-icon name="plus" [size]="14" />
+        <app-icon name="hat" [size]="14" />
         <span>New agent on top…</span>
         <span class="menu__hint">Builds on this branch before it is merged</span>
       </button>
