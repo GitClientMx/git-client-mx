@@ -147,7 +147,7 @@ From left to right:
 5. **Claude** (*Claude: help when you get stuck*): opens or closes the Claude panel. It is highlighted while the panel is open.
 6. **Theme**: each click switches to the next theme.
 7. **Settings**: opens the Settings page.
-8. **New agent** (hat icon), with a repository open: goes to the Worktrees view and opens the **New agent** dialog, the same as the **New agent…** button there. See [The agent cockpit](../agent-cockpit/).
+8. **New agent** (hat and glasses icon), with a repository open: goes to the Worktrees view and opens the **New agent** dialog, the same as the **New agent…** button there. See [The agent cockpit](../agent-cockpit/).
 
 ## Light, dark or system
 
