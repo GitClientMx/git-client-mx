@@ -14,6 +14,8 @@ import { MAX_ATTEMPTS } from './agent-rules';
 import { canAskFirst, tooLongToAsk } from './ask-first';
 import { TaskDraft } from './task-draft';
 import { InputText } from '../../shared/ui/field-events';
+import { WorktreeStore } from '../../core/state/worktree-store';
+import { agentName } from '../dossiers/dossier-start-text';
 
 /** Waar Claude Code start: in een eigen terminalvenster, in het terminalpaneel van de app, of niet. */
 export type AgentStart = 'terminal' | 'app' | 'none';
@@ -75,17 +77,19 @@ interface StartOption {
 
 /** De drie plekken waar Claude Code kan starten; de eerste is de standaard. */
 const STARTS: readonly StartOption[] = [
-  { value: 'app', title: 'In the app', line: 'In the terminal panel, next to the cockpit' },
-  { value: 'terminal', title: 'In a terminal window', line: 'Its own window, outside the app' },
-  { value: 'none', title: 'Do not start it', line: 'Only the branch and the worktree' },
+  { value: 'app', title: 'In the app', line: 'Claude Code opens in the terminal panel, next to the cockpit.' },
+  { value: 'terminal', title: 'Terminal window', line: 'Claude Code opens in its own window, outside the app.' },
+  { value: 'none', title: "Don't start", line: 'Only the branch and the worktree; you start Claude Code later.' },
 ];
 
 /**
- * Een nieuwe agent (canvas D24): eerst de opdracht waarmee Claude Code meteen begint, dan de naam met `agent/` ervoor
+ * Een nieuwe agent (canvas D24, opnieuw in D50): eerst de opdracht waarmee Claude Code meteen begint, dan de naam met `agent/` ervoor
  * (de branch die het wordt), hoeveel pogingen (Best-of-N), welk model en waar Claude Code start; standaard
  * in de app. Met meer dan één poging maakt de app de worktrees `<naam>-1` tot en met `-N`, met dezelfde opdracht, en zet
  * de cockpit ze als groep naast elkaar. Komt de agent uit een issue, dan staat die als kaartje bovenaan. Enter in de naam
- * bevestigt; in de opdracht is Enter een nieuwe regel en bevestigt Ctrl+Enter.
+ * bevestigt; in de opdracht is Enter een nieuwe regel en bevestigt Ctrl+Enter. Sinds D50: de hulpmiddelen (vragen eerst, uitwerken,
+ * dicteren) staan op het vak van de opdracht, de rest op één kolom labels, de branch staat al ingevuld (task en de datum), en
+ * de voet zegt wat er gemaakt wordt.
  */
 @Component({
   selector: 'app-new-agent-dialog',
@@ -98,6 +102,9 @@ const STARTS: readonly StartOption[] = [
           <h2 id="new-agent-title" class="dialog__title">New agent</h2>
           <span class="new-agent__sub">Claude Code works on its own branch from {{ context.base }}; your working folder stays as it is.</span>
         </span>
+        <button type="button" class="quiet quiet--icon new-agent__close" aria-label="Close" title="Close" (click)="ref.close(null)">
+          <app-icon name="close" [size]="14" />
+        </button>
       </header>
 
       <div class="new-agent__body">
@@ -123,21 +130,16 @@ const STARTS: readonly StartOption[] = [
           </div>
         }
 
-        <div class="new-agent__part">
-          <div class="new-agent__label-row">
-            <label class="new-agent__caps" for="new-agent-task">Task <i>· its first prompt</i></label>
-            <span class="new-agent__tools">
-              <app-task-draft [task]="task()" [root]="root" (drafted)="task.set($event)" />
-              <app-dictate-button [target]="taskField" />
-            </span>
-          </div>
+        <!-- Canvas D50: de opdracht met zijn hulpmiddelen op het vak zelf. -->
+        <div class="new-agent__box">
           <textarea
             #taskField
             id="new-agent-task"
-            class="field__input new-agent__task"
-            rows="6"
+            class="new-agent__task"
+            rows="5"
             spellcheck="false"
             cdkFocusInitial
+            aria-label="Task: the first prompt of Claude Code"
             placeholder="What should Claude Code do? It starts with this as its first prompt."
             [value]="task()"
             [attr.aria-describedby]="taskError() !== null ? 'new-agent-task-error' : null"
@@ -145,21 +147,25 @@ const STARTS: readonly StartOption[] = [
             (appInput)="task.set($event)"
             (appCtrlEnter)="submit($event)"
           ></textarea>
-          @if (taskError(); as error) {
-            <p id="new-agent-task-error" class="dialog__hint dialog__error">{{ error }}</p>
-          }
-          <label class="new-agent__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
-            <input type="checkbox" [checked]="askFirst.enabled()" [disabled]="!canAsk()" (change)="askFirst.set(!askFirst.enabled())" />
-            Ask me questions first
-          </label>
-          @if (tooLong()) {
-            <p class="dialog__hint">The task is too long to add the request for questions.</p>
-          }
-          <p class="dialog__hint">Ctrl + Enter creates the agent.</p>
+          <div class="new-agent__tools">
+            <label class="new-agent__ask" title="The agent reads the code, asks what is unclear and waits for your answer before it changes anything">
+              <input type="checkbox" [checked]="askFirst.enabled() && askNote() === ''" [disabled]="askNote() !== ''" (change)="askFirst.set(!askFirst.enabled())" />
+              Ask me questions first
+              @if (askNote(); as note) {
+                <span class="new-agent__note">{{ note }}</span>
+              }
+            </label>
+            <span class="new-agent__space"></span>
+            <app-task-draft [task]="task()" [root]="root" (drafted)="task.set($event)" />
+            <app-dictate-button [target]="taskField" />
+          </div>
         </div>
+        @if (taskError(); as error) {
+          <p id="new-agent-task-error" class="dialog__hint dialog__error">{{ error }}</p>
+        }
 
-        <div class="new-agent__part">
-          <label class="new-agent__caps" for="new-agent-name">Name</label>
+        <div class="new-agent__rows">
+          <label class="new-agent__label" for="new-agent-name">Branch</label>
           <span class="new-agent__name" [class.new-agent__name--invalid]="nameError() !== null">
             <span class="new-agent__prefix mono" aria-hidden="true">agent/</span>
             <input
@@ -167,74 +173,65 @@ const STARTS: readonly StartOption[] = [
               class="new-agent__name-input mono"
               autocomplete="off"
               spellcheck="false"
+              title="&quot;task&quot; and the date; type to choose your own"
               [value]="name()"
               [attr.aria-describedby]="nameError() === null ? null : 'new-agent-name-error'"
               [attr.aria-invalid]="nameError() !== null"
-              (appInput)="name.set($event)"
+              (appInput)="ownName.set($event.trim() === '' ? null : $event)"
             />
           </span>
           @if (nameError(); as error) {
-            <p id="new-agent-name-error" class="dialog__hint dialog__error">{{ error }}</p>
+            <p id="new-agent-name-error" class="new-agent__under new-agent__under--error">{{ error }}</p>
           }
-        </div>
 
-        <div class="new-agent__row">
-          <div class="new-agent__side">
-            <div class="new-agent__part">
-              <span id="new-agent-attempts" class="new-agent__caps">Attempts</span>
-              <span class="view-switch new-agent__attempts" role="radiogroup" aria-labelledby="new-agent-attempts">
-                @for (count of counts; track count) {
-                  <button
-                    type="button"
-                    role="radio"
-                    class="view-switch__option view-switch__option--text"
-                    [attr.aria-checked]="attempts() === count"
-                    (click)="attempts.set(count)"
-                  >{{ count }}</button>
-                }
-              </span>
-              @if (attempts() > 1) {
-                <p class="dialog__hint new-agent__best">Best of {{ attempts() }}: side by side in the cockpit, keep the best</p>
+          <span id="new-agent-attempts" class="new-agent__label">Run</span>
+          <span class="new-agent__line">
+            <span class="view-switch new-agent__attempts" role="radiogroup" aria-labelledby="new-agent-attempts">
+              @for (count of counts; track count) {
+                <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="attempts() === count" (click)="attempts.set(count)">
+                  {{ count }}
+                </button>
               }
-            </div>
+            </span>
+            <span class="new-agent__muted">{{ attempts() > 1 ? 'Best of ' + attempts() + ': side by side in the cockpit, you keep the best' : 'attempt' }}</span>
+          </span>
 
-            <div class="new-agent__part">
-              <label class="new-agent__caps" for="new-agent-model">Model</label>
-              <select
-                id="new-agent-model"
-                class="new-agent__model"
-                title="The model Claude Code runs on; Default leaves the choice to Claude Code"
-                [value]="model.model()"
-                (change)="setModel($event)"
-              >
-                @for (option of models; track option.value) {
-                  <option [value]="option.value" [selected]="model.model() === option.value">{{ option.title }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <fieldset class="new-agent__part new-agent__starts">
-            <legend class="new-agent__caps">Start Claude Code</legend>
+          <span id="new-agent-start" class="new-agent__label">Start in</span>
+          <span class="view-switch new-agent__starts" role="radiogroup" aria-labelledby="new-agent-start">
             @for (option of starts; track option.value) {
-              <label class="new-agent__start" [class.new-agent__start--on]="start() === option.value">
-                <input type="radio" name="new-agent-start" [value]="option.value" [checked]="start() === option.value" (change)="start.set(option.value)" />
-                <span class="new-agent__start-title">
-                  {{ option.title }}
-                  @if (option.value === 'app') {
-                    <span class="new-agent__default">default</span>
-                  }
-                </span>
-                <span class="new-agent__start-line">{{ option.line }}</span>
-              </label>
+              <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="start() === option.value" (click)="start.set(option.value)">
+                {{ option.title }}
+              </button>
             }
-          </fieldset>
+          </span>
+          <p class="new-agent__under">{{ startLine() }}</p>
+
+          <label class="new-agent__label" for="new-agent-model">Model</label>
+          <span class="new-agent__line">
+            <select
+              id="new-agent-model"
+              class="new-agent__model"
+              title="The model Claude Code runs on; Default leaves the choice to Claude Code"
+              [value]="model.model()"
+              (change)="setModel($event)"
+            >
+              @for (option of models; track option.value) {
+                <option [value]="option.value" [selected]="model.model() === option.value">{{ option.title }}</option>
+              }
+            </select>
+            @if (model.model() === '') {
+              <span class="new-agent__muted">Claude Code chooses</span>
+            }
+          </span>
         </div>
       </div>
 
       <footer class="new-agent__foot">
-        <p class="dialog__hint new-agent__summary">{{ summary() }}</p>
-        <button type="button" class="button" (click)="ref.close(null)">Cancel</button>
+        <p class="new-agent__summary">
+          <span>{{ summary() }}</span>
+          <span class="new-agent__keys">Ctrl + Enter creates it</span>
+        </p>
+        <button type="button" class="quiet" (click)="ref.close(null)">Cancel</button>
         <button type="submit" class="button button--primary" [disabled]="!canSubmit()">{{ confirm() }}</button>
       </footer>
     </form>
@@ -253,12 +250,18 @@ export class NewAgentDialog {
   protected readonly issue = this.context.initial?.issue ?? null;
   protected readonly failure = this.context.initial?.failure ?? null;
 
-  protected readonly name = signal(this.context.initial?.name ?? '');
+  private readonly worktrees = inject(WorktreeStore);
+  /** De naam die de gebruiker typte (of die uit een issue); `null` is de voorgestelde naam. */
+  protected readonly ownName = signal<string | null>(this.context.initial?.name || null);
+  protected readonly name = computed(() => this.ownName() ?? agentName(new Date(), this.worktrees.worktrees().map((worktree) => worktree.name)));
   protected readonly task = signal(this.context.initial?.task ?? '');
   protected readonly attempts = signal(1);
   protected readonly start = signal<AgentStart>('app');
   protected readonly askFirst = inject(AskFirstStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
+  /** Waarom "Ask me questions first" niet kan; leeg als het wel kan. Een lege opdracht telt niet: die komt nog. */
+  protected readonly askNote = computed(() => (this.start() === 'none' ? 'only when Claude Code starts' : this.tooLong() ? 'the task is too long for this' : ''));
+  protected readonly startLine = computed(() => STARTS.find((option) => option.value === this.start())?.line ?? '');
   protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
   /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
   protected readonly asking = computed(() => this.askFirst.enabled() && this.canAsk());
@@ -271,21 +274,23 @@ export class NewAgentDialog {
   protected readonly canSubmit = this.form.complete;
   protected readonly confirm = computed(() => (this.attempts() > 1 ? `Create ${this.attempts()} agents` : 'Create agent'));
 
-  /** Wat er gebeurt, met de namen van de branches en de map. */
+  /** Wat er gebeurt, met de echte namen van de branches. */
   protected readonly summary = computed(() => {
-    const name = this.name().trim() || '<name>';
+    const name = this.name().trim();
     const count = this.attempts();
     const base = this.context.base;
 
-    if (count === 1) {
-      return `Creates agent/${name} from ${base}, in .claude/worktrees/${name}.`;
+    if (this.nameError() !== null || name === '') {
+      return 'Fix the branch name first.';
     }
 
-    const same = this.task().trim() === ''
-      ? 'Without a task you type it in each one yourself.'
-      : 'Each one starts on the same task.';
+    if (count === 1) {
+      return `Creates agent/${name} from ${base}.`;
+    }
 
-    return `Creates agent/${name}-1 to agent/${name}-${count} from ${base}. ${same}`;
+    const same = this.task().trim() === '' ? ' Without a task you type it in each one yourself.' : '';
+
+    return `Creates agent/${name}-1 to -${count} from ${base}.${same}`;
   });
 
   /** "Open" of "Closed" op het kaartje van de issue. */

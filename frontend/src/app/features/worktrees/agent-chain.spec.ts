@@ -83,7 +83,7 @@ describe('Agent-ketens in de cockpit', () => {
 
     name.value = 'followup';
     name.dispatchEvent(new Event('input'));
-    document.querySelector<HTMLInputElement>('.new-agent input[name="new-agent-start"][value="none"]')?.click();
+    document.querySelectorAll<HTMLButtonElement>('.new-agent__starts [role="radio"]')[2]?.click();
     await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('.new-agent button[type="submit"]')?.disabled).toBe(false));
     document.querySelector<HTMLButtonElement>('.new-agent button[type="submit"]')?.click();
 

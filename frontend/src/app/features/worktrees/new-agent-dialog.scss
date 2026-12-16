@@ -1,6 +1,6 @@
-// De nieuwe agent (canvas D24): een kop met tegel en één zin, de issue als kaartje, de opdracht eerst, de naam met agent/
-// ervoor, de soort taak als chips, de pogingen als schakelaar en waar Claude Code start als drie kaarten; onderaan een voet
-// met wat er gemaakt wordt en de knoppen. Alleen het midden scrollt.
+// De nieuwe agent (canvas D24, opnieuw in D50): een kop met tegel, één zin en een kruisje, de issue als kaartje, de opdracht
+// met zijn hulpmiddelen op het vak, dan vier regels op één kolom labels (Branch, Run, Start in, Model); onderaan een voet met
+// wat er gemaakt wordt en de knoppen. Alleen het midden scrollt.
 .new-agent {
   width: 600px;
   gap: 0;
@@ -10,7 +10,7 @@
   &__head {
     display: flex;
     flex: none;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-3);
     padding: 18px 20px 14px;
   }
@@ -107,31 +107,48 @@
     font-weight: 500;
   }
 
-  &__part {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
+  &__close {
+    flex: none;
+    margin: -4px -6px 0 0;
+  }
 
-    .dialog__hint {
-      margin: 0;
+  &__box {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-bg);
+
+    &:focus-within {
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
     }
   }
 
-  &__label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
+  &__task {
+    display: block;
+    width: 100%;
+    min-height: 6lh;
+    padding: 10px 12px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    line-height: 1.5;
+    resize: vertical;
+    user-select: text;
   }
 
+  // Onder de tekst: links het vinkje, rechts uitwerken en dicteren.
   &__tools {
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: 6px;
+    min-height: 38px;
+    padding: 4px 8px 4px 12px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
   }
 
   &__ask {
@@ -139,71 +156,104 @@
     align-items: center;
     gap: var(--space-2);
     font-size: var(--font-size-sm);
+    white-space: nowrap;
     cursor: pointer;
 
     input {
       margin: 0;
       accent-color: var(--color-accent);
     }
-  }
 
-  &__caps {
-    padding: 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-
-    i {
-      font-style: normal;
-      font-weight: 500;
-      letter-spacing: 0;
-      text-transform: none;
+    &:has(input:disabled) {
+      color: var(--color-text-muted);
+      cursor: default;
     }
   }
 
-  &__task {
-    min-height: 7lh;
-    padding: var(--space-2) 10px;
-    border-radius: 8px;
-    line-height: 1.5;
-    resize: vertical;
+  &__note {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__space {
+    flex: 1;
+  }
+
+  // Eén kolom labels van 70 px, de velden ernaast; elke regel 28 tot 32 hoog.
+  &__rows {
+    display: grid;
+    grid-template-columns: 70px minmax(0, 1fr);
+    gap: 10px 12px;
+    align-items: center;
+  }
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+  }
+
+  &__under {
+    grid-column: 2;
+    margin: -4px 0 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+
+    &--error {
+      color: var(--color-danger);
+    }
+  }
+
+  &__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  &__muted {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__attempts .view-switch__option {
+    width: 28px;
+  }
+
+  &__starts {
+    justify-self: start;
   }
 
   &__name {
     display: flex;
-    align-items: stretch;
-    height: 32px;
+    align-items: center;
+    height: 30px;
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: 8px;
     background: var(--color-bg);
 
     &:focus-within {
-      outline: 2px solid var(--color-focus);
-      outline-offset: 1px;
+      border-color: var(--color-accent);
     }
 
-    &--invalid {
+    &--invalid,
+    &--invalid:focus-within {
       border-color: var(--color-danger);
     }
   }
 
   &__prefix {
-    display: flex;
-    flex: none;
-    align-items: center;
-    padding: 0 var(--space-2) 0 10px;
-    border-right: 1px solid var(--color-border);
-    background: var(--color-bg-subtle);
+    padding-left: 10px;
     color: var(--color-text-muted);
   }
 
   &__name-input {
     flex: 1;
     min-width: 0;
-    padding: 0 10px;
+    height: 100%;
+    padding: 0 10px 0 1px;
     border: 0;
     outline: none;
     background: transparent;
@@ -212,36 +262,10 @@
     user-select: text;
   }
 
-  &__row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    gap: 20px;
-  }
-
-  &__attempts {
-    align-self: flex-start;
-
-    .view-switch__option {
-      min-width: 36px;
-      height: 28px;
-    }
-  }
-
-  &__best {
-    max-width: 150px;
-  }
-
-  // Pogingen en model onder elkaar, naast de keuze waar Claude Code start.
-  &__side {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
   &__model {
+    min-width: 130px;
     height: 28px;
-    padding: 0 var(--space-2);
+    padding: 0 8px;
     border: 1px solid var(--color-border);
     border-radius: 8px;
     background: var(--color-bg);
@@ -250,63 +274,29 @@
     font-size: var(--font-size-sm);
   }
 
-  // Een legend is geen flex-item: de ruimte eronder komt niet van gap.
-  &__starts > legend {
-    margin-bottom: 6px;
-  }
-
-  &__start {
-    display: grid;
-    grid-template-columns: 16px minmax(0, 1fr);
-    align-items: center;
-    gap: 2px 10px;
-    padding: var(--space-2) 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    cursor: pointer;
-
-    &--on {
-      border-color: var(--color-accent);
-      background: color-mix(in srgb, var(--color-accent) 6%, var(--color-bg));
-    }
-
-    input {
-      margin: 0;
-      accent-color: var(--color-accent);
-    }
-  }
-
-  &__start-title {
-    font-weight: 500;
-  }
-
-  &__start-line {
-    grid-column: 2;
-    color: var(--color-text-muted);
-    font-size: 11.5px;
-  }
-
-  &__default {
-    margin-left: 6px;
-    color: var(--color-success);
-    font-size: 11px;
-    font-weight: 500;
-  }
-
   &__foot {
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-3) 20px;
+    padding: 12px 20px;
     border-top: 1px solid var(--color-border);
     background: var(--color-bg-subtle);
   }
 
   &__summary {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-width: 0;
     margin: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
     overflow-wrap: anywhere;
+  }
+
+  &__keys {
+    font-size: 11.5px;
+    opacity: 0.8;
   }
 }

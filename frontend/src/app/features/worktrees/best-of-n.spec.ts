@@ -128,7 +128,8 @@ describe('Best-of-N in de cockpit', () => {
     attemptOptions(form)[attempts - 1]?.click();
 
     if (start !== undefined) {
-      form.querySelector<HTMLInputElement>(`input[name="new-agent-start"][value="${start}"]`)?.click();
+      // Canvas D50: Start in is een schakelaar van drie, in de volgorde app, terminal, none.
+      form.querySelectorAll<HTMLButtonElement>('.new-agent__starts [role="radio"]')[['app', 'terminal', 'none'].indexOf(start)]?.click();
     }
 
     await vi.waitFor(() => expect(button(form, attempts === 1 ? 'Create agent' : `Create ${attempts} agents`)?.disabled).toBe(false));
@@ -143,21 +144,24 @@ describe('Best-of-N in de cockpit', () => {
       expect(form.querySelector('.new-agent__sub')?.textContent).toBe('Claude Code works on its own branch from main; your working folder stays as it is.');
       expect(form.querySelector('.new-agent__issue')).toBeNull();
       expect(form.querySelector('.new-agent__prefix')?.textContent).toBe('agent/');
-      expect(button(form, 'Create agent')?.disabled).toBe(true);
+      // Canvas D50: de branch staat al ingevuld met task en de datum, zoals op Dossiers.
+      expect(nameField(form).value).toMatch(/^task-\d{4}$/);
+      expect(texts(form, '.new-agent__label')).toEqual(['Branch', 'Run', 'Start in', 'Model']);
       expect(attemptOptions(form).map((option) => option.textContent?.trim())).toEqual(['1', '2', '3']);
       expect(attemptOptions(form)[0]?.getAttribute('aria-checked')).toBe('true');
-      expect(texts(form, '.new-agent__start-title')).toEqual(['In the app default', 'In a terminal window', 'Do not start it']);
-      expect(texts(form, '.new-agent__start-line')).toEqual(['In the terminal panel, next to the cockpit', 'Its own window, outside the app', 'Only the branch and the worktree']);
+      expect(texts(form, '.new-agent__starts [role="radio"]')).toEqual(['In the app', 'Terminal window', "Don't start"]);
+      expect(texts(form, '.new-agent__under')).toEqual(['Claude Code opens in the terminal panel, next to the cockpit.']);
       expect(form.textContent).not.toContain('Best of');
 
       await fill(form, 'fix', 'Fix the parser', 3, 'terminal');
 
       expect(attemptOptions(form)[2]?.getAttribute('aria-checked')).toBe('true');
-      expect(form.querySelector('.new-agent__best')?.textContent).toBe('Best of 3: side by side in the cockpit, keep the best');
-      expect(form.querySelector('.new-agent__summary')?.textContent).toBe('Creates agent/fix-1 to agent/fix-3 from main. Each one starts on the same task.');
+      expect(form.textContent).toContain('Best of 3: side by side in the cockpit, you keep the best');
+      expect(texts(form, '.new-agent__under')).toEqual(['Claude Code opens in its own window, outside the app.']);
+      expect(form.querySelector('.new-agent__summary span')?.textContent).toBe('Creates agent/fix-1 to -3 from main.');
 
       attemptOptions(form)[0]?.click();
-      await vi.waitFor(() => expect(form.querySelector('.new-agent__summary')?.textContent).toBe('Creates agent/fix from main, in .claude/worktrees/fix.'));
+      await vi.waitFor(() => expect(form.querySelector('.new-agent__summary span')?.textContent).toBe('Creates agent/fix from main.'));
     });
 
     it('start Claude Code standaard in de app', async () => {
@@ -168,8 +172,7 @@ describe('Best-of-N in de cockpit', () => {
 
       const form = await openDialog(root);
 
-      expect(form.querySelector<HTMLInputElement>('input[name="new-agent-start"][value="app"]')?.checked).toBe(true);
-      expect(form.querySelector('.new-agent__start--on .new-agent__start-title')?.textContent?.trim()).toBe('In the app default');
+      expect(form.querySelector('.new-agent__starts [aria-checked="true"]')?.textContent?.trim()).toBe('In the app');
 
       await fill(form, 'login', 'Fix the login form', 1);
       button(form, 'Create agent')?.click();
@@ -200,6 +203,9 @@ describe('Best-of-N in de cockpit', () => {
       const form = await openDialog(root);
 
       await fill(form, 'fix', 'Fix the parser', 1, 'none');
+      // Zonder start leest niemand de vraag: het vinkje gaat uit en zegt waarom.
+      await vi.waitFor(() => expect(form.querySelector('.new-agent__note')?.textContent).toBe('only when Claude Code starts'));
+      expect(form.querySelector<HTMLInputElement>('.new-agent__ask input')?.disabled).toBe(true);
       form.querySelector('textarea')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
 
       await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', model: '' }));
@@ -230,8 +236,9 @@ describe('Best-of-N in de cockpit', () => {
       const form = await openDialog(root);
 
       type(nameField(form), 'a b');
-      await vi.waitFor(() => expect(texts(form, '.dialog__error')).toEqual(['Use letters, digits, "-" and "_", starting with a letter or digit.']));
+      await vi.waitFor(() => expect(texts(form, '.new-agent__under--error')).toEqual(['Use letters, digits, "-" and "_", starting with a letter or digit.']));
       expect(button(form, 'Create agent')?.disabled).toBe(true);
+      expect(form.querySelector('.new-agent__summary span')?.textContent).toBe('Fix the branch name first.');
 
       type(nameField(form), 'fix');
       type(form.querySelector('textarea') as HTMLTextAreaElement, 'update');
