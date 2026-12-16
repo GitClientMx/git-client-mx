@@ -176,7 +176,7 @@ func (s *SnapshotService) List(ctx context.Context, root string) ([]Snapshot, er
 		return nil, toError(err)
 	}
 
-	slices.SortStableFunc(entries, func(a, b git.SnapshotEntry) int { return b.Time.Compare(a.Time) })
+	entries = newestFirst(entries)
 	entries = entries[:min(len(entries), MaxSnapshots)]
 
 	list := make([]Snapshot, 0, len(entries))
@@ -192,6 +192,38 @@ func (s *SnapshotService) List(ctx context.Context, root string) ([]Snapshot, er
 	}
 
 	return list, nil
+}
+
+// newestFirst zet entries op volgorde, de nieuwste eerst, over de refs van alle worktrees heen.
+//
+// Niet alleen op de tijd: die heeft seconden als eenheid, en de klok kan terugspringen (WSL zet hem gelijk met Windows).
+// Dan zou een oudere snapshot boven een nieuwere komen. De reflog van één ref is wel altijd op volgorde, de nieuwste
+// eerst, zoals git hem geeft; daarom telt per ref nooit een latere tijd dan die van de nieuwere snapshot erboven.
+func newestFirst(entries []git.SnapshotEntry) []git.SnapshotEntry {
+	type keyed struct {
+		entry git.SnapshotEntry
+		key   time.Time
+	}
+
+	newer := make(map[string]time.Time, 1)
+	list := make([]keyed, len(entries))
+	for i, entry := range entries {
+		key := entry.Time
+		if above, ok := newer[entry.Ref]; ok && key.After(above) {
+			key = above
+		}
+		newer[entry.Ref] = key
+		list[i] = keyed{entry: entry, key: key}
+	}
+
+	slices.SortStableFunc(list, func(a, b keyed) int { return b.key.Compare(a.key) })
+
+	sorted := make([]git.SnapshotEntry, len(list))
+	for i, item := range list {
+		sorted[i] = item.entry
+	}
+
+	return sorted
 }
 
 // Take maakt nu een snapshot van de werkmap in root. Onwaar als er niets te bewaren was: geen

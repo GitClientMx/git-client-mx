@@ -16,7 +16,13 @@ describe('RestoreDossier', () => {
   let backend: FakeBackend;
 
   beforeEach(async () => {
-    const today = new Date();
+    // De tijdlijn deelt in per dag: vlak na middernacht zou wat een minuut eerder was onder Yesterday vallen. Alleen Date
+    // staat stil, op vandaag 12:00; timers lopen gewoon, zodat waitFor werkt.
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(today);
 
     backend = createFakeBackend();
     backend.undoList.mockResolvedValue([{ id: 'u1', kind: UndoKind.UndoDiscard, title: 'Discard changes in ranking.ts', at: today, blocked: '' }]);
@@ -28,6 +34,8 @@ describe('RestoreDossier', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
   });
+
+  afterEach(() => vi.useRealTimers());
 
   async function render(): Promise<HTMLElement> {
 
