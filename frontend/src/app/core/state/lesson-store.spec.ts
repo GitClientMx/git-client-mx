@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, lessonList, provideFakeBackend, queueItem, REPOSITORY } from '../../testing/fake-backend';
+import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { LessonEvent } from '../wails/backend';
 import { LessonStore } from './lesson-store';
 import { MergeQueueStore } from './merge-queue-store';
@@ -58,6 +59,30 @@ describe('LessonStore', () => {
 
     backend.suggestRules.mockRejectedValueOnce(new Error('no key'));
     await expect(store.phrase('Used fmt.Println')).rejects.toThrow('no key');
+  });
+
+  it('onthoudt de regel ook als de commit mislukt, en zegt dat je hem zelf commit', async () => {
+    await open();
+    backend.commit.mockRejectedValue(new Error('the hook said no'));
+
+    expect(await store.add('Run the tests.', 'You did not run them', true, '7')).toBe(true);
+
+    // Onthouden vóór de commit: de regel staat al in CLAUDE.md, dus opnieuw proberen mag hem er niet nog eens in zetten.
+    expect(backend.adoptRule).toHaveBeenCalledWith(REPOSITORY.root, 'Run the tests.', 'You did not run them', '7');
+    expect(backend.adoptRule.mock.invocationCallOrder[0]).toBeLessThan(backend.stage.mock.invocationCallOrder[0]);
+    expect(backend.applyPatch).toHaveBeenCalledTimes(1);
+    expect(lastErrorText()).toContain('Added the rule to CLAUDE.md, but the commit failed');
+    expect(lastErrorText()).toContain('Commit it yourself in Changes.');
+    expect(lastSuccessText()).toBe('');
+  });
+
+  it('zegt het als onthouden mislukt, in plaats van alleen dat het lukte', async () => {
+    await open();
+    backend.adoptRule.mockRejectedValue(new Error('disk full'));
+
+    expect(await store.add('Run the tests.', 'You did not run them', false, '7')).toBe(true);
+
+    expect(lastErrorText()).toContain('Added the rule to CLAUDE.md, but the app could not record it');
   });
 
   it('wordt bijgewerkt na een afwijzing of notitie in de wachtrij', async () => {

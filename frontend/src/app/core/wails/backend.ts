@@ -953,10 +953,13 @@ export class Backend {
     return call(() => ScheduleSettingsService.SetLimits(limits));
   }
 
-  /** De stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde. */
-  scheduleOverview(): Promise<ScheduleOverview> {
+  /**
+   * De stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde. `root` is de open repository (leeg:
+   * geen): alleen daarvan staat in `blocked` wat niet vanzelf start.
+   */
+  scheduleOverview(root: string): Promise<ScheduleOverview> {
 
-    return call(() => ScheduleOverviewService.Overview());
+    return call(() => ScheduleOverviewService.Overview(root));
   }
 
   /** De routines van de repository (80), de ingebouwde erbij, met of ze nu kunnen starten. */
@@ -3071,9 +3074,10 @@ export class Backend {
     return call(() => LessonService.List(root));
   }
 
-  adoptRule(root: string, rule: string, note: string): Promise<void> {
+  /** Legt vast dat `rule` in CLAUDE.md kwam, uit de notitie met tekst `note` en id `event` (beide leeg: een eigen regel). */
+  adoptRule(root: string, rule: string, note: string, event: string): Promise<void> {
 
-    return call(() => LessonService.Adopt(root, rule, note));
+    return call(() => LessonService.Adopt(root, rule, note, event));
   }
 
   ruleDiff(root: string, rule: string): Promise<RuleSuggestion> {

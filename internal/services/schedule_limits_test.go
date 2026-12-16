@@ -127,7 +127,7 @@ func TestScheduleUsesTheLimitsOfTheMoment(t *testing.T) {
 	if len(e.source.started) != 3 {
 		t.Errorf("een hogere limiet geldt bij de volgende tik: %v", e.source.started)
 	}
-	if got := e.Overview().Max; got != 3 {
+	if got := e.Overview(context.Background(), "").Max; got != 3 {
 		t.Errorf("het overzicht noemt de limiet van nu: %d", got)
 	}
 }

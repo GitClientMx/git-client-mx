@@ -16022,7 +16022,8 @@ export class ScheduleOverview {
     "upcoming": ScheduleForecast[];
 
     /**
-     * Blocked zijn de titels van wat een ritme heeft maar niet vanzelf start, omdat de gebruiker dat nog niet toestond.
+     * Blocked zijn de titels van wat in de gevraagde repository een ritme heeft maar niet vanzelf start, omdat de gebruiker
+     * dat nog niet toestond.
      */
     "blocked": string[];
 

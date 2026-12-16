@@ -122,12 +122,15 @@ export class RuleDialog {
   }
 }
 
-/** Vraagt de regel voor `note` (leeg: een eigen regel) en zet hem in CLAUDE.md. Alleen annuleren doet niets. */
-export async function makeRule(dialog: Dialog, lessons: LessonStore, note: string): Promise<void> {
+/**
+ * Vraagt de regel voor `note` (leeg: een eigen regel) en zet hem in CLAUDE.md. `event` is het id van de notitie, waarmee
+ * ze van het bord gaat. Alleen annuleren doet niets.
+ */
+export async function makeRule(dialog: Dialog, lessons: LessonStore, note: string, event = ''): Promise<void> {
 
   const choice = await openDialog<RuleChoice | null, string>(dialog, RuleDialog, { data: note, ariaLabelledBy: 'rule-title' });
 
   if (choice) {
-    await lessons.add(choice.rule, note, choice.commit);
+    await lessons.add(choice.rule, note, choice.commit, event);
   }
 }

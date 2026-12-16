@@ -180,6 +180,9 @@ describe('Scheduled', () => {
     const root = await render();
 
     expect(root.querySelector('.scheduled__blocked')?.textContent).toContain('Publish to GitHub and Codeberg has a schedule, but does not start by itself');
+    // Alleen van de open repository: de backend plant voor alle recente repositories.
+    expect(backend.scheduleOverview).toHaveBeenCalledWith(REPOSITORY.root);
+    backend.scheduleOverview.mockResolvedValue(scheduleOverview());
 
     root.querySelector<HTMLButtonElement>('.scheduled__allow')?.click();
     await vi.waitFor(() => expect(document.querySelector('#confirm-title')?.textContent).toContain('Publish by itself'));
@@ -187,6 +190,8 @@ describe('Scheduled', () => {
     document.querySelector<HTMLButtonElement>('.dialog__actions .button--primary')?.click();
 
     await vi.waitFor(() => expect(backend.setScheduleLimits).toHaveBeenCalledWith(expect.objectContaining({ publishByItself: true })));
+    // Meteen weg, zonder op de tik van de scheduler te wachten.
+    await vi.waitFor(() => expect(root.querySelector('.scheduled__blocked')).toBeNull());
   });
 
   it('zwijgt over wat niet geblokkeerd is', async () => {

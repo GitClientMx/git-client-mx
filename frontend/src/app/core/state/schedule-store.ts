@@ -14,6 +14,13 @@ function hour(value: number): string {
   return `${String(value).padStart(2, '0')}:00`;
 }
 
+/** Of twee keer dezelfde grenzen gelezen zijn. */
+function sameLimits(a: ScheduleLimits | null, b: ScheduleLimits): boolean {
+
+  return a !== null && a.maxAgents === b.maxAgents && a.dailyCap === b.dailyCap && a.window.start === b.window.start
+    && a.window.end === b.window.end && a.nightStarts === b.nightStarts && a.publishByItself === b.publishByItself;
+}
+
 /** Hoe vaak het overzicht zichzelf ververst terwijl het nodig is: de scheduler tikt elke minuut. */
 const REFRESH_MS = 60_000;
 
@@ -72,8 +79,10 @@ export class ScheduleStore {
   /** Haalt de stand opnieuw op. */
   async load(): Promise<void> {
 
-    if (this.repositories.isOpen()) {
-      await this.overview.load(() => this.backend.scheduleOverview());
+    const root = this.repositories.repository()?.root;
+
+    if (root !== undefined) {
+      await this.overview.load(() => this.backend.scheduleOverview(root));
     }
 
     await this.loadLimits();
@@ -83,7 +92,13 @@ export class ScheduleStore {
   async loadLimits(): Promise<void> {
 
     try {
-      this.limitsState.set(await this.backend.scheduleLimits());
+      const limits = await this.backend.scheduleLimits();
+
+      // Dezelfde waarden blijven hetzelfde object: het overzicht ververst elke minuut, en een formulier dat de grenzen
+      // volgt, zou anders terugspringen terwijl de gebruiker erin typt.
+      if (!sameLimits(this.limitsState(), limits)) {
+        this.limitsState.set(limits);
+      }
     } catch {
       // De grenzen zijn een hulpmiddel voor labels; zonder ze blijft de standaard staan.
     }

@@ -174,11 +174,9 @@ type ScheduleService struct {
 	mu sync.Mutex
 	// upcoming zijn de geplande runs van alle repositories volgens de laatste tik, de vroegste eerst.
 	upcoming []ScheduleForecast
-	// blocked zijn de titels van wat een ritme heeft maar niet vanzelf mag starten, volgens de laatste tik.
-	blocked []string
-	states  map[schedulerKey]*schedulerState
-	running []string
-	history []ScheduleRecord
+	states   map[schedulerKey]*schedulerState
+	running  []string
+	history  []ScheduleRecord
 	// summarizedAt is tot welk moment de laatste samenvatting reikte; summaryDay de dag waarop hij kwam.
 	summarizedAt time.Time
 	summaryDay   string
@@ -229,11 +227,10 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 	}
 
 	var upcoming []ScheduleForecast
-	var blocked []string
 	defer func() {
 		slices.SortStableFunc(upcoming, func(a, b ScheduleForecast) int { return a.At.Compare(b.At) })
 		s.mu.Lock()
-		s.upcoming, s.blocked = upcoming[:min(len(upcoming), maxScheduleUpcoming)], blocked
+		s.upcoming = upcoming[:min(len(upcoming), maxScheduleUpcoming)]
 		s.mu.Unlock()
 	}()
 
@@ -262,9 +259,6 @@ func (s *ScheduleService) Tick(ctx context.Context) {
 						upcoming = append(upcoming, forecast)
 					}
 				}
-			}
-			if blocker, ok := source.(ScheduleBlocker); ok {
-				blocked = append(blocked, blocker.Blocked(ctx, root)...)
 			}
 		}
 	}
@@ -602,19 +596,27 @@ type ScheduleOverview struct {
 	Max     int `json:"max"`
 	// Upcoming zijn de geplande runs van alle repositories, de vroegste eerst; leeg als er niets gepland is.
 	Upcoming []ScheduleForecast `json:"upcoming"`
-	// Blocked zijn de titels van wat een ritme heeft maar niet vanzelf start, omdat de gebruiker dat nog niet toestond.
+	// Blocked zijn de titels van wat in de gevraagde repository een ritme heeft maar niet vanzelf start, omdat de gebruiker
+	// dat nog niet toestond.
 	Blocked []string `json:"blocked"`
 	// History zijn de uitkomsten, de nieuwste eerst; ze blijven over een herstart van de app bewaard.
 	History []ScheduleRecord `json:"history"`
 }
 
-// Overview geeft de stand van de scheduler voor het overzicht.
-func (s *ScheduleService) Overview() ScheduleOverview {
+// Overview geeft de stand van de scheduler voor het overzicht. Wat niet vanzelf mag starten is dat van de repository in root
+// (leeg: niets), en wordt bij elke aanroep gevraagd in plaats van bij een tik onthouden: zo staat er niets van een andere
+// repository, en is het weg zodra de gebruiker het toestond.
+func (s *ScheduleService) Overview(ctx context.Context, root string) ScheduleOverview {
 	paused := s.options.Paused != nil && s.options.Paused()
 
-	s.mu.Lock()
-	blocked := slices.Clone(s.blocked)
-	s.mu.Unlock()
+	var blocked []string
+	if root != "" {
+		for _, source := range s.options.Sources {
+			if blocker, ok := source.(ScheduleBlocker); ok {
+				blocked = append(blocked, blocker.Blocked(ctx, root)...)
+			}
+		}
+	}
 
 	return ScheduleOverview{
 		Enabled: true, Paused: paused, Running: s.RunningAgents(), Max: s.limits().MaxAgents,
@@ -632,13 +634,14 @@ func NewScheduleOverviewService(scheduler *ScheduleService) *ScheduleOverviewSer
 	return &ScheduleOverviewService{scheduler: scheduler}
 }
 
-// Overview geeft de stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde.
-func (s *ScheduleOverviewService) Overview() ScheduleOverview {
+// Overview geeft de stand van de scheduler: wat er loopt, wat er gepland is en wat er gebeurde. root is de repository die
+// de gebruiker open heeft (leeg: geen): alleen daarvan staat erbij wat niet vanzelf start.
+func (s *ScheduleOverviewService) Overview(ctx context.Context, root string) ScheduleOverview {
 	if s.scheduler == nil {
 		return ScheduleOverview{Upcoming: []ScheduleForecast{}, Blocked: []string{}, History: []ScheduleRecord{}}
 	}
 
-	overview := s.scheduler.Overview()
+	overview := s.scheduler.Overview(ctx, root)
 	if overview.Upcoming == nil {
 		overview.Upcoming = []ScheduleForecast{}
 	}

@@ -251,6 +251,8 @@ type AdoptedRule struct {
 	Rule string    `json:"rule"`
 	// Note is de tekst van de notitie waaruit de regel kwam; leeg als er geen was.
 	Note string `json:"note,omitempty"`
+	// Event is het ID van die notitie (LessonEvent.ID); leeg als er geen was, en bij regels van vóór dit veld.
+	Event string `json:"event,omitempty"`
 }
 
 // AdoptedRules zijn de regels van de repository met hoofdwerkmap repository die uit de leerlus kwamen, de oudste eerst.

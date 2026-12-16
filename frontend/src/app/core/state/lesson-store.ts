@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 
 import { Backend, BackendEvent, ChangeKind, LessonEvent, LessonList, Rule } from '../wails/backend';
+import { describeError } from '../wails/error-messages';
 import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
@@ -104,9 +105,15 @@ export class LessonStore {
   /**
    * Zet `rule` in CLAUDE.md, als patch met een snapshot vooraf en een regel in Undo. Met `commit` commit hij daarna alleen
    * dat bestand; staat er al iets anders gestaged, dan zou dat meegaan, en dan voegt de app de regel alleen toe. `note` is
-   * de notitie waaruit de regel kwam: die verdwijnt dan van het bord. Leeg is een regel die de gebruiker zelf schreef.
+   * de tekst van de notitie waaruit de regel kwam en `event` haar id: die verdwijnt dan van het bord. Leeg is een regel die
+   * de gebruiker zelf schreef.
+   *
+   * Het gaat in drie stappen, elk met een eigen uitkomst: toevoegen, onthouden, committen. Mislukt de commit, dan staat de
+   * regel er al en is hij onthouden: opnieuw proberen zou hem er twee keer in zetten, dus de gebruiker commit hem zelf.
+   *
+   * @returns of de regel in CLAUDE.md staat
    */
-  async add(rule: string, note: string, commit: boolean): Promise<boolean> {
+  async add(rule: string, note: string, commit: boolean, event = ''): Promise<boolean> {
 
     const root = this.root();
 
@@ -128,19 +135,32 @@ export class LessonStore {
       }
 
       await this.backend.applyPatch(root, { text: proposal.diff, file: '' }, { threeWay: false, commit: false });
-
-      if (commit && others === 0) {
-        await this.backend.stage(root, [file]);
-        await this.backend.commit(root, note === '' ? OWN_RULE_COMMIT_MESSAGE : RULES_COMMIT_MESSAGE, false);
-      }
     }, { after: () => this.changes.refresh() });
 
     if (!result.ok) {
       return false;
     }
 
-    // Pas na het toevoegen: alleen een regel die echt in CLAUDE.md staat, wordt onthouden.
-    await this.action.run(() => this.backend.adoptRule(root, rule, note), { after: () => this.load() });
+    // Pas na het toevoegen: alleen een regel die echt in CLAUDE.md staat, wordt onthouden. En vóór de commit: de regel
+    // staat er dan al, wat de commit ook doet.
+    const adopted = await this.action.run(() => this.backend.adoptRule(root, rule, note, event), { report: () => false, after: () => this.load() });
+
+    if (!adopted.ok) {
+      this.toasts.error(`Added the rule to ${file}, but the app could not record it: ${describeError(adopted.error)} Its note stays on the board.`);
+    }
+
+    if (commit && others === 0) {
+      const committed = await this.action.run(async () => {
+        await this.backend.stage(root, [file]);
+        await this.backend.commit(root, note === '' ? OWN_RULE_COMMIT_MESSAGE : RULES_COMMIT_MESSAGE, false);
+      }, { report: () => false, after: () => this.changes.refresh() });
+
+      if (!committed.ok) {
+        this.toasts.error(`Added the rule to ${file}, but the commit failed: ${describeError(committed.error)} Commit it yourself in Changes.`);
+
+        return true;
+      }
+    }
 
     if (commit && others === 0) {
       this.toasts.success(`Added the rule to ${file} and committed it.`);

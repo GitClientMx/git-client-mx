@@ -162,6 +162,19 @@ describe('Routines op de worktrees-pagina', () => {
     await vi.waitFor(() => expect(backend.pauseRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'tests'));
   });
 
+  it('zet de schakelaar Active terug als pauzeren mislukt', async () => {
+    backend.pauseRoutine.mockRejectedValue(new Error('settings are read-only'));
+    const root = await render();
+    const active = root.querySelector<HTMLInputElement>('.routine__active input[role="switch"]') as HTMLInputElement;
+
+    active.click();
+    expect(active.checked).toBe(false);
+
+    await vi.waitFor(() => expect(backend.pauseRoutine).toHaveBeenCalled());
+    await vi.waitFor(() => expect(active.checked).toBe(true));
+    expect(root.querySelector('.routine__active-text')?.textContent).toBe('Active');
+  });
+
   it('toont de reden als Run now wordt geweigerd', async () => {
     backend.runRoutine.mockRejectedValue(new AppError('routine_blocked', 'paused: You paused it.'));
     const root = await render();
