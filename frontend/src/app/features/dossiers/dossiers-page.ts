@@ -17,6 +17,7 @@ import { Lookup } from '../lookup/lookup';
 import { LOOKUPS } from '../lookup/lookups';
 import { buildDossiers, DossierTarget, WorkingAgent } from './dossier-list';
 import { DossierIssues } from './dossier-issues';
+import { DossierRequests } from './dossier-requests';
 import { DossierStart } from './dossier-start';
 import { allClearText, planProgress } from './dossier-start-text';
 
@@ -31,7 +32,7 @@ import { allClearText, planProgress } from './dossier-start-text';
  */
 @Component({
   selector: 'app-dossiers-page',
-  imports: [DossierIssues, DossierStart, DossierStepper, Icon, RouterLink],
+  imports: [DossierIssues, DossierRequests, DossierStart, DossierStepper, Icon, RouterLink],
   templateUrl: './dossiers-page.html',
   styleUrl: './dossiers-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
