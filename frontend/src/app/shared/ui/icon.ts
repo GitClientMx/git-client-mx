@@ -375,10 +375,12 @@ export type IconName =
           <svg:path d="M7 19a5 5 0 0 1-.7-9.95A6.5 6.5 0 0 1 18.5 9a4.5 4.5 0 0 1-.5 10z" />
         }
         @case ('hat') {
-          <!-- Een gleufhoed: een agent die op pad gaat. De bol met de gleuf, het lint en de rand. -->
-          <svg:path d="M6 13.5L7.5 7.5c.3-1.3 1.5-2 2.7-1.5L12 7l1.8-1c1.2-.5 2.4.2 2.7 1.5L18 13.5" />
-          <svg:path d="M6.5 11.5c3.5 1.2 7.5 1.2 11 0" />
-          <svg:path d="M6 13.2C3.5 13.8 2 14.7 2 15.7 2 17.5 6.5 19 12 19s10-1.5 10-3.3c0-1-1.5-1.9-4-2.5" />
+          <!-- Een geheim agent: een gleufhoed met een rechte rand en een bril eronder. -->
+          <svg:path d="M3 11h18" />
+          <svg:path d="M6.5 11l1.2-5.2c.2-.8 1-1.2 1.8-.9L12 6l2.5-1.1c.8-.3 1.6.1 1.8.9L17.5 11" />
+          <svg:circle cx="7.5" cy="16.5" r="2.5" />
+          <svg:circle cx="16.5" cy="16.5" r="2.5" />
+          <svg:path d="M10 16.5c1.2-1 2.8-1 4 0" />
         }
       }
     </svg>
