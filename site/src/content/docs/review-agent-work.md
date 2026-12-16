@@ -102,9 +102,26 @@ Spotted two lines you want changed?
    this line…** (or **Comment on these lines…**) does the same.
 3. A box opens under the diff, with the file, the lines and their code. Write your comment and press **Save comment**
    (`Ctrl+Enter`); **Cancel** (`Escape`) drops it. The comment then stands as a row under its line.
-4. Under **Your comments on this branch** every comment is listed, with the file, the lines and the text of those
-   lines, and a tick box. Press **Send N to agent**. The comments go to the agent as one task. If Claude Code runs in a
-   terminal in the app, the task is typed there; otherwise it is copied to the clipboard, ready to paste.
+4. Press **Send N comments to &lt;agent&gt;** at the bottom. As long as you have open comments the agent has not had yet,
+   this is the main button and **Merge into main…** steps back. The comments go to the agent as one task (at most 30 at a
+   time). If Claude Code runs in a terminal in the app, the task is typed there; otherwise it is copied to the clipboard,
+   ready to paste.
+
+**Your comments on this branch** stays under the diff, with every comment, its file and lines, the text of those lines
+and a tick box; **Send N to agent** there sends only the ones you tick. Click the place of a comment (such as
+`src/server.ts, line 21`) to open that file, scroll the diff to the line and show the comment in the box.
+
+You can see where you are at a glance:
+
+- the line above the reading order says how much you read and how many comments are open and not sent, such as
+  *1 of 2 read · 2 open comments · 1 not sent*;
+- a file with open comments shows their number in the reading order;
+- the line at the bottom says *Comments sent at 14:32; waiting for the agent* until the agent commits again, and then
+  *2 of 3 comments addressed*.
+
+When the agent comes back with new commits, the row under **Dossiers** says **Review &lt;agent&gt; again** with how many of
+your comments were addressed, and the dossier opens with **Changed since last round** already shown. While you wait,
+the row says *Comments sent, no new commits yet*.
 
 Click one of your own comment rows in the diff to open it in the same box: the whole text, the replies of the agent and
 its state, with **Mark addressed** (or **Reopen**) and **Delete**. A comment cannot be edited; delete it and write a new

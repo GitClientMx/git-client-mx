@@ -6,6 +6,7 @@ import { operationTexts } from '../operation/operation-bar';
 import { Landing, NO_LANDING } from '../../core/state/landing-store';
 import { notInBase, openRequest, requestLabel, unpushed, workSteps } from './work-evidence';
 import { shortNames } from '../../shared/paths';
+import { ReviewRound } from '../review/review-round';
 
 /**
  * Waar een rij van de werkbak heen gaat: een route, en de worktree die daar gekozen moet zijn. Bij het
@@ -68,6 +69,8 @@ export interface DossierSources {
   base: string;
   /** Waar eigen werk landt: de hoofdbranch, wat er nog niet in zit, en de pull request (core/state/landing-store). */
   landing?: Landing;
+  /** De review-ronde per agent-branch (uit de eigen opmerkingen); een branch zonder opmerkingen ontbreekt. */
+  rounds?: ReadonlyMap<string, ReviewRound>;
 }
 
 /** Wat bovenaan staat: hoe lager, hoe meer werk erop wacht (docs/ONTWIKKELEN.md, De werkbak). */
@@ -119,7 +122,7 @@ export function buildDossiers(sources: DossierSources): DossierOverview {
     } else if (state === AgentState.AgentWorking || (worktree.agent && worktree.locked && worktree.status === null)) {
       working.push(workingAgent(worktree, state === AgentState.AgentWorking ? 'Working' : 'Running'));
     } else if ((worktree.agent || state === AgentState.AgentDone) && worktree.ahead > 0 && !worktree.contained) {
-      turns.push({ rank: 'review', item: reviewItem(worktree, sources.base) });
+      turns.push({ rank: 'review', item: reviewItem(worktree, sources.base, sources.rounds?.get(worktree.branch) ?? null) });
     }
   }
 
@@ -214,11 +217,15 @@ function questionItem(worktree: WorktreeInfo, blocked: boolean): DossierItem {
   };
 }
 
-/** Een agent met eigen commits die nog niet in de wachtrij staat. */
-function reviewItem(worktree: WorktreeInfo, base: string): DossierItem {
+/**
+ * Een agent met eigen commits die nog niet in de wachtrij staat. Met een review-ronde: kwam de agent na je opmerkingen
+ * terug, dan is het een nieuwe ronde (`again`, met hoeveel er afgehandeld is); kwam hij nog niet terug, dan wacht je op hem.
+ */
+function reviewItem(worktree: WorktreeInfo, base: string, round: ReviewRound | null): DossierItem {
 
   const conflicts = worktree.conflicts.length;
   const overlap = worktree.overlaps[0];
+  const waiting = round !== null && round.lastSent !== null && !round.back && round.unsent.length === 0;
   let note = '';
   let noteTone: DossierTone = 'warning';
 
@@ -227,13 +234,17 @@ function reviewItem(worktree: WorktreeInfo, base: string): DossierItem {
     noteTone = 'danger';
   } else if (overlap !== undefined) {
     note = `Overlaps with ${overlap.name}`;
+  } else if (waiting) {
+    note = 'Comments sent, no new commits yet';
   }
+
+  const again = round !== null && round.back;
 
   return {
     id: `review:${worktree.path}`,
     kind: 'review',
-    title: `Review ${worktree.name}`,
-    detail: worktree.status?.message.trim() || worktree.subject,
+    title: again ? `Review ${worktree.name} again` : `Review ${worktree.name}`,
+    detail: again ? `${round.addressed} of ${plural(round.sent, 'comment')} addressed` : worktree.status?.message.trim() || worktree.subject,
     note,
     noteTone,
     steps: [

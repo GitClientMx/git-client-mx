@@ -1,14 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, BackendEvent, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
-import { plural, shortHash } from '../../shared/format';
+import { shortHash } from '../../shared/format';
 import { RequestActions } from '../requests/request-actions';
 import { MAX_SEND } from '../requests/request-comments';
 import { ReviewComments } from './review-comments';
-import { AgentDelivery } from '../../shared/ui/agent-delivery';
 import { toggled } from '../../shared/toggled';
 
 /** Waar een lokaal gesprek staat, in woorden: `internal/a.go, lines 12 to 15`. */
@@ -131,7 +130,13 @@ export function wasSent(thread: LocalThread): boolean {
                   [attr.aria-label]="'Send ' + place(thread) + ' to the agent'"
                   (change)="toggle(thread.id)"
                 />
-                <code>{{ place(thread) }}</code>
+                @if (jumps()) {
+                  <button type="button" class="local__jump" title="Show this line in the diff" (click)="jump.emit(thread)">
+                    <code>{{ place(thread) }}</code>
+                  </button>
+                } @else {
+                  <code>{{ place(thread) }}</code>
+                }
                 <span class="local__badge">{{ state(thread) }}</span>
                 @if (sent(thread)) {
                   <span class="local__badge">sent</span>
@@ -227,6 +232,20 @@ export function wasSent(thread: LocalThread): boolean {
       font-size: var(--font-size-sm);
     }
 
+    .local__jump {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--color-accent);
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
     .local__delete {
       margin-left: auto;
     }
@@ -283,7 +302,6 @@ export function wasSent(thread: LocalThread): boolean {
 })
 export class LocalReview {
 
-  private readonly agentDelivery = inject(AgentDelivery);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly toasts = inject(ToastStore);
@@ -294,6 +312,11 @@ export class LocalReview {
   readonly branch = input.required<string>();
   /** De worktree van de agent van deze branch; Send to agent gaat daarheen. */
   readonly path = input.required<string>();
+  /** Of de plaats van een gesprek een knop is die naar zijn regel in de diff springt (review-dossier). */
+  readonly jumps = input(false);
+
+  /** Een klik op de plaats van een gesprek, als `jumps` aan staat. */
+  readonly jump = output<LocalThread>();
 
   protected readonly threads = signal<LocalThread[]>([]);
   protected readonly statuses = signal<ReadonlyMap<string, LocalThreadStatus>>(new Map());
@@ -409,27 +432,11 @@ export class LocalReview {
    */
   protected async send(): Promise<void> {
 
-    const root = this.repositories.repository()?.root;
-    const ids = this.chosen();
-
-    if (root === undefined || ids.length === 0) {
-      return;
-    }
-
     this.sending.set(true);
 
     try {
-      const delivery = await this.backend.sendLocalReview(root, this.path(), ids);
-
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent ${plural(ids.length, 'comment')} to Claude Code.`,
-        what: 'the task',
-        copied: `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`,
-      });
-
-      await this.read(root, this.branch(), false);
-    } catch (error) {
-      this.toasts.failure(error);
+      // Na het versturen leest de lijst opnieuw via ReviewComments.saved; de badge "sent" volgt daaruit.
+      await this.reviews.send(this.path(), this.chosen());
     } finally {
       this.sending.set(false);
     }

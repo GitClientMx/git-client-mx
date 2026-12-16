@@ -30,7 +30,7 @@ The rows are ordered by how much other work is waiting on them:
 | 1 | *… is stuck* | an agent reports that it cannot go on |
 | 2 | *… needs an answer* | an agent waits for an answer or an approval |
 | 3 | *Merging …*, *… can't enter main* | an operation of your own is in progress, or the [merge queue](../merge-queue/) hit a conflict |
-| 4 | *Review …* | an agent has commits to review, or the queue is done with it (passed or failed) |
+| 4 | *Review …* | an agent has commits to review, or the queue is done with it (passed or failed); *Review … again* when it committed after you sent it comments |
 | 5 | *Your work on …* | your own changes are not committed, not pushed, in an open pull request or not in the main branch yet |
 
 Within one group the oldest comes first. A [bisect](../bisect/) is not listed: it has its own bar.
@@ -148,8 +148,11 @@ it.
   unread one opens. The marks are remembered for this branch on this computer, and a file that changed afterwards says
   **Changed since you read it**. Below the list is **What you asked**.
 - **+** next to a line in the diff (or **C** with lines selected) opens a box under the diff to write a comment for
-  the agent; a click on a comment row opens it there again. **Your comments on this branch** under the diff lists them,
-  with **Send to agent**.
+  the agent; a click on a comment row opens it there again. **Your comments on this branch** under the diff lists them;
+  click the place of one to jump to its line. The line above the reading order counts what you read and how many
+  comments are open or not sent, and a file shows the number of its open comments.
+- While you have comments the agent has not had yet, **Send N comments to** the agent is the main button at the bottom.
+  After sending, the bottom line says you wait for the agent; once it commits again, how many comments it addressed.
 - **Changed since last round** shows what the agent changed since you last sent it comments.
 - **Evidence** lists what holds you back first (conflicts, failed tests, review remarks, files outside the request),
   then what is fine. **More checks…** shows the commits, related tests and the other checks of the

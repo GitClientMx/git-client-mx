@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { ChangesStore } from '../../core/state/changes-store';
@@ -8,6 +8,7 @@ import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StashStore } from '../../core/state/stash-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
+import { Backend } from '../../core/wails/backend';
 import { DossierStepper } from '../../shared/dossier/dossier-stepper';
 import { KIND_LOOK } from '../../shared/dossier/dossier-kind';
 import { plural, timeAgo } from '../../shared/format';
@@ -15,6 +16,8 @@ import { Icon } from '../../shared/ui/icon';
 import { checkHealth } from '../health/health-dialog';
 import { Lookup } from '../lookup/lookup';
 import { LOOKUPS } from '../lookup/lookups';
+import { ReviewComments } from '../review/review-comments';
+import { ReviewRound, reviewRound } from '../review/review-round';
 import { buildDossiers, DossierTarget, WorkingAgent } from './dossier-list';
 import { DossierIssues } from './dossier-issues';
 import { DossierRequests } from './dossier-requests';
@@ -46,6 +49,8 @@ export class DossiersPage {
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
+  private readonly backend = inject(Backend);
+  private readonly reviews = inject(ReviewComments);
   protected readonly stashes = inject(StashStore);
   protected readonly lookup = inject(Lookup);
   /** De rustige lijst rechts: wat je vaak opzoekt, zonder Worktrees, Changes, History en Repository (die zijn tabs); alles staat in het menu van Look up. */
@@ -59,7 +64,22 @@ export class DossiersPage {
       status: this.changes.status(),
       base: this.worktrees.base() || this.queue.base() || 'main',
       landing: this.landing.landing(),
+      rounds: this.rounds(),
     }),
+  );
+
+  /** De review-ronde per agent-branch met eigen commits, voor "Review … again" en "Comments sent". */
+  private readonly rounds = signal<ReadonlyMap<string, ReviewRound>>(new Map());
+  /** Telt de lees-acties voor de rondes; alleen de laatste mag de uitkomst zetten. */
+  private roundRun = 0;
+
+  /** Welke branches een ronde kunnen hebben, met hun laatste commit: alleen bij een andere sleutel wordt er opnieuw gelezen. */
+  private readonly roundKey = computed(() =>
+    this.worktrees
+      .worktrees()
+      .filter((worktree) => !worktree.current && worktree.ahead > 0 && !worktree.contained)
+      .map((worktree) => `${worktree.branch}\n${worktree.head}`)
+      .join('\n'),
   );
   /** Wat er wel loopt als niets op de gebruiker wacht: de agents, en hoe de branch tegenover zijn upstream staat (canvas D33). */
   protected readonly quiet = computed(() => allClearText(this.overview().working.length, this.changes.status()));
@@ -71,6 +91,49 @@ export class DossiersPage {
 
     destroyRef.onDestroy(this.worktrees.watch());
     destroyRef.onDestroy(this.queue.watch());
+
+    // Na een nieuwe commit van een agent, of een opmerking die verandert of verstuurd wordt: de rondes opnieuw.
+    effect(() => {
+      this.roundKey();
+      this.reviews.saved();
+
+      const root = this.repositories.repository()?.root;
+
+      untracked(() => void this.loadRounds(root));
+    });
+  }
+
+  /**
+   * Leest de opmerkingen en hun stand per agent-branch. Een branch waarvan het lezen mislukt, telt als zonder
+   * opmerkingen: de rij blijft dan een gewone review, het dossier zelf meldt de fout.
+   */
+  private async loadRounds(root: string | undefined): Promise<void> {
+
+    const run = ++this.roundRun;
+
+    if (root === undefined) {
+      this.rounds.set(new Map());
+
+      return;
+    }
+
+    const agents = this.worktrees.worktrees().filter((worktree) => !worktree.current && worktree.ahead > 0 && !worktree.contained);
+    const found = await Promise.all(
+      agents.map(async (worktree): Promise<[string, ReviewRound] | null> => {
+        try {
+          const [threads, statuses] = await Promise.all([this.backend.localReviewThreads(root, worktree.branch), this.backend.localReviewStatuses(root, worktree.branch)]);
+
+          return threads.length === 0 ? null : [worktree.branch, reviewRound(threads, statuses, worktree.commitTime)];
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    // Een latere lees-actie is al begonnen: die heeft de nieuwere stand.
+    if (run === this.roundRun) {
+      this.rounds.set(new Map(found.filter((entry) => entry !== null)));
+    }
   }
 
   /** De regel met commits en bestanden van een agent: "3 commits · 14 files". */

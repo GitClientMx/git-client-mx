@@ -8,13 +8,22 @@ import { Splitter } from '../ui/splitter';
 import { ViewportSize } from '../ui/viewport-size';
 import { DiffPreferences } from './diff-preferences';
 import { DiffNote, DiffRow, lineKey, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
-import { withNotes } from './diff-notes';
+import { numberOf, withNotes } from './diff-notes';
 import { MovedSets } from './structure';
 import { Piece, diffTokens, mergePieces } from './diff-syntax';
 import { lineSegments } from './word-diff';
 
 /** Onder elkaar of naast elkaar. */
 export type DiffMode = 'unified' | 'split';
+
+/** Een regel van het bestand om in beeld te brengen: het nummer aan de nieuwe of de oude kant. */
+export interface DiffReveal {
+  side: 'new' | 'old';
+  line: number;
+}
+
+/** Hoeveel rijen boven een gevraagde regel nog in beeld blijven, voor de context. */
+const REVEAL_ABOVE = 3;
 
 /** Een knop in de kop van elke hunk, zoals "Hunk stagen"; het icoon staat in het contextmenu. */
 export interface HunkAction {
@@ -86,6 +95,8 @@ export class DiffViewer {
   readonly notes = input<readonly DiffNote[]>([]);
   /** Of elke regel bij aanwijzen een + heeft om er commentaar bij te schrijven (review van een agent-branch). */
   readonly commentable = input(false);
+  /** Een regel om naartoe te scrollen; een nieuw object scrolt opnieuw, ook naar dezelfde regel. */
+  readonly reveal = input<DiffReveal | null>(null);
 
   readonly toggleLine = output<LineToggle>();
   readonly hunkAction = output<{ hunk: number; action: string }>();
@@ -108,7 +119,10 @@ export class DiffViewer {
   private readonly tokens = computed(() => (this.preferences.syntax() ? diffTokens(this.diff()) : new Map<string, Token[]>()));
 
   private readonly viewport = viewChild.required<CdkVirtualScrollViewport, ElementRef<HTMLElement>>(CdkVirtualScrollViewport, { read: ElementRef });
+  private readonly scroller = viewChild.required(CdkVirtualScrollViewport);
   private readonly probe = viewChild.required<ElementRef<HTMLElement>>('probe');
+  /** De laatste `reveal` waarheen gescrold is. */
+  private revealed: DiffReveal | null = null;
   private readonly leftBar = viewChild<ElementRef<HTMLElement>>('leftBar');
   private readonly rightBar = viewChild<ElementRef<HTMLElement>>('rightBar');
 
@@ -160,6 +174,24 @@ export class DiffViewer {
 
         this.shift.set({ left: 0, right: 0 });
       });
+    });
+
+    // Naar de gevraagde regel scrollen, één keer per vraag: zodra de diff met die regel er is. Daarna scrolt de
+    // gebruiker zelf, ook als de rijen veranderen (een opmerking erbij).
+    effect(() => {
+      const target = this.reveal();
+      const rows = this.rows();
+
+      if (target === null || target === this.revealed) {
+        return;
+      }
+
+      const index = rows.findIndex((row) => numberOf(row, target.side) === target.line);
+
+      if (index !== -1) {
+        this.revealed = target;
+        untracked(() => this.scroller().scrollToIndex(Math.max(0, index - REVEAL_ABOVE)));
+      }
     });
   }
 

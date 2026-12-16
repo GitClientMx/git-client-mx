@@ -1,6 +1,7 @@
 import { AgentState, AgentStatus, ChangeKind, ConflictKind, OperationKind, QueueState, SmellKind } from '../../core/wails/backend';
 import { stepSummary } from '../../shared/dossier/dossier-step';
-import { agentWorktree, file, HEAD, queueItem, requestInfo, runningOperation, status, worktree } from '../../testing/fake-backend';
+import { agentWorktree, file, HEAD, localStatus, localThread, queueItem, requestInfo, runningOperation, status, worktree } from '../../testing/fake-backend';
+import { reviewRound } from '../review/review-round';
 import { attentionTarget, buildDossiers, DossierSources, jumpsToQuestion, QUESTION_DOSSIER, REVIEW_DOSSIER, WORKTREES_VIEW } from './dossier-list';
 
 /** Een melding van een agent, zoals report_status die geeft. */
@@ -41,6 +42,29 @@ describe('buildDossiers', () => {
     expect(question.note).toBe('Agent is paused');
     expect(stepSummary(question.steps)).toBe('Asks you · 2 of 4');
     expect(question.target).toEqual({ route: '/dossiers/question', worktree: 'C:\\projects\\demo\\.claude\\worktrees\\api-docs' });
+  });
+
+  it('noemt een review opnieuw als de agent na je opmerkingen terugkwam, en zegt het als je nog op hem wacht', () => {
+    const sent = new Date('2026-12-16T10:00:00Z');
+    const threads = [localThread({ id: 'a', sent }), localThread({ id: 'b', sent })];
+    const statuses = [localStatus({ id: 'a', state: 'addressed' }), localStatus({ id: 'b' })];
+    const back = agentWorktree('rate-limit', { status: reported(AgentState.AgentDone), commitTime: new Date('2026-12-16T11:00:00Z') });
+    const waiting = agentWorktree('api-docs', { status: reported(AgentState.AgentDone), commitTime: new Date('2026-12-16T09:00:00Z') });
+
+    const overview = buildDossiers(sources({
+      worktrees: [worktree(), back, waiting],
+      rounds: new Map([
+        [back.branch, reviewRound(threads, statuses, back.commitTime)],
+        [waiting.branch, reviewRound(threads, statuses, waiting.commitTime)],
+      ]),
+    }));
+
+    const [again, still] = overview.yourTurn;
+
+    expect(again.title).toBe('Review rate-limit again');
+    expect(again.detail).toBe('1 of 2 comments addressed');
+    expect(still.title).toBe('Review api-docs');
+    expect(still.note).toBe('Comments sent, no new commits yet');
   });
 
   it('noemt een agent zonder eigen commits niet als review, en een werkende agent onder Agents working', () => {

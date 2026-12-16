@@ -1,3 +1,4 @@
+import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -147,6 +148,71 @@ describe('ReviewDossier', () => {
       TestBed.inject(ReviewComments).close();
       vi.restoreAllMocks();
     }
+  });
+
+  it('telt open opmerkingen per bestand en in de kop, en maakt versturen de hoofdknop zolang er iets te versturen is', async () => {
+    backend.localReviewThreads.mockResolvedValue([
+      localThread({ id: 'a', path: 'src/server.ts', line: 3 }),
+      localThread({ id: 'b', path: 'src/server.ts', line: 9 }),
+      localThread({ id: 'c', path: 'src/rate-limit.ts', line: 1 }),
+    ]);
+    backend.localReviewStatuses.mockResolvedValue([localStatus({ id: 'a' }), localStatus({ id: 'b' }), localStatus({ id: 'c', state: 'addressed' })]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.order__count')?.textContent?.trim()).toBe('1 of 2 read · 2 open comments · 2 not sent'));
+    expect(text(root, '.file__comments')).toEqual(['2']);
+    expect(root.querySelector('.comments__count')?.textContent?.trim()).toBe('3');
+    expect(root.querySelector('.decision__text')?.textContent?.trim()).toBe('1 file left to read · 2 comments not sent yet');
+    expect(text(root, '.decision button')).toEqual(['Remove…', 'Add to merge queue', 'Merge into main…', 'Send 2 comments to rate-limit']);
+    expect(root.querySelector('.decision .button--primary')?.textContent?.trim()).toBe('Send 2 comments to rate-limit');
+
+    // Versturen gaat naar de worktree van de agent; daarna zijn ze verstuurd en is mergen weer de hoofdknop.
+    backend.sendLocalReview.mockResolvedValue({ sent: true, terminal: 't1', prompt: 'p' });
+    backend.localReviewThreads.mockResolvedValue([
+      localThread({ id: 'a', path: 'src/server.ts', line: 3, sent: new Date() }),
+      localThread({ id: 'b', path: 'src/server.ts', line: 9, sent: new Date() }),
+      localThread({ id: 'c', path: 'src/rate-limit.ts', line: 1 }),
+    ]);
+    root.querySelector<HTMLButtonElement>('.decision .button--primary')?.click();
+
+    await vi.waitFor(() => expect(backend.sendLocalReview).toHaveBeenCalledWith(REPOSITORY.root, PATH, ['a', 'b']));
+    await vi.waitFor(() => expect(root.querySelector('.decision .button--primary')?.textContent?.trim()).toBe('Merge into main…'));
+    expect(root.querySelector('.decision__text')?.textContent).toContain('waiting for the agent');
+  });
+
+  it('springt vanuit de lijst naar het bestand en de regel van een opmerking', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    // jsdom heeft geen Element.scrollTo; dat de diff naar regel 21 scrolt, staat in de spec van DiffViewer.
+    const scroll = vi.spyOn(CdkVirtualScrollViewport.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    backend.worktreeDiff.mockResolvedValue({ ...TWO_HUNKS, oldPath: 'src/server.ts', newPath: 'src/server.ts' });
+    backend.localReviewThreads.mockResolvedValue([localThread({ path: 'src/server.ts', line: 21, body: 'Why a new line?' })]);
+    backend.localReviewStatuses.mockResolvedValue([localStatus()]);
+
+    try {
+      const root = await render();
+
+      await vi.waitFor(() => expect(root.querySelector('.local__jump')).not.toBeNull());
+      root.querySelector<HTMLButtonElement>('.local__jump')?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('.file--current .file__path')?.textContent).toBe('src/server.ts'));
+      await vi.waitFor(() => expect(root.querySelector('app-review-composer .composer__body')?.textContent).toBe('Why a new line?'));
+      await vi.waitFor(() => expect(scroll).toHaveBeenCalled());
+    } finally {
+      TestBed.inject(ReviewComments).close();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('opent de vergelijking met de vorige ronde vanzelf als de agent na je opmerkingen terugkwam', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('rate-limit', { ahead: 2, commitTime: new Date('2026-12-16T11:00:00Z') })]));
+    backend.localReviewThreads.mockResolvedValue([localThread({ sent: new Date('2026-12-16T10:00:00Z') })]);
+    backend.localReviewStatuses.mockResolvedValue([localStatus({ state: 'addressed' })]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelector('.material__round')).not.toBeNull());
+    expect(root.querySelector('.decision__text')?.textContent).toContain('1 of 1 comment addressed');
   });
 
   it('zegt het als de agent er niet meer is', async () => {

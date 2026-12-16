@@ -5,6 +5,8 @@ import { ToastStore } from '../../core/state/toast-store';
 import { Backend, FileDiff } from '../../core/wails/backend';
 import { DiffMenuAction } from '../../shared/diff/diff-panel';
 import { DiffLines } from '../../shared/diff/diff-rows';
+import { plural } from '../../shared/format';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 import { LineSpot, RequestActions } from '../requests/request-actions';
 import { ReviewTarget, reviewTarget } from './review-target';
 
@@ -41,6 +43,7 @@ export class ReviewComments {
   private readonly repositories = inject(RepositoryStore);
   private readonly requests = inject(RequestActions);
   private readonly toasts = inject(ToastStore);
+  private readonly agentDelivery = inject(AgentDelivery);
 
   /** Telt de wijzigingen aan de gesprekken: lijsten en rijen in de diff lezen opnieuw als dit verandert. */
   readonly saved = signal(0);
@@ -119,6 +122,36 @@ export class ReviewComments {
     try {
       await this.backend.addLocalReviewComment(root, branch, path, target.line, target.endLine, target.side, target.code, text);
       this.draft.set(null);
+      this.changed();
+
+      return true;
+    } catch (error) {
+      this.toasts.failure(error);
+
+      return false;
+    }
+  }
+
+  /**
+   * Geeft de agent in de worktree op `path` de gesprekken `ids` als één opdracht. Draait hij in een terminal van de app,
+   * dan zet Go de opdracht daar in; anders gaat hij naar het klembord. Geeft `true` als het lukte (ook via het klembord).
+   */
+  async send(path: string, ids: readonly string[]): Promise<boolean> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined || ids.length === 0) {
+      return false;
+    }
+
+    try {
+      const delivery = await this.backend.sendLocalReview(root, path, [...ids]);
+
+      this.agentDelivery.deliver(delivery, {
+        sent: `Sent ${plural(ids.length, 'comment')} to Claude Code.`,
+        what: 'the task',
+        copied: `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`,
+      });
       this.changed();
 
       return true;

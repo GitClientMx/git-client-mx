@@ -8,6 +8,7 @@ import { WorktreeStore } from '../../core/state/worktree-store';
 import { Backend, LocalThread, LocalThreadStatus, MergeDossier, QueueItem, QueueState, ReadEntry, ReadOrder, WorktreeInfo } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
+import { DiffReveal } from '../../shared/diff/diff-viewer';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
@@ -17,6 +18,8 @@ import { Icon } from '../../shared/ui/icon';
 import { LocalReview } from '../review/local-review';
 import { ReviewComments } from '../review/review-comments';
 import { ReviewComposer } from '../review/review-composer';
+import { reviewRound, roundStatus, roundSummary } from '../review/review-round';
+import { MAX_SEND } from '../requests/request-comments';
 import { RoundDiff } from '../review/round-diff';
 import { readSections, readStat } from '../review/read-order-text';
 import { mergedBoundaryFiles } from '../worktrees/boundaries';
@@ -71,6 +74,16 @@ export class ReviewDossier {
   protected readonly statuses = signal<LocalThreadStatus[]>([]);
   /** Of de vergelijking met de vorige ronde onder de diff staat. */
   protected readonly showRound = signal(false);
+  /** De regel waar de diff heen scrolt na een klik in de lijst met commentaar. */
+  protected readonly reveal = signal<DiffReveal | null>(null);
+  protected readonly sendingComments = signal(false);
+  /** Of de ronde-vergelijking al vanzelf open ging voor deze worktree; daarna beslist de gebruiker. */
+  private roundOpenedFor: string | null = null;
+
+  /** De stand van de review: wat open is, wat nog niet verstuurd, en of de agent na het versturen terug is. */
+  protected readonly round = computed(() => reviewRound(this.threads(), this.statuses(), this.agent()?.commitTime ?? null));
+  /** Wat Send comments nu verstuurt: de open, nog niet verstuurde gesprekken, hoogstens zoveel als in één opdracht past. */
+  protected readonly toSend = computed(() => this.round().unsent.slice(0, MAX_SEND));
   /** De opmerkingen van de gebruiker en van Claude bij het gekozen bestand, voor onder hun regel in de diff. */
   protected readonly notes = computed(() => reviewNotes(this.store.selectedFile()?.path ?? null, this.threads(), this.statuses(), this.item()?.review?.findings ?? []));
 
@@ -121,6 +134,11 @@ export class ReviewDossier {
     }
 
     const parts = [this.unread() === 0 ? 'Everything read' : `${plural(this.unread(), 'file')} left to read`];
+    const status = roundStatus(this.round());
+
+    if (status !== '') {
+      parts.push(status);
+    }
 
     if (item !== null) {
       parts.push(QUEUE_TEXT[item.state] ?? 'In the merge queue');
@@ -146,6 +164,15 @@ export class ReviewDossier {
     const behind = this.item()?.behind ?? [];
 
     return behind.length > 0 ? `Tested on top of ${behind.join(' and ')}: it can land after that has landed` : 'Lands when the merge queue says it is ready';
+  });
+
+  /** De regel boven de leesvolgorde: `1 of 2 read · 2 open comments · 1 not sent`. */
+  protected readonly countText = computed(() => {
+    if (!this.loaded()) {
+      return 'Loading…';
+    }
+
+    return [`${this.total() - this.unread()} of ${this.total()} read`, roundSummary(this.round())].filter((part) => part !== '').join(' · ');
   });
 
   protected readonly badge = fileBadge;
@@ -182,6 +209,17 @@ export class ReviewDossier {
 
     // Weg uit het dossier: een half geschreven commentaar hoort niet bij de volgende pagina.
     destroyRef.onDestroy(() => this.reviews.close());
+
+    // De agent is terug na het versturen: dan opent het dossier met wat er sinds de vorige ronde veranderde, één keer.
+    effect(() => {
+      const agent = this.agent();
+      const back = this.round().back;
+
+      if (agent !== null && back && this.roundOpenedFor !== agent.path) {
+        this.roundOpenedFor = agent.path;
+        untracked(() => this.showRound.set(true));
+      }
+    });
 
     // Een gesprek dat in de diff geschreven is, staat meteen als rij onder zijn regel.
     effect(() => {
@@ -224,9 +262,41 @@ export class ReviewDossier {
   /** Kiest een bestand uit de leesvolgorde en toont zijn diff. */
   protected choose(entry: ReadEntry): void {
 
-    const file = this.store.files()?.find((item) => item.path === entry.path);
+    this.reveal.set(null);
+    this.show(entry.path);
+  }
 
-    if (file !== undefined) {
+  /** Hoeveel open opmerkingen er bij een bestand staan; 0 als geen. */
+  protected openIn(path: string): number {
+
+    return this.round().openByPath.get(path) ?? 0;
+  }
+
+  /** Een klik op de plaats van een gesprek in de lijst: zijn bestand, de diff bij zijn regel, en het gesprek in de composer. */
+  protected jumpTo(branch: string, thread: LocalThread): void {
+
+    this.show(thread.path);
+    this.reveal.set({ side: thread.side === 'old' ? 'old' : 'new', line: thread.endLine > thread.line ? thread.endLine : thread.line });
+    this.reviews.open(branch, thread.id);
+  }
+
+  /** Send N comments to agent: de open, nog niet verstuurde gesprekken als één opdracht naar de agent. */
+  protected async sendComments(agent: WorktreeInfo): Promise<void> {
+
+    this.sendingComments.set(true);
+
+    try {
+      await this.reviews.send(agent.path, this.toSend());
+    } finally {
+      this.sendingComments.set(false);
+    }
+  }
+
+  private show(path: string): void {
+
+    const file = this.store.files()?.find((item) => item.path === path);
+
+    if (file !== undefined && file.path !== this.store.selectedFile()?.path) {
       this.store.selectFile(file);
     }
   }

@@ -13,7 +13,7 @@ import { beforeContextMenus, linesAt, selectedLinesIn, selectedTextAt } from '..
 import { DiffPreferences } from './diff-preferences';
 import { DiffLines, DiffNote, diffLinesBetween } from './diff-rows';
 import { DiffSummary } from './diff-summary';
-import { DiffMode, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
+import { DiffMode, DiffReveal, DiffViewer, HunkAction, LineToggle } from './diff-viewer';
 import { ImageDiff } from './image-diff';
 import { StructureScope, movedLinesOf } from './structure';
 import { StructureSummary } from './structure-summary';
@@ -92,6 +92,8 @@ export class DiffPanel {
    * de geselecteerde regels. De functie krijgt de regels (de selectie als de + daarin valt, anders die ene regel).
    */
   readonly comment = input<((lines: DiffLines) => void) | null>(null);
+  /** Een regel om naartoe te scrollen zodra de diff er is (zie DiffViewer). */
+  readonly reveal = input<DiffReveal | null>(null);
 
   /**
    * Waar de structuurweergave over gaat. Met een scope heeft de kop de schakelaar "Structure"; zonder
