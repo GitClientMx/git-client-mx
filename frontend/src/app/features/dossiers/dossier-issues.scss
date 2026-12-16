@@ -1,3 +1,5 @@
+@use 'forge-list';
+
 // De open issues op Dossiers (canvas D48): een kaart over de volle breedte, één regel per issue. De kolommen: een stip, de issue,
 // bij wie hij ligt, de reacties en wat een agent ermee doet. In een smal paneel vallen Assigned en Talk weg.
 :host {
@@ -6,144 +8,18 @@
 }
 
 .issues {
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-bg);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
-
-  &__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-    padding: 12px 16px;
-  }
-
-  &__title {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-  }
-
-  &__count {
-    color: var(--color-text-muted);
-    font-size: 12px;
-  }
-
-  &__space {
-    flex: 1;
-  }
-
-  &__filter {
-    width: 200px;
-    height: 28px;
-    padding: 0 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    font-size: 12.5px;
-
-    &:focus {
-      border-color: var(--color-accent);
-      outline: none;
-    }
-  }
-
-  &__stale,
-  &__state,
-  &__empty {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 8px;
-    margin: 0;
-    padding: 10px 16px;
-    border-top: 1px solid var(--color-border);
-    font-size: 12.5px;
-  }
-
-  &__stale {
-    background: color-mix(in srgb, var(--color-warning) 8%, transparent);
-
-    app-icon[data-icon] {
-      color: var(--color-warning);
-    }
-
-    span {
-      flex: 1 1 300px;
-    }
-  }
-
-  &__empty {
-    color: var(--color-text-muted);
-  }
-
-  &__link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-accent);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-  }
-
-  // Dubbele klasse: de kop is ook een .row, die verderop 46 hoog is.
-  &__columns.row {
-    min-height: 0;
-    padding-block: 6px;
-    background: var(--color-bg-subtle);
-    color: var(--color-text-muted);
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  &__list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
+  @include forge-list.card;
 
   &__item {
-    border-top: 1px solid var(--color-border);
-
-    &:hover > .row {
-      background: var(--color-bg-subtle);
-    }
-
     &--open,
     &--open:hover > .row {
       background: color-mix(in srgb, var(--color-accent) 5%, transparent);
     }
   }
-
-  &__foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 14px;
-    padding: 8px 16px;
-    border-top: 1px solid var(--color-border);
-    background: var(--color-bg-subtle);
-    color: var(--color-text-muted);
-    font-size: 12px;
-  }
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 130px 52px 236px;
-  gap: 12px;
-  align-items: center;
-  min-height: 46px;
-  padding: 6px 16px;
-  border-top: 1px solid var(--color-border);
-  font-size: 12.5px;
+  @include forge-list.row(18px minmax(0, 1fr) 130px 52px 236px);
 
   &__mark {
     width: 14px;
@@ -153,14 +29,6 @@
     background: radial-gradient(var(--color-success) 2px, transparent 2.5px);
   }
 
-  &__main {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-  }
-
-  &__title,
   &__who,
   &__idle {
     overflow: hidden;
@@ -168,11 +36,6 @@
     white-space: nowrap;
   }
 
-  &__title {
-    font-weight: 500;
-  }
-
-  &__meta,
   &__talk,
   &__who--none {
     color: var(--color-text-muted);
@@ -220,11 +83,6 @@
     border-color: var(--color-accent);
     color: var(--color-accent);
   }
-}
-
-.issues__list > .issues__item:first-child,
-.issues__item > .row {
-  border-top: 0;
 }
 
 .chip {

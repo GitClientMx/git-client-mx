@@ -1,0 +1,95 @@
+@if (shown()) {
+  <section class="requests" aria-labelledby="dossier-requests-title">
+    <header class="requests__head">
+      <h2 id="dossier-requests-title" class="requests__title">Open {{ name() }}s</h2>
+      @if (!locked()) {
+        <span class="requests__count">· {{ all().length }} on {{ host() }}</span>
+      }
+      <span class="requests__space"></span>
+      @if (!locked()) {
+        @if (user() !== '') {
+          <span class="view-switch" role="radiogroup" [attr.aria-label]="'Which ' + name() + 's'">
+            <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'mine'" (click)="view.set('mine')">
+              Awaiting my review · {{ mineCount() }}
+            </button>
+            <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="view() === 'all'" (click)="view.set('all')">
+              All · {{ all().length }}
+            </button>
+          </span>
+        }
+        <input
+          class="requests__filter"
+          type="search"
+          [attr.aria-label]="'Filter ' + name() + 's'"
+          [placeholder]="'Filter ' + name() + 's'"
+          [value]="filter()"
+          (appInput)="filter.set($event)"
+        />
+        <button type="button" class="quiet quiet--icon" title="Refresh" [attr.aria-label]="'Refresh the ' + name() + 's'" [disabled]="store.loading()" (click)="refresh()">
+          <app-icon name="refresh" [size]="14" />
+        </button>
+      }
+    </header>
+
+    @if (locked()) {
+      <p class="requests__state">
+        <strong>The forge did not let the app read its {{ name() }}s.</strong> For an SSH remote, or a private repository, the app needs a token.
+        <button type="button" class="requests__link" (click)="addToken()">Add a token under Credentials</button>
+      </p>
+    } @else {
+      @if (stale(); as text) {
+        <p class="requests__stale" role="status">
+          <app-icon name="cloud" [size]="14" />
+          <span><strong>{{ text }}</strong> The list may be out of date; the app tries again by itself.</span>
+          <button type="button" class="requests__link" (click)="refresh()">Try again</button>
+        </p>
+      }
+
+      @if (requests().length > 0) {
+        <div class="requests__columns row" aria-hidden="true">
+          <span></span>
+          <span>{{ name() }}</span>
+          <span>Review by</span>
+          <span></span>
+        </div>
+        <ul class="requests__list" [attr.aria-label]="'Open ' + name() + 's'">
+          @for (request of requests(); track request.number) {
+            <li class="requests__item">
+              <div class="row">
+                <span class="row__mark" aria-hidden="true"><app-icon name="merge" [size]="14" /></span>
+                <span class="row__main">
+                  <span class="row__top">
+                    <span class="row__title" [title]="request.title">{{ request.title }}</span>
+                    @if (request.draft) {
+                      <em class="row__draft">Draft</em>
+                    }
+                  </span>
+                  <span class="row__meta">
+                    <span class="mono">#{{ request.number }}</span> · {{ request.head }} → {{ request.base }} · {{ request.author }}@if (updated(request); as when) { · {{ when }}}
+                  </span>
+                </span>
+                <span class="row__reviewers" [class.row__reviewers--none]="reviewers(request) === ''">{{ reviewers(request) || 'no one' }}</span>
+                <span class="row__action">
+                  <button type="button" class="button button--small" [attr.aria-label]="'Open ' + name() + ' #' + request.number + ' in Repository'" (click)="open(request)">Open</button>
+                </span>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="requests__empty">
+          {{ emptyText() }}
+          @if (view() === 'mine' && all().length > 0 && filter().trim() === '') {
+            <button type="button" class="requests__link" (click)="view.set('all')">Show all</button>
+          }
+        </p>
+      }
+    }
+
+    <footer class="requests__foot">
+      <span>Newest activity first</span>
+      <span class="requests__space"></span>
+      <button type="button" class="requests__link" (click)="openInRepository()">Open in Repository</button>
+    </footer>
+  </section>
+}

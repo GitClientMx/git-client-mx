@@ -1,0 +1,67 @@
+@use 'forge-list';
+
+// De open pull requests op Dossiers, onder de open issues: dezelfde kaart, één regel per pull request. De kolommen: een teken,
+// de pull request, van wie een review gevraagd is, en Open. In een smal paneel valt de kolom met reviewers weg.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.requests {
+  @include forge-list.card;
+}
+
+.row {
+  @include forge-list.row(18px minmax(0, 1fr) 170px 72px);
+
+  &__mark {
+    display: flex;
+    color: var(--color-success);
+  }
+
+  // De titel met Draft ernaast: de titel kort af, het label blijft heel.
+  &__top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__draft {
+    flex: none;
+    padding: 0 5px;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text-muted);
+    font-size: 10.5px;
+    font-style: normal;
+  }
+
+  &__meta,
+  &__reviewers {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__reviewers--none {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+
+  &__action {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+@container (max-width: 720px) {
+  .row {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+  }
+
+  .requests__columns.row,
+  .row__reviewers {
+    display: none;
+  }
+}

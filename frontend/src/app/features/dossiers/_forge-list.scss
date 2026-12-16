@@ -1,0 +1,165 @@
+// Wat de lijsten van de forge op Dossiers delen (Open issues en Open pull requests): een kaart over de volle breedte met een
+// kop, een regel per ding en een voet. Mixins, omdat er BEM-onderdelen (&__) bij horen: die neemt @extend niet mee.
+
+// De kaart zelf, met zijn kop, meldingen, lijst en voet.
+@mixin card {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 12px 16px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  &__count {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__space {
+    flex: 1;
+  }
+
+  &__filter {
+    width: 200px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+
+    &:focus {
+      border-color: var(--color-accent);
+      outline: none;
+    }
+  }
+
+  &__stale,
+  &__state,
+  &__empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 0;
+    padding: 10px 16px;
+    border-top: 1px solid var(--color-border);
+    font-size: 12.5px;
+  }
+
+  &__stale {
+    background: color-mix(in srgb, var(--color-warning) 8%, transparent);
+
+    app-icon[data-icon] {
+      color: var(--color-warning);
+    }
+
+    span {
+      flex: 1 1 300px;
+    }
+  }
+
+  &__empty {
+    color: var(--color-text-muted);
+  }
+
+  &__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  // Dubbele klasse: de kop is ook een .row, die verderop 46 hoog is.
+  &__columns.row {
+    min-height: 0;
+    padding-block: 6px;
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    border-top: 1px solid var(--color-border);
+
+    &:hover > .row {
+      background: var(--color-bg-subtle);
+    }
+  }
+
+  // De lijn boven een regel is die van het item; de eerste heeft de kolomkop boven zich.
+  &__list > &__item:first-child,
+  &__item > .row {
+    border-top: 0;
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg-subtle);
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+}
+
+// Een regel van de lijst, met de kolommen van die lijst; de titel met eronder de kleine regel is in beide lijsten gelijk.
+@mixin row($columns) {
+  display: grid;
+  grid-template-columns: $columns;
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--color-border);
+  font-size: 12.5px;
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  &__title {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    color: var(--color-text-muted);
+    font-size: 11.5px;
+  }
+}

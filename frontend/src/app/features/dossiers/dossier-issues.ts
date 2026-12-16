@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { ForgeUserStore } from '../../core/state/forge-user-store';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { Backend, IssueItem } from '../../core/wails/backend';
+import { IssueItem } from '../../core/wails/backend';
 import { timeAgo } from '../../shared/format';
 import { InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
@@ -32,7 +33,6 @@ export type IssueView = 'mine' | 'all';
 export class DossierIssues {
 
   protected readonly store = inject(RepositoryActivityStore);
-  private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
   private readonly router = inject(Router);
@@ -44,7 +44,7 @@ export class DossierIssues {
   readonly opened = output<DossierTarget>();
 
   /** De gebruiker van het token op de forge, voor "Assigned to me"; leeg als die niet bekend is. */
-  protected readonly user = signal('');
+  protected readonly user = inject(ForgeUserStore).user;
   protected readonly view = signal<IssueView>('all');
   protected readonly filter = signal('');
   /** De issue waarvan het vak open staat. */
@@ -52,10 +52,6 @@ export class DossierIssues {
 
   protected readonly activity = this.store.activity;
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
-  /** Of de forge kan zeggen wie de gebruiker is: alleen met een token. */
-  private readonly knowsUser = computed(() => this.activity().supported && this.activity().hasToken);
-  /** De laatste poging om de gebruiker op te halen mislukte: de volgende verversing probeert het opnieuw. */
-  private retryUser = false;
   protected readonly host = computed(() => this.activity().host || 'the forge');
   /** De sectie staat er alleen bij een forge met issues, of als de forge de app niet binnenlaat (dan met hoe het wel kan). */
   protected readonly shown = computed(() => this.store.loaded() && !this.activity().noIssues && (this.activity().supported || this.activity().reason === 'no-access'));
@@ -102,58 +98,12 @@ export class DossierIssues {
     this.store.watch();
     inject(DestroyRef).onDestroy(() => this.store.unwatch());
 
-    // Wie "me" is, weet de backend bij Across repositories; alleen met een token valt er iets te weten. Het hangt aan de
-    // repository en aan het token, niet aan elke verversing van de lijst: anders viel "Assigned to me" bij elke poll even weg.
-    effect(() => {
-      const root = this.root();
-      const known = this.knowsUser();
-
-      untracked(() => {
-        this.user.set('');
-        this.retryUser = false;
-
-        if (root !== null && known) {
-          void this.loadUser(root);
-        }
-      });
-    });
-
-    // Lukte het ophalen niet, dan opnieuw bij het volgende antwoord van de forge: één fout zet het filter niet voorgoed uit.
-    // Aan het eind van een verversing, niet aan het antwoord zelf: dat kan precies hetzelfde zijn als het vorige.
-    effect(() => {
-      const refreshed = !this.store.loading();
-
-      untracked(() => {
-        const root = this.root();
-
-        if (refreshed && this.retryUser && root !== null && this.knowsUser()) {
-          void this.loadUser(root);
-        }
-      });
-    });
-
     // Het vak van een issue hoort bij de repository waar het geopend is: hetzelfde nummer is daarbuiten een ander issue.
     effect(() => {
       this.root();
 
       untracked(() => this.launching.set(null));
     });
-  }
-
-  private async loadUser(root: string): Promise<void> {
-
-    this.retryUser = false;
-
-    try {
-      const answer = await this.backend.acrossRepository('', root, false);
-
-      if (this.root() === root) {
-        this.user.set(answer.forge.user);
-      }
-    } catch {
-      // Zonder gebruiker blijft alleen All over, tot een volgende poging slaagt.
-      this.retryUser = this.root() === root;
-    }
   }
 
   protected agentOf(issue: IssueItem): IssueAgent {

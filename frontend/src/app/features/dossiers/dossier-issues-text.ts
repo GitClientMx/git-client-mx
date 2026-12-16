@@ -10,24 +10,57 @@ export type IssueAgent =
   | { kind: 'turn'; item: DossierItem }
   | { kind: 'idle'; worktree: WorktreeInfo };
 
-/** De issues, die met de nieuwste activiteit eerst. Een datum die niet te lezen is, komt achteraan. */
-export function sortIssues(issues: readonly IssueItem[]): IssueItem[] {
+/** Een ding van de forge met een nummer en een laatste wijziging: een issue of een pull request. */
+export interface ForgeListed {
+  number: number;
+  /** RFC 3339, of leeg. */
+  updated: string;
+}
 
-  const time = (issue: IssueItem): number => {
-    const value = Date.parse(issue.updated);
+/** De dingen met de nieuwste activiteit eerst. Een datum die niet te lezen is, komt achteraan. */
+export function newestFirst<T extends ForgeListed>(items: readonly T[]): T[] {
+
+  const time = (item: T): number => {
+    const value = Date.parse(item.updated);
 
     return Number.isNaN(value) ? 0 : value;
   };
 
-  return [...issues].sort((a, b) => time(b) - time(a) || b.number - a.number);
+  return [...items].sort((a, b) => time(b) - time(a) || b.number - a.number);
 }
 
-/** Of de issue aan `user` is toegewezen; zonder gebruiker nooit. Forges schrijven namen soms met andere hoofdletters. */
-export function assignedTo(issue: IssueItem, user: string): boolean {
+/** Of `user` in de namen staat; zonder gebruiker nooit. Forges schrijven namen soms met andere hoofdletters. */
+export function namesUser(names: readonly string[] | undefined, user: string): boolean {
 
   const name = user.trim().toLowerCase();
 
-  return name !== '' && (issue.assignees ?? []).some((assignee) => assignee.toLowerCase() === name);
+  return name !== '' && (names ?? []).some((candidate) => candidate.toLowerCase() === name);
+}
+
+/** De namen voor een kolom: "you" als de gebruiker erbij staat, dan de anderen; leeg als er niemand is. */
+export function namesText(names: readonly string[] | undefined, user: string): string {
+
+  const others = (names ?? []).filter((name) => name.toLowerCase() !== user.trim().toLowerCase());
+
+  return [...(namesUser(names, user) ? ['you'] : []), ...others].join(', ');
+}
+
+/** Het nummer waar het filterveld om vraagt (`12` of `#12`), of null als het geen nummer is. */
+export function numberQuery(query: string): string | null {
+
+  return /^#?(\d+)$/.exec(query)?.[1] ?? null;
+}
+
+/** De issues, die met de nieuwste activiteit eerst. */
+export function sortIssues(issues: readonly IssueItem[]): IssueItem[] {
+
+  return newestFirst(issues);
+}
+
+/** Of de issue aan `user` is toegewezen; zonder gebruiker nooit. */
+export function assignedTo(issue: IssueItem, user: string): boolean {
+
+  return namesUser(issue.assignees, user);
 }
 
 /** Wat het filterveld vindt: een stuk van de titel of de auteur, of het nummer (`12` of `#12`). */
@@ -39,10 +72,10 @@ export function matchesIssue(issue: IssueItem, text: string): boolean {
     return true;
   }
 
-  const number = /^#?(\d+)$/.exec(query);
+  const number = numberQuery(query);
 
   if (number !== null) {
-    return String(issue.number).startsWith(number[1]);
+    return String(issue.number).startsWith(number);
   }
 
   return issue.title.toLowerCase().includes(query) || issue.author.toLowerCase().includes(query);
@@ -51,11 +84,7 @@ export function matchesIssue(issue: IssueItem, text: string): boolean {
 /** Aan wie de issue is toegewezen, voor de kolom: "you", de namen, of leeg als niemand. Jij komt eerst. */
 export function assigneeText(issue: IssueItem, user: string): string {
 
-  const names = issue.assignees ?? [];
-  const mine = assignedTo(issue, user);
-  const others = names.filter((name) => name.toLowerCase() !== user.trim().toLowerCase());
-
-  return [...(mine ? ['you'] : []), ...others].join(', ');
+  return namesText(issue.assignees, user);
 }
 
 /** Of een worktree bij de issue hoort: `issue-12`, of een poging daarvan (`issue-12-2`). */

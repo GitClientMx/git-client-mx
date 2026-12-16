@@ -116,6 +116,18 @@ token under **Settings → Credentials → Forge tokens**. Without a forge, or o
 there. **From a number or key…** starts from an issue number or a key such as `PROJ-45` of Jira or Linear, like **New
 agent from issue…**.
 
+### Open pull requests
+
+Under the issues is **Open pull requests** (*merge requests* on GitLab): the open pull requests of the same forge, the
+newest activity first. It is the same list as **Repository → Pull requests**. Each row has the title (with *Draft* for a
+draft), the number, from which branch into which, who opened it and when it last changed, and from whom a review is asked
+(*you* if it is you). With a token for the forge, **Awaiting my review** shows only those that ask you; the field next to
+it filters on the title, the author, a branch or the number.
+
+**Open** goes to that pull request in the [Repository tab](../repository-tab/), with its description and what you can do
+with it. On a forge without issues, such as Bitbucket Cloud, this section stands alone and says itself when the forge does
+not answer or does not let the app in. Without a forge the section is not there.
+
 ## Inside a dossier
 
 Every dossier has the same shape. At the top: what it is and its steps. Below that, from left to right: the order to
