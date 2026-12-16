@@ -52,7 +52,7 @@ list, plus the [Command log](../command-log/). Below the list is **Get something
 
 ## Start an agent
 
-Under your turn is **Start an agent**: the same task, attempts and place to run as in
+Under your turn is **Start an agent**: the same task, attempts, place to run and model as in
 [**New agent…**](../agent-cockpit/#start-an-agent), in one box.
 
 The branch name is `task` and the date, such as `agent/task-1203`,

@@ -74,6 +74,10 @@ The dialog says at the top that Claude Code works on its own branch, and that yo
 - **Name** becomes the branch `agent/<name>` (the field shows `agent/` in front of it) and the folder
   `.claude/worktrees/<name>`, made from your current branch.
 - **Attempts** is 1, 2 or 3; see [Try the same task more than once](#one-task-several-attempts-best-of-n) below.
+- **Model** is the model Claude Code runs on: **Default** (Claude Code chooses), **Fable**, **Opus**, **Sonnet** or
+  **Haiku**. Each is the newest model of that family. The app remembers your choice for the next agent, also in
+  [Start an agent](../dossiers/#start-an-agent) on Dossiers. The agent keeps its model: start it again later from the
+  cockpit and it runs on the same one.
 - **Start Claude Code** says where it runs: **In the app** (the default: in the terminal panel, next to the cockpit),
   **In a terminal window** (its own window, outside the app) or **Do not start it** (only the branch and the worktree).
 

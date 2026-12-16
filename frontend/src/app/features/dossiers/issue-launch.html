@@ -41,6 +41,17 @@
         <option value="terminal" [selected]="start() === 'terminal'">In a terminal window</option>
         <option value="none" [selected]="start() === 'none'">Do not start it</option>
       </select>
+      <select
+        class="launch__select launch__select--model"
+        aria-label="Model for Claude Code"
+        title="The model Claude Code runs on; Default leaves the choice to Claude Code"
+        [value]="model.model()"
+        (change)="setModel($event)"
+      >
+        @for (option of models; track option.value) {
+          <option [value]="option.value" [selected]="model.model() === option.value">{{ option.value === '' ? 'Default model' : option.title }}</option>
+        }
+      </select>
       <label class="launch__label launch__label--branch" [for]="'issue-name-' + issue().number">Branch</label>
       <span class="launch__name" [class.launch__name--bad]="nameError() !== null">
         <span class="mono launch__prefix" aria-hidden="true">agent/</span>

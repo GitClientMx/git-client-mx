@@ -11,6 +11,7 @@ describe('DossierStart', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('agent-ask-first');
+    localStorage.removeItem('agent-model');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -60,10 +61,29 @@ describe('DossierStart', () => {
     button(root, 'Start agent')?.click();
 
     await vi.waitFor(() =>
-      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `task-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository' }),
+      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `task-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository', model: '' }),
     );
     await vi.waitFor(() => expect(task.value).toBe(''));
     expect(backend.startTaskInApp).not.toHaveBeenCalled();
+  });
+
+  it('start met het model dat de gebruiker het laatst koos, ook in New agent', async () => {
+    localStorage.setItem('agent-model', 'haiku');
+
+    const root = await render();
+    const model = root.querySelector<HTMLSelectElement>('.compose__select--model') as HTMLSelectElement;
+
+    expect(model.value).toBe('haiku');
+
+    model.value = 'opus';
+    model.dispatchEvent(new Event('change'));
+    expect(localStorage.getItem('agent-model')).toBe('opus');
+
+    type(root.querySelector<HTMLTextAreaElement>('.compose__task') as HTMLTextAreaElement, 'Fix the crash on an empty repository');
+    await vi.waitFor(() => expect(button(root, 'Start agent')?.disabled).toBe(false));
+    button(root, 'Start agent')?.click();
+
+    await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ model: 'opus' })));
   });
 
   it('laat een eigen naam staan en zegt wat er mis mee is', async () => {

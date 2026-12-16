@@ -36,6 +36,7 @@ describe('DossierIssues', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('agent-ask-first');
+    localStorage.setItem('agent-model', 'sonnet');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -121,7 +122,7 @@ describe('DossierIssues', () => {
     await vi.waitFor(() => expect(button(root, 'Start agent on #9')?.disabled).toBe(false));
     button(root, 'Start agent on #9')?.click();
 
-    await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ name: 'issue-9', attempts: 1, task: task.value.trim() })));
+    await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, expect.objectContaining({ name: 'issue-9', attempts: 1, task: task.value.trim(), model: 'sonnet' })));
     await vi.waitFor(() => expect(root.querySelector('app-issue-launch')).toBeNull());
   });
 

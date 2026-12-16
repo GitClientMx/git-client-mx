@@ -109,6 +109,9 @@ type NewAgents struct {
 	Attempts int `json:"attempts"`
 	// Task is de opdracht. De groep onthoudt hem; Claude Code ermee starten doet StartTask.
 	Task string `json:"task"`
+	// Model is de alias van het model voor Claude Code ("fable", "opus", "sonnet", "haiku"); leeg is de standaard van
+	// Claude Code. Elke poging bewaart hem bij zijn branch, ook voor een latere start.
+	Model string `json:"model"`
 }
 
 // CreateAgents maakt de agent-worktrees voor een opdracht, vanaf dezelfde basis. Met één poging
@@ -125,6 +128,10 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 	if err != nil {
 		return nil, err
 	}
+	model, err := validModel(request.Model)
+	if err != nil {
+		return nil, err
+	}
 	if request.Attempts == 1 {
 		path, err := s.Create(ctx, root, request.Name, request.Base)
 		if err != nil {
@@ -133,6 +140,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		s.prompts.recordTask(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.saveSpecs(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.savePendingTasks(ctx, root, task, []string{agentBranchPrefix + request.Name})
+		s.workspace.saveAgentModels(ctx, root, model, []string{agentBranchPrefix + request.Name})
 
 		return []string{path}, nil
 	}
@@ -167,6 +175,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 	s.prompts.recordTask(ctx, root, task, group.Branches)
 	s.workspace.saveSpecs(ctx, root, task, group.Branches)
 	s.workspace.savePendingTasks(ctx, root, task, group.Branches)
+	s.workspace.saveAgentModels(ctx, root, model, group.Branches)
 
 	return paths, nil
 }
