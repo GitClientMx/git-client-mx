@@ -16,6 +16,7 @@ import { SystemStore } from './core/state/system-store';
 import { TerminalStore } from './core/state/terminal-store';
 import { ToastStore } from './core/state/toast-store';
 import { UpdateStore } from './core/state/update-store';
+import { AgentLaunchActions } from './features/worktrees/agent-launch-actions';
 import { RoutinePlanner } from './features/worktrees/routine-planner';
 import { WorktreeStore } from './core/state/worktree-store';
 import { Theme, ThemeService } from './core/theme/theme.service';
@@ -108,6 +109,7 @@ export class App {
   private readonly queue = inject(MergeQueueStore);
   private readonly landing = inject(LandingStore);
   private readonly toasts = inject(ToastStore);
+  private readonly agentLaunch = inject(AgentLaunchActions);
 
   /** Waar de werkbak uit bestaat; ook de melding van het besturingssysteem kiest daarmee zijn dossier. */
   private readonly dossierSources = computed<DossierSources>(() => ({
@@ -292,6 +294,13 @@ export class App {
     if (root !== undefined) {
       void this.terminals.openShell(root);
     }
+  }
+
+  /** De dialoog New agent, in de cockpit: daar staat de nieuwe worktree, met wat er gebeurt. */
+  protected async newAgent(): Promise<void> {
+
+    await this.router.navigateByUrl('/worktrees');
+    await this.agentLaunch.newAgent();
   }
 
   /** Opent de handleiding in de browser van de gebruiker. */

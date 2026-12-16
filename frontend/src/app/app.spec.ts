@@ -269,6 +269,26 @@ describe('App', () => {
     await vi.waitFor(() => expect(root.querySelector('app-assistant-panel')).toBeNull());
   });
 
+  it('toont de knop New agent alleen met een repository open', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.topbar button[aria-label="New agent"]')).toBeNull();
+  });
+
+  it('opent de dialoog New agent in de cockpit met de knop na Settings in de top bar', async () => {
+    const root = await renderOpen();
+    const agent = root.querySelector<HTMLButtonElement>('.topbar button[aria-label="New agent"]');
+
+    expect(agent?.previousElementSibling?.getAttribute('aria-label')).toBe('Settings');
+    // Alleen een icoon: de naam staat in het aria-label en de tooltip.
+    expect(agent?.textContent?.trim()).toBe('');
+
+    agent?.click();
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/worktrees'));
+    await vi.waitFor(() => expect(document.querySelector('app-new-agent-dialog')).not.toBeNull());
+  }, 20_000);
+
   it('laat Claude een mislukte push oplossen', async () => {
     backend.push.mockReturnValue(operation(undefined, new AppError('push_rejected', 'rejected: fetch first')));
 
