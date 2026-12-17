@@ -22,9 +22,6 @@ func TestSetAutoFeedbackChecksTheLimit(t *testing.T) {
 	if err := q.queue.SetAutoFeedback(ctx, q.root, 3); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := q.queue.AutoFeedback(ctx, q.root); err != nil || got != 3 {
-		t.Errorf("AutoFeedback = %d, %v", got, err)
-	}
 	if list, err := q.queue.List(ctx, q.root); err != nil || list.AutoFeedback != 3 {
 		t.Errorf("List.AutoFeedback = %d, %v", list.AutoFeedback, err)
 	}

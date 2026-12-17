@@ -17,7 +17,7 @@ func TestCloneWithSubmodulesRefusesAGitThatIsNotSafe(t *testing.T) {
 	c := newCloneEnv(t)
 	c.clones.versionOK = func(git.Version) bool { return false }
 
-	_, err := c.clones.Clone(context.Background(), fileURL(c.bare), c.parent, "kloon", true)
+	_, err := c.clones.CloneWith(context.Background(), fileURL(c.bare), c.parent, "kloon", CloneOptions{Submodules: true})
 
 	var appErr *Error
 	if !errors.As(err, &appErr) || appErr.Code != CodeUnsupported {
@@ -34,7 +34,7 @@ func TestCloneWithSubmodulesRefusesAGitThatIsNotSafe(t *testing.T) {
 	}
 
 	// Zonder submodules is de versie niet van belang.
-	if _, err := c.clones.Clone(context.Background(), fileURL(c.bare), c.parent, "gewoon", false); err != nil {
+	if _, err := c.clones.CloneWith(context.Background(), fileURL(c.bare), c.parent, "gewoon", CloneOptions{}); err != nil {
 		t.Errorf("Clone zonder submodules = %v", err)
 	}
 }

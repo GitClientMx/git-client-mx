@@ -52,19 +52,6 @@ func NewCloneService(runner *git.Runner, notifier Notifier) *CloneService {
 	return &CloneService{git: runner, notifier: notifierOrSilent(notifier), versionOK: git.Version.SafeForSubmoduleClone, busy: map[string]bool{}}
 }
 
-// Clone kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
-// adres zijn dat git kent: HTTPS, ssh://, git@host:pad of een lokaal pad. De voortgang komt als
-// SyncProgress met operatie clone en de nieuwe map als Root; annuleren (via de context) stopt git.
-// Aanmelden gaat zoals bij fetch, via de credential helpers en askpass. Met submodules haalt git
-// ook de submodules op (--recurse-submodules), nooit met ext:: (zie git.Runner.Clone).
-//
-// Bestaat de map al en is hij niet leeg, dan is de fout destination_exists. Mislukt de clone of
-// wordt hij afgebroken, dan haalt de app weg wat hij maakte: de map, of (als die er leeg al was)
-// wat erin kwam.
-func (s *CloneService) Clone(ctx context.Context, url, parent, name string, submodules bool) (string, error) {
-	return s.CloneWith(ctx, url, parent, name, CloneOptions{Submodules: submodules})
-}
-
 // CloneOptions zijn de keuzes bij het klonen van een grote repository.
 type CloneOptions struct {
 	// Submodules haalt ook de submodules op.
@@ -77,8 +64,18 @@ type CloneOptions struct {
 	Depth int `json:"depth"`
 }
 
-// CloneWith is Clone met de keuzes uit options: een partial clone, een shallow clone, of allebei. Een diepte
-// buiten 0 tot en met git.MaxCloneDepth is een ongeldig argument.
+// CloneWith kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
+// adres zijn dat git kent: HTTPS, ssh://, git@host:pad of een lokaal pad. De voortgang komt als
+// SyncProgress met operatie clone en de nieuwe map als Root; annuleren (via de context) stopt git.
+// Aanmelden gaat zoals bij fetch, via de credential helpers en askpass. Met options.Submodules haalt git
+// ook de submodules op (--recurse-submodules), nooit met ext:: (zie git.Runner.Clone).
+//
+// options kiest verder een partial clone, een shallow clone, of allebei. Een diepte buiten 0 tot en met
+// git.MaxCloneDepth is een ongeldig argument.
+//
+// Bestaat de map al en is hij niet leeg, dan is de fout destination_exists. Mislukt de clone of
+// wordt hij afgebroken, dan haalt de app weg wat hij maakte: de map, of (als die er leeg al was)
+// wat erin kwam.
 func (s *CloneService) CloneWith(ctx context.Context, url, parent, name string, options CloneOptions) (string, error) {
 	if options.Depth < 0 || options.Depth > git.MaxCloneDepth {
 		return "", invalidArgument("give a depth from 1 to " + strconv.Itoa(git.MaxCloneDepth) + ", or 0 for the whole history")
@@ -135,15 +132,12 @@ func (s *CloneService) requireSafeGit(ctx context.Context) error {
 	return nil
 }
 
-// Init maakt een repository in de map name in parent, met branch als eerste branch (leeg is
+// InitWith maakt een repository in de map name in parent, met branch als eerste branch (leeg is
 // DefaultBranch), en geeft het pad. Bestaat de map nog niet, dan maakt de app hem; een bestaande map
 // mag, met de bestanden die erin staan, zolang het nog geen repository is (already_repository).
-func (s *CloneService) Init(ctx context.Context, parent, name, branch string) (string, error) {
-	return s.InitWith(ctx, parent, name, branch, StarterFiles{})
-}
-
-// InitWith is Init met een .gitignore en een licentie uit de sjablonen van de app (StarterTemplates).
-// De bestanden worden gemaakt, niet gecommit; een bestand dat al in de map staat, blijft zoals het is.
+//
+// files kiest een .gitignore en een licentie uit de sjablonen van de app (StarterTemplates); leeg is geen van
+// beide. De bestanden worden gemaakt, niet gecommit; een bestand dat al in de map staat, blijft zoals het is.
 func (s *CloneService) InitWith(ctx context.Context, parent, name, branch string, files StarterFiles) (string, error) {
 	dest, err := destination(parent, name)
 	if err != nil {

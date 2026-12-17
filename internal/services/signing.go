@@ -81,9 +81,8 @@ type GPGKey struct {
 	// User is de eerste naam van de sleutel, zoals "Naam <mail@example.org>".
 	User    string    `json:"user"`
 	Created time.Time `json:"created"`
-	// Expires is wanneer hij verloopt; nul als hij niet verloopt. Expired: dat is al gebeurd.
-	Expires time.Time `json:"expires"`
-	Expired bool      `json:"expired"`
+	// Expired: de sleutel is verlopen.
+	Expired bool `json:"expired"`
 }
 
 // gpgFingerprint is wat de app als user.signingkey aanneemt bij GPG: de vingerafdruk of een sleutel-ID,
@@ -997,7 +996,6 @@ func (s *SigningService) GPGKeys(ctx context.Context, format string) ([]GPGKey, 
 			Fingerprint: key.Fingerprint,
 			User:        key.User,
 			Created:     key.Created,
-			Expires:     key.Expires,
 			Expired:     !key.Expires.IsZero() && key.Expires.Before(s.now()),
 		})
 	}

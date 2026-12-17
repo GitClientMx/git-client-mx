@@ -557,24 +557,6 @@ func (s *SemanticService) withTests(main, build string) string {
 	return build + " && " + strings.TrimSpace(test)
 }
 
-// BuildWithTests zegt of de controle van de repository in root ook de tests van de wachtrij draait.
-func (s *SemanticService) BuildWithTests(ctx context.Context, root string) (bool, error) {
-	main, err := s.workspace.mainWorktree(ctx, root)
-	if err != nil {
-		return false, err
-	}
-	options, ok := s.commands.(BuildTestOptions)
-	if !ok {
-		return false, nil
-	}
-	on, err := options.BuildWithTests(main)
-	if err != nil {
-		return false, &Error{Code: CodeInternal, Detail: err.Error()}
-	}
-
-	return on, nil
-}
-
 // SetBuildWithTests kiest of de controle na het controlecommando ook het testcommando van de
 // merge-wachtrij draait. Het kost tijd per paar (de tests lopen op een proef-merge in een eigen
 // checkout, met dezelfde time-out); wat al gecontroleerd was, begint bij de volgende List opnieuw.

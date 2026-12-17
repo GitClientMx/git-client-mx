@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/textutil"
 )
 
 // Ongedaan maken. De services leggen na een geslaagde actie vast hoe hij terug kan (record); de
@@ -715,13 +716,7 @@ func (s *UndoService) restoreFiles(ctx context.Context, root string, files []und
 
 // subject is de eerste regel van een commitbericht, ingekort voor een titel.
 func subject(message string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(message), "\n")
-	line = strings.TrimSpace(line)
-	if len([]rune(line)) > 60 {
-		line = string([]rune(line)[:59]) + "…"
-	}
-
-	return line
+	return textutil.Clip(firstLine(message), 60)
 }
 
 // sparseDirs splitst de bewaarde lijst mappen op regels; een lege tekst geeft geen mappen.

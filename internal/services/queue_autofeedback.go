@@ -28,17 +28,6 @@ type AutoFeedbackSettings interface {
 	SetAutoFeedbackAttempts(repository string, attempts int) error
 }
 
-// AutoFeedback is het maximum aantal keren dat de wachtrij de agent van de repository in root een
-// fout vanzelf doorgeeft; 0 is uit.
-func (q *MergeQueue) AutoFeedback(ctx context.Context, root string) (int, error) {
-	rq, _, err := q.queueOf(ctx, root)
-	if err != nil {
-		return 0, err
-	}
-
-	return q.autoAttempts(rq.main), nil
-}
-
 // SetAutoFeedback bewaart het maximum aantal keren (0 tot MaxAutoFeedback; 0 zet het uit). Een
 // teller die al loopt, blijft staan: de grens geldt direct.
 func (q *MergeQueue) SetAutoFeedback(ctx context.Context, root string, attempts int) error {

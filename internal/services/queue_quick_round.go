@@ -22,16 +22,6 @@ type QuickRoundSettings interface {
 	SetQuickRound(repository string, on bool) error
 }
 
-// QuickRound zegt of de wachtrij van de repository in root eerst een snelle ronde draait.
-func (q *MergeQueue) QuickRound(ctx context.Context, root string) (bool, error) {
-	rq, _, err := q.queueOf(ctx, root)
-	if err != nil {
-		return false, err
-	}
-
-	return q.quickRoundOn(rq.main), nil
-}
-
 // SetQuickRound bewaart de keuze. Het geldt vanaf de volgende proef-merge van een item.
 func (q *MergeQueue) SetQuickRound(ctx context.Context, root string, on bool) error {
 	rq, _, err := q.queueOf(ctx, root)

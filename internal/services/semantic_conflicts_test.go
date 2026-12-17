@@ -447,9 +447,6 @@ func TestSemanticCanRunTheTestsOfTheQueueAfterTheBuild(t *testing.T) {
 	if report.WithTests || report.Command != "go build ./..." {
 		t.Fatalf("report = %+v", report)
 	}
-	if on, err := s.semantic.BuildWithTests(ctx, s.root); err != nil || on {
-		t.Fatalf("BuildWithTests = %v, %v", on, err)
-	}
 
 	// Aan: de controle begint opnieuw met build en tests achter elkaar, en het paneel ziet nog het build-commando.
 	if err := s.semantic.SetBuildWithTests(ctx, s.root, true); err != nil {

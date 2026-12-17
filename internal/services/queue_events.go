@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"git-client-mx/internal/textutil"
@@ -267,7 +268,7 @@ func (q *MergeQueue) eventFor(ctx context.Context, root, worktree string) (Queue
 	}
 	event := QueueEvent{Worktree: worktree, Base: list.Base, Kind: EventKindNotQueued}
 
-	position := slicesIndexOf(list.Items, worktree)
+	position := slices.IndexFunc(list.Items, func(item QueueItem) bool { return samePath(item.Path, worktree) })
 	if position < 0 {
 		return event, true, nil
 	}
@@ -294,17 +295,6 @@ func (q *MergeQueue) eventFor(ctx context.Context, root, worktree string) (Queue
 	event.Kind, event.Attempt, event.Attempts = q.claimRepair(root, worktree)
 
 	return event, true, nil
-}
-
-// slicesIndexOf zoekt het item van de worktree path in items; -1 als het er niet in staat.
-func slicesIndexOf(items []QueueItem, path string) int {
-	for i, item := range items {
-		if samePath(item.Path, path) {
-			return i
-		}
-	}
-
-	return -1
 }
 
 // claimRepair beslist of de agent van worktree de falende proef nu mag herstellen, en telt die ronde mee. Het geeft

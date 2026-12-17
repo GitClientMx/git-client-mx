@@ -74,8 +74,8 @@ type LessonCandidate struct {
 	Key   string `json:"key"`
 	Kind  string `json:"kind"`
 	Label string `json:"label"`
-	// EventIDs zijn de gebeurtenissen erachter, de nieuwste eerst.
-	EventIDs []string `json:"eventIds"`
+	// EventIDs zijn de gebeurtenissen erachter, de nieuwste eerst. Alleen om te tellen; niet voor de frontend.
+	EventIDs []string `json:"-"`
 	Count    int      `json:"count"`
 	// Enough: genoeg gebeurtenissen (MinLessonEvents) om Claude een regel te laten voorstellen.
 	Enough bool `json:"enough"`

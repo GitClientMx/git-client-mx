@@ -22,17 +22,6 @@ type SkipRetestSettings interface {
 	SetSkipRetest(repository string, skip bool) error
 }
 
-// SkipRetest zegt of de wachtrij van de repository in root na Land de klare items laat staan als
-// hun merge schoon past en hun bestanden niet overlappen.
-func (q *MergeQueue) SkipRetest(ctx context.Context, root string) (bool, error) {
-	rq, _, err := q.queueOf(ctx, root)
-	if err != nil {
-		return false, err
-	}
-
-	return q.skipRetest(rq.main), nil
-}
-
 // SetSkipRetest bewaart de keuze. Wat al klaarstaat, blijft staan zoals het is.
 func (q *MergeQueue) SetSkipRetest(ctx context.Context, root string, skip bool) error {
 	rq, _, err := q.queueOf(ctx, root)

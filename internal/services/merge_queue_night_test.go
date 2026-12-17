@@ -113,8 +113,8 @@ func TestMergeQueueRemembersTheNightChoiceAndReleasesWaitingItems(t *testing.T) 
 	if err := q.queue.SetNightOnly(ctx, q.root, false); err != nil {
 		t.Fatal(err)
 	}
-	if on, err := q.queue.NightOnly(ctx, q.root); err != nil || on {
-		t.Errorf("NightOnly = %v, %v; uit na zetten", on, err)
+	if list, err := q.queue.List(ctx, q.root); err != nil || list.NightOnly {
+		t.Errorf("List.NightOnly = %v, %v; uit na zetten", list.NightOnly, err)
 	}
 	q.waitFor("one ready", itemState("one", QueueReady))
 }

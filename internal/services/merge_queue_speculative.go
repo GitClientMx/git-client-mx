@@ -20,29 +20,15 @@ import (
 // Een item dat op een voorganger steunt (QueueItem.Behind) kan niet landen, zodat er nooit iets buiten de
 // volgorde in de basis komt.
 
-const (
-	// MaxSpeculativeDepth is het hoogste aantal items dat tegelijk test. Dieper loont niet: de kans dat álle
-	// voorgangers slagen daalt snel, en elke mislukte voorganger gooit de proeven erachter weg.
-	MaxSpeculativeDepth = 3
-	// DefaultSpeculativeDepth is wat de frontend voorstelt bij het aanzetten.
-	DefaultSpeculativeDepth = 2
-)
+// MaxSpeculativeDepth is het hoogste aantal items dat tegelijk test. Dieper loont niet: de kans dat álle
+// voorgangers slagen daalt snel, en elke mislukte voorganger gooit de proeven erachter weg.
+const MaxSpeculativeDepth = 3
 
 // SpeculativeSettings bewaart per repository hoeveel items tegelijk testen; in de desktop-app de instellingen. Een
 // implementatie van TestCommands die dit niet kent, houdt het op 1, uit.
 type SpeculativeSettings interface {
 	SpeculativeDepth(repository string) (int, error)
 	SetSpeculativeDepth(repository string, depth int) error
-}
-
-// SpeculativeDepth is hoeveel items de wachtrij van de repository in root tegelijk test; 1 is uit.
-func (q *MergeQueue) SpeculativeDepth(ctx context.Context, root string) (int, error) {
-	rq, _, err := q.queueOf(ctx, root)
-	if err != nil {
-		return 1, err
-	}
-
-	return q.speculativeDepth(rq.main), nil
 }
 
 // SetSpeculativeDepth bewaart de diepte (1 tot MaxSpeculativeDepth; 1 zet het uit). Wat al test of klaarstaat, blijft

@@ -24,7 +24,6 @@ function dialogData(...routes: Partial<RouteShots>[]) {
 
   const shots = {
     routes: routes.map((route) => ({ page: '', steps: 0, before: taken('data:a'), after: taken('data:a'), ...route })),
-    basePath: '',
     baseBranch: 'main',
     behind: 0,
   };
@@ -98,7 +97,6 @@ describe('Screenshots', () => {
     backend.worktreeSetup.mockResolvedValue({ files: [], command: '', ...setup });
     backend.worktreeScreenshots.mockResolvedValue({
       routes: [{ page: '/login', steps: 0, before: taken('data:image/png;base64,AA=='), after: { image: '', problem: 'nothing answered', output: 'npm: not found' } }],
-      basePath: REPOSITORY.root,
       baseBranch: 'main',
       behind: 6,
     });

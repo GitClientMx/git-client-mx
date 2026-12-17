@@ -215,7 +215,7 @@ func TestCloneWithSubmodules(t *testing.T) {
 	clones.versionOK = func(git.Version) bool { return true }
 	parent := t.TempDir()
 
-	dest, err := clones.Clone(context.Background(), s.super, parent, "kloon", true)
+	dest, err := clones.CloneWith(context.Background(), s.super, parent, "kloon", CloneOptions{Submodules: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestCloneWithSubmodules(t *testing.T) {
 	}
 
 	// Zonder de keuze blijft de submodule leeg.
-	dest, err = clones.Clone(context.Background(), s.super, parent, "zonder", false)
+	dest, err = clones.CloneWith(context.Background(), s.super, parent, "zonder", CloneOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

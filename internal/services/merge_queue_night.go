@@ -16,16 +16,6 @@ type NightOnlySettings interface {
 	SetNightOnlyTests(repository string, only bool) error
 }
 
-// NightOnly zegt of de wachtrij van de repository in root alleen in het nachtvenster test.
-func (q *MergeQueue) NightOnly(ctx context.Context, root string) (bool, error) {
-	rq, _, err := q.queueOf(ctx, root)
-	if err != nil {
-		return false, err
-	}
-
-	return q.nightOnly(rq.main), nil
-}
-
 // SetNightOnly bewaart de keuze. Wat al test of klaarstaat, blijft zoals het is; wachtende items volgen de nieuwe keuze
 // meteen: uit zet ze aan de beurt, aan houdt ze vast tot het venster.
 func (q *MergeQueue) SetNightOnly(ctx context.Context, root string, only bool) error {
@@ -66,16 +56,6 @@ func (q *MergeQueue) TestNow(ctx context.Context, root, path string) error {
 	q.changed(rq)
 
 	return nil
-}
-
-// TestRoundMode geeft de geplande testronde op main van de repository in root: "" (uit), "nightly" of "weekly".
-func (q *MergeQueue) TestRoundMode(ctx context.Context, root string) (string, error) {
-	rq, _, err := q.queueOf(ctx, root)
-	if err != nil {
-		return "", err
-	}
-
-	return q.testRoundMode(rq.main), nil
 }
 
 // SetTestRoundMode bewaart de keuze. De laatste ronde blijft onthouden, zodat omschakelen niet meteen een ronde start.

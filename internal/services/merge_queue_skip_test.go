@@ -246,11 +246,8 @@ func TestMergeQueueSecretSmellCanBeTurnedOff(t *testing.T) {
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 
-	if on, err := q.queue.SecretSmell(ctx, q.root); err != nil || !on {
-		t.Fatalf("standaard: %v, %v; hoort aan", on, err)
-	}
 	if list, err := q.queue.List(ctx, q.root); err != nil || !list.SecretSmell {
-		t.Fatalf("List.SecretSmell = %v, %v; hoort aan", list.SecretSmell, err)
+		t.Fatalf("List.SecretSmell = %v, %v; standaard hoort hij aan", list.SecretSmell, err)
 	}
 	if err := q.queue.SetSecretSmell(ctx, q.root, false); err != nil {
 		t.Fatal(err)
@@ -276,8 +273,8 @@ func TestMergeQueueRemembersTheSkipRetestChoice(t *testing.T) {
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 
-	if on, err := q.queue.SkipRetest(ctx, q.root); err != nil || on {
-		t.Fatalf("standaard: %v, %v", on, err)
+	if list, err := q.queue.List(ctx, q.root); err != nil || list.SkipRetest {
+		t.Fatalf("standaard: List.SkipRetest = %v, %v", list.SkipRetest, err)
 	}
 	if err := q.queue.SetSkipRetest(ctx, q.root, true); err != nil {
 		t.Fatal(err)

@@ -173,8 +173,8 @@ func TestMergeQueueRemembersTheTestRoundMode(t *testing.T) {
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 
-	if mode, err := q.queue.TestRoundMode(ctx, q.root); err != nil || mode != TestRoundOff {
-		t.Fatalf("TestRoundMode = %q, %v; standaard uit", mode, err)
+	if list, err := q.queue.List(ctx, q.root); err != nil || list.TestRound != TestRoundOff {
+		t.Fatalf("List.TestRound = %q, %v; standaard uit", list.TestRound, err)
 	}
 	if err := q.queue.SetTestRoundMode(ctx, q.root, TestRoundWeekly); err != nil {
 		t.Fatal(err)

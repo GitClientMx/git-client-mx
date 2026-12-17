@@ -186,8 +186,8 @@ describe('SigningSettings', () => {
     const fingerprint = '0123456789ABCDEF0123456789ABCDEF01234567';
 
     backend.gpgKeys.mockResolvedValue([
-      { fingerprint: 'F'.repeat(40), user: 'Old <old@example.org>', created: new Date(), expires: new Date(), expired: true },
-      { fingerprint, user: 'Jan <jan@example.org>', created: new Date(), expires: new Date(0), expired: false },
+      { fingerprint: 'F'.repeat(40), user: 'Old <old@example.org>', created: new Date(), expired: true },
+      { fingerprint, user: 'Jan <jan@example.org>', created: new Date(), expired: false },
     ]);
     backend.planSigning.mockResolvedValue(
       signingPlan({

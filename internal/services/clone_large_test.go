@@ -116,7 +116,7 @@ func TestCloneKeepsWorkingWithTheOldSignature(t *testing.T) {
 
 	c := newCloneEnv(t)
 
-	dest, err := c.clones.Clone(context.Background(), fileURL(c.bare), c.parent, "gewoon", false)
+	dest, err := c.clones.CloneWith(context.Background(), fileURL(c.bare), c.parent, "gewoon", CloneOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
