@@ -23,6 +23,7 @@ import {
 } from './split-units';
 import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
+import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 
 /** De kleuren van de nieuwe commits: die van de graph, in een volgorde die naast elkaar goed te onderscheiden is. */
@@ -55,7 +56,7 @@ const COLOURS = [
  */
 @Component({
   selector: 'app-split-dialog',
-  imports: [InputText, ChangedText, ChangedChecked, Icon],
+  imports: [InputText, ChangedText, ChangedChecked, Icon, ShortHashPipe],
   templateUrl: './split-dialog.html',
   styleUrl: './split-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

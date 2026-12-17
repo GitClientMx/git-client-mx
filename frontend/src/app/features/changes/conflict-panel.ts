@@ -7,6 +7,7 @@ import { DiffToolPreference } from '../../core/state/diff-tool-preference';
 import { ToastStore } from '../../core/state/toast-store';
 import { ConflictFile, ConflictIntent, ConflictKind, ConflictResolution, SideIntents } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
+import { splitPath } from '../../shared/paths';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { MergeEditor } from './merge-editor';
@@ -66,10 +67,9 @@ export class ConflictPanel {
   protected readonly actionErrorMessage = errorText(this.store.actionError);
   /** De map en de naam van het bestand, apart: de map staat gedempt. */
   protected readonly path = computed(() => {
-    const path = this.store.file()?.path ?? '';
-    const slash = path.lastIndexOf('/');
+    const { dir, name } = splitPath(this.store.file()?.path ?? '');
 
-    return { folder: path.slice(0, slash + 1), name: path.slice(slash + 1) };
+    return { folder: dir === '' ? '' : `${dir}/`, name };
   });
   /** Wat er aan de hand is, in een zin. */
   protected readonly explanation = computed(() => {

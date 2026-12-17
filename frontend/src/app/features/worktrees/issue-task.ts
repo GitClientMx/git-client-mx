@@ -29,7 +29,7 @@ export function parseIssueKey(text: string): string | null {
 }
 
 /** Hoe de issue heet in een opdracht: `PROJ-45` bij een tracker, `#12` bij de forge. */
-export function issueLabel(issue: IssueDetails): string {
+function issueLabel(issue: IssueDetails): string {
 
   return issue.key === '' ? `#${issue.number}` : issue.key;
 }

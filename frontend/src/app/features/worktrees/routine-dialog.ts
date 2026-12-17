@@ -20,7 +20,7 @@ export interface RoutineChoice {
 }
 
 /** De ritmes om uit te kiezen, met hun uitleg. */
-export const SCHEDULES: { value: RoutineSchedule; label: string }[] = [
+const SCHEDULES: { value: RoutineSchedule; label: string }[] = [
   { value: '', label: 'Only when I press Run now' },
   { value: 'daily', label: 'Every day (while the app is open)' },
   { value: 'after_merge', label: 'After every merge into the main branch (while the app is open)' },

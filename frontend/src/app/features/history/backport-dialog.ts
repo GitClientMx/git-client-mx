@@ -122,7 +122,7 @@ export function describeRun(result: BackportResult, asked: boolean): string {
 }
 
 /** Wat er van een achtergebleven backport te zeggen is. */
-export function describePending(item: PendingBackport): string {
+function describePending(item: PendingBackport): string {
 
   switch (item.state) {
     case BackportPendingState.BackportPendingConflict:

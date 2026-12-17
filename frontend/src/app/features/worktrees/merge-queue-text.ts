@@ -161,11 +161,7 @@ export function findingsText(review: QueueReview): string {
 
   return ['error', 'warning', 'info']
     .filter((severity) => counts.has(severity))
-    .map((severity) => {
-      const count = counts.get(severity) ?? 0;
-
-      return `${count} ${severity === 'info' ? 'note' : severity}${count === 1 ? '' : 's'}`;
-    })
+    .map((severity) => plural(counts.get(severity) ?? 0, severity === 'info' ? 'note' : severity))
     .join(', ');
 }
 

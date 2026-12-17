@@ -1,5 +1,5 @@
 /** De langste spec in tekens; zoals `MaxSpec` in Go. */
-export const MAX_SPEC = 5000;
+const MAX_SPEC = 5000;
 
 /** Het grootste aantal criteria en de langste in tekens; zoals de controlestappen in Go. */
 const MAX_CRITERIA = 8;

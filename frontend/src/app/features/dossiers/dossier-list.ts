@@ -89,9 +89,9 @@ const OPERATION_LABELS: Partial<Record<OperationKind, string>> = {
 /** Het review-dossier (fase 2); de worktree gaat mee als `?worktree=`. */
 export const REVIEW_DOSSIER = '/dossiers/review';
 /** Het Your work-dossier (fase 3). */
-export const WORK_DOSSIER = '/dossiers/work';
+const WORK_DOSSIER = '/dossiers/work';
 /** Het conflict-dossier (fase 4): de lopende bewerking in de werkmap van deze tab. */
-export const CONFLICT_DOSSIER = '/dossiers/conflict';
+const CONFLICT_DOSSIER = '/dossiers/conflict';
 /** Het question-dossier (fase 5); de worktree gaat mee als `?worktree=`. */
 export const QUESTION_DOSSIER = '/dossiers/question';
 

@@ -203,6 +203,8 @@ export class HistoryPage {
   });
 
   protected readonly diffLabel = computed(() => shortHash(this.store.selected() ?? ''));
+  /** Voor het commit-menu: in een event-binding mag geen pipe. */
+  protected readonly short = shortHash;
 
   /** Blame op deze commit kan niet voor een bestand dat de commit verwijderde. */
   protected readonly canBlameFile = computed(() => {

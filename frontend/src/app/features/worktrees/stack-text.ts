@@ -2,7 +2,7 @@ import { StackOutcome, StackPlan, StackStep } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 
 /** De stappen van het plan waar de app iets voor op de forge doet: een request maken of een basis omzetten. */
-export function stackWork(plan: StackPlan): StackStep[] {
+function stackWork(plan: StackPlan): StackStep[] {
 
   return plan.steps.filter((step) => step.action === 'create' || step.action === 'retarget');
 }

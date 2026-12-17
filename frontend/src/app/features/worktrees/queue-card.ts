@@ -93,7 +93,7 @@ function readyVerdict(item: QueueItem, base: string): Verdict {
     tone: 'ok',
     title: item.behind.length > 0 ? `Ready after ${item.behind[0]}` : item.skippedRetestAfter === '' ? 'Ready to merge' : 'Ready, not retested',
     look,
-    sentence: `${joinAnd(parts)}.${smells}${retest}${behind}`,
+    sentence: `${listText(parts)}.${smells}${retest}${behind}`,
   };
 }
 
@@ -226,7 +226,7 @@ function smellsOutcome(item: QueueItem): string {
 }
 
 /** Hoeveel controles iets zeggen om naar te kijken: tekenen van een lagere lat, en wat Claude zwaar vond. */
-export function lookCount(item: QueueItem): number {
+function lookCount(item: QueueItem): number {
 
   return (item.smells.length > 0 ? 1 : 0) + (serious(item) > 0 ? 1 : 0);
 }
@@ -336,10 +336,4 @@ export function isFailureLine(line: string): boolean {
 function conflictText(files: readonly string[]): string {
 
   return files.length <= 2 ? listText([...files]) : `${files.slice(0, 2).join(', ')} and ${plural(files.length - 2, 'more file')}`;
-}
-
-/** "a, b and c". */
-function joinAnd(parts: readonly string[]): string {
-
-  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
