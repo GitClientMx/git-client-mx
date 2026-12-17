@@ -101,6 +101,13 @@ describe('BrowsePage', () => {
     return root.querySelector('.editbar, .save-status')?.textContent ?? '';
   }
 
+  /** Kiest boven het bestand hoe het in beeld staat: Image of Preview, of Source. */
+  async function chooseView(root: HTMLElement, label: string): Promise<void> {
+
+    await vi.waitFor(() => expect(root.querySelector('.view-switch')).not.toBeNull());
+    Array.from(root.querySelectorAll<HTMLButtonElement>('.view-switch button')).find((b) => b.textContent?.trim() === label)!.click();
+  }
+
   it('bewerkt het bestand uit de werkmap op de nieuwste commit, en slaat vanzelf op', async () => {
     editable();
     const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
@@ -333,6 +340,7 @@ describe('BrowsePage', () => {
 
     // Korter dan de pauze na het typen: het is het wisselen dat opslaat.
     await vi.waitFor(() => expect(backend.saveFile).toHaveBeenCalledWith(REPOSITORY.root, 'src/main.go', 'getypt\n', 'v1'), { timeout: SAVE_DELAY / 2 });
+    await chooseView(root, 'Source');
     await opened('# Demo\n');
     expect(backend.saveFile).toHaveBeenCalledTimes(1);
   });
@@ -456,12 +464,12 @@ describe('BrowsePage', () => {
     await show(`?rev=${HASH}&path=src/main.go`);
     await opened();
 
-    backend.browseFile.mockResolvedValue({ ...FILE, path: 'README.md', text: '# Demo\n' });
-    await show(`?rev=${HASH}&path=README.md`);
+    backend.browseFile.mockResolvedValue({ ...FILE, path: 'notes.txt', text: '# Demo\n' });
+    await show(`?rev=${HASH}&path=notes.txt`);
     await opened('# Demo\n');
 
     expect(monaco.editors).toHaveLength(1);
-    expect(viewer().path()).toBe('README.md');
+    expect(viewer().path()).toBe('notes.txt');
   });
 
   it('toont een fout in gewone woorden, en vraagt niets zonder commit', async () => {
@@ -803,6 +811,58 @@ describe('BrowsePage', () => {
     choose('Image');
     await vi.waitFor(() => expect(shownImage(root)).not.toBeNull());
     expect(root.querySelector('app-code-viewer')).toBeNull();
+  });
+
+  it('toont Markdown gerenderd, met een wissel naar de bron om te bewerken', async () => {
+    older();
+    opening('docs/README.md', '# Gids\n\nZie ![schema](img/schema.png) en ![badge](https://example.org/b.svg).\n');
+    backend.browseImage.mockResolvedValue(picture('U0NIRU1B'));
+    const root = await show(`?rev=${HASH}&path=docs%2FREADME.md`);
+
+    await vi.waitFor(() => expect(root.querySelector('app-markdown-view [role=heading]')?.textContent?.trim()).toBe('Gids'));
+    expect(root.querySelector('app-code-viewer')).toBeNull();
+    // Zoeken in het bestand hoort bij de bron.
+    expect(root.querySelector('.search')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector('app-markdown-view img')?.getAttribute('src')).toBe('data:image/png;base64,U0NIRU1B'));
+    expect(backend.browseImage).toHaveBeenCalledTimes(1);
+    expect(backend.browseImage).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'docs/img/schema.png');
+    expect(root.querySelector('.md__missing')?.textContent).toBe('badge');
+
+    await chooseView(root, 'Source');
+    await opened('# Gids\n\nZie ![schema](img/schema.png) en ![badge](https://example.org/b.svg).\n');
+    expect(root.querySelector('app-markdown-view')).toBeNull();
+
+    await chooseView(root, 'Preview');
+    await vi.waitFor(() => expect(root.querySelector('app-markdown-view')).not.toBeNull());
+    expect(root.querySelector('app-code-viewer')).toBeNull();
+  });
+
+  it('volgt links uit Markdown: een bestand of map hier, een webadres in de browser', async () => {
+    opening('README.md', '[code](src/main.go) [map](src/) [web](https://example.org) [weg](nergens.md) [mail](mailto:a@b.c)\n');
+    const root = await show(`?rev=${HASH}&path=README.md`);
+    const link = async (label: string): Promise<void> => {
+
+      await vi.waitFor(() => expect(root.querySelector('.md__link')).not.toBeNull());
+      Array.from(root.querySelectorAll<HTMLElement>('.md__link')).find((element) => element.textContent === label)!.click();
+    };
+
+    await link('web');
+    expect(backend.openUrl).toHaveBeenCalledWith('https://example.org');
+
+    await link('weg');
+    await vi.waitFor(() => expect(lastErrorText()).toContain('nergens.md is not in this commit'));
+
+    await link('mail');
+    expect(lastErrorText()).toContain('This link does not open here');
+    expect(backend.openUrl).toHaveBeenCalledTimes(1);
+
+    await link('map');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('dir=src'));
+
+    opening('README.md', '[code](src/main.go)\n');
+    await show(`?rev=${HASH}&path=README.md`);
+    await link('code');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toContain('path=src%2Fmain.go'));
   });
 
   it('houdt bij een zip de melding over een binair bestand', async () => {

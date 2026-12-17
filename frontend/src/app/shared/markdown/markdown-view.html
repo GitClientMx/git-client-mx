@@ -1,0 +1,98 @@
+<!-- Op één regel waar witruimte tussen stukken als spatie in de tekst zou komen. -->
+<ng-template #inline let-parts
+  >@for (part of parts; track $index) {@switch (part.kind) {@case ('code') {<code class="md__code">{{ part.text }}</code>}@case ('strong') {<strong
+        ><ng-container *ngTemplateOutlet="inline; context: { $implicit: part.children }" /></strong
+      >}@case ('em') {<em><ng-container *ngTemplateOutlet="inline; context: { $implicit: part.children }" /></em>}@case ('del') {<del
+        ><ng-container *ngTemplateOutlet="inline; context: { $implicit: part.children }" /></del
+      >}@case ('link') {<a
+        class="md__link"
+        role="link"
+        tabindex="0"
+        [attr.title]="part.title || part.href"
+        (click)="open(part.href, $event)"
+        (keydown.enter)="open(part.href, $event)"
+        ><ng-container *ngTemplateOutlet="inline; context: { $implicit: part.children }" /></a
+      >}@case ('image') {@if (images().get(part.src); as url) {<img class="md__image" [src]="url" [alt]="part.alt" [attr.title]="part.title || null" />} @else {<span
+          class="md__missing"
+          [attr.title]="images().has(part.src) ? 'Not shown: only images in this repository are shown' : null"
+          >{{ part.alt || 'image' }}</span
+        >}}@case ('break') {<br />}@default {<ng-container>{{ part.text }}</ng-container>}}}</ng-template
+>
+
+<ng-template #blockList let-blocks>
+  @for (block of blocks; track $index) {
+    @switch (block.kind) {
+      @case ('heading') {
+        <div class="md__heading md__heading--{{ block.depth }}" role="heading" [attr.aria-level]="block.depth" [attr.data-anchor]="block.anchor">
+          <ng-container *ngTemplateOutlet="inline; context: { $implicit: block.inline }" />
+        </div>
+      }
+      @case ('paragraph') {
+        <p class="md__paragraph"><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.inline }" /></p>
+      }
+      @case ('plain') {
+        <div class="md__plain"><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.inline }" /></div>
+      }
+      @case ('code') {
+        <pre class="md__block mono">@for (line of block.lines; track $index) {<span class="md__line">@for (token of line; track $index) {<span [class]="token.kind === '' ? null : 'tok-' + token.kind">{{ token.text }}</span>}</span>}</pre>
+      }
+      @case ('html') {
+        <pre class="md__block md__block--html mono" title="HTML in the file, shown as its source">{{ block.text }}</pre>
+      }
+      @case ('quote') {
+        <blockquote class="md__quote"><ng-container *ngTemplateOutlet="blockList; context: { $implicit: block.blocks }" /></blockquote>
+      }
+      @case ('list') {
+        @if (block.ordered) {
+          <ol class="md__list" [attr.start]="block.start === 1 ? null : block.start">
+            <ng-container *ngTemplateOutlet="items; context: { $implicit: block.items }" />
+          </ol>
+        } @else {
+          <ul class="md__list">
+            <ng-container *ngTemplateOutlet="items; context: { $implicit: block.items }" />
+          </ul>
+        }
+      }
+      @case ('table') {
+        <div class="md__table-frame">
+          <table class="md__table">
+            <thead>
+              <tr>
+                @for (cell of block.header; track $index) {
+                  <th [style.text-align]="block.align[$index] || null"><ng-container *ngTemplateOutlet="inline; context: { $implicit: cell }" /></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of block.rows; track $index) {
+                <tr>
+                  @for (cell of row; track $index) {
+                    <td [style.text-align]="block.align[$index] || null"><ng-container *ngTemplateOutlet="inline; context: { $implicit: cell }" /></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('rule') {
+        <hr class="md__rule" />
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #items let-items>
+  @for (item of items; track $index) {
+    <li class="md__item" [class.md__item--task]="item.task">
+      @if (item.task) {
+        <input type="checkbox" class="md__check" disabled [checked]="item.checked" [attr.aria-label]="item.checked ? 'Done' : 'Not done'" />
+      }
+      <ng-container *ngTemplateOutlet="blockList; context: { $implicit: item.blocks }" />
+    </li>
+  }
+</ng-template>
+
+<article class="md">
+  <ng-container *ngTemplateOutlet="blockList; context: { $implicit: blocks() }" />
+</article>

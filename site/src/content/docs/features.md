@@ -67,7 +67,7 @@ Explained in [History](../history/), [Blame and line history](../blame-and-line-
 | Line history | Every commit that touched selected lines or a function |
 | Compare | Branches, tags or commits, from the merge base or directly |
 | Search in files | `git grep` in one repository or in all open and recent ones |
-| Browse files | The tree at any commit, with a code viewer; restore, save a copy, copy a permalink |
+| Browse files | The tree at any commit, with a code viewer and rendered Markdown; restore, save a copy, copy a permalink |
 | Edit files | Small text files, in the app, with autosave and undo |
 | Image viewer | Common image formats, including SVG |
 | Hotspots | Files that change often, by many people or in many fixes |
