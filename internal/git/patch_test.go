@@ -83,7 +83,7 @@ func TestStageLinesSecondHunk(t *testing.T) {
 	if len(diff.Hunks) != 2 {
 		t.Fatalf("%d hunks, want 2", len(diff.Hunks))
 	}
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, pick(t, diff, "nieuw na 25")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, pick(t, diff, "nieuw na 25"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,7 +101,7 @@ func TestStageLinesInsideHunk(t *testing.T) {
 	r := NewRunner()
 
 	diff := worktreeDiff(t, r, dir, "a.txt")
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, pick(t, diff, "-twee", "+TWEE", "+vijf")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, pick(t, diff, "-twee", "+TWEE", "+vijf"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -118,7 +118,7 @@ func TestStageLinesNoNewlineAtEnd(t *testing.T) {
 	r := NewRunner()
 
 	diff := worktreeDiff(t, r, dir, "a.txt")
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, pick(t, diff, "+drie")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, pick(t, diff, "+drie"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -135,7 +135,7 @@ func TestStageLinesBeforeLineWithoutNewline(t *testing.T) {
 	r := NewRunner()
 
 	diff := worktreeDiff(t, r, dir, "a.txt")
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, pick(t, diff, "+EXTRA")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, pick(t, diff, "+EXTRA"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -152,7 +152,7 @@ func TestStageLinesWithCRLF(t *testing.T) {
 	r := NewRunner()
 
 	diff := worktreeDiff(t, r, dir, "a.txt")
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, pick(t, diff, "+vier")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, pick(t, diff, "+vier"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -170,7 +170,7 @@ func TestStageLinesWithCRLFInIndex(t *testing.T) {
 	r := NewRunner()
 
 	diff := worktreeDiff(t, r, dir, "a.txt")
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, pick(t, diff, "-twee", "+TWEE")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, pick(t, diff, "-twee", "+TWEE"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -190,7 +190,7 @@ func TestStageLinesOfNewFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.StageLines(context.Background(), dir, "nieuw.txt", true, pick(t, diff, "+1", "+3")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "nieuw.txt", true, pick(t, diff, "+1", "+3"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -209,7 +209,7 @@ func TestStageLinesOfDeletedFile(t *testing.T) {
 	r := NewRunner()
 
 	diff := worktreeDiff(t, r, dir, "a.txt")
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, pick(t, diff, "-2")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, pick(t, diff, "-2"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -228,7 +228,7 @@ func TestStageAllLinesOfNewFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.StageLines(context.Background(), dir, "nieuw.txt", true, pick(t, diff, "+1", "+2")); err != nil {
+	if err := r.StageLinesVerified(context.Background(), dir, "nieuw.txt", true, pick(t, diff, "+1", "+2"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -248,7 +248,7 @@ func TestUnstageLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.UnstageLines(context.Background(), dir, "a.txt", pick(t, diff, "-drie", "+DRIE")); err != nil {
+	if err := r.UnstageLinesVerified(context.Background(), dir, "a.txt", pick(t, diff, "-drie", "+DRIE"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -269,7 +269,7 @@ func TestUnstageLinesOfAddedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.UnstageLines(context.Background(), dir, "nieuw.txt", pick(t, diff, "+2")); err != nil {
+	if err := r.UnstageLinesVerified(context.Background(), dir, "nieuw.txt", pick(t, diff, "+2"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -360,8 +360,8 @@ func TestStageLinesWithStaleSelection(t *testing.T) {
 	choices := pick(t, diff, "+twee")
 	write(t, dir, "a.txt", "nieuw\nheel anders\n")
 
-	if err := r.StageLines(context.Background(), dir, "a.txt", false, choices); !errors.Is(err, ErrStaleDiff) {
-		t.Errorf("StageLines() = %v, want ErrStaleDiff", err)
+	if err := r.StageLinesVerified(context.Background(), dir, "a.txt", false, choices, nil); !errors.Is(err, ErrStaleDiff) {
+		t.Errorf("StageLinesVerified() = %v, want ErrStaleDiff", err)
 	}
 }
 

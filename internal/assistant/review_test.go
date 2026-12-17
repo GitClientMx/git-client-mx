@@ -100,7 +100,7 @@ func TestReviewBranch(t *testing.T) {
 	run(t, dir, "commit", "--quiet", "-m", "b")
 	head := strings.TrimSpace(run(t, dir, "rev-parse", "HEAD"))
 
-	review, err := ReviewBranch(ctx, runner, dir, base, head, "agent/x", nil, DefaultModel, testKey, client...)
+	review, err := reviewBranch(ctx, runner, dir, base, head, nil, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,11 +118,11 @@ func TestReviewBranch(t *testing.T) {
 	}
 
 	// Niets te mergen, of geen hash: geen verzoek.
-	if _, err := ReviewBranch(ctx, runner, dir, head, head, "agent/x", nil, DefaultModel, testKey, client...); !errors.Is(err, ErrNothingStaged) {
-		t.Errorf("ReviewBranch zonder verschil = %v", err)
+	if _, err := reviewBranch(ctx, runner, dir, head, head, nil, client...); !errors.Is(err, ErrNothingStaged) {
+		t.Errorf("reviewBranch zonder verschil = %v", err)
 	}
-	if _, err := ReviewBranch(ctx, runner, dir, "main", head, "agent/x", nil, DefaultModel, testKey, client...); !errors.Is(err, git.ErrInvalidRevision) {
-		t.Errorf("ReviewBranch met een naam = %v", err)
+	if _, err := reviewBranch(ctx, runner, dir, "main", head, nil, client...); !errors.Is(err, git.ErrInvalidRevision) {
+		t.Errorf("reviewBranch met een naam = %v", err)
 	}
 }
 
@@ -158,7 +158,7 @@ func TestReviewBranchAsksForAVerdictPerSmell(t *testing.T) {
 		{Kind: "skipped-test", Pattern: "t.Skip", File: "b_test.go", Line: 4, Text: `t.Skip("later")`},
 		{Kind: "removed-test", File: "old_test.go"},
 	}
-	review, err := ReviewBranch(ctx, runner, dir, base, head, "agent/x", smells, DefaultModel, testKey, client...)
+	review, err := reviewBranch(ctx, runner, dir, base, head, smells, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,4 +219,15 @@ func TestSmellsOfAReviewCanBeLeftOut(t *testing.T) {
 	if strings.Contains(prompt.User([]string{"smells"}), "//nolint") || !strings.Contains(prompt.User(nil), "//nolint") {
 		t.Error("striking the part must leave the smells out of the request")
 	}
+}
+
+// reviewBranch gaat de route van Service.ReviewBranch zonder de preview: BuildBranchReviewPrompt en dan CompleteReview,
+// voor de branch agent/x.
+func reviewBranch(ctx context.Context, runner *git.Runner, root, base, head string, smells []SmellNote, extra ...option.RequestOption) (Review, error) {
+	prompt, err := BuildBranchReviewPrompt(ctx, runner, root, base, head, "agent/x", smells, DefaultModel)
+	if err != nil {
+		return Review{}, err
+	}
+
+	return CompleteReview(ctx, runner, prompt, testKey, nil, extra...)
 }

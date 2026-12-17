@@ -79,19 +79,6 @@ const (
 // voorstel bevat de plaatsvervanger; dat voorstel zou het geheim in het bestand vervangen, dus het wordt niet getoond.
 var ErrRedactedAnswer = errors.New("the suggestion contains " + redact.Marker + ": a secret in this file was hidden from Claude, so resolve these conflicts by hand")
 
-// SuggestResolution vraagt Claude om een oplossing voor elk conflict in text, het resultaat zoals de editor het toont,
-// zonder de preview te tonen. ours en theirs zijn de namen van de twee kanten; intents zeggen wat elke kant wilde. De
-// service gebruikt BuildResolutionPrompt en CompleteResolution zelf, zodat de gebruiker kan zien wat er gaat en de
-// aanroep een regel in het commandolog krijgt.
-func SuggestResolution(ctx context.Context, path, text, ours, theirs string, intents ResolveIntents, model, key string, extra ...option.RequestOption) ([]BlockResolution, error) {
-	prompt, err := BuildResolutionPrompt("", path, text, ours, theirs, intents, model)
-	if err != nil {
-		return nil, err
-	}
-
-	return CompleteResolution(ctx, nil, prompt, key, nil, extra...)
-}
-
 // BuildResolutionPrompt bouwt wat Claude te lezen krijgt: de kop, de intenties van de kanten (die de gebruiker kan
 // doorstrepen) en het bestand zoals de editor het toont. Het bestand gaat, net als al het andere, door redact.Secrets;
 // een geheim erin staat dus als <redacted> in de preview. root is de repository waarvoor het geldt.

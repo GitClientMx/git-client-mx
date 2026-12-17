@@ -12,14 +12,9 @@ import (
 // patch nog een tweede keer gelezen wordt.
 type DiffVerifier func(FileDiff) error
 
-// StageLines zet de gekozen regels van path in de index; de rest van de wijzigingen blijft
-// ongestaged. Een niet-gevolgd bestand wordt eerst met --intent-to-add aangemeld, zodat er een
-// leeg bestand in de index staat om de regels op toe te passen.
-func (r *Runner) StageLines(ctx context.Context, root, path string, untracked bool, choices []LineSelection) error {
-	return r.StageLinesVerified(ctx, root, path, untracked, choices, nil)
-}
-
-// StageLinesVerified is StageLines met een controle van de diff vóór er iets verandert (verify mag nil zijn). verify krijgt
+// StageLinesVerified zet de gekozen regels van path in de index; de rest van de wijzigingen blijft ongestaged. Een
+// niet-gevolgd bestand wordt eerst met --intent-to-add aangemeld, zodat er een leeg bestand in de index staat om de regels
+// op toe te passen. Vóór er iets verandert, controleert verify de diff (verify mag nil zijn). verify krijgt
 // precies de diff waarmee de patch gebouwd wordt. Bij een niet-gevolgd bestand krijgt hij eerst de diff van het nieuwe
 // bestand, vóór --intent-to-add, en daarna de diff waarmee de patch gebouwd wordt.
 //
@@ -108,13 +103,8 @@ func verifyDiff(verify DiffVerifier, diff FileDiff) error {
 	return verify(diff)
 }
 
-// UnstageLines haalt de gekozen regels van path uit de index terug naar HEAD.
-func (r *Runner) UnstageLines(ctx context.Context, root, path string, choices []LineSelection) error {
-	return r.UnstageLinesVerified(ctx, root, path, choices, nil)
-}
-
-// UnstageLinesVerified is UnstageLines met een controle van de diff vóór er iets verandert (verify mag nil zijn); zie
-// StageLinesVerified. verify krijgt de diff van de index tegen HEAD waarmee de omgekeerde patch gebouwd wordt.
+// UnstageLinesVerified haalt de gekozen regels van path uit de index terug naar HEAD, met een controle van de diff vóór
+// er iets verandert (verify mag nil zijn); zie StageLinesVerified. verify krijgt de diff van de index tegen HEAD waarmee de omgekeerde patch gebouwd wordt.
 func (r *Runner) UnstageLinesVerified(ctx context.Context, root, path string, choices []LineSelection, verify DiffVerifier) error {
 	diff, err := r.DiffIndex(ctx, root, path, "")
 	if err != nil {

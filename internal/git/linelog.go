@@ -9,18 +9,18 @@ import (
 	"strings"
 )
 
-// ErrInvalidLineRange betekent dat de regels of de functie voor LineLog niet kloppen: geen
+// ErrInvalidLineRange betekent dat de regels of de functie voor LineLogCounting niet kloppen: geen
 // regelnummers vanaf 1, of een functie met een regeleinde of veel te lang.
 var ErrInvalidLineRange = errors.New("git: invalid line range")
 
-// maxLineNumber is het hoogste regelnummer dat LineLog aanneemt; geen bestand is zo lang.
+// maxLineNumber is het hoogste regelnummer dat LineLogCounting aanneemt; geen bestand is zo lang.
 const maxLineNumber = 10_000_000
 
-// maxFunctionText is de langste tekst voor een functie die LineLog aanneemt. De kopregel van
+// maxFunctionText is de langste tekst voor een functie die LineLogCounting aanneemt. De kopregel van
 // een functie is er meestal ruim onder.
 const maxFunctionText = 500
 
-// LineRange zegt welke regels LineLog volgt: Start tot en met End (vanaf 1), of de functie
+// LineRange zegt welke regels LineLogCounting volgt: Start tot en met End (vanaf 1), of de functie
 // waarvan de kopregel Function bevat.
 type LineRange struct {
 	Start int
@@ -51,20 +51,15 @@ const lineLogFormat = "%x1e%H%x00%P%x00%an%x00%ae%x00%at%x00%s%x00"
 // lineLogFields is het aantal velden in lineLogFormat.
 const lineLogFields = 6
 
-// LineLog geeft de commits die de regels van path veranderden (`git log -L`), de nieuwste eerst
-// en hoogstens limit (0 is geen grens), vanaf revisie rev. Elke commit heeft alleen het stuk
+// LineLogCounting geeft de commits die de regels van path veranderden (`git log -L`), de nieuwste
+// eerst en hoogstens limit (0 is geen grens), vanaf revisie rev. Elke commit heeft alleen het stuk
 // diff over die regels. Git volgt de regels zelf over hernoemingen heen.
 //
 // Dat kan traag zijn: git leest daarvoor de diff van elke commit van het bestand. Breek af met
-// ctx.
-func (r *Runner) LineLog(ctx context.Context, root, path, rev string, lines LineRange, limit int) ([]LineCommit, error) {
-	return r.LineLogCounting(ctx, root, path, rev, lines, limit, nil)
-}
-
-// LineLogCounting is LineLog, en roept found aan met het aantal commits dat git tot nu toe vond,
-// elke keer dat dat getal groeit. Git weet vooraf niet hoeveel het er worden; een teller van wat
-// er al is, is de enige voortgang die er te geven is. found draait op de goroutine die de
-// uitvoer van git leest en mag dus niet blokkeren.
+// ctx. Ondertussen roept het found aan met het aantal commits dat git tot nu toe vond, elke keer
+// dat dat getal groeit. Git weet vooraf niet hoeveel het er worden; een teller van wat er al is,
+// is de enige voortgang die er te geven is. found is verplicht (niet nil), draait op de goroutine
+// die de uitvoer van git leest en mag dus niet blokkeren.
 func (r *Runner) LineLogCounting(ctx context.Context, root, path, rev string, lines LineRange, limit int, found func(count int)) ([]LineCommit, error) {
 	if !ValidRevision(rev) {
 		return nil, ErrInvalidRevision
@@ -85,12 +80,7 @@ func (r *Runner) LineLogCounting(ctx context.Context, root, path, rev string, li
 	}
 	args = append(args, "--end-of-options", rev)
 
-	var out []byte
-	if found == nil {
-		out, err = r.Read(ctx, root, args...)
-	} else {
-		out, err = r.ReadTee(ctx, root, &commitCounter{found: found}, args...)
-	}
+	out, err := r.ReadTee(ctx, root, &commitCounter{found: found}, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +88,7 @@ func (r *Runner) LineLogCounting(ctx context.Context, root, path, rev string, li
 	return parseLineLog(out)
 }
 
-// commitCounter telt de commits in de uitvoer van LineLog terwijl die binnenkomt: elke commit
+// commitCounter telt de commits in de uitvoer van LineLogCounting terwijl die binnenkomt: elke commit
 // begint met een RS (0x1e), dat verder nergens in de uitvoer voorkomt.
 type commitCounter struct {
 	count int
@@ -154,7 +144,7 @@ func functionPattern(text string) string {
 	return b.String()
 }
 
-// parseLineLog leest de uitvoer van LineLog: per commit de velden van lineLogFormat en dan de
+// parseLineLog leest de uitvoer van LineLogCounting: per commit de velden van lineLogFormat en dan de
 // diff. Git 2.40 en 2.43 zetten er geen "index"- en "new file mode"-regel bij, nieuwere wel;
 // ParseDiff heeft die niet nodig.
 func parseLineLog(out []byte) ([]LineCommit, error) {

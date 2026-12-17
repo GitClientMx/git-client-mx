@@ -216,17 +216,6 @@ func parseStoryLog(out string) []storyCommit {
 	return commits
 }
 
-// SuggestStory bouwt de Prompt en verstuurt hem zonder de preview te tonen. De service gebruikt BuildStoryPrompt en
-// CompleteStory zelf; dit is dezelfde route zonder dat tussenstuk.
-func SuggestStory(ctx context.Context, runner *git.Runner, root string, target StoryTarget, model, key string, extra ...option.RequestOption) (Story, error) {
-	prompt, err := BuildStoryPrompt(ctx, runner, root, target, model)
-	if err != nil {
-		return Story{}, err
-	}
-
-	return CompleteStory(ctx, runner, prompt, key, nil, extra...)
-}
-
 // CompleteStory stuurt de Prompt van BuildStoryPrompt, zonder de stukken in excluded, en controleert het verhaal: elke
 // zin houdt alleen de commits die echt meegingen en die de app zelf terugvindt; een zin zonder commit valt weg, en
 // zonder zin is de fout ErrNoSources.

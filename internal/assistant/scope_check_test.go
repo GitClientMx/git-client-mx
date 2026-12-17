@@ -87,7 +87,7 @@ func TestCheckScope(t *testing.T) {
 		Requests:   []services.DossierRequest{{Request: "Laat a.txt tot drie tellen, clone https://gebruiker:geheimwoord@example.com/x.git"}},
 	}
 
-	check, err := CheckScope(ctx, runner, dir, dossier, DefaultModel, testKey, client...)
+	check, err := checkScope(ctx, runner, dir, dossier, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,8 +108,8 @@ func TestCheckScope(t *testing.T) {
 	// Zonder opdracht gaat er niets naar Claude.
 	before := calls.Load()
 	dossier.Requests = nil
-	if _, err := CheckScope(ctx, runner, dir, dossier, DefaultModel, testKey, client...); !errors.Is(err, ErrNoRequest) {
-		t.Errorf("CheckScope zonder opdracht = %v", err)
+	if _, err := checkScope(ctx, runner, dir, dossier, client...); !errors.Is(err, ErrNoRequest) {
+		t.Errorf("checkScope zonder opdracht = %v", err)
 	}
 	if calls.Load() != before {
 		t.Error("Claude werd aangeroepen zonder opdracht")
@@ -117,7 +117,17 @@ func TestCheckScope(t *testing.T) {
 
 	dossier.Requests = []services.DossierRequest{{Request: "x"}}
 	dossier.BaseCommit = "--all"
-	if _, err := CheckScope(ctx, runner, dir, dossier, DefaultModel, testKey, client...); err == nil {
-		t.Error("CheckScope met een optie als basis lukte")
+	if _, err := checkScope(ctx, runner, dir, dossier, client...); err == nil {
+		t.Error("checkScope met een optie als basis lukte")
 	}
+}
+
+// checkScope gaat de route van Service.CheckScope zonder de preview: BuildScopePrompt en dan CompleteScope.
+func checkScope(ctx context.Context, runner *git.Runner, root string, dossier services.MergeDossier, extra ...option.RequestOption) (services.ScopeCheck, error) {
+	prompt, err := BuildScopePrompt(ctx, runner, root, dossier, DefaultModel)
+	if err != nil {
+		return services.ScopeCheck{}, err
+	}
+
+	return CompleteScope(ctx, runner, root, dossier, prompt, testKey, nil, extra...)
 }

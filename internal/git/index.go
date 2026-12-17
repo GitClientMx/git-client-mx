@@ -102,12 +102,6 @@ func (r *Runner) CommitWithCoAuthors(ctx context.Context, root, message string, 
 	return r.commit(ctx, root, message, amend, skipHooks, coAuthors)
 }
 
-// CommitSkippingHooks is Commit met --no-verify: de hooks pre-commit en commit-msg draaien niet. Voor
-// een commit die een hook tegenhield en die de gebruiker toch wil maken.
-func (r *Runner) CommitSkippingHooks(ctx context.Context, root, message string, amend bool) error {
-	return r.commit(ctx, root, message, amend, true, nil)
-}
-
 // CommitSignedOff is CommitWithCoAuthors met de trailer Signed-off-by van de committer (--signoff).
 // Staat die regel al in het bericht, dan komt hij er niet nog een keer bij: git zelf kijkt alleen
 // naar de laatste regel, en na een Co-authored-by zou een amend hem verdubbelen.
