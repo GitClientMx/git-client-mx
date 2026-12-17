@@ -146,7 +146,6 @@ export class LocalReview {
   protected readonly filter = signal<ThreadFilter>('all');
   protected readonly error = signal<string | null>(null);
   protected readonly sending = signal(false);
-  protected readonly maxSend = MAX_SEND;
   protected readonly filters = THREAD_FILTERS;
   protected readonly place = localPlace;
 

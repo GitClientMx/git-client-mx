@@ -197,16 +197,6 @@
     font-weight: 600;
   }
 
-  &__subtitle {
-    margin-top: var(--space-2);
-    font-size: var(--font-size-md);
-    font-weight: 600;
-  }
-
-  &__intro {
-    color: var(--color-text-muted);
-  }
-
   &__hint {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
@@ -295,12 +285,6 @@
     gap: var(--space-1);
   }
 
-  &__input {
-    width: 44ch;
-    max-width: 100%;
-  }
-
-  &__input,
   &__select {
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--color-border);

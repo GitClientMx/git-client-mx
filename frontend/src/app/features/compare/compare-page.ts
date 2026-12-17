@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
 import { FileNavigation } from '../../core/state/file-navigation';
@@ -113,7 +113,6 @@ export class ComparePage {
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly params = repositoryQueryParams();
   private readonly inputA = viewChild.required<ElementRef<HTMLInputElement>>('inputA');
   private readonly inputB = viewChild.required<ElementRef<HTMLInputElement>>('inputB');
