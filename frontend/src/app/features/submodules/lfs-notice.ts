@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, inject, viewChild } from '@angular/core';
 
 import { SubmoduleStore } from '../../core/state/submodule-store';
+import { ToastStore } from '../../core/state/toast-store';
+import { heldToast } from '../../shared/ui/held-toast';
 import { LFS_MISSING } from '../health/health-report';
 
 /**
@@ -11,6 +13,10 @@ import { LFS_MISSING } from '../health/health-report';
 @Component({
   selector: 'app-lfs-notice',
   template: `
+    <ng-template #actions>
+      <button type="button" class="button button--small" (click)="store.checkLfs()">Check again</button>
+    </ng-template>
+    @if (!toasts.hosted()) {
     <div class="notice" role="status">
       <p class="notice__title">Git LFS is not installed</p>
       <p>{{ text }}</p>
@@ -18,6 +24,7 @@ import { LFS_MISSING } from '../health/health-report';
         <button type="button" class="button button--small" (click)="store.checkLfs()">Check again</button>
       </div>
     </div>
+    }
   `,
   styles: `
     .notice {
@@ -41,4 +48,12 @@ export class LfsNotice {
 
   protected readonly store = inject(SubmoduleStore);
   protected readonly text = LFS_MISSING;
+  protected readonly toasts = inject(ToastStore);
+  private readonly actions = viewChild<TemplateRef<unknown>>('actions');
+
+  constructor() {
+
+    // Canvas D51: zolang de component er is (git-lfs ontbreekt), staat dit rechtsonder als waarschuwing.
+    heldToast(() => ({ kind: 'warning', title: 'Git LFS is not installed', message: this.text, actions: this.actions() }));
+  }
 }

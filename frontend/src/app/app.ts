@@ -108,7 +108,13 @@ export class App {
   private readonly worktrees = inject(WorktreeStore);
   private readonly queue = inject(MergeQueueStore);
   private readonly landing = inject(LandingStore);
-  private readonly toasts = inject(ToastStore);
+  protected readonly toasts = inject(ToastStore);
+  /** "2 closed messages", voor de knop in de statusbalk. */
+  protected readonly keptLabel = computed(() => {
+    const count = this.toasts.kept().length;
+
+    return `${count} closed ${count === 1 ? 'message' : 'messages'} whose problem is still there`;
+  });
   private readonly agentLaunch = inject(AgentLaunchActions);
 
   /** Waar de werkbak uit bestaat; ook de melding van het besturingssysteem kiest daarmee zijn dossier. */
@@ -325,6 +331,14 @@ export class App {
   }
 
   /** Toont de instellingen die de repository meebrengt en vraagt of de gebruiker ze vertrouwt; pas dan haalt de app op. */
+  /** Dismiss all in de statusbalk: elke pagina vergeet zijn probleem, zoals Close vroeger. */
+  protected dismissKept(): void {
+
+    for (const toast of this.toasts.kept()) {
+      this.toasts.dismiss(toast.id);
+    }
+  }
+
   protected async reviewConfig(): Promise<void> {
 
     const risks = this.autoFetch.untrusted();

@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, inject, viewChild } from '@angular/core';
 
-import { StashStore, stashTitle } from '../../core/state/stash-store';
+import { PendingStash, StashStore, stashTitle } from '../../core/state/stash-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { errorText } from '../../core/wails/error-messages';
+import { heldToast } from '../../shared/ui/held-toast';
 import { AskClaude } from '../assistant/ask-claude';
 
 /**
@@ -12,39 +14,43 @@ import { AskClaude } from '../assistant/ask-claude';
   selector: 'app-stash-notice',
   imports: [AskClaude],
   template: `
-    @if (errorMessage(); as message) {
-      <div class="notice notice--error" role="alert">
-        <div class="notice__text">
-          <p>{{ message }}</p>
-          @if (stash.actionError()?.detail; as detail) {
-            <p class="notice__detail mono selectable">{{ detail }}</p>
-          }
-        </div>
-        <div class="button-row">
-          <app-ask-claude [error]="stash.actionError()" />
-          <button type="button" class="button button--small" (click)="stash.dismissActionError()">Close</button>
-        </div>
-      </div>
-    }
-    @if (stash.pending(); as pending) {
-      <div class="notice" role="status">
-        <div class="notice__text">
-          <p>
-            Your changes were stashed before {{ pending.label }} ("{{ title(pending.stash) }}").
-            @if (stash.operationRunning()) {
-              Pop the stash once the operation is finished.
-            } @else {
-              Pop the stash to get them back.
+    <ng-template #errorActions>
+      <app-ask-claude [error]="stash.actionError()" />
+    </ng-template>
+    <ng-template #pendingActions>
+      <button type="button" class="button button--small" title="The stash stays in the list under Stashes" (click)="stash.forgetPending()">Leave it</button>
+      <button type="button" class="button button--small button--primary" [disabled]="stash.busy() || stash.operationRunning()" (click)="stash.restorePending()">
+        Pop
+      </button>
+    </ng-template>
+    @if (!toasts.hosted()) {
+      @if (errorMessage(); as message) {
+        <div class="notice notice--error" role="alert">
+          <div class="notice__text">
+            <p>{{ message }}</p>
+            @if (stash.actionError()?.detail; as detail) {
+              <p class="notice__detail mono selectable">{{ detail }}</p>
             }
-          </p>
+          </div>
+          <div class="button-row">
+            <app-ask-claude [error]="stash.actionError()" />
+            <button type="button" class="button button--small" (click)="stash.dismissActionError()">Close</button>
+          </div>
         </div>
-        <div class="button-row">
-          <button type="button" class="button button--small button--primary" [disabled]="stash.busy() || stash.operationRunning()" (click)="stash.restorePending()">
-            Pop
-          </button>
-          <button type="button" class="button button--small" title="The stash stays in the list under Stashes" (click)="stash.forgetPending()">Leave it</button>
+      }
+      @if (stash.pending(); as pending) {
+        <div class="notice" role="status">
+          <div class="notice__text">
+            <p>{{ pendingText(pending) }}</p>
+          </div>
+          <div class="button-row">
+            <button type="button" class="button button--small button--primary" [disabled]="stash.busy() || stash.operationRunning()" (click)="stash.restorePending()">
+              Pop
+            </button>
+            <button type="button" class="button button--small" title="The stash stays in the list under Stashes" (click)="stash.forgetPending()">Leave it</button>
+          </div>
         </div>
-      </div>
+      }
     }
   `,
   styles: `
@@ -84,4 +90,45 @@ export class StashNotice {
   protected readonly stash = inject(StashStore);
   protected readonly title = stashTitle;
   protected readonly errorMessage = errorText(this.stash.actionError);
+  protected readonly toasts = inject(ToastStore);
+  private readonly errorActions = viewChild<TemplateRef<unknown>>('errorActions');
+  private readonly pendingActions = viewChild<TemplateRef<unknown>>('pendingActions');
+
+  constructor() {
+
+    // Canvas D51: beide staan rechtsonder. De stash die terug moet heeft geen kruisje: kies Pop of Leave it.
+    heldToast(() => {
+      const message = this.errorMessage();
+
+      return message === null ? null : {
+        kind: 'error',
+        title: message,
+        message: '',
+        detail: this.stash.actionError()?.detail ?? '',
+        context: 'Stash',
+        actions: this.errorActions(),
+        onDismiss: () => this.stash.dismissActionError(),
+      };
+    });
+    heldToast(() => {
+      const pending = this.stash.pending();
+
+      return pending === null ? null : {
+        kind: 'info',
+        title: 'Your changes are in a stash',
+        message: this.pendingText(pending),
+        context: 'Stash',
+        closable: false,
+        actions: this.pendingActions(),
+      };
+    });
+  }
+
+  /** De zin bij een stash die nog terug moet. */
+  protected pendingText(pending: PendingStash): string {
+
+    const next = this.stash.operationRunning() ? 'Pop the stash once the operation is finished.' : 'Pop the stash to get them back.';
+
+    return `Your changes were stashed before ${pending.label} ("${this.title(pending.stash)}"). ${next}`;
+  }
 }

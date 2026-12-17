@@ -1,8 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, inject, viewChild } from '@angular/core';
 
 import { HealthStore } from '../../core/state/health-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
+import { heldToast } from '../../shared/ui/held-toast';
 import { checkHealth } from './health-dialog';
 
 /**
@@ -12,7 +14,11 @@ import { checkHealth } from './health-dialog';
 @Component({
   selector: 'app-health-notice',
   template: `
+    <ng-template #actions>
+      <button type="button" class="button button--small button--primary" (click)="review()">Review…</button>
+    </ng-template>
     @if (health.finding(); as finding) {
+      @if (!toasts.hosted()) {
       <div class="notice" role="status">
         <p class="notice__text">
           Repository health found something to look at: {{ finding.titles.join(', ') }}.
@@ -22,6 +28,7 @@ import { checkHealth } from './health-dialog';
           <button type="button" class="button button--small" (click)="health.dismiss(finding.root)">Dismiss</button>
         </div>
       </div>
+      }
     }
   `,
   styles: `
@@ -45,6 +52,27 @@ import { checkHealth } from './health-dialog';
 export class HealthNotice {
 
   protected readonly health = inject(HealthStore);
+  protected readonly toasts = inject(ToastStore);
+  private readonly actions = viewChild<TemplateRef<unknown>>('actions');
+
+  constructor() {
+
+    // Canvas D51: rechtsonder als waarschuwing; het kruisje legt hem weg, Dismiss in de statusbalk vergeet hem.
+    heldToast(() => {
+      const finding = this.health.finding();
+
+      return finding === null ? null : {
+        kind: 'warning',
+        title: 'Repository health found something to look at',
+        message: finding.titles.join(', '),
+        context: 'Repository health',
+        actions: this.actions(),
+        // Ter kennisgeving: het kruisje is Dismiss, zoals de knop vroeger.
+        forget: true,
+        onDismiss: () => this.health.dismiss(finding.root),
+      };
+    });
+  }
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);
 

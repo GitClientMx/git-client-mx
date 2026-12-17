@@ -29,8 +29,8 @@ acting on). Nothing is changed until you press a button.
 
 The check also runs by itself, once per repository per session, a few seconds after you open it. It
 runs in the background, stops if you switch or close the repository, and skips repositories with more
-than 50,000 files. It only speaks up when something needs a fix: a bar under the top bar says which
-checks found something, with **Review…** (opens this dialog) and **Dismiss**. If everything is fine,
+than 50,000 files. It only speaks up when something needs a fix: a warning at the bottom right says which
+checks found something, with **Review…** (opens this dialog); its cross dismisses it. If everything is fine,
 or the check fails, it stays silent.
 
 ## How to use it

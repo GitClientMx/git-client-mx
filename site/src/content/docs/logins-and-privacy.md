@@ -29,7 +29,7 @@ Open **Settings**, tab **Credentials**, section **HTTPS logins**, and press **Ad
 
 ### When a login is refused
 
-If the remote does not accept your login (a changed password, an expired token, the wrong account), a red bar appears above the views with a message such as *github.com did not accept your login. Sign in again, perhaps with another account or a new token.*
+If the remote does not accept your login (a changed password, an expired token, the wrong account), an error appears at the bottom right with a message such as *github.com did not accept your login. Sign in again, perhaps with another account or a new token.*
 
 For an HTTPS remote the bar has a **Sign in again** button. It asks for confirmation, then makes git forget the saved login for that host, and repeats the fetch, pull or push. This time git has nothing saved and asks you to sign in, so you can use another account or a new token. The login at the host itself is not touched, only the copy on your computer.
 
@@ -222,7 +222,7 @@ To switch it off, untick **Check automatically, at startup and then every day** 
 ## When it goes wrong
 
 - **Git keeps asking for a password.** Git has no credential helper. Run `git config --global credential.helper manager` once, and add the login again.
-- **You are signed in with the wrong account.** Use **Sign in again** in the red bar, or **Remove** the login under **Settings**, **Credentials**.
+- **You are signed in with the wrong account.** Use **Sign in again** in the error at the bottom right, or **Remove** the login under **Settings**, **Credentials**.
 - **The Credentials list is empty or says it cannot show logins.** See the reasons above. **Add login…** still works.
 - **The update says the checksum does not match.** The installer is deleted. Try again later, or download it from the release page.
 - **You moved to another Windows account and the Claude key or MCP token is gone.** The encrypted files belong to the old account and are left alone. Enter the key again, or generate a new MCP token.

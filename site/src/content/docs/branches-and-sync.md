@@ -388,7 +388,7 @@ It does three things in a row:
 2. Tries the action again.
 3. Pops the stash, so your changes are back on the new branch.
 
-If the second step stops on conflicts, your changes stay in the stash. A bar under the top bar reminds you,
+If the second step stops on conflicts, your changes stay in the stash. A message at the bottom right reminds you,
 with a **Pop** button (disabled while the merge or rebase is still going) and **Leave it**, which keeps the
 stash in the list. If the action fails anyway, your changes are put back straight away and the original error
 stays.
@@ -418,7 +418,7 @@ stays.
   undoes the pull as long as you haven't gone further.
 - **Asked for a password, or "authentication failed".** See [Logins and privacy](../logins-and-privacy/).
 - **Switching fails and there is no Stash and retry button.** Then something else is wrong. The message from
-  git is shown under the error banner.
+  git is under **Show the details** in the error at the bottom right.
 - **Stash and retry only helps for git's English messages.** The app recognises the refusal by its text, so a
   git that speaks another language gives a plain error instead.
 

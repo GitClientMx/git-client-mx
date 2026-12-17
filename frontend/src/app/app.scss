@@ -190,6 +190,18 @@
     color: var(--color-warning);
   }
 
+  // Gesloten meldingen die nog gelden (canvas D51): een rood bolletje met het aantal.
+  &__messages {
+    padding: 0 8px;
+    border: none;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+    color: var(--color-danger);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   &__update {
     margin-left: auto;
     padding: 0;

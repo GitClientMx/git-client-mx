@@ -1,7 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, TemplateRef, inject, viewChild } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
+import { heldToast } from '../../shared/ui/held-toast';
 import { SyncStore } from '../../core/state/sync-store';
 import { errorText } from '../../core/wails/error-messages';
 import { AskClaude } from '../assistant/ask-claude';
@@ -16,26 +19,31 @@ import { forcePushWithPreview } from './force-push-dialog';
  */
 @Component({
   selector: 'app-sync-error',
-  imports: [AskClaude, AuthRetry, StashRetry],
+  imports: [AskClaude, AuthRetry, NgTemplateOutlet, StashRetry],
   template: `
+    <ng-template #actions>
+      @if (sync.error()?.code === 'push_rejected') {
+        <button type="button" class="button button--small" (click)="forcePush()">Force push…</button>
+      }
+      <app-stash-retry [error]="sync.error()" />
+      <app-auth-retry [error]="sync.error()" />
+      <app-ask-claude [error]="sync.error()" />
+    </ng-template>
     @if (message(); as text) {
-      <div class="sync-error" role="alert">
-        <div class="sync-error__text">
-          <p>{{ text }}</p>
-          @if (sync.error()?.detail; as detail) {
-            <p class="sync-error__detail mono selectable">{{ detail }}</p>
-          }
+      @if (!toasts.hosted()) {
+        <div class="sync-error" role="alert">
+          <div class="sync-error__text">
+            <p>{{ text }}</p>
+            @if (sync.error()?.detail; as detail) {
+              <p class="sync-error__detail mono selectable">{{ detail }}</p>
+            }
+          </div>
+          <div class="button-row">
+            <ng-container [ngTemplateOutlet]="actions" />
+            <button type="button" class="button button--small" (click)="sync.dismiss()">Close</button>
+          </div>
         </div>
-        <div class="button-row">
-          @if (sync.error()?.code === 'push_rejected') {
-            <button type="button" class="button button--small" (click)="forcePush()">Force push…</button>
-          }
-          <app-stash-retry [error]="sync.error()" />
-          <app-auth-retry [error]="sync.error()" />
-          <app-ask-claude [error]="sync.error()" />
-          <button type="button" class="button button--small" (click)="sync.dismiss()">Close</button>
-        </div>
-      </div>
+      }
     }
   `,
   styles: `
@@ -70,9 +78,29 @@ export class SyncError {
 
   protected readonly sync = inject(SyncStore);
   protected readonly message = errorText(this.sync.error);
+  protected readonly toasts = inject(ToastStore);
+  private readonly actions = viewChild<TemplateRef<unknown>>('actions');
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
   private readonly outgoing = inject(OutgoingStore);
+
+  constructor() {
+
+    // Canvas D51: de fout van fetch, pull of push staat rechtsonder, met zijn knoppen; Dismiss in de statusbalk sluit hem.
+    heldToast(() => {
+      const text = this.message();
+
+      return text === null ? null : {
+        kind: 'error',
+        title: text,
+        message: '',
+        detail: this.sync.error()?.detail ?? '',
+        context: 'Sync',
+        actions: this.actions(),
+        onDismiss: () => this.sync.dismiss(),
+      };
+    });
+  }
 
   protected forcePush(): void {
 

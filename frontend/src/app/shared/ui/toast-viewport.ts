@@ -1,3 +1,5 @@
+import { Clipboard } from '@angular/cdk/clipboard';
+import { CdkPortalOutlet } from '@angular/cdk/portal';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,40 +17,75 @@ import { TOAST_CLOSE_MS, Toast, ToastStore } from '../../core/state/toast-store'
 import { Icon } from './icon';
 
 /**
- * Eén melding. Houdt zijn eigen klok bij, zodat pauzeren (muis erop, focus erin, venster op de
- * achtergrond) de resterende tijd bewaart in plaats van opnieuw te beginnen.
+ * Eén melding (canvas D51): een kaart in de toon van zijn soort, met waar hij vandaan komt klein boven de titel, het kruisje
+ * rechtsboven, de uitleg eronder, wat git zei ingeklapt, en de knoppen rechtsonder. Houdt zijn eigen klok bij, zodat
+ * pauzeren (muis erop, focus erin, venster op de achtergrond) de resterende tijd bewaart in plaats van opnieuw te beginnen.
  */
 @Component({
   selector: 'app-toast-item',
-  imports: [Icon],
+  imports: [CdkPortalOutlet, Icon],
   template: `
-    <span class="toast__icon">
-      <app-icon [name]="toast().kind === 'error' ? 'close' : 'check'" [size]="14" />
+    <span class="toast__icon" aria-hidden="true">
+      @switch (toast().kind) {
+        @case ('success') {
+          <app-icon name="check" [size]="13" />
+        }
+        @case ('info') {
+          i
+        }
+        @default {
+          !
+        }
+      }
     </span>
     <div class="toast__body">
+      @if (toast().context) {
+        <p class="toast__context">{{ toast().context }}</p>
+      }
       @if (toast().title; as title) {
         <p class="toast__title">{{ title }}</p>
       }
       <!-- Een lange fout scrollt binnen de melding: anders groeit hij boven het venster uit, met het kruisje erbij. -->
-      <p class="toast__message selectable">{{ toast().message }}</p>
+      @if (toast().message) {
+        <p class="toast__message selectable" [class.toast__message--lead]="!toast().title">{{ toast().message }}</p>
+      }
       @if (toast().detail) {
-        <p class="toast__detail mono selectable">{{ toast().detail }}</p>
+        <button type="button" class="toast__fold" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+          {{ open() ? 'Hide the details' : 'Show the details' }}
+          <app-icon name="chevron" [size]="11" />
+        </button>
+        @if (open()) {
+          <div class="toast__output">
+            <div class="toast__caption">
+              Details
+              <button type="button" class="toast__copy" (click)="copy()">{{ copied() ? 'Copied' : 'Copy' }}</button>
+            </div>
+            <p class="toast__detail mono selectable">{{ toast().detail }}</p>
+          </div>
+        }
+      }
+      @if (toast().actions; as actions) {
+        <div class="toast__actions">
+          <ng-template [cdkPortalOutlet]="actions" />
+        </div>
       }
     </div>
-    <button type="button" class="toast__close" aria-label="Close" title="Close" (click)="closed.emit()">
-      <app-icon name="close" [size]="13" />
-    </button>
+    @if (toast().closable) {
+      <button type="button" class="toast__close" aria-label="Close" title="Close" (click)="closed.emit()">
+        <app-icon name="close" [size]="13" />
+      </button>
+    }
   `,
   styles: `
     :host {
       display: flex;
       align-items: flex-start;
-      gap: var(--space-2);
-      padding: var(--space-2) var(--space-3);
+      gap: 10px;
+      padding: 12px 10px 12px 14px;
       border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
+      border-radius: 10px;
       background: var(--color-bg);
-      box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+      box-shadow: inset 3px 0 0 var(--toast-tone), 0 10px 28px rgb(0 0 0 / 22%);
       color: var(--color-text);
       font-size: var(--font-size-md);
       pointer-events: auto;
@@ -61,15 +98,19 @@ import { Icon } from './icon';
     }
 
     :host([data-kind='error']) {
-      border-color: var(--color-danger);
-
-      .toast__icon {
-        color: var(--color-danger);
-      }
+      --toast-tone: var(--color-danger);
     }
 
-    :host([data-kind='success']) .toast__icon {
-      color: var(--color-success);
+    :host([data-kind='warning']) {
+      --toast-tone: var(--color-warning);
+    }
+
+    :host([data-kind='info']) {
+      --toast-tone: var(--color-accent);
+    }
+
+    :host([data-kind='success']) {
+      --toast-tone: var(--color-success);
     }
 
     :host([data-state='closed']) {
@@ -84,18 +125,45 @@ import { Icon } from './icon';
 
     .toast {
       &__icon {
+        display: flex;
         flex: none;
-        margin-top: 2px;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: color-mix(in srgb, var(--toast-tone) 14%, transparent);
+        color: var(--toast-tone);
+        font-size: 13px;
+        font-weight: 700;
+
+        app-icon[data-icon] {
+          color: inherit;
+        }
       }
 
       &__body {
+        display: flex;
         flex: 1;
+        flex-direction: column;
+        gap: 3px;
         min-width: 0;
       }
 
-      &__title {
-        margin: 0 0 2px;
+      &__context {
+        margin: 0;
+        color: var(--color-text-muted);
+        font-size: 10.5px;
         font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+
+      &__title {
+        margin: 0;
+        font-weight: 600;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
       }
 
       &__message {
@@ -105,22 +173,86 @@ import { Icon } from './icon';
         color: var(--color-text-muted);
         overflow-wrap: anywhere;
         white-space: pre-line;
+
+        &--lead {
+          color: var(--color-text);
+        }
+      }
+
+      &__fold {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        align-self: flex-start;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--color-accent);
+        font: inherit;
+        font-size: var(--font-size-sm);
+        cursor: pointer;
+
+        app-icon[data-icon] {
+          color: inherit;
+        }
+
+        &[aria-expanded='true'] app-icon {
+          rotate: 180deg;
+        }
+      }
+
+      &__output {
+        margin-top: 2px;
+        padding: 6px 8px;
+        border: 1px solid var(--color-border);
+        border-radius: 7px;
+        background: var(--color-bg-subtle);
+      }
+
+      &__caption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--color-text-muted);
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      &__copy {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--color-accent);
+        font: inherit;
+        letter-spacing: 0;
+        text-transform: none;
+        cursor: pointer;
       }
 
       &__detail {
-        max-height: 120px;
-        margin: var(--space-1) 0 0;
+        max-height: 160px;
+        margin: 4px 0 0;
         overflow: auto;
         color: var(--color-text-muted);
         font-size: var(--font-size-sm);
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-top: 6px;
       }
 
       &__close {
         display: inline-flex;
         flex: none;
-        margin: -2px -4px 0 0;
-        padding: 2px;
+        padding: 4px;
         border: 0;
         border-radius: var(--radius-sm);
         background: none;
@@ -142,7 +274,7 @@ import { Icon } from './icon';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[attr.role]': "toast().kind === 'error' ? 'alert' : 'status'",
+    '[attr.role]': "toast().kind === 'error' || toast().kind === 'warning' ? 'alert' : 'status'",
     '[attr.aria-live]': "toast().kind === 'error' ? 'assertive' : 'polite'",
     'aria-atomic': 'true',
     '[attr.data-kind]': 'toast().kind',
@@ -150,17 +282,28 @@ import { Icon } from './icon';
     // Dezelfde duur als waarna ToastStore de melding uit de lijst haalt, zodat de animatie klaar is als hij weg is.
     '[style.--toast-close-ms]': "closeMs + 'ms'",
     tabindex: '0',
-    '(keydown.escape)': 'closed.emit()',
+    '(keydown.escape)': 'toast().closable && closed.emit()',
   },
 })
 class ToastItem {
 
   protected readonly closeMs = TOAST_CLOSE_MS;
 
+  private readonly clipboard = inject(Clipboard);
+
   readonly toast = input.required<Toast>();
   /** Of de klok stil staat: de muis staat erop, de focus zit erin of het venster is niet actief. */
   readonly paused = input(false);
   readonly closed = output();
+
+  /** Of wat git zei open staat. */
+  protected readonly open = signal(false);
+  protected readonly copied = signal(false);
+
+  protected copy(): void {
+
+    this.copied.set(this.clipboard.copy(this.toast().detail));
+  }
 
   private remaining: number | null = null;
   private startedAt = 0;
@@ -201,7 +344,7 @@ class ToastItem {
 
 /**
  * Waar de meldingen van ToastStore verschijnen: rechtsonder, boven de statusbalk. Eén keer in de
- * app, in de shell.
+ * app, in de shell. Ook de meldingen die pagina's vasthouden (fouten met hun knoppen, waarschuwingen) staan hier.
  *
  * Nooit hoger dan het venster: wordt de stapel te hoog, dan scrollt hij vanaf de onderkant
  * (`column-reverse`), zodat de nieuwste in beeld blijft. Boven de overlays van CDK, zodat een fout
@@ -242,7 +385,7 @@ class ToastItem {
       z-index: 1010;
       display: flex;
       flex-direction: column-reverse;
-      width: 380px;
+      width: 460px;
       max-width: calc(100vw - 2 * var(--space-1));
       max-height: calc(100vh - 32px);
       padding: var(--space-3);
@@ -274,6 +417,13 @@ class ToastItem {
 export class ToastViewport {
 
   protected readonly store = inject(ToastStore);
+
+  constructor() {
+
+    // Zolang de viewport er is, tonen pagina's hun meldingen hier en niet meer zelf (canvas D51).
+    inject(DestroyRef).onDestroy(this.store.host());
+  }
+
   protected readonly hovered = signal(false);
   protected readonly focused = signal(false);
   protected readonly windowActive = signal(true);

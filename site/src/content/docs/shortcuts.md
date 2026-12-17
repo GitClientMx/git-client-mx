@@ -164,17 +164,23 @@ The thin bar at the bottom of the window shows, from left to right:
 
 ## Notifications
 
-After something you click, a notification at the bottom right, just above the status bar, says how it went: *Copied
-the commit hash.*, *Saved the forge tokens.*, *Undone: Commit "Fix login".* When it failed, it says what went wrong,
-with what git or the forge said in small type under it.
+Every message of the app appears at the bottom right, just above the status bar: what you just did (*Copied the
+commit hash.*, *Undone: Commit "Fix login".*), and also a problem that stays, such as a git error, a list that does not
+load or Git LFS that is missing. Each is a card with a colour for its kind: red for an error, orange for a warning, blue
+for a note and green for something that worked. Small above the title it says where it came from (*History*, *Sync*,
+*Stash*). The cross is at the top right, and the buttons that belong to it (**Stash and retry**, **Let Claude fix
+this**, **Pop**) at the bottom right. What git or the forge said is folded away: **Show the details** opens it, with
+**Copy**.
 
-- An error stays until you close it, with its cross or with `Escape`. A confirmation disappears by itself after five seconds.
+- An error or warning stays until you close it, with its cross or with `Escape`. A note disappears by itself after
+  eight seconds and a confirmation after five.
 - While the mouse is on a notification, or the window is in the background, the clock stops, so you do not miss it.
-- At most four are shown at a time; the oldest goes first. The same message twice is shown once.
+- At most four messages about what you did are shown at a time; the oldest goes first. The same message twice is shown once.
 - `F8` moves the focus to the notifications, for the keyboard and for screen readers.
 
-A problem that stays a problem, such as a list that does not load or an error with a button that fixes it (**Stash and
-retry**, **Ask Claude**), is not a notification: it stays where it happened until it is solved.
+A problem that stays a problem goes away by itself once it is solved (the retry worked, the list loads). Closing it
+does not make it go away: a red count appears in the status bar, such as **! 1**. Click it to show a message again, or
+choose **Dismiss all** to forget them, as **Close** used to do.
 
 ## When it goes wrong
 

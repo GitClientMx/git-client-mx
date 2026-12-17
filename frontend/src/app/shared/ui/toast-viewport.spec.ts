@@ -1,7 +1,26 @@
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TOAST_CLOSE_MS, ToastStore } from '../../core/state/toast-store';
+import { ErrorBanner } from './error-banner';
+import { pageName } from './held-toast';
 import { ToastViewport } from './toast-viewport';
+
+@Component({
+  imports: [ErrorBanner, ToastViewport],
+  template: `
+    @if (failed()) {
+      <app-error-banner message="Git returned an error." detail="cannot lock ref" (dismissed)="dismissed = dismissed + 1">
+        <button type="button" class="retry">Let Claude fix this</button>
+      </app-error-banner>
+    }
+    <app-toast-viewport />
+  `,
+})
+class Page {
+  readonly failed = signal(true);
+  dismissed = 0;
+}
 
 describe('ToastViewport', () => {
   let store: ToastStore;
@@ -39,7 +58,13 @@ describe('ToastViewport', () => {
     store.error('Git refused the push.', { detail: 'rejected: main -> main (fetch first)' });
     render();
 
+    // Canvas D51: ingeklapt tot je erom vraagt.
+    expect(root.querySelector('.toast__detail')).toBeNull();
+    (root.querySelector('.toast__fold') as HTMLButtonElement).click();
+    render();
+
     expect(root.querySelector('.toast__detail')?.textContent).toBe('rejected: main -> main (fetch first)');
+    expect(root.querySelector('.toast__fold')?.textContent?.trim()).toBe('Hide the details');
   });
 
   it('sluit een melding met het kruisje', () => {
@@ -93,5 +118,77 @@ describe('ToastViewport', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F8' }));
 
     expect(document.activeElement).toBe(root.querySelector('app-toast-item'));
+  });
+
+  describe('meldingen die een pagina vasthoudt (canvas D51)', () => {
+    it('zet een fout van de pagina rechtsonder, met zijn knoppen, en niet meer in de pagina', () => {
+      const fixture = TestBed.createComponent(Page);
+      const root = fixture.nativeElement as HTMLElement;
+
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      const toast = root.querySelector('app-toast-item') as HTMLElement;
+
+      expect(root.querySelector('.banner')).toBeNull();
+      expect(toast.getAttribute('data-kind')).toBe('error');
+      expect(toast.querySelector('.toast__title')?.textContent).toBe('Git returned an error.');
+      expect(toast.querySelector('.toast__actions .retry')?.textContent).toBe('Let Claude fix this');
+
+      // De fout is weg: de melding ook.
+      fixture.componentInstance.failed.set(false);
+      fixture.detectChanges();
+
+      expect(root.querySelector('app-toast-item')).toBeNull();
+    });
+
+    it('legt een gesloten fout weg in de statusbalk, zet hem terug, en vergeet hem met Dismiss', () => {
+      const fixture = TestBed.createComponent(Page);
+      const root = fixture.nativeElement as HTMLElement;
+      const toasts = TestBed.inject(ToastStore);
+
+      fixture.detectChanges();
+      fixture.detectChanges();
+      (root.querySelector('.toast__close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('app-toast-item')).toBeNull();
+      expect(toasts.kept().map((toast) => toast.title)).toEqual(['Git returned an error.']);
+
+      toasts.reveal(toasts.kept()[0].id);
+      fixture.detectChanges();
+      expect(root.querySelector('app-toast-item .toast__title')?.textContent).toBe('Git returned an error.');
+      expect(toasts.kept()).toEqual([]);
+
+      (root.querySelector('.toast__close') as HTMLButtonElement).click();
+      toasts.dismiss(toasts.kept()[0].id);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.dismissed).toBe(1);
+      expect(toasts.kept()).toEqual([]);
+    });
+
+    it('telt een vastgehouden melding niet mee bij het maximum, en houdt hem tot hij losgelaten wordt', () => {
+      const { render } = setup();
+      const held = store.hold({ kind: 'warning', title: 'Git LFS is not installed', message: '' });
+
+      for (let index = 0; index < 6; index++) {
+        store.success(`Done ${index}`);
+      }
+
+      render();
+
+      expect(store.toasts().map((toast) => toast.title ?? toast.message)).toEqual(['Git LFS is not installed', 'Done 3', 'Done 4', 'Done 5']);
+      expect(store.toasts()[0].timeout).toBe(0);
+
+      store.release(held);
+      expect(store.toasts().map((toast) => toast.message)).toEqual(['Done 3', 'Done 4', 'Done 5']);
+    });
+
+    it('noemt de pagina waar een melding vandaan komt', () => {
+      expect(pageName('/history?view=all')).toBe('History');
+      expect(pageName('/dossiers/review?worktree=x')).toBe('Dossiers');
+      expect(pageName('/')).toBe('');
+    });
   });
 });

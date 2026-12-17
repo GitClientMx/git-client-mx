@@ -138,12 +138,40 @@
     }
   }
 
+  <!-- Canvas D51: gesloten meldingen waarvan het probleem er nog is; een klik zet ze weer in beeld. -->
+  @if (toasts.kept().length > 0) {
+    <button
+      type="button"
+      class="statusbar__item statusbar__messages"
+      [attr.aria-label]="keptLabel()"
+      [title]="keptLabel()"
+      [cdkMenuTriggerFor]="keptMenu"
+    >
+      ! {{ toasts.kept().length }}
+    </button>
+  }
+
   @if (updates.offer(); as release) {
     <button type="button" class="statusbar__item statusbar__update" title="View and update" (click)="openUpdate()">
       Version {{ release.version }} is available
     </button>
   }
 </footer>
+
+<!-- De gesloten meldingen die nog gelden (canvas D51). -->
+<ng-template #keptMenu>
+  <div class="menu" cdkMenu>
+    <div class="menu__heading">Closed, not solved yet</div>
+    @for (toast of toasts.kept(); track toast.id) {
+      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="toasts.reveal(toast.id)">
+        <span>{{ toast.title ?? toast.message }}</span>
+        <span class="menu__hint">{{ toast.context ? toast.context + ' · show again' : 'Show again' }}</span>
+      </button>
+    }
+    <div class="menu__separator"></div>
+    <button type="button" class="menu__item" cdkMenuItem title="Forget these messages, as Close used to" (cdkMenuItemTriggered)="dismissKept()">Dismiss all</button>
+  </div>
+</ng-template>
 
 <!-- Look up: wat geen taak is; een keuze opent de pagina als tab naast Dossiers. -->
 <ng-template #lookupMenu>
