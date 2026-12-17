@@ -5,7 +5,8 @@ import { BoundaryStore } from '../../core/state/boundary-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, TreeItem } from '../../core/wails/backend';
 import { describeRefusal } from '../../core/wails/error-messages';
-import { plural } from '../../shared/format';
+import { plural, shortHash } from '../../shared/format';
+import { splitPath } from '../../shared/paths';
 import { InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -27,7 +28,7 @@ interface Completion {
 }
 
 /** Grenzen die vaak voorkomen; een klik zet er een kaart voor neer. */
-export const BOUNDARY_SUGGESTIONS = ['LICENSE', '.github/**', '*.lock', '.env*', 'database/migrations'];
+const BOUNDARY_SUGGESTIONS = ['LICENSE', '.github/**', '*.lock', '.env*', 'database/migrations'];
 
 /** Hoeveel regels de lijst onder het padveld hoogstens toont. */
 const MAX_COMPLETIONS = 8;
@@ -71,7 +72,7 @@ export class BoundariesDialog {
   protected readonly headLabel = computed(() => {
     const head = this.head();
 
-    return head === null ? '' : head.branch ? `${head.branch} (HEAD)` : `${head.commit.slice(0, 7)} (HEAD)`;
+    return head === null ? '' : head.branch ? `${head.branch} (HEAD)` : `${shortHash(head.commit)} (HEAD)`;
   });
 
   /** Wat er per grens mist, op id. */
@@ -257,9 +258,8 @@ export class BoundariesDialog {
       return;
     }
 
-    const slash = value.lastIndexOf('/');
-    const dir = slash < 0 ? '' : value.slice(0, slash);
-    const prefix = value.slice(slash + 1).toLowerCase();
+    const { dir, name } = splitPath(value);
+    const prefix = name.toLowerCase();
     const entries = await this.listing(root, head.commit, dir);
     const current = this.rows().find((row) => row.id === rowId);
 

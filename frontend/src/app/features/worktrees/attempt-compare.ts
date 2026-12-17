@@ -1,5 +1,5 @@
 import { QueueItem, QueueState, WorktreeInfo } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
+import { listText, plural } from '../../shared/format';
 import { attemptReview, attemptSmells, attemptTests, statText } from './attempt-text';
 import { queueState, smellLabel, smellLocation } from './merge-queue-text';
 import { divergenceText, StateTone } from './worktree-text';
@@ -214,7 +214,7 @@ function testStep(tested: number, total: number, queued: boolean): DecisionStep 
 /** Wat je nu het best doet, in een of twee zinnen. */
 export function decisionAdvice(sources: readonly AttemptSource[]): string {
 
-  const names = (list: readonly AttemptSource[]): string => joinNames(list.map(({ worktree }) => `attempt ${worktree.attempt}`));
+  const names = (list: readonly AttemptSource[]): string => listText(list.map(({ worktree }) => `attempt ${worktree.attempt}`));
   const withCommits = sources.filter(({ worktree }) => worktree.ahead > 0);
   const ready = withCommits.filter(({ item }) => isReady(item));
   const untested = withCommits.filter(({ item }) => !isTested(item));
@@ -240,11 +240,6 @@ export function decisionAdvice(sources: readonly AttemptSource[]): string {
   const verb = untested.length === 1 ? 'is' : 'are';
 
   return `${passed} ${capital(names(untested))} ${verb} not tested yet: wait to compare them, or pick now.`;
-}
-
-function joinNames(names: readonly string[]): string {
-
-  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 function capital(text: string): string {

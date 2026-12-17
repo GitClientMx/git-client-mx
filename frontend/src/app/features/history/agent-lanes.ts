@@ -1,7 +1,7 @@
 import { AgentState, EdgeKind, GraphRow, LogEntry, QueueItem, WorktreeInfo } from '../../core/wails/backend';
 
 /** Het aantal kleuren in het palet voor agent-lanes (--agent-lane-0 tot en met --agent-lane-7). */
-export const AGENT_COLORS = 8;
+const AGENT_COLORS = 8;
 
 /** Kleurnummers vanaf hier horen bij een agent in plaats van bij het gewone palet van de graph. */
 export const AGENT_COLOR_BASE = 1000;

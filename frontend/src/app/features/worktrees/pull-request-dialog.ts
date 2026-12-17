@@ -39,7 +39,7 @@ export interface PullRequestChoice {
 }
 
 /** Maakt van "a, b,, c" de lijst ["a", "b", "c"]. */
-export function splitNames(text: string): string[] {
+function splitNames(text: string): string[] {
 
   return text.split(',').map((name) => name.trim()).filter((name) => name !== '');
 }

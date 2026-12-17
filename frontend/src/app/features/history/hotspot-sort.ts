@@ -12,14 +12,6 @@ export interface HotspotSort {
 /** De volgorde bij het openen: het hoogste risico eerst, de backend breekt gelijke scores op commits. */
 export const DEFAULT_HOTSPOT_SORT: HotspotSort = { column: 'risk', descending: true };
 
-/** De map van een pad, zonder slotstreep; leeg voor een bestand in de root. */
-export function fileDir(path: string): string {
-
-  const slash = path.lastIndexOf('/');
-
-  return slash < 0 ? '' : path.slice(0, slash);
-}
-
 function value(file: Hotspot, column: Exclude<HotspotColumn, 'path'>): number {
 
   switch (column) {

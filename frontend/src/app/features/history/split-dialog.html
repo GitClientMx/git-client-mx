@@ -8,7 +8,7 @@
     </p>
     <ul class="split__old" aria-label="Commits that are replaced">
       @for (commit of plan.commits; track commit.hash) {
-        <li class="split__old-commit" [title]="commit.subject"><span class="mono split__hash">{{ commit.hash.slice(0, 7) }}</span> {{ commit.subject }}</li>
+        <li class="split__old-commit" [title]="commit.subject"><span class="mono split__hash">{{ commit.hash | shortHash }}</span> {{ commit.subject }}</li>
       }
       <li class="split__arrow">→ {{ plural(messages().length, 'new commit') }}</li>
     </ul>

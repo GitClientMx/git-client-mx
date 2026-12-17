@@ -36,7 +36,7 @@ export function stashOverlap(status: Status | null, stashes: readonly { stash: S
 }
 
 /** Of de branch van deze tab een eigen branch naast de hoofdbranch is: dan is het werk pas af als het daar in zit. */
-export function isFeature(status: Status | null, landing: Landing): boolean {
+function isFeature(status: Status | null, landing: Landing): boolean {
 
   const head = status?.head;
 

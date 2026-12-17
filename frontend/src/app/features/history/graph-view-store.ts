@@ -19,7 +19,7 @@ export function branchRef(name: string, kind: RefKind): string | null {
 }
 
 /** De korte naam van een volledige ref: `refs/heads/x` wordt `x`, `refs/remotes/origin/x` wordt `origin/x`. */
-export function shortName(ref: string): string {
+function shortName(ref: string): string {
 
   return ref.replace(/^refs\/(heads|remotes)\//, '');
 }
