@@ -16,6 +16,8 @@ import { Backend, BackendEvent, BrowseInfo, FileContent, ImageContent, RiskLevel
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { isImagePath } from '../../shared/diff/diff-preferences';
+import { linkTarget } from '../../shared/markdown/markdown-document';
+import { ImageLoader, MarkdownView } from '../../shared/markdown/markdown-view';
 import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
@@ -67,10 +69,11 @@ interface Place {
  * geschiedenis ervan of naar Blame op deze commit. Op de nieuwste commit staat het bestand uit de werkmap er meteen om te bewerken;
  * Wat je typt, wordt vanzelf opgeslagen (`FileDrafts`), en wat anderen aan het bestand veranderen komt vanzelf in beeld.
  * Een afbeelding staat als afbeelding in het midden (`BrowseImage`); een SVG is ook tekst, met een wissel naar de bron.
+ * Een Markdown-bestand staat er gerenderd (`MarkdownView`), met dezelfde wissel naar de bron om te bewerken.
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [BrowseDossier, BrowseImage, BrowseTree, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, Splitter, InputText],
+  imports: [BrowseDossier, BrowseImage, BrowseTree, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, MarkdownView, Splitter, InputText],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -130,9 +133,40 @@ export class BrowsePage {
 
     return file !== null && hasText(file);
   });
-  /** Wat een SVG laat zien: de afbeelding of de bron. */
-  protected readonly view = signal<'image' | 'source'>('image');
-  protected readonly showsImage = computed(() => this.isImage() && (!this.textual() || this.view() === 'image'));
+  /** Het open bestand is Markdown. */
+  protected readonly isMarkdown = computed(() => isMarkdownPath(this.file()?.path ?? ''));
+  /** Wat een SVG of een Markdown-bestand laat zien: de afbeelding of de gerenderde tekst, of de bron. */
+  protected readonly view = signal<'preview' | 'source'>('preview');
+  protected readonly showsImage = computed(() => this.isImage() && (!this.textual() || this.view() === 'preview'));
+  protected readonly showsMarkdown = computed(() => this.isMarkdown() && this.textual() && this.view() === 'preview');
+  /**
+   * Haalt een afbeelding uit het open Markdown-bestand, op dezelfde manier als een afbeelding die je opent: uit de werkmap op
+   * de nieuwste commit, anders uit de commit. Van buiten de repository komt niets: de CSP laat dat ook niet toe, en een
+   * README laadt zo geen pixels die je volgen.
+   */
+  protected readonly markdownImages = computed<ImageLoader | null>(() => {
+    const file = this.file();
+
+    if (file === null || !this.isMarkdown()) {
+      return null;
+    }
+
+    const root = this.repositoryRoot();
+    const latest = this.info()?.latest === true && file.hash === this.rev();
+
+    return async (src) => {
+      const target = linkTarget(src, file.path);
+
+      if (target.kind !== 'repository' || target.directory || !isImagePath(target.path)) {
+        return null;
+      }
+
+      const committed = (): Promise<ImageContent> => this.backend.browseImage(root, file.hash, target.path);
+      const image = latest ? await this.backend.workingImage(root, target.path).catch(committed) : await committed();
+
+      return image.dataUrl === '' ? null : image.dataUrl;
+    };
+  });
   private readonly picture = new Resource<{ key: string; content: ImageContent } | null>(null, { clearOnError: true });
   /** De afbeelding van het open bestand; null zolang die er niet is. */
   protected readonly image = computed(() => {
@@ -308,7 +342,7 @@ export class BrowsePage {
         this.selected.set('');
         this.filter.set('');
         this.find.set('');
-        this.view.set('image');
+        this.view.set('preview');
       });
     });
 
@@ -402,9 +436,61 @@ export class BrowsePage {
   /** Terug naar de afbeelding van een SVG: eerst opslaan, zodat die laat zien wat er getypt is. */
   protected async showImage(): Promise<void> {
 
-    this.view.set('image');
+    this.view.set('preview');
     await this.save();
     await this.loadImage();
+  }
+
+  /**
+   * Een link in een Markdown-bestand: een bestand of map in de repository opent hier, in dezelfde commit; een webadres gaat
+   * naar de browser. Een kopje in dit bestand regelt `MarkdownView` zelf.
+   */
+  protected async followLink(href: string): Promise<void> {
+
+    const file = this.file();
+
+    if (file === null) {
+      return;
+    }
+
+    const target = linkTarget(href, file.path);
+
+    if (target.kind === 'web') {
+      await this.backend.openUrl(target.url).catch((error: unknown) => this.toasts.error(describeError(toAppError(error))));
+    } else if (target.kind === 'repository') {
+      await this.openInRepository(target.path, target.directory);
+    } else if (target.kind === 'anchor') {
+      this.toasts.error(`There is no heading “${target.anchor}” in this file.`);
+    } else {
+      this.toasts.error(`This link does not open here: ${href}`);
+    }
+  }
+
+  /** Opent een pad uit een link: een map als map, een bestand als bestand; wat er in deze commit niet is, meldt het. */
+  private async openInRepository(path: string, directory: boolean): Promise<void> {
+
+    if (path === this.path()) {
+      return;
+    }
+
+    if (directory || path === '') {
+      await this.goTo(path);
+
+      return;
+    }
+
+    try {
+      const listing = await this.backend.browseTree(this.repositoryRoot(), this.rev(), parentDir(path));
+      const entry = listing.entries.find((item) => item.path === path);
+
+      if (entry === undefined) {
+        this.toasts.error(`${path} is not in this commit.`);
+      } else {
+        await this.open(entry);
+      }
+    } catch (error) {
+      this.toasts.error(describeError(toAppError(error)));
+    }
   }
 
   protected onFilter(value: string): void {
@@ -938,6 +1024,12 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
 function hasText(file: FileContent): boolean {
 
   return !file.binary && !file.tooLarge && (!isImagePath(file.path) || file.path.toLowerCase().endsWith('.svg'));
+}
+
+/** Of een pad een Markdown-bestand is, dat gerenderd te zien is. */
+function isMarkdownPath(path: string): boolean {
+
+  return /\.(md|markdown|mdown|mkd)$/i.test(path);
 }
 
 function imageKey(file: FileContent): string {

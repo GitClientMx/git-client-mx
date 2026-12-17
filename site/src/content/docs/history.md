@@ -316,6 +316,19 @@ the size of the file; the dimensions are also under **Facts** on the right.
 - An image over 8 MB is not shown. An image in Git LFS that has not been downloaded says so: use **Pull LFS files** in
   Changes to get it.
 
+### Read a Markdown file
+
+A Markdown file (`.md`, `.markdown`), such as a README, shows rendered: headings, lists with tasks, tables, quotes,
+links, images and code blocks in colour. Above it is a switch **Preview | Source**; **Source** is the same view as any
+other text file, so on the latest commit you edit it there, and **Preview** shows what you typed.
+
+- **A link** to a file or folder in the repository opens it here, in the same commit. A link to a heading (`#usage`)
+  scrolls to it. A web address opens in your browser. Anything else, or a file that is not in this commit, says so.
+- **Images** from the repository show, from your working tree on the latest commit. Images from the web, such as badges,
+  are not loaded; you see their text instead, so a README cannot tell anyone that you read it.
+- **HTML** in the file never runs: a block of HTML shows as its source, and of tags within a line only `<br>` counts.
+- **Find in this file** is in **Source**.
+
 ### Edit a file
 
 On the latest commit, a file opens as it is in your working tree, so with the changes you have not committed yet, and
