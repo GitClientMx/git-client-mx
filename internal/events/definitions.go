@@ -70,4 +70,6 @@ var (
 	BrowseFileChangedEvent = Define[FileChanged](NameBrowseFileChanged)
 	// NoteSuggestedEvent: zie NameNoteSuggested.
 	NoteSuggestedEvent = Define[Root](NameNoteSuggested)
+	// SettingsQuarantinedEvent: zie NameSettingsQuarantined. Zonder data: de tekst komt via SettingsWarningService.Take.
+	SettingsQuarantinedEvent = DefineSignal(NameSettingsQuarantined)
 )

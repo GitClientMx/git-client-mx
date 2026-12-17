@@ -210,6 +210,10 @@ export class App {
     // Een map uit de commandoregel (`git-client-mx .`) terwijl de app al draait: als tab openen.
     const stopLaunch = this.backend.on(BackendEvent.LaunchOpen, () => void this.openLaunched());
     inject(DestroyRef).onDestroy(stopLaunch);
+    // Een kapot instellingenbestand is opzijgezet: bij het starten (dat kan al gebeurd zijn) en wanneer het gebeurt.
+    const stopSettingsWarning = this.backend.on(BackendEvent.SettingsQuarantined, () => void this.showSettingsWarning());
+    inject(DestroyRef).onDestroy(stopSettingsWarning);
+    void this.showSettingsWarning();
     void this.system.load();
     // Zonder antwoord geen knop; afsluiten kan dan nog via het icoon in de tray.
     void this.backend.quitAvailable().then((available) => this.canQuit.set(available), () => undefined);
@@ -267,6 +271,16 @@ export class App {
 
     // Een map uit de commandoregel gaat voor wat er van de vorige keer terugkwam.
     await this.openLaunched();
+  }
+
+  /** Toont de waarschuwing over een kapot instellingenbestand als fout, die blijft staan tot de gebruiker hem sluit. */
+  private async showSettingsWarning(): Promise<void> {
+
+    const warning = await this.backend.takeSettingsWarning();
+
+    if (warning !== '') {
+      this.toasts.error(warning, { title: 'Settings were reset' });
+    }
   }
 
   /** Opent de map die de gebruiker via de commandoregel gaf als tab, en gaat naar de werkbak; de fout staat dan in de tabbalk. */

@@ -301,6 +301,29 @@ func TestCorruptSettingsFileIsSetAsideInsteadOfOverwritten(t *testing.T) {
 	}
 }
 
+func TestCorruptSettingsFileIsAnnouncedOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"recent": [`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore(path)
+	announced := 0
+	store.OnQuarantine(func() { announced++ })
+
+	for range 3 {
+		if _, err := store.Recent(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if announced != 1 {
+		t.Errorf("OnQuarantine called %d times, want 1", announced)
+	}
+	if warning := store.Warning(); !strings.Contains(warning, ".corrupt-") {
+		t.Errorf("Warning() = %q, want the place of the copy", warning)
+	}
+}
+
 func TestNotesToAgentsPerRepository(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	store := NewStore(path)

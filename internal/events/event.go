@@ -20,11 +20,6 @@ func Define[T any](name string) Event[T] {
 	return Event[T]{name: name}
 }
 
-// Name is de naam van het event, zoals de frontend hem kent.
-func (e Event[T]) Name() string {
-	return e.name
-}
-
 // Emit stuurt het event met data naar de frontend. Zonder notifier gebeurt er niets.
 func (e Event[T]) Emit(notifier Notifier, data T) {
 	if notifier == nil {
@@ -42,11 +37,6 @@ type Signal struct {
 // DefineSignal maakt de definitie van het event zonder data met deze naam.
 func DefineSignal(name string) Signal {
 	return Signal{name: name}
-}
-
-// Name is de naam van het event, zoals de frontend hem kent.
-func (s Signal) Name() string {
-	return s.name
 }
 
 // Emit stuurt het event naar de frontend. Zonder notifier gebeurt er niets.

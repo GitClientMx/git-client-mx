@@ -157,10 +157,11 @@ func TestLatestAndDownload(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	path, err := client.Download(context.Background(), release, dir)
+	fetched, err := client.Fetch(context.Background(), release, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	path := fetched.Path
 	if got, _ := os.ReadFile(path); string(got) != string(f.installer) || filepath.Dir(path) != dir {
 		t.Errorf("installer %s = %q", path, got)
 	}
@@ -177,8 +178,8 @@ func TestDownloadRejectsWrongChecksum(t *testing.T) {
 	f.installer = []byte("MZ iets anders")
 
 	dir := t.TempDir()
-	if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrChecksum) {
-		t.Fatalf("Download = %v, want ErrChecksum", err)
+	if _, err := client.Fetch(context.Background(), release, dir); !errors.Is(err, ErrChecksum) {
+		t.Fatalf("Fetch = %v, want ErrChecksum", err)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 		t.Errorf("na een verkeerde hash staat er nog %d bestand(en)", len(entries))
@@ -196,13 +197,13 @@ func TestDownloadNeedsInstallerAndChecksum(t *testing.T) {
 
 	missing := release
 	missing.Checksums = Asset{}
-	if _, err := client.Download(context.Background(), missing, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
+	if _, err := client.Fetch(context.Background(), missing, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
 		t.Errorf("zonder SHA256SUMS: %v", err)
 	}
 
 	// Een SHA256SUMS zonder de installer erin.
 	f.sums = "# version 0.2.0\n" + strings.Repeat("0", 64) + "  ander.zip\n"
-	if _, err := client.Download(context.Background(), release, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
+	if _, err := client.Fetch(context.Background(), release, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
 		t.Errorf("installer niet in SHA256SUMS: %v", err)
 	}
 }
@@ -217,8 +218,8 @@ func TestDownloadOnlyFromTheSameServer(t *testing.T) {
 	}
 	release.Installer.URL = "https://example.invalid/installer.exe"
 
-	if _, err := client.Download(context.Background(), release, t.TempDir()); err == nil || !strings.Contains(err.Error(), "is not on") {
-		t.Fatalf("Download van een andere server = %v", err)
+	if _, err := client.Fetch(context.Background(), release, t.TempDir()); err == nil || !strings.Contains(err.Error(), "is not on") {
+		t.Fatalf("Fetch van een andere server = %v", err)
 	}
 }
 
@@ -262,19 +263,19 @@ func TestDownloadRejectsBadSignature(t *testing.T) {
 	f.sig = old
 
 	dir := t.TempDir()
-	if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
-		t.Fatalf("Download = %v, want ErrSignature", err)
+	if _, err := client.Fetch(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
+		t.Fatalf("Fetch = %v, want ErrSignature", err)
 	}
 
 	// Een sleutel van iemand anders, en geen sleutel.
 	f.sig = ""
 	other, _, _ := ed25519.GenerateKey(nil)
 	client.PublicKey = other
-	if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
+	if _, err := client.Fetch(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
 		t.Errorf("verkeerde sleutel: %v", err)
 	}
 	client.PublicKey = nil
-	if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
+	if _, err := client.Fetch(context.Background(), release, dir); !errors.Is(err, ErrSignature) {
 		t.Errorf("zonder sleutel: %v", err)
 	}
 
@@ -314,8 +315,8 @@ func TestDownloadRejectsSignedVersionMismatch(t *testing.T) {
 			}
 
 			dir := t.TempDir()
-			if _, err := client.Download(context.Background(), release, dir); !errors.Is(err, ErrVersion) {
-				t.Fatalf("Download = %v, want ErrVersion", err)
+			if _, err := client.Fetch(context.Background(), release, dir); !errors.Is(err, ErrVersion) {
+				t.Fatalf("Fetch = %v, want ErrVersion", err)
 			}
 			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 				t.Errorf("er staan %d bestand(en) in dir", len(entries))
@@ -334,7 +335,7 @@ func TestDownloadNeedsSignature(t *testing.T) {
 	}
 	release.Signature = Asset{}
 
-	if _, err := client.Download(context.Background(), release, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
+	if _, err := client.Fetch(context.Background(), release, t.TempDir()); !errors.Is(err, ErrNoInstaller) {
 		t.Fatalf("zonder handtekening: %v", err)
 	}
 }
@@ -349,8 +350,8 @@ func TestDownloadRefusesRedirectToOtherHost(t *testing.T) {
 	}
 	release.Installer.URL = f.server.URL + "/attachments/redirect"
 
-	if _, err := client.Download(context.Background(), release, t.TempDir()); err == nil || !strings.Contains(err.Error(), "redirect") {
-		t.Fatalf("Download via een redirect = %v", err)
+	if _, err := client.Fetch(context.Background(), release, t.TempDir()); err == nil || !strings.Contains(err.Error(), "redirect") {
+		t.Fatalf("Fetch via een redirect = %v", err)
 	}
 }
 
@@ -371,7 +372,7 @@ func TestConcurrentDownloadsKeepAValidInstaller(t *testing.T) {
 			defer wg.Done()
 			// Op Windows kan een rename over een bestand dat een ander net hernoemde even weigeren;
 			// het bestand zelf moet daarna in elk geval heel zijn.
-			_, _ = client.Download(context.Background(), release, dir)
+			_, _ = client.Fetch(context.Background(), release, dir)
 		}()
 	}
 	wg.Wait()

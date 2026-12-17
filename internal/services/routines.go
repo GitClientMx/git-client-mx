@@ -529,7 +529,6 @@ func (s *RoutineService) Pause(ctx context.Context, root, id string) error {
 		}
 		set.Routines[i].Paused = true
 		set.Routines[i].PausedReason = "You paused it."
-		set.Routines[i].PausedAt = s.now().UTC()
 
 		return nil
 	})
@@ -707,7 +706,6 @@ func (s *RoutineService) refresh(ctx context.Context, root, main string) (routin
 			reason := fmt.Sprintf("Its last %d branches were all rejected. Change the task, then resume it.", routineRejectLimit)
 			view.set.Routines[i].Paused = true
 			view.set.Routines[i].PausedReason = reason
-			view.set.Routines[i].PausedAt = s.now().UTC()
 			view.pausedBy = append(view.pausedBy, routine.Title)
 			changed = true
 		}

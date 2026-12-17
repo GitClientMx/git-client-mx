@@ -38,6 +38,7 @@ declare module "@wailsio/runtime" {
             "repository:changed": events$0.Root;
             "schedule:started": services$0.ScheduleRecord;
             "semantic-conflicts:changed": events$0.MainPath;
+            "settings:quarantined": void;
             "sync:progress": events$0.SyncProgress;
             "terminal:exited": events$0.TerminalExit;
             "terminal:output": events$0.TerminalOutput;

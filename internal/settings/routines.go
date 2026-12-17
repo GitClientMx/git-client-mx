@@ -34,9 +34,8 @@ type Routine struct {
 	// Builtin is true voor een ingebouwde routine. Ook die is te schrappen (RoutineSet.Removed) en terug te zetten.
 	Builtin bool `json:"builtin"`
 	// Paused: de routine start niet meer, tot de gebruiker hem hervat. PausedReason zegt waarom.
-	Paused       bool      `json:"paused"`
-	PausedReason string    `json:"pausedReason"`
-	PausedAt     time.Time `json:"pausedAt"`
+	Paused       bool   `json:"paused"`
+	PausedReason string `json:"pausedReason"`
 	// ResumedAt: afwijzingen van vóór dit moment tellen niet meer mee voor het pauzeren.
 	ResumedAt time.Time `json:"resumedAt"`
 	// Schedule is het ritme: "" (alleen op verzoek), "daily", "daily@HH:MM" (elke dag na dat tijdstip) of "after_merge". De app start de routine
