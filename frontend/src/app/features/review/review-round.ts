@@ -23,9 +23,6 @@ export interface ReviewRound {
   back: boolean;
 }
 
-/** Geen gesprekken: niets open, niets verstuurd. */
-export const NO_ROUND: ReviewRound = { total: 0, openByPath: new Map(), open: 0, unsent: [], sent: 0, addressed: 0, lastSent: null, back: false };
-
 /**
  * De ronde uit de gesprekken en hun stand (op id gekoppeld) en de tijd van de laatste commit van de branch. Een
  * gesprek zonder bekende stand telt als open: het vraagt aandacht, net als in de lijst.

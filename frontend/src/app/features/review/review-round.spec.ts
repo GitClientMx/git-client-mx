@@ -1,5 +1,8 @@
 import { localStatus, localThread } from '../../testing/fake-backend';
-import { NO_ROUND, reviewRound, roundStatus, roundSummary } from './review-round';
+import { ReviewRound, reviewRound, roundStatus, roundSummary } from './review-round';
+
+/** Geen gesprekken: niets open, niets verstuurd. */
+const NO_ROUND: ReviewRound = { total: 0, openByPath: new Map(), open: 0, unsent: [], sent: 0, addressed: 0, lastSent: null, back: false };
 
 const SENT = new Date('2026-12-16T10:00:00Z');
 const BEFORE = new Date('2026-12-16T09:00:00Z');

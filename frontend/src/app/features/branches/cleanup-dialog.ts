@@ -1,6 +1,6 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { CleanupBranch, CleanupPlan } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
@@ -152,7 +152,6 @@ export class CleanupDialog {
 
   /** De gekozen branches; vooraf alles wat veilig is. */
   protected readonly selected = signal<string[]>(this.plan.branches.filter((branch) => branch.safe).map((branch) => branch.name));
-  protected readonly count = computed(() => this.selected().length);
 
   protected isSelected(name: string): boolean {
 
