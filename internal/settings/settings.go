@@ -804,11 +804,25 @@ type Store struct {
 	mu      sync.Mutex
 	path    string
 	warning string
+	// announced is de laatst gemelde waarschuwing: lukt opzijzetten niet, dan vindt elke lezing hetzelfde kapotte bestand,
+	// en dat hoort de gebruiker één keer.
+	announced string
+	// quarantined hoort dat er een waarschuwing klaarstaat voor Warning; nil voor niemand.
+	quarantined func()
 }
 
 // NewStore maakt een Store voor het bestand op path. Het bestand hoeft nog niet te bestaan.
 func NewStore(path string) *Store {
 	return &Store{path: path}
+}
+
+// OnQuarantine laat fn horen dat het instellingenbestand kapot was en opzijgezet is: de waarschuwing staat dan klaar voor
+// Warning. fn draait terwijl de Store op slot zit en mag de Store dus niet zelf gebruiken.
+func (s *Store) OnQuarantine(fn func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.quarantined = fn
 }
 
 // Path is het bestand met de instellingen.
@@ -938,16 +952,21 @@ func (s *Store) load() (data, error) {
 	return d, nil
 }
 
-// quarantine hernoemt het kapotte instellingenbestand naar <bestand>.corrupt-<tijd> en onthoudt
-// een waarschuwing voor Warning.
+// quarantine hernoemt het kapotte instellingenbestand naar <bestand>.corrupt-<tijd>, onthoudt een waarschuwing voor
+// Warning en meldt dat aan wie OnQuarantine gaf. De tekst is voor de gebruiker, en dus Engels zoals de rest van de app.
 func (s *Store) quarantine(cause error) {
 	aside := fmt.Sprintf("%s.corrupt-%s", s.path, time.Now().UTC().Format("20060102T150405.000"))
+	warning := fmt.Sprintf("The settings file was damaged (%v). A copy is in %s; the app started with empty settings.", cause, aside)
 	if err := os.Rename(s.path, aside); err != nil {
-		s.warning = fmt.Sprintf("het instellingenbestand %s is kapot (%v) en kon niet worden opzijgezet: %v", s.path, cause, err)
-
+		warning = fmt.Sprintf("The settings file %s is damaged (%v) and could not be moved aside: %v", s.path, cause, err)
+	}
+	if warning == s.announced {
 		return
 	}
-	s.warning = fmt.Sprintf("het instellingenbestand was kapot (%v); een kopie staat in %s en de app begon met lege instellingen", cause, aside)
+	s.warning, s.announced = warning, warning
+	if s.quarantined != nil {
+		s.quarantined()
+	}
 }
 
 // Warning geeft de waarschuwing over een kapot instellingenbestand dat bij het laden opzijgezet is,

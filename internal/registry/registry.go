@@ -18,7 +18,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"git-client-mx/internal/textutil"
 )
+
+// maxText is hoeveel tekens een tekst uit een antwoord (een fout, een versie) hoogstens houdt.
+const maxText = 200
 
 // Ecosystem is het register waar een naam bij hoort.
 type Ecosystem string
@@ -251,21 +256,11 @@ func (c *Client) Lookup(ctx context.Context, eco Ecosystem, name string) Facts {
 	case errors.Is(err, errMissing):
 		return Facts{Status: StatusMissing, Scripts: ScriptsUnknown}
 	case err != nil:
-		return Facts{Status: StatusFailed, Scripts: ScriptsUnknown, Error: clip(err.Error())}
+		return Facts{Status: StatusFailed, Scripts: ScriptsUnknown, Error: textutil.Clip(err.Error(), maxText)}
 	}
-	facts.Latest = clip(facts.Latest)
+	facts.Latest = textutil.Clip(facts.Latest, maxText)
 
 	return facts
-}
-
-// clip houdt een tekst uit een antwoord kort.
-func clip(text string) string {
-	const limit = 200
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit]) + "…"
-	}
-
-	return text
 }
 
 // escapePath maakt van een naam met schuine strepen een veilig pad.

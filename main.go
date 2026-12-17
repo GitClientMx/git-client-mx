@@ -187,6 +187,8 @@ func main() {
 	defer watcher.StopAll()
 
 	store := settings.NewStore(settingsPath)
+	// Een kapot instellingenbestand wordt opzijgezet; de weergave toont dat als toast (SettingsWarningService.Take).
+	store.OnQuarantine(func() { events.SettingsQuarantinedEvent.Emit(notifier) })
 	workspace.SetConfigTrustStore(store)
 	// Wat agents via MCP melden (report_status), voor de cockpit van worktrees.
 	statuses := services.NewAgentStatuses(notifier)
@@ -553,6 +555,7 @@ func main() {
 			application.NewService(issues),
 			application.NewService(remotes),
 			application.NewService(services.NewLaunchService(launches)),
+			application.NewService(services.NewSettingsWarningService(store)),
 			application.NewService(services.NewDiagnosticsService(workspace, store, appVersion)),
 			application.NewService(boundaries),
 			application.NewService(routines),

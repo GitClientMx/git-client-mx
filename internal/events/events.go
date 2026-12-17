@@ -100,4 +100,8 @@ const (
 
 	// NameNoteSuggested meldt dat er een voorstel voor een notitie bij kwam; de data is de root van de repository.
 	NameNoteSuggested = "note:suggested"
+
+	// NameSettingsQuarantined meldt dat het instellingenbestand kapot was en opzijgezet is; de weergave haalt de
+	// waarschuwing op met SettingsWarningService.Take. De data is leeg, zodat er maar één weg is om de tekst te krijgen.
+	NameSettingsQuarantined = "settings:quarantined"
 )

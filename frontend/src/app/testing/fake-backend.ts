@@ -155,6 +155,8 @@ type Emitters = {
   emitMutationCheck(root: string): void;
   /** Doet alsof er een map aan de draaiende app gegeven is (`launch:open`). */
   emitLaunchOpen(): void;
+  /** Doet alsof het instellingenbestand kapot was en opzijgezet is (`settings:quarantined`). */
+  emitSettingsQuarantined(): void;
   /** Doet alsof de scheduler een uitkomst meldt. */
   emitScheduleStarted(record: ScheduleRecord): void;
 };
@@ -1286,6 +1288,7 @@ export function createFakeBackend(): FakeBackend {
     notices: () => vi.fn<Backend['notices']>().mockResolvedValue([]),
     setNotice: () => vi.fn<Backend['setNotice']>().mockResolvedValue(undefined),
     takeLaunchPath: () => vi.fn<Backend['takeLaunchPath']>().mockResolvedValue(''),
+    takeSettingsWarning: () => vi.fn<Backend['takeSettingsWarning']>().mockResolvedValue(''),
     ignorePattern: () => vi.fn<Backend['ignorePattern']>((path, scope) => Promise.resolve(`${scope}:${path}`)),
     ignoreFile: () => vi.fn<Backend['ignoreFile']>((_root, _path, scope) => Promise.resolve({ pattern: `${scope}`, added: true, tracked: [] })),
     stopTracking: () => vi.fn<Backend['stopTracking']>().mockResolvedValue(undefined),
@@ -1739,6 +1742,10 @@ export function createFakeBackend(): FakeBackend {
     emitLaunchOpen(): void {
 
       send(BackendEvent.LaunchOpen, undefined);
+    },
+    emitSettingsQuarantined(): void {
+
+      send(BackendEvent.SettingsQuarantined, undefined);
     },
     emitScheduleStarted(record: ScheduleRecord): void {
 

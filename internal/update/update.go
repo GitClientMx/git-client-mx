@@ -113,9 +113,9 @@ type Client struct {
 	// UserAgent gaat mee met elk verzoek, als hij er is.
 	UserAgent string
 	// PublicKey is de ed25519-sleutel waarmee SHA256SUMS ondertekend moet zijn. Zonder geldige
-	// sleutel haalt Download niets op.
+	// sleutel haalt Fetch niets op.
 	PublicKey ed25519.PublicKey
-	// Current is de lopende versie: Download weigert een release waarvan de ondertekende versie
+	// Current is de lopende versie: Fetch weigert een release waarvan de ondertekende versie
 	// daar niet nieuwer dan is.
 	Current string
 }
@@ -285,16 +285,6 @@ func parseVersion(s string) (version, bool) {
 	return v, true
 }
 
-// Download haalt de installer van de release op in dir en controleert hem: eerst de handtekening
-// van SHA256SUMS, dan de hash van de installer daarin. Het schrijft eerst naar een eigen tijdelijk
-// bestand (twee gelijktijdige aanroepen delen dus nooit een bestand), hernoemt dat na de controle,
-// en hasht het resultaat nog eens. Het geeft het pad van de installer; bij een fout staat er niets.
-func (c *Client) Download(ctx context.Context, r Release, dir string) (string, error) {
-	got, err := c.Fetch(ctx, r, dir)
-
-	return got.Path, err
-}
-
 // Verified is een opgehaalde installer: het pad en de hex-sha256 uit de ondertekende SHA256SUMS.
 // Wie hem start, controleert hem eerst opnieuw met VerifyFile.
 type Verified struct {
@@ -302,7 +292,11 @@ type Verified struct {
 	SHA256 string
 }
 
-// Fetch doet wat Download doet, en geeft ook de hash waartegen de installer gecontroleerd is.
+// Fetch haalt de installer van de release op in dir en controleert hem: eerst de handtekening
+// van SHA256SUMS, dan de hash van de installer daarin. Het schrijft eerst naar een eigen tijdelijk
+// bestand (twee gelijktijdige aanroepen delen dus nooit een bestand), hernoemt dat na de controle,
+// en hasht het resultaat nog eens. Het geeft het pad van de installer en de hash waartegen hij
+// gecontroleerd is; bij een fout staat er niets.
 func (c *Client) Fetch(ctx context.Context, r Release, dir string) (Verified, error) {
 	path, want, err := c.download(ctx, r, dir)
 	if err != nil {

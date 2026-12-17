@@ -109,6 +109,11 @@ export const ScheduleStarted = "schedule:started";
 export const SemanticConflictsChanged = "semantic-conflicts:changed";
 
 /**
+ * Name of the custom event "settings:quarantined".
+ */
+export const SettingsQuarantined = "settings:quarantined";
+
+/**
  * Name of the custom event "sync:progress".
  */
 export const SyncProgress = "sync:progress";

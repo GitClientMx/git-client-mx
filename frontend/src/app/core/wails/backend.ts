@@ -149,6 +149,7 @@ import {
   IssueLinks,
   IssueService,
   LaunchService,
+  SettingsWarningService,
   Remote,
   RemoteCheck,
   MoveInput,
@@ -804,6 +805,15 @@ export class Backend {
   takeLaunchPath(): Promise<string> {
 
     return call(() => LaunchService.Take());
+  }
+
+  /**
+   * De waarschuwing dat het instellingenbestand kapot was en opzijgezet is, of `''`. Elke waarschuwing komt één keer:
+   * daarna is hij weg.
+   */
+  takeSettingsWarning(): Promise<string> {
+
+    return call(() => SettingsWarningService.Take());
   }
 
   /** De bestanden en hunks van de commits van `from` tot HEAD, om over nieuwe commits te verdelen. */

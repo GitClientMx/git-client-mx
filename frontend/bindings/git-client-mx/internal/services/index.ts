@@ -57,6 +57,7 @@ import * as ScheduleSettingsService from "./schedulesettingsservice.js";
 import * as SearchService from "./searchservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SemanticService from "./semanticservice.js";
+import * as SettingsWarningService from "./settingswarningservice.js";
 import * as SigningService from "./signingservice.js";
 import * as SnapshotService from "./snapshotservice.js";
 import * as StackService from "./stackservice.js";
@@ -131,6 +132,7 @@ export {
     SearchService,
     SecretService,
     SemanticService,
+    SettingsWarningService,
     SigningService,
     SnapshotService,
     StackService,

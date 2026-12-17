@@ -9,7 +9,7 @@ import { AppError } from './core/wails/app-error';
 import { ChangeKind, UndoKind } from './core/wails/backend';
 import { describeError } from './core/wails/error-messages';
 import { createFakeBackend, FakeBackend, file, operation, provideFakeBackend, REPOSITORY, status } from './testing/fake-backend';
-import { lastSuccessText } from './testing/toasts';
+import { errorToasts, lastErrorText, lastSuccessText } from './testing/toasts';
 
 describe('App', () => {
   let backend: FakeBackend;
@@ -323,6 +323,28 @@ describe('App', () => {
 
     expect(older.disabled).toBe(true);
     expect(older.textContent).toContain('another commit was made');
+  });
+
+  it('toont bij het starten dat het instellingenbestand kapot was', async () => {
+    backend.takeSettingsWarning.mockResolvedValueOnce('The settings file was damaged. A copy is in settings.json.corrupt-1.');
+
+    await render();
+
+    await vi.waitFor(() => expect(lastErrorText()).toContain('A copy is in settings.json.corrupt-1.'));
+    expect(lastErrorText()).toContain('Settings were reset');
+  });
+
+  it('toont een kapot instellingenbestand terwijl de app draait, één keer', async () => {
+    await render();
+    await vi.waitFor(() => expect(backend.takeSettingsWarning).toHaveBeenCalledTimes(1));
+    backend.takeSettingsWarning.mockResolvedValueOnce('The settings file was damaged.').mockResolvedValue('');
+
+    backend.emitSettingsQuarantined();
+    await vi.waitFor(() => expect(lastErrorText()).toContain('The settings file was damaged.'));
+
+    backend.emitSettingsQuarantined();
+    await vi.waitFor(() => expect(backend.takeSettingsWarning).toHaveBeenCalledTimes(3));
+    expect(errorToasts()).toHaveLength(1);
   });
 
   it('opent de map uit de commandoregel bij het starten als tab', async () => {
