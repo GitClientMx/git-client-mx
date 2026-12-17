@@ -1489,11 +1489,7 @@ func listPaths(paths []string) []string {
 }
 
 func countFiles(n int) string {
-	if n == 1 {
-		return "1 file"
-	}
-
-	return fmt.Sprintf("%d files", n)
+	return fmt.Sprintf("%d %s", n, textutil.Plural(n, "file", "files"))
 }
 
 // requirePaths controleert dat elk pad in de gegeven lijst van de status staat, zodat de

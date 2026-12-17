@@ -298,11 +298,7 @@ func (t *Tools) absorb(ctx context.Context, c call) (any, error) {
 }
 
 func countHunks(n int) string {
-	if n == 1 {
-		return "1 hunk"
-	}
-
-	return fmt.Sprintf("%d hunks", n)
+	return fmt.Sprintf("%d %s", n, textutil.Plural(n, "hunk", "hunks"))
 }
 
 // --- Rebase onto voor een agent-keten ---

@@ -55,11 +55,11 @@ func TestSuggestResolution(t *testing.T) {
 	client := []option.RequestOption{option.WithBaseURL(api.URL), option.WithMaxRetries(0)}
 	ctx := context.Background()
 
-	if _, err := SuggestResolution(ctx, "a.ini", "geen conflicten\n", "main", "feature", ResolveIntents{}, DefaultModel, testKey, client...); !errors.Is(err, ErrNoConflicts) {
+	if _, err := suggestResolution(ctx, "geen conflicten\n", ResolveIntents{}, client...); !errors.Is(err, ErrNoConflicts) {
 		t.Errorf("without conflicts: %v", err)
 	}
 
-	blocks, err := SuggestResolution(ctx, "a.ini", conflicted, "main", "feature", ResolveIntents{}, DefaultModel, testKey, client...)
+	blocks, err := suggestResolution(ctx, conflicted, ResolveIntents{}, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,4 +74,15 @@ func TestSuggestResolution(t *testing.T) {
 	if fmt.Sprint(body["thinking"]) != "map[type:adaptive]" {
 		t.Errorf("thinking = %v", body["thinking"])
 	}
+}
+
+// suggestResolution gaat de route van Service.SuggestResolution zonder de preview: BuildResolutionPrompt en dan
+// CompleteResolution, voor a.ini met de kanten main en feature.
+func suggestResolution(ctx context.Context, text string, intents ResolveIntents, extra ...option.RequestOption) ([]BlockResolution, error) {
+	prompt, err := BuildResolutionPrompt("", "a.ini", text, "main", "feature", intents, DefaultModel)
+	if err != nil {
+		return nil, err
+	}
+
+	return CompleteResolution(ctx, nil, prompt, testKey, nil, extra...)
 }

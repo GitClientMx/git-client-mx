@@ -51,7 +51,7 @@ func TestWriteMergeMessage(t *testing.T) {
 		Status:     &services.AgentStatus{State: services.AgentDone, Message: "Klaar, tests groen"},
 	}
 
-	message, err := WriteMergeMessage(ctx, runner, dir, dossier, testKey, client...)
+	message, err := writeMergeMessage(ctx, runner, dir, dossier, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,18 @@ func TestWriteMergeMessage(t *testing.T) {
 		}
 	}
 
-	if _, err := WriteMergeMessage(ctx, runner, dir, services.MergeDossier{BaseCommit: "--all", Head: head}, testKey, client...); err == nil {
-		t.Error("WriteMergeMessage met een optie als basis lukte")
+	if _, err := writeMergeMessage(ctx, runner, dir, services.MergeDossier{BaseCommit: "--all", Head: head}, client...); err == nil {
+		t.Error("writeMergeMessage met een optie als basis lukte")
 	}
+}
+
+// writeMergeMessage gaat de route van Service.WriteMergeMessage zonder de preview: BuildMergeMessagePrompt en dan
+// CompleteMergeMessage.
+func writeMergeMessage(ctx context.Context, runner *git.Runner, root string, dossier services.MergeDossier, extra ...option.RequestOption) (string, error) {
+	prompt, err := BuildMergeMessagePrompt(ctx, runner, root, dossier)
+	if err != nil {
+		return "", err
+	}
+
+	return CompleteMergeMessage(ctx, runner, prompt, testKey, nil, extra...)
 }

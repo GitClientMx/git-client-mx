@@ -32,7 +32,7 @@ func TestLineLogFollowsLinesOverARename(t *testing.T) {
 	first, second, third := hashes[0], hashes[1], hashes[3]
 
 	// Regels 4-6 van b.go zijn de functie Een.
-	commits, err := NewRunner().LineLog(context.Background(), dir, "b.go", "HEAD", LineRange{Start: 4, End: 6}, 0)
+	commits, err := NewRunner().LineLogCounting(context.Background(), dir, "b.go", "HEAD", LineRange{Start: 4, End: 6}, 0, func(int) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,11 +68,11 @@ func TestLineLogFollowsLinesOverARename(t *testing.T) {
 	}
 
 	// Met een grens, en vanaf een oudere commit (met de regelnummers van die commit).
-	commits, err = NewRunner().LineLog(context.Background(), dir, "b.go", "HEAD", LineRange{Start: 4, End: 6}, 1)
+	commits, err = NewRunner().LineLogCounting(context.Background(), dir, "b.go", "HEAD", LineRange{Start: 4, End: 6}, 1, func(int) {})
 	if err != nil || len(commits) != 1 || commits[0].Commit.Hash != third {
 		t.Errorf("limit 1: %v, %+v", err, commits)
 	}
-	commits, err = NewRunner().LineLog(context.Background(), dir, "a.go", second, LineRange{Start: 3, End: 5}, 0)
+	commits, err = NewRunner().LineLogCounting(context.Background(), dir, "a.go", second, LineRange{Start: 3, End: 5}, 0, func(int) {})
 	if err != nil || len(commits) != 2 || commits[0].Commit.Hash != second {
 		t.Errorf("from %s: %v, %+v", second, err, commits)
 	}
@@ -86,7 +86,7 @@ func TestLineLogOfAFunction(t *testing.T) {
 	ctx := context.Background()
 
 	// Twee veranderde alleen in de laatste commit; daarvoor kwam hij er in de eerste bij.
-	commits, err := runner.LineLog(ctx, dir, "b.go", "HEAD", LineRange{Function: "Twee"}, 0)
+	commits, err := runner.LineLogCounting(ctx, dir, "b.go", "HEAD", LineRange{Function: "Twee"}, 0, func(int) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,23 +98,23 @@ func TestLineLogOfAFunction(t *testing.T) {
 	}
 
 	// De hele kopregel, met tekens die in een reguliere expressie iets betekenen: letterlijk.
-	commits, err = runner.LineLog(ctx, dir, "b.go", "HEAD", LineRange{Function: "func Een() {"}, 0)
+	commits, err = runner.LineLogCounting(ctx, dir, "b.go", "HEAD", LineRange{Function: "func Een() {"}, 0, func(int) {})
 	if err != nil || len(commits) != 3 {
 		t.Errorf("func Een() {: %v, %d commits", err, len(commits))
 	}
 
 	// Een ':' in de naam (C++) sluit de naam niet af, en "." is geen willekeurig teken.
 	commit(t, dir, "c.cpp", "void Foo::bar(int x) {\n\treturn;\n}\n\nvoid FooXbar(int x) {\n}\n")
-	commits, err = runner.LineLog(ctx, dir, "c.cpp", "HEAD", LineRange{Function: "Foo::bar("}, 0)
+	commits, err = runner.LineLogCounting(ctx, dir, "c.cpp", "HEAD", LineRange{Function: "Foo::bar("}, 0, func(int) {})
 	if err != nil || len(commits) != 1 || !hasLine(commits[0].Diff.Hunks[0], LineAdded, "void Foo::bar(int x) {") {
 		t.Errorf("Foo::bar: %v, %+v", err, commits)
 	}
-	if _, err = runner.LineLog(ctx, dir, "c.cpp", "HEAD", LineRange{Function: "Foo.bar"}, 0); err == nil {
+	if _, err = runner.LineLogCounting(ctx, dir, "c.cpp", "HEAD", LineRange{Function: "Foo.bar"}, 0, func(int) {}); err == nil {
 		t.Error(`"Foo.bar" matched; the dot should be literal`)
 	}
 
 	// Een functie die er niet is: git meldt het.
-	_, err = runner.LineLog(ctx, dir, "b.go", "HEAD", LineRange{Function: "Drie"}, 0)
+	_, err = runner.LineLogCounting(ctx, dir, "b.go", "HEAD", LineRange{Function: "Drie"}, 0, func(int) {})
 	var gitErr *Error
 	if !errors.As(err, &gitErr) || !strings.Contains(gitErr.Stderr, "Drie") {
 		t.Errorf("unknown function: %v", err)
@@ -129,16 +129,16 @@ func TestLineLogRefusesWhatIsNotARangeOrRevision(t *testing.T) {
 	ctx := context.Background()
 
 	for _, rev := range []string{"", "--output=x", "HEAD~1", "main..HEAD", "HEAD@{1}", "a:b", "-L1,2:b.go"} {
-		if _, err := runner.LineLog(ctx, dir, "b.go", rev, LineRange{Start: 1, End: 2}, 0); !errors.Is(err, ErrInvalidRevision) {
+		if _, err := runner.LineLogCounting(ctx, dir, "b.go", rev, LineRange{Start: 1, End: 2}, 0, func(int) {}); !errors.Is(err, ErrInvalidRevision) {
 			t.Errorf("rev %q: %v, want ErrInvalidRevision", rev, err)
 		}
 	}
 	for _, lines := range []LineRange{{Start: 0, End: 2}, {Start: 3, End: 2}, {Start: 1, End: maxLineNumber + 1}, {Function: "a\nb"}, {Function: strings.Repeat("a", maxFunctionText+1)}} {
-		if _, err := runner.LineLog(ctx, dir, "b.go", "HEAD", lines, 0); !errors.Is(err, ErrInvalidLineRange) {
+		if _, err := runner.LineLogCounting(ctx, dir, "b.go", "HEAD", lines, 0, func(int) {}); !errors.Is(err, ErrInvalidLineRange) {
 			t.Errorf("lines %+v: %v, want ErrInvalidLineRange", lines, err)
 		}
 	}
-	if _, err := runner.LineLog(ctx, dir, "", "HEAD", LineRange{Start: 1, End: 2}, 0); !errors.Is(err, ErrInvalidLineRange) {
+	if _, err := runner.LineLogCounting(ctx, dir, "", "HEAD", LineRange{Start: 1, End: 2}, 0, func(int) {}); !errors.Is(err, ErrInvalidLineRange) {
 		t.Errorf("empty path: %v", err)
 	}
 }

@@ -44,17 +44,6 @@ Reply with JSON only, no code fences:
 - summary: one short sentence in English: does the diff stay within the request?
 - why: one short sentence in English.`
 
-// CheckScope vraagt Claude of de diff van dossier bij de opdrachten van dossier past, zonder de preview te tonen.
-// De service gebruikt BuildScopePrompt en CompleteScope zelf, zodat de aanroep een regel in het commandolog krijgt.
-func CheckScope(ctx context.Context, runner *git.Runner, root string, dossier services.MergeDossier, model, key string, extra ...option.RequestOption) (services.ScopeCheck, error) {
-	prompt, err := BuildScopePrompt(ctx, runner, root, dossier, model)
-	if err != nil {
-		return services.ScopeCheck{}, err
-	}
-
-	return CompleteScope(ctx, runner, root, dossier, prompt, key, nil, extra...)
-}
-
 // BuildScopePrompt bouwt wat Claude te lezen krijgt: de opdrachten en de diff sinds de branch afsplitste, per bestand
 // een stuk dat de gebruiker kan doorstrepen. Zonder opdracht ErrNoRequest, zonder verschil ErrNothingStaged.
 func BuildScopePrompt(ctx context.Context, runner *git.Runner, root string, dossier services.MergeDossier, model string) (Prompt, error) {

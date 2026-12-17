@@ -185,15 +185,10 @@ func (p Prompt) Complete(ctx context.Context, log *git.CommandLog, key string, e
 		func(user string) (string, error) { return p.send(ctx, key, user, extra) })
 }
 
-// CompleteLocal stuurt dezelfde Prompt, zonder de stukken in excluded, naar het lokale eindpunt van target (roadmap 74).
-// Het commandolog toont de regel met Kind "local" en waar de tekst heen ging. Een fout valt niet terug op Claude.
-func (p Prompt) CompleteLocal(ctx context.Context, log *git.CommandLog, target LocalTarget, excluded []string) (string, error) {
-	return p.CompleteLocalStream(ctx, log, target, excluded, nil)
-}
-
-// CompleteLocalStream is CompleteLocal met streaming: het eindpunt stuurt het antwoord in stukken en elk stuk komt direct
-// bij onText (roadmap 74). Zonder onText wacht het op het hele antwoord. Het commandolog toont of er een sleutel meeging,
-// nooit de sleutel zelf.
+// CompleteLocalStream stuurt dezelfde Prompt, zonder de stukken in excluded, naar het lokale eindpunt van target (roadmap 74).
+// Het commandolog toont de regel met Kind "local" en waar de tekst heen ging. Een fout valt niet terug op Claude. Het eindpunt
+// stuurt het antwoord in stukken en elk stuk komt direct bij onText. Zonder onText wacht het op het hele antwoord. Het
+// commandolog toont of er een sleutel meeging, nooit de sleutel zelf.
 func (p Prompt) CompleteLocalStream(ctx context.Context, log *git.CommandLog, target LocalTarget, excluded []string, onText func(string)) (string, error) {
 	command := fmt.Sprintf("local %s @ %s: %s", target.Model, target.Host(), p.Label)
 
@@ -206,7 +201,7 @@ func (p Prompt) CompleteLocalStream(ctx context.Context, log *git.CommandLog, ta
 		func(user string) (string, error) { return target.complete(ctx, p.System, user, p.MaxTokens, onText) })
 }
 
-// deliver is wat Complete en CompleteLocal delen: de gebruikerstekst bepalen, versturen en loggen.
+// deliver is wat Complete en CompleteLocalStream delen: de gebruikerstekst bepalen, versturen en loggen.
 func (p Prompt) deliver(_ context.Context, log *git.CommandLog, excluded []string, kind, command, header string, send func(user string) (string, error)) (string, error) {
 	if !p.remaining(excluded) {
 		return "", ErrNothingSelected

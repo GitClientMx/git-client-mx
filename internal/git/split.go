@@ -3,7 +3,6 @@ package git
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,10 +14,6 @@ import (
 // tijdelijke index (GIT_INDEX_FILE), en pas aan het eind gaat de branch met update-ref naar de
 // nieuwe keten. Is de boom van de laatste commit gelijk aan die van de oude kop, dan is er niets
 // verloren gegaan, en klopt ook de werkmap nog.
-
-// ErrSplitMismatch betekent dat de boom van de nieuwe keten niet gelijk is aan die van de oude: de
-// verdeling miste iets, en de branch is niet verschoven.
-var ErrSplitMismatch = errors.New("git: the new commits do not add up to the old tree")
 
 // WholeFile is een bestand dat als geheel in een commit gaat: nieuw, verwijderd, hernoemd, binair, of
 // met een andere modus. De inhoud komt uit de doelboom.

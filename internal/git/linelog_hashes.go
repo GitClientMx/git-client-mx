@@ -67,7 +67,7 @@ func parseOldRanges(diff string) []LineRange {
 }
 
 // LineLogHashes geeft de hashes van de commits die een van de regelbereiken van path veranderden (`git log -L`), de nieuwste eerst
-// en hoogstens limit (0 is geen grens), vanaf revisie rev. Anders dan LineLog zonder diffs: wie alleen wil weten welke commits het
+// en hoogstens limit (0 is geen grens), vanaf revisie rev. Anders dan LineLogCounting zonder diffs: wie alleen wil weten welke commits het
 // zijn, hoeft ze niet te lezen. Git volgt de regels zelf over hernoemingen heen.
 //
 // Dat kan traag zijn, vooral zonder limit: git leest de diff van elke commit van het bestand. Breek af met ctx.

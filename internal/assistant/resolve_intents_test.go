@@ -33,7 +33,7 @@ func TestSuggestResolutionSendsIntents(t *testing.T) {
 		Ours:   []string{"Request of the user: Simplify the API\nApproach taken: drop field x"},
 		Theirs: []string{"Task given to the agent: add field x, token " + token},
 	}
-	blocks, err := SuggestResolution(context.Background(), "a.ini", conflicted, "main", "feature", intents, DefaultModel, testKey, client...)
+	blocks, err := suggestResolution(context.Background(), conflicted, intents, client...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestSuggestResolutionWithoutIntentsInventsNone(t *testing.T) {
 	t.Cleanup(api.Close)
 	client := []option.RequestOption{option.WithBaseURL(api.URL), option.WithMaxRetries(0)}
 
-	if _, err := SuggestResolution(context.Background(), "a.ini", conflicted, "main", "feature", ResolveIntents{}, DefaultModel, testKey, client...); err != nil {
+	if _, err := suggestResolution(context.Background(), conflicted, ResolveIntents{}, client...); err != nil {
 		t.Fatal(err)
 	}
 	if request := fmt.Sprint(body["messages"]); strings.Contains(request, "Intent of") {

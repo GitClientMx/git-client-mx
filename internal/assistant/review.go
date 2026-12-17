@@ -118,18 +118,6 @@ func ReviewStaged(ctx context.Context, runner *git.Runner, root, model, key stri
 	return CompleteReview(ctx, runner, prompt, key, nil, extra...)
 }
 
-// ReviewBranch laat Claude nakijken wat head binnenbrengt sinds hij van base afsplitste, zoals
-// een merge van branch het zou doen. Zonder verschil ErrNothingStaged. Met smells zegt Claude ook
-// per teken of het terecht is.
-func ReviewBranch(ctx context.Context, runner *git.Runner, root, base, head, branch string, smells []SmellNote, model, key string, extra ...option.RequestOption) (Review, error) {
-	prompt, err := BuildBranchReviewPrompt(ctx, runner, root, base, head, branch, smells, model)
-	if err != nil {
-		return Review{}, err
-	}
-
-	return CompleteReview(ctx, runner, prompt, key, nil, extra...)
-}
-
 // BuildReviewPrompt bouwt wat Claude te lezen krijgt voor de review van de gestagede wijzigingen: de branch en de
 // diff, per bestand een stuk dat de gebruiker kan doorstrepen. Zonder gestagede wijzigingen ErrNothingStaged.
 func BuildReviewPrompt(ctx context.Context, runner *git.Runner, root, model string) (Prompt, error) {
