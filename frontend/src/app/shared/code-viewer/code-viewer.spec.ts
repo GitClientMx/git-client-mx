@@ -132,16 +132,6 @@ describe('CodeViewer', () => {
     await vi.waitFor(() => expect(editor.decorations).toEqual([]));
   });
 
-  it('geeft de regel waarop geklikt is', async () => {
-    const editor = await show('a\nb\n', 'a.txt');
-    const clicked: number[] = [];
-
-    fixture.componentInstance.lineClick.subscribe((line) => clicked.push(line));
-    editor.click(2);
-
-    expect(clicked).toEqual([2]);
-  });
-
   it('kopieert de selectie met een eigen menu bij een rechtsklik', async () => {
     const editor = await show('regel een\n', 'a.txt');
     const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);

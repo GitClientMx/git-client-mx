@@ -6,6 +6,7 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, PatchKind, PatchSource } from '../../core/wails/backend';
+import { folderName } from '../../shared/paths';
 import { askApplyPatch } from './apply-patch-dialog';
 
 /** Een commit als patch, met auteur en bericht, voor `git am`. */
@@ -29,7 +30,7 @@ export function stagedPatch(): PatchSource {
 /** `<map van de repository>-<label>.<ext>`, zonder tekens die niet in een bestandsnaam mogen. */
 export function exportName(root: string, label: string, extension: string): string {
 
-  const folder = root.split(/[\\/]/).filter((part) => part !== '').pop() ?? 'repository';
+  const folder = folderName(root) || 'repository';
 
   return `${label === '' ? folder : `${folder}-${label}`}.${extension}`.replace(/[\\/:*?"<>|]+/g, '-');
 }

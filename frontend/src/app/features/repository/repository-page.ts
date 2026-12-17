@@ -97,8 +97,8 @@ export class RepositoryPage {
     const lane = this.lanes().find((candidate) => candidate.ref === base);
     const activity = this.store.activity();
     const open = [
-      ...(activity.noIssues ? [] : [plural(activity.issues.length, 'open issue', 'open issues', 'no open issues')]),
-      plural(activity.requests.length, `open ${activity.name}`, `open ${activity.name}s`, `no open ${activity.name}s`),
+      ...(activity.noIssues ? [] : [countText(activity.issues.length, 'open issue', 'open issues', 'no open issues')]),
+      countText(activity.requests.length, `open ${activity.name}`, `open ${activity.name}s`, `no open ${activity.name}s`),
     ];
 
     return { base, state: lane?.state ?? 'none', text: laneText(base, lane?.commit ?? null, greenSince(this.groups(), base)), open: open.join(' · ') };
@@ -243,7 +243,7 @@ function laneText(base: string, commit: CommitRuns | null, since: string): strin
   }
 }
 
-function plural(count: number, one: string, many: string, none: string): string {
+function countText(count: number, one: string, many: string, none: string): string {
 
   return count === 0 ? none : `${count} ${count === 1 ? one : many}`;
 }

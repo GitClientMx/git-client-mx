@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
+import { folderName } from '../../shared/paths';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, Snapshot, SnapshotReason } from '../wails/backend';
 import { ActionState } from './action-state';
@@ -49,7 +50,7 @@ export function snapshotWorktree(snapshot: Snapshot): string {
     return 'this worktree';
   }
 
-  return snapshot.worktree.split(/[\\/]/).filter((part) => part !== '').pop() ?? 'another worktree';
+  return folderName(snapshot.worktree) || 'another worktree';
 }
 
 /**

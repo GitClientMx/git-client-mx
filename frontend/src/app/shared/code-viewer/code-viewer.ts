@@ -39,7 +39,6 @@ let models = 0;
 /**
  * Een bestand in Monaco: regelnummers, kleur naar de extensie, folding. Alleen-lezen, tot `editable` aanstaat; dan meldt
  * `textChange` elke wijziging. Er is één editor; een ander bestand of een andere tekst vervangt alleen het model. `found` zijn de regels (vanaf 0) die gemarkeerd worden; de eerste komt in beeld.
- * `lineClick` geeft de regel (vanaf 1) waarop geklikt is.
  *
  * Monaco tekent zijn eigen selectie, die het contextmenu van de app niet ziet; daarom staat hier een eigen Copy.
  *
@@ -114,8 +113,6 @@ export class CodeViewer {
   readonly editable = input(false);
   /** De hele tekst, na elke wijziging door de gebruiker. */
   readonly textChange = output<string>();
-  /** De regel waarop geklikt is, geteld vanaf 1. */
-  readonly lineClick = output<number>();
 
   private readonly loader = inject(MonacoLoader);
   private readonly clipboard = inject(Clipboard);
@@ -254,14 +251,6 @@ export class CodeViewer {
       stickyScroll: { enabled: false },
       fontFamily: tokens.getPropertyValue('--font-mono').trim() || undefined,
       fontSize: parseFloat(tokens.getPropertyValue('--font-size-sm')) || 12,
-    });
-
-    editor.onMouseDown((event) => {
-      const line = event.target.position?.lineNumber;
-
-      if (event.event.leftButton && line !== undefined) {
-        this.lineClick.emit(line);
-      }
     });
 
     this.view.set({ monaco, editor, decorations: editor.createDecorationsCollection() });

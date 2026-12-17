@@ -161,7 +161,7 @@ export class OperationStore {
   }
 
   /** Zet alles van een branch als één commit op de huidige branch. */
-  squashMerge(ref: string, message: string): Promise<OperationOutcome> {
+  private squashMerge(ref: string, message: string): Promise<OperationOutcome> {
 
     return this.act((root) => this.backend.squashMerge(root, ref, message), `the squash merge of ${ref}`);
   }

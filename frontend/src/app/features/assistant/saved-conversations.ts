@@ -7,6 +7,7 @@ import { ToastStore } from '../../core/state/toast-store';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
+import { folderName } from '../../shared/paths';
 
 /**
  * De bewaarde gesprekken met Claude: zoeken, teruglezen en wissen. Ze staan alleen op deze computer; verdergaan met
@@ -28,6 +29,8 @@ export class SavedConversations {
   protected readonly query = signal('');
   protected readonly found = signal<ConversationSummary[] | null>(null);
   protected readonly opened = signal<SavedConversation | null>(null);
+  /** De naam van de map: genoeg om repositories uit elkaar te houden. */
+  protected readonly folderName = folderName;
 
   /** Van elke zoekopdracht telt alleen het antwoord op de laatste. */
   private searches = 0;
@@ -98,11 +101,5 @@ export class SavedConversations {
     } catch (error) {
       this.toasts.failure(error);
     }
-  }
-
-  /** De naam van de map: genoeg om repositories uit elkaar te houden. */
-  protected folder(path: string): string {
-
-    return path.split(/[\\/]/).filter((part) => part !== '').at(-1) ?? path;
   }
 }

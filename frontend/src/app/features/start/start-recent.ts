@@ -2,6 +2,8 @@ import { formatDate } from '@angular/common';
 
 import { RecentRepository } from '../../core/wails/backend';
 
+import { nearDay } from '../../shared/format';
+
 /**
  * De recente repositories op het startscherm (canvas D25): worktrees onder hun repository, mappen die er niet meer zijn
  * apart, en tijden zoals mensen ze zeggen.
@@ -91,16 +93,10 @@ export function recentList(recent: readonly RecentRepository[], filter = ''): Re
 /** Wanneer een repository open was: "today 20:25", "yesterday 09:10", "24 Nov" of "24 Nov 2025". */
 export function whenText(date: Date, now = new Date()): string {
 
-  const day = (value: Date): number => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const days = Math.round((day(now) - day(date)) / 86_400_000);
-  const time = formatDate(date, 'HH:mm', 'en-US');
+  const near = nearDay(date, now);
 
-  if (days === 0) {
-    return `today ${time}`;
-  }
-
-  if (days === 1) {
-    return `yesterday ${time}`;
+  if (near !== null) {
+    return `${near.toLowerCase()} ${formatDate(date, 'HH:mm', 'en-US')}`;
   }
 
   return formatDate(date, date.getFullYear() === now.getFullYear() ? 'd MMM' : 'd MMM y', 'en-US');
