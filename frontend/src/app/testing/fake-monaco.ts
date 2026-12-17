@@ -26,8 +26,6 @@ export interface FakeEditor {
   revealed: number[];
   selected: string;
   disposed: boolean;
-  /** Speelt een klik met de linkerknop na op een regel (vanaf 1). */
-  click: (line: number) => void;
 }
 
 /** Wat de nep-Monaco bijhoudt. */
@@ -81,7 +79,6 @@ export function createFakeMonaco(): FakeMonaco {
   const create = (element: HTMLElement, options: Record<string, unknown>): unknown => {
 
     const view = element.ownerDocument.createElement('div');
-    let mouseDown: (event: unknown) => void = () => undefined;
     const editor: FakeEditor = {
       options: { ...options },
       model: null,
@@ -89,7 +86,6 @@ export function createFakeMonaco(): FakeMonaco {
       revealed: [],
       selected: '',
       disposed: false,
-      click: (line) => mouseDown({ event: { leftButton: true }, target: { position: { lineNumber: line } } }),
     };
 
     view.className = 'fake-monaco';
@@ -122,9 +118,6 @@ export function createFakeMonaco(): FakeMonaco {
         },
       }),
       revealLineInCenterIfOutsideViewport: (line: number) => editor.revealed.push(line),
-      onMouseDown: (listener: (event: unknown) => void) => {
-        mouseDown = listener;
-      },
       dispose: () => {
         editor.disposed = true;
         view.remove();

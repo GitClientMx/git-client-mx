@@ -59,7 +59,7 @@ import { DossierStepper } from './dossier-stepper';
       <section class="material" [attr.aria-label]="materialLabel()">
         <ng-content select="[dossierMaterial]" />
       </section>
-      <aside class="evidence" [attr.aria-label]="evidenceLabel()">
+      <aside class="evidence" aria-label="Evidence">
         <ng-content select="[dossierEvidence]" />
       </aside>
     </div>
@@ -252,7 +252,6 @@ export class DossierLayout {
   /** Wat de volgorde is, voor schermlezers: "Reading order", "Conflicts", "Today". */
   readonly orderLabel = input('Order');
   readonly materialLabel = input('Material');
-  readonly evidenceLabel = input('Evidence');
 
   protected readonly look = computed(() => {
     const look = KIND_LOOK[this.kind()];

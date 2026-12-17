@@ -6,7 +6,7 @@ import { Backend, FileMatch, FileSearch, Operation, SearchContext } from '../wai
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
-import { folderName } from '../../shared/paths';
+import { baseName, folderName } from '../../shared/paths';
 import { toggled } from '../../shared/toggled';
 
 /** Hoe lang het typen stil moet zijn voordat de zoekopdracht vanzelf loopt. */
@@ -429,7 +429,7 @@ export function folderOf(path: string): string {
 /** De extensie van een pad (".md"), of leeg zonder. */
 export function kindOf(path: string): string {
 
-  const name = path.slice(path.lastIndexOf('/') + 1);
+  const name = baseName(path);
   const dot = name.lastIndexOf('.');
 
   return dot <= 0 ? '' : name.slice(dot).toLowerCase();

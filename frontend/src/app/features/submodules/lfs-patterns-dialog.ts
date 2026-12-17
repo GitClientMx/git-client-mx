@@ -14,6 +14,8 @@ import { InputText } from '../../shared/ui/field-events';
 
 import { openDialog } from '../../shared/ui/open-dialog';
 
+import { baseName } from '../../shared/paths';
+
 import { ListedActions } from '../../core/state/listed-actions';
 
 /** Waarmee de dialoog opent: met `file` staat er een patroon voor dat bestand klaar. */
@@ -24,7 +26,7 @@ export interface LfsPatternsContext {
 /** Het voorstel bij een bestand: alle bestanden met dezelfde extensie, en zonder extensie het bestand zelf. */
 export function lfsPatternFor(file: string): string {
 
-  const name = file.slice(file.lastIndexOf('/') + 1);
+  const name = baseName(file);
   const dot = name.lastIndexOf('.');
 
   return dot > 0 ? `*${name.slice(dot)}` : file;

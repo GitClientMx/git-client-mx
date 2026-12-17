@@ -107,7 +107,6 @@ export class DiffViewer {
 
   protected readonly preferences = inject(DiffPreferences);
   protected readonly rowHeight = ROW_HEIGHT;
-  protected readonly kinds = LineKind;
   protected readonly minSide = MIN_SIDE;
   protected readonly movedHint = 'Moved: git found these exact lines on the other side of this change';
 

@@ -85,8 +85,6 @@ export class RepositoryActivityStore {
   /** Minstens één run loopt nog. */
   readonly running = computed(() => this.activityState().running);
 
-  /** De push die gevolgd wordt, of null. */
-  readonly followed = this.followedState.asReadonly();
   /** Alle runs bij de gevolgde push, één per workflow, de oudste eerst. */
   readonly followedRuns = computed<RunInfo[]>(() => {
     const followed = this.followedState();
