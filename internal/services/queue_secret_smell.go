@@ -16,16 +16,6 @@ type SecretSmellSettings interface {
 	SetSecretSmell(repository string, on bool) error
 }
 
-// SecretSmell zegt of de wachtrij van de repository in root de smell "possible secret" meldt.
-func (q *MergeQueue) SecretSmell(ctx context.Context, root string) (bool, error) {
-	rq, _, err := q.queueOf(ctx, root)
-	if err != nil {
-		return true, err
-	}
-
-	return q.secretSmell(rq.main), nil
-}
-
 // SetSecretSmell bewaart de keuze. Uitzetten werkt meteen: de smell verdwijnt van de kaarten. Aanzetten
 // geldt vanaf de volgende proef-merge van een item, omdat de scan dan pas draait.
 func (q *MergeQueue) SetSecretSmell(ctx context.Context, root string, on bool) error {

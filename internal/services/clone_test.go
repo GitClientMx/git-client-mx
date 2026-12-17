@@ -80,7 +80,7 @@ func TestCloneFromABareRepository(t *testing.T) {
 	c := newCloneEnv(t)
 	ctx := context.Background()
 
-	dest, err := c.clones.Clone(ctx, fileURL(c.bare), c.parent, "kloon", false)
+	dest, err := c.clones.CloneWith(ctx, fileURL(c.bare), c.parent, "kloon", CloneOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestCloneFromABareRepository(t *testing.T) {
 	if err := os.Mkdir(empty, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.clones.Clone(ctx, c.bare, c.parent, "leeg", false); err != nil {
+	if _, err := c.clones.CloneWith(ctx, c.bare, c.parent, "leeg", CloneOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(empty, "a.txt")); err != nil {
@@ -142,7 +142,7 @@ func TestCloneRefusesAnExistingFolderThatIsNotEmpty(t *testing.T) {
 	}
 
 	for _, name := range []string{"bezet", "bestand"} {
-		_, err := c.clones.Clone(ctx, c.bare, c.parent, name, false)
+		_, err := c.clones.CloneWith(ctx, c.bare, c.parent, name, CloneOptions{})
 		assertCode(t, err, CodeDestinationExists)
 	}
 
@@ -160,7 +160,7 @@ func TestFailedCloneLeavesNothingBehind(t *testing.T) {
 	ctx := context.Background()
 	missing := filepath.Join(filepath.Dir(c.bare), "weg.git")
 
-	_, err := c.clones.Clone(ctx, missing, c.parent, "kloon", false)
+	_, err := c.clones.CloneWith(ctx, missing, c.parent, "kloon", CloneOptions{})
 	assertCode(t, err, CodeRemoteNotFound)
 	assertEntries(t, filepath.Join(c.parent, "kloon"), nil)
 
@@ -169,7 +169,7 @@ func TestFailedCloneLeavesNothingBehind(t *testing.T) {
 	if err := os.Mkdir(empty, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.clones.Clone(ctx, fileURL(missing), c.parent, "leeg", false)
+	_, err = c.clones.CloneWith(ctx, fileURL(missing), c.parent, "leeg", CloneOptions{})
 	assertCode(t, err, CodeRemoteNotFound)
 	assertEntries(t, empty, []string{})
 }
@@ -202,7 +202,7 @@ func TestCancelledCloneLeavesNothingBehind(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		clones := NewCloneService(git.NewRunner(), &cancelNotifier{cancel: cancel})
 
-		_, err := clones.Clone(ctx, fileURL(c.bare), c.parent, name, false)
+		_, err := clones.CloneWith(ctx, fileURL(c.bare), c.parent, name, CloneOptions{})
 		cancel()
 		assertCode(t, err, CodeCancelled)
 
@@ -221,14 +221,14 @@ func TestCloneRejectsInvalidInput(t *testing.T) {
 	ctx := context.Background()
 
 	for _, url := range []string{"", "  ", "--upload-pack=touch x", "https://example.invalid/a\nb"} {
-		_, err := c.clones.Clone(ctx, url, c.parent, "kloon", false)
+		_, err := c.clones.CloneWith(ctx, url, c.parent, "kloon", CloneOptions{})
 		assertCode(t, err, CodeInvalidArgument)
 	}
 	for _, parent := range []string{"", "relatief", filepath.Join("a", "b")} {
-		_, err := c.clones.Clone(ctx, c.bare, parent, "kloon", false)
+		_, err := c.clones.CloneWith(ctx, c.bare, parent, "kloon", CloneOptions{})
 		assertCode(t, err, CodeInvalidArgument)
 	}
-	_, err := c.clones.Clone(ctx, c.bare, filepath.Join(c.parent, "bestaat-niet"), "kloon", false)
+	_, err := c.clones.CloneWith(ctx, c.bare, filepath.Join(c.parent, "bestaat-niet"), "kloon", CloneOptions{})
 	assertCode(t, err, CodeNotFound)
 
 	names := []string{"", ".", "..", "a/b", `a\b`, "a:b", "naam.", "naam ", " naam", "a\tb", "a*b"}
@@ -236,9 +236,9 @@ func TestCloneRejectsInvalidInput(t *testing.T) {
 		names = append(names, "NUL", "con")
 	}
 	for _, name := range names {
-		_, err := c.clones.Clone(ctx, c.bare, c.parent, name, false)
+		_, err := c.clones.CloneWith(ctx, c.bare, c.parent, name, CloneOptions{})
 		assertCode(t, err, CodeInvalidFolderName)
-		_, err = c.clones.Init(ctx, c.parent, name, "main")
+		_, err = c.clones.InitWith(ctx, c.parent, name, "main", StarterFiles{})
 		assertCode(t, err, CodeInvalidFolderName)
 	}
 
@@ -251,7 +251,7 @@ func TestInitWithBranch(t *testing.T) {
 	ctx := context.Background()
 	runner := git.NewRunner()
 
-	dest, err := c.clones.Init(ctx, c.parent, "nieuw", "trunk")
+	dest, err := c.clones.InitWith(ctx, c.parent, "nieuw", "trunk", StarterFiles{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestInitWithBranch(t *testing.T) {
 	if branch, err := c.clones.DefaultBranch(ctx); err != nil || branch != DefaultInitialBranch {
 		t.Errorf("DefaultBranch() = %q, %v", branch, err)
 	}
-	dest, err = c.clones.Init(ctx, c.parent, "standaard", "")
+	dest, err = c.clones.InitWith(ctx, c.parent, "standaard", "", StarterFiles{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestInitWithBranch(t *testing.T) {
 	}
 
 	// Een ongeldige branch: geen map erbij.
-	_, err = c.clones.Init(ctx, c.parent, "fout", "a..b")
+	_, err = c.clones.InitWith(ctx, c.parent, "fout", "a..b", StarterFiles{})
 	assertCode(t, err, CodeInvalidBranch)
 	assertEntries(t, filepath.Join(c.parent, "fout"), nil)
 }
@@ -297,21 +297,21 @@ func TestInitInAnExistingFolder(t *testing.T) {
 	}
 
 	// Een map met bestanden mag: die blijven staan.
-	dest, err := c.clones.Init(ctx, c.parent, "project", "main")
+	dest, err := c.clones.InitWith(ctx, c.parent, "project", "main", StarterFiles{})
 	if err != nil || dest != project {
 		t.Fatalf("Init() = %q, %v", dest, err)
 	}
 	assertEntries(t, project, []string{".git", "main.go"})
 
 	// Een tweede keer niet: daar staat al een repository.
-	_, err = c.clones.Init(ctx, c.parent, "project", "main")
+	_, err = c.clones.InitWith(ctx, c.parent, "project", "main", StarterFiles{})
 	assertCode(t, err, CodeAlreadyRepository)
 
 	// Een bestand met die naam ook niet.
 	if err := os.WriteFile(filepath.Join(c.parent, "bestand"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err = c.clones.Init(ctx, c.parent, "bestand", "main")
+	_, err = c.clones.InitWith(ctx, c.parent, "bestand", "main", StarterFiles{})
 	assertCode(t, err, CodeDestinationExists)
 }
 

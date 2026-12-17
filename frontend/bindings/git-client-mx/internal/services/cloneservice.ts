@@ -18,23 +18,18 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * Clone kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
+ * CloneWith kloont url naar de nieuwe map name in parent en geeft het pad van die map. url mag elk
  * adres zijn dat git kent: HTTPS, ssh://, git@host:pad of een lokaal pad. De voortgang komt als
  * SyncProgress met operatie clone en de nieuwe map als Root; annuleren (via de context) stopt git.
- * Aanmelden gaat zoals bij fetch, via de credential helpers en askpass. Met submodules haalt git
+ * Aanmelden gaat zoals bij fetch, via de credential helpers en askpass. Met options.Submodules haalt git
  * ook de submodules op (--recurse-submodules), nooit met ext:: (zie git.Runner.Clone).
+ * 
+ * options kiest verder een partial clone, een shallow clone, of allebei. Een diepte buiten 0 tot en met
+ * git.MaxCloneDepth is een ongeldig argument.
  * 
  * Bestaat de map al en is hij niet leeg, dan is de fout destination_exists. Mislukt de clone of
  * wordt hij afgebroken, dan haalt de app weg wat hij maakte: de map, of (als die er leeg al was)
  * wat erin kwam.
- */
-export function Clone(url: string, parent: string, name: string, submodules: boolean): $CancellablePromise<string> {
-    return $Call.ByID(1516185561, url, parent, name, submodules);
-}
-
-/**
- * CloneWith is Clone met de keuzes uit options: een partial clone, een shallow clone, of allebei. Een diepte
- * buiten 0 tot en met git.MaxCloneDepth is een ongeldig argument.
  */
 export function CloneWith(url: string, parent: string, name: string, options: $models.CloneOptions): $CancellablePromise<string> {
     return $Call.ByID(3577526189, url, parent, name, options);
@@ -49,17 +44,12 @@ export function DefaultBranch(): $CancellablePromise<string> {
 }
 
 /**
- * Init maakt een repository in de map name in parent, met branch als eerste branch (leeg is
+ * InitWith maakt een repository in de map name in parent, met branch als eerste branch (leeg is
  * DefaultBranch), en geeft het pad. Bestaat de map nog niet, dan maakt de app hem; een bestaande map
  * mag, met de bestanden die erin staan, zolang het nog geen repository is (already_repository).
- */
-export function Init(parent: string, name: string, branch: string): $CancellablePromise<string> {
-    return $Call.ByID(4199720454, parent, name, branch);
-}
-
-/**
- * InitWith is Init met een .gitignore en een licentie uit de sjablonen van de app (StarterTemplates).
- * De bestanden worden gemaakt, niet gecommit; een bestand dat al in de map staat, blijft zoals het is.
+ * 
+ * files kiest een .gitignore en een licentie uit de sjablonen van de app (StarterTemplates); leeg is geen van
+ * beide. De bestanden worden gemaakt, niet gecommit; een bestand dat al in de map staat, blijft zoals het is.
  */
 export function InitWith(parent: string, name: string, branch: string, files: $models.StarterFiles): $CancellablePromise<string> {
     return $Call.ByID(3400059586, parent, name, branch, files);

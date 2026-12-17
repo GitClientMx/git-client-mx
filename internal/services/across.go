@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"git-client-mx/internal/git"
@@ -134,7 +135,7 @@ func (s *AcrossService) local(ctx context.Context, group, path string) (AcrossRe
 	if err != nil {
 		return AcrossRepository{}, "", err
 	}
-	if !containsPath(members, path) {
+	if !slices.ContainsFunc(members, func(member string) bool { return samePath(member, path) }) {
 		return AcrossRepository{}, "", &Error{Code: CodeNotFound, Detail: "not in this group"}
 	}
 
@@ -186,15 +187,4 @@ func mainBranch(ctx context.Context, runner *git.Runner, root string) string {
 	}
 
 	return ""
-}
-
-// containsPath: of path in paths staat, zoals het bestandssysteem het vergelijkt.
-func containsPath(paths []string, path string) bool {
-	for _, candidate := range paths {
-		if samePath(candidate, path) {
-			return true
-		}
-	}
-
-	return false
 }

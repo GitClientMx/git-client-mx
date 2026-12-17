@@ -92,12 +92,11 @@ type RouteShots struct {
 	After  Shot   `json:"after"`
 }
 
-// Shots is het schermbewijs van een worktree. BasePath en BaseBranch zeggen wat "voor" is: de
+// Shots is het schermbewijs van een worktree. BaseBranch zegt wat "voor" is: de
 // hoofdwerkmap zoals die nu is, met wat daar niet gecommit is. Behind is hoeveel commits van daar de
 // worktree mist: verschillen kunnen ook daarvandaan komen.
 type Shots struct {
 	Routes     []RouteShots `json:"routes"`
-	BasePath   string       `json:"basePath"`
 	BaseBranch string       `json:"baseBranch"`
 	Behind     int          `json:"behind"`
 }
@@ -158,7 +157,7 @@ func (s *WorktreeService) Screenshots(ctx context.Context, root, path, page stri
 	if err != nil {
 		return none, toError(err)
 	}
-	result := Shots{BasePath: main}
+	var result Shots
 	if len(worktrees) > 0 {
 		result.BaseBranch = worktrees[0].Branch
 		// Lukt het tellen niet, dan blijft alleen de melding weg.

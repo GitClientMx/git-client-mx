@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -67,12 +68,9 @@ func (s *OperationService) commitAction(ctx context.Context, root, hash string, 
 	return err
 }
 
+// commitSubject is het onderwerp van commit hash, of de korte hash als dat niet te lezen is.
 func (s *OperationService) commitSubject(ctx context.Context, root, hash string) string {
-	if text, err := s.workspace.git.CommitSubject(ctx, root, hash); err == nil && text != "" {
-		return text
-	}
-
-	return git.ShortHash(hash)
+	return cmp.Or(subjectOf(ctx, s.workspace, root, hash), git.ShortHash(hash))
 }
 
 // requireSingleParent controleert dat hash een commit is met hoogstens één ouder.

@@ -28,14 +28,6 @@ import * as settings$0 from "../settings/models.js";
 import * as $models from "./models.js";
 
 /**
- * AutoFeedback is het maximum aantal keren dat de wachtrij de agent van de repository in root een
- * fout vanzelf doorgeeft; 0 is uit.
- */
-export function AutoFeedback(root: string): $CancellablePromise<number> {
-    return $Call.ByID(1717565121, root);
-}
-
-/**
  * CoverageReports zijn de paden, vanaf de wortel van de repository, waar het testcommando zijn
  * dekkingsrapporten schrijft; leeg als de gebruiker er geen opgaf.
  */
@@ -98,13 +90,6 @@ export function List(root: string): $CancellablePromise<$models.MergeQueueList> 
 }
 
 /**
- * NightOnly zegt of de wachtrij van de repository in root alleen in het nachtvenster test.
- */
-export function NightOnly(root: string): $CancellablePromise<boolean> {
-    return $Call.ByID(2487809231, root);
-}
-
-/**
  * NoteRound noteert bij een herstelronde van de branch op path wat de agent verkeerd deed. De
  * branch blijft in de wachtrij. Zonder tekst valt er niets te noteren.
  */
@@ -133,13 +118,6 @@ export function PackageFacts(worktree: string, merge: string, eco: registry$0.Ec
 }
 
 /**
- * QuickRound zegt of de wachtrij van de repository in root eerst een snelle ronde draait.
- */
-export function QuickRound(root: string): $CancellablePromise<boolean> {
-    return $Call.ByID(3163220064, root);
-}
-
-/**
  * Reject wijst de branch in de wachtrij af: hij gaat eruit zoals bij Remove, en de reden (mag
  * leeg zijn) wordt een gebeurtenis in de store, met de bestanden en smells van de branch. De
  * branch en de worktree blijven bestaan; de gebruiker beslist zelf wat ermee gebeurt.
@@ -160,13 +138,6 @@ export function Remove(root: string, path: string): $CancellablePromise<void> {
  */
 export function Retry(root: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(3316643229, root, path);
-}
-
-/**
- * SecretSmell zegt of de wachtrij van de repository in root de smell "possible secret" meldt.
- */
-export function SecretSmell(root: string): $CancellablePromise<boolean> {
-    return $Call.ByID(2484426544, root);
 }
 
 /**
@@ -280,21 +251,6 @@ export function SetTestRoundMode(root: string, mode: string): $CancellablePromis
 }
 
 /**
- * SkipRetest zegt of de wachtrij van de repository in root na Land de klare items laat staan als
- * hun merge schoon past en hun bestanden niet overlappen.
- */
-export function SkipRetest(root: string): $CancellablePromise<boolean> {
-    return $Call.ByID(1267287431, root);
-}
-
-/**
- * SpeculativeDepth is hoeveel items de wachtrij van de repository in root tegelijk test; 1 is uit.
- */
-export function SpeculativeDepth(root: string): $CancellablePromise<number> {
-    return $Call.ByID(344460201, root);
-}
-
-/**
  * SuggestTestCommand stelt een testcommando voor de repository in root voor, op basis van
  * composer.json, package.json en go.mod in de hoofdwerkmap. Alleen wat in de map zelf staat telt;
  * een project in een submap, zoals frontend/, herkent het niet.
@@ -318,13 +274,6 @@ export function TestCommand(root: string): $CancellablePromise<string> {
  */
 export function TestNow(root: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(3938559147, root, path);
-}
-
-/**
- * TestRoundMode geeft de geplande testronde op main van de repository in root: "" (uit), "nightly" of "weekly".
- */
-export function TestRoundMode(root: string): $CancellablePromise<string> {
-    return $Call.ByID(3367580256, root);
 }
 
 /**

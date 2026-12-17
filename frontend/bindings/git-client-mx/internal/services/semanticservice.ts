@@ -17,13 +17,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * BuildWithTests zegt of de controle van de repository in root ook de tests van de wachtrij draait.
- */
-export function BuildWithTests(root: string): $CancellablePromise<boolean> {
-    return $Call.ByID(1256605676, root);
-}
-
-/**
  * List geeft de stand van de semantische controle van de repository in root, en start de controle
  * van elk paar open agent-branches dat een nieuwe commit kreeg sinds zijn laatste uitslag. De
  * frontend roept het aan met de cockpit; het kijken zelf is een paar goedkope git-aanroepen.

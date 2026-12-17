@@ -398,8 +398,8 @@ func TestMergeQueueSpeculativeDepthIsValidatedAndRemembered(t *testing.T) {
 	q := newQueueEnv(t, nil)
 	ctx := context.Background()
 
-	if depth, err := q.queue.SpeculativeDepth(ctx, q.root); err != nil || depth != 1 {
-		t.Fatalf("standaard = %d, %v", depth, err)
+	if list, err := q.queue.List(ctx, q.root); err != nil || list.SpeculativeDepth != 1 {
+		t.Fatalf("standaard = %d, %v", list.SpeculativeDepth, err)
 	}
 	for _, bad := range []int{0, -1, MaxSpeculativeDepth + 1} {
 		if err := q.queue.SetSpeculativeDepth(ctx, q.root, bad); err == nil {
@@ -409,7 +409,7 @@ func TestMergeQueueSpeculativeDepthIsValidatedAndRemembered(t *testing.T) {
 	if err := q.queue.SetSpeculativeDepth(ctx, q.root, 2); err != nil {
 		t.Fatal(err)
 	}
-	if depth, _ := q.queue.SpeculativeDepth(ctx, q.root); depth != 2 {
-		t.Errorf("na instellen = %d", depth)
+	if list, err := q.queue.List(ctx, q.root); err != nil || list.SpeculativeDepth != 2 {
+		t.Errorf("na instellen = %d, %v", list.SpeculativeDepth, err)
 	}
 }

@@ -5759,9 +5759,8 @@ export class GPGKey {
     "created": Date;
 
     /**
-     * Expires is wanneer hij verloopt; nul als hij niet verloopt. Expired: dat is al gebeurd.
+     * Expired: de sleutel is verlopen.
      */
-    "expires": Date;
     "expired": boolean;
 
     /** Creates a new GPGKey instance. */
@@ -5775,9 +5774,6 @@ export class GPGKey {
         if (!("created" in $$source)) {
             this["created"] = new Date("0001-01-01T00:00:00.000Z");
         }
-        if (!("expires" in $$source)) {
-            this["expires"] = new Date("0001-01-01T00:00:00.000Z");
-        }
         if (!("expired" in $$source)) {
             this["expired"] = false;
         }
@@ -5790,13 +5786,9 @@ export class GPGKey {
      */
     static createFrom($$source: any = {}): GPGKey {
         const $$createField2_0 = $Create.DateFromTime;
-        const $$createField3_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("created" in $$parsedSource) {
             $$parsedSource["created"] = $$createField2_0($$parsedSource["created"]);
-        }
-        if ("expires" in $$parsedSource) {
-            $$parsedSource["expires"] = $$createField3_0($$parsedSource["expires"]);
         }
         return new GPGKey($$parsedSource as Partial<GPGKey>);
     }
@@ -7952,11 +7944,6 @@ export class LessonCandidate {
     "key": string;
     "kind": string;
     "label": string;
-
-    /**
-     * EventIDs zijn de gebeurtenissen erachter, de nieuwste eerst.
-     */
-    "eventIds": string[];
     "count": number;
 
     /**
@@ -7975,9 +7962,6 @@ export class LessonCandidate {
         if (!("label" in $$source)) {
             this["label"] = "";
         }
-        if (!("eventIds" in $$source)) {
-            this["eventIds"] = [];
-        }
         if (!("count" in $$source)) {
             this["count"] = 0;
         }
@@ -7992,11 +7976,7 @@ export class LessonCandidate {
      * Creates a new LessonCandidate instance from a string or object.
      */
     static createFrom($$source: any = {}): LessonCandidate {
-        const $$createField3_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("eventIds" in $$parsedSource) {
-            $$parsedSource["eventIds"] = $$createField3_0($$parsedSource["eventIds"]);
-        }
         return new LessonCandidate($$parsedSource as Partial<LessonCandidate>);
     }
 }
@@ -16886,13 +16866,12 @@ export class ShotMark {
 }
 
 /**
- * Shots is het schermbewijs van een worktree. BasePath en BaseBranch zeggen wat "voor" is: de
+ * Shots is het schermbewijs van een worktree. BaseBranch zegt wat "voor" is: de
  * hoofdwerkmap zoals die nu is, met wat daar niet gecommit is. Behind is hoeveel commits van daar de
  * worktree mist: verschillen kunnen ook daarvandaan komen.
  */
 export class Shots {
     "routes": RouteShots[];
-    "basePath": string;
     "baseBranch": string;
     "behind": number;
 
@@ -16900,9 +16879,6 @@ export class Shots {
     constructor($$source: Partial<Shots> = {}) {
         if (!("routes" in $$source)) {
             this["routes"] = [];
-        }
-        if (!("basePath" in $$source)) {
-            this["basePath"] = "";
         }
         if (!("baseBranch" in $$source)) {
             this["baseBranch"] = "";

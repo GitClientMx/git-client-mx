@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -100,21 +101,12 @@ func validPatchFile(file string) error {
 	if err := validExportFile(file); err != nil {
 		return err
 	}
-	if !slicesContainsFold([]string{".patch", ".diff", ".mbox"}, filepath.Ext(file)) {
+	ext := filepath.Ext(file)
+	if !slices.ContainsFunc([]string{".patch", ".diff", ".mbox"}, func(known string) bool { return strings.EqualFold(known, ext) }) {
 		return invalidArgument("a patch file ends in .patch, .diff or .mbox")
 	}
 
 	return nil
-}
-
-func slicesContainsFold(list []string, value string) bool {
-	for _, item := range list {
-		if strings.EqualFold(item, value) {
-			return true
-		}
-	}
-
-	return false
 }
 
 // build maakt de patch en een voorstel voor de naam.
