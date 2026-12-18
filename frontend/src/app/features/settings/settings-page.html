@@ -276,28 +276,31 @@
           <div class="groups">
             <div class="group" role="group" aria-label="Clients">
               @for (client of status()?.clients ?? []; track client.name) {
-                <label class="act">
-                  <span class="switch">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      class="switch__input"
-                      [checked]="client.askInClient"
-                      [disabled]="busy() || (!client.askInClient && client.seen && !client.canAsk)"
-                      (change)="toggleAskInClient(client.name, $event)"
-                    />
-                    <span class="switch__track" aria-hidden="true"></span>
-                  </span>
-                  <span class="act__label">Ask in <span class="mono">{{ client.name }}</span></span>
-                  <span class="act__hint">{{ clientHint(client) }}</span>
-                </label>
+                <div class="approve">
+                  <span class="approve__name mono">{{ client.name }}</span>
+                  <select
+                    class="key__select"
+                    [attr.aria-label]="'Where you approve actions of ' + client.name"
+                    [disabled]="busy()"
+                    (change)="chooseApproval(client.name, $event)"
+                  >
+                    <option value="app" [selected]="client.approval === 'app'">In the app</option>
+                    <option value="ask" [selected]="client.approval === 'ask'" [disabled]="client.seen && !client.canAsk && client.approval !== 'ask'">Ask in the client</option>
+                    <option value="trust" [selected]="client.approval === 'trust'">The client's own allow is enough</option>
+                  </select>
+                  <span class="approve__hint">{{ clientHint(client) }}</span>
+                </div>
               }
             </div>
           </div>
         } @else {
           <p class="card__hint">No client has connected since the app started. Once one does, you can choose here whether it asks you itself.</p>
         }
-        <p class="card__hint">If a client cannot show the question after all, the app asks, as before. A question in the client waits up to five minutes.</p>
+        <p class="card__hint">
+          <strong>Ask in the client</strong> shows the question of the app in the client, for a client that can; if it cannot after all, the app asks. A question in the client
+          waits up to five minutes. <strong>The client's own allow is enough</strong> skips the question for a client that already asks you itself, such as Claude Desktop;
+          push and other actions that cannot be undone still ask in the app. The app only knows a client by the name it gives itself.
+        </p>
       </section>
 
       <section class="card" aria-labelledby="notes-title">

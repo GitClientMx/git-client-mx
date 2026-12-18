@@ -90,9 +90,9 @@ export class ClientChoice {
     "canAsk": boolean;
 
     /**
-     * AskInClient: de gebruiker koos dat deze client zelf om bevestiging vraagt (settings.MCP.AskInClient).
+     * Approval is wat de gebruiker koos: ApprovalApp, ApprovalAsk of ApprovalTrust.
      */
-    "askInClient": boolean;
+    "approval": string;
 
     /** Creates a new ClientChoice instance. */
     constructor($$source: Partial<ClientChoice> = {}) {
@@ -105,8 +105,8 @@ export class ClientChoice {
         if (!("canAsk" in $$source)) {
             this["canAsk"] = false;
         }
-        if (!("askInClient" in $$source)) {
-            this["askInClient"] = false;
+        if (!("approval" in $$source)) {
+            this["approval"] = "";
         }
 
         Object.assign(this, $$source);

@@ -727,6 +727,10 @@ type MCP struct {
 	// AskInClient zijn de namen van clients (zoals ze zichzelf noemen, na mcp.ClientName) die een actie zelf aan de gebruiker voorleggen
 	// (elicitation), in plaats van de vraag in de app. Kan een client dat niet, dan vraagt de app het toch.
 	AskInClient []string `json:"askInClient"`
+	// TrustClient zijn de namen van clients waarvan de eigen toestemmingsvraag (allow of deny in de client) genoeg is: de app vraagt dan
+	// niets meer, behalve bij een actie die niet zomaar terug te draaien is (ConfirmRequest.Danger, zoals push). Voor een client die zelf
+	// geen vraag van de app kan tonen, zoals Claude Desktop met een lokale server. Een naam staat in AskInClient of hier, niet in allebei.
+	TrustClient []string `json:"trustClient"`
 }
 
 // MCPActions zijn de groepen acties die een MCP-client mag vragen; standaard geen. Elke actie
@@ -800,6 +804,9 @@ func withDefaults(m MCP) MCP {
 	}
 	if m.AskInClient == nil {
 		m.AskInClient = []string{}
+	}
+	if m.TrustClient == nil {
+		m.TrustClient = []string{}
 	}
 
 	return m

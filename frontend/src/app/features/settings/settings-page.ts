@@ -8,7 +8,7 @@ import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-
 import { DictationStore } from '../../core/state/dictation-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { AuditEntry, Backend, BackendEvent, ClientChoice, EndpointStatus, MCPActions } from '../../core/wails/backend';
+import { Approval, AuditEntry, Backend, BackendEvent, ClientChoice, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -322,26 +322,30 @@ export class SettingsPage {
     await this.saveActions((actions) => ({ ...actions, [key]: on }));
   }
 
-  /** Kiest of een client een actie zelf aan de gebruiker voorlegt (elicitation), of de app. */
-  protected async toggleAskInClient(client: string, event: Event): Promise<void> {
+  /** Kiest waar een actie van een client bevestigd wordt: in de app, in de client, of met de eigen vraag van de client. */
+  protected async chooseApproval(client: string, event: Event): Promise<void> {
 
-    const on = inputChecked(event);
+    const approval = (event.target as HTMLSelectElement).value as Approval;
 
-    await this.run(async () => this.apply(await this.backend.setMcpAskInClient(client, on), false));
+    await this.run(async () => this.apply(await this.backend.setMcpApproval(client, approval), false));
   }
 
-  /** Wat er onder een client staat: of hij zelf kan vragen. */
+  /** Wat er onder een client staat: wat de keuze betekent, en of hij zelf kan vragen. */
   protected clientHint(client: ClientChoice): string {
+
+    if (client.approval === 'trust') {
+      return 'Its own allow or deny is enough; push and other actions that cannot be undone still ask in the app';
+    }
 
     if (!client.seen) {
       return 'Not connected since the app started';
     }
 
     if (!client.canAsk) {
-      return 'Cannot ask you itself, so the app asks';
+      return 'Cannot show the question of the app itself';
     }
 
-    return client.askInClient ? 'Asks you itself, with the same details' : 'Can ask you itself';
+    return client.approval === 'ask' ? 'Asks you itself, with the same details' : 'Can ask you itself, with the same details';
   }
 
   private async saveActions(change: (actions: MCPActions) => MCPActions): Promise<void> {

@@ -641,6 +641,9 @@ export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
 export type { AuditEntry, ClientChoice, EndpointStatus, FileSelection, GuiState } from '@bindings/git-client-mx/internal/mcp';
+
+/** Waar een actie van een MCP-client bevestigd wordt (mcp.ApprovalApp, ApprovalAsk, ApprovalTrust). */
+export type Approval = 'app' | 'ask' | 'trust';
 export type { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
 export { SyncOperation } from '@bindings/git-client-mx/internal/events';
 export type {
@@ -3910,10 +3913,13 @@ export class Backend {
     return call(() => EndpointService.SaveActions(actions));
   }
 
-  /** Zet voor een MCP-client aan of uit dat hij een actie zelf aan de gebruiker voorlegt, in plaats van de app. */
-  setMcpAskInClient(client: string, on: boolean): Promise<EndpointStatus> {
+  /**
+   * Kiest waar een actie van een MCP-client bevestigd wordt: in de app, in de client zelf (ask), of met de eigen vraag van de client
+   * (trust, behalve acties die niet terug te draaien zijn).
+   */
+  setMcpApproval(client: string, approval: Approval): Promise<EndpointStatus> {
 
-    return call(() => EndpointService.SetAskInClient(client, on));
+    return call(() => EndpointService.SetApproval(client, approval));
   }
 
   /** Maakt een nieuw token; clients met het oude moeten opnieuw ingesteld worden. */

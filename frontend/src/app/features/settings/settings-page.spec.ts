@@ -180,25 +180,31 @@ describe('SettingsPage', () => {
     }));
   });
 
-  it('laat per client kiezen of hij zelf om bevestiging vraagt, en niet bij een client die dat niet kan', async () => {
+  it('laat per client kiezen waar je bevestigt, en niet in de client bij een client die dat niet kan', async () => {
     backend.mcpStatus.mockResolvedValue(endpointStatus({
       clients: [
-        { name: 'claude-code', seen: true, canAsk: true, askInClient: false },
-        { name: 'plain', seen: true, canAsk: false, askInClient: false },
+        { name: 'claude-ai (via mcp-remote 0.14.3)', seen: true, canAsk: false, approval: 'app' },
+        { name: 'claude-code', seen: true, canAsk: true, approval: 'app' },
       ],
     }));
     const root = await render();
-    const rows = [...root.querySelectorAll<HTMLLabelElement>('[aria-labelledby="approve-title"] .act')];
-    const code = rows.find((label) => label.textContent?.includes('claude-code'));
-    const plain = rows.find((label) => label.textContent?.includes('plain'));
+    const rows = [...root.querySelectorAll<HTMLElement>('[aria-labelledby="approve-title"] .approve')];
+    const desktop = rows.find((row) => row.textContent?.includes('claude-ai'));
+    const code = rows.find((row) => row.textContent?.includes('claude-code'));
+    const option = (row: HTMLElement | undefined, value: string) => row?.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
 
-    expect(code?.querySelector('.act__hint')?.textContent?.trim()).toBe('Can ask you itself');
-    expect(plain?.querySelector('.act__hint')?.textContent?.trim()).toBe('Cannot ask you itself, so the app asks');
-    expect(plain?.querySelector('input')?.disabled).toBe(true);
+    expect(code?.querySelector('.approve__hint')?.textContent?.trim()).toBe('Can ask you itself, with the same details');
+    expect(desktop?.querySelector('.approve__hint')?.textContent?.trim()).toBe('Cannot show the question of the app itself');
+    expect(option(desktop, 'ask')?.disabled).toBe(true);
+    expect(option(desktop, 'trust')?.disabled).toBe(false);
 
-    code?.querySelector('input')?.click();
+    const select = desktop?.querySelector('select') as HTMLSelectElement;
 
-    await vi.waitFor(() => expect(backend.setMcpAskInClient).toHaveBeenCalledWith('claude-code', true));
+    select.value = 'trust';
+    select.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(backend.setMcpApproval).toHaveBeenCalledWith('claude-ai (via mcp-remote 0.14.3)', 'trust'));
+    await vi.waitFor(() => expect(root.querySelector('.approve__hint')?.textContent).toContain('push and other actions that cannot be undone still ask in the app'));
   });
 
   it('zegt dat er nog geen client was', async () => {
