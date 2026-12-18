@@ -464,7 +464,7 @@ func (s *Server) pump(w http.ResponseWriter, r *http.Request, secret string, sub
 
 			return
 		case <-ping.C:
-			if s.currentSecret() != secret {
+			if !s.accepts(secret) {
 				closing()
 
 				return

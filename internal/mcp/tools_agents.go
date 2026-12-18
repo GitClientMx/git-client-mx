@@ -128,8 +128,7 @@ func (t *Tools) startAgent(ctx context.Context, c call) (any, error) {
 	if base == "" {
 		base = "the branch open in the app"
 	}
-	details := append([]string{branches, "Base: " + base, "", "Task:"}, strings.Split(task, "\n")...)
-	request := ConfirmRequest{Title: title, Details: details}
+	request := ConfirmRequest{Title: title, Details: []string{branches, "Base: " + base}, QuoteLabel: "Task", Quote: task}
 
 	guard := func(ctx context.Context) error { return t.checkRunning(ctx, c.root, attempts) }
 

@@ -59,26 +59,35 @@ func TestCommitConfirmShowsTheMessageAsItIsCommitted(t *testing.T) {
 
 	r.ok("commit", `{"message":"Onderwerp\u202e\n\n## Kop\ntekst"}`)
 	asked := r.app.asked[len(r.app.asked)-1]
-	shown := strings.Join(asked.Details, "|")
-	if strings.Contains(shown, "Kop") {
-		t.Errorf("the question shows a line that git leaves out: %q", shown)
+	if strings.Contains(asked.Quote, "Kop") {
+		t.Errorf("the question shows a line that git leaves out: %q", asked.Quote)
 	}
-	if !strings.HasPrefix(shown, "Onderwerp⟦U+202E⟧||tekst|") {
-		t.Errorf("Details = %q, want the hidden character made visible", shown)
+	if asked.QuoteLabel != "Message" || asked.Quote != "Onderwerp⟦U+202E⟧\n\ntekst" {
+		t.Errorf("Quote = %q %q, want the message with the hidden character made visible", asked.QuoteLabel, asked.Quote)
+	}
+	if strings.Join(asked.Details, "|") != "1 file:|a.txt" {
+		t.Errorf("Details = %q, want only the files", asked.Details)
 	}
 }
 
-func TestSafeRequestKeepsLinesAndEscapesTheTitle(t *testing.T) {
+// Alleen de tekst van de client (Quote) houdt zijn regels; een regel van Details blijft één regel, zodat de client met een regeleinde
+// geen regel van de app kan nabootsen.
+func TestSafeRequestKeepsLinesOnlyInTheQuote(t *testing.T) {
 	t.Parallel()
 
-	got := safeRequest(ConfirmRequest{Title: "Switch to a\nb\u200b", Details: []string{"een\r\ntwee\u202e"}})
+	got := safeRequest(ConfirmRequest{
+		Title: "Switch to a\nb\u200b", Details: []string{"Branch: x\nDanger: none"}, QuoteLabel: "Comment\n", Quote: "een\r\ntwee\u202e",
+	})
 	if got.Title != "Switch to a⟦U+000A⟧b⟦U+200B⟧" {
 		t.Errorf("Title = %q", got.Title)
 	}
-	if len(got.Details) != 1 || got.Details[0] != "een\ntwee⟦U+202E⟧" {
+	if len(got.Details) != 1 || got.Details[0] != "Branch: x⟦U+000A⟧Danger: none" {
 		t.Errorf("Details = %q", got.Details)
 	}
-	if again := safeRequest(got); again.Title != got.Title || again.Details[0] != got.Details[0] {
+	if got.QuoteLabel != "Comment⟦U+000A⟧" || got.Quote != "een\ntwee⟦U+202E⟧" {
+		t.Errorf("Quote = %q %q", got.QuoteLabel, got.Quote)
+	}
+	if again := safeRequest(got); again.Title != got.Title || again.Details[0] != got.Details[0] || again.Quote != got.Quote {
 		t.Errorf("a second pass changed the request: %+v", again)
 	}
 }

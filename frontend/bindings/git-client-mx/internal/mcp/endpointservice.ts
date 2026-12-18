@@ -38,15 +38,17 @@ export function AuditLog(): $CancellablePromise<$models.AuditEntry[]> {
 }
 
 /**
- * CopyConfig zet de configuratie voor een client (ClientClaudeCode of ClientClaudeDesktop) met het
- * token op het klembord, en haalt hem er na een minuut weer af als hij er dan nog staat.
+ * CopyConfig zet de configuratie voor een soort client (ClientClaudeCode of ClientClaudeDesktop) op het klembord, en haalt hem er na
+ * een minuut weer af als hij er dan nog staat. Zonder holder met het gedeelde token; met de naam van een vertrouwde client met diens
+ * eigen token (client_tokens.go).
  */
-export function CopyConfig(client: string): $CancellablePromise<void> {
-    return $Call.ByID(557023143, client);
+export function CopyConfig(kind: string, holder: string): $CancellablePromise<void> {
+    return $Call.ByID(557023143, kind, holder);
 }
 
 /**
- * RenewToken maakt een nieuw token; elke client met het oude moet de configuratie opnieuw krijgen.
+ * RenewToken maakt een nieuw token, en een nieuw eigen token voor elke client die er een heeft; elke client met een oud token moet de
+ * configuratie opnieuw krijgen.
  */
 export function RenewToken(): $CancellablePromise<$models.EndpointStatus> {
     return $Call.ByID(2867505066).then(($result: any) => {
@@ -82,7 +84,8 @@ export function SaveActions(actions: settings$0.MCPActions): $CancellablePromise
 
 /**
  * SetApproval kiest waar een actie van client bevestigd wordt: ApprovalApp, ApprovalAsk (de client vraagt het zelf) of ApprovalTrust (de
- * eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is). Het geldt meteen.
+ * eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is of iets op de forge zet). Het geldt
+ * meteen. Bij ApprovalTrust krijgt de client een eigen token, dat de gebruiker hem met CopyConfig geeft; bij iets anders verdwijnt het.
  */
 export function SetApproval(client: string, approval: string): $CancellablePromise<$models.EndpointStatus> {
     return $Call.ByID(1467078395, client, approval).then(($result: any) => {

@@ -183,8 +183,8 @@ describe('SettingsPage', () => {
   it('laat per client kiezen waar je bevestigt, en niet in de client bij een client die dat niet kan', async () => {
     backend.mcpStatus.mockResolvedValue(endpointStatus({
       clients: [
-        { name: 'claude-ai (via mcp-remote 0.14.3)', seen: true, canAsk: false, approval: 'app' },
-        { name: 'claude-code', seen: true, canAsk: true, approval: 'app' },
+        { name: 'claude-ai (via mcp-remote 0.14.3)', seen: true, canAsk: false, approval: 'app', ownToken: false, usesOwnToken: false },
+        { name: 'claude-code', seen: true, canAsk: true, approval: 'app', ownToken: false, usesOwnToken: false },
       ],
     }));
     const root = await render();
@@ -204,7 +204,24 @@ describe('SettingsPage', () => {
     select.dispatchEvent(new Event('change'));
 
     await vi.waitFor(() => expect(backend.setMcpApproval).toHaveBeenCalledWith('claude-ai (via mcp-remote 0.14.3)', 'trust'));
-    await vi.waitFor(() => expect(root.querySelector('.approve__hint')?.textContent).toContain('This app only asks for things that cannot be undone'));
+    // Vertrouwd, maar nog zonder eigen token: de app vraagt het nog, en biedt de configuratie met dat token aan.
+    await vi.waitFor(() => expect(root.querySelector('.approve__hint')?.textContent).toContain('Until the program connects with its own token'));
+    button(root, 'Copy configuration for Claude Desktop')?.click();
+    await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('claudeDesktop', 'claude-ai (via mcp-remote 0.14.3)'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('the own token of Claude Desktop (chat)'));
+  });
+
+  it('zegt wat trust betekent zodra de client zijn eigen token gebruikt', async () => {
+    backend.mcpStatus.mockResolvedValue(endpointStatus({
+      clients: [{ name: 'claude-code', seen: true, canAsk: true, approval: 'trust', ownToken: true, usesOwnToken: true }],
+    }));
+    const root = await render();
+    const hint = root.querySelector('[aria-labelledby="approve-title"] .approve__hint');
+
+    expect(hint?.textContent).toContain('everything that goes to the forge');
+    expect(hint?.classList.contains('approve__hint--warn')).toBe(false);
+    expect(button(root, 'Copy command for Claude Code')).toBeDefined();
+    expect(button(root, 'Copy configuration for Claude Desktop')).toBeUndefined();
   });
 
   it('zegt dat er nog geen client was', async () => {
@@ -217,7 +234,7 @@ describe('SettingsPage', () => {
     const root = await render();
 
     button(root, 'Copy command')?.click();
-    await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('claudeCode'));
+    await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('claudeCode', ''));
     await vi.waitFor(() => expect(lastSuccessText()).toContain('is on the clipboard'));
 
     button(root, 'Renew token')?.click();
@@ -234,7 +251,7 @@ describe('SettingsPage', () => {
     expect(root.textContent).toContain('No actions requested yet.');
 
     backend.mcpAuditLog.mockResolvedValue([
-      { at: new Date('2026-11-13T21:00:00Z'), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push van main', outcome: 'refused', detail: '', count: 1 },
+      { at: new Date('2026-11-13T21:00:00Z'), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push van main', outcome: 'refused', detail: '', quoteLabel: '', quote: '', count: 1 },
     ]);
     backend.emitMcpActivity({ at: new Date('2026-11-13T21:00:00Z'), tool: 'push', client: 'claude-code', failed: true });
 
@@ -265,10 +282,10 @@ describe('SettingsPage', () => {
 
     backend.mcpStatus.mockResolvedValue(endpointStatus({ actions: { ...endpointStatus().actions, stage: true } }));
     backend.mcpAuditLog.mockResolvedValue([
-      { at: new Date(now - 60_000), client: 'claude-code', tool: 'stage_files', repository: 'demo', title: 'Stage 2 files', outcome: 'done', detail: '', count: 1 },
-      { at: new Date(now - 120_000), client: 'claude-code', tool: 'stage_files', repository: 'demo', title: 'Stage 1 file', outcome: 'done', detail: '', count: 2 },
-      { at: new Date(now - 180_000), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push main', outcome: 'disabled', detail: '', count: 4 },
-      { at: new Date(now - 30 * 86_400_000), client: 'claude-code', tool: 'commit', repository: 'demo', title: 'Commit', outcome: 'done', detail: '', count: 1 },
+      { at: new Date(now - 60_000), client: 'claude-code', tool: 'stage_files', repository: 'demo', title: 'Stage 2 files', outcome: 'done', detail: '', quoteLabel: '', quote: '', count: 1 },
+      { at: new Date(now - 120_000), client: 'claude-code', tool: 'stage_files', repository: 'demo', title: 'Stage 1 file', outcome: 'done', detail: '', quoteLabel: '', quote: '', count: 2 },
+      { at: new Date(now - 180_000), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push main', outcome: 'disabled', detail: '', quoteLabel: '', quote: '', count: 4 },
+      { at: new Date(now - 30 * 86_400_000), client: 'claude-code', tool: 'commit', repository: 'demo', title: 'Commit', outcome: 'done', detail: '', quoteLabel: '', quote: '', count: 1 },
     ]);
 
     const root = await render();
@@ -283,7 +300,7 @@ describe('SettingsPage', () => {
 
   it('zet vanuit het auditlog de groep aan die steeds werd gevraagd terwijl hij uit stond', async () => {
     backend.mcpAuditLog.mockResolvedValue([
-      { at: new Date(), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push main', outcome: 'disabled', detail: '', count: 6 },
+      { at: new Date(), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push main', outcome: 'disabled', detail: '', quoteLabel: '', quote: '', count: 6 },
     ]);
 
     const root = await render('audit');

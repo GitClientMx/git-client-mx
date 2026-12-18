@@ -644,6 +644,9 @@ export type { AuditEntry, ClientChoice, EndpointStatus, FileSelection, GuiState 
 
 /** Waar een actie van een MCP-client bevestigd wordt (mcp.ApprovalApp, ApprovalAsk, ApprovalTrust). */
 export type Approval = 'app' | 'ask' | 'trust';
+
+/** De soorten client waarvoor de app een configuratie maakt (ClientClaudeCode en ClientClaudeDesktop in internal/mcp/config.go). */
+export type McpConfigKind = 'claudeCode' | 'claudeDesktop';
 export type { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
 export { SyncOperation } from '@bindings/git-client-mx/internal/events';
 export type {
@@ -3921,7 +3924,7 @@ export class Backend {
 
   /**
    * Kiest waar een actie van een MCP-client bevestigd wordt: in de app, in de client zelf (ask), of met de eigen vraag van de client
-   * (trust, behalve acties die niet terug te draaien zijn).
+   * (trust, behalve acties die niet terug te draaien zijn of iets op de forge zetten; alleen met het eigen token van de client).
    */
   setMcpApproval(client: string, approval: Approval): Promise<EndpointStatus> {
 
@@ -3934,10 +3937,13 @@ export class Backend {
     return call(() => EndpointService.RenewToken());
   }
 
-  /** Zet de configuratie voor een client op het klembord (claudeCode of claudeDesktop). */
-  copyMcpConfig(client: 'claudeCode' | 'claudeDesktop'): Promise<void> {
+  /**
+   * Zet de configuratie voor een soort client (claudeCode of claudeDesktop) op het klembord: met het gedeelde token, of met `holder`, de
+   * naam van een vertrouwde client, met diens eigen token.
+   */
+  copyMcpConfig(kind: McpConfigKind, holder = ''): Promise<void> {
 
-    return call(() => EndpointService.CopyConfig(client));
+    return call(() => EndpointService.CopyConfig(kind, holder));
   }
 
   /** De acties die MCP-clients vroegen, de nieuwste eerst. */

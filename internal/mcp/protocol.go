@@ -179,13 +179,17 @@ type Incoming struct {
 	Name    string
 	// Client is de naam van de client als die niet uit de sessie komt (2026-07-28: uit _meta).
 	Client string
+	// Holder is de client wiens eigen token het verzoek droeg (client_tokens.go), of leeg bij het gedeelde token.
+	Holder string
 }
 
 // SeenClient is een client die het endpoint sinds de start zag: zijn naam, en of hij de gebruiker zelf iets kan vragen.
 type SeenClient struct {
-	Name   string    `json:"name"`
-	CanAsk bool      `json:"canAsk"`
-	At     time.Time `json:"at"`
+	Name   string `json:"name"`
+	CanAsk bool   `json:"canAsk"`
+	// OwnToken: het laatste verzoek met deze naam droeg het eigen token van de client, niet het gedeelde.
+	OwnToken bool      `json:"ownToken"`
+	At       time.Time `json:"at"`
 }
 
 // request is een JSON-RPC-bericht van de client.
@@ -248,6 +252,9 @@ func (p *Protocol) HandleIncoming(ctx context.Context, body []byte, incoming Inc
 		return Reply{Body: errorBody(nil, codeInvalidRequest, "Invalid request: the id must be a string or a number."), BadRequest: true}
 	}
 
+	// De tools (Endpoint.Confirm) zien zo met welk token het verzoek kwam.
+	ctx = withHolder(ctx, incoming.Holder)
+
 	if modern, ok := p.modernRequest(ctx, id, message, incoming); ok {
 		return modern
 	}
@@ -259,7 +266,7 @@ func (p *Protocol) HandleIncoming(ctx context.Context, body []byte, incoming Inc
 
 	switch method := *message.Method; method {
 	case "initialize":
-		created := p.open(message.Params)
+		created := p.open(message.Params, incoming.Holder)
 
 		return Reply{Body: resultBody(id, p.initialize(message.Params)), Session: created}
 	case "ping":
@@ -310,8 +317,8 @@ func validID(raw json.RawMessage) (json.RawMessage, bool) {
 }
 
 // open begint een sessie met de naam van de client; verlopen sessies en de oudste boven het
-// maximum gaan eruit.
-func (p *Protocol) open(params json.RawMessage) string {
+// maximum gaan eruit. holder is Incoming.Holder.
+func (p *Protocol) open(params json.RawMessage, holder string) string {
 	var given struct {
 		ClientInfo struct {
 			Name string `json:"name"`
@@ -327,7 +334,7 @@ func (p *Protocol) open(params json.RawMessage) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	p.noteClient(client, elicit)
+	p.noteClient(client, elicit, holder)
 
 	for key, value := range p.sessions {
 		if now.Sub(value.at) > sessionLife {
@@ -350,14 +357,14 @@ func (p *Protocol) open(params json.RawMessage) string {
 	return id
 }
 
-// noteClient onthoudt dat client zich liet zien, en of hij kan vragen; hooguit maxSessions clients, de langst niet geziene gaat eruit.
-// p.mu moet vastgehouden worden.
-func (p *Protocol) noteClient(client string, canAsk bool) {
+// noteClient onthoudt dat client zich liet zien, of hij kan vragen, en of hij zijn eigen token gebruikte (holder is Incoming.Holder);
+// hooguit maxSessions clients, de langst niet geziene gaat eruit. p.mu moet vastgehouden worden.
+func (p *Protocol) noteClient(client string, canAsk bool, holder string) {
 	if client == "" {
 		return
 	}
 
-	p.seen[client] = SeenClient{Name: client, CanAsk: canAsk, At: p.now()}
+	p.seen[client] = SeenClient{Name: client, CanAsk: canAsk, OwnToken: holder == client, At: p.now()}
 	for len(p.seen) > maxSessions {
 		oldest := ""
 		for name, seen := range p.seen {

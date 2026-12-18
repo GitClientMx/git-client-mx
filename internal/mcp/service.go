@@ -41,6 +41,10 @@ type ClientChoice struct {
 	CanAsk bool `json:"canAsk"`
 	// Approval is wat de gebruiker koos: ApprovalApp, ApprovalAsk of ApprovalTrust.
 	Approval string `json:"approval"`
+	// OwnToken: de app heeft een eigen token voor deze client (bij ApprovalTrust); UsesOwnToken: hij verbond er sinds de start ook mee.
+	// Zonder dat laatste geldt trust nog niet, en vraagt de app het zelf.
+	OwnToken     bool `json:"ownToken"`
+	UsesOwnToken bool `json:"usesOwnToken"`
 }
 
 // EndpointService is de kant van het MCP-endpoint die de frontend ziet: Instellingen (aan of uit,
@@ -95,13 +99,22 @@ func (s *EndpointService) SaveActions(_ context.Context, actions settings.MCPAct
 }
 
 // SetApproval kiest waar een actie van client bevestigd wordt: ApprovalApp, ApprovalAsk (de client vraagt het zelf) of ApprovalTrust (de
-// eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is). Het geldt meteen.
+// eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is of iets op de forge zet). Het geldt
+// meteen. Bij ApprovalTrust krijgt de client een eigen token, dat de gebruiker hem met CopyConfig geeft; bij iets anders verdwijnt het.
 func (s *EndpointService) SetApproval(_ context.Context, client, approval string) (EndpointStatus, error) {
 	if client == "" || ClientName(client) != client {
 		return EndpointStatus{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "not a client name"}
 	}
 	if approval != ApprovalApp && approval != ApprovalAsk && approval != ApprovalTrust {
 		return EndpointStatus{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "approval must be app, ask or trust"}
+	}
+
+	token := s.endpoint.dropClientToken
+	if approval == ApprovalTrust {
+		token = s.endpoint.ensureClientToken
+	}
+	if err := token(client); err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
 	}
 
 	_, err := s.endpoint.options.Settings.UpdateMCP(func(m *settings.MCP) {
@@ -124,7 +137,8 @@ func (s *EndpointService) SetApproval(_ context.Context, client, approval string
 	return s.status()
 }
 
-// RenewToken maakt een nieuw token; elke client met het oude moet de configuratie opnieuw krijgen.
+// RenewToken maakt een nieuw token, en een nieuw eigen token voor elke client die er een heeft; elke client met een oud token moet de
+// configuratie opnieuw krijgen.
 func (s *EndpointService) RenewToken(_ context.Context) (EndpointStatus, error) {
 	e := s.endpoint
 	if e.options.Token != "" {
@@ -138,6 +152,7 @@ func (s *EndpointService) RenewToken(_ context.Context) (EndpointStatus, error) 
 	err := e.vault.Set(tokenName, token)
 	if err == nil {
 		e.token = token
+		err = e.renewClientTokens()
 	}
 	e.mu.Unlock()
 
@@ -148,9 +163,10 @@ func (s *EndpointService) RenewToken(_ context.Context) (EndpointStatus, error) 
 	return s.status()
 }
 
-// CopyConfig zet de configuratie voor een client (ClientClaudeCode of ClientClaudeDesktop) met het
-// token op het klembord, en haalt hem er na een minuut weer af als hij er dan nog staat.
-func (s *EndpointService) CopyConfig(_ context.Context, client string) error {
+// CopyConfig zet de configuratie voor een soort client (ClientClaudeCode of ClientClaudeDesktop) op het klembord, en haalt hem er na
+// een minuut weer af als hij er dan nog staat. Zonder holder met het gedeelde token; met de naam van een vertrouwde client met diens
+// eigen token (client_tokens.go).
+func (s *EndpointService) CopyConfig(_ context.Context, kind, holder string) error {
 	e := s.endpoint
 	if e.options.ServerMode || e.options.Clipboard == nil {
 		return &services.Error{Code: services.CodeUnsupported, Detail: "there is no clipboard in server mode"}
@@ -164,7 +180,17 @@ func (s *EndpointService) CopyConfig(_ context.Context, client string) error {
 	if err != nil {
 		return &services.Error{Code: services.CodeInternal, Detail: err.Error()}
 	}
-	text, err := ConfigText(client, URL(prefs.Port), token)
+	if holder != "" {
+		if approvalIn(prefs, holder) != ApprovalTrust {
+			return &services.Error{Code: services.CodeInvalidArgument, Detail: "only a trusted client gets a token of its own"}
+		}
+		// Een client die al vertrouwd werd voor er eigen tokens waren, krijgt het nu.
+		if err := e.ensureClientToken(holder); err != nil {
+			return &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+		}
+		token = e.clientToken(holder)
+	}
+	text, err := ConfigText(kind, URL(prefs.Port), token)
 	if err != nil {
 		return &services.Error{Code: services.CodeInvalidArgument, Detail: err.Error()}
 	}
@@ -241,19 +267,24 @@ func (s *EndpointService) status() (EndpointStatus, error) {
 		Tools:    e.tools.Names(),
 		Groups:   e.tools.Groups(),
 		Actions:  prefs.Actions,
-		Clients:  clientChoices(e.server.protocol.Clients(), prefs),
+		Clients:  clientChoices(e.server.protocol.Clients(), prefs, e.clientTokens()),
 	}, nil
 }
 
-// clientChoices zijn de geziene clients en die met een keuze, samen, op naam.
-func clientChoices(seen []SeenClient, prefs settings.MCP) []ClientChoice {
+// clientChoices zijn de geziene clients en die met een keuze, samen, op naam; tokens zijn de eigen tokens van clients (Endpoint.clientTokens).
+func clientChoices(seen []SeenClient, prefs settings.MCP, tokens map[string]string) []ClientChoice {
 	choices := []ClientChoice{}
 	for _, client := range seen {
-		choices = append(choices, ClientChoice{Name: client.Name, Seen: true, CanAsk: client.CanAsk, Approval: approvalIn(prefs, client.Name)})
+		_, own := tokens[client.Name]
+		choices = append(choices, ClientChoice{
+			Name: client.Name, Seen: true, CanAsk: client.CanAsk, Approval: approvalIn(prefs, client.Name),
+			OwnToken: own, UsesOwnToken: own && client.OwnToken,
+		})
 	}
 	for _, name := range slices.Concat(prefs.AskInClient, prefs.TrustClient) {
 		if !slices.ContainsFunc(choices, func(choice ClientChoice) bool { return choice.Name == name }) {
-			choices = append(choices, ClientChoice{Name: name, Approval: approvalIn(prefs, name)})
+			_, own := tokens[name]
+			choices = append(choices, ClientChoice{Name: name, Approval: approvalIn(prefs, name), OwnToken: own})
 		}
 	}
 	slices.SortFunc(choices, func(a, b ClientChoice) int { return strings.Compare(a.Name, b.Name) })

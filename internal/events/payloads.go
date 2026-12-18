@@ -104,8 +104,15 @@ type ConfirmRequest struct {
 	Title string `json:"title"`
 	// Details zijn de regels eronder: paden, het commitbericht.
 	Details []string `json:"details"`
+	// Quote is tekst die de client zelf schreef (een reactie, een beschrijving), en QuoteLabel wat het is ("Comment"). Hij staat apart
+	// van Details, en wordt omkaderd of ingesprongen getoond, zodat hij geen regel van de app kan nabootsen.
+	QuoteLabel string `json:"quoteLabel"`
+	Quote      string `json:"quote"`
 	// Danger: na de actie is het niet zomaar terug te draaien (een push).
 	Danger bool `json:"danger"`
+	// Outward: de actie zet iets op de forge, waar anderen het zien. De app vraagt het dan altijd zelf, ook bij een client die de
+	// gebruiker vertrouwt (mcp.ApprovalTrust).
+	Outward bool `json:"outward"`
 }
 
 // LastCall is de laatste aanroep van een MCP-tool, voor Instellingen: de data van NameMCPActivity.

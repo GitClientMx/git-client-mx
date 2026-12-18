@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 
 	"git-client-mx/internal/assistant"
 	"git-client-mx/internal/mcp"
@@ -62,7 +61,7 @@ func (b endpointToolbox) Preview(ctx context.Context, root, name string, input j
 		return assistant.Preview{}, &assistant.PreviewProblem{Text: problem.Text, Soft: problem.Soft}
 	}
 
-	return assistant.Preview{Title: request.Title, Details: slices.Clone(request.Details), Danger: request.Danger}, nil
+	return assistant.Preview{Title: request.Title, Details: mcp.RequestLines(request), Danger: request.Danger}, nil
 }
 
 func (b endpointToolbox) Perform(ctx context.Context, root, name string, input json.RawMessage, confirm func(context.Context, assistant.Preview) (bool, error)) (string, bool) {
@@ -72,7 +71,7 @@ func (b endpointToolbox) Perform(ctx context.Context, root, name string, input j
 	}
 
 	return endpoint.PerformForAssistant(ctx, root, name, input, b.actions(), func(ctx context.Context, request mcp.ConfirmRequest) (bool, error) {
-		return confirm(ctx, assistant.Preview{Title: request.Title, Details: request.Details, Danger: request.Danger})
+		return confirm(ctx, assistant.Preview{Title: request.Title, Details: mcp.RequestLines(request), Danger: request.Danger})
 	})
 }
 

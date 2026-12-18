@@ -61,6 +61,8 @@ type Options struct {
 type Endpoint struct {
 	options Options
 	vault   *settings.Vault
+	// tokens bewaart de eigen tokens van clients (client_tokens.go): de kluis, of bij een vast token het geheugen.
+	tokens  tokenStore
 	tools   *Tools
 	server  *Server
 	timeout time.Duration
@@ -86,10 +88,15 @@ func NewEndpoint(options Options) *Endpoint {
 		pending:    map[string]chan bool{},
 		audit:      loadAudit(filepath.Join(options.Dir, "mcp-audit.json")),
 	}
+	e.tokens = e.vault
+	if options.Token != "" {
+		e.tokens = &memoryTokens{values: map[string]string{}}
+	}
 	e.tools = NewTools(e, options.Services)
 	e.server = NewServer(e.tools, options.Version, e.ensureToken, func(last LastCall) {
 		events.MCPActivityEvent.Emit(e.options.Notifier, last)
 	})
+	e.server.clientTokens = e.clientTokens
 
 	return e
 }
@@ -139,11 +146,16 @@ func (e *Endpoint) Actions() settings.MCPActions {
 }
 
 // Confirm vraagt de gebruiker om een actie goed te keuren, en wacht op het antwoord: niet als de gebruiker de eigen vraag van deze
-// client genoeg vindt en de actie terug te draaien is; in de client als de gebruiker dat voor deze client koos en hij het kan
-// (elicit.go); anders in de app.
+// client genoeg vindt, de client dat met zijn eigen token bewijst (client_tokens.go), en de actie terug te draaien is en niets op de forge
+// zet; in de client als de gebruiker dat voor deze client koos en hij het kan (elicit.go); anders in de app.
 func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, error) {
 	approval := e.approvalOf(request.Client)
-	if approval == ApprovalTrust && !request.Danger {
+	if approval == ApprovalTrust && holderOf(ctx) != request.Client {
+		slog.Info("MCP client is trusted but did not use its own token; asking in the app", "client", request.Client, "tool", request.Tool)
+
+		approval = ApprovalApp
+	}
+	if approval == ApprovalTrust && !request.Danger && !request.Outward {
 		slog.Info("MCP action approved by the client's own prompt", "client", request.Client, "tool", request.Tool)
 
 		return true, nil
@@ -168,8 +180,8 @@ const (
 	ApprovalApp = "app"
 	// ApprovalAsk: de client vraagt het de gebruiker zelf, met de tekst van de app (settings.MCP.AskInClient).
 	ApprovalAsk = "ask"
-	// ApprovalTrust: de eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is
-	// (settings.MCP.TrustClient).
+	// ApprovalTrust: de eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is of iets op de
+	// forge zet, en alleen als de client zijn eigen token gebruikt (settings.MCP.TrustClient, client_tokens.go).
 	ApprovalTrust = "trust"
 )
 
@@ -375,7 +387,6 @@ func loadAudit(path string) []AuditEntry {
 	if len(entries) > maxAudit {
 		entries = entries[:maxAudit]
 	}
-
 	return entries
 }
 

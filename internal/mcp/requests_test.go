@@ -123,10 +123,12 @@ func TestCreatePullRequestTool(t *testing.T) {
 	}
 
 	// De vraag zegt dat er eerst gepusht wordt, en toont de tekst die naar de forge gaat.
+	// Een push is niet terug te draaien en de request staat op de forge: ook bij een vertrouwde client vraagt de app het.
 	question := r.app.asked[len(r.app.asked)-1]
 	details := strings.Join(question.Details, "\n")
 	if question.Title != "Open a pull request: Add the thing" || !strings.Contains(details, "First pushes main to the remote, never forced") || !strings.Contains(details, "into develop on forge.example") ||
-		!strings.Contains(details, "As a draft.") || !strings.Contains(details, "Why it is needed.") || strings.Contains(details, testAWSKey) {
+		!strings.Contains(details, "As a draft.") || question.QuoteLabel != "Description" || !strings.Contains(question.Quote, "Why it is needed.") ||
+		strings.Contains(question.Quote, testAWSKey) || !question.Danger || !question.Outward {
 		t.Errorf("vraag = %+v", question)
 	}
 

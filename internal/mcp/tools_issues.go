@@ -107,11 +107,13 @@ func (t *Tools) createIssue(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	details := []string{"On the forge behind the remote of this repository, assigned to you. It can be closed there."}
-	if body != "" {
-		details = append(details, "Description: "+body)
+	request := ConfirmRequest{
+		Title:   "Create issue: " + title,
+		Details: []string{"On the forge behind the remote of this repository, assigned to you. It can be closed there."},
 	}
-	request := ConfirmRequest{Title: "Create issue: " + title, Details: details}
+	if body != "" {
+		request.QuoteLabel, request.Quote = "Description", body
+	}
 
 	return t.act(ctx, c, groupIssues, "create_issue", request, func() (any, error) {
 		created, err := t.services.Issues.CreateIssue(ctx, c.root, services.IssueInput{Title: title, Body: body})
@@ -144,11 +146,13 @@ func (t *Tools) closeIssue(ctx context.Context, c call) (any, error) {
 	if err := errTooLong("comment", comment, maxIssueText); err != nil {
 		return nil, err
 	}
-	details := []string{"On the forge behind the remote of this repository. It can be reopened there."}
-	if comment != "" {
-		details = append(details, "Comment: "+comment)
+	request := ConfirmRequest{
+		Title:   fmt.Sprintf("Close issue #%d", in.Number),
+		Details: []string{"On the forge behind the remote of this repository. It can be reopened there."},
 	}
-	request := ConfirmRequest{Title: fmt.Sprintf("Close issue #%d", in.Number), Details: details}
+	if comment != "" {
+		request.QuoteLabel, request.Quote = "Comment", comment
+	}
 
 	return t.act(ctx, c, groupIssues, "close_issue", request, func() (any, error) {
 		closed, err := t.services.Issues.CloseIssue(ctx, c.root, in.Number, comment)
@@ -181,12 +185,10 @@ func (t *Tools) commentOnIssue(ctx context.Context, c call) (any, error) {
 	}
 
 	request := ConfirmRequest{
-		Title: fmt.Sprintf("Comment on issue #%d", in.Number),
-		Details: []string{
-			"On the forge behind the remote of this repository, in your name. You can delete it there.",
-			"",
-			"Comment: " + body,
-		},
+		Title:      fmt.Sprintf("Comment on issue #%d", in.Number),
+		Details:    []string{"On the forge behind the remote of this repository, in your name. You can delete it there."},
+		QuoteLabel: "Comment",
+		Quote:      body,
 	}
 
 	return t.act(ctx, c, groupIssues, "comment_on_issue", request, func() (any, error) {

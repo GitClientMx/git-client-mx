@@ -102,7 +102,7 @@ func TestAgentToolsAreForTheAssistantOnly(t *testing.T) {
 
 	task := "Voeg een test toe voor de parser.\nLaat de rest ongemoeid."
 	request, problem := r.tools.PreviewForAssistant(ctx, r.dir, "start_agent", []byte(`{"name":"parser-test","task":"`+strings.ReplaceAll(task, "\n", `\n`)+`","attempts":2}`), actions)
-	if problem != nil || !strings.Contains(request.Title, "2 agents") || !slices.Contains(request.Details, "Laat de rest ongemoeid.") || !slices.Contains(request.Details, "Task:") {
+	if problem != nil || !strings.Contains(request.Title, "2 agents") || request.QuoteLabel != "Task" || request.Quote != task {
 		t.Fatalf("preview: %+v, problem %+v", request, problem)
 	}
 	for _, bad := range []string{

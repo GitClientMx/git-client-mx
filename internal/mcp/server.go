@@ -83,7 +83,8 @@ type Status struct {
 //     127.0.0.1 wijzen).
 //   - Geen browser: een verzoek met een kop Origin wordt geweigerd. Een MCP-client stuurt die niet,
 //     een webpagina altijd.
-//   - Een token: Authorization: Bearer …, in vaste tijd vergeleken.
+//   - Een token: Authorization: Bearer …, in vaste tijd vergeleken. Het gedeelde token, of het eigen token van een client die de
+//     gebruiker vertrouwt (client_tokens.go); welk van de twee het was, gaat mee naar de tools (Incoming.Holder).
 //   - Hooguit 1 MB per verzoek, en voor een POST alleen application/json.
 //
 // Gaat de client weg of het endpoint uit, dan breekt een lopende tool af (de context van het
@@ -92,9 +93,11 @@ type Server struct {
 	protocol *Protocol
 	// token geeft het bewaarde token, of maakt er een; een fout houdt het endpoint uit. Elk verzoek
 	// vraagt het opnieuw, zodat na vernieuwen het oude meteen niet meer werkt.
-	token    func() (string, error)
-	onRecord func(LastCall)
-	now      func() time.Time
+	token func() (string, error)
+	// clientTokens geeft de eigen tokens van clients, op naam (Endpoint.clientTokens); nil: alleen het gedeelde token.
+	clientTokens func() map[string]string
+	onRecord     func(LastCall)
+	now          func() time.Time
 	// pingEvery en coalesce zijn de tijden van een stroom (zie subscriptions.go); in de tests korter.
 	pingEvery time.Duration
 	coalesce  time.Duration
@@ -244,6 +247,44 @@ func (s *Server) fail(problem, detail string) {
 	s.problem, s.detail = problem, detail
 }
 
+// secretFor is het token waarmee een verzoek met de kop header vergeleken wordt, en van welke client het is: het eigen token van een
+// client als de kop dat draagt, anders het gedeelde token, zonder houder. Elk token wordt in vaste tijd vergeleken, en altijd allemaal.
+func (s *Server) secretFor(header string) (secret, holder string) {
+	secret = s.currentSecret()
+	if s.clientTokens == nil {
+		return secret, ""
+	}
+
+	for name, token := range s.clientTokens() {
+		if Matches(header, token) {
+			secret, holder = token, name
+		}
+	}
+
+	return secret, holder
+}
+
+// accepts zegt of secret nog een geldig token is: een stroom die erop werd toegelaten, stopt als het vernieuwd of ingetrokken is.
+func (s *Server) accepts(secret string) bool {
+	if secret == "" {
+		return false
+	}
+	if secret == s.currentSecret() {
+		return true
+	}
+	if s.clientTokens == nil {
+		return false
+	}
+
+	for _, token := range s.clientTokens() {
+		if token == secret {
+			return true
+		}
+	}
+
+	return false
+}
+
 // currentSecret is het token nu; zonder (een kluis die niet te lezen is) past geen enkel verzoek.
 func (s *Server) currentSecret() string {
 	token, err := s.token()
@@ -293,7 +334,7 @@ func (s *Server) Handler(port int) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 
 		// Eén keer lezen: een stroom moet vergelijken met het token waarop hij is toegelaten.
-		secret := s.currentSecret()
+		secret, holder := s.secretFor(r.Header.Get("Authorization"))
 		switch status := Check(r, port, secret); status {
 		case 0:
 		case http.StatusUnauthorized:
@@ -348,6 +389,7 @@ func (s *Server) Handler(port int) http.Handler {
 			Version: r.Header.Get("MCP-Protocol-Version"),
 			Method:  r.Header.Get("Mcp-Method"),
 			Name:    r.Header.Get("Mcp-Name"),
+			Holder:  holder,
 		})
 
 		switch {

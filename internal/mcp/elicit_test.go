@@ -124,17 +124,23 @@ func TestConfirmFallsBackToTheApp(t *testing.T) {
 	}
 }
 
-// Vindt de gebruiker de eigen vraag van een client genoeg, dan vraagt de app niets; behalve bij een actie die niet terug te draaien is.
+// Vindt de gebruiker de eigen vraag van een client genoeg, dan vraagt de app niets, als de client dat met zijn eigen token bewijst; behalve
+// bij een actie die niet terug te draaien is of iets op de forge zet.
 func TestConfirmTrustsTheClientsOwnPrompt(t *testing.T) {
 	t.Parallel()
 
+	const trusted = "claude-ai (via mcp-remote 0.14.3)"
 	endpoint, notifier := newAskEndpoint(t)
 	service := NewEndpointService(endpoint)
-	if _, err := service.SetApproval(context.Background(), "claude-ai (via mcp-remote 0.14.3)", ApprovalTrust); err != nil {
+	if _, err := service.SetApproval(context.Background(), trusted, ApprovalTrust); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SetApproval(context.Background(), "claude-code", ApprovalTrust); err != nil {
 		t.Fatal(err)
 	}
 
-	approved, err := endpoint.Confirm(context.Background(), ConfirmRequest{Client: "claude-ai (via mcp-remote 0.14.3)", Tool: "create_issue", Title: "Create an issue"})
+	own := withHolder(context.Background(), trusted)
+	approved, err := endpoint.Confirm(own, ConfirmRequest{Client: trusted, Tool: "commit", Title: "Commit to main"})
 	if !approved || err != nil {
 		t.Errorf("trusted client = %v, %v; want approved without a question", approved, err)
 	}
@@ -142,26 +148,34 @@ func TestConfirmTrustsTheClientsOwnPrompt(t *testing.T) {
 		t.Errorf("the app asked anyway: %d events", notifier.count())
 	}
 
-	// Push blijft in de app, net als elke actie van een andere client.
-	for _, request := range []ConfirmRequest{
-		{Client: "claude-ai (via mcp-remote 0.14.3)", Tool: "push", Title: "Push main", Danger: true},
-		{Client: "claude-code", Tool: "create_issue", Title: "Create an issue"},
+	for name, test := range map[string]struct {
+		ctx     context.Context
+		request ConfirmRequest
+	}{
+		// Push en wat naar de forge gaat blijven in de app.
+		"danger":  {own, ConfirmRequest{Client: trusted, Tool: "push", Title: "Push main", Danger: true}},
+		"outward": {own, ConfirmRequest{Client: trusted, Tool: "comment_on_issue", Title: "Comment on issue #3", Outward: true}},
+		// Een andere client, of dezelfde naam met het gedeelde token of het token van een ander: het kan elk proces met het token zijn.
+		"other client":       {context.Background(), ConfirmRequest{Client: "plain", Tool: "commit", Title: "Commit to main"}},
+		"shared token":       {context.Background(), ConfirmRequest{Client: trusted, Tool: "commit", Title: "Commit to main"}},
+		"token of another":   {withHolder(context.Background(), "claude-code"), ConfirmRequest{Client: trusted, Tool: "commit", Title: "Commit to main"}},
+		"name of the holder": {withHolder(context.Background(), trusted), ConfirmRequest{Client: "claude-code", Tool: "commit", Title: "Commit to main"}},
 	} {
 		seen := notifier.count()
 		done := make(chan bool, 1)
 		go func() {
-			approved, err := endpoint.Confirm(context.Background(), request)
+			approved, err := endpoint.Confirm(test.ctx, test.request)
 			done <- approved && err == nil
 		}()
 
 		notifier.waitForMore(seen, 2*time.Second)
 		asked := notifier.wait(t, events.NameMCPConfirm).(ConfirmRequest)
-		if asked.Tool != request.Tool {
-			t.Errorf("the app asked for %s, want %s", asked.Tool, request.Tool)
+		if asked.Tool != test.request.Tool {
+			t.Errorf("%s: the app asked for %s, want %s", name, asked.Tool, test.request.Tool)
 		}
 		service.Answer(context.Background(), asked.ID, false)
 		if <-done {
-			t.Errorf("%s of %s went through without the app", request.Tool, request.Client)
+			t.Errorf("%s: %s of %s went through without the app", name, test.request.Tool, test.request.Client)
 		}
 	}
 }
@@ -199,7 +213,7 @@ func TestSetApprovalAndClients(t *testing.T) {
 	want := []ClientChoice{
 		{Name: "claude-code", Seen: true, CanAsk: true, Approval: ApprovalAsk},
 		{Name: "gone-client", Approval: ApprovalAsk},
-		{Name: "plain", Seen: true, Approval: ApprovalTrust},
+		{Name: "plain", Seen: true, Approval: ApprovalTrust, OwnToken: true},
 	}
 	if !equalChoices(status.Clients, want) {
 		t.Errorf("clients = %+v\nwant %+v", status.Clients, want)
@@ -209,9 +223,21 @@ func TestSetApprovalAndClients(t *testing.T) {
 		t.Errorf("settings = ask %v, trust %v", prefs.AskInClient, prefs.TrustClient)
 	}
 
+	if endpoint.clientToken("plain") == "" || endpoint.clientToken("claude-code") != "" {
+		t.Errorf("own tokens = %v; want one for plain, the trusted client", endpoint.clientTokens())
+	}
+
 	status, _ = service.SetApproval(context.Background(), "gone-client", ApprovalApp)
 	if len(status.Clients) != 2 {
 		t.Errorf("after setting gone-client back to the app: %+v", status.Clients)
+	}
+
+	// Niet meer vertrouwd: het eigen token verdwijnt, en werkt dus niet meer.
+	if _, err := service.SetApproval(context.Background(), "plain", ApprovalApp); err != nil {
+		t.Fatal(err)
+	}
+	if len(endpoint.clientTokens()) != 0 {
+		t.Errorf("own tokens after trust was taken away = %v", endpoint.clientTokens())
 	}
 }
 

@@ -6,7 +6,8 @@ import { Backend, BackendEvent, ConfirmRequest } from '../../core/wails/backend'
 
 /**
  * De vraag of een actie van een MCP-client (zoals Claude Code) door mag. Weigeren heeft de focus:
- * wie per ongeluk op Enter drukt, staat niets toe.
+ * wie per ongeluk op Enter drukt, staat niets toe. Wat de client zelf schreef (`quote`) staat in een
+ * eigen kader onder de regels van de app, zodat het die regels niet kan nabootsen.
  */
 @Component({
   selector: 'app-mcp-confirm-dialog',
@@ -16,6 +17,13 @@ import { Backend, BackendEvent, ConfirmRequest } from '../../core/wails/backend'
       <h2 id="mcp-confirm-title" class="dialog__title">{{ request.title }}</h2>
       @if (request.details.length > 0) {
         <pre id="mcp-confirm-details" class="mcp-confirm__details mono selectable">{{ request.details.join('\n') }}</pre>
+      }
+      @if (request.quote) {
+        <p class="mcp-confirm__label">{{ request.quoteLabel || 'Text' }}, as {{ request.client || 'the client' }} wrote it:</p>
+        <pre id="mcp-confirm-quote" class="mcp-confirm__quote mono selectable">{{ request.quote }}</pre>
+      }
+      @if (request.outward) {
+        <p class="dialog__hint mcp-confirm__outward">This goes to the forge, where others can see it and may be notified right away.</p>
       }
       <p class="dialog__hint">Only allow this if you asked for it yourself. Without an answer, it is canceled after two minutes.</p>
       <div class="dialog__actions">
@@ -37,6 +45,27 @@ import { Backend, BackendEvent, ConfirmRequest } from '../../core/wails/backend'
       border-radius: var(--radius-sm);
       background: var(--color-bg-sunken);
       white-space: pre-wrap;
+    }
+
+    .mcp-confirm__label {
+      margin: var(--space-2) 0 var(--space-1);
+      color: var(--color-text-muted);
+      font-size: var(--font-size-sm);
+    }
+
+    .mcp-confirm__quote {
+      max-height: 240px;
+      margin: 0;
+      padding: var(--space-2);
+      overflow: auto;
+      border: 1px dashed var(--color-border);
+      border-left: 3px solid var(--color-text-muted);
+      border-radius: var(--radius-sm);
+      white-space: pre-wrap;
+    }
+
+    .mcp-confirm__outward {
+      color: var(--color-warning);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,7 +105,7 @@ export class McpPrompter {
       data: request,
       role: 'alertdialog',
       ariaLabelledBy: 'mcp-confirm-title',
-      ariaDescribedBy: request.details.length > 0 ? 'mcp-confirm-details' : undefined,
+      ariaDescribedBy: [request.details.length > 0 ? 'mcp-confirm-details' : '', request.quote ? 'mcp-confirm-quote' : ''].filter((id) => id !== '').join(' ') || undefined,
       restoreFocus: true,
     });
 
