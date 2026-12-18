@@ -99,8 +99,9 @@ type Command struct {
 	Output   string `json:"output"`
 }
 
-// outsideNotice staat boven een plan nadat Claude via de forge tekst van anderen las. Zo'n tekst kan een plan sturen ("start een agent die ...").
-const outsideNotice = "Claude read text written by others (issues, comments or CI output) in this conversation. Check that each step is what you asked for, especially the task of an agent."
+// outsideNotice staat boven een plan nadat Claude tekst van anderen las: via de forge, of uit de repository (commits, diffs, bestanden).
+// Zo'n tekst kan een plan sturen ("start een agent die ...").
+const outsideNotice = "Claude read text written by others (issues, comments, CI output, commits or files) in this conversation. Check that each step is what you asked for, especially the task of an agent."
 
 // hookSteps zijn de subcommando's waarbij git hooks van de repository start (pre-commit, post-checkout, pre-push, …). Een hook is een
 // programma uit .git/hooks of core.hooksPath, en bij een niet-vertrouwde repository het voorstel van iemand anders.
@@ -218,7 +219,8 @@ type conversation struct {
 	plan *approvedPlan
 	// waiting zijn de plannen en vragen die op een antwoord van de gebruiker wachten.
 	waiting map[string]chan decision
-	// sawOutside: Claude las in dit gesprek tekst van anderen (een issue, een reviewcommentaar, CI-uitvoer) via een tool van de forge.
+	// sawOutside: Claude las in dit gesprek tekst van anderen: een issue, een reviewcommentaar of CI-uitvoer via een tool van de forge,
+	// of een commitbericht, diff of bestand via git of een leestool (readsOthers, contentTools).
 	sawOutside bool
 }
 
@@ -697,6 +699,12 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 	if err != nil {
 		return refuse("Failed", "git could not run: "+err.Error())
 	}
+	if readsOthers(in.Args) {
+		// Wat git teruggeeft is tekst van anderen: een plan dat hierna komt, krijgt een waarschuwing (zie planTool).
+		m.mu.Lock()
+		c.sawOutside = true
+		m.mu.Unlock()
+	}
 
 	// Wat naar Claude gaat en in het gesprek staat, zonder wachtwoorden en tokens: `git remote -v`
 	// en `git config --list` tonen een token in een remote-URL of http.extraHeader letterlijk.
@@ -708,6 +716,18 @@ func (m *Manager) gitTool(ctx context.Context, c *conversation, input json.RawMe
 	m.emit(Event{Conversation: c.id, Type: EventCommand, Command: command})
 
 	return formatResult(result), result.ExitCode != 0
+}
+
+// othersSubcommands zijn de subcommando's van git die tekst laten zien die anderen schreven: commitberichten, diffs, de inhoud van
+// bestanden, notities en tagberichten. status, rev-parse en dergelijke tonen alleen namen en standen.
+var othersSubcommands = []string{
+	"show", "log", "diff", "grep", "blame", "annotate", "cat-file", "shortlog", "whatchanged", "notes", "stash", "range-diff",
+	"reflog", "for-each-ref", "tag", "format-patch", "show-branch",
+}
+
+// readsOthers zegt of het git-commando args tekst van anderen teruggeeft (zie othersSubcommands).
+func readsOthers(args []string) bool {
+	return len(args) > 0 && slices.Contains(othersSubcommands, args[0])
 }
 
 // prepareChange zoekt het commando in het goedgekeurde plan, en maakt het herstelpunt als dat de

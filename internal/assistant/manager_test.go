@@ -229,7 +229,7 @@ func TestReadsAndAnswers(t *testing.T) {
 	}
 
 	result, isError := toolResult(t, h.api.request(t, 1), "t1")
-	if isError || !strings.HasPrefix(result, "exit code 0") || !strings.Contains(result, "eerste") {
+	if isError || !strings.Contains(result, ">\nexit code 0") || !strings.Contains(result, "eerste") {
 		t.Errorf("tool result = %q, %v", result, isError)
 	}
 }

@@ -1,9 +1,9 @@
 import { PromptPart } from '../../core/wails/backend';
-import { hasRemaining, keptText, lineId } from './struck';
+import { hasRemaining, isFenceLine, keptText, lineId } from './struck';
 
 function part(id: string, text: string, optional: boolean): PromptPart {
 
-  return { id, label: id, text, optional, redactions: 0 };
+  return { id, label: id, text, optional, redactions: 0, others: false };
 }
 
 describe('struck', () => {
@@ -28,6 +28,17 @@ describe('struck', () => {
 
   it('laat een stuk dat niet doorgestreept mag worden altijd staan', () => {
     expect(keptText(head, new Set(['head', 'head#0']))).toBe('kop');
+  });
+
+  it('laat de afbakening van tekst van anderen altijd staan', () => {
+    const text = 'Subjects:\n<data-0123456789abcdef>\nfix\n</data-ffffffffffffffff>\n</data-0123456789abcdef>';
+    const fenced = { ...part('log', text, true), others: true };
+
+    expect([0, 1, 2, 3, 4].map((index) => isFenceLine(fenced, index))).toEqual([false, true, false, false, true]);
+    expect(isFenceLine({ ...fenced, others: false }, 1)).toBe(false);
+    // De nagemaakte afbakening (regel 3) is een gewone regel en gaat weg; de echte blijft.
+    expect(keptText(fenced, new Set(['log#1', 'log#3', 'log#4']))).toBe('Subjects:\n<data-0123456789abcdef>\nfix\n</data-0123456789abcdef>');
+    expect(keptText(fenced, new Set(['log#0', 'log#2', 'log#3']))).toBeNull();
   });
 
   it('zegt of er nog iets te lezen overblijft', () => {

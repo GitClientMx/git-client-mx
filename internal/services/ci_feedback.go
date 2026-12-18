@@ -164,7 +164,7 @@ func ciPrompt(report CIFailureReport, log, id string) string {
 	if id != "" {
 		header += " (request " + id + ")"
 	}
-	header += fmt.Sprintf(": the CI of your branch %s failed on the forge", report.Branch)
+	header += fmt.Sprintf(": the CI of your branch %s failed on the forge", literalLine(report.Branch, maxFeedbackMessage))
 	if report.Job != "" {
 		header += fmt.Sprintf(", in the job %q", literalLine(report.Job, maxFeedbackMessage))
 	}

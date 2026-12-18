@@ -281,6 +281,61 @@ func TestAPlanAfterTextFromOthersGetsANotice(t *testing.T) {
 	if plan := propose(); plan == nil || plan.Notice == "" {
 		t.Errorf("no notice after text from others: %+v", plan)
 	}
+
+	// Ook een leestool met inhoud uit de repository (commitberichten, diffs) is tekst van anderen.
+	c.sawOutside = false
+	box.specs = append(box.specs, ToolSpec{Name: "get_log"})
+	m.tool(context.Background(), c, "get_log", json.RawMessage(`{}`))
+	if plan := propose(); plan == nil || plan.Notice == "" {
+		t.Errorf("no notice after reading the log: %+v", plan)
+	}
+}
+
+// git show, log, diff en grep geven tekst van anderen terug; status en rev-parse niet.
+func TestReadsOthers(t *testing.T) {
+	for _, args := range [][]string{{"show", "HEAD"}, {"log", "-5"}, {"diff", "main"}, {"grep", "-e", "x"}, {"blame", "a.go"}} {
+		if !readsOthers(args) {
+			t.Errorf("%v does not count as text from others", args)
+		}
+	}
+	for _, args := range [][]string{{"status"}, {"rev-parse", "HEAD"}, nil} {
+		if readsOthers(args) {
+			t.Errorf("%v counts as text from others", args)
+		}
+	}
+}
+
+// Een stap die het plan niet kon tonen (Pending), keurde de gebruiker blind goed: bij uitvoering gaat de vraag van de tool alsnog naar hem.
+func TestAPendingStepIsPutToTheUser(t *testing.T) {
+	box := &fakeToolbox{
+		specs:   []ToolSpec{{Name: "commit", Description: "c", Action: true}},
+		problem: &PreviewProblem{Text: "nothing is staged", Soft: true},
+	}
+	m := NewManager(Options{Toolbox: box})
+	c := &conversation{id: "c1", root: "/repo", waiting: map[string]chan decision{}}
+	ctx := context.Background()
+
+	step, problem := m.toolStep(ctx, c, "commit", json.RawMessage(`{"message":"x"}`), nil)
+	if problem != "" || step.Pending == "" {
+		t.Fatalf("step = %+v, problem %q", step, problem)
+	}
+	c.plan = &approvedPlan{steps: []PlanStep{step}, done: []bool{false}, restorePoint: "rp"}
+
+	box.asks = Preview{Title: "Commit to main", Details: []string{"a.txt"}}
+	var asked *Confirmation
+	cancelled, cancel := context.WithCancel(ctx)
+	m.options.Emit = func(e Event) {
+		if e.Type == EventConfirm {
+			asked = e.Confirm
+			cancel()
+		}
+	}
+	if _, isError := m.tool(cancelled, c, "commit", json.RawMessage(`{"message":"x"}`)); !isError || box.approved {
+		t.Errorf("the pending step ran without the user: approved %v", box.approved)
+	}
+	if asked == nil || asked.Reason == "" || asked.Title != "Commit to main" {
+		t.Errorf("confirmation = %+v", asked)
+	}
 }
 
 // searchReply is een antwoord waarin Claude de zoektool gebruikt (server_tool_use en tool_search_tool_result) en daarna de gevonden tool aanroept.
@@ -337,7 +392,7 @@ func TestTheLoopSurvivesToolSearch(t *testing.T) {
 			t.Errorf("the second request lost %q from the history:\n%s", want, second)
 		}
 	}
-	if result, isError := toolResult(t, h.api.request(t, 1), "t1"); isError || result != "uitkomst van tool_05" {
+	if result, isError := toolResult(t, h.api.request(t, 1), "t1"); isError || !strings.Contains(result, ">\nuitkomst van tool_05\n</data-") {
 		t.Errorf("tool result = %q, %v", result, isError)
 	}
 }

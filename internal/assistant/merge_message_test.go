@@ -65,7 +65,7 @@ func TestWriteMergeMessage(t *testing.T) {
 	content := fmt.Sprint(body["messages"])
 	for _, want := range []string{
 		"Branch: agent/drie", "Merged into: main", "tweede", "Request: Laat a.txt tot drie tellen",
-		"Approach: Eén regel aangepast", "status report (done): Klaar, tests groen", "- Zet a.txt op drie", "a.txt | 2",
+		"Approach: Eén regel aangepast", "status report (done):", "Klaar, tests groen", "- Zet a.txt op drie", "a.txt | 2",
 	} {
 		if !strings.Contains(content, want) {
 			t.Errorf("request misses %q: %s", want, content)

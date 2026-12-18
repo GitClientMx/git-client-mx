@@ -92,7 +92,11 @@ A step that depends on an earlier step, such as a commit after the files it need
 
 **Playbooks.** For common requests, such as splitting changes into separate commits, preparing a pull request or explaining a commit, Claude can load a written-out way of working and follow it. These are the same prompts the MCP endpoint offers.
 
-**A warning above the plan.** Issues, comments and CI output are written by other people, and text in them can try to steer Claude. If Claude read such text in the conversation, the plan carries a notice: *Claude read text written by others… Check that each step is what you asked for, especially the task of an agent.* Read the steps then, especially the task of an agent.
+**A warning above the plan.** Issues, comments, CI output, commit messages, diffs and files are written by other people, and text in them can try to steer Claude. If Claude read such text in the conversation (from the forge, or with `git show`, `log`, `diff`, `grep` or a search), the plan carries a notice: *Claude read text written by others… Check that each step is what you asked for, especially the task of an agent.* Read the steps then, especially the task of an agent.
+
+A step the plan could not show yet, because it depends on an earlier step, asks you again when it runs, with what it really does.
+
+In what the app sends to Claude, text written by others stands between a line `<data-CODE>` and `</data-CODE>`, with a random code per piece that the text cannot know. You see these lines in the preview; you cannot strike them out, because without them the rest would count as text from the app.
 
 ## Other places Claude helps
 

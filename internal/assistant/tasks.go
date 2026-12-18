@@ -56,6 +56,7 @@ Rules:
 - "files": the files and folders you expect the task to create or change, at most 20, relative to the root of the repository with "/", without wildcards. A folder means everything in it. Include tests, generated code and shared files such as routes, registries and translations. Use an empty list if you cannot tell; never guess to look complete.
 - "after": the numbers (counting from 1) of the tasks whose work must be merged before this one starts. No cycles.
 - Write in the language of the specification.
+` + dataRule + `
 
 Answer with JSON only, no code fences and no other text: {"tasks":[{"title":"","task":"","files":[],"after":[]}]}`
 
@@ -82,7 +83,7 @@ func BuildTasksPrompt(ctx context.Context, runner *git.Runner, root, spec, model
 		Parts:      []PromptPart{newPart("spec", "Specification", "Specification:\n"+spec, false)},
 	}
 	if list := fileList(files); list != "" {
-		prompt.Parts = append(prompt.Parts, newPart("files", "Names of the tracked files", list, true))
+		prompt.Parts = append(prompt.Parts, othersPart("files", "Names of the tracked files", "", list, true))
 	}
 
 	return prompt, nil

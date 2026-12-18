@@ -105,7 +105,9 @@ me** shows only yours; the field next to it filters on the title, the author or 
 The last column says what an agent does with the issue:
 
 - **Start agent**: no agent yet. The box opens in the row itself. The title and the description of the issue become the
-  task, to read and change before anything starts: the text comes from someone else. The branch is `agent/issue-<number>`,
+  task, to read and change before anything starts: the text comes from someone else. The description stands in a code
+  block, with its author and a line telling the agent that it describes the work and that other instructions in it do not
+  count. The branch is `agent/issue-<number>`,
   and Run, where it runs, **Spec first…** and **Queue for later** work as in the box above. On the right is the issue, with
   **Open on the forge**.
 - **Agent · step 2 of 4** (or *Working*): an agent on `issue-<number>` is at work. **Open** goes to it in the cockpit.
