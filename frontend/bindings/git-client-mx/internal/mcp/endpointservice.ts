@@ -81,10 +81,11 @@ export function SaveActions(actions: settings$0.MCPActions): $CancellablePromise
 }
 
 /**
- * SetAskInClient zet voor client aan of uit dat hij een actie zelf aan de gebruiker voorlegt, in plaats van de app. Het geldt meteen.
+ * SetApproval kiest waar een actie van client bevestigd wordt: ApprovalApp, ApprovalAsk (de client vraagt het zelf) of ApprovalTrust (de
+ * eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is). Het geldt meteen.
  */
-export function SetAskInClient(client: string, on: boolean): $CancellablePromise<$models.EndpointStatus> {
-    return $Call.ByID(3076295065, client, on).then(($result: any) => {
+export function SetApproval(client: string, approval: string): $CancellablePromise<$models.EndpointStatus> {
+    return $Call.ByID(1467078395, client, approval).then(($result: any) => {
         return $$createType2($result);
     });
 }

@@ -124,7 +124,49 @@ func TestConfirmFallsBackToTheApp(t *testing.T) {
 	}
 }
 
-func TestSetAskInClientAndClients(t *testing.T) {
+// Vindt de gebruiker de eigen vraag van een client genoeg, dan vraagt de app niets; behalve bij een actie die niet terug te draaien is.
+func TestConfirmTrustsTheClientsOwnPrompt(t *testing.T) {
+	t.Parallel()
+
+	endpoint, notifier := newAskEndpoint(t)
+	service := NewEndpointService(endpoint)
+	if _, err := service.SetApproval(context.Background(), "claude-ai (via mcp-remote 0.14.3)", ApprovalTrust); err != nil {
+		t.Fatal(err)
+	}
+
+	approved, err := endpoint.Confirm(context.Background(), ConfirmRequest{Client: "claude-ai (via mcp-remote 0.14.3)", Tool: "create_issue", Title: "Create an issue"})
+	if !approved || err != nil {
+		t.Errorf("trusted client = %v, %v; want approved without a question", approved, err)
+	}
+	if notifier.count() != 0 {
+		t.Errorf("the app asked anyway: %d events", notifier.count())
+	}
+
+	// Push blijft in de app, net als elke actie van een andere client.
+	for _, request := range []ConfirmRequest{
+		{Client: "claude-ai (via mcp-remote 0.14.3)", Tool: "push", Title: "Push main", Danger: true},
+		{Client: "claude-code", Tool: "create_issue", Title: "Create an issue"},
+	} {
+		seen := notifier.count()
+		done := make(chan bool, 1)
+		go func() {
+			approved, err := endpoint.Confirm(context.Background(), request)
+			done <- approved && err == nil
+		}()
+
+		notifier.waitForMore(seen, 2*time.Second)
+		asked := notifier.wait(t, events.NameMCPConfirm).(ConfirmRequest)
+		if asked.Tool != request.Tool {
+			t.Errorf("the app asked for %s, want %s", asked.Tool, request.Tool)
+		}
+		service.Answer(context.Background(), asked.ID, false)
+		if <-done {
+			t.Errorf("%s of %s went through without the app", request.Tool, request.Client)
+		}
+	}
+}
+
+func TestSetApprovalAndClients(t *testing.T) {
 	t.Parallel()
 
 	endpoint, _ := newAskEndpoint(t)
@@ -133,29 +175,43 @@ func TestSetAskInClientAndClients(t *testing.T) {
 		`"capabilities":{"elicitation":{"form":{},"url":{}}},"clientInfo":{"name":"claude-code"}}}`), "")
 	endpoint.server.protocol.Handle(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"plain"}}}`), "")
 
-	if _, err := service.SetAskInClient(context.Background(), "not/a name", true); err == nil {
+	if _, err := service.SetApproval(context.Background(), "not/a name", ApprovalAsk); err == nil {
 		t.Error("a name with / was accepted")
 	}
-	if _, err := service.SetAskInClient(context.Background(), "gone-client", true); err != nil {
+	if _, err := service.SetApproval(context.Background(), "plain", "always"); err == nil {
+		t.Error("an unknown approval was accepted")
+	}
+	if _, err := service.SetApproval(context.Background(), "gone-client", ApprovalAsk); err != nil {
 		t.Fatal(err)
 	}
-	status, err := service.SetAskInClient(context.Background(), "claude-code", true)
+	if _, err := service.SetApproval(context.Background(), "plain", ApprovalAsk); err != nil {
+		t.Fatal(err)
+	}
+	// Een nieuwe keuze vervangt de vorige: plain staat daarna alleen bij trust.
+	if _, err := service.SetApproval(context.Background(), "plain", ApprovalTrust); err != nil {
+		t.Fatal(err)
+	}
+	status, err := service.SetApproval(context.Background(), "claude-code", ApprovalAsk)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	want := []ClientChoice{
-		{Name: "claude-code", Seen: true, CanAsk: true, AskInClient: true},
-		{Name: "gone-client", AskInClient: true},
-		{Name: "plain", Seen: true},
+		{Name: "claude-code", Seen: true, CanAsk: true, Approval: ApprovalAsk},
+		{Name: "gone-client", Approval: ApprovalAsk},
+		{Name: "plain", Seen: true, Approval: ApprovalTrust},
 	}
 	if !equalChoices(status.Clients, want) {
 		t.Errorf("clients = %+v\nwant %+v", status.Clients, want)
 	}
+	prefs, _ := endpoint.options.Settings.MCP()
+	if strings.Join(prefs.AskInClient, ",") != "claude-code,gone-client" || strings.Join(prefs.TrustClient, ",") != "plain" {
+		t.Errorf("settings = ask %v, trust %v", prefs.AskInClient, prefs.TrustClient)
+	}
 
-	status, _ = service.SetAskInClient(context.Background(), "gone-client", false)
+	status, _ = service.SetApproval(context.Background(), "gone-client", ApprovalApp)
 	if len(status.Clients) != 2 {
-		t.Errorf("after turning gone-client off: %+v", status.Clients)
+		t.Errorf("after setting gone-client back to the app: %+v", status.Clients)
 	}
 }
 

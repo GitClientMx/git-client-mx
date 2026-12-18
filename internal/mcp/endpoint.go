@@ -138,10 +138,18 @@ func (e *Endpoint) Actions() settings.MCPActions {
 	return prefs.Actions
 }
 
-// Confirm vraagt de gebruiker om een actie goed te keuren, en wacht op het antwoord: in de client als de gebruiker dat voor deze client
-// koos en hij het kan (elicit.go), anders in de app.
+// Confirm vraagt de gebruiker om een actie goed te keuren, en wacht op het antwoord: niet als de gebruiker de eigen vraag van deze
+// client genoeg vindt en de actie terug te draaien is; in de client als de gebruiker dat voor deze client koos en hij het kan
+// (elicit.go); anders in de app.
 func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, error) {
-	if a := askerOf(ctx); a != nil && e.asksInClient(request.Client) {
+	approval := e.approvalOf(request.Client)
+	if approval == ApprovalTrust && !request.Danger {
+		slog.Info("MCP action approved by the client's own prompt", "client", request.Client, "tool", request.Tool)
+
+		return true, nil
+	}
+
+	if a := askerOf(ctx); a != nil && approval == ApprovalAsk {
 		if message, ok := AskMessage(request); ok {
 			approved, err := e.askInClient(ctx, a, message)
 			if !errors.Is(err, errCannotAsk) {
@@ -154,14 +162,40 @@ func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, e
 	return e.confirmInApp(ctx, request)
 }
 
-// asksInClient zegt of de gebruiker koos dat client zelf om bevestiging vraagt.
-func (e *Endpoint) asksInClient(client string) bool {
+// Waar een actie van een client bevestigd wordt (ClientChoice.Approval).
+const (
+	// ApprovalApp: in de app.
+	ApprovalApp = "app"
+	// ApprovalAsk: de client vraagt het de gebruiker zelf, met de tekst van de app (settings.MCP.AskInClient).
+	ApprovalAsk = "ask"
+	// ApprovalTrust: de eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is
+	// (settings.MCP.TrustClient).
+	ApprovalTrust = "trust"
+)
+
+// approvalOf is wat de gebruiker voor client koos; zonder naam, of bij een fout, de app.
+func (e *Endpoint) approvalOf(client string) string {
 	if client == "" {
-		return false
+		return ApprovalApp
 	}
 	prefs, err := e.options.Settings.MCP()
+	if err != nil {
+		return ApprovalApp
+	}
 
-	return err == nil && slices.Contains(prefs.AskInClient, client)
+	return approvalIn(prefs, client)
+}
+
+// approvalIn is wat prefs voor client zegt.
+func approvalIn(prefs settings.MCP, client string) string {
+	switch {
+	case slices.Contains(prefs.AskInClient, client):
+		return ApprovalAsk
+	case slices.Contains(prefs.TrustClient, client):
+		return ApprovalTrust
+	default:
+		return ApprovalApp
+	}
 }
 
 // askInClient legt de vraag voor in de client en wacht hooguit askTimeout.
