@@ -193,8 +193,8 @@ describe('SettingsPage', () => {
     const code = rows.find((row) => row.textContent?.includes('claude-code'));
     const option = (row: HTMLElement | undefined, value: string) => row?.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
 
-    expect(code?.querySelector('.approve__hint')?.textContent?.trim()).toBe('Can ask you itself, with the same details');
-    expect(desktop?.querySelector('.approve__hint')?.textContent?.trim()).toBe('Cannot show the question of the app itself');
+    expect(code?.querySelector('.approve__hint')?.textContent?.trim()).toBe('A window in this app asks you. This program could also show the question itself.');
+    expect(desktop?.querySelector('.approve__hint')?.textContent?.trim()).toBe('A window in this app asks you. This program cannot show the question of this app.');
     expect(option(desktop, 'ask')?.disabled).toBe(true);
     expect(option(desktop, 'trust')?.disabled).toBe(false);
 
@@ -204,13 +204,13 @@ describe('SettingsPage', () => {
     select.dispatchEvent(new Event('change'));
 
     await vi.waitFor(() => expect(backend.setMcpApproval).toHaveBeenCalledWith('claude-ai (via mcp-remote 0.14.3)', 'trust'));
-    await vi.waitFor(() => expect(root.querySelector('.approve__hint')?.textContent).toContain('push and other actions that cannot be undone still ask in the app'));
+    await vi.waitFor(() => expect(root.querySelector('.approve__hint')?.textContent).toContain('This app only asks for things that cannot be undone'));
   });
 
   it('zegt dat er nog geen client was', async () => {
     const root = await render();
 
-    expect(root.querySelector('[aria-labelledby="approve-title"] .card__hint')?.textContent).toContain('No client has connected');
+    expect(root.querySelector('[aria-labelledby="approve-title"]')?.textContent).toContain('No program has connected');
   });
 
   it('kopieert de configuratie en vernieuwt het token pas na bevestiging', async () => {

@@ -269,24 +269,34 @@
       <section class="card" aria-labelledby="approve-title">
         <div class="caps">
           <h2 id="approve-title" class="caps__title">
-            Where you approve <span class="caps__hint">· in the app, or in the client itself, so you can answer from wherever you are</span>
+            Who asks you first <span class="caps__hint">· choose per program where you say yes or no</span>
           </h2>
         </div>
+        <p class="card__hint">
+          A program such as Claude only changes something in your repository after you say yes. Choose for each program where you give that answer.
+        </p>
         @if (status()?.clients?.length) {
           <div class="groups">
-            <div class="group" role="group" aria-label="Clients">
+            <div class="group" role="group" aria-label="Programs">
               @for (client of status()?.clients ?? []; track client.name) {
                 <div class="approve">
-                  <span class="approve__name mono">{{ client.name }}</span>
+                  <span class="approve__name">
+                    {{ clientLabel(client.name) }}
+                    @if (clientLabel(client.name) !== client.name) {
+                      <span class="approve__id mono">{{ client.name }}</span>
+                    }
+                  </span>
                   <select
                     class="key__select"
-                    [attr.aria-label]="'Where you approve actions of ' + client.name"
+                    [attr.aria-label]="'Who asks you first for ' + clientLabel(client.name)"
                     [disabled]="busy()"
                     (change)="chooseApproval(client.name, $event)"
                   >
-                    <option value="app" [selected]="client.approval === 'app'">In the app</option>
-                    <option value="ask" [selected]="client.approval === 'ask'" [disabled]="client.seen && !client.canAsk && client.approval !== 'ask'">Ask in the client</option>
-                    <option value="trust" [selected]="client.approval === 'trust'">The client's own allow is enough</option>
+                    <option value="app" [selected]="client.approval === 'app'">This app asks me</option>
+                    <option value="ask" [selected]="client.approval === 'ask'" [disabled]="client.seen && !client.canAsk && client.approval !== 'ask'">
+                      The program shows this app's question
+                    </option>
+                    <option value="trust" [selected]="client.approval === 'trust'">The program's own question is enough</option>
                   </select>
                   <span class="approve__hint">{{ clientHint(client) }}</span>
                 </div>
@@ -294,13 +304,21 @@
             </div>
           </div>
         } @else {
-          <p class="card__hint">No client has connected since the app started. Once one does, you can choose here whether it asks you itself.</p>
+          <p class="card__hint">No program has connected since this app started. Once one does, you can choose here who asks you first.</p>
         }
-        <p class="card__hint">
-          <strong>Ask in the client</strong> shows the question of the app in the client, for a client that can; if it cannot after all, the app asks. A question in the client
-          waits up to five minutes. <strong>The client's own allow is enough</strong> skips the question for a client that already asks you itself, such as Claude Desktop;
-          push and other actions that cannot be undone still ask in the app. The app only knows a client by the name it gives itself.
-        </p>
+        <ul class="card__hint approve__choices">
+          <li><strong>This app asks me</strong>: a window of this app appears. Handy when you sit at this computer.</li>
+          <li>
+            <strong>The program shows this app's question</strong>: you answer in the program, for instance on your phone. Not every program can do this. If it cannot,
+            this app asks after all. Without an answer within five minutes, nothing happens.
+          </li>
+          <li>
+            <strong>The program's own question is enough</strong>: for a program that already asks you before every action, such as Claude Desktop. Only choose this if
+            that program really asks you: if it is set to approve everything by itself, nobody checks. Push and other things that cannot be undone are always asked
+            here.
+          </li>
+        </ul>
+        <p class="card__hint">This app recognises a program by the name the program gives itself, so only choose the last option for programs you trust.</p>
       </section>
 
       <section class="card" aria-labelledby="notes-title">

@@ -330,22 +330,42 @@ export class SettingsPage {
     await this.run(async () => this.apply(await this.backend.setMcpApproval(client, approval), false));
   }
 
-  /** Wat er onder een client staat: wat de keuze betekent, en of hij zelf kan vragen. */
+  /** Wat er onder een client staat, in gewone taal: wat de keuze betekent, en of hij de vraag van de app kan tonen. */
   protected clientHint(client: ClientChoice): string {
 
     if (client.approval === 'trust') {
-      return 'Its own allow or deny is enough; push and other actions that cannot be undone still ask in the app';
+      return 'You say yes or no in the program itself. This app only asks for things that cannot be undone, such as push.';
+    }
+
+    if (client.approval === 'ask') {
+      return 'The program shows you the same question as this app would, with all the details.';
     }
 
     if (!client.seen) {
-      return 'Not connected since the app started';
+      return 'A window in this app asks you. Not connected since this app started.';
     }
 
-    if (!client.canAsk) {
-      return 'Cannot show the question of the app itself';
+    return client.canAsk
+      ? 'A window in this app asks you. This program could also show the question itself.'
+      : 'A window in this app asks you. This program cannot show the question of this app.';
+  }
+
+  /** Een herkenbare naam voor een bekende client; anders de naam die hij zichzelf gaf. */
+  protected clientLabel(name: string): string {
+
+    if (name === 'claude-code') {
+      return 'Claude Code';
     }
 
-    return client.approval === 'ask' ? 'Asks you itself, with the same details' : 'Can ask you itself, with the same details';
+    if (name.startsWith('claude-ai')) {
+      return 'Claude Desktop (chat)';
+    }
+
+    if (name.startsWith('local-agent-mode-')) {
+      return 'Claude Desktop (agent mode)';
+    }
+
+    return name;
   }
 
   private async saveActions(change: (actions: MCPActions) => MCPActions): Promise<void> {
