@@ -45,6 +45,15 @@ describe('AgentNotes', () => {
     expect(element.textContent).toContain('Claude Code, 2026-11-21');
   });
 
+  it('noemt de gebruiker als schrijver van een eigen notitie', async () => {
+    backend.agentNotes.mockResolvedValue([agentNote({ agent: '', byUser: true })]);
+
+    const element = await render();
+
+    expect(element.textContent).toContain('you, 2026-11-21');
+    expect(element.textContent).not.toContain('unknown agent');
+  });
+
   it('zegt dat er nog geen notities zijn', async () => {
     const element = await render();
 

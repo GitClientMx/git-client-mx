@@ -47,7 +47,7 @@ func (t *Tools) replyToComment(ctx context.Context, c call) (any, error) {
 		return nil, err
 	}
 
-	thread, err := t.services.Reviews.Reply(ctx, in.Worktree, in.Comment, in.Reply)
+	thread, err := t.services.Reviews.Reply(ctx, in.Worktree, c.client, in.Comment, in.Reply)
 	if err != nil {
 		return nil, err
 	}

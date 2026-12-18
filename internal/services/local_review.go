@@ -69,7 +69,9 @@ type LocalThread struct {
 
 // LocalReply is een antwoord van de agent op een gesprek.
 type LocalReply struct {
-	Body    string    `json:"body"`
+	Body string `json:"body"`
+	// Agent is de naam die de MCP-client opgaf; leeg als hij geen naam gaf, of bij een antwoord van voor dit veld (#143).
+	Agent   string    `json:"agent"`
 	Created time.Time `json:"created"`
 }
 
@@ -158,11 +160,11 @@ func (s *LocalReviewService) Add(ctx context.Context, root, branch, path string,
 	return thread, writeJSONState(place.path, file)
 }
 
-// Reply bewaart het antwoord van de agent in de worktree op path bij het gesprek met id van zijn branch. De tekst wordt
+// Reply bewaart het antwoord van agent (de naam van de MCP-client) in de worktree op path bij het gesprek met id van zijn branch. De tekst wordt
 // van geheimen ontdaan (zoals de opdracht ook is) en van stuurtekens, en is hoogstens MaxLocalReply tekens. Een gesprek
 // heeft hoogstens maxLocalReplies antwoorden. Het antwoord verandert de stand van het gesprek niet: de commits bepalen
 // die, en de gebruiker kan hem zelf zetten. Het geeft het gesprek terug.
-func (s *LocalReviewService) Reply(ctx context.Context, path, id, body string) (LocalThread, error) {
+func (s *LocalReviewService) Reply(ctx context.Context, path, agent, id, body string) (LocalThread, error) {
 	body = strings.TrimSpace(cleanTerminalText(redact.Secrets(strings.ToValidUTF8(body, ""))))
 	switch {
 	case body == "":
@@ -198,7 +200,8 @@ func (s *LocalReviewService) Reply(ctx context.Context, path, id, body string) (
 	if len(thread.Replies) >= maxLocalReplies {
 		return LocalThread{}, invalidArgument(fmt.Sprintf("a comment has at most %d replies", maxLocalReplies))
 	}
-	thread.Replies = append(thread.Replies, LocalReply{Body: body, Created: time.Now().UTC()})
+	agent = literalLine(strings.TrimSpace(agent), maxNoteAgent)
+	thread.Replies = append(thread.Replies, LocalReply{Body: body, Agent: agent, Created: time.Now().UTC()})
 
 	return *thread, writeJSONState(place.path, file)
 }

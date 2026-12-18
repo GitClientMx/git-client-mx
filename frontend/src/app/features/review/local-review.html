@@ -74,7 +74,7 @@
           @for (reply of thread.replies; track $index) {
             <div class="local__reply">
               <span class="local__avatar" aria-hidden="true"><app-icon name="sparkles" [size]="11" /></span>
-              <p class="selectable"><strong>The agent:</strong> {{ reply.body }}</p>
+              <p class="selectable"><strong>The agent{{ reply.agent ? ' (' + reply.agent + ')' : '' }}:</strong> {{ reply.body }}</p>
             </div>
           }
           @if (foot(thread); as text) {

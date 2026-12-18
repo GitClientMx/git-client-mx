@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/redact"
 	"git-client-mx/internal/textutil"
 )
 
@@ -34,8 +35,13 @@ type RecordedIntent struct {
 // de gebruiker, approach (mag leeg) hoe de agent het aanpakte. path ligt in de worktree van de
 // agent, zoals bij Report; commit is een hash, of leeg voor de HEAD van die worktree. Heeft de
 // commit al een vraag, dan komt deze eronder.
+//
+// Alleen een eigen commit die nog niet gemerged is: hij zit in de HEAD van de worktree en niet in
+// de HEAD van de hoofdmap. Zo kan een agent geen tekst hangen aan commits van de gebruiker of van
+// andere agents, die Blame later aan volgende agents laat zien (#143). Geheimen gaan eruit, zoals
+// bij reply_to_comment.
 func (r *AgentReporter) RecordIntent(ctx context.Context, path, commit, request, approach string) (RecordedIntent, error) {
-	request, approach = cleanIntent(request), cleanIntent(approach)
+	request, approach = cleanIntent(redact.Secrets(request)), cleanIntent(redact.Secrets(approach))
 	if err := validIntent(request, approach); err != nil {
 		return RecordedIntent{}, err
 	}
@@ -67,6 +73,9 @@ func (r *AgentReporter) RecordIntent(ctx context.Context, path, commit, request,
 	if err != nil {
 		return RecordedIntent{}, &Error{Code: CodeNotFound, Detail: "commit " + commit}
 	}
+	if err := r.ownUnmerged(ctx, root, worktree, details.Hash); err != nil {
+		return RecordedIntent{}, err
+	}
 
 	text := "Request: " + request
 	if approach != "" {
@@ -77,6 +86,35 @@ func (r *AgentReporter) RecordIntent(ctx context.Context, path, commit, request,
 	}
 
 	return RecordedIntent{Commit: details.Hash, Subject: details.Subject, Worktree: worktree}, nil
+}
+
+// ownUnmerged geeft een fout als commit niet in de HEAD van worktree zit, of al in de HEAD van de
+// hoofdmap in root: dan is hij niet van deze agent, of al gemerged.
+func (r *AgentReporter) ownUnmerged(ctx context.Context, root, worktree, commit string) error {
+	own, err := r.workspace.git.IsAncestor(ctx, worktree, commit, "HEAD")
+	if err != nil {
+		return toError(err)
+	}
+	if !own {
+		return invalidArgument("commit " + git.ShortHash(commit) + " is not on the branch of your worktree: record_intent is for your own commits")
+	}
+
+	main, err := r.workspace.git.Head(ctx, root)
+	if err != nil {
+		return toError(err)
+	}
+	if main.Commit == "" {
+		return nil
+	}
+	merged, err := r.workspace.git.IsAncestor(ctx, root, commit, main.Commit)
+	if err != nil {
+		return toError(err)
+	}
+	if merged {
+		return invalidArgument("commit " + git.ShortHash(commit) + " is already merged: record_intent is for your commits that are not merged yet")
+	}
+
+	return nil
 }
 
 // cleanIntent haalt witruimte rondom weg en maakt van \r\n een \n.

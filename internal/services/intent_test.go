@@ -102,3 +102,38 @@ func TestRecordIntentRefusesBadInput(t *testing.T) {
 		t.Errorf("vraag van %d tekens: %v", MaxIntentRequest, err)
 	}
 }
+
+// Alleen eigen, niet-gemergede commits (#143): niet de commits van de hoofdmap en niet die van een andere agent. Geheimen gaan
+// eruit, zoals bij reply_to_comment.
+func TestRecordIntentOnlyOnOwnUnmergedCommits(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one, two := w.create("one"), w.create("two")
+	w.commitIn(one, "b.txt", "b\n")
+	w.commitIn(two, "c.txt", "c\n")
+	runner := git.NewRunner()
+	main, _ := runner.Head(ctx, w.root)
+	other, _ := runner.Head(ctx, two)
+	reporter := NewAgentReporter(w.workspace, w.statuses)
+
+	if _, err := reporter.RecordIntent(ctx, one, main.Commit, "x", ""); err == nil || !strings.Contains(err.Error(), "already merged") {
+		t.Errorf("commit van main: %v", err)
+	}
+	if _, err := reporter.RecordIntent(ctx, one, other.Commit, "x", ""); err == nil || !strings.Contains(err.Error(), "not on the branch of your worktree") {
+		t.Errorf("commit van een andere worktree: %v", err)
+	}
+	if _, err := reporter.RecordIntent(ctx, w.root, "", "x", ""); err == nil {
+		t.Error("de HEAD van de hoofdmap zelf lukte")
+	}
+
+	recorded, err := reporter.RecordIntent(ctx, one, "", "Push met token ghp_abcdefghijklmnopqrstuvwxyz0123456789", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	details, _ := NewHistoryService(w.workspace).Commit(ctx, w.root, recorded.Commit)
+	if strings.Contains(details.Intent, "ghp_abcdefghijklmnopqrstuvwxyz") || !strings.HasPrefix(details.Intent, "Request: Push met token ") {
+		t.Errorf("Intent = %q, het token hoort eruit te zijn", details.Intent)
+	}
+}

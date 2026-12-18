@@ -60,13 +60,13 @@ export function Mark(root: string, branch: string, id: string, state: string): $
 }
 
 /**
- * Reply bewaart het antwoord van de agent in de worktree op path bij het gesprek met id van zijn branch. De tekst wordt
+ * Reply bewaart het antwoord van agent (de naam van de MCP-client) in de worktree op path bij het gesprek met id van zijn branch. De tekst wordt
  * van geheimen ontdaan (zoals de opdracht ook is) en van stuurtekens, en is hoogstens MaxLocalReply tekens. Een gesprek
  * heeft hoogstens maxLocalReplies antwoorden. Het antwoord verandert de stand van het gesprek niet: de commits bepalen
  * die, en de gebruiker kan hem zelf zetten. Het geeft het gesprek terug.
  */
-export function Reply(path: string, id: string, body: string): $CancellablePromise<$models.LocalThread> {
-    return $Call.ByID(2037756154, path, id, body).then(($result: any) => {
+export function Reply(path: string, agent: string, id: string, body: string): $CancellablePromise<$models.LocalThread> {
+    return $Call.ByID(2037756154, path, agent, id, body).then(($result: any) => {
         return $$createType0($result);
     });
 }

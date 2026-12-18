@@ -85,7 +85,8 @@ func (s *NotesService) Approve(ctx context.Context, root string, ids []string) e
 		}
 		if index := noteIndex(file.Notes, suggestion.Topic); index >= 0 {
 			note := &file.Notes[index]
-			note.Topic, note.Text, note.Agent, note.Updated = suggestion.Topic, suggestion.Text, suggestion.Agent, now
+			// De gebruiker keurde hem goed, maar de tekst is van de agent.
+			note.Topic, note.Text, note.Agent, note.ByUser, note.Updated = suggestion.Topic, suggestion.Text, suggestion.Agent, false, now
 
 			continue
 		}

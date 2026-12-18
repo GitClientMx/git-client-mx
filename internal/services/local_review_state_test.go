@@ -311,7 +311,7 @@ func TestLocalReviewReplyStoresTheAgentsAnswer(t *testing.T) {
 	ctx := context.Background()
 	id := stateComment(t, e, service, "f.txt", 10)
 
-	thread, err := service.Reply(ctx, worktree, id, "  I kept it: ghp_abcdefghijklmnopqrstuvwxyz0123456789 is only a test value.  ")
+	thread, err := service.Reply(ctx, worktree, "Claude Code", id, "  I kept it: ghp_abcdefghijklmnopqrstuvwxyz0123456789 is only a test value.  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestLocalReviewReplyStoresTheAgentsAnswer(t *testing.T) {
 	}
 
 	threads, err := service.Threads(ctx, e.root, "agent/one")
-	if err != nil || len(threads) != 1 || len(threads[0].Replies) != 1 || threads[0].Replies[0].Created.IsZero() {
+	if err != nil || len(threads) != 1 || len(threads[0].Replies) != 1 || threads[0].Replies[0].Created.IsZero() || threads[0].Replies[0].Agent != "Claude Code" {
 		t.Fatalf("threads = %+v, %v", threads, err)
 	}
 	if got := threadState(t, e, service, id); got.State != ThreadOpen {
@@ -343,17 +343,17 @@ func TestLocalReviewReplyRefusesWhatItCannotPlace(t *testing.T) {
 		"not our worktree": {filepath.Join(worktree, "..", "elders"), id, "ok"},
 	}
 	for name, c := range cases {
-		if _, err := service.Reply(ctx, c.path, c.id, c.body); err == nil {
+		if _, err := service.Reply(ctx, c.path, "", c.id, c.body); err == nil {
 			t.Errorf("%s: want an error", name)
 		}
 	}
 
 	for i := range maxLocalReplies {
-		if _, err := service.Reply(ctx, worktree, id, fmt.Sprintf("antwoord %d", i)); err != nil {
+		if _, err := service.Reply(ctx, worktree, "", id, fmt.Sprintf("antwoord %d", i)); err != nil {
 			t.Fatalf("reply %d: %v", i, err)
 		}
 	}
-	if _, err := service.Reply(ctx, worktree, id, "one too many"); err == nil {
+	if _, err := service.Reply(ctx, worktree, "", id, "one too many"); err == nil {
 		t.Error("a comment has a limit on replies")
 	}
 }

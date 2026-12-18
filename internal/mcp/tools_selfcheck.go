@@ -56,9 +56,16 @@ type reviewComment struct {
 	Comment string    `json:"comment"`
 	Sent    time.Time `json:"sent"`
 	// State is open, addressed of unknown; Reason legt unknown uit.
-	State   string   `json:"state"`
-	Reason  string   `json:"reason,omitempty"`
-	Replies []string `json:"replies,omitempty"`
+	State   string         `json:"state"`
+	Reason  string         `json:"reason,omitempty"`
+	Replies []commentReply `json:"replies,omitempty"`
+}
+
+// commentReply is een antwoord op een gesprek, met wie het schreef (#143).
+type commentReply struct {
+	// WrittenBy is "agent <naam>", of "an agent" als de client geen naam gaf.
+	WrittenBy string `json:"writtenBy"`
+	Text      string `json:"text"`
 }
 
 type lessonsResult struct {
@@ -294,7 +301,11 @@ func (t *Tools) getReviewComments(ctx context.Context, c call) (any, error) {
 			Sent:    thread.Sent, State: item.Status.State, Reason: item.Status.Reason,
 		}
 		for _, reply := range thread.Replies {
-			comment.Replies = append(comment.Replies, textutil.Cut(redact.Secrets(reply.Body), maxCommentText))
+			by := "an agent"
+			if reply.Agent != "" {
+				by = "agent " + reply.Agent
+			}
+			comment.Replies = append(comment.Replies, commentReply{WrittenBy: by, Text: textutil.Cut(redact.Secrets(reply.Body), maxCommentText)})
 		}
 		result.Comments = append(result.Comments, comment)
 	}

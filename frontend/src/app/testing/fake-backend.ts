@@ -211,6 +211,7 @@ export function agentNote(overrides: Partial<AgentNote> = {}): AgentNote {
     topic: 'Integration tests',
     text: 'Start the db with make db-up first.',
     agent: 'Claude Code',
+    byUser: false,
     created: new Date('2026-11-20T10:00:00Z'),
     updated: new Date('2026-11-21T10:00:00Z'),
     ...overrides,

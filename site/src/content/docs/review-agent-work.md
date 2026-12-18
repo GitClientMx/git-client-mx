@@ -162,7 +162,7 @@ are about, blue for yours and amber for the findings of Claude’s review in the
 or the severity on the right. Hover over a row to read the whole text. A comment on a range of lines sits under its last line.
 
 The agent can answer a comment. The prompt that **Send to agent** gives lists the id of each comment, and the agent calls the
-tool `reply_to_comment` with that id. The reply shows under your comment in the list (*The agent: …*) and as a row in the diff of
+tool `reply_to_comment` with that id. The reply shows under your comment in the list (*The agent (client name): …*) and as a row in the diff of
 the dossier. A reply never closes a comment and never changes its state: the commits decide that, or you. Secrets in a reply are
 removed, and a comment holds at most 20 replies. The list reads again when the agent reports its status.
 
