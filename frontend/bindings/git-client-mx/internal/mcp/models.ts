@@ -78,6 +78,50 @@ export class AuditEntry {
 }
 
 /**
+ * ClientChoice is één client in Instellingen: waar een actie bevestigd wordt.
+ */
+export class ClientChoice {
+    "name": string;
+
+    /**
+     * Seen: de client liet zich zien sinds de app startte; CanAsk: hij zei dat hij de gebruiker zelf iets kan vragen.
+     */
+    "seen": boolean;
+    "canAsk": boolean;
+
+    /**
+     * AskInClient: de gebruiker koos dat deze client zelf om bevestiging vraagt (settings.MCP.AskInClient).
+     */
+    "askInClient": boolean;
+
+    /** Creates a new ClientChoice instance. */
+    constructor($$source: Partial<ClientChoice> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("seen" in $$source)) {
+            this["seen"] = false;
+        }
+        if (!("canAsk" in $$source)) {
+            this["canAsk"] = false;
+        }
+        if (!("askInClient" in $$source)) {
+            this["askInClient"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ClientChoice instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ClientChoice {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ClientChoice($$parsedSource as Partial<ClientChoice>);
+    }
+}
+
+/**
  * EndpointStatus is wat Instellingen van het endpoint toont; nooit het token.
  */
 export class EndpointStatus {
@@ -108,6 +152,11 @@ export class EndpointStatus {
      */
     "groups": { [_ in string]?: string };
     "actions": settings$0.MCPActions;
+
+    /**
+     * Clients zijn de clients die zich sinds de start lieten zien, en die waarvoor de gebruiker koos dat ze zelf om bevestiging vragen.
+     */
+    "clients": ClientChoice[];
 
     /** Creates a new EndpointStatus instance. */
     constructor($$source: Partial<EndpointStatus> = {}) {
@@ -144,6 +193,9 @@ export class EndpointStatus {
         if (!("actions" in $$source)) {
             this["actions"] = (new settings$0.MCPActions());
         }
+        if (!("clients" in $$source)) {
+            this["clients"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -156,6 +208,7 @@ export class EndpointStatus {
         const $$createField8_0 = $$createType2;
         const $$createField9_0 = $$createType3;
         const $$createField10_0 = $$createType4;
+        const $$createField11_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastCall" in $$parsedSource) {
             $$parsedSource["lastCall"] = $$createField7_0($$parsedSource["lastCall"]);
@@ -168,6 +221,9 @@ export class EndpointStatus {
         }
         if ("actions" in $$parsedSource) {
             $$parsedSource["actions"] = $$createField10_0($$parsedSource["actions"]);
+        }
+        if ("clients" in $$parsedSource) {
+            $$parsedSource["clients"] = $$createField11_0($$parsedSource["clients"]);
         }
         return new EndpointStatus($$parsedSource as Partial<EndpointStatus>);
     }
@@ -260,7 +316,7 @@ export class GuiState {
      * Creates a new GuiState instance from a string or object.
      */
     static createFrom($$source: any = {}): GuiState {
-        const $$createField2_0 = $$createType6;
+        const $$createField2_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("file" in $$parsedSource) {
             $$parsedSource["file"] = $$createField2_0($$parsedSource["file"]);
@@ -285,5 +341,7 @@ const $$createType1 = $Create.Nullable($$createType0);
 const $$createType2 = $Create.Array($Create.Any);
 const $$createType3 = $Create.Map($Create.Any, $Create.Any);
 const $$createType4 = settings$0.MCPActions.createFrom;
-const $$createType5 = FileSelection.createFrom;
-const $$createType6 = $Create.Nullable($$createType5);
+const $$createType5 = ClientChoice.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = FileSelection.createFrom;
+const $$createType8 = $Create.Nullable($$createType7);

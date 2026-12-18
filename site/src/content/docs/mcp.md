@@ -13,7 +13,7 @@ You work with Claude Code in a terminal, and you work in this app. Claude Code d
 
 Through that endpoint Claude Code can read the repository that is **open in the app**: status, diffs, history, blame, stashes, branches and conflicts. It can also make the app show a file or a commit, so you can look at what it is talking about.
 
-Reading is all it can do at first. Everything that changes the repository is **off by default**. You turn on a group of actions in Settings, and then every single action still waits for your **Allow** in the app.
+Reading is all it can do at first. Everything that changes the repository is **off by default**. You turn on a group of actions in Settings, and then every single action still waits for your **Allow**: in the app, or, if you choose so, in the client itself.
 
 This is the other direction from [Get help from Claude in the app](../claude-in-the-app/). There, the app asks Claude for help with your own Anthropic API key. Here, your own Claude Code asks the app. You do not need an API key for this.
 
@@ -161,6 +161,12 @@ Even with a group on, nothing happens until you say so. The app brings its windo
 
 **Deny** has the focus, so pressing Enter by accident allows nothing. A push has a red **Allow** button, because you cannot just take it back. If you do not answer within two minutes, the question is cancelled and nothing is done. Claude Code is told which of the three happened. After a **Deny** it is told not to try again unless you ask.
 
+#### Approve in the client instead
+
+When you are not at this computer, for instance when you drive Claude Code from your phone with Remote Control, a question in the app waits for nobody. Under **Where you approve** on the MCP tab, every client that connected since the app started has a switch **Ask in** *its name*. Turn it on, and that client asks you itself, with the same text: what it wants to do, in which repository, the file names or the commit message, and whether it cannot simply be undone. Accept runs the action; decline or closing the question refuses it. No window in the app comes to the front.
+
+This only works for a client that says it can show such a question (MCP *elicitation*). Claude Code does; a client that cannot has its switch greyed out, with *Cannot ask you itself, so the app asks*. If a client still cannot show the question, or the text is too long to show in full, the app asks after all. A question in the client waits up to five minutes. The audit log records the outcome in the same way, wherever you answered.
+
 ### 7. The audit log
 
 The **Audit log** tab, right below **MCP endpoint** in Settings, shows every action a client or [Claude in the app](../claude-in-the-app/) asked for, newest first and grouped per day (**Today**, **Yesterday**, then the date). Each line has the time, the outcome, the action, the client and the repository. The outcome is **Done**, **Failed**, **Denied**, **No answer** or **Disabled** (the action was off); under a failed line is the error, and under a disabled one which action was off. When something was asked this week while it was off, the tab has a count next to its name, such as *4 off*.
@@ -189,7 +195,7 @@ Agents running in their own [worktrees](../agent-cockpit/) have a few more tools
 
 ## Under the hood
 
-The endpoint is plain HTTP on `127.0.0.1` with one path, `/mcp`. Each message is one POST with JSON-RPC in it. A client that subscribed to a resource also opens one GET with `Accept: text/event-stream` for the messages that something changed: one stream per session, at most eight in all, with a pause between messages that came close together, and it closes when you renew the token. The app checks the host name, the origin and the token before it reads anything, for both. Every tool calls the same services as the buttons in the app, so a tool gets the same checks and the same errors you would get.
+The endpoint is plain HTTP on `127.0.0.1` with one path, `/mcp`. Each message is one POST with JSON-RPC in it. It speaks MCP up to version 2025-11-25 with a session after `initialize`, and version 2026-07-28 without a session, where every request names its version and client itself; a client that asks with `server/discover` gets both. A client that subscribed to a resource also opens one GET with `Accept: text/event-stream` for the messages that something changed (in 2026-07-28 a POST with `subscriptions/listen`): one stream per session, at most eight in all, with a pause between messages that came close together, and it closes when you renew the token. A question in the client goes, up to 2025-11-25, over the answer to the action itself, which then becomes a stream; in 2026-07-28 the action answers with `input_required`, and the client calls it again with your answer. The app checks the host name, the origin and the token before it reads anything, for both. Every tool calls the same services as the buttons in the app, so a tool gets the same checks and the same errors you would get.
 
 The git commands behind the tools are the ones behind the app's own views: for example `git status`, `git diff`, `git log`, `git blame`, and for actions `git add`, `git commit`, `git switch`, `git fetch`, `git pull`, `git push`, `git stash`, `git cherry-pick` and `git revert`.
 
@@ -198,6 +204,7 @@ The git commands behind the tools are the ones behind the app's own views: for e
 - **`On, but not listening`.** The port is taken, or Windows has reserved it. Choose another port and press **Save**. If the text says the token cannot be stored, the token file belongs to another Windows account.
 - **Claude Code says the action is turned off, or does not have the tool.** Tick the group under **Actions**. Only you can do that; Claude Code cannot. Right after ticking, a client that does not read the list again keeps the old one: reconnect the server (in Claude Code, `/mcp`) and the tools are there.
 - **You pressed Deny by mistake.** Ask Claude Code to try again. It will not do so on its own.
+- **The question still appears in the app, although you chose the client.** The client did not say it can ask (its switch is grey), it could not show the question after all, or the question was too long to show in full. The app then asks, so the action is never carried out unseen.
 - **An action went through and you did not want it.** Many can be undone with Undo (`Ctrl+Shift+Z`). A push cannot: that is why it has the red button.
 - **Claude Code can no longer connect.** If you pressed **Renew token**, the old token no longer works. Copy the command again and run it.
 - **Claude Code shows the wrong repository.** The endpoint shows the repository that is open in the app at that moment. Switch repositories in the app.

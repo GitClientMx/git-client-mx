@@ -226,7 +226,7 @@
       <section class="card" aria-labelledby="actions-title">
         <div class="caps">
           <h2 id="actions-title" class="caps__title">
-            What a client may do <span class="caps__hint">· {{ onCount() }} of {{ actions.length }} on · each one still waits for your yes in the app</span>
+            What a client may do <span class="caps__hint">· {{ onCount() }} of {{ actions.length }} on · each one still waits for your yes</span>
           </h2>
           <button type="button" class="quiet" [disabled]="busy() || status() === null || onCount() === 0" (click)="setAll(false)">Read only</button>
           <button type="button" class="button button--small" [disabled]="busy() || status() === null || onCount() === actions.length" (click)="setAll(true)">Allow all</button>
@@ -264,6 +264,40 @@
           Everything a client asks, allowed or not, goes in the
           <button type="button" class="link" (click)="tab.set('audit')">Audit log</button>.
         </p>
+      </section>
+
+      <section class="card" aria-labelledby="approve-title">
+        <div class="caps">
+          <h2 id="approve-title" class="caps__title">
+            Where you approve <span class="caps__hint">· in the app, or in the client itself, so you can answer from wherever you are</span>
+          </h2>
+        </div>
+        @if (status()?.clients?.length) {
+          <div class="groups">
+            <div class="group" role="group" aria-label="Clients">
+              @for (client of status()?.clients ?? []; track client.name) {
+                <label class="act">
+                  <span class="switch">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      class="switch__input"
+                      [checked]="client.askInClient"
+                      [disabled]="busy() || (!client.askInClient && client.seen && !client.canAsk)"
+                      (change)="toggleAskInClient(client.name, $event)"
+                    />
+                    <span class="switch__track" aria-hidden="true"></span>
+                  </span>
+                  <span class="act__label">Ask in <span class="mono">{{ client.name }}</span></span>
+                  <span class="act__hint">{{ clientHint(client) }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        } @else {
+          <p class="card__hint">No client has connected since the app started. Once one does, you can choose here whether it asks you itself.</p>
+        }
+        <p class="card__hint">If a client cannot show the question after all, the app asks, as before. A question in the client waits up to five minutes.</p>
       </section>
 
       <section class="card" aria-labelledby="notes-title">

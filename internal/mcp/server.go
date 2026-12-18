@@ -98,8 +98,6 @@ type Server struct {
 	// pingEvery en coalesce zijn de tijden van een stroom (zie subscriptions.go); in de tests korter.
 	pingEvery time.Duration
 	coalesce  time.Duration
-	// probe legt vast wat clients over zichzelf meesturen (probe.go); nil: niets.
-	probe *probe
 
 	// lifecycle houdt aan, uit en een andere poort na elkaar; mu beschermt de velden eronder.
 	lifecycle sync.Mutex
@@ -122,11 +120,6 @@ func NewServer(tools Toolset, version string, token func() (string, error), onRe
 	server.protocol = NewProtocol(tools, version, server.record)
 
 	return server
-}
-
-// ProbeTo laat de server vastleggen wat clients over zichzelf meesturen, in het bestand path (zie probe.go). Vóór Apply aanroepen.
-func (s *Server) ProbeTo(path string) {
-	s.probe = newProbe(path, s.now)
 }
 
 // URL is het adres van het endpoint op port.
@@ -313,11 +306,9 @@ func (s *Server) Handler(port int) http.Handler {
 			w.WriteHeader(status)
 
 			return
-		case http.StatusBadRequest, http.StatusUnsupportedMediaType:
-			// Na het token, dus van een client met toegang: zo'n weigering (een protocolversie die het endpoint niet kent) hoort in de proef.
-			body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
-			s.probe.Record(r, body, s.protocol.ClientOf(r.Header.Get("Mcp-Session-Id")), status)
-			w.WriteHeader(status)
+		case http.StatusBadRequest:
+			// Alleen een MCP-Protocol-Version die het endpoint niet kent, geeft 400 in Check: zeg welke het wel kent.
+			writeJSON(w, status, UnsupportedVersion(nil, r.Header.Get("MCP-Protocol-Version")))
 
 			return
 		default:
@@ -327,7 +318,6 @@ func (s *Server) Handler(port int) http.Handler {
 		}
 
 		if r.Method == http.MethodGet {
-			s.probe.Record(r, nil, s.protocol.ClientOf(r.Header.Get("Mcp-Session-Id")), 0)
 			s.serveStream(w, r, secret)
 
 			return
@@ -345,19 +335,41 @@ func (s *Server) Handler(port int) http.Handler {
 			return
 		}
 
-		s.probe.Record(r, body, s.protocol.ClientOf(r.Header.Get("Mcp-Session-Id")), 0)
-		reply := s.protocol.Handle(r.Context(), body, r.Header.Get("Mcp-Session-Id"))
-		if reply.Session != "" {
-			w.Header().Set("Mcp-Session-Id", reply.Session)
+		// Kan de client een stroom lezen, dan mag een tool de gebruiker in de client iets vragen (legacy_elicit.go).
+		ctx := r.Context()
+		var stream *replyStream
+		if acceptsEventStream(r.Header.Get("Accept")) {
+			stream = newReplyStream(w)
+			ctx = WithReplyStream(ctx, stream)
 		}
 
+		reply := s.protocol.HandleIncoming(ctx, body, Incoming{
+			Session: r.Header.Get("Mcp-Session-Id"),
+			Version: r.Header.Get("MCP-Protocol-Version"),
+			Method:  r.Header.Get("Mcp-Method"),
+			Name:    r.Header.Get("Mcp-Name"),
+		})
+
 		switch {
+		case reply.Listen != nil:
+			s.serveListen(w, r, secret, reply.Listen)
+		case stream != nil && stream.Started():
+			// Er ging al een vraag over de stroom: het antwoord gaat erachteraan.
+			stream.Send(reply.Body)
 		case reply.Body == nil:
 			w.WriteHeader(http.StatusAccepted)
-		case reply.BadRequest:
-			writeJSON(w, http.StatusBadRequest, reply.Body)
 		default:
-			writeJSON(w, http.StatusOK, reply.Body)
+			if reply.Session != "" {
+				w.Header().Set("Mcp-Session-Id", reply.Session)
+			}
+			status := http.StatusOK
+			if reply.BadRequest {
+				status = http.StatusBadRequest
+			}
+			if reply.Status != 0 {
+				status = reply.Status
+			}
+			writeJSON(w, status, reply.Body)
 		}
 	})
 }
@@ -395,7 +407,7 @@ func Check(r *http.Request, port int, token string) int {
 			return http.StatusUnsupportedMediaType
 		}
 	}
-	if version := r.Header.Get("Mcp-Protocol-Version"); version != "" && !slices.Contains(Versions, version) {
+	if version := r.Header.Get("Mcp-Protocol-Version"); version != "" && version != ModernVersion && !slices.Contains(Versions, version) {
 		return http.StatusBadRequest
 	}
 

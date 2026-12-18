@@ -23,8 +23,11 @@ const (
 	// clipboardClear: zo lang na kopiëren staat de configuratie met het token op het klembord;
 	// staat hij er dan nog, dan maakt de app het klembord leeg.
 	clipboardClear = time.Minute
-	// confirmTimeout: zo lang wacht een actie op de gebruiker.
+	// confirmTimeout: zo lang wacht een actie op de gebruiker in de app.
 	confirmTimeout = 2 * time.Minute
+	// askTimeout: zo lang wacht een actie op de gebruiker in de client; Claude vraagt servers een antwoord minstens vier minuten aan te
+	// nemen.
+	askTimeout = 5 * time.Minute
 	// maxAudit: zoveel acties onthoudt het auditlog.
 	maxAudit = 200
 )
@@ -61,6 +64,8 @@ type Endpoint struct {
 	tools   *Tools
 	server  *Server
 	timeout time.Duration
+	// askTimeout is askTimeout, in de tests korter.
+	askTimeout time.Duration
 
 	saveMu  sync.Mutex // serialiseert Audit van lijst maken tot schrijven; altijd vóór mu
 	mu      sync.Mutex
@@ -74,17 +79,17 @@ type Endpoint struct {
 // NewEndpoint maakt het endpoint, nog uit; Start zet het aan als de instellingen dat zeggen.
 func NewEndpoint(options Options) *Endpoint {
 	e := &Endpoint{
-		options: options,
-		vault:   settings.OpenVault(filepath.Join(options.Dir, "mcp-secrets.dat")),
-		timeout: confirmTimeout,
-		pending: map[string]chan bool{},
-		audit:   loadAudit(filepath.Join(options.Dir, "mcp-audit.json")),
+		options:    options,
+		vault:      settings.OpenVault(filepath.Join(options.Dir, "mcp-secrets.dat")),
+		timeout:    confirmTimeout,
+		askTimeout: askTimeout,
+		pending:    map[string]chan bool{},
+		audit:      loadAudit(filepath.Join(options.Dir, "mcp-audit.json")),
 	}
 	e.tools = NewTools(e, options.Services)
 	e.server = NewServer(e.tools, options.Version, e.ensureToken, func(last LastCall) {
 		events.MCPActivityEvent.Emit(e.options.Notifier, last)
 	})
-	e.server.ProbeTo(filepath.Join(options.Dir, "mcp-clients.json"))
 
 	return e
 }
@@ -133,8 +138,52 @@ func (e *Endpoint) Actions() settings.MCPActions {
 	return prefs.Actions
 }
 
-// Confirm vraagt de gebruiker in de app om een actie goed te keuren, en wacht op het antwoord.
+// Confirm vraagt de gebruiker om een actie goed te keuren, en wacht op het antwoord: in de client als de gebruiker dat voor deze client
+// koos en hij het kan (elicit.go), anders in de app.
 func (e *Endpoint) Confirm(ctx context.Context, request ConfirmRequest) (bool, error) {
+	if a := askerOf(ctx); a != nil && e.asksInClient(request.Client) {
+		if message, ok := AskMessage(request); ok {
+			approved, err := e.askInClient(ctx, a, message)
+			if !errors.Is(err, errCannotAsk) {
+				return approved, err
+			}
+			slog.Info("MCP confirmation falls back to the app", "client", request.Client)
+		}
+	}
+
+	return e.confirmInApp(ctx, request)
+}
+
+// asksInClient zegt of de gebruiker koos dat client zelf om bevestiging vraagt.
+func (e *Endpoint) asksInClient(client string) bool {
+	if client == "" {
+		return false
+	}
+	prefs, err := e.options.Settings.MCP()
+
+	return err == nil && slices.Contains(prefs.AskInClient, client)
+}
+
+// askInClient legt de vraag voor in de client en wacht hooguit askTimeout.
+func (e *Endpoint) askInClient(ctx context.Context, a asker, message string) (bool, error) {
+	waiting, cancel := context.WithTimeout(ctx, e.askTimeout)
+	defer cancel()
+
+	action, err := a.ask(waiting, message)
+	switch {
+	case err == nil:
+		return action == actionAccept, nil
+	case errors.Is(err, errCannotAsk), ctx.Err() != nil:
+		return false, err
+	case errors.Is(err, context.DeadlineExceeded):
+		return false, ErrNoAnswer
+	default:
+		return false, err
+	}
+}
+
+// confirmInApp vraagt de gebruiker in de app om een actie goed te keuren, en wacht op het antwoord.
+func (e *Endpoint) confirmInApp(ctx context.Context, request ConfirmRequest) (bool, error) {
 	request.ID = randomHex(16)
 	answer := make(chan bool, 1)
 

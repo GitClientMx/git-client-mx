@@ -673,6 +673,7 @@ export function endpointStatus(overrides: Partial<EndpointStatus> = {}): Endpoin
       bisect: false,
       agents: false,
     },
+    clients: [],
     ...overrides,
   };
 }
@@ -1209,6 +1210,9 @@ export function createFakeBackend(): FakeBackend {
     mcpStatus: () => vi.fn<Backend['mcpStatus']>(() => Promise.resolve(endpointStatus())),
     saveMcp: () => vi.fn<Backend['saveMcp']>((enabled, port) => Promise.resolve(endpointStatus({ enabled, running: enabled, port, url: `http://127.0.0.1:${port}/mcp` }))),
     saveMcpActions: () => vi.fn<Backend['saveMcpActions']>((actions) => Promise.resolve(endpointStatus({ actions }))),
+    setMcpAskInClient: () => vi.fn<Backend['setMcpAskInClient']>((client, on) => Promise.resolve(endpointStatus({
+      clients: [{ name: client, seen: true, canAsk: true, askInClient: on }],
+    }))),
     renewMcpToken: () => vi.fn<Backend['renewMcpToken']>(() => Promise.resolve(endpointStatus())),
     copyMcpConfig: () => vi.fn<Backend['copyMcpConfig']>().mockResolvedValue(undefined),
     mcpAuditLog: () => vi.fn<Backend['mcpAuditLog']>().mockResolvedValue([]),

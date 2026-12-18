@@ -8,7 +8,7 @@ import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-
 import { DictationStore } from '../../core/state/dictation-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { AuditEntry, Backend, BackendEvent, EndpointStatus, MCPActions } from '../../core/wails/backend';
+import { AuditEntry, Backend, BackendEvent, ClientChoice, EndpointStatus, MCPActions } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -303,7 +303,7 @@ export class SettingsPage {
     if (on) {
       const ok = await confirm(this.dialog, {
         title: 'Allow every action?',
-        message: `A client can then ask for all ${ACTIONS.length} actions, including push, rebase and bisect. Each one still waits for your yes in the app.`,
+        message: `A client can then ask for all ${ACTIONS.length} actions, including push, rebase and bisect. Each one still waits for your yes.`,
         confirm: 'Allow all',
       });
 
@@ -320,6 +320,28 @@ export class SettingsPage {
     const on = inputChecked(event);
 
     await this.saveActions((actions) => ({ ...actions, [key]: on }));
+  }
+
+  /** Kiest of een client een actie zelf aan de gebruiker voorlegt (elicitation), of de app. */
+  protected async toggleAskInClient(client: string, event: Event): Promise<void> {
+
+    const on = inputChecked(event);
+
+    await this.run(async () => this.apply(await this.backend.setMcpAskInClient(client, on), false));
+  }
+
+  /** Wat er onder een client staat: of hij zelf kan vragen. */
+  protected clientHint(client: ClientChoice): string {
+
+    if (!client.seen) {
+      return 'Not connected since the app started';
+    }
+
+    if (!client.canAsk) {
+      return 'Cannot ask you itself, so the app asks';
+    }
+
+    return client.askInClient ? 'Asks you itself, with the same details' : 'Can ask you itself';
   }
 
   private async saveActions(change: (actions: MCPActions) => MCPActions): Promise<void> {

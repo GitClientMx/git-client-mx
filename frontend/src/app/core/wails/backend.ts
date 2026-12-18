@@ -640,7 +640,7 @@ export type RoutineSchedule = '' | 'daily' | `daily@${string}` | 'after_merge';
 export type CiStatuses = Partial<Record<string, CIState>>;
 /** De handtekening per commit-hash; een commit zonder handtekening staat er niet in. */
 export type Signatures = Partial<Record<string, Signature>>;
-export type { AuditEntry, EndpointStatus, FileSelection, GuiState } from '@bindings/git-client-mx/internal/mcp';
+export type { AuditEntry, ClientChoice, EndpointStatus, FileSelection, GuiState } from '@bindings/git-client-mx/internal/mcp';
 export type { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
 export { SyncOperation } from '@bindings/git-client-mx/internal/events';
 export type {
@@ -3908,6 +3908,12 @@ export class Backend {
   saveMcpActions(actions: MCPActions): Promise<EndpointStatus> {
 
     return call(() => EndpointService.SaveActions(actions));
+  }
+
+  /** Zet voor een MCP-client aan of uit dat hij een actie zelf aan de gebruiker voorlegt, in plaats van de app. */
+  setMcpAskInClient(client: string, on: boolean): Promise<EndpointStatus> {
+
+    return call(() => EndpointService.SetAskInClient(client, on));
   }
 
   /** Maakt een nieuw token; clients met het oude moeten opnieuw ingesteld worden. */

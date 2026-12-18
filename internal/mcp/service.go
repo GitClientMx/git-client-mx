@@ -29,6 +29,18 @@ type EndpointStatus struct {
 	// Instellingen het auditlog per groep kan tellen.
 	Groups  map[string]string   `json:"groups"`
 	Actions settings.MCPActions `json:"actions"`
+	// Clients zijn de clients die zich sinds de start lieten zien, en die waarvoor de gebruiker koos dat ze zelf om bevestiging vragen.
+	Clients []ClientChoice `json:"clients"`
+}
+
+// ClientChoice is één client in Instellingen: waar een actie bevestigd wordt.
+type ClientChoice struct {
+	Name string `json:"name"`
+	// Seen: de client liet zich zien sinds de app startte; CanAsk: hij zei dat hij de gebruiker zelf iets kan vragen.
+	Seen   bool `json:"seen"`
+	CanAsk bool `json:"canAsk"`
+	// AskInClient: de gebruiker koos dat deze client zelf om bevestiging vraagt (settings.MCP.AskInClient).
+	AskInClient bool `json:"askInClient"`
 }
 
 // EndpointService is de kant van het MCP-endpoint die de frontend ziet: Instellingen (aan of uit,
@@ -77,6 +89,26 @@ func (s *EndpointService) SaveActions(_ context.Context, actions settings.MCPAct
 	// tools/list toont alleen de acties van groepen die aan staan: een client die al verbonden is, moet de lijst opnieuw lezen.
 	if actions != before {
 		s.endpoint.server.ToolsChanged()
+	}
+
+	return s.status()
+}
+
+// SetAskInClient zet voor client aan of uit dat hij een actie zelf aan de gebruiker voorlegt, in plaats van de app. Het geldt meteen.
+func (s *EndpointService) SetAskInClient(_ context.Context, client string, on bool) (EndpointStatus, error) {
+	if client == "" || ClientName(client) != client {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "not a client name"}
+	}
+
+	_, err := s.endpoint.options.Settings.UpdateMCP(func(m *settings.MCP) {
+		m.AskInClient = slices.DeleteFunc(m.AskInClient, func(name string) bool { return name == client })
+		if on {
+			m.AskInClient = append(m.AskInClient, client)
+			slices.Sort(m.AskInClient)
+		}
+	})
+	if err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
 	}
 
 	return s.status()
@@ -199,5 +231,22 @@ func (s *EndpointService) status() (EndpointStatus, error) {
 		Tools:    e.tools.Names(),
 		Groups:   e.tools.Groups(),
 		Actions:  prefs.Actions,
+		Clients:  clientChoices(e.server.protocol.Clients(), prefs.AskInClient),
 	}, nil
+}
+
+// clientChoices zijn de geziene clients en de gekozen, samen, op naam.
+func clientChoices(seen []SeenClient, askInClient []string) []ClientChoice {
+	choices := []ClientChoice{}
+	for _, client := range seen {
+		choices = append(choices, ClientChoice{Name: client.Name, Seen: true, CanAsk: client.CanAsk, AskInClient: slices.Contains(askInClient, client.Name)})
+	}
+	for _, name := range askInClient {
+		if !slices.ContainsFunc(choices, func(choice ClientChoice) bool { return choice.Name == name }) {
+			choices = append(choices, ClientChoice{Name: name, AskInClient: true})
+		}
+	}
+	slices.SortFunc(choices, func(a, b ClientChoice) int { return strings.Compare(a.Name, b.Name) })
+
+	return choices
 }
