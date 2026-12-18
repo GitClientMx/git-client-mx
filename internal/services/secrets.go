@@ -147,6 +147,56 @@ func (s *SecretService) ScanBranch(ctx context.Context, root, path string) (Secr
 	return result, nil
 }
 
+// ScanPush zoekt geheimen in wat een push van branch publiceert, voor een request naar base: de commits vanaf branch op de remote als
+// die daar al is, anders vanaf base op de remote, anders vanaf de lokale base. Zonder de regels die de gebruiker afzette, zoals Scan: een
+// valse melding zet de gebruiker in de app af. Het wijzigt niets. Een functie en geen methode: alleen het MCP-endpoint gebruikt het, dus
+// het hoort geen binding van de frontend te worden.
+func ScanPush(ctx context.Context, s *SecretService, root, branch, base string) (SecretScan, error) {
+	main, err := s.workspace.mainWorktree(ctx, root)
+	if err != nil {
+		return SecretScan{}, err
+	}
+
+	runner := s.workspace.git
+	head, err := runner.ResolveCommit(ctx, root, "refs/heads/"+branch)
+	if err != nil {
+		return SecretScan{}, &Error{Code: CodeNotFound, Detail: branch}
+	}
+	remote, err := runner.RemoteName(ctx, root)
+	if err != nil {
+		return SecretScan{}, toError(err)
+	}
+
+	from := ""
+	for _, candidate := range []string{"refs/remotes/" + remote + "/" + branch, "refs/remotes/" + remote + "/" + base, "refs/heads/" + base} {
+		if remote == "" && strings.HasPrefix(candidate, "refs/remotes/") {
+			continue
+		}
+		if hash, err := runner.ResolveCommit(ctx, root, candidate); err == nil {
+			from = hash
+
+			break
+		}
+	}
+	if from == "" {
+		return SecretScan{}, &Error{Code: CodeNotFound, Detail: base}
+	}
+
+	matches, partial, err := rangeMatches(ctx, runner, root, from, head, maxSecretCommits)
+	if err != nil {
+		return SecretScan{}, err
+	}
+	dismissed, err := s.store.SecretDismissals(main)
+	if err != nil {
+		return SecretScan{}, &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	result := presentSecrets(matches, dismissed)
+	result.Partial = partial
+
+	return result, nil
+}
+
 // FindBranchInHistory is FindInHistory voor een vondst van ScanBranch: de commits (over alle branches, remotes en
 // tags) waarin de waarde voorkwam of verdween. Voor een geheim dat in de branch zelf staat, zijn dat meestal de
 // commits van de branch; staat het ook in de historie van main of een remote, dan is het al gelekt.

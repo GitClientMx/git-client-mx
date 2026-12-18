@@ -298,7 +298,16 @@
                     </option>
                     <option value="trust" [selected]="client.approval === 'trust'">The program's own question is enough</option>
                   </select>
-                  <span class="approve__hint">{{ clientHint(client) }}</span>
+                  <span class="approve__hint" [class.approve__hint--warn]="client.approval === 'trust' && !client.usesOwnToken">{{ clientHint(client) }}</span>
+                  @if (client.approval === 'trust') {
+                    <span class="approve__token">
+                      @for (option of configKinds(client.name); track option.kind) {
+                        <button type="button" class="button button--small" [disabled]="busy() || !status()?.canCopy" (click)="copy(option.kind, client.name)">
+                          <app-icon name="copy" [size]="13" /> {{ option.label }}
+                        </button>
+                      }
+                    </span>
+                  }
                 </div>
               }
             </div>
@@ -314,11 +323,14 @@
           </li>
           <li>
             <strong>The program's own question is enough</strong>: for a program that already asks you before every action, such as Claude Desktop. Only choose this if
-            that program really asks you: if it is set to approve everything by itself, nobody checks. Push and other things that cannot be undone are always asked
-            here.
+            that program really asks you: if it is set to approve everything by itself, nobody checks. Push, other things that cannot be undone and everything that
+            goes to the forge (issues, comments, pull requests) are always asked here.
           </li>
         </ul>
-        <p class="card__hint">This app recognises a program by the name the program gives itself, so only choose the last option for programs you trust.</p>
+        <p class="card__hint">
+          A program you trust gets a token of its own: copy its configuration here and give it to that program. Another program cannot borrow its name, because without
+          that token this app asks you anyway.
+        </p>
       </section>
 
       <section class="card" aria-labelledby="notes-title">

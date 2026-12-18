@@ -53,7 +53,11 @@ type AuditEntry struct {
 	Tool       string    `json:"tool"`
 	Repository string    `json:"repository"`
 	Title      string    `json:"title"`
-	Outcome    string    `json:"outcome"`
+	// QuoteLabel en Quote zijn de tekst die de client schreef (ConfirmRequest.Quote): een reactie, een beschrijving, een commitbericht.
+	// Zonder geheimen en ingekort (auditQuote). Details niet: daar kan inhoud van de repository in staan, en die bewaart het log nooit.
+	QuoteLabel string `json:"quoteLabel"`
+	Quote      string `json:"quote"`
+	Outcome    string `json:"outcome"`
 	// Detail is bij een mislukte actie de fout.
 	Detail string `json:"detail"`
 	// Count is hoe vaak dit dezelfde aanvraag was: dezelfde aanvragen die niet doorgingen (uit, geweigerd, geen antwoord, mislukt), achter elkaar, zijn één

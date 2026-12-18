@@ -3,7 +3,19 @@ import { ACTION_GROUPS, ACTIONS, offThisWeek, usageByAction, usageText } from '.
 
 function entry(over: Partial<AuditEntry> = {}): AuditEntry {
 
-  return { at: new Date('2026-11-30T12:00:00Z'), client: 'claude-code', tool: 'push', repository: 'demo', title: 'Push main', outcome: 'done', detail: '', count: 1, ...over };
+  return {
+    at: new Date('2026-11-30T12:00:00Z'),
+    client: 'claude-code',
+    tool: 'push',
+    repository: 'demo',
+    title: 'Push main',
+    outcome: 'done',
+    detail: '',
+    quoteLabel: '',
+    quote: '',
+    count: 1,
+    ...over,
+  };
 }
 
 describe('mcp-actions', () => {

@@ -8,7 +8,7 @@ import { AUTO_FETCH_CHOICES, AutoFetchStore } from '../../core/state/auto-fetch-
 import { DictationStore } from '../../core/state/dictation-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Approval, AuditEntry, Backend, BackendEvent, ClientChoice, EndpointStatus, MCPActions } from '../../core/wails/backend';
+import { Approval, AuditEntry, Backend, BackendEvent, ClientChoice, EndpointStatus, MCPActions, McpConfigKind } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { IconName, Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -333,8 +333,12 @@ export class SettingsPage {
   /** Wat er onder een client staat, in gewone taal: wat de keuze betekent, en of hij de vraag van de app kan tonen. */
   protected clientHint(client: ClientChoice): string {
 
+    if (client.approval === 'trust' && !client.usesOwnToken) {
+      return 'Until the program connects with its own token, this app asks you. Give it the configuration below in place of its old one, then restart it.';
+    }
+
     if (client.approval === 'trust') {
-      return 'You say yes or no in the program itself. This app only asks for things that cannot be undone, such as push.';
+      return 'You say yes or no in the program itself. This app still asks for things that cannot be undone, such as push, and for everything that goes to the forge.';
     }
 
     if (client.approval === 'ask') {
@@ -348,6 +352,23 @@ export class SettingsPage {
     return client.canAsk
       ? 'A window in this app asks you. This program could also show the question itself.'
       : 'A window in this app asks you. This program cannot show the question of this app.';
+  }
+
+  /** Voor welke soort client de app de configuratie van een vertrouwde client maakt: bij een bekende naam die ene, anders beide. */
+  protected configKinds(name: string): readonly { kind: McpConfigKind; label: string }[] {
+
+    const code = { kind: 'claudeCode', label: 'Copy command for Claude Code' } as const;
+    const desktop = { kind: 'claudeDesktop', label: 'Copy configuration for Claude Desktop' } as const;
+
+    if (name === 'claude-code') {
+      return [code];
+    }
+
+    if (name.startsWith('claude-ai') || name.startsWith('local-agent-mode-')) {
+      return [desktop];
+    }
+
+    return [code, desktop];
   }
 
   /** Een herkenbare naam voor een bekende client; anders de naam die hij zichzelf gaf. */
@@ -392,14 +413,16 @@ export class SettingsPage {
     this.host.querySelector(`[id="${id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  protected async copy(client: 'claudeCode' | 'claudeDesktop'): Promise<void> {
+  /** Zet de configuratie op het klembord: met het gedeelde token, of met `holder` met het eigen token van die vertrouwde client. */
+  protected async copy(kind: McpConfigKind, holder = ''): Promise<void> {
 
     await this.run(async () => {
-      await this.backend.copyMcpConfig(client);
+      await this.backend.copyMcpConfig(kind, holder);
 
-      const what = client === 'claudeCode' ? 'The command for Claude Code' : 'The configuration for Claude Desktop';
+      const what = kind === 'claudeCode' ? 'The command for Claude Code' : 'The configuration for Claude Desktop';
+      const token = holder === '' ? 'the token' : `the own token of ${this.clientLabel(holder)}`;
 
-      this.toasts.success(`${what} is on the clipboard, with the token. After a minute, the app removes it again.`);
+      this.toasts.success(`${what} is on the clipboard, with ${token}. After a minute, the app removes it again.`);
     });
   }
 
@@ -407,7 +430,7 @@ export class SettingsPage {
 
     const ok = await confirm(this.dialog, {
       title: 'Renew token?',
-      message: 'Clients with the old token can no longer connect; give them the new configuration.',
+      message: 'Clients with the old token can no longer connect, and trusted programs lose their own token too; give them all the new configuration.',
       confirm: 'Renew',
       danger: true,
     });

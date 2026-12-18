@@ -90,7 +90,7 @@ func (p *Protocol) modernRequest(ctx context.Context, id json.RawMessage, messag
 	client := ClientName(meta.ClientInfo.Name)
 	canAsk := canElicit(meta.ClientCapabilities)
 	p.mu.Lock()
-	p.noteClient(client, canAsk)
+	p.noteClient(client, canAsk, incoming.Holder)
 	p.mu.Unlock()
 
 	switch method {
@@ -102,7 +102,7 @@ func (p *Protocol) modernRequest(ctx context.Context, id json.RawMessage, messag
 		return p.listen(id, message.Params, client), true
 	case "tools/list", "prompts/list", "prompts/get", "resources/list", "resources/templates/list", "resources/read", "completion/complete":
 		// Dezelfde antwoorden als het oude protocol, zonder sessie; een sessie-id dat toch meekomt, telt niet.
-		reply := p.HandleIncoming(ctx, withoutMeta(message), Incoming{Client: client})
+		reply := p.HandleIncoming(ctx, withoutMeta(message), Incoming{Client: client, Holder: incoming.Holder})
 
 		return Reply{Body: modernResult(reply.Body, slices.Contains(cacheable, method))}, true
 	default:

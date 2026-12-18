@@ -103,6 +103,9 @@ func askAction(raw json.RawMessage) string {
 	}
 }
 
+// quoteBar gaat voor elke regel van ConfirmRequest.Quote in de vraag in de client.
+const quoteBar = "  │ "
+
 // AskMessage is de tekst van de vraag in de client: wat de vraag in de app ook toont. Past dat niet in maxAskMessage, dan is ok
 // onwaar: de gebruiker moet alles zien wat er gebeurt, dus de app vraagt het dan (zie errTooLong).
 func AskMessage(request ConfirmRequest) (message string, ok bool) {
@@ -118,6 +121,16 @@ func AskMessage(request ConfirmRequest) (message string, ok bool) {
 		for _, line := range request.Details {
 			builder.WriteString("\n" + line)
 		}
+	}
+	// De tekst van de client ingesprongen achter een streep: geen regel ervan lijkt op een regel van de app.
+	if request.Quote != "" {
+		fmt.Fprintf(&builder, "\n\n%s, as the client wrote it:", request.QuoteLabel)
+		for _, line := range strings.Split(request.Quote, "\n") {
+			builder.WriteString("\n" + quoteBar + line)
+		}
+	}
+	if request.Outward {
+		builder.WriteString("\n\nThis goes to the forge, where others can see it.")
 	}
 	if request.Danger {
 		builder.WriteString("\n\nThis cannot simply be undone.")

@@ -675,7 +675,7 @@ func TestCommitAndBranchActions(t *testing.T) {
 	}
 
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "Commit to main" || strings.Join(asked.Details, "|") != "Derde commit||Van Claude.||1 file:|a.txt" {
+	if asked.Title != "Commit to main" || asked.Quote != "Derde commit\n\nVan Claude." || strings.Join(asked.Details, "|") != "1 file:|a.txt" {
 		t.Errorf("confirmation = %+v", asked)
 	}
 

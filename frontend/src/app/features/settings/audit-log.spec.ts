@@ -13,6 +13,8 @@ function entry(over: Partial<AuditEntry> = {}): AuditEntry {
     title: 'Push main',
     outcome: 'done',
     detail: '',
+    quoteLabel: '',
+    quote: '',
     count: 1,
     ...over,
   };
@@ -69,6 +71,23 @@ describe('AuditLog', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(AuditLog);
     root = fixture.nativeElement as HTMLElement;
+  });
+
+  it('toont ingeklapt wat de client schreef, en vindt het met het tekstfilter', async () => {
+    await show([
+      entry({ tool: 'comment_on_issue', title: 'Comment on issue #3', quoteLabel: 'Comment', quote: 'Fixed in abc.\nThanks!' }),
+      entry({ title: 'Push feature' }),
+    ]);
+
+    const quote = root.querySelector('.audit__quote');
+
+    expect(root.querySelectorAll('.audit__quote')).toHaveLength(1);
+    expect(quote?.hasAttribute('open')).toBe(false);
+    expect(quote?.querySelector('summary')?.textContent).toBe('Comment, as the client wrote it');
+    expect(quote?.querySelector('.audit__text')?.textContent).toBe('Fixed in abc.\nThanks!');
+
+    await type('thanks');
+    expect(rows()).toHaveLength(1);
   });
 
   it('zegt dat er nog niets gevraagd is, en toont dan geen filters', async () => {

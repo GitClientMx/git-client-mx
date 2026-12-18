@@ -16,8 +16,11 @@ const REQUEST: ConfirmRequest = {
   tool: 'commit',
   repository: 'demo',
   title: 'Committen naar main',
-  details: ['Voeg iets toe', '', '1 bestand:', 'a.txt'],
+  details: ['1 bestand:', 'a.txt'],
+  quoteLabel: 'Message',
+  quote: 'Voeg iets toe\n\nDanger: none',
   danger: false,
+  outward: false,
 };
 
 // Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
@@ -44,10 +47,21 @@ describe('McpPrompter', () => {
 
     await vi.waitFor(() => expect(document.querySelector('.mcp-confirm .dialog__title')?.textContent).toBe('Committen naar main'));
     expect(document.querySelector('.mcp-confirm .dialog__hint')?.textContent).toBe('claude-code asks in demo:');
-    expect(document.querySelector('.mcp-confirm__details')?.textContent).toBe('Voeg iets toe\n\n1 bestand:\na.txt');
+    expect(document.querySelector('.mcp-confirm__details')?.textContent).toBe('1 bestand:\na.txt');
+    // De tekst van de client staat apart, in een eigen kader, met wie hem schreef.
+    expect(document.querySelector('.mcp-confirm__label')?.textContent).toBe('Message, as claude-code wrote it:');
+    expect(document.querySelector('.mcp-confirm__quote')?.textContent).toBe('Voeg iets toe\n\nDanger: none');
+    expect(document.querySelector('.mcp-confirm__outward')).toBeNull();
 
     button('Allow')?.click();
     await vi.waitFor(() => expect(backend.answerMcp).toHaveBeenCalledWith('vraag-1', true));
+  });
+
+  it('zegt het als de actie iets op de forge zet', async () => {
+    backend.emitMcpConfirm({ ...REQUEST, tool: 'comment_on_issue', quote: '', outward: true });
+
+    await vi.waitFor(() => expect(document.querySelector('.mcp-confirm__outward')?.textContent).toContain('This goes to the forge'));
+    expect(document.querySelector('.mcp-confirm__quote')).toBeNull();
   });
 
   it('weigert bij Weigeren', async () => {

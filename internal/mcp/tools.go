@@ -1333,7 +1333,9 @@ func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, 
 	// Vóór alles wat de vraag gebruikt: het auditlog, de proefaanroep van de assistent en de gebruiker zien dezelfde tekst.
 	request = safeRequest(request)
 	request.Client, request.Tool, request.Repository = c.client, toolName, filepath.Base(c.root)
-	entry := AuditEntry{Client: c.client, Tool: toolName, Repository: request.Repository, Title: request.Title}
+	request.Outward = request.Outward || outwardGroup(group)
+	entry := AuditEntry{Client: c.client, Tool: toolName, Repository: request.Repository, Title: request.Title,
+		QuoteLabel: request.QuoteLabel, Quote: auditQuote(request)}
 
 	// Voor de assistent in de app: zijn eigen groepen, een proefaanroep die alleen de vraag teruggeeft, en de vraag naar het plan.
 	assistant := assistantRunOf(ctx)
@@ -1393,24 +1395,50 @@ func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, 
 	return result, nil
 }
 
-// safeRequest maakt de tekst van een vraag zichtbaar zoals hij is (zie safeText), zodat geen tool dat zelf hoeft te onthouden. De titel
-// is één regel; in Details blijven regeleinden staan, want een bericht van meer regels hoort zo getoond te worden.
+// safeRequest maakt de tekst van een vraag zichtbaar zoals hij is (zie safeText), zodat geen tool dat zelf hoeft te onthouden. Titel en
+// elke regel van Details zijn één regel: een regeleinde wordt zichtbaar, zodat tekst van de client geen regel van de app kan nabootsen.
+// Alleen Quote, de tekst die de client schreef, houdt zijn regels; de app en de vraag in de client tonen hem afgebakend.
 func safeRequest(request ConfirmRequest) ConfirmRequest {
 	request.Title = safeText(request.Title)
+	request.QuoteLabel = safeText(request.QuoteLabel)
 
-	details := make([]string, len(request.Details))
-	for i, detail := range request.Details {
-		lines := strings.Split(strings.ReplaceAll(detail, "\r\n", "\n"), "\n")
-		for j, line := range lines {
-			lines[j] = safeText(line)
-		}
-		details[i] = strings.Join(lines, "\n")
-	}
 	if request.Details != nil {
+		details := make([]string, len(request.Details))
+		for i, detail := range request.Details {
+			details[i] = safeText(detail)
+		}
 		request.Details = details
 	}
 
+	if request.Quote != "" {
+		lines := strings.Split(strings.ReplaceAll(request.Quote, "\r\n", "\n"), "\n")
+		for i, line := range lines {
+			lines[i] = safeText(line)
+		}
+		request.Quote = strings.Join(lines, "\n")
+	}
+
 	return request
+}
+
+// RequestLines zijn de regels van een vraag voor wie geen apart veld voor Quote heeft, zoals het plan van de assistent: Details, en dan
+// Quote onder zijn label.
+func RequestLines(request ConfirmRequest) []string {
+	lines := slices.Clone(request.Details)
+	if request.Quote != "" {
+		if len(lines) > 0 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, request.QuoteLabel+":")
+		lines = append(lines, strings.Split(request.Quote, "\n")...)
+	}
+
+	return lines
+}
+
+// outwardGroup zegt of de acties van group iets op de forge zetten, waar anderen het zien (ConfirmRequest.Outward).
+func outwardGroup(group string) bool {
+	return group == groupIssues || group == groupForge
 }
 
 func (t *Tools) audit(entry AuditEntry, outcome, detail string) {
@@ -1634,15 +1662,13 @@ func (t *Tools) commit(ctx context.Context, c call) (any, error) {
 	if kind == services.OperationMerge {
 		title = "Finish merge on " + target
 	}
-	details := append(strings.Split(message, "\n"), "")
 	paths := make([]string, 0, len(staged))
 	for _, f := range staged {
 		paths = append(paths, f.Path)
 	}
-	details = append(details, countFiles(len(staged))+":")
-	details = append(details, listPaths(paths)...)
+	details := append([]string{countFiles(len(staged)) + ":"}, listPaths(paths)...)
 
-	request := ConfirmRequest{Title: title, Details: details}
+	request := ConfirmRequest{Title: title, Details: details, QuoteLabel: "Message", Quote: message}
 
 	guard := t.stateGuard(c.root, stagedFingerprint, status)
 

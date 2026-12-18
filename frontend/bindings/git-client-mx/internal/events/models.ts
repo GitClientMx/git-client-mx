@@ -74,9 +74,22 @@ export class ConfirmRequest {
     "details": string[];
 
     /**
+     * Quote is tekst die de client zelf schreef (een reactie, een beschrijving), en QuoteLabel wat het is ("Comment"). Hij staat apart
+     * van Details, en wordt omkaderd of ingesprongen getoond, zodat hij geen regel van de app kan nabootsen.
+     */
+    "quoteLabel": string;
+    "quote": string;
+
+    /**
      * Danger: na de actie is het niet zomaar terug te draaien (een push).
      */
     "danger": boolean;
+
+    /**
+     * Outward: de actie zet iets op de forge, waar anderen het zien. De app vraagt het dan altijd zelf, ook bij een client die de
+     * gebruiker vertrouwt (mcp.ApprovalTrust).
+     */
+    "outward": boolean;
 
     /** Creates a new ConfirmRequest instance. */
     constructor($$source: Partial<ConfirmRequest> = {}) {
@@ -98,8 +111,17 @@ export class ConfirmRequest {
         if (!("details" in $$source)) {
             this["details"] = [];
         }
+        if (!("quoteLabel" in $$source)) {
+            this["quoteLabel"] = "";
+        }
+        if (!("quote" in $$source)) {
+            this["quote"] = "";
+        }
         if (!("danger" in $$source)) {
             this["danger"] = false;
+        }
+        if (!("outward" in $$source)) {
+            this["outward"] = false;
         }
 
         Object.assign(this, $$source);

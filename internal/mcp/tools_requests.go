@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/services"
 )
@@ -16,7 +17,10 @@ import (
 // Besluiten:
 //   - Mergen, goedkeuren, labels en reviewers blijven bij de gebruiker op de forge: een request openen en erop reageren is tekst, die de
 //     bevestiging volledig toont; de rest beslist over wat er in de code komt.
-//   - create_pull_request pusht de branch eerst, zonder te forceren, en de bevestiging zegt dat. Dat is dezelfde push als de tool push.
+//   - create_pull_request pusht de branch eerst, zonder te forceren, en de bevestiging zegt dat. Dat is dezelfde push als de tool push, en
+//     dus Danger: ook bij een client die de gebruiker vertrouwt, vraagt de app het zelf.
+//   - Vóór de vraag worden de commits die de push publiceert op geheimen gescand (SecretService.ScanPush). Een zekere vondst weigert de
+//     actie: de agent moet de commits eerst opschonen, of de gebruiker opent de request zelf. Een onzekere vondst staat in de vraag.
 //   - Wat niet kan (geen forge die de app kent, geen token), wordt gezegd vóór de vraag aan de gebruiker.
 
 const (
@@ -139,10 +143,15 @@ func (t *Tools) createPullRequest(ctx context.Context, c call) (any, error) {
 	if in.Draft {
 		details = append(details, "As a draft.")
 	}
-	if body != "" {
-		details = append(details, "", "Description: "+body)
+	checked, err := t.pushSecrets(ctx, c.root, branch, base)
+	if err != nil {
+		return nil, err
 	}
-	request := ConfirmRequest{Title: fmt.Sprintf("Open a %s: %s", support.Name, safeText(title)), Details: details}
+	details = append(details, checked...)
+	request := ConfirmRequest{Title: fmt.Sprintf("Open a %s: %s", support.Name, safeText(title)), Details: details, Danger: true}
+	if body != "" {
+		request.QuoteLabel, request.Quote = "Description", body
+	}
 
 	return t.act(ctx, c, groupForge, "create_pull_request", request, func() (any, error) {
 		created, err := t.services.Requests.CreatePullRequest(ctx, c.root, services.PullRequestInput{
@@ -190,12 +199,10 @@ func (t *Tools) commentOnPullRequest(ctx context.Context, c call) (any, error) {
 	}
 
 	request := ConfirmRequest{
-		Title: fmt.Sprintf("Comment on %s #%d", support.Name, in.Number),
-		Details: []string{
-			"On " + support.Host + ", in your name. You can delete it there.",
-			"",
-			"Comment: " + body,
-		},
+		Title:      fmt.Sprintf("Comment on %s #%d", support.Name, in.Number),
+		Details:    []string{"On " + support.Host + ", in your name. You can delete it there."},
+		QuoteLabel: "Comment",
+		Quote:      body,
 	}
 
 	return t.act(ctx, c, groupForge, "comment_on_pull_request", request, func() (any, error) {
@@ -210,4 +217,58 @@ func (t *Tools) commentOnPullRequest(ctx context.Context, c call) (any, error) {
 
 		return fmt.Sprintf("Posted a comment on %s #%d: %s", support.Name, in.Number, posted.URL), nil
 	})
+}
+
+// maxPushSecretsShown is hoeveel vondsten de weigering of de vraag van create_pull_request noemt.
+const maxPushSecretsShown = 10
+
+// pushSecrets scant wat de push van branch publiceert. Een zekere vondst is een toolfout; onzekere vondsten, en een scan die niet elke
+// commit apart zag, worden regels voor de vraag. Zonder Services.Secrets zegt een regel dat er niet gescand is.
+func (t *Tools) pushSecrets(ctx context.Context, root, branch, base string) ([]string, error) {
+	if t.services.Secrets == nil {
+		return []string{"The commits are not checked for secrets."}, nil
+	}
+
+	scan, err := services.ScanPush(ctx, t.services.Secrets, root, branch, base)
+	if err != nil {
+		return nil, err
+	}
+
+	var sure, unsure []string
+	for _, finding := range scan.Findings {
+		where := fmt.Sprintf("%s:%d (%s, %s)", safeText(finding.Path), finding.Line, finding.Kind, finding.Masked)
+		if finding.Commit != "" {
+			where += " in " + git.ShortHash(finding.Commit)
+		}
+		if finding.Low {
+			unsure = append(unsure, where)
+		} else {
+			sure = append(sure, where)
+		}
+	}
+
+	if len(sure) > 0 {
+		return nil, toolError(fmt.Sprintf("Nothing was pushed: the commits of %s contain what looks like a secret: %s. Remove it from the commits "+
+			"first (a later commit that deletes it is not enough, the push would still publish it), or leave opening the request to the user.",
+			branch, shown(sure)))
+	}
+
+	var lines []string
+	if len(unsure) > 0 {
+		lines = append(lines, "", "Might be a secret, check before you allow: "+shown(unsure))
+	}
+	if scan.Partial {
+		lines = append(lines, "There are many commits: only the newest were checked for secrets one by one.")
+	}
+
+	return lines, nil
+}
+
+// shown is list, met hooguit maxPushSecretsShown en dan hoeveel er nog zijn.
+func shown(list []string) string {
+	if len(list) <= maxPushSecretsShown {
+		return strings.Join(list, "; ")
+	}
+
+	return fmt.Sprintf("%s; and %d more", strings.Join(list[:maxPushSecretsShown], "; "), len(list)-maxPushSecretsShown)
 }

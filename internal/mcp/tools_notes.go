@@ -139,7 +139,7 @@ func (t *Tools) remember(ctx context.Context, c call) (any, error) {
 	if len(existing) == 1 && strings.EqualFold(existing[0].Topic, topic) {
 		title = "Replace the note: " + textutil.Cut(topic, 60)
 	}
-	request := ConfirmRequest{Title: title, Details: strings.Split(text, "\n")}
+	request := ConfirmRequest{Title: title, QuoteLabel: "Note", Quote: text}
 
 	return t.act(ctx, c, groupNotes, "remember", request, func() (any, error) {
 		note, replaced, err := t.services.Notes.Remember(ctx, c.root, c.client, in.Topic, in.Text)

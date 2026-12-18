@@ -95,7 +95,7 @@ func TestCloseIssueTool(t *testing.T) {
 	}
 
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "Close issue #14" || !strings.Contains(strings.Join(asked.Details, "\n"), "Fixed in 1a2b3c4.") {
+	if asked.Title != "Close issue #14" || asked.QuoteLabel != "Comment" || asked.Quote != "Fixed in 1a2b3c4." || !asked.Outward {
 		t.Errorf("confirmation = %+v", asked)
 	}
 	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "close_issue" || last.Outcome != OutcomeDone {
@@ -175,7 +175,8 @@ func TestCreateIssueTool(t *testing.T) {
 	}
 
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "Create issue: Crash on start" || !strings.Contains(strings.Join(asked.Details, "\n"), "Steps:") || !strings.Contains(asked.Details[0], "assigned to you") {
+	if asked.Title != "Create issue: Crash on start" || asked.QuoteLabel != "Description" || !strings.HasPrefix(asked.Quote, "Steps:") ||
+		!strings.Contains(asked.Details[0], "assigned to you") || !asked.Outward {
 		t.Errorf("confirmation = %+v", asked)
 	}
 	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "create_issue" || last.Outcome != OutcomeDone {
@@ -274,10 +275,12 @@ func TestCommentOnIssueTool(t *testing.T) {
 	}
 
 	asked := r.app.asked[len(r.app.asked)-1]
-	if asked.Title != "Comment on issue #14" || !strings.Contains(strings.Join(asked.Details, "\n"), "Voortgang: de adapters staan.") {
+	if asked.Title != "Comment on issue #14" || asked.Quote != "Voortgang: de adapters staan." || !asked.Outward {
 		t.Errorf("confirmation = %+v", asked)
 	}
-	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "comment_on_issue" || last.Outcome != OutcomeDone {
+	// Het auditlog bewaart wat er op de forge kwam.
+	if last := r.app.audited[len(r.app.audited)-1]; last.Tool != "comment_on_issue" || last.Outcome != OutcomeDone ||
+		last.QuoteLabel != "Comment" || last.Quote != "Voortgang: de adapters staan." {
 		t.Errorf("audit = %+v", last)
 	}
 

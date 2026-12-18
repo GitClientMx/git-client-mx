@@ -196,6 +196,6 @@ export class AuditLog {
       return true;
     }
 
-    return [entry.client, entry.tool, entry.title, entry.repository, entry.detail].some((field) => field.toLowerCase().includes(needle));
+    return [entry.client, entry.tool, entry.title, entry.repository, entry.detail, entry.quote].some((field) => field.toLowerCase().includes(needle));
   }
 }

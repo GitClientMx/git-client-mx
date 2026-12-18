@@ -21,6 +21,13 @@ export class AuditEntry {
     "tool": string;
     "repository": string;
     "title": string;
+
+    /**
+     * QuoteLabel en Quote zijn de tekst die de client schreef (ConfirmRequest.Quote): een reactie, een beschrijving, een commitbericht.
+     * Zonder geheimen en ingekort (auditQuote). Details niet: daar kan inhoud van de repository in staan, en die bewaart het log nooit.
+     */
+    "quoteLabel": string;
+    "quote": string;
     "outcome": string;
 
     /**
@@ -50,6 +57,12 @@ export class AuditEntry {
         }
         if (!("title" in $$source)) {
             this["title"] = "";
+        }
+        if (!("quoteLabel" in $$source)) {
+            this["quoteLabel"] = "";
+        }
+        if (!("quote" in $$source)) {
+            this["quote"] = "";
         }
         if (!("outcome" in $$source)) {
             this["outcome"] = "";
@@ -94,6 +107,13 @@ export class ClientChoice {
      */
     "approval": string;
 
+    /**
+     * OwnToken: de app heeft een eigen token voor deze client (bij ApprovalTrust); UsesOwnToken: hij verbond er sinds de start ook mee.
+     * Zonder dat laatste geldt trust nog niet, en vraagt de app het zelf.
+     */
+    "ownToken": boolean;
+    "usesOwnToken": boolean;
+
     /** Creates a new ClientChoice instance. */
     constructor($$source: Partial<ClientChoice> = {}) {
         if (!("name" in $$source)) {
@@ -107,6 +127,12 @@ export class ClientChoice {
         }
         if (!("approval" in $$source)) {
             this["approval"] = "";
+        }
+        if (!("ownToken" in $$source)) {
+            this["ownToken"] = false;
+        }
+        if (!("usesOwnToken" in $$source)) {
+            this["usesOwnToken"] = false;
         }
 
         Object.assign(this, $$source);
