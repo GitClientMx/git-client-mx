@@ -83,6 +83,21 @@ export class RoutineStore {
     return this.change((root) => this.backend.editRoutine(root, routine.id, title, task));
   }
 
+  /**
+   * Neemt de nieuwe standaardtekst van een ingebouwde routine over (met de aanpassingen van de gebruiker erin), of
+   * laat de eigen tekst staan als `task` null is. Daarna biedt de lijst de nieuwe tekst niet meer aan.
+   */
+  takeNewDefault(routine: RoutineInfo, title: string, task: string | null): Promise<boolean> {
+
+    return this.change(async (root) => {
+      if (task !== null) {
+        await this.backend.editRoutine(root, routine.id, title, task);
+      }
+
+      await this.backend.markRoutineDefaultSeen(root, routine.id);
+    });
+  }
+
   /** Pauzeert een routine. */
   pause(routine: RoutineInfo): Promise<boolean> {
 

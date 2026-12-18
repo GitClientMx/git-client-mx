@@ -86,6 +86,10 @@ starts with five routines, **Fix newly failing tests**, **Prepare a release**, *
   resume it. Next to it, **Run now**, **Edit** (the pencil: the title and the task) and the bin form one group.
 - **The bin** removes a routine, after a question; it turns red when you point at it. That works for the built-in routines too: *You can add it back later*, with
   **Add it back** at the bottom of the list. The bin is off while the routine's branch is still open: merge or reject the branch first.
+- **A newer standard text.** The task of a built-in routine is saved with your repository, so a newer version of the app does not
+  replace it by itself. When the app's standard text has changed since, the card says *The app has a newer standard text for this
+  routine*. **Review the new text** opens it in the routine dialog, where you can add your own lines before you save it; **Keep mine**
+  leaves your task as it is. Either way the card stops asking until the app's text changes again.
 - **Open branches at most** (with **−** and **+**) limits how many unfinished routine branches there can be (3 by default). A routine that still has an open
   branch does not start: the list says *Cannot run now* and why. A branch is open until it is merged or rejected.
 - **Three rejections in a row pause the routine**, with the reason and a notification, until you resume it. Resuming starts with a clean slate.

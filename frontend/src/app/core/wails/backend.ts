@@ -993,6 +993,12 @@ export class Backend {
     return call(() => RoutineService.Edit(root, id, title, task));
   }
 
+  /** Onthoudt dat de gebruiker de nieuwe standaardtekst van een ingebouwde routine zag (`newDefault`); de opdracht blijft. */
+  markRoutineDefaultSeen(root: string, id: string): Promise<void> {
+
+    return call(() => RoutineService.MarkDefaultSeen(root, id));
+  }
+
   /** Pauzeert een routine. */
   pauseRoutine(root: string, id: string): Promise<void> {
 

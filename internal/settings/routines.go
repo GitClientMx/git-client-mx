@@ -33,6 +33,10 @@ type Routine struct {
 	Task string `json:"task"`
 	// Builtin is true voor een ingebouwde routine. Ook die is te schrappen (RoutineSet.Removed) en terug te zetten.
 	Builtin bool `json:"builtin"`
+	// BaseTask is bij een ingebouwde routine de standaardtekst waar Task van uitging, of die de gebruiker het laatst
+	// zag. Is de standaardtekst in de app sindsdien veranderd, dan biedt de lijst de nieuwe aan. Leeg bij een eigen
+	// routine, en bij een ingebouwde die van voor dit veld is.
+	BaseTask string `json:"baseTask,omitempty"`
 	// Paused: de routine start niet meer, tot de gebruiker hem hervat. PausedReason zegt waarom.
 	Paused       bool   `json:"paused"`
 	PausedReason string `json:"pausedReason"`

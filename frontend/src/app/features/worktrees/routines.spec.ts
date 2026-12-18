@@ -31,6 +31,7 @@ function routine(overrides: Partial<RoutineInfo> = {}): RoutineInfo {
     rejected: 0,
     canRun: true,
     whyNot: '',
+    newDefault: '',
     ...overrides,
   };
 }
@@ -317,6 +318,42 @@ describe('Routines op de worktrees-pagina', () => {
     expect(message).toContain('It can only leave a branch');
     await vi.waitFor(() => expect(backend.setRoutineSchedule).toHaveBeenCalledWith(REPOSITORY.root, 'tests', 'daily'));
     expect(document.querySelector('.confirm')).toBeNull();
+  });
+
+  it('biedt een nieuwere standaardtekst aan en bewaart die uit de dialoog', async () => {
+    backend.routines.mockResolvedValue(list([routine({ id: 'release', title: 'Prepare a release', task: 'Old steps', newDefault: 'New steps' })]));
+    const root = await render();
+
+    expect(root.querySelector('.routine__update')?.textContent).toContain('newer standard text');
+    button(root, 'Review the new text')?.click();
+    await vi.waitFor(async () => {
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(document.querySelector('.routine-dialog textarea')).not.toBeNull();
+    });
+
+    const dialog = document.querySelector<HTMLElement>('.routine-dialog')!;
+
+    expect(dialog.querySelector('textarea')?.value).toBe('New steps');
+    button(dialog, 'Save')?.click();
+
+    await vi.waitFor(() => expect(backend.markRoutineDefaultSeen).toHaveBeenCalledWith(REPOSITORY.root, 'release'));
+    expect(backend.editRoutine).toHaveBeenCalledWith(REPOSITORY.root, 'release', 'Prepare a release', 'New steps');
+  });
+
+  it('houdt de eigen tekst met Keep mine', async () => {
+    backend.routines.mockResolvedValue(list([routine({ id: 'release', task: 'Old steps', newDefault: 'New steps' })]));
+    const root = await render();
+
+    button(root, 'Keep mine')?.click();
+
+    await vi.waitFor(() => expect(backend.markRoutineDefaultSeen).toHaveBeenCalledWith(REPOSITORY.root, 'release'));
+    expect(backend.editRoutine).not.toHaveBeenCalled();
+  });
+
+  it('toont geen aanbod zonder nieuwere standaardtekst', async () => {
+    const root = await render();
+
+    expect(root.querySelector('.routine__update')).toBeNull();
   });
 
   it('zet de prullenbak uit bij een open branch en zegt waarom', async () => {

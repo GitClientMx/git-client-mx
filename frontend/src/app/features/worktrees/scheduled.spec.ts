@@ -57,6 +57,7 @@ function routine(overrides: Partial<RoutineInfo> = {}): RoutineInfo {
     rejected: 0,
     canRun: true,
     whyNot: '',
+    newDefault: '',
     ...overrides,
   };
 }
