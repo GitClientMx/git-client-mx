@@ -66,7 +66,7 @@ func TestNotesServiceEditAndDelete(t *testing.T) {
 	second, _, _ := agent.Remember(ctx, dir, "A", "two", "text two")
 
 	edited, err := notes.Update(ctx, dir, first.ID, "one (edited)", "better")
-	if err != nil || edited.Text != "better" || edited.Agent != "A" {
+	if err != nil || edited.Text != "better" || edited.Agent != "A" || !edited.ByUser {
 		t.Fatalf("Update = %+v, %v", edited, err)
 	}
 	if _, err := notes.Update(ctx, dir, first.ID, "TWO", "x"); err == nil {

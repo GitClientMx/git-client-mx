@@ -860,7 +860,7 @@ export class AgentNote {
     "agent": string;
 
     /**
-     * ByUser zegt dat de gebruiker de tekst in de app schreef, bewerkte of uit CLAUDE.md haalde. Oude notities van voor dit veld
+     * ByUser zegt dat de gebruiker de tekst in de app schreef, bewerkte of uit CLAUDE.md haalde; het gaat voor Agent. Oude notities van voor dit veld
      * hebben het niet, ook als de gebruiker ze schreef: die blijven onbekend (#143).
      */
     "byUser": boolean;

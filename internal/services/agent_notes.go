@@ -42,7 +42,7 @@ type AgentNote struct {
 	Text  string `json:"text"`
 	// Agent is de naam die de MCP-client opgaf, of leeg (de gebruiker schreef hem, of onbekend).
 	Agent string `json:"agent"`
-	// ByUser zegt dat de gebruiker de tekst in de app schreef, bewerkte of uit CLAUDE.md haalde. Oude notities van voor dit veld
+	// ByUser zegt dat de gebruiker de tekst in de app schreef, bewerkte of uit CLAUDE.md haalde; het gaat voor Agent. Oude notities van voor dit veld
 	// hebben het niet, ook als de gebruiker ze schreef: die blijven onbekend (#143).
 	ByUser  bool      `json:"byUser"`
 	Created time.Time `json:"created"`
@@ -320,9 +320,9 @@ func (s *NotesService) Update(ctx context.Context, root, id, topic, text string)
 		return AgentNote{}, invalidArgument("another note already has this topic")
 	}
 
-	// Wat er nu staat, is van de gebruiker, ook als een agent de notitie begon.
+	// Wat er nu staat, is van de gebruiker; Agent zegt nog welke agent de notitie begon.
 	note := &file.Notes[index]
-	note.Topic, note.Text, note.Agent, note.ByUser, note.Updated = topic, text, "", true, time.Now().UTC()
+	note.Topic, note.Text, note.ByUser, note.Updated = topic, text, true, time.Now().UTC()
 
 	return *note, writeJSONState(path, file)
 }
