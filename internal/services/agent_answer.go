@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"git-client-mx/internal/textutil"
 )
 
 // Een agent die de gebruiker iets vraagt (report_status met waiting, eventueel met options), krijgt
@@ -42,7 +44,9 @@ func (s *WorktreeService) Answer(ctx context.Context, root, path, answer string)
 }
 
 // validAnswer controleert het antwoord van de gebruiker: niet leeg, hoogstens MaxAgentAnswer
-// tekens, en geen stuurtekens behalve regeleinden en tabs. Een Windows-regeleinde wordt \n.
+// tekens, en geen stuurtekens behalve regeleinden en tabs. Een Windows-regeleinde wordt \n, en
+// onzichtbare opmaaktekens worden zichtbaar (textutil.Reveal): wat de gebruiker plakte, kan ze
+// bevatten, en de agent leest wat de gebruiker niet zag.
 func validAnswer(answer string) (string, error) {
 	answer = strings.TrimSpace(strings.ReplaceAll(answer, "\r\n", "\n"))
 	switch {
@@ -54,7 +58,7 @@ func validAnswer(answer string) (string, error) {
 		return "", invalidArgument("the answer must not contain control characters")
 	}
 
-	return answer, nil
+	return textutil.Reveal(answer), nil
 }
 
 // answerPrompt is de tekst voor de agent: zijn vraag, het antwoord, en dat hij verder kan. Met id

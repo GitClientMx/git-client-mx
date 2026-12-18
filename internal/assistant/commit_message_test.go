@@ -25,6 +25,8 @@ func TestParseCommitMessage(t *testing.T) {
 		{"Voeg stash toe\n\nOmdat het kan.\nEn moet.", CommitMessage{Summary: "Voeg stash toe", Description: "Omdat het kan.\nEn moet."}},
 		{"```text\nfix: lege lijst\n\nUitleg\n```", CommitMessage{Summary: "fix: lege lijst", Description: "Uitleg"}},
 		{"\"Tussen aanhalingstekens\"\r\n", CommitMessage{Summary: "Tussen aanhalingstekens"}},
+		// Onzichtbare tekens die Claude uit een diff overnam, staan zichtbaar in het voorstel.
+		{"Fix" + string(rune(0x202E)) + "\n\nZie" + string(rune(0xE0041)), CommitMessage{Summary: "Fix⟦U+202E⟧", Description: `Zie⟦tags: "A"⟧`}},
 	}
 
 	for _, tt := range tests {

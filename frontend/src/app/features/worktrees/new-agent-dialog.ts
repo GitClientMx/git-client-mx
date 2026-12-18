@@ -42,6 +42,8 @@ export interface NewAgentIssue {
   url: string;
   /** "open" of "closed", zoals de forge het zegt. */
   state: string;
+  /** De issue had onzichtbare tekens die een model wel leest; de opdracht toont ze als `⟦U+202E⟧` of `⟦tags: "…"⟧`. */
+  hidden?: boolean;
 }
 
 /** Een naam en een opdracht die al ingevuld staan, bijvoorbeeld uit een issue. */
@@ -116,6 +118,12 @@ const STARTS: readonly StartOption[] = [
               <button type="button" class="quiet new-agent__open" (click)="openPage(from.url)">Open issue ↗</button>
             }
           </div>
+          @if (from.hidden) {
+            <p class="new-agent__hidden" role="alert">
+              This issue contains invisible characters that Claude would read but you would not see. They are shown in the task as
+              <span class="mono">⟦…⟧</span>; read those parts before you start the agent.
+            </p>
+          }
         }
 
         @if (failure; as failed) {

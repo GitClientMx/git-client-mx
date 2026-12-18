@@ -75,7 +75,7 @@ describe('LinkedText', () => {
 
   it('toont de titel en de stand van #12 in de tooltip zodra de muis erop komt, en vraagt het één keer', async () => {
     backend.issueDetails.mockResolvedValue({
-      supported: true, found: true, number: 12, url: '', title: 'Retry on 503', body: '', state: 'open', author: 'ann', key: '', status: '',
+      supported: true, found: true, number: 12, url: '', title: 'Retry on 503', body: '', state: 'open', author: 'ann', key: '', status: '', hidden: false,
     });
     const root = await render();
 
@@ -95,7 +95,7 @@ describe('LinkedText', () => {
   it('toont de titel en de stand van PROJ-45 uit de tracker als die een API-koppeling heeft', async () => {
     backend.issueLinks.mockResolvedValue({ forgeUrl: '', trackers: [tracker('PROJ', 'https://jira.example/browse/{id}', 'jira-cloud')] });
     backend.trackerDetails.mockResolvedValue({
-      supported: true, found: true, number: 0, url: '', title: 'Fix the login', body: '', state: 'open', author: '', key: 'PROJ-45', status: 'In Progress',
+      supported: true, found: true, number: 0, url: '', title: 'Fix the login', body: '', state: 'open', author: '', key: 'PROJ-45', status: 'In Progress', hidden: false,
     });
     const root = await render();
 

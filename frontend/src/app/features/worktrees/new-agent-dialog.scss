@@ -70,6 +70,17 @@
     font-size: var(--font-size-sm);
   }
 
+  // Onzichtbare tekens in de issue: dezelfde waarschuwingskleur als de balken van Groups.
+  &__hidden {
+    margin: 0;
+    padding: 6px var(--space-3);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--color-warning) 8%, var(--color-bg));
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+  }
+
   &__state {
     display: inline-flex;
     align-items: center;

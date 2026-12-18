@@ -287,8 +287,9 @@ func (t *Tools) callIn(ctx context.Context, root, client string, item tool, args
 
 	result, err := item.run(ctx, call{client: client, root: root, args: args})
 	if err != nil {
-		return Outcome{Text: describe(err), IsError: true}
+		return Outcome{Text: textutil.Reveal(describe(err)), IsError: true}
 	}
+	result = revealResult(result)
 
 	outcome := Outcome{Text: render(result)}
 	if item.OutputSchema != nil {
@@ -362,6 +363,51 @@ func render(result any) string {
 	}
 
 	return text
+}
+
+// revealResult maakt in het antwoord van een tool de tekens zichtbaar die de gebruiker niet ziet en een model wel leest (textutil.Reveal):
+// in een issue, een commitbericht, een bestand of een naam. Zo staat in wat het model leest wat er in de app te zien is. Een antwoord zonder
+// zulke tekens blijft zoals het is; een object met zulke tekens wordt JSON zonder, met elke tekst en elke sleutel zichtbaar gemaakt.
+func revealResult(result any) any {
+	if text, ok := result.(string); ok {
+		return textutil.Reveal(text)
+	}
+
+	raw := encode(result)
+	// encoding/json schrijft U+2028 en U+2029 als \u2028 en \u2029; een model leest ze toch als het teken.
+	if !textutil.HasHidden(string(raw)) && !bytes.Contains(raw, []byte(`\u2028`)) && !bytes.Contains(raw, []byte(`\u2029`)) {
+		return result
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if decoder.Decode(&value) != nil {
+		return result
+	}
+
+	return revealValue(value)
+}
+
+// revealValue is revealResult voor een gedecodeerde JSON-waarde.
+func revealValue(value any) any {
+	switch v := value.(type) {
+	case string:
+		return textutil.Reveal(v)
+	case []any:
+		for i, item := range v {
+			v[i] = revealValue(item)
+		}
+	case map[string]any:
+		revealed := make(map[string]any, len(v))
+		for key, item := range v {
+			revealed[textutil.Reveal(key)] = revealValue(item)
+		}
+
+		return revealed
+	}
+
+	return value
 }
 
 // describe maakt een fout leesbaar voor het model: de code van de service, met wat git zei.

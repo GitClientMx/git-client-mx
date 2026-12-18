@@ -59,6 +59,13 @@ export function issueInitial(issue: IssueDetails): NewAgentInitial {
   return {
     name: issue.key === '' ? issueAgentName(issue.number) : `issue-${issue.key.toLowerCase()}`,
     task: issueTask(issue),
-    issue: { number: issue.number, ...(issue.key === '' ? {} : { key: issue.key }), title: issue.title, url: issue.url, state: issue.state },
+    issue: {
+      number: issue.number,
+      ...(issue.key === '' ? {} : { key: issue.key }),
+      title: issue.title,
+      url: issue.url,
+      state: issue.state,
+      ...(issue.hidden ? { hidden: true } : {}),
+    },
   };
 }

@@ -1538,10 +1538,10 @@ export function createFakeBackend(): FakeBackend {
     setDefaultRemote: () => vi.fn<Backend['setDefaultRemote']>().mockResolvedValue([]),
     moveRemote: () => vi.fn<Backend['moveRemote']>().mockResolvedValue(MOVED),
     issueDetails: () => vi.fn<Backend['issueDetails']>().mockResolvedValue({
-      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
+      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '', hidden: false,
     }),
     trackerDetails: () => vi.fn<Backend['trackerDetails']>().mockResolvedValue({
-      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '',
+      supported: false, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '', hidden: false,
     }),
     saveIssueTrackers: () => vi.fn<Backend['saveIssueTrackers']>().mockImplementation((_root, trackers) => Promise.resolve(trackers)),
     pullRequestStatus: () => vi.fn<Backend['pullRequestStatus']>().mockResolvedValue(requestInfo()),

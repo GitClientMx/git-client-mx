@@ -95,7 +95,7 @@ describe('DossierIssues', () => {
     const url = 'https://forge.example/team/app/issues/9';
 
     backend.issueDetails.mockResolvedValue({
-      supported: true, found: true, number: 9, url, title: 'Retention per repository', body: 'Keep snapshots longer.', state: 'open', author: 'ruben', key: '', status: '',
+      supported: true, found: true, number: 9, url, title: 'Retention per repository', body: 'Keep snapshots longer.', state: 'open', author: 'ruben', key: '', status: '', hidden: false,
     });
 
     const { root } = await render(activity({ issues: [issue(9, { title: 'Retention per repository' })] }));
