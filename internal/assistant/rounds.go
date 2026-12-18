@@ -47,7 +47,7 @@ func textRound(parts ...PromptPart) round {
 func resultRound(results []roundResult, labels []string) round {
 	r := round{results: results}
 	for i, result := range results {
-		r.parts = append(r.parts, newPart(fmt.Sprintf("result:%d", i), labels[i], result.text, true))
+		r.parts = append(r.parts, othersPart(fmt.Sprintf("result:%d", i), labels[i], "", result.text, true))
 	}
 
 	return r

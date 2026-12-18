@@ -15,8 +15,8 @@ const PREVIEW: PromptPreview = {
     remote: false,
     system: 'Instructions.',
     parts: [
-      { id: 'context', label: 'What the app knows', text: 'status\nclean', optional: true, redactions: 0 },
-      { id: 'question', label: 'Question', text: 'Why?', optional: false, redactions: 0 },
+      { id: 'context', label: 'What the app knows', text: 'status\nclean', optional: true, redactions: 0, others: false },
+      { id: 'question', label: 'Question', text: 'Why?', optional: false, redactions: 0, others: false },
     ],
   },
   confirm: true,

@@ -43,7 +43,7 @@ func TestBuildHandoverSummaryPromptHasAStrikablePartPerSection(t *testing.T) {
 	}
 
 	all := prompt.User(nil)
-	for _, want := range []string{"on the branch agent/one", "## The task\n- Add rate limiting", "## not a heading"} {
+	for _, want := range []string{"on the branch agent/one", "## The task\n<data-", "- Add rate limiting", "## not a heading"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the prompt lacks %q:\n%s", want, all)
 		}

@@ -5,7 +5,7 @@ import { SentGate } from '../../core/state/prompt-gate';
 import { PromptPart, PromptPreview } from '../../core/wails/backend';
 import { splitRedacted } from '../../shared/redacted-text';
 import { openDialog } from '../../shared/ui/open-dialog';
-import { hasRemaining, keptText, lineId, partLines } from './struck';
+import { hasRemaining, isFenceLine, keptText, lineId, partLines } from './struck';
 import { inputChecked } from '../../shared/format';
 import { toggled } from '../../shared/toggled';
 
@@ -72,7 +72,10 @@ export interface SentData {
                     @for (line of lines(part); track $index) {
                       <li class="sent__line" [class.sent__line--struck]="isLineStruck(part, $index)">
                         <label>
-                          <input type="checkbox" [checked]="!isLineStruck(part, $index)" [attr.aria-label]="'Send line ' + ($index + 1)" (change)="toggleLine(part, $index)" />
+                          <input
+                            type="checkbox" [checked]="!isLineStruck(part, $index)" [disabled]="fenced(part, $index)"
+                            [attr.aria-label]="'Send line ' + ($index + 1)" (change)="toggleLine(part, $index)"
+                          />
                           <code class="sent__code">@for (segment of segmentsOf(line); track $index) {<span [class.sent__redacted]="segment.redacted">{{ segment.text }}</span>}</code>
                         </label>
                       </li>
@@ -234,7 +237,13 @@ export class SentDialog {
 
   protected isLineStruck(part: PromptPart, index: number): boolean {
 
-    return this.struck().has(lineId(part, index));
+    return this.struck().has(lineId(part, index)) && !isFenceLine(part, index);
+  }
+
+  /** De afbakening van tekst van anderen gaat altijd mee; hij is niet door te strepen. */
+  protected fenced(part: PromptPart, index: number): boolean {
+
+    return isFenceLine(part, index);
   }
 
   /** Hoeveel regels van het stuk zijn doorgestreept. */

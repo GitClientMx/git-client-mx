@@ -124,7 +124,7 @@ func TestBranchReviewWaitsForTheUserAndSendsWhatIsLeft(t *testing.T) {
 			excluded = append(excluded, part.ID)
 		}
 		if part.Label == "a.txt" {
-			excluded = append(excluded, part.ID+LineMark+"0")
+			excluded = append(excluded, part.ID+LineMark+"1") // regel 0 is de afbakening
 		}
 	}
 	s.ResolveApproval(context.Background(), event.Text, true, excluded)
@@ -282,7 +282,7 @@ func TestRoundMessageReplacesAStruckToolResult(t *testing.T) {
 		t.Fatalf("prompt = %+v", prompt)
 	}
 
-	sent := r.sent("sys", []string{"result:0", "result:1#0"})
+	sent := r.sent("sys", []string{"result:0", "result:1#1"})
 	if !strings.Contains(sent, leftOut) || strings.Contains(sent, "eerste") || strings.Contains(sent, "tweede") || !strings.Contains(sent, "regel") {
 		t.Errorf("sent = %q", sent)
 	}

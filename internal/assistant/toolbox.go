@@ -75,6 +75,14 @@ type Toolbox interface {
 	Playbook(name string, args map[string]string) (string, error)
 }
 
+// contentTools zijn de leestools van de app die tekst uit de repository teruggeven die anderen schreven: commitberichten, diffs,
+// bestanden, notities en berichten van agents. Net als bij een tool van de forge (Outward) krijgt een plan daarna een waarschuwing.
+var contentTools = map[string]bool{
+	"get_commit": true, "get_diff": true, "get_hunks": true, "get_log": true, "get_blame": true, "search_files": true,
+	"get_stash": true, "get_snapshot": true, "get_conflict": true, "compare_refs": true, "get_reflog": true, "get_outgoing": true,
+	"get_bisect_log": true, "list_notes": true, "recall": true, "list_worktrees": true, "get_lessons": true,
+}
+
 // toolNames zijn de namen van de ingebouwde tools; een tool van de app met dezelfde naam valt weg.
 var toolNames = []string{"git", "propose_plan"}
 
@@ -275,7 +283,7 @@ func (m *Manager) appTool(ctx context.Context, c *conversation, name string, inp
 		return text, isError, true
 	}
 
-	if spec.Outward {
+	if spec.Outward || contentTools[name] {
 		// Wat hij teruggeeft is tekst van anderen: een plan dat hierna komt, krijgt een waarschuwing (zie planTool).
 		m.mu.Lock()
 		c.sawOutside = true
@@ -376,6 +384,9 @@ func (m *Manager) actionTool(ctx context.Context, c *conversation, spec ToolSpec
 			if reason == "" {
 				reason = p.Title
 			}
+		case planned.Pending != "":
+			// Het plan kon niet tonen wat deze stap doet (hij hing af van een eerdere stap): de gebruiker keurde hem dus blind goed.
+			reason = "The plan could not show this step in advance; this is what it does."
 		case planned.Title != "" && (planned.Title != textutil.Cut(redact.Secrets(p.Title), 300) || !slices.Equal(planned.Details, p.Details)):
 			reason = "This is not what the plan showed for this step."
 		default:

@@ -901,6 +901,12 @@ export class PromptPart {
      */
     "redactions": number;
 
+    /**
+     * Others: Text bevat tekst van anderen (een diff, commitberichten, een notitie), afgebakend door fence. Een regel van de
+     * afbakening blijft altijd staan, ook als de gebruiker hem doorstreept.
+     */
+    "others": boolean;
+
     /** Creates a new PromptPart instance. */
     constructor($$source: Partial<PromptPart> = {}) {
         if (!("id" in $$source)) {
@@ -917,6 +923,9 @@ export class PromptPart {
         }
         if (!("redactions" in $$source)) {
             this["redactions"] = 0;
+        }
+        if (!("others" in $$source)) {
+            this["others"] = false;
         }
 
         Object.assign(this, $$source);

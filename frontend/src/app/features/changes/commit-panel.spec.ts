@@ -263,9 +263,9 @@ describe('CommitPanel met een voorstel van Claude', () => {
           remote: false,
           system: 'Write a message.',
           parts: [
-            { id: 'diff', label: 'Staged diff', text: 'Staged diff:', optional: false, redactions: 0 },
-            { id: 'file:0', label: 'a.txt', text: '+drie', optional: true, redactions: 0 },
-            { id: 'file:1', label: 'b.txt', text: '+url = https://jan:<redacted>@github.com', optional: true, redactions: 1 },
+            { id: 'diff', label: 'Staged diff', text: 'Staged diff:', optional: false, redactions: 0, others: false },
+            { id: 'file:0', label: 'a.txt', text: '+drie', optional: true, redactions: 0, others: false },
+            { id: 'file:1', label: 'b.txt', text: '+url = https://jan:<redacted>@github.com', optional: true, redactions: 1, others: false },
           ],
         },
         confirm,

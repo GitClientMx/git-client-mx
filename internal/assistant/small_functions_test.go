@@ -184,7 +184,7 @@ func TestSmallFunctionsGoThroughThePreviewAndTheConfirmSetting(t *testing.T) {
 		case "b.txt":
 			excluded = append(excluded, part.ID)
 		case "a.txt":
-			excluded = append(excluded, part.ID+LineMark+"0")
+			excluded = append(excluded, part.ID+LineMark+"1") // regel 0 is de afbakening
 		}
 	}
 
