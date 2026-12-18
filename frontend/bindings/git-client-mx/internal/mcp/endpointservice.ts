@@ -81,6 +81,15 @@ export function SaveActions(actions: settings$0.MCPActions): $CancellablePromise
 }
 
 /**
+ * SetAskInClient zet voor client aan of uit dat hij een actie zelf aan de gebruiker voorlegt, in plaats van de app. Het geldt meteen.
+ */
+export function SetAskInClient(client: string, on: boolean): $CancellablePromise<$models.EndpointStatus> {
+    return $Call.ByID(3076295065, client, on).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Status is de stand van het endpoint.
  */
 export function Status(): $CancellablePromise<$models.EndpointStatus> {

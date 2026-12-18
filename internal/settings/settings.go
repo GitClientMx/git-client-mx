@@ -724,6 +724,9 @@ type MCP struct {
 	Enabled bool       `json:"enabled"`
 	Port    int        `json:"port"`
 	Actions MCPActions `json:"actions"`
+	// AskInClient zijn de namen van clients (zoals ze zichzelf noemen, na mcp.ClientName) die een actie zelf aan de gebruiker voorleggen
+	// (elicitation), in plaats van de vraag in de app. Kan een client dat niet, dan vraagt de app het toch.
+	AskInClient []string `json:"askInClient"`
 }
 
 // MCPActions zijn de groepen acties die een MCP-client mag vragen; standaard geen. Elke actie
@@ -794,6 +797,9 @@ func (s *Store) UpdateMCP(edit func(*MCP)) (MCP, error) {
 func withDefaults(m MCP) MCP {
 	if m.Port == 0 {
 		m.Port = DefaultMCPPort
+	}
+	if m.AskInClient == nil {
+		m.AskInClient = []string{}
 	}
 
 	return m

@@ -238,7 +238,7 @@ Explained in [Claude in the app](../claude-in-the-app/), [MCP](../mcp/),
 | --- | --- |
 | Assistant | Investigates a problem, proposes a plan, runs it after your approval, with a restore point (**API key**) |
 | MCP server | Claude Code and other MCP clients read the open repository; local only, with a token |
-| MCP actions | Off by default, switched on per group, each call approved in the app, with an audit log |
+| MCP actions | Off by default, switched on per group, each call approved in the app or in the client, with an audit log |
 | MCP prompts and resources | Ready-made prompts, and repository state as resources |
 | Shared notebook | Notes agents leave for each other, per repository |
 | Show what is sent | Read the exact text before it goes to Claude, and strike files or lines |

@@ -8,6 +8,7 @@ export {
 
 export {
     AuditEntry,
+    ClientChoice,
     EndpointStatus,
     FileSelection,
     GuiState,

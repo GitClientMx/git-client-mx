@@ -180,6 +180,33 @@ describe('SettingsPage', () => {
     }));
   });
 
+  it('laat per client kiezen of hij zelf om bevestiging vraagt, en niet bij een client die dat niet kan', async () => {
+    backend.mcpStatus.mockResolvedValue(endpointStatus({
+      clients: [
+        { name: 'claude-code', seen: true, canAsk: true, askInClient: false },
+        { name: 'plain', seen: true, canAsk: false, askInClient: false },
+      ],
+    }));
+    const root = await render();
+    const rows = [...root.querySelectorAll<HTMLLabelElement>('[aria-labelledby="approve-title"] .act')];
+    const code = rows.find((label) => label.textContent?.includes('claude-code'));
+    const plain = rows.find((label) => label.textContent?.includes('plain'));
+
+    expect(code?.querySelector('.act__hint')?.textContent?.trim()).toBe('Can ask you itself');
+    expect(plain?.querySelector('.act__hint')?.textContent?.trim()).toBe('Cannot ask you itself, so the app asks');
+    expect(plain?.querySelector('input')?.disabled).toBe(true);
+
+    code?.querySelector('input')?.click();
+
+    await vi.waitFor(() => expect(backend.setMcpAskInClient).toHaveBeenCalledWith('claude-code', true));
+  });
+
+  it('zegt dat er nog geen client was', async () => {
+    const root = await render();
+
+    expect(root.querySelector('[aria-labelledby="approve-title"] .card__hint')?.textContent).toContain('No client has connected');
+  });
+
   it('kopieert de configuratie en vernieuwt het token pas na bevestiging', async () => {
     const root = await render();
 

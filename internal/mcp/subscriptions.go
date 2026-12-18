@@ -70,6 +70,9 @@ type subscriber struct {
 	pending    map[string]bool
 	// toolsChanged: de lijst met tools is veranderd sinds de laatste melding.
 	toolsChanged bool
+	// tools: de stroom wil horen dat de lijst met tools veranderde. Altijd bij de GET-stroom; bij subscriptions/listen alleen als de
+	// client om toolsListChanged vroeg.
+	tools bool
 	// wake maakt de stroom wakker; een melding bij een volle wake is al onderweg.
 	wake chan struct{}
 	// done gaat dicht als de sessie weggaat (een nieuwe sessie schoof haar weg).
@@ -151,7 +154,7 @@ func (h *hub) notifyToolsChanged() {
 	defer h.mu.Unlock()
 
 	for _, sub := range h.subscribers {
-		if !sub.open {
+		if !sub.open || !sub.tools {
 			continue
 		}
 
@@ -193,9 +196,34 @@ func (h *hub) attach(session string) (*subscriber, error) {
 	}
 
 	sub := h.entry(session)
-	sub.open = true
+	sub.open, sub.tools = true, true
 
 	return sub, nil
+}
+
+// attachListen opent een stroom voor subscriptions/listen (2026-07-28), zonder sessie: een eigen sleutel, met de abonnementen erbij.
+func (h *hub) attachListen(uris []string, tools bool) (string, *subscriber, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	open := 0
+	for _, sub := range h.subscribers {
+		if sub.open {
+			open++
+		}
+	}
+	if open >= maxStreams {
+		return "", nil, errTooManyStreams
+	}
+
+	key := "listen-" + randomHex(8)
+	sub := h.entry(key)
+	sub.open, sub.tools = true, tools
+	for _, uri := range uris {
+		sub.subscribed[uri] = true
+	}
+
+	return key, sub, nil
 }
 
 // detach laat de stroom los; de abonnementen blijven, zodat de client een nieuwe stroom kan openen zonder opnieuw te abonneren.
@@ -381,6 +409,25 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, secret stri
 	}
 	defer s.protocol.hub.detach(session, sub)
 
+	s.pump(w, r, secret, sub, streamFrames{
+		intro:   ": connected\n\n",
+		tools:   func() []byte { return toolsChanged },
+		updated: updated,
+	})
+}
+
+// streamFrames zijn de berichten van een stroom: wat er als eerste gaat, de meldingen, en wat er als laatste gaat als de server de
+// stroom sluit (2026-07-28: het resultaat van subscriptions/listen); closing mag nil zijn.
+type streamFrames struct {
+	intro   string
+	tools   func() []byte
+	updated func(uri string) []byte
+	closing []byte
+}
+
+// pump houdt een stroom open: pings, en de meldingen voor sub, samengevoegd per streamCoalesce. Hij stopt als de client weggaat, de
+// sessie verdwijnt of het token vernieuwd wordt.
+func (s *Server) pump(w http.ResponseWriter, r *http.Request, secret string, sub *subscriber, frames streamFrames) {
 	controller := http.NewResponseController(w)
 	write := func(text string) bool {
 		// De WriteTimeout van de server geldt voor het hele antwoord; per bericht een eigen limiet vervangt hem.
@@ -391,11 +438,17 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, secret stri
 
 		return controller.Flush() == nil
 	}
+	message := func(data []byte) bool { return write("event: message\ndata: " + string(data) + "\n\n") }
+	closing := func() {
+		if frames.closing != nil {
+			message(frames.closing)
+		}
+	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
-	if !write(": connected\n\n") {
+	if !write(frames.intro) {
 		return
 	}
 
@@ -407,9 +460,16 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, secret stri
 		case <-r.Context().Done():
 			return
 		case <-sub.done:
+			closing()
+
 			return
 		case <-ping.C:
-			if s.currentSecret() != secret || !write(": ping\n\n") {
+			if s.currentSecret() != secret {
+				closing()
+
+				return
+			}
+			if !write(": ping\n\n") {
 				return
 			}
 		case <-sub.wake:
@@ -423,15 +483,16 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, secret stri
 				return
 			case <-sub.done:
 				wait.Stop()
+				closing()
 
 				return
 			}
 
-			if s.protocol.hub.takeToolsChanged(sub) && !write("event: message\ndata: "+string(toolsChanged)+"\n\n") {
+			if s.protocol.hub.takeToolsChanged(sub) && !message(frames.tools()) {
 				return
 			}
 			for _, uri := range s.protocol.hub.take(sub) {
-				if !write("event: message\ndata: " + string(updated(uri)) + "\n\n") {
+				if !message(frames.updated(uri)) {
 					return
 				}
 			}

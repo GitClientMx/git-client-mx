@@ -1363,7 +1363,7 @@ func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, 
 	case errors.Is(err, ErrNoAnswer):
 		t.audit(entry, OutcomeNoAnswer, "")
 
-		return nil, toolError("The user did not answer the question in Git Client MX in time; nothing was done.")
+		return nil, toolError("The user did not answer the question in time; nothing was done.")
 	case err != nil:
 		t.audit(entry, OutcomeNoAnswer, err.Error())
 
@@ -1371,7 +1371,7 @@ func (t *Tools) actGuarded(ctx context.Context, c call, group, toolName string, 
 	case !approved:
 		t.audit(entry, OutcomeRefused, "")
 
-		return nil, toolError("The user refused this action in Git Client MX; nothing was done. Do not try it again unless the user asks.")
+		return nil, toolError("The user refused this action; nothing was done. Do not try it again unless the user asks.")
 	}
 
 	if guard != nil {

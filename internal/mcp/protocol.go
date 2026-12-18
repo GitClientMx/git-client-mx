@@ -131,6 +131,12 @@ type Protocol struct {
 	sessions map[string]session
 	inFlight int
 	waiting  int
+	// seen zijn de clients die zich lieten zien, met of ze in de client kunnen vragen (elicit.go); voor Instellingen.
+	seen map[string]SeenClient
+	// answers wachten op het antwoord van een client op een elicitation/create (2025-11-25), per id van die vraag.
+	answers map[string]awaitedAnswer
+	// suspended zijn tools die wachten op een antwoord van de gebruiker in de client (2026-07-28), per requestState.
+	suspended map[string]suspendedRun
 
 	// hub houdt de abonnementen op resources bij en geeft meldingen door aan de stromen (subscriptions.go).
 	hub *hub
@@ -139,12 +145,17 @@ type Protocol struct {
 type session struct {
 	client string
 	at     time.Time
+	// elicit: de client zei bij initialize dat hij een formulier kan tonen (elicitation).
+	elicit bool
 }
 
 // NewProtocol maakt het protocol met de tools; version is de versie van de app, onCall hoort elke
 // aanroep van een tool.
 func NewProtocol(tools Toolset, version string, onCall func(CallInfo)) *Protocol {
-	return &Protocol{tools: tools, version: version, onCall: onCall, now: time.Now, sessions: map[string]session{}, hub: newHub()}
+	return &Protocol{
+		tools: tools, version: version, onCall: onCall, now: time.Now, sessions: map[string]session{}, hub: newHub(),
+		seen: map[string]SeenClient{}, answers: map[string]awaitedAnswer{}, suspended: map[string]suspendedRun{},
+	}
 }
 
 // Reply is het antwoord op één bericht: de body (nil bij een notificatie: dan 202), een nieuwe
@@ -153,6 +164,28 @@ type Reply struct {
 	Body       []byte
 	Session    string
 	BadRequest bool
+	// Status is een andere HTTP-status dan 200 voor een fout van 2026-07-28 (400, of 404 voor een onbekende methode).
+	Status int
+	// Listen: de server opent een stroom voor subscriptions/listen (2026-07-28) in plaats van Body te sturen.
+	Listen *Listen
+}
+
+// Incoming is wat de server van een POST meegeeft: de sessie en de koppen die 2026-07-28 bij elk verzoek wil.
+type Incoming struct {
+	Session string
+	// Version, Method en Name zijn de koppen MCP-Protocol-Version, Mcp-Method en Mcp-Name.
+	Version string
+	Method  string
+	Name    string
+	// Client is de naam van de client als die niet uit de sessie komt (2026-07-28: uit _meta).
+	Client string
+}
+
+// SeenClient is een client die het endpoint sinds de start zag: zijn naam, en of hij de gebruiker zelf iets kan vragen.
+type SeenClient struct {
+	Name   string    `json:"name"`
+	CanAsk bool      `json:"canAsk"`
+	At     time.Time `json:"at"`
 }
 
 // request is een JSON-RPC-bericht van de client.
@@ -161,6 +194,9 @@ type request struct {
 	ID      json.RawMessage `json:"id"`
 	Method  *string         `json:"method"`
 	Params  json.RawMessage `json:"params"`
+	// Result en Error: een antwoord van de client op een vraag van het endpoint (elicitation/create).
+	Result json.RawMessage `json:"result"`
+	Error  json.RawMessage `json:"error"`
 }
 
 // ClientOf is de naam van de client van een sessie, of leeg.
@@ -177,6 +213,13 @@ func (p *Protocol) ClientOf(id string) string {
 
 // Handle beantwoordt één bericht, met de sessie uit de kop Mcp-Session-Id.
 func (p *Protocol) Handle(ctx context.Context, body []byte, sessionID string) Reply {
+	return p.HandleIncoming(ctx, body, Incoming{Session: sessionID})
+}
+
+// HandleIncoming beantwoordt één bericht met wat de server erbij meegaf. Een verzoek met _meta van 2026-07-28 gaat zonder sessie
+// (modern.go); al het andere is het protocol tot en met 2025-11-25, met een sessie na initialize.
+func (p *Protocol) HandleIncoming(ctx context.Context, body []byte, incoming Incoming) Reply {
+	sessionID := incoming.Session
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) > 0 && trimmed[0] == '[' {
 		// Batches zitten sinds 2025-06-18 niet meer in het protocol; één bericht per verzoek.
@@ -188,9 +231,12 @@ func (p *Protocol) Handle(ctx context.Context, body []byte, sessionID string) Re
 		return Reply{Body: errorBody(nil, codeParse, "Parse error"), BadRequest: true}
 	}
 
-	// Een antwoord van de client (op een vraag die dit endpoint nooit stelt), of een notificatie
-	// (geen id), zoals notifications/initialized: niets terug.
+	// Een antwoord van de client (op elicitation/create), of een notificatie (geen id), zoals notifications/initialized: niets terug.
 	if message.Method == nil || len(message.ID) == 0 {
+		if message.Method == nil && len(message.ID) > 0 {
+			p.deliverAnswer(sessionID, message)
+		}
+
 		return Reply{}
 	}
 
@@ -200,6 +246,15 @@ func (p *Protocol) Handle(ctx context.Context, body []byte, sessionID string) Re
 	}
 	if !hasID {
 		return Reply{Body: errorBody(nil, codeInvalidRequest, "Invalid request: the id must be a string or a number."), BadRequest: true}
+	}
+
+	if modern, ok := p.modernRequest(ctx, id, message, incoming); ok {
+		return modern
+	}
+
+	client := incoming.Client
+	if client == "" {
+		client = p.ClientOf(sessionID)
 	}
 
 	switch method := *message.Method; method {
@@ -212,23 +267,23 @@ func (p *Protocol) Handle(ctx context.Context, body []byte, sessionID string) Re
 	case "tools/list":
 		return Reply{Body: resultBody(id, map[string]any{"tools": p.list()})}
 	case "tools/call":
-		return Reply{Body: p.call(ctx, id, message.Params, p.ClientOf(sessionID))}
+		return Reply{Body: p.call(p.withSessionAsker(ctx, sessionID), id, message.Params, client)}
 	case "prompts/list":
 		return Reply{Body: resultBody(id, map[string]any{"prompts": p.promptsList()})}
 	case "prompts/get":
-		return Reply{Body: p.getPrompt(id, message.Params, p.ClientOf(sessionID))}
+		return Reply{Body: p.getPrompt(id, message.Params, client)}
 	case "resources/list":
 		return Reply{Body: resultBody(id, map[string]any{"resources": p.resourcesList()})}
 	case "resources/templates/list":
 		return Reply{Body: resultBody(id, map[string]any{"resourceTemplates": p.resourceTemplatesList()})}
 	case "resources/read":
-		return Reply{Body: p.readResource(ctx, id, message.Params, p.ClientOf(sessionID))}
+		return Reply{Body: p.readResource(ctx, id, message.Params, client)}
 	case "resources/subscribe":
-		return Reply{Body: p.subscription(id, message.Params, sessionID, p.ClientOf(sessionID), true)}
+		return Reply{Body: p.subscription(id, message.Params, sessionID, client, true)}
 	case "resources/unsubscribe":
-		return Reply{Body: p.subscription(id, message.Params, sessionID, p.ClientOf(sessionID), false)}
+		return Reply{Body: p.subscription(id, message.Params, sessionID, client, false)}
 	case "completion/complete":
-		return Reply{Body: p.complete(ctx, id, message.Params, p.ClientOf(sessionID))}
+		return Reply{Body: p.complete(ctx, id, message.Params, client)}
 	default:
 		return Reply{Body: errorBody(id, codeMethodNotFound, "Method not found: "+textutil.Cut(method, 100))}
 	}
@@ -261,14 +316,18 @@ func (p *Protocol) open(params json.RawMessage) string {
 		ClientInfo struct {
 			Name string `json:"name"`
 		} `json:"clientInfo"`
+		Capabilities json.RawMessage `json:"capabilities"`
 	}
 	_ = json.Unmarshal(params, &given)
 
 	now := p.now()
 	id := randomHex(16)
+	client, elicit := ClientName(given.ClientInfo.Name), canElicit(given.Capabilities)
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
+
+	p.noteClient(client, elicit)
 
 	for key, value := range p.sessions {
 		if now.Sub(value.at) > sessionLife {
@@ -286,9 +345,42 @@ func (p *Protocol) open(params json.RawMessage) string {
 		delete(p.sessions, oldest)
 		p.hub.drop(oldest)
 	}
-	p.sessions[id] = session{client: ClientName(given.ClientInfo.Name), at: now}
+	p.sessions[id] = session{client: client, at: now, elicit: elicit}
 
 	return id
+}
+
+// noteClient onthoudt dat client zich liet zien, en of hij kan vragen; hooguit maxSessions clients, de langst niet geziene gaat eruit.
+// p.mu moet vastgehouden worden.
+func (p *Protocol) noteClient(client string, canAsk bool) {
+	if client == "" {
+		return
+	}
+
+	p.seen[client] = SeenClient{Name: client, CanAsk: canAsk, At: p.now()}
+	for len(p.seen) > maxSessions {
+		oldest := ""
+		for name, seen := range p.seen {
+			if oldest == "" || seen.At.Before(p.seen[oldest].At) {
+				oldest = name
+			}
+		}
+		delete(p.seen, oldest)
+	}
+}
+
+// Clients zijn de clients die het endpoint sinds de start zag, op naam.
+func (p *Protocol) Clients() []SeenClient {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	list := make([]SeenClient, 0, len(p.seen))
+	for _, seen := range p.seen {
+		list = append(list, seen)
+	}
+	slices.SortFunc(list, func(a, b SeenClient) int { return strings.Compare(a.Name, b.Name) })
+
+	return list
 }
 
 // ClientName maakt van de naam die een client zelf opgeeft iets wat veilig in de instellingen, de
@@ -345,7 +437,7 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	"record_intent after each commit, so Blame shows which request it answers. After report_status with done the app's merge queue tests your branch: " +
 	"call wait_for_queue_event: it returns when the queue found something to fix, or when the user merged your branch or the merge failed, so act on it without waiting for the user to paste anything (get_queue_feedback reads the same without waiting). Never skip tests or silence checks to get through it; the queue points that out. get_merge_dossier shows what the " +
 	"user sees before merging, get_review_comments lists their comments on your lines and reply_to_comment answers one.\n\n" +
-	"Actions work only if the user turned their group on under Settings > MCP, and each one waits until the user approves it in the app. A refusal is " +
+	"Actions work only if the user turned their group on under Settings > MCP, and each one waits until the user approves it, in the app or in your client. A refusal is " +
 	"final: do not retry. If an action is missing from your tool list, say what you want to do and that its group must be turned on, and wait; do not " +
 	"work around it. No action rewrites a commit that is on a remote.\n\n" +
 	"Read: get_state (what the user is looking at), get_status, get_diff (without a path: a diffstat), get_hunks, get_log, get_commit, get_blame, " +
@@ -415,59 +507,85 @@ func (p *Protocol) list() []map[string]any {
 }
 
 func (p *Protocol) call(ctx context.Context, id, params json.RawMessage, client string) []byte {
+	name, args, problem := p.callParams(id, params)
+	if problem != nil {
+		return problem
+	}
+
+	end, ok := p.begin(name)
+	if !ok {
+		return resultBody(id, toolResult(busyText, true))
+	}
+	defer end()
+
+	return resultBody(id, toolOutcome(p.run(ctx, client, name, args)))
+}
+
+// busyText is het antwoord als er al te veel tools tegelijk lopen.
+const busyText = "Too many calls at once; try again in a moment."
+
+// callParams leest de naam en de argumenten van tools/call; problem is het foutbericht als dat niet lukt.
+func (p *Protocol) callParams(id, params json.RawMessage) (name string, args json.RawMessage, problem []byte) {
 	var given struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
 	}
 	if err := json.Unmarshal(params, &given); err != nil {
-		return errorBody(id, codeInvalidParams, "Invalid params: expected a name and arguments.")
+		return "", nil, errorBody(id, codeInvalidParams, "Invalid params: expected a name and arguments.")
 	}
 	if !p.tools.Has(given.Name) {
-		return errorBody(id, codeInvalidParams, "Unknown tool: "+textutil.Cut(given.Name, 100))
+		return "", nil, errorBody(id, codeInvalidParams, "Unknown tool: "+textutil.Cut(given.Name, 100))
 	}
 
-	args := bytes.TrimSpace(given.Arguments)
+	args = bytes.TrimSpace(given.Arguments)
 	if len(args) == 0 || bytes.Equal(args, []byte("null")) {
 		args = []byte("{}")
 	}
 	if args[0] != '{' {
-		return errorBody(id, codeInvalidParams, "Invalid params: the arguments must be an object.")
+		return "", nil, errorBody(id, codeInvalidParams, "Invalid params: the arguments must be an object.")
 	}
 
+	return given.Name, args, nil
+}
+
+// begin neemt een plek voor een aanroep van name (maxInFlight, of maxWaiting voor een tool die met opzet wacht); ok is onwaar als
+// alles bezet is. end geeft de plek terug.
+func (p *Protocol) begin(name string) (end func(), ok bool) {
 	// Buiten p.mu: een Toolset mag bij List zijn eigen slot nemen.
 	counter, limit := &p.inFlight, maxInFlight
-	if p.waits(given.Name) {
+	if p.waits(name) {
 		counter, limit = &p.waiting, maxWaiting
 	}
 
 	p.mu.Lock()
-	busy := *counter >= limit
-	if !busy {
-		*counter++
-	}
-	p.mu.Unlock()
+	defer p.mu.Unlock()
 
-	if busy {
-		return resultBody(id, toolResult("Too many calls at once; try again in a moment.", true))
+	if *counter >= limit {
+		return nil, false
 	}
-	defer func() {
+	*counter++
+
+	return func() {
 		p.mu.Lock()
 		*counter--
 		p.mu.Unlock()
-	}()
+	}, true
+}
 
+// run voert de tool uit en meldt de aanroep aan onCall.
+func (p *Protocol) run(ctx context.Context, client, name string, args json.RawMessage) Outcome {
 	started := p.now()
 	var outcome Outcome
 	if structured, ok := p.tools.(StructuredToolset); ok {
-		outcome = structured.CallOutcome(ctx, client, given.Name, args)
+		outcome = structured.CallOutcome(ctx, client, name, args)
 	} else {
-		outcome.Text, outcome.IsError = p.tools.Call(ctx, client, given.Name, args)
+		outcome.Text, outcome.IsError = p.tools.Call(ctx, client, name, args)
 	}
 	if p.onCall != nil {
-		p.onCall(CallInfo{Tool: given.Name, Client: client, Failed: outcome.IsError, Took: p.now().Sub(started)})
+		p.onCall(CallInfo{Tool: name, Client: client, Failed: outcome.IsError, Took: p.now().Sub(started)})
 	}
 
-	return resultBody(id, toolOutcome(outcome))
+	return outcome
 }
 
 // waits zegt of de tool name met opzet lang wacht (Tool.Waits).
@@ -516,6 +634,16 @@ func errorBody(id json.RawMessage, code int, message string) []byte {
 	}
 
 	return encode(map[string]any{"jsonrpc": "2.0", "id": value, "error": map[string]any{"code": code, "message": message}})
+}
+
+// errorBodyData is errorBody met data bij de fout.
+func errorBodyData(id json.RawMessage, code int, message string, data any) []byte {
+	var value any = id
+	if id == nil {
+		value = nil
+	}
+
+	return encode(map[string]any{"jsonrpc": "2.0", "id": value, "error": map[string]any{"code": code, "message": message, "data": data}})
 }
 
 // encode is JSON zonder HTML-escapes: < en > blijven leesbaar, zoals in conflictmarkeringen.
