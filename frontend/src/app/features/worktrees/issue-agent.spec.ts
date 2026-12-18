@@ -19,7 +19,7 @@ describe('New agent from issue', () => {
     backend.issueLinks.mockResolvedValue({ forgeUrl: 'https://codeberg.org/me/app/issues/{id}', trackers: [] });
     backend.issueDetails.mockResolvedValue({
       supported: true, found: true, number: 12, url: 'https://codeberg.org/me/app/issues/12', title: 'Retry on 503',
-      body: 'It gives up too early.', state: 'open', author: 'ann', key: '', status: '',
+      body: 'It gives up too early.', state: 'open', author: 'ann', key: '', status: '', hidden: false,
     });
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
   });
@@ -86,7 +86,7 @@ describe('New agent from issue', () => {
   });
 
   it('meldt het als de issue niet te lezen is, en opent de dialoog niet', async () => {
-    backend.issueDetails.mockResolvedValue({ supported: true, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '' });
+    backend.issueDetails.mockResolvedValue({ supported: true, found: false, number: 0, url: '', title: '', body: '', state: '', author: '', key: '', status: '', hidden: false });
     await render();
     void TestBed.inject(AgentLaunchActions).newAgentFromIssue();
 
@@ -103,7 +103,7 @@ describe('New agent from issue', () => {
     });
     backend.trackerDetails.mockResolvedValue({
       supported: true, found: true, number: 0, url: 'https://jira.example/browse/PROJ-45', title: 'Fix the login', body: 'Details here.', state: 'open', author: '',
-      key: 'PROJ-45', status: 'In Progress',
+      key: 'PROJ-45', status: 'In Progress', hidden: false,
     });
     await render();
     void TestBed.inject(AgentLaunchActions).newAgentFromIssue();

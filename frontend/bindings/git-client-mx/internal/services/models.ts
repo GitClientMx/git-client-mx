@@ -7353,6 +7353,12 @@ export class IssueDetails {
      */
     "status": string;
 
+    /**
+     * Hidden: de titel of de beschrijving had tekens die niets laten zien maar die een model wel leest (textutil.Hidden). In Title en
+     * Body staan ze zichtbaar, als ⟦U+202E⟧ of ⟦tags: "…"⟧; New agent waarschuwt de gebruiker.
+     */
+    "hidden": boolean;
+
     /** Creates a new IssueDetails instance. */
     constructor($$source: Partial<IssueDetails> = {}) {
         if (!("supported" in $$source)) {
@@ -7384,6 +7390,9 @@ export class IssueDetails {
         }
         if (!("status" in $$source)) {
             this["status"] = "";
+        }
+        if (!("hidden" in $$source)) {
+            this["hidden"] = false;
         }
 
         Object.assign(this, $$source);

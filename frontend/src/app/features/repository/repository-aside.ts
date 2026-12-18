@@ -91,7 +91,7 @@ export class RepositoryAside {
     return (
       this.details() ?? {
         supported: true, found: true, number: chosen.item.number, url: chosen.item.url, title: chosen.item.title, body: '', state: 'open',
-        author: chosen.item.author, key: '', status: '',
+        author: chosen.item.author, key: '', status: '', hidden: false,
       }
     );
   });

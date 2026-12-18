@@ -269,7 +269,7 @@ func remainingText(unstage bool, preview stagePreview) string {
 
 // safeText maakt van tekst uit een bestand tekst die niets kan verbergen: stuurtekens, tekens die de richting of de breedte veranderen
 // (U+202E en de zero-width tekens, "trojan source"), regelscheiders en bytes die geen UTF-8 zijn komen als ⟦U+202E⟧ of ⟦0xFF⟧ in de tekst,
-// en een \r als ␍. Een tab blijft staan.
+// en een \r als ␍. Een tab blijft staan. Een rij tagtekens wordt de tekst die erin verborgen staat (zie textutil.Reveal).
 func safeText(text string) string {
 	var out strings.Builder
 	for index := 0; index < len(text); {
@@ -281,7 +281,7 @@ func safeText(text string) string {
 			out.WriteRune(char)
 		case char == '\r':
 			out.WriteString("␍")
-		case unicode.IsControl(char) || unicode.In(char, unicode.Cf, unicode.Zl, unicode.Zp) || char == utf8.RuneError:
+		case unicode.IsControl(char) || char == utf8.RuneError:
 			fmt.Fprintf(&out, "⟦U+%04X⟧", char)
 		default:
 			out.WriteRune(char)
@@ -289,5 +289,5 @@ func safeText(text string) string {
 		index += size
 	}
 
-	return out.String()
+	return textutil.Reveal(out.String())
 }

@@ -131,7 +131,7 @@ export function issueAgent(number: number, worktrees: readonly WorktreeInfo[], o
  */
 export function detailsFromItem(issue: IssueItem): IssueDetails {
 
-  return { supported: true, found: true, number: issue.number, url: issue.url, title: issue.title, body: '', state: 'open', author: issue.author, key: '', status: '' };
+  return { supported: true, found: true, number: issue.number, url: issue.url, title: issue.title, body: '', state: 'open', author: issue.author, key: '', status: '', hidden: false };
 }
 
 /** Wat de chip zegt als een agent van de issue iets van jou wil. */

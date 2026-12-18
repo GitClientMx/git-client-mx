@@ -273,6 +273,15 @@ type IssueDetails struct {
 	Key string `json:"key"`
 	// Status is de stand zoals de tracker hem toont ("In Progress"); leeg bij een issue van de forge.
 	Status string `json:"status"`
+	// Hidden: de titel of de beschrijving had tekens die niets laten zien maar die een model wel leest (textutil.Hidden). In Title en
+	// Body staan ze zichtbaar, als ⟦U+202E⟧ of ⟦tags: "…"⟧; New agent waarschuwt de gebruiker.
+	Hidden bool `json:"hidden"`
+}
+
+// issueText is de titel of de beschrijving van een issue zoals de app hem toont en aan een agent geeft: zonder geheimen, met onzichtbare
+// tekens zichtbaar gemaakt, en hoogstens limit tekens.
+func issueText(text string, limit int) string {
+	return textutil.Clip(textutil.Reveal(redact.Secrets(text)), limit)
 }
 
 // trackerKey is een sleutel als PROJ-45.
@@ -344,8 +353,8 @@ func (s *IssueService) TrackerDetails(ctx context.Context, root, key string) (Is
 	}
 
 	return IssueDetails{
-		Supported: true, Found: true, Key: key, URL: link, Title: textutil.Clip(redact.Secrets(issue.Title), 300),
-		Body: textutil.Clip(redact.Secrets(issue.Body), maxIssueBody), State: state, Status: textutil.Clip(issue.Status, 100),
+		Supported: true, Found: true, Key: key, URL: link, Title: issueText(issue.Title, 300), Body: issueText(issue.Body, maxIssueBody),
+		State: state, Status: textutil.Clip(textutil.Reveal(issue.Status), 100), Hidden: textutil.HasHidden(issue.Title + issue.Body),
 	}, nil
 }
 
@@ -384,7 +393,8 @@ func (s *IssueService) Details(ctx context.Context, root string, number int) (Is
 	}
 
 	return IssueDetails{
-		Supported: true, Found: true, Number: issue.Number, URL: issue.URL, Title: textutil.Clip(issue.Title, 300),
-		Body: textutil.Clip(issue.Body, maxIssueBody), State: string(issue.State), Author: issue.Author,
+		Supported: true, Found: true, Number: issue.Number, URL: issue.URL, Title: issueText(issue.Title, 300),
+		Body: issueText(issue.Body, maxIssueBody), State: string(issue.State), Author: textutil.Reveal(issue.Author),
+		Hidden: textutil.HasHidden(issue.Title + issue.Body),
 	}, nil
 }

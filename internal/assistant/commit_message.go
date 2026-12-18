@@ -199,9 +199,11 @@ func diffPath(header string) string {
 }
 
 // parseCommitMessage haalt het bericht uit het antwoord: zonder codeblok of aanhalingstekens
-// eromheen, de eerste regel als samenvatting en de rest als toelichting.
+// eromheen, de eerste regel als samenvatting en de rest als toelichting. Onzichtbare opmaaktekens
+// worden zichtbaar (textutil.Reveal): Claude schrijft het uit een diff van wie dan ook, en de
+// gebruiker moet zien wat er in de commit komt.
 func parseCommitMessage(text string) CommitMessage {
-	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	text = textutil.Reveal(strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")))
 
 	// Een codeblok eromheen ondanks de instructie: alleen de inhoud.
 	if strings.HasPrefix(text, "```") {

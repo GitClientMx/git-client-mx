@@ -493,9 +493,11 @@ func addRequests(requests []DossierRequest, commit string, intents []intent) []D
 	return requests
 }
 
-// cleanMergeMessage maakt van \r\n een \n en haalt witruimte rondom weg.
+// cleanMergeMessage maakt van \r\n een \n, haalt witruimte rondom weg en maakt onzichtbare
+// opmaaktekens zichtbaar (textutil.Reveal). Claude schrijft het voorstel uit tekst van derden, en
+// wat in main landt, lezen de volgende agents; de gebruiker ziet in de wachtrij wat er staat.
 func cleanMergeMessage(message string) string {
-	return strings.TrimSpace(strings.ReplaceAll(message, "\r\n", "\n"))
+	return textutil.Reveal(strings.TrimSpace(strings.ReplaceAll(message, "\r\n", "\n")))
 }
 
 // validMergeMessage controleert een merge-commitbericht: er staat iets, het is niet te lang, en het

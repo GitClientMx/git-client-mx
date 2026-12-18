@@ -81,6 +81,12 @@ func newRequestForge(t *testing.T) *requestForge {
 				return
 			}
 			_, _ = w.Write([]byte(release))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/issues/13":
+			// Een issue met onzichtbare tekens en een (nep)geheim: zie TestIssueDetailsShowHiddenCharactersAndHideSecrets.
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"number": 13, "html_url": "https://forge.example/team/app/issues/13", "title": "Retry" + string(rune(0x202E)), "state": "open",
+				"body": smuggled + ` password = "hunter2hunter2hunter2"`, "user": map[string]string{"login": "mallory"},
+			})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/issues/12":
 			_, _ = w.Write([]byte(`{"number":12,"html_url":"https://forge.example/team/app/issues/12","title":"Retry on 503","body":"It gives up too early.","state":"open","user":{"login":"ann"}}`))
 		case f.threads && r.Method == http.MethodGet && r.URL.Path == "/api/v1/repos/team/app/pulls/4/reviews":

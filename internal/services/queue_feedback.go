@@ -296,6 +296,7 @@ var terminalCodes = regexp.MustCompile("\x1b\\[[0-?]*[ -/]*[@-~]|\x1b\\][^\x07\x
 // escapecodes, stuurtekens (behalve regeleinden en tabs) en witruimte aan het eind van een regel,
 // en met van een regel die met \r overschreven werd, zoals een voortgangsbalk, alleen wat er het
 // laatst stond.
+// Onzichtbare opmaaktekens worden zichtbaar (textutil.Reveal): de tekst gaat naar een agent.
 func cleanTerminalText(text string) string {
 	text = strings.ToValidUTF8(text, "")
 	text = terminalCodes.ReplaceAllString(text, "")
@@ -316,7 +317,7 @@ func cleanTerminalText(text string) string {
 			}
 
 			return -1
-		}, line), " \t")
+		}, textutil.Reveal(line)), " \t")
 	}
 
 	return strings.Join(lines, "\n")
@@ -372,8 +373,9 @@ func oneLine(text string, n int) string {
 	return textutil.Clip(strings.Join(strings.Fields(literalLine(text, -1)), " "), n)
 }
 
-// literalLine is text zoals hij is, maar zonder stuurtekens (die worden een spatie) en hoogstens n
-// tekens (zonder grens bij n < 0): voor een commando of een pad, waarin elke spatie telt.
+// literalLine is text zoals hij is, maar zonder stuurtekens (die worden een spatie), met
+// onzichtbare opmaaktekens zichtbaar (textutil.Reveal) en hoogstens n tekens (zonder grens bij
+// n < 0): voor een commando of een pad, waarin elke spatie telt.
 func literalLine(text string, n int) string {
 	text = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
@@ -381,7 +383,7 @@ func literalLine(text string, n int) string {
 		}
 
 		return r
-	}, strings.ToValidUTF8(text, ""))
+	}, textutil.Reveal(strings.ToValidUTF8(text, "")))
 	if n < 0 {
 		return text
 	}
