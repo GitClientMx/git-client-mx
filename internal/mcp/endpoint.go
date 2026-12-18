@@ -84,6 +84,7 @@ func NewEndpoint(options Options) *Endpoint {
 	e.server = NewServer(e.tools, options.Version, e.ensureToken, func(last LastCall) {
 		events.MCPActivityEvent.Emit(e.options.Notifier, last)
 	})
+	e.server.ProbeTo(filepath.Join(options.Dir, "mcp-clients.json"))
 
 	return e
 }

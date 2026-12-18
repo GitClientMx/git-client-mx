@@ -98,6 +98,8 @@ type Server struct {
 	// pingEvery en coalesce zijn de tijden van een stroom (zie subscriptions.go); in de tests korter.
 	pingEvery time.Duration
 	coalesce  time.Duration
+	// probe legt vast wat clients over zichzelf meesturen (probe.go); nil: niets.
+	probe *probe
 
 	// lifecycle houdt aan, uit en een andere poort na elkaar; mu beschermt de velden eronder.
 	lifecycle sync.Mutex
@@ -120,6 +122,11 @@ func NewServer(tools Toolset, version string, token func() (string, error), onRe
 	server.protocol = NewProtocol(tools, version, server.record)
 
 	return server
+}
+
+// ProbeTo laat de server vastleggen wat clients over zichzelf meesturen, in het bestand path (zie probe.go). Vóór Apply aanroepen.
+func (s *Server) ProbeTo(path string) {
+	s.probe = newProbe(path, s.now)
 }
 
 // URL is het adres van het endpoint op port.
@@ -306,6 +313,13 @@ func (s *Server) Handler(port int) http.Handler {
 			w.WriteHeader(status)
 
 			return
+		case http.StatusBadRequest, http.StatusUnsupportedMediaType:
+			// Na het token, dus van een client met toegang: zo'n weigering (een protocolversie die het endpoint niet kent) hoort in de proef.
+			body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+			s.probe.Record(r, body, s.protocol.ClientOf(r.Header.Get("Mcp-Session-Id")), status)
+			w.WriteHeader(status)
+
+			return
 		default:
 			w.WriteHeader(status)
 
@@ -313,6 +327,7 @@ func (s *Server) Handler(port int) http.Handler {
 		}
 
 		if r.Method == http.MethodGet {
+			s.probe.Record(r, nil, s.protocol.ClientOf(r.Header.Get("Mcp-Session-Id")), 0)
 			s.serveStream(w, r, secret)
 
 			return
@@ -330,6 +345,7 @@ func (s *Server) Handler(port int) http.Handler {
 			return
 		}
 
+		s.probe.Record(r, body, s.protocol.ClientOf(r.Header.Get("Mcp-Session-Id")), 0)
 		reply := s.protocol.Handle(r.Context(), body, r.Header.Get("Mcp-Session-Id"))
 		if reply.Session != "" {
 			w.Header().Set("Mcp-Session-Id", reply.Session)
