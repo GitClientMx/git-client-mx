@@ -57,7 +57,7 @@ import { ReviewComments, draftLines } from './review-comments';
         }
         <p class="composer__body selectable">{{ t.body }}</p>
         @for (reply of t.replies; track $index) {
-          <p class="composer__reply selectable"><strong>The agent:</strong> {{ reply.body }}</p>
+          <p class="composer__reply selectable"><strong>The agent{{ reply.agent ? ' (' + reply.agent + ')' : '' }}:</strong> {{ reply.body }}</p>
         }
         <div class="composer__bar">
           <span class="composer__hint">{{ status() }}</span>

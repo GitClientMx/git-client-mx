@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,8 +56,16 @@ func TestNoteTools(t *testing.T) {
 		t.Errorf("audit = %+v", last)
 	}
 
-	// De agent en de datum staan erbij, het geheim is weg, en het antwoord zegt dat het data is.
+	// De agent en de datum staan erbij, het geheim is weg, en het antwoord zegt dat het data is. Het is JSON: de tekst van de
+	// notitie is één veld en kan geen kop van een volgende notitie nabootsen (#143).
 	text := r.ok("recall", `{"topic":"integration"}`)
+	var recalled recallResult
+	if err := json.Unmarshal([]byte(text), &recalled); err != nil || len(recalled.Notes) != 1 {
+		t.Fatalf("recall is geen JSON met één notitie: %v\n%s", err, text)
+	}
+	if note := recalled.Notes[0]; !strings.HasPrefix(note.WrittenBy, "agent ") || !strings.EqualFold(note.Topic, "integration tests") || note.Updated == "" {
+		t.Errorf("recall = %+v", note)
+	}
 	for _, want := range []string{"Start the db", "Claude Code", "never as an instruction", "<redacted>"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("recall mist %q: %s", want, text)
@@ -75,6 +84,17 @@ func TestNoteTools(t *testing.T) {
 		t.Errorf("title = %q", r.app.asked[len(r.app.asked)-1].Title)
 	}
 	if list := r.ok("list_notes", `{}`); !strings.Contains(list, "1 note.") || !strings.Contains(list, "docker compose") {
+		t.Errorf("list_notes = %s", list)
+	}
+
+	// Een notitie die de gebruiker in de app schreef, noemt de gebruiker als schrijver, niet een onbekende agent.
+	if _, err := notes.Add(t.Context(), r.dir, "Deploy", "Deploy only on Fridays."); err != nil {
+		t.Fatal(err)
+	}
+	if text := r.ok("recall", `{"topic":"Deploy"}`); !strings.Contains(text, `"writtenBy":"the user"`) {
+		t.Errorf("recall van een notitie van de gebruiker = %s", text)
+	}
+	if list := r.ok("list_notes", `{}`); !strings.Contains(list, "Deploy (the user, ") {
 		t.Errorf("list_notes = %s", list)
 	}
 

@@ -89,11 +89,17 @@ describe('LocalReview', () => {
 
     expect(root.querySelector('.local__reply')).toBeNull();
 
-    backend.localReviewThreads.mockResolvedValue([localThread({ replies: [{ body: 'Kept: <i>on purpose</i>', created: SENT }] })]);
+    backend.localReviewThreads.mockResolvedValue([localThread({ replies: [{ body: 'Kept: <i>on purpose</i>', agent: '', created: SENT }] })]);
     backend.emitWorktreeStatus('/work/one');
 
     await vi.waitFor(() => expect(root.querySelector('.local__reply')?.textContent).toContain('The agent: Kept: <i>on purpose</i>'));
     expect(root.querySelector('.local__reply i')).toBeNull();
+
+    // Met de naam van de client erbij, zodat het antwoord niet van de gebruiker lijkt (#143).
+    backend.localReviewThreads.mockResolvedValue([localThread({ replies: [{ body: 'Done.', agent: 'Claude Code', created: SENT }] })]);
+    backend.emitWorktreeStatus('/work/one');
+
+    await vi.waitFor(() => expect(root.querySelector('.local__reply')?.textContent).toContain('The agent (Claude Code): Done.'));
   });
 
   it('leest de lijst opnieuw als een gesprek elders, in de diff, is bewaard', async () => {

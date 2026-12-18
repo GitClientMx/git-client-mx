@@ -16,7 +16,7 @@ describe('ReviewComposer', () => {
 
   beforeEach(async () => {
     backend = createFakeBackend();
-    backend.localReviewThreads.mockResolvedValue([localThread({ replies: [{ body: 'Kept on purpose', created: new Date('2026-11-21T10:00:00Z') }] })]);
+    backend.localReviewThreads.mockResolvedValue([localThread({ replies: [{ body: 'Kept on purpose', agent: '', created: new Date('2026-11-21T10:00:00Z') }] })]);
     backend.localReviewStatuses.mockResolvedValue([localStatus()]);
     TestBed.configureTestingModule({ providers: [provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);

@@ -88,7 +88,7 @@ const NEW_NOTE = 'new';
             } @else {
               <div class="notes__head">
                 <strong class="notes__title">{{ note.topic }}</strong>
-                <span class="notes__meta">{{ note.agent || 'you or an unknown agent' }}, {{ note.updated | date: 'yyyy-MM-dd HH:mm' }}</span>
+                <span class="notes__meta">{{ note.byUser ? 'you' : note.agent || 'you or an unknown agent' }}, {{ note.updated | date: 'yyyy-MM-dd HH:mm' }}</span>
               </div>
               <p class="notes__body">{{ note.text }}</p>
               <div class="notes__actions">

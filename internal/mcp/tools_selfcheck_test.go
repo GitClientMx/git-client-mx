@@ -126,14 +126,14 @@ func TestGetReviewCommentsGivesOnlyWhatWasSent(t *testing.T) {
 	}
 
 	// Een antwoord en een gewijzigde regel zijn daarna te zien.
-	if _, err := reviews.Reply(ctx, worktree, sent.ID, "Gedaan."); err != nil {
+	if _, err := reviews.Reply(ctx, worktree, "Claude Code", sent.ID, "Gedaan."); err != nil {
 		t.Fatal(err)
 	}
 	put(t, worktree, "x.txt", "anders\ntwee\n")
 	gitIn("commit", "--quiet", "-am", "anders")
 
 	done := read().Comments[0]
-	if done.State != services.ThreadAddressed || len(done.Replies) != 1 || done.Replies[0] != "Gedaan." {
+	if done.State != services.ThreadAddressed || len(done.Replies) != 1 || done.Replies[0] != (commentReply{WrittenBy: "agent Claude Code", Text: "Gedaan."}) {
 		t.Errorf("na antwoord en commit = %+v", done)
 	}
 

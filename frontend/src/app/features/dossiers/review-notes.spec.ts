@@ -26,7 +26,7 @@ describe('reviewNotes', () => {
   });
 
   it('zet de antwoorden van de agent als notities van Claude onder het gesprek', () => {
-    const notes = reviewNotes('a.go', [thread({ replies: [{ body: 'Kept on purpose.\nSee the test.', created: new Date() }] })], [status('open')], []);
+    const notes = reviewNotes('a.go', [thread({ replies: [{ body: 'Kept on purpose.\nSee the test.', agent: '', created: new Date() }] })], [status('open')], []);
 
     expect(notes.map((note) => note.id)).toEqual(['thread:t1', 'reply:t1:0']);
     expect(notes[1]).toMatchObject({ author: 'claude', line: 3, badge: 'reply', text: 'Kept on purpose. See the test.' });

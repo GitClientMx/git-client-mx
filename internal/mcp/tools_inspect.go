@@ -448,9 +448,10 @@ func (t *Tools) getBlame(ctx context.Context, c call) (any, error) {
 	for _, commit := range blame.Commits {
 		if used[commit.Hash] {
 			fmt.Fprintf(&b, "%s %s <%s>, %s: %s\n", git.ShortHash(commit.Hash), commit.AuthorName, commit.AuthorEmail, commit.AuthorTime.Format("2006-01-02"), commit.Summary)
-			// De vraag waarop een agent de commit schreef (record_intent), ingesprongen eronder.
+			// De vraag waarop een agent de commit schreef (record_intent), ingesprongen eronder, met wie het schreef: een agent,
+			// niet de gebruiker of de app (#143).
 			if commit.Intent != "" {
-				fmt.Fprintf(&b, "  %s\n", strings.ReplaceAll(commit.Intent, "\n", "\n  "))
+				fmt.Fprintf(&b, "  %s\n    %s\n", intentLabel, strings.ReplaceAll(commit.Intent, "\n", "\n    "))
 			}
 		}
 	}

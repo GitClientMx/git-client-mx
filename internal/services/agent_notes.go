@@ -41,7 +41,10 @@ type AgentNote struct {
 	Topic string `json:"topic"`
 	Text  string `json:"text"`
 	// Agent is de naam die de MCP-client opgaf, of leeg (de gebruiker schreef hem, of onbekend).
-	Agent   string    `json:"agent"`
+	Agent string `json:"agent"`
+	// ByUser zegt dat de gebruiker de tekst in de app schreef, bewerkte of uit CLAUDE.md haalde. Oude notities van voor dit veld
+	// hebben het niet, ook als de gebruiker ze schreef: die blijven onbekend (#143).
+	ByUser  bool      `json:"byUser"`
 	Created time.Time `json:"created"`
 	// Updated is wanneer de tekst voor het laatst veranderde, door een agent of de gebruiker.
 	Updated time.Time `json:"updated"`
@@ -124,8 +127,8 @@ func (s *NotesService) List(ctx context.Context, root string) ([]AgentNote, erro
 	return sortedNotes(file.Notes), nil
 }
 
-// Add voegt een notitie van de gebruiker toe. Net als bij Update is de gebruiker geen agent: geen redactie, een lege agentnaam,
-// wel dezelfde grenzen. Een onderwerp dat er al is, is een fout: bewerk die notitie dan.
+// Add voegt een notitie van de gebruiker toe. Net als bij Update is de gebruiker geen agent: geen redactie, een lege agentnaam
+// en ByUser, wel dezelfde grenzen. Een onderwerp dat er al is, is een fout: bewerk die notitie dan.
 func (s *NotesService) Add(ctx context.Context, root, topic, text string) (AgentNote, error) {
 	topic, text, err := checkNote(topic, text)
 	if err != nil {
@@ -148,7 +151,7 @@ func (s *NotesService) Add(ctx context.Context, root, topic, text string) (Agent
 	}
 
 	now := time.Now().UTC()
-	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Created: now, Updated: now}
+	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, ByUser: true, Created: now, Updated: now}
 	file.Notes = append(file.Notes, note)
 
 	return note, writeJSONState(path, file)
@@ -280,7 +283,7 @@ func (s *NotesService) ImportClaudeMD(ctx context.Context, root string) (AgentNo
 	now := time.Now().UTC()
 	if index := slices.IndexFunc(file.Notes, func(n AgentNote) bool { return sameTopic(n.Topic, topic) }); index >= 0 {
 		note := &file.Notes[index]
-		note.Text, note.Agent, note.Updated = text, "", now
+		note.Text, note.Agent, note.ByUser, note.Updated = text, "", true, now
 
 		return *note, writeJSONState(path, file)
 	}
@@ -288,7 +291,7 @@ func (s *NotesService) ImportClaudeMD(ctx context.Context, root string) (AgentNo
 		return AgentNote{}, invalidArgument(fmt.Sprintf("the notebook is full (%d notes): delete some first", MaxNotes))
 	}
 
-	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, Created: now, Updated: now}
+	note := AgentNote{ID: feedbackID() + feedbackID(), Topic: topic, Text: text, ByUser: true, Created: now, Updated: now}
 	file.Notes = append(file.Notes, note)
 
 	return note, writeJSONState(path, file)
@@ -317,8 +320,9 @@ func (s *NotesService) Update(ctx context.Context, root, id, topic, text string)
 		return AgentNote{}, invalidArgument("another note already has this topic")
 	}
 
+	// Wat er nu staat, is van de gebruiker, ook als een agent de notitie begon.
 	note := &file.Notes[index]
-	note.Topic, note.Text, note.Updated = topic, text, time.Now().UTC()
+	note.Topic, note.Text, note.Agent, note.ByUser, note.Updated = topic, text, "", true, time.Now().UTC()
 
 	return *note, writeJSONState(path, file)
 }
@@ -373,7 +377,7 @@ func (a *AgentNotes) Remember(ctx context.Context, root, agent, topic, text stri
 	now := time.Now().UTC()
 	if index := slices.IndexFunc(file.Notes, func(n AgentNote) bool { return sameTopic(n.Topic, topic) }); index >= 0 {
 		existing := &file.Notes[index]
-		existing.Topic, existing.Text, existing.Agent, existing.Updated = topic, text, agent, now
+		existing.Topic, existing.Text, existing.Agent, existing.ByUser, existing.Updated = topic, text, agent, false, now
 
 		return *existing, true, writeJSONState(path, file)
 	}

@@ -858,6 +858,12 @@ export class AgentNote {
      * Agent is de naam die de MCP-client opgaf, of leeg (de gebruiker schreef hem, of onbekend).
      */
     "agent": string;
+
+    /**
+     * ByUser zegt dat de gebruiker de tekst in de app schreef, bewerkte of uit CLAUDE.md haalde. Oude notities van voor dit veld
+     * hebben het niet, ook als de gebruiker ze schreef: die blijven onbekend (#143).
+     */
+    "byUser": boolean;
     "created": Date;
 
     /**
@@ -879,6 +885,9 @@ export class AgentNote {
         if (!("agent" in $$source)) {
             this["agent"] = "";
         }
+        if (!("byUser" in $$source)) {
+            this["byUser"] = false;
+        }
         if (!("created" in $$source)) {
             this["created"] = new Date("0001-01-01T00:00:00.000Z");
         }
@@ -893,14 +902,14 @@ export class AgentNote {
      * Creates a new AgentNote instance from a string or object.
      */
     static createFrom($$source: any = {}): AgentNote {
-        const $$createField4_0 = $Create.DateFromTime;
         const $$createField5_0 = $Create.DateFromTime;
+        const $$createField6_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("created" in $$parsedSource) {
-            $$parsedSource["created"] = $$createField4_0($$parsedSource["created"]);
+            $$parsedSource["created"] = $$createField5_0($$parsedSource["created"]);
         }
         if ("updated" in $$parsedSource) {
-            $$parsedSource["updated"] = $$createField5_0($$parsedSource["updated"]);
+            $$parsedSource["updated"] = $$createField6_0($$parsedSource["updated"]);
         }
         return new AgentNote($$parsedSource as Partial<AgentNote>);
     }
@@ -8593,12 +8602,20 @@ export class LinkResult {
  */
 export class LocalReply {
     "body": string;
+
+    /**
+     * Agent is de naam die de MCP-client opgaf; leeg als hij geen naam gaf, of bij een antwoord van voor dit veld (#143).
+     */
+    "agent": string;
     "created": Date;
 
     /** Creates a new LocalReply instance. */
     constructor($$source: Partial<LocalReply> = {}) {
         if (!("body" in $$source)) {
             this["body"] = "";
+        }
+        if (!("agent" in $$source)) {
+            this["agent"] = "";
         }
         if (!("created" in $$source)) {
             this["created"] = new Date("0001-01-01T00:00:00.000Z");
@@ -8611,10 +8628,10 @@ export class LocalReply {
      * Creates a new LocalReply instance from a string or object.
      */
     static createFrom($$source: any = {}): LocalReply {
-        const $$createField1_0 = $Create.DateFromTime;
+        const $$createField2_0 = $Create.DateFromTime;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("created" in $$parsedSource) {
-            $$parsedSource["created"] = $$createField1_0($$parsedSource["created"]);
+            $$parsedSource["created"] = $$createField2_0($$parsedSource["created"]);
         }
         return new LocalReply($$parsedSource as Partial<LocalReply>);
     }

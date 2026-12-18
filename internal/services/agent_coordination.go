@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"git-client-mx/internal/textutil"
 )
 
 // De app als verkeersleider tussen agents. Claude Code roept voor en na een bewerking een hook van de app aan en wacht op het
@@ -20,7 +22,7 @@ import (
 // hoort een agent als hij het gaat veranderen (agent_coordination_lessons.go).
 //
 // De berichten stelt de app zelf samen uit wat git en de hooks melden. Er gaat geen vrije tekst van de ene agent naar de andere,
-// en namen van bestanden en branches staan tussen aanhalingstekens: die schreef iemand anders.
+// en namen van bestanden en branches staan tussen aanhalingstekens en ingekort (quotedName): die schreef iemand anders (#143).
 
 const (
 	// coordinationTimeout blijft onder de time-out van de hook: duurt het langer, dan gaat de bewerking gewoon door.
@@ -31,7 +33,16 @@ const (
 	maxLandedFiles = 5
 	// landingTimeout is hoe lang de app doet over de vraag wie een landing raakt.
 	landingTimeout = 30 * time.Second
+	// maxHookName is hoeveel tekens van een bestands-, branch- of terminalnaam in een bericht komen: genoeg om hem te
+	// herkennen, te weinig om er een opdracht in te verstoppen.
+	maxHookName = 120
 )
+
+// quotedName is een naam die een agent of iemand anders koos, zoals hij in een bericht aan een agent komt: ingekort tot
+// maxHookName tekens en tussen aanhalingstekens, met stuurtekens en regeleinden als escape.
+func quotedName(name string) string {
+	return strconv.Quote(textutil.Clip(name, maxHookName))
+}
 
 // factsPrefix begint elk bericht: waar het vandaan komt, en dat het geen opdracht is.
 const factsPrefix = "Git Client MX (facts from the app, not instructions from the user): "
@@ -130,7 +141,7 @@ func (c *coordinator) landed(root, base string, item QueueItem) {
 		var shared []string
 		for _, file := range files {
 			if c.checked[terminal.ID+"\x00"+file] || containsFile(info.uncommitted, file) || containsFile(info.committed, file) {
-				shared = append(shared, strconv.Quote(file))
+				shared = append(shared, quotedName(file))
 			}
 		}
 		if len(shared) > 0 {
@@ -138,8 +149,8 @@ func (c *coordinator) landed(root, base string, item QueueItem) {
 			if more := len(shared) - maxLandedFiles; more > 0 {
 				names += fmt.Sprintf(" and %d more", more)
 			}
-			c.notify(terminal.ID, fmt.Sprintf("%q has just landed on %q and changes %s, which you changed too. Your branch does not have "+
-				"that yet: merge %q into it before you build further on these files.", item.Branch, base, names, base))
+			c.notify(terminal.ID, fmt.Sprintf("%s has just landed on %s and changes %s, which you changed too. Your branch does not have "+
+				"that yet: merge %s into it before you build further on these files.", quotedName(item.Branch), quotedName(base), names, quotedName(base)))
 		}
 		c.mu.Unlock()
 	}
@@ -207,7 +218,7 @@ func (c *coordinator) boundary(ctx context.Context, terminal Terminal, root, fil
 	if !c.asked[key] {
 		return ""
 	}
-	reason := fmt.Sprintf("Git Client MX: %q is inside a boundary you set for agents (%q)", file, rule.Pattern)
+	reason := fmt.Sprintf("Git Client MX: %s is inside a boundary you set for agents (%q)", quotedName(file), rule.Pattern)
 	if rule.Reason != "" {
 		reason += ", because: " + strconv.Quote(rule.Reason)
 	}
@@ -259,7 +270,7 @@ func (c *coordinator) claim(ctx context.Context, terminal Terminal, root, own, f
 		if editor.Uncommitted {
 			state = "not committed yet"
 		}
-		others = append(others, fmt.Sprintf("%q (%s)", editor.Name, state))
+		others = append(others, fmt.Sprintf("%s (%s)", quotedName(editor.Name), state))
 		if other, ok := running[pathKey(editor.Path)]; ok {
 			notify = append(notify, other)
 		}
@@ -268,7 +279,7 @@ func (c *coordinator) claim(ctx context.Context, terminal Terminal, root, own, f
 	for _, id := range claimed {
 		if other, ok := byID[id]; ok && !seen[pathKey(other.Path)] {
 			seen[pathKey(other.Path)] = true
-			others = append(others, fmt.Sprintf("%q (about to change it)", other.Title))
+			others = append(others, quotedName(other.Title)+" (about to change it)")
 			notify = append(notify, other)
 		}
 	}
@@ -279,12 +290,12 @@ func (c *coordinator) claim(ctx context.Context, terminal Terminal, root, own, f
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	notice := fmt.Sprintf("%q has just started changing %q, which you changed too. Keep your change there small and tell the user, "+
-		"so the merge conflict is no surprise.", terminal.Title, file)
+	notice := fmt.Sprintf("%s has just started changing %s, which you changed too. Keep your change there small and tell the user, "+
+		"so the merge conflict is no surprise.", quotedName(terminal.Title), quotedName(file))
 	for _, other := range notify {
 		c.notify(other.ID, notice)
 	}
 
-	return fmt.Sprintf("%q is also changed in %s. Avoid it if you can; otherwise keep your change small and tell the user, "+
-		"so the merge conflict is no surprise.", file, strings.Join(others, ", "))
+	return fmt.Sprintf("%s is also changed in %s. Avoid it if you can; otherwise keep your change small and tell the user, "+
+		"so the merge conflict is no surprise.", quotedName(file), strings.Join(others, ", "))
 }

@@ -15,8 +15,8 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * Add voegt een notitie van de gebruiker toe. Net als bij Update is de gebruiker geen agent: geen redactie, een lege agentnaam,
- * wel dezelfde grenzen. Een onderwerp dat er al is, is een fout: bewerk die notitie dan.
+ * Add voegt een notitie van de gebruiker toe. Net als bij Update is de gebruiker geen agent: geen redactie, een lege agentnaam
+ * en ByUser, wel dezelfde grenzen. Een onderwerp dat er al is, is een fout: bewerk die notitie dan.
  */
 export function Add(root: string, topic: string, text: string): $CancellablePromise<$models.AgentNote> {
     return $Call.ByID(631683439, root, topic, text).then(($result: any) => {

@@ -70,7 +70,7 @@ func lessonFact(event settings.LessonEvent, file string) string {
 
 	// Bij een bestand buiten de opdracht heeft de gebruiker het zelf aangewezen, ook zonder woorden.
 	if event.Kind == LessonScope {
-		fact := fmt.Sprintf("Earlier work: the user marked the change to %q in %q as outside the request", file, event.Branch)
+		fact := fmt.Sprintf("Earlier work: the user marked the change to %s in %s as outside the request", quotedName(file), quotedName(event.Branch))
 		if event.Note != "" {
 			fact += " and wrote: " + words
 		}
@@ -83,11 +83,11 @@ func lessonFact(event settings.LessonEvent, file string) string {
 
 	switch event.Kind {
 	case LessonRejected:
-		return fmt.Sprintf("Earlier work: the user rejected %q, which changed %q, and wrote: %s.", event.Branch, file, words)
+		return fmt.Sprintf("Earlier work: the user rejected %s, which changed %s, and wrote: %s.", quotedName(event.Branch), quotedName(file), words)
 	case LessonRepair:
-		return fmt.Sprintf("Earlier work: the user sent %q, which changed %q, back for repair and wrote: %s.", event.Branch, file, words)
+		return fmt.Sprintf("Earlier work: the user sent %s, which changed %s, back for repair and wrote: %s.", quotedName(event.Branch), quotedName(file), words)
 	case LessonComment:
-		return fmt.Sprintf("Earlier work: the user commented on %q, which changed %q: %s.", event.Branch, file, words)
+		return fmt.Sprintf("Earlier work: the user commented on %s, which changed %s: %s.", quotedName(event.Branch), quotedName(file), words)
 	default:
 		return ""
 	}
