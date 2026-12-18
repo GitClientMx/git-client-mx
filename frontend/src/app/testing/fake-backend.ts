@@ -1011,6 +1011,7 @@ export function createFakeBackend(): FakeBackend {
     routines: () => vi.fn<Backend['routines']>().mockResolvedValue({ routines: [], maxOpen: 3, open: 0, removed: [] }),
     runRoutine: () => vi.fn<Backend['runRoutine']>().mockRejectedValue(new Error('runRoutine is not mocked')),
     editRoutine: () => vi.fn<Backend['editRoutine']>().mockResolvedValue(undefined),
+    markRoutineDefaultSeen: () => vi.fn<Backend['markRoutineDefaultSeen']>().mockResolvedValue(undefined),
     pauseRoutine: () => vi.fn<Backend['pauseRoutine']>().mockResolvedValue(undefined),
     resumeRoutine: () => vi.fn<Backend['resumeRoutine']>().mockResolvedValue(undefined),
     addRoutine: () => vi.fn<Backend['addRoutine']>().mockResolvedValue('r1'),

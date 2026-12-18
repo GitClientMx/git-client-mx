@@ -839,3 +839,102 @@ func TestPublishTaskNamesAScriptThatExists(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// storeReleaseTask zet de bewaarde opdracht en BaseTask van de release-routine, zoals een oudere versie van de app
+// ze achterliet.
+func (r *routineEnv) storeReleaseTask(task, base string) {
+	r.t.Helper()
+
+	r.list() // de ingebouwde routines bewaren
+	if err := r.service.update(context.Background(), r.root, func(set *settings.RoutineSet) error {
+		i := slices.IndexFunc(set.Routines, func(routine settings.Routine) bool { return routine.ID == BuiltinRoutineRelease })
+		set.Routines[i].Task, set.Routines[i].BaseTask = task, base
+
+		return nil
+	}); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func TestBuiltinRoutineWithTheCurrentDefaultOffersNothing(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	for _, routine := range r.list().Routines {
+		if routine.NewDefault != "" {
+			t.Errorf("%s biedt %q aan", routine.ID, routine.NewDefault)
+		}
+	}
+}
+
+func TestBuiltinRoutineFromAnOlderAppOffersTheNewDefault(t *testing.T) {
+	t.Parallel()
+
+	// Van voor BaseTask: alleen de oude standaardtekst staat er.
+	r := newRoutineEnv(t)
+	r.storeReleaseTask("Prepare a release, the old way.", "")
+
+	if got := r.info(BuiltinRoutineRelease).NewDefault; got != builtinReleaseTask {
+		t.Fatalf("NewDefault = %q, wil de huidige standaardtekst", got)
+	}
+}
+
+func TestOwnEditOfABuiltinRoutineOffersNothingUntilTheDefaultChanges(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	r := newRoutineEnv(t)
+	if err := r.service.Edit(ctx, r.root, BuiltinRoutineRelease, "Prepare a release", "Prepare a release and add the signing step."); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.info(BuiltinRoutineRelease).NewDefault; got != "" {
+		t.Fatalf("een eigen tekst op de huidige standaard bood %q aan", got)
+	}
+
+	// De app krijgt een nieuwe standaardtekst: de bewaarde BaseTask is dan de oude.
+	r.storeReleaseTask("Prepare a release and add the signing step.", "the default of an older app")
+	if got := r.info(BuiltinRoutineRelease).NewDefault; got != builtinReleaseTask {
+		t.Fatalf("NewDefault = %q", got)
+	}
+}
+
+func TestEditOfAnOlderBuiltinRoutineStillOffersTheNewDefault(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	r := newRoutineEnv(t)
+	r.storeReleaseTask("Prepare a release, the old way.", "")
+
+	// Alleen de titel aanpassen is de nieuwe standaardtekst nog niet gezien hebben.
+	if err := r.service.Edit(ctx, r.root, BuiltinRoutineRelease, "Release", "Prepare a release, the old way. Also sign it."); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.info(BuiltinRoutineRelease).NewDefault; got != builtinReleaseTask {
+		t.Fatalf("NewDefault = %q", got)
+	}
+}
+
+func TestMarkDefaultSeenKeepsTheTaskAndStopsTheOffer(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	r := newRoutineEnv(t)
+	r.storeReleaseTask("My own release steps.", "")
+
+	if err := r.service.MarkDefaultSeen(ctx, r.root, BuiltinRoutineRelease); err != nil {
+		t.Fatal(err)
+	}
+	release := r.info(BuiltinRoutineRelease)
+	if release.NewDefault != "" || release.Task != "My own release steps." {
+		t.Fatalf("na MarkDefaultSeen: %+v", release)
+	}
+
+	id, err := r.service.Add(ctx, r.root, "Own", "do the work now", ScheduleManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.service.MarkDefaultSeen(ctx, r.root, id); err == nil {
+		t.Error("een eigen routine heeft geen standaardtekst")
+	}
+	assertCode(t, r.service.MarkDefaultSeen(ctx, r.root, "missing"), CodeNotFound)
+}

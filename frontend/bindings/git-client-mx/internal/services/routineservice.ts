@@ -39,6 +39,14 @@ export function List(root: string): $CancellablePromise<$models.RoutineList> {
 }
 
 /**
+ * MarkDefaultSeen onthoudt dat de gebruiker de nieuwe standaardtekst van een ingebouwde routine zag: de lijst biedt
+ * hem dan niet meer aan. De opdracht zelf blijft zoals hij is; wie de nieuwe tekst wil, zet die eerst met Edit.
+ */
+export function MarkDefaultSeen(root: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(3704232562, root, id);
+}
+
+/**
  * Pause pauzeert de routine met dit ID op verzoek van de gebruiker.
  */
 export function Pause(root: string, id: string): $CancellablePromise<void> {

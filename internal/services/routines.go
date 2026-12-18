@@ -159,6 +159,9 @@ type RoutineInfo struct {
 	// CanRun zegt of Run now nu kan; anders staat in WhyNot waarom niet.
 	CanRun bool   `json:"canRun"`
 	WhyNot string `json:"whyNot"`
+	// NewDefault is bij een ingebouwde routine de standaardtekst van de app als die veranderd is sinds de opdracht
+	// ervan uitging; anders leeg. MarkDefaultSeen laat hem verdwijnen, met of zonder de nieuwe tekst over te nemen.
+	NewDefault string `json:"newDefault"`
 }
 
 // RoutineList zijn de routines van een repository.
@@ -352,7 +355,32 @@ func (s *RoutineService) Edit(ctx context.Context, root, id, title, task string)
 		if i < 0 {
 			return &Error{Code: CodeNotFound, Detail: id}
 		}
-		set.Routines[i].Title, set.Routines[i].Task = title, task
+		routine := &set.Routines[i]
+		// Een ingebouwde routine van voor BaseTask ging uit van de tekst die hij had: die vergelijkt newDefault
+		// straks met de standaard, niet de nieuwe tekst van de gebruiker.
+		if routine.Builtin && routine.BaseTask == "" {
+			routine.BaseTask = routine.Task
+		}
+		routine.Title, routine.Task = title, task
+
+		return nil
+	})
+}
+
+// MarkDefaultSeen onthoudt dat de gebruiker de nieuwe standaardtekst van een ingebouwde routine zag: de lijst biedt
+// hem dan niet meer aan. De opdracht zelf blijft zoals hij is; wie de nieuwe tekst wil, zet die eerst met Edit.
+func (s *RoutineService) MarkDefaultSeen(ctx context.Context, root, id string) error {
+
+	return s.update(ctx, root, func(set *settings.RoutineSet) error {
+		i := slices.IndexFunc(set.Routines, func(r settings.Routine) bool { return r.ID == id })
+		if i < 0 {
+			return &Error{Code: CodeNotFound, Detail: id}
+		}
+		current, ok := builtinTask(set.Routines[i])
+		if !ok {
+			return invalidArgument("routine " + id + " is not built in")
+		}
+		set.Routines[i].BaseTask = current
 
 		return nil
 	})
@@ -592,13 +620,47 @@ func (s *RoutineService) update(ctx context.Context, root string, edit func(*set
 func builtinRoutines() []settings.Routine {
 
 	return []settings.Routine{
-		{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}},
-		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
-		{ID: BuiltinRoutinePrune, Title: "Prune old releases", Task: builtinPruneTask, Builtin: true, Runs: []settings.RoutineRun{}},
-		{ID: BuiltinRoutinePublish, Title: "Publish to GitHub and Codeberg", Task: builtinPublishTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutineTests, Title: "Fix newly failing tests", Task: builtinRoutineTask, BaseTask: builtinRoutineTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutineRelease, Title: "Prepare a release", Task: builtinReleaseTask, BaseTask: builtinReleaseTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutinePrune, Title: "Prune old releases", Task: builtinPruneTask, BaseTask: builtinPruneTask, Builtin: true, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutinePublish, Title: "Publish to GitHub and Codeberg", Task: builtinPublishTask, BaseTask: builtinPublishTask, Builtin: true, Runs: []settings.RoutineRun{}},
 		// ScheduledAt blijft leeg: refresh zet het op het moment dat de repository de routine voor het eerst ziet.
-		{ID: BuiltinRoutineHealth, Title: "Check and optimise the repository", Task: builtinHealthTask, Builtin: true, Schedule: builtinHealthSchedule, Runs: []settings.RoutineRun{}},
+		{ID: BuiltinRoutineHealth, Title: "Check and optimise the repository", Task: builtinHealthTask, BaseTask: builtinHealthTask, Builtin: true, Schedule: builtinHealthSchedule, Runs: []settings.RoutineRun{}},
 	}
+}
+
+// builtinTask geeft de standaardtekst die de app nu voor deze ingebouwde routine heeft; ok is false bij een eigen
+// routine.
+func builtinTask(routine settings.Routine) (string, bool) {
+	if !routine.Builtin {
+		return "", false
+	}
+	for _, builtin := range builtinRoutines() {
+		if builtin.ID == routine.ID {
+			return builtin.Task, true
+		}
+	}
+
+	return "", false
+}
+
+// newDefault geeft de standaardtekst van de app als die veranderd is sinds de opdracht van deze ingebouwde routine
+// ervan uitging, anders "". Zonder BaseTask (een routine van voor dat veld) telt de opdracht zelf als uitgangspunt:
+// een routine met de oude standaardtekst, of met een eigen tekst, krijgt de nieuwe dan één keer aangeboden.
+func newDefault(routine settings.Routine) string {
+	current, ok := builtinTask(routine)
+	if !ok {
+		return ""
+	}
+	base := routine.BaseTask
+	if base == "" {
+		base = routine.Task
+	}
+	if base == current {
+		return ""
+	}
+
+	return current
 }
 
 // load leest de set van main en zet de ingebouwde routine erbij als die nog ontbreekt.
@@ -904,7 +966,7 @@ func (s *RoutineService) list(v routineView) RoutineList {
 			ID: routine.ID, Title: routine.Title, Task: routine.Task, Builtin: routine.Builtin,
 			Paused: routine.Paused, PausedReason: routine.PausedReason,
 			Rejected: rejectedInARow(routine, v.states[routine.ID]),
-			Schedule: routine.Schedule,
+			Schedule: routine.Schedule, NewDefault: newDefault(routine),
 		}
 		if n := len(routine.Runs); n > 0 {
 			started := routine.Runs[n-1].Started

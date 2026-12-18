@@ -100,6 +100,26 @@ export class TaskActions {
   }
 
   /**
+   * De app heeft een nieuwe standaardtekst voor een ingebouwde routine: die opent in de routinedialoog, zodat de
+   * gebruiker er eigen regels aan toevoegt voor hij hem bewaart. Afbreken laat alles zoals het was.
+   */
+  async reviewNewDefault(routine: RoutineInfo): Promise<void> {
+
+    const initial = { title: routine.title, task: routine.newDefault, schedule: routine.schedule as RoutineSchedule };
+    const choice = await askRoutine(this.dialog, initial, false, routine.builtin && routine.id === PUBLISH_ROUTINE_ID);
+
+    if (choice !== null) {
+      await this.routines.takeNewDefault(routine, choice.title, choice.task);
+    }
+  }
+
+  /** Laat de eigen opdracht van een ingebouwde routine staan en biedt de nieuwe standaardtekst niet meer aan. */
+  async keepOwnTask(routine: RoutineInfo): Promise<void> {
+
+    await this.routines.takeNewDefault(routine, routine.title, null);
+  }
+
+  /**
    * Met een ritme pusht de publiceerroutine zonder dat de gebruiker erbij is. Zonder de keuze "Publish by itself" in
    * Instellingen start de scheduler hem niet, dus deze bevestiging zet die keuze ook aan.
    */

@@ -19,7 +19,8 @@ const LIMIT_MAX = 20;
  * als label, de laatste run en zijn stand (idle, proposal waiting, running, paused) met een stip. Rechts een schakelaar
  * Active (uit is gepauzeerd) en één groep met Run now, Edit en de prullenbak (canvas D46, B); de prullenbak is uit zolang
  * zijn branch open staat. Een geschrapte ingebouwde
- * routine zet je onderaan terug.
+ * routine zet je onderaan terug. Heeft de app voor een ingebouwde routine een nieuwere standaardtekst, dan biedt de kaart
+ * die aan: bekijken en bewaren in de routinedialoog, of de eigen tekst houden.
  *
  * Een routine heeft een ritme (alleen op verzoek, dagelijks, na een merge; de scheduler van de backend start hem dan, ook
  * terwijl het venster in de tray verborgen is; de RoutinePlanner toont dat). Wat hij oplevert komt in de merge-wachtrij, waar jij mergt of afwijst.
@@ -68,6 +69,13 @@ const LIMIT_MAX = 20;
                   <span class="routine__reason selectable">Paused: {{ routine.pausedReason }}</span>
                 } @else if (!routine.canRun && stand === 'idle') {
                   <span class="routine__reason selectable">Cannot run now: {{ routine.whyNot }}</span>
+                }
+                @if (routine.newDefault !== '') {
+                  <span class="routine__update">
+                    <span class="selectable">The app has a newer standard text for this routine. Yours stays until you save the new one.</span>
+                    <button type="button" class="routines__restore" [disabled]="store.busy()" (click)="taskActions.reviewNewDefault(routine)">Review the new text</button>
+                    <button type="button" class="routines__restore" [disabled]="store.busy()" (click)="taskActions.keepOwnTask(routine)">Keep mine</button>
+                  </span>
                 }
                 @if (blocked(routine)) {
                   <span class="routine__warning">
@@ -264,6 +272,15 @@ const LIMIT_MAX = 20;
       flex-wrap: wrap;
       gap: 0 var(--space-2);
       color: var(--color-warning);
+      font-size: var(--font-size-sm);
+    }
+
+    // Een nieuwere standaardtekst is een aanbod, geen probleem: opgebouwd als de waarschuwing, maar gedempt.
+    .routine__update {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-2);
+      color: var(--color-text-muted);
       font-size: var(--font-size-sm);
     }
 

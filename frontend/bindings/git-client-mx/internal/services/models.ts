@@ -15587,6 +15587,12 @@ export class RoutineInfo {
     "canRun": boolean;
     "whyNot": string;
 
+    /**
+     * NewDefault is bij een ingebouwde routine de standaardtekst van de app als die veranderd is sinds de opdracht
+     * ervan uitging; anders leeg. MarkDefaultSeen laat hem verdwijnen, met of zonder de nieuwe tekst over te nemen.
+     */
+    "newDefault": string;
+
     /** Creates a new RoutineInfo instance. */
     constructor($$source: Partial<RoutineInfo> = {}) {
         if (!("id" in $$source)) {
@@ -15633,6 +15639,9 @@ export class RoutineInfo {
         }
         if (!("whyNot" in $$source)) {
             this["whyNot"] = "";
+        }
+        if (!("newDefault" in $$source)) {
+            this["newDefault"] = "";
         }
 
         Object.assign(this, $$source);
