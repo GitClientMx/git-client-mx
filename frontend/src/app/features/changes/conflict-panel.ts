@@ -10,6 +10,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { splitPath } from '../../shared/paths';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon, IconName } from '../../shared/ui/icon';
+import { ErrorBanner } from '../../shared/ui/error-banner';
 import { MergeEditor } from './merge-editor';
 import { AskClaude } from '../assistant/ask-claude';
 import { sentGate } from '../assistant/sent-dialog';
@@ -42,7 +43,7 @@ interface SideSummary {
  */
 @Component({
   selector: 'app-conflict-panel',
-  imports: [MergeEditor, AskClaude, Icon, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuTrigger],
+  imports: [MergeEditor, AskClaude, ErrorBanner, Icon, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuTrigger],
   templateUrl: './conflict-panel.html',
   styleUrl: './conflict-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

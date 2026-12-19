@@ -11,6 +11,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
 import { CopyText } from '../../shared/ui/copy-text';
+import { ErrorBanner } from '../../shared/ui/error-banner';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 
 /** Wat er in de balk staat. */
@@ -27,7 +28,7 @@ interface Texts {
  */
 @Component({
   selector: 'app-bisect-bar',
-  imports: [Icon, ShortHashPipe],
+  imports: [ErrorBanner, Icon, ShortHashPipe],
   templateUrl: './bisect-bar.html',
   styleUrl: './bisect-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -8,6 +8,7 @@ import { OperationStore } from '../../core/state/operation-store';
 import { OperationKind, OperationState, Trouble } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { ErrorBanner } from '../../shared/ui/error-banner';
 import { AskClaude } from '../assistant/ask-claude';
 import { BisectBar } from '../bisect/bisect-bar';
 import { plural, shortHash } from '../../shared/format';
@@ -27,7 +28,7 @@ export interface OperationTexts {
  */
 @Component({
   selector: 'app-operation-bar',
-  imports: [RouterLink, AskClaude, BisectBar],
+  imports: [RouterLink, AskClaude, BisectBar, ErrorBanner],
   templateUrl: './operation-bar.html',
   styleUrl: './operation-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

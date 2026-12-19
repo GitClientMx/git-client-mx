@@ -278,8 +278,8 @@
 }
 
 <div class="commits" [hidden]="view() !== 'commits'">
-<!-- Altijd aanwezig, zodat de rijen van de grid kloppen; leeg zonder fout. -->
-<div class="alert">
+<!-- De shallow-strook en de preview boven de lijst; altijd aanwezig, zodat de rijen van de grid kloppen. -->
+<div class="above">
   <app-shallow-notice />
   @if (preview.shown(); as shown) {
     <p class="preview" role="status"><strong>Preview: {{ shown.title }}.</strong> {{ describePreview(shown.result) }} Nothing has changed yet.</p>

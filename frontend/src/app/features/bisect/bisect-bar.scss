@@ -73,22 +73,6 @@
     overflow: auto;
     list-style: none;
   }
-
-  &__error {
-    display: flex;
-    flex-basis: 100%;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1);
-    color: var(--color-danger);
-  }
-
-  &__error-detail {
-    max-height: 120px;
-    overflow: auto;
-    color: var(--color-text-muted);
-    white-space: pre-wrap;
-  }
 }
 
 // Eén stap van de automatische bisect; de kleur van het oordeel staat op het label.

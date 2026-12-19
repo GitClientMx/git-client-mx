@@ -43,16 +43,9 @@
     </div>
 
     @if (errorMessage(); as message) {
-      <div class="operation__error" role="alert">
-        <p>{{ message }}</p>
-        @if (store.error()?.detail; as detail) {
-          <p class="operation__error-detail mono selectable">{{ detail }}</p>
-        }
-        <div class="button-row">
-          <app-ask-claude [error]="store.error()" />
-          <button type="button" class="button button--small" (click)="store.dismissError()">Close</button>
-        </div>
-      </div>
+      <app-error-banner [message]="message" [detail]="store.error()?.detail ?? ''" (dismissed)="store.dismissError()">
+        <app-ask-claude [error]="store.error()" />
+      </app-error-banner>
     }
   </section>
 }

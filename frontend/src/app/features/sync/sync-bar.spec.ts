@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError } from '../../core/wails/app-error';
 import { PullOutcome, PullStrategy, SyncOperation } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY, status } from '../../testing/fake-backend';
+import { lastErrorToast } from '../../testing/toasts';
 import { SyncBar } from './sync-bar';
 import { resultText } from './sync-steps';
 import { SyncError } from './sync-error';
@@ -78,24 +80,26 @@ describe('SyncBar', () => {
     expect(root.querySelector('.status__failed')).toBeNull();
   });
 
-  it('meldt een geweigerde push kort, met de melding in de foutbalk', async () => {
+  it('meldt een geweigerde push kort, met de melding in een toast', async () => {
     backend.push.mockReturnValueOnce(operation(undefined, new AppError('push_rejected', 'rejected: main -> main (fetch first)')));
     const root = await render();
-    const banner = TestBed.createComponent(SyncError);
+    const notice = TestBed.createComponent(SyncError);
 
     button(root, 'Push').click();
 
     await vi.waitFor(() => expect(root.querySelector('.status__failed')?.textContent).toBe('✕ Push failed'));
-    await banner.whenStable();
+    await notice.whenStable();
 
-    const element = banner.nativeElement as HTMLElement;
+    const toast = lastErrorToast();
 
-    expect(element.textContent).toContain('Pull first');
-    expect(element.querySelector('.sync-error__detail')?.textContent).toBe('rejected: main -> main (fetch first)');
+    expect(toast?.title).toContain('Pull first');
+    expect(toast?.detail).toBe('rejected: main -> main (fetch first)');
+    expect((notice.nativeElement as HTMLElement).textContent?.trim()).toBe('');
 
-    button(element, 'Close').click();
-    await vi.waitFor(() => expect(element.querySelector('.sync-error')).toBeNull());
-    expect(root.querySelector('.status__failed')).toBeNull();
+    // Dismiss in de statusbalk vergeet de fout, zoals Close in de oude balk.
+    TestBed.inject(ToastStore).dismiss(toast?.id ?? -1);
+    await vi.waitFor(() => expect(root.querySelector('.status__failed')).toBeNull());
+    expect(lastErrorToast()).toBeUndefined();
   });
 
   it('zegt na een push wat er meeging en waarheen, met de streepjes van git vol', async () => {
