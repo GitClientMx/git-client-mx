@@ -418,12 +418,6 @@ export class ToastViewport {
 
   protected readonly store = inject(ToastStore);
 
-  constructor() {
-
-    // Zolang de viewport er is, tonen pagina's hun meldingen hier en niet meer zelf (canvas D51).
-    inject(DestroyRef).onDestroy(this.store.host());
-  }
-
   protected readonly hovered = signal(false);
   protected readonly focused = signal(false);
   protected readonly windowActive = signal(true);

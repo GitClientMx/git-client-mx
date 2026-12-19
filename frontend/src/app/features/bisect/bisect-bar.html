@@ -87,12 +87,6 @@
   }
 
   @if (errorMessage(); as message) {
-    <div class="bisect__error" role="alert">
-      <p>{{ message }}</p>
-      @if (store.error()?.detail; as detail) {
-        <p class="bisect__error-detail mono selectable">{{ detail }}</p>
-      }
-      <button type="button" class="button button--small" (click)="store.dismissError()">Close</button>
-    </div>
+    <app-error-banner [message]="message" [detail]="store.error()?.detail ?? ''" (dismissed)="store.dismissError()" />
   }
 </section>

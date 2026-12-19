@@ -1,9 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, TemplateRef, inject, viewChild } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { ToastStore } from '../../core/state/toast-store';
 import { heldToast } from '../../shared/ui/held-toast';
 import { SyncStore } from '../../core/state/sync-store';
 import { errorText } from '../../core/wails/error-messages';
@@ -14,12 +12,12 @@ import { StashRetry } from '../stash/stash-retry';
 import { forcePushWithPreview } from './force-push-dialog';
 
 /**
- * De fout van de laatste fetch, pull of push, als balk onder de top bar: daar is ruimte voor de
- * melding van git, die in de top bar niet past.
+ * De fout van de laatste fetch, pull of push als melding rechtsonder (canvas D51), met de melding van git en de knoppen die
+ * erbij horen. Zelf tekent de component niets.
  */
 @Component({
   selector: 'app-sync-error',
-  imports: [AskClaude, AuthRetry, NgTemplateOutlet, StashRetry],
+  imports: [AskClaude, AuthRetry, StashRetry],
   template: `
     <ng-template #actions>
       @if (sync.error()?.code === 'push_rejected') {
@@ -29,48 +27,6 @@ import { forcePushWithPreview } from './force-push-dialog';
       <app-auth-retry [error]="sync.error()" />
       <app-ask-claude [error]="sync.error()" />
     </ng-template>
-    @if (message(); as text) {
-      @if (!toasts.hosted()) {
-        <div class="sync-error" role="alert">
-          <div class="sync-error__text">
-            <p>{{ text }}</p>
-            @if (sync.error()?.detail; as detail) {
-              <p class="sync-error__detail mono selectable">{{ detail }}</p>
-            }
-          </div>
-          <div class="button-row">
-            <ng-container [ngTemplateOutlet]="actions" />
-            <button type="button" class="button button--small" (click)="sync.dismiss()">Close</button>
-          </div>
-        </div>
-      }
-    }
-  `,
-  styles: `
-    @use '../../../styles/text';
-
-    .sync-error {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--space-3);
-      padding: var(--space-2) var(--space-3);
-      border-bottom: 1px solid var(--color-border);
-      border-left: 4px solid var(--color-danger);
-      background: var(--color-bg-subtle);
-      color: var(--color-danger);
-    }
-
-    .sync-error__text {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-
-    .sync-error__detail {
-      @extend %detail-output;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -78,7 +34,6 @@ export class SyncError {
 
   protected readonly sync = inject(SyncStore);
   protected readonly message = errorText(this.sync.error);
-  protected readonly toasts = inject(ToastStore);
   private readonly actions = viewChild<TemplateRef<unknown>>('actions');
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);

@@ -7,6 +7,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ConflictKind, OperationKind } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { OperationBar } from './operation-bar';
 
 describe('OperationBar', () => {
@@ -138,7 +139,8 @@ describe('OperationBar', () => {
 
     button(root, 'Continue')?.click();
 
-    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Skip it'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Skip it'));
+    expect(root.querySelector('[role="alert"]')).toBeNull();
   });
 });
 

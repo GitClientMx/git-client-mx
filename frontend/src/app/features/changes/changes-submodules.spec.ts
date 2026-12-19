@@ -6,6 +6,8 @@ import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, s
 import { hash, submodule, submoduleDiff } from '../../testing/fake-submodules';
 import { ChangesPage } from './changes-page';
 import { allowHeavySpec } from '../../testing/heavy-spec';
+import { lastToastText } from '../../testing/toasts';
+import { ToastViewport } from '../../shared/ui/toast-viewport';
 
 /** Lazy geladen inhoud (@defer) kan onder belasting langer dan de standaard seconde duren. */
 const DEFERRED = { timeout: 5000 };
@@ -109,14 +111,19 @@ describe('ChangesPage met submodules en LFS', () => {
   it('meldt LFS zonder git-lfs, met uitleg', async () => {
     backend.lfsStatus.mockResolvedValue({ used: true, installed: false, version: '' });
 
-    const root = await render();
+    await render();
 
-    await vi.waitFor(() => expect(root.textContent).toContain('Git LFS is not installed'), DEFERRED);
-    await vi.waitFor(() => expect(root.textContent).toContain('git lfs pull'), DEFERRED);
+    // De melding staat rechtsonder, met Check again in de kaart.
+    const viewport = TestBed.createComponent(ToastViewport);
+    const toasts = viewport.nativeElement as HTMLElement;
+
+    await vi.waitFor(() => expect(lastToastText('warning')).toContain('Git LFS is not installed'), DEFERRED);
+    expect(lastToastText('warning')).toContain('git lfs pull');
 
     backend.lfsStatus.mockResolvedValue({ used: true, installed: true, version: 'git-lfs/3.7.1' });
-    button(root, 'Check again')?.click();
+    viewport.detectChanges();
+    button(toasts, 'Check again')?.click();
 
-    await vi.waitFor(() => expect(root.textContent).not.toContain('Git LFS is not installed'), DEFERRED);
+    await vi.waitFor(() => expect(lastToastText('warning')).toBe(''), DEFERRED);
   });
 });

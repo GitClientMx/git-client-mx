@@ -6,6 +6,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { ConflictKind } from '../../core/wails/backend';
 import { createFakeBackend, FakeBackend, file, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import { lastErrorText } from '../../testing/toasts';
 import { ConflictPanel } from './conflict-panel';
 
 describe('ConflictPanel: Open in merge tool', () => {
@@ -120,7 +121,8 @@ describe('ConflictPanel: Open in merge tool', () => {
 
     await openMergeTool(root);
 
-    await vi.waitFor(() => expect(root.querySelector('.conflict__error')?.textContent).toContain('The merge tool ended with an error'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('The merge tool ended with an error'));
+    expect(root.querySelector('[role="alert"]')).toBeNull();
     expect(backend.saveConflict).not.toHaveBeenCalled();
   });
 });

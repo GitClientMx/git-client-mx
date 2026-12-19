@@ -56,7 +56,7 @@
     </div>
 
     @if (actionErrorMessage(); as message) {
-      <app-error-banner class="alert" [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
+      <app-error-banner [message]="message" [detail]="actionError()?.detail ?? ''" (dismissed)="dismissActionError()">
         <app-stash-retry [error]="actionError()" />
         <app-ask-claude [error]="actionError()" />
       </app-error-banner>

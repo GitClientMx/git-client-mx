@@ -79,7 +79,6 @@ export const TOAST_CLOSE_MS = 200;
 export class ToastStore {
 
   private readonly items = signal<readonly Toast[]>([]);
-  private readonly hostState = signal(0);
   /** Wat Dismiss in de statusbalk doet met een vastgehouden melding: de pagina laat het probleem los. */
   private readonly dismissers = new Map<number, () => void>();
   /** Vastgehouden meldingen waar sluiten vergeten is (`HeldToast.forget`). */
@@ -90,20 +89,6 @@ export class ToastStore {
   readonly toasts = computed(() => this.items().filter((item) => !item.hidden));
   /** Gesloten vastgehouden meldingen: het probleem is er nog. De statusbalk telt ze. */
   readonly kept = computed(() => this.items().filter((item) => item.held && item.hidden));
-  /**
-   * Of er een ToastViewport is die de meldingen toont. Zonder (een test van één pagina) laten pagina's hun melding zelf zien,
-   * zoals voor D51.
-   */
-  readonly hosted = computed(() => this.hostState() > 0);
-
-  /** Een ToastViewport toont de meldingen; de teruggegeven functie zegt dat hij weg is. */
-  host(): () => void {
-
-    this.hostState.update((count) => count + 1);
-
-    return () => this.hostState.update((count) => count - 1);
-  }
-
   /** Een toestand van een pagina als melding, tot `release`. `onDismiss` is wat Dismiss in de statusbalk doet. */
   hold(message: HeldToast, onDismiss?: () => void): number {
 

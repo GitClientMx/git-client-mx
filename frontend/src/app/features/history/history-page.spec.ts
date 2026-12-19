@@ -7,6 +7,7 @@ import { AppError } from '../../core/wails/app-error';
 import { CIState, RebaseAction, RefKind } from '../../core/wails/backend';
 import { createFakeBackend, details, entry, FakeBackend, page, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { rebaseCommit, rebasePlan } from '../../testing/rebase-fixture';
+import { lastErrorText } from '../../testing/toasts';
 import { HistoryPage } from './history-page';
 
 describe('HistoryPage', () => {
@@ -330,7 +331,7 @@ describe('HistoryPage', () => {
     await openMenu(root, 'bbbbbbb2');
     menuItem('Interactive rebase from here')?.click();
 
-    await vi.waitFor(() => expect(root.textContent).toContain('There is a merge commit between this commit and HEAD.'));
+    await vi.waitFor(() => expect(lastErrorText()).toContain('There is a merge commit between this commit and HEAD.'));
     expect(document.querySelector('#rebase-title')).toBeNull();
   });
 

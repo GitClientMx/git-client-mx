@@ -34,6 +34,12 @@ export function lastSuccessText(): string {
   return textOf(successToasts().at(-1));
 }
 
+/** Alles wat de laatste toast van deze soort zegt, of een lege tekst als er geen staat; voor wat een pagina vasthoudt. */
+export function lastToastText(kind: ToastKind): string {
+
+  return textOf(toastsOf(kind).at(-1));
+}
+
 /** De melding die een toast toont bij een fout van de backend met deze code. */
 export function messageOf(code: ErrorCode): string {
 

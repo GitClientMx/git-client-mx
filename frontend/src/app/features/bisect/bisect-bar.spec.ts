@@ -5,10 +5,12 @@ import { provideRouter } from '@angular/router';
 import { ChangesStore } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ToastStore } from '../../core/state/toast-store';
 import { AppError } from '../../core/wails/app-error';
 import { BisectPhase, BisectVerdict, OperationKind } from '../../core/wails/backend';
 import { bisectRun, bisectState, bisectStep } from '../../testing/bisect-fixture';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, runningOperation, status } from '../../testing/fake-backend';
+import { lastErrorToast } from '../../testing/toasts';
 import { OperationBar } from '../operation/operation-bar';
 
 const CURRENT = '5'.repeat(40);
@@ -249,8 +251,11 @@ describe('BisectBar', () => {
     await vi.waitFor(() => expect(button(root, 'Bad')).toBeDefined());
     button(root, 'Bad')?.click();
 
-    await vi.waitFor(() => expect(text(root, '.bisect__error-detail')).toBe('bisect checks out other commits: commit or stash your changes first'));
-    button(root, 'Close')?.click();
-    await vi.waitFor(() => expect(root.querySelector('.bisect__error')).toBeNull());
+    await vi.waitFor(() => expect(lastErrorToast()?.detail).toBe('bisect checks out other commits: commit or stash your changes first'));
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+
+    // Dismiss in de statusbalk vergeet de fout, zoals Close in de balk vroeger.
+    TestBed.inject(ToastStore).dismiss(lastErrorToast()?.id ?? -1);
+    await vi.waitFor(() => expect(lastErrorToast()).toBeUndefined());
   });
 });

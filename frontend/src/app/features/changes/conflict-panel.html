@@ -91,16 +91,9 @@
 }
 
 @if (actionErrorMessage(); as message) {
-  <div class="conflict__error" role="alert">
-    <p>{{ message }}</p>
-    @if (store.actionError()?.detail; as detail) {
-      <p class="conflict__detail mono selectable">{{ detail }}</p>
-    }
-    <div class="button-row">
-      <app-ask-claude [error]="store.actionError()" />
-      <button type="button" class="button button--small" (click)="store.dismissActionError()">Close</button>
-    </div>
-  </div>
+  <app-error-banner [message]="message" [detail]="store.actionError()?.detail ?? ''" (dismissed)="store.dismissActionError()">
+    <app-ask-claude [error]="store.actionError()" />
+  </app-error-banner>
 }
 
 @if (errorMessage(); as message) {

@@ -44,8 +44,7 @@ export function pageName(url: string): string {
 }
 
 /**
- * Houdt een toestand van de component vast als melding rechtsonder (canvas D51), zolang `spec` iets geeft en er een
- * ToastViewport is. Een andere spec werkt de melding bij; `null` of het sluiten van de component laat hem los. Aanroepen in
+ * Houdt een toestand van de component vast als melding rechtsonder (canvas D51), zolang `spec` iets geeft. Een andere spec werkt de melding bij; `null` of het sluiten van de component laat hem los. Aanroepen in
  * de constructor (injectiecontext). Waar hij vandaan komt is de pagina van dat moment, tenzij de spec een `context` geeft.
  */
 export function heldToast(spec: () => HeldToastSpec | null): void {
@@ -74,7 +73,7 @@ export function heldToast(spec: () => HeldToastSpec | null): void {
   };
 
   effect(() => {
-    const wanted = store.hosted() ? spec() : null;
+    const wanted = spec();
 
     untracked(() => {
       if (wanted === null) {

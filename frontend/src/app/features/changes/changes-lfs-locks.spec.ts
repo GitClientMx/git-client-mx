@@ -5,7 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { lfsLock, lfsLocks } from '../../testing/fake-lfs';
-import { lastErrorText } from '../../testing/toasts';
+import { lastErrorText, lastToastText } from '../../testing/toasts';
 import { ChangesPage } from './changes-page';
 
 /** De lijst en de dialogen laden lazy (@defer), en de sloten komen na de status van LFS. */
@@ -132,7 +132,7 @@ describe('ChangesPage met LFS-locks', () => {
 
     const root = await render();
 
-    await eventually(() => expect(root.textContent).toContain('Git LFS'));
+    await eventually(() => expect(lastToastText('warning')).toContain('Git LFS is not installed'));
 
     expect(root.textContent).not.toContain('LFS locks');
     expect(backend.lfsLocks).not.toHaveBeenCalled();
