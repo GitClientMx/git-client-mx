@@ -324,6 +324,18 @@ export function Repositories(host: string): $CancellablePromise<$models.ForgeRep
 }
 
 /**
+ * RepositoriesFor geeft de repositories van de gebruiker bij een forge, zoals Repositories, voor de MCP-tool list_repositories. Zonder host is
+ * het de forge achter de remote van root (zo kent een agent de host niet en hoeft hij hem niet te raden); met host een forge die de gebruiker
+ * noemt, ook zonder open repository. Het tweede antwoord is de host die gevraagd werd.
+ */
+export function RepositoriesFor(root: string, host: string): $CancellablePromise<[$models.ForgeRepository[], string]> {
+    return $Call.ByID(3419069445, root, host).then(($result: any) => {
+        $result[0] = $$createType22($result[0]);
+        return $result;
+    });
+}
+
+/**
  * RepositoryActivity geeft de laatste runs, en de open issues en pull requests, van de forge achter de remote van root.
  * Fouten van de forge geven geen fout maar een Reason: de tab laat dan zien waarom hij leeg is.
  */
