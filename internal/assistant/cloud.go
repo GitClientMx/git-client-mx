@@ -53,6 +53,10 @@ type CloudStatus struct {
 	Model string `json:"model"`
 }
 
+// CloudBilling is de soort in het Detail van CodeCloudProblem als de aanbieder weigert omdat het account geen abonnement of
+// budget voor de API heeft (HTTP 402).
+const CloudBilling = "billing"
+
 // CloudError is een fout van een aanbieder in de cloud. Status is de HTTP-status, als die er was.
 type CloudError struct {
 	Provider string
@@ -160,8 +164,12 @@ func cloudFailure(cloud Cloud, err error) error {
 	}
 
 	if endpoint, ok := errors.AsType[llm.EndpointError](err); ok {
-		if endpoint.Status == 401 || endpoint.Status == 403 {
+		switch endpoint.Status {
+		case 401, 403:
 			return &services.Error{Code: CodeKeyRejected, Detail: cloud.Name + ": " + endpoint.Detail}
+		case 402:
+			// De sleutel is goed, maar het account heeft geen abonnement of budget voor de API: modellen opvragen mag dan wel.
+			return &services.Error{Code: CodeCloudProblem, Detail: cloud.Name + ": " + CloudBilling + ": " + endpoint.Detail}
 		}
 
 		return &services.Error{Code: CodeCloudProblem, Detail: cloud.Name + ": " + endpoint.Kind + ": " + endpoint.Detail}

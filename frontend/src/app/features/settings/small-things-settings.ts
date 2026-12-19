@@ -174,7 +174,8 @@ const SHORT_NAMES: Readonly<Record<string, string>> = { gemini: 'Gemini' };
           </div>
           <p class="small__hint">
             The key is checked with {{ cloud.name }} before it is saved, kept encrypted, and sent only to {{ cloud.host }}. The Claude key is
-            never sent there.
+            never sent there. A valid key is not enough on its own: the account also needs an active API plan or budget, or every answer
+            is refused.
           </p>
         </div>
       }

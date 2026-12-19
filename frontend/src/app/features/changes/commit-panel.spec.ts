@@ -205,6 +205,51 @@ describe('CommitPanel met een voorstel van Claude', () => {
     });
   });
 
+  describe('met Mistral voor de kleine dingen', () => {
+
+    beforeEach(() => {
+      const base = smallThings({ provider: 'mistral' });
+
+      backend.assistantStatus.mockResolvedValue(
+        assistantStatus({
+          hasKey: false,
+          smallThings: { ...base, clouds: base.clouds.map((c) => (c.id === 'mistral' ? { ...c, hasKey: true, model: 'mistral-small-latest' } : c)) },
+        }),
+      );
+    });
+
+    function mistralButton(root: HTMLElement): HTMLButtonElement | undefined {
+
+      return root.querySelector<HTMLButtonElement>('button[aria-label="Write with Mistral"]') ?? undefined;
+    }
+
+    it('werkt zonder Claude-sleutel en noemt Mistral en het model', async () => {
+      backend.suggestCommitMessage.mockResolvedValue({ summary: 'Pas a.txt aan', description: '', provider: 'mistral', model: 'mistral-small-latest' });
+
+      const root = await render();
+
+      expect(suggestButton(root)).toBeUndefined();
+      expect(mistralButton(root)?.title).toContain('api.mistral.ai');
+      expect(root.querySelector('.commit__provider')?.textContent).toContain('Mistral (mistral-small-latest) can write this');
+
+      mistralButton(root)?.click();
+
+      await vi.waitFor(() => expect(root.textContent).toContain('Written by Mistral (mistral-small-latest)'));
+    });
+
+    it('zegt bij een account zonder abonnement wat er moet gebeuren, zonder terugval op Claude', async () => {
+      backend.suggestCommitMessage.mockRejectedValue(new AppError('assistant_cloud_problem', 'Mistral: billing: 402 {"message":"You need a subscription"}'));
+
+      const root = await render();
+
+      mistralButton(root)?.click();
+
+      await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('no API plan or budget'));
+      expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('Mistral console');
+      expect(backend.sendCommitMessage).not.toHaveBeenCalled();
+    });
+  });
+
   it('zegt in gewone woorden waarom het niet lukte', async () => {
     backend.suggestCommitMessage.mockRejectedValue(new AppError('assistant_problem', 'offline: dial tcp'));
 

@@ -71,7 +71,9 @@
                   <span class="commit__live">{{ live }}</span>
                 }
               } @else if (suggestedBy(); as by) {
-                {{ by.provider === 'local' ? 'Written by the local model ' + by.model + ': check it.' : 'Written by Claude (' + by.model + ') from the diff' }}
+                {{ writtenBy(by) }}
+              } @else if (assistant.commitCloud(); as cloud) {
+                {{ cloud.name }} ({{ cloud.model || 'no model chosen yet' }}) can write this from the staged diff.
               } @else if (assistant.usesLocal()) {
                 A local model ({{ assistant.smallThings()?.model }}) can write this. The quality can be lower than Claude's.
               } @else {

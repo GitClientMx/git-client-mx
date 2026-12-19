@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { AssistantStore, describeLocalProblem } from '../../core/state/assistant-store';
+import { AssistantStore, describeCloudProblem, describeLocalProblem } from '../../core/state/assistant-store';
 import { assistantStatus, createFakeBackend, FakeBackend, provideFakeBackend, smallThings } from '../../testing/fake-backend';
 import { SmallThingsSettings, isLocalEndpoint } from './small-things-settings';
 
@@ -23,6 +23,14 @@ describe('describeLocalProblem', () => {
     expect(describeLocalProblem('unreachable: dial tcp')).toContain('could not be reached');
     expect(describeLocalProblem('timeout: no answer within 2m0s')).toContain('Nothing was sent to Claude');
     expect(describeLocalProblem('status: 404 model not found')).toContain('404 model not found');
+  });
+});
+
+describe('describeCloudProblem', () => {
+  it('zegt per soort wat er mis is, met de naam van de aanbieder', () => {
+    expect(describeCloudProblem('Mistral: billing: 402 {"message":"You need a subscription"}')).toContain('Mistral accepted the key, but the account has no API plan');
+    expect(describeCloudProblem('OpenAI: timeout: no answer within 2m0s')).toBe('OpenAI did not answer in time. Nothing was sent to Claude instead.');
+    expect(describeCloudProblem('Google Gemini: status: 500 boom: kapot')).toContain('Google Gemini returned an error (500 boom: kapot)');
   });
 });
 
