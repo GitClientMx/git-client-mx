@@ -174,6 +174,9 @@ this**, **Pop**) at the bottom right. What git or the forge said is folded away:
 
 - An error or warning stays until you close it, with its cross or with `Escape`. A note disappears by itself after
   eight seconds and a confirmation after five.
+- After an action that can be undone, such as a commit or deleting a branch, a blue note says what happened, with an
+  **Undo** button. It stays for thirty seconds; the cross closes it at once. After that, the action is still in the
+  **Undo** menu in the top bar.
 - While the mouse is on a notification, or the window is in the background, the clock stops, so you do not miss it.
 - At most four messages about what you did are shown at a time; the oldest goes first. The same message twice is shown once.
 - `F8` moves the focus to the notifications, for the keyboard and for screen readers.

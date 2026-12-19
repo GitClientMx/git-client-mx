@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { TOAST_CLOSE_MS, ToastStore } from '../../core/state/toast-store';
 import { ErrorBanner } from './error-banner';
-import { pageName } from './held-toast';
+import { heldToast, pageName } from './held-toast';
 import { ToastViewport } from './toast-viewport';
 
 @Component({
@@ -20,6 +20,21 @@ import { ToastViewport } from './toast-viewport';
 class Page {
   readonly failed = signal(true);
   dismissed = 0;
+}
+
+/** Een aanbod zoals UndoOffer het vasthoudt: een key per actie. */
+@Component({
+  imports: [ToastViewport],
+  template: `<app-toast-viewport />`,
+})
+class Offer {
+  readonly key = signal('a');
+  readonly text = signal('Deleted branch "oud".');
+
+  constructor() {
+
+    heldToast(() => ({ kind: 'info', title: null, message: this.text(), key: this.key() }));
+  }
 }
 
 describe('ToastViewport', () => {
@@ -183,6 +198,56 @@ describe('ToastViewport', () => {
 
       store.release(held);
       expect(store.toasts().map((toast) => toast.message)).toEqual(['Done 3', 'Done 4', 'Done 5']);
+    });
+
+    it('laat een vastgehouden melding met timeout vanzelf gaan, maar niet zolang de muis erop staat', () => {
+      vi.useFakeTimers();
+
+      const { root, render } = setup();
+      const forgotten = vi.fn();
+
+      store.hold({ kind: 'info', title: null, message: 'Deleted branch "oud".', timeout: 30_000, forget: true }, forgotten);
+      render();
+
+      root.querySelector('.toasts')?.dispatchEvent(new MouseEvent('mouseenter'));
+      render();
+      vi.advanceTimersByTime(60_000);
+      expect(store.toasts().map((toast) => toast.message)).toEqual(['Deleted branch "oud".']);
+
+      root.querySelector('.toasts')?.dispatchEvent(new MouseEvent('mouseleave'));
+      render();
+      vi.advanceTimersByTime(29_999);
+      expect(forgotten).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      render();
+
+      // Vergeten, niet weggelegd: niets in de statusbalk.
+      expect(forgotten).toHaveBeenCalledTimes(1);
+      expect(store.toasts()).toEqual([]);
+      expect(store.kept()).toEqual([]);
+    });
+
+    it('maakt bij een andere key een nieuwe melding, en werkt bij dezelfde key de oude bij', () => {
+      const fixture = TestBed.createComponent(Offer);
+      const toasts = TestBed.inject(ToastStore);
+
+      // De tweede ronde: pas als de viewport er is, houdt heldToast de melding vast.
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      const first = toasts.toasts()[0];
+
+      fixture.componentInstance.text.set('Picked fix-2.');
+      fixture.detectChanges();
+
+      expect(toasts.toasts().map((toast) => [toast.id, toast.message])).toEqual([[first.id, 'Picked fix-2.']]);
+
+      fixture.componentInstance.key.set('b');
+      fixture.detectChanges();
+
+      expect(toasts.toasts()).toHaveLength(1);
+      expect(toasts.toasts()[0].id).not.toBe(first.id);
     });
 
     it('noemt de pagina waar een melding vandaan komt', () => {

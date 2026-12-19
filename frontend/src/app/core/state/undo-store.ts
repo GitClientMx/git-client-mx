@@ -1,6 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Poller } from './poller';
 import { AppError } from '../wails/app-error';
 import { Backend, UndoItem, UndoKind } from '../wails/backend';
 import { describeError } from '../wails/error-messages';
@@ -11,8 +10,11 @@ import { Latest } from './latest';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
 
-/** Zo lang staat het aanbod om de laatste actie ongedaan te maken in beeld. */
-const OFFER_MS = 30_000;
+/**
+ * Zo lang staat het aanbod om de laatste actie ongedaan te maken in beeld. De toast houdt de tijd bij (UndoOffer), zodat de
+ * klok stilstaat zolang de muis erop staat, net als bij elke andere melding.
+ */
+export const UNDO_OFFER_MS = 30_000;
 
 const BLOCKED: Record<string, string> = {
   head_moved: 'Since then, another commit was made, or HEAD was switched or reset.',
@@ -66,6 +68,9 @@ export function describeUndo(item: UndoItem): string {
   return EFFECTS[item.kind] ?? '';
 }
 
+/** Welke acties er vóór een actie terug konden (zie `UndoStore.mark`); `null` als dat niet bekend is. */
+export type UndoMark = ReadonlySet<string> | null;
+
 /** De soorten waarbij opnieuw doen alleen de branch verzet. */
 const BRANCH_ONLY: readonly UndoKind[] = [UndoKind.UndoCommit, UndoKind.UndoAmend, UndoKind.UndoFixup, UndoKind.UndoSplit];
 
@@ -87,6 +92,9 @@ export function describeRedo(item: UndoItem): string {
  *
  * Een nieuwe actie herkent de store aan een id die hij nog niet kende; wat er al stond bij het
  * openen van de repository, wordt niet opnieuw aangeboden.
+ *
+ * Een actie die zelf iets te melden heeft (waar, hoeveel), zet dat met `mark` en `announce` in haar aanbod: één melding
+ * met Undo in plaats van twee naast elkaar.
  */
 @Injectable({ providedIn: 'root' })
 export class UndoStore {
@@ -100,12 +108,13 @@ export class UndoStore {
   private readonly itemsState = signal<UndoItem[]>([]);
   private readonly offerState = signal<UndoItem | null>(null);
   private readonly redoState = signal<UndoItem[]>([]);
+  /** Wat een actie zelf over haar aanbod zegt (zie `announce`), bij het id van haar item. */
+  private readonly noteState = signal<{ readonly id: string; readonly message: string } | null>(null);
 
   private readonly root = computed(() => this.repositories.repository()?.root ?? null);
   private known = new Set<string>();
   private primed = false;
   private readonly request = new Latest();
-  private readonly timer = new Poller();
 
   /** De acties, de nieuwste eerst. */
   readonly items = this.itemsState.asReadonly();
@@ -113,6 +122,17 @@ export class UndoStore {
   readonly redoItems = this.redoState.asReadonly();
   /** De actie die net gebeurde en terug kan, of `null`. */
   readonly offer = this.offerState.asReadonly();
+  /** Wat het aanbod zegt: de melding van de actie zelf (`announce`), anders de titel van het item; `null` zonder aanbod. */
+  readonly offerText = computed(() => {
+    const offer = this.offerState();
+    const note = this.noteState();
+
+    if (offer === null) {
+      return null;
+    }
+
+    return note?.id === offer.id ? note.message : `${offer.title}.`;
+  });
   readonly busy = this.action.busy;
 
   constructor() {
@@ -173,7 +193,7 @@ export class UndoStore {
     this.primed = true;
 
     if (fresh !== undefined && fresh === items[0] && fresh.blocked === '') {
-      this.showOffer(fresh);
+      this.offerState.set(fresh);
     }
 
     // Het aanbod vervalt als de actie niet meer terug kan of weg is.
@@ -244,14 +264,53 @@ export class UndoStore {
     this.offerState.set(null);
   }
 
-  private showOffer(item: UndoItem): void {
+  /**
+   * Wat er nu terug kan, vóór een actie opgehaald: daarmee herkent `announce` erna het item van die actie. Vraagt het de
+   * backend zelf, want de lijst hier kan achterlopen.
+   */
+  async mark(): Promise<UndoMark> {
 
-    this.offerState.set(item);
-    this.timer.once(OFFER_MS, () => {
-      if (this.offerState()?.id === item.id) {
-        this.offerState.set(null);
+    const root = this.root();
+
+    if (root === null) {
+      return null;
+    }
+
+    try {
+      return new Set((await this.backend.undoList(root)).map((item) => item.id));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Zet `message` in het aanbod van de actie die na `mark` gebeurde, in plaats van als eigen toast ernaast. Gaf de actie
+   * geen nieuw item dat terug kan (of is `mark` `null`), dan wordt het een gewone succes-toast.
+   */
+  async announce(mark: UndoMark, message: string): Promise<void> {
+
+    const root = this.root();
+    let newest: UndoItem | undefined;
+
+    if (root !== null && mark !== null) {
+      try {
+        newest = (await this.backend.undoList(root))[0];
+      } catch {
+        newest = undefined;
       }
-    });
+    }
+
+    if (newest === undefined || mark === null || mark.has(newest.id) || newest.blocked !== '' || this.root() !== root) {
+      this.toasts.success(message);
+
+      return;
+    }
+
+    // De lijst kan het item al aangeboden hebben (met zijn eigen titel); dan krijgt dat aanbod nu deze tekst.
+    this.noteState.set({ id: newest.id, message });
+    this.known.add(newest.id);
+    this.offerState.set(newest);
+    await this.load();
   }
 
   private reset(): void {
@@ -262,5 +321,6 @@ export class UndoStore {
     this.itemsState.set([]);
     this.redoState.set([]);
     this.offerState.set(null);
+    this.noteState.set(null);
   }
 }

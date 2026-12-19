@@ -8,6 +8,7 @@ import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
+import { UndoStore } from './undo-store';
 import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { whenRepositoryChanged } from './when-repository-changed';
@@ -32,6 +33,7 @@ export class WorktreeStore {
 
   private readonly backend = inject(Backend);
   private readonly toasts = inject(ToastStore);
+  private readonly undo = inject(UndoStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly preferences = inject(DiffPreferences);
 
@@ -343,6 +345,7 @@ export class WorktreeStore {
   async pickAttempt(worktree: WorktreeInfo): Promise<boolean> {
 
     let removed: string[] = [];
+    const mark = await this.undo.mark();
     const ok = await this.act(async (root) => {
       removed = await this.backend.pickAttempt(root, worktree.path);
     });
@@ -352,7 +355,8 @@ export class WorktreeStore {
 
       const others = removed.length === 0 ? '' : ` Removed ${listText(removed)}; Undo brings their branches back.`;
 
-      this.toasts.success(`Picked ${worktree.name}.${others}`);
+      // Gingen er branches weg, dan staat dit in het aanbod met Undo, niet in een tweede melding ernaast.
+      await this.undo.announce(removed.length === 0 ? null : mark, `Picked ${worktree.name}.${others}`);
     }
 
     return ok;
@@ -387,7 +391,7 @@ export class WorktreeStore {
       return 'not_merged';
     }
 
-    // Ging de branch mee, dan meldt de undo-balk dat al, met Undo erbij; een eigen melding zou
+    // Ging de branch mee, dan meldt het undo-aanbod dat al, met Undo erbij; een eigen melding zou
     // dubbel zijn. Alleen de worktree weghalen kan niet ongedaan, dus daar meldt de store het zelf.
     if (ok && !(deleteBranch && worktree.branch !== '')) {
       this.toasts.success(`Removed ${worktree.name}.`);
@@ -396,7 +400,7 @@ export class WorktreeStore {
     return ok ? 'ok' : 'failed';
   }
 
-  /** Verwijdert alleen een branch, na een worktree die al weg is (zie `remove`); de undo-balk meldt het. */
+  /** Verwijdert alleen een branch, na een worktree die al weg is (zie `remove`); het undo-aanbod meldt het. */
   deleteBranch(branch: string): Promise<boolean> {
 
     return this.act((root) => this.backend.deleteBranch(root, branch, true));

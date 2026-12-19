@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
-import { lastErrorToast, lastSuccessText, messageOf } from '../../testing/toasts';
+import { lastErrorToast, lastSuccessText, messageOf, successToasts } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
 import { UndoItem, UndoKind } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -80,5 +80,69 @@ describe('UndoStore', () => {
   it('legt per soort uit wat ongedaan maken doet', () => {
     expect(describeUndo(item('x'))).toContain('staged');
     expect(describeUndo(item('x', { kind: UndoKind.UndoDiscard }))).toContain('discarded content');
+  });
+
+  describe('de melding van een actie in haar aanbod', () => {
+    const deleted = item('weg', { kind: UndoKind.UndoDeleteBranch, title: 'Deleted branch "weg"' });
+    const text = 'Deleted weg here and on origin. Undo brings it back here only.';
+
+    it('zet de melding in het aanbod, zonder tweede toast', async () => {
+      const mark = await store.mark();
+
+      backend.undoList.mockResolvedValue([deleted, item('oud')]);
+      await store.announce(mark, text);
+
+      expect(store.offer()?.id).toBe('weg');
+      expect(store.offerText()).toBe(text);
+      expect(successToasts()).toHaveLength(0);
+    });
+
+    it('geeft een aanbod dat er al stond de tekst van de actie', async () => {
+      const mark = await store.mark();
+
+      backend.undoList.mockResolvedValue([deleted, item('oud')]);
+      await store.load();
+
+      expect(store.offerText()).toBe('Deleted branch "weg".');
+
+      await store.announce(mark, text);
+
+      expect(store.offerText()).toBe(text);
+    });
+
+    it('laat de tekst niet hangen aan een volgend aanbod', async () => {
+      const mark = await store.mark();
+
+      backend.undoList.mockResolvedValue([deleted, item('oud')]);
+      await store.announce(mark, text);
+      backend.undoList.mockResolvedValue([item('later'), deleted, item('oud')]);
+      await store.load();
+
+      expect(store.offerText()).toBe('Commit "later".');
+    });
+
+    it('wordt een gewone toast als de actie niets gaf dat terug kan', async () => {
+      const mark = await store.mark();
+
+      await store.announce(mark, 'Picked fix-2.');
+
+      expect(store.offer()).toBeNull();
+      expect(lastSuccessText()).toContain('Picked fix-2.');
+    });
+
+    it('wordt een gewone toast zonder mark, of als het nieuwe item al niet meer terug kan', async () => {
+      backend.undoList.mockResolvedValue([deleted, item('oud')]);
+      await store.announce(null, 'Zonder mark.');
+
+      expect(lastSuccessText()).toContain('Zonder mark.');
+
+      const mark = new Set(['oud']);
+
+      backend.undoList.mockResolvedValue([item('vast', { blocked: 'head_moved' }), item('oud')]);
+      await store.announce(mark, 'Al vast.');
+
+      expect(lastSuccessText()).toContain('Al vast.');
+      expect(store.offerText()).not.toBe('Al vast.');
+    });
   });
 });

@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, inject, viewChild } from '@angular/core';
 
-import { UndoStore, describeUndo } from '../../core/state/undo-store';
+import { UNDO_OFFER_MS, UndoStore, describeUndo } from '../../core/state/undo-store';
 import { heldToast } from '../../shared/ui/held-toast';
 import { Icon } from '../../shared/ui/icon';
 
 /**
- * Het aanbod na een actie die terug kan, als melding rechtsonder (canvas D51): wat er gebeurde, met Undo. Wat het
- * terugdraaien deed, of waarom het niet meer kon, komt als gewone toast.
+ * Het aanbod na een actie die terug kan, als melding rechtsonder (canvas D51): wat er gebeurde, met Undo. Heeft de actie
+ * zelf iets gemeld (`UndoStore.announce`), dan staat dat erin, zodat er één melding is. Wat het terugdraaien deed, of
+ * waarom het niet meer kon, komt als gewone toast.
  */
 @Component({
   selector: 'app-undo-offer',
@@ -31,15 +32,19 @@ export class UndoOffer {
 
   constructor() {
 
-    // Het aanbod verloopt vanzelf (UndoStore); het kruisje vergeet het meteen, zonder het in de statusbalk te bewaren.
+    // Het aanbod verloopt met de klok van de toast; het kruisje vergeet het meteen, zonder het in de statusbalk te bewaren.
+    // Een volgende actie is een nieuwe melding met een eigen klok, ook als de vorige nog stond.
     heldToast(() => {
       const offer = this.undo.offer();
+      const text = this.undo.offerText();
 
-      return offer === null ? null : {
+      return offer === null || text === null ? null : {
         kind: 'info',
         title: null,
-        message: `${offer.title}.`,
+        message: text,
         actions: this.actions(),
+        key: offer.id,
+        timeout: UNDO_OFFER_MS,
         forget: true,
         onDismiss: () => this.undo.dismissOffer(),
       };

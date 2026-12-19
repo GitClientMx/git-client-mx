@@ -140,11 +140,11 @@ describe('WorktreeStore', () => {
 
     expect(await store.deleteBranch('agent/one')).toBe(true);
     expect(backend.deleteBranch).toHaveBeenCalledWith(REPOSITORY.root, 'agent/one', true);
-    // De undo-balk meldt de verwijderde branch, met Undo; geen tweede melding.
+    // Het undo-aanbod meldt de verwijderde branch, met Undo; geen tweede melding.
     expect(successToasts()).toEqual([]);
   });
 
-  it('meldt het weghalen alleen zelf als de branch blijft; anders doet de undo-balk dat', async () => {
+  it('meldt het weghalen alleen zelf als de branch blijft; anders doet het undo-aanbod dat', async () => {
     await open();
 
     expect(await store.remove(agentWorktree('one'), false, false)).toBe('ok');

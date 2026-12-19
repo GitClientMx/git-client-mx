@@ -10,6 +10,8 @@ export interface HeldToastSpec extends Omit<HeldToast, 'actions'> {
   readonly actions?: TemplateRef<unknown> | null;
   /** Wat Dismiss in de statusbalk doet, zoals Close vroeger: het probleem vergeten. */
   readonly onDismiss?: () => void;
+  /** Een andere key is een nieuwe melding: de oude gaat weg en de nieuwe komt onderaan, met een eigen klok (`timeout`). */
+  readonly key?: string;
 }
 
 /** De naam van de pagina waar een melding vandaan komt, uit het eerste deel van de route. */
@@ -53,6 +55,7 @@ export function heldToast(spec: () => HeldToastSpec | null): void {
   const container = inject(ViewContainerRef);
   const portals = new Map<TemplateRef<unknown>, TemplatePortal>();
   let id: number | null = null;
+  let lastKey: string | undefined;
   let dismiss: (() => void) | undefined;
 
   const portal = (template: TemplateRef<unknown> | null | undefined): TemplatePortal | null => {
@@ -83,10 +86,17 @@ export function heldToast(spec: () => HeldToastSpec | null): void {
         return;
       }
 
-      const { actions, onDismiss, ...rest } = wanted;
+      const { actions, onDismiss, key, ...rest } = wanted;
       const message: HeldToast = { ...rest, context: rest.context ?? pageName(router?.url ?? ''), actions: portal(actions) };
 
       dismiss = onDismiss;
+
+      if (id !== null && key !== lastKey) {
+        store.release(id);
+        id = null;
+      }
+
+      lastKey = key;
 
       if (id === null) {
         id = store.hold(message, () => dismiss?.());

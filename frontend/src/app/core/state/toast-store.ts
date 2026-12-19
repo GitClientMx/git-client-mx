@@ -45,6 +45,11 @@ export interface HeldToast {
   readonly closable?: boolean;
   /** Sluiten is hier vergeten (Dismiss), niet wegleggen: voor iets dat alleen ter kennisgeving is. */
   readonly forget?: boolean;
+  /**
+   * Na zoveel ms gaat hij vanzelf dicht, met dezelfde klok als een gewone melding (die staat stil zolang de muis erop
+   * staat); zonder blijft hij tot de pagina hem loslaat. Voor een aanbod dat verloopt, samen met `forget`.
+   */
+  readonly timeout?: number;
 }
 
 /** Wat er naast de melding nog in een toast kan. */
@@ -104,7 +109,7 @@ export class ToastStore {
 
     this.counter += 1;
 
-    const toast: Toast = { ...this.toToast(this.counter, message), held: true, timeout: 0 };
+    const toast: Toast = { ...this.toToast(this.counter, message), held: true, timeout: message.timeout ?? 0 };
 
     this.items.update((items) => trim([...items, toast]));
 
@@ -127,7 +132,7 @@ export class ToastStore {
         return item;
       }
 
-      const next = { ...this.toToast(id, message), held: true, timeout: 0 };
+      const next = { ...this.toToast(id, message), held: true, timeout: message.timeout ?? 0 };
 
       return { ...next, hidden: item.hidden && sameText(item, next) };
     }));

@@ -129,7 +129,7 @@ export class TerminalPanel {
     try {
       await this.backend.cleanUpAgent(plan);
 
-      // Ging er een branch mee, dan meldt de undo-balk dat al, met Undo erbij.
+      // Ging er een branch mee, dan meldt het undo-aanbod dat al, met Undo erbij.
       if (!plan.branch) {
         this.toasts.success(`Removed ${plan.name}.`);
       }

@@ -3,11 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { UndoStore } from '../../core/state/undo-store';
 import { AppError } from '../../core/wails/app-error';
-import { MergeOutlookKind } from '../../core/wails/backend';
+import { MergeOutlookKind, UndoKind } from '../../core/wails/backend';
 import { branchList, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { signature } from '../../testing/fake-signing';
-import { lastSuccessText } from '../../testing/toasts';
+import { lastSuccessText, successToasts } from '../../testing/toasts';
 import { BranchesPage } from './branches-page';
 
 const ROOT = REPOSITORY.root;
@@ -157,6 +158,29 @@ describe('BranchesPage', () => {
     await vi.waitFor(() => expect(backend.deleteRemoteBranch).toHaveBeenCalledWith(ROOT, 'origin', 'klaar'));
     expect(backend.deleteBranch).toHaveBeenCalledWith(ROOT, 'klaar', false);
     await vi.waitFor(() => expect(lastSuccessText()).toContain('Deleted klaar here and on origin.'));
+  });
+
+  it('zegt het weghalen in het aanbod met Undo, niet in een tweede melding', async () => {
+    const list = branchList();
+    const merged = { ...list.branches[1], name: 'klaar', commit: 'e'.repeat(40), baseAhead: 0 };
+    const undoItem = { id: 'd1', kind: UndoKind.UndoDeleteBranch, title: 'Deleted branch "klaar"', at: new Date(), blocked: '' };
+
+    backend.branches.mockResolvedValue({ ...list, branches: [...list.branches, merged, { ...merged, name: 'origin/klaar', remote: true }] });
+    // Na het weghalen kan de branch terug: dat is het item van deze actie.
+    backend.undoList.mockImplementation(() => Promise.resolve(backend.deleteBranch.mock.calls.length > 0 ? [undoItem] : []));
+    const root = await render();
+
+    row(root, 'klaar').querySelector<HTMLButtonElement>('.row__main')?.click();
+    await vi.waitFor(() => expect(button(root, 'Delete here and on origin…')).toBeDefined());
+    button(root, 'Delete here and on origin…').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Delete klaar here and on origin?'));
+    button(dialog() ?? document, 'Delete').click();
+
+    const undo = TestBed.inject(UndoStore);
+
+    await vi.waitFor(() => expect(undo.offerText()).toBe('Deleted klaar here and on origin. Undo brings it back here only.'));
+    expect(undo.offer()?.id).toBe('d1');
+    expect(successToasts()).toHaveLength(0);
   });
 
   it('pusht de huidige branch ook naar een tweede remote', async () => {

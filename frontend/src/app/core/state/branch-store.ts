@@ -9,6 +9,7 @@ import { StashStore } from './stash-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
+import { UndoStore } from './undo-store';
 import { whenRepositoryChanged } from './when-repository-changed';
 import { onRepositorySwitch } from './on-repository-switch';
 
@@ -25,6 +26,7 @@ export class BranchStore {
   private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly stash = inject(StashStore);
+  private readonly undo = inject(UndoStore);
 
   private readonly listState = signal<BranchList | null>(null);
   private readonly tagSignatureState = signal<Signatures>({});
@@ -274,6 +276,7 @@ export class BranchStore {
   async deleteEverywhere(name: string, local: boolean, remotes: string[]): Promise<boolean> {
 
     const done: string[] = [];
+    const mark = local ? await this.undo.mark() : null;
     const ok = await this.act(async (root) => {
       if (local) {
         await this.backend.deleteBranch(root, name, false);
@@ -286,8 +289,17 @@ export class BranchStore {
       }
     });
 
-    if (done.length > 0) {
-      this.toasts.success(`Deleted ${name} ${listText(done.map((place) => (place === 'here' ? 'here' : `on ${place}`)))}.`);
+    if (done.length === 0) {
+      return ok;
+    }
+
+    const text = `Deleted ${name} ${listText(done.map((place) => (place === 'here' ? 'here' : `on ${place}`)))}.`;
+
+    // Ging hij hier weg, dan staat dit in het aanbod met Undo; Undo haalt hem alleen hier terug, niet op de remote.
+    if (done.includes('here')) {
+      await this.undo.announce(mark, done.length > 1 ? `${text} Undo brings it back here only.` : text);
+    } else {
+      this.toasts.success(text);
     }
 
     return ok;
@@ -316,6 +328,7 @@ export class BranchStore {
       return;
     }
 
+    const mark = await this.undo.mark();
     const result = await this.action.run(() => this.backend.deleteBranches(root, names), { after: () => this.load() });
 
     if (!result.ok) {
@@ -323,11 +336,11 @@ export class BranchStore {
     }
 
     const { deleted, failed } = result.value;
-    const text = `Deleted ${deleted.length} ${deleted.length === 1 ? 'branch' : 'branches'}. Undo brings them back, one at a time.`;
+    const text = deleted.length === 1 ? 'Deleted 1 branch. Undo brings it back.' : `Deleted ${deleted.length} branches. Undo brings them back, one at a time.`;
 
-    // Wat niet weg kon, blijft staan tot je het gezien hebt; een opruiming zonder missers verdwijnt vanzelf.
+    // Wat niet weg kon, blijft staan tot je het gezien hebt; een opruiming zonder missers staat in het aanbod met Undo.
     if (failed.length === 0) {
-      this.toasts.success(text);
+      await this.undo.announce(mark, text);
     } else {
       this.toasts.error(`${text} Could not delete ${failed.map((item) => item.name).join(', ')}.`);
     }

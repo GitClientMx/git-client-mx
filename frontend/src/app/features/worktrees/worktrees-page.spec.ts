@@ -283,7 +283,7 @@ describe('WorktreesPage', () => {
     button(document.querySelector('.remove') as HTMLElement, 'Remove')?.click();
 
     await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: true, forceBranch: true }));
-    // De verwijderde branch meldt de undo-balk bovenaan, met Undo; de pagina zegt het niet nog eens.
+    // De verwijderde branch meldt het undo-aanbod rechtsonder, met Undo; de pagina zegt het niet nog eens.
     await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(2));
     expect(successToasts()).toEqual([]);
   });
