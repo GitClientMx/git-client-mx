@@ -1,52 +1,103 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
+import { AgentCLI, Backend } from '../wails/backend';
 import { readStored, writeStored } from '../../shared/storage';
 
-const KEY = 'agent-model';
+const CLI_KEY = 'agent-cli';
+const CLAUDE = 'claude';
 
-/** Het model van Claude Code voor een nieuwe agent: een alias (`claude --model`), of leeg voor de standaard van Claude Code. */
-export type AgentModel = '' | 'fable' | 'opus' | 'sonnet' | 'haiku';
-
-/** Een model om uit te kiezen, met de naam die de gebruiker ziet. */
+/** Een model om uit te kiezen, met de naam die de gebruiker ziet; `value` leeg is de standaard van de agent. */
 export interface AgentModelOption {
-  value: AgentModel;
+  value: string;
   title: string;
 }
 
-/**
- * De modellen in de keuzelijst; de eerste is de standaard. Aliassen en geen volledige namen: een alias wijst steeds naar het
- * nieuwste model van die familie. De backend (validModel) neemt alleen deze aan.
- */
-export const AGENT_MODELS: readonly AgentModelOption[] = [
-  { value: '', title: 'Default' },
-  { value: 'fable', title: 'Fable' },
-  { value: 'opus', title: 'Opus' },
-  { value: 'sonnet', title: 'Sonnet' },
-  { value: 'haiku', title: 'Haiku' },
-];
+/** Claude Code, tot de backend de lijst gaf: zo werkt de keuze ook als die lijst er (nog) niet is. */
+const CLAUDE_CODE: AgentCLI = { id: CLAUDE, name: 'Claude Code', models: ['fable', 'opus', 'sonnet', 'haiku'], installed: true };
 
-/** `value` als het een model uit de lijst is, anders de standaard. */
-export function agentModel(value: string | null): AgentModel {
+/** Waar het model van een agent bewaard is; bij Claude Code de sleutel van voor de keuze van de agent. */
+function modelKey(cli: string): string {
 
-  return AGENT_MODELS.find((option) => option.value === value)?.value ?? '';
+  return cli === CLAUDE ? 'agent-model' : `agent-model:${cli}`;
+}
+
+/** De naam van een model in de lijst: de aliassen van Claude Code met een hoofdletter, andere namen zoals ze zijn. */
+function modelTitle(cli: string, model: string): string {
+
+  return cli === CLAUDE ? model.charAt(0).toUpperCase() + model.slice(1) : model;
 }
 
 /**
- * Welk model een nieuwe agent krijgt. Eén keuze voor New agent en het startvak op Dossiers, voor elke repository: de
- * standaard van Claude Code tot de gebruiker een ander kiest, en daarna zoals hij het laatst koos, ook na een herstart.
+ * Met welke agent (Claude Code, Mistral Vibe, …) en welk model een nieuwe agent start. Eén keuze voor New agent, het
+ * startvak op Dossiers en de start uit een issue, voor elke repository: Claude Code op zijn standaard tot de gebruiker iets
+ * anders kiest, en daarna zoals hij het laatst koos, per agent zijn eigen model, ook na een herstart. De backend
+ * (validAgent) controleert agent en model nog eens.
  */
 @Injectable({ providedIn: 'root' })
 export class AgentModelStore {
 
-  private readonly state = signal(agentModel(readStored(KEY)));
+  private readonly backend = inject(Backend);
+  private readonly list = signal<readonly AgentCLI[]>([CLAUDE_CODE]);
+  private readonly chosen = signal(readStored(CLI_KEY) ?? CLAUDE);
+  private readonly stored = signal<Record<string, string>>({});
 
-  readonly model = this.state.asReadonly();
+  /** De agents om uit te kiezen, Claude Code eerst. */
+  readonly agents = this.list.asReadonly();
 
+  /** De gekozen agent; een die (nog) niet in de lijst staat, telt als Claude Code. */
+  readonly agent = computed(() => this.list().find((agent) => agent.id === this.chosen()) ?? this.list()[0]);
+
+  /** Het id van de gekozen agent, voor `NewAgents.cli`. */
+  readonly cli = computed(() => this.agent().id);
+
+  /** De modellen van de gekozen agent; de eerste is zijn standaard. */
+  readonly models = computed<readonly AgentModelOption[]>(() => [
+    { value: '', title: 'Default' },
+    ...this.agent().models.map((model) => ({ value: model, title: modelTitle(this.agent().id, model) })),
+  ]);
+
+  /** Het gekozen model van de gekozen agent: een uit zijn lijst, anders zijn standaard. */
+  readonly model = computed(() => {
+
+    const cli = this.cli();
+    const model = this.stored()[cli] ?? readStored(modelKey(cli)) ?? '';
+
+    return this.agent().models.includes(model) ? model : '';
+  });
+
+  constructor() {
+
+    void this.load();
+  }
+
+  /** Kiest de agent; zijn model is wat er voor hem het laatst gekozen was. */
+  setCli(cli: string): void {
+
+    this.chosen.set(cli);
+    writeStored(CLI_KEY, cli === CLAUDE ? null : cli);
+  }
+
+  /** Kiest het model van de gekozen agent; een model buiten zijn lijst is de standaard. */
   set(model: string): void {
 
-    const chosen = agentModel(model);
+    const cli = this.cli();
+    const chosen = this.agent().models.includes(model) ? model : '';
 
-    this.state.set(chosen);
-    writeStored(KEY, chosen === '' ? null : chosen);
+    this.stored.update((stored) => ({ ...stored, [cli]: chosen }));
+    writeStored(modelKey(cli), chosen === '' ? null : chosen);
+  }
+
+  /** Haalt de agents bij de backend; lukt het niet, dan blijft alleen Claude Code. */
+  private async load(): Promise<void> {
+
+    try {
+      const agents = await this.backend.agentClis();
+
+      if (agents.length > 0) {
+        this.list.set(agents);
+      }
+    } catch {
+      // Zonder lijst blijft Claude Code de enige keuze, zoals voor er andere agents waren.
+    }
   }
 }

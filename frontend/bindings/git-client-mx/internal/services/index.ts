@@ -165,6 +165,7 @@ export {
     AdversaryResult,
     AdversaryRunResult,
     AdversaryState,
+    AgentCLI,
     AgentCleanup,
     AgentNote,
     AgentShare,

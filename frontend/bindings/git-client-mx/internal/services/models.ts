@@ -768,6 +768,58 @@ export class AdversaryState {
 }
 
 /**
+ * AgentCLI is een agent om uit te kiezen bij een nieuwe agent: een programma in de terminal, zoals Claude Code of
+ * Mistral Vibe.
+ */
+export class AgentCLI {
+    /**
+     * ID is wat NewAgents.CLI aanneemt: "claude", "vibe", "gemini" of "codex".
+     */
+    "id": string;
+    "name": string;
+
+    /**
+     * Models zijn de modellen om uit te kiezen; leeg (niet in de lijst) is de standaard van de agent.
+     */
+    "models": string[];
+
+    /**
+     * Installed: het programma staat op het PATH. Zonder kun je de agent wel aanmaken, maar niet starten.
+     */
+    "installed": boolean;
+
+    /** Creates a new AgentCLI instance. */
+    constructor($$source: Partial<AgentCLI> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("models" in $$source)) {
+            this["models"] = [];
+        }
+        if (!("installed" in $$source)) {
+            this["installed"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AgentCLI instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AgentCLI {
+        const $$createField2_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("models" in $$parsedSource) {
+            $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
+        }
+        return new AgentCLI($$parsedSource as Partial<AgentCLI>);
+    }
+}
+
+/**
  * AgentCleanup is wat er bij een agent-terminal op te ruimen valt.
  */
 export class AgentCleanup {

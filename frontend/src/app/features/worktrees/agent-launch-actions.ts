@@ -60,7 +60,8 @@ export class AgentLaunchActions {
 
     // Zonder commits maakt de backend zelf een lege eerste commit; een fout komt in actionError. Start
     // Claude Code meteen, dan meldt startAgents het maken en starten in één toast.
-    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.model, choice.start === 'none');
+    const agent = { cli: choice.cli, model: choice.model };
+    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, agent, choice.start === 'none');
 
     if (paths === null) {
       return false;
@@ -165,7 +166,7 @@ export class AgentLaunchActions {
 
     if (choice.target === 'new') {
       // Op de branch van de oude agent: de nieuwe bouwt voort op wat die committe.
-      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch, '', false);
+      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch, undefined, false);
 
       if (paths === null) {
         return;

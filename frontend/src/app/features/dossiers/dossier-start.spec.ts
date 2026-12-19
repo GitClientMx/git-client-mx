@@ -12,6 +12,8 @@ describe('DossierStart', () => {
   beforeEach(async () => {
     localStorage.removeItem('agent-ask-first');
     localStorage.removeItem('agent-model');
+    localStorage.removeItem('agent-cli');
+    localStorage.removeItem('agent-model:vibe');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
@@ -61,7 +63,7 @@ describe('DossierStart', () => {
     button(root, 'Start agent')?.click();
 
     await vi.waitFor(() =>
-      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `task-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository', cli: '', model: '' }),
+      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `task-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository', cli: 'claude', model: '' }),
     );
     await vi.waitFor(() => expect(task.value).toBe(''));
     expect(backend.startTaskInApp).not.toHaveBeenCalled();

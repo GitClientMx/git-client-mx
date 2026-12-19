@@ -2,7 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
-import { AGENT_MODELS, AgentModel, AgentModelStore } from '../../core/state/agent-model-store';
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { AskFirstStore } from '../../core/state/ask-first-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend } from '../../core/wails/backend';
@@ -29,8 +29,10 @@ export interface NewAgentChoice {
   start: AgentStart;
   /** "Ask me questions first": de agent vraagt en wacht voordat hij iets verandert. */
   askFirst: boolean;
-  /** Het model voor Claude Code; leeg is de standaard van Claude Code. */
-  model: AgentModel;
+  /** De agent: "claude" (Claude Code), "vibe", "gemini" of "codex". */
+  cli: string;
+  /** Het model van die agent; leeg is zijn standaard. */
+  model: string;
 }
 
 /** De issue waar een agent vandaan komt: staat als kaartje bovenaan de dialoog. */
@@ -102,7 +104,7 @@ const STARTS: readonly StartOption[] = [
         <span class="new-agent__tile" aria-hidden="true"><app-icon name="sparkles" [size]="16" /></span>
         <span class="new-agent__intro">
           <h2 id="new-agent-title" class="dialog__title">New agent</h2>
-          <span class="new-agent__sub">Claude Code works on its own branch from {{ context.base }}; your working folder stays as it is.</span>
+          <span class="new-agent__sub">{{ agentLabel() }} works on its own branch from {{ context.base }}; your working folder stays as it is.</span>
         </span>
         <button type="button" class="quiet quiet--icon new-agent__close" aria-label="Close" title="Close" (click)="ref.close(null)">
           <app-icon name="close" [size]="14" />
@@ -147,8 +149,8 @@ const STARTS: readonly StartOption[] = [
             rows="5"
             spellcheck="false"
             cdkFocusInitial
-            aria-label="Task: the first prompt of Claude Code"
-            placeholder="What should Claude Code do? It starts with this as its first prompt."
+            [attr.aria-label]="'Task: the first prompt of ' + agentLabel()"
+            [placeholder]="'What should ' + agentLabel() + ' do? It starts with this as its first prompt.'"
             [value]="task()"
             [attr.aria-describedby]="taskError() !== null ? 'new-agent-task-error' : null"
             [attr.aria-invalid]="taskError() !== null"
@@ -214,21 +216,33 @@ const STARTS: readonly StartOption[] = [
           </span>
           <p class="new-agent__under">{{ startLine() }}</p>
 
+          <label class="new-agent__label" for="new-agent-cli">Agent</label>
+          <span class="new-agent__line">
+            <select id="new-agent-cli" class="new-agent__model" title="The program that works in the worktree" [value]="model.cli()" (change)="setCli($event)">
+              @for (agent of model.agents(); track agent.id) {
+                <option [value]="agent.id" [selected]="model.cli() === agent.id">{{ agent.name }}{{ agent.installed ? '' : ' (not installed)' }}</option>
+              }
+            </select>
+            @if (!model.agent().installed) {
+              <span class="new-agent__muted">not on the PATH: install it before it starts</span>
+            }
+          </span>
+
           <label class="new-agent__label" for="new-agent-model">Model</label>
           <span class="new-agent__line">
             <select
               id="new-agent-model"
               class="new-agent__model"
-              title="The model Claude Code runs on; Default leaves the choice to Claude Code"
+              title="The model the agent runs on; Default leaves the choice to the agent"
               [value]="model.model()"
               (change)="setModel($event)"
             >
-              @for (option of models; track option.value) {
+              @for (option of model.models(); track option.value) {
                 <option [value]="option.value" [selected]="model.model() === option.value">{{ option.title }}</option>
               }
             </select>
             @if (model.model() === '') {
-              <span class="new-agent__muted">Claude Code chooses</span>
+              <span class="new-agent__muted">{{ agentLabel() }} chooses</span>
             }
           </span>
         </div>
@@ -253,8 +267,9 @@ export class NewAgentDialog {
   protected readonly ref = inject<DialogRef<NewAgentChoice | null>>(DialogRef);
   protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
   protected readonly starts = STARTS;
-  protected readonly models = AGENT_MODELS;
   protected readonly model = inject(AgentModelStore);
+  /** De naam van de gekozen agent, in de teksten van de dialoog. */
+  protected readonly agentLabel = computed(() => this.model.agent().name);
   protected readonly issue = this.context.initial?.issue ?? null;
   protected readonly failure = this.context.initial?.failure ?? null;
 
@@ -268,8 +283,8 @@ export class NewAgentDialog {
   protected readonly askFirst = inject(AskFirstStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
   /** Waarom "Ask me questions first" niet kan; leeg als het wel kan. Een lege opdracht telt niet: die komt nog. */
-  protected readonly askNote = computed(() => (this.start() === 'none' ? 'only when Claude Code starts' : this.tooLong() ? 'the task is too long for this' : ''));
-  protected readonly startLine = computed(() => STARTS.find((option) => option.value === this.start())?.line ?? '');
+  protected readonly askNote = computed(() => (this.start() === 'none' ? `only when ${this.agentLabel()} starts` : this.tooLong() ? 'the task is too long for this' : ''));
+  protected readonly startLine = computed(() => (STARTS.find((option) => option.value === this.start())?.line ?? '').replace('Claude Code', this.agentLabel()));
   protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
   /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
   protected readonly asking = computed(() => this.askFirst.enabled() && this.canAsk());
@@ -313,6 +328,11 @@ export class NewAgentDialog {
     void this.backend.openUrl(url).catch(() => undefined);
   }
 
+  protected setCli(event: Event): void {
+
+    this.model.setCli((event.target as HTMLSelectElement).value);
+  }
+
   protected setModel(event: Event): void {
 
     this.model.set((event.target as HTMLSelectElement).value);
@@ -332,6 +352,7 @@ export class NewAgentDialog {
       attempts: this.attempts(),
       start: this.start(),
       askFirst: this.asking(),
+      cli: this.model.cli(),
       model: this.model.model(),
     });
   }

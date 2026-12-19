@@ -1086,6 +1086,11 @@ export function createFakeBackend(): FakeBackend {
       ? [`${REPOSITORY.root}\\.claude\\worktrees\\${request.name}`]
       : Array.from({ length: request.attempts }, (_, index) => `${REPOSITORY.root}\\.claude\\worktrees\\${request.name}-${index + 1}`))),
     startTask: () => vi.fn<Backend['startTask']>().mockResolvedValue(undefined),
+    agentClis: () => vi.fn<Backend['agentClis']>().mockResolvedValue([
+      { id: 'claude', name: 'Claude Code', models: ['fable', 'opus', 'sonnet', 'haiku'], installed: true },
+      { id: 'vibe', name: 'Mistral Vibe', models: ['mistral-medium', 'mistral-large-4'], installed: true },
+      { id: 'gemini', name: 'Gemini CLI', models: ['auto', 'pro', 'flash'], installed: false },
+    ]),
     // Een eigen id per worktree: met meer pogingen start de app meer terminals tegelijk.
     startTaskInApp: () => vi.fn<Backend['startTaskInApp']>((_root, path) => {
       const title = path.split('\\').pop() ?? path;

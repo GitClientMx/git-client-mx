@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, input, output, signal, viewChild } from '@angular/core';
 
-import { AGENT_MODELS, AgentModelStore } from '../../core/state/agent-model-store';
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { AskFirstStore } from '../../core/state/ask-first-store';
 import { IssueStore } from '../../core/state/issue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -44,7 +44,6 @@ export class IssueLaunch {
   private readonly repositories = inject(RepositoryStore);
   private readonly injector = inject(Injector);
   protected readonly askFirst = inject(AskFirstStore);
-  protected readonly models = AGENT_MODELS;
   protected readonly model = inject(AgentModelStore);
 
   readonly issue = input.required<IssueItem>();
@@ -105,6 +104,11 @@ export class IssueLaunch {
     this.start.set((event.target as HTMLSelectElement).value as AgentStart);
   }
 
+  protected setCli(event: Event): void {
+
+    this.model.setCli((event.target as HTMLSelectElement).value);
+  }
+
   protected setModel(event: Event): void {
 
     this.model.set((event.target as HTMLSelectElement).value);
@@ -121,7 +125,15 @@ export class IssueLaunch {
     this.starting.set(true);
 
     try {
-      const ok = await this.launch.start({ name: this.name(), task: this.task().trim(), attempts: this.attempts(), start: this.start(), askFirst: this.asking(), model: this.model.model() });
+      const ok = await this.launch.start({
+        name: this.name(),
+        task: this.task().trim(),
+        attempts: this.attempts(),
+        start: this.start(),
+        askFirst: this.asking(),
+        cli: this.model.cli(),
+        model: this.model.model(),
+      });
 
       if (ok) {
         this.closed.emit();
