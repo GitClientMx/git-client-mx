@@ -1,23 +1,16 @@
 package assistant
 
 import (
-	"bufio"
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
-	"git-client-mx/internal/redact"
+	"git-client-mx/internal/llm"
 	"git-client-mx/internal/settings"
-	"git-client-mx/internal/textutil"
 )
 
 // Een lokaal model voor de kleine dingen (roadmap 74): een HTTP-eindpunt dat het OpenAI-formaat
@@ -43,22 +36,16 @@ const (
 // DefaultLocalEndpoint is het eindpunt van Ollama.
 const DefaultLocalEndpoint = "http://127.0.0.1:11434"
 
-const (
-	// localTimeout: een klein model op een laptop mag langer doen over een antwoord.
-	localTimeout = 120 * time.Second
-	// maxLocalResponse bytes van het antwoord worden gelezen.
-	maxLocalResponse = 1 << 20
-	// localPath is het pad dat aan het eindpunt hangt.
-	localPath = "/v1/chat/completions"
-)
+// localPath is het pad dat aan het eindpunt hangt.
+const localPath = "/v1/chat/completions"
 
-// Soorten fouten van het lokale eindpunt, in LocalError.Kind.
+// Soorten fouten van het lokale eindpunt, in LocalError.Kind: die van llm.EndpointError.
 const (
-	LocalUnreachable = "unreachable"
-	LocalTimeout     = "timeout"
-	LocalRedirect    = "redirect"
-	LocalStatus      = "status"
-	LocalInvalid     = "invalid"
+	LocalUnreachable = llm.EndpointUnreachable
+	LocalTimeout     = llm.EndpointTimeout
+	LocalRedirect    = llm.EndpointRedirect
+	LocalStatus      = llm.EndpointStatus
+	LocalInvalid     = llm.EndpointInvalid
 )
 
 // LocalError is een fout van het lokale eindpunt; de aanroeper valt er niet mee terug op Claude.
@@ -100,7 +87,7 @@ type LocalTarget struct {
 	Model    string
 	// Remote zegt dat het eindpunt niet op deze computer staat (en bevestigd is).
 	Remote bool
-	// Timeout is de tijd voor een aanroep; nul betekent localTimeout.
+	// Timeout is de tijd voor een aanroep; nul betekent de standaard van de adapter.
 	Timeout time.Duration
 	// Key is de bewaarde sleutel van dit eindpunt, of leeg: dan gaat er geen Authorization-kop mee.
 	Key string
@@ -205,283 +192,36 @@ func (t SmallThings) Target() (LocalTarget, error) {
 	return LocalTarget{Endpoint: endpoint, Model: strings.TrimSpace(t.Model), Remote: remote}, nil
 }
 
-// De kopjes die een redenerend model om zijn antwoord zet.
-var thinkBlock = regexp.MustCompile(`(?s)<think>.*?</think>`)
-
-type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-type chatRequest struct {
-	Model     string        `json:"model"`
-	Messages  []chatMessage `json:"messages"`
-	MaxTokens int64         `json:"max_tokens,omitempty"`
-	Stream    bool          `json:"stream"`
-}
-
-type chatResponse struct {
-	Choices []struct {
-		Message struct {
-			Content string `json:"content"`
-		} `json:"message"`
-		// Delta is een stuk van het antwoord bij streamen.
-		Delta struct {
-			Content string `json:"content"`
-		} `json:"delta"`
-	} `json:"choices"`
-}
-
-// thinkFilter houdt wat tussen <think> en </think> staat uit de stukken die tijdens het streamen getoond worden. Een tag
-// kan over twee stukken verdeeld zijn; het begin ervan wacht tot het volgende stuk.
-type thinkFilter struct {
-	inside  bool
-	pending string
-}
-
-// feed neemt een stuk antwoord en geeft wat daarvan getoond mag worden.
-func (f *thinkFilter) feed(chunk string) string {
-	text := f.pending + chunk
-	f.pending = ""
-
-	var shown strings.Builder
-
-	for text != "" {
-		tag := "<think>"
-		if f.inside {
-			tag = "</think>"
-		}
-
-		if index := strings.Index(text, tag); index >= 0 {
-			if !f.inside {
-				shown.WriteString(text[:index])
-			}
-			text = text[index+len(tag):]
-			f.inside = !f.inside
-
-			continue
-		}
-
-		// Het langste einde van text dat het begin van de tag kan zijn, wacht op het volgende stuk.
-		hold := 0
-		for n := min(len(tag)-1, len(text)); n > 0; n-- {
-			if strings.HasSuffix(text, tag[:n]) {
-				hold = n
-
-				break
-			}
-		}
-
-		if !f.inside {
-			shown.WriteString(text[:len(text)-hold])
-		}
-		f.pending = text[len(text)-hold:]
-
-		break
-	}
-
-	return shown.String()
-}
-
-// flush geeft wat nog wachtte, aan het eind van het antwoord.
-func (f *thinkFilter) flush() string {
-	pending := f.pending
-	f.pending = ""
-
-	if f.inside {
-		return ""
-	}
-
-	return pending
-}
-
-// scrub haalt de sleutel van het eindpunt uit een tekst die de gebruiker te zien krijgt.
-func (t LocalTarget) scrub(text string) string {
-	text = redact.Secrets(text)
-	if t.Key != "" {
-		text = strings.ReplaceAll(text, t.Key, redact.Marker)
-	}
-
-	return text
-}
-
 // chatURL is het adres van de aanroep; een eindpunt dat al op /v1 eindigt krijgt het pad niet dubbel.
 func (t LocalTarget) chatURL() string {
 	if strings.HasSuffix(t.Endpoint, "/v1") {
-		return t.Endpoint + "/chat/completions"
+		return llm.ChatURL(t.Endpoint)
 	}
 
 	return t.Endpoint + localPath
 }
 
-// complete stuurt system en user naar het eindpunt en geeft de tekst van het antwoord. Met onText streamt het eindpunt het
-// antwoord (server-sent events) en komt elk stuk, zonder wat tussen <think>-tags staat, direct bij onText.
+// complete stuurt system en user naar het eindpunt, via de OpenAI-compatibele adapter, en geeft de tekst van het antwoord
+// zonder wat tussen <think>-tags staat. Met onText streamt het eindpunt het antwoord en komt elk stuk direct bij onText.
 func (t LocalTarget) complete(ctx context.Context, system, user string, maxTokens int64, onText func(string)) (string, error) {
-	timeout := t.Timeout
-	if timeout <= 0 {
-		timeout = localTimeout
+	provider, err := llm.New(llm.KindOpenAI, llm.Config{Key: t.Key, BaseURL: strings.TrimSuffix(t.chatURL(), "/chat/completions"), Timeout: t.Timeout})
+	if err != nil {
+		return "", err
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-
-	body, err := json.Marshal(chatRequest{
+	response, err := provider.Send(ctx, llm.Request{
 		Model:     t.Model,
-		Messages:  []chatMessage{{Role: "system", Content: system}, {Role: "user", Content: user}},
+		System:    system,
+		Messages:  []llm.Message{llm.UserText(user)},
 		MaxTokens: maxTokens,
 		Stream:    onText != nil,
-	})
-	if err != nil {
-		return "", LocalError{LocalInvalid, err.Error()}
+	}, llm.Handler{Text: onText})
+	if endpoint, ok := errors.AsType[llm.EndpointError](err); ok {
+		return "", LocalError{endpoint.Kind, endpoint.Detail}
 	}
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, t.chatURL(), bytes.NewReader(body))
-	if err != nil {
-		return "", LocalError{LocalUnreachable, t.scrub(err.Error())}
-	}
-	request.Header.Set("Content-Type", "application/json")
-	if t.Key != "" {
-		request.Header.Set("Authorization", "Bearer "+t.Key)
-	}
-
-	response, err := localClient().Do(request)
-	if err != nil {
-		if errors.Is(ctx.Err(), context.Canceled) {
-			return "", context.Canceled
-		}
-
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", LocalError{LocalTimeout, fmt.Sprintf("no answer within %s", timeout.Round(time.Second))}
-		}
-
-		return "", LocalError{LocalUnreachable, t.scrub(err.Error())}
-	}
-	defer response.Body.Close()
-
-	switch {
-	case response.StatusCode >= 300 && response.StatusCode < 400:
-		return "", LocalError{LocalRedirect, fmt.Sprintf("the endpoint answered with a redirect (%d); redirects are not followed", response.StatusCode)}
-	case response.StatusCode != http.StatusOK:
-		raw, _ := io.ReadAll(io.LimitReader(response.Body, maxLocalResponse)) //nolint:errcheck // Een half antwoord is genoeg voor de melding.
-
-		return "", LocalError{LocalStatus, fmt.Sprintf("%d %s", response.StatusCode, textutil.Clip(t.scrub(strings.TrimSpace(string(raw))), 200))}
-	}
-
-	var content string
-	if onText != nil && strings.HasPrefix(response.Header.Get("Content-Type"), "text/event-stream") {
-		content, err = readStream(response.Body, onText)
-	} else {
-		content, err = readCompletion(response.Body)
-	}
-
-	if err != nil {
-		if errors.Is(ctx.Err(), context.Canceled) {
-			return "", context.Canceled
-		}
-
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", LocalError{LocalTimeout, fmt.Sprintf("no answer within %s", timeout.Round(time.Second))}
-		}
-
-		if local, ok := errors.AsType[LocalError](err); ok {
-			return "", local
-		}
-
-		return "", LocalError{LocalInvalid, t.scrub(err.Error())}
-	}
-
-	text := strings.TrimSpace(thinkBlock.ReplaceAllString(content, ""))
-	if text == "" {
-		return "", LocalError{LocalInvalid, "the answer has no text"}
-	}
-
-	// Een eindpunt dat niet streamt, geeft het antwoord in één keer: dan komt het ook zo bij onText.
-	if onText != nil && !strings.HasPrefix(response.Header.Get("Content-Type"), "text/event-stream") {
-		onText(text)
-	}
-
-	return text, nil
-}
-
-// readCompletion leest een antwoord in het OpenAI-formaat (niet gestreamd) en geeft de tekst.
-func readCompletion(body io.Reader) (string, error) {
-	raw, err := io.ReadAll(io.LimitReader(body, maxLocalResponse))
 	if err != nil {
 		return "", err
 	}
 
-	var parsed chatResponse
-	if err := json.Unmarshal(raw, &parsed); err != nil || len(parsed.Choices) == 0 {
-		return "", LocalError{LocalInvalid, "the answer is not an OpenAI chat completion"}
-	}
-
-	return parsed.Choices[0].Message.Content, nil
-}
-
-// readStream leest een gestreamd antwoord (regels "data: {...}", afgesloten met "data: [DONE]") en geeft elk stuk aan
-// onText. Het geeft de hele tekst terug, met wat tussen <think>-tags stond nog erin.
-func readStream(body io.Reader, onText func(string)) (string, error) {
-	var (
-		whole  strings.Builder
-		filter thinkFilter
-		read   int
-	)
-
-	scanner := bufio.NewScanner(body)
-	scanner.Buffer(make([]byte, 0, 64*1024), maxLocalResponse)
-
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		data, ok := strings.CutPrefix(line, "data:")
-		if !ok {
-			continue
-		}
-
-		data = strings.TrimSpace(data)
-		if data == "[DONE]" {
-			break
-		}
-
-		var chunk chatResponse
-		if err := json.Unmarshal([]byte(data), &chunk); err != nil || len(chunk.Choices) == 0 {
-			return "", LocalError{LocalInvalid, "the answer is not an OpenAI chat completion stream"}
-		}
-
-		part := chunk.Choices[0].Delta.Content
-		if part == "" {
-			continue
-		}
-
-		read += len(part)
-		if read > maxLocalResponse {
-			return "", LocalError{LocalInvalid, "the answer is too long"}
-		}
-
-		whole.WriteString(part)
-
-		if shown := filter.feed(part); shown != "" {
-			onText(shown)
-		}
-	}
-
-	if err := scanner.Err(); err != nil {
-		return "", err
-	}
-
-	if shown := filter.flush(); shown != "" {
-		onText(shown)
-	}
-
-	return whole.String(), nil
-}
-
-// localClient volgt geen redirect en gebruikt geen proxy: de tekst gaat alleen naar het eindpunt zelf.
-func localClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-
-	return &http.Client{
-		Transport:     transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	return response.Message.Text(), nil
 }

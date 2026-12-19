@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 )
@@ -22,6 +23,8 @@ type Kind string
 // De soorten.
 const (
 	KindAnthropic Kind = "anthropic"
+	// KindOpenAI is elk eindpunt dat het OpenAI-formaat spreekt (chat/completions): lokaal, Mistral, Gemini, OpenAI.
+	KindOpenAI Kind = "openai-compatible"
 )
 
 // ErrUnknownKind betekent dat New deze soort niet kent.
@@ -222,8 +225,12 @@ type Provider interface {
 
 // Config is wat New nodig heeft.
 type Config struct {
-	// Key is de API-sleutel.
+	// Key is de API-sleutel; bij KindOpenAI mag hij leeg zijn (een lokaal eindpunt), dan gaat er geen Authorization-kop mee.
 	Key string
+	// BaseURL is bij KindOpenAI het adres waar /chat/completions aan hangt, zoals https://api.mistral.ai/v1.
+	BaseURL string
+	// Timeout is bij KindOpenAI de tijd voor een aanroep; nul is de standaard.
+	Timeout time.Duration
 	// Anthropic zijn extra opties voor de client van Anthropic, achter de vaste; de tests zetten daar een eigen adres in.
 	Anthropic []option.RequestOption
 }
@@ -233,6 +240,8 @@ func New(kind Kind, config Config) (Provider, error) {
 	switch kind {
 	case KindAnthropic:
 		return newAnthropic(config), nil
+	case KindOpenAI:
+		return newOpenAI(config), nil
 	default:
 		return nil, fmt.Errorf("%w: %q", ErrUnknownKind, kind)
 	}
