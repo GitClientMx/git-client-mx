@@ -59,7 +59,7 @@ export class ReadOrderList {
   protected readonly asking = signal(false);
   /** De knop "alles gelezen" vraagt eerst een tweede klik: het vinkje is de enige controle die de gebruiker heeft. */
   protected readonly confirmingAll = signal(false);
-  protected readonly canAsk = computed(() => this.assistant.hasKey() && (this.order()?.entries.length ?? 0) > 0);
+  protected readonly canAsk = computed(() => this.assistant.heavyReady() && (this.order()?.entries.length ?? 0) > 0);
 
   protected readonly sections = computed(() => readSections(this.order()?.entries ?? [], this.onlyUnread()));
   protected readonly summary = computed(() => {

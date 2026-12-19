@@ -132,7 +132,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_local_problem: 'The local model could not give an answer.',
   assistant_local_endpoint: 'The local model endpoint cannot be used.',
   assistant_cloud_problem: 'The AI provider could not give an answer.',
-  assistant_cloud_setup: 'The AI provider needs a key and a model first. Set them under Settings, Claude, Small things.',
+  assistant_cloud_setup: 'The AI provider needs a key and a model first. Set them under Settings, Claude.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
   assistant_confirm_required:
     'This repository is set to show what is sent to Claude first, and this function cannot show that beforehand. ' +
@@ -181,6 +181,14 @@ export function errorText(error: Signal<AppError | null>, withDetail = false): S
  */
 export function describeError(error: AppError): string {
 
+  if (error.code === 'assistant_cloud_problem' && error.detail) {
+    return describeCloudProblem(error.detail);
+  }
+
+  if (error.code === 'assistant_cloud_setup' && error.detail) {
+    return `${MESSAGES.assistant_cloud_setup} (${error.detail})`;
+  }
+
   if (error.code === 'auth_failed') {
     return describeAuthFailure(error.remote, error.detail);
   }
@@ -190,6 +198,31 @@ export function describeError(error: AppError): string {
   }
 
   return MESSAGES[error.code];
+}
+
+/**
+ * Wat de gebruiker te lezen krijgt bij een fout van een aanbieder in de cloud; `detail` is "naam: soort: melding". Er is
+ * nooit een terugval op Claude, en dat staat erbij.
+ */
+export function describeCloudProblem(detail: string): string {
+
+  const [name = 'The AI provider', kind = '', ...rest] = detail.split(': ');
+  const message = rest.join(': ').trim();
+
+  switch (kind) {
+    case 'key':
+      return `${name} did not accept the key (anymore). Save a new one under Settings, Claude, Small things; nothing was sent to Claude instead.`;
+    case 'billing':
+      return `${name} accepted the key, but the account has no API plan or budget. Activate one in the ${name} console; nothing was sent to Claude instead.`;
+    case 'unreachable':
+      return `${name} could not be reached. Check the internet connection; nothing was sent to Claude instead.`;
+    case 'timeout':
+      return `${name} did not answer in time. Nothing was sent to Claude instead.`;
+    case 'invalid':
+      return `${name} gave an answer the app cannot read${message === '' ? '' : ` (${message})`}.`;
+    default:
+      return `${name} returned an error${message === '' ? '' : ` (${message})`}. Nothing was sent to Claude instead.`;
+  }
 }
 
 /**

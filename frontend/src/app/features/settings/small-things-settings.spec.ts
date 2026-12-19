@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { AssistantStore, describeCloudProblem, describeLocalProblem } from '../../core/state/assistant-store';
+import { AssistantStore, describeLocalProblem } from '../../core/state/assistant-store';
+import { describeCloudProblem } from '../../core/wails/error-messages';
 import { assistantStatus, createFakeBackend, FakeBackend, provideFakeBackend, smallThings } from '../../testing/fake-backend';
 import { SmallThingsSettings, isLocalEndpoint } from './small-things-settings';
 
@@ -64,14 +65,14 @@ describe('SmallThingsSettings', () => {
   /** Kiest voor alle functies dezelfde: zo staat ook de standaard op die keuze. */
   function choose(root: HTMLElement, value: string): void {
 
-    for (const option of Array.from(root.querySelectorAll<HTMLButtonElement>(`.small__function button[value="${value}"]`))) {
+    for (const option of Array.from(root.querySelectorAll<HTMLButtonElement>(`[data-function] button[value="${value}"]`))) {
       option.click();
     }
   }
 
   function chosen(root: HTMLElement, value: string): boolean[] {
 
-    return Array.from(root.querySelectorAll<HTMLButtonElement>(`.small__function button[value="${value}"]`)).map((option) => option.getAttribute('aria-checked') === 'true');
+    return Array.from(root.querySelectorAll<HTMLButtonElement>(`[data-function] button[value="${value}"]`)).map((option) => option.getAttribute('aria-checked') === 'true');
   }
 
   async function settle(): Promise<void> {
@@ -154,7 +155,7 @@ describe('SmallThingsSettings', () => {
     const option = (name: string, value: string): HTMLButtonElement =>
       root.querySelector<HTMLButtonElement>(`[data-function="${name}"] button[value="${value}"]`)!;
 
-    expect(root.querySelectorAll('.small__function .view-switch').length).toBe(3);
+    expect(root.querySelectorAll('.small__function [data-function]').length).toBe(3);
     expect(option('branch_title', 'claude').getAttribute('aria-checked')).toBe('true');
 
     // Alleen de titel van een branch gaat naar het lokale model: de standaard blijft Claude.
@@ -249,5 +250,40 @@ describe('SmallThingsSettings', () => {
     root.querySelector<HTMLButtonElement>('.small__actions button')?.click();
 
     await vi.waitFor(() => expect(backend.saveSmallThings).toHaveBeenCalledWith('mistral', 'http://127.0.0.1:11434', '', false));
+  });
+
+  it('kiest wie het zware werk doet: een aanbieder pas met een model, Claude meteen', async () => {
+    const base = smallThings();
+
+    backend.assistantStatus.mockResolvedValue(
+      assistantStatus({ smallThings: { ...base, clouds: base.clouds.map((c) => (c.id === 'mistral' ? { ...c, hasKey: true } : c)) } }),
+    );
+
+    const root = await render();
+    const heavy = (value: string): HTMLButtonElement => root.querySelector<HTMLButtonElement>(`[data-heavy] button[value="${value}"]`)!;
+
+    expect(heavy('claude').getAttribute('aria-checked')).toBe('true');
+    expect(heavy('local')).toBeNull();
+
+    heavy('mistral').click();
+    await settle();
+
+    // Het paneel van Mistral verschijnt voor de sleutel, zonder het model van de kleine dingen.
+    expect(root.querySelector('[data-cloud="mistral"]')).not.toBeNull();
+    expect(root.querySelector('[data-cloud="mistral"] select')).toBeNull();
+    expect(root.querySelector('[data-heavy-model]')?.textContent).toContain('heavy work stays with Claude');
+    expect(backend.saveHeavy).not.toHaveBeenCalled();
+
+    const select = root.querySelector<HTMLSelectElement>('[data-heavy-model] select')!;
+
+    await vi.waitFor(() => expect(select.options.length).toBe(3));
+    select.value = 'mistral-large-latest';
+    select.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(backend.saveHeavy).toHaveBeenCalledWith('mistral', 'mistral-large-latest'));
+
+    heavy('claude').click();
+
+    await vi.waitFor(() => expect(backend.saveHeavy).toHaveBeenLastCalledWith('claude', ''));
   });
 });

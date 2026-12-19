@@ -132,7 +132,7 @@ describe('AssistantStore', () => {
   });
 
   it('zet de vraag klaar als er nog geen sleutel is', async () => {
-    backend.assistantStatus.mockResolvedValue({ hasKey: false, model: 'claude-opus-5-5', models: [], smallThings: SMALL_CLAUDE, actions: assistantStatus().actions });
+    backend.assistantStatus.mockResolvedValue({ hasKey: false, model: 'claude-opus-5-5', models: [], smallThings: SMALL_CLAUDE, actions: assistantStatus().actions, heavy: assistantStatus().heavy });
     await store.loadStatus();
 
     await store.solve({ title: 'Fout', code: 'git_failed', detail: '' }, 'Help');

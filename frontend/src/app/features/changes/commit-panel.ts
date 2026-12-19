@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
-import { AssistantStore, describeCloudProblem, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
+import { AssistantStore, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -292,10 +292,6 @@ export class CommitPanel {
         return describeLocalProblem(error.detail);
       case 'assistant_local_endpoint':
         return `${describeError(error)} ${error.detail}`;
-      case 'assistant_cloud_problem':
-        return describeCloudProblem(error.detail);
-      case 'assistant_cloud_setup':
-        return `${describeError(error)} (${error.detail})`;
       default:
         return describeError(error);
     }

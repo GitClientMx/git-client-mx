@@ -197,7 +197,7 @@
 
     @if (stagedCount() > 0) {
       <section class="commit__section commit__section--evidence" aria-label="Before you commit">
-        @if (assistant.hasKey() && into() !== 'earlier') {
+        @if (assistant.heavyReady() && into() !== 'earlier') {
           <div class="commit__head">
             <span class="commit__label">Before you commit</span>
             @if (review()) {
@@ -208,7 +208,7 @@
 
         <app-secret-warning />
 
-        @if (assistant.hasKey() && into() !== 'earlier') {
+        @if (assistant.heavyReady() && into() !== 'earlier') {
           @if (review(); as checked) {
             @for (card of findings(); track $index) {
               <app-evidence-card class="finding" [tone]="card.tone" [icon]="card.icon" [heading]="card.heading">

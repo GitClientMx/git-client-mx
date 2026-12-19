@@ -134,7 +134,7 @@
   }
   @case ('problem') {
     <div class="problem" role="alert">
-      <p>{{ describeProblem(it.problem) }}</p>
+      <p>{{ describeProblem(it.problem, it.detail) }}</p>
       @if (it.detail) {
         <p class="problem__detail mono selectable">{{ it.detail }}</p>
       }

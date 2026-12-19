@@ -4079,6 +4079,12 @@ export class Backend {
     return call(async () => (await AssistantService.CloudModels(provider)) ?? []);
   }
 
+  /** Bewaart wie het zware werk doet: "claude", of een aanbieder in de cloud met een model. */
+  saveHeavy(provider: string, model: string): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveHeavy(provider, model));
+  }
+
   /** Bewaart het model van een aanbieder in de cloud; leeg haalt de keuze weg. */
   saveCloudModel(provider: string, model: string): Promise<AssistantStatus> {
 

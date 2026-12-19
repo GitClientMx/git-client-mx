@@ -187,11 +187,11 @@ export class MergeDossierDialog {
   protected readonly canConfirm = computed(() => !this.loading() && (!this.showEditor() || this.message().trim() !== '')
     && (!this.needsBoundaryCheck() || this.boundariesChecked()));
   /** Claude om een bericht vragen kan bij een gewone merge; in de wachtrij deed die dat al. */
-  protected readonly canSuggest = computed(() => !this.readOnly && !this.context.queued && this.dossier() !== null && this.assistant.hasKey());
+  protected readonly canSuggest = computed(() => !this.readOnly && !this.context.queued && this.dossier() !== null && this.assistant.heavyReady());
   /** Zonder opdracht in het dossier valt er niets te vergelijken, dus dan ook geen knop. */
-  protected readonly canCheckScope = computed(() => (this.dossier()?.requests.length ?? 0) > 0 && this.assistant.hasKey());
+  protected readonly canCheckScope = computed(() => (this.dossier()?.requests.length ?? 0) > 0 && this.assistant.heavyReady());
   /** Het verhaal van de branch vraagt Claude; zonder sleutel en bij een lege branch is er geen knop. */
-  protected readonly canTellStory = computed(() => (this.dossier()?.commits.length ?? 0) > 0 && this.assistant.hasKey());
+  protected readonly canTellStory = computed(() => (this.dossier()?.commits.length ?? 0) > 0 && this.assistant.heavyReady());
   protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));
   /** Het bericht staat open zodra de gebruiker het wil zien, het veranderde, of er iets over te zeggen valt. */
   protected readonly messageOpen = computed(() => this.editing() || this.edited() || this.writeError() !== null);
