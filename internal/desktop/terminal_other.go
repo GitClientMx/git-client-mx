@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // OpenTerminal kan alleen op Windows (terminal_windows.go).
-func OpenTerminal(string, string, string) (Claude, error) {
+func OpenTerminal(string, agentcli.Start) (Claude, error) {
 	return Claude{}, fmt.Errorf("opening a terminal: %w", errors.ErrUnsupported)
 }
 

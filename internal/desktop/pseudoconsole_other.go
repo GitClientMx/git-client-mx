@@ -6,14 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // PseudoConsole kan alleen op Windows (pseudoconsole_windows.go). Hier bestaat hij alleen zodat de
-// rest van de app ook op andere systemen compileert; StartClaudeInPseudoConsole maakt er nooit een.
+// rest van de app ook op andere systemen compileert; StartAgentInPseudoConsole maakt er nooit een.
 type PseudoConsole struct{}
 
-// StartClaudeInPseudoConsole kan alleen op Windows.
-func StartClaudeInPseudoConsole(string, string, string, string, int, int) (*PseudoConsole, error) {
+// StartAgentInPseudoConsole kan alleen op Windows.
+func StartAgentInPseudoConsole(string, agentcli.Start, int, int) (*PseudoConsole, error) {
 	return nil, fmt.Errorf("starting Claude Code in the app: %w", errors.ErrUnsupported)
 }
 

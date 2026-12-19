@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"git-client-mx/internal/agentcli"
 )
 
 func TestAgentStartsOnTheModelChosenAtCreation(t *testing.T) {
@@ -24,6 +26,9 @@ func TestAgentStartsOnTheModelChosenAtCreation(t *testing.T) {
 	}
 	if !slices.Equal(w.launcher.models, []string{"sonnet", "sonnet"}) {
 		t.Fatalf("modellen = %q, wil sonnet voor elke poging", w.launcher.models)
+	}
+	if !slices.Equal(w.launcher.clis, []string{agentcli.Claude, agentcli.Claude}) {
+		t.Errorf("agents = %q, wil Claude Code", w.launcher.clis)
 	}
 
 	// Anders dan de opdracht blijft het model staan: een tweede start draait op hetzelfde model.
@@ -50,8 +55,8 @@ func TestAgentInAppStartsOnTheModelChosenAtCreation(t *testing.T) {
 	if _, err := w.service.StartTaskInApp(ctx, w.root, paths[0], "Fix the parser"); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.consoles.last(t).model; got != "opus" {
-		t.Errorf("model = %q, wil opus", got)
+	if got := w.consoles.last(t); got.model != "opus" || got.cli != agentcli.Claude {
+		t.Errorf("model = %q, agent %q, wil opus in Claude Code", got.model, got.cli)
 	}
 }
 

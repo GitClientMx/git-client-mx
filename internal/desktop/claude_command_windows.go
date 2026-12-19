@@ -7,62 +7,45 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
+
+	"git-client-mx/internal/agentcli"
 )
 
-// claudeArgs zijn de argumenten voor Claude Code met task als eerste prompt. Zonder opdracht geen
-// argumenten, zoals voorheen.
-//
-// "--" gaat ervoor: dan leest Claude Code een opdracht die met "-" begint niet als optie, zoals
-// "--dangerously-skip-permissions". De opdracht is één los argument; windows.ComposeCommandLine
-// zet er aanhalingstekens omheen die alleen het programma zelf leest, geen shell.
-//
-// options zijn opties voor Claude Code (zoals "--settings", bestand); ze staan vóór "--".
-func claudeArgs(task string, options ...string) []string {
-	args := slices.Clone(options)
-	if task != "" {
-		args = append(args, "--", task)
-	}
-	if len(args) == 0 {
-		return nil
-	}
-
-	return args
-}
-
-// claudeCommand is het programma en de argumenten waarmee de app Claude Code start, met task als
-// eerste prompt (leeg: zonder). Is Claude Code niet te vinden, dan wikkelt de fout
-// exec.ErrNotFound in.
-func claudeCommand(task string, options ...string) (string, []string, error) {
-	claude, err := exec.LookPath("claude")
+// agentCommand is het programma en de argumenten waarmee de app de terminal-agent van start start (agentcli), met de
+// opdracht als eerste prompt. Is het programma niet te vinden, dan wikkelt de fout exec.ErrNotFound in.
+func agentCommand(start agentcli.Start) (string, []string, error) {
+	cli, err := agentcli.Lookup(start.CLI)
 	if err != nil {
 		return "", nil, err
 	}
 
-	return resolveClaude(claude, task, options...)
+	program, err := exec.LookPath(cli.Program())
+	if err != nil {
+		return "", nil, err
+	}
+
+	return resolveAgent(program, cli.Args(start))
 }
 
-// resolveClaude maakt van het gevonden claude het programma en de argumenten, zonder shell.
+// resolveAgent maakt van het gevonden programma en zijn argumenten wat de app start, zonder shell.
 //
-// claude.exe (de installer van Anthropic) krijgt de opdracht als los argument; CreateProcess geeft
-// dat door zoals het is. Een batchbestand niet: Windows start dat via cmd.exe, en cmd.exe leest &,
-// |, %, ^ en regeleinden in een argument als commando, hoe je het ook quote. Een shim van npm
-// (claude.cmd) herleidt de app daarom naar wat die zelf zou starten, node met het script van
-// Claude Code, en start dat rechtstreeks. Lukt dat niet, dan ErrClaudeScript.
+// Een .exe (zoals de installer van Anthropic claude.exe neerzet) krijgt de opdracht als los argument; CreateProcess geeft
+// dat door zoals het is. Een batchbestand niet: Windows start dat via cmd.exe, en cmd.exe leest &, |, %, ^ en regeleinden
+// in een argument als commando, hoe je het ook quote. Een shim van npm (claude.cmd, later ook gemini.cmd en codex.cmd)
+// herleidt de app daarom naar wat die zelf zou starten, node met het script, en start dat rechtstreeks. Lukt dat niet,
+// dan ErrClaudeScript.
 //
-// Zonder opdracht start ook een batchbestand zoals voorheen: dan staat er niets van de gebruiker
-// op de commandoregel.
-func resolveClaude(claude, task string, options ...string) (string, []string, error) {
-	args := claudeArgs(task, options...)
-	if len(args) == 0 || isProgram(claude) {
-		return claude, args, nil
+// Zonder argumenten start ook een batchbestand zoals voorheen: dan staat er niets van de gebruiker op de commandoregel.
+func resolveAgent(program string, args []string) (string, []string, error) {
+	if len(args) == 0 || isProgram(program) {
+		return program, args, nil
 	}
-	if !isBatch(claude) {
-		return "", nil, fmt.Errorf("%w: %s", ErrClaudeScript, filepath.Base(claude))
+	if !isBatch(program) {
+		return "", nil, fmt.Errorf("%w: %s", ErrClaudeScript, filepath.Base(program))
 	}
 
-	node, script, err := npmShim(claude)
+	node, script, err := npmShim(program)
 	if err != nil {
 		return "", nil, err
 	}

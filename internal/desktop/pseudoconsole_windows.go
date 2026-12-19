@@ -9,6 +9,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // PseudoConsole is een programma in een pseudoconsole (ConPTY): Windows geeft het een console
@@ -32,26 +34,17 @@ type PseudoConsole struct {
 	outputOnce sync.Once
 }
 
-// StartClaudeInPseudoConsole start Claude Code in dir, in een pseudoconsole van cols bij rows,
-// met task als eerste prompt (leeg: zonder). Is Claude Code niet te vinden, dan wikkelt de fout
-// exec.ErrNotFound in. Net als bij OpenTerminal gaat de opdracht als los argument mee, nooit via
-// een shell.
-//
-// model is de alias voor `claude --model` (leeg: de standaard van Claude Code). settings is een
-// instellingenbestand voor `claude --settings` (leeg: zonder), voor de hooks waarmee de app weet
-// wat Claude Code doet.
-func StartClaudeInPseudoConsole(dir, task, model, settings string, cols, rows int) (*PseudoConsole, error) {
-	options := modelOptions(model)
-	if settings != "" {
-		options = append(options, "--settings", settings)
-	}
-
-	claude, args, err := claudeCommand(task, options...)
+// StartAgentInPseudoConsole start de terminal-agent van start (Claude Code, of een andere uit agentcli) in dir, in een
+// pseudoconsole van cols bij rows, met de opdracht als eerste prompt (leeg: zonder). Is het programma niet te vinden, dan
+// wikkelt de fout exec.ErrNotFound in. Net als bij OpenTerminal gaat de opdracht als los argument mee, nooit via een shell.
+// start.Settings is het bestand met de hooks waarmee de app weet wat de agent doet (leeg: zonder).
+func StartAgentInPseudoConsole(dir string, start agentcli.Start, cols, rows int) (*PseudoConsole, error) {
+	program, args, err := agentCommand(start)
 	if err != nil {
 		return nil, err
 	}
 
-	return startPseudoConsole(dir, cols, rows, claude, args...)
+	return startPseudoConsole(dir, cols, rows, program, args...)
 }
 
 // StartCommandInPseudoConsole draait command met cmd.exe in dir, in een pseudoconsole. De

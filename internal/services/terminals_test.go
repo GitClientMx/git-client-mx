@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // fakeConsoles start nep-pseudoconsoles. Elke "Claude Code" heeft pid 2001, 2002, ... en loopt
@@ -23,7 +25,7 @@ type fakeConsoles struct {
 	err     error
 }
 
-func (f *fakeConsoles) start(dir, task, model, settings string, cols, rows int) (PTY, error) {
+func (f *fakeConsoles) start(dir string, start agentcli.Start, cols, rows int) (PTY, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -33,9 +35,10 @@ func (f *fakeConsoles) start(dir, task, model, settings string, cols, rows int) 
 	console := &fakeConsole{
 		pid:      2001 + len(f.started),
 		dir:      dir,
-		task:     task,
-		model:    model,
-		settings: settings,
+		cli:      start.CLI,
+		task:     start.Task,
+		model:    start.Model,
+		settings: start.Settings,
 		size:     [2]int{cols, rows},
 		output:   make(chan []byte, 16),
 		exit:     make(chan int, 1),
@@ -71,6 +74,8 @@ func (f *fakeConsoles) last(t *testing.T) *fakeConsole {
 type fakeConsole struct {
 	pid int
 	dir string
+	// cli is de agent die startte (agentcli).
+	cli string
 	// task is de opdracht waarmee Claude Code startte; leeg zonder.
 	task string
 	// model is het model waarmee Claude Code startte; leeg is de standaard.

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"git-client-mx/internal/agentcli"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/settings"
 	"git-client-mx/internal/textutil"
@@ -180,10 +181,10 @@ type LaunchedAgent struct {
 // Launcher start Claude Code in een terminal of in Claude Desktop; in de desktop-app is dat
 // package desktop.
 type Launcher interface {
-	// Launch opent een terminal met Claude Code in dir, met task als eerste prompt (leeg: zonder)
-	// en model als `--model` (leeg: de standaard van Claude Code). De opdracht gaat als los
-	// argument naar Claude Code, nooit via een shell.
-	Launch(dir, task, model string) (LaunchedAgent, error)
+	// Launch opent een terminal met de agent van start (agentcli) in dir, met start.Task als eerste prompt (leeg:
+	// zonder) en start.Model als model (leeg: zijn standaard). De opdracht gaat als los argument naar de agent, nooit
+	// via een shell.
+	Launch(dir string, start agentcli.Start) (LaunchedAgent, error)
 	// Running zegt of het proces pid nog loopt en op started begon.
 	Running(pid int, started time.Time) bool
 	// OpenDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in dir. Die sessie is
@@ -1046,7 +1047,7 @@ func (s *WorktreeService) startAgent(ctx context.Context, root, path, task strin
 
 	task = s.taskOrPending(ctx, root, wt.Branch, task)
 	model := s.workspace.agentModelOf(ctx, root, wt.Branch)
-	agent, err := s.launch.Launch(wt.Path, s.withNotes(ctx, root, task), model)
+	agent, err := s.launch.Launch(wt.Path, agentcli.Start{CLI: agentcli.Claude, Task: s.withNotes(ctx, root, task), Model: model})
 	if err != nil {
 		return launchError(err, CodeClaudeNotFound)
 	}
