@@ -22,6 +22,9 @@
 #     Zijn alle slots bezet, dan wacht de run (hooguit QUEUE_SLOT_WAIT, 1800 s) en valt daarna terug op lokaal; een lopende run wordt nooit afgebroken. Zonder
 #     QUEUE_SLOTS (of 1) is er niets veranderd: één slot, zonder slot, en een tweede script ruimt de container van het eerste op.
 #   - Een tijdgrens (QUEUE_TIMEOUT, 1500 s) in de container.
+#   - Meer Vitest-workers dan op de laptop: 4 in een slot met minstens 6 GB, anders 2 (QUEUE_VITEST_WORKERS wint), als VITEST_MAX_WORKERS
+#     (frontend/vitest-base.config.mts). De laptop zet het niet en blijft op 2.
+#     ESLint blijft in één draad: met --concurrency=4 bouwde elke draad zijn eigen TypeScript-programma en liep een slot van 6 GB vol (gemeten 19 dec. 2026).
 #   - Niet doorlopen als niemand meer wacht. De app breekt een ronde af met SIGKILL; docker.exe verdwijnt dan, maar de container niet vanzelf. Daarom stuurt dit
 #     script na de bron elke QUEUE_HEARTBEAT (1 s) een teken van leven over stdin, en stopt de container de tests als stdin dichtgaat of QUEUE_HEARTBEAT_GRACE
 #     (60 s) stil blijft. Een trap hier helpt niet: SIGKILL slaat hem over.
@@ -208,6 +211,13 @@ elif [ "$slots" -gt 1 ]; then
     run_local "QUEUE_MEMORY (${QUEUE_MEMORY:-10g}) is niet te delen over $slots slots: gebruik g of m"
   fi
 fi
+
+# Vitest-workers naar het geheugen van dit slot: 4 vanaf 6 GB, anders 2 zoals op de laptop. Gemeten op 19 dec. 2026 in een agent-slot (3 kernen, 6g): de hele
+# suite groen, Vitest 54 s, piek 5,2 GB. Een slot van de merge-trein (QUEUE_SLOTS=2: 5g) houdt er dus 2. QUEUE_VITEST_WORKERS wint altijd.
+memory_mb="$(awk -v m="$memory" 'BEGIN {n = m + 0; u = tolower(substr(m, length(m))); if (u == "g") n *= 1024; else if (u != "m") n = 0; printf "%d", n}')"
+vitest_workers=2
+[ "${memory_mb:-0}" -ge 6144 ] && vitest_workers=4
+vitest_workers="${QUEUE_VITEST_WORKERS:-$vitest_workers}"
 if [ "$role" = "agent" ]; then
   name="$(container_of "$slot")"
   work_volume="$work_volume-agent-$slot"
@@ -281,7 +291,7 @@ feed() {
 
 remote rm -f "$name" > /dev/null 2>&1
 
-where="belasting ${load:-onbekend}, $cpus kernen, $memory geheugen"
+where="belasting ${load:-onbekend}, $cpus kernen, $memory geheugen, $vitest_workers Vitest-workers"
 [ "$slots" -gt 1 ] && where="slot $((slot + 1)) van $slots, $where"
 [ "$role" = "agent" ] && where="agent-$where"
 say "tests op de thuisserver ($where)"
@@ -291,6 +301,7 @@ feed \
     -v "$work_volume":/work -v git-client-mx-queue-cache:/cache \
     -e XDG_CACHE_HOME=/cache -e GOCACHE=/cache/go-build -e GOMODCACHE=/cache/go-mod -e npm_config_cache=/cache/npm \
     -e GIT_CONFIG_GLOBAL=/dev/null -e GIT_CONFIG_NOSYSTEM=1 -e QUEUE_WHERE=thuisserver -e QUEUE_CMD="${QUEUE_CMD:-$default_cmd}" -e AGENT_PLAN_B64="${AGENT_PLAN_B64:-}" -e QUEUE_TIMEOUT="${QUEUE_TIMEOUT:-1500}" -e QUEUE_HEARTBEAT_GRACE="${QUEUE_HEARTBEAT_GRACE:-60}" \
+    -e VITEST_MAX_WORKERS="$vitest_workers" \
     "$tag" bash -c "$inner" 2>&1 | tee "$out"
 
 code="$(sed -n 's/^QUEUE_REMOTE_EXIT=\([0-9][0-9]*\).*/\1/p' "$out" | tail -1)"

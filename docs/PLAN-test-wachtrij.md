@@ -24,7 +24,7 @@ Dit is dus geen tweede merge queue, maar het **uitbreiden van de bestaande slot-
 | Terugval | Server onbereikbaar (uit om 21.00 uur), geen docker, verbinding weg: lokaal in WSL. `QUEUE_LOCAL_FALLBACK=0` weigert dat | idem |
 | Frontend overslaan | Hash over de frontend; geen wijziging sinds de laatste groene run = overslaan | `scripts/queue-test.sh` |
 | Alleen geraakte tests | Go-pakketten en frontend-specs die de wijziging raakt | `scripts/test-changed.sh` |
-| Vitest begrensd | `maxWorkers: 2` | `frontend/vitest-base.config.mts` |
+| Vitest begrensd | `maxWorkers: 2`, op de thuisserver 4 (`VITEST_MAX_WORKERS`) | `frontend/vitest-base.config.mts` |
 
 Wat ontbreekt: een ingang voor agents die door **hetzelfde** slotsysteem loopt, een lokale lock voor de terugval, en een manier om te voorkomen dat een
 agent het omzeilt.

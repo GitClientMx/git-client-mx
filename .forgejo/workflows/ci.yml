@@ -141,6 +141,9 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+    # Meer Vitest-workers dan de 2 van de laptop: de thuisserver heeft 12 kernen en 16 GB. Zie frontend/vitest-base.config.mts.
+    env:
+      VITEST_MAX_WORKERS: '4'
     steps:
       - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
