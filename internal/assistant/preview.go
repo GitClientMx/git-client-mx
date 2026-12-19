@@ -259,14 +259,14 @@ func (p Prompt) Complete(ctx context.Context, log *git.CommandLog, key string, e
 // stuurt het antwoord in stukken en elk stuk komt direct bij onText. Zonder onText wacht het op het hele antwoord. Het
 // commandolog toont of er een sleutel meeging, nooit de sleutel zelf.
 func (p Prompt) CompleteLocalStream(ctx context.Context, log *git.CommandLog, target LocalTarget, excluded []string, onText func(string)) (string, error) {
-	command := fmt.Sprintf("local %s @ %s: %s", target.Model, target.Host(), p.Label)
+	command := fmt.Sprintf("%s %s @ %s: %s", target.label(), target.Model, target.Host(), p.Label)
 
 	header := "To: " + target.chatURL() + "\n"
 	if target.Key != "" {
 		header += "With the key saved for this endpoint\n"
 	}
 
-	return p.deliver(ctx, log, excluded, "local", command, header+"\n",
+	return p.deliver(ctx, log, excluded, target.label(), command, header+"\n",
 		func(user string) (string, error) { return target.complete(ctx, p.System, user, p.MaxTokens, onText) })
 }
 

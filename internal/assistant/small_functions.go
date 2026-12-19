@@ -41,7 +41,7 @@ const (
 type SmallFunction struct {
 	Name  string `json:"name"`
 	Label string `json:"label"`
-	// Provider is "claude" of "local": de keuze voor deze functie, of de standaard als er geen is.
+	// Provider is "claude", "local" of een aanbieder in de cloud (zie Clouds): de keuze voor deze functie, of de standaard.
 	Provider string `json:"provider"`
 }
 
@@ -58,7 +58,7 @@ func describeFunctions(provider string, overrides map[string]string) []SmallFunc
 
 	for _, f := range smallFunctionLabels {
 		chosen := provider
-		if override := overrides[f.name]; override == ProviderClaude || override == ProviderLocal {
+		if override := overrides[f.name]; knownProvider(override) {
 			chosen = override
 		}
 		functions = append(functions, SmallFunction{Name: f.name, Label: f.label, Provider: chosen})
@@ -121,19 +121,30 @@ func (s *Service) localTarget() (LocalTarget, error) {
 // aim richt prompt op wie de functie doet: voor het lokale model controleert dit het eindpunt (is dat niet bruikbaar, dan
 // gaat er niets uit) en zet het model en waar de tekst heen gaat op de Prompt.
 func (s *Service) aim(prompt Prompt, function string) (Prompt, error) {
-	if s.providerFor(function) != ProviderLocal {
-		return prompt, nil
+	target, aimed, err := s.targetFor(s.providerFor(function))
+	if err != nil || !aimed {
+		return prompt, err
 	}
 
-	target, err := s.localTarget()
-	if err != nil {
-		return Prompt{}, err
-	}
-
-	prompt.Provider, prompt.Model = ProviderLocal, target.Model
+	prompt.Provider, prompt.Model = target.label(), target.Model
 	prompt.Destination, prompt.Remote = target.Host(), target.Remote
 
 	return prompt, nil
+}
+
+// targetFor is het doel van provider: het lokale eindpunt of een aanbieder in de cloud. Bij Claude is aimed false: de
+// Prompt gaat dan via Complete.
+func (s *Service) targetFor(provider string) (target LocalTarget, aimed bool, err error) {
+	switch provider {
+	case ProviderClaude, "":
+		return LocalTarget{}, false, nil
+	case ProviderLocal:
+		target, err = s.localTarget()
+	default:
+		target, err = s.cloudTarget(provider)
+	}
+
+	return target, err == nil, err
 }
 
 // smallStream geeft de functie die de stukken van een gestreamd antwoord naar de frontend brengt; nil zonder Emit, dan
@@ -153,7 +164,12 @@ func (s *Service) smallStream(root, function string) func(string) {
 func (s *Service) completeSmall(ctx context.Context, root, function string, prompt Prompt, excluded []string) (string, error) {
 	log := s.commandLog()
 
-	if prompt.Provider != ProviderLocal {
+	target, aimed, err := s.targetFor(prompt.Provider)
+	if err != nil {
+		return "", err
+	}
+
+	if !aimed {
 		key, err := s.requireKey()
 		if err != nil {
 			return "", err
@@ -162,12 +178,8 @@ func (s *Service) completeSmall(ctx context.Context, root, function string, prom
 		return prompt.Complete(ctx, log, key, excluded, s.options.Client...)
 	}
 
-	target, err := s.localTarget()
-	if err == nil && target.Host() != prompt.Destination {
-		err = errEndpointChanged
-	}
-	if err != nil {
-		return "", err
+	if target.Host() != prompt.Destination {
+		return "", errEndpointChanged
 	}
 
 	return prompt.CompleteLocalStream(ctx, log, target, excluded, s.smallStream(root, function))
@@ -382,10 +394,14 @@ func (s *Service) finishTaskLabel(ctx context.Context, root string, prompt Promp
 	return TaskLabel{Label: label, Provider: prompt.Provider, Model: prompt.Model}, nil
 }
 
-// emptyAnswer is de fout van een antwoord zonder bruikbare tekst; bij het lokale model is dat LocalError.
+// emptyAnswer is de fout van een antwoord zonder bruikbare tekst; bij het lokale model is dat LocalError, bij een
+// aanbieder in de cloud CloudError.
 func emptyAnswer(prompt Prompt) error {
 	if prompt.Provider == ProviderLocal {
 		return LocalError{LocalInvalid, "the answer has no text"}
+	}
+	if _, cloud := cloudOf(prompt.Provider); cloud {
+		return CloudError{Provider: prompt.Provider, Kind: LocalInvalid, Detail: "the answer has no text"}
 	}
 
 	return problemError{ProblemAPI}

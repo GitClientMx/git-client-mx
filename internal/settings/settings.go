@@ -654,6 +654,9 @@ type Assistant struct {
 	// "local". Een functie die er niet in staat, volgt SmallProvider. De sleutel van het lokale eindpunt staat hier
 	// nooit: die zit versleuteld in assistant-secrets.dat.
 	SmallFunctions map[string]string `json:"smallFunctions,omitempty"`
+	// CloudModels is per aanbieder in de cloud ("mistral", "gemini", "openai") het gekozen model. De sleutels staan hier
+	// nooit: die zitten versleuteld in assistant-secrets.dat.
+	CloudModels map[string]string `json:"cloudModels,omitempty"`
 	// Actions zijn de groepen acties van de app die de assistent als stap van een plan mag voorstellen (dezelfde groepen als MCPActions,
 	// maar los daarvan: die zijn voor externe clients). Nil is de standaard, DefaultAssistantActions.
 	Actions *MCPActions `json:"actions,omitempty"`
@@ -711,6 +714,12 @@ func (s *Store) SetSmallThings(provider, endpoint, model, remoteAck string) erro
 // aanroeper heeft de waarden al gecontroleerd.
 func (s *Store) SetSmallFunction(function, provider string) error {
 	return s.update(func(d *data) { setEntry(&d.Assistant.SmallFunctions, function, provider, provider == "") })
+}
+
+// SetCloudModel bewaart het model van een aanbieder in de cloud; leeg haalt de keuze weg. De aanroeper heeft de waarden al
+// gecontroleerd.
+func (s *Store) SetCloudModel(provider, model string) error {
+	return s.update(func(d *data) { setEntry(&d.Assistant.CloudModels, provider, model, model == "") })
 }
 
 // DefaultMCPPort is de poort van het MCP-endpoint zolang de gebruiker geen andere kiest. Naast

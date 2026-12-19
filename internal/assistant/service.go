@@ -18,6 +18,7 @@ import (
 	"git-client-mx/internal/chatlog"
 	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/llm"
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/settings"
 )
@@ -52,6 +53,11 @@ const (
 	CodeLocalProblem = "assistant_local_problem"
 	// CodeLocalEndpoint: het lokale eindpunt is ongeldig, heeft geen modelnaam, of staat niet op deze computer zonder bevestiging.
 	CodeLocalEndpoint = "assistant_local_endpoint"
+	// CodeCloudProblem: een aanbieder in de cloud (Mistral, Gemini, OpenAI) gaf een fout; Detail is "naam: soort: melding". Er is
+	// geen terugval op Claude.
+	CodeCloudProblem = "assistant_cloud_problem"
+	// CodeCloudSetup: voor een aanbieder in de cloud ontbreekt de sleutel of het model; Detail zegt welke.
+	CodeCloudSetup = "assistant_cloud_setup"
 )
 
 // Status is wat Instellingen en het paneel van de assistent weten; nooit de sleutel.
@@ -87,8 +93,10 @@ type ServiceOptions struct {
 	Toolbox Toolbox
 	// Client gaat naar de Manager en TestKey; voor de tests.
 	Client []option.RequestOption
-	// LocalTimeout is de tijd voor een aanroep van het lokale model; nul betekent de standaard. Voor de tests.
+	// LocalTimeout is de tijd voor een aanroep van het lokale model of een aanbieder in de cloud; nul betekent de standaard. Voor de tests.
 	LocalTimeout time.Duration
+	// CloudBases zet per aanbieder in de cloud een ander adres in de plaats van het echte. Voor de tests.
+	CloudBases map[string]string
 }
 
 // secretStore is de kluis van de assistent (settings.Vault): de sleutel van Claude en de sleutels van lokale eindpunten,
@@ -255,7 +263,8 @@ func (s *Service) SuggestCommitMessage(ctx context.Context, root string) (Commit
 		return CommitMessage{}, err
 	}
 
-	local := s.providerFor(FuncCommitMessage) == ProviderLocal
+	// Alleen Claude heeft de sleutel van Claude nodig; het lokale model of een aanbieder in de cloud krijgt hem nooit.
+	local := s.providerFor(FuncCommitMessage) != ProviderClaude
 
 	key := s.currentKey()
 	if key == "" && !local {
@@ -290,7 +299,10 @@ func (s *Service) smallThings() SmallThings {
 		}
 	}
 
-	return describeSmallThings(prefs, func(endpoint string) bool { return s.localKey(endpoint) != "" })
+	things := describeSmallThings(prefs, func(endpoint string) bool { return s.localKey(endpoint) != "" })
+	things.Clouds = s.describeClouds(prefs.CloudModels)
+
+	return things
 }
 
 // errEndpointChanged: het eindpunt is na de preview veranderd; wat de gebruiker zag, gaat dan niet daarheen.
@@ -303,7 +315,7 @@ func (s *Service) SaveSmallFunction(ctx context.Context, function, provider stri
 	if !knownSmallFunction(function) {
 		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "unknown function: " + function}
 	}
-	if provider != "" && provider != ProviderClaude && provider != ProviderLocal {
+	if provider != "" && !knownProvider(provider) {
 		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "unknown provider: " + provider}
 	}
 
@@ -334,7 +346,7 @@ func (s *Service) SaveLocalKey(ctx context.Context, key string) (Status, error) 
 // SaveSmallThings bewaart wie de kleine dingen doet. Staat het eindpunt niet op deze computer, dan moet
 // de gebruiker dat met confirmRemote bevestigen; de bevestiging geldt alleen voor dit eindpunt.
 func (s *Service) SaveSmallThings(ctx context.Context, provider, endpoint, model string, confirmRemote bool) (Status, error) {
-	if provider != ProviderClaude && provider != ProviderLocal {
+	if !knownProvider(provider) {
 		return Status{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "unknown provider: " + provider}
 	}
 
@@ -385,21 +397,22 @@ func (s *Service) buildCommitPrompt(ctx context.Context, root string) (Prompt, e
 	return prompt, nil
 }
 
-// sendCommitPrompt verstuurt een Prompt naar de provider die erop staat. Voor het lokale model wordt het
-// eindpunt opnieuw gecontroleerd en moet het nog steeds dat van de preview zijn.
+// sendCommitPrompt verstuurt een Prompt naar de provider die erop staat. Voor het lokale model of een aanbieder in de cloud
+// wordt het doel opnieuw bepaald en moet het nog steeds dat van de preview zijn.
 func (s *Service) sendCommitPrompt(ctx context.Context, prompt Prompt, key string, excluded []string) (CommitMessage, error) {
-	if prompt.Provider != ProviderLocal {
+	target, aimed, err := s.targetFor(prompt.Provider)
+	if err != nil {
+		return CommitMessage{}, aiError(err)
+	}
+
+	if !aimed {
 		message, err := CompleteCommitMessage(ctx, s.options.Runner, prompt, key, excluded, s.options.Client...)
 
 		return message, aiError(err)
 	}
 
-	target, err := s.localTarget()
-	if err == nil && target.Host() != prompt.Destination {
-		err = errEndpointChanged
-	}
-	if err != nil {
-		return CommitMessage{}, aiError(err)
+	if target.Host() != prompt.Destination {
+		return CommitMessage{}, aiError(errEndpointChanged)
 	}
 
 	message, err := CompleteCommitMessageLocal(ctx, s.options.Runner, prompt, target, excluded, s.smallStream(prompt.Dir, FuncCommitMessage))
@@ -436,9 +449,9 @@ func (s *Service) SendCommitMessage(ctx context.Context, root, id string, exclud
 		return CommitMessage{}, &services.Error{Code: CodeNoPreview}
 	}
 
-	// Alleen Claude heeft een sleutel nodig; het lokale model krijgt hem nooit.
+	// Alleen Claude heeft een sleutel nodig; het lokale model of een aanbieder in de cloud krijgt hem nooit.
 	key := ""
-	if prompt.Provider != ProviderLocal {
+	if prompt.Provider == ProviderClaude || prompt.Provider == "" {
 		key = s.currentKey()
 		if key == "" {
 			return CommitMessage{}, &services.Error{Code: CodeNoKey}
@@ -548,6 +561,12 @@ func aiError(err error) error {
 
 	if local, ok := errors.AsType[LocalError](err); ok {
 		return &services.Error{Code: CodeLocalProblem, Detail: local.Kind + ": " + local.Detail}
+	}
+
+	if cloud, ok := errors.AsType[CloudError](err); ok {
+		known, _ := cloudOf(cloud.Provider)
+
+		return cloudFailure(known, llm.EndpointError{Kind: cloud.Kind, Detail: cloud.Detail, Status: cloud.Status})
 	}
 
 	problem := classify(err)

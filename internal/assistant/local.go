@@ -78,6 +78,8 @@ type SmallThings struct {
 	HasKey bool `json:"hasKey"`
 	// Functions is per kleine functie wie hem doet, in vaste volgorde.
 	Functions []SmallFunction `json:"functions"`
+	// Clouds zijn de aanbieders in de cloud, met of er een sleutel is en welk model gekozen is.
+	Clouds []CloudStatus `json:"clouds"`
 }
 
 // LocalTarget is een eindpunt dat gecontroleerd is en waar tekst heen mag.
@@ -91,6 +93,27 @@ type LocalTarget struct {
 	Timeout time.Duration
 	// Key is de bewaarde sleutel van dit eindpunt, of leeg: dan gaat er geen Authorization-kop mee.
 	Key string
+	// Provider is leeg bij een lokaal eindpunt, en anders de aanbieder in de cloud (zie Clouds). Endpoint is dan het vaste
+	// adres van die aanbieder, waar /chat/completions direct aan hangt.
+	Provider string
+}
+
+// invalid is de fout van een antwoord dat niet bruikbaar is: LocalError, of CloudError bij een aanbieder in de cloud.
+func (t LocalTarget) invalid(detail string) error {
+	if t.Provider != "" {
+		return CloudError{Provider: t.Provider, Kind: LocalInvalid, Detail: detail}
+	}
+
+	return LocalError{LocalInvalid, detail}
+}
+
+// label is hoe het commandolog deze aanroep noemt: "local", of de aanbieder in de cloud.
+func (t LocalTarget) label() string {
+	if t.Provider != "" {
+		return t.Provider
+	}
+
+	return ProviderLocal
 }
 
 // Host is "host:poort" van het eindpunt, om te tonen waar de tekst heen gaat.
@@ -152,8 +175,8 @@ func isLoopbackHost(host string) bool {
 // eindpunt in de kluis staat.
 func describeSmallThings(prefs settings.Assistant, hasKey func(endpoint string) bool) SmallThings {
 	things := SmallThings{Provider: ProviderClaude, Endpoint: prefs.LocalEndpoint, Model: prefs.LocalModel}
-	if prefs.SmallProvider == ProviderLocal {
-		things.Provider = ProviderLocal
+	if prefs.SmallProvider != "" && knownProvider(prefs.SmallProvider) {
+		things.Provider = prefs.SmallProvider
 	}
 
 	if things.Endpoint == "" {
@@ -194,7 +217,7 @@ func (t SmallThings) Target() (LocalTarget, error) {
 
 // chatURL is het adres van de aanroep; een eindpunt dat al op /v1 eindigt krijgt het pad niet dubbel.
 func (t LocalTarget) chatURL() string {
-	if strings.HasSuffix(t.Endpoint, "/v1") {
+	if t.Provider != "" || strings.HasSuffix(t.Endpoint, "/v1") {
 		return llm.ChatURL(t.Endpoint)
 	}
 
@@ -217,6 +240,10 @@ func (t LocalTarget) complete(ctx context.Context, system, user string, maxToken
 		Stream:    onText != nil,
 	}, llm.Handler{Text: onText})
 	if endpoint, ok := errors.AsType[llm.EndpointError](err); ok {
+		if t.Provider != "" {
+			return "", CloudError{Provider: t.Provider, Kind: endpoint.Kind, Detail: endpoint.Detail, Status: endpoint.Status}
+		}
+
 		return "", LocalError{endpoint.Kind, endpoint.Detail}
 	}
 	if err != nil {

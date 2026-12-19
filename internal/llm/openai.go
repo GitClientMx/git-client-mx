@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -550,4 +551,67 @@ func directClient() *http.Client {
 		Transport:     transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
+}
+
+// notChat zijn stukken van modelnamen die geen chatmodel zijn (embeddings, spraak, beeld, moderatie, OCR).
+var notChat = []string{"embed", "tts", "whisper", "dall-e", "moderation", "image", "audio", "transcribe", "realtime", "ocr", "imagen", "veo"}
+
+// ListModels vraagt de chatmodellen van een OpenAI-compatibel eindpunt op (GET {BaseURL}/models). Dat kost niets en is
+// ook de controle van de sleutel: een verkeerde sleutel geeft EndpointError met Status 401 of 403.
+func ListModels(ctx context.Context, config Config) ([]string, error) {
+	provider := newOpenAI(config)
+
+	ctx, cancel := context.WithTimeout(ctx, provider.timeout)
+	defer cancel()
+
+	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(provider.base, "/")+"/models", nil)
+	if err != nil {
+		return nil, EndpointError{Kind: EndpointUnreachable, Detail: provider.scrub(err.Error())}
+	}
+	if provider.key != "" {
+		httpRequest.Header.Set("Authorization", "Bearer "+provider.key)
+	}
+
+	httpResponse, err := directClient().Do(httpRequest)
+	if err != nil {
+		return nil, provider.failure(ctx, EndpointError{Kind: EndpointUnreachable, Detail: provider.scrub(err.Error())})
+	}
+	defer httpResponse.Body.Close()
+
+	if httpResponse.StatusCode != http.StatusOK {
+		return nil, EndpointError{Kind: EndpointStatus, Detail: fmt.Sprintf("%d", httpResponse.StatusCode), Status: httpResponse.StatusCode}
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(httpResponse.Body, maxOpenAIResponse))
+	if err != nil {
+		return nil, provider.failure(ctx, EndpointError{Kind: EndpointInvalid, Detail: provider.scrub(err.Error())})
+	}
+
+	var parsed struct {
+		Data []struct {
+			ID           string `json:"id"`
+			Capabilities *struct {
+				CompletionChat *bool `json:"completion_chat"`
+			} `json:"capabilities"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, EndpointError{Kind: EndpointInvalid, Detail: "the answer is not a list of models"}
+	}
+
+	var models []string
+	for _, model := range parsed.Data {
+		// Mistral zegt het zelf; bij de anderen valt af wat aan de naam als iets anders te herkennen is.
+		if model.Capabilities != nil && model.Capabilities.CompletionChat != nil && !*model.Capabilities.CompletionChat {
+			continue
+		}
+		name := strings.ToLower(model.ID)
+		if model.ID == "" || slices.ContainsFunc(notChat, func(part string) bool { return strings.Contains(name, part) }) {
+			continue
+		}
+		models = append(models, model.ID)
+	}
+	sort.Strings(models)
+
+	return slices.Compact(models), nil
 }

@@ -1,0 +1,158 @@
+package assistant
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"git-client-mx/internal/settings"
+)
+
+// fakeCloudKey is een nepsleutel voor een aanbieder in de cloud; nooit een echte.
+const fakeCloudKey = "fake-mistral-key-for-tests"
+
+// cloudAPI bootst een aanbieder in de cloud na die het OpenAI-formaat spreekt.
+type cloudAPI struct {
+	mu    sync.Mutex
+	auth  []string
+	paths []string
+}
+
+func (a *cloudAPI) server(t *testing.T) *httptest.Server {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		a.auth = append(a.auth, r.Header.Get("Authorization"))
+		a.paths = append(a.paths, r.URL.Path)
+		a.mu.Unlock()
+
+		if r.Header.Get("Authorization") != "Bearer "+fakeCloudKey {
+			http.Error(w, `{"message":"Unauthorized"}`, http.StatusUnauthorized)
+
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/models":
+			_, _ = fmt.Fprint(w, `{"data":[{"id":"mistral-small-latest","capabilities":{"completion_chat":true}},`+
+				`{"id":"mistral-embed","capabilities":{"completion_chat":false}},{"id":"codestral-latest"}]}`)
+		case "/v1/chat/completions":
+			_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Retry-logica herstellen"},"finish_reason":"stop"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	return server
+}
+
+// cloudService is een service met een Claude-sleutel en een nagebootste Claude-API (een terugval wordt een hit), en
+// Mistral op een nagebootst adres.
+func cloudService(t *testing.T, mistral string) (*Service, *previewAPI, string) {
+	t.Helper()
+
+	s, claude := localService(t, "")
+	dir := t.TempDir()
+	s.options.Settings = settings.NewStore(filepath.Join(dir, "settings.json"))
+	s.options.CloudBases = map[string]string{ProviderMistral: mistral + "/v1"}
+	s.vault = &memoryVault{values: map[string]string{}}
+
+	return s, claude, dir
+}
+
+func cloudStatus(status Status, id string) CloudStatus {
+	index := slices.IndexFunc(status.SmallThings.Clouds, func(cloud CloudStatus) bool { return cloud.ID == id })
+	if index < 0 {
+		return CloudStatus{}
+	}
+
+	return status.SmallThings.Clouds[index]
+}
+
+func TestCloudKeyIsCheckedAndKeptOnlyInTheVault(t *testing.T) {
+	api := &cloudAPI{}
+	s, _, dir := cloudService(t, api.server(t).URL)
+	ctx := context.Background()
+
+	if _, err := s.SaveCloudKey(ctx, ProviderMistral, "wrong-key"); code(err) != CodeKeyRejected {
+		t.Fatalf("a wrong key: %v", err)
+	}
+	if _, err := s.SaveCloudKey(ctx, "nope", fakeCloudKey); code(err) == "" {
+		t.Fatal("an unknown provider was accepted")
+	}
+
+	status, err := s.SaveCloudKey(ctx, ProviderMistral, "  "+fakeCloudKey+"\t")
+	if err != nil || !cloudStatus(status, ProviderMistral).HasKey || cloudStatus(status, ProviderGemini).HasKey {
+		t.Fatalf("SaveCloudKey = %+v, %v", status.SmallThings.Clouds, err)
+	}
+
+	models, err := s.CloudModels(ctx, ProviderMistral)
+	if err != nil || !slices.Equal(models, []string{"codestral-latest", "mistral-small-latest"}) {
+		t.Errorf("CloudModels = %v, %v", models, err)
+	}
+
+	if data, err := os.ReadFile(filepath.Join(dir, "settings.json")); err == nil && strings.Contains(string(data), fakeCloudKey) {
+		t.Errorf("the key is in settings.json: %s", data)
+	}
+
+	if status, err := s.SaveCloudKey(ctx, ProviderMistral, ""); err != nil || cloudStatus(status, ProviderMistral).HasKey {
+		t.Errorf("removing the key: %+v, %v", status.SmallThings.Clouds, err)
+	}
+}
+
+func TestASmallFunctionGoesToTheChosenCloudAndNeverFallsBack(t *testing.T) {
+	api := &cloudAPI{}
+	s, claude, _ := cloudService(t, api.server(t).URL)
+	ctx := context.Background()
+	root := t.TempDir()
+
+	if _, err := s.SaveSmallFunction(ctx, FuncTaskLabel, ProviderMistral); err != nil {
+		t.Fatal(err)
+	}
+
+	// Zonder sleutel of model gaat er niets uit, ook niet naar Claude.
+	if _, err := s.SuggestTaskLabel(ctx, root, "Repareer de retry-logica"); code(err) != CodeCloudSetup {
+		t.Fatalf("without a key: %v", err)
+	}
+	if _, err := s.SaveCloudKey(ctx, ProviderMistral, fakeCloudKey); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SuggestTaskLabel(ctx, root, "Repareer de retry-logica"); code(err) != CodeCloudSetup || !strings.Contains(err.Error(), "no model") {
+		t.Fatalf("without a model: %v", err)
+	}
+
+	status, err := s.SaveCloudModel(ctx, ProviderMistral, "mistral-small-latest")
+	if err != nil || cloudStatus(status, ProviderMistral).Model != "mistral-small-latest" {
+		t.Fatalf("SaveCloudModel = %+v, %v", status.SmallThings.Clouds, err)
+	}
+
+	label, err := s.SuggestTaskLabel(ctx, root, "Repareer de retry-logica")
+	if err != nil || label.Label != "Retry-logica herstellen" || label.Provider != ProviderMistral || label.Model != "mistral-small-latest" {
+		t.Fatalf("SuggestTaskLabel = %+v, %v", label, err)
+	}
+
+	entries := s.options.Runner.Commands().Entries()
+	last := entries[len(entries)-1]
+	if last.Kind != ProviderMistral || !strings.HasPrefix(last.Command, "mistral mistral-small-latest @ ") || strings.Contains(last.Sent, fakeCloudKey) {
+		t.Errorf("command log = %+v", last)
+	}
+
+	// Een geweigerde sleutel is CodeKeyRejected, en ook dan geen terugval op Claude.
+	s.vault.(*memoryVault).values[cloudKeyName(ProviderMistral)] = "revoked-key"
+	if _, err := s.SuggestTaskLabel(ctx, root, "Repareer de retry-logica"); code(err) != CodeKeyRejected {
+		t.Errorf("a revoked key: %v", err)
+	}
+	if claude.hits != 0 {
+		t.Errorf("Claude got %d calls", claude.hits)
+	}
+}
