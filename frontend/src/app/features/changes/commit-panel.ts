@@ -2,13 +2,14 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
-import { AssistantStore, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
+import { AssistantStore, describeCloudProblem, describeLocalProblem, describeProblem } from '../../core/state/assistant-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, CommitMessage, Finding, OperationKind, Review, Severity } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
+import { isCloudProvider, providerName } from '../../shared/ai-providers';
 import { CoAuthorEntry, formatCoAuthor, mergeCoAuthors, parseCoAuthor } from '../../shared/co-authors';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { DossierTone } from '../../shared/dossier/dossier-kind';
@@ -291,13 +292,30 @@ export class CommitPanel {
         return describeLocalProblem(error.detail);
       case 'assistant_local_endpoint':
         return `${describeError(error)} ${error.detail}`;
+      case 'assistant_cloud_problem':
+        return describeCloudProblem(error.detail);
+      case 'assistant_cloud_setup':
+        return `${describeError(error)} (${error.detail})`;
       default:
         return describeError(error);
     }
   });
-  protected readonly suggestLabel = computed(() => (this.assistant.usesLocal() ? 'Write with the local model' : 'Write with Claude'));
+  protected readonly suggestLabel = computed(() => {
+    const cloud = this.assistant.commitCloud();
+
+    if (cloud !== null) {
+      return `Write with ${cloud.name}`;
+    }
+
+    return this.assistant.usesLocal() ? 'Write with the local model' : 'Write with Claude';
+  });
   protected readonly suggestTitle = computed(() => {
     const things = this.assistant.smallThings();
+    const cloud = this.assistant.commitCloud();
+
+    if (cloud !== null) {
+      return `${cloud.name} (${cloud.model || 'no model chosen yet'}) reads the staged diff and writes the message. The diff is sent to ${cloud.host}.`;
+    }
 
     if (things !== null && this.assistant.usesLocal()) {
       return `A local model (${things.model}) reads the staged diff and writes the message. The diff is sent to ${things.host}`
@@ -575,6 +593,20 @@ export class CommitPanel {
   }
 
   /** Vult het bericht met een voorstel van Claude; wat er stond, wordt vervangen. */
+  /** Wie het voorstel schreef, in een zin: Claude, het lokale model of een aanbieder in de cloud. */
+  protected writtenBy(by: { provider: string; model: string }): string {
+
+    if (by.provider === 'local') {
+      return `Written by the local model ${by.model}: check it.`;
+    }
+
+    if (isCloudProvider(by.provider)) {
+      return `Written by ${providerName(by.provider)} (${by.model}) from the diff: check it.`;
+    }
+
+    return `Written by Claude (${by.model}) from the diff`;
+  }
+
   protected async suggest(): Promise<void> {
 
     // Vraagt de repository om bevestiging, dan gaat het via het venster met wat er verstuurd wordt.

@@ -56,6 +56,20 @@ func (a *cloudAPI) server(t *testing.T) *httptest.Server {
 	return server
 }
 
+// server402 weigert elke chat-aanroep zoals Mistral bij een account zonder abonnement.
+func (a *cloudAPI) server402(t *testing.T) *httptest.Server {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPaymentRequired)
+		_, _ = fmt.Fprint(w, `{"object":"error","message":"You need a subscription to access this API.","type":"billing_no_api_budget_configured"}`)
+	}))
+	t.Cleanup(server.Close)
+
+	return server
+}
+
 // cloudService is een service met een Claude-sleutel en een nagebootste Claude-API (een terugval wordt een hit), en
 // Mistral op een nagebootst adres.
 func cloudService(t *testing.T, mistral string) (*Service, *previewAPI, string) {
@@ -151,6 +165,12 @@ func TestASmallFunctionGoesToTheChosenCloudAndNeverFallsBack(t *testing.T) {
 	s.vault.(*memoryVault).values[cloudKeyName(ProviderMistral)] = "revoked-key"
 	if _, err := s.SuggestTaskLabel(ctx, root, "Repareer de retry-logica"); code(err) != CodeKeyRejected {
 		t.Errorf("a revoked key: %v", err)
+	}
+	// Een account zonder abonnement of budget (402) is een eigen soort, zodat de frontend zegt wat er moet gebeuren.
+	s.vault.(*memoryVault).values[cloudKeyName(ProviderMistral)] = fakeCloudKey
+	s.options.CloudBases[ProviderMistral] = api.server402(t).URL + "/v1"
+	if _, err := s.SuggestTaskLabel(ctx, root, "Repareer de retry-logica"); code(err) != CodeCloudProblem || !strings.Contains(err.Error(), "Mistral: billing: 402") {
+		t.Errorf("no budget: %v", err)
 	}
 	if claude.hits != 0 {
 		t.Errorf("Claude got %d calls", claude.hits)

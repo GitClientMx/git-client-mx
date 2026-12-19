@@ -87,6 +87,29 @@ export function describeLocalProblem(detail: string): string {
   return rest === '' || kind === 'unreachable' ? text : `${text} (${rest})`;
 }
 
+/**
+ * Wat de gebruiker te lezen krijgt bij een fout van een aanbieder in de cloud; `detail` is "naam: soort: melding". Er is
+ * nooit een terugval op Claude, en dat staat erbij.
+ */
+export function describeCloudProblem(detail: string): string {
+
+  const [name = 'The AI provider', kind = '', ...rest] = detail.split(': ');
+  const message = rest.join(': ').trim();
+
+  switch (kind) {
+    case 'billing':
+      return `${name} accepted the key, but the account has no API plan or budget. Activate one in the ${name} console; nothing was sent to Claude instead.`;
+    case 'unreachable':
+      return `${name} could not be reached. Check the internet connection; nothing was sent to Claude instead.`;
+    case 'timeout':
+      return `${name} did not answer in time. Nothing was sent to Claude instead.`;
+    case 'invalid':
+      return `${name} gave an answer the app cannot read${message === '' ? '' : ` (${message})`}.`;
+    default:
+      return `${name} returned an error${message === '' ? '' : ` (${message})`}. Nothing was sent to Claude instead.`;
+  }
+}
+
 /** De argumenten van git als één regel; met aanhalingstekens waar een argument spaties heeft. */
 export function commandLine(args: readonly string[]): string {
 
@@ -135,12 +158,19 @@ export class AssistantStore {
   readonly hasKey = computed(() => this.statusState()?.hasKey ?? false);
   /** Wie de kleine dingen doet (commitbericht): Claude, of een lokaal model. */
   readonly smallThings = computed(() => this.statusState()?.smallThings ?? null);
+  /** Wie het commitbericht schrijft: "claude", "local" of een aanbieder in de cloud. */
+  readonly commitProvider = computed(() => this.providerOf('commit_message'));
   /** Of het commitbericht naar een lokaal model gaat. */
-  readonly usesLocal = computed(() => this.providerOf('commit_message') === 'local');
+  readonly usesLocal = computed(() => this.commitProvider() === 'local');
+  /** De aanbieder in de cloud die het commitbericht schrijft, of null. */
+  readonly commitCloud = computed(() => this.smallThings()?.clouds.find((cloud) => cloud.id === this.commitProvider()) ?? null);
   /** Het stuk antwoord dat een lokaal model tot nu toe streamde, per functie; leeg als er niets stroomt. */
   readonly streamed = signal<{ name: string; text: string }>({ name: '', text: '' });
-  /** Of een commitbericht voorgesteld kan worden: met Claude is een sleutel nodig, met het lokale model niet. */
-  readonly canSuggestMessage = computed(() => this.usesLocal() || this.hasKey());
+  /**
+   * Of een commitbericht voorgesteld kan worden: met Claude is de sleutel van Claude nodig, met het lokale model of een
+   * aanbieder in de cloud niet (die heeft een eigen sleutel; ontbreekt die, dan zegt de backend `assistant_cloud_setup`).
+   */
+  readonly canSuggestMessage = computed(() => this.commitProvider() !== 'claude' || this.hasKey());
   readonly modelName = computed(() => {
     const status = this.statusState();
 
