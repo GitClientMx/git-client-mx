@@ -238,6 +238,25 @@ describe('SettingsPage', () => {
     expect(button(root, 'Copy configuration for Claude Desktop')).toBeUndefined();
   });
 
+  it('biedt een vertrouwde Gemini CLI, Codex of Vibe alleen zijn eigen configuratie', async () => {
+    backend.mcpStatus.mockResolvedValue(endpointStatus({
+      clients: [
+        { name: 'gemini-cli-mcp-client', seen: true, canAsk: false, approval: 'trust', ownToken: true, usesOwnToken: true },
+        { name: 'codex-mcp-client', seen: true, canAsk: false, approval: 'trust', ownToken: true, usesOwnToken: true },
+        { name: 'mistral-vibe', seen: true, canAsk: false, approval: 'trust', ownToken: true, usesOwnToken: true },
+      ],
+    }));
+    const root = await render();
+
+    button(root, 'Copy command for Gemini CLI')?.click();
+    await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('gemini', 'gemini-cli-mcp-client'));
+    button(root, 'Copy configuration for Codex')?.click();
+    await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('codex', 'codex-mcp-client'));
+    button(root, 'Copy command for Mistral Vibe')?.click();
+    await vi.waitFor(() => expect(backend.copyMcpConfig).toHaveBeenCalledWith('vibe', 'mistral-vibe'));
+    expect(button(root, 'Copy configuration for Claude Desktop')).toBeUndefined();
+  });
+
   it('zegt dat er nog geen client was', async () => {
     const root = await render();
 

@@ -109,7 +109,7 @@ type NewAgents struct {
 	Attempts int `json:"attempts"`
 	// Task is de opdracht. De groep onthoudt hem; Claude Code ermee starten doet StartTask.
 	Task string `json:"task"`
-	// CLI is de agent: "claude" (Claude Code, ook leeg) of "vibe" (Mistral Vibe).
+	// CLI is de agent: "claude" (Claude Code, ook leeg), "vibe" (Mistral Vibe), "gemini" (Gemini CLI) of "codex" (Codex).
 	CLI string `json:"cli"`
 	// Model is een model van die agent: bij Claude Code de alias ("fable", "opus", "sonnet", "haiku"); leeg is de standaard
 	// van de agent. Elke poging bewaart agent en model bij zijn branch, ook voor een latere start.

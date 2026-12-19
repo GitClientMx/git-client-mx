@@ -84,3 +84,24 @@ func TestVibeArgsAndModels(t *testing.T) {
 		t.Error("Claude Code accepts only its aliases")
 	}
 }
+
+func TestGeminiAndCodexArgs(t *testing.T) {
+	t.Parallel()
+
+	gemini, _ := Lookup(Gemini)
+	// De opdracht zit in één argument met =, ook als hij met "-" begint; zo blijft de sessie interactief.
+	if got := gemini.Args(Start{Task: "--help me", Model: "pro", Settings: "s.json"}); !slices.Equal(got, []string{"--model=pro", "--prompt-interactive=--help me"}) {
+		t.Errorf("Gemini Args = %q", got)
+	}
+
+	codex, _ := Lookup(Codex)
+	if got := codex.Args(Start{Task: "exec", Model: "gpt-6.2-sol"}); !slices.Equal(got, []string{"--model", "gpt-6.2-sol", "--", "exec"}) {
+		t.Errorf("Codex Args = %q", got)
+	}
+
+	for _, cli := range []CLI{gemini, codex} {
+		if cli.Hooks() || cli.Args(Start{}) != nil || cli.ValidModel("-m") || !cli.ValidModel(cli.Models()[0]) {
+			t.Errorf("%s: hooks, empty args or models wrong", cli.Name())
+		}
+	}
+}

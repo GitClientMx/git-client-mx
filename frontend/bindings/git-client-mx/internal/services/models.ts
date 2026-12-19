@@ -10279,7 +10279,7 @@ export class NewAgents {
     "task": string;
 
     /**
-     * CLI is de agent: "claude" (Claude Code, ook leeg) of "vibe" (Mistral Vibe).
+     * CLI is de agent: "claude" (Claude Code, ook leeg), "vibe" (Mistral Vibe), "gemini" (Gemini CLI) of "codex" (Codex).
      */
     "cli": string;
 

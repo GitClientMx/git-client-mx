@@ -6,6 +6,7 @@ package agentcli
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 )
 
@@ -15,6 +16,10 @@ const (
 	Claude = "claude"
 	// Vibe is Mistral Vibe.
 	Vibe = "vibe"
+	// Gemini is Gemini CLI.
+	Gemini = "gemini"
+	// Codex is Codex van OpenAI.
+	Codex = "codex"
 )
 
 // ErrUnknown betekent dat er geen agent met dat id is.
@@ -52,7 +57,16 @@ type CLI interface {
 }
 
 // clis zijn de bekende agents, in de volgorde van All.
-var clis = []CLI{claudeCode{}, mistralVibe{}}
+var clis = []CLI{claudeCode{}, mistralVibe{}, geminiCLI{}, openAICodex{}}
+
+// modelName is de vorm van een modelnaam voor een agent waarvan de aanbieder de lijst bijwerkt: begint met een letter of
+// cijfer, dus nooit als optie te lezen, zonder spaties of tekens die een shell iets zeggen.
+var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`)
+
+// validName: leeg (de standaard van de agent) of een modelnaam.
+func validName(model string) bool {
+	return model == "" || modelName.MatchString(model)
+}
 
 // Lookup geeft de agent met id; leeg is Claude Code.
 func Lookup(id string) (CLI, error) {
