@@ -160,6 +160,10 @@ func TestAgentHearsAMergeThatHappenedWhileItWasBusy(t *testing.T) {
 	if event, err := agents.Wait(ctx, one, 200*time.Millisecond); err != nil || event.Kind == EventKindMerged {
 		t.Errorf("nieuwe ronde: %+v, %v", event, err)
 	}
+
+	// De ronde test nog op de achtergrond, in de mappen van de test: eerst afwachten, anders ruimt de test ze op terwijl
+	// de queue erin schrijft.
+	q.waitFor("klaar", itemState("one", QueueReady))
 }
 
 // TestAutomaticFeedbackGoesToTheWaitingAgent: wacht de agent, dan gaat de opdracht niet óók naar zijn terminal, en telt de ronde
