@@ -48,7 +48,7 @@ func (s *Service) sendable(root, id string) (Prompt, string, error) {
 		return Prompt{}, "", err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return Prompt{}, "", err
 	}
@@ -82,6 +82,11 @@ func (s *Service) PreviewReview(ctx context.Context, root string) (PromptPreview
 		return PromptPreview{}, promptError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, promptError(err)
+	}
+
 	return s.offer(root, prompt), nil
 }
 
@@ -105,6 +110,11 @@ func (s *Service) PreviewResolution(ctx context.Context, root, path, text, ours,
 	}
 
 	prompt, err := BuildResolutionPrompt(root, path, text, ours, theirs, s.resolveIntents(ctx, root, path), s.currentModel())
+	if err != nil {
+		return PromptPreview{}, resolutionError(err)
+	}
+
+	prompt, err = s.aimHeavy(prompt)
 	if err != nil {
 		return PromptPreview{}, resolutionError(err)
 	}
@@ -141,6 +151,11 @@ func (s *Service) PreviewRules(root, note string) (PromptPreview, error) {
 	}
 
 	prompt, err := BuildRulesPrompt(root, note, s.currentModel())
+	if err != nil {
+		return PromptPreview{}, err
+	}
+
+	prompt, err = s.aimHeavy(prompt)
 	if err != nil {
 		return PromptPreview{}, err
 	}

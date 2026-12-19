@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
+import { describeCloudProblem } from '../wails/error-messages';
 import {
   AssistantCommand,
   AssistantConfirmation,
@@ -61,7 +62,11 @@ const DEFAULT_WIDTH = 400;
 const NO_TROUBLE: Trouble = { title: '', code: '', detail: '' };
 
 /** Wat de gebruiker te lezen krijgt bij een probleem met de API (zie internal/assistant/errors.go). */
-export function describeProblem(problem: string): string {
+export function describeProblem(problem: string, detail = ''): string {
+
+  if (problem === 'cloud') {
+    return describeCloudProblem(detail);
+  }
 
   return PROBLEMS[problem] ?? PROBLEMS['api'];
 }
@@ -85,29 +90,6 @@ export function describeLocalProblem(detail: string): string {
   const text = LOCAL_PROBLEMS[kind] ?? 'The local model could not give an answer.';
 
   return rest === '' || kind === 'unreachable' ? text : `${text} (${rest})`;
-}
-
-/**
- * Wat de gebruiker te lezen krijgt bij een fout van een aanbieder in de cloud; `detail` is "naam: soort: melding". Er is
- * nooit een terugval op Claude, en dat staat erbij.
- */
-export function describeCloudProblem(detail: string): string {
-
-  const [name = 'The AI provider', kind = '', ...rest] = detail.split(': ');
-  const message = rest.join(': ').trim();
-
-  switch (kind) {
-    case 'billing':
-      return `${name} accepted the key, but the account has no API plan or budget. Activate one in the ${name} console; nothing was sent to Claude instead.`;
-    case 'unreachable':
-      return `${name} could not be reached. Check the internet connection; nothing was sent to Claude instead.`;
-    case 'timeout':
-      return `${name} did not answer in time. Nothing was sent to Claude instead.`;
-    case 'invalid':
-      return `${name} gave an answer the app cannot read${message === '' ? '' : ` (${message})`}.`;
-    default:
-      return `${name} returned an error${message === '' ? '' : ` (${message})`}. Nothing was sent to Claude instead.`;
-  }
 }
 
 /** De argumenten van git als één regel; met aanhalingstekens waar een argument spaties heeft. */
@@ -158,6 +140,19 @@ export class AssistantStore {
   readonly hasKey = computed(() => this.statusState()?.hasKey ?? false);
   /** Wie de kleine dingen doet (commitbericht): Claude, of een lokaal model. */
   readonly smallThings = computed(() => this.statusState()?.smallThings ?? null);
+  /** Wie het zware werk doet (het gesprek, review, conflicten, de geschiedenis, …): Claude of een aanbieder in de cloud. */
+  readonly heavy = computed(() => this.statusState()?.heavy ?? { provider: 'claude', model: '' });
+  /** De aanbieder in de cloud die het zware werk doet, of null bij Claude. */
+  readonly heavyCloud = computed(() => this.smallThings()?.clouds.find((cloud) => cloud.id === this.heavy().provider) ?? null);
+  /** De naam van wie het zware werk doet, voor knoppen en koppen. */
+  readonly heavyName = computed(() => this.heavyCloud()?.name ?? 'Claude');
+  /** Het model van het zware werk, voor de kop van het paneel. */
+  readonly heavyModelName = computed(() => (this.heavyCloud() === null ? this.modelName() : this.heavy().model));
+  /**
+   * Of zwaar werk gevraagd kan worden: met Claude is de sleutel van Claude nodig; met een aanbieder in de cloud niet (ontbreekt
+   * diens sleutel of model, dan zegt de backend `assistant_cloud_setup`).
+   */
+  readonly heavyReady = computed(() => this.heavyCloud() !== null || this.hasKey());
   /** Wie het commitbericht schrijft: "claude", "local" of een aanbieder in de cloud. */
   readonly commitProvider = computed(() => this.providerOf('commit_message'));
   /** Of het commitbericht naar een lokaal model gaat. */
@@ -280,6 +275,12 @@ export class AssistantStore {
     return this.backend.cloudModels(provider);
   }
 
+  /** Bewaart wie het zware werk doet: "claude", of een aanbieder in de cloud met een model. */
+  async saveHeavy(provider: string, model: string): Promise<void> {
+
+    this.statusState.set(await this.backend.saveHeavy(provider, model));
+  }
+
   /** Kiest het model van een aanbieder in de cloud. */
   async saveCloudModel(provider: string, model: string): Promise<void> {
 
@@ -317,7 +318,7 @@ export class AssistantStore {
     this.reset();
     this.trouble = trouble;
 
-    if (this.hasKey() && this.repositories.isOpen()) {
+    if (this.heavyReady() && this.repositories.isOpen()) {
       await this.ask(question);
     } else {
       this.draft.set(question);

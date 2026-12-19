@@ -53,13 +53,13 @@ func resultRound(results []roundResult, labels []string) round {
 }
 
 // prompt is de Prompt die de gebruiker te zien krijgt voor deze ronde.
-func (r round) prompt(label, model, system, root string, number int) Prompt {
+func (r round) prompt(label string, route Route, system, root string, number int) Prompt {
 	return Prompt{
 		Function:    "conversation",
 		Label:       fmt.Sprintf("%s, round %d", label, number),
-		Model:       model,
-		Provider:    ProviderClaude,
-		Destination: "api.anthropic.com",
+		Model:       route.Model,
+		Provider:    route.Label,
+		Destination: route.Destination,
 		System:      system,
 		Parts:       r.parts,
 		Dir:         root,

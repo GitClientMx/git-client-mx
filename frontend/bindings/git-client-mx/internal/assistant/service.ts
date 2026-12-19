@@ -284,8 +284,8 @@ export function ReviewBranch(root: string, base: string, head: string, branch: s
 }
 
 /**
- * ReviewStaged laat Claude de gestagede wijzigingen in root nakijken. De diff gaat daarvoor naar
- * Anthropic.
+ * ReviewStaged laat wie het zware werk doet de gestagede wijzigingen in root nakijken. De diff gaat daarvoor naar
+ * Anthropic, of naar de aanbieder in de cloud die de gebruiker daarvoor koos.
  */
 export function ReviewStaged(root: string): $CancellablePromise<$models.Review> {
     return $Call.ByID(4271170703, root).then(($result: any) => {
@@ -327,6 +327,16 @@ export function SaveCloudKey(provider: string, key: string): $CancellablePromise
  */
 export function SaveCloudModel(provider: string, model: string): $CancellablePromise<$models.Status> {
     return $Call.ByID(1191362086, provider, model).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
+ * SaveHeavy bewaart wie het zware werk doet: "claude", of een aanbieder in de cloud met een model. Of die aanbieder al een
+ * sleutel heeft, controleert de aanroep zelf (CodeCloudSetup); hier gaat het om de keuze.
+ */
+export function SaveHeavy(provider: string, model: string): $CancellablePromise<$models.Status> {
+    return $Call.ByID(2475756367, provider, model).then(($result: any) => {
         return $$createType4($result);
     });
 }

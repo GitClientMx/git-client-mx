@@ -737,6 +737,7 @@ export function assistantStatus(overrides: Partial<AssistantStatus> = {}): Assis
       bisect: false,
       agents: true,
     },
+    heavy: { provider: 'claude', model: '' },
     ...overrides,
   };
 }
@@ -1270,6 +1271,7 @@ export function createFakeBackend(): FakeBackend {
         assistantStatus({ smallThings: { ...base, clouds: base.clouds.map((c) => (c.id === provider ? { ...c, hasKey: key !== '' } : c)) } }),
       );
     }),
+    saveHeavy: () => vi.fn<Backend['saveHeavy']>((provider, model) => Promise.resolve(assistantStatus({ heavy: { provider, model } }))),
     cloudModels: () => vi.fn<Backend['cloudModels']>().mockResolvedValue(['mistral-large-latest', 'mistral-small-latest']),
     saveCloudModel: () => vi.fn<Backend['saveCloudModel']>((provider, model) => {
       const base = smallThings();

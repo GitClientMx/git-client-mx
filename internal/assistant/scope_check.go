@@ -152,7 +152,7 @@ func (s *Service) CheckScope(ctx context.Context, root string, dossier services.
 		return services.ScopeCheck{}, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return services.ScopeCheck{}, err
 	}
@@ -163,6 +163,11 @@ func (s *Service) CheckScope(ctx context.Context, root string, dossier services.
 	}
 	if err != nil {
 		return services.ScopeCheck{}, promptError(err)
+	}
+
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return services.ScopeCheck{}, err
 	}
 
 	// De knop staat in het dossier van een agent-branch, buiten het venster met de preview: met bevestiging vooraf aan

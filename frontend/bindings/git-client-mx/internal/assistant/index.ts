@@ -20,6 +20,7 @@ export {
     FileReasons,
     Finding,
     HandoverSummary,
+    Heavy,
     HistoryAnswer,
     HistorySource,
     Model,

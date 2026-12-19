@@ -24,6 +24,11 @@ func (s *Service) PreviewStory(ctx context.Context, root, path, rev, base string
 		return PromptPreview{}, storyError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, storyError(err)
+	}
+
 	prompt.ID = s.keepPrompt(prompt)
 
 	return PromptPreview{Prompt: prompt, Confirm: s.confirmSetting(root)}, nil
@@ -36,7 +41,7 @@ func (s *Service) SendStory(ctx context.Context, root, id string, excluded []str
 		return Story{}, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return Story{}, err
 	}

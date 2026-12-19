@@ -75,6 +75,8 @@ type Prompt struct {
 	Structured bool `json:"-"`
 	// split zijn de onderdelen waartegen het antwoord van een voorstel voor een verdeling gecontroleerd wordt (split.go).
 	split splitUnits
+	// cloud is de route van het zware werk naar een aanbieder in de cloud (heavy.go); nil is Claude. Complete volgt hem.
+	cloud *LocalTarget
 }
 
 // newPart maakt een stuk van tekst; het redigeert en telt.
@@ -250,6 +252,11 @@ func (p Prompt) remaining(excluded []string) bool {
 // Complete stuurt de Prompt zonder de stukken in excluded naar Claude en geeft de tekst van het antwoord. Wat er
 // verstuurd is, komt in het commandolog (ook als de aanroep mislukt: dan is het wel verstuurd).
 func (p Prompt) Complete(ctx context.Context, log *git.CommandLog, key string, excluded []string, extra ...option.RequestOption) (string, error) {
+	// Het zware werk bij een aanbieder in de cloud: daarheen, met diens sleutel; de sleutel van Claude gaat niet mee.
+	if p.cloud != nil {
+		return p.CompleteLocalStream(ctx, log, *p.cloud, excluded, nil)
+	}
+
 	return p.deliver(ctx, log, excluded, "claude", fmt.Sprintf("claude %s: %s", p.Model, p.Label), "",
 		func(user string) (string, error) { return p.send(ctx, key, user, extra) })
 }

@@ -46,6 +46,25 @@ describe('AssistantPanel', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(true);
   });
 
+  it('werkt zonder Claude-sleutel als een andere aanbieder het zware werk doet, en noemt die', async () => {
+    backend.assistantStatus.mockResolvedValue(assistantStatus({ hasKey: false, heavy: { provider: 'mistral', model: 'mistral-large-latest' } }));
+
+    const root = await render();
+
+    expect(root.querySelector('a[href="/settings"]')).toBeNull();
+    expect(root.querySelector('.panel-header__title')?.textContent).toContain('Mistral');
+    expect(root.querySelector('.panel-header__model')?.textContent).toContain('mistral-large-latest');
+  });
+
+  it('toont een fout van de aanbieder met wat er moet gebeuren', async () => {
+    const root = await render();
+
+    await TestBed.inject(AssistantStore).ask('Wat is er mis?');
+    backend.emitAssistantEvent({ conversation: 'gesprek-1', type: 'error', problem: 'cloud', detail: 'Mistral: billing: 402 You need a subscription' });
+
+    await vi.waitFor(() => expect(root.querySelector('.problem')?.textContent).toContain('no API plan or budget'));
+  });
+
   it('stelt een vraag met Enter en toont het antwoord', async () => {
     const root = await render();
     const input = root.querySelector('textarea') as HTMLTextAreaElement;

@@ -1,8 +1,8 @@
 <header class="panel-header">
   <app-icon name="sparkles" />
-  <h2 class="panel-header__title">Claude</h2>
-  @if (store.hasKey()) {
-    <span class="panel-header__model" title="The model, chosen in Settings">{{ store.modelName() }}</span>
+  <h2 class="panel-header__title">{{ store.heavyName() }}</h2>
+  @if (store.heavyReady()) {
+    <span class="panel-header__model" title="The model, chosen in Settings">{{ store.heavyModelName() }}</span>
   }
   <span class="panel-header__spacer"></span>
   <button
@@ -36,7 +36,7 @@
   <div #log class="log" aria-live="polite" (scroll)="onScroll($event)">
     @if (store.status() === null) {
       <p class="log__note">Loading…</p>
-    } @else if (!store.hasKey()) {
+    } @else if (!store.heavyReady()) {
       <div class="intro">
         <p>
           If you get stuck, for example with a merge that will not go through, Claude finds out what is going on. It proposes a plan and carries it out

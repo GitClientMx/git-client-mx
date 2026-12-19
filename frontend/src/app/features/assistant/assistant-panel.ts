@@ -42,7 +42,7 @@ export class AssistantPanel {
   private stick = true;
 
   protected readonly errorMessage = errorText(this.store.error);
-  protected readonly canAsk = computed(() => this.store.hasKey() && this.repository.isOpen());
+  protected readonly canAsk = computed(() => this.store.heavyReady() && this.repository.isOpen());
   /** Bezig, en niet omdat Claude op de gebruiker wacht. */
   protected readonly working = computed(() => this.store.busy() && !this.store.waiting());
 

@@ -51,7 +51,7 @@ const SHORT_NAMES: Readonly<Record<string, string>> = { gemini: 'Gemini' };
     <div class="small__body">
       <p class="small__intro">
         Let a model on this computer write them, so the text stays here, or another AI provider if you have no Claude. Heavy work
-        (resolving conflicts, review, questions) always goes to Claude.
+        (conversations, review, conflicts, questions about the history) can go to Claude or to one other provider.
       </p>
       <div class="small__functions">
         @for (fn of functions(); track fn.name) {
@@ -74,7 +74,52 @@ const SHORT_NAMES: Readonly<Record<string, string>> = { gemini: 'Gemini' };
             </span>
           </div>
         }
+        <div class="small__function">
+          <span class="small__name" id="small-heavy">Heavy work</span>
+          <span class="view-switch" role="radiogroup" aria-labelledby="small-heavy" data-heavy>
+            @for (option of heavyOptions(); track option.value) {
+              <button
+                type="button"
+                role="radio"
+                class="view-switch__option view-switch__option--text"
+                [value]="option.value"
+                [attr.aria-checked]="heavyProvider() === option.value"
+                [disabled]="busy()"
+                (click)="onHeavy(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </span>
+        </div>
       </div>
+
+      @if (heavyChoice(); as cloud) {
+        <div class="small__local" role="group" aria-label="Heavy work" data-heavy-model>
+          <div class="small__fields">
+            <label class="small__label" for="heavy-model">Model</label>
+            @if (cloud.hasKey) {
+              <select id="heavy-model" class="small__input mono" [disabled]="busy()" (appChange)="onHeavyModel(cloud.id, $event)">
+                @if (heavyModel() === '') {
+                  <option value="" selected>Choose a model</option>
+                }
+                @for (name of modelsOf(cloud, heavyModel()); track name) {
+                  <option [value]="name" [selected]="name === heavyModel()">{{ name }}</option>
+                }
+              </select>
+            } @else {
+              <span class="small__hint">Save a key for {{ cloud.name }} below first.</span>
+            }
+          </div>
+          <p class="small__hint">
+            Heavy work reads diffs, runs git commands and plans steps: choose the strongest model {{ cloud.name }} offers. It works without
+            Claude, but plans and tool use are often less reliable. Nothing falls back to Claude.
+            @if (heavyModel() === '') {
+              <strong>Until a model is chosen, heavy work stays with {{ savedHeavyName() }}.</strong>
+            }
+          </p>
+        </div>
+      }
 
       @if (usesLocal()) {
         <div class="small__local" role="group" aria-label="Local model">
@@ -132,7 +177,7 @@ const SHORT_NAMES: Readonly<Record<string, string>> = { gemini: 'Gemini' };
         </div>
       }
 
-      @for (cloud of usedClouds(); track cloud.id) {
+      @for (cloud of panelClouds(); track cloud.id) {
         <div class="small__local" role="group" [attr.aria-label]="cloud.name" [attr.data-cloud]="cloud.id">
           <p class="small__caps">{{ cloud.name }} <span>· text goes to {{ cloud.host }}</span></p>
           <div class="small__fields">
@@ -158,18 +203,20 @@ const SHORT_NAMES: Readonly<Record<string, string>> = { gemini: 'Gemini' };
                 <button type="button" class="quiet" (click)="openKeyPage(cloud.keyUrl)">Get a key</button>
               }
             </div>
-            <label class="small__label" [for]="'cloud-model-' + cloud.id">Model</label>
-            @if (cloud.hasKey) {
-              <select class="small__input mono" [id]="'cloud-model-' + cloud.id" [disabled]="busy()" (appChange)="onCloudModel(cloud.id, $event)">
-                @if (cloud.model === '') {
-                  <option value="" selected>Choose a model</option>
-                }
-                @for (name of modelsOf(cloud); track name) {
-                  <option [value]="name" [selected]="name === cloud.model">{{ name }}</option>
-                }
-              </select>
-            } @else {
-              <span class="small__hint">Save a key first; the models come from {{ cloud.name }} itself.</span>
+            @if (usedClouds().includes(cloud)) {
+              <label class="small__label" [for]="'cloud-model-' + cloud.id">Model for small things</label>
+              @if (cloud.hasKey) {
+                <select class="small__input mono" [id]="'cloud-model-' + cloud.id" [disabled]="busy()" (appChange)="onCloudModel(cloud.id, $event)">
+                  @if (cloud.model === '') {
+                    <option value="" selected>Choose a model</option>
+                  }
+                  @for (name of modelsOf(cloud); track name) {
+                    <option [value]="name" [selected]="name === cloud.model">{{ name }}</option>
+                  }
+                </select>
+              } @else {
+                <span class="small__hint">Save a key first; the models come from {{ cloud.name }} itself.</span>
+              }
             }
           </div>
           <p class="small__hint">
@@ -442,6 +489,20 @@ export class SmallThingsSettings {
   protected readonly usesLocal = computed(() => this.used().has('local'));
   /** De aanbieders in de cloud waar een functie naartoe gaat: elk heeft een sleutel en een model nodig. */
   protected readonly usedClouds = computed(() => this.clouds().filter((cloud) => this.used().has(cloud.id)));
+  /** Wie het zware werk doet, zoals de gebruiker het nu kiest; bewaard wordt het pas met een model (of bij Claude). */
+  protected readonly heavyProvider = signal('claude');
+  /** De keuzes voor het zware werk: Claude en de aanbieders in de cloud; een lokaal model is daar te klein voor. */
+  protected readonly heavyOptions = computed(() => [
+    { value: 'claude', label: 'Claude' },
+    ...this.clouds().map((cloud) => ({ value: cloud.id, label: SHORT_NAMES[cloud.id] ?? cloud.name })),
+  ]);
+  /** De aanbieder in de cloud die nu voor het zware werk gekozen is, of null bij Claude. */
+  protected readonly heavyChoice = computed(() => this.clouds().find((cloud) => cloud.id === this.heavyProvider()) ?? null);
+  /** Het bewaarde model van het zware werk, als de keuze in beeld de bewaarde is. */
+  protected readonly heavyModel = computed(() => (this.assistant.heavy().provider === this.heavyProvider() ? this.assistant.heavy().model : ''));
+  protected readonly savedHeavyName = this.assistant.heavyName;
+  /** De panelen met sleutel: wat een functie of het zware werk gebruikt. */
+  protected readonly panelClouds = computed(() => this.clouds().filter((cloud) => this.used().has(cloud.id) || cloud.id === this.heavyProvider()));
   protected readonly hasKey = computed(() => this.assistant.smallThings()?.hasKey ?? false);
   protected readonly remote = computed(() => !isLocalEndpoint(this.endpoint()));
   /** Waar de tekst heen gaat, zoals de gebruiker het typte. */
@@ -475,7 +536,7 @@ export class SmallThingsSettings {
 
     // Een aanbieder met een sleutel krijgt zijn modellen één keer, zodra hij in beeld komt.
     effect(() => {
-      for (const cloud of this.usedClouds()) {
+      for (const cloud of this.panelClouds()) {
         if (cloud.hasKey && untracked(() => this.cloudModels()[cloud.id]) === undefined) {
           untracked(() => void this.loadModels(cloud.id));
         }
@@ -493,6 +554,7 @@ export class SmallThingsSettings {
       untracked(() => {
         this.loaded = true;
         this.provider.set(things.provider);
+        this.heavyProvider.set(this.assistant.heavy().provider);
         this.choices.set(Object.fromEntries(things.functions.filter((fn) => fn.provider !== things.provider).map((fn) => [fn.name, fn.provider])));
         this.endpoint.set(things.endpoint);
         this.model.set(things.model);
@@ -531,11 +593,28 @@ export class SmallThingsSettings {
   }
 
   /** De modellen van een aanbieder; het gekozen model staat er altijd bij, ook als de lijst er nog niet is. */
-  protected modelsOf(cloud: CloudStatus): readonly string[] {
+  protected modelsOf(cloud: CloudStatus, chosen = cloud.model): readonly string[] {
 
     const models = this.cloudModels()[cloud.id] ?? [];
 
-    return cloud.model === '' || models.includes(cloud.model) ? models : [cloud.model, ...models];
+    return chosen === '' || models.includes(chosen) ? models : [chosen, ...models];
+  }
+
+  /** Claude geldt meteen; een aanbieder in de cloud pas als er ook een model gekozen is. */
+  protected async onHeavy(provider: string): Promise<void> {
+
+    this.heavyProvider.set(provider);
+
+    if (provider === 'claude' && this.assistant.heavy().provider !== 'claude') {
+      await this.action.run(() => this.assistant.saveHeavy('claude', ''));
+    }
+  }
+
+  protected async onHeavyModel(provider: string, model: string): Promise<void> {
+
+    if (model !== '') {
+      await this.action.run(() => this.assistant.saveHeavy(provider, model));
+    }
   }
 
   protected onCloudKey(provider: string, value: string): void {

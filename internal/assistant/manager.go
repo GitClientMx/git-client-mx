@@ -183,6 +183,9 @@ type Options struct {
 	Key func() string
 	// Model is het model uit de instellingen.
 	Model func() string
+	// Route is waar het gesprek heen gaat: Claude of de aanbieder in de cloud voor het zware werk. Nil is Claude met Key en
+	// Model.
+	Route func() (Route, error)
 	Emit  func(Event)
 	// Client komt achter de opties van de client; de tests zetten er een eigen adres in.
 	Client []option.RequestOption
@@ -258,6 +261,20 @@ func (m *Manager) Start(root string, trouble Trouble) string {
 	return c.id
 }
 
+// route is waar het gesprek heen gaat; zonder Route in de opties Claude, met de sleutel (ErrNoKey zonder).
+func (m *Manager) route() (Route, error) {
+	if m.options.Route != nil {
+		return m.options.Route()
+	}
+
+	key := m.options.Key()
+	if key == "" {
+		return Route{}, ErrNoKey
+	}
+
+	return claudeRoute(key, m.options.Model(), m.options.Client)
+}
+
 // Ask stelt een vraag in gesprek id. Het antwoord komt als events; Ask wacht er niet op.
 func (m *Manager) Ask(id, question string) error {
 	question = strings.TrimSpace(question)
@@ -266,9 +283,9 @@ func (m *Manager) Ask(id, question string) error {
 	}
 	question = textutil.Cut(question, maxQuestion)
 
-	key := m.options.Key()
-	if key == "" {
-		return ErrNoKey
+	route, err := m.route()
+	if err != nil {
+		return err
 	}
 
 	m.mu.Lock()
@@ -288,7 +305,7 @@ func (m *Manager) Ask(id, question string) error {
 	m.mu.Unlock()
 
 	m.keep(c, true, chatlog.Entry{Kind: "question", Text: question})
-	go m.answer(ctx, c, key, question)
+	go m.answer(ctx, c, route, question)
 
 	return nil
 }
@@ -362,12 +379,12 @@ func (m *Manager) emit(event Event) {
 }
 
 // answer loopt in een eigen goroutine tot het antwoord er is, afgebroken wordt of mislukt.
-func (m *Manager) answer(ctx context.Context, c *conversation, key, question string) {
+func (m *Manager) answer(ctx context.Context, c *conversation, route Route, question string) {
 	m.mu.Lock()
 	before := slices.Clone(c.history)
 	m.mu.Unlock()
 
-	history, total, err := m.run(ctx, c, key, before, question)
+	history, total, err := m.run(ctx, c, route, before, question)
 
 	m.mu.Lock()
 	c.cancel = nil
@@ -403,7 +420,7 @@ type usage struct {
 
 // run is de lus: een ronde streamen, de tools uitvoeren als Claude erom vraagt, de uitkomsten terug,
 // tot Claude antwoordt. Geeft de geschiedenis met de vraag en het antwoord erbij.
-func (m *Manager) run(ctx context.Context, c *conversation, key string, history []llm.Message, question string) ([]llm.Message, usage, error) {
+func (m *Manager) run(ctx context.Context, c *conversation, route Route, history []llm.Message, question string) ([]llm.Message, usage, error) {
 	var total usage
 
 	// Wat in een ronde nieuw naar Claude gaat: eerst de vraag (met wat de app weet), daarna de uitkomsten van de tools.
@@ -412,13 +429,9 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 		next = m.firstMessage(ctx, c, question)
 	}
 
-	model := ModelOr(m.options.Model())
+	model := route.Model
 	messages := slices.Clone(history)
 	tools := m.tools()
-	provider, err := llm.New(llm.KindAnthropic, llm.Config{Key: key, Anthropic: m.options.Client})
-	if err != nil {
-		return nil, total, err
-	}
 	wroteText := false
 
 	for number := 1; number <= maxRounds; number++ {
@@ -429,7 +442,7 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 			}
 		}
 
-		sent, err := next.approve(ctx, approver, m.log(), next.prompt("assistant chat", model, systemPrompt, c.root, number))
+		sent, err := next.approve(ctx, approver, m.log(), next.prompt("assistant chat", route, systemPrompt, c.root, number))
 		if err != nil {
 			return nil, total, err
 		}
@@ -451,7 +464,7 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 			},
 		}
 
-		response, err := provider.Send(ctx, request(model, tools, messages), handler)
+		response, err := route.Provider.Send(ctx, route.fit(request(model, tools, messages)), handler)
 		if err != nil {
 			return nil, total, err
 		}
