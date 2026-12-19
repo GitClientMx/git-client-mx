@@ -15,6 +15,7 @@ import (
 
 	"git-client-mx/internal/chatlog"
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/llm"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/textutil"
 )
@@ -39,8 +40,6 @@ const (
 	maxPlanSteps = 20
 	// commandTimeout: een fetch of push over een trage verbinding mag even duren.
 	commandTimeout = 5 * time.Minute
-	// apiBase is het enige adres waar gesprekken heen gaan.
-	apiBase = "https://api.anthropic.com/"
 )
 
 // De soorten events.
@@ -213,7 +212,7 @@ type conversation struct {
 	id      string
 	root    string
 	trouble Trouble
-	history []anthropic.BetaMessageParam
+	history []llm.Message
 	cancel  context.CancelFunc
 	// plan is het plan dat de gebruiker goedkeurde, of nil.
 	plan *approvedPlan
@@ -404,7 +403,7 @@ type usage struct {
 
 // run is de lus: een ronde streamen, de tools uitvoeren als Claude erom vraagt, de uitkomsten terug,
 // tot Claude antwoordt. Geeft de geschiedenis met de vraag en het antwoord erbij.
-func (m *Manager) run(ctx context.Context, c *conversation, key string, history []anthropic.BetaMessageParam, question string) ([]anthropic.BetaMessageParam, usage, error) {
+func (m *Manager) run(ctx context.Context, c *conversation, key string, history []llm.Message, question string) ([]llm.Message, usage, error) {
 	var total usage
 
 	// Wat in een ronde nieuw naar Claude gaat: eerst de vraag (met wat de app weet), daarna de uitkomsten van de tools.
@@ -416,7 +415,10 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 	model := ModelOr(m.options.Model())
 	messages := slices.Clone(history)
 	tools := m.tools()
-	client := anthropic.NewClient(clientOptions(key, m.options.Client)...)
+	provider, err := llm.New(llm.KindAnthropic, llm.Config{Key: key, Anthropic: m.options.Client})
+	if err != nil {
+		return nil, total, err
+	}
 	wroteText := false
 
 	for number := 1; number <= maxRounds; number++ {
@@ -433,66 +435,46 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 		}
 		messages = append(messages, sent)
 
-		stream := client.Beta.Messages.NewStreaming(ctx, requestParams(model, tools, messages))
-		message := anthropic.BetaMessage{}
 		separated := false
-
-		for stream.Next() {
-			event := stream.Current()
-			if err := message.Accumulate(event); err != nil {
-				return nil, total, err
-			}
-
-			switch event := event.AsAny().(type) {
-			case anthropic.BetaRawContentBlockDeltaEvent:
-				part, ok := event.Delta.AsAny().(anthropic.BetaTextDelta)
-				if !ok || part.Text == "" {
-					continue
-				}
+		handler := llm.Handler{
+			Text: func(text string) {
 				// Tekst van een volgende ronde, na een commando, begint op een nieuwe alinea.
 				if wroteText && !separated {
 					m.emit(Event{Conversation: c.id, Type: EventText, Text: "\n\n"})
 				}
 				separated, wroteText = true, true
-				m.emit(Event{Conversation: c.id, Type: EventText, Text: part.Text})
-			case anthropic.BetaRawContentBlockStopEvent:
-				// Met display "updates" is elk denkblok met tekst een korte voortgangsmelding. Pas
-				// aan het eind van het blok is hij heel: het paneel toont er dan één regel van.
-				if i := int(event.Index); i < len(message.Content) && message.Content[i].Type == "thinking" {
-					if text := strings.TrimSpace(message.Content[i].Thinking); text != "" {
-						m.emit(Event{Conversation: c.id, Type: EventProgress, Text: text})
-					}
-				}
-			}
+				m.emit(Event{Conversation: c.id, Type: EventText, Text: text})
+			},
+			// Een denkblok met tekst is een korte voortgangsmelding: het paneel toont er één regel van.
+			Progress: func(text string) {
+				m.emit(Event{Conversation: c.id, Type: EventProgress, Text: text})
+			},
 		}
-		if err := stream.Err(); err != nil {
+
+		response, err := provider.Send(ctx, request(model, tools, messages), handler)
+		if err != nil {
 			return nil, total, err
 		}
 
-		total.input += message.Usage.InputTokens + message.Usage.CacheCreationInputTokens
-		total.cached += message.Usage.CacheReadInputTokens
-		total.output += message.Usage.OutputTokens
+		total.input += response.Usage.Input + response.Usage.CacheWrite
+		total.cached += response.Usage.CacheRead
+		total.output += response.Usage.Output
 
 		// Een weigering (ook na de fallback) kan een tool-aanroep halverwege afbreken; nooit uitvoeren.
-		if message.StopReason == anthropic.BetaStopReasonRefusal {
+		if response.Stop == llm.StopRefusal {
 			return nil, total, problemError{ProblemRefused}
 		}
 
-		var uses []anthropic.BetaContentBlockUnion
-		for _, block := range message.Content {
-			if block.Type == "tool_use" {
-				uses = append(uses, block)
-			}
-		}
+		uses := response.Message.ToolUses()
 
 		// Een afgekapte invoer kan toch geldig lijken; niet uitvoeren.
-		if message.StopReason == anthropic.BetaStopReasonMaxTokens && len(uses) > 0 {
+		if response.Stop == llm.StopMaxTokens && len(uses) > 0 {
 			return nil, total, problemError{ProblemTooLong}
 		}
 
 		// Het antwoord ongewijzigd terug in de geschiedenis, met de denkblokken: de API controleert ze.
-		messages = append(messages, message.ToParam())
-		if message.StopReason != anthropic.BetaStopReasonToolUse || len(uses) == 0 {
+		messages = append(messages, response.Message)
+		if response.Stop != llm.StopToolUse || len(uses) == 0 {
 			return messages, total, nil
 		}
 
@@ -504,9 +486,8 @@ func (m *Manager) run(ctx context.Context, c *conversation, key string, history 
 			if ctx.Err() != nil {
 				return nil, total, ctx.Err()
 			}
-			// Input is wat Accumulate uit de stukjes JSON samenstelde; JSON.Input is de lege start.
-			result, isError := m.tool(ctx, c, use.Name, use.Input)
-			results = append(results, roundResult{id: use.ID, text: result, isError: isError})
+			result, isError := m.tool(ctx, c, use.ToolName, use.Input)
+			results = append(results, roundResult{id: use.ToolID, text: result, isError: isError})
 			labels = append(labels, useLabel(use))
 		}
 		next = resultRound(results, labels)
@@ -561,37 +542,30 @@ func (m *Manager) firstMessage(ctx context.Context, c *conversation, question st
 	return textRound(newPart("context", "What the app knows", strings.TrimSpace(b.String()), true), newPart("question", "Question", question, false))
 }
 
-// requestParams is het verzoek voor één ronde. Alles voor de geschiedenis blijft elke ronde gelijk
+// request is het verzoek voor één ronde. Alles voor de geschiedenis blijft elke ronde gelijk
 // (tools, prompt), zodat het uit de cache komt; de cache-markering schuift met het laatste bericht mee.
-func requestParams(model string, tools []anthropic.BetaToolUnionParam, messages []anthropic.BetaMessageParam) anthropic.BetaMessageNewParams {
-	params := anthropic.BetaMessageNewParams{
-		Model:        anthropic.Model(model),
-		MaxTokens:    maxTokens,
-		System:       []anthropic.BetaTextBlockParam{{Text: systemPrompt}},
-		Tools:        tools,
-		Messages:     messages,
-		CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
+func request(model string, tools []llm.Tool, messages []llm.Message) llm.Request {
+	req := llm.Request{
+		Model:     model,
+		MaxTokens: maxTokens,
+		System:    systemPrompt,
+		Tools:     tools,
+		Messages:  messages,
+		Cache:     true,
 		// Een probleem ontwarren is denkwerk: effort hoog (Opus 5.5 staat anders op medium).
-		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortHigh},
+		Effort: llm.EffortHigh,
+		Stream: true,
+		// Bij een weigering laat de API een ander model antwoorden, gekozen op de reden, binnen dezelfde aanroep.
+		Fallback: withFallback(model),
 	}
 
 	// Met "updates" komen de korte meldingen tussen de commando's door als tekst, zodat het paneel
 	// niet minutenlang stil is. Haiku kent die weergave niet.
 	if withUpdates(model) {
-		params.Thinking = anthropic.BetaThinkingConfigParamUnion{
-			OfAdaptive: &anthropic.BetaThinkingConfigAdaptiveParam{Display: anthropic.BetaThinkingConfigAdaptiveDisplayUpdates},
-		}
-		params.Betas = append(params.Betas, anthropic.AnthropicBetaThinkingDisplayUpdates2026_08_18)
+		req.Thinking = llm.ThinkingUpdates
 	}
 
-	// Bij een weigering laat de API een ander model antwoorden, gekozen op de reden, binnen dezelfde
-	// aanroep.
-	if withFallback(model) {
-		params.Betas = append(params.Betas, anthropic.AnthropicBetaServerSideFallback2026_07_01)
-		params.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
-	}
-
-	return params
+	return req
 }
 
 // withUpdates zegt of het model voortgangsmeldingen als denkblokken kan geven.
@@ -599,17 +573,9 @@ func withUpdates(model string) bool {
 	return model != "claude-haiku-5-5"
 }
 
-// clientOptions zijn de opties van de client: alleen de bewaarde sleutel en api.anthropic.com. Zonder
-// de standaarden van de SDK, die ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN en de profielen van
-// `ant auth login` lezen: dan zou een omgevingsvariabele de repository en de sleutel naar een ander
-// adres sturen. extra komt erachter; de tests zetten daar een eigen adres in.
-func clientOptions(key string, extra []option.RequestOption) []option.RequestOption {
-	return append([]option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithBaseURL(apiBase), option.WithAPIKey(key)}, extra...)
-}
-
 // TestKey kijkt of de sleutel werkt met dit model: het opvragen van een model kost niets.
 func TestKey(ctx context.Context, key, model string, extra ...option.RequestOption) Problem {
-	client := anthropic.NewClient(clientOptions(key, extra)...)
+	client := anthropic.NewClient(llm.AnthropicOptions(key, extra)...)
 	if _, err := client.Models.Get(ctx, ModelOr(model), anthropic.ModelGetParams{}); err != nil {
 		return classify(err)
 	}
@@ -910,53 +876,49 @@ func formatResult(result git.Result) string {
 
 // toolDefinitions zijn de twee tools. Invoer streamt meteen mee (eager_input_streaming); de app
 // controleert hem zelf, en een afgekapte invoer wordt nooit uitgevoerd (zie run).
-var toolDefinitions = []anthropic.BetaToolUnionParam{
-	{OfTool: &anthropic.BetaToolParam{
+var toolDefinitions = []llm.Tool{
+	{
 		Name: "git",
-		Description: anthropic.String("Run one git command in the repository, without a shell. Give the arguments as a list, starting with the subcommand " +
+		Description: "Run one git command in the repository, without a shell. Give the arguments as a list, starting with the subcommand " +
 			"(for example [\"log\", \"--oneline\", \"-n\", \"20\"]). Read-only commands (status, log, show, diff, branch -vv, stash list, reflog, …) always run. " +
 			"Commands that change the repository run only when they are a step of the plan the user approved, exactly as written there. " +
-			"Push, clean, branch -D and stash drop ask the user once more. Not available: interactive options, editors, hooks skipping, changing the config or remotes, and global options such as -c."),
-		InputSchema: anthropic.BetaToolInputSchemaParam{
-			Properties: map[string]any{
-				"args": map[string]any{
-					"type":        "array",
-					"items":       map[string]any{"type": "string"},
-					"minItems":    1,
-					"description": "The arguments to git, starting with the subcommand",
-				},
-				"purpose": map[string]any{"type": "string", "description": "Why you run this, in a few English words, shown to the user"},
+			"Push, clean, branch -D and stash drop ask the user once more. Not available: interactive options, editors, hooks skipping, changing the config or remotes, and global options such as -c.",
+		Properties: map[string]any{
+			"args": map[string]any{
+				"type":        "array",
+				"items":       map[string]any{"type": "string"},
+				"minItems":    1,
+				"description": "The arguments to git, starting with the subcommand",
 			},
-			Required: []string{"args", "purpose"},
+			"purpose": map[string]any{"type": "string", "description": "Why you run this, in a few English words, shown to the user"},
 		},
-		EagerInputStreaming: anthropic.Bool(true),
-	}},
-	{OfTool: &anthropic.BetaToolParam{
+		Required: []string{"args", "purpose"},
+		Eager:    true,
+	},
+	{
 		Name: "propose_plan",
-		Description: anthropic.String("Propose the changes you want to make, in order. A step is a git command (args), or an action of the app (tool and input, for the tools in your list that say they only run as a step of a plan). " +
+		Description: "Propose the changes you want to make, in order. A step is a git command (args), or an action of the app (tool and input, for the tools in your list that say they only run as a step of a plan). " +
 			"The user approves or rejects the whole plan at once; nothing changes before that. " +
-			"Before the first change the app saves a restore point. Only steps from an approved plan can change the repository."),
-		InputSchema: anthropic.BetaToolInputSchemaParam{
-			Properties: map[string]any{
-				"summary": map[string]any{"type": "string", "description": "In English: what is wrong and what the plan does, in two or three sentences"},
-				"steps": map[string]any{
-					"type":     "array",
-					"minItems": 1,
-					"maxItems": maxPlanSteps,
-					"items": map[string]any{
-						"type": "object",
-						"properties": map[string]any{
-							"args":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "The git arguments, starting with the subcommand. Give this or tool, not both"},
-							"tool":        map[string]any{"type": "string", "description": "The name of an action of the app, instead of git args"},
-							"input":       map[string]any{"type": "object", "description": "The input of that tool, exactly as its schema says"},
-							"explanation": map[string]any{"type": "string", "description": "In English: what this step does"},
-						},
-						"required": []string{"explanation"},
+			"Before the first change the app saves a restore point. Only steps from an approved plan can change the repository.",
+		Properties: map[string]any{
+			"summary": map[string]any{"type": "string", "description": "In English: what is wrong and what the plan does, in two or three sentences"},
+			"steps": map[string]any{
+				"type":     "array",
+				"minItems": 1,
+				"maxItems": maxPlanSteps,
+				"items": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"args":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "The git arguments, starting with the subcommand. Give this or tool, not both"},
+						"tool":        map[string]any{"type": "string", "description": "The name of an action of the app, instead of git args"},
+						"input":       map[string]any{"type": "object", "description": "The input of that tool, exactly as its schema says"},
+						"explanation": map[string]any{"type": "string", "description": "In English: what this step does"},
 					},
+					"required": []string{"explanation"},
 				},
 			},
-			Required: []string{"summary", "steps"},
 		},
-		EagerInputStreaming: anthropic.Bool(true),
-	}},
+		Required: []string{"summary", "steps"},
+		Eager:    true,
+	},
 }

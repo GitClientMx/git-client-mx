@@ -13,9 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/anthropics/anthropic-sdk-go/v2"
-
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/llm"
 )
 
 type fakeToolbox struct {
@@ -80,7 +79,7 @@ func TestToolboxToolsAndCalls(t *testing.T) {
 
 	var names []string
 	for _, tool := range m.tools() {
-		names = append(names, tool.OfTool.Name)
+		names = append(names, tool.Name)
 	}
 	if want := []string{"git", "propose_plan", "get_hotspots", "who_edits"}; !slices.Equal(names, want) {
 		t.Fatalf("tools = %v, want %v", names, want)
@@ -187,7 +186,7 @@ func manySpecs(n int) []ToolSpec {
 func TestManyToolsAreDeferredBehindTheSearchTool(t *testing.T) {
 	few := NewManager(Options{Toolbox: &fakeToolbox{specs: manySpecs(5)}}).tools()
 	for _, tool := range few {
-		if tool.OfToolSearchToolBm25_20251119 != nil || (tool.OfTool != nil && tool.OfTool.DeferLoading.Valid()) {
+		if tool.Builtin == llm.BuiltinToolSearch || tool.Deferred {
 			t.Fatalf("a few tools were deferred: %+v", tool)
 		}
 	}
@@ -196,12 +195,12 @@ func TestManyToolsAreDeferredBehindTheSearchTool(t *testing.T) {
 	search, deferred, loaded := 0, 0, []string{}
 	for _, tool := range many {
 		switch {
-		case tool.OfToolSearchToolBm25_20251119 != nil:
+		case tool.Builtin == llm.BuiltinToolSearch:
 			search++
-		case tool.OfTool != nil && tool.OfTool.DeferLoading.Valid() && tool.OfTool.DeferLoading.Value:
+		case tool.Deferred:
 			deferred++
 		default:
-			loaded = append(loaded, tool.OfTool.Name)
+			loaded = append(loaded, tool.Name)
 		}
 	}
 	if search != 1 || deferred != 38 || !slices.Equal(loaded, []string{"git", "propose_plan", "get_status", "list_worktrees"}) {
@@ -221,13 +220,13 @@ func TestPlaybooksNeedTheirTools(t *testing.T) {
 	}
 	m := NewManager(Options{Toolbox: box})
 
-	var offered *anthropic.BetaToolParam
+	var offered *llm.Tool
 	for _, tool := range m.tools() {
-		if tool.OfTool != nil && tool.OfTool.Name == "playbook" {
-			offered = tool.OfTool
+		if tool.Name == "playbook" {
+			offered = &tool
 		}
 	}
-	if offered == nil || !strings.Contains(offered.Description.Value, "commit_in_parts") || strings.Contains(offered.Description.Value, "bisect_help") {
+	if offered == nil || !strings.Contains(offered.Description, "commit_in_parts") || strings.Contains(offered.Description, "bisect_help") {
 		t.Fatalf("playbook tool = %+v", offered)
 	}
 

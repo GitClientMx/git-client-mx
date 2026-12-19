@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/llm"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/textutil"
 )
@@ -299,52 +299,34 @@ func (p Prompt) deliver(_ context.Context, log *git.CommandLog, excluded []strin
 }
 
 func (p Prompt) send(ctx context.Context, key, user string, extra []option.RequestOption) (string, error) {
-	params := anthropic.BetaMessageNewParams{
-		Model:     anthropic.Model(p.Model),
+	request := llm.Request{
+		Model:     p.Model,
 		MaxTokens: p.MaxTokens,
-		System:    []anthropic.BetaTextBlockParam{{Text: p.System}},
-		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(user))},
+		System:    p.System,
+		Messages:  []llm.Message{llm.UserText(user)},
+		Stream:    p.Thinking,
+	}
+	if p.Thinking && withUpdates(p.Model) {
+		request.Thinking = llm.ThinkingAdaptive
+		request.Effort = llm.EffortMedium
 	}
 
-	client := anthropic.NewClient(clientOptions(key, extra)...)
-	message := anthropic.BetaMessage{}
+	provider, err := llm.New(llm.KindAnthropic, llm.Config{Key: key, Anthropic: extra})
+	if err != nil {
+		return "", err
+	}
 
-	if p.Thinking {
-		if withUpdates(p.Model) {
-			params.Thinking = anthropic.BetaThinkingConfigParamUnion{OfAdaptive: &anthropic.BetaThinkingConfigAdaptiveParam{}}
-			params.OutputConfig = anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortMedium}
-		}
-
-		stream := client.Beta.Messages.NewStreaming(ctx, params)
-		for stream.Next() {
-			if err := message.Accumulate(stream.Current()); err != nil {
-				return "", err
-			}
-		}
-		if err := stream.Err(); err != nil {
-			return "", err
-		}
-	} else {
-		sent, err := client.Beta.Messages.New(ctx, params)
-		if err != nil {
-			return "", err
-		}
-		message = *sent
+	response, err := provider.Send(ctx, request, llm.Handler{})
+	if err != nil {
+		return "", err
 	}
 
 	switch {
-	case message.StopReason == anthropic.BetaStopReasonRefusal:
+	case response.Stop == llm.StopRefusal:
 		return "", problemError{ProblemRefused}
-	case p.Structured && message.StopReason == anthropic.BetaStopReasonMaxTokens:
+	case p.Structured && response.Stop == llm.StopMaxTokens:
 		return "", problemError{ProblemTooLong}
 	}
 
-	var text strings.Builder
-	for _, block := range message.Content {
-		if block.Type == "text" {
-			text.WriteString(block.Text)
-		}
-	}
-
-	return text.String(), nil
+	return response.Message.Text(), nil
 }
