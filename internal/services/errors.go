@@ -116,6 +116,9 @@ const (
 	CodeInvalidWorktreeName = "invalid_worktree_name"
 	// CodeClaudeNotFound: Claude Code staat niet op het PATH.
 	CodeClaudeNotFound = "claude_not_found"
+	// CodeAgentNotFound: het programma van een andere agent dan Claude Code (Mistral Vibe, …) staat niet op het PATH;
+	// Detail is de naam en het programma.
+	CodeAgentNotFound = "agent_not_found"
 	// CodeClaudeDesktopNotFound: Windows kent geen app voor claude://-links. Claude Desktop is er
 	// niet, of registreert die links pas als hij een keer gestart is.
 	CodeClaudeDesktopNotFound = "claude_desktop_not_found"

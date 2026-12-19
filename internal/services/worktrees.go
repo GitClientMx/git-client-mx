@@ -1046,10 +1046,10 @@ func (s *WorktreeService) startAgent(ctx context.Context, root, path, task strin
 	}
 
 	task = s.taskOrPending(ctx, root, wt.Branch, task)
-	model := s.workspace.agentModelOf(ctx, root, wt.Branch)
-	agent, err := s.launch.Launch(wt.Path, agentcli.Start{CLI: agentcli.Claude, Task: s.withNotes(ctx, root, task), Model: model})
+	chosen := s.workspace.agentModelOf(ctx, root, wt.Branch)
+	agent, err := s.launch.Launch(wt.Path, agentcli.Start{CLI: chosen.CLI, Task: s.withNotes(ctx, root, task), Model: chosen.Model})
 	if err != nil {
-		return launchError(err, CodeClaudeNotFound)
+		return agentLaunchError(err, chosen.CLI)
 	}
 	s.workspace.forgetPendingTask(ctx, root, wt.Branch)
 	s.lockWhileRunning(ctx, root, wt.Path, agent)
@@ -1138,10 +1138,11 @@ func (s *WorktreeService) startAgentInApp(ctx context.Context, root, path, task 
 	}
 
 	task = s.taskOrPending(ctx, root, wt.Branch, task)
-	model := s.workspace.agentModelOf(ctx, root, wt.Branch)
-	terminal, agent, err := s.terminals.startClaude(wt.Path, filepath.Base(wt.Path), s.withNotes(ctx, root, task), model)
+	chosen := s.workspace.agentModelOf(ctx, root, wt.Branch)
+	start := agentcli.Start{CLI: chosen.CLI, Task: s.withNotes(ctx, root, task), Model: chosen.Model}
+	terminal, agent, err := s.terminals.startAgent(wt.Path, filepath.Base(wt.Path), start)
 	if err != nil {
-		return Terminal{}, launchError(err, CodeClaudeNotFound)
+		return Terminal{}, agentLaunchError(err, chosen.CLI)
 	}
 	s.workspace.forgetPendingTask(ctx, root, wt.Branch)
 	s.terminals.bindRoot(terminal.ID, root)
@@ -1221,6 +1222,17 @@ func launchError(err error, notFound string) *Error {
 	default:
 		return &Error{Code: CodeInternal, Detail: err.Error()}
 	}
+}
+
+// agentLaunchError is launchError voor het starten van een agent: ontbreekt het programma, dan CodeClaudeNotFound voor
+// Claude Code en CodeAgentNotFound (met de naam van de agent) voor een andere.
+func agentLaunchError(err error, id string) *Error {
+	cli, lookupErr := agentcli.Lookup(id)
+	if lookupErr != nil || cli.ID() == agentcli.Claude || !errors.Is(err, exec.ErrNotFound) {
+		return launchError(err, CodeClaudeNotFound)
+	}
+
+	return &Error{Code: CodeAgentNotFound, Detail: cli.Name() + " (" + cli.Program() + ")"}
 }
 
 // unlockWhenDone wacht tot de Claude Code van StartAgent stopt, en haalt dan zijn lock weg.

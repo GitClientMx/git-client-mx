@@ -372,6 +372,20 @@ export class SettingsPage {
       return [code];
     }
 
+    const lower = name.toLowerCase();
+
+    if (lower.includes('vibe')) {
+      return [{ kind: 'vibe', label: 'Copy command for Mistral Vibe' }];
+    }
+
+    if (lower.includes('gemini')) {
+      return [{ kind: 'gemini', label: 'Copy command for Gemini CLI' }];
+    }
+
+    if (lower.includes('codex')) {
+      return [{ kind: 'codex', label: 'Copy configuration for Codex' }];
+    }
+
     if (name.startsWith('claude-ai') || name.startsWith('local-agent-mode-')) {
       return [desktop];
     }

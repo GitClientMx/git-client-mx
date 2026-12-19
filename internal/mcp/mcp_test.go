@@ -962,6 +962,22 @@ func TestConfigText(t *testing.T) {
 		t.Errorf("ConfigText = %q, %v", text, err)
 	}
 
+	vibe, err := ConfigText(ClientVibe, URL(39218), "abc")
+	if err != nil || vibe != `vibe mcp add git-client-mx --url http://127.0.0.1:39218/mcp --transport streamable-http --header "Authorization=Bearer abc"` {
+		t.Errorf("ConfigText(vibe) = %q, %v", vibe, err)
+	}
+
+	gemini, err := ConfigText(ClientGemini, URL(39218), "abc")
+	if err != nil || gemini != `gemini mcp add -s user --transport http --header "Authorization: Bearer abc" git-client-mx http://127.0.0.1:39218/mcp` {
+		t.Errorf("ConfigText(gemini) = %q, %v", gemini, err)
+	}
+
+	codex, err := ConfigText(ClientCodex, URL(39218), "abc")
+	want := "[mcp_servers.git-client-mx]\nurl = \"http://127.0.0.1:39218/mcp\"\nhttp_headers = { \"Authorization\" = \"Bearer abc\" }\n"
+	if err != nil || codex != want {
+		t.Errorf("ConfigText(codex) = %q, %v", codex, err)
+	}
+
 	desktop, err := ConfigText(ClientClaudeDesktop, URL(39218), "abc")
 	if err != nil || !strings.Contains(desktop, `"MCP_AUTHORIZATION": "Bearer abc"`) {
 		t.Errorf("ConfigText(desktop) = %s, %v", desktop, err)

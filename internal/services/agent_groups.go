@@ -109,8 +109,10 @@ type NewAgents struct {
 	Attempts int `json:"attempts"`
 	// Task is de opdracht. De groep onthoudt hem; Claude Code ermee starten doet StartTask.
 	Task string `json:"task"`
-	// Model is de alias van het model voor Claude Code ("fable", "opus", "sonnet", "haiku"); leeg is de standaard van
-	// Claude Code. Elke poging bewaart hem bij zijn branch, ook voor een latere start.
+	// CLI is de agent: "claude" (Claude Code, ook leeg), "vibe" (Mistral Vibe), "gemini" (Gemini CLI) of "codex" (Codex).
+	CLI string `json:"cli"`
+	// Model is een model van die agent: bij Claude Code de alias ("fable", "opus", "sonnet", "haiku"); leeg is de standaard
+	// van de agent. Elke poging bewaart agent en model bij zijn branch, ook voor een latere start.
 	Model string `json:"model"`
 }
 
@@ -128,7 +130,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 	if err != nil {
 		return nil, err
 	}
-	model, err := validModel(request.Model)
+	agent, err := validAgent(request.CLI, request.Model)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +142,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		s.prompts.recordTask(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.saveSpecs(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.savePendingTasks(ctx, root, task, []string{agentBranchPrefix + request.Name})
-		s.workspace.saveAgentModels(ctx, root, model, []string{agentBranchPrefix + request.Name})
+		s.workspace.saveAgentModels(ctx, root, agent, []string{agentBranchPrefix + request.Name})
 
 		return []string{path}, nil
 	}
@@ -175,7 +177,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 	s.prompts.recordTask(ctx, root, task, group.Branches)
 	s.workspace.saveSpecs(ctx, root, task, group.Branches)
 	s.workspace.savePendingTasks(ctx, root, task, group.Branches)
-	s.workspace.saveAgentModels(ctx, root, model, group.Branches)
+	s.workspace.saveAgentModels(ctx, root, agent, group.Branches)
 
 	return paths, nil
 }

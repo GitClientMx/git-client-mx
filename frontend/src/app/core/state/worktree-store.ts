@@ -284,7 +284,7 @@ export class WorktreeStore {
     let paths: string[] | null = null;
 
     await this.act(async (root) => {
-      paths = await this.backend.createAgents(root, { name, base, attempts, task, model });
+      paths = await this.backend.createAgents(root, { name, base, attempts, task, cli: '', model });
     });
 
     if (paths === null) {

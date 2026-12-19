@@ -10279,8 +10279,13 @@ export class NewAgents {
     "task": string;
 
     /**
-     * Model is de alias van het model voor Claude Code ("fable", "opus", "sonnet", "haiku"); leeg is de standaard van
-     * Claude Code. Elke poging bewaart hem bij zijn branch, ook voor een latere start.
+     * CLI is de agent: "claude" (Claude Code, ook leeg), "vibe" (Mistral Vibe), "gemini" (Gemini CLI) of "codex" (Codex).
+     */
+    "cli": string;
+
+    /**
+     * Model is een model van die agent: bij Claude Code de alias ("fable", "opus", "sonnet", "haiku"); leeg is de standaard
+     * van de agent. Elke poging bewaart agent en model bij zijn branch, ook voor een latere start.
      */
     "model": string;
 
@@ -10297,6 +10302,9 @@ export class NewAgents {
         }
         if (!("task" in $$source)) {
             this["task"] = "";
+        }
+        if (!("cli" in $$source)) {
+            this["cli"] = "";
         }
         if (!("model" in $$source)) {
             this["model"] = "";

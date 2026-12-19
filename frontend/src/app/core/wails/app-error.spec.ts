@@ -52,6 +52,11 @@ describe('toAppError', () => {
     expect(describeError(new AppError('remote_unreachable', ''))).toMatch(/^The server of the remote did not answer\./);
   });
 
+  it('noemt bij een ontbrekende agent welke', () => {
+    expect(describeError(new AppError('agent_not_found', 'Mistral Vibe (vibe)'))).toBe('Mistral Vibe (vibe) was not found. Install it and make sure it is on the PATH.');
+    expect(describeError(new AppError('agent_not_found', ''))).toMatch(/^The agent was not found\./);
+  });
+
   it('laat een AppError ongemoeid', () => {
     const original = new AppError('cancelled', '');
 

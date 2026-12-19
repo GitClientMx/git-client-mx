@@ -76,6 +76,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   worktree_exists: 'A worktree or branch with this name already exists. Choose another name.',
   invalid_worktree_name: 'A name can only contain letters, digits, "-" and "_", starts with a letter or digit, and is at most 64 characters.',
   claude_not_found: 'Claude Code was not found. Install it and make sure "claude" is on the PATH.',
+  agent_not_found: 'The agent was not found. Install it and make sure its program is on the PATH.',
   claude_desktop_not_found: 'Claude Desktop was not found. Install it, and open it once so that Windows knows it opens claude:// links.',
   editor_not_found: 'The editor was not found. Check the command under Settings, or clear it to use the program Windows knows for this file type.',
   tool_not_found: 'The diff or merge tool was not found. Check its command under Settings.',
@@ -183,6 +184,10 @@ export function describeError(error: AppError): string {
 
   if (error.code === 'assistant_cloud_problem' && error.detail) {
     return describeCloudProblem(error.detail);
+  }
+
+  if (error.code === 'agent_not_found' && error.detail) {
+    return `${error.detail} was not found. Install it and make sure it is on the PATH.`;
   }
 
   if (error.code === 'assistant_cloud_setup' && error.detail) {

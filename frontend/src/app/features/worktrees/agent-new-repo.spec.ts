@@ -36,7 +36,7 @@ describe('Agents in een nieuwe repository', () => {
     const started = await TestBed.inject(AgentLaunchActions).start({ name: 'first', task: '', attempts: 1, start: 'none', askFirst: false, model: '' });
 
     expect(started).toBe(true);
-    expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'first', base: '', attempts: 1, task: '', model: '' });
+    expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'first', base: '', attempts: 1, task: '', cli: '', model: '' });
     expect(TestBed.inject(ToastStore).toasts().filter((toast) => toast.kind === 'error')).toEqual([]);
   });
 

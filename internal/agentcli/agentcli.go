@@ -6,11 +6,21 @@ package agentcli
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 )
 
-// Claude is het id van Claude Code, de standaard.
-const Claude = "claude"
+// De ids van de agents.
+const (
+	// Claude is Claude Code, de standaard.
+	Claude = "claude"
+	// Vibe is Mistral Vibe.
+	Vibe = "vibe"
+	// Gemini is Gemini CLI.
+	Gemini = "gemini"
+	// Codex is Codex van OpenAI.
+	Codex = "codex"
+)
 
 // ErrUnknown betekent dat er geen agent met dat id is.
 var ErrUnknown = errors.New("agentcli: unknown agent")
@@ -35,8 +45,11 @@ type CLI interface {
 	Name() string
 	// Program is de naam van het programma op het PATH, zoals "claude".
 	Program() string
-	// Models zijn de modellen die als argument mee mogen; een vaste lijst, zodat er nooit iets anders op de commandoregel komt.
+	// Models zijn de modellen om uit te kiezen, de bekendste eerst.
 	Models() []string
+	// ValidModel zegt of model als argument mee mag (leeg mag altijd: de standaard van de agent). Nooit iets dat de agent
+	// als optie kan lezen.
+	ValidModel(model string) bool
 	// Hooks zegt of de agent met hooks meldt wat hij doet (Start.Settings); zonder valt de app terug op de echo.
 	Hooks() bool
 	// Args zijn de argumenten voor start, zonder het programma zelf. Zonder opdracht, model en hooks: nil.
@@ -44,7 +57,16 @@ type CLI interface {
 }
 
 // clis zijn de bekende agents, in de volgorde van All.
-var clis = []CLI{claudeCode{}}
+var clis = []CLI{claudeCode{}, mistralVibe{}, geminiCLI{}, openAICodex{}}
+
+// modelName is de vorm van een modelnaam voor een agent waarvan de aanbieder de lijst bijwerkt: begint met een letter of
+// cijfer, dus nooit als optie te lezen, zonder spaties of tekens die een shell iets zeggen.
+var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`)
+
+// validName: leeg (de standaard van de agent) of een modelnaam.
+func validName(model string) bool {
+	return model == "" || modelName.MatchString(model)
+}
 
 // Lookup geeft de agent met id; leeg is Claude Code.
 func Lookup(id string) (CLI, error) {

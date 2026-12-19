@@ -16,6 +16,11 @@ func (claudeCode) Hooks() bool     { return true }
 
 func (claudeCode) Models() []string { return slices.Clone(claudeModels) }
 
+// ValidModel: alleen de aliassen, een vaste lijst.
+func (claudeCode) ValidModel(model string) bool {
+	return model == "" || slices.Contains(claudeModels, model)
+}
+
 // Args: eerst de opties (`--model`, `--settings` voor de hooks), dan "--" en de opdracht. Na "--" leest Claude Code een
 // opdracht die met "-" begint niet als optie, zoals "--dangerously-skip-permissions". Zonder opdracht en opties nil, zoals
 // voorheen.
