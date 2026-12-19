@@ -51,3 +51,36 @@ func TestClaudeArgs(t *testing.T) {
 		t.Error("Models shares its slice")
 	}
 }
+
+func TestVibeArgsAndModels(t *testing.T) {
+	t.Parallel()
+
+	cli, err := Lookup(Vibe)
+	if err != nil || cli.Program() != "vibe" || cli.Hooks() {
+		t.Fatalf("Lookup(vibe) = %v, %v", cli, err)
+	}
+
+	// Na "--" leest Vibe "--help" en "mcp" als opdracht (nagegaan met vibe 3.2.7); zonder "--" als optie of subcommando.
+	if got := cli.Args(Start{Task: "--help", Model: "mistral-medium", Settings: "s.json"}); !slices.Equal(got, []string{"--model", "mistral-medium", "--", "--help"}) {
+		t.Errorf("Args = %q", got)
+	}
+	if got := cli.Args(Start{}); got != nil {
+		t.Errorf("Args without anything = %q", got)
+	}
+
+	for _, model := range []string{"", "mistral-large-4", "mistral-medium-3.5", "zai-glm-5-3"} {
+		if !cli.ValidModel(model) {
+			t.Errorf("%q is refused", model)
+		}
+	}
+	for _, model := range []string{"--yolo", "-p", "a b", "a&b", "mistral\nx", "opus;rm"} {
+		if cli.ValidModel(model) {
+			t.Errorf("%q is accepted", model)
+		}
+	}
+
+	claude, _ := Lookup(Claude)
+	if !claude.ValidModel("opus") || claude.ValidModel("mistral-medium") {
+		t.Error("Claude Code accepts only its aliases")
+	}
+}

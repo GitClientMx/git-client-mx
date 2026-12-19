@@ -373,10 +373,10 @@ func (s *TerminalService) Close(id string) error {
 	return nil
 }
 
-// startClaude start Claude Code in dir, in een nieuwe terminal met title als naam, met task als
-// eerste prompt (leeg: zonder) en model als `--model` (leeg: de standaard). Het LaunchedAgent is voor de lock op de worktree: zijn Wait keert
-// terug als Claude Code stopt.
-func (s *TerminalService) startClaude(dir, title, task, model string) (Terminal, LaunchedAgent, error) {
+// startAgent start de agent van start (Claude Code, Mistral Vibe, …) in dir, in een nieuwe terminal met title als naam,
+// met start.Task als eerste prompt (leeg: zonder) en start.Model als model (leeg: zijn standaard). Het LaunchedAgent is
+// voor de lock op de worktree: zijn Wait keert terug als de agent stopt.
+func (s *TerminalService) startAgent(dir, title string, start agentcli.Start) (Terminal, LaunchedAgent, error) {
 	if s.start == nil {
 		return Terminal{}, LaunchedAgent{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
@@ -387,12 +387,19 @@ func (s *TerminalService) startClaude(dir, title, task, model string) (Terminal,
 	hooks := s.hooks
 	s.mu.Unlock()
 
-	// Het instellingenbestand met de hooks hoort bij dit id; lukt het niet, dan start Claude Code
-	// zonder en blijft de echo het vangnet.
-	start := agentcli.Start{CLI: agentcli.Claude, Task: task, Model: model, Settings: hooks.PrepareOrNone(id)}
+	// Het instellingenbestand met de hooks hoort bij dit id; lukt het niet, of heeft de agent geen hooks (Mistral Vibe),
+	// dan start hij zonder en blijft de echo het vangnet.
+	cli, err := agentcli.Lookup(start.CLI)
+	if err != nil {
+		return Terminal{}, LaunchedAgent{}, invalidArgument("unknown agent: " + start.CLI)
+	}
+	start.CLI, start.Settings = cli.ID(), ""
+	if cli.Hooks() {
+		start.Settings = hooks.PrepareOrNone(id)
+	}
 	pty, err := s.start(dir, start, defaultTerminalCols, defaultTerminalRows)
 	if err != nil {
-		if hooks != nil {
+		if hooks != nil && start.Settings != "" {
 			hooks.Release(id)
 		}
 

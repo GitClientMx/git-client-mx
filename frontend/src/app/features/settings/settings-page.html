@@ -211,6 +211,12 @@
               <button type="button" class="button client__copy" [disabled]="busy()" (click)="copy('claudeCode')"><app-icon name="copy" [size]="13" /> Copy command</button>
             </div>
             <div class="client">
+              <span class="client__tile client__tile--code" aria-hidden="true"><app-icon name="terminal" [size]="15" /></span>
+              <span class="client__name">Mistral Vibe</span>
+              <span class="client__what">One <span class="mono">vibe mcp add</span> line for your terminal</span>
+              <button type="button" class="button client__copy" [disabled]="busy()" (click)="copy('vibe')"><app-icon name="copy" [size]="13" /> Copy command</button>
+            </div>
+            <div class="client">
               <span class="client__tile client__tile--desktop" aria-hidden="true"><app-icon name="sparkles" [size]="15" /></span>
               <span class="client__name">Claude Desktop</span>
               <span class="client__what">A block for <span class="mono">claude_desktop_config.json</span></span>

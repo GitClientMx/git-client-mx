@@ -87,6 +87,6 @@ describe('Agent-ketens in de cockpit', () => {
     await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>('.new-agent button[type="submit"]')?.disabled).toBe(false));
     document.querySelector<HTMLButtonElement>('.new-agent button[type="submit"]')?.click();
 
-    await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'followup', base: 'agent/a', attempts: 1, task: '', model: '' }));
+    await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'followup', base: 'agent/a', attempts: 1, task: '', cli: '', model: '' }));
   });
 });

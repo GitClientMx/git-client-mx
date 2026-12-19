@@ -61,7 +61,7 @@ describe('DossierStart', () => {
     button(root, 'Start agent')?.click();
 
     await vi.waitFor(() =>
-      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `task-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository', model: '' }),
+      expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: `task-${day}`, base: '', attempts: 1, task: 'Fix the crash on an empty repository', cli: '', model: '' }),
     );
     await vi.waitFor(() => expect(task.value).toBe(''));
     expect(backend.startTaskInApp).not.toHaveBeenCalled();

@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os/exec"
 	"slices"
 	"testing"
 
@@ -89,5 +91,52 @@ func TestCreateAgentsRefusesAnUnknownModel(t *testing.T) {
 	}
 	if slices.Contains(w.branchNames(), agentBranchPrefix+"odd") {
 		t.Error("met een onbekend model hoort er geen branch te komen")
+	}
+}
+
+func TestAgentStartsAsMistralVibeWithoutHooks(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+
+	// Een model dat Vibe als optie zou lezen, of een onbekende agent: niets aangemaakt.
+	if _, err := w.service.CreateAgents(ctx, w.root, NewAgents{Name: "bad", Attempts: 1, CLI: agentcli.Vibe, Model: "--yolo"}); err == nil {
+		t.Fatal("a model that looks like an option was accepted")
+	}
+	if _, err := w.service.CreateAgents(ctx, w.root, NewAgents{Name: "bad", Attempts: 1, CLI: "nope"}); err == nil {
+		t.Fatal("an unknown agent was accepted")
+	}
+
+	paths, err := w.service.CreateAgents(ctx, w.root, NewAgents{Name: "vibe", Attempts: 2, Task: "Fix the parser", CLI: agentcli.Vibe, Model: "mistral-medium"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := w.service.StartTask(ctx, w.root, paths[0], "Fix the parser"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(w.launcher.clis, []string{agentcli.Vibe}) || !slices.Equal(w.launcher.models, []string{"mistral-medium"}) {
+		t.Errorf("agents %q, models %q", w.launcher.clis, w.launcher.models)
+	}
+
+	// In de app: Vibe heeft geen hooks, dus geen instellingenbestand; de echo blijft het vangnet.
+	if _, err := w.service.StartTaskInApp(ctx, w.root, paths[1], "Fix the parser"); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.consoles.last(t); got.cli != agentcli.Vibe || got.model != "mistral-medium" || got.settings != "" {
+		t.Errorf("console = agent %q, model %q, settings %q", got.cli, got.model, got.settings)
+	}
+}
+
+func TestAMissingAgentProgramNamesTheAgent(t *testing.T) {
+	t.Parallel()
+
+	missing := fmt.Errorf("vibe: %w", exec.ErrNotFound)
+	if err := agentLaunchError(missing, agentcli.Vibe); err.Code != CodeAgentNotFound || err.Detail != "Mistral Vibe (vibe)" {
+		t.Errorf("Vibe = %+v", err)
+	}
+	if err := agentLaunchError(missing, agentcli.Claude); err.Code != CodeClaudeNotFound {
+		t.Errorf("Claude Code = %+v", err)
 	}
 }

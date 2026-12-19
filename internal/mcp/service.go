@@ -181,7 +181,7 @@ func (s *EndpointService) RenewToken(_ context.Context) (EndpointStatus, error) 
 	return s.status()
 }
 
-// CopyConfig zet de configuratie voor een soort client (ClientClaudeCode of ClientClaudeDesktop) op het klembord, en haalt hem er na
+// CopyConfig zet de configuratie voor een soort client (ClientClaudeCode, ClientVibe of ClientClaudeDesktop) op het klembord, en haalt hem er na
 // een minuut weer af als hij er dan nog staat. Zonder holder met het gedeelde token; met de naam van een vertrouwde client met diens
 // eigen token (client_tokens.go).
 func (s *EndpointService) CopyConfig(_ context.Context, kind, holder string) error {

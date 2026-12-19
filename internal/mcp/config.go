@@ -16,16 +16,20 @@ const mcpRemote = "mcp-remote@0.14.3"
 const (
 	ClientClaudeCode    = "claudeCode"
 	ClientClaudeDesktop = "claudeDesktop"
+	ClientVibe          = "vibe"
 )
 
 // ConfigText is de configuratie van een client voor het endpoint op url, om te kopiëren: een
-// commando voor Claude Code, of het stuk JSON voor claude_desktop_config.json.
+// commando voor Claude Code of Mistral Vibe, of het stuk JSON voor claude_desktop_config.json.
 func ConfigText(client, url, token string) (string, error) {
 	switch client {
 	case ClientClaudeCode:
 		// Voor de gebruiker, niet per project: het endpoint toont wat er in de app open is, in
 		// welke map Claude Code ook draait.
 		return fmt.Sprintf(`claude mcp add --scope user --transport http %s %s --header "Authorization: Bearer %s"`, Name, url, token), nil
+	case ClientVibe:
+		// Ook voor de gebruiker (vibe mcp add schrijft in ~/.vibe/config.toml); een kop is daar NAAM=waarde.
+		return fmt.Sprintf(`vibe mcp add %s --url %s --transport streamable-http --header "Authorization=Bearer %s"`, Name, url, token), nil
 	case ClientClaudeDesktop:
 		// De kop via een variabele: Claude Desktop op Windows geeft argumenten met een spatie niet
 		// heel door, zoals de handleiding van mcp-remote zegt.

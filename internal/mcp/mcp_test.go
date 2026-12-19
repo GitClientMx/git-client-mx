@@ -962,6 +962,11 @@ func TestConfigText(t *testing.T) {
 		t.Errorf("ConfigText = %q, %v", text, err)
 	}
 
+	vibe, err := ConfigText(ClientVibe, URL(39218), "abc")
+	if err != nil || vibe != `vibe mcp add git-client-mx --url http://127.0.0.1:39218/mcp --transport streamable-http --header "Authorization=Bearer abc"` {
+		t.Errorf("ConfigText(vibe) = %q, %v", vibe, err)
+	}
+
 	desktop, err := ConfigText(ClientClaudeDesktop, URL(39218), "abc")
 	if err != nil || !strings.Contains(desktop, `"MCP_AUTHORIZATION": "Bearer abc"`) {
 		t.Errorf("ConfigText(desktop) = %s, %v", desktop, err)

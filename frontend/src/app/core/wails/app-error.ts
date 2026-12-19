@@ -73,6 +73,7 @@ export type ErrorCode =
   | 'worktree_exists'
   | 'invalid_worktree_name'
   | 'claude_not_found'
+  | 'agent_not_found'
   | 'claude_desktop_not_found'
   | 'editor_not_found'
   | 'tool_not_found'
@@ -218,6 +219,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'worktree_exists',
   'invalid_worktree_name',
   'claude_not_found',
+  'agent_not_found',
   'claude_desktop_not_found',
   'editor_not_found',
   'tool_not_found',

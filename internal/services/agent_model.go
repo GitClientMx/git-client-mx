@@ -2,77 +2,74 @@ package services
 
 import (
 	"context"
-	"slices"
+	"fmt"
+	"strings"
 
 	"git-client-mx/internal/agentcli"
 )
 
-// Het model van een agent kies je bij het aanmaken (New agent, het startvak op Dossiers). Het blijft bij de branch staan, ook
-// nadat Claude Code ermee gestart is: start je de agent later opnieuw, dan draait hij op hetzelfde model. Anders dan de
-// opdracht (pending_task.go) wordt het dus niet vergeten bij de eerste start.
+// Welke agent (Claude Code, Mistral Vibe, …) en welk model kies je bij het aanmaken (New agent, het startvak op Dossiers).
+// Ze blijven bij de branch staan, ook nadat de agent ermee gestart is: start je hem later opnieuw, dan draait hij met
+// dezelfde agent en hetzelfde model. Anders dan de opdracht (pending_task.go) wordt het dus niet vergeten bij de eerste start.
 
-// agentModels zijn de modellen die een agent kan krijgen: die van zijn adapter (agentcli), nu Claude Code met de aliassen
-// voor `claude --model`. Leeg is de standaard van de agent zelf.
-func agentModels() []string {
-	cli, err := agentcli.Lookup(agentcli.Claude)
-	if err != nil {
-		return nil
-	}
-
-	return cli.Models()
-}
-
-// agentModel is het model dat bij een agent-branch bewaard is.
+// agentModel is wat bij een agent-branch bewaard is. CLI leeg is Claude Code: zo lezen ook branches van voor de keuze.
 type agentModel struct {
+	CLI   string `json:"cli,omitempty"`
 	Model string `json:"model"`
 }
 
 func agentModelKey(branch string) string { return "model:" + branch }
 
-// validModel controleert model: leeg of een van agentModels. Alleen een vaste lijst, zodat er nooit iets anders dan een
-// alias als argument naar Claude Code gaat.
-func validModel(model string) (string, error) {
-	if model == "" || slices.Contains(agentModels(), model) {
-		return model, nil
+// validAgent controleert de agent en het model: een bekende agent (leeg is Claude Code) en een model dat die agent als
+// argument aankan (leeg is zijn standaard). Zo gaat er nooit iets anders dan een model als argument naar de agent.
+func validAgent(id, model string) (agentModel, error) {
+	cli, err := agentcli.Lookup(id)
+	if err != nil {
+		return agentModel{}, invalidArgument("unknown agent: " + id)
+	}
+	if !cli.ValidModel(model) {
+		return agentModel{}, invalidArgument(fmt.Sprintf("choose a model of %s (%s), or none for its default", cli.Name(), strings.Join(cli.Models(), ", ")))
 	}
 
-	return "", invalidArgument("choose the model fable, opus, sonnet or haiku, or none for the default of Claude Code")
+	return agentModel{CLI: cli.ID(), Model: model}, nil
 }
 
-// saveAgentModels bewaart model bij elke branch, of vergeet een oud model als er geen is: een branchnaam kan opnieuw gebruikt
-// worden. Lukt het niet, dan blijft de agent aanmaken gewoon werken; hij start dan op de standaard.
-func (w *Workspace) saveAgentModels(ctx context.Context, root, model string, branches []string) {
+// saveAgentModels bewaart de agent en het model bij elke branch, of vergeet een oude keuze als het Claude Code op zijn
+// standaard is: een branchnaam kan opnieuw gebruikt worden. Lukt het niet, dan blijft de agent aanmaken gewoon werken; hij
+// start dan als Claude Code op de standaard.
+func (w *Workspace) saveAgentModels(ctx context.Context, root string, agent agentModel, branches []string) {
 	path, err := resultsPath(ctx, w, root, "agent-models")
 	if err != nil {
 		return
 	}
 	for _, branch := range branches {
-		if model == "" {
+		if agent.Model == "" && agent.CLI == agentcli.Claude {
 			deleteResult(path, agentModelKey(branch))
-		} else if err := saveResult(path, agentModelKey(branch), agentModel{Model: model}); err != nil {
+		} else if err := saveResult(path, agentModelKey(branch), agent); err != nil {
 			return
 		}
 	}
 }
 
-// agentModelOf geeft het model dat bij branch bewaard is, of leeg voor de standaard. Een bewaard model dat (niet meer) in
-// agentModels staat, telt als leeg.
-func (w *Workspace) agentModelOf(ctx context.Context, root, branch string) string {
+// agentModelOf geeft de agent en het model die bij branch bewaard zijn; zonder (of met een keuze die niet meer klopt)
+// Claude Code op zijn standaard.
+func (w *Workspace) agentModelOf(ctx context.Context, root, branch string) agentModel {
+	standard := agentModel{CLI: agentcli.Claude}
 	if branch == "" {
-		return ""
+		return standard
 	}
 	path, err := resultsPath(ctx, w, root, "agent-models")
 	if err != nil {
-		return ""
+		return standard
 	}
 
 	var value agentModel
 	if _, found := loadResult(path, agentModelKey(branch), &value); !found {
-		return ""
+		return standard
 	}
-	if model, err := validModel(value.Model); err == nil {
-		return model
+	if agent, err := validAgent(value.CLI, value.Model); err == nil {
+		return agent
 	}
 
-	return ""
+	return standard
 }

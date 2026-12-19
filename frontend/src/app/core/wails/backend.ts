@@ -646,7 +646,7 @@ export type { AuditEntry, ClientChoice, EndpointStatus, FileSelection, GuiState 
 export type Approval = 'app' | 'ask' | 'trust';
 
 /** De soorten client waarvoor de app een configuratie maakt (ClientClaudeCode en ClientClaudeDesktop in internal/mcp/config.go). */
-export type McpConfigKind = 'claudeCode' | 'claudeDesktop';
+export type McpConfigKind = 'claudeCode' | 'claudeDesktop' | 'vibe';
 export type { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
 export { SyncOperation } from '@bindings/git-client-mx/internal/events';
 export type {

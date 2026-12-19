@@ -372,6 +372,10 @@ export class SettingsPage {
       return [code];
     }
 
+    if (name.toLowerCase().includes('vibe')) {
+      return [{ kind: 'vibe', label: 'Copy command for Mistral Vibe' }];
+    }
+
     if (name.startsWith('claude-ai') || name.startsWith('local-agent-mode-')) {
       return [desktop];
     }
