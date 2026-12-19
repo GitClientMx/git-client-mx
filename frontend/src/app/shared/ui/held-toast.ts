@@ -44,8 +44,9 @@ export function pageName(url: string): string {
 }
 
 /**
- * Houdt een toestand van de component vast als melding rechtsonder (canvas D51), zolang `spec` iets geeft. Een andere spec werkt de melding bij; `null` of het sluiten van de component laat hem los. Aanroepen in
- * de constructor (injectiecontext). Waar hij vandaan komt is de pagina van dat moment, tenzij de spec een `context` geeft.
+ * Houdt een toestand van de component vast als melding rechtsonder (canvas D51), zolang `spec` iets geeft. Een andere spec
+ * werkt de melding bij; `null` of het sluiten van de component laat hem los. Aanroepen in de constructor (injectiecontext).
+ * Waar hij vandaan komt is de pagina van dat moment, tenzij de spec een `context` geeft.
  */
 export function heldToast(spec: () => HeldToastSpec | null): void {
 
