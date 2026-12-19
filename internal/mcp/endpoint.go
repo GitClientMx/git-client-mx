@@ -135,6 +135,13 @@ func (e *Endpoint) Show(request ShowRequest) {
 	e.attention()
 }
 
+// ListsRepositories zegt of de gebruiker list_repositories aan liet staan; bij een fout niet.
+func (e *Endpoint) ListsRepositories() bool {
+	prefs, err := e.options.Settings.MCP()
+
+	return err == nil && !prefs.RepositoriesOff
+}
+
 // Actions zijn de groepen acties die de gebruiker aanzette; bij een fout geen.
 func (e *Endpoint) Actions() settings.MCPActions {
 	prefs, err := e.options.Settings.MCP()

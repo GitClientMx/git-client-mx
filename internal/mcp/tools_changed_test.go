@@ -262,3 +262,42 @@ func TestSavingActionsTellsTheStreamsOnlyWhenTheyChange(t *testing.T) {
 		t.Errorf("de keuze is niet bewaard: %+v", got)
 	}
 }
+
+// list_repositories staat standaard aan; aan- en uitzetten meldt het aan de stromen, dezelfde keuze opnieuw niet.
+func TestSavingRepositoriesTellsTheStreamsOnlyWhenItChanges(t *testing.T) {
+	t.Parallel()
+
+	endpoint := NewEndpoint(Options{Settings: settings.NewStore(filepath.Join(t.TempDir(), "s.json")), Dir: t.TempDir(), Token: NewToken()})
+	service := NewEndpointService(endpoint)
+	hub := endpoint.server.protocol.hub
+
+	if status, err := service.Status(context.Background()); err != nil || !status.Repositories || !endpoint.ListsRepositories() {
+		t.Fatalf("standaard hoort list_repositories aan te staan: %+v, %v", status.Repositories, err)
+	}
+
+	sub, err := hub.attach("s")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	save := func(on bool) bool {
+		t.Helper()
+
+		status, err := service.SaveRepositories(context.Background(), on)
+		if err != nil || status.Repositories != on {
+			t.Fatalf("SaveRepositories(%v) = %v, %v", on, status.Repositories, err)
+		}
+
+		return hub.takeToolsChanged(sub)
+	}
+
+	if save(true) {
+		t.Error("aan laten staan meldt toch iets")
+	}
+	if !save(false) || endpoint.ListsRepositories() {
+		t.Error("uitzetten meldt niets, of is niet bewaard")
+	}
+	if !save(true) || !endpoint.ListsRepositories() {
+		t.Error("weer aanzetten meldt niets, of is niet bewaard")
+	}
+}

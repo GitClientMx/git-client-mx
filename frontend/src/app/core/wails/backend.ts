@@ -3922,6 +3922,12 @@ export class Backend {
     return call(() => EndpointService.SaveActions(actions));
   }
 
+  /** Zet list_repositories aan of uit, de MCP-tool die de repositories van de gebruiker bij een forge toont. */
+  saveMcpRepositories(on: boolean): Promise<EndpointStatus> {
+
+    return call(() => EndpointService.SaveRepositories(on));
+  }
+
   /**
    * Kiest waar een actie van een MCP-client bevestigd wordt: in de app, in de client zelf (ask), of met de eigen vraag van de client
    * (trust, behalve acties die niet terug te draaien zijn of iets op de forge zetten; alleen met het eigen token van de client).

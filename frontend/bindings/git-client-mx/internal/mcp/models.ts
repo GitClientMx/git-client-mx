@@ -180,6 +180,11 @@ export class EndpointStatus {
     "actions": settings$0.MCPActions;
 
     /**
+     * Repositories: list_repositories staat aan (settings.MCP.RepositoriesOff omgekeerd).
+     */
+    "repositories": boolean;
+
+    /**
      * Clients zijn de clients die zich sinds de start lieten zien, en die waarvoor de gebruiker koos dat ze zelf om bevestiging vragen.
      */
     "clients": ClientChoice[];
@@ -219,6 +224,9 @@ export class EndpointStatus {
         if (!("actions" in $$source)) {
             this["actions"] = (new settings$0.MCPActions());
         }
+        if (!("repositories" in $$source)) {
+            this["repositories"] = false;
+        }
         if (!("clients" in $$source)) {
             this["clients"] = [];
         }
@@ -234,7 +242,7 @@ export class EndpointStatus {
         const $$createField8_0 = $$createType2;
         const $$createField9_0 = $$createType3;
         const $$createField10_0 = $$createType4;
-        const $$createField11_0 = $$createType6;
+        const $$createField12_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastCall" in $$parsedSource) {
             $$parsedSource["lastCall"] = $$createField7_0($$parsedSource["lastCall"]);
@@ -249,7 +257,7 @@ export class EndpointStatus {
             $$parsedSource["actions"] = $$createField10_0($$parsedSource["actions"]);
         }
         if ("clients" in $$parsedSource) {
-            $$parsedSource["clients"] = $$createField11_0($$parsedSource["clients"]);
+            $$parsedSource["clients"] = $$createField12_0($$parsedSource["clients"]);
         }
         return new EndpointStatus($$parsedSource as Partial<EndpointStatus>);
     }

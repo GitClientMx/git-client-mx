@@ -74,6 +74,8 @@ type App interface {
 	State() GuiState
 	Show(request ShowRequest)
 	Actions() settings.MCPActions
+	// ListsRepositories zegt of list_repositories aan staat (Instellingen > MCP; standaard aan).
+	ListsRepositories() bool
 	// Confirm vraagt de gebruiker om toestemming. Zonder antwoord is de fout ErrNoAnswer, of die
 	// van ctx.
 	Confirm(ctx context.Context, request ConfirmRequest) (bool, error)

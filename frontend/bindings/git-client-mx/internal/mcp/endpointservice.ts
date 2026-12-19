@@ -83,6 +83,16 @@ export function SaveActions(actions: settings$0.MCPActions): $CancellablePromise
 }
 
 /**
+ * SaveRepositories zet list_repositories aan of uit, de leestool die alle repositories van de gebruiker bij een forge toont. Het geldt meteen,
+ * ook voor een client die al verbonden is.
+ */
+export function SaveRepositories(on: boolean): $CancellablePromise<$models.EndpointStatus> {
+    return $Call.ByID(3033089993, on).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * SetApproval kiest waar een actie van client bevestigd wordt: ApprovalApp, ApprovalAsk (de client vraagt het zelf) of ApprovalTrust (de
  * eigen toestemmingsvraag van de client is genoeg, behalve bij een actie die niet terug te draaien is of iets op de forge zet). Het geldt
  * meteen. Bij ApprovalTrust krijgt de client een eigen token, dat de gebruiker hem met CopyConfig geeft; bij iets anders verdwijnt het.

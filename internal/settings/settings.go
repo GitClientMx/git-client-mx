@@ -724,6 +724,9 @@ type MCP struct {
 	Enabled bool       `json:"enabled"`
 	Port    int        `json:"port"`
 	Actions MCPActions `json:"actions"`
+	// RepositoriesOff: de gebruiker zette list_repositories uit, de leestool die alle repositories van de gebruiker bij een forge toont, ook
+	// de privé. Standaard aan; anders dan de acties vraagt hij niets per aanroep.
+	RepositoriesOff bool `json:"repositoriesOff"`
 	// AskInClient zijn de namen van clients (zoals ze zichzelf noemen, na mcp.ClientName) die een actie zelf aan de gebruiker voorleggen
 	// (elicitation), in plaats van de vraag in de app. Kan een client dat niet, dan vraagt de app het toch.
 	AskInClient []string `json:"askInClient"`
