@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"git-client-mx/internal/agentcli"
 	"git-client-mx/internal/settings"
 )
 
@@ -63,7 +64,7 @@ func TestShellTerminalIsNotClaude(t *testing.T) {
 	EnableCommandTerminals(terminals, func(dir, command string, _ []string, cols, rows int) (PTY, error) {
 		gotCommand = command
 
-		return consoles.start(dir, command, "", "", cols, rows)
+		return consoles.start(dir, agentcli.Start{Task: command}, cols, rows)
 	})
 	dir := t.TempDir()
 
@@ -90,7 +91,7 @@ func TestCommandTerminalIsNotClaude(t *testing.T) {
 	consoles := &fakeConsoles{launcher: &fakeLauncher{running: map[int]chan struct{}{}}}
 	terminals := NewTerminalService(consoles.start, &fakeNotifier{})
 	EnableCommandTerminals(terminals, func(dir, command string, _ []string, cols, rows int) (PTY, error) {
-		return consoles.start(dir, command, "", "", cols, rows)
+		return consoles.start(dir, agentcli.Start{Task: command}, cols, rows)
 	})
 	dir := t.TempDir()
 

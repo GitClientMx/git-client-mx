@@ -3,15 +3,24 @@ package services
 import (
 	"context"
 	"slices"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // Het model van een agent kies je bij het aanmaken (New agent, het startvak op Dossiers). Het blijft bij de branch staan, ook
 // nadat Claude Code ermee gestart is: start je de agent later opnieuw, dan draait hij op hetzelfde model. Anders dan de
 // opdracht (pending_task.go) wordt het dus niet vergeten bij de eerste start.
 
-// agentModels zijn de aliassen van Claude Code die een agent kan krijgen (`claude --model`). Een alias wijst steeds naar het
-// nieuwste model van die familie; leeg is de standaard van Claude Code zelf.
-var agentModels = []string{"fable", "opus", "sonnet", "haiku"}
+// agentModels zijn de modellen die een agent kan krijgen: die van zijn adapter (agentcli), nu Claude Code met de aliassen
+// voor `claude --model`. Leeg is de standaard van de agent zelf.
+func agentModels() []string {
+	cli, err := agentcli.Lookup(agentcli.Claude)
+	if err != nil {
+		return nil
+	}
+
+	return cli.Models()
+}
 
 // agentModel is het model dat bij een agent-branch bewaard is.
 type agentModel struct {
@@ -23,7 +32,7 @@ func agentModelKey(branch string) string { return "model:" + branch }
 // validModel controleert model: leeg of een van agentModels. Alleen een vaste lijst, zodat er nooit iets anders dan een
 // alias als argument naar Claude Code gaat.
 func validModel(model string) (string, error) {
-	if model == "" || slices.Contains(agentModels, model) {
+	if model == "" || slices.Contains(agentModels(), model) {
 		return model, nil
 	}
 

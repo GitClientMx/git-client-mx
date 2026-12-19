@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"git-client-mx/internal/agentcli"
 	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/textutil"
@@ -75,15 +76,18 @@ type fakeLauncher struct {
 	running map[int]chan struct{}
 	// desktop zijn de mappen die OpenDesktop in Claude Desktop opende.
 	desktop []string
+	// clis zijn de agents die Launch startte (agentcli).
+	clis []string
 }
 
-func (f *fakeLauncher) Launch(dir, task, model string) (LaunchedAgent, error) {
+func (f *fakeLauncher) Launch(dir string, start agentcli.Start) (LaunchedAgent, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.launched = append(f.launched, dir)
-	f.tasks = append(f.tasks, task)
-	f.models = append(f.models, model)
+	f.tasks = append(f.tasks, start.Task)
+	f.models = append(f.models, start.Model)
+	f.clis = append(f.clis, start.CLI)
 	if f.err != nil {
 		return LaunchedAgent{}, f.err
 	}

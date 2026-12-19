@@ -7,6 +7,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // OpenTerminal start Claude Code in dir, in een eigen console. Windows 11 toont die in de
@@ -17,11 +19,10 @@ import (
 // hij stopt. Nu is het een kind van de app, en keert Wait terug zodra de gebruiker de terminal
 // sluit. De app wacht er niet op om af te sluiten: Claude Code leeft verder als de app dichtgaat.
 //
-// dir komt van git (een worktree). task is de eerste prompt van Claude Code (leeg: zonder); die
-// gaat als los argument mee, nooit via een shell (zie resolveClaude). model is de alias voor
-// `--model` (leeg: de standaard van Claude Code).
-func OpenTerminal(dir, task, model string) (Claude, error) {
-	claude, args, err := claudeCommand(task, modelOptions(model)...)
+// dir komt van git (een worktree). start.Task is de eerste prompt (leeg: zonder); die gaat als los argument mee, nooit
+// via een shell (zie resolveAgent). start.Model is een model van de agent (leeg: zijn standaard).
+func OpenTerminal(dir string, start agentcli.Start) (Claude, error) {
+	claude, args, err := agentCommand(start)
 	if err != nil {
 		return Claude{}, err
 	}

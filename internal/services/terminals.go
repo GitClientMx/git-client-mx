@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	"git-client-mx/internal/agentcli"
 	"git-client-mx/internal/events"
 )
 
@@ -73,11 +74,11 @@ type PTY interface {
 	Close()
 }
 
-// PTYStarter start Claude Code in dir, in een pseudoconsole van cols bij rows, met task als eerste
-// prompt (leeg: zonder). De opdracht gaat als los argument naar Claude Code, nooit via een shell.
-// model is de alias voor `claude --model` (leeg: de standaard van Claude Code). settings is een
-// instellingenbestand voor `claude --settings` (zie AgentHooks); leeg zonder.
-type PTYStarter func(dir, task, model, settings string, cols, rows int) (PTY, error)
+// PTYStarter start een terminal-agent (start.CLI, zie agentcli) in dir, in een pseudoconsole van cols bij rows, met
+// start.Task als eerste prompt (leeg: zonder). De opdracht gaat als los argument naar de agent, nooit via een shell.
+// start.Model is een model van die agent (leeg: zijn standaard). start.Settings is het bestand met de hooks (zie
+// AgentHooks); leeg zonder.
+type PTYStarter func(dir string, start agentcli.Start, cols, rows int) (PTY, error)
 
 // CommandStarter start command via de shell in dir, in een pseudoconsole van cols bij rows. env zijn
 // variabelen ("NAAM=waarde") boven op de omgeving van de app.
@@ -388,7 +389,8 @@ func (s *TerminalService) startClaude(dir, title, task, model string) (Terminal,
 
 	// Het instellingenbestand met de hooks hoort bij dit id; lukt het niet, dan start Claude Code
 	// zonder en blijft de echo het vangnet.
-	pty, err := s.start(dir, task, model, hooks.PrepareOrNone(id), defaultTerminalCols, defaultTerminalRows)
+	start := agentcli.Start{CLI: agentcli.Claude, Task: task, Model: model, Settings: hooks.PrepareOrNone(id)}
+	pty, err := s.start(dir, start, defaultTerminalCols, defaultTerminalRows)
 	if err != nil {
 		if hooks != nil {
 			hooks.Release(id)

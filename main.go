@@ -22,6 +22,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
+	"git-client-mx/internal/agentcli"
 	"git-client-mx/internal/askpass"
 	"git-client-mx/internal/assistant"
 	"git-client-mx/internal/chatlog"
@@ -77,8 +78,8 @@ func (n *eventNotifier) Emit(name string, data any) {
 // in een terminal, of als sessie in Claude Desktop.
 type terminal struct{}
 
-func (terminal) Launch(dir, task, model string) (services.LaunchedAgent, error) {
-	claude, err := desktop.OpenTerminal(dir, task, model)
+func (terminal) Launch(dir string, start agentcli.Start) (services.LaunchedAgent, error) {
+	claude, err := desktop.OpenTerminal(dir, start)
 	if err != nil {
 		return services.LaunchedAgent{}, claudeError(err)
 	}
@@ -94,9 +95,9 @@ func (terminal) OpenDesktop(dir string) error {
 	return desktop.OpenClaudeDesktop(dir)
 }
 
-// startPseudoConsole start Claude Code voor het terminalpaneel van de app (services.PTYStarter).
-func startPseudoConsole(dir, task, model, settings string, cols, rows int) (services.PTY, error) {
-	console, err := desktop.StartClaudeInPseudoConsole(dir, task, model, settings, cols, rows)
+// startPseudoConsole start een terminal-agent voor het terminalpaneel van de app (services.PTYStarter).
+func startPseudoConsole(dir string, start agentcli.Start, cols, rows int) (services.PTY, error) {
+	console, err := desktop.StartAgentInPseudoConsole(dir, start, cols, rows)
 	if err != nil {
 		return nil, claudeError(err)
 	}

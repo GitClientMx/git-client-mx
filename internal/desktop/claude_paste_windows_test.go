@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // realClaude zet TestClaudeCodeShowsAPaste aan. Die start een echte Claude Code en hoort dus niet
@@ -136,7 +138,7 @@ func TestClaudeCodeReportsItsHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	console, err := StartClaudeInPseudoConsole(dir, "Reply with the single word OK", "", settings, 120, 30)
+	console, err := StartAgentInPseudoConsole(dir, agentcli.Start{Task: "Reply with the single word OK", Settings: settings}, 120, 30)
 	if err != nil {
 		t.Fatal(err)
 	}

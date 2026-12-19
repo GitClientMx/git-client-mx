@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"git-client-mx/internal/agentcli"
 )
 
 // argsChildOut staat in de omgeving van TestArgsChild: het bestand waarin het kind zijn argumenten
@@ -45,7 +47,7 @@ func TestTaskReachesClaudeUnchanged(t *testing.T) {
 
 	for name, task := range taskCases {
 		t.Run(name, func(t *testing.T) {
-			want := append([]string{"-test.run=^TestArgsChild$"}, claudeArgs(task)...)
+			want := append([]string{"-test.run=^TestArgsChild$"}, taskArgs(task)...)
 
 			t.Run("console", func(t *testing.T) {
 				out := filepath.Join(t.TempDir(), "args.json")
@@ -115,24 +117,6 @@ func TestArgsChild(t *testing.T) {
 	}
 }
 
-func TestClaudeArgs(t *testing.T) {
-	if args := claudeArgs(""); args != nil {
-		t.Errorf("zonder opdracht = %q, verwacht geen argumenten", args)
-	}
-	if args := claudeArgs("-p hi"); !slices.Equal(args, []string{"--", "-p hi"}) {
-		t.Errorf("met opdracht = %q", args)
-	}
-
-	// Opties gaan vóór "--", anders leest Claude Code ze als deel van de opdracht.
-	settings := []string{"--settings", `C:\Users\x y\hooks\abc.json`}
-	if args := claudeArgs("", settings...); !slices.Equal(args, settings) {
-		t.Errorf("alleen opties = %q", args)
-	}
-	if args := claudeArgs("fix it", settings...); !slices.Equal(args, append(slices.Clone(settings), "--", "fix it")) {
-		t.Errorf("opties en opdracht = %q", args)
-	}
-}
-
 // npmShimText is een shim zoals npm hem maakt (cmd-shim) voor een globaal geïnstalleerde Claude Code.
 const npmShimText = "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n" +
 	"IF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\n" +
@@ -164,7 +148,7 @@ func writeShim(t *testing.T, text string) (dir, shim, script string) {
 // opdracht uit taskCases.
 func TestResolveClaude(t *testing.T) {
 	t.Run("programma", func(t *testing.T) {
-		path, args, err := resolveClaude(`C:\Users\x\.local\bin\claude.exe`, "a & b")
+		path, args, err := resolveAgent(`C:\Users\x\.local\bin\claude.exe`, taskArgs("a & b"))
 		if err != nil || path != `C:\Users\x\.local\bin\claude.exe` || !slices.Equal(args, []string{"--", "a & b"}) {
 			t.Errorf("claude.exe = %q %q, %v", path, args, err)
 		}
@@ -172,7 +156,7 @@ func TestResolveClaude(t *testing.T) {
 
 	t.Run("batchbestand zonder opdracht", func(t *testing.T) {
 		// Zoals voorheen: zonder argumenten staat er niets van de gebruiker op de commandoregel.
-		path, args, err := resolveClaude(`C:\npm\claude.cmd`, "")
+		path, args, err := resolveAgent(`C:\npm\claude.cmd`, taskArgs(""))
 		if err != nil || path != `C:\npm\claude.cmd` || args != nil {
 			t.Errorf("claude.cmd zonder opdracht = %q %q, %v", path, args, err)
 		}
@@ -180,13 +164,13 @@ func TestResolveClaude(t *testing.T) {
 
 	t.Run("onbekend batchbestand", func(t *testing.T) {
 		_, shim, _ := writeShim(t, "@echo off\r\nsomething-else.exe %*\r\n")
-		if _, _, err := resolveClaude(shim, "fix it"); !errors.Is(err, ErrClaudeScript) {
+		if _, _, err := resolveAgent(shim, taskArgs("fix it")); !errors.Is(err, ErrClaudeScript) {
 			t.Errorf("fout = %v, verwacht ErrClaudeScript", err)
 		}
 	})
 
 	t.Run("ander soort script", func(t *testing.T) {
-		if _, _, err := resolveClaude(`C:\tools\claude.ps1`, "fix it"); !errors.Is(err, ErrClaudeScript) {
+		if _, _, err := resolveAgent(`C:\tools\claude.ps1`, taskArgs("fix it")); !errors.Is(err, ErrClaudeScript) {
 			t.Errorf("fout = %v, verwacht ErrClaudeScript", err)
 		}
 	})
@@ -199,7 +183,7 @@ func TestResolveClaude(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		path, args, err := resolveClaude(shim, "a | b")
+		path, args, err := resolveAgent(shim, taskArgs("a | b"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -229,7 +213,7 @@ func TestResolveClaude(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		_, args, err := resolveClaude(shim, "x")
+		_, args, err := resolveAgent(shim, taskArgs("x"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -243,7 +227,7 @@ func TestResolveClaude(t *testing.T) {
 		if err := os.Remove(script); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := resolveClaude(shim, "fix it"); !errors.Is(err, ErrClaudeScript) {
+		if _, _, err := resolveAgent(shim, taskArgs("fix it")); !errors.Is(err, ErrClaudeScript) {
 			t.Errorf("fout = %v, verwacht ErrClaudeScript", err)
 		}
 	})
@@ -256,7 +240,7 @@ func TestResolveClaude(t *testing.T) {
 		_, shim, _ := writeShim(t, npmShimText)
 
 		for name, task := range taskCases {
-			path, args, err := resolveClaude(shim, task)
+			path, args, err := resolveAgent(shim, taskArgs(task))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -273,4 +257,11 @@ func TestResolveClaude(t *testing.T) {
 			}
 		}
 	})
+}
+
+// taskArgs zijn de argumenten van Claude Code met alleen een opdracht.
+func taskArgs(task string) []string {
+	cli, _ := agentcli.Lookup(agentcli.Claude)
+
+	return cli.Args(agentcli.Start{Task: task})
 }
