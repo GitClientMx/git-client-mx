@@ -698,6 +698,11 @@ export function smallThings(overrides: Partial<SmallThings> = {}): SmallThings {
       { name: 'branch_title', label: 'Branch title', provider },
       { name: 'task_label', label: 'Task label', provider },
     ],
+    clouds: [
+      { id: 'mistral', name: 'Mistral', host: 'api.mistral.ai', keyUrl: 'https://console.mistral.ai/api-keys', hasKey: false, model: '' },
+      { id: 'gemini', name: 'Google Gemini', host: 'generativelanguage.googleapis.com', keyUrl: 'https://aistudio.google.com/apikey', hasKey: false, model: '' },
+      { id: 'openai', name: 'OpenAI', host: 'api.openai.com', keyUrl: 'https://platform.openai.com/api-keys', hasKey: false, model: '' },
+    ],
     ...overrides,
   };
 }
@@ -1258,6 +1263,21 @@ export function createFakeBackend(): FakeBackend {
       );
     }),
     saveLocalKey: () => vi.fn<Backend['saveLocalKey']>((key) => Promise.resolve(assistantStatus({ smallThings: smallThings({ hasKey: key !== '' }) }))),
+    saveCloudKey: () => vi.fn<Backend['saveCloudKey']>((provider, key) => {
+      const base = smallThings();
+
+      return Promise.resolve(
+        assistantStatus({ smallThings: { ...base, clouds: base.clouds.map((c) => (c.id === provider ? { ...c, hasKey: key !== '' } : c)) } }),
+      );
+    }),
+    cloudModels: () => vi.fn<Backend['cloudModels']>().mockResolvedValue(['mistral-large-latest', 'mistral-small-latest']),
+    saveCloudModel: () => vi.fn<Backend['saveCloudModel']>((provider, model) => {
+      const base = smallThings();
+
+      return Promise.resolve(
+        assistantStatus({ smallThings: { ...base, clouds: base.clouds.map((c) => (c.id === provider ? { ...c, hasKey: true, model } : c)) } }),
+      );
+    }),
     resolveApproval: () => vi.fn<Backend['resolveApproval']>().mockResolvedValue(undefined),
     suggestBranchTitle: () => vi.fn<Backend['suggestBranchTitle']>().mockResolvedValue({ title: 'Fix the retry logic', slug: 'fix-the-retry-logic', provider: 'claude', model: 'claude-haiku-5-5' }),
     previewBranchTitle: () => vi.fn<Backend['previewBranchTitle']>().mockResolvedValue(fakePreview('p6', 'branch_title', 'branch title')),

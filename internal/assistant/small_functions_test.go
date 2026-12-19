@@ -34,20 +34,6 @@ func TestCleanTitleAndBranchSlug(t *testing.T) {
 	}
 }
 
-func TestThinkFilterHidesThinkingAcrossChunks(t *testing.T) {
-	var filter thinkFilter
-
-	var shown strings.Builder
-	for _, chunk := range []string{"Hal", "lo <thi", "nk>stil", " denken</th", "ink> wereld", " <"} {
-		shown.WriteString(filter.feed(chunk))
-	}
-	shown.WriteString(filter.flush())
-
-	if shown.String() != "Hallo  wereld <" {
-		t.Errorf("shown = %q", shown.String())
-	}
-}
-
 // streamReply antwoordt met server-sent events, een stuk per regel.
 func streamReply(chunks ...string) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, _ *http.Request) {

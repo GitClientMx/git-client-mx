@@ -149,6 +149,54 @@ export enum Class {
 };
 
 /**
+ * CloudStatus is wat Instellingen van een aanbieder in de cloud weet; nooit de sleutel.
+ */
+export class CloudStatus {
+    "id": string;
+    "name": string;
+    "host": string;
+    "keyUrl": string;
+    "hasKey": boolean;
+
+    /**
+     * Model is het gekozen model, of leeg.
+     */
+    "model": string;
+
+    /** Creates a new CloudStatus instance. */
+    constructor($$source: Partial<CloudStatus> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("host" in $$source)) {
+            this["host"] = "";
+        }
+        if (!("keyUrl" in $$source)) {
+            this["keyUrl"] = "";
+        }
+        if (!("hasKey" in $$source)) {
+            this["hasKey"] = false;
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CloudStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CloudStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CloudStatus($$parsedSource as Partial<CloudStatus>);
+    }
+}
+
+/**
  * Command is een git-commando dat Claude uitvoerde, of probeerde.
  */
 export class Command {
@@ -1187,7 +1235,7 @@ export class SmallFunction {
     "label": string;
 
     /**
-     * Provider is "claude" of "local": de keuze voor deze functie, of de standaard als er geen is.
+     * Provider is "claude", "local" of een aanbieder in de cloud (zie Clouds): de keuze voor deze functie, of de standaard.
      */
     "provider": string;
 
@@ -1255,6 +1303,11 @@ export class SmallThings {
      */
     "functions": SmallFunction[];
 
+    /**
+     * Clouds zijn de aanbieders in de cloud, met of er een sleutel is en welk model gekozen is.
+     */
+    "clouds": CloudStatus[];
+
     /** Creates a new SmallThings instance. */
     constructor($$source: Partial<SmallThings> = {}) {
         if (!("provider" in $$source)) {
@@ -1281,6 +1334,9 @@ export class SmallThings {
         if (!("functions" in $$source)) {
             this["functions"] = [];
         }
+        if (!("clouds" in $$source)) {
+            this["clouds"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -1290,9 +1346,13 @@ export class SmallThings {
      */
     static createFrom($$source: any = {}): SmallThings {
         const $$createField7_0 = $$createType26;
+        const $$createField8_0 = $$createType28;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("functions" in $$parsedSource) {
             $$parsedSource["functions"] = $$createField7_0($$parsedSource["functions"]);
+        }
+        if ("clouds" in $$parsedSource) {
+            $$parsedSource["clouds"] = $$createField8_0($$parsedSource["clouds"]);
         }
         return new SmallThings($$parsedSource as Partial<SmallThings>);
     }
@@ -1428,7 +1488,7 @@ export class SpecRequest {
      * Creates a new SpecRequest instance from a string or object.
      */
     static createFrom($$source: any = {}): SpecRequest {
-        const $$createField2_0 = $$createType28;
+        const $$createField2_0 = $$createType30;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("comments" in $$parsedSource) {
             $$parsedSource["comments"] = $$createField2_0($$parsedSource["comments"]);
@@ -1459,7 +1519,7 @@ export class SplitSuggestion {
      * Creates a new SplitSuggestion instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitSuggestion {
-        const $$createField0_0 = $$createType30;
+        const $$createField0_0 = $$createType32;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField0_0($$parsedSource["commits"]);
@@ -1511,9 +1571,9 @@ export class Status {
      * Creates a new Status instance from a string or object.
      */
     static createFrom($$source: any = {}): Status {
-        const $$createField2_0 = $$createType32;
-        const $$createField3_0 = $$createType33;
-        const $$createField4_0 = $$createType34;
+        const $$createField2_0 = $$createType34;
+        const $$createField3_0 = $$createType35;
+        const $$createField4_0 = $$createType36;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -1547,7 +1607,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType36;
+        const $$createField0_0 = $$createType38;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1643,7 +1703,7 @@ export class TaskProposal {
      * Creates a new TaskProposal instance from a string or object.
      */
     static createFrom($$source: any = {}): TaskProposal {
-        const $$createField0_0 = $$createType38;
+        const $$createField0_0 = $$createType40;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tasks" in $$parsedSource) {
             $$parsedSource["tasks"] = $$createField0_0($$parsedSource["tasks"]);
@@ -1706,7 +1766,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType40;
+        const $$createField1_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1782,17 +1842,19 @@ const $$createType23 = SmellVerdict.createFrom;
 const $$createType24 = $Create.Array($$createType23);
 const $$createType25 = SmallFunction.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = SpecComment.createFrom;
+const $$createType27 = CloudStatus.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = services$0.SplitCommit.createFrom;
+const $$createType29 = SpecComment.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = Model.createFrom;
+const $$createType31 = services$0.SplitCommit.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = SmallThings.createFrom;
-const $$createType34 = settings$0.MCPActions.createFrom;
-const $$createType35 = StorySentence.createFrom;
-const $$createType36 = $Create.Array($$createType35);
-const $$createType37 = services$0.PlannedTask.createFrom;
+const $$createType33 = Model.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = SmallThings.createFrom;
+const $$createType36 = settings$0.MCPActions.createFrom;
+const $$createType37 = StorySentence.createFrom;
 const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = TourFolderNote.createFrom;
+const $$createType39 = services$0.PlannedTask.createFrom;
 const $$createType40 = $Create.Array($$createType39);
+const $$createType41 = TourFolderNote.createFrom;
+const $$createType42 = $Create.Array($$createType41);

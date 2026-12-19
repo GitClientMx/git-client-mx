@@ -131,6 +131,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_problem: 'Claude could not give an answer.',
   assistant_local_problem: 'The local model could not give an answer.',
   assistant_local_endpoint: 'The local model endpoint cannot be used.',
+  assistant_cloud_problem: 'The AI provider could not give an answer.',
+  assistant_cloud_setup: 'The AI provider needs a key and a model first. Set them under Settings, Claude, Small things.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
   assistant_confirm_required:
     'This repository is set to show what is sent to Claude first, and this function cannot show that beforehand. ' +

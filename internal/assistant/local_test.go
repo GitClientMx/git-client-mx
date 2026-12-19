@@ -17,6 +17,16 @@ import (
 	"git-client-mx/internal/settings"
 )
 
+// chatRequest is het verzoek zoals het eindpunt het kreeg.
+type chatRequest struct {
+	Model    string `json:"model"`
+	Messages []struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	} `json:"messages"`
+	Stream bool `json:"stream"`
+}
+
 // localAPI bootst een lokaal eindpunt na dat het OpenAI-formaat spreekt; nooit een echt model.
 type localAPI struct {
 	hits    atomic.Int32

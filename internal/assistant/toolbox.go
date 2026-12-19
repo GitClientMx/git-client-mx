@@ -8,8 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go/v2"
-
+	"git-client-mx/internal/llm"
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/textutil"
 )
@@ -142,7 +141,7 @@ func (m *Manager) playbooks() []Playbook {
 }
 
 // playbookDefinition is de tool die een draaiboek laadt; de lijst met namen en wat ze doen staat in zijn beschrijving.
-func playbookDefinition(playbooks []Playbook) anthropic.BetaToolUnionParam {
+func playbookDefinition(playbooks []Playbook) llm.Tool {
 	var b strings.Builder
 	b.WriteString("Load a written-out way of working for a common request, then follow it. Available:\n")
 
@@ -160,23 +159,21 @@ func playbookDefinition(playbooks []Playbook) anthropic.BetaToolUnionParam {
 		b.WriteString("\n")
 	}
 
-	return anthropic.BetaToolUnionParam{OfTool: &anthropic.BetaToolParam{
+	return llm.Tool{
 		Name:        "playbook",
-		Description: anthropic.String(b.String()),
-		InputSchema: anthropic.BetaToolInputSchemaParam{
-			Properties: map[string]any{
-				"name":      map[string]any{"type": "string", "enum": names, "description": "Which playbook"},
-				"arguments": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}, "description": "The arguments of the playbook, as text"},
-			},
-			Required: []string{"name"},
+		Description: b.String(),
+		Properties: map[string]any{
+			"name":      map[string]any{"type": "string", "enum": names, "description": "Which playbook"},
+			"arguments": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}, "description": "The arguments of the playbook, as text"},
 		},
-	}}
+		Required: []string{"name"},
+	}
 }
 
 // tools zijn alle tools voor Claude, in een vaste volgorde: de ingebouwde, het draaiboek, dan die van de app op naam. Een vaste lijst houdt de
 // cache van de prompt heel van ronde tot ronde (tot de gebruiker een groep aan- of uitzet). Zijn het er veel, dan komt er een zoektool bij en
 // zijn alle tools buiten coreTools uitgesteld.
-func (m *Manager) tools() []anthropic.BetaToolUnionParam {
+func (m *Manager) tools() []llm.Tool {
 	list := slices.Clone(toolDefinitions)
 
 	if playbooks := m.playbooks(); len(playbooks) > 0 {
@@ -186,9 +183,7 @@ func (m *Manager) tools() []anthropic.BetaToolUnionParam {
 	specs := m.specs()
 	deferred := len(specs) > deferAbove
 	if deferred {
-		list = append(list, anthropic.BetaToolUnionParam{OfToolSearchToolBm25_20251119: &anthropic.BetaToolSearchToolBm25_20251119Param{
-			Type: anthropic.BetaToolSearchToolBm25_20251119TypeToolSearchToolBm25_20251119,
-		}})
+		list = append(list, llm.Tool{Builtin: llm.BuiltinToolSearch})
 	}
 
 	for _, spec := range specs {
@@ -199,15 +194,13 @@ func (m *Manager) tools() []anthropic.BetaToolUnionParam {
 			description = actionNote + description
 		}
 
-		tool := &anthropic.BetaToolParam{
+		list = append(list, llm.Tool{
 			Name:        spec.Name,
-			Description: anthropic.String(description),
-			InputSchema: anthropic.BetaToolInputSchemaParam{Properties: properties, Required: required},
-		}
-		if deferred && !slices.Contains(coreTools, spec.Name) {
-			tool.DeferLoading = anthropic.Bool(true)
-		}
-		list = append(list, anthropic.BetaToolUnionParam{OfTool: tool})
+			Description: description,
+			Properties:  properties,
+			Required:    required,
+			Deferred:    deferred && !slices.Contains(coreTools, spec.Name),
+		})
 	}
 
 	return list

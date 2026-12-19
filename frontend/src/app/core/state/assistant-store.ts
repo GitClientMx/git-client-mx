@@ -218,7 +218,7 @@ export class AssistantStore {
     this.statusState.set(await this.backend.saveSmallThings(provider, endpoint, model, confirmRemote));
   }
 
-  /** Wie een kleine functie doet: "claude" of "local". */
+  /** Wie een kleine functie doet: "claude", "local" of een aanbieder in de cloud ("mistral", "gemini", "openai"). */
   providerOf(name: string): string {
 
     const things = this.statusState()?.smallThings;
@@ -236,6 +236,24 @@ export class AssistantStore {
   async saveLocalKey(key: string): Promise<void> {
 
     this.statusState.set(await this.backend.saveLocalKey(key));
+  }
+
+  /** Controleert en bewaart de sleutel van een aanbieder in de cloud; leeg haalt hem weg. Een verkeerde sleutel geeft `assistant_key_rejected`. */
+  async saveCloudKey(provider: string, key: string): Promise<void> {
+
+    this.statusState.set(await this.backend.saveCloudKey(provider, key));
+  }
+
+  /** De chatmodellen die een aanbieder in de cloud nu aanbiedt. */
+  cloudModels(provider: string): Promise<string[]> {
+
+    return this.backend.cloudModels(provider);
+  }
+
+  /** Kiest het model van een aanbieder in de cloud. */
+  async saveCloudModel(provider: string, model: string): Promise<void> {
+
+    this.statusState.set(await this.backend.saveCloudModel(provider, model));
   }
 
   /** Wist het gestreamde antwoord, voor een nieuwe aanroep van een kleine functie. */

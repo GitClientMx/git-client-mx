@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, Signal, computed, effect, inject, s
 
 import { SentGate } from '../../core/state/prompt-gate';
 import { PromptPart, PromptPreview } from '../../core/wails/backend';
+import { providerName } from '../../shared/ai-providers';
 import { splitRedacted } from '../../shared/redacted-text';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { hasRemaining, isFenceLine, keptText, lineId, partLines } from './struck';
@@ -187,7 +188,7 @@ export class SentDialog {
   protected readonly preview = this.data.preview;
   /** Of de tekst naar een lokaal model gaat (roadmap 74); leeg is Claude. */
   protected readonly local = this.data.preview.prompt.provider === 'local';
-  protected readonly recipient = this.local ? 'the local model' : 'Claude';
+  protected readonly recipient = this.local ? 'the local model' : providerName(this.data.preview.prompt.provider);
   protected readonly destination = this.data.preview.prompt.destination || 'api.anthropic.com';
   protected readonly confirm = signal(this.data.preview.confirm);
   /** De doorgestreepte onderdelen: het id van een stuk, of van een regel ervan (`stuk#regel`). */

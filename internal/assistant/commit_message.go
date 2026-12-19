@@ -75,8 +75,8 @@ func CompleteCommitMessage(ctx context.Context, runner *git.Runner, prompt Promp
 	return suggestion, nil
 }
 
-// CompleteCommitMessageLocal doet hetzelfde als CompleteCommitMessage, met het lokale model van target in plaats van Claude.
-// Een fout van het eindpunt komt als LocalError terug; er is geen terugval op Claude.
+// CompleteCommitMessageLocal doet hetzelfde als CompleteCommitMessage, met het lokale model of de aanbieder in de cloud van
+// target in plaats van Claude. Een fout komt als LocalError of CloudError terug; er is geen terugval op Claude.
 func CompleteCommitMessageLocal(ctx context.Context, runner *git.Runner, prompt Prompt, target LocalTarget, excluded []string, onText func(string)) (CommitMessage, error) {
 	text, err := prompt.CompleteLocalStream(ctx, runner.Commands(), target, excluded, onText)
 	if err != nil {
@@ -85,9 +85,9 @@ func CompleteCommitMessageLocal(ctx context.Context, runner *git.Runner, prompt 
 
 	suggestion := parseCommitMessage(text)
 	if suggestion.Summary == "" {
-		return CommitMessage{}, LocalError{LocalInvalid, "the answer has no commit message"}
+		return CommitMessage{}, target.invalid("the answer has no commit message")
 	}
-	suggestion.Provider, suggestion.Model = ProviderLocal, target.Model
+	suggestion.Provider, suggestion.Model = target.label(), target.Model
 
 	return suggestion, nil
 }
