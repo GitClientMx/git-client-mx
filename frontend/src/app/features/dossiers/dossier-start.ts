@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, signal, viewChild } from '@angular/core';
 
-import { AGENT_MODELS, AgentModelStore } from '../../core/state/agent-model-store';
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { AskFirstStore } from '../../core/state/ask-first-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { StartDraftFields, StartDraftStore } from '../../core/state/start-draft-store';
@@ -92,7 +92,6 @@ export class DossierStart {
   }
 
   protected readonly askFirst = inject(AskFirstStore);
-  protected readonly models = AGENT_MODELS;
   protected readonly model = inject(AgentModelStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
   protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
@@ -133,6 +132,11 @@ export class DossierStart {
     this.start.set((event.target as HTMLSelectElement).value as AgentStart);
   }
 
+  protected setCli(event: Event): void {
+
+    this.model.setCli((event.target as HTMLSelectElement).value);
+  }
+
   protected setModel(event: Event): void {
 
     this.model.set((event.target as HTMLSelectElement).value);
@@ -159,6 +163,7 @@ export class DossierStart {
         attempts: this.attempts(),
         start: this.start(),
         askFirst: this.asking(),
+        cli: this.model.cli(),
         model: this.model.model(),
       });
 

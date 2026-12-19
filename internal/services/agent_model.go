@@ -73,3 +73,27 @@ func (w *Workspace) agentModelOf(ctx context.Context, root, branch string) agent
 
 	return standard
 }
+
+// AgentCLI is een agent om uit te kiezen bij een nieuwe agent: een programma in de terminal, zoals Claude Code of
+// Mistral Vibe.
+type AgentCLI struct {
+	// ID is wat NewAgents.CLI aanneemt: "claude", "vibe", "gemini" of "codex".
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Models zijn de modellen om uit te kiezen; leeg (niet in de lijst) is de standaard van de agent.
+	Models []string `json:"models"`
+	// Installed: het programma staat op het PATH. Zonder kun je de agent wel aanmaken, maar niet starten.
+	Installed bool `json:"installed"`
+}
+
+// AgentCLIs geeft de agents die de app kan starten, Claude Code eerst.
+func (s *WorktreeService) AgentCLIs() []AgentCLI {
+	all := agentcli.All()
+	list := make([]AgentCLI, 0, len(all))
+	for _, cli := range all {
+		_, err := s.lookPath(cli.Program())
+		list = append(list, AgentCLI{ID: cli.ID(), Name: cli.Name(), Models: cli.Models(), Installed: err == nil})
+	}
+
+	return list
+}

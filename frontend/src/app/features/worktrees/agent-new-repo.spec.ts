@@ -33,7 +33,7 @@ describe('Agents in een nieuwe repository', () => {
     backend.createAgents.mockResolvedValue([]);
     await open();
 
-    const started = await TestBed.inject(AgentLaunchActions).start({ name: 'first', task: '', attempts: 1, start: 'none', askFirst: false, model: '' });
+    const started = await TestBed.inject(AgentLaunchActions).start({ name: 'first', task: '', attempts: 1, start: 'none', askFirst: false, cli: '', model: '' });
 
     expect(started).toBe(true);
     expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'first', base: '', attempts: 1, task: '', cli: '', model: '' });

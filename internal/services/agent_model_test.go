@@ -140,3 +140,23 @@ func TestAMissingAgentProgramNamesTheAgent(t *testing.T) {
 		t.Errorf("Claude Code = %+v", err)
 	}
 }
+
+func TestAgentCLIsSaysWhichAreInstalled(t *testing.T) {
+	t.Parallel()
+
+	service := &WorktreeService{lookPath: func(file string) (string, error) {
+		if file == "vibe" {
+			return `C:\bin\vibe.exe`, nil
+		}
+
+		return "", exec.ErrNotFound
+	}}
+
+	list := service.AgentCLIs()
+	if len(list) != 4 || list[0].ID != agentcli.Claude || list[0].Installed || list[0].Models[0] != "fable" {
+		t.Fatalf("AgentCLIs = %+v", list)
+	}
+	if list[1].ID != agentcli.Vibe || list[1].Name != "Mistral Vibe" || !list[1].Installed {
+		t.Errorf("Vibe = %+v", list[1])
+	}
+}

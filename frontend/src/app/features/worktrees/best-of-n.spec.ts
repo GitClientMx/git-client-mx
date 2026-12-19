@@ -30,6 +30,8 @@ describe('Best-of-N in de cockpit', () => {
   beforeEach(() => {
     localStorage.removeItem('agent-ask-first');
     localStorage.removeItem('agent-model');
+    localStorage.removeItem('agent-cli');
+    localStorage.removeItem('agent-model:vibe');
     backend = createFakeBackend();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
   });
@@ -146,7 +148,7 @@ describe('Best-of-N in de cockpit', () => {
       expect(form.querySelector('.new-agent__prefix')?.textContent).toBe('agent/');
       // Canvas D50: de branch staat al ingevuld met task en de datum, zoals op Dossiers.
       expect(nameField(form).value).toMatch(/^task-\d{4}$/);
-      expect(texts(form, '.new-agent__label')).toEqual(['Branch', 'Run', 'Start in', 'Model']);
+      expect(texts(form, '.new-agent__label')).toEqual(['Branch', 'Run', 'Start in', 'Agent', 'Model']);
       expect(attemptOptions(form).map((option) => option.textContent?.trim())).toEqual(['1', '2', '3']);
       expect(attemptOptions(form)[0]?.getAttribute('aria-checked')).toBe('true');
       expect(texts(form, '.new-agent__starts [role="radio"]')).toEqual(['In the app', 'Terminal window', "Don't start"]);
@@ -208,7 +210,7 @@ describe('Best-of-N in de cockpit', () => {
       expect(form.querySelector<HTMLInputElement>('.new-agent__ask input')?.disabled).toBe(true);
       form.querySelector('textarea')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', cli: '', model: '' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', cli: 'claude', model: '' }));
     });
 
     it('geeft het gekozen model mee en onthoudt het voor de volgende keer', async () => {
@@ -223,12 +225,37 @@ describe('Best-of-N in de cockpit', () => {
       choose(model, 'sonnet');
       button(form, 'Create agent')?.click();
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', cli: '', model: 'sonnet' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', cli: 'claude', model: 'sonnet' }));
       await vi.waitFor(() => expect(document.querySelector('form.new-agent')).toBeNull());
 
       const again = await openDialog(root);
 
       expect(again.querySelector<HTMLSelectElement>('#new-agent-model')?.value).toBe('sonnet');
+    });
+
+    it('start met de gekozen agent, met diens eigen modellen', async () => {
+      const root = await render();
+      const form = await openDialog(root);
+      const agent = form.querySelector<HTMLSelectElement>('#new-agent-cli') ?? undefined;
+
+      await vi.waitFor(() => expect([...(agent?.options ?? [])].map((option) => option.textContent?.trim()))
+        .toEqual(['Claude Code', 'Mistral Vibe', 'Gemini CLI (not installed)']));
+
+      choose(agent, 'gemini');
+      await vi.waitFor(() => expect(form.textContent).toContain('not on the PATH'));
+      choose(agent, 'vibe');
+      await vi.waitFor(() => expect(form.textContent).toContain('Mistral Vibe works on its own branch'));
+
+      const model = form.querySelector<HTMLSelectElement>('#new-agent-model') ?? undefined;
+
+      expect([...(model?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(['Default', 'mistral-medium', 'mistral-large-4']);
+
+      await fill(form, 'fix', 'Fix the parser', 1, 'none');
+      choose(model, 'mistral-large-4');
+      button(form, 'Create agent')?.click();
+
+      await vi.waitFor(() => expect(backend.createAgents)
+        .toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', cli: 'vibe', model: 'mistral-large-4' }));
     });
 
     it('houdt een ongeldige naam of een opdracht van één woord tegen', async () => {
@@ -259,7 +286,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(await openDialog(root), 'login', task, 1, 'terminal');
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create agent')?.click();
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, cli: '', model: '' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, cli: 'claude', model: '' }));
       await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, `${task}\n\n${ASK_FIRST}`));
       expect(backend.startAgent).not.toHaveBeenCalled();
       // Eén melding voor maken en starten, niet twee.
@@ -292,7 +319,7 @@ describe('Best-of-N in de cockpit', () => {
       await fill(await openDialog(root), 'fix', 'Fix the parser', 3, 'app');
       button(document.querySelector('form.new-agent') as HTMLElement, 'Create 3 agents')?.click();
 
-      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 3, task: 'Fix the parser', cli: '', model: '' }));
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 3, task: 'Fix the parser', cli: 'claude', model: '' }));
       await vi.waitFor(() => expect(backend.startTaskInApp).toHaveBeenCalledTimes(3));
       expect(backend.startTaskInApp.mock.calls.map((call) => call[1])).toEqual(worktrees.map((attempt) => attempt.path));
       expect(TestBed.inject(TerminalStore).terminals().map((terminal) => terminal.path)).toEqual(worktrees.map((attempt) => attempt.path));

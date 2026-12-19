@@ -202,6 +202,7 @@ import {
   PatchSource,
   NoticeService,
   NewAgents,
+  AgentCLI,
   OperationService,
   PublishHost,
   PublishInput,
@@ -492,6 +493,7 @@ export type {
   Rule,
   MergeQueueList,
   NewAgents,
+  AgentCLI,
   OperationState,
   FailedPick,
   GitFlowFinish,
@@ -3652,6 +3654,12 @@ export class Backend {
   createAgents(root: string, request: NewAgents): Promise<string[]> {
 
     return call(() => WorktreeService.CreateAgents(root, request));
+  }
+
+  /** De agents die de app kan starten (Claude Code eerst), met hun modellen en of hun programma op het PATH staat. */
+  agentClis(): Promise<AgentCLI[]> {
+
+    return call(() => WorktreeService.AgentCLIs());
   }
 
   /** Als `startAgent`, met `task` als eerste prompt van Claude Code; als los argument, nooit via een shell. */

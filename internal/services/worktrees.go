@@ -228,6 +228,8 @@ type WorktreeService struct {
 	launch    Launcher
 	terminals *TerminalService
 	statuses  *AgentStatuses
+	// lookPath zoekt het programma van een agent op het PATH (exec.LookPath; een test zet een andere).
+	lookPath func(file string) (string, error)
 	// queued zegt of een worktree in de merge-wachtrij staat; nil zonder wachtrij (NewMergeQueue zet hem).
 	queued func(path string) bool
 	// awaited zegt of een agent met wait_for_queue_event op de uitslag van een worktree wacht; nil zonder wachtrij.
@@ -278,6 +280,7 @@ func NewWorktreeService(workspace *Workspace, trash func(paths []string) error, 
 		launch:    launch,
 		terminals: terminals,
 		statuses:  statuses,
+		lookPath:  exec.LookPath,
 		trials:    defaultTrialRoot(),
 		conflicts: map[[2]string][]string{},
 		changed:   map[[2]string][]string{},

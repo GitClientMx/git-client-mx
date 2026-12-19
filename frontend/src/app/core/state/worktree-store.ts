@@ -275,16 +275,23 @@ export class WorktreeStore {
    * Maakt de agent-worktrees voor een opdracht vanaf de branch van de tab: één, of met meer
    * `attempts` de worktrees `<name>-1` tot en met `-N` als groep. Kiest daarna de worktree, of de
    * groep met de vergelijking. Met `announce` uit blijft de toast weg: startAgents met `created` meldt
-   * het maken dan samen met het starten.
+   * het maken dan samen met het starten. `agent` is de agent (`cli`, leeg is Claude Code) en zijn model (leeg: zijn standaard).
    *
    * @returns de paden op volgorde, of `null` als het mislukte (de reden staat in een toast).
    */
-  async createAgents(name: string, task: string, attempts: number, base = '', model = '', announce = true): Promise<string[] | null> {
+  async createAgents(
+    name: string,
+    task: string,
+    attempts: number,
+    base = '',
+    agent = { cli: '', model: '' },
+    announce = true,
+  ): Promise<string[] | null> {
 
     let paths: string[] | null = null;
 
     await this.act(async (root) => {
-      paths = await this.backend.createAgents(root, { name, base, attempts, task, cli: '', model });
+      paths = await this.backend.createAgents(root, { name, base, attempts, task, cli: agent.cli, model: agent.model });
     });
 
     if (paths === null) {
