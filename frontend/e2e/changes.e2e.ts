@@ -33,8 +33,8 @@ test('staget, toont de diff, commit en maakt de commit weer ongedaan', async ({ 
   await expect(page.getByText('No changes. The working tree matches the last commit.')).toBeVisible();
   expect(repository.lastSubject()).toBe('Regel en notities toegevoegd');
 
-  // Ongedaan maken zet de commit terug: de wijzigingen staan weer gestaged.
-  const undo = page.locator('app-undo-bar');
+  // Ongedaan maken zet de commit terug: de wijzigingen staan weer gestaged. Het aanbod is een melding rechtsonder.
+  const undo = page.locator('app-toast-item').filter({ has: page.getByRole('button', { name: 'Undo' }) });
 
   await expect(undo).toContainText('Regel en notities toegevoegd');
   await undo.getByRole('button', { name: 'Undo' }).click();

@@ -37,7 +37,7 @@ import { HealthNotice } from './features/health/health-notice';
 import { Lookup } from './features/lookup/lookup';
 import { LOOKUPS } from './features/lookup/lookups';
 import { StashNotice } from './features/stash/stash-notice';
-import { UndoBar } from './features/undo/undo-bar';
+import { UndoOffer } from './features/undo/undo-offer';
 import { UndoMenu } from './features/undo/undo-menu';
 import { AskpassPrompter } from './features/sync/askpass-dialog';
 import { SyncBar } from './features/sync/sync-bar';
@@ -75,7 +75,7 @@ const THEME_ICONS: Record<Theme, IconName> = { system: 'theme-system', light: 't
 @Component({
   selector: 'app-root',
   imports: [
-    RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, HealthNotice, UndoBar, UndoMenu, OperationBar,
+    RouterOutlet, RouterLink, RouterLinkActive, RepositoryTabs, RepositoryMenu, BranchMenu, SyncBar, SyncError, StashNotice, HealthNotice, UndoOffer, UndoMenu, OperationBar,
     AssistantPanel, TerminalPanel, Icon, Splitter, TextMenu, ToastViewport, CdkMenu, CdkMenuItem, CdkMenuTrigger,
   ],
   templateUrl: './app.html',

@@ -5,6 +5,8 @@ import { App, GUIDE_URL } from './app';
 import { routes } from './app.routes';
 import { RepositoryStore } from './core/state/repository-store';
 import { SyncStore } from './core/state/sync-store';
+import { ToastStore } from './core/state/toast-store';
+import { UndoStore } from './core/state/undo-store';
 import { AppError } from './core/wails/app-error';
 import { ChangeKind, UndoKind } from './core/wails/backend';
 import { describeError } from './core/wails/error-messages';
@@ -56,6 +58,12 @@ describe('App', () => {
   function button(scope: ParentNode, label: string): HTMLElement | undefined {
 
     return [...scope.querySelectorAll<HTMLElement>('button, [role="menuitem"]')].find((b) => b.textContent?.trim().startsWith(label));
+  }
+
+  /** De melding rechtsonder met de knop Undo, of `undefined` als die er niet is. */
+  function undoToast(root: HTMLElement): HTMLElement | undefined {
+
+    return [...root.querySelectorAll<HTMLElement>('app-toast-item')].find((item) => button(item, 'Undo') !== undefined);
   }
 
   it('toont geen knop om af te sluiten waar het kruisje de app al sluit', async () => {
@@ -311,10 +319,20 @@ describe('App', () => {
     backend.undoList.mockResolvedValue([commit, { ...commit, id: 'c0', title: 'Commit "Ouder"', blocked: 'head_moved' }]);
     backend.emitRepositoryChanged(REPOSITORY.root);
 
-    await vi.waitFor(() => expect(root.querySelector('app-undo-bar')?.textContent).toContain('Commit "Eerste".'));
-    button(root.querySelector('app-undo-bar') as HTMLElement, 'Undo')?.click();
+    // Het aanbod staat rechtsonder als melding, niet meer als balk onder de tabs.
+    const offer = await vi.waitFor(() => {
+      const found = undoToast(root);
+
+      expect(found?.textContent).toContain('Commit "Eerste".');
+
+      return found as HTMLElement;
+    });
+
+    expect(root.querySelector('app-undo-offer')?.textContent?.trim()).toBe('');
+    button(offer, 'Undo')?.click();
     await vi.waitFor(() => expect(backend.undo).toHaveBeenCalledWith(REPOSITORY.root, 'c1'));
     await vi.waitFor(() => expect(lastSuccessText()).toContain('Undone: Commit "Eerste".'));
+    await vi.waitFor(() => expect(undoToast(root)).toBeUndefined());
 
     root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Undo"]')?.click();
     await vi.waitFor(() => expect(document.querySelectorAll('.cdk-overlay-container .menu__item')).toHaveLength(3));
@@ -323,6 +341,27 @@ describe('App', () => {
 
     expect(older.disabled).toBe(true);
     expect(older.textContent).toContain('another commit was made');
+  });
+
+  it('vergeet het aanbod om ongedaan te maken bij het kruisje, zonder het in de statusbalk te bewaren', async () => {
+    const root = await renderOpen();
+
+    backend.undoList.mockResolvedValue([{ id: 'd1', kind: UndoKind.UndoDeleteBranch, title: 'Deleted branch "oud"', at: new Date(), blocked: '' }]);
+    backend.emitRepositoryChanged(REPOSITORY.root);
+
+    const offer = await vi.waitFor(() => {
+      const found = undoToast(root);
+
+      expect(found?.textContent).toContain('Deleted branch "oud".');
+
+      return found as HTMLElement;
+    });
+
+    offer.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
+
+    await vi.waitFor(() => expect(undoToast(root)).toBeUndefined());
+    expect(TestBed.inject(UndoStore).offer()).toBeNull();
+    expect(TestBed.inject(ToastStore).kept()).toHaveLength(0);
   });
 
   it('toont bij het starten dat het instellingenbestand kapot was', async () => {
