@@ -150,6 +150,20 @@ func TestAConversationRunsOnTheChosenCloud(t *testing.T) {
 		t.Errorf("Claude %d, requests %v", claude.hits, api.bodies)
 	}
 
+	// Het commandolog zegt waar de ronde heen ging, niet "claude".
+	rounds := 0
+	for _, entry := range s.options.Runner.Commands().Entries() {
+		if entry.Kind == ProviderClaude {
+			t.Errorf("a round is logged as Claude: %+v", entry)
+		}
+		if entry.Kind == ProviderMistral && strings.HasPrefix(entry.Command, "mistral mistral-large-latest @ 127.0.0.1:") {
+			rounds++
+		}
+	}
+	if rounds != 1 {
+		t.Errorf("%d rounds logged for Mistral", rounds)
+	}
+
 	// Een account zonder abonnement: een fout met de naam en de soort, zonder terugval op Claude.
 	s.options.CloudBases[ProviderMistral] = api.server402(t).URL + "/v1"
 	if err := s.Ask(ctx, id, "En nu?"); err != nil {
