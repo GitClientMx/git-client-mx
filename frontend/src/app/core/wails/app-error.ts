@@ -122,6 +122,8 @@ export type ErrorCode =
   | 'assistant_problem'
   | 'assistant_local_problem'
   | 'assistant_local_endpoint'
+  | 'assistant_cloud_problem'
+  | 'assistant_cloud_setup'
   | 'assistant_no_conflicts'
   | 'assistant_confirm_required'
   | 'assistant_no_preview'
@@ -265,6 +267,8 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'assistant_problem',
   'assistant_local_problem',
   'assistant_local_endpoint',
+  'assistant_cloud_problem',
+  'assistant_cloud_setup',
   'assistant_no_conflicts',
   'assistant_confirm_required',
   'assistant_no_preview',

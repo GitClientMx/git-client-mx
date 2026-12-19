@@ -11,6 +11,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { CopyText } from '../../shared/ui/copy-text';
 import { CommandMoment, commandTitle, duration, groupMoments, isModel, kindText, subcommand, toneOf } from './command-moments';
+import { isCloudProvider, providerName } from '../../shared/ai-providers';
 import { InputText } from '../../shared/ui/field-events';
 import { toggled } from '../../shared/toggled';
 
@@ -203,7 +204,11 @@ export class CommandLogPage {
 
   protected sentTitle(entry: CommandEntry): string {
 
-    return entry.kind === 'local' ? 'Sent to the local model' : 'Sent to Anthropic';
+    if (entry.kind === 'local') {
+      return 'Sent to the local model';
+    }
+
+    return isCloudProvider(entry.kind) ? `Sent to ${providerName(entry.kind)}` : 'Sent to Anthropic';
   }
 
   protected showEverything(): void {

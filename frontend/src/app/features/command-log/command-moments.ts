@@ -1,4 +1,5 @@
 import { CommandEntry } from '../../core/wails/backend';
+import { isCloudProvider, isModelKind, providerName } from '../../shared/ai-providers';
 import { plural } from '../../shared/format';
 
 /**
@@ -52,10 +53,10 @@ export function toneOf(entry: CommandEntry): CommandTone {
   return entry.readOnly ? 'read' : 'change';
 }
 
-/** Of de aanroep naar Claude of een lokaal model ging, in plaats van naar git. */
+/** Of de aanroep naar Claude, een lokaal model of een aanbieder in de cloud ging, in plaats van naar git. */
 export function isModel(entry: CommandEntry): boolean {
 
-  return entry.kind === 'claude' || entry.kind === 'local';
+  return isModelKind(entry.kind);
 }
 
 /** Het subcommando van git ("commit" uit "git commit -F -"), of het eerste woord. */
@@ -83,7 +84,7 @@ export function modelLabel(entry: CommandEntry): string {
 export function commandTitle(entry: CommandEntry): string {
 
   if (isModel(entry)) {
-    return `${entry.kind === 'claude' ? 'Claude' : 'Local model'}: ${modelLabel(entry)}`;
+    return `${providerName(entry.kind)}: ${modelLabel(entry)}`;
   }
 
   return `git ${subcommand(entry.command)}${entry.exitCode !== 0 ? ' failed' : ''}`;
@@ -98,6 +99,10 @@ export function kindText(entry: CommandEntry): string {
 
   if (entry.kind === 'local') {
     return 'A call to a local model; nothing in the repository changed';
+  }
+
+  if (isCloudProvider(entry.kind)) {
+    return `A call to ${providerName(entry.kind)}; nothing in the repository changed`;
   }
 
   return entry.readOnly ? 'Read: it only looks' : 'Change: it writes to the repository';

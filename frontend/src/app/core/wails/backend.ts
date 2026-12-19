@@ -693,6 +693,7 @@ export type {
   Status as AssistantStatus,
   SmallThings,
   SmallFunction,
+  CloudStatus,
   Finding,
   RestorePoint,
   Review,
@@ -4064,6 +4065,24 @@ export class Backend {
   saveLocalKey(key: string): Promise<AssistantStatus> {
 
     return call(() => AssistantService.SaveLocalKey(key));
+  }
+
+  /** Controleert de sleutel van een aanbieder in de cloud (Mistral, Gemini, OpenAI) bij die aanbieder en bewaart hem in de kluis; leeg haalt hem weg. */
+  saveCloudKey(provider: string, key: string): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveCloudKey(provider, key));
+  }
+
+  /** De chatmodellen die een aanbieder in de cloud nu aanbiedt; er moet een sleutel zijn. */
+  cloudModels(provider: string): Promise<string[]> {
+
+    return call(async () => (await AssistantService.CloudModels(provider)) ?? []);
+  }
+
+  /** Bewaart het model van een aanbieder in de cloud; leeg haalt de keuze weg. */
+  saveCloudModel(provider: string, model: string): Promise<AssistantStatus> {
+
+    return call(() => AssistantService.SaveCloudModel(provider, model));
   }
 
   /** Antwoordt op een preview die de backend zelf liet zien (event `approval`): versturen, zonder de doorgestreepte onderdelen, of niet. */

@@ -11,6 +11,7 @@ export {
     BranchTitle,
     BriefDraft,
     Class,
+    CloudStatus,
     Command,
     CommitMessage,
     Confirmation,

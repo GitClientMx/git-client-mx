@@ -202,4 +202,44 @@ describe('SmallThingsSettings', () => {
 
     await vi.waitFor(() => expect(backend.saveLocalKey).toHaveBeenCalledWith(''));
   });
+
+  it('vraagt bij een aanbieder in de cloud een sleutel en een model voor hij bewaart', async () => {
+    const root = await render();
+
+    choose(root, 'mistral');
+    await settle();
+
+    const panel = (): HTMLElement => root.querySelector<HTMLElement>('[data-cloud="mistral"]')!;
+
+    expect(chosen(root, 'mistral')).toEqual([true, true, true]);
+    expect(panel()).not.toBeNull();
+    expect(root.querySelector('.small__destination')?.textContent).toContain('api.mistral.ai');
+    expect(root.querySelector('.small__destination')?.textContent).not.toContain('api.anthropic.com');
+    expect(root.querySelector<HTMLButtonElement>('.small__actions button')?.disabled).toBe(true);
+
+    const key = panel().querySelector<HTMLInputElement>('input[type="password"]')!;
+
+    type(key, 'fake-mistral-key');
+    await settle();
+    Array.from(panel().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Save key')?.click();
+
+    await vi.waitFor(() => expect(backend.saveCloudKey).toHaveBeenCalledWith('mistral', 'fake-mistral-key'));
+    await vi.waitFor(() => expect(backend.cloudModels).toHaveBeenCalledWith('mistral'));
+    await settle();
+    expect(key.value).toBe('');
+
+    const select = panel().querySelector<HTMLSelectElement>('select')!;
+
+    await vi.waitFor(() => expect(select.options.length).toBe(3));
+    select.value = 'mistral-small-latest';
+    select.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => expect(backend.saveCloudModel).toHaveBeenCalledWith('mistral', 'mistral-small-latest'));
+    await settle();
+    expect(root.querySelector<HTMLButtonElement>('.small__actions button')?.disabled).toBe(false);
+
+    root.querySelector<HTMLButtonElement>('.small__actions button')?.click();
+
+    await vi.waitFor(() => expect(backend.saveSmallThings).toHaveBeenCalledWith('mistral', 'http://127.0.0.1:11434', '', false));
+  });
 });

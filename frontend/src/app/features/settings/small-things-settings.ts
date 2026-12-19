@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { ActionState } from '../../core/state/action-state';
+import { Backend, type CloudStatus } from '../../core/wails/backend';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { describeError } from '../../core/wails/error-messages';
-import { ChangedChecked, InputText } from '../../shared/ui/field-events';
+import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 
 /** Het eindpunt van Ollama; ook de standaard van de backend (assistant.DefaultLocalEndpoint). */
 export const DEFAULT_LOCAL_ENDPOINT = 'http://127.0.0.1:11434';
@@ -28,15 +29,20 @@ export function isLocalEndpoint(endpoint: string): boolean {
   return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127(\.\d{1,3}){3}$/.test(host);
 }
 
+/** Korte namen voor de knoppen per functie; de volledige naam staat op het paneel van de aanbieder. */
+const SHORT_NAMES: Readonly<Record<string, string>> = { gemini: 'Gemini' };
+
 /**
  * Bij Instellingen, tabblad Claude: wie de kleine dingen doet (het commitbericht, de titel van een branch, het label van een taak),
  * per functie te kiezen, als eigen kaart (canvas D40). Claude is de standaard;
  * een lokaal model (Ollama, llama.cpp-server, LM Studio) houdt de code op deze computer. Een eindpunt dat niet
- * op deze computer staat, vraagt een uitdrukkelijke bevestiging.
+ * op deze computer staat, vraagt een uitdrukkelijke bevestiging. Een aanbieder in de cloud (Mistral, Gemini, OpenAI) is
+ * voor wie geen Claude heeft: per aanbieder een sleutel, die de backend meteen controleert, en een model uit de lijst
+ * van de aanbieder zelf.
  */
 @Component({
   selector: 'app-small-things-settings',
-  imports: [InputText, ChangedChecked],
+  imports: [InputText, ChangedChecked, ChangedText],
   template: `
     <div class="small__head">
       <h2 class="small__title" id="small-title">Small things</h2>
@@ -44,35 +50,27 @@ export function isLocalEndpoint(endpoint: string): boolean {
     </div>
     <div class="small__body">
       <p class="small__intro">
-        Let a model on this computer write them, so the text stays here. Heavy work (resolving conflicts, review, questions) always goes to Claude.
+        Let a model on this computer write them, so the text stays here, or another AI provider if you have no Claude. Heavy work
+        (resolving conflicts, review, questions) always goes to Claude.
       </p>
       <div class="small__functions">
         @for (fn of functions(); track fn.name) {
           <div class="small__function">
             <span class="small__name" [id]="'small-fn-' + fn.name">{{ fn.label }}</span>
             <span class="view-switch" role="radiogroup" [attr.aria-labelledby]="'small-fn-' + fn.name" [attr.data-function]="fn.name">
-              <button
-                type="button"
-                role="radio"
-                class="view-switch__option view-switch__option--text"
-                value="claude"
-                [attr.aria-checked]="fn.provider === 'claude'"
-                [disabled]="busy()"
-                (click)="onFunction(fn.name, 'claude')"
-              >
-                Claude
-              </button>
-              <button
-                type="button"
-                role="radio"
-                class="view-switch__option view-switch__option--text"
-                value="local"
-                [attr.aria-checked]="fn.provider === 'local'"
-                [disabled]="busy()"
-                (click)="onFunction(fn.name, 'local')"
-              >
-                Local model
-              </button>
+              @for (option of options(); track option.value) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="view-switch__option view-switch__option--text"
+                  [value]="option.value"
+                  [attr.aria-checked]="fn.provider === option.value"
+                  [disabled]="busy()"
+                  (click)="onFunction(fn.name, option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              }
             </span>
           </div>
         }
@@ -134,6 +132,53 @@ export function isLocalEndpoint(endpoint: string): boolean {
         </div>
       }
 
+      @for (cloud of usedClouds(); track cloud.id) {
+        <div class="small__local" role="group" [attr.aria-label]="cloud.name" [attr.data-cloud]="cloud.id">
+          <p class="small__caps">{{ cloud.name }} <span>· text goes to {{ cloud.host }}</span></p>
+          <div class="small__fields">
+            <label class="small__label" [for]="'cloud-key-' + cloud.id">Key</label>
+            <div class="small__key">
+              <input
+                class="small__input mono"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                [id]="'cloud-key-' + cloud.id"
+                [placeholder]="cloud.hasKey ? 'A key is saved' : 'Paste the API key'"
+                [value]="cloudKeys()[cloud.id] ?? ''"
+                [disabled]="busy()"
+                (appInput)="onCloudKey(cloud.id, $event)"
+              />
+              <button type="button" class="quiet" [disabled]="busy() || (cloudKeys()[cloud.id] ?? '').trim() === ''" (click)="saveCloudKey(cloud.id)">
+                Save key
+              </button>
+              @if (cloud.hasKey) {
+                <button type="button" class="quiet" [disabled]="busy()" (click)="removeCloudKey(cloud.id)">Remove key</button>
+              } @else {
+                <button type="button" class="quiet" (click)="openKeyPage(cloud.keyUrl)">Get a key</button>
+              }
+            </div>
+            <label class="small__label" [for]="'cloud-model-' + cloud.id">Model</label>
+            @if (cloud.hasKey) {
+              <select class="small__input mono" [id]="'cloud-model-' + cloud.id" [disabled]="busy()" (appChange)="onCloudModel(cloud.id, $event)">
+                @if (cloud.model === '') {
+                  <option value="" selected>Choose a model</option>
+                }
+                @for (name of modelsOf(cloud); track name) {
+                  <option [value]="name" [selected]="name === cloud.model">{{ name }}</option>
+                }
+              </select>
+            } @else {
+              <span class="small__hint">Save a key first; the models come from {{ cloud.name }} itself.</span>
+            }
+          </div>
+          <p class="small__hint">
+            The key is checked with {{ cloud.name }} before it is saved, kept encrypted, and sent only to {{ cloud.host }}. The Claude key is
+            never sent there.
+          </p>
+        </div>
+      }
+
       @if (errorMessage(); as message) {
         <p class="small__error" role="alert">{{ message }}</p>
       }
@@ -141,12 +186,18 @@ export function isLocalEndpoint(endpoint: string): boolean {
     <div class="small__actions">
       <p class="small__destination" aria-live="polite">
         Text goes to
-        @if (!usesLocal()) {
+        @if (usesClaude()) {
           <span class="small__chip small__chip--claude">api.anthropic.com</span> Claude
-        } @else if (remote()) {
-          <span class="small__chip small__chip--remote mono">{{ host() }}</span> another machine
-        } @else {
-          <span class="small__chip small__chip--local mono">{{ host() }}</span> this computer
+        }
+        @if (usesLocal()) {
+          @if (remote()) {
+            <span class="small__chip small__chip--remote mono">{{ host() }}</span> another machine
+          } @else {
+            <span class="small__chip small__chip--local mono">{{ host() }}</span> this computer
+          }
+        }
+        @for (cloud of usedClouds(); track cloud.id) {
+          <span class="small__chip small__chip--claude mono">{{ cloud.host }}</span> {{ cloud.name }}
         }
       </p>
       <button type="button" class="button button--small" [class.button--primary]="canSave()" [disabled]="!canSave()" (click)="save()">
@@ -353,6 +404,7 @@ export function isLocalEndpoint(endpoint: string): boolean {
 export class SmallThingsSettings {
 
   private readonly assistant = inject(AssistantStore);
+  private readonly backend = inject(Backend);
   private readonly toasts = inject(ToastStore);
 
   protected readonly provider = signal('claude');
@@ -362,6 +414,10 @@ export class SmallThingsSettings {
   protected readonly endpoint = signal(DEFAULT_LOCAL_ENDPOINT);
   protected readonly model = signal('');
   protected readonly confirmRemote = signal(false);
+  /** Wat de gebruiker per aanbieder in de cloud als sleutel typt; leeg zodra hij bewaard is. */
+  protected readonly cloudKeys = signal<Record<string, string>>({});
+  /** De modellen per aanbieder, zoals de aanbieder ze gaf. */
+  protected readonly cloudModels = signal<Record<string, readonly string[]>>({});
   private readonly action = new ActionState();
 
   protected readonly busy = this.action.busy;
@@ -372,8 +428,19 @@ export class SmallThingsSettings {
   protected readonly functions = computed(() =>
     (this.assistant.smallThings()?.functions ?? []).map((fn) => ({ ...fn, provider: this.choices()[fn.name] ?? this.provider() })),
   );
+  protected readonly clouds = computed(() => this.assistant.smallThings()?.clouds ?? []);
+  /** De keuzes per functie: Claude, het lokale model en de aanbieders in de cloud. */
+  protected readonly options = computed(() => [
+    { value: 'claude', label: 'Claude' },
+    { value: 'local', label: 'Local model' },
+    ...this.clouds().map((cloud) => ({ value: cloud.id, label: SHORT_NAMES[cloud.id] ?? cloud.name })),
+  ]);
+  private readonly used = computed(() => new Set(this.functions().map((fn) => fn.provider)));
+  protected readonly usesClaude = computed(() => this.used().has('claude'));
   /** Of een functie naar het lokale model gaat: dan zijn eindpunt en model nodig. */
-  protected readonly usesLocal = computed(() => this.provider() === 'local' || Object.values(this.choices()).includes('local'));
+  protected readonly usesLocal = computed(() => this.used().has('local'));
+  /** De aanbieders in de cloud waar een functie naartoe gaat: elk heeft een sleutel en een model nodig. */
+  protected readonly usedClouds = computed(() => this.clouds().filter((cloud) => this.used().has(cloud.id)));
   protected readonly hasKey = computed(() => this.assistant.smallThings()?.hasKey ?? false);
   protected readonly remote = computed(() => !isLocalEndpoint(this.endpoint()));
   /** Waar de tekst heen gaat, zoals de gebruiker het typte. */
@@ -389,7 +456,9 @@ export class SmallThingsSettings {
       return false;
     }
 
-    return !this.usesLocal() || (this.model().trim() !== '' && (!this.remote() || this.confirmRemote()));
+    const localReady = !this.usesLocal() || (this.model().trim() !== '' && (!this.remote() || this.confirmRemote()));
+
+    return localReady && this.usedClouds().every((cloud) => cloud.hasKey && cloud.model !== '');
   });
   protected readonly errorMessage = computed(() => {
     const error = this.error();
@@ -402,6 +471,15 @@ export class SmallThingsSettings {
   });
 
   constructor() {
+
+    // Een aanbieder met een sleutel krijgt zijn modellen één keer, zodra hij in beeld komt.
+    effect(() => {
+      for (const cloud of this.usedClouds()) {
+        if (cloud.hasKey && untracked(() => this.cloudModels()[cloud.id]) === undefined) {
+          untracked(() => void this.loadModels(cloud.id));
+        }
+      }
+    });
 
     // De bewaarde keuze vult het formulier één keer, zodra de status er is.
     effect(() => {
@@ -451,6 +529,56 @@ export class SmallThingsSettings {
     await this.action.run(() => this.assistant.saveLocalKey(''));
   }
 
+  /** De modellen van een aanbieder; het gekozen model staat er altijd bij, ook als de lijst er nog niet is. */
+  protected modelsOf(cloud: CloudStatus): readonly string[] {
+
+    const models = this.cloudModels()[cloud.id] ?? [];
+
+    return cloud.model === '' || models.includes(cloud.model) ? models : [cloud.model, ...models];
+  }
+
+  protected onCloudKey(provider: string, value: string): void {
+
+    this.cloudKeys.update((keys) => ({ ...keys, [provider]: value }));
+  }
+
+  /** Controleert en bewaart de sleutel; het veld wordt meteen leeg, de sleutel blijft in de kluis. */
+  protected async saveCloudKey(provider: string): Promise<void> {
+
+    const result = await this.action.run(() => this.assistant.saveCloudKey(provider, this.cloudKeys()[provider] ?? ''));
+
+    if (result.ok) {
+      this.cloudKeys.update((keys) => ({ ...keys, [provider]: '' }));
+      await this.loadModels(provider);
+    }
+  }
+
+  protected async removeCloudKey(provider: string): Promise<void> {
+
+    await this.action.run(() => this.assistant.saveCloudKey(provider, ''));
+  }
+
+  protected async onCloudModel(provider: string, model: string): Promise<void> {
+
+    await this.action.run(() => this.assistant.saveCloudModel(provider, model));
+  }
+
+  protected openKeyPage(url: string): void {
+
+    void this.backend.openUrl(url).catch(() => undefined);
+  }
+
+  private async loadModels(provider: string): Promise<void> {
+
+    this.cloudModels.update((all) => ({ ...all, [provider]: [] }));
+
+    const result = await this.action.run(() => this.assistant.cloudModels(provider));
+
+    if (result.ok) {
+      this.cloudModels.update((all) => ({ ...all, [provider]: result.value }));
+    }
+  }
+
   protected onEndpoint(value: string): void {
 
     this.endpoint.set(value);
@@ -470,9 +598,10 @@ export class SmallThingsSettings {
 
   protected async save(): Promise<void> {
 
-    // Er is geen aparte keuze voor de standaard meer (canvas D40): die is het lokale model als alle functies dat gebruiken, anders Claude.
+    // Er is geen aparte keuze voor de standaard meer (canvas D40): die is wie alle functies doet als dat er één is, anders Claude.
     const functions = this.functions();
-    const provider = functions.length > 0 && functions.every((fn) => fn.provider === 'local') ? 'local' : 'claude';
+    const first = functions[0]?.provider ?? 'claude';
+    const provider = functions.every((fn) => fn.provider === first) ? first : 'claude';
 
     const result = await this.action.run(async () => {
       await this.assistant.saveSmallThings(provider, this.endpoint(), this.model(), this.confirmRemote());
