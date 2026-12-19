@@ -274,11 +274,12 @@ export class WorktreeStore {
   /**
    * Maakt de agent-worktrees voor een opdracht vanaf de branch van de tab: één, of met meer
    * `attempts` de worktrees `<name>-1` tot en met `-N` als groep. Kiest daarna de worktree, of de
-   * groep met de vergelijking.
+   * groep met de vergelijking. Met `announce` uit blijft de toast weg: startAgents met `created` meldt
+   * het maken dan samen met het starten.
    *
    * @returns de paden op volgorde, of `null` als het mislukte (de reden staat in een toast).
    */
-  async createAgents(name: string, task: string, attempts: number, base = '', model = ''): Promise<string[] | null> {
+  async createAgents(name: string, task: string, attempts: number, base = '', model = '', announce = true): Promise<string[] | null> {
 
     let paths: string[] | null = null;
 
@@ -294,9 +295,17 @@ export class WorktreeStore {
 
     if (attempts === 1) {
       this.select(created[0] ?? null);
-      this.toasts.success(`Created ${name} on agent/${name}.`);
     } else {
       this.selectGroup(name);
+    }
+
+    if (!announce) {
+      return created;
+    }
+
+    if (attempts === 1) {
+      this.toasts.success(`Created ${name} on agent/${name}.`);
+    } else {
       this.toasts.success(`Created ${name}-1 to ${name}-${attempts}, on agent/${name}-1 to agent/${name}-${attempts}.`);
     }
 
@@ -305,11 +314,13 @@ export class WorktreeStore {
 
   /**
    * Start Claude Code in elk van `worktrees`, met `task` als eerste prompt (leeg: zonder): in een
-   * eigen terminal, of met `inApp` in het terminalpaneel. Stopt bij de eerste fout.
+   * eigen terminal, of met `inApp` in het terminalpaneel. Stopt bij de eerste fout. Met `created`
+   * zijn de worktrees net stil gemaakt (createAgents zonder announce): de toast meldt dan ook dat,
+   * want één melding is genoeg; start Claude Code niet, dan staat naast de fout dat ze er wel zijn.
    *
    * @returns de terminals in de app die startten, ook als een latere niet startte.
    */
-  async startAgents(worktrees: WorktreeInfo[], task: string, inApp: boolean): Promise<Terminal[]> {
+  async startAgents(worktrees: WorktreeInfo[], task: string, inApp: boolean, created = false): Promise<Terminal[]> {
 
     const started: Terminal[] = [];
     const names: string[] = [];
@@ -325,8 +336,14 @@ export class WorktreeStore {
       }
     }, false);
 
-    if (ok && names.length > 0) {
-      this.toasts.success(`Started Claude Code in ${listText(names)}${inApp ? ', in the terminal panel' : ''}.`);
+    const where = inApp ? ', in the terminal panel' : '';
+
+    if (created && ok && names.length > 0) {
+      this.toasts.success(`Created ${listText(names)} and started Claude Code in ${names.length === 1 ? 'it' : 'them'}${where}.`);
+    } else if (created && worktrees.length > 0) {
+      this.toasts.success(`Created ${listText(worktrees.map((worktree) => worktree.name))}.`);
+    } else if (ok && names.length > 0) {
+      this.toasts.success(`Started Claude Code in ${listText(names)}${where}.`);
     }
 
     return started;

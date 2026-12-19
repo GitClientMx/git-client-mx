@@ -18,7 +18,7 @@ import {
   worktree,
   worktreeList,
 } from '../../testing/fake-backend';
-import { lastErrorText, lastErrorToast, lastSuccessText } from '../../testing/toasts';
+import { lastErrorText, lastErrorToast, lastSuccessText, successToasts } from '../../testing/toasts';
 import { attemptDuration, attemptReview, attemptSmells, attemptTests, firstLine, statText } from './attempt-text';
 import { agentNameError, taskError } from './agent-rules';
 import { ASK_FIRST } from './ask-first';
@@ -262,7 +262,9 @@ describe('Best-of-N in de cockpit', () => {
       await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, { name: 'login', base: '', attempts: 1, task, model: '' }));
       await vi.waitFor(() => expect(backend.startTask).toHaveBeenCalledWith(REPOSITORY.root, login.path, `${task}\n\n${ASK_FIRST}`));
       expect(backend.startAgent).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(lastSuccessText()).toContain('Started Claude Code in login.'));
+      // Eén melding voor maken en starten, niet twee.
+      await vi.waitFor(() => expect(lastSuccessText()).toContain('Created login and started Claude Code in it.'));
+      expect(successToasts()).toHaveLength(1);
     });
 
     it('start Claude Code zonder opdracht zoals voorheen, of helemaal niet', async () => {
@@ -297,7 +299,8 @@ describe('Best-of-N in de cockpit', () => {
 
       // De groep is gekozen: rechts staan de pogingen naast elkaar.
       await vi.waitFor(() => expect(texts(root, '.attempt__name')).toEqual(['fix-1', 'fix-2', 'fix-3']));
-      expect(lastSuccessText()).toContain('Started Claude Code in fix-1, fix-2 and fix-3, in the terminal panel.');
+      expect(lastSuccessText()).toContain('Created fix-1, fix-2 and fix-3 and started Claude Code in them, in the terminal panel.');
+      expect(successToasts()).toHaveLength(1);
     });
 
     it('stopt bij de eerste poging waarin Claude Code niet start', async () => {
@@ -311,6 +314,8 @@ describe('Best-of-N in de cockpit', () => {
 
       await vi.waitFor(() => expect(lastErrorText()).toContain('installed as a script'));
       expect(backend.startTask).toHaveBeenCalledTimes(1);
+      // De worktrees zijn er wel: dat staat naast de fout.
+      expect(lastSuccessText()).toContain('Created fix-1 and fix-2.');
     });
   });
 
