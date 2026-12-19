@@ -29,6 +29,8 @@ const (
 	ProblemConfirm = "confirm"
 	// ProblemDeclined: de gebruiker verstuurde de preview van een ronde niet; er ging niets naar Claude.
 	ProblemDeclined = "declined"
+	// ProblemCloud: een aanbieder in de cloud gaf een fout; Detail is "naam: soort: melding", zoals bij CodeCloudProblem.
+	ProblemCloud = "cloud"
 )
 
 // Problem is wat er misging: een soort, en de tekst van de API of de fout erbij.
@@ -78,6 +80,10 @@ func classify(err error) Problem {
 	// Niemand om de preview aan te tonen (approve): de instelling blijft gelden.
 	if serviceErr, ok := errors.AsType[*services.Error](err); ok && serviceErr.Code == CodeConfirmRequired {
 		return Problem{Kind: ProblemConfirm}
+	}
+
+	if cloud, ok := errors.AsType[CloudError](err); ok {
+		return Problem{Kind: ProblemCloud, Detail: cloudDetail(cloud)}
 	}
 
 	var apiErr *anthropic.Error

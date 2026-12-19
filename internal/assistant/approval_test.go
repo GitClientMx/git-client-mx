@@ -277,7 +277,7 @@ func TestResolvingAnUnknownApprovalDoesNothing(t *testing.T) {
 func TestRoundMessageReplacesAStruckToolResult(t *testing.T) {
 	r := resultRound([]roundResult{{id: "a", text: "eerste"}, {id: "b", text: "tweede\nregel"}}, []string{"one", "two"})
 
-	prompt := r.prompt("assistant chat", DefaultModel, "sys", "/x", 2)
+	prompt := r.prompt("assistant chat", Route{Model: DefaultModel, Label: ProviderClaude, Destination: "api.anthropic.com"}, "sys", "/x", 2)
 	if prompt.Label != "assistant chat, round 2" || len(prompt.Parts) != 2 || !prompt.Parts[1].Optional {
 		t.Fatalf("prompt = %+v", prompt)
 	}

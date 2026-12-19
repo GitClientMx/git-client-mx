@@ -29,6 +29,11 @@ func (s *Service) PreviewSplit(ctx context.Context, root, from, head string) (Pr
 		return PromptPreview{}, splitError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, splitError(err)
+	}
+
 	return s.offer(root, prompt), nil
 }
 

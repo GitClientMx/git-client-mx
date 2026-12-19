@@ -57,6 +57,9 @@ type CloudStatus struct {
 // budget voor de API heeft (HTTP 402).
 const CloudBilling = "billing"
 
+// CloudKey is de soort als de aanbieder de sleutel weigert (HTTP 401 of 403) midden in een gesprek.
+const CloudKey = "key"
+
 // CloudError is een fout van een aanbieder in de cloud. Status is de HTTP-status, als die er was.
 type CloudError struct {
 	Provider string
@@ -158,6 +161,25 @@ func requireCloud(id string) (Cloud, error) {
 }
 
 // cloudFailure vertaalt een fout van de aanbieder naar die van de service. Een geweigerde sleutel is CodeKeyRejected.
+// cloudDetail is de tekst van een fout van een aanbieder in de cloud: "naam: soort: melding", met de soort billing bij 402
+// en key bij 401 of 403, zodat de frontend zegt wat er moet gebeuren.
+func cloudDetail(failure CloudError) string {
+	name := failure.Provider
+	if cloud, ok := cloudOf(failure.Provider); ok {
+		name = cloud.Name
+	}
+
+	kind := failure.Kind
+	switch failure.Status {
+	case 401, 403:
+		kind = CloudKey
+	case 402:
+		kind = CloudBilling
+	}
+
+	return name + ": " + kind + ": " + failure.Detail
+}
+
 func cloudFailure(cloud Cloud, err error) error {
 	if errors.Is(err, context.Canceled) {
 		return &services.Error{Code: services.CodeCancelled}

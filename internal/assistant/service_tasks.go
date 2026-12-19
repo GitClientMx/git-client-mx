@@ -22,6 +22,11 @@ func (s *Service) PreviewTasks(ctx context.Context, root, spec string) (PromptPr
 		return PromptPreview{}, tasksError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, tasksError(err)
+	}
+
 	return s.offer(root, prompt), nil
 }
 

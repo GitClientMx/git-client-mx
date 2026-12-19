@@ -22,6 +22,11 @@ func (s *Service) PreviewSpec(_ context.Context, root string, request SpecReques
 		return PromptPreview{}, specError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, specError(err)
+	}
+
 	return s.offer(root, prompt), nil
 }
 

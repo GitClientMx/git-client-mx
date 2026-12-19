@@ -43,7 +43,7 @@ func (s *Service) SummarizeHandover(ctx context.Context, root, path string) (Han
 		return HandoverSummary{}, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return HandoverSummary{}, err
 	}
@@ -77,8 +77,11 @@ func (s *Service) handoverPrompt(ctx context.Context, root, path string) (Prompt
 	}
 
 	prompt, err := BuildHandoverSummaryPrompt(root, handover, s.currentModel())
+	if err != nil {
+		return Prompt{}, handoverSummaryError(err)
+	}
 
-	return prompt, handoverSummaryError(err)
+	return s.aimHeavy(prompt)
 }
 
 // handoverSummaryError vertaalt de fouten van de samenvatting naar die van de service.

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anthropics/anthropic-sdk-go/v2/option"
-
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/llm"
 	"git-client-mx/internal/redact"
@@ -109,16 +107,13 @@ var fullHash = regexp.MustCompile(`^[0-9a-f]{40}$|^[0-9a-f]{64}$`)
 //
 // Met een approver komt de preview per ronde (roadmap 72): de vraag, en daarna de uitkomsten van de leescommando's, elk
 // door te strepen. Zonder approver gaat alles zoals Claude het opvraagt.
-func AskHistory(ctx context.Context, runner *git.Runner, root, question, model, key string, approver RoundApprover, extra ...option.RequestOption) (HistoryAnswer, error) {
+func AskHistory(ctx context.Context, runner *git.Runner, root, question string, route Route, approver RoundApprover) (HistoryAnswer, error) {
 	var messages []llm.Message
 	next := textRound(newPart("question", "Question", "Question: "+strings.TrimSpace(question), false))
-	provider, err := llm.New(llm.KindAnthropic, llm.Config{Key: key, Anthropic: extra})
-	if err != nil {
-		return HistoryAnswer{}, err
-	}
+	model := route.Model
 
 	for number := 1; number <= maxHistoryRounds; number++ {
-		sent, err := next.approve(ctx, approver, runner.Commands(), next.prompt("question to the history", model, historyPrompt, root, number))
+		sent, err := next.approve(ctx, approver, runner.Commands(), next.prompt("question to the history", route, historyPrompt, root, number))
 		if err != nil {
 			return HistoryAnswer{}, err
 		}
@@ -137,7 +132,7 @@ func AskHistory(ctx context.Context, runner *git.Runner, root, question, model, 
 			request.Effort = llm.EffortMedium
 		}
 
-		response, err := provider.Send(ctx, request, llm.Handler{})
+		response, err := route.Provider.Send(ctx, route.fit(request), llm.Handler{})
 		if err != nil {
 			return HistoryAnswer{}, err
 		}

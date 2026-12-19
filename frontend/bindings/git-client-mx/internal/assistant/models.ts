@@ -612,6 +612,41 @@ export class HandoverSummary {
 }
 
 /**
+ * Heavy is wie het zware werk doet, voor Instellingen.
+ */
+export class Heavy {
+    /**
+     * Provider is "claude" of een aanbieder in de cloud (zie Clouds).
+     */
+    "provider": string;
+
+    /**
+     * Model is het model bij een aanbieder in de cloud; bij Claude staat het model in Status.Model.
+     */
+    "model": string;
+
+    /** Creates a new Heavy instance. */
+    constructor($$source: Partial<Heavy> = {}) {
+        if (!("provider" in $$source)) {
+            this["provider"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Heavy instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Heavy {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Heavy($$parsedSource as Partial<Heavy>);
+    }
+}
+
+/**
  * HistoryAnswer is het antwoord op een vraag, met zijn bronnen. Sources is nooit leeg.
  */
 export class HistoryAnswer {
@@ -1546,6 +1581,11 @@ export class Status {
      */
     "actions": settings$0.MCPActions;
 
+    /**
+     * Heavy is wie het zware werk doet: Claude, of een aanbieder in de cloud met een eigen model.
+     */
+    "heavy": Heavy;
+
     /** Creates a new Status instance. */
     constructor($$source: Partial<Status> = {}) {
         if (!("hasKey" in $$source)) {
@@ -1563,6 +1603,9 @@ export class Status {
         if (!("actions" in $$source)) {
             this["actions"] = (new settings$0.MCPActions());
         }
+        if (!("heavy" in $$source)) {
+            this["heavy"] = (new Heavy());
+        }
 
         Object.assign(this, $$source);
     }
@@ -1574,6 +1617,7 @@ export class Status {
         const $$createField2_0 = $$createType34;
         const $$createField3_0 = $$createType35;
         const $$createField4_0 = $$createType36;
+        const $$createField5_0 = $$createType37;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("models" in $$parsedSource) {
             $$parsedSource["models"] = $$createField2_0($$parsedSource["models"]);
@@ -1583,6 +1627,9 @@ export class Status {
         }
         if ("actions" in $$parsedSource) {
             $$parsedSource["actions"] = $$createField4_0($$parsedSource["actions"]);
+        }
+        if ("heavy" in $$parsedSource) {
+            $$parsedSource["heavy"] = $$createField5_0($$parsedSource["heavy"]);
         }
         return new Status($$parsedSource as Partial<Status>);
     }
@@ -1607,7 +1654,7 @@ export class Story {
      * Creates a new Story instance from a string or object.
      */
     static createFrom($$source: any = {}): Story {
-        const $$createField0_0 = $$createType38;
+        const $$createField0_0 = $$createType39;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sentences" in $$parsedSource) {
             $$parsedSource["sentences"] = $$createField0_0($$parsedSource["sentences"]);
@@ -1703,7 +1750,7 @@ export class TaskProposal {
      * Creates a new TaskProposal instance from a string or object.
      */
     static createFrom($$source: any = {}): TaskProposal {
-        const $$createField0_0 = $$createType40;
+        const $$createField0_0 = $$createType41;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tasks" in $$parsedSource) {
             $$parsedSource["tasks"] = $$createField0_0($$parsedSource["tasks"]);
@@ -1766,7 +1813,7 @@ export class TourSummary {
      * Creates a new TourSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): TourSummary {
-        const $$createField1_0 = $$createType42;
+        const $$createField1_0 = $$createType43;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("folders" in $$parsedSource) {
             $$parsedSource["folders"] = $$createField1_0($$parsedSource["folders"]);
@@ -1852,9 +1899,10 @@ const $$createType33 = Model.createFrom;
 const $$createType34 = $Create.Array($$createType33);
 const $$createType35 = SmallThings.createFrom;
 const $$createType36 = settings$0.MCPActions.createFrom;
-const $$createType37 = StorySentence.createFrom;
-const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = services$0.PlannedTask.createFrom;
-const $$createType40 = $Create.Array($$createType39);
-const $$createType41 = TourFolderNote.createFrom;
-const $$createType42 = $Create.Array($$createType41);
+const $$createType37 = Heavy.createFrom;
+const $$createType38 = StorySentence.createFrom;
+const $$createType39 = $Create.Array($$createType38);
+const $$createType40 = services$0.PlannedTask.createFrom;
+const $$createType41 = $Create.Array($$createType40);
+const $$createType42 = TourFolderNote.createFrom;
+const $$createType43 = $Create.Array($$createType42);

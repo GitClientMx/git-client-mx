@@ -657,6 +657,11 @@ type Assistant struct {
 	// CloudModels is per aanbieder in de cloud ("mistral", "gemini", "openai") het gekozen model. De sleutels staan hier
 	// nooit: die zitten versleuteld in assistant-secrets.dat.
 	CloudModels map[string]string `json:"cloudModels,omitempty"`
+	// HeavyProvider is wie het zware werk doet (het gesprek, review, conflicten, de geschiedenis, …): leeg of "claude" is
+	// Claude met Model, anders een aanbieder in de cloud met HeavyModel. Los van de kleine dingen: zwaar werk vraagt
+	// meestal een groter model.
+	HeavyProvider string `json:"heavyProvider,omitempty"`
+	HeavyModel    string `json:"heavyModel,omitempty"`
 	// Actions zijn de groepen acties van de app die de assistent als stap van een plan mag voorstellen (dezelfde groepen als MCPActions,
 	// maar los daarvan: die zijn voor externe clients). Nil is de standaard, DefaultAssistantActions.
 	Actions *MCPActions `json:"actions,omitempty"`
@@ -720,6 +725,15 @@ func (s *Store) SetSmallFunction(function, provider string) error {
 // gecontroleerd.
 func (s *Store) SetCloudModel(provider, model string) error {
 	return s.update(func(d *data) { setEntry(&d.Assistant.CloudModels, provider, model, model == "") })
+}
+
+// SetHeavy bewaart wie het zware werk doet en, bij een aanbieder in de cloud, met welk model. De aanroeper heeft de waarden
+// al gecontroleerd.
+func (s *Store) SetHeavy(provider, model string) error {
+	return s.update(func(d *data) {
+		d.Assistant.HeavyProvider = provider
+		d.Assistant.HeavyModel = model
+	})
 }
 
 // DefaultMCPPort is de poort van het MCP-endpoint zolang de gebruiker geen andere kiest. Naast

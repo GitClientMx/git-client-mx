@@ -206,6 +206,11 @@ func (s *Service) PreviewFileReasons(ctx context.Context, root, branch, from, to
 		return PromptPreview{}, aiError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, aiError(err)
+	}
+
 	prompt.ID = s.keepPrompt(prompt)
 
 	return PromptPreview{Prompt: prompt, Confirm: s.confirmSetting(root)}, nil
@@ -218,7 +223,7 @@ func (s *Service) SendFileReasons(ctx context.Context, root, id string, excluded
 		return FileReasons{}, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return FileReasons{}, err
 	}

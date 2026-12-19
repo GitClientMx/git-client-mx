@@ -2,7 +2,9 @@ package assistant
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -23,16 +25,28 @@ type cloudAPI struct {
 	mu    sync.Mutex
 	auth  []string
 	paths []string
+	// bodies zijn de aanvragen aan /chat/completions.
+	bodies []string
+	// reply is de inhoud van het antwoord; leeg is een taaklabel.
+	reply string
 }
 
 func (a *cloudAPI) server(t *testing.T) *httptest.Server {
 	t.Helper()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
 		a.mu.Lock()
 		a.auth = append(a.auth, r.Header.Get("Authorization"))
 		a.paths = append(a.paths, r.URL.Path)
+		if r.URL.Path == "/v1/chat/completions" {
+			a.bodies = append(a.bodies, string(body))
+		}
+		reply := a.reply
 		a.mu.Unlock()
+		if reply == "" {
+			reply = "Retry-logica herstellen"
+		}
 
 		if r.Header.Get("Authorization") != "Bearer "+fakeCloudKey {
 			http.Error(w, `{"message":"Unauthorized"}`, http.StatusUnauthorized)
@@ -46,7 +60,8 @@ func (a *cloudAPI) server(t *testing.T) *httptest.Server {
 			_, _ = fmt.Fprint(w, `{"data":[{"id":"mistral-small-latest","capabilities":{"completion_chat":true}},`+
 				`{"id":"mistral-embed","capabilities":{"completion_chat":false}},{"id":"codestral-latest"}]}`)
 		case "/v1/chat/completions":
-			_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"Retry-logica herstellen"},"finish_reason":"stop"}]}`)
+			content, _ := json.Marshal(reply)
+			_, _ = fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":%s},"finish_reason":"stop"}]}`, content)
 		default:
 			http.NotFound(w, r)
 		}

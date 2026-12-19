@@ -69,6 +69,8 @@ type Status struct {
 	SmallThings SmallThings `json:"smallThings"`
 	// Actions zijn de groepen acties van de app die Claude als stap van een plan mag voorstellen.
 	Actions settings.MCPActions `json:"actions"`
+	// Heavy is wie het zware werk doet: Claude, of een aanbieder in de cloud met een eigen model.
+	Heavy Heavy `json:"heavy"`
 }
 
 // ServiceOptions zijn wat de service van main krijgt.
@@ -141,6 +143,7 @@ func NewService(options ServiceOptions) *Service {
 		Runner:  options.Runner,
 		Key:     s.currentKey,
 		Model:   s.currentModel,
+		Route:   s.heavyLoop,
 		Emit:    options.Emit,
 		Client:  options.Client,
 		Approve: s.approve,
@@ -163,7 +166,7 @@ func (s *Service) Status(_ context.Context) Status {
 		actions = settings.MCPActions{}
 	}
 
-	return Status{HasKey: s.currentKey() != "", Model: s.currentModel(), Models: Models, SmallThings: s.smallThings(), Actions: actions}
+	return Status{HasKey: s.currentKey() != "", Model: s.currentModel(), Models: Models, SmallThings: s.smallThings(), Actions: actions, Heavy: s.heavy()}
 }
 
 // SaveActions bewaart welke groepen acties van de app Claude als stap van een plan mag voorstellen. Het geldt vanaf het volgende
@@ -582,7 +585,7 @@ func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours,
 		return nil, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return nil, err
 	}
@@ -592,6 +595,11 @@ func (s *Service) SuggestResolution(ctx context.Context, root, path, text, ours,
 	}
 
 	prompt, err := BuildResolutionPrompt(root, path, text, ours, theirs, s.resolveIntents(ctx, root, path), s.currentModel())
+	if err != nil {
+		return nil, resolutionError(err)
+	}
+
+	prompt, err = s.aimHeavy(prompt)
 	if err != nil {
 		return nil, resolutionError(err)
 	}
@@ -657,7 +665,7 @@ func (s *Service) AskHistory(ctx context.Context, root, question string) (Histor
 		return HistoryAnswer{}, &services.Error{Code: services.CodeInvalidArgument, Detail: "the question is too long"}
 	}
 
-	key, err := s.requireKey()
+	route, err := s.heavyLoop()
 	if err != nil {
 		return HistoryAnswer{}, err
 	}
@@ -666,10 +674,12 @@ func (s *Service) AskHistory(ctx context.Context, root, question string) (Histor
 	// komt de preview daarom per ronde (roadmap 72).
 	approver := func(ctx context.Context, prompt Prompt) ([]string, error) { return s.approve(ctx, root, "", prompt) }
 
-	answer, err := AskHistory(ctx, s.options.Runner, root, question, s.currentModel(), key, approver, s.options.Client...)
+	answer, err := AskHistory(ctx, s.options.Runner, root, question, route, approver)
 	switch {
 	case err == nil:
 		return answer, nil
+	case isCloudError(err):
+		return HistoryAnswer{}, aiError(err)
 	case errors.Is(err, ErrDeclined):
 		return HistoryAnswer{}, &services.Error{Code: CodeDeclined}
 	case isConfirmRequired(err):
@@ -685,14 +695,14 @@ func (s *Service) AskHistory(ctx context.Context, root, question string) (Histor
 	}
 }
 
-// ReviewStaged laat Claude de gestagede wijzigingen in root nakijken. De diff gaat daarvoor naar
-// Anthropic.
+// ReviewStaged laat wie het zware werk doet de gestagede wijzigingen in root nakijken. De diff gaat daarvoor naar
+// Anthropic, of naar de aanbieder in de cloud die de gebruiker daarvoor koos.
 func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error) {
 	if err := s.requireOpen(root); err != nil {
 		return Review{}, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return Review{}, err
 	}
@@ -701,7 +711,17 @@ func (s *Service) ReviewStaged(ctx context.Context, root string) (Review, error)
 		return Review{}, err
 	}
 
-	review, err := ReviewStaged(ctx, s.options.Runner, root, s.currentModel(), key, s.options.Client...)
+	prompt, err := BuildReviewPrompt(ctx, s.options.Runner, root, s.currentModel())
+	if err != nil {
+		return Review{}, promptError(err)
+	}
+
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return Review{}, err
+	}
+
+	review, err := CompleteReview(ctx, s.options.Runner, prompt, key, nil, s.options.Client...)
 
 	return review, promptError(err)
 }
@@ -715,7 +735,7 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 		return services.QueueReview{}, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return services.QueueReview{}, err
 	}
@@ -726,6 +746,11 @@ func (s *Service) ReviewBranch(ctx context.Context, root, base, head, branch str
 	}
 
 	prompt, err := BuildBranchReviewPrompt(ctx, s.options.Runner, root, base, head, branch, notes, s.currentModel())
+	if err != nil {
+		return services.QueueReview{}, err
+	}
+
+	prompt, err = s.aimHeavy(prompt)
 	if err != nil {
 		return services.QueueReview{}, err
 	}
@@ -770,12 +795,17 @@ func (s *Service) WriteMergeMessage(ctx context.Context, root string, dossier se
 		return "", err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return "", err
 	}
 
 	prompt, err := BuildMergeMessagePrompt(ctx, s.options.Runner, root, dossier)
+	if err != nil {
+		return "", promptError(err)
+	}
+
+	prompt, err = s.aimHeavy(prompt)
 	if err != nil {
 		return "", promptError(err)
 	}
@@ -799,7 +829,7 @@ func (s *Service) SuggestRules(ctx context.Context, root, note string) (RuleSugg
 		return RuleSuggestion{}, err
 	}
 
-	key, err := s.requireKey()
+	key, err := s.heavyKey()
 	if err != nil {
 		return RuleSuggestion{}, err
 	}
@@ -809,6 +839,11 @@ func (s *Service) SuggestRules(ctx context.Context, root, note string) (RuleSugg
 	}
 
 	prompt, err := BuildRulesPrompt(root, note, s.currentModel())
+	if err != nil {
+		return RuleSuggestion{}, err
+	}
+
+	prompt, err = s.aimHeavy(prompt)
 	if err != nil {
 		return RuleSuggestion{}, err
 	}
@@ -885,6 +920,11 @@ func (s *Service) currentModel() string {
 }
 
 func toError(err error) error {
+	// Een fout van de service zelf (geen sleutel of geen model voor de aanbieder in de cloud) blijft zoals hij was.
+	if serviceErr, ok := errors.AsType[*services.Error](err); ok {
+		return serviceErr
+	}
+
 	switch {
 	case err == nil:
 		return nil

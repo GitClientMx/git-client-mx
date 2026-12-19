@@ -30,6 +30,11 @@ func (s *Service) PreviewTour(ctx context.Context, root string) (PromptPreview, 
 		return PromptPreview{}, tourError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, tourError(err)
+	}
+
 	return s.offer(root, prompt), nil
 }
 

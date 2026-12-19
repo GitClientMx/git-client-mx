@@ -22,6 +22,11 @@ func (s *Service) PreviewBrief(_ context.Context, root, text string) (PromptPrev
 		return PromptPreview{}, briefError(err)
 	}
 
+	prompt, err = s.aimHeavy(prompt)
+	if err != nil {
+		return PromptPreview{}, briefError(err)
+	}
+
 	return s.offer(root, prompt), nil
 }
 
