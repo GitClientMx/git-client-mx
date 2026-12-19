@@ -451,7 +451,7 @@ const instructions = "Git Client MX: the git repository the user has open in thi
 	"list_branches, list_tags, list_remotes, list_submodules, list_stashes, get_stash, get_conflict, search_files, get_hotspots (files that are risky " +
 	"to change), get_health, compare_refs, predict_merge (would two refs conflict), get_reflog, get_bisect, get_bisect_log, list_snapshots and " +
 	"get_snapshot (uncommitted work), list_undo, list_worktrees (what parallel agents do), get_merge_queue, get_outgoing (read it before you ask for " +
-	"push), get_fixup_plan, get_absorb_plan, get_chain_rebase_plan, get_issue, list_issues, list_pull_requests, get_pull_request, " +
+	"push), get_fixup_plan, get_absorb_plan, get_chain_rebase_plan, get_issue, list_issues, list_pull_requests, list_repositories, get_pull_request, " +
 	"get_review_threads, get_ci_failure. show_file and show_commit show something in the app.\n\n" +
 	"Actions: stage_files, unstage_files, stage_lines, unstage_lines (line numbers from get_hunks), commit, switch_branch, create_branch, " +
 	"create_tag, rename_branch, delete_branch, rebase, fetch, pull, push, stash_push, stash_apply, stash_drop, cherry_pick (cherry-pick), revert, " +

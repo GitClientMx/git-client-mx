@@ -58,6 +58,7 @@ func fullRepo(t *testing.T) *repo {
 	svc.Hotspots = services.NewHotspotService(r.workspace)
 	svc.Health = services.NewHealthService(r.workspace)
 	svc.IssueLookup, svc.OpenWork = &fakeWork{}, &fakeWork{}
+	svc.Repositories = &fakeRepositories{}
 	svc.Requests = &fakeRequests{}
 	svc.Bisect = services.NewBisectService(r.workspace, nil, nil)
 	r.tools = NewTools(r.app, svc)

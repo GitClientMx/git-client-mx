@@ -86,6 +86,8 @@ type Services struct {
 	// IssueLookup en OpenWork lezen de issues en requests van de forge (get_issue, list_issues, list_pull_requests); zonder ontbreken die tools.
 	IssueLookup IssueLookup
 	OpenWork    OpenWorkLister
+	// Repositories geeft list_repositories: de repositories van de gebruiker bij een forge, zoals bij Clone; zonder ontbreekt die tool.
+	Repositories RepositoryLister
 	// Bisect geeft get_bisect: de stand van de bisect, om te helpen bij het zoeken naar de commit die iets veroorzaakte; zonder ontbreekt die tool
 	// en de prompt bisect_help.
 	Bisect BisectReader
@@ -187,6 +189,7 @@ func NewTools(app App, svc Services) *Tools {
 	t.tools = append(t.tools, t.searchTools()...)
 	t.tools = append(t.tools, t.insightTools()...)
 	t.tools = append(t.tools, t.openWorkTools()...)
+	t.tools = append(t.tools, t.repositoryTools()...)
 	if svc.Worktrees != nil {
 		t.tools = append(t.tools, t.agentActionTools()...)
 	}

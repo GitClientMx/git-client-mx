@@ -423,6 +423,8 @@ func main() {
 	issues := services.NewIssueService(workspace, forges, store)
 	options.Services.IssueLookup = issues
 	options.Services.OpenWork = forges
+	// De repositories van de gebruiker bij een forge (list_repositories): dezelfde lijst als de dialoog Clone.
+	options.Services.Repositories = forges
 	// Een agent die op een andere agent voortbouwt, mag pas gemerged worden als die andere er is.
 	services.GuardMerges(toolServices.Operations, worktrees)
 	endpoint := mcp.NewEndpoint(options)

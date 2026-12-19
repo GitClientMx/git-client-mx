@@ -488,6 +488,15 @@ func TestRepositoriesListsWhatTheUserCanClone(t *testing.T) {
 	if repositories, err := service.Repositories(ctx, host); err != nil || len(repositories) != 3 {
 		t.Errorf("met een token uit de kluis = %d, %v", len(repositories), err)
 	}
+
+	// RepositoriesFor (list_repositories): zonder host de forge achter de remote van de repository; zonder host en zonder repository een weigering.
+	listed, asked, err := requestService(e, f, "geheim").RepositoriesFor(ctx, e.root, "")
+	if err != nil || asked != host || len(listed) != 3 {
+		t.Errorf("RepositoriesFor zonder host = %d, %q, %v; want 3 van %q", len(listed), asked, err, host)
+	}
+	if _, _, err := requestService(e, f, "geheim").RepositoriesFor(ctx, "", ""); errorCode(err) != CodeInvalidArgument {
+		t.Errorf("RepositoriesFor zonder host en repository = %v; want %s", err, CodeInvalidArgument)
+	}
 }
 
 func TestCreatePullRequestWithDraftLabelsAndReviewers(t *testing.T) {

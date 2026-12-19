@@ -88,3 +88,23 @@ func (s *ForgeService) Repositories(ctx context.Context, host string) ([]ForgeRe
 
 	return repositories, nil
 }
+
+// RepositoriesFor geeft de repositories van de gebruiker bij een forge, zoals Repositories, voor de MCP-tool list_repositories. Zonder host is
+// het de forge achter de remote van root (zo kent een agent de host niet en hoeft hij hem niet te raden); met host een forge die de gebruiker
+// noemt, ook zonder open repository. Het tweede antwoord is de host die gevraagd werd.
+func (s *ForgeService) RepositoriesFor(ctx context.Context, root, host string) ([]ForgeRepository, string, error) {
+	if host == "" {
+		if root == "" {
+			return nil, "", invalidArgument("no repository is open: name the host of the forge, such as codeberg.org")
+		}
+		remote, ok := forge.ParseRemote(s.remoteURL(ctx, root))
+		if !ok {
+			return nil, "", &Error{Code: CodeForgeUnsupported}
+		}
+		host = remote.WebHost()
+	}
+
+	repositories, err := s.Repositories(ctx, host)
+
+	return repositories, host, err
+}
