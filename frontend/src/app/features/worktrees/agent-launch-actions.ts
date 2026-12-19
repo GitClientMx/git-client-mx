@@ -58,8 +58,9 @@ export class AgentLaunchActions {
    */
   async start(choice: NewAgentChoice, base = ''): Promise<boolean> {
 
-    // Zonder commits maakt de backend zelf een lege eerste commit; een fout komt in actionError.
-    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.model);
+    // Zonder commits maakt de backend zelf een lege eerste commit; een fout komt in actionError. Start
+    // Claude Code meteen, dan meldt startAgents het maken en starten in één toast.
+    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, choice.model, choice.start === 'none');
 
     if (paths === null) {
       return false;
@@ -73,7 +74,7 @@ export class AgentLaunchActions {
       .map((path) => this.store.worktrees().find((worktree) => worktree.path === path))
       .filter((worktree) => worktree !== undefined);
     // createAgents bewaarde de opdracht zoals de gebruiker hem schreef; de vraag om eerst te vragen gaat alleen naar Claude Code.
-    const started = await this.store.startAgents(created, askFirstTask(choice.task, choice.askFirst), choice.start === 'app');
+    const started = await this.store.startAgents(created, askFirstTask(choice.task, choice.askFirst), choice.start === 'app', true);
 
     for (const terminal of started) {
       this.terminals.add(terminal);
@@ -164,7 +165,7 @@ export class AgentLaunchActions {
 
     if (choice.target === 'new') {
       // Op de branch van de oude agent: de nieuwe bouwt voort op wat die committe.
-      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch);
+      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch, '', false);
 
       if (paths === null) {
         return;
@@ -175,7 +176,7 @@ export class AgentLaunchActions {
         .filter((found) => found !== undefined);
     }
 
-    for (const terminal of await this.store.startAgents(targets, choice.note, true)) {
+    for (const terminal of await this.store.startAgents(targets, choice.note, true, choice.target === 'new')) {
       this.terminals.add(terminal);
     }
   }
