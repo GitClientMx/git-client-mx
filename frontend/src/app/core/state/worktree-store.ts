@@ -279,7 +279,14 @@ export class WorktreeStore {
    *
    * @returns de paden op volgorde, of `null` als het mislukte (de reden staat in een toast).
    */
-  async createAgents(name: string, task: string, attempts: number, base = '', agent = { cli: '', model: '' }, announce = true): Promise<string[] | null> {
+  async createAgents(
+    name: string,
+    task: string,
+    attempts: number,
+    base = '',
+    agent = { cli: '', model: '' },
+    announce = true,
+  ): Promise<string[] | null> {
 
     let paths: string[] | null = null;
 
