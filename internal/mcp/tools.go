@@ -127,7 +127,10 @@ type tool struct {
 	noRepository bool
 	// assistantOnly: alleen voor de assistent in de app; een MCP-client ziet de tool niet en kan hem niet aanroepen.
 	assistantOnly bool
-	run           func(ctx context.Context, c call) (any, error)
+	// switchedOff zegt of de gebruiker deze leestool in Instellingen > MCP uitzette (zoals list_repositories); nil bij een tool zonder schakelaar.
+	// Een MCP-client ziet hem dan niet en kan hem niet aanroepen; anders dan bij een groep vraagt de app niets per aanroep.
+	switchedOff func(App) bool
+	run         func(ctx context.Context, c call) (any, error)
 	// output is een voorbeeld (de nulwaarde volstaat) van het object dat run teruggeeft; daar komt OutputSchema uit. Nil bij een tool die
 	// tekst of een lijst geeft, of een antwoord met meer dan één vorm.
 	output any
@@ -225,7 +228,7 @@ func (t *Tools) Offered() []Tool {
 	actions := t.app.Actions()
 	list := make([]Tool, 0, len(t.tools))
 	for _, item := range t.tools {
-		if item.assistantOnly || (item.group != "" && !allowed(actions, item.group)) {
+		if item.assistantOnly || (item.group != "" && !allowed(actions, item.group)) || (item.switchedOff != nil && item.switchedOff(t.app)) {
 			continue
 		}
 
@@ -277,6 +280,10 @@ func (t *Tools) CallOutcome(ctx context.Context, client, name string, args json.
 	index := slices.IndexFunc(t.tools, func(item tool) bool { return item.Name == name && !item.assistantOnly })
 	if index < 0 {
 		return Outcome{Text: "Unknown tool: " + textutil.Cut(name, 100), IsError: true}
+	}
+	if item := t.tools[index]; item.switchedOff != nil && item.switchedOff(t.app) {
+		return Outcome{Text: item.Name + " is turned off in Git Client MX. Only the user can turn it on, under Settings > MCP. Do not ask the user to " +
+			"do this unless they want you to use it.", IsError: true}
 	}
 
 	return t.callIn(ctx, t.app.State().Root, client, t.tools[index], args)

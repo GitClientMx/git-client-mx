@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -120,5 +121,28 @@ func TestListRepositoriesExplainsAMissingToken(t *testing.T) {
 
 	if text, failed := r.call("list_repositories", `{}`); !failed || !strings.Contains(text, "only the user can sign in") {
 		t.Errorf("zonder token: %v, %q", failed, text)
+	}
+}
+
+// Zet de gebruiker list_repositories uit, dan ziet een client hem niet in tools/list en weigert de aanroep zonder de forge te vragen.
+func TestListRepositoriesCanBeTurnedOff(t *testing.T) {
+	t.Parallel()
+
+	r := newRepo(t)
+	forge := &fakeRepositories{}
+	withRepositories(r, forge)
+	offered := func() bool {
+		return slices.ContainsFunc(r.tools.Offered(), func(item Tool) bool { return item.Name == "list_repositories" })
+	}
+	if !offered() {
+		t.Fatal("standaard hoort list_repositories in tools/list te staan")
+	}
+
+	r.app.repositoriesOff = true
+	if offered() {
+		t.Error("uitgezet staat list_repositories toch in tools/list")
+	}
+	if text, failed := r.call("list_repositories", `{}`); !failed || !strings.Contains(text, "Settings > MCP") || forge.asked {
+		t.Errorf("uitgezet: %v, %q (forge gevraagd: %v)", failed, text, forge.asked)
 	}
 }

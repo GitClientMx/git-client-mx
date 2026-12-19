@@ -489,13 +489,35 @@ func TestRepositoriesListsWhatTheUserCanClone(t *testing.T) {
 		t.Errorf("met een token uit de kluis = %d, %v", len(repositories), err)
 	}
 
-	// RepositoriesFor (list_repositories): zonder host de forge achter de remote van de repository; zonder host en zonder repository een weigering.
-	listed, asked, err := requestService(e, f, "geheim").RepositoriesFor(ctx, e.root, "")
+	// RepositoryFinder (list_repositories): zonder host de forge achter de remote van de repository, een host in kleine letters en zonder spaties;
+	// zonder host en zonder repository een weigering.
+	finder := NewRepositoryFinder(requestService(e, f, "geheim"))
+	listed, asked, err := finder.RepositoriesFor(ctx, e.root, "")
 	if err != nil || asked != host || len(listed) != 3 {
 		t.Errorf("RepositoriesFor zonder host = %d, %q, %v; want 3 van %q", len(listed), asked, err, host)
 	}
-	if _, _, err := requestService(e, f, "geheim").RepositoriesFor(ctx, "", ""); errorCode(err) != CodeInvalidArgument {
+	if listed, asked, err := finder.RepositoriesFor(ctx, "", " "+strings.ToUpper(host)+" "); err != nil || asked != host || len(listed) != 3 {
+		t.Errorf("RepositoriesFor met hoofdletters en spaties = %d, %q, %v; want 3 van %q", len(listed), asked, err, host)
+	}
+	if _, _, err := finder.RepositoriesFor(ctx, "", ""); errorCode(err) != CodeInvalidArgument {
 		t.Errorf("RepositoriesFor zonder host en repository = %v; want %s", err, CodeInvalidArgument)
+	}
+}
+
+// Bij Azure DevOps hoort een token bij een organisatie: zonder host neemt list_repositories die uit de remote, in plaats van te weigeren dat de
+// organisatie ontbreekt.
+func TestRepositoriesForAzureTakesTheOrganizationFromTheRemote(t *testing.T) {
+	t.Parallel()
+
+	e, _ := forgeRepo(t, "https://dev.azure.com/Team/Project/_git/app")
+	service := NewForgeService(e.workspace, ForgeOptions{
+		Memory: &forgeMemory{},
+		Token:  func(context.Context, string) (string, error) { return "", nil },
+	})
+
+	_, asked, err := NewRepositoryFinder(service).RepositoriesFor(context.Background(), e.root, "")
+	if asked != "dev.azure.com/team" || errorCode(err) != CodeForgeNoToken {
+		t.Errorf("RepositoriesFor bij Azure = %q, %v; want dev.azure.com/team en %s", asked, err, CodeForgeNoToken)
 	}
 }
 

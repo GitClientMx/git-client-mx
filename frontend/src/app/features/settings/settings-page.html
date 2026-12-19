@@ -266,6 +266,33 @@
         </p>
       </section>
 
+      <section class="card" aria-labelledby="reads-title">
+        <div class="caps">
+          <h2 id="reads-title" class="caps__title">
+            What a client may read <span class="caps__hint">· beyond the open repository · no yes needed</span>
+          </h2>
+        </div>
+        <label class="act">
+          <span class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              class="switch__input"
+              [checked]="status()?.repositories ?? false"
+              [disabled]="busy() || status() === null"
+              (change)="toggleRepositories($event)"
+            />
+            <span class="switch__track" aria-hidden="true"></span>
+          </span>
+          <span class="act__label">List your repositories on a forge</span>
+          <span class="act__use">list_repositories</span>
+          <span class="act__hint">
+            Your own repositories and those of your organizations, private ones included, with the addresses to clone. Read with the token you stored
+            in this app; the client never sees it.
+          </span>
+        </label>
+      </section>
+
       <section class="card" aria-labelledby="approve-title">
         <div class="caps">
           <h2 id="approve-title" class="caps__title">

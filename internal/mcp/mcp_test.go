@@ -92,6 +92,8 @@ type fakeApp struct {
 	asked     []ConfirmRequest
 	shown     []ShowRequest
 	audited   []AuditEntry
+	// repositoriesOff: de gebruiker zette list_repositories uit.
+	repositoriesOff bool
 }
 
 func (f *fakeApp) State() GuiState { return f.state }
@@ -99,6 +101,8 @@ func (f *fakeApp) State() GuiState { return f.state }
 func (f *fakeApp) Show(request ShowRequest) { f.shown = append(f.shown, request) }
 
 func (f *fakeApp) Actions() settings.MCPActions { return f.actions }
+
+func (f *fakeApp) ListsRepositories() bool { return !f.repositoriesOff }
 
 func (f *fakeApp) Confirm(_ context.Context, request ConfirmRequest) (bool, error) {
 	f.mu.Lock()

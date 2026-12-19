@@ -322,6 +322,14 @@ export class SettingsPage {
     await this.saveActions((actions) => ({ ...actions, [key]: on }));
   }
 
+  /** Zet list_repositories aan of uit: de leestool die de repositories van de gebruiker bij een forge toont. */
+  protected async toggleRepositories(event: Event): Promise<void> {
+
+    const on = inputChecked(event);
+
+    await this.run(async () => this.apply(await this.backend.saveMcpRepositories(on), false));
+  }
+
   /** Kiest waar een actie van een client bevestigd wordt: in de app, in de client, of met de eigen vraag van de client. */
   protected async chooseApproval(client: string, event: Event): Promise<void> {
 

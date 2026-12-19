@@ -29,6 +29,8 @@ type EndpointStatus struct {
 	// Instellingen het auditlog per groep kan tellen.
 	Groups  map[string]string   `json:"groups"`
 	Actions settings.MCPActions `json:"actions"`
+	// Repositories: list_repositories staat aan (settings.MCP.RepositoriesOff omgekeerd).
+	Repositories bool `json:"repositories"`
 	// Clients zijn de clients die zich sinds de start lieten zien, en die waarvoor de gebruiker koos dat ze zelf om bevestiging vragen.
 	Clients []ClientChoice `json:"clients"`
 }
@@ -92,6 +94,22 @@ func (s *EndpointService) SaveActions(_ context.Context, actions settings.MCPAct
 
 	// tools/list toont alleen de acties van groepen die aan staan: een client die al verbonden is, moet de lijst opnieuw lezen.
 	if actions != before {
+		s.endpoint.server.ToolsChanged()
+	}
+
+	return s.status()
+}
+
+// SaveRepositories zet list_repositories aan of uit, de leestool die alle repositories van de gebruiker bij een forge toont. Het geldt meteen,
+// ook voor een client die al verbonden is.
+func (s *EndpointService) SaveRepositories(_ context.Context, on bool) (EndpointStatus, error) {
+	before := s.endpoint.ListsRepositories()
+	if _, err := s.endpoint.options.Settings.UpdateMCP(func(m *settings.MCP) { m.RepositoriesOff = !on }); err != nil {
+		return EndpointStatus{}, &services.Error{Code: services.CodeInternal, Detail: err.Error()}
+	}
+
+	// tools/list toont list_repositories alleen als hij aan staat.
+	if on != before {
 		s.endpoint.server.ToolsChanged()
 	}
 
@@ -256,18 +274,19 @@ func (s *EndpointService) status() (EndpointStatus, error) {
 	current := e.server.Status()
 
 	return EndpointStatus{
-		CanCopy:  !e.options.ServerMode && e.options.Clipboard != nil,
-		Enabled:  prefs.Enabled,
-		Running:  current.Running,
-		Port:     prefs.Port,
-		URL:      URL(prefs.Port),
-		Problem:  current.Problem,
-		Detail:   current.Detail,
-		LastCall: current.LastCall,
-		Tools:    e.tools.Names(),
-		Groups:   e.tools.Groups(),
-		Actions:  prefs.Actions,
-		Clients:  clientChoices(e.server.protocol.Clients(), prefs, e.clientTokens()),
+		CanCopy:      !e.options.ServerMode && e.options.Clipboard != nil,
+		Enabled:      prefs.Enabled,
+		Running:      current.Running,
+		Port:         prefs.Port,
+		URL:          URL(prefs.Port),
+		Problem:      current.Problem,
+		Detail:       current.Detail,
+		LastCall:     current.LastCall,
+		Tools:        e.tools.Names(),
+		Groups:       e.tools.Groups(),
+		Actions:      prefs.Actions,
+		Repositories: !prefs.RepositoriesOff,
+		Clients:      clientChoices(e.server.protocol.Clients(), prefs, e.clientTokens()),
 	}, nil
 }
 

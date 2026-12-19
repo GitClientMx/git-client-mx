@@ -153,6 +153,20 @@ describe('SettingsPage', () => {
     expect(root.querySelector('.endpoint__detail')?.textContent).toContain('The port is in use');
   });
 
+  it('zet list_repositories uit en weer aan, zonder de acties te tellen', async () => {
+    const root = await render();
+    const repositories = root.querySelector<HTMLInputElement>('[aria-labelledby="reads-title"] input');
+
+    expect(repositories?.checked).toBe(true);
+    expect(root.querySelector('#actions-title')?.textContent).toContain('0 of');
+
+    repositories?.click();
+
+    await vi.waitFor(() => expect(backend.saveMcpRepositories).toHaveBeenCalledWith(false));
+    expect(backend.saveMcpActions).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('[aria-labelledby="reads-title"] input')?.checked).toBe(false));
+  });
+
   it('zet een groep acties aan', async () => {
     const root = await render();
     const commit = [...root.querySelectorAll<HTMLLabelElement>('#panel-mcp .act')].find((label) => label.querySelector('.act__label')?.textContent?.trim() === 'Commit');
