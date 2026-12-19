@@ -131,11 +131,82 @@ type openAIUsage struct {
 	} `json:"prompt_tokens_details"`
 }
 
+// openAIReply is een bericht of een gestreamd stuk in een antwoord. Content is meestal een string, maar een redenerend model
+// van Mistral geeft een lijst stukken: {"type":"thinking",...} en {"type":"text","text":...}.
+type openAIReply struct {
+	Content   openAIContent `json:"content"`
+	ToolCalls []openAICall  `json:"tool_calls,omitempty"`
+}
+
+// openAIContent is de tekst van een antwoord; Thinking is wat een redenerend model als denkstuk gaf en komt nooit in het
+// antwoord.
+type openAIContent struct {
+	Text     string
+	Thinking string
+}
+
+// UnmarshalJSON leest null, een string, of een lijst stukken met type text of thinking (de denktekst als string of als
+// lijst {"type":"text","text":...}). Een onbekend soort stuk telt niet mee.
+func (c *openAIContent) UnmarshalJSON(data []byte) error {
+	var text *string
+	if err := json.Unmarshal(data, &text); err == nil {
+		if text != nil {
+			c.Text = *text
+		}
+
+		return nil
+	}
+
+	var chunks []struct {
+		Type     string          `json:"type"`
+		Text     string          `json:"text"`
+		Thinking json.RawMessage `json:"thinking"`
+	}
+	if err := json.Unmarshal(data, &chunks); err != nil {
+		return err
+	}
+
+	var visible, thinking strings.Builder
+	for _, chunk := range chunks {
+		switch chunk.Type {
+		case "text":
+			visible.WriteString(chunk.Text)
+		case "thinking":
+			thinking.WriteString(thinkingText(chunk.Thinking))
+		}
+	}
+	c.Text, c.Thinking = visible.String(), thinking.String()
+
+	return nil
+}
+
+// thinkingText is de tekst van een denkstuk: een string, of een lijst stukken met tekst.
+func thinkingText(raw json.RawMessage) string {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+
+	var parts []struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		return ""
+	}
+
+	var b strings.Builder
+	for _, part := range parts {
+		b.WriteString(part.Text)
+	}
+
+	return b.String()
+}
+
 type openAIResponse struct {
 	Choices []struct {
-		Message      openAIMessage `json:"message"`
-		Delta        openAIMessage `json:"delta"`
-		FinishReason string        `json:"finish_reason"`
+		Message      openAIReply `json:"message"`
+		Delta        openAIReply `json:"delta"`
+		FinishReason string      `json:"finish_reason"`
 	} `json:"choices"`
 	Usage *openAIUsage `json:"usage"`
 }
@@ -365,12 +436,8 @@ func readOpenAICompletion(body io.Reader) (Response, error) {
 	}
 
 	choice := parsed.Choices[0]
-	content := ""
-	if choice.Message.Content != nil {
-		content = *choice.Message.Content
-	}
 
-	return answer(content, choice.Message.ToolCalls, choice.FinishReason, parsed.Usage), nil
+	return answer(choice.Message.Content.Text, choice.Message.ToolCalls, choice.FinishReason, parsed.Usage), nil
 }
 
 // readOpenAIStream leest een gestreamd antwoord (regels "data: {...}", afgesloten met "data: [DONE]"). Tekst gaat, zonder
@@ -440,11 +507,8 @@ func readOpenAIStream(body io.Reader, handler Handler) (Response, error) {
 			read += len(call.Function.Arguments)
 		}
 
-		part := ""
-		if choice.Delta.Content != nil {
-			part = *choice.Delta.Content
-		}
-		read += len(part)
+		part := choice.Delta.Content.Text
+		read += len(part) + len(choice.Delta.Content.Thinking)
 		if read > maxOpenAIResponse {
 			return Response{}, EndpointError{Kind: EndpointInvalid, Detail: "the answer is too long"}
 		}

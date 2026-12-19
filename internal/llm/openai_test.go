@@ -144,6 +144,42 @@ func TestOpenAIStreamsTextAndAssemblesToolCalls(t *testing.T) {
 	}
 }
 
+// Een redenerend model van Mistral geeft content als lijst stukken: denkstukken komen nooit in het antwoord, gestreamd of niet.
+func TestOpenAIReadsContentAsChunksWithoutTheThinking(t *testing.T) {
+	thinking := `{"type":"thinking","thinking":[{"type":"text","text":"eerst nadenken"}]}`
+
+	t.Run("whole", func(t *testing.T) {
+		server, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":[%s,{"type":"text","text":"Hallo"},{"type":"image_url"}]},"finish_reason":"stop"}]}`, thinking)
+		})
+
+		response, err := openAIProviderFor(t, server, "").Send(context.Background(), Request{Model: "m", Messages: []Message{UserText("x")}}, Handler{})
+		if err != nil || response.Message.Text() != "Hallo" || response.Stop != StopEnd {
+			t.Errorf("response = %+v, %v", response, err)
+		}
+	})
+
+	t.Run("stream", func(t *testing.T) {
+		server, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			sseLines(w,
+				`{"choices":[{"delta":{"role":"assistant","content":""}}]}`,
+				`{"choices":[{"delta":{"content":[`+thinking+`]}}]}`,
+				`{"choices":[{"delta":{"content":[{"type":"thinking","thinking":"nog even"}]}}]}`,
+				`{"choices":[{"delta":{"content":[{"type":"text","text":"Hal"}]}}]}`,
+				`{"choices":[{"delta":{"content":"lo"},"finish_reason":"stop"}]}`,
+			)
+		})
+
+		var shown strings.Builder
+		response, err := openAIProviderFor(t, server, "").Send(context.Background(), Request{Model: "m", Messages: []Message{UserText("x")}, Stream: true},
+			Handler{Text: func(text string) { shown.WriteString(text) }})
+		if err != nil || shown.String() != "Hallo" || response.Message.Text() != "Hallo" {
+			t.Errorf("shown %q, response %+v, %v", shown.String(), response, err)
+		}
+	})
+}
+
 // Afgekapte invoer van een tool-aanroep komt als JSON-tekst terug, zodat de aanroeper hem weigert.
 func TestOpenAIBrokenToolInputStaysValidJSON(t *testing.T) {
 	server, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {

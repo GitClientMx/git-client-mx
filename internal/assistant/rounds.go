@@ -122,11 +122,18 @@ func (r round) approve(ctx context.Context, approver RoundApprover, log *git.Com
 		}
 	}
 
+	// Dezelfde vorm als de kleine functies: bij een aanbieder in de cloud met de host erbij, zodat het commandolog zegt waar
+	// de ronde heen ging.
+	kind, command := ProviderClaude, fmt.Sprintf("claude %s: %s", prompt.Model, prompt.Label)
+	if prompt.Provider != "" && prompt.Provider != ProviderClaude {
+		kind, command = prompt.Provider, fmt.Sprintf("%s %s @ %s: %s", prompt.Provider, prompt.Model, prompt.Destination, prompt.Label)
+	}
+
 	log.Record(git.CommandEntry{
 		Start:   time.Now(),
 		Dir:     prompt.Dir,
-		Command: fmt.Sprintf("claude %s: %s", prompt.Model, prompt.Label),
-		Kind:    "claude",
+		Command: command,
+		Kind:    kind,
 		Sent:    r.sent(prompt.System, excluded),
 	})
 
