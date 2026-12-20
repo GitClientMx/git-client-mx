@@ -455,7 +455,7 @@ describe('WorktreesPage', () => {
     const [ready, failed] = [...root.querySelectorAll<HTMLElement>('.card')];
 
     // Eén regel per controle; wat Claude zwaar vond staat er meteen onder.
-    expect(texts(ready, '.check__name')).toEqual(['Trial merge', 'Tests', 'Lowered the bar?', "Claude's review"]);
+    expect(texts(ready, '.check__name')).toEqual(['Trial merge', 'Tests', 'Lowered the bar?', 'AI review']);
     expect(texts(ready, '.check--tests .check__outcome')).toEqual(['Passed in 1 min 12 s · task test']);
     expect(texts(ready, '.check--review .check__outcome')).toEqual(['Adds a retry. · 1 warning']);
     expect(texts(ready, '.card__finding')).toEqual(['sync.go:12 Leftover debug print.']);

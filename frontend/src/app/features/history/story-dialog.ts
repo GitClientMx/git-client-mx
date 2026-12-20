@@ -12,6 +12,7 @@ import { previewedRun } from '../assistant/previewed-run';
 
 import { storyText } from './story-text';
 import { shortHash } from '../../shared/format';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Waar het verhaal over gaat: een bestand (`path`, op `rev`) of een branch (`base..rev`). */
 export interface StoryRequest {
@@ -36,8 +37,8 @@ export interface StoryRequest {
     <div class="dialog dialog--wide story">
       <h2 id="story-title" class="dialog__title">Story of {{ request.title }}</h2>
       <p id="story-message" class="dialog__message">
-        Claude reads the commit messages and changed lines of {{ request.path === '' ? 'this branch' : 'this file' }} and tells how it became what it is:
-        the first form, the turning points, and now. Every sentence rests on commits you can open. What is sent goes to Anthropic.
+        {{ ai.heavyLabel() }} reads the commit messages and changed lines of {{ request.path === '' ? 'this branch' : 'this file' }} and tells how it became what it is:
+        the first form, the turning points, and now. Every sentence rests on commits you can open. What is sent goes to {{ ai.heavySentTo() }}.
       </p>
       @if (error(); as failure) {
         <p class="dialog__error" role="alert">{{ describe(failure) }}</p>
@@ -99,6 +100,8 @@ export interface StoryRequest {
 export class StoryDialog {
 
   protected readonly request = inject<StoryRequest>(DIALOG_DATA);
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly navigation = inject(FileNavigation);
@@ -115,7 +118,7 @@ export class StoryDialog {
   protected describe(failure: AppError): string {
 
     return failure.code === 'assistant_no_sources'
-      ? "Claude's story named no commit from the list, so none of it is shown. Tell the story again to get a new answer."
+      ? "The story named no commit from the list, so none of it is shown. Tell the story again to get a new answer."
       : describeError(failure);
   }
   protected readonly short = shortHash;

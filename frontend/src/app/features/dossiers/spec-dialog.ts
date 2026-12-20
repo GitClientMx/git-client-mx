@@ -10,6 +10,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
 import { previewedRun } from '../assistant/previewed-run';
 
 import { specCriteria, specProblem } from './spec-text';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Waar de dialoog mee begint: een beschrijving, of een spec die al in het vak staat. */
 export interface SpecData {
@@ -37,7 +38,7 @@ interface LineNote {
       <h2 id="spec-title" class="dialog__title">Spec first</h2>
 
       @if (text() === '') {
-        <label class="dialog__message" for="spec-description">Describe the feature in a few sentences. Claude writes a spec with acceptance criteria; it sees no code.</label>
+        <label class="dialog__message" for="spec-description">Describe the feature in a few sentences. {{ ai.heavyLabel() }} writes a spec with acceptance criteria; it sees no code.</label>
         <textarea id="spec-description" class="field__input spec__text" rows="5" cdkFocusInitial [value]="description()" (appInput)="description.set($event)"></textarea>
       } @else {
         <span class="view-switch" role="radiogroup" aria-label="How to change the spec">
@@ -86,7 +87,7 @@ interface LineNote {
           </button>
         } @else {
           <button type="button" class="button" [disabled]="busy() || comments().length === 0" (click)="write()">
-            {{ busy() ? 'Revising…' : 'Revise with Claude' }}
+            {{ busy() ? 'Revising…' : 'Revise with ' + ai.heavyLabel() }}
           </button>
           <button type="button" class="button button--primary" [disabled]="busy() || problem() !== null" (click)="ref.close(text().trim())">Use this spec</button>
         }
@@ -99,6 +100,8 @@ interface LineNote {
 export class SpecDialog {
 
   private readonly data = inject<SpecData>(DIALOG_DATA);
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(ToastStore);

@@ -101,7 +101,7 @@ DPAPI is the encryption Windows gives to every program. The data is locked to yo
 
 If a file cannot be decrypted (another profile, or damage), the app does not overwrite it, so nothing is lost by accident.
 
-Remove your API key any time under **Settings**, **Claude**, **Delete key**. See [Claude in the app](../claude-in-the-app/) and [The MCP endpoint](../mcp/).
+Remove your API key any time under **Settings**, **AI assistance**, **Delete key**. See [AI in the app](../claude-in-the-app/) and [The MCP endpoint](../mcp/).
 
 Everything else the app remembers, such as the recent repositories, is in `settings.json` and contains no secrets. Your theme choice lives in the app's own web storage on this computer.
 
@@ -111,7 +111,7 @@ The app makes only these kinds of requests. Git's own traffic (fetch, pull, push
 
 ### Claude, only when you use it
 
-Requests to `api.anthropic.com` happen only when you ask Claude something: a conversation in the panel, a suggested commit message, a review of staged changes, or help with a merge conflict. They carry your API key and what Claude needs to see, such as the diff. Without a key, nothing is sent. Details, including what Claude may read, are on [Claude in the app](../claude-in-the-app/).
+Requests to `api.anthropic.com` happen only when you ask Claude something: a conversation in the panel, a suggested commit message, a review of staged changes, or help with a merge conflict. They carry your API key and what Claude needs to see, such as the diff. Without a key, nothing is sent. Details, including what Claude may read, are on [AI in the app](../claude-in-the-app/).
 
 The Claude buttons in the commit panel say this in their tooltip: *The diff is sent to Anthropic for this.*
 
@@ -229,7 +229,7 @@ To switch it off, untick **Check automatically, at startup and then every day** 
 
 ## Related
 
-- [Claude in the app](../claude-in-the-app/)
+- [AI in the app](../claude-in-the-app/)
 - [The MCP endpoint](../mcp/)
 - [Branches and sync](../branches-and-sync/)
 - [Keyboard shortcuts and the command palette](../shortcuts/)

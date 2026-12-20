@@ -50,7 +50,7 @@ export class ConversationItem {
     const ok = await confirm(this.dialog, {
       title: 'Go back to the restore point?',
       message:
-        'The branches, HEAD, the index and the working tree go back to how they were before Claude changed anything. A merge or rebase in progress is ' +
+        `The branches, HEAD, the index and the working tree go back to how they were before ${this.store.heavyLabel()} changed anything. A merge or rebase in progress is ` +
         'aborted. Anything already pushed to a remote stays there.',
       confirm: 'Restore',
       danger: true,

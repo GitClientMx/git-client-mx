@@ -93,7 +93,7 @@ export interface SentData {
       @if (data.setConfirm) {
         <label class="dialog__option">
           <input type="checkbox" [checked]="confirm()" (change)="onConfirm($event)" />
-          Always show this before sending anything to Claude or a local model from this repository
+          Always show this before sending anything to an AI provider or a local model from this repository
         </label>
       } @else {
         <p class="dialog__hint">This repository is set to show this first. Nothing is sent until you choose Send.</p>

@@ -140,10 +140,18 @@ if [ -n "$fe" ]; then
   if [ "$specs" = "ALL" ]; then echo "Frontend: reikwijdte onbekend, draait helemaal"; [ -n "$emit" ] && plan FE_ALL; run npm test -- --watch=false || status=1
   elif [ -z "$specs" ]; then echo "Frontend: geen specs raken de wijziging."
   else
-    args=""; for s in $specs; do args="$args --include $s"; done
     # related-specs.mjs geeft een spec per regel; het plan is een regel per onderdeel.
     [ -n "$emit" ] && plan "FE_SPECS $(echo $specs)"
-    run npm test -- --watch=false $args || status=1
+    # In porties: op Windows loopt npm via cmd.exe, dat hoogstens 8191 tekens per opdrachtregel neemt (zie agent-test.sh).
+    batch=(); length=0
+    for s in $specs; do
+      if [ ${#batch[@]} -gt 0 ] && [ $((length + ${#s} + 11)) -gt "${FE_BATCH_CHARS:-6000}" ]; then
+        run npm test -- --watch=false "${batch[@]}" || status=1
+        batch=(); length=0
+      fi
+      batch+=(--include "$s"); length=$((length + ${#s} + 11))
+    done
+    run npm test -- --watch=false "${batch[@]}" || status=1
   fi
 else
   echo "Frontend: geen gewijzigde bestanden onder frontend/src."

@@ -231,7 +231,7 @@ export class Commands {
       }
 
       commands.push(
-        this.factory.command('claude.toggle', this.assistant.open() ? 'Close Claude panel' : 'Open Claude panel', 'Claude', () => this.assistant.toggle()),
+        this.factory.command('claude.toggle', this.assistant.open() ? 'Close AI assistance' : 'Open AI assistance', 'AI assistance', () => this.assistant.toggle()),
         this.factory.command('repository.health', 'Repository health…', 'Repository', () => this.checkHealth()),
         this.factory.command('repository.integrity', 'Check repository integrity…', 'Repository', () => openIntegrityCheck(this.dialog)),
         this.factory.command('repository.config', 'Git config with origin…', 'Repository', () => showConfig(this.dialog)),

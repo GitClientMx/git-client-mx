@@ -120,30 +120,30 @@ const MESSAGES: Record<ErrorCode, string> = {
   assistant_no_key: 'Connect an Anthropic API key in Settings first.',
   assistant_key_shape: 'This does not look like an Anthropic API key: those start with "sk-ant-".',
   assistant_key_rejected: 'Anthropic did not accept the key.',
-  assistant_busy: 'Claude is still working on the previous answer.',
+  assistant_busy: 'The AI is still working on the previous answer.',
   assistant_no_conversation: 'This conversation no longer exists. Start a new conversation.',
   assistant_empty: 'Type a question first.',
   assistant_restore_failed: 'Restoring to the restore point failed.',
   assistant_nothing_staged: 'Nothing is staged to write a message for.',
-  assistant_no_sources: 'Claude found no commit to base an answer on, so there is no answer. Try asking in other words.',
+  assistant_no_sources: 'The AI found no commit to base an answer on, so there is no answer. Try asking in other words.',
   assistant_no_story_commits: 'There are no commits to tell a story about, or all of them were left out.',
-  assistant_no_tour: 'There are no folders to summarize, or Claude named none of the folders on the map, so nothing is shown. Try again.',
-  assistant_no_handover_summary: 'There is nothing to summarize, or Claude gave no usable summary. Try again, or keep the note as it is.',
-  assistant_problem: 'Claude could not give an answer.',
+  assistant_no_tour: 'There are no folders to summarize, or the AI named none of the folders on the map, so nothing is shown. Try again.',
+  assistant_no_handover_summary: 'There is nothing to summarize, or the AI gave no usable summary. Try again, or keep the note as it is.',
+  assistant_problem: 'The AI could not give an answer.',
   assistant_local_problem: 'The local model could not give an answer.',
   assistant_local_endpoint: 'The local model endpoint cannot be used.',
   assistant_cloud_problem: 'The AI provider could not give an answer.',
-  assistant_cloud_setup: 'The AI provider needs a key and a model first. Set them under Settings, Claude.',
+  assistant_cloud_setup: 'The AI provider needs a key and a model first. Set them under Settings, AI assistance.',
   assistant_no_conflicts: 'There are no conflicts left in the result.',
   assistant_confirm_required:
-    'This repository is set to show what is sent to Claude first, and this function cannot show that beforehand. ' +
+    'This repository is set to show what is sent to an AI provider first, and this function cannot show that beforehand. ' +
     'Clear "Always show this before sending anything" in the Show what is sent window to use it.',
   assistant_no_preview: 'That preview is no longer available. Ask again.',
   assistant_nothing_selected: 'Everything was left out, so there is nothing to send.',
-  assistant_invalid_split: 'Claude did not put every change in exactly one commit, so the proposal is not used. Try again.',
-  assistant_invalid_spec: 'Claude did not write a spec with 1 to 8 acceptance criteria, so it is not used. Try again.',
-  assistant_invalid_brief: 'Claude did not write a usable task, so your text is kept. Try again.',
-  assistant_invalid_tasks:'Claude did not give a usable list of tasks, so it is not used. Try again.',
+  assistant_invalid_split: 'The AI did not put every change in exactly one commit, so the proposal is not used. Try again.',
+  assistant_invalid_spec: 'The AI did not write a spec with 1 to 8 acceptance criteria, so it is not used. Try again.',
+  assistant_invalid_brief: 'The AI did not write a usable task, so your text is kept. Try again.',
+  assistant_invalid_tasks:'The AI did not give a usable list of tasks, so it is not used. Try again.',
   assistant_nothing_to_split: 'There is only one change here, so there is nothing to divide.',
   assistant_split_too_large: 'There are too many changes for a proposal. Split from a newer commit, or divide them by hand.',
   assistant_declined: 'You chose not to send it, so nothing was sent.',
@@ -216,7 +216,7 @@ export function describeCloudProblem(detail: string): string {
 
   switch (kind) {
     case 'key':
-      return `${name} did not accept the key (anymore). Save a new one under Settings, Claude, Small things; nothing was sent to Claude instead.`;
+      return `${name} did not accept the key (anymore). Save a new one under Settings, AI assistance, Small things; nothing was sent to Claude instead.`;
     case 'billing':
       return `${name} accepted the key, but the account has no API plan or budget. Activate one in the ${name} console; nothing was sent to Claude instead.`;
     case 'unreachable':

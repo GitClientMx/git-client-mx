@@ -80,7 +80,7 @@ commit message.
 
 ## The conversation behind a commit
 
-If Claude Code made a commit, the app can keep the part of the conversation that led to it, and show it in the Blame side panel and in the **Details** tab of a commit in History as **Conversation in which this was committed**. This is off by default. Turn it on in **Settings**, the **Claude** tab, **Keep the conversation that led to a commit**.
+If Claude Code made a commit, the app can keep the part of the conversation that led to it, and show it in the Blame side panel and in the **Details** tab of a commit in History as **Conversation in which this was committed**. This is off by default. Turn it on in **Settings**, the **AI assistance** tab, **Keep the conversation that led to a commit**.
 
 While it is on, the app reads the transcripts that Claude Code keeps for the open repository and its worktrees (`~/.claude/projects`, or under `CLAUDE_CONFIG_DIR`), every few minutes and when you look at a commit. Claude Code removes old transcripts itself, so the app copies the part it needs: your requests, what Claude wrote, and one line per tool it used. Tool output, file contents and Claude's thinking are not copied. Passwords and tokens that the app recognises are replaced by `<redacted>`; a secret written in an ordinary sentence is not.
 

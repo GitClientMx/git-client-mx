@@ -34,13 +34,13 @@ describe('verdictOf en checksOf', () => {
       tone: 'ok',
       title: 'Ready to merge',
       look: 1,
-      sentence: 'Merges cleanly into main, tests pass and Claude found nothing. Look at the 2 skipped tests.',
+      sentence: 'Merges cleanly into main, tests pass and the AI review found nothing. Look at the 2 skipped tests.',
     });
     expect(checksOf(item, 'main').map((check) => [check.mark, check.name, check.outcome, check.aside])).toEqual([
       ['ok', 'Trial merge', 'Merges cleanly into main', ''],
       ['ok', 'Tests', 'Passed in 3 min 7 s', 'go test, lint, ng test, ng build, golangci-lint · WSL (Ubuntu-24.04)'],
       ['warn', 'Lowered the bar?', '2 skipped tests in internal/services/gitignore_test.go', ''],
-      ['claude', "Claude's review", 'Hardens .gitignore handling.', 'no findings'],
+      ['claude', 'AI review', 'Hardens .gitignore handling.', 'no findings'],
     ]);
     expect(lookText(1)).toBe('1 thing to look at');
   });
@@ -83,7 +83,7 @@ describe('verdictOf en checksOf', () => {
     const item = queueItem('one', { review: { summary: 'Adds a retry.', findings: [{ severity: 'warning', file: 'sync.go', line: 12, message: 'Leftover debug print.' }], smells: [] } });
 
     expect(verdictOf(item, 'main', [item])).toEqual(
-      expect.objectContaining({ look: 1, sentence: 'Merges cleanly into main and Claude found 1 warning.' }),
+      expect.objectContaining({ look: 1, sentence: 'Merges cleanly into main and the AI review found 1 warning.' }),
     );
     expect(checksOf(item, 'main')[1].outcome).toBe('No test command; only the trial merge is checked');
     expect(checksOf(item, 'main')[3]).toEqual(expect.objectContaining({ mark: 'warn', aside: '1 warning' }));
@@ -120,7 +120,7 @@ describe('de review die na ready loopt', () => {
 
     expect(reviewRunning(item)).toBe(true);
     expect(verdictOf(item, 'main', [item])).toEqual(
-      expect.objectContaining({ title: 'Ready to merge', sentence: "Merges cleanly into main, tests pass and Claude's review is still running." }),
+      expect.objectContaining({ title: 'Ready to merge', sentence: "Merges cleanly into main, tests pass and the AI review is still running." }),
     );
     expect(checksOf(item, 'main')[3]).toEqual(
       expect.objectContaining({ mark: 'claude', outcome: 'Still running; the tests are done, so you can merge without waiting' }),
@@ -132,7 +132,7 @@ describe('de review die na ready loopt', () => {
     const item = queueItem('one', { test: test(), review, reviewState: ReviewState.ReviewDone, reviewMs: 72_000 });
 
     expect(reviewRunning(item)).toBe(false);
-    expect(verdictOf(item, 'main', [item])).toEqual(expect.objectContaining({ look: 1, sentence: 'Merges cleanly into main, tests pass and Claude found 1 warning.' }));
+    expect(verdictOf(item, 'main', [item])).toEqual(expect.objectContaining({ look: 1, sentence: 'Merges cleanly into main, tests pass and the AI review found 1 warning.' }));
     expect(checksOf(item, 'main')[3]).toEqual(expect.objectContaining({ mark: 'warn', aside: '1 warning · 1 min 12 s' }));
   });
 

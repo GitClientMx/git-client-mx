@@ -7,6 +7,7 @@ import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { InputText } from '../../shared/ui/field-events';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { sentGate } from '../assistant/sent-dialog';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Zo lang mag een regel zijn (MaxAdoptedRule in internal/services/lessons_rules.go). */
 const MAX_RULE = 300;
@@ -44,7 +45,7 @@ export interface RuleChoice {
       ></textarea>
       <div class="rule-dialog__phrase">
         <button type="button" class="button button--small" [disabled]="!canPhrase()" [attr.aria-busy]="phrasing()" (click)="phrase()">
-          {{ phrasing() ? 'Asking Claude…' : 'Phrase with Claude' }}
+          {{ phrasing() ? 'Asking ' + ai.heavyLabel() + '…' : 'Phrase with ' + ai.heavyLabel() }}
         </button>
         @if (message(); as text) {
           <p class="dialog__hint" role="alert">{{ text }}</p>
@@ -78,6 +79,8 @@ export interface RuleChoice {
 })
 export class RuleDialog {
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly lessons = inject(LessonStore);
   private readonly dialog = inject(Dialog);
 
@@ -101,7 +104,7 @@ export class RuleDialog {
       const rule = await this.lessons.phrase(this.rule().trim() || this.note, sentGate(this.dialog));
 
       if (rule === '') {
-        this.message.set('Claude sees no general rule in this, or CLAUDE.md already says it.');
+        this.message.set(`${this.ai.heavyLabel()} sees no general rule in this, or CLAUDE.md already says it.`);
       } else if (rule !== null) {
         this.rule.set(rule);
       }

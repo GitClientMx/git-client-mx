@@ -9,6 +9,7 @@ import { sentGate } from '../assistant/sent-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { agentNameError, taskError, MAX_TASK } from './agent-rules';
 import { InputText } from '../../shared/ui/field-events';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Wat de dialoog nodig heeft: de agent die overdraagt. */
 export interface HandoverContext {
@@ -92,10 +93,10 @@ export function withSummary(note: string, summary: string): string {
       </label>
       <div class="handover__summary">
         <button type="button" class="button" [disabled]="loading() || summarizing() || note().trim() === ''" (click)="summarize()">
-          {{ summarizing() ? 'Summarizing…' : 'Summarize with Claude' }}
+          {{ summarizing() ? 'Summarizing…' : 'Summarize with ' + ai.heavyLabel() }}
         </button>
         <span class="dialog__hint">
-          Claude reads what the app recorded, not your edits, and adds what is done, what fails and what was tried. You see what is sent first.
+          {{ ai.heavyLabel() }} reads what the app recorded, not your edits, and adds what is done, what fails and what was tried. You see what is sent first.
         </span>
       </div>
       @if (summaryError(); as error) {
@@ -165,6 +166,8 @@ export class HandoverDialog implements OnInit {
 
   protected readonly context = inject<HandoverContext>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<HandoverChoice | null>>(DialogRef);
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly clipboard = inject(Clipboard);
   private readonly dialog = inject(Dialog);

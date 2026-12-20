@@ -161,13 +161,13 @@ class ConflictCard extends WidgetType {
     head.append(element('span', 'cm-merge-card__title', `Conflict ${index + 1} of ${total}`), element('span', 'cm-merge-card__line', `line ${block.line}`));
 
     if (suggestion !== null) {
-      head.append(element('span', 'cm-merge-card__chip', 'Claude suggests'));
+      head.append(element('span', 'cm-merge-card__chip', 'AI suggests'));
     }
 
     head.append(element('span', 'cm-merge-card__spacer'));
 
     if (suggestion !== null) {
-      head.append(this.button('Accept', 'button--primary cm-merge-card__accept', "Use Claude's suggestion for this conflict", () => this.actions.accept(index)));
+      head.append(this.button('Accept', 'button--primary cm-merge-card__accept', "Use the AI suggestion for this conflict", () => this.actions.accept(index)));
     }
 
     head.append(
@@ -179,7 +179,7 @@ class ConflictCard extends WidgetType {
     card.append(head, side('ours', ctx.oursLabel, 'current', block.ours.text, block.theirs.text), side('theirs', ctx.theirsLabel, 'incoming', block.theirs.text, block.ours.text));
 
     if (suggestion !== null) {
-      const claude = side('claude', "Claude's suggestion", '', suggestion.text, null);
+      const claude = side('claude', 'AI suggestion', '', suggestion.text, null);
 
       if (suggestion.explanation !== '') {
         const why = element('p', 'cm-merge-card__why');
@@ -189,7 +189,7 @@ class ConflictCard extends WidgetType {
       }
 
       if (suggestion.intentsExclude) {
-        const warning = element('p', 'cm-merge-card__warning', 'The intents of both sides exclude each other, so they cannot both hold. Claude kept one side: decide for yourself which one you want.');
+        const warning = element('p', 'cm-merge-card__warning', 'The intents of both sides exclude each other, so they cannot both hold. The AI kept one side: decide for yourself which one you want.');
 
         warning.setAttribute('role', 'alert');
         claude.append(warning);

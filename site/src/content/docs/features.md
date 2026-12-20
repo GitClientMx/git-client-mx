@@ -231,7 +231,7 @@ Explained in [The merge queue](../merge-queue/), [Test ahead](../test-ahead/),
 
 ## Claude, MCP and dictation
 
-Explained in [Claude in the app](../claude-in-the-app/), [MCP](../mcp/),
+Explained in [AI in the app](../claude-in-the-app/), [MCP](../mcp/),
 [What Claude sees](../what-claude-sees/) and [Dictation](../dictate/).
 
 | Feature | Details |

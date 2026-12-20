@@ -18,7 +18,7 @@ Check the work **before** it lands, on a copy, and merge **only what you checked
 
 <Diagram
   svg={queueSvg}
-  label="Five steps from left to right: the agent is done, a trial merge is made on the side, your tests run on it and Claude reviews it, a merge dossier collects the story, and the exact tested commit is merged. A failure goes back from the checks to the agent."
+  label="Five steps from left to right: the agent is done, a trial merge is made on the side, your tests run on it and an AI reviews it, a merge dossier collects the story, and the exact tested commit is merged. A failure goes back from the checks to the agent."
   caption="The queue tests a combination you haven't made yet."
 />
 
@@ -39,8 +39,8 @@ their turn, unless you let the queue [test the next branch ahead](../test-ahead/
    | Headline | Meaning |
    |---|---|
    | **Waiting** (grey) | Waits for its turn. The sentence says which branch goes first |
-   | **Testing…** (blue) | The trial merge is made; the tests and Claude's review run now. The time next to it says how long this round has been running |
-   | **Ready to merge** (green) | The trial merge is clean and its tests passed. Claude's review may still be running; see [below](#the-review-does-not-hold-it-back) |
+   | **Testing…** (blue) | The trial merge is made; the tests and the AI review run now. The time next to it says how long this round has been running |
+   | **Ready to merge** (green) | The trial merge is clean and its tests passed. The AI review may still be running; see [below](#the-review-does-not-hold-it-back) |
    | **Ready after agent/…** (green) | Passed on top of a branch that has not landed yet; see [test the next branch ahead](../test-ahead/) |
    | **Ready, not retested** (green) | It was ready before another branch landed, and you chose to [skip the retest](#skipping-the-retest-after-a-merge) |
    | **Conflicts with main** (red) | The branch conflicts with your branch; the sentence names the files |
@@ -48,7 +48,7 @@ their turn, unless you let the queue [test the next branch ahead](../test-ahead/
 
    Something worth a look does not turn the card red: it stays **Ready to merge**, with *1 thing to look at* next to it.
 4. Read the checks under the headline, one line each, always in this order: **Trial merge**, **Tests**,
-   **Lowered the bar?** (the agent smells) and **Claude's review**. Each has ✓, !, ✕ or –, and its outcome on the
+   **Lowered the bar?** (the agent smells) and **AI review**. Each has ✓, !, ✕ or –, and its outcome on the
    line. The tests line names the steps of your command (*go test, lint, ng build*) and where they ran; **Output**
    shows the full command and what it printed. Smells and serious review findings open by themselves.
 5. When it says **Ready to merge** and you are happy, press **Merge into main**. **Note…**, **Reject…** and
@@ -64,7 +64,7 @@ part of the tests time.
 
 #### The review does not hold it back
 
-Claude's review runs next to your tests, but it does not decide when a branch is ready. As soon as the tests
+The AI review runs next to your tests, but it does not decide when a branch is ready. As soon as the tests
 pass the card says **Ready to merge** and the next branch starts; the review line says *Still running* and
 fills in when Claude is done. If you press **Merge into main** while it runs, or when it found something,
 the merge dossier says so first, so you can wait for it or merge anyway.
@@ -242,9 +242,9 @@ advisories for its name. Do not read that as safe. The same goes for a Go module
 Not checked: `yarn.lock`, `pnpm-lock.yaml` and Bun lockfiles, lockfiles over 8 MB (the dialog names them), Go's standard
 library and toolchain, and packages the branch leaves unchanged. It is a hint and blocks nothing.
 
-When Claude reviews the branch, it also gets the smells (the first 50) and says for each one whether it is
-warranted. Under the smell you read, for example, *Claude: a real concern. The skip hides a failing assertion.*
-or *Claude: probably fine. …*. This is an opinion, not a verdict: it blocks nothing, and it shows up on the card, in
+When the AI reviews the branch, it also gets the smells (the first 50) and says for each one whether it is
+warranted. Under the smell you read, for example, *AI review: a real concern. The skip hides a failing assertion.*
+or *AI review: probably fine. …*. This is an opinion, not a verdict: it blocks nothing, and it shows up on the card, in
 the dossier and for the agent that reads its own dossier. The smells go to Anthropic with the diff, and only when
 **Confirm before sending** is off, like the review itself; in the preview they are a separate part you can strike
 out, and then Claude judges nothing.

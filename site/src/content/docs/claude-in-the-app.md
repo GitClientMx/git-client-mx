@@ -1,6 +1,6 @@
 ---
-title: Get help from Claude in the app
-description: Claude investigates a stuck merge or a failed command, proposes a plan, and runs it only after you approve it, with a restore point to go back to.
+title: Get help from AI in the app
+description: The panel AI assistance, with Claude or another provider, investigates a stuck merge or a failed command, proposes a plan, and runs it only after you approve it, with a restore point to go back to.
 ---
 
 ## The problem
@@ -19,7 +19,7 @@ This needs your own **Anthropic API key**. The conversations are paid for on you
 
 ### 1. Connect your API key
 
-1. Open **Settings** (`Ctrl+,`) and choose the **Claude** tab.
+1. Open **Settings** (`Ctrl+,`) and choose the **AI assistance** tab.
 2. On the left, under **Key and model**, paste your key in **API key** and press **Save**. The app checks the key with Anthropic first, and says `Checked and saved the key.` when it works. You can create a key at console.anthropic.com.
 3. Pick the model under **Model**. The list is Claude Opus 5.5 (the default), Claude Sonnet 5.5, Claude Haiku 5.5 and Claude Fable 5.2.
 
@@ -27,7 +27,7 @@ The key is stored encrypted for your Windows account, in `assistant-secrets.dat`
 
 ### 2. Open the panel
 
-Press the sparkles button in the top bar (`Ctrl+Shift+A`), or use the command **Open Claude panel** in the command palette. The panel opens on the right.
+Press the sparkles button in the top bar (`Ctrl+Shift+A`), or use the command **Open AI assistance** in the command palette. The panel **AI assistance** opens on the right. Its buttons and hints name who does the work: Claude, or the provider you chose for heavy work, as in **Let Mistral fix this**.
 
 Without a key, the panel only explains what Claude does and offers a **Go to Settings** button. Without an open repository, it asks you to open one. With both, you get a text box (`Enter` sends, `Shift+Enter` starts a new line) and three starting questions:
 
@@ -88,7 +88,7 @@ A step that depends on an earlier step, such as a commit after the files it need
 
 **Agents.** Claude can start Claude Code agents for you, in new worktrees, with a task it writes. You read the whole task in the plan before you approve it. At most three agents run at the same time, counting those you started yourself. Claude starts them and stops; it does not wait for them. Later it can put a finished branch in the merge queue (you still land it yourself) or remove a worktree that is done, which asks again.
 
-**Choose what it may propose.** In **Settings**, the **Claude** tab, the right column **What Claude may propose** has a switch per action, in the same four groups as the MCP tab (Your work, Branches and history, Remote and forge, Agents). **All on** or **All off** next to a group switches the whole group at once. By default staging, committing, branches, stash, history, undo, snapshots, notes, rebase, merge, sync and agents are on. Pull requests and comments, issues and bisect are off. This list is separate from the MCP actions: turning an action on for Claude Code does not turn it on here, and the other way around.
+**Choose what it may propose.** In **Settings**, the **AI assistance** tab, the right column **What Claude may propose** has a switch per action, in the same four groups as the MCP tab (Your work, Branches and history, Remote and forge, Agents). **All on** or **All off** next to a group switches the whole group at once. By default staging, committing, branches, stash, history, undo, snapshots, notes, rebase, merge, sync and agents are on. Pull requests and comments, issues and bisect are off. This list is separate from the MCP actions: turning an action on for Claude Code does not turn it on here, and the other way around.
 
 **Playbooks.** For common requests, such as splitting changes into separate commits, preparing a pull request or explaining a commit, Claude can load a written-out way of working and follow it. These are the same prompts the MCP endpoint offers.
 
@@ -102,10 +102,10 @@ In what the app sends to Claude, text written by others stands between a line `<
 
 These use the same key, and they are single questions, not conversations. Each shows up only when a key is connected.
 
-- **Suggest with Claude** in the commit panel reads the staged diff and fills in the summary and description, in the style of your recent commits. It uses Claude Haiku, whatever model you chose. It replaces what you had typed there. A large diff is cut off after 60,000 characters.
+- **Write with Claude** in the commit panel reads the staged diff and fills in the summary and description, in the style of your recent commits. It uses Claude Haiku, whatever model you chose. It replaces what you had typed there. A large diff is cut off after 60,000 characters.
   You can read the exact text first with **Show what is sent**, or let a model on your own computer write the message instead; see
   [See what is sent to Claude, and keep secrets out](../what-claude-sees/).
-- **Claude review**, next to it, checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The result is a list of findings (**Error**, **Warning**, **Tip**) with file and line, and a **View** button that selects the file. It looks at the staged lines only and can be wrong; the decision is yours.
+- **Check**, under **Before you commit**, checks the staged changes for bugs, leftover debug code, secrets and files that do not belong in the commit. The result is a list of findings (**Error**, **Warning**, **Tip**) with file and line, and a **View** button that selects the file. It looks at the staged lines only and can be wrong; the decision is yours.
 - **Suggest with Claude** in the merge editor proposes a resolution for each conflict, with a short explanation, inside the card of that conflict. Nothing changes until you press **Accept** (or **Accept all**), you save the file yourself, and `Ctrl+Z` in the editor undoes it. See [Resolve a merge conflict](../merge-conflicts/).
 
 - **Compare with Claude** in a merge dossier compares the request of an agent with its diff, **Phrase with Claude** turns a note about rejected
@@ -116,12 +116,12 @@ These use the same key, and they are single questions, not conversations. Each s
 ## What is sent to Anthropic
 
 Everything goes to api.anthropic.com with your key (except the commit message, the branch title and the task label when you chose a local model). What Claude reads about the
-repository goes along. For the commit message, **Claude review**, the merge editor, **Phrase with Claude**, **Story** and **Why are these here?** you can look at the exact text first with
+repository goes along. For the commit message, **Check**, the merge editor, **Phrase with Claude**, **Story** and **Why are these here?** you can look at the exact text first with
 **Show what is sent**, and you can make that mandatory per repository: the functions that run in the background, and the conversation and the questions to the history, then ask in the same dialog before each round; see [See what is sent to Claude](../what-claude-sees/#what-always-show-this-covers).
 
 - in the panel: your question, `git status`, the error you ran into, and the output of each git command Claude runs, including file contents when it runs `git show` or `git diff`; and what the tools of the app return, such as hotspots, the text of an issue or the output of a failed CI job,
-- for **Suggest with Claude** on a commit: the staged diff, the list of staged files, the branch and the subjects of recent commits,
-- for **Claude review**: the staged diff,
+- for **Write with Claude** on a commit: the staged diff, the list of staged files, the branch and the subjects of recent commits,
+- for **Check**: the staged diff,
 - for the merge editor: the conflicted file.
 
 In the panel, passwords and tokens are removed from git's output before they are sent and before they are shown. This covers a password or token inside a URL (`https://name:password@host`, or a token such as `ghp_…` used as the user name), `Authorization` headers, and config lines whose key mentions a password, token, secret or extraheader. They appear as `<redacted>`. A normal user name such as `git` in `ssh://git@github.com` stays.
@@ -140,7 +140,7 @@ The restore point is made with `git stash create` for your changes and a separat
 
 ## When it goes wrong
 
-- **The panel says to connect a key.** Go to **Settings**, the **Claude** tab. If the key is rejected, check that you copied all of it and that the account has credit.
+- **The panel says to connect a key.** Go to **Settings**, the **AI assistance** tab. If the key is rejected, check that you copied all of it and that the account has credit.
 - **A plan expires.** A plan or question that nobody answered, or that was open when the conversation ended, is marked **Expired**. Ask again.
 - **A step is refused with `Not in the plan`.** Claude tried a changing command you did not approve. It has to propose a new plan.
 - **The result is not what you wanted.** Press **Restore** on the restore point. For the last thing you did in the app, `Ctrl+Shift+Z` also works. For older work, see [Get back what you lost](../lost-and-found/).

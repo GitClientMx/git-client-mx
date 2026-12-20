@@ -101,7 +101,7 @@ export function reviewEvidence(sources: ReviewSources): EvidenceItem[] {
       id: 'claude',
       tone: remarks > 0 ? 'warning' : 'success',
       icon: 'sparkles',
-      heading: remarks > 0 ? `Claude review: ${plural(remarks, 'remark')}` : 'Claude review found nothing to fix',
+      heading: remarks > 0 ? `AI review: ${plural(remarks, 'remark')}` : 'AI review found nothing to fix',
       detail: review.findings.length > 0 ? findingsText(review) : review.summary,
     });
   }

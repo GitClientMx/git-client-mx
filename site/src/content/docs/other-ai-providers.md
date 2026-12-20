@@ -1,6 +1,6 @@
 ---
 title: Use Mistral, Gemini or OpenAI
-description: Let another AI provider write commit messages, do the heavy work of the Claude panel, or work as an agent in a worktree, when you have no Claude.
+description: Let another AI provider write commit messages, do the heavy work of the panel AI assistance, or work as an agent in a worktree, when you have no Claude.
 ---
 
 ## The problem
@@ -12,7 +12,7 @@ The app was built around Claude: the panel, the review, the commit message and t
 Each part that uses a model can go to another provider, on its own:
 
 - **Small things**: the commit message, the title of a branch and the label of a task. Per function you choose Claude, a model on your own computer, Mistral, Gemini or OpenAI.
-- **Heavy work**: the conversations in the panel, **Claude review**, the merge editor, the story of a file, questions about the history and the other bigger jobs. All of it goes to one provider, with one model you choose.
+- **Heavy work**: the conversations in the panel, **Check** before a commit, the review in the merge queue, the merge editor, the story of a file, questions about the history and the other bigger jobs. All of it goes to one provider, with one model you choose.
 - **Agents**: in a new worktree, Mistral Vibe, Gemini CLI or Codex can do the work instead of Claude Code.
 - **MCP**: Mistral Vibe, Gemini CLI and Codex can read the open repository through the [MCP endpoint](../mcp/), just like Claude Code.
 
@@ -24,7 +24,7 @@ Claude does this work best. Other models often make worse plans and use the tool
 
 ### 1. Save a key
 
-1. Open **Settings** (`Ctrl+,`), the **Claude** tab, and find the card **Small things**.
+1. Open **Settings** (`Ctrl+,`), the **AI assistance** tab, and find the card **Small things**.
 2. Choose the provider for one of the functions, or under **Heavy work**. A panel for that provider appears, for example **Mistral · text goes to api.mistral.ai**.
 3. Paste your key and press **Save key**. **Get a key** opens the provider's page for that: console.mistral.ai, aistudio.google.com or platform.openai.com.
 
@@ -42,7 +42,7 @@ The line **Text goes to** at the bottom of the card names every address that tex
 
 Under **Heavy work**, choose **Claude** or one of the providers, then choose its **Model**. Heavy work reads diffs, runs git commands and plans steps, so choose the strongest model the provider has. Until you choose a model, heavy work stays where it was.
 
-From then on, the panel, **Claude review**, the suggestions in the merge editor, **Story**, **Why are these here?** and the other bigger jobs go to that provider. Some buttons keep the name Claude, but the [command log](../command-log/) shows where each call really went, for example `mistral mistral-large-latest @ api.mistral.ai: …`.
+From then on, the panel, **Check**, the review in the merge queue, the suggestions in the merge editor, **Story**, **Why are these here?** and the other bigger jobs go to that provider. The buttons then name that provider, such as **Suggest with Mistral** and **Let Mistral fix this**, and the [command log](../command-log/) shows where each call really went, for example `mistral mistral-large-latest @ api.mistral.ai: …`.
 
 With heavy work on another provider, the panel works without an Anthropic key.
 
@@ -87,7 +87,7 @@ Each carries the token of the endpoint, so it goes only through the clipboard. A
 
 ## Related
 
-- [Get help from Claude in the app](../claude-in-the-app/)
+- [Get help from AI in the app](../claude-in-the-app/)
 - [See what is sent to Claude, and keep secrets out](../what-claude-sees/)
 - [The agent cockpit](../agent-cockpit/)
 - [Let Claude Code read your repository](../mcp/)

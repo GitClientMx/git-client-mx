@@ -5,6 +5,15 @@ export const CLOUD_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   openai: 'OpenAI',
 };
 
+/** De korte namen, voor in een knop of een zin: "Suggest with Gemini", "Mistral found 2 warnings". */
+const SHORT_NAMES: Readonly<Record<string, string>> = { claude: 'Claude', mistral: 'Mistral', gemini: 'Gemini', openai: 'OpenAI' };
+
+/** De korte naam van een aanbieder; een onbekende (of geen) is Claude, de standaard. */
+export function shortProviderName(provider: string | undefined): string {
+
+  return SHORT_NAMES[provider ?? ''] ?? 'Claude';
+}
+
 /** Of een aanroep of prompt naar een aanbieder in de cloud ging (niet Claude, niet het lokale model). */
 export function isCloudProvider(provider: string | undefined): boolean {
 

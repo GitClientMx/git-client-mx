@@ -94,7 +94,7 @@ export class CommandLogPage {
     return [
       `${count(scoped.length, 'command')} ${where} since ${since}`,
       this.store.failedCount() > 0 ? `${this.store.failedCount()} failed` : '',
-      claude > 0 ? plural(claude, 'call to Claude', 'calls to Claude') : '',
+      claude > 0 ? plural(claude, 'AI call') : '',
     ]
       .filter((part) => part !== '')
       .join(' · ');

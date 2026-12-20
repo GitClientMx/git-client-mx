@@ -129,7 +129,7 @@ the row says *Comments sent, no new commits yet*.
 
 Click one of your own comment rows in the diff to open it in the same box: the whole text, the replies of the agent and
 its state, with **Mark addressed** (or **Reopen**) and **Delete**. A comment cannot be edited; delete it and write a new
-one. The rows of Claude's review in the merge queue cannot be opened this way.
+one. The rows of the AI review in the merge queue cannot be opened this way.
 
 In Compare, the **+** and the box work too when the right-hand side is a local branch; the list and **Send to agent**
 are in the review dossier.

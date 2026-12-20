@@ -168,12 +168,26 @@ run_locally() {
       (cd frontend && npm run lint) || status=1
     fi
 
-    local include=()
-    if [ "$fe_all" = 0 ]; then
-      for pkg in $fe_specs; do include+=(--include "$pkg"); done
-    fi
     say "lokaal: frontendtests ${fe_specs:-(alles)}"
-    (cd frontend && npm test -- --watch=false "${include[@]}") || status=1
+    if [ "$fe_all" = 1 ]; then
+      (cd frontend && npm test -- --watch=false) || status=1
+    else
+      # Op Windows loopt npm via cmd.exe, en dat neemt hoogstens 8191 tekens per opdrachtregel: met veel specs stopte de run met "The command
+      # line is too long". Daarom in porties van hoogstens FE_BATCH_CHARS tekens aan --include-argumenten; elke portie is een eigen ng test.
+      local batch=() length=0 limit="${FE_BATCH_CHARS:-6000}"
+      for spec in $fe_specs; do
+        if [ ${#batch[@]} -gt 0 ] && [ $((length + ${#spec} + 11)) -gt "$limit" ]; then
+          (cd frontend && npm test -- --watch=false "${batch[@]}") || status=1
+          batch=()
+          length=0
+        fi
+        batch+=(--include "$spec")
+        length=$((length + ${#spec} + 11))
+      done
+      if [ ${#batch[@]} -gt 0 ]; then
+        (cd frontend && npm test -- --watch=false "${batch[@]}") || status=1
+      fi
+    fi
 
     if [ "$full" = 1 ]; then
       say "lokaal: ng build"

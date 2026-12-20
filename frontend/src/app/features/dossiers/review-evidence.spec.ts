@@ -40,7 +40,7 @@ describe('review-evidence', () => {
 
     expect(evidence.map((item) => item.heading)).toEqual([
       'Conflicts with main',
-      'Claude review: 1 remark',
+      'AI review: 1 remark',
       'Outside the request',
       'Overlaps with api-docs',
       'Tests passed',

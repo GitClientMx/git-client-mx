@@ -61,10 +61,11 @@ const GROUPS: { label: string; tabs: Tab[] }[] = [
       { id: 'credentials', label: 'Credentials', icon: 'key', description: 'Logins, SSH keys and tokens that git and the forges use, and how commits are signed.' },
       {
         id: 'claude',
-        label: 'Claude',
+        label: 'AI assistance',
         icon: 'sparkles',
         description:
-          'When you get stuck, Claude looks around with read-only git commands and proposes a plan. Nothing happens until you approve it, and the app makes a restore point first.',
+          'When you get stuck, the AI looks around with read-only git commands and proposes a plan. Nothing happens until you approve it, and the app makes a restore point first. '
+          + 'Claude, or another provider if you have no Claude.',
       },
       { id: 'mcp', label: 'MCP endpoint', icon: 'terminal', description: 'Let Claude Code or another MCP client on this computer read the open repository, and choose what it may change.' },
       { id: 'audit', label: 'Audit log', icon: 'list', description: 'Every action an MCP client or the assistant asked for, and what came of it. It stays on this computer.' },

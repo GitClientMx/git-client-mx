@@ -24,6 +24,7 @@ import {
 import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 
 /** De kleuren van de nieuwe commits: die van de graph, in een volgorde die naast elkaar goed te onderscheiden is. */
@@ -104,6 +105,8 @@ export class SplitDialog {
   protected readonly visibleProblems = computed(() => (this.touched() ? this.problems() : []));
   protected readonly canSplit = computed(() => this.problems().length === 0 && (!this.rewritesPushed || this.allowPushed()));
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly dialog = inject(Dialog);

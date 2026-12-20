@@ -100,7 +100,7 @@ describe('StoryDialog', () => {
 
     button(root, 'Tell the story').click();
 
-    await vi.waitFor(() => expect(root.querySelector('.dialog__error')?.textContent).toContain("Claude's story named no commit from the list"));
+    await vi.waitFor(() => expect(root.querySelector('.dialog__error')?.textContent).toContain('The story named no commit from the list'));
     expect(root.querySelector('.dialog__error')?.textContent).not.toContain('asking in other words');
   });
 

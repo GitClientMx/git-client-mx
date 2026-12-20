@@ -86,7 +86,7 @@ export class SavedConversations {
 
     const ok = await confirm(this.dialog, {
       title: 'Delete all saved conversations?',
-      message: 'Every saved conversation with Claude, of all repositories, is removed from this computer.',
+      message: 'Every saved conversation of AI assistance, of all repositories, is removed from this computer.',
       confirm: 'Delete all',
       danger: true,
     });

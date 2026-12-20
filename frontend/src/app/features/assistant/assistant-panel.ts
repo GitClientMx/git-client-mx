@@ -27,7 +27,7 @@ const STICK_DISTANCE = 48;
   templateUrl: './assistant-panel.html',
   styleUrl: './assistant-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { role: 'complementary', 'aria-label': 'Claude' },
+  host: { role: 'complementary', 'aria-label': 'AI assistance' },
 })
 export class AssistantPanel {
 

@@ -15,7 +15,7 @@ Through that endpoint Claude Code can read the repository that is **open in the 
 
 Reading is all it can do at first. Everything that changes the repository is **off by default**. You turn on a group of actions in Settings, and then every single action still waits for your **Allow**: in the app, or, if you choose so, in the client itself.
 
-This is the other direction from [Get help from Claude in the app](../claude-in-the-app/). There, the app asks Claude for help with your own Anthropic API key. Here, your own Claude Code asks the app. You do not need an API key for this.
+This is the other direction from [Get help from AI in the app](../claude-in-the-app/). There, the app asks Claude for help with your own Anthropic API key. Here, your own Claude Code asks the app. You do not need an API key for this.
 
 ## How to use it
 
@@ -178,7 +178,7 @@ Claude Desktop connects through `mcp-remote` and does not say it can show a ques
 
 ### 7. The audit log
 
-The **Audit log** tab, right below **MCP endpoint** in Settings, shows every action a client or [Claude in the app](../claude-in-the-app/) asked for, newest first and grouped per day (**Today**, **Yesterday**, then the date). Each line has the time, the outcome, the action, the client and the repository. The outcome is **Done**, **Failed**, **Denied**, **No answer** or **Disabled** (the action was off); under a failed line is the error, and under a disabled one which action was off. When the client wrote text itself, such as a comment, a description, a commit message or a note, the line can be unfolded to read it, with secrets removed and long texts shortened. Changed lines of your files never go into the log. When something was asked this week while it was off, the tab has a count next to its name, such as *4 off*.
+The **Audit log** tab, right below **MCP endpoint** in Settings, shows every action a client or [AI in the app](../claude-in-the-app/) asked for, newest first and grouped per day (**Today**, **Yesterday**, then the date). Each line has the time, the outcome, the action, the client and the repository. The outcome is **Done**, **Failed**, **Denied**, **No answer** or **Disabled** (the action was off); under a failed line is the error, and under a disabled one which action was off. When the client wrote text itself, such as a comment, a description, a commit message or a note, the line can be unfolded to read it, with secrets removed and long texts shortened. Changed lines of your files never go into the log. When something was asked this week while it was off, the tab has a count next to its name, such as *4 off*.
 
 At the top is one tile per outcome with how often it happened, counted in requests. Click one to show only those lines, and click it again to show all. Below it you can search the log (client, tool, action, repository and error, in any case) and pick a tool or a client from a list. A line with **×7** after the action is the same request that did not go through seven times in a row (the group was off, you denied it, nobody answered, or it failed). The time is that of the last one. Without this, a client that keeps trying against a group that is off would fill the 200 lines and push your history out. An action that was carried out is always a line of its own. If a client asked while an action was off, a yellow bar says which tools it asked for most often, so you can see what your agents try. When the action behind the top one is still off, the bar has a button to turn it on, such as **Turn on Fetch, pull and push**, and **MCP endpoint** takes you to the other tab.
 
@@ -220,7 +220,7 @@ The git commands behind the tools are the ones behind the app's own views: for e
 
 ## Related
 
-- [Get help from Claude in the app](../claude-in-the-app/)
+- [Get help from AI in the app](../claude-in-the-app/)
 - [Agent cockpit](../agent-cockpit/)
 - [Merge queue](../merge-queue/)
 - [Get back what you lost](../lost-and-found/)

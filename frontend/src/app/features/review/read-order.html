@@ -8,9 +8,9 @@
     <div class="read__bar">
       <span class="read__line" role="status">{{ summary() }}</span>
       @if (canAsk()) {
-        <button type="button" class="button button--small" [disabled]="asking()" title="Claude writes one sentence per file; the diff stays the proof" (click)="askWhy()">
+        <button type="button" class="button button--small" [disabled]="asking()" [title]="assistant.heavyLabel() + ' writes one sentence per file; the diff stays the proof'" (click)="askWhy()">
           <app-icon name="sparkles" [size]="14" />
-          {{ asking() ? 'Asking Claude…' : 'Why are these here?' }}
+          {{ asking() ? 'Asking ' + assistant.heavyLabel() + '…' : 'Why are these here?' }}
         </button>
       }
       @if (list.unread > 0) {
@@ -63,7 +63,7 @@
                 <span class="read__changed" title="You marked an earlier version of this file as read; it changed since">changed since you read it</span>
               }
               @if (reasons().get(entry.path); as why) {
-                <span class="read__why selectable" title="A sentence from Claude, based on the commit subjects and the diff. The diff is the proof.">
+                <span class="read__why selectable" title="A sentence from the AI, based on the commit subjects and the diff. The diff is the proof.">
                   <app-icon name="sparkles" [size]="12" />
                   {{ why }}
                 </span>

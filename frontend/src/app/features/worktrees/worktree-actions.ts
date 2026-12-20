@@ -401,13 +401,13 @@ export class WorktreeActions {
 
     // De review houdt het item niet meer tegen: wie nu mergt, hoort te weten dat hij nog loopt of iets vond.
     if (reviewRunning(item)) {
-      lines.push("Claude's review is still running. Wait for it if you want its findings first.");
+      lines.push('The AI review is still running. Wait for it if you want its findings first.');
     }
 
     const findings = (item.review?.findings ?? []).filter((finding) => finding.severity !== 'info');
 
     if (findings.length > 0) {
-      lines.push(`Claude found ${plural(findings.length, 'thing')} to look at. Check them below before you merge.`);
+      lines.push(`The AI review found ${plural(findings.length, 'thing')} to look at. Check them below before you merge.`);
     }
 
     if (item.skippedRetestAfter !== '') {

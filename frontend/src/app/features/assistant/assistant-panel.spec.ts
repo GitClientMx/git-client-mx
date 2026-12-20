@@ -52,8 +52,10 @@ describe('AssistantPanel', () => {
     const root = await render();
 
     expect(root.querySelector('a[href="/settings"]')).toBeNull();
-    expect(root.querySelector('.panel-header__title')?.textContent).toContain('Mistral');
+    expect(root.querySelector('.panel-header__title')?.textContent).toContain('AI assistance');
+    expect(root.querySelector('.panel-header__model')?.textContent).toContain('Mistral');
     expect(root.querySelector('.panel-header__model')?.textContent).toContain('mistral-large-latest');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea')?.placeholder).toBe('Ask Mistral something about this repository');
   });
 
   it('toont een fout van de aanbieder met wat er moet gebeuren', async () => {

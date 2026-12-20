@@ -223,7 +223,7 @@ export function smellVerdict(item: QueueItem, index: number): QueueSmellVerdict 
 /** Het oordeel als zin: "Claude: a real concern. De test hides a failure." of "Claude: probably fine. …". */
 export function verdictText(verdict: QueueSmellVerdict): string {
 
-  return `Claude: ${verdict.warranted ? 'a real concern' : 'probably fine'}. ${verdict.reason}`;
+  return `AI review: ${verdict.warranted ? 'a real concern' : 'probably fine'}. ${verdict.reason}`;
 }
 
 /** Waar een smell staat:"src/a.spec.ts:12", of alleen het bestand als het om het hele bestand gaat. */

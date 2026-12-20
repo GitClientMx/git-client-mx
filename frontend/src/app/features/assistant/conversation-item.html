@@ -31,7 +31,7 @@
     </details>
   }
   @case ('plan') {
-    <section class="card" [class.card--waiting]="it.state === 'waiting'" aria-label="Claude's plan">
+    <section class="card" [class.card--waiting]="it.state === 'waiting'" [attr.aria-label]="store.heavyLabel() + &quot;'s plan&quot;">
       <h3 class="card__title">Plan</h3>
       <app-markdown class="selectable" [text]="it.plan.summary" />
       @if (it.plan.notice) {
@@ -63,8 +63,8 @@
       </ol>
       @switch (it.state) {
         @case ('waiting') {
-          <p class="card__hint">Before Claude changes anything, the app creates a restore point.</p>
-          <input #note class="card__note" type="text" placeholder="Note for Claude (optional)" aria-label="Note for Claude" />
+          <p class="card__hint">Before {{ store.heavyLabel() }} changes anything, the app creates a restore point.</p>
+          <input #note class="card__note" type="text" [placeholder]="'Note for ' + store.heavyLabel() + ' (optional)'" [attr.aria-label]="'Note for ' + store.heavyLabel()" />
           <div class="button-row">
             <button type="button" class="button button--small button--primary" (click)="decide(true, note.value)">Run</button>
             <button type="button" class="button button--small" (click)="decide(false, note.value)">Don't run</button>
@@ -117,7 +117,7 @@
     <div class="restore">
       <app-icon name="undo" [size]="14" />
       <div class="restore__text">
-        <p>Restore point created at {{ it.point.at | date: 'HH:mm:ss' }}, before Claude changed anything.</p>
+        <p>Restore point created at {{ it.point.at | date: 'HH:mm:ss' }}, before {{ store.heavyLabel() }} changed anything.</p>
         @if (it.point.incomplete) {
           <p class="restore__hint">Without the working tree: git cannot save it in the middle of a conflict.</p>
         }

@@ -66,7 +66,7 @@ describe('SettingsPage', () => {
 
     expect([...root.querySelectorAll('.nav__label')].map((item) => item.textContent?.trim())).toEqual(['App', 'Connections']);
     expect([...root.querySelectorAll('[role="tab"]')].map((item) => item.textContent?.trim())).toEqual([
-      'General', 'Editor and tools', 'Sync and snapshots', 'Keyboard shortcuts', 'Credentials', 'Claude', 'MCP endpoint', 'Audit log',
+      'General', 'Editor and tools', 'Sync and snapshots', 'Keyboard shortcuts', 'Credentials', 'AI assistance', 'MCP endpoint', 'Audit log',
     ]);
     expect(selected(root)).toBe('General');
     expect(root.querySelector('.header__title')?.textContent).toBe('General');

@@ -10,6 +10,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { InputText } from '../../shared/ui/field-events';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /**
  * Vragen aan de geschiedenis (ROADMAP 61): één vraag, één antwoord, met de commits waarop het rust. Claude leest alleen
@@ -23,8 +24,8 @@ import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
     <form class="dialog dialog--wide ask" (submit)="ask($event)">
       <h2 id="ask-title" class="dialog__title">Ask about this repository</h2>
       <p id="ask-message" class="dialog__message">
-        Ask when or why something changed. Claude reads the history with read-only git commands and answers with the commits it used. The
-        commit messages and changes it reads are sent to Anthropic.
+        Ask when or why something changed. {{ ai.heavyLabel() }} reads the history with read-only git commands and answers with the commits it used. The
+        commit messages and changes it reads are sent to {{ ai.heavySentTo() }}.
       </p>
       <input
         class="field__input"
@@ -125,6 +126,8 @@ import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 })
 export class AskDialog {
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly navigation = inject(FileNavigation);

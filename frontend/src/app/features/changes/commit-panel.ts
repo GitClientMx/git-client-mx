@@ -588,7 +588,6 @@ export class CommitPanel {
     }
   }
 
-  /** Vult het bericht met een voorstel van Claude; wat er stond, wordt vervangen. */
   /** Wie het voorstel schreef, in een zin: Claude, het lokale model of een aanbieder in de cloud. */
   protected writtenBy(by: { provider: string; model: string }): string {
 

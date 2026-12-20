@@ -6,6 +6,7 @@ import { Backend } from '../../core/wails/backend';
 import { previewedRun } from '../assistant/previewed-run';
 import { isSpec } from '../dossiers/spec-text';
 import { MAX_TASK } from './agent-rules';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Wat de knop verving en waardoor: terugzetten kan zolang de uitgewerkte tekst nog onveranderd in het veld staat. */
 interface Replaced {
@@ -27,7 +28,7 @@ interface Replaced {
       @if (canUndo()) {
         <button type="button" class="quiet" (click)="undo()">Undo</button>
       }
-      <button type="button" class="quiet" [disabled]="!canWork()" [title]="title()" (click)="work()">Work out with Claude</button>
+      <button type="button" class="quiet" [disabled]="!canWork()" [title]="title()" (click)="work()">Work out with {{ ai.heavyLabel() }}</button>
     }
   `,
   styles: `
@@ -51,6 +52,8 @@ export class TaskDraft {
   /** De nieuwe tekst voor het veld: de uitgewerkte opdracht, of bij Undo die van ervoor. */
   readonly drafted = output<string>();
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly toasts = inject(ToastStore);
   private readonly sending = previewedRun();
@@ -66,7 +69,7 @@ export class TaskDraft {
   });
   protected readonly title = computed(() => (isSpec(this.task().trim())
     ? 'This is a spec already; change it with Spec first'
-    : 'Claude turns your text into a task with a goal, when it is done and open questions. It gets only this text, no code.'));
+    : `${this.ai.heavyLabel()} turns your text into a task with a goal, when it is done and open questions. It gets only this text, no code.`));
 
   protected async work(): Promise<void> {
 

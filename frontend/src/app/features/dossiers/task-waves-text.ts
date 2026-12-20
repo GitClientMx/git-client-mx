@@ -29,7 +29,7 @@ export function placingNotes(placing: Placing): string[] {
   const notes: string[] = [];
 
   if (placing.unpredictable) {
-    const why = placing.files.length === 0 ? 'Claude named no files' : 'Not every path can be used';
+    const why = placing.files.length === 0 ? 'The AI named no files' : 'Not every path can be used';
 
     notes.push(`${why}, so overlap cannot be predicted. It gets a wave of its own.`);
   }
