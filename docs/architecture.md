@@ -42,6 +42,8 @@ gehangen. Daardoor draaien de services ook in tests, in de servermodus en achter
 | Forges | `internal/forge` | De forge uit de remote-URL herkennen en bevragen: CI, pull requests, issues, releases |
 | Ingang voor agents | `internal/mcp` | Eigen JSON-RPC over Streamable HTTP; leestools, acties in groepen met bevestiging, auditlog |
 | Claude in de app | `internal/assistant` | Agentlus met een streng beperkte set git-commando's, herstelpunten, commitberichten, review |
+| AI-aanbieders | `internal/llm` | Eén `Provider`-interface met een adapter voor Anthropic en een voor de OpenAI-vorm (Mistral, Gemini, OpenAI, een lokaal model); de assistent kiest per functie |
+| Terminal-agents | `internal/agentcli` | Eén `CLI`-interface per agent-programma (Claude Code, Mistral Vibe, Gemini CLI, Codex): programma, modellen, argumenten, hooks |
 | Platform | `internal/desktop`, `credstore`, `trash`, `sshkeys`, `voice` | Windows-specifiek of lokaal: dialogen, Referentiebeheer, prullenbak, SSH-sleutels, dicteren |
 | Randvoorwaarden | `settings`, `repo`, `askpass`, `rebaseedit`, `redact`, `secretscan`, `pathglob` | Instellingen en kluis, watcher, wachtwoordvragen, geheimen weren, grenzen voor agents |
 
@@ -115,7 +117,8 @@ Dit is wat de app onderscheidt van andere git-clients.
 - **Assistent** (`internal/assistant`). Claude in de app krijgt een agentlus waarvan de commando's
   door `policy.go` worden gecontroleerd. "Lezen" is streng gedefinieerd, want een prompt-injectie in
   een commit of bestand mag geen commando's laten draaien. Voor riskante stappen komt eerst een
-  herstelpunt.
+  herstelpunt. Het model zit achter `internal/llm`: kleine functies kiezen elk een aanbieder, het zware
+  werk (gesprek, review, conflicten) gaat naar één gekozen aanbieder, en nooit stil terug naar Claude.
 
 ## Opslag en geheimen
 
@@ -157,6 +160,8 @@ internal/git                git aanroepen en uitvoer parsen
 internal/services           de API voor frontend en MCP
 internal/mcp                MCP-endpoint, tools, bevestiging, auditlog
 internal/assistant          Claude in de app
+internal/llm                AI-aanbieders achter één interface (Anthropic, OpenAI-vorm)
+internal/agentcli           terminal-agents: Claude Code, Mistral Vibe, Gemini CLI, Codex
 internal/forge              GitHub, GitLab, Forgejo/Gitea, Bitbucket Cloud, Azure DevOps
 internal/desktop            Wails- en Windows-specifiek
 internal/repo               watcher op git-metadata

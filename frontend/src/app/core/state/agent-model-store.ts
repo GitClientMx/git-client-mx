@@ -1,7 +1,8 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, Injector, signal } from '@angular/core';
 
 import { AgentCLI, Backend } from '../wails/backend';
 import { readStored, writeStored } from '../../shared/storage';
+import { WorktreeStore } from './worktree-store';
 
 const CLI_KEY = 'agent-cli';
 const CLAUDE = 'claude';
@@ -37,6 +38,7 @@ function modelTitle(cli: string, model: string): string {
 export class AgentModelStore {
 
   private readonly backend = inject(Backend);
+  private readonly injector = inject(Injector);
   private readonly list = signal<readonly AgentCLI[]>([CLAUDE_CODE]);
   private readonly chosen = signal(readStored(CLI_KEY) ?? CLAUDE);
   private readonly stored = signal<Record<string, string>>({});
@@ -85,6 +87,21 @@ export class AgentModelStore {
 
     this.stored.update((stored) => ({ ...stored, [cli]: chosen }));
     writeStored(modelKey(cli), chosen === '' ? null : chosen);
+  }
+
+  /** De naam van een agent (`cli` leeg is Claude Code), voor in een knop of een melding. */
+  nameOf(cli: string): string {
+
+    return this.list().find((agent) => agent.id === (cli || CLAUDE))?.name ?? CLAUDE_CODE.name;
+  }
+
+  /** De naam van de agent van de worktree op `path`; bij een onbekende worktree Claude Code. */
+  nameAt(path: string): string {
+
+    // Pas hier: de store van de worktrees is niet nodig om een agent te kiezen.
+    const worktrees = this.injector.get(WorktreeStore).worktrees();
+
+    return this.nameOf(worktrees.find((worktree) => worktree.path === path)?.cli ?? '');
   }
 
   /** Haalt de agents bij de backend; lukt het niet, dan blijft alleen Claude Code. */

@@ -81,6 +81,7 @@ export default defineConfig({
             { slug: 'mcp' },
             { slug: 'what-claude-sees' },
             { slug: 'claude-in-the-app' },
+            { slug: 'other-ai-providers' },
           ],
         },
         {

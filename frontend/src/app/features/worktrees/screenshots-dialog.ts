@@ -1,6 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { Backend, RouteShots, ShotMark, Shots } from '../../core/wails/backend';
@@ -293,6 +294,7 @@ export class ScreenshotsDialog {
   private readonly data = inject<ShotsData>(DIALOG_DATA);
   private readonly reader = inject(PixelReader);
   private readonly backend = inject(Backend);
+  private readonly agents = inject(AgentModelStore);
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly reviews = inject(ReviewComments);
   private readonly toasts = inject(ToastStore);
@@ -437,9 +439,9 @@ export class ScreenshotsDialog {
       const delivery = await this.backend.sendLocalReview(root, path, [thread.id]);
 
       this.agentDelivery.deliver(delivery, {
-        sent: 'Sent the comment to Claude Code.',
+        sent: `Sent the comment to ${this.agents.nameAt(path)}.`,
         what: 'the task',
-        copied: 'Copied the task for your comment: paste it into the Claude Code session of this branch.',
+        copied: `Copied the task for your comment: paste it into the ${this.agents.nameAt(path)} session of this branch.`,
       });
       this.reviews.saved.update((count) => count + 1);
       this.body.set('');

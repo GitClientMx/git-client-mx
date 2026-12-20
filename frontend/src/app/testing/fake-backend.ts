@@ -861,6 +861,8 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     main: true,
     current: true,
     agent: false,
+    cli: '',
+    agentModel: '',
     locked: false,
     lockReason: '',
     prunable: false,

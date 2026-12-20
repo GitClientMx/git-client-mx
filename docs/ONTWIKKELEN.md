@@ -207,6 +207,8 @@ internal/git         git aanroepen en uitvoer parsen; weet niets van Wails
 internal/services    de API voor frontend en MCP: validatie, DTO's, foutcodes; weet niets van Wails
 internal/mcp         MCP-endpoint: JSON-RPC over HTTP, tools, bevestiging, auditlog
 internal/assistant   Claude in de app: agentlus, toegestane git-commando's, herstelpunten
+internal/llm         AI-aanbieders achter één Provider-interface: Anthropic en de OpenAI-vorm (Mistral, Gemini, OpenAI, lokaal)
+internal/agentcli    terminal-agents achter één CLI-interface: Claude Code, Mistral Vibe, Gemini CLI, Codex
 internal/desktop     wat Wails of Windows nodig heeft: dialogen, klembord, terminal, ConPTY
 internal/forge       forge herkennen en bevragen (GitHub, GitLab, Forgejo/Gitea, Bitbucket Cloud)
 internal/repo        watcher op de git-metadata (meldt repository:changed)
@@ -407,6 +409,7 @@ Parallelle agents, elk in een worktree (`.claude/worktrees/<naam>` op `agent/<na
 
 - **Locks.** Claude Code locked alleen worktrees die hij zelf maakt; daarom locked de app bij zijn eigen start, met pid en starttijd in de reden, en ruimt na een herstart alleen zijn eigen locks op.
 - **Terminal.** Eigen console via `CreateProcess` zonder `STARTF_USESTDHANDLES` (met `exec.Cmd` ziet Claude Code `NUL` en stopt); bij de pseudoconsole juist wél die vlag met `INVALID_HANDLE_VALUE`. Niet via `wt.exe` (dan weet de app niet wanneer het stopt). Geen context aan de terminal meegeven. In de app (ConPTY, xterm.js) draait alles in een Job object met `KILL_ON_JOB_CLOSE`.
+- **Andere agents.** Welke agent start, komt uit `internal/agentcli` (`Lookup`, `Args`): per branch bewaard met het model (`agent_model.go`, `NewAgents.CLI`). Elke adapter controleert zijn model (`ValidModel`) en zet de opdracht zo neer dat een opdracht als `--help` of `exec` geen optie of subcommando wordt: `--` bij Claude Code, Vibe en Codex, `--prompt-interactive=` bij Gemini CLI (yargs). Alleen Claude Code krijgt het hooks-bestand; de andere vallen terug op de echo. Een ontbrekend programma geeft `agent_not_found` met de naam.
 - **Claude Desktop** via `claude://code/new?folder=…`: geen lock en geen zicht op de sessie.
 - De overlap tussen agents telt alleen wat beide zelf veranderden (anders conflicteert een jongere agent met main-commits), voor hoogstens 8 agents. Meldingen van agents staan alleen in het geheugen.
 - **Merge** altijd met een merge-commit, zodat Historie laat zien wat van wie kwam. **Remove** gooit ongecommit werk naar de prullenbak; nooit de hoofdwerkmap, een open tab of een gelockte worktree.
@@ -464,7 +467,7 @@ Alleen op Windows met venster (`desktop.HidesToTray`): het kruisje verbergt het 
 
 ## Claude in de app
 
-`internal/assistant`: Messages API via `anthropic-sdk-go`, alleen naar api.anthropic.com (de client leest geen `ANTHROPIC_*`-variabelen). Claude onderzoekt met leescommando's, stelt een plan voor (`propose_plan`) en voert na goedkeuring alleen precies die stappen uit, elk één keer; push, `clean`, `branch -D` en `stash drop` vragen daarna nog eens. Nooit: globale opties zoals `-c`, interactief, editors, hooks overslaan, config of remotes wijzigen. Vlak voor de eerste wijziging een herstelpunt (`restore.go`: HEAD, branches en een stash-commit onder `refs/git-client-mx/restore/`); midden in een conflict zit de werkmap er niet in.
+`internal/assistant`: het model zit achter `internal/llm` (`llm.New` per soort): de Messages API via `anthropic-sdk-go` naar api.anthropic.com (de client leest geen `ANTHROPIC_*`-variabelen), of de OpenAI-vorm naar Mistral, Gemini, OpenAI of een lokaal model. Per kleine functie kiest de gebruiker een aanbieder; het zware werk gaat naar één gekozen aanbieder met een eigen model (`heavy.go`), en `Route.fit` laat weg wat die aanbieder niet kan (denken, cache, tool search). Er is nooit een stille terugval naar Claude; een fout van een andere aanbieder wordt `assistant_cloud_problem`. De gids staat in `site/src/content/docs/other-ai-providers.md`. Claude onderzoekt met leescommando's, stelt een plan voor (`propose_plan`) en voert na goedkeuring alleen precies die stappen uit, elk één keer; push, `clean`, `branch -D` en `stash drop` vragen daarna nog eens. Nooit: globale opties zoals `-c`, interactief, editors, hooks overslaan, config of remotes wijzigen. Vlak voor de eerste wijziging een herstelpunt (`restore.go`: HEAD, branches en een stash-commit onder `refs/git-client-mx/restore/`); midden in een conflict zit de werkmap er niet in.
 
 De sleutel staat met DPAPI in `assistant-secrets.dat`; de SDK stuurt hem als `Authorization: Bearer`. De tool-invoer staat na het streamen in `Input` (`JSON.Input` is de lege start). Wat Claude van git ziet, gaat naar Anthropic; een geheim in een bestand wordt niet verwijderd. Kleine taken (commitbericht, merge-bericht) gebruiken Haiku zonder tools; review en conflictvoorstel het ingestelde model. Een echt gesprek zit niet in de tests (dat kost tokens): er is een nagebootste API.
 

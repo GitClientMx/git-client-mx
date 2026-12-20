@@ -113,6 +113,19 @@ func TestAgentStartsAsMistralVibeWithoutHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	list, err := w.service.List(ctx, w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, info := range list.Worktrees {
+		if info.Agent && (info.CLI != agentcli.Vibe || info.AgentModel != "mistral-medium") {
+			t.Errorf("%s: agent %q, model %q", info.Name, info.CLI, info.AgentModel)
+		}
+		if info.Main && info.CLI != "" {
+			t.Errorf("main worktree has agent %q", info.CLI)
+		}
+	}
+
 	if err := w.service.StartTask(ctx, w.root, paths[0], "Fix the parser"); err != nil {
 		t.Fatal(err)
 	}

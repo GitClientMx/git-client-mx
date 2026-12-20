@@ -166,7 +166,9 @@ export class AgentLaunchActions {
 
     if (choice.target === 'new') {
       // Op de branch van de oude agent: de nieuwe bouwt voort op wat die committe.
-      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch, undefined, false);
+      // Met dezelfde agent en hetzelfde model als de oude: die werk zet hij voort.
+      const agent = { cli: worktree.cli, model: worktree.agentModel };
+      const paths = await this.store.createAgents(choice.name, choice.note, 1, worktree.branch, agent, false);
 
       if (paths === null) {
         return;

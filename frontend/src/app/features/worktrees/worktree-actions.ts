@@ -1,3 +1,4 @@
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { LessonStore } from '../../core/state/lesson-store';
 import { makeRule } from './rule-dialog';
 import { Dialog } from '@angular/cdk/dialog';
@@ -48,6 +49,7 @@ export class WorktreeActions {
   private readonly queue = inject(MergeQueueStore);
   private readonly forge = inject(ForgeStore);
   private readonly backend = inject(Backend);
+  private readonly agents = inject(AgentModelStore);
 
   /** De basis bij naam; HEAD als die detached is. */
   readonly base = computed(() => this.store.base() || 'HEAD');
@@ -259,6 +261,12 @@ export class WorktreeActions {
    * vond. Draait de agent in een terminal van de app, dan zet Go hem daar in, en toont het paneel
    * die terminal. Anders, of als Claude Code hem niet aannam, gaat hij naar het klembord.
    */
+  /** De naam van de agent die in `worktree` start: Claude Code, Mistral Vibe, … */
+  agentName(worktree: WorktreeInfo): string {
+
+    return this.agents.nameOf(worktree.cli);
+  }
+
   async sendToAgent(item: QueueItem): Promise<void> {
 
     const delivery = await this.queue.sendFeedback(item);
@@ -267,11 +275,13 @@ export class WorktreeActions {
       return;
     }
 
+    const agent = this.agents.nameAt(item.path);
+
     this.agentDelivery.deliver(delivery, {
-      sent: `Sent what the merge queue found to Claude Code in ${item.name}. When it reports done, the queue tests it again.`,
+      sent: `Sent what the merge queue found to ${agent} in ${item.name}. When it reports done, the queue tests it again.`,
       what: `the request for ${item.name}`,
-      copied: `Copied the request for ${item.name}: paste it into its Claude Code session. An agent can also read it with get_queue_feedback.`,
-      refused: `Claude Code in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
+      copied: `Copied the request for ${item.name}: paste it into its ${agent} session. An agent can also read it with get_queue_feedback.`,
+      refused: `${agent} in ${item.name} did not take the request; it may be asking you something. The request is on the clipboard: `
         + 'if it is not in its input yet, paste it there when it is ready.',
     });
   }
@@ -314,9 +324,9 @@ export class WorktreeActions {
     }
 
     this.agentDelivery.deliver(delivery, {
-      sent: `Sent the failed CI job of ${worktree.branch} to Claude Code in ${worktree.name}.`,
+      sent: `Sent the failed CI job of ${worktree.branch} to ${this.agentName(worktree)} in ${worktree.name}.`,
       what: `the failed CI job of ${worktree.branch}`,
-      copied: `Copied the failed CI job of ${worktree.branch}: paste it into the Claude Code session of ${worktree.name}.`,
+      copied: `Copied the failed CI job of ${worktree.branch}: paste it into the ${this.agentName(worktree)} session of ${worktree.name}.`,
     });
   }
 

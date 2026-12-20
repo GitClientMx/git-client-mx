@@ -68,6 +68,10 @@ type WorktreeInfo struct {
 	Current bool `json:"current"`
 	// Agent: de werkmap staat onder .claude/worktrees, waar Claude Code zijn agents laat werken.
 	Agent bool `json:"agent"`
+	// CLI en AgentModel: met welke agent ("claude", "vibe", "gemini", "codex") en welk model (leeg: zijn standaard) een
+	// agent-worktree start, zoals bij het aanmaken gekozen; leeg buiten een agent-worktree.
+	CLI        string `json:"cli"`
+	AgentModel string `json:"agentModel"`
 	// Locked: Claude Code zet dat aan zolang een agent erin werkt, en de app zolang de Claude Code
 	// loopt die hij er startte (StartAgent).
 	Locked     bool   `json:"locked"`
@@ -348,6 +352,10 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 			if !b.Remote && b.Name == wt.Branch && wt.Branch != "" {
 				info.Subject, info.CommitTime = b.Subject, b.CommitTime
 			}
+		}
+		if info.Agent {
+			chosen := s.workspace.agentModelOf(ctx, root, wt.Branch)
+			info.CLI, info.AgentModel = chosen.CLI, chosen.Model
 		}
 		if !wt.Prunable {
 			s.readWorkingTree(ctx, &info)

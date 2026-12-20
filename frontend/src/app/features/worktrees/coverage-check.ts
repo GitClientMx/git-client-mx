@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { Backend, QueueCoverage, QueueItem } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
@@ -80,6 +81,7 @@ export class CoverageCheckSection {
   readonly item = input<QueueItem | null>(null);
 
   private readonly backend = inject(Backend);
+  private readonly agents = inject(AgentModelStore);
   private readonly dialog = inject(Dialog);
   private readonly agentDelivery = inject(AgentDelivery);
 
@@ -134,9 +136,9 @@ export class CoverageCheckSection {
       const delivery = await this.backend.sendCoverage(this.root(), this.path());
 
       this.agentDelivery.deliver(delivery, {
-        sent: 'Asked Claude Code to write tests for these lines.',
+        sent: `Asked ${this.agents.nameAt(this.path())} to write tests for these lines.`,
         what: 'the task',
-        copied: 'Copied the task: paste it into the Claude Code session of this branch.',
+        copied: `Copied the task: paste it into the ${this.agents.nameAt(this.path())} session of this branch.`,
       });
     } catch (error) {
       this.problem.set(describeCaught(error));

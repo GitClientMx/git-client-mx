@@ -44,6 +44,8 @@ claude mcp add --scope user --transport http git-client-mx http://127.0.0.1:3921
 
 The token goes through the clipboard only. After one minute the app clears the clipboard again, if the command is still on it.
 
+**Mistral Vibe**, **Gemini CLI** and **Codex** have a card of their own: see [Use Mistral, Gemini or OpenAI](../other-ai-providers/#5-let-the-agent-read-the-repository).
+
 The **Claude Desktop** card has **Copy configuration**, which copies a piece of JSON for `claude_desktop_config.json`. And **Renew token**, at the top right of the card, makes a new token: every client that has the old one stops working until you give it the new command. The app asks you to confirm first.
 
 ### 3. What Claude Code can read

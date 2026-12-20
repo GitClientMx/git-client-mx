@@ -21233,6 +21233,13 @@ export class WorktreeInfo {
     "agent": boolean;
 
     /**
+     * CLI en AgentModel: met welke agent ("claude", "vibe", "gemini", "codex") en welk model (leeg: zijn standaard) een
+     * agent-worktree start, zoals bij het aanmaken gekozen; leeg buiten een agent-worktree.
+     */
+    "cli": string;
+    "agentModel": string;
+
+    /**
      * Locked: Claude Code zet dat aan zolang een agent erin werkt, en de app zolang de Claude Code
      * loopt die hij er startte (StartAgent).
      */
@@ -21349,6 +21356,12 @@ export class WorktreeInfo {
         if (!("agent" in $$source)) {
             this["agent"] = false;
         }
+        if (!("cli" in $$source)) {
+            this["cli"] = "";
+        }
+        if (!("agentModel" in $$source)) {
+            this["agentModel"] = "";
+        }
         if (!("locked" in $$source)) {
             this["locked"] = false;
         }
@@ -21423,42 +21436,42 @@ export class WorktreeInfo {
      * Creates a new WorktreeInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeInfo {
-        const $$createField14_0 = $Create.DateFromTime;
         const $$createField16_0 = $Create.DateFromTime;
-        const $$createField19_0 = $$createType299;
-        const $$createField21_0 = $$createType13;
-        const $$createField22_0 = $$createType301;
-        const $$createField23_0 = $$createType301;
-        const $$createField24_0 = $$createType21;
-        const $$createField25_0 = $$createType303;
-        const $$createField26_0 = $$createType305;
+        const $$createField18_0 = $Create.DateFromTime;
+        const $$createField21_0 = $$createType299;
+        const $$createField23_0 = $$createType13;
+        const $$createField24_0 = $$createType301;
+        const $$createField25_0 = $$createType301;
+        const $$createField26_0 = $$createType21;
+        const $$createField27_0 = $$createType303;
+        const $$createField28_0 = $$createType305;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
-            $$parsedSource["lastActivity"] = $$createField14_0($$parsedSource["lastActivity"]);
+            $$parsedSource["lastActivity"] = $$createField16_0($$parsedSource["lastActivity"]);
         }
         if ("commitTime" in $$parsedSource) {
-            $$parsedSource["commitTime"] = $$createField16_0($$parsedSource["commitTime"]);
+            $$parsedSource["commitTime"] = $$createField18_0($$parsedSource["commitTime"]);
         }
         if ("stat" in $$parsedSource) {
-            $$parsedSource["stat"] = $$createField19_0($$parsedSource["stat"]);
+            $$parsedSource["stat"] = $$createField21_0($$parsedSource["stat"]);
         }
         if ("conflicts" in $$parsedSource) {
-            $$parsedSource["conflicts"] = $$createField21_0($$parsedSource["conflicts"]);
+            $$parsedSource["conflicts"] = $$createField23_0($$parsedSource["conflicts"]);
         }
         if ("overlaps" in $$parsedSource) {
-            $$parsedSource["overlaps"] = $$createField22_0($$parsedSource["overlaps"]);
+            $$parsedSource["overlaps"] = $$createField24_0($$parsedSource["overlaps"]);
         }
         if ("editing" in $$parsedSource) {
-            $$parsedSource["editing"] = $$createField23_0($$parsedSource["editing"]);
+            $$parsedSource["editing"] = $$createField25_0($$parsedSource["editing"]);
         }
         if ("status" in $$parsedSource) {
-            $$parsedSource["status"] = $$createField24_0($$parsedSource["status"]);
+            $$parsedSource["status"] = $$createField26_0($$parsedSource["status"]);
         }
         if ("stuck" in $$parsedSource) {
-            $$parsedSource["stuck"] = $$createField25_0($$parsedSource["stuck"]);
+            $$parsedSource["stuck"] = $$createField27_0($$parsedSource["stuck"]);
         }
         if ("boundaries" in $$parsedSource) {
-            $$parsedSource["boundaries"] = $$createField26_0($$parsedSource["boundaries"]);
+            $$parsedSource["boundaries"] = $$createField28_0($$parsedSource["boundaries"]);
         }
         return new WorktreeInfo($$parsedSource as Partial<WorktreeInfo>);
     }

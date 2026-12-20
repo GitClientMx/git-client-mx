@@ -13,7 +13,7 @@ Claude looks at your repository the way you would: `git status`, `git log`, `git
 
 Right before the first change, the app saves a **restore point**. If the result is not what you wanted, one button puts your branches and your files back.
 
-This needs your own **Anthropic API key**. The conversations are paid for on your own Anthropic account. If you want Claude Code to read your repository instead, see [Let Claude Code read your repository](../mcp/), which needs no key.
+This needs your own **Anthropic API key**. The conversations are paid for on your own Anthropic account. Without Claude, Mistral, Google Gemini or OpenAI can do this work instead: see [Use Mistral, Gemini or OpenAI](../other-ai-providers/). If you want Claude Code to read your repository instead, see [Let Claude Code read your repository](../mcp/), which needs no key.
 
 ## How to use it
 
@@ -39,7 +39,7 @@ Without a key, the panel only explains what Claude does and offers a **Go to Set
 
 When an action fails, the error message in the app has a button **Let Claude fix this**. It opens the panel with a new conversation that already knows the error and what git said, so you do not have to explain it. You find it under errors from sync, the branch menu, the commit panel, the conflict panel, stashes, History and Lost & found. On a merge or rebase that is stuck halfway, the same button says **Get help from Claude**.
 
-If you have no key yet, the button's tooltip says `Connect an Anthropic API key in Settings first.`
+If you have no key yet, the button's tooltip says `Connect an Anthropic API key, or choose another provider for heavy work, in Settings first.`
 
 ### 4. Read the plan and decide
 
