@@ -3,7 +3,6 @@ package assistant
 import (
 	"context"
 	"strings"
-	"unicode/utf8"
 
 	"git-client-mx/internal/services"
 	"git-client-mx/internal/textutil"
@@ -420,11 +419,21 @@ func cleanTitle(text string, limit int) string {
 	text = strings.TrimRight(text, ". ")
 	text = strings.Join(strings.Fields(text), " ")
 
-	if utf8.RuneCountInString(text) > limit {
-		text = strings.TrimSpace(string([]rune(text)[:limit]))
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
 	}
 
-	return text
+	// Een model houdt zich niet altijd aan de lengte uit de prompt. Afknippen op een woordgrens: "validatio" is geen
+	// woord. Alleen als één woord al langer is dan de grens, knipt het erin.
+	cut := string(runes[:limit])
+	if runes[limit] != ' ' {
+		if space := strings.LastIndex(cut, " "); space > 0 {
+			cut = cut[:space]
+		}
+	}
+
+	return strings.TrimSpace(cut)
 }
 
 // branchSlug maakt van een titel een branchnaam: kleine letters en cijfers, gescheiden door streepjes. Wat daar niet in
