@@ -7,6 +7,7 @@ import { listText } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { TaskPlanner } from './task-planner';
 import { agentTask, placingNotes, waveGroups } from './task-waves-text';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /**
  * Het voorstel van taken uit een spec, in golven zonder overlap (ROADMAP 101). "Use as task" zet een
@@ -20,7 +21,7 @@ import { agentTask, placingNotes, waveGroups } from './task-waves-text';
         <header class="waves__head">
           <h2 id="waves-title" class="waves__title">Tasks from the spec</h2>
           @if (planning()) {
-            <span class="waves__hint" role="status">Claude is splitting the spec…</span>
+            <span class="waves__hint" role="status">{{ ai.heavyLabel() }} is splitting the spec…</span>
             <button type="button" class="quiet" (click)="planner.stop(root())">Stop</button>
           } @else {
             <button type="button" class="quiet" (click)="discard()">Discard</button>
@@ -29,7 +30,7 @@ import { agentTask, placingNotes, waveGroups } from './task-waves-text';
 
         @if (proposal(); as current) {
           <p class="waves__hint">
-            The files are what Claude expects, not a guarantee. Tasks in one wave expect no file in common; start the next wave after the earlier work is merged.
+            The files are what the AI expects, not a guarantee. Tasks in one wave expect no file in common; start the next wave after the earlier work is merged.
             Nothing starts by itself.
           </p>
 
@@ -92,6 +93,8 @@ export class TaskWaves {
   /** De opdracht die de gebruiker wil starten. */
   readonly take = output<{ number: number; task: string }>();
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly drafts = inject(StartDraftStore);
   private readonly worktrees = inject(WorktreeStore);
   private readonly dialog = inject(Dialog);
@@ -145,7 +148,7 @@ export class TaskWaves {
 
     const draft = this.draft();
 
-    if (await confirm(this.dialog, { title: 'Discard these tasks?', message: 'Getting them back means asking Claude again.', confirm: 'Discard', danger: true })) {
+    if (await confirm(this.dialog, { title: 'Discard these tasks?', message: 'Getting them back means asking again.', confirm: 'Discard', danger: true })) {
       draft.proposal.set(null);
     }
   }

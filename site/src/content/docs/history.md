@@ -225,10 +225,10 @@ logic change, and why?* Claude looks through the history with read-only git comm
 answers with the commits it used. Click a commit under **Based on** to see it in History. **Cancel** stops a question that is
 still running.
 
-- **It only looks.** Every command goes through the same check as the Claude panel, and anything that would change the
+- **It only looks.** Every command goes through the same check as the panel AI assistance, and anything that would change the
   repository is refused.
-- **No source, no answer.** The app checks every commit Claude names against the repository and takes the subject, author
-  and date from git itself. If no real commit is left, you get no answer, only the message that Claude found nothing to base
+- **No source, no answer.** The app checks every commit the AI names against the repository and takes the subject, author
+  and date from git itself. If no real commit is left, you get no answer, only the message that the AI found nothing to base
   one on. If the history does not say why, the answer should say so.
 - **What leaves your computer.** The commit messages, notes and changes Claude reads are sent to Anthropic, after the app
   removed passwords and tokens. You need an API key under Settings, as for the other Claude functions.

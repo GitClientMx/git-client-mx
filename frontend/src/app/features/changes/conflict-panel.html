@@ -39,11 +39,16 @@
             type="button"
             class="button button--small"
             [disabled]="store.suggesting() || store.busy()"
-            title="Claude suggests a resolution for each conflict, with an explanation. You accept it per conflict and save it yourself. The file is sent to Anthropic for this."
+            [title]="
+              assistant.heavyLabel() +
+              ' suggests a resolution for each conflict, with an explanation. You accept it per conflict and save it yourself. The file is sent to ' +
+              assistant.heavySentTo() +
+              ' for this.'
+            "
             (click)="suggest()"
           >
             <app-icon name="sparkles" [size]="14" />
-            {{ store.suggesting() ? 'Claude is thinking…' : 'Suggest with Claude' }}
+            {{ store.suggesting() ? assistant.heavyLabel() + ' is thinking…' : 'Suggest with ' + assistant.heavyLabel() }}
           </button>
         }
       } @else if (remaining() === 0) {

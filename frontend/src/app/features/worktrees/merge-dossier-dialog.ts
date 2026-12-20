@@ -64,7 +64,7 @@ type MessageSource = 'template' | 'claude' | 'trial' | 'custom';
 
 const SOURCES: Record<MessageSource, string> = {
   template: 'Made from the dossier.',
-  claude: 'Written by Claude from the dossier.',
+  claude: 'Written by AI from the dossier.',
   trial: 'The message of the tested trial merge.',
   custom: 'Your own message, in the tested trial merge.',
 };
@@ -267,14 +267,14 @@ export class MergeDossierDialog {
     const check = this.scopeCheck();
 
     if (this.checkingScope()) {
-      return 'Claude is comparing…';
+      return `${this.assistant.heavyLabel()} is comparing…`;
     }
 
     if (check !== null) {
-      return `Claude: ${check.summary}`;
+      return `AI: ${check.summary}`;
     }
 
-    return dossier.scope.outside.length > 0 ? scopeText(dossier.scope.outside) : 'Claude can lay the request next to the diff';
+    return dossier.scope.outside.length > 0 ? scopeText(dossier.scope.outside) : `${this.assistant.heavyLabel()} can lay the request next to the diff`;
   }
 
   /** De wachtrij: een test die faalde of een fout van Claude is een probleem; smells en waarschuwingen om naar te kijken. */
@@ -302,7 +302,7 @@ export class MergeDossierDialog {
     }
 
     if (item.review !== null) {
-      parts.push(`Claude: ${findingsText(item.review) || 'no findings'}`);
+      parts.push(`AI review: ${findingsText(item.review) || 'no findings'}`);
     }
 
     return parts.join(' · ');

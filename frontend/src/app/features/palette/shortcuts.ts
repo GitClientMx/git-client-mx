@@ -52,7 +52,7 @@ export const DEFAULT_NAMES: Readonly<Record<string, { label: string; group: stri
   'sync.fetch': { label: 'Fetch', group: 'Sync' },
   'sync.pull': { label: 'Pull', group: 'Sync' },
   'sync.push': { label: 'Push', group: 'Sync' },
-  'claude.toggle': { label: 'Open or close the Claude panel', group: 'Claude' },
+  'claude.toggle': { label: 'Open or close AI assistance', group: 'AI assistance' },
   'undo.last': { label: 'Undo the last action', group: 'Undo' },
   'repository.next': { label: 'Next repository', group: 'Repository' },
   'repository.previous': { label: 'Previous repository', group: 'Repository' },

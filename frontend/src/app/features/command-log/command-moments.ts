@@ -94,7 +94,7 @@ export function commandTitle(entry: CommandEntry): string {
 export function kindText(entry: CommandEntry): string {
 
   if (entry.kind === 'claude') {
-    return 'A call to Claude; nothing in the repository changed';
+    return 'A call to an AI provider; nothing in the repository changed';
   }
 
   if (entry.kind === 'local') {

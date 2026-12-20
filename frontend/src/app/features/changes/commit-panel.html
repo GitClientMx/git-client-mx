@@ -218,11 +218,11 @@
                 }
               </app-evidence-card>
             } @empty {
-              <app-evidence-card tone="success" icon="check" heading="Claude found nothing to flag">
+              <app-evidence-card tone="success" icon="check" [heading]="assistant.heavyLabel() + ' found nothing to flag'">
                 {{ checked.review.summary || 'Checked the staged lines.' }}
               </app-evidence-card>
             }
-            <p class="commit__hint">Checked by Claude at {{ checked.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }}. It only sees the staged lines and can be wrong.</p>
+            <p class="commit__hint">Checked by {{ assistant.heavyLabel() }} at {{ checked.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }}. It only sees the staged lines and can be wrong.</p>
           } @else {
             <div class="check">
               <span class="check__icon" aria-hidden="true"><app-icon name="sparkles" [size]="14" /></span>
@@ -234,7 +234,7 @@
                 type="button"
                 class="button button--small"
                 [disabled]="!canSuggest()"
-                title="Claude checks the staged changes. The diff is sent to Anthropic for this."
+                [title]="assistant.heavyLabel() + ' checks the staged changes. The diff is sent to ' + assistant.heavySentTo() + ' for this.'"
                 (click)="check()"
               >
                 Check

@@ -101,9 +101,9 @@ This is the same as the first item in the **Undo** menu in the top bar. If that 
 
 | Shortcut | What it does | Needs |
 | --- | --- | --- |
-| `Ctrl+Shift+A` | Open or close the Claude panel | A repository |
+| `Ctrl+Shift+A` | Open or close AI assistance | A repository |
 
-See [Claude in the app](../claude-in-the-app/).
+See [AI in the app](../claude-in-the-app/).
 
 ### Inside specific screens
 
@@ -144,7 +144,7 @@ From left to right:
 2. The repository menu (`Ctrl+O`): the open repository with a button to close it, the recent ones, and **Open folder**, **Clone** and **New**; with more than one tab, **Close all N tabs**. Paste an address in its field to clone it. Once a repository is open, the branch menu (`Ctrl+B`, see [Branches and sync](../branches-and-sync/#where-to-find-them)) and the sync buttons.
 3. **Commands** (`Ctrl+K`): opens the command palette.
 4. **Undo**, with a repository open: a menu of the last actions you can take back, newest first, up to twelve. An action that can no longer be undone is greyed out with the reason. See [Lost & found](../lost-and-found/) for the other safety nets.
-5. **Claude** (*Claude: help when you get stuck*): opens or closes the Claude panel. It is highlighted while the panel is open.
+5. **AI assistance** (*AI assistance: help when you get stuck*): opens or closes the panel AI assistance. It is highlighted while the panel is open.
 6. **Theme**: each click switches to the next theme.
 7. **Settings**: opens the Settings page.
 8. **New agent** (hat and glasses icon), with a repository open: goes to the Worktrees view and opens the **New agent** dialog, the same as the **New agent…** button there. See [The agent cockpit](../agent-cockpit/).
@@ -196,5 +196,5 @@ choose **Dismiss all** to forget them, as **Close** used to do.
 - [Getting started](../getting-started/)
 - [Branches and sync](../branches-and-sync/)
 - [Changes and commits](../changes-and-commits/)
-- [Claude in the app](../claude-in-the-app/)
+- [AI in the app](../claude-in-the-app/)
 - [Logins, keys and privacy](../logins-and-privacy/)

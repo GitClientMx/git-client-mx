@@ -57,6 +57,7 @@ import { Dismiss } from '../../shared/ui/dismiss';
 import { readStored, writeStored } from '../../shared/storage';
 import { shortHash, formatSeconds, plural } from '../../shared/format';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -139,6 +140,8 @@ interface MenuCommit {
 })
 export class HistoryPage {
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   protected readonly store = inject(HistoryStore);
   protected readonly ci = inject(CiStore);
   protected readonly signatures = inject(SignatureStore);

@@ -71,9 +71,9 @@
               }
             </ul>
           }
-          <p class="tour__hint">Written by Claude from the counts on this map; it can be wrong.</p>
+          <p class="tour__hint">Written by AI from the counts on this map; it can be wrong.</p>
         } @else {
-          <p class="card__text">Let Claude describe the map in a few sentences: what each part seems to be for, judging by what changed together.</p>
+          <p class="card__text">Let {{ ai.heavyLabel() }} describe the map in a few sentences: what each part seems to be for, judging by what changed together.</p>
         }
         <span class="card__acts">
           <button type="button" class="button" [disabled]="tour() === null || busy()" (click)="summarize(false)">
@@ -148,7 +148,7 @@
         }
         ·
       }
-      nothing is sent anywhere unless you ask Claude
+      nothing is sent anywhere unless you ask {{ ai.heavyLabel() }}
     </span>
     <button type="button" class="button" [disabled]="loading() || busy()" (click)="load()"><app-icon name="refresh" [size]="13" /> Refresh</button>
     <button type="button" class="button" [disabled]="tour() === null" (click)="copy()">{{ copied() ? 'Copied' : 'Copy as Markdown' }}</button>

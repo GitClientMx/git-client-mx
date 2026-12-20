@@ -92,7 +92,7 @@
             <app-dossier-check heading="Request and diff" [tone]="scopeTone(d)" [result]="scopeResult(d)">
               @if (canCheckScope()) {
                 <button checkAction type="button" class="button button--small" [disabled]="checkingScope()" (click)="checkScope()">
-                  {{ scopeCheck() ? 'Compare again' : 'Compare with Claude' }}
+                  {{ scopeCheck() ? 'Compare again' : 'Compare with ' + assistant.heavyLabel() }}
                 </button>
               }
               @if (d.scope.outside.length > 0) {
@@ -115,7 +115,7 @@
               @if (scopeCheck(); as check) {
                 <p class="dossier__line">
                   <app-icon name="sparkles" [size]="12" />
-                  Claude: {{ check.summary }}
+                  AI: {{ check.summary }}
                 </p>
                 @if (scopeSaved(); as saved) {
                   <p class="dossier__muted">{{ savedScopeText(saved) }}</p>
@@ -159,14 +159,14 @@
                 }
               }
               @if (scopeError(); as problem) {
-                <p class="dossier__problem">Claude could not compare them: {{ problem }}</p>
+                <p class="dossier__problem">The AI could not compare them: {{ problem }}</p>
               }
               @if (canCheckScope()) {
                 <p class="dossier__muted">
                   @if (checkingScope()) {
-                    Claude is comparing…
+                    {{ assistant.heavyLabel() }} is comparing…
                   } @else {
-                    Compare with Claude sends the request and the diff to Claude.
+                    Compare with {{ assistant.heavyLabel() }} sends the request and the diff to {{ assistant.heavySentTo() }}.
                   }
                 </p>
               }
@@ -235,13 +235,13 @@
               @if (reviewRunning(item)) {
                 <p class="dossier__line dossier__muted">
                   <app-icon name="sparkles" [size]="12" />
-                  Claude is still reviewing. The tests are done, so you can merge without waiting.
+                  The AI review is still running. The tests are done, so you can merge without waiting.
                 </p>
               }
               @if (item.review; as review) {
                 <p class="dossier__line">
                   <app-icon name="sparkles" [size]="12" />
-                  Claude: {{ review.summary }}
+                  AI review: {{ review.summary }}
                   @if (findingsText(review); as count) {
                     <span class="dossier__muted">({{ count }})</span>
                   }
@@ -292,7 +292,7 @@
           </ul>
           <app-round-diff [path]="context.path" [rounds]="d.queue?.roundTips ?? []" />
           @if (canTellStory()) {
-            <button type="button" class="button button--small" title="Claude tells how this branch came to be, from its commits. What is sent goes to Anthropic." (click)="tellStory()">
+            <button type="button" class="button button--small" [title]="assistant.heavyLabel() + ' tells how this branch came to be, from its commits. What is sent goes to ' + assistant.heavySentTo() + '.'" (click)="tellStory()">
               <app-icon name="sparkles" [size]="12" />
               Story
             </button>
@@ -339,7 +339,7 @@
       </div>
       <p class="dialog__hint dossier__source">
         @if (writing()) {
-          Claude is writing a message…
+          {{ assistant.heavyLabel() }} is writing a message…
         } @else {
           {{ sourceText() }}
         }
@@ -352,7 +352,7 @@
         }
       </p>
       @if (writeError(); as problem) {
-        <p class="dialog__hint dossier__problem">Claude could not write a message: {{ problem }}</p>
+        <p class="dialog__hint dossier__problem">The AI could not write a message: {{ problem }}</p>
       }
     } @else if (!loading() && !readOnly) {
       <p class="dialog__hint">The tested trial merge lands with its own message.</p>
@@ -369,7 +369,7 @@
       @if (canSuggest()) {
         <button type="button" class="quiet" [disabled]="writing()" (click)="suggest(true)">
           <app-icon name="sparkles" [size]="14" />
-          Suggest with Claude
+          Suggest with {{ assistant.heavyLabel() }}
         </button>
       }
       <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">{{ readOnly ? 'Close' : 'Cancel' }}</button>

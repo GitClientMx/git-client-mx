@@ -206,7 +206,7 @@ describe('SplitDialog', () => {
     pushed.commits[0].pushed = true;
     void askSplit(TestBed.inject(Dialog), pushed);
 
-    await vi.waitFor(() => expect(dialog().textContent).toContain('Suggest with Claude is not offered here'));
+    await vi.waitFor(() => expect(dialog().textContent).toContain('Suggest with AI is not offered here'));
     expect(button('Suggest with Claude')).toBeUndefined();
   });
 

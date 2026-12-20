@@ -123,7 +123,7 @@ describe('MergeDossierDialog', () => {
     // Er zelf om vragen vervangt het wel.
     button('Suggest with Claude')?.click();
     await vi.waitFor(() => expect(field()?.value).toBe("Merge branch 'agent/one': rate limiting for the login\n\nSuggested by Claude."));
-    expect(texts('.dossier__source')).toEqual(['Written by Claude from the dossier.']);
+    expect(texts('.dossier__source')).toEqual(['Written by AI from the dossier.']);
     expect(backend.suggestMergeMessage).toHaveBeenCalledTimes(2);
 
     button('Cancel')?.click();
@@ -135,7 +135,7 @@ describe('MergeDossierDialog', () => {
 
     await open({}, true);
 
-    await vi.waitFor(() => expect(panel()?.querySelector('.dossier__problem')?.textContent).toContain('Claude could not write a message'));
+    await vi.waitFor(() => expect(panel()?.querySelector('.dossier__problem')?.textContent).toContain('The AI could not write a message'));
     expect(field()?.value).toContain('Why:');
   });
 
@@ -152,7 +152,7 @@ describe('MergeDossierDialog', () => {
     const { choice } = await open({ queued: true }, true);
 
     expect(panel()?.textContent).toContain('Tests passed in 1 min 12 s');
-    expect(panel()?.textContent).toContain('Claude: Adds a retry. (1 warning)');
+    expect(panel()?.textContent).toContain('AI review: Adds a retry. (1 warning)');
     expect(texts('.dossier__finding')).toEqual(['sync.go:12 Leftover debug print.']);
     expect(field()?.value).toBe("Merge branch 'agent/one': tested");
     expect(texts('.dossier__source')).toEqual(['The message of the tested trial merge.']);
@@ -193,7 +193,7 @@ describe('MergeDossierDialog', () => {
     await open({ queued: true });
 
     // Alleen het eerste teken kreeg een oordeel; het tweede blijft zonder.
-    expect(texts('.dossier__smell-verdict')).toEqual(['Claude: a real concern. The skip hides a failing assertion.']);
+    expect(texts('.dossier__smell-verdict')).toEqual(['AI review: a real concern. The skip hides a failing assertion.']);
     expect(document.querySelector('.dossier__smell-verdict--warranted')).not.toBeNull();
   });
 
@@ -257,7 +257,7 @@ describe('MergeDossierDialog', () => {
 
     expect(backend.checkDossierScope).not.toHaveBeenCalled();
     button('Compare with Claude')?.click();
-    await vi.waitFor(() => expect(panel()?.textContent).toContain('Claude: One file is unrelated.'));
+    await vi.waitFor(() => expect(panel()?.textContent).toContain('AI: One file is unrelated.'));
 
     expect(backend.checkDossierScope).toHaveBeenCalledWith(REPOSITORY.root, path);
     expect(texts('.dossier__scope')).toEqual(['src/b.goUnrelated refactor.', 'src/a.goThe fix.']);
@@ -274,7 +274,7 @@ describe('MergeDossierDialog', () => {
 
     await open({}, true);
 
-    expect(panel()?.textContent).toContain('Claude: Old judgement.');
+    expect(panel()?.textContent).toContain('AI: Old judgement.');
     expect(panel()?.textContent).toContain('Saved judgement from');
     expect(panel()?.textContent).toContain('for an earlier state of this branch');
     expect(backend.checkDossierScope).not.toHaveBeenCalled();
@@ -352,7 +352,7 @@ describe('MergeDossierDialog', () => {
     await open({}, true);
     button('Compare with Claude')?.click();
 
-    await vi.waitFor(() => expect(panel()?.textContent).toContain('Claude could not compare them'));
+    await vi.waitFor(() => expect(panel()?.textContent).toContain('The AI could not compare them'));
   });
 
   it('test in de wachtrij opnieuw met een ander bericht, want dat is een andere commit', async () => {

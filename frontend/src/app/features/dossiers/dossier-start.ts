@@ -25,6 +25,7 @@ import { isSpec, specProblem } from './spec-text';
 import { TaskPlanner } from './task-planner';
 import { TaskWaves } from './task-waves';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Wat er in het vak gezet wordt. */
 export interface StartDraft {
@@ -46,6 +47,8 @@ export interface StartDraft {
 })
 export class DossierStart {
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly worktrees = inject(WorktreeStore);
   private readonly worktreeActions = inject(WorktreeActions);
   private readonly launch = inject(AgentLaunchActions);

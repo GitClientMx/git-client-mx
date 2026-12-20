@@ -9,8 +9,8 @@ import { Icon } from '../../shared/ui/icon';
 const QUESTION = 'I ran into this. Find out what is going on and suggest how we can fix it.';
 
 /**
- * De knop bij een fout of een vastgelopen bewerking die het paneel van Claude opent, met een
- * nieuw gesprek dat de fout al kent.
+ * De knop bij een fout of een vastgelopen bewerking die het paneel AI assistance opent, met een
+ * nieuw gesprek dat de fout al kent. De knop noemt wie het zware werk doet: "Let Mistral fix this".
  */
 @Component({
   selector: 'app-ask-claude',
@@ -18,7 +18,7 @@ const QUESTION = 'I ran into this. Find out what is going on and suggest how we 
   template: `
     <button type="button" class="button button--small ask-claude" [title]="title()" (click)="ask()">
       <app-icon name="sparkles" [size]="14" />
-      {{ label() }}
+      {{ text() }}
     </button>
   `,
   styles: `
@@ -42,11 +42,15 @@ export class AskClaude {
   /** De fout waar het om gaat; of anders `trouble`. */
   readonly error = input<AppError | null>(null);
   readonly trouble = input<Trouble | null>(null);
-  readonly label = input('Let Claude fix this');
+  /** Een eigen tekst; {name} wordt de naam van de aanbieder. */
+  readonly label = input('Let {name} fix this');
   readonly question = input(QUESTION);
 
+  protected readonly text = computed(() => this.label().replace('{name}', this.assistant.heavyLabel()));
   protected readonly title = computed(() =>
-    this.assistant.heavyReady() ? 'Claude finds out what is wrong and proposes a plan; you approve it.' : 'Connect an Anthropic API key, or choose another provider for heavy work, in Settings first.',
+    this.assistant.heavyReady()
+      ? `${this.assistant.heavyLabel()} finds out what is wrong and proposes a plan; you approve it.`
+      : 'Connect an Anthropic API key, or choose another provider for heavy work, in Settings first.',
   );
 
   protected ask(): void {

@@ -122,7 +122,7 @@ const STARTS: readonly StartOption[] = [
           </div>
           @if (from.hidden) {
             <p class="new-agent__hidden" role="alert">
-              This issue contains invisible characters that Claude would read but you would not see. They are shown in the task as
+              This issue contains invisible characters that the agent would read but you would not see. They are shown in the task as
               <span class="mono">⟦…⟧</span>; read those parts before you start the agent.
             </p>
           }

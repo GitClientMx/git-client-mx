@@ -17,6 +17,7 @@ import { previewedRun } from '../assistant/previewed-run';
 import { dirLabel, madeText, mapLine, recency, share, tourSentence, windowLabel } from './tour-format';
 import { baseName } from '../../shared/paths';
 import { toggled } from '../../shared/toggled';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Hoeveel paren "Changes together" laat zien voordat de rest achter "N more pairs" zit. */
 const PAIR_LIMIT = 5;
@@ -39,6 +40,8 @@ const PAIR_LIMIT = 5;
 })
 export class RepoTourDialog {
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly navigation = inject(FileNavigation);

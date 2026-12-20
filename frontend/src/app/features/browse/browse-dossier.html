@@ -113,7 +113,7 @@
       <span class="menu__heading">Ask</span>
       <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="story()">
         <span>Story</span>
-        <span class="menu__hint">Claude tells how this file became what it is; its commits go to Anthropic</span>
+        <span class="menu__hint">{{ ai.heavyLabel() }} tells how this file became what it is; its commits go to {{ ai.heavySentTo() }}</span>
       </button>
     } @else {
       <span class="menu__heading">Explore</span>

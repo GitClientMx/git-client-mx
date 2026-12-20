@@ -44,7 +44,7 @@ export function verdictOf(item: QueueItem, base: string, items: readonly QueueIt
       return { tone: 'idle', title: 'Waiting', look: 0, sentence: testing === undefined ? 'Waits for its turn' : `Starts when ${testing.name} is done` };
     }
     case QueueState.QueueTesting:
-      return { tone: 'run', title: 'Testing…', look: 0, sentence: "The trial merge is made; the tests and Claude's review run now" };
+      return { tone: 'run', title: 'Testing…', look: 0, sentence: "The trial merge is made; the tests and the AI review run now" };
     case QueueState.QueueConflict:
       return conflictVerdict(item, base);
     case QueueState.QueueFailed:
@@ -80,9 +80,9 @@ function readyVerdict(item: QueueItem, base: string): Verdict {
   if (item.review !== null) {
     const findings = serious(item);
 
-    parts.push(findings === 0 ? 'Claude found nothing' : `Claude found ${findingsText(item.review)}`);
+    parts.push(findings === 0 ? 'the AI review found nothing' : `the AI review found ${findingsText(item.review)}`);
   } else if (item.reviewState === ReviewState.ReviewRunning) {
-    parts.push("Claude's review is still running");
+    parts.push('the AI review is still running');
   }
 
   const smells = item.smells.length > 0 ? ` Look at the ${smellsText(item.smells)}.` : '';
@@ -171,13 +171,13 @@ export function checksOf(item: QueueItem, base: string): QueueCheck[] {
   if (review !== null) {
     const aside = [findingsText(review) || 'no findings', item.reviewMs > 0 ? durationText(item.reviewMs) : ''].filter((part) => part !== '').join(' · ');
 
-    checks.push({ id: 'review', mark: serious(item) > 0 ? 'warn' : 'claude', name: "Claude's review", outcome: review.summary, aside });
+    checks.push({ id: 'review', mark: serious(item) > 0 ? 'warn' : 'claude', name: 'AI review', outcome: review.summary, aside });
   } else if (item.reviewState === ReviewState.ReviewRunning) {
-    checks.push({ id: 'review', mark: 'claude', name: "Claude's review", outcome: 'Still running; the tests are done, so you can merge without waiting', aside: '' });
+    checks.push({ id: 'review', mark: 'claude', name: 'AI review', outcome: 'Still running; the tests are done, so you can merge without waiting', aside: '' });
   } else if (item.reviewState === ReviewState.ReviewFailed) {
-    checks.push({ id: 'review', mark: 'idle', name: "Claude's review", outcome: 'Could not run, for example without an API key', aside: '' });
+    checks.push({ id: 'review', mark: 'idle', name: 'AI review', outcome: 'Could not run, for example without an API key', aside: '' });
   } else {
-    checks.push({ id: 'review', mark: 'idle', name: "Claude's review", outcome: 'Not run', aside: '' });
+    checks.push({ id: 'review', mark: 'idle', name: 'AI review', outcome: 'Not run', aside: '' });
   }
 
   return checks;

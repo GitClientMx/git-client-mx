@@ -210,9 +210,9 @@
     }
 
     <span class="toolbar__divider" aria-hidden="true"></span>
-    <button type="button" class="quiet quiet--accent" title="Ask Claude when or why something changed; it answers with the commits it used" (click)="ask()">
+    <button type="button" class="quiet quiet--accent" [title]="'Ask ' + ai.heavyLabel() + ' when or why something changed; it answers with the commits it used'" (click)="ask()">
       <app-icon name="sparkles" [size]="14" />
-      Ask Claude
+      Ask {{ ai.heavyLabel() }}
     </button>
     <button type="button" class="quiet" title="Overviews of the history" [cdkMenuTriggerFor]="exploreMenu">
       Explore

@@ -46,8 +46,8 @@
       <section class="commits" aria-label="Commits that go out">
         <div class="card card--short">
           <span class="caps caps--claude"><app-icon name="sparkles" [size]="12" /> In short</span>
-          <span>Let Claude tell what is in these {{ plural(commits().length, 'commit') }}, in a few sentences that each point to their commits.</span>
-          <span class="card__hint">Claude gets the commit messages and the changed lines; you see exactly what before it is sent.</span>
+          <span>Let {{ ai.heavyLabel() }} tell what is in these {{ plural(commits().length, 'commit') }}, in a few sentences that each point to their commits.</span>
+          <span class="card__hint">{{ ai.heavyLabel() }} gets the commit messages and the changed lines; you see exactly what before it is sent.</span>
           <button type="button" class="button button--small card__action" (click)="tell()">Tell me what's in it</button>
         </div>
 

@@ -22,6 +22,7 @@ import { showStory } from '../history/story-dialog';
 import { entryType } from './entry-list';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { ImageDimensions } from './browse-image';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Wat rechts in Browse files staat: een bestand, een map, of de hele repository (`path` is dan `''`). */
 export interface DossierItem {
@@ -47,6 +48,8 @@ const HOTTEST = 3;
 })
 export class BrowseDossier {
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly navigation = inject(FileNavigation);

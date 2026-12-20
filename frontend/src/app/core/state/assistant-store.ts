@@ -15,6 +15,7 @@ import {
 } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
+import { shortProviderName } from '../../shared/ai-providers';
 import { readStored, writeStored } from '../../shared/storage';
 
 /** Waar een plan of bevestiging staat: wacht op de gebruiker, of is beantwoord of vervallen. */
@@ -47,13 +48,13 @@ const PROBLEMS: Record<string, string> = {
   forbidden: 'This key is not allowed to use this model. Choose another model in Settings.',
   notFound: 'This model is not available for this key. Choose another model in Settings.',
   rateLimit: 'Your Anthropic account has reached its limit (for now). Try again in a moment.',
-  overloaded: 'Claude is overloaded right now. Try again in a moment.',
+  overloaded: 'Anthropic is overloaded right now. Try again in a moment.',
   offline: 'No connection to api.anthropic.com.',
-  refused: 'Claude declined to answer this.',
+  refused: 'The model declined to answer this.',
   tooLong: 'The answer got too long and was cut off; nothing was run. Ask a smaller question.',
-  rounds: 'Claude needed too many steps and stopped. Ask it to continue where it left off.',
+  rounds: 'The AI needed too many steps and stopped. Ask it to continue where it left off.',
   confirm: 'This repository is set to show what is sent first, and there was nobody to show it to. Nothing was sent.',
-  declined: 'You chose not to send this to Claude, so nothing was sent.',
+  declined: 'You chose not to send this, so nothing was sent.',
   api: 'The Anthropic API returned an error.',
 };
 
@@ -146,6 +147,10 @@ export class AssistantStore {
   readonly heavyCloud = computed(() => this.smallThings()?.clouds.find((cloud) => cloud.id === this.heavy().provider) ?? null);
   /** De naam van wie het zware werk doet, voor knoppen en koppen. */
   readonly heavyName = computed(() => this.heavyCloud()?.name ?? 'Claude');
+  /** De korte naam van wie het zware werk doet, voor in een knop of een zin: "Suggest with Mistral", "Gemini found 2 warnings". */
+  readonly heavyLabel = computed(() => shortProviderName(this.heavy().provider));
+  /** Naar wie de tekst van het zware werk gaat, voor "The diff is sent to …": Anthropic, of de aanbieder in de cloud. */
+  readonly heavySentTo = computed(() => this.heavyCloud()?.name ?? 'Anthropic');
   /** Het model van het zware werk, voor de kop van het paneel. */
   readonly heavyModelName = computed(() => (this.heavyCloud() === null ? this.modelName() : this.heavy().model));
   /**

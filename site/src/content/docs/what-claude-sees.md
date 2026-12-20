@@ -49,8 +49,8 @@ Nothing goes around it. What you notice depends on the function.
 
 **These open the dialog first**, with the text split in parts you can strike:
 
-- **Suggest with Claude**, the commit message;
-- **Claude review** of the staged changes;
+- **Write with Claude**, the commit message;
+- **Check** of the staged changes;
 - **Suggest with Claude** for a conflict in the [merge editor](../merge-conflicts/). The text of the file now goes through the same
   removal of secrets. If the answer still contains `<redacted>`, the app refuses it: accepting it would write the placeholder
   over the real value, and the secret would be gone from your file;
@@ -67,17 +67,17 @@ doing, and the function waits for your answer. The dialog has no tick box for th
 until you choose Send.* If you press **Cancel**, nothing is sent and the function reports that you chose not to send it; if you do not answer, it gives up after 15 minutes.
 If the merge queue gives up first (it has its own time limit), the dialog closes by itself.
 
-- the **Claude review** of a branch in the [merge queue](../merge-queue/): the queue skips that review when you cancel;
+- the **AI review** of a branch in the [merge queue](../merge-queue/): the queue skips that review when you cancel;
 - the suggested **merge message**, for the queue and for **Merge into**: the template is used when you cancel;
 - **Compare with Claude** in the dossier, the check of a request against its diff.
 
-**These ask for every round**, because Claude reads the repository itself while it works: the conversation in the Claude panel
+**These ask for every round**, because Claude reads the repository itself while it works: the conversation in the panel AI assistance
 and the questions to the history (**Ask**). Claude chooses its own git commands, step by step, so the whole text does not exist beforehand. Before each round
 the dialog shows what is **new in that round**: first your question (with, in the conversation, what the app knows, which you can strike), and then the output of each
 git command Claude asked for, one part per command. A part you strike reaches Claude as *(left out by the user)*, so it knows something is missing and not what. What went before in
 the conversation goes along unchanged, as you already saw it. Cancel in a round ends the answer; nothing of that round is sent. Every round has its own line in the command log.
 
-For **Claude review** and **Compare with Claude**, only the diff per file is sent, without the summary of changed files, so a file that you
+For **Check**, the AI review and **Compare with Claude**, only the diff per file is sent, without the summary of changed files, so a file that you
 struck is not mentioned by name either.
 
 Removing recognised secrets is a safety net: a secret that the patterns do not
@@ -87,7 +87,7 @@ know goes along. The preview is how you can check that. Without the box, the sam
 ## A model on your own computer for the small jobs
 
 Writing a commit message, a branch title or a task label is small work, and for some people the text should not leave the computer for it. Under
-**Settings**, **Claude**, the card **Small things** lets you choose who does it: each function has its own line with
+**Settings**, **AI assistance**, the card **Small things** lets you choose who does it: each function has its own line with
 **Claude** (the default) or **Local model**. **Mistral**, **Gemini** and **OpenAI** are there too, for when you have no
 Claude; see [Use Mistral, Gemini or OpenAI](../other-ai-providers/).
 
@@ -127,7 +127,7 @@ to the local model.
 - **No fallback.** If the local server is not reachable, times out or answers nonsense, you get an error. The app
   never quietly sends the diff to Claude instead.
 - **Only the small things** use the local model: the commit message, the branch title and the task label. The heavy
-  work (resolving conflicts, review, questions about the history, the merge message) always goes to Claude. **Claude review** keeps using Claude, with your key.
+  work (resolving conflicts, review, questions about the history, the merge message) goes to Claude, or to the provider you chose for heavy work; see [Use Mistral, Gemini or OpenAI](../other-ai-providers/).
 - It is not a guarantee of quality. A small model often writes worse messages than Claude does.
 
 ## A warning before you commit a secret
@@ -220,5 +220,5 @@ in a commit and never pushed; it stays on this computer. All worktrees of the re
 
 ## Related
 
-[Claude in the app](../claude-in-the-app/) lists everything Claude can do and what each feature sends. [Logins and
+[AI in the app](../claude-in-the-app/) lists everything Claude can do and what each feature sends. [Logins and
 privacy](../logins-and-privacy/#what-leaves-your-computer-and-when) lists every request the app makes.

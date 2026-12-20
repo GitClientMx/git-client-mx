@@ -63,7 +63,7 @@
                 <span class="split__problem">· no changes yet</span>
               }
               @if (suggested()) {
-                <span class="split__claude">Claude</span>
+                <span class="split__claude">AI</span>
               }
             </p>
             <span class="split__bar" aria-hidden="true"><span class="split__bar-fill" [style.width.%]="stat.share"></span></span>
@@ -80,16 +80,16 @@
         @if (!rewritesPushed) {
           @if (suggesting()) {
             <button type="button" class="button button--small" (click)="stop()">Stop</button>
-            <span class="split__status" role="status">Claude is reading the changes…</span>
+            <span class="split__status" role="status">{{ ai.heavyLabel() }} is reading the changes…</span>
           } @else {
             <button
               type="button"
               class="button button--small"
-              title="Claude proposes the commits and messages; you change them and split yourself. The changes are sent to Anthropic."
+              [title]="ai.heavyLabel() + ' proposes the commits and messages; you change them and split yourself. The changes are sent to ' + ai.heavySentTo() + '.'"
               (click)="suggest(false)"
             >
               <app-icon name="sparkles" [size]="12" />
-              Suggest with Claude
+              Suggest with {{ ai.heavyLabel() }}
             </button>
             <button type="button" class="quiet" (click)="suggest(true)">Show what is sent</button>
           }
@@ -97,12 +97,12 @@
       </div>
       @if (suggested()) {
         <p class="split__note">
-          Claude proposed {{ plural(messages().length, 'commit') }}. Change anything; you split yourself.
+          The AI proposed {{ plural(messages().length, 'commit') }}. Change anything; you split yourself.
           <button type="button" class="link" (click)="undoSuggestion()">Undo suggestion</button>
         </p>
       }
       @if (rewritesPushed) {
-        <p class="split__note">Suggest with Claude is not offered here: some of these commits are already on a remote.</p>
+        <p class="split__note">Suggest with AI is not offered here: some of these commits are already on a remote.</p>
       }
       @if (error(); as failure) {
         <p class="dialog__error" role="alert">{{ describe(failure) }}</p>

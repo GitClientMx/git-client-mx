@@ -21,7 +21,7 @@
   </button>
   @if (repository.isOpen()) {
     <app-undo-menu />
-    <button type="button" class="topbar__icon" title="Terminal: a plain shell in this repository, without Claude" aria-label="Terminal" (click)="openShell()">
+    <button type="button" class="topbar__icon" title="Terminal: a plain shell in this repository, without an AI" aria-label="Terminal" (click)="openShell()">
       <app-icon name="terminal" />
     </button>
   }
@@ -30,8 +30,8 @@
     class="topbar__icon"
     [class.topbar__icon--active]="assistant.open()"
     [attr.aria-pressed]="assistant.open()"
-    title="Claude: help when you get stuck"
-    aria-label="Claude"
+    title="AI assistance: help when you get stuck"
+    aria-label="AI assistance"
     (click)="assistant.toggle()"
   >
     <app-icon name="sparkles" />
@@ -101,7 +101,7 @@
   </div>
 
   @if (assistant.open()) {
-    <div class="workspace__splitter splitter" appSplitter [after]="true" [(size)]="assistant.width" [min]="300" [max]="760" aria-label="Width of the Claude panel"></div>
+    <div class="workspace__splitter splitter" appSplitter [after]="true" [(size)]="assistant.width" [min]="300" [max]="760" aria-label="Width of the AI assistance panel"></div>
     <app-assistant-panel class="workspace__assistant" [style.width.px]="assistant.width()" />
   }
 </div>

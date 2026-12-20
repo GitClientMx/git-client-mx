@@ -17,6 +17,7 @@ import { Area, isMerge } from './outgoing-summary';
 import { OutgoingStore } from './outgoing-store';
 import { ChangedText } from '../../shared/ui/field-events';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { AssistantStore } from '../../core/state/assistant-store';
 
 /** Zoveel mappen staan er eerst; de rest achter "Show all". */
 const AREAS_SHOWN = 12;
@@ -34,6 +35,8 @@ const AREAS_SHOWN = 12;
 })
 export class OutgoingPage {
 
+  /** Wie het zware werk doet, voor de naam op knoppen en in uitleg. */
+  protected readonly ai = inject(AssistantStore);
   protected readonly store = inject(OutgoingStore);
   protected readonly sync = inject(SyncStore);
   private readonly router = inject(Router);

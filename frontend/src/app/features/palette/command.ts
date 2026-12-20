@@ -56,7 +56,7 @@ const KIND_OF_GROUP: Record<string, CommandKind> = {
   View: 'view',
   Sync: 'sync',
   Worktrees: 'agent',
-  Claude: 'agent',
+  'AI assistance': 'agent',
   Repository: 'repository',
   Recent: 'repository',
   Branches: 'branch',

@@ -267,7 +267,7 @@ describe('App', () => {
 
   it('opent en sluit het paneel van Claude met de knop in de top bar', async () => {
     const root = await render();
-    const claude = root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Claude"]');
+    const claude = root.querySelector<HTMLButtonElement>('.topbar button[aria-label="AI assistance"]');
 
     claude?.click();
     await vi.waitFor(() => expect(root.querySelector('app-assistant-panel')).not.toBeNull());
