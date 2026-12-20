@@ -23,6 +23,17 @@ func TestCleanTitleAndBranchSlug(t *testing.T) {
 		{strings.Repeat("woord ", 20), strings.TrimSpace(strings.Repeat("woord ", 20)[:maxBranchTitle]), strings.TrimRight(strings.Repeat("woord-", 20)[:maxBranchSlug], "-")},
 	}
 
+	// Te lang: op een woordgrens afgeknipt, behalve als één woord al te lang is.
+	for raw, want := range map[string]string{
+		"Fix average crash and FromArgs validation": "Fix average crash and FromArgs",
+		strings.Repeat("x", 50):                     strings.Repeat("x", maxTaskLabel),
+		"Fix average crash and FromArgs valid":      "Fix average crash and FromArgs valid",
+	} {
+		if label := cleanTitle(raw, maxTaskLabel); label != want {
+			t.Errorf("cleanTitle(%q, %d) = %q, want %q", raw, maxTaskLabel, label, want)
+		}
+	}
+
 	for _, c := range titles {
 		title := cleanTitle(c.raw, maxBranchTitle)
 		if title != c.title {
