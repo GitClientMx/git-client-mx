@@ -203,32 +203,6 @@ func TestOpenAIToolCallsCountWithoutToolCallsReason(t *testing.T) {
 	}
 }
 
-func TestOpenAINamesTheLimitPerProvider(t *testing.T) {
-	// OpenAI zelf wil max_completion_tokens (zijn redenerende modellen weigeren max_tokens) en stream_options voor het
-	// tokengebruik; de rest kent alleen max_tokens en krijgt geen veld dat hij misschien weigert.
-	server, body, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		sseLines(w, `{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`, `{"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":2}}`)
-	})
-
-	for _, openAI := range []bool{false, true} {
-		provider, err := New(KindOpenAI, Config{BaseURL: server.URL + "/v1", Timeout: 2 * time.Second, OpenAI: openAI})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := provider.Send(context.Background(), Request{Model: "m", Messages: []Message{UserText("x")}, MaxTokens: 500, Stream: true}, Handler{}); err != nil {
-			t.Fatal(err)
-		}
-		sent, other := "max_tokens", "max_completion_tokens"
-		if openAI {
-			sent, other = other, sent
-		}
-		options, _ := (*body)["stream_options"].(map[string]any)
-		if (*body)[sent] != float64(500) || (*body)[other] != nil || (options["include_usage"] == true) != openAI {
-			t.Errorf("openAI %v: body = %v", openAI, *body)
-		}
-	}
-}
-
 func TestOpenAIEmptyCreditIsBilling(t *testing.T) {
 	// OpenAI zegt een leeg tegoed met 429 en insufficient_quota; de melding komt zonder JSON in de fout.
 	server, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
