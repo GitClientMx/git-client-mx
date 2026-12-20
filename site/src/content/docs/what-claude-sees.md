@@ -88,7 +88,8 @@ know goes along. The preview is how you can check that. Without the box, the sam
 
 Writing a commit message, a branch title or a task label is small work, and for some people the text should not leave the computer for it. Under
 **Settings**, **Claude**, the card **Small things** lets you choose who does it: each function has its own line with
-**Claude** (the default) or **Local model**:
+**Claude** (the default) or **Local model**. **Mistral**, **Gemini** and **OpenAI** are there too, for when you have no
+Claude; see [Use Mistral, Gemini or OpenAI](../other-ai-providers/).
 
 - **Commit message**: the button in the commit panel.
 - **Branch title**: in **New branch…**, the button **Suggest a name from my changes** reads what you changed so far (the staged changes, or else every change to
@@ -105,7 +106,7 @@ For a local model you fill in:
 
 The server has to speak the OpenAI format (`POST /v1/chat/completions`), as Ollama, the llama.cpp server and LM Studio do.
 The fields only appear once a function uses a local model. The app does not follow redirects, does not use a proxy, and never sends your Claude key to it.
-The bottom of the card always says where the text goes: api.anthropic.com, *this computer* or *another machine*. **Save** stores the choices and the fields together.
+The bottom of the card always says where the text goes: api.anthropic.com, *this computer*, *another machine* or the address of another provider. **Save** stores the choices and the fields together.
 
 Some servers ask for a key. **Key (optional)** takes it, and **Save key** keeps it encrypted for your Windows account, in the same file as your Claude key,
 and never in the settings file. Save the endpoint first: the key belongs to the saved address and goes only there, as a bearer token; if you change the address, the key is

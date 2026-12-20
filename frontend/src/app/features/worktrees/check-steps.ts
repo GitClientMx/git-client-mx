@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Injectable, computed, inject, input, signal } from '@angular/core';
 
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
@@ -142,6 +143,7 @@ export class CheckSteps {
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly verdicts = inject(CheckVerdicts);
   private readonly backend = inject(Backend);
+  private readonly agents = inject(AgentModelStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly toasts = inject(ToastStore);
 
@@ -194,9 +196,9 @@ export class CheckSteps {
       const delivery = await this.backend.sendChecks(root, path, failed);
 
       this.agentDelivery.deliver(delivery, {
-        sent: `Sent ${plural(failed.length, 'step')} to Claude Code.`,
+        sent: `Sent ${plural(failed.length, 'step')} to ${this.agents.nameAt(path)}.`,
         what: 'the task',
-        copied: 'Copied the failed checks: paste them into the Claude Code session of this branch.',
+        copied: `Copied the failed checks: paste them into the ${this.agents.nameAt(path)} session of this branch.`,
       });
 
       // Na een reparatie moet de stap opnieuw geprobeerd worden.

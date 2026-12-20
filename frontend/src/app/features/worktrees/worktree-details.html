@@ -16,11 +16,17 @@
       <p class="message">The folder of this worktree no longer exists. Prune removes it from the list; the branch stays.</p>
     }
     <span class="plain__actions">
-      <button type="button" class="button" [disabled]="!actions.canStart(w)" title="Open a terminal with Claude Code in this worktree" (click)="actions.start(w)">
+      <button type="button" class="button" [disabled]="!actions.canStart(w)" [title]="'Open a terminal with ' + actions.agentName(w) + ' in this worktree'" (click)="actions.start(w)">
         <app-icon name="terminal" [size]="14" />
-        Start Claude Code
+        Start {{ actions.agentName(w) }}
       </button>
-      <button type="button" class="button" [disabled]="!actions.canStart(w)" title="Run Claude Code in the terminal panel of this app. It stops when the app closes." (click)="actions.startInApp(w)">
+      <button
+        type="button"
+        class="button"
+        [disabled]="!actions.canStart(w)"
+        [title]="'Run ' + actions.agentName(w) + ' in the terminal panel of this app. It stops when the app closes.'"
+        (click)="actions.startInApp(w)"
+      >
         <app-icon name="terminal" [size]="14" />
         Start in app
       </button>
@@ -200,9 +206,9 @@
           Review
         </a>
       }
-      <button type="button" class="button" [disabled]="!actions.canStart(w)" title="Continue the work in Claude Code" [cdkMenuTriggerFor]="claudeMenu">
+      <button type="button" class="button" [disabled]="!actions.canStart(w)" [title]="'Continue the work in ' + actions.agentName(w)" [cdkMenuTriggerFor]="claudeMenu">
         <app-icon name="terminal" [size]="14" />
-        Continue in Claude Code
+        Continue in {{ actions.agentName(w) }}
         <app-icon name="chevron" [size]="12" />
       </button>
       @switch (primary()) {
@@ -251,12 +257,12 @@
   </app-dossier-layout>
 }
 
-<!-- Continue in Claude Code: de vier manieren om verder te werken. -->
+<!-- Continue in <agent>: de manieren om verder te werken. -->
 <ng-template #claudeMenu>
   <div class="menu" cdkMenu>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.start(worktree())">
       <app-icon name="terminal" [size]="14" />
-      <span>Start Claude Code</span>
+      <span>Start {{ actions.agentName(worktree()) }}</span>
       <span class="menu__hint">In a terminal of its own</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.startInApp(worktree())">

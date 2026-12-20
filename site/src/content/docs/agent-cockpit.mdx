@@ -74,16 +74,19 @@ The dialog says at the top that Claude Code works on its own branch, and that yo
   [Write a better task](#write-a-better-task)). Ask me questions first is only off when it cannot work, and then says
   why: *only when Claude Code starts* (with **Don't start**), or when the task is too long for it.
 
-Under the task are four rows:
+Under the task are five rows:
 
 - **Branch** becomes the branch `agent/<name>` (the field shows `agent/` in front of it) and the folder
   `.claude/worktrees/<name>`, made from your current branch. It is filled in with `task-` and the date (`task-1217`),
   or `issue-12` for an issue; type to choose your own.
 - **Run** is 1, 2 or 3 attempts; see [Try the same task more than once](#one-task-several-attempts-best-of-n) below.
-- **Model** is the model Claude Code runs on: **Default** (Claude Code chooses), **Fable**, **Opus**, **Sonnet** or
-  **Haiku**. Each is the newest model of that family. The app remembers your choice for the next agent, also in
+- **Agent** is the program that does the work: **Claude Code**, or **Mistral Vibe**, **Gemini CLI** or **Codex** if you
+  have no Claude; see [Use Mistral, Gemini or OpenAI](../other-ai-providers/#4-start-an-agent-with-another-program). A
+  program that is not on your `PATH` says **(not installed)**.
+- **Model** is the model the agent runs on: **Default** (the agent chooses), and for Claude Code **Fable**, **Opus**,
+  **Sonnet** or **Haiku**. Each is the newest model of that family. Another agent lists its own models. The app remembers your choice for the next agent, also in
   [Start an agent](../dossiers/#start-an-agent) on Dossiers. The agent keeps its model: start it again later from the
-  cockpit and it runs on the same one.
+  cockpit and it runs on the same one, with the same agent.
 - **Start in** says where Claude Code runs: **In the app** (the default: in the terminal panel, next to the cockpit),
   **Terminal window** (its own window, outside the app) or **Don't start** (only the branch and the worktree). The line
   under it says what the chosen one does.
@@ -120,7 +123,7 @@ The agent then appears in the list. Select it, and the bar at the bottom of its 
 |---|---|
 | **Merge into main…** | The main button. Merges the agent's commits into your branch, with a merge commit. It changes with the state: **Pick this one…** for one of several attempts, **Land in main…** once the merge queue has tested it, **Send back to &lt;agent&gt;** when the queue found a problem |
 | **Review** | Opens the [review dossier](../dossiers/#review-an-agent): the files in reading order, a **+** per line to comment, and **Send to agent**. Only when the agent has commits of its own |
-| **Continue in Claude Code** | Menu: **Start Claude Code** (terminal), **Start in app**, or **Open in Claude Desktop** |
+| **Continue in Claude Code** | Menu: **Start Claude Code** (terminal), **Start in app**, or **Open in Claude Desktop**. For an agent made with another program, the button and the menu carry its name, such as **Continue in Mistral Vibe** |
 | **⋯** (More actions) | **Add to merge queue** (tests and reviews its work before it lands; see [the merge queue](../merge-queue/)), **Create pull request…** (see [below](#review-on-the-forge-instead-of-merging-here)), **Open stacked pull requests…** (for an agent that builds on another; see [Stacked pull requests](../stacked-pull-requests/)), **Fix CI failure**, **New agent on top…**, **Hand over…** (a note from what the app knows about this agent, for a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent)), **Open as tab** (the worktree as its own tab, with Changes, History and the rest), **Copy path** and **Remove…** |
 
 If the agent's commits add nothing to the files of your branch (their content is already in it), the app does not make an empty merge commit,

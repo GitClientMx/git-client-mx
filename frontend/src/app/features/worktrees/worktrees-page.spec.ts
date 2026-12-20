@@ -352,6 +352,16 @@ describe('WorktreesPage', () => {
     await vi.waitFor(() => expect(lastErrorText()).toContain('Claude Code was not found'));
   });
 
+  it('noemt bij een agent van een ander programma dat programma, ook als het niet te vinden is', async () => {
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), agentWorktree('one', { cli: 'vibe', agentModel: 'mistral-medium' })]));
+    backend.startAgent.mockRejectedValue(new AppError('agent_not_found', 'Mistral Vibe (vibe)'));
+
+    const root = await render();
+
+    (await fromMenu(root, 'Continue in Mistral Vibe', 'Start Mistral Vibe')).click();
+    await vi.waitFor(() => expect(lastErrorText()).toContain('Mistral Vibe (vibe) was not found'));
+  });
+
   it('start Claude Code in het terminalpaneel van de app', async () => {
     const one = agentWorktree('one');
 

@@ -243,11 +243,11 @@
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree)" (cdkMenuItemTriggered)="actions.start(worktree)">
       <app-icon name="terminal" [size]="14" />
-      <span>Start Claude Code here</span>
+      <span>Start {{ actions.agentName(worktree) }} here</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree)" (cdkMenuItemTriggered)="actions.startInApp(worktree)">
       <app-icon name="terminal" [size]="14" />
-      <span>Start Claude Code in the app</span>
+      <span>Start {{ actions.agentName(worktree) }} in the app</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree)" (cdkMenuItemTriggered)="actions.openInDesktop(worktree)">
       <app-icon name="sparkles" [size]="14" />
