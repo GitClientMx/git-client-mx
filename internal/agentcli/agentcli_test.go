@@ -95,7 +95,7 @@ func TestGeminiAndCodexArgs(t *testing.T) {
 	}
 
 	codex, _ := Lookup(Codex)
-	if got := codex.Args(Start{Task: "exec", Model: "gpt-6.2-sol"}); !slices.Equal(got, []string{"--model", "gpt-6.2-sol", "--", "exec"}) {
+	if got := codex.Args(Start{Task: "exec", Model: "gpt-6-luna"}); !slices.Equal(got, []string{"--model", "gpt-6-luna", "--", "exec"}) {
 		t.Errorf("Codex Args = %q", got)
 	}
 
