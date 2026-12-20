@@ -414,7 +414,14 @@ func answer(content string, calls []openAICall, reason string, usage *openAIUsag
 		message.Blocks = append(message.Blocks, Block{Type: BlockToolUse, ToolID: call.ID, ToolName: call.Function.Name, Input: input})
 	}
 
-	response := Response{Message: message, Stop: openAIStop(reason)}
+	stop := openAIStop(reason)
+	// Niet elk OpenAI-compatibel eindpunt zegt "tool_calls": sommige geven "stop" of niets terwijl het antwoord tool-aanroepen
+	// heeft. Die gelden dan als klaar, worden niet uitgevoerd, en de volgende vraag weigert de API om de aanroep zonder antwoord.
+	if stop == StopEnd && len(calls) > 0 {
+		stop = StopToolUse
+	}
+
+	response := Response{Message: message, Stop: stop}
 	if usage != nil {
 		cached := usage.PromptTokensDetails.CachedTokens
 		response.Usage = Usage{Input: usage.PromptTokens - cached, CacheRead: cached, Output: usage.CompletionTokens}

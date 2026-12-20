@@ -355,6 +355,21 @@ func TestRemoteEndpointNeedsExplicitConfirmation(t *testing.T) {
 	if _, err := s.SendCommitMessage(ctx, dir, preview.Prompt.ID, nil); code(err) != CodeLocalEndpoint || api.hits.Load() != 0 {
 		t.Errorf("send after the endpoint changed = %v, hits %d", err, api.hits.Load())
 	}
+
+	// Hetzelfde eindpunt met een ander model: de preview noemde het oude model, dus ook dan gaat er niets heen.
+	if _, err := s.SaveSmallThings(ctx, ProviderLocal, good.URL, "m", false); err != nil {
+		t.Fatal(err)
+	}
+	preview, err = s.PreviewCommitMessage(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveSmallThings(ctx, ProviderLocal, good.URL, "other-model", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SendCommitMessage(ctx, dir, preview.Prompt.ID, nil); code(err) != CodeLocalEndpoint || api.hits.Load() != 0 {
+		t.Errorf("send after the model changed = %v, hits %d", err, api.hits.Load())
+	}
 }
 
 func TestSaveSmallThingsValidates(t *testing.T) {
