@@ -224,10 +224,16 @@ func (t LocalTarget) chatURL() string {
 	return t.Endpoint + localPath
 }
 
+// config is de instelling van de OpenAI-compatibele adapter voor dit doel, met base als adres. Alleen OpenAI zelf krijgt
+// de vorm van OpenAI (max_completion_tokens, het tokengebruik bij een stream); zie llm.Config.OpenAI.
+func (t LocalTarget) config(base string) llm.Config {
+	return llm.Config{Key: t.Key, BaseURL: base, Timeout: t.Timeout, OpenAI: t.Provider == ProviderOpenAI}
+}
+
 // complete stuurt system en user naar het eindpunt, via de OpenAI-compatibele adapter, en geeft de tekst van het antwoord
 // zonder wat tussen <think>-tags staat. Met onText streamt het eindpunt het antwoord en komt elk stuk direct bij onText.
 func (t LocalTarget) complete(ctx context.Context, system, user string, maxTokens int64, onText func(string)) (string, error) {
-	provider, err := llm.New(llm.KindOpenAI, llm.Config{Key: t.Key, BaseURL: strings.TrimSuffix(t.chatURL(), "/chat/completions"), Timeout: t.Timeout})
+	provider, err := llm.New(llm.KindOpenAI, t.config(strings.TrimSuffix(t.chatURL(), "/chat/completions")))
 	if err != nil {
 		return "", err
 	}

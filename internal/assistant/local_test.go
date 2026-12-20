@@ -391,3 +391,11 @@ func TestSaveSmallThingsValidates(t *testing.T) {
 		t.Errorf("saved = %+v, %v", status.SmallThings, err)
 	}
 }
+
+func TestOnlyOpenAIGetsTheOpenAIForm(t *testing.T) {
+	for provider, want := range map[string]bool{ProviderOpenAI: true, ProviderMistral: false, ProviderGemini: false, ProviderLocal: false} {
+		if got := (LocalTarget{Provider: provider}).config("http://example.invalid/v1").OpenAI; got != want {
+			t.Errorf("%s: OpenAI = %v, want %v", provider, got, want)
+		}
+	}
+}

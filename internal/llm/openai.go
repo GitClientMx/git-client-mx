@@ -39,6 +39,9 @@ const (
 	EndpointRedirect    = "redirect"
 	EndpointStatus      = "status"
 	EndpointInvalid     = "invalid"
+	// EndpointBilling: de sleutel is goed, maar het account heeft geen tegoed. OpenAI zegt dat met 429 en insufficient_quota,
+	// niet met 402 zoals Mistral; zonder deze soort leek het een gewone fout met een stuk JSON erin.
+	EndpointBilling = "billing"
 )
 
 // EndpointError is een fout van een OpenAI-compatibel eindpunt. Status is de HTTP-status bij EndpointStatus.
@@ -59,6 +62,8 @@ type openAIProvider struct {
 	base    string
 	key     string
 	timeout time.Duration
+	// openAI: het eindpunt is OpenAI zelf (zie Config.OpenAI).
+	openAI bool
 }
 
 func newOpenAI(config Config) *openAIProvider {
@@ -67,7 +72,7 @@ func newOpenAI(config Config) *openAIProvider {
 		timeout = openAITimeout
 	}
 
-	return &openAIProvider{base: strings.TrimRight(config.BaseURL, "/"), key: config.Key, timeout: timeout}
+	return &openAIProvider{base: strings.TrimRight(config.BaseURL, "/"), key: config.Key, timeout: timeout, openAI: config.OpenAI}
 }
 
 // Capabilities: het formaat kent geen denken met handtekening, cache-markering, fallback of uitgestelde tools.
@@ -114,11 +119,18 @@ type openAIMessage struct {
 	ToolCallID string       `json:"tool_call_id,omitempty"`
 }
 
+// streamOptions vraagt OpenAI om het tokengebruik in het laatste stuk van een stream.
+type streamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
+}
+
 type openAIRequest struct {
 	Model           string          `json:"model"`
 	Messages        []openAIMessage `json:"messages"`
 	Tools           []openAITool    `json:"tools,omitempty"`
 	MaxTokens       int64           `json:"max_tokens,omitempty"`
+	MaxCompletion   int64           `json:"max_completion_tokens,omitempty"`
+	StreamOptions   *streamOptions  `json:"stream_options,omitempty"`
 	ReasoningEffort string          `json:"reasoning_effort,omitempty"`
 	Stream          bool            `json:"stream"`
 }
@@ -301,14 +313,22 @@ func (p *openAIProvider) Send(ctx context.Context, request Request, handler Hand
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
 
-	body, err := json.Marshal(openAIRequest{
+	wire := openAIRequest{
 		Model:           request.Model,
 		Messages:        openAIMessages(request.System, request.Messages),
 		Tools:           openAITools(request.Tools),
 		MaxTokens:       request.MaxTokens,
 		ReasoningEffort: string(request.Effort),
 		Stream:          request.Stream,
-	})
+	}
+	if p.openAI {
+		wire.MaxTokens, wire.MaxCompletion = 0, request.MaxTokens
+		if request.Stream {
+			wire.StreamOptions = &streamOptions{IncludeUsage: true}
+		}
+	}
+
+	body, err := json.Marshal(wire)
 	if err != nil {
 		return Response{}, EndpointError{Kind: EndpointInvalid, Detail: err.Error()}
 	}
@@ -336,13 +356,17 @@ func (p *openAIProvider) Send(ctx context.Context, request Request, handler Hand
 			Status: httpResponse.StatusCode,
 		}
 	case httpResponse.StatusCode != http.StatusOK:
-		detail := fmt.Sprintf("%d", httpResponse.StatusCode)
+		kind, detail := EndpointStatus, fmt.Sprintf("%d", httpResponse.StatusCode)
 		// Een half gelezen antwoord is genoeg voor de melding; lukt lezen niet, dan blijft het bij de status.
 		if raw, err := io.ReadAll(io.LimitReader(httpResponse.Body, maxOpenAIResponse)); err == nil {
-			detail += " " + textutil.Clip(p.scrub(strings.TrimSpace(string(raw))), 200)
+			text, billing := statusText(raw)
+			detail += " " + textutil.Clip(p.scrub(text), 200)
+			if billing {
+				kind = EndpointBilling
+			}
 		}
 
-		return Response{}, EndpointError{Kind: EndpointStatus, Detail: strings.TrimSpace(detail), Status: httpResponse.StatusCode}
+		return Response{}, EndpointError{Kind: kind, Detail: strings.TrimSpace(detail), Status: httpResponse.StatusCode}
 	}
 
 	streamed := request.Stream && strings.HasPrefix(httpResponse.Header.Get("Content-Type"), "text/event-stream")
@@ -396,6 +420,23 @@ func (p *openAIProvider) scrub(s string) string {
 	}
 
 	return s
+}
+
+// statusText is de tekst van een foutantwoord: de melding uit {"error": {"message": …}} als het antwoord die vorm heeft,
+// anders het antwoord zelf. billing zegt of het om een leeg tegoed gaat (type of code insufficient_quota).
+func statusText(raw []byte) (string, bool) {
+	var body struct {
+		Error struct {
+			Message string `json:"message"`
+			Type    string `json:"type"`
+			Code    any    `json:"code"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(raw, &body) != nil || body.Error.Message == "" {
+		return strings.TrimSpace(string(raw)), false
+	}
+
+	return strings.TrimSpace(body.Error.Message), body.Error.Type == "insufficient_quota" || body.Error.Code == "insufficient_quota"
 }
 
 // answer maakt van tekst en tool-aanroepen het bericht van het model, zonder wat tussen <think>-tags staat.
