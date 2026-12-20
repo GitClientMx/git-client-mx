@@ -103,9 +103,16 @@ jobs:
   # en met de hand, niet bij elke push: de runner is de thuisserver. De basislijn staat in
   # scripts/bench-baseline.json; de job faalt als een benchmark meer dan 3x zo traag is geworden.
   # De testrepository wordt in de job gegenereerd (een paar seconden) en komt niet in de repo.
+  #
+  # De job wacht op de andere drie (needs): de runner draait ze anders tegelijk en de korte,
+  # I/O-gevoelige benchmarks (vooral `git status` op een schone werkmap) meten dan onder load
+  # en slaan door de 3x-drempel heen zonder dat er iets in de code langzamer is (run 499:
+  # BenchmarkStatus/schoon 3,71x door overlap met de go-tests). `always()` houdt de bench op elke
+  # push naar main draaien, ook als een andere job faalt.
   bench:
     name: Prestaties — Log, Status en graph
-    if: github.server_url != 'https://codeberg.org' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    needs: [go, frontend, e2e]
+    if: always() && github.server_url != 'https://codeberg.org' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: knorretje
     container:
       image: node:24-trixie

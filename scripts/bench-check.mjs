@@ -5,7 +5,9 @@
 //           node scripts/bench-check.mjs bin/bench.txt --update   de basislijn vervangen door deze run
 //
 // De drempel is ruim (standaard 3x): de runner en de ontwikkelmachine zijn verschillend en de runs zijn kort. Het
-// gaat om een duidelijke verslechtering (een O(n) die O(n²) werd), niet om een paar procent.
+// gaat om een duidelijke verslechtering (een O(n) die O(n²) werd), niet om een paar procent. Daarom draait
+// bench.sh elke benchmark een paar keer (-count) en telt hier alleen de snelste run mee: een losstaande piek
+// (de gedeelde thuisserver die even druk is) telt niet mee, een echte regressie is bij élke run traag.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -17,11 +19,15 @@ if (!input) {
 }
 
 // Een regel: BenchmarkLog/pagina-eerste-8   3   12345 ns/op   ...
+// Met -count staat elke benchmark er vaker in: de snelste (laagste) run telt.
 const results = {};
 for (const line of readFileSync(input, 'utf8').split(/\r?\n/)) {
   const match = /^(Benchmark\S+?)(?:-\d+)?\s+\d+\s+([\d.]+) ns\/op/.exec(line);
   if (match) {
-    results[match[1]] = Math.round(Number(match[2]));
+    const ns = Math.round(Number(match[2]));
+    if (results[match[1]] === undefined || ns < results[match[1]]) {
+      results[match[1]] = ns;
+    }
   }
 }
 if (Object.keys(results).length === 0) {
