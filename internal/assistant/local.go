@@ -215,19 +215,34 @@ func (t SmallThings) Target() (LocalTarget, error) {
 	return LocalTarget{Endpoint: endpoint, Model: strings.TrimSpace(t.Model), Remote: remote}, nil
 }
 
-// chatURL is het adres van de aanroep; een eindpunt dat al op /v1 eindigt krijgt het pad niet dubbel.
+// chatURL is het adres van de aanroep: /responses bij OpenAI zelf, anders /chat/completions.
 func (t LocalTarget) chatURL() string {
-	if t.Provider != "" || strings.HasSuffix(t.Endpoint, "/v1") {
-		return llm.ChatURL(t.Endpoint)
+	if t.Provider == ProviderOpenAI {
+		return llm.ResponsesURL(t.base())
 	}
 
-	return t.Endpoint + localPath
+	return llm.ChatURL(t.base())
+}
+
+// base is het adres waar het pad van de aanroep aan hangt; een lokaal eindpunt dat al op /v1 eindigt krijgt het niet dubbel.
+func (t LocalTarget) base() string {
+	if t.Provider != "" || strings.HasSuffix(t.Endpoint, "/v1") {
+		return t.Endpoint
+	}
+
+	return t.Endpoint + strings.TrimSuffix(localPath, "/chat/completions")
+}
+
+// config is de instelling van de OpenAI-compatibele adapter voor dit doel. Alleen OpenAI zelf krijgt de Responses API;
+// zie llm.Config.OpenAI.
+func (t LocalTarget) config() llm.Config {
+	return llm.Config{Key: t.Key, BaseURL: t.base(), Timeout: t.Timeout, OpenAI: t.Provider == ProviderOpenAI}
 }
 
 // complete stuurt system en user naar het eindpunt, via de OpenAI-compatibele adapter, en geeft de tekst van het antwoord
 // zonder wat tussen <think>-tags staat. Met onText streamt het eindpunt het antwoord en komt elk stuk direct bij onText.
 func (t LocalTarget) complete(ctx context.Context, system, user string, maxTokens int64, onText func(string)) (string, error) {
-	provider, err := llm.New(llm.KindOpenAI, llm.Config{Key: t.Key, BaseURL: strings.TrimSuffix(t.chatURL(), "/chat/completions"), Timeout: t.Timeout})
+	provider, err := llm.New(llm.KindOpenAI, t.config())
 	if err != nil {
 		return "", err
 	}

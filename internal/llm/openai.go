@@ -39,6 +39,9 @@ const (
 	EndpointRedirect    = "redirect"
 	EndpointStatus      = "status"
 	EndpointInvalid     = "invalid"
+	// EndpointBilling: de sleutel is goed, maar het account heeft geen tegoed. OpenAI zegt dat met 429 en insufficient_quota,
+	// niet met 402 zoals Mistral; zonder deze soort leek het een gewone fout met een stuk JSON erin.
+	EndpointBilling = "billing"
 )
 
 // EndpointError is een fout van een OpenAI-compatibel eindpunt. Status is de HTTP-status bij EndpointStatus.
@@ -59,6 +62,8 @@ type openAIProvider struct {
 	base    string
 	key     string
 	timeout time.Duration
+	// openAI: het eindpunt is OpenAI zelf en krijgt de Responses API (zie Config.OpenAI).
+	openAI bool
 }
 
 func newOpenAI(config Config) *openAIProvider {
@@ -67,7 +72,7 @@ func newOpenAI(config Config) *openAIProvider {
 		timeout = openAITimeout
 	}
 
-	return &openAIProvider{base: strings.TrimRight(config.BaseURL, "/"), key: config.Key, timeout: timeout}
+	return &openAIProvider{base: strings.TrimRight(config.BaseURL, "/"), key: config.Key, timeout: timeout, openAI: config.OpenAI}
 }
 
 // Capabilities: het formaat kent geen denken met handtekening, cache-markering, fallback of uitgestelde tools.
@@ -301,49 +306,25 @@ func (p *openAIProvider) Send(ctx context.Context, request Request, handler Hand
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
 
-	body, err := json.Marshal(openAIRequest{
+	// OpenAI zelf krijgt de Responses API: zijn nieuwste modellen gebruiken tools alleen daar, en alleen daar gaat het
+	// denkwerk mee naar de volgende ronde.
+	if p.openAI {
+		return p.sendResponses(ctx, request, handler)
+	}
+
+	wire := openAIRequest{
 		Model:           request.Model,
 		Messages:        openAIMessages(request.System, request.Messages),
 		Tools:           openAITools(request.Tools),
 		MaxTokens:       request.MaxTokens,
 		ReasoningEffort: string(request.Effort),
 		Stream:          request.Stream,
-	})
-	if err != nil {
-		return Response{}, EndpointError{Kind: EndpointInvalid, Detail: err.Error()}
 	}
-
-	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodPost, ChatURL(p.base), bytes.NewReader(body))
+	httpResponse, err := p.post(ctx, ChatURL(p.base), wire)
 	if err != nil {
-		return Response{}, EndpointError{Kind: EndpointUnreachable, Detail: p.scrub(err.Error())}
-	}
-	httpRequest.Header.Set("Content-Type", "application/json")
-	if p.key != "" {
-		httpRequest.Header.Set("Authorization", "Bearer "+p.key)
-	}
-
-	httpResponse, err := directClient().Do(httpRequest)
-	if err != nil {
-		return Response{}, p.failure(ctx, EndpointError{Kind: EndpointUnreachable, Detail: p.scrub(err.Error())})
+		return Response{}, err
 	}
 	defer httpResponse.Body.Close()
-
-	switch {
-	case httpResponse.StatusCode >= 300 && httpResponse.StatusCode < 400:
-		return Response{}, EndpointError{
-			Kind:   EndpointRedirect,
-			Detail: fmt.Sprintf("the endpoint answered with a redirect (%d); redirects are not followed", httpResponse.StatusCode),
-			Status: httpResponse.StatusCode,
-		}
-	case httpResponse.StatusCode != http.StatusOK:
-		detail := fmt.Sprintf("%d", httpResponse.StatusCode)
-		// Een half gelezen antwoord is genoeg voor de melding; lukt lezen niet, dan blijft het bij de status.
-		if raw, err := io.ReadAll(io.LimitReader(httpResponse.Body, maxOpenAIResponse)); err == nil {
-			detail += " " + textutil.Clip(p.scrub(strings.TrimSpace(string(raw))), 200)
-		}
-
-		return Response{}, EndpointError{Kind: EndpointStatus, Detail: strings.TrimSpace(detail), Status: httpResponse.StatusCode}
-	}
 
 	streamed := request.Stream && strings.HasPrefix(httpResponse.Header.Get("Content-Type"), "text/event-stream")
 
@@ -376,6 +357,56 @@ func (p *openAIProvider) Send(ctx context.Context, request Request, handler Hand
 	return response, nil
 }
 
+// post stuurt wire als JSON naar url, met de sleutel, zonder proxy of redirect. Een antwoord dat geen 200 is, wordt een
+// EndpointError met de melding van het eindpunt (zonder sleutel); bij een goed antwoord sluit de aanroeper de body.
+func (p *openAIProvider) post(ctx context.Context, url string, wire any) (*http.Response, error) {
+	body, err := json.Marshal(wire)
+	if err != nil {
+		return nil, EndpointError{Kind: EndpointInvalid, Detail: err.Error()}
+	}
+
+	httpRequest, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, EndpointError{Kind: EndpointUnreachable, Detail: p.scrub(err.Error())}
+	}
+	httpRequest.Header.Set("Content-Type", "application/json")
+	if p.key != "" {
+		httpRequest.Header.Set("Authorization", "Bearer "+p.key)
+	}
+
+	httpResponse, err := directClient().Do(httpRequest)
+	if err != nil {
+		return nil, p.failure(ctx, EndpointError{Kind: EndpointUnreachable, Detail: p.scrub(err.Error())})
+	}
+
+	switch {
+	case httpResponse.StatusCode >= 300 && httpResponse.StatusCode < 400:
+		httpResponse.Body.Close()
+
+		return nil, EndpointError{
+			Kind:   EndpointRedirect,
+			Detail: fmt.Sprintf("the endpoint answered with a redirect (%d); redirects are not followed", httpResponse.StatusCode),
+			Status: httpResponse.StatusCode,
+		}
+	case httpResponse.StatusCode != http.StatusOK:
+		defer httpResponse.Body.Close()
+
+		kind, detail := EndpointStatus, fmt.Sprintf("%d", httpResponse.StatusCode)
+		// Een half gelezen antwoord is genoeg voor de melding; lukt lezen niet, dan blijft het bij de status.
+		if raw, err := io.ReadAll(io.LimitReader(httpResponse.Body, maxOpenAIResponse)); err == nil {
+			text, billing := statusText(raw)
+			detail += " " + textutil.Clip(p.scrub(text), 200)
+			if billing {
+				kind = EndpointBilling
+			}
+		}
+
+		return nil, EndpointError{Kind: kind, Detail: strings.TrimSpace(detail), Status: httpResponse.StatusCode}
+	}
+
+	return httpResponse, nil
+}
+
 // failure is de fout bij een afgebroken aanroep: gestopt door de aanroeper, te laat, of fallback.
 func (p *openAIProvider) failure(ctx context.Context, fallback EndpointError) error {
 	switch {
@@ -396,6 +427,25 @@ func (p *openAIProvider) scrub(s string) string {
 	}
 
 	return s
+}
+
+// statusText is de tekst van een foutantwoord: de melding uit {"error": {"message": …}} als het antwoord die vorm heeft,
+// anders het antwoord zelf. billing zegt of het om een leeg tegoed gaat (insufficient_quota of credit_balance_exhausted).
+func statusText(raw []byte) (string, bool) {
+	var body struct {
+		Error struct {
+			Message string `json:"message"`
+			Type    string `json:"type"`
+			Code    any    `json:"code"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(raw, &body) != nil || body.Error.Message == "" {
+		return strings.TrimSpace(string(raw)), false
+	}
+
+	billing := body.Error.Type == "insufficient_quota" || body.Error.Code == "insufficient_quota" || body.Error.Code == "credit_balance_exhausted"
+
+	return strings.TrimSpace(body.Error.Message), billing
 }
 
 // answer maakt van tekst en tool-aanroepen het bericht van het model, zonder wat tussen <think>-tags staat.

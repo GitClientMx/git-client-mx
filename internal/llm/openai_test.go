@@ -203,6 +203,30 @@ func TestOpenAIToolCallsCountWithoutToolCallsReason(t *testing.T) {
 	}
 }
 
+func TestOpenAIEmptyCreditIsBilling(t *testing.T) {
+	// OpenAI zegt een leeg tegoed met 429 en insufficient_quota; de melding komt zonder JSON in de fout.
+	server, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = fmt.Fprint(w, `{"error":{"message":"You have no credits remaining.","type":"insufficient_quota","code":"insufficient_quota"}}`)
+	})
+
+	_, err := openAIProviderFor(t, server, "").Send(context.Background(), Request{Model: "m", Messages: []Message{UserText("x")}}, Handler{})
+	endpoint, ok := errors.AsType[EndpointError](err)
+	if !ok || endpoint.Kind != EndpointBilling || endpoint.Status != http.StatusTooManyRequests || endpoint.Detail != "429 You have no credits remaining." {
+		t.Errorf("err = %#v", err)
+	}
+
+	// Een gewone 429 (te veel verzoeken) blijft een statusfout, ook met de melding uit de JSON.
+	limited, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = fmt.Fprint(w, `{"error":{"message":"Rate limit reached.","type":"requests","code":"rate_limit_exceeded"}}`)
+	})
+	_, err = openAIProviderFor(t, limited, "").Send(context.Background(), Request{Model: "m", Messages: []Message{UserText("x")}}, Handler{})
+	if endpoint, ok := errors.AsType[EndpointError](err); !ok || endpoint.Kind != EndpointStatus || endpoint.Detail != "429 Rate limit reached." {
+		t.Errorf("rate limit err = %#v", err)
+	}
+}
+
 func TestOpenAIBrokenToolInputStaysValidJSON(t *testing.T) {
 	server, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		sseLines(w,

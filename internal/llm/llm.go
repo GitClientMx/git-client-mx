@@ -23,7 +23,8 @@ type Kind string
 // De soorten.
 const (
 	KindAnthropic Kind = "anthropic"
-	// KindOpenAI is elk eindpunt dat het OpenAI-formaat spreekt (chat/completions): lokaal, Mistral, Gemini, OpenAI.
+	// KindOpenAI is elk eindpunt dat het OpenAI-formaat spreekt (chat/completions): lokaal, Mistral, Gemini. OpenAI zelf
+	// (Config.OpenAI) krijgt de Responses API.
 	KindOpenAI Kind = "openai-compatible"
 )
 
@@ -231,6 +232,10 @@ type Config struct {
 	BaseURL string
 	// Timeout is bij KindOpenAI de tijd voor een aanroep; nul is de standaard.
 	Timeout time.Duration
+	// OpenAI zegt bij KindOpenAI dat het eindpunt OpenAI zelf is, niet een ander met hetzelfde formaat. Dan gaat de
+	// aanroep naar de Responses API (/responses): de nieuwste modellen van OpenAI gebruiken tools alleen daar. Mistral,
+	// Gemini en lokale servers krijgen /chat/completions.
+	OpenAI bool
 	// Anthropic zijn extra opties voor de client van Anthropic, achter de vaste; de tests zetten daar een eigen adres in.
 	Anthropic []option.RequestOption
 }

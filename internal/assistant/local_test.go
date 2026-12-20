@@ -391,3 +391,21 @@ func TestSaveSmallThingsValidates(t *testing.T) {
 		t.Errorf("saved = %+v, %v", status.SmallThings, err)
 	}
 }
+
+func TestOnlyOpenAIGetsTheOpenAIForm(t *testing.T) {
+	for provider, want := range map[string]bool{ProviderOpenAI: true, ProviderMistral: false, ProviderGemini: false, ProviderLocal: false} {
+		if got := (LocalTarget{Provider: provider}).config().OpenAI; got != want {
+			t.Errorf("%s: OpenAI = %v, want %v", provider, got, want)
+		}
+	}
+}
+
+func TestOpenAIIsSentToTheResponsesAPI(t *testing.T) {
+	// Het voorbeeldvenster noemt het adres dat de tekst echt krijgt.
+	if got := (LocalTarget{Provider: ProviderOpenAI, Endpoint: "https://api.openai.com/v1"}).chatURL(); got != "https://api.openai.com/v1/responses" {
+		t.Errorf("openai = %q", got)
+	}
+	if got := (LocalTarget{Provider: ProviderMistral, Endpoint: "https://api.mistral.ai/v1"}).chatURL(); got != "https://api.mistral.ai/v1/chat/completions" {
+		t.Errorf("mistral = %q", got)
+	}
+}

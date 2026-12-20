@@ -42,7 +42,7 @@ gehangen. Daardoor draaien de services ook in tests, in de servermodus en achter
 | Forges | `internal/forge` | De forge uit de remote-URL herkennen en bevragen: CI, pull requests, issues, releases |
 | Ingang voor agents | `internal/mcp` | Eigen JSON-RPC over Streamable HTTP; leestools, acties in groepen met bevestiging, auditlog |
 | Claude in de app | `internal/assistant` | Agentlus met een streng beperkte set git-commando's, herstelpunten, commitberichten, review |
-| AI-aanbieders | `internal/llm` | Eén `Provider`-interface met een adapter voor Anthropic en een voor de OpenAI-vorm (Mistral, Gemini, OpenAI, een lokaal model); de assistent kiest per functie |
+| AI-aanbieders | `internal/llm` | Eén `Provider`-interface met een adapter voor Anthropic en een voor de OpenAI-vorm: `/chat/completions` voor Mistral, Gemini en een lokaal model, de Responses API voor OpenAI zelf (`responses.go`); de assistent kiest per functie |
 | Terminal-agents | `internal/agentcli` | Eén `CLI`-interface per agent-programma (Claude Code, Mistral Vibe, Gemini CLI, Codex): programma, modellen, argumenten, hooks |
 | Platform | `internal/desktop`, `credstore`, `trash`, `sshkeys`, `voice` | Windows-specifiek of lokaal: dialogen, Referentiebeheer, prullenbak, SSH-sleutels, dicteren |
 | Randvoorwaarden | `settings`, `repo`, `askpass`, `rebaseedit`, `redact`, `secretscan`, `pathglob` | Instellingen en kluis, watcher, wachtwoordvragen, geheimen weren, grenzen voor agents |

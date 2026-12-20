@@ -144,7 +144,7 @@ func claudeRoute(key, model string, extra []option.RequestOption) (Route, error)
 
 // cloudRoute stuurt naar een aanbieder in de cloud, met diens sleutel; de sleutel van Claude komt er niet bij.
 func cloudRoute(target LocalTarget) (Route, error) {
-	provider, err := llm.New(llm.KindOpenAI, llm.Config{Key: target.Key, BaseURL: target.Endpoint, Timeout: target.Timeout})
+	provider, err := llm.New(llm.KindOpenAI, target.config())
 	if err != nil {
 		return Route{}, err
 	}
