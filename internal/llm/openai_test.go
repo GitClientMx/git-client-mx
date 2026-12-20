@@ -181,6 +181,28 @@ func TestOpenAIReadsContentAsChunksWithoutTheThinking(t *testing.T) {
 }
 
 // Afgekapte invoer van een tool-aanroep komt als JSON-tekst terug, zodat de aanroeper hem weigert.
+func TestOpenAIToolCallsCountWithoutToolCallsReason(t *testing.T) {
+	// Tool-aanroepen met finish_reason "stop", of zonder finish_reason, zijn toch tool-gebruik: anders voert niemand ze uit.
+	plain, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"",`+
+			`"tool_calls":[{"id":"c1","type":"function","function":{"name":"git","arguments":"{}"}}]},"finish_reason":"stop"}]}`)
+	})
+	streamed, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		sseLines(w, `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"git","arguments":"{}"}}]}}]}`)
+	})
+
+	for name, server := range map[string]*httptest.Server{"plain": plain, "streamed": streamed} {
+		response, err := openAIProviderFor(t, server, "").Send(context.Background(),
+			Request{Model: "m", Messages: []Message{UserText("x")}, Stream: name == "streamed"}, Handler{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.Stop != StopToolUse || len(response.Message.ToolUses()) != 1 {
+			t.Errorf("%s: response = %+v", name, response)
+		}
+	}
+}
+
 func TestOpenAIBrokenToolInputStaysValidJSON(t *testing.T) {
 	server, _, _ := openAIServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		sseLines(w,

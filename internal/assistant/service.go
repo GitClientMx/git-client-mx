@@ -311,6 +311,22 @@ func (s *Service) smallThings() SmallThings {
 // errEndpointChanged: het eindpunt is na de preview veranderd; wat de gebruiker zag, gaat dan niet daarheen.
 var errEndpointChanged = fmt.Errorf("%w: the endpoint changed after the preview", ErrLocalEndpoint)
 
+// errModelChanged: het model is na de preview veranderd; de preview noemde dan een ander model dan wat de tekst krijgt.
+var errModelChanged = fmt.Errorf("%w: the model changed after the preview; show what is sent again", ErrLocalEndpoint)
+
+// sameTarget zegt of target nog het doel is dat de preview van prompt liet zien: dezelfde host en hetzelfde model.
+func sameTarget(target LocalTarget, prompt Prompt) error {
+	if target.Host() != prompt.Destination {
+		return errEndpointChanged
+	}
+
+	if target.Model != prompt.Model {
+		return errModelChanged
+	}
+
+	return nil
+}
+
 // SaveSmallFunction bewaart wie één kleine functie doet: "claude", "local", of leeg om de standaard te volgen. Kiest de
 // gebruiker "local" zonder dat er een bruikbaar eindpunt is, dan geldt dat pas als hij een model en eindpunt bewaart:
 // de aanroep zelf weigert dan met een uitleg, en er gaat niets naar Claude.
@@ -414,8 +430,8 @@ func (s *Service) sendCommitPrompt(ctx context.Context, prompt Prompt, key strin
 		return message, aiError(err)
 	}
 
-	if target.Host() != prompt.Destination {
-		return CommitMessage{}, aiError(errEndpointChanged)
+	if err := sameTarget(target, prompt); err != nil {
+		return CommitMessage{}, aiError(err)
 	}
 
 	message, err := CompleteCommitMessageLocal(ctx, s.options.Runner, prompt, target, excluded, s.smallStream(prompt.Dir, FuncCommitMessage))

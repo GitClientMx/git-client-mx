@@ -76,11 +76,11 @@
   @if (assistant.status(); as assistantStatus) {
     <section class="card" aria-labelledby="assistant-actions-title">
       <div class="card__head">
-        <h2 id="assistant-actions-title" class="card__title">What Claude may propose</h2>
+        <h2 id="assistant-actions-title" class="card__title">What the AI may propose</h2>
         <span class="pill">{{ assistantOn() }} of {{ assistantActions.length }} on</span>
       </div>
       <p class="card__hint">
-        Actions of the app Claude can put in a plan, next to git commands. A plan always waits for your approval, and what cannot be undone
+        Actions of the app the AI can put in a plan, next to git commands. A plan always waits for your approval, and what cannot be undone
         asks again. Separate from the MCP actions.
       </p>
       @for (group of assistantGroups; track group.label) {

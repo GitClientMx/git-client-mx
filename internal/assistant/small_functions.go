@@ -159,7 +159,7 @@ func (s *Service) smallStream(root, function string) func(string) {
 }
 
 // completeSmall verstuurt prompt naar wie erop staat, zonder de stukken in excluded, en geeft de tekst van het antwoord.
-// Voor het lokale model wordt het eindpunt opnieuw gecontroleerd en moet het nog steeds dat van de preview zijn.
+// Voor het lokale model of een aanbieder in de cloud wordt het doel opnieuw bepaald en moeten host en model nog die van de preview zijn.
 func (s *Service) completeSmall(ctx context.Context, root, function string, prompt Prompt, excluded []string) (string, error) {
 	log := s.commandLog()
 
@@ -177,8 +177,8 @@ func (s *Service) completeSmall(ctx context.Context, root, function string, prom
 		return prompt.Complete(ctx, log, key, excluded, s.options.Client...)
 	}
 
-	if target.Host() != prompt.Destination {
-		return "", errEndpointChanged
+	if err := sameTarget(target, prompt); err != nil {
+		return "", err
 	}
 
 	return prompt.CompleteLocalStream(ctx, log, target, excluded, s.smallStream(root, function))
