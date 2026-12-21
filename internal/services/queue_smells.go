@@ -508,8 +508,12 @@ func isPHP(file string) bool { return path.Ext(file) == ".php" && !isBaseline(fi
 
 func isPython(file string) bool { return path.Ext(file) == ".py" }
 
+// classTestExts zijn de talen waarin een testklasse naar haar klasse heet: C#, F#, Visual Basic en de JVM-talen.
+var classTestExts = []string{".cs", ".fs", ".vb", ".java", ".kt", ".groovy", ".scala"}
+
 // isTestFile herkent een testbestand aan de gewoonte van zijn taal: a_test.go, a.spec.ts,
-// a.test.js of __tests__/a.js, ATest.php (PHPUnit en Pest), test_a.py of a_test.py.
+// a.test.js of __tests__/a.js, ATest.php (PHPUnit en Pest), test_a.py of a_test.py, CartTest.java,
+// CartTests.cs of CartIT.java, en tests/a.rs (de integratietests van Cargo).
 func isTestFile(file string) bool {
 	base := path.Base(file)
 	ext := path.Ext(base)
@@ -524,9 +528,30 @@ func isTestFile(file string) bool {
 		return strings.HasSuffix(stem, "Test")
 	case ext == ".py":
 		return strings.HasPrefix(stem, "test_") || strings.HasSuffix(stem, "_test")
+	case slices.Contains(classTestExts, ext):
+		return classTestStem(stem) != stem
+	case ext == ".rs":
+		return inDir(file, "tests")
 	}
 
 	return false
+}
+
+// classTestStem is de klasse waar een testklasse bij hoort: Cart voor CartTest, CartTests en CartIT. "IT" telt alleen
+// na een kleine letter, zodat AUDIT geen test is. Is stem geen testklasse, dan komt stem zelf terug.
+func classTestStem(stem string) string {
+	for _, suffix := range []string{"Tests", "Test"} {
+		if trimmed := strings.TrimSuffix(stem, suffix); trimmed != stem && trimmed != "" {
+			return trimmed
+		}
+	}
+	if trimmed := strings.TrimSuffix(stem, "IT"); trimmed != stem && trimmed != "" {
+		if last := trimmed[len(trimmed)-1]; last >= 'a' && last <= 'z' {
+			return trimmed
+		}
+	}
+
+	return stem
 }
 
 // isBaseline is een PHPStan-baseline: phpstan-baseline.neon, of de variant in PHP.

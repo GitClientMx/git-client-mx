@@ -75,6 +75,14 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | | | | 112 | Tijdstip voor taken in de taakrij | voorstel |
 | | | | 113 | Nachtvenster voor de merge-wachtrij | voorstel |
 | | | | 114 | Geplande testronde op main | voorstel |
+| | | | 114a | Toolchain per project (testcommando per taal) | K (stap 1-2), rest |
+| | | | 115 | Laatste groene stand | voorstel |
+| | | | 116 | Build strip per worktree | voorstel |
+| | | | 117 | Fouten uit de draaiende app | voorstel |
+| | | | 118 | Wijs aan in de preview | voorstel |
+| | | | 119 | Testvangnet aanleggen | voorstel |
+| | | | 120 | Ongedekte regels terug naar de agent | voorstel |
+| | | | 121 | Best-of-N over aanbieders | voorstel |
 
 Details waar code op leunt (nummers en regels behouden):
 
@@ -185,6 +193,19 @@ Volgorde: 111 eerst; daarna 112 en 113 parallel (weinig overlap in bestanden); d
 - 114 Geplande testronde op main (M): optioneel wekelijks of nachtelijks het testcommando op `main` zonder merge, met het resultaat in de geschiedenis (hergebruikt `testCommit`). Koppeling met de ingebouwde routine "Fix newly failing tests" (80): een rode nachtronde start die routine, binnen zijn gewone grenzen (niet gepauzeerd, geen open branch, maximum aan open routine-branches). Hangt af van 111 en 113. Risico: lokaal testen op de laptop knelt door de 4 GB van WSL; een nachtronde via `scripts/queue-remote.sh` op de thuisserver is een vervolgstap. **Gebouwd (14 dec. 2026):** keuze "Test main on a schedule" (uit, nachtelijks, wekelijks) in het Checks-menu; bron `TestRoundSchedule` (`test_round.go`) draait `testCommit` op de HEAD van main in het nachtvenster, de uitslag komt in de geschiedenis van de scheduler en als toast, een rode ronde geeft een melding en laat de scheduler de routine "Fix newly failing tests" voorstellen als die mag starten. De ronde loopt op de achtergrond en telt niet mee voor de agent-limiet; de herstelroutine wel. Niet in de draaiende app geprobeerd. **Thuisserver (15 dec. 2026):** de ronde gebruikt het testcommando van de merge-wachtrij, dus met `bash scripts/queue-remote.sh` als commando draait hij op de thuisserver. Zegt dat script "GEEN TESTS GEDRAAID" met exitcode 75 (server uit en `QUEUE_LOCAL_FALLBACK=0`), dan is de uitslag `not-run`: geen rode ronde, geen melding over rood en geen herstelroutine; een wekelijkse ronde probeert het de volgende nacht opnieuw. De server gaat om 21.00 uur uit, dus kies een venster waarin hij aan staat (Instellingen > Scheduled runs).
 
 Buiten dit voorstel: een Windows Task Scheduler-taak (de app moet draaien; met autostart staat hij na het inloggen in de tray, maar niet bij uitloggen of uitschakelen) en dagen kiezen (`weekdays@HH:MM`), dat naast `daily@HH:MM` past zonder omwerking.
+
+### Vibe coding, ronde 2 (114a, 115-121)
+
+Voorstel van 21 dec. 2026: wie vibe codet leest niet elke regel, dus de app laat na elke prompt zien of het nog werkt en kan terug naar de laatste stand die werkte. Voor elke taal, niet alleen web: wat een taal niet kan, valt terug op het volledige testcommando. Schermontwerpen voor 115-119 staan in een artifact van de gebruiker. Volgorde: 114a, dan 115 en 116 samen, dan 117, 119, 118, 120, 121.
+
+- 114a Toolchain per project (stap 1 en 2 gebouwd): `internal/toolchain` herkent PHP, Node, Go, .NET (sln, slnx, csproj, fsproj, vbproj), Maven, Gradle, Python (alleen pytest; uv, Poetry) en Rust in de hoofdmap, met het testcommando (wrappers `mvnw`/`gradlew`, cmd.exe-schrijfwijze op Windows). `SuggestTestCommand` gebruikt het. Bij meer dan één .NET-solution geen voorstel. Stap 2: testbestanden van C#/F#/VB, de JVM-talen en Rust (`tests/`) worden herkend en "Run these" (76) draait ze met `dotnet test --filter`, `mvn -Dtest`, `gradle :sub:test --tests`, pytest en `cargo test --test`, via `Project.RunTests`; de Gradle-subproject-naam is de map boven `src/test`. Rest: Go, JavaScript en PHP van 76 naar het pakket; 103 (dekking) per taal; de snelle ronde van de wachtrij alleen nog Go; `suggestBuildCommand` (`semantic_reason.go`) naar het pakket; stap 3, stacktraces herkennen (.NET, Java, Go panic, Python Traceback, Rust panicked) voor 117. Niet in submappen (frontend/).
+- 115 Laatste groene stand (M): na elke beurt van een agent (Stop-hook) de geraakte tests; elk herstelpunt van 41 groen of rood; "Back to last green" via undo/snapshot, nooit op gepusht werk. Tests via de bestaande runner, niet naast een queue-run.
+- 116 Build strip (M): tijdlijn per ronde in het worktree-dossier: prompt, commits, testuitslag, schermfoto (99).
+- 117 Fouten uit de draaiende app (S-M): stacktraces uit de uitvoer van het startcommando (elke taal, 114a stap 3); voor web, Wails v3 en Electron ook console en netwerk via de DevTools-poort. Met één klik als prompt naar de agent, zoals 54; niets vanzelf.
+- 118 Wijs aan in de preview (M): element aanklikken, de agent krijgt selector, tekst, uitsnede en waarschijnlijke bronbestanden. Alleen web, Wails v3 en Electron; native vensters (WPF, WinForms, Swing) niet.
+- 119 Testvangnet aanleggen (M): bij een repository zonder tests een agent-taak die een runner, tests voor de logica, een rooktest, het queue-commando en een dekkingsrapport aanlegt, binnen een grens zonder app-code, met mutatiecheck (69). Standaard per ecosysteem: xUnit, JUnit 5, go test, pytest, cargo test, PHPUnit/Pest, Vitest; Playwright alleen bij web.
+- 120 Ongedekte regels terug naar de agent (S): knop bij de dekking (103) in het merge-dossier, als herstelronde.
+- 121 Best-of-N over aanbieders (S-M): dezelfde opdracht naar Claude Code, Codex, Vibe en later Gemini CLI, met testuitslag per poging (23).
 
 ### CI en tests
 

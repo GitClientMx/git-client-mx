@@ -251,9 +251,9 @@ export function SetTestRoundMode(root: string, mode: string): $CancellablePromis
 }
 
 /**
- * SuggestTestCommand stelt een testcommando voor de repository in root voor, op basis van
- * composer.json, package.json en go.mod in de hoofdwerkmap. Alleen wat in de map zelf staat telt;
- * een project in een submap, zoals frontend/, herkent het niet.
+ * SuggestTestCommand stelt een testcommando voor de repository in root voor, op basis van de
+ * projectbestanden in de hoofdwerkmap: PHP, Node, Go, .NET, Maven, Gradle, Python (pytest) en Rust.
+ * Alleen wat in de map zelf staat telt; een project in een submap, zoals frontend/, herkent het niet.
  */
 export function SuggestTestCommand(root: string): $CancellablePromise<$models.TestSuggestion> {
     return $Call.ByID(1268231462, root).then(($result: any) => {

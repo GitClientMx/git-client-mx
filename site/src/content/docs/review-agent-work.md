@@ -208,15 +208,27 @@ each made its own; then the app says nothing matched and you read them side by s
 - **changed with** a changed file **in N commits**: in the history the two changed together at least twice. If you only added lines
   (there are no old lines to follow), or a test is already listed by the lines, this is what you get.
 
-The detection of test files covers Go, JavaScript and TypeScript, PHP and Python. **Run these** runs `go test` for the
+The detection of test files covers Go, JavaScript and TypeScript, PHP, Python, C#, F# and Visual Basic (`CartTests.cs`),
+Java, Kotlin, Groovy and Scala (`CartTest.java`, `CartIT.java`) and Rust (`tests/cart.rs`). **Run these** runs `go test` for the
 packages of the Go tests in the list, in the agent's worktree. A Go module in a subfolder works too: its tests run with
 `go -C <folder> test`, after those of the root module, and the first failing module stops the round.
 
 JavaScript and TypeScript tests run through the `test` script of the `package.json` above them (`npm test`, in that
 folder, so a subfolder works too), when that script uses `ng test`, Vitest or Jest; the app adds the file names and, for
 a script that watches, the option to run once. PHP tests run with `php vendor/bin/phpunit <file>` when the
-`composer.json` in the root of the repository requires `phpunit/phpunit`. Python tests and tests that do not match this
-are listed but not run, and the heading says how many can be run here. The result says **Quick round passed** or **failed**, with the output.
+`composer.json` in the root of the repository requires `phpunit/phpunit`.
+
+The other languages run with the test command the root of the repository suggests (see
+[the merge queue](../merge-queue/#how-to-use-it)), narrowed to the tests in the list:
+
+- **.NET**: `dotnet test --filter "FullyQualifiedName~CartTests."`, when the root has exactly one solution or project.
+- **Maven**: `mvn test -Dtest=CartTest` (or `mvnw`), also in a project with modules.
+- **Gradle**: the test task of the subproject of each test, such as `gradle :app:test --tests CartTest` (or `gradlew`).
+  The app takes the folder above `src/test` as the name of the subproject.
+- **Python**: `python -m pytest <files>` (or through uv or Poetry), when the project uses pytest.
+- **Rust**: `cargo test --test cart` for the files in `tests/` in the root.
+
+Tests that do not match this are listed but not run, and the heading says how many can be run here. The result says **Quick round passed** or **failed**, with the output.
 
 It is a quick round, not a replacement: a test that is not in the list can still break, and the full test run of
 the merge queue stays the last gate. The result is not stored in the queue.
@@ -296,7 +308,9 @@ part of the cockpit and described under [the merge queue](../merge-queue/#two-ag
 - **Compare with Claude is missing.** It needs a recorded request and an API key in **Settings**.
 - **Run these does nothing for my tests.** Go tests need a `go.mod` in the test's folder or above it. JavaScript and
   TypeScript tests need a `package.json` above them whose `test` script uses `ng test`, Vitest or Jest (a script that only
-  prints a message is not enough). PHP tests need `phpunit/phpunit` in the `composer.json` in the root. Python is not run.
+  prints a message is not enough). PHP tests need `phpunit/phpunit` in the `composer.json` in the root. .NET, Maven, Gradle,
+  Python and Rust tests need a test command that the root suggests: one `.sln` or project file, a `pom.xml`, a Gradle build
+  file, pytest in the Python project, or a `Cargo.toml`.
   The heading says how many of the listed tests can. The dependencies (`node_modules`, `vendor`) have to be installed in
   the agent's worktree: a new worktree has none, and the round then fails with the error of `npm` or `php`.
 - **Check the tests finds nothing to mutate.** The branch changed no Go comparison, `&&` or `||`, number or return. The result says *Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change*, and lists what was left out.

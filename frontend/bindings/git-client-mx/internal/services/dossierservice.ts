@@ -48,7 +48,8 @@ export function RelatedTests(root: string, worktree: string): $CancellablePromis
 
 /**
  * RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: de Go-tests met `go test`
- * over hun pakketten, de JavaScript-tests met `npm test` en de PHP-tests met PHPUnit, in de worktree zelf. Dat is de snelle ronde. Het draait niet
+ * over hun pakketten, de JavaScript-tests met `npm test`, de PHP-tests met PHPUnit en die van .NET, Maven, Gradle,
+ * pytest en Cargo met een filter op hun klassen of bestanden, in de worktree zelf. Dat is de snelle ronde. Het draait niet
  * via de wachtrij en op de proef-merge, en komt niet in de uitslag van de wachtrij: de volledige
  * ronde van de wachtrij blijft de laatste poort.
  */
