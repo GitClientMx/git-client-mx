@@ -25,10 +25,13 @@ type cloudAPI struct {
 	mu    sync.Mutex
 	auth  []string
 	paths []string
-	// bodies zijn de aanvragen aan /chat/completions.
+	// bodies zijn de aanvragen aan /chat/completions of /responses.
 	bodies []string
 	// reply is de inhoud van het antwoord; leeg is een taaklabel.
 	reply string
+	// responses zijn ruwe JSON-lichamen van antwoorden, één per aanroep aan /chat/completions of /responses.
+	// Als responses leeg is, geldt reply. Een lege string in responses betekent: gebruik reply.
+	responses []string
 }
 
 func (a *cloudAPI) server(t *testing.T) *httptest.Server {
@@ -39,8 +42,12 @@ func (a *cloudAPI) server(t *testing.T) *httptest.Server {
 		a.mu.Lock()
 		a.auth = append(a.auth, r.Header.Get("Authorization"))
 		a.paths = append(a.paths, r.URL.Path)
-		if r.URL.Path == "/v1/chat/completions" {
+		var raw string
+		if r.URL.Path == "/v1/chat/completions" || r.URL.Path == "/v1/responses" {
 			a.bodies = append(a.bodies, string(body))
+			if len(a.responses) > 0 {
+				raw, a.responses = a.responses[0], a.responses[1:]
+			}
 		}
 		reply := a.reply
 		a.mu.Unlock()
@@ -59,7 +66,17 @@ func (a *cloudAPI) server(t *testing.T) *httptest.Server {
 		case "/v1/models":
 			_, _ = fmt.Fprint(w, `{"data":[{"id":"mistral-small-latest","capabilities":{"completion_chat":true}},`+
 				`{"id":"mistral-embed","capabilities":{"completion_chat":false}},{"id":"codestral-latest"}]}`)
-		case "/v1/chat/completions":
+		case "/v1/chat/completions", "/v1/responses":
+			if raw != "" {
+				_, _ = fmt.Fprint(w, raw)
+
+				return
+			}
+			if r.URL.Path == "/v1/responses" {
+				http.NotFound(w, r)
+
+				return
+			}
 			content, _ := json.Marshal(reply)
 			_, _ = fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":%s},"finish_reason":"stop"}]}`, content)
 		default:
@@ -90,10 +107,17 @@ func (a *cloudAPI) server402(t *testing.T) *httptest.Server {
 func cloudService(t *testing.T, mistral string) (*Service, *previewAPI, string) {
 	t.Helper()
 
+	return cloudServiceFor(t, map[string]string{ProviderMistral: mistral + "/v1"})
+}
+
+// cloudServiceFor is cloudService voor willekeurige aanbieders in de cloud, op nagebootste adressen.
+func cloudServiceFor(t *testing.T, bases map[string]string) (*Service, *previewAPI, string) {
+	t.Helper()
+
 	s, claude := localService(t, "")
 	dir := t.TempDir()
 	s.options.Settings = settings.NewStore(filepath.Join(dir, "settings.json"))
-	s.options.CloudBases = map[string]string{ProviderMistral: mistral + "/v1"}
+	s.options.CloudBases = bases
 	s.vault = &memoryVault{values: map[string]string{}}
 
 	return s, claude, dir
