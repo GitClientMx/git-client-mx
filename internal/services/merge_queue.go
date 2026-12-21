@@ -658,7 +658,7 @@ func (q *MergeQueue) landItem(ctx context.Context, root, path string, anyway boo
 	// Wat op dit item steunde, steunt nu op de basis zelf: dat blijft staan, ook als het nog test (merge_queue_speculative.go).
 	adopted := q.adoptChildren(rq, entry, item)
 	// Tegelijk met het verdwijnen uit de rij, anders ziet een wachtende agent hem even nergens (queue_events.go).
-	q.setOutcome(item.Path, queueOutcome{kind: EventKindMerged, branch: item.Branch, base: before.Branch})
+	q.setOutcome(item.Path, queueOutcome{kind: EventKindMerged, branch: item.Branch, base: before.Branch, head: item.Head})
 	entry.stop()
 	rq.items = slices.DeleteFunc(rq.items, func(e *queueEntry) bool { return e == entry })
 	q.settleAfterLand(rq, item, kept, adopted)
