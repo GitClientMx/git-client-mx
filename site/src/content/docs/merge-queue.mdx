@@ -31,6 +31,8 @@ their turn, unless you let the queue [test the next branch ahead](../test-ahead/
 
 1. **Set a test command**: in the **Worktrees** view, open **Checks** and choose **Tests**. It is the
    command you would run yourself, such as `npm test` or `go test ./...`.
+   When the field is empty, it starts with a suggestion from the project files in the root of the repository:
+   Composer, npm, pnpm or Yarn, Go, .NET (one solution or project), Maven, Gradle, pytest and Cargo. Check it before you save.
    It is optional, but without it the queue only makes the trial merge and checks for conflicts; no
    tests run.
 2. Select an agent and press **Add to merge queue**. The branch needs at least one commit.

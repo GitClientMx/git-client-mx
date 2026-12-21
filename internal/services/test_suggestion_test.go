@@ -93,6 +93,13 @@ func TestSuggestTestCommand(t *testing.T) {
 			from:    []string{"go.mod"},
 		},
 		{
+			// Een API in .NET met een Vite-frontend zonder tests in dezelfde map.
+			name:    "dotnet naast vite",
+			files:   map[string]string{"Shop.sln": "", "package.json": viteOnly},
+			command: "dotnet test",
+			from:    []string{"Shop.sln"},
+		},
+		{
 			name:    "alles tegelijk",
 			files:   map[string]string{"composer.json": testList, "package.json": vitest, "package-lock.json": "{}", "go.mod": "module x\n"},
 			command: "composer install && composer test && npm ci && npm test && go test ./...",
@@ -115,6 +122,13 @@ func TestSuggestTestCommand(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fileExists zegt of er iets op path staat; voor de tests in dit pakket.
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+
+	return err == nil
 }
 
 func TestMergeQueueSuggestsFromTheMainWorktree(t *testing.T) {
