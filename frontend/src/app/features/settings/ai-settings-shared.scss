@@ -1,0 +1,75 @@
+// Wat de kaarten van het tabblad AI assistance delen: de pil, de rode stille knop en de velden met een label links.
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  background: var(--color-bg-sunken);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+
+  &__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &--ok {
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
+    color: var(--color-success);
+  }
+}
+
+.quiet--danger {
+  color: var(--color-danger);
+}
+
+// Een sleutel, een eindpunt of een model: een label links, het veld rechts.
+.fields {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  margin-top: var(--space-1);
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__optional {
+    color: var(--color-text-muted);
+    font-size: 12px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__input,
+  &__masked {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-size: 12.5px;
+  }
+
+  &__masked {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}

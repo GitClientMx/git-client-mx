@@ -216,7 +216,7 @@ export function describeCloudProblem(detail: string): string {
 
   switch (kind) {
     case 'key':
-      return `${name} did not accept the key (anymore). Save a new one under Settings, AI assistance, Small things; nothing was sent to Claude instead.`;
+      return `${name} did not accept the key (anymore). Save a new one under Settings, AI assistance, Providers; nothing was sent to Claude instead.`;
     case 'billing':
       return `${name} accepted the key, but the account has no API plan or budget. Activate one in the ${name} console; nothing was sent to Claude instead.`;
     case 'unreachable':

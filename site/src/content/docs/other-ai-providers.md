@@ -24,23 +24,25 @@ Claude does this work best. Other models often make worse plans and use the tool
 
 ### 1. Save a key
 
-1. Open **Settings** (`Ctrl+,`), the **AI assistance** tab, and find the card **Small things**.
-2. Choose the provider for one of the functions, or under **Heavy work**. A panel for that provider appears, for example **Mistral · text goes to api.mistral.ai**.
-3. Paste your key and press **Save key**. **Get a key** opens the provider's page for that: console.mistral.ai, aistudio.google.com or platform.openai.com.
+1. Open **Settings** (`Ctrl+,`), the **AI assistance** tab. The card **Providers** lists Claude, Google Gemini, Mistral, OpenAI and **Model on this computer** side by side, by name. Each row says whether it is connected and what it is used for.
+2. Press **Connect** next to the provider.
+3. Paste your key and press **Save**. **Get a key** opens the provider's page for that: console.mistral.ai, aistudio.google.com or platform.openai.com.
 
-The app checks the key with the provider before it saves it. The key is stored encrypted for your Windows account, and it is sent only to that provider's address. The Claude key is never sent there, and the provider's key never goes to Anthropic.
+If a row says **Not connected, but chosen for …**, that task has no working provider until you connect it.
+
+The app checks the key with the provider before it saves it. The key is stored encrypted for your Windows account, and it is sent only to that provider's address. No key is ever sent to another provider.
 
 A valid key is not always enough. The account also needs an active API plan or budget. Without one, every answer is refused, and the app says so.
 
 ### 2. Choose who writes the small things
 
-Next to **Commit message**, **Branch title** and **Task label**, choose **Claude**, **Local model**, **Mistral**, **Gemini** or **OpenAI**. With a provider, choose its model under **Model for small things**. The list comes from the provider itself, so it holds the models your key can use.
+On the card **Who does what**, next to **Commit message**, **Branch title** and **Task label**, choose a provider; the choice applies at once. A provider that is not connected is in the list but cannot be chosen. With a provider in the cloud, choose its model in the next field. The list comes from the provider itself, so it holds the models your key can use. One model per provider does all three small things; Claude uses Claude Haiku 5.5 for them.
 
 The line **Text goes to** at the bottom of the card names every address that text goes to. Each suggestion also says which model wrote it.
 
 ### 3. Choose who does the heavy work
 
-Under **Heavy work**, choose **Claude** or one of the providers, then choose its **Model**. Heavy work reads diffs, runs git commands and plans steps, so choose the strongest model the provider has. Until you choose a model, heavy work stays where it was.
+In the row **Heavy work**, choose **Claude** or one of the providers, then choose its model next to it. Heavy work reads diffs, runs git commands and plans steps, so choose the strongest model the provider has. Until you choose a model, heavy work stays where it was.
 
 From then on, the panel, **Check**, the review in the merge queue, the suggestions in the merge editor, **Story**, **Why are these here?** and the other bigger jobs go to that provider. The buttons then name that provider, such as **Suggest with Mistral** and **Let Mistral fix this**, and the [command log](../command-log/) shows where each call really went, for example `mistral mistral-large-latest @ api.mistral.ai: …`.
 
@@ -48,7 +50,7 @@ With heavy work on another provider, the panel works without an Anthropic key.
 
 ### 4. Start an agent with another program
 
-**New agent…** has a row **Agent**, under **Start in**. Choose **Claude Code**, **Mistral Vibe**, **Gemini CLI** or **Codex**. **Model** then lists the models of that agent; **Default** leaves the choice to the agent itself. The same choice is in the box **Start an agent** on [Dossiers](../dossiers/#start-an-agent) and when you start from an issue.
+The row **Agents in worktrees** on the card **Who does what** chooses the agent and its model. **New agent…** has the same choice in its row **Agent**, under **Start in**. Choose **Claude Code**, **Mistral Vibe**, **Gemini CLI** or **Codex**. **Model** then lists the models of that agent; **Default** leaves the choice to the agent itself. The same choice is in the box **Start an agent** on [Dossiers](../dossiers/#start-an-agent) and when you start from an issue.
 
 The app remembers the agent, and per agent the model you chose last. The worktree keeps them: **Start**, **Start in app** and **Continue in …** in the cockpit start the same agent with the same model, and **Hand over…** passes them on to the new agent.
 
@@ -81,9 +83,9 @@ Each carries the token of the endpoint, so it goes only through the clipboard. A
 ## When it goes wrong
 
 - **"Mistral accepted the key, but the account has no API plan or budget."** Activate a plan or a budget in the console of the provider. Nothing was sent to Claude instead.
-- **"Mistral did not accept the key (anymore)."** Save a new key under **Small things**.
+- **"Mistral did not accept the key (anymore)."** Save a new key under **Providers**.
 - **"Mistral Vibe (vibe) was not found. Install it and make sure it is on the PATH."** Install the program, or open a new terminal so the `PATH` is up to date, and restart the app.
-- **The plan or the answer is weak.** Choose a stronger model under **Heavy work**, or move the heavy work back to Claude.
+- **The plan or the answer is weak.** Choose a stronger model in the row **Heavy work**, or move the heavy work back to Claude.
 
 ## Related
 

@@ -20,7 +20,7 @@ This needs your own **Anthropic API key**. The conversations are paid for on you
 ### 1. Connect your API key
 
 1. Open **Settings** (`Ctrl+,`) and choose the **AI assistance** tab.
-2. On the left, under **Key and model**, paste your key in **API key** and press **Save**. The app checks the key with Anthropic first, and says `Checked and saved the key.` when it works. You can create a key at console.anthropic.com.
+2. On the card **Providers**, press **Connect** next to **Claude**, paste your key in **API key** and press **Save**. The app checks the key with Anthropic first, and says `Checked and saved the key.` when it works. You can create a key at console.anthropic.com.
 3. Pick the model under **Model**. The list is Claude Opus 5.5 (the default), Claude Sonnet 5.5, Claude Haiku 5.5 and Claude Fable 5.2.
 
 The key is stored encrypted for your Windows account, in `assistant-secrets.dat` in the same folder as the app's `settings.json`. It is sent to api.anthropic.com and nowhere else. Once saved, the field shows it masked with **Key connected** above it: **Replace** puts an empty field back for a new key, and **Delete** removes it; the key stays valid at Anthropic.

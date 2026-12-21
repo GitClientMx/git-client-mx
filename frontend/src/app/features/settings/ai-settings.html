@@ -1,0 +1,66 @@
+<div class="ai">
+  <div class="ai__column">
+    @if (assistant.status()) {
+      <app-ai-providers />
+      <app-ai-routing />
+    } @else {
+      <p class="ai__loading">Loading…</p>
+    }
+
+    <app-transcript-settings />
+  </div>
+
+  @if (assistant.status(); as assistantStatus) {
+    <section class="card" aria-labelledby="assistant-actions-title">
+      <div class="card__head">
+        <h2 id="assistant-actions-title" class="card__title">What the AI may propose</h2>
+        <span class="pill">{{ assistantOn() }} of {{ assistantActions.length }} on</span>
+      </div>
+      <p class="card__hint">
+        Actions of the app the AI can put in a plan, next to git commands. A plan always waits for your approval, and what cannot be undone
+        asks again. Separate from the MCP actions.
+      </p>
+      @for (group of assistantGroups; track group.label) {
+        @let on = groupOn(group.keys);
+        <div class="may-group" role="group" [attr.aria-label]="group.label">
+          <div class="may-group__head">
+            <h3 class="may-group__title">{{ group.label }} <span class="may-group__count">· {{ on }} of {{ group.keys.length }} on</span></h3>
+            <button
+              type="button"
+              class="link"
+              [disabled]="busy()"
+              [attr.aria-label]="(on === group.keys.length ? 'Turn off all of ' : 'Turn on all of ') + group.label"
+              (click)="setAssistantGroup(group.keys, on !== group.keys.length)"
+            >
+              {{ on === group.keys.length ? 'All off' : 'All on' }}
+            </button>
+          </div>
+          @for (key of group.keys; track key) {
+            @let action = actionOf(key);
+            @if (action) {
+              <label class="may" [title]="action.hint">
+                <span class="may__label">{{ action.label }}</span>
+                <span class="may__hint">{{ action.hint }}</span>
+                <span class="switch may__switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    class="switch__input"
+                    [checked]="assistantStatus.actions[key]"
+                    [disabled]="busy()"
+                    (change)="toggleAssistantAction(key, $event)"
+                  />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </span>
+              </label>
+            }
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
+
+<p class="ai__foot">
+  Pushing, discarding untracked files and deleting a branch with its own commits always ask for confirmation, whatever is switched on here.
+</p>

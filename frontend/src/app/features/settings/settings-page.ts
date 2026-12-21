@@ -28,7 +28,7 @@ import { AgentNotes } from './agent-notes';
 import { AuditLog } from './audit-log';
 import { ACTION_GROUPS, ACTIONS, actionOf, offThisWeek, usageByAction, usageText } from './mcp-actions';
 import { ShortcutSettings } from './shortcut-settings';
-import { ClaudeSettings } from './claude-settings';
+import { AiSettings } from './ai-settings';
 import { SnapshotSettings } from './snapshot-settings';
 import { UpdateSettings } from '../update/update-settings';
 import { ChangedText, InputText } from '../../shared/ui/field-events';
@@ -65,7 +65,7 @@ const GROUPS: { label: string; tabs: Tab[] }[] = [
         icon: 'sparkles',
         description:
           'When you get stuck, the AI looks around with read-only git commands and proposes a plan. Nothing happens until you approve it, and the app makes a restore point first. '
-          + 'Claude, or another provider if you have no Claude.',
+          + 'Claude, Mistral, OpenAI, Gemini or a model on this computer, chosen per task.',
       },
       { id: 'mcp', label: 'MCP endpoint', icon: 'terminal', description: 'Let Claude Code or another MCP client on this computer read the open repository, and choose what it may change.' },
       { id: 'audit', label: 'Audit log', icon: 'list', description: 'Every action an MCP client or the assistant asked for, and what came of it. It stays on this computer.' },
@@ -132,7 +132,7 @@ const PROBLEMS: Record<string, string> = {
     LoginSettings,
     ShortcutSettings,
     SigningSettings,
-    ClaudeSettings,
+    AiSettings,
     SshKeySettings,
     SnapshotSettings,
     UpdateSettings,

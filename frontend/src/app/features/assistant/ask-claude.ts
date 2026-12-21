@@ -50,7 +50,7 @@ export class AskClaude {
   protected readonly title = computed(() =>
     this.assistant.heavyReady()
       ? `${this.assistant.heavyLabel()} finds out what is wrong and proposes a plan; you approve it.`
-      : 'Connect an Anthropic API key, or choose another provider for heavy work, in Settings first.',
+      : 'Connect a provider and choose it for heavy work in Settings, AI assistance first.',
   );
 
   protected ask(): void {
