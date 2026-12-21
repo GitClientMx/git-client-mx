@@ -6,6 +6,7 @@
 package toolchain
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -39,14 +40,51 @@ type Project struct {
 	Test string
 }
 
-// Detect geeft de ecosystemen in dir, in de volgorde van de constanten. Op Windows draait een
+// Files is wat Detect van een map ziet: de namen van de bestanden in de map zelf en hun inhoud. Zo
+// kan de map op schijf staan of in een commit.
+type Files struct {
+	// Names zijn de gewone bestanden in de map, zonder submappen.
+	Names map[string]bool
+	// Read geeft de inhoud van een bestand uit Names; nil als het niet te lezen is.
+	Read func(name string) []byte
+}
+
+// Dir zijn de bestanden van een map op schijf; leeg als de map niet te lezen is.
+func Dir(dir string) Files {
+	names := map[string]bool{}
+	if list, err := os.ReadDir(dir); err == nil {
+		for _, entry := range list {
+			if !entry.IsDir() {
+				names[entry.Name()] = true
+			}
+		}
+	}
+
+	return Files{Names: names, Read: func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return nil
+		}
+
+		return data
+	}}
+}
+
+// Detect geeft de ecosystemen in de map dir op schijf. Zie DetectFiles.
+func Detect(dir string, windows bool) []Project {
+	return DetectFiles(Dir(dir), windows)
+}
+
+// DetectFiles geeft de ecosystemen in files, in de volgorde van de constanten. Op Windows draait een
 // commando in cmd.exe, en daar is een "/" in een programmapad een optie en ./ onbekend: daarom
 // schrijft windows de wrappers en paden anders.
-func Detect(dir string, windows bool) []Project {
-	names := entries(dir)
+func DetectFiles(files Files, windows bool) []Project {
+	if files.Read == nil {
+		files.Read = func(string) []byte { return nil }
+	}
 	var found []Project
-	for _, detect := range []func(string, map[string]bool, bool) (Project, bool){php, node, golang, dotnet, maven, gradle, python, rust} {
-		if project, ok := detect(dir, names, windows); ok {
+	for _, detect := range []func(Files, bool) (Project, bool){php, node, golang, dotnet, maven, gradle, python, rust} {
+		if project, ok := detect(files, windows); ok {
 			found = append(found, project)
 		}
 	}
@@ -54,30 +92,14 @@ func Detect(dir string, windows bool) []Project {
 	return found
 }
 
-// entries zijn de namen van de gewone bestanden in dir; leeg als de map niet te lezen is.
-func entries(dir string) map[string]bool {
-	names := map[string]bool{}
-	list, err := os.ReadDir(dir)
-	if err != nil {
-		return names
-	}
-	for _, entry := range list {
-		if !entry.IsDir() {
-			names[entry.Name()] = true
-		}
-	}
-
-	return names
-}
-
 // php: het test-script van Composer als dat er is, anders Pest of PHPUnit uit vendor.
-func php(dir string, names map[string]bool, windows bool) (Project, bool) {
-	if !names["composer.json"] {
+func php(files Files, windows bool) (Project, bool) {
+	if !files.Names["composer.json"] {
 		return Project{}, false
 	}
 	project := Project{Ecosystem: PHP, Manifest: "composer.json"}
 	var composer map[string]json.RawMessage
-	if !readJSON(filepath.Join(dir, "composer.json"), &composer) {
+	if json.Unmarshal(files.Read("composer.json"), &composer) != nil {
 		return project, true
 	}
 	// Los gelezen: PHP schrijft een leeg object soms als [], en dan blijft alleen dat veld leeg.
@@ -103,7 +125,7 @@ func php(dir string, names map[string]bool, windows bool) (Project, bool) {
 		project.Test = "composer install && composer test"
 	case requires("pestphp/pest"):
 		project.Test = "composer install && " + bin("pest")
-	case requires("phpunit/phpunit") || names["phpunit.xml"] || names["phpunit.xml.dist"]:
+	case requires("phpunit/phpunit") || files.Names["phpunit.xml"] || files.Names["phpunit.xml.dist"]:
 		project.Test = "composer install && " + bin("phpunit")
 	}
 
@@ -112,8 +134,8 @@ func php(dir string, names map[string]bool, windows bool) (Project, bool) {
 
 // node: installeren met de package manager van de lockfile, dan het test-script. Met CI=true
 // installeren pnpm en Yarn al strikt volgens de lockfile; npm doet dat met npm ci.
-func node(dir string, names map[string]bool, _ bool) (Project, bool) {
-	if !names["package.json"] {
+func node(files Files, _ bool) (Project, bool) {
+	if !files.Names["package.json"] {
 		return Project{}, false
 	}
 	project := Project{Ecosystem: Node, Manifest: "package.json"}
@@ -121,16 +143,16 @@ func node(dir string, names map[string]bool, _ bool) (Project, bool) {
 		Scripts map[string]string `json:"scripts"`
 	}
 	// npm init zet er een test-script in dat alleen faalt: dat telt niet als tests.
-	if !readJSON(filepath.Join(dir, "package.json"), &pkg) || pkg.Scripts["test"] == "" || strings.Contains(pkg.Scripts["test"], "no test specified") {
+	if json.Unmarshal(files.Read("package.json"), &pkg) != nil || pkg.Scripts["test"] == "" || strings.Contains(pkg.Scripts["test"], "no test specified") {
 		return project, true
 	}
 
 	switch {
-	case names["pnpm-lock.yaml"]:
+	case files.Names["pnpm-lock.yaml"]:
 		project.Test = "pnpm install && pnpm test"
-	case names["yarn.lock"]:
+	case files.Names["yarn.lock"]:
 		project.Test = "yarn install && yarn test"
-	case names["package-lock.json"], names["npm-shrinkwrap.json"]:
+	case files.Names["package-lock.json"], files.Names["npm-shrinkwrap.json"]:
 		project.Test = "npm ci && npm test"
 	default:
 		project.Test = "npm install && npm test"
@@ -139,8 +161,8 @@ func node(dir string, names map[string]bool, _ bool) (Project, bool) {
 	return project, true
 }
 
-func golang(_ string, names map[string]bool, _ bool) (Project, bool) {
-	if !names["go.mod"] {
+func golang(files Files, _ bool) (Project, bool) {
+	if !files.Names["go.mod"] {
 		return Project{}, false
 	}
 
@@ -149,9 +171,9 @@ func golang(_ string, names map[string]bool, _ bool) (Project, bool) {
 
 // dotnet: `dotnet test` zoekt zelf de ene solution of het ene project in de map. Staan er meer,
 // dan weigert het; dan is het commando leeg en kiest de gebruiker.
-func dotnet(_ string, names map[string]bool, _ bool) (Project, bool) {
-	solutions := withExtension(names, ".sln", ".slnx")
-	projects := withExtension(names, ".csproj", ".fsproj", ".vbproj")
+func dotnet(files Files, _ bool) (Project, bool) {
+	solutions := withExtension(files.Names, ".sln", ".slnx")
+	projects := withExtension(files.Names, ".csproj", ".fsproj", ".vbproj")
 	candidates := solutions
 	if len(candidates) == 0 {
 		candidates = projects
@@ -170,21 +192,21 @@ func dotnet(_ string, names map[string]bool, _ bool) (Project, bool) {
 // maven en gradle geven het commando ook zonder src/test in de map: in een project met modules
 // staan de tests in de modules, en zonder tests slaagt het commando gewoon. De wrapper van het
 // project gaat voor, want die legt de versie vast.
-func maven(_ string, names map[string]bool, windows bool) (Project, bool) {
-	if !names["pom.xml"] {
+func maven(files Files, windows bool) (Project, bool) {
+	if !files.Names["pom.xml"] {
 		return Project{}, false
 	}
 
-	return Project{Ecosystem: Maven, Manifest: "pom.xml", Test: wrapper(names, windows, "mvnw", "mvn") + " test"}, true
+	return Project{Ecosystem: Maven, Manifest: "pom.xml", Test: wrapper(files.Names, windows, "mvnw", "mvn") + " test"}, true
 }
 
-func gradle(_ string, names map[string]bool, windows bool) (Project, bool) {
-	manifest := firstOf(names, "build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle")
+func gradle(files Files, windows bool) (Project, bool) {
+	manifest := firstOf(files.Names, "build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle")
 	if manifest == "" {
 		return Project{}, false
 	}
 
-	return Project{Ecosystem: Gradle, Manifest: manifest, Test: wrapper(names, windows, "gradlew", "gradle") + " test"}, true
+	return Project{Ecosystem: Gradle, Manifest: manifest, Test: wrapper(files.Names, windows, "gradlew", "gradle") + " test"}, true
 }
 
 // wrapper is de wrapper in de map (mvnw, gradlew) als die er is, anders het programma van het pad.
@@ -207,9 +229,9 @@ var pytestRequirement = regexp.MustCompile(`(?mi)(^|["'\s])pytest\s*($|[=<>!~;\[
 
 // python: alleen pytest telt als tests. Het commando gaat via de omgevingsbeheerder van de
 // lockfile (uv, Poetry), anders via de python op het pad.
-func python(dir string, names map[string]bool, _ bool) (Project, bool) {
-	requirements := requirementFiles(names)
-	manifest := firstOf(names, "pyproject.toml", "setup.cfg", "setup.py", "pytest.ini", "tox.ini")
+func python(files Files, _ bool) (Project, bool) {
+	requirements := requirementFiles(files.Names)
+	manifest := firstOf(files.Names, "pyproject.toml", "setup.cfg", "setup.py", "pytest.ini", "tox.ini")
 	if manifest == "" && len(requirements) > 0 {
 		manifest = requirements[0]
 	}
@@ -219,16 +241,12 @@ func python(dir string, names map[string]bool, _ bool) (Project, bool) {
 	project := Project{Ecosystem: Python, Manifest: manifest}
 
 	contains := func(name, text string) bool {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-
-		return err == nil && strings.Contains(string(data), text)
+		return files.Names[name] && bytes.Contains(files.Read(name), []byte(text))
 	}
 	mentions := func(name string) bool {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-
-		return err == nil && pytestRequirement.Match(data)
+		return files.Names[name] && pytestRequirement.Match(files.Read(name))
 	}
-	pytest := names["pytest.ini"] || names["conftest.py"] ||
+	pytest := files.Names["pytest.ini"] || files.Names["conftest.py"] ||
 		contains("pyproject.toml", "[tool.pytest") || contains("setup.cfg", "[tool:pytest]") || contains("tox.ini", "[pytest]") ||
 		mentions("pyproject.toml") || slices.ContainsFunc(requirements, mentions)
 	if !pytest {
@@ -236,9 +254,9 @@ func python(dir string, names map[string]bool, _ bool) (Project, bool) {
 	}
 
 	switch {
-	case names["uv.lock"]:
+	case files.Names["uv.lock"]:
 		project.Test = "uv run pytest"
-	case names["poetry.lock"]:
+	case files.Names["poetry.lock"]:
 		project.Test = "poetry install && poetry run pytest"
 	default:
 		project.Test = "python -m pytest"
@@ -262,8 +280,8 @@ func requirementFiles(names map[string]bool) []string {
 	return found
 }
 
-func rust(_ string, names map[string]bool, _ bool) (Project, bool) {
-	if !names["Cargo.toml"] {
+func rust(files Files, _ bool) (Project, bool) {
+	if !files.Names["Cargo.toml"] {
 		return Project{}, false
 	}
 
@@ -292,14 +310,4 @@ func firstOf(names map[string]bool, candidates ...string) string {
 	}
 
 	return ""
-}
-
-// readJSON leest path in v; false als het bestand er niet is of geen geldige JSON bevat.
-func readJSON(path string, v any) bool {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-
-	return json.Unmarshal(data, v) == nil
 }

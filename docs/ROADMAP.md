@@ -75,7 +75,7 @@ K = klaar; "K, rest" = klaar, met een punt onder Open; N = bewust niet. 1-39 kom
 | | | | 112 | Tijdstip voor taken in de taakrij | voorstel |
 | | | | 113 | Nachtvenster voor de merge-wachtrij | voorstel |
 | | | | 114 | Geplande testronde op main | voorstel |
-| | | | 114a | Toolchain per project (testcommando per taal) | K (stap 1), rest |
+| | | | 114a | Toolchain per project (testcommando per taal) | K (stap 1-2), rest |
 | | | | 115 | Laatste groene stand | voorstel |
 | | | | 116 | Build strip per worktree | voorstel |
 | | | | 117 | Fouten uit de draaiende app | voorstel |
@@ -198,7 +198,7 @@ Buiten dit voorstel: een Windows Task Scheduler-taak (de app moet draaien; met a
 
 Voorstel van 21 dec. 2026: wie vibe codet leest niet elke regel, dus de app laat na elke prompt zien of het nog werkt en kan terug naar de laatste stand die werkte. Voor elke taal, niet alleen web: wat een taal niet kan, valt terug op het volledige testcommando. Schermontwerpen voor 115-119 staan in een artifact van de gebruiker. Volgorde: 114a, dan 115 en 116 samen, dan 117, 119, 118, 120, 121.
 
-- 114a Toolchain per project (stap 1 gebouwd): `internal/toolchain` herkent PHP, Node, Go, .NET (sln, slnx, csproj, fsproj, vbproj), Maven, Gradle, Python (alleen pytest; uv, Poetry) en Rust in de hoofdmap, met het testcommando (wrappers `mvnw`/`gradlew`, cmd.exe-schrijfwijze op Windows). `SuggestTestCommand` gebruikt het. Bij meer dan één .NET-solution geen voorstel. Rest: stap 2, 76 (Run these) en 103 (dekking) per taal: `dotnet test --filter`, `mvn -Dtest`, `gradle --tests`, `pytest pad`, `cargo test`; `suggestBuildCommand` (`semantic_reason.go`) naar het pakket; stap 3, stacktraces herkennen (.NET, Java, Go panic, Python Traceback, Rust panicked) voor 117. Niet in submappen (frontend/).
+- 114a Toolchain per project (stap 1 en 2 gebouwd): `internal/toolchain` herkent PHP, Node, Go, .NET (sln, slnx, csproj, fsproj, vbproj), Maven, Gradle, Python (alleen pytest; uv, Poetry) en Rust in de hoofdmap, met het testcommando (wrappers `mvnw`/`gradlew`, cmd.exe-schrijfwijze op Windows). `SuggestTestCommand` gebruikt het. Bij meer dan één .NET-solution geen voorstel. Stap 2: testbestanden van C#/F#/VB, de JVM-talen en Rust (`tests/`) worden herkend en "Run these" (76) draait ze met `dotnet test --filter`, `mvn -Dtest`, `gradle :sub:test --tests`, pytest en `cargo test --test`, via `Project.RunTests`; de Gradle-subproject-naam is de map boven `src/test`. Rest: Go, JavaScript en PHP van 76 naar het pakket; 103 (dekking) per taal; de snelle ronde van de wachtrij alleen nog Go; `suggestBuildCommand` (`semantic_reason.go`) naar het pakket; stap 3, stacktraces herkennen (.NET, Java, Go panic, Python Traceback, Rust panicked) voor 117. Niet in submappen (frontend/).
 - 115 Laatste groene stand (M): na elke beurt van een agent (Stop-hook) de geraakte tests; elk herstelpunt van 41 groen of rood; "Back to last green" via undo/snapshot, nooit op gepusht werk. Tests via de bestaande runner, niet naast een queue-run.
 - 116 Build strip (M): tijdlijn per ronde in het worktree-dossier: prompt, commits, testuitslag, schermfoto (99).
 - 117 Fouten uit de draaiende app (S-M): stacktraces uit de uitvoer van het startcommando (elke taal, 114a stap 3); voor web, Wails v3 en Electron ook console en netwerk via de DevTools-poort. Met één klik als prompt naar de agent, zoals 54; niets vanzelf.

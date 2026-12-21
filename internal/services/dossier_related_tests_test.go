@@ -132,7 +132,8 @@ func TestRelatedTestsWithoutGoModulesRunNothing(t *testing.T) {
 func TestTestStemAndGoTestDir(t *testing.T) {
 	t.Parallel()
 
-	for test, want := range map[string]string{"a/lex_test.go": "lex", "x/lex.spec.ts": "lex", "x/lex.test.js": "lex", "t/LexTest.php": "Lex", "t/test_lex.py": "lex", "t/lex_test.py": "lex"} {
+	for test, want := range map[string]string{"a/lex_test.go": "lex", "x/lex.spec.ts": "lex", "x/lex.test.js": "lex", "t/LexTest.php": "Lex", "t/test_lex.py": "lex", "t/lex_test.py": "lex",
+		"t/LexTests.cs": "Lex", "src/test/java/LexTest.java": "Lex", "src/test/kotlin/LexIT.kt": "Lex", "tests/lex.rs": "lex"} {
 		if got := testStem(test); got != want {
 			t.Errorf("testStem(%s) = %q, want %q", test, got, want)
 		}
@@ -344,6 +345,63 @@ func TestRelatedTestsRunScriptAndPHPTests(t *testing.T) {
 	result, err := dossiers.RunRelatedTests(ctx, q.root, one)
 	if err != nil || !result.Passed || result.Command != want || result.Unrunnable != 1 {
 		t.Fatalf("RunRelatedTests = %+v, %v", result, err)
+	}
+}
+
+func TestIsTestFileForClassLanguagesAndCargo(t *testing.T) {
+	t.Parallel()
+
+	for file, want := range map[string]bool{
+		"tests/Shop.Tests/CartTests.cs": true, "src/test/java/a/CartTest.java": true, "src/it/CartIT.java": true,
+		"app/src/test/kotlin/CartTest.kt": true, "tests/cart.rs": true, "crates/x/tests/cart.rs": true,
+		"src/Cart.cs": false, "src/AUDIT.java": false, "Test.cs": false, "IT.java": false, "src/cart.rs": false,
+	} {
+		if got := isTestFile(file); got != want {
+			t.Errorf("isTestFile(%s) = %v, want %v", file, got, want)
+		}
+	}
+}
+
+func TestRelatedTestsRunDotNetPytestAndCargoTests(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, nil, nil)
+	ctx := context.Background()
+	commitFiles(t, q.root, map[string]string{
+		"Shop.sln": "", "src/Shop/Cart.cs": "class Cart {}\n", "tests/Shop.Tests/CartTests.cs": "class CartTests {}\n",
+		"pyproject.toml": "[tool.pytest.ini_options]\n", "shop/cart.py": "x = 1\n", "tests/test_cart.py": "def test_x(): pass\n",
+		"Cargo.toml": "[package]\n", "src/cart.rs": "pub fn x() {}\n", "tests/cart.rs": "#[test] fn x() {}\n",
+	})
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{
+		"src/Shop/Cart.cs": "class Cart { }\n", "shop/cart.py": "x = 2\n", "src/cart.rs": "pub fn x() { }\n",
+	})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `dotnet test --filter "FullyQualifiedName~CartTests." && python -m pytest tests/test_cart.py && cargo test --test cart`
+	if got.Command != want || got.Unrunnable != 0 || len(got.Tests) != 3 {
+		t.Fatalf("RelatedTests = %+v, want command %q", got, want)
+	}
+}
+
+func TestRelatedTestsLeavePythonWithoutPytest(t *testing.T) {
+	t.Parallel()
+
+	q, dossiers := newDossierEnv(t, nil, nil)
+	ctx := context.Background()
+	commitFiles(t, q.root, map[string]string{"requirements.txt": "requests\n", "cart.py": "x = 1\n", "test_cart.py": "import unittest\n"})
+	one := q.create("one")
+	commitFiles(t, one, map[string]string{"cart.py": "x = 2\n"})
+
+	got, err := dossiers.RelatedTests(ctx, q.root, one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Command != "" || got.Unrunnable != 1 {
+		t.Fatalf("zonder pytest hoort de test niet te draaien: %+v", got)
 	}
 }
 

@@ -8,17 +8,19 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/toolchain"
 )
 
 // Welke tests raakt deze diff? (nice 76): het dossier stelt bij de diff van een branch een lijst
 // tests voor, uit twee bronnen zonder Claude. (a) De naamconventie van de taal: x.go bij x_test.go,
-// x.ts bij x.spec.ts, Foo.php bij FooTest.php, a.py bij test_a.py. (b) Co-change uit de geschiedenis:
+// x.ts bij x.spec.ts, Foo.php bij FooTest.php, a.py bij test_a.py, Cart.java bij CartTest.java, Cart.cs bij CartTests.cs. (b) Co-change uit de geschiedenis:
 // testbestanden die in veel commits samen met het gewijzigde bestand voorkomen.
 //
 // Het is een versnelling en geen vervanging: de lijst is nooit de enige controle, en de volledige
@@ -73,7 +75,8 @@ type RelatedTest struct {
 	Reasons []TestReason `json:"reasons"`
 	// Runnable zegt of "Run these" dit bestand kan draaien: Go via zijn pakket (ook als de module in een
 	// submap staat), JavaScript en TypeScript via het `test`-script van het package.json erboven (Angular,
-	// Vitest of Jest), en PHP met PHPUnit als composer.json in de root het vraagt.
+	// Vitest of Jest), PHP met PHPUnit als composer.json in de root het vraagt, en .NET, Maven, Gradle,
+	// pytest en Cargo als de root daar een eenduidig testcommando voor heeft (internal/toolchain).
 	Runnable bool `json:"runnable"`
 }
 
@@ -115,7 +118,8 @@ func (s *DossierService) RelatedTests(ctx context.Context, root, worktree string
 }
 
 // RunRelatedTests draait de tests uit RelatedTests die betrouwbaar te draaien zijn: de Go-tests met `go test`
-// over hun pakketten, de JavaScript-tests met `npm test` en de PHP-tests met PHPUnit, in de worktree zelf. Dat is de snelle ronde. Het draait niet
+// over hun pakketten, de JavaScript-tests met `npm test`, de PHP-tests met PHPUnit en die van .NET, Maven, Gradle,
+// pytest en Cargo met een filter op hun klassen of bestanden, in de worktree zelf. Dat is de snelle ronde. Het draait niet
 // via de wachtrij en op de proef-merge, en komt niet in de uitslag van de wachtrij: de volledige
 // ronde van de wachtrij blijft de laatste poort.
 func (s *DossierService) RunRelatedTests(ctx context.Context, root, worktree string) (RelatedTestRun, error) {
@@ -239,7 +243,7 @@ func (s *DossierService) quickCommand(ctx context.Context, root, base, head stri
 // hasTestLanguage zegt of we de tests van dit bestand kunnen vinden: de talen van isTestFile.
 func hasTestLanguage(file string) bool {
 	switch ext := path.Ext(file); {
-	case ext == ".go", ext == ".php", ext == ".py", slices.Contains(scriptExts, ext):
+	case ext == ".go", ext == ".php", ext == ".py", ext == ".rs", slices.Contains(scriptExts, ext), slices.Contains(classTestExts, ext):
 		return true
 	}
 
@@ -257,6 +261,11 @@ type testFinder struct {
 	// scripts en composers onthouden per map wat er in het package.json of composer.json staat.
 	scripts   map[string]string
 	composers map[string]bool
+	// projects zijn de ecosystemen in de root met hun testcommando, voor de talen die toolchain draait; pas gelezen als
+	// een test ze nodig heeft (loaded).
+	projects []toolchain.Project
+	loaded   bool
+	windows  bool
 }
 
 func newTestFinder(tree []string) *testFinder {
@@ -265,7 +274,10 @@ func newTestFinder(tree []string) *testFinder {
 		paths[p] = true
 	}
 
-	return &testFinder{paths: paths, tests: map[string]*RelatedTest{}, scripts: map[string]string{}, composers: map[string]bool{}}
+	return &testFinder{
+		paths: paths, tests: map[string]*RelatedTest{}, scripts: map[string]string{}, composers: map[string]bool{},
+		windows: runtime.GOOS == "windows",
+	}
 }
 
 func (f *testFinder) exists(test string) bool { return f.paths[test] }
@@ -275,7 +287,7 @@ func (f *testFinder) add(test string, reason TestReason) {
 	if !ok {
 		_, pkg := goTestPackage(test, f.paths)
 		_, _, script := f.scriptTest(test)
-		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: pkg != "" || script != "" || f.phpTest(test)}
+		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: pkg != "" || script != "" || f.phpTest(test) || f.project(test) >= 0}
 		f.tests[test] = entry
 		f.order = append(f.order, test)
 	}
@@ -320,6 +332,7 @@ func (f *testFinder) result() RelatedTests {
 	// JavaScript-tests staan per package.json-map, de PHP-tests per bestand.
 	packages := map[string][]string{}
 	scripts := map[string][]string{}
+	byProject := map[int][]string{}
 	var php []string
 	for _, test := range list {
 		if !test.Runnable {
@@ -339,7 +352,13 @@ func (f *testFinder) result() RelatedTests {
 
 			continue
 		}
-		php = append(php, test.Path)
+		if f.phpTest(test.Path) {
+			php = append(php, test.Path)
+
+			continue
+		}
+		index := f.project(test.Path)
+		byProject[index] = append(byProject[index], test.Path)
 	}
 
 	commands := []string{}
@@ -356,6 +375,11 @@ func (f *testFinder) result() RelatedTests {
 		commands = append(commands, scriptTestCommand(dir, f.scripts[dir], scripts[dir]))
 	}
 	commands = append(commands, phpTestCommands(php)...)
+	for index, project := range f.projects {
+		if command := project.RunTests(byProject[index]); command != "" {
+			commands = append(commands, command)
+		}
+	}
 	result.Command = strings.Join(commands, " && ")
 
 	if len(list) > MaxRelatedTests {
@@ -557,6 +581,30 @@ func phpTestCommands(tests []string) []string {
 	return commands
 }
 
+// project is de index in f.projects van het ecosysteem dat test kan draaien, of -1. Go, JavaScript en PHP vallen hier
+// buiten: die kiest de finder zelf, per module of package.json.
+func (f *testFinder) project(test string) int {
+	if !isTestFile(test) || isGo(test) || isScript(test) || path.Ext(test) == ".php" {
+		return -1
+	}
+	if !f.loaded {
+		f.loaded = true
+		names := map[string]bool{}
+		for p := range f.paths {
+			if !strings.Contains(p, "/") {
+				names[p] = true
+			}
+		}
+		read := f.read
+		if read == nil {
+			read = func(string) []byte { return nil }
+		}
+		f.projects = toolchain.DetectFiles(toolchain.Files{Names: names, Read: read}, f.windows)
+	}
+
+	return slices.IndexFunc(f.projects, func(project toolchain.Project) bool { return project.Runs(test) })
+}
+
 // goTestCommand is de opdracht die de pakketten per module draait: de root-module met `go test`, elke
 // andere met `go -C <map> test`, zodat de opdracht in dezelfde werkmap draait (en in elke shell, ook
 // cmd.exe) zonder `cd`. De modules staan achter elkaar met &&: de eerste fout stopt de snelle ronde. Leeg
@@ -591,7 +639,7 @@ func goTestCommand(packages map[string][]string) string {
 }
 
 // testStem is de stam van het bronbestand waar een testbestand bij hoort ("lex" voor lex_test.go,
-// lex.spec.ts, LexTest.php en test_lex.py).
+// lex.spec.ts, LexTest.php, test_lex.py, LexTests.cs, LexTest.java en tests/lex.rs).
 func testStem(test string) string {
 	base := path.Base(test)
 	ext := path.Ext(base)
@@ -604,6 +652,11 @@ func testStem(test string) string {
 		return strings.TrimSuffix(stem, "Test")
 	case ".py":
 		return strings.TrimSuffix(strings.TrimPrefix(stem, "test_"), "_test")
+	case ".rs":
+		return stem
+	}
+	if slices.Contains(classTestExts, ext) {
+		return classTestStem(stem)
 	}
 
 	return strings.TrimSuffix(strings.TrimSuffix(stem, ".spec"), ".test")

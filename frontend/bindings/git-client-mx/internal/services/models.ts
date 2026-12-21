@@ -13616,7 +13616,8 @@ export class RelatedTest {
     /**
      * Runnable zegt of "Run these" dit bestand kan draaien: Go via zijn pakket (ook als de module in een
      * submap staat), JavaScript en TypeScript via het `test`-script van het package.json erboven (Angular,
-     * Vitest of Jest), en PHP met PHPUnit als composer.json in de root het vraagt.
+     * Vitest of Jest), PHP met PHPUnit als composer.json in de root het vraagt, en .NET, Maven, Gradle,
+     * pytest en Cargo als de root daar een eenduidig testcommando voor heeft (internal/toolchain).
      */
     "runnable": boolean;
 
