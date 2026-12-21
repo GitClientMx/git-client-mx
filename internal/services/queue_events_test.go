@@ -166,6 +166,35 @@ func TestAgentHearsAMergeThatHappenedWhileItWasBusy(t *testing.T) {
 	q.waitFor("klaar", itemState("one", QueueReady))
 }
 
+// TestAgentDoesNotHearTheMergeOfAnEarlierRound: niemand haalde de merge op, de agent werkte verder en wacht direct na done, voor
+// de nieuwe ronde in de rij staat. Hij hoort dan niet de oude "merged".
+func TestAgentDoesNotHearTheMergeOfAnEarlierRound(t *testing.T) {
+	t.Parallel()
+
+	q := newQueueEnv(t, nil)
+	ctx := context.Background()
+	agents := NewAgentQueue(q.queue)
+	one := q.create("one")
+	q.commitIn(one, "c.txt", "c\n")
+	if err := q.queue.SetTestCommand(ctx, q.root, "exit 0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.queue.Enqueue(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+	q.waitFor("klaar", itemState("one", QueueReady))
+	if err := q.queue.Land(ctx, q.root, one); err != nil {
+		t.Fatal(err)
+	}
+
+	q.commitIn(one, "d.txt", "d\n")
+	grace := time.Duration(0)
+	q.queue.graceNotQueued = &grace
+	if event, err := agents.Wait(ctx, one, time.Second); err != nil || event.Kind != EventKindNotQueued {
+		t.Fatalf("na verder werken: %+v, %v", event, err)
+	}
+}
+
 // TestAutomaticFeedbackGoesToTheWaitingAgent: wacht de agent, dan gaat de opdracht niet óók naar zijn terminal, en telt de ronde
 // één keer.
 func TestAutomaticFeedbackGoesToTheWaitingAgent(t *testing.T) {

@@ -53,6 +53,10 @@ type queueOutcome struct {
 	branch string
 	base   string
 	detail string
+	// head is de commit van de agent waar de uitkomst over gaat. Staat de worktree intussen op een andere commit, dan is het
+	// een uitkomst van een vorige ronde: report_status done zet de nieuwe ronde in een eigen goroutine in de rij, en wie
+	// meteen wacht, zou anders de oude "merged" horen.
+	head string
 }
 
 // QueueEvent is het antwoord van wait_for_queue_event.
@@ -173,7 +177,7 @@ func (q *MergeQueue) land(ctx context.Context, root, path string, anyway bool) e
 	// Dat het gelukt is, legt landItem zelf vast, op het moment dat het item de rij verlaat.
 	item, err := q.landItem(ctx, root, path, anyway)
 	if err != nil && item.Path != "" && landFailureConcernsAgent(err) {
-		q.recordOutcome(item.Path, queueOutcome{kind: EventKindLandFailed, branch: item.Branch, detail: err.Error()})
+		q.recordOutcome(item.Path, queueOutcome{kind: EventKindLandFailed, branch: item.Branch, detail: err.Error(), head: item.Head})
 	}
 
 	return err
@@ -256,7 +260,7 @@ func (a *AgentQueue) Wait(ctx context.Context, path string, timeout time.Duratio
 // melden als de wachttijd om is.
 func (q *MergeQueue) eventFor(ctx context.Context, root, worktree string) (QueueEvent, bool, error) {
 	// Wat de gebruiker deed, gaat voor wat de rij nu zegt: een gelande branch staat er niet meer in.
-	if outcome, ok := q.takeOutcome(worktree); ok {
+	if outcome, ok := q.takeOutcome(worktree); ok && !q.outcomeIsOld(ctx, root, worktree, outcome) {
 		event := QueueEvent{Kind: outcome.kind, Worktree: worktree, Branch: outcome.branch, Base: outcome.base, Detail: outcome.detail}
 
 		return event, true, nil
@@ -295,6 +299,17 @@ func (q *MergeQueue) eventFor(ctx context.Context, root, worktree string) (Queue
 	event.Kind, event.Attempt, event.Attempts = q.claimRepair(root, worktree)
 
 	return event, true, nil
+}
+
+// outcomeIsOld zegt of de agent na outcome verder werkte: zijn worktree staat op een andere commit dan die waar de uitkomst over
+// gaat. Is dat niet te lezen, dan telt de uitkomst: liever één keer te veel gehoord dan een merge gemist.
+func (q *MergeQueue) outcomeIsOld(ctx context.Context, root, worktree string, outcome queueOutcome) bool {
+	if outcome.head == "" {
+		return false
+	}
+	wt, err := q.worktrees.find(ctx, root, worktree)
+
+	return err == nil && wt.Head != "" && wt.Head != outcome.head
 }
 
 // claimRepair beslist of de agent van worktree de falende proef nu mag herstellen, en telt die ronde mee. Het geeft
