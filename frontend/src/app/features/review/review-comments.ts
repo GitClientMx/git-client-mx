@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { Backend, FileDiff } from '../../core/wails/backend';
+import { Backend, FileDiff, LocalThread, LocalThreadStatus } from '../../core/wails/backend';
 import { DiffMenuAction } from '../../shared/diff/diff-panel';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { plural } from '../../shared/format';
@@ -166,6 +166,44 @@ export class ReviewComments {
   changed(): void {
 
     this.saved.update((count) => count + 1);
+  }
+
+  /**
+   * De gesprekken van `branch`. Het dossier, de lijst eronder, de composer en de dossierlijst vragen ze na een wijziging tegelijk:
+   * zolang er een ophaalronde voor dezelfde branch en dezelfde stand van `saved` loopt, krijgen ze die, in plaats van elk een eigen.
+   */
+  threads(root: string, branch: string): Promise<LocalThread[]> {
+
+    return this.shared('threads', root, branch, () => this.backend.localReviewThreads(root, branch));
+  }
+
+  /** De stand van elk gesprek van `branch`, in de volgorde van `threads`; gedeeld zoals `threads`. */
+  statuses(root: string, branch: string): Promise<LocalThreadStatus[]> {
+
+    return this.shared('statuses', root, branch, () => this.backend.localReviewStatuses(root, branch));
+  }
+
+  /** Lopende ophaalrondes. De stand van `saved` zit in de sleutel: na een wijziging begint er altijd een nieuwe. */
+  private readonly reading = new Map<string, Promise<unknown>>();
+
+  private shared<T>(kind: string, root: string, branch: string, load: () => Promise<T>): Promise<T> {
+
+    const key = `${kind}\u0000${root}\u0000${branch}\u0000${this.saved()}`;
+    const running = this.reading.get(key) as Promise<T> | undefined;
+
+    if (running !== undefined) {
+      return running;
+    }
+
+    const started = load();
+
+    this.reading.set(key, started);
+    void started.then(
+      () => this.reading.delete(key),
+      () => this.reading.delete(key),
+    );
+
+    return started;
   }
 
   private begin(draft: ReviewDraft): void {

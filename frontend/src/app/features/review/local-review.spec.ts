@@ -102,6 +102,16 @@ describe('LocalReview', () => {
     await vi.waitFor(() => expect(root.querySelector('.local__reply')?.textContent).toContain('The agent (Claude Code): Done.'));
   });
 
+  it('leest niet opnieuw als een andere agent zijn status meldt', async () => {
+    await render();
+    backend.localReviewThreads.mockClear();
+
+    backend.emitWorktreeStatus('/work/two');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(backend.localReviewThreads).not.toHaveBeenCalled();
+  });
+
   it('leest de lijst opnieuw als een gesprek elders, in de diff, is bewaard', async () => {
     const root = await render();
     const before = backend.localReviewThreads.mock.calls.length;

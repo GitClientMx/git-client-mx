@@ -97,7 +97,7 @@ export class DossiersPage {
       this.roundKey();
       this.reviews.saved();
 
-      const root = this.repositories.repository()?.root;
+      const root = this.repositories.root();
 
       untracked(() => void this.loadRounds(root));
     });
@@ -107,11 +107,11 @@ export class DossiersPage {
    * Leest de opmerkingen en hun stand per agent-branch. Een branch waarvan het lezen mislukt, telt als zonder
    * opmerkingen: de rij blijft dan een gewone review, het dossier zelf meldt de fout.
    */
-  private async loadRounds(root: string | undefined): Promise<void> {
+  private async loadRounds(root: string | null): Promise<void> {
 
     const run = ++this.roundRun;
 
-    if (root === undefined) {
+    if (root === null) {
       this.rounds.set(new Map());
 
       return;
@@ -121,7 +121,7 @@ export class DossiersPage {
     const found = await Promise.all(
       agents.map(async (worktree): Promise<[string, ReviewRound] | null> => {
         try {
-          const [threads, statuses] = await Promise.all([this.backend.localReviewThreads(root, worktree.branch), this.backend.localReviewStatuses(root, worktree.branch)]);
+          const [threads, statuses] = await Promise.all([this.reviews.threads(root, worktree.branch), this.reviews.statuses(root, worktree.branch)]);
 
           return threads.length === 0 ? null : [worktree.branch, reviewRound(threads, statuses, worktree.commitTime)];
         } catch {

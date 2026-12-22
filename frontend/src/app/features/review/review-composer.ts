@@ -197,12 +197,12 @@ export class ReviewComposer {
     effect(() => {
       const opened = this.reviews.opened();
       const branch = this.branch();
-      const root = this.repositories.repository()?.root;
+      const root = this.repositories.root();
 
       this.reviews.saved();
 
       untracked(() => {
-        if (opened === null || opened.branch !== branch || root === undefined) {
+        if (opened === null || opened.branch !== branch || root === null) {
           this.found.set(null);
         } else {
           void this.read(root, branch, opened.id);
@@ -275,7 +275,7 @@ export class ReviewComposer {
   private async read(root: string, branch: string, id: string): Promise<void> {
 
     try {
-      const [threads, statuses] = await Promise.all([this.backend.localReviewThreads(root, branch), this.backend.localReviewStatuses(root, branch)]);
+      const [threads, statuses] = await Promise.all([this.reviews.threads(root, branch), this.reviews.statuses(root, branch)]);
       const thread = threads.find((item) => item.id === id);
 
       this.found.set(thread === undefined ? null : { thread, status: statuses.find((status) => status.id === id) });
