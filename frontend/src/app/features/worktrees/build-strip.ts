@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AgentModelStore } from '../../core/state/agent-model-store';
@@ -54,15 +54,20 @@ export class BuildStrip {
   /** Of de app in deze repository na elke beurt test; null tot het bekend is. */
   protected readonly enabled = signal<boolean | null>(null);
   protected readonly busy = signal(false);
-  /** De gekozen ronde; null volgt de nieuwste. */
-  private readonly chosen = signal<string | null>(null);
+  /**
+   * Het pad van de worktree, als tekst: de lijst van worktrees komt bij elke poll met nieuwe objecten terug, ook als deze
+   * worktree niet veranderde, en alleen een ander pad mag de keuze en het laden opnieuw beginnen.
+   */
+  private readonly path = computed(() => this.worktree().path);
+  /** De gekozen ronde; null volgt de nieuwste. Begint opnieuw bij een andere worktree. */
+  private readonly chosen = linkedSignal<string, string | null>({ source: this.path, computation: () => null });
   /** De schermfoto van de gekozen ronde, als data-URL. */
   protected readonly shot = signal<string | null>(null);
   /** De schermfoto van `earlier`, als data-URL; null als de foto's niet naast elkaar staan. */
   protected readonly shotEarlier = signal<string | null>(null);
 
-  protected readonly rounds = computed(() => numbered(this.store.rounds(this.worktree().path)));
-  protected readonly broken = computed(() => brokenAt(this.store.rounds(this.worktree().path)));
+  protected readonly rounds = computed(() => numbered(this.store.rounds(this.path())));
+  protected readonly broken = computed(() => brokenAt(this.store.rounds(this.path())));
 
   protected readonly selected = computed<NumberedRound | null>(() => {
     const list = this.rounds();
@@ -90,23 +95,29 @@ export class BuildStrip {
     return entry === null || !entry.round.shot ? null : shotBefore(this.rounds(), entry.num);
   });
 
+  /** Het id van de gekozen ronde als die een schermfoto heeft: alleen een andere foto haalt hem opnieuw op. */
+  private readonly shotId = computed(() => {
+    const round = this.selected()?.round;
+
+    return round?.shot ? round.id : null;
+  });
+
   constructor() {
 
     effect(() => {
-      const path = this.worktree().path;
+      const path = this.path();
 
       untracked(() => {
-        this.chosen.set(null);
         void this.store.load(path);
         void this.loadEnabled();
       });
     });
 
     effect(() => {
-      const round = this.selected()?.round ?? null;
-      const path = this.worktree().path;
+      const id = this.shotId();
+      const path = this.path();
 
-      untracked(() => void this.loadShot(path, round));
+      untracked(() => void this.loadShot(path, id));
     });
   }
 
@@ -245,21 +256,21 @@ export class BuildStrip {
     }
   }
 
-  private async loadShot(path: string, round: AgentRound | null): Promise<void> {
+  private async loadShot(path: string, id: string | null): Promise<void> {
 
     this.shot.set(null);
     this.shotEarlier.set(null);
 
     const root = this.root();
 
-    if (root === null || round === null || !round.shot) {
+    if (root === null || id === null) {
       return;
     }
 
     try {
-      const image = await this.backend.roundShot(root, path, round.id);
+      const image = await this.backend.roundShot(root, path, id);
 
-      if (this.selected()?.round.id === round.id) {
+      if (this.shotId() === id) {
         this.shot.set(image);
       }
     } catch {
