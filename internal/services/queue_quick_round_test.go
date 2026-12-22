@@ -96,7 +96,7 @@ func TestQuickRoundIsOffByDefault(t *testing.T) {
 	}
 }
 
-func TestQuickRoundRunsTheRelatedGoTestsBeforeTheFullSet(t *testing.T) {
+func TestQuickRoundRunsTheRelatedTestsBeforeTheFullSet(t *testing.T) {
 	t.Parallel()
 
 	e := newQuickEnv(t, map[string]string{"pkg/a.go": "package pkg\n// x\n"})
@@ -144,7 +144,7 @@ func TestQuickRoundThatFailsStopsBeforeTheFullSet(t *testing.T) {
 	if item.State != QueueFailed || item.Test == nil || !item.Test.Quick || item.Test.Passed || item.QuickTest == nil {
 		t.Fatalf("item = %+v", item)
 	}
-	if !strings.Contains(item.Feedback, "The quick round (the Go tests related to your change) failed") || !strings.Contains(item.Feedback, "The full test run did not start.") {
+	if !strings.Contains(item.Feedback, "The quick round (the tests related to your change) failed") || !strings.Contains(item.Feedback, "The full test run did not start.") {
 		t.Errorf("terugkoppeling = %q", item.Feedback)
 	}
 	if !strings.Contains(item.Feedback, "go test ./pkg") {
@@ -171,7 +171,7 @@ func TestQuickRoundThatPassesStillRunsAFailingFullSet(t *testing.T) {
 	}
 }
 
-func TestQuickRoundSkipsWhenNoGoTestBelongsToTheChange(t *testing.T) {
+func TestQuickRoundSkipsWhenNoTestBelongsToTheChange(t *testing.T) {
 	t.Parallel()
 
 	e := newQuickEnv(t, map[string]string{"README.md": "changed\n"})
@@ -200,5 +200,28 @@ func TestQuickRoundNeedsAFullTestCommand(t *testing.T) {
 	item := e.settled()
 	if item.State != QueueReady || item.QuickTest != nil || len(e.ran()) != 0 {
 		t.Fatalf("zonder volledig testcommando hoort er niets te draaien: %+v, %v", item, e.ran())
+	}
+}
+
+func TestQuickRoundInstallsBeforeJavaScriptTests(t *testing.T) {
+	t.Parallel()
+
+	e := newQuickEnv(t, map[string]string{
+		"pkg/a.go":         "package pkg\n// x\n",
+		"web/package.json": `{"scripts": {"test": "vitest run"}}`, "web/package-lock.json": "{}",
+		"web/a.ts": "export const a = 1\n", "web/a.spec.ts": "export {}\n",
+	})
+	ctx := context.Background()
+	if err := e.queue.SetTestCommand(ctx, e.root, "full"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.queue.SetQuickRound(ctx, e.root, true); err != nil {
+		t.Fatal(err)
+	}
+
+	e.settled()
+	const want = "go test ./pkg && npm --prefix web ci && npm --prefix web test -- a.spec.ts --passWithNoTests|full"
+	if got := strings.Join(e.ran(), "|"); got != want {
+		t.Fatalf("commando's = %q, want %q", got, want)
 	}
 }

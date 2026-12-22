@@ -618,7 +618,7 @@ func goPackageOf(worktree, file string) (module, pkg string, ok bool) {
 	if rel == "" {
 		return module, ".", true
 	}
-	if !safeGoDir.MatchString(rel) || strings.Contains(rel, "..") {
+	if !toolchain.SafePath(rel) {
 		return "", "", false
 	}
 

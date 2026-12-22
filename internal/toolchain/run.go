@@ -8,7 +8,7 @@ import (
 )
 
 // Een deel van de tests draaien ("Run these" bij de diff): voor .NET, Maven, Gradle, pytest en Cargo.
-// Go, JavaScript en PHP doet het dossier nog zelf, omdat het daar per module of package.json kijkt.
+// Go, JavaScript en PHP gaan via Tree (tree.go), omdat het daar per module of package.json gaat.
 // Elk commando draait in de hoofdmap, zonder `cd`, in elke shell (ook cmd.exe): daarom gaan alleen
 // namen en paden met veilige tekens erin, en alleen tests waarvoor het commando eenduidig is.
 

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"git-client-mx/internal/toolchain"
 )
 
 // De tegenspeler voor meer talen dan Go (nice 68). Een toegevoegde test moet op de branch falen en op de basis slagen, in twee
@@ -133,22 +135,21 @@ func (s *AdversaryService) otherPlan(ctx context.Context, run *adversaryRun, add
 	}
 	tree := strings.Split(strings.TrimRight(string(listing), "\x00"), "\x00")
 
-	finder := newTestFinder(tree)
-	finder.read = func(file string) []byte {
+	finder := newTestFinder(tree, func(file string) []byte {
 		out, err := runner.Read(ctx, run.root, "show", run.head+":"+file)
 		if err != nil {
 			return nil
 		}
 
 		return out
-	}
+	}).tree
 
 	scripts := map[string][]string{}
 	var php []string
 	for _, file := range candidates {
-		if dir, rel, script := finder.scriptTest(file.path); script != "" {
+		if dir, rel, script := finder.Script(file.path); script != "" {
 			scripts[dir] = append(scripts[dir], rel)
-		} else if finder.phpTest(file.path) {
+		} else if finder.PHPUnit(file.path) {
 			php = append(php, file.path)
 		}
 	}
@@ -164,7 +165,7 @@ func (s *AdversaryService) otherPlan(ctx context.Context, run *adversaryRun, add
 
 	var commands, expressions, links []string
 	for _, dir := range dirs {
-		commands = append(commands, scriptTestCommand(dir, finder.scripts[dir], scripts[dir]))
+		commands = append(commands, finder.ScriptCommand(dir, scripts[dir]))
 		expressions = append(expressions, jsBuildFailed.String())
 		result.files += len(scripts[dir])
 
@@ -176,7 +177,7 @@ func (s *AdversaryService) otherPlan(ctx context.Context, run *adversaryRun, add
 		links = append(links, have...)
 	}
 	if len(php) > 0 {
-		commands = append(commands, strings.Join(phpTestCommands(php), " && "))
+		commands = append(commands, strings.Join(toolchain.PHPUnitCommands(php), " && "))
 		expressions = append(expressions, phpBuildFailed.String())
 		result.files += len(php)
 

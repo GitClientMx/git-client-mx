@@ -106,10 +106,10 @@ func testFeedback(item QueueItem, base string) string {
 	var b strings.Builder
 	switch {
 	case test.Quick && test.TimedOut:
-		fmt.Fprintf(&b, "The quick round (the Go tests related to your change) did not finish on the trial merge of your branch into %s: it was stopped after %d minutes.",
+		fmt.Fprintf(&b, "The quick round (the tests related to your change) did not finish on the trial merge of your branch into %s: it was stopped after %d minutes.",
 			base, int(testTimeout.Minutes()))
 	case test.Quick:
-		fmt.Fprintf(&b, "The quick round (the Go tests related to your change) failed on the trial merge of your branch into %s (exit code %d). The full test run did not start.",
+		fmt.Fprintf(&b, "The quick round (the tests related to your change) failed on the trial merge of your branch into %s (exit code %d). The full test run did not start.",
 			base, test.ExitCode)
 	case test.TimedOut:
 		fmt.Fprintf(&b, "The tests did not finish on the trial merge of your branch into %s: they were stopped after %d minutes.",

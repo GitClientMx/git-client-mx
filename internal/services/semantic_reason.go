@@ -4,14 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/toolchain"
 )
 
 // De zin bij een semantische waarschuwing (roadmap 81): "one removes or renames Foo, two uses it".
@@ -161,8 +160,8 @@ func reasonFor(ctx context.Context, runner *git.Runner, root string, pair *seman
 }
 
 // SuggestBuildCommand stelt een controlecommando voor uit de projectbestanden in de hoofdwerkmap
-// van de repository in root: go.mod geeft `go build ./...`, Cargo.toml `cargo check`, en
-// package.json het build-script, anders het typecheck-script. Leeg als niets past; er wordt niets
+// van de repository in root: `go build ./...`, `cargo check`, `dotnet build`, Maven, Gradle, of het
+// build-script van package.json (toolchain.BuildCommand). Leeg als niets past; er wordt niets
 // bewaard en niets gedraaid.
 func (s *SemanticService) SuggestBuildCommand(ctx context.Context, root string) (string, error) {
 	main, err := s.workspace.mainWorktree(ctx, root)
@@ -170,40 +169,5 @@ func (s *SemanticService) SuggestBuildCommand(ctx context.Context, root string) 
 		return "", err
 	}
 
-	return suggestBuildCommand(main), nil
-}
-
-// suggestBuildCommand kiest het commando voor de projectbestanden in dir. Een Go-module wint van
-// een frontend in een submap: de basis van de repository is wat de controle bouwt.
-func suggestBuildCommand(dir string) string {
-	has := func(name string) bool {
-		info, err := os.Stat(filepath.Join(dir, name))
-
-		return err == nil && !info.IsDir()
-	}
-
-	switch {
-	case has("go.mod"):
-		return "go build ./..."
-	case has("Cargo.toml"):
-		return "cargo check"
-	case has("package.json"):
-		raw, err := os.ReadFile(filepath.Join(dir, "package.json"))
-		if err != nil {
-			return ""
-		}
-		var manifest struct {
-			Scripts map[string]string `json:"scripts"`
-		}
-		if json.Unmarshal(raw, &manifest) != nil {
-			return ""
-		}
-		for _, script := range []string{"build", "typecheck", "type-check", "tsc"} {
-			if _, ok := manifest.Scripts[script]; ok {
-				return "npm run " + script
-			}
-		}
-	}
-
-	return ""
+	return toolchain.BuildCommand(main, runtime.GOOS == "windows"), nil
 }
