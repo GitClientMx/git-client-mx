@@ -108,6 +108,21 @@ describe('HealthStore', () => {
     expect(cancel).toHaveBeenCalled();
   });
 
+  it('laat een lopende controle doorlopen als er intussen gecommit wordt', async () => {
+    const cancel = vi.fn();
+
+    backend.autoCheckHealth.mockReturnValue({ result: new Promise<never>(() => undefined), cancel });
+    await open();
+    await vi.advanceTimersByTimeAsync(HEALTH_DELAY_MS);
+
+    TestBed.inject(RepositoryStore).updateHead(REPOSITORY.root, { ...REPOSITORY.head, commit: 'f'.repeat(40) });
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(HEALTH_DELAY_MS * 2);
+
+    expect(cancel).not.toHaveBeenCalled();
+    expect(backend.autoCheckHealth).toHaveBeenCalledTimes(1);
+  });
+
   it('start niet als de repository binnen de vertraging weer sluit', async () => {
     await open();
     await TestBed.inject(RepositoryStore).close();

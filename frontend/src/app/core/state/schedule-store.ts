@@ -46,7 +46,7 @@ export class ScheduleStore {
   readonly limits = this.limitsState.asReadonly();
   /** De geplande runs van de open repository, de vroegste eerst; de backend plant voor alle recente repositories. */
   readonly upcoming = computed((): ScheduleForecast[] => {
-    const root = this.repositories.repository()?.root;
+    const root = this.repositories.root();
 
     return (this.overview.value()?.upcoming ?? []).filter((forecast) => forecast.root === root);
   });
@@ -70,8 +70,9 @@ export class ScheduleStore {
       clearInterval(timer);
     });
 
+    // Alleen bij een andere repository, niet na elke commit.
     effect(() => {
-      this.repositories.repository();
+      this.repositories.root();
       untracked(() => void this.load());
     });
   }
@@ -79,9 +80,9 @@ export class ScheduleStore {
   /** Haalt de stand opnieuw op. */
   async load(): Promise<void> {
 
-    const root = this.repositories.repository()?.root;
+    const root = this.repositories.root();
 
-    if (root !== undefined) {
+    if (root !== null) {
       await this.overview.load(() => this.backend.scheduleOverview(root));
     }
 
