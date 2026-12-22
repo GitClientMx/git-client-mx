@@ -5,7 +5,7 @@ import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { AgentModelStore } from '../../core/state/agent-model-store';
 import { AskFirstStore } from '../../core/state/ask-first-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { Backend } from '../../core/wails/backend';
+import { AgentChoice, Backend } from '../../core/wails/backend';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -33,6 +33,8 @@ export interface NewAgentChoice {
   cli: string;
   /** Het model van die agent; leeg is zijn standaard. */
   model: string;
+  /** Per poging de agent en het model (121), als minstens één poging afwijkt van `cli` en `model`; anders weg. */
+  agents?: AgentChoice[];
   /** Een testvangnet (119): de agent mag alleen tests veranderen. Alleen gezet als het zo is. */
   safetyNet?: boolean;
 }
@@ -258,6 +260,32 @@ const STARTS: readonly StartOption[] = [
               <span class="new-agent__muted">{{ agentLabel() }} chooses</span>
             }
           </span>
+
+          @if (attempts() > 1) {
+            @for (index of attemptIndexes(); track index) {
+              <label class="new-agent__label" [for]="'new-agent-attempt-' + index">Attempt {{ index + 1 }}</label>
+              <span class="new-agent__line">
+                <select
+                  class="new-agent__model"
+                  [id]="'new-agent-attempt-' + index"
+                  title="The agent of this attempt: compare agents on the same task"
+                  (change)="setAttemptCli(index, $event)"
+                >
+                  <option value="" [selected]="override(index) === null">Same as above</option>
+                  @for (agent of model.agents(); track agent.id) {
+                    <option [value]="agent.id" [selected]="override(index)?.cli === agent.id">{{ agent.name }}{{ agent.installed ? '' : ' (not installed)' }}</option>
+                  }
+                </select>
+                @if (override(index); as own) {
+                  <select class="new-agent__model" [attr.aria-label]="'Model of attempt ' + (index + 1)" (change)="setAttemptModel(index, $event)">
+                    @for (option of model.modelsOf(own.cli); track option.value) {
+                      <option [value]="option.value" [selected]="own.model === option.value">{{ option.title }}</option>
+                    }
+                  </select>
+                }
+              </span>
+            }
+          }
         </div>
       </div>
 
@@ -293,6 +321,9 @@ export class NewAgentDialog {
   protected readonly name = computed(() => this.ownName() ?? agentName(new Date(), this.worktrees.worktrees().map((worktree) => worktree.name)));
   protected readonly task = signal(this.context.initial?.task ?? '');
   protected readonly attempts = signal(1);
+  /** Per poging een eigen agent en model (121); `null` is "Same as above". */
+  private readonly overrides = signal<readonly (AgentChoice | null)[]>([]);
+  protected readonly attemptIndexes = computed(() => Array.from({ length: this.attempts() }, (_, index) => index));
   protected readonly start = signal<AgentStart>('app');
   protected readonly askFirst = inject(AskFirstStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
@@ -352,6 +383,53 @@ export class NewAgentDialog {
     this.model.set((event.target as HTMLSelectElement).value);
   }
 
+  protected override(index: number): AgentChoice | null {
+
+    return this.overrides()[index] ?? null;
+  }
+
+  protected setAttemptCli(index: number, event: Event): void {
+
+    const cli = (event.target as HTMLSelectElement).value;
+
+    this.setOverride(index, cli === '' ? null : { cli, model: '' });
+  }
+
+  protected setAttemptModel(index: number, event: Event): void {
+
+    const own = this.override(index);
+
+    if (own !== null) {
+      this.setOverride(index, { cli: own.cli, model: (event.target as HTMLSelectElement).value });
+    }
+  }
+
+  private setOverride(index: number, choice: AgentChoice | null): void {
+
+    this.overrides.update((list) => {
+      const next = [...list];
+
+      next[index] = choice;
+
+      return next;
+    });
+  }
+
+  /** De agent van elke poging, als er minstens één afwijkt; anders `undefined`: dan geldt de keuze hierboven voor alle. */
+  private attemptAgents(): AgentChoice[] | undefined {
+
+    const count = this.attempts();
+    const own = this.overrides().slice(0, count);
+
+    if (count === 1 || own.every((choice) => choice === null || choice === undefined)) {
+      return undefined;
+    }
+
+    const same = { cli: this.model.cli(), model: this.model.model() };
+
+    return Array.from({ length: count }, (_, index) => own[index] ?? same);
+  }
+
   protected submit(event: Event): void {
 
     event.preventDefault();
@@ -368,6 +446,7 @@ export class NewAgentDialog {
       askFirst: this.asking(),
       cli: this.model.cli(),
       model: this.model.model(),
+      ...(this.attemptAgents() === undefined ? {} : { agents: this.attemptAgents() }),
       ...(this.safetyNet ? { safetyNet: true } : {}),
     });
   }

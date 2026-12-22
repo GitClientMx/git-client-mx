@@ -34,6 +34,8 @@ export interface AttemptSource {
   item: QueueItem | null;
   /** Hoe lang hij liep, al als tekst. */
   ran: string;
+  /** De agent en het model, als tekst ("Codex", "Claude Code · Opus"); weg als de bron het niet weet. */
+  agent?: string;
 }
 
 const cell = (text: string, tone: CellTone = 'plain', title = ''): CompareCell => ({ text, tone, title });
@@ -65,6 +67,13 @@ export function compareRows(sources: readonly AttemptSource[], base: string): Co
       cells: sources.map(({ worktree }) => (divergenceText(worktree) === '' ? cell('None yet', 'muted') : cell(divergenceText(worktree)))),
     },
   ];
+
+  // Best-of-N over aanbieders (121): alleen als de pogingen niet allemaal dezelfde agent hebben.
+  const agents = sources.map(({ agent }) => agent ?? '');
+
+  if (new Set(agents).size > 1) {
+    rows.unshift({ key: 'agent', label: 'Agent', cells: agents.map((agent) => (agent === '' ? cell('–', 'muted') : cell(agent))) });
+  }
 
   if (sources.some(({ worktree }) => worktree.changed > 0)) {
     rows.push({

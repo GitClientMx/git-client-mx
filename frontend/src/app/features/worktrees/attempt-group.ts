@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
@@ -38,6 +39,7 @@ export class AttemptGroup {
   protected readonly actions = inject(WorktreeActions);
   protected readonly copyText = inject(CopyText);
   private readonly backend = inject(Backend);
+  private readonly agentModels = inject(AgentModelStore);
   private readonly repositories = inject(RepositoryStore);
 
   readonly group = input.required<WorktreeGroup>();
@@ -53,6 +55,7 @@ export class AttemptGroup {
     worktree,
     item: this.queue.itemOf(worktree),
     ran: attemptDuration(this.group().created, worktree, this.store.loadedAt()),
+    agent: this.agentOf(worktree),
   })));
   protected readonly rows = computed(() => compareRows(this.sources(), this.actions.base()));
   protected readonly steps = computed(() => decisionSteps(this.sources(), this.actions.base()));
@@ -106,6 +109,20 @@ export class AttemptGroup {
     const [one, two] = this.compared();
 
     return `${one} against ${two}.`;
+  }
+
+  /** "Codex" of "Claude Code · Opus": de agent van een poging, met zijn model als dat gekozen is. */
+  private agentOf(worktree: WorktreeInfo): string {
+
+    const name = this.agentModels.nameOf(worktree.cli);
+
+    if (worktree.agentModel === '') {
+      return name;
+    }
+
+    const model = this.agentModels.modelsOf(worktree.cli || 'claude').find((option) => option.value === worktree.agentModel);
+
+    return `${name} · ${model?.title ?? worktree.agentModel}`;
   }
 
   private pick(path: string): WorktreeInfo | null {

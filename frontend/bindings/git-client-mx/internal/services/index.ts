@@ -168,6 +168,7 @@ export {
     AdversaryRunResult,
     AdversaryState,
     AgentCLI,
+    AgentChoice,
     AgentCleanup,
     AgentNote,
     AgentRound,
