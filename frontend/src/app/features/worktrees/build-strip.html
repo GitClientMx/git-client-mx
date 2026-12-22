@@ -14,7 +14,7 @@
   @if (broken(); as b) {
     <div class="strip__broken" role="status">
       <span>
-        Round {{ b.failed.num }} broke the tests.
+        {{ brokenLine() }}
         @if (b.green; as green) {
           Last green: <strong>round {{ green.num }}</strong> at {{ green.round.started | date: 'HH:mm' }}.
         } @else {
@@ -88,6 +88,19 @@
               <span class="strip__muted">in {{ (entry.round.durationMs / 1000).toFixed(1) }} s</span>
             }
           </p>
+          @for (group of groups(); track group.title) {
+            <div class="strip__tests">
+              <span class="caps">{{ group.title }}</span>
+              <ul>
+                @for (name of group.names; track name) {
+                  <li class="mono selectable">{{ name }}</li>
+                }
+              </ul>
+            </div>
+          }
+          @if (entry.round.failedCut) {
+            <p class="strip__line strip__muted">Only the first {{ entry.round.failed.length }} failing tests are listed.</p>
+          }
           @if (entry.round.command) {
             <p class="strip__line strip__muted"><span class="mono selectable">{{ entry.round.command }}</span></p>
           }
@@ -95,12 +108,28 @@
             <p class="strip__line strip__muted">{{ entry.round.problem }}</p>
           }
           @if (entry.round.output) {
-            <details class="strip__output" [open]="entry.round.state === failedState">
+            <details class="strip__output" [open]="entry.round.state === failedState && entry.round.failed.length === 0">
               <summary>Output</summary>
               <pre class="selectable">{{ entry.round.output }}</pre>
             </details>
           }
           <p class="strip__actions">
+            @if (entry.round.point && entry.round.snapshot && entry.round.changed) {
+              <button type="button" class="button button--small" title="What the agent changed in this round, committed or not, in Compare" (click)="showDiff(entry.round)">
+                Show diff
+              </button>
+            }
+            @if (earlier(); as before) {
+              <button
+                type="button"
+                class="button button--small"
+                title="Put the screenshot of round {{ before.num }} next to this one"
+                [attr.aria-pressed]="shotEarlier() !== null"
+                (click)="toggleEarlier()"
+              >
+                Before and after
+              </button>
+            }
             @if (entry.round.state === failedState) {
               <button type="button" class="button button--small" [disabled]="busy()" (click)="sendFailure(entry.round)">Send failures to agent</button>
             }
@@ -111,8 +140,19 @@
             }
           </p>
         </div>
+        @if (shotEarlier(); as image) {
+          <figure class="strip__shot">
+            <img [src]="image" alt="The app of this worktree after round {{ earlier()?.num }}" />
+            <figcaption>Before: round {{ earlier()?.num }}</figcaption>
+          </figure>
+        }
         @if (shot(); as image) {
-          <img class="strip__shot" [src]="image" alt="The app of this worktree after round {{ entry.num }}" />
+          <figure class="strip__shot">
+            <img [src]="image" alt="The app of this worktree after round {{ entry.num }}" />
+            @if (shotEarlier()) {
+              <figcaption>After: round {{ entry.num }}</figcaption>
+            }
+          </figure>
         }
       </div>
     }

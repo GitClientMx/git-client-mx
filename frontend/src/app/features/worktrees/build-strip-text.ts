@@ -76,6 +76,51 @@ export function brokenAt(rounds: readonly AgentRound[]): Broken | null {
   return { failed: latest, green };
 }
 
+/** Wat er brak, voor de melding bovenaan: hoeveel tests nieuw falen, of dat het dezelfde zijn als de ronde ervoor. */
+export function brokenText({ num, round }: NumberedRound, rounds: readonly NumberedRound[]): string {
+
+  const before = rounds.find((entry) => entry.round.id === round.against);
+  const more = round.failedCut ? ' or more' : '';
+
+  if (before === undefined || round.failed.length === 0) {
+    return `Round ${num} broke the tests.`;
+  }
+
+  if (round.newFailed.length === 0) {
+    return `Round ${num} still fails ${plural(round.failed.length, 'test')}${more} that failed in round ${before.num} too.`;
+  }
+
+  return `Round ${num} broke ${plural(round.newFailed.length, 'test')}${more} that did not fail in round ${before.num}.`;
+}
+
+/** Een lijstje tests onder een ronde. */
+export interface TestGroup {
+  title: string;
+  names: readonly string[];
+}
+
+/** De tests van een ronde in groepjes: wat nieuw faalt, wat al faalde, en wat niet meer faalt. Lege groepjes vallen weg. */
+export function testGroups(round: AgentRound, rounds: readonly NumberedRound[]): TestGroup[] {
+
+  const before = rounds.find((entry) => entry.round.id === round.against);
+
+  if (before === undefined) {
+    return round.failed.length === 0 ? [] : [{ title: 'Failing tests', names: round.failed }];
+  }
+
+  return [
+    { title: `Newly failing (not failing in round ${before.num})`, names: round.newFailed },
+    { title: `Already failing in round ${before.num}`, names: round.failed.filter((name) => !round.newFailed.includes(name)) },
+    { title: `No longer failing since round ${before.num}`, names: round.fixed },
+  ].filter(({ names }) => names.length > 0);
+}
+
+/** De laatste ronde voor `num` met een schermfoto, om mee te vergelijken. */
+export function shotBefore(rounds: readonly NumberedRound[], num: number): NumberedRound | null {
+
+  return rounds.filter((entry) => entry.num < num && entry.round.shot).at(-1) ?? null;
+}
+
 /** De uitslag van de ronde na de opdracht met snapshot `point` (41), of null als die ronde er niet is. */
 export function roundAfter(rounds: readonly AgentRound[], point: string): AgentRound | null {
 

@@ -468,14 +468,24 @@ away, also when it is off.
 
 When the last round is red, the strip says which round broke the tests and which round was the last green one:
 
-- **Send failures to agent** gives the agent the command and the end of the output, to fix it. Without a terminal of
+- **Which tests.** For Go, Vitest, Jest, Karma, PHPUnit, .NET, Maven, Gradle, pytest and Cargo the app reads the names of the failing
+  tests from the output and compares them with the round before: *newly failing*, *already failing*, and after a green
+  round *no longer failing*. "Not failing in round 3" is not the same as passed there: a round only runs the tests that touch
+  the change, so a test may not have run. For another test runner you get the output.
+- **Send failures to agent** gives the agent the command, those names and the end of the output, to fix it. Without a terminal of
   the app it goes to the clipboard.
 - **Back to last green…** puts the files back as they were when those tests passed. When the agent committed since
   then, those commits come off the branch first, but **only when none of them is pushed**: the app never rewrites
   pushed work. The current state is saved as a snapshot first, and **Undo** brings back both the files and the branch.
   Interrupt the agent first (Esc in its terminal).
 
-A passed round has **Back to this round…** for the same thing. The rounds are kept in the `.git` folder of the
+Two buttons show what a round did:
+
+- **Show diff** opens [Compare](../compare/) with everything the agent changed in that round, committed or not. It is there
+  when the app saw the prompt of the round.
+- **Before and after** puts the screenshot of the round before next to this one, when both have one.
+
+A passed round has **Back to this round…** to put the files back as they were then. The rounds are kept in the `.git` folder of the
 repository, the last 30 per worktree, and never go into a commit.
 
 ## When the CI on the forge fails

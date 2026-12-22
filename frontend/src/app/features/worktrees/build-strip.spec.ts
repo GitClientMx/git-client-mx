@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
@@ -122,6 +122,36 @@ describe('BuildStrip', () => {
     backend.emitAgentRound(agent.path);
 
     await vi.waitFor(() => expect(backend.agentRounds).toHaveBeenCalledWith(REPOSITORY.root, agent.path));
+  });
+
+  it('noemt de nieuw falende tests en opent de diff van de ronde', async () => {
+    const against = { ...red, point: 'p'.repeat(40), failed: ['TestOld', 'TestDiscount'], newFailed: ['TestDiscount'], against: green.id };
+
+    backend.agentRounds.mockResolvedValue([against, green]);
+    const root = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expect(root.querySelector('.strip__broken')?.textContent).toContain('Round 2 broke 1 test that did not fail in round 1.');
+    expect([...root.querySelectorAll('.strip__tests')].map((group) => group.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Newly failing (not failing in round 1)TestDiscount', 'Already failing in round 1TestOld',
+    ]);
+
+    button(root, 'Show diff')?.click();
+    expect(navigate).toHaveBeenCalledWith(['/compare'], { queryParams: { a: against.point, b: against.snapshot, diff: 'direct' } });
+  });
+
+  it('zet de schermfoto van de ronde ervoor ernaast', async () => {
+    backend.agentRounds.mockResolvedValue([{ ...red, shot: true }, { ...green, shot: true }]);
+    backend.roundShot.mockImplementation((_root, _path, id) => Promise.resolve(`data:image/png;base64,${id === green.id ? 'voor' : 'na'}`));
+    const root = await render();
+    const images = (): (string | null)[] => [...root.querySelectorAll('.strip__shot img')].map((img) => img.getAttribute('src'));
+
+    await vi.waitFor(() => expect(images()).toEqual(['data:image/png;base64,na']));
+    button(root, 'Before and after')?.click();
+    await vi.waitFor(() => expect(images()).toEqual(['data:image/png;base64,voor', 'data:image/png;base64,na']));
+
+    button(root, 'Before and after')?.click();
+    await vi.waitFor(() => expect(images()).toEqual(['data:image/png;base64,na']));
   });
 
   it('legt uit hoe het begint als er nog geen rondes zijn', async () => {

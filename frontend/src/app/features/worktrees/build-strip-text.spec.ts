@@ -1,6 +1,6 @@
 import { RoundState } from '../../core/wails/backend';
 import { agentRound } from '../../testing/fake-round';
-import { brokenAt, numbered, roundAfter, roundResult, roundWork } from './build-strip-text';
+import { brokenAt, brokenText, numbered, roundAfter, roundResult, roundWork, shotBefore, testGroups } from './build-strip-text';
 
 describe('build strip text', () => {
   const passed = agentRound('1', { point: 'p1' });
@@ -33,6 +33,34 @@ describe('build strip text', () => {
     expect(roundResult(agentRound('4', { state: RoundState.RoundRunning, waiting: true }))).toBe('waiting for the merge queue');
     expect(roundResult(agentRound('5', { state: RoundState.RoundFailed, timedOut: true }))).toBe('tests timed out');
     expect(roundResult(agentRound('6', { state: RoundState.RoundNoTests }))).toBe('no tests to run');
+  });
+
+  it('zegt hoeveel tests er nieuw falen, of dat het dezelfde zijn', () => {
+    const text = (overrides: Partial<typeof failed>): string => {
+      const list = numbered([{ ...failed, ...overrides }, passed]);
+
+      return brokenText(list[1], list);
+    };
+
+    expect(text({})).toBe('Round 2 broke the tests.');
+    expect(text({ failed: ['a'] })).toBe('Round 2 broke the tests.');
+    expect(text({ failed: ['a', 'b'], newFailed: ['a', 'b'], against: '1' })).toBe('Round 2 broke 2 tests that did not fail in round 1.');
+    expect(text({ failed: ['a'], against: '1' })).toBe('Round 2 still fails 1 test that failed in round 1 too.');
+  });
+
+  it('groepeert de tests van een ronde', () => {
+    const list = numbered([failed, passed]);
+
+    expect(testGroups(passed, list)).toEqual([]);
+    expect(testGroups({ ...failed, failed: ['a'] }, list)).toEqual([{ title: 'Failing tests', names: ['a'] }]);
+    expect(testGroups({ ...passed, against: '2', fixed: ['a'] }, list)).toEqual([{ title: 'No longer failing since round 2', names: ['a'] }]);
+  });
+
+  it('vergelijkt met de laatste schermfoto ervoor', () => {
+    const list = numbered([{ ...running, shot: true }, failed, { ...passed, shot: true }]);
+
+    expect(shotBefore(list, 3)?.num).toBe(1);
+    expect(shotBefore(list, 1)).toBeNull();
   });
 
   it('zegt wat de agent deed', () => {

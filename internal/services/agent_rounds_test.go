@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -46,17 +47,20 @@ type turnEnv struct {
 	exit     atomic.Int32
 	mu       sync.Mutex
 	commands []string
+	// output is wat de testrunner schrijft.
+	output atomic.Value
 }
 
 func newTurnEnv(t *testing.T) *turnEnv {
 	t.Helper()
 
 	r := &turnEnv{settings: &fakeRoundSettings{}}
+	r.output.Store("test output\n")
 	run := func(_ context.Context, _, command string, out io.Writer) (int, error) {
 		r.mu.Lock()
 		r.commands = append(r.commands, command)
 		r.mu.Unlock()
-		_, _ = io.WriteString(out, "test output\n")
+		_, _ = io.WriteString(out, r.output.Load().(string))
 
 		return int(r.exit.Load()), nil
 	}
@@ -379,5 +383,94 @@ func TestSendRoundFailureGivesTheAgentTheOutputAndTheLastGreenPrompt(t *testing.
 	}
 	if delivery.Sent {
 		t.Error("without a terminal nothing can be sent")
+	}
+}
+
+func TestCompareRoundsFindsWhatIsNew(t *testing.T) {
+	t.Parallel()
+
+	round := func(id string, state RoundState, failed ...string) AgentRound {
+		return AgentRound{ID: id, State: state, Failed: failed, Command: "make check"}
+	}
+	list := func(rounds ...AgentRound) []AgentRound {
+		slices.Reverse(rounds)
+		compareRounds(rounds)
+		slices.Reverse(rounds)
+
+		return rounds
+	}
+
+	got := list(
+		round("1", RoundPassed), round("2", RoundFailed, "a", "b"), round("3", RoundStopped),
+		round("4", RoundFailed, "b", "c"), round("5", RoundPassed),
+	)
+	for i, want := range []struct{ against, added, fixed string }{{"", "", ""}, {"1", "a,b", ""}, {"", "", ""}, {"2", "c", ""}, {"4", "", "b,c"}} {
+		if r := got[i]; r.Against != want.against || strings.Join(r.NewFailed, ",") != want.added || strings.Join(r.Fixed, ",") != want.fixed {
+			t.Errorf("ronde %s = tegen %q, nieuw %q, hersteld %q, want %+v", r.ID, r.Against, r.NewFailed, r.Fixed, want)
+		}
+	}
+
+	// Zonder de namen van de vorige rode ronde is niet te zeggen wat nieuw is.
+	for name, before := range map[string]AgentRound{
+		"geen namen": round("1", RoundFailed), "te veel namen": {ID: "1", State: RoundFailed, Failed: []string{"a"}, FailedCut: true},
+		"tijdslimiet": {ID: "1", State: RoundFailed, Failed: []string{"a"}, TimedOut: true},
+	} {
+		if r := list(before, round("2", RoundFailed, "b"))[1]; r.Against != "" || len(r.NewFailed) != 0 {
+			t.Errorf("%s: tegen %q, nieuw %q", name, r.Against, r.NewFailed)
+		}
+	}
+
+	// Een ander commando: de test draaide misschien niet meer mee.
+	other := round("2", RoundPassed)
+	other.Command = "go test ./x"
+	if r := list(round("1", RoundFailed, "a"), other)[1]; len(r.Fixed) != 0 {
+		t.Errorf("hersteld = %q, want niets bij een ander commando", r.Fixed)
+	}
+}
+
+func TestRoundNamesItsFailingTestsAndCanBeCompared(t *testing.T) {
+	t.Parallel()
+
+	r := newTurnEnv(t)
+	ctx := context.Background()
+	one := r.create("one")
+	if err := r.tests.SetTestCommand(r.root, "make check"); err != nil {
+		t.Fatal(err)
+	}
+	r.rounds.start(one, true)
+
+	if _, err := r.workspace.takePromptSnapshot(ctx, one, "Kortingen"); err != nil {
+		t.Fatal(err)
+	}
+	r.commitIn(one, "discount.txt", "10%\n")
+	r.writeIn(one, "nieuw.txt", "nog niet toegevoegd\n")
+	r.exit.Store(1)
+	// De naam staat ver voor het eind van de uitvoer dat bewaard blijft.
+	r.output.Store("--- FAIL: TestDiscount (0.00s)\nFAIL\tshop\t0.1s\n" + strings.Repeat("ruis\n", 2*maxRoundOutput))
+	r.rounds.start(one, true)
+
+	round := r.roundsOf(one)[0]
+	if strings.Join(round.NewFailed, ",") != "shop TestDiscount" || strings.Contains(round.Output, "TestDiscount") {
+		t.Fatalf("nieuw falend = %q", round.NewFailed)
+	}
+	delivery, err := r.rounds.SendRoundFailure(ctx, r.root, one, round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(delivery.Prompt, "shop TestDiscount  (new: did not fail in the round before)") {
+		t.Errorf("prompt noemt de nieuwe test niet:\n%s", delivery.Prompt)
+	}
+
+	// "Show diff": wat de ronde veranderde, gecommit of niet.
+	diff, err := NewHistoryService(r.workspace).Compare(ctx, r.root, round.Point, round.Snapshot, CompareDirect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, file := range diff.Files {
+		files = append(files, file.Path)
+	}
+	if slices.Sort(files); strings.Join(files, ",") != "discount.txt,nieuw.txt" {
+		t.Errorf("bestanden van de ronde = %q", files)
 	}
 }
