@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, BackendEvent, CommitFile, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
+import { AgentChoice, Backend, BackendEvent, CommitFile, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
 import { listText } from '../../shared/format';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
@@ -284,7 +284,7 @@ export class WorktreeStore {
     task: string,
     attempts: number,
     base = '',
-    agent = { cli: '', model: '' },
+    agent: { cli: string; model: string; attempts?: AgentChoice[] } = { cli: '', model: '' },
     announce = true,
     safetyNet = false,
   ): Promise<string[] | null> {
@@ -295,7 +295,10 @@ export class WorktreeStore {
       // Een testvangnet (119) mag alleen tests veranderen; dat onthoudt de backend bij de branch.
       const net = safetyNet ? { safetyNet } : {};
 
-      paths = await this.backend.createAgents(root, { name, base, attempts, task, cli: agent.cli, model: agent.model, ...net });
+      // Best-of-N over aanbieders (121): per poging een eigen agent en model.
+      const each = agent.attempts !== undefined && agent.attempts.length > 0 ? { agents: agent.attempts } : {};
+
+      paths = await this.backend.createAgents(root, { name, base, attempts, task, cli: agent.cli, model: agent.model, ...net, ...each });
     });
 
     if (paths === null) {

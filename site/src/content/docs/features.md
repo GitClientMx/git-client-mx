@@ -193,7 +193,7 @@ Explained in [The cockpit](../agent-cockpit/) and [Learn from agents](../learn-f
 | Start from an issue or failed CI run | (**Claude Code**) |
 | Task queue | Prepare tasks and start them later |
 | Routines | Run by hand, daily or after a merge, and only propose a branch; the built-in publish routine pushes main and tags to GitHub and Codeberg (**Claude Code**) |
-| Best of N | Up to three attempts at one task, compared side by side (**Claude Code**) |
+| Best of N | Up to three attempts at one task, compared side by side, each with its own agent and model if you like (**Claude Code**, Codex, Mistral Vibe, Gemini CLI) |
 | Stacked agents | One agent builds on the branch of another |
 | Rewind | Files back to before an earlier prompt (**Claude Code**) |
 | Boundaries | Paths agents should not touch without you; a warning, not a lock |

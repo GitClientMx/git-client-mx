@@ -114,9 +114,43 @@ type NewAgents struct {
 	// Model is een model van die agent: bij Claude Code de alias ("fable", "opus", "sonnet", "haiku"); leeg is de standaard
 	// van de agent. Elke poging bewaart agent en model bij zijn branch, ook voor een latere start.
 	Model string `json:"model"`
+	// Agents is per poging de agent en het model (121): Best-of-N over aanbieders. Leeg geeft elke poging CLI en Model;
+	// anders precies één per poging, op volgorde.
+	Agents []AgentChoice `json:"agents"`
 	// SafetyNet: de agents leggen een testvangnet aan (119) en mogen alleen tests veranderen, tot de gebruiker app-code
 	// toestaat (AllowAppCode).
 	SafetyNet bool `json:"safetyNet"`
+}
+
+// AgentChoice is de agent van één poging: CLI en Model zoals in NewAgents.
+type AgentChoice struct {
+	CLI   string `json:"cli"`
+	Model string `json:"model"`
+}
+
+// attemptAgents controleert de agent van elke poging van request: één keuze voor alle, of één per poging.
+func attemptAgents(request NewAgents) ([]agentModel, error) {
+	if len(request.Agents) == 0 {
+		agent, err := validAgent(request.CLI, request.Model)
+		if err != nil {
+			return nil, err
+		}
+
+		return slices.Repeat([]agentModel{agent}, request.Attempts), nil
+	}
+	if len(request.Agents) != request.Attempts {
+		return nil, invalidArgument(fmt.Sprintf("choose an agent for each of the %d attempts", request.Attempts))
+	}
+	agents := make([]agentModel, len(request.Agents))
+	for i, choice := range request.Agents {
+		agent, err := validAgent(choice.CLI, choice.Model)
+		if err != nil {
+			return nil, err
+		}
+		agents[i] = agent
+	}
+
+	return agents, nil
 }
 
 // CreateAgents maakt de agent-worktrees voor een opdracht, vanaf dezelfde basis. Met één poging
@@ -133,7 +167,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 	if err != nil {
 		return nil, err
 	}
-	agent, err := validAgent(request.CLI, request.Model)
+	agents, err := attemptAgents(request)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +179,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		s.prompts.recordTask(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.saveSpecs(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.savePendingTasks(ctx, root, task, []string{agentBranchPrefix + request.Name})
-		s.workspace.saveAgentModels(ctx, root, agent, []string{agentBranchPrefix + request.Name})
+		s.workspace.saveAgentModels(ctx, root, agents[0], []string{agentBranchPrefix + request.Name})
 		s.workspace.markSafetyNet(ctx, root, request.SafetyNet, []string{agentBranchPrefix + request.Name})
 
 		return []string{path}, nil
@@ -181,7 +215,9 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 	s.prompts.recordTask(ctx, root, task, group.Branches)
 	s.workspace.saveSpecs(ctx, root, task, group.Branches)
 	s.workspace.savePendingTasks(ctx, root, task, group.Branches)
-	s.workspace.saveAgentModels(ctx, root, agent, group.Branches)
+	for i, branch := range group.Branches {
+		s.workspace.saveAgentModels(ctx, root, agents[i], []string{branch})
+	}
 	s.workspace.markSafetyNet(ctx, root, request.SafetyNet, group.Branches)
 
 	return paths, nil

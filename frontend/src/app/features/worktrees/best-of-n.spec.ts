@@ -258,6 +258,32 @@ describe('Best-of-N in de cockpit', () => {
         .toHaveBeenCalledWith(REPOSITORY.root, { name: 'fix', base: '', attempts: 1, task: 'Fix the parser', cli: 'vibe', model: 'mistral-large-4' }));
     });
 
+    it('geeft een poging een eigen agent en model, om aanbieders te vergelijken', async () => {
+      const root = await render();
+      const form = await openDialog(root);
+
+      await fill(form, 'fix', 'Fix the parser', 2, 'none');
+      const second = form.querySelector<HTMLSelectElement>('#new-agent-attempt-1') ?? undefined;
+
+      await vi.waitFor(() => expect([...(second?.options ?? [])].map((option) => option.textContent?.trim()))
+        .toEqual(['Same as above', 'Claude Code', 'Mistral Vibe', 'Gemini CLI (not installed)']));
+      choose(second, 'vibe');
+
+      let model: HTMLSelectElement | undefined;
+
+      await vi.waitFor(() => {
+        model = form.querySelector<HTMLSelectElement>('[aria-label="Model of attempt 2"]') ?? undefined;
+        expect([...(model?.options ?? [])].map((option) => option.textContent?.trim())).toEqual(['Default', 'mistral-medium', 'mistral-large-4']);
+      });
+      choose(model, 'mistral-medium');
+      button(form, 'Create 2 agents')?.click();
+
+      await vi.waitFor(() => expect(backend.createAgents).toHaveBeenCalledWith(REPOSITORY.root, {
+        name: 'fix', base: '', attempts: 2, task: 'Fix the parser', cli: 'claude', model: '',
+        agents: [{ cli: 'claude', model: '' }, { cli: 'vibe', model: 'mistral-medium' }],
+      }));
+    });
+
     it('houdt een ongeldige naam of een opdracht van één woord tegen', async () => {
       const root = await render();
       const form = await openDialog(root);

@@ -249,11 +249,16 @@ says what the planner did since the last one.
 Agents differ from run to run. Under **Attempts** in the dialog, choose 2 or 3, and the same task goes
 to that many agents, each in its own worktree. The cockpit groups them on one panel built around your choice.
 
+To compare agents instead of runs, give an attempt its own agent: under **Attempt 1** to **Attempt 3**, choose
+another agent than **Same as above**, such as Codex or Mistral Vibe for one attempt and Claude Code for the other, and a
+model for it. Each worktree keeps its agent, also when you start it again later. The merge queue tests them all with the
+same command, so the test results decide, not the name of the agent.
+
 ![The panel of a task with three attempts: Your move: keep the best attempt, the steps Agents worked, Tested and You pick, and a table with a column per attempt](../../assets/screenshots/attempts.png)
 
 At the top, **Your move: keep the best attempt** says what is asked of you, with the steps of the task (*Agents worked*, *Tested*,
 *You pick*) and a line of advice about what to do now. Below it is one table with a column per attempt and a row per property:
-*Last commit*, *Changes*, *Commits*, *Uncommitted*, *Ran*, *Merge queue*, *Tests*, *Test rounds*, *Review*, *Smells* and *Conflicts*, and,
+*Agent* (only when the attempts have different agents), *Last commit*, *Changes*, *Commits*, *Uncommitted*, *Ran*, *Merge queue*, *Tests*, *Test rounds*, *Review*, *Smells* and *Conflicts*, and,
 when there is one, what the review and the agent say. A bar shows how large each change is. An attempt without commits has no size and
 the panel does not pretend it was tested: it says so instead of showing zeros.
 

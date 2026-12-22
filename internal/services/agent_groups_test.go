@@ -427,3 +427,32 @@ func TestStartTaskGivesNoteTopicsWhenTheUserTurnedItOn(t *testing.T) {
 		t.Errorf("zonder opdracht = %q", got)
 	}
 }
+
+func TestCreateAgentsGivesEachAttemptItsOwnAgent(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	agents := []AgentChoice{{CLI: "claude", Model: "opus"}, {CLI: "codex"}, {CLI: "vibe"}}
+
+	if _, err := w.service.CreateAgents(ctx, w.root, NewAgents{Name: "mix", Attempts: 2, Agents: agents}); err == nil {
+		t.Error("drie agents voor twee pogingen hoort te weigeren")
+	}
+	if _, err := w.service.CreateAgents(ctx, w.root, NewAgents{Name: "mix", Attempts: 3, Agents: []AgentChoice{{CLI: "claude"}, {CLI: "nope"}, {CLI: "vibe"}}}); err == nil {
+		t.Error("een onbekende agent hoort te weigeren")
+	}
+	if slices.Contains(w.branchNames(), "agent/mix-1") {
+		t.Fatal("na een weigering is er geen worktree")
+	}
+
+	if _, err := w.service.CreateAgents(ctx, w.root, NewAgents{Name: "mix", Attempts: 3, Agents: agents}); err != nil {
+		t.Fatal(err)
+	}
+	list := w.list()
+	for i, name := range []string{"mix-1", "mix-2", "mix-3"} {
+		info := findWorktree(t, list, name)
+		if info.CLI != agents[i].CLI || info.AgentModel != agents[i].Model {
+			t.Errorf("%s: agent %q, model %q; verwacht %+v", name, info.CLI, info.AgentModel, agents[i])
+		}
+	}
+}

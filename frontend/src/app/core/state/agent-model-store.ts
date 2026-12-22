@@ -89,6 +89,14 @@ export class AgentModelStore {
     writeStored(modelKey(cli), chosen === '' ? null : chosen);
   }
 
+  /** De modellen van de agent `cli`, zoals `models` voor de gekozen agent: Default eerst. */
+  modelsOf(cli: string): readonly AgentModelOption[] {
+
+    const agent = this.list().find((one) => one.id === cli);
+
+    return [{ value: '', title: 'Default' }, ...(agent?.models ?? []).map((model) => ({ value: model, title: modelTitle(cli, model) }))];
+  }
+
   /** De naam van een agent (`cli` leeg is Claude Code), voor in een knop of een melding. */
   nameOf(cli: string): string {
 

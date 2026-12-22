@@ -319,7 +319,7 @@ export type { RouteShots, ShotMark, Shots } from '@bindings/git-client-mx/intern
 export type { AgentRound, RoundCommit } from '@bindings/git-client-mx/internal/services';
 export type { AppError, AppErrors } from '@bindings/git-client-mx/internal/services';
 /** Een nieuwe agent zoals de frontend hem vraagt: `safetyNet` alleen voor een testvangnet (119). */
-export type NewAgentsRequest = Omit<NewAgents, 'safetyNet'> & Partial<Pick<NewAgents, 'safetyNet'>>;
+export type NewAgentsRequest = Omit<NewAgents, 'safetyNet' | 'agents'> & Partial<Pick<NewAgents, 'safetyNet' | 'agents'>>;
 export { Language as FaultLanguage } from '@bindings/git-client-mx/internal/toolchain';
 import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
@@ -510,6 +510,7 @@ export type {
   PointedElements,
   PointSource,
   AgentCLI,
+  AgentChoice,
   OperationState,
   FailedPick,
   GitFlowFinish,
@@ -3723,7 +3724,7 @@ export class Backend {
    */
   createAgents(root: string, request: NewAgentsRequest): Promise<string[]> {
 
-    return call(() => WorktreeService.CreateAgents(root, { safetyNet: false, ...request }));
+    return call(() => WorktreeService.CreateAgents(root, { safetyNet: false, agents: [], ...request }));
   }
 
   /** Of de repository een testvangnet nodig heeft (119): een project, maar geen enkel testbestand; met de opdracht. */

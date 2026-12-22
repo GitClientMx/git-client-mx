@@ -25,6 +25,18 @@ describe('attempt-compare', () => {
       .toBe('Attempt 1 and attempt 2 are tested and ready: compare their size and review. Attempt 3 is not tested yet: wait to compare them, or pick now.');
   });
 
+  it('toont de agent alleen als de pogingen verschillende agents hebben', () => {
+    const same = [{ ...source(1, null), agent: 'Claude Code' }, { ...source(2, null), agent: 'Claude Code' }];
+    const mixed = [{ ...source(1, null), agent: 'Claude Code · Opus' }, { ...source(2, null), agent: 'Codex' }];
+
+    expect(compareRows(same, 'main').map((row) => row.key)).not.toContain('agent');
+    expect(compareRows(mixed, 'main')[0]).toEqual({
+      key: 'agent',
+      label: 'Agent',
+      cells: [{ text: 'Claude Code · Opus', tone: 'plain', title: '' }, { text: 'Codex', tone: 'plain', title: '' }],
+    });
+  });
+
   it('zet de stappen van de opdracht op een rij', () => {
     const done = decisionSteps([source(1, QueueState.QueueReady), source(2, QueueState.QueueFailed)], 'main');
 
