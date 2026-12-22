@@ -3534,6 +3534,12 @@ export class Backend {
     return call(() => MutationService.Cancel(root));
   }
 
+  /** Vraagt de agent in de worktree op `path` zijn tests sterker te maken voor de mutaties die ze overleefden. */
+  sendMutations(root: string, path: string): Promise<FeedbackDelivery> {
+
+    return call(() => MutationService.SendMutations(root, path));
+  }
+
   /** Bewaart het testcommando van de merge-wachtrij voor deze repository; leeg is geen tests. */
   setTestCommand(root: string, command: string): Promise<void> {
 

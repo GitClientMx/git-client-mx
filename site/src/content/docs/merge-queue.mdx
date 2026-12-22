@@ -118,8 +118,11 @@ then does what **Send to agent** does, by itself, as long as the agent runs in a
 only once per time the agent reports *done*, and stops after the number of attempts you chose, so an agent
 cannot go round in circles. The card shows how many times it sent. **Retry** starts the count again.
 
-It is only for tests and conflicts. A review finding or an agent smell is a judgement call, so those stay
-with you. The setting is per repository and is stored in the app, not in the repository.
+It is for tests and conflicts, and for **Coverage of the diff**: when the tests pass but leave lines of the coverage
+report unrun, the queue sends the agent those lines, as **Ask the agent for tests** does, in the same count of attempts.
+An agent that waits with `wait_for_queue_event` gets them there instead of in its terminal. Without auto-send the
+lines stay a hint: the agent can read them with `get_queue_feedback`, but is not asked. A review finding or an agent
+smell is a judgement call, so those stay with you. The setting is per repository and is stored in the app, not in the repository.
 
 #### Running the tests in WSL (Windows)
 
@@ -282,7 +285,8 @@ istanbul's `coverage-final.json`, JaCoCo XML (Java), Clover XML (PHPUnit) and Co
 For a safety net branch, which only adds tests, it counts all app code that the report knows instead of the changed lines. The queue removes old files first and reads them from the trial merge after the run, also from a
 run in WSL, so press **Retry** on a card that was tested before you set this up. Without a file from this run it says **no coverage report**.
 Reports in `node_modules` or another kept cache folder, outside the repository or over 16 MB are not read, and a command that runs the tests
-on another machine has to copy the reports back itself. **Ask the agent for tests** sends the agent exactly those lines. It blocks nothing.
+on another machine has to copy the reports back itself. **Ask the agent for tests** sends the agent exactly those lines; with **Auto-send** on, the queue does that by itself
+(see [Sending automatically](#sending-automatically)). It blocks nothing.
 
 ### When you do not want it
 

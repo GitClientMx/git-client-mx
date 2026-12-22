@@ -489,6 +489,8 @@ type AgentFeedback struct {
 	Feedback string `json:"feedback"`
 	// Error is wat er buiten de branch om misging, zoals een git-fout bij de proef-merge.
 	Error string `json:"error"`
+	// Coverage is de opdracht voor de regels die geen test uitvoert (103, 120); leeg als die er niet zijn.
+	Coverage string `json:"coverage"`
 }
 
 // AgentQueue geeft agents wat de merge-wachtrij over hun branch vond: de MCP-tool
@@ -524,6 +526,9 @@ func (a *AgentQueue) Feedback(ctx context.Context, path string) (AgentFeedback, 
 		if samePath(item.Path, worktree) {
 			result.Queued, result.Branch, result.State, result.Position = true, item.Branch, item.State, i+1
 			result.Feedback, result.Error = item.Feedback, item.Error
+			if hasUncovered(item) {
+				result.Coverage = coveragePrompt(item.Branch, list.Base, "", *item.Coverage)
+			}
 		}
 	}
 

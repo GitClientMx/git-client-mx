@@ -97,6 +97,22 @@ describe('MutationCheckSection', () => {
     expect(element.querySelectorAll('.mutation__result--survived').length).toBe(1);
   });
 
+  it('stuurt de overlevende mutaties op verzoek naar de agent', async () => {
+    backend.mutationStatus.mockResolvedValue(state());
+    const element = await render();
+
+    button(element, 'Ask the agent to catch these')?.click();
+
+    await vi.waitFor(() => expect(backend.sendMutations).toHaveBeenCalledWith(REPOSITORY.root, PATH));
+  });
+
+  it('heeft niets te sturen zonder overlevende mutaties', async () => {
+    backend.mutationStatus.mockResolvedValue(state({ survived: 0, killed: 2 }));
+    const element = await render();
+
+    expect(button(element, 'Ask the agent to catch these')).toBeUndefined();
+  });
+
   it('toont niets van een run van een andere branch', async () => {
     backend.mutationStatus.mockResolvedValue(state({ worktree: '/w/other' }));
     const element = await render();

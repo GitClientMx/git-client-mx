@@ -281,6 +281,8 @@ func (q *MergeQueue) eventFor(ctx context.Context, root, worktree string) (Queue
 
 	switch item.State {
 	case QueueConflict, QueueFailed:
+	case QueueReady:
+		return q.coverageEvent(root, worktree, list.Base, item, event)
 	default:
 		return event, false, nil
 	}
@@ -299,6 +301,29 @@ func (q *MergeQueue) eventFor(ctx context.Context, root, worktree string) (Queue
 	event.Kind, event.Attempt, event.Attempts = q.claimRepair(root, worktree)
 
 	return event, true, nil
+}
+
+// coverageEvent is de ronde voor ongedekte regels (120) van een geslaagde proef: alleen als de gebruiker de wachtrij fouten
+// vanzelf laat doorgeven, en één keer per done. Anders wacht de agent verder tot de gebruiker merget.
+func (q *MergeQueue) coverageEvent(root, worktree, base string, item QueueItem, event QueueEvent) (QueueEvent, bool, error) {
+	if !coverageRoundDue(item) || !q.autoOn(root) {
+		return event, false, nil
+	}
+	kind, attempt, attempts := q.claimRepair(root, worktree)
+	if kind != EventKindNeedsWork {
+		return event, false, nil
+	}
+	event.Kind, event.Attempt, event.Attempts = kind, attempt, attempts
+	event.Feedback = coveragePrompt(item.Branch, base, "", *item.Coverage)
+
+	return event, true, nil
+}
+
+// autoOn zegt of de gebruiker de wachtrij van root fouten vanzelf aan agents laat doorgeven.
+func (q *MergeQueue) autoOn(root string) bool {
+	rq, _, err := q.queueOf(context.Background(), root)
+
+	return err == nil && q.autoAttempts(rq.main) > 0
 }
 
 // outcomeIsOld zegt of de agent na outcome verder werkte: zijn worktree staat op een andere commit dan die waar de uitkomst over

@@ -22,6 +22,17 @@ export function Cancel(root: string): $CancellablePromise<void> {
 }
 
 /**
+ * SendMutations geeft de agent in de worktree op worktree de mutaties die zijn tests overleefden (120): de regels die
+ * draaien, maar die geen test controleert. Zoals Ask the agent for tests bij de dekking; alleen voor de laatste run, als
+ * die voor deze worktree was en klaar is.
+ */
+export function SendMutations(root: string, worktree: string): $CancellablePromise<$models.FeedbackDelivery> {
+    return $Call.ByID(3640624716, root, worktree).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Start begint de check voor de agent-branch in de worktree op worktree en keert meteen terug;
  * Status geeft de voortgang. limit is het hoogste aantal mutaties (0 is DefaultMaxMutations, het
  * meeste is HardMaxMutations). Er loopt hooguit één check per repository.
@@ -35,10 +46,11 @@ export function Start(root: string, worktree: string, limit: number): $Cancellab
  */
 export function Status(root: string): $CancellablePromise<$models.MutationRun | null> {
     return $Call.ByID(4219884972, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.MutationRun.createFrom;
-const $$createType1 = $Create.Nullable($$createType0);
+const $$createType0 = $models.FeedbackDelivery.createFrom;
+const $$createType1 = $models.MutationRun.createFrom;
+const $$createType2 = $Create.Nullable($$createType1);

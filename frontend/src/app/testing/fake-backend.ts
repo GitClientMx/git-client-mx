@@ -1017,6 +1017,7 @@ export function createFakeBackend(): FakeBackend {
     mutationStatus: () => vi.fn<Backend['mutationStatus']>().mockResolvedValue(null),
     startMutationCheck: () => vi.fn<Backend['startMutationCheck']>().mockResolvedValue(undefined),
     cancelMutationCheck: () => vi.fn<Backend['cancelMutationCheck']>().mockResolvedValue(undefined),
+    sendMutations: () => vi.fn<Backend['sendMutations']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     startAdversary: () => vi.fn<Backend['startAdversary']>().mockRejectedValue(new Error('startAdversary is not mocked')),
     adversaryState: () => vi.fn<Backend['adversaryState']>().mockResolvedValue({
       phase: 'idle', started: new Date(0), status: null, result: null, restored: false, head: '', current: false, proposal: '',
