@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { AppError, AppErrorKind, AppErrors, FaultLanguage } from '../../core/wails/backend';
-import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { TerminalStore } from '../../core/state/terminal-store';
+import { AppError, AppErrorKind, AppErrors, FaultLanguage, PromptState } from '../../core/wails/backend';
+import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, terminal } from '../../testing/fake-backend';
 import { errorSource, RunningErrors } from './running-errors';
 
 function appError(id: string, overrides: Partial<AppError> = {}): AppError {
@@ -96,6 +97,28 @@ describe('RunningErrors', () => {
 
     await vi.waitFor(() => expect(backend.clearAppErrors).toHaveBeenCalledWith(REPOSITORY.root, agent.path));
     await vi.waitFor(() => expect(root.querySelector('.errors__empty')?.textContent).toContain('since you cleared the list'));
+  });
+
+  it('leest niet opnieuw bij een nieuw object of een andere prompt, wel als een startcommando begint', async () => {
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(RunningErrors);
+    const terminals = TestBed.inject(TerminalStore);
+
+    fixture.componentRef.setInput('worktree', agent);
+    await vi.waitFor(() => expect(backend.appErrors).toHaveBeenCalled());
+    await fixture.whenStable();
+    backend.appErrors.mockClear();
+
+    terminals.add(terminal({ id: 'claude', path: agent.path }));
+    backend.emitTerminalPrompt({ id: 'claude', prompt: PromptState.PromptWorking });
+    fixture.componentRef.setInput('worktree', { ...agent, head: 'f'.repeat(40) });
+    await fixture.whenStable();
+
+    expect(backend.appErrors).not.toHaveBeenCalled();
+
+    terminals.add(terminal({ id: 'dev', path: agent.path, command: 'npm run dev' }));
+    await vi.waitFor(() => expect(backend.appErrors).toHaveBeenCalledWith(REPOSITORY.root, agent.path));
   });
 
   it('leest opnieuw na nieuwe uitvoer van het startcommando', async () => {

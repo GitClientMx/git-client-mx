@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { sameValue } from '../../core/state/same-value';
 import { ToastStore } from '../../core/state/toast-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { toAppError } from '../../core/wails/app-error';
@@ -83,7 +84,8 @@ export class SafetyNetOfferCard {
   constructor() {
 
     effect(() => {
-      const root = this.repositories.repository()?.root;
+      // Alleen een andere repository: na een commit zou een weggeklikt aanbod anders terugkomen.
+      const root = this.repositories.root() ?? undefined;
 
       untracked(() => void this.load(root));
     });
@@ -194,6 +196,12 @@ export class SafetyNet {
   protected readonly queue = inject(MergeQueueStore);
 
   protected readonly onlyTests = computed(() => this.worktree().safetyNet === ONLY_TESTS);
+  /** Wat het laden bepaalt; gelijk zolang de worktree bij een poll alleen een nieuw object is. */
+  private readonly net = computed(() => {
+    const { path, head, safetyNet } = this.worktree();
+
+    return { path, head, safetyNet };
+  }, { equal: sameValue });
   protected readonly suggestion = signal<SafetyNetSetup | null>(null);
   /** De dekkingsrapporten die de merge queue nu leest. */
   protected readonly reports = signal<readonly string[]>([]);
@@ -210,7 +218,7 @@ export class SafetyNet {
 
     // Bij elke nieuwe commit kan er een testcommando bij zijn gekomen.
     effect(() => {
-      const { path, head, safetyNet } = this.worktree();
+      const { path, head, safetyNet } = this.net();
 
       if (safetyNet !== '') {
         untracked(() => void this.load(path, head));

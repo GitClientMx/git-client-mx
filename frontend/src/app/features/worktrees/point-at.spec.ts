@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
-import { PointedElement, PointedElements } from '../../core/wails/backend';
-import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { TerminalStore } from '../../core/state/terminal-store';
+import { PointedElement, PointedElements, PromptState } from '../../core/wails/backend';
+import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, terminal } from '../../testing/fake-backend';
 import { PointAt } from './point-at';
 
 describe('PointAt', () => {
@@ -39,6 +40,28 @@ describe('PointAt', () => {
 
     return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text);
   }
+
+  it('leest niet opnieuw bij een nieuw object of een andere prompt, wel als een startcommando begint', async () => {
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(PointAt);
+    const terminals = TestBed.inject(TerminalStore);
+
+    fixture.componentRef.setInput('worktree', agent);
+    await vi.waitFor(() => expect(backend.pointedElements).toHaveBeenCalled());
+    await fixture.whenStable();
+    backend.pointedElements.mockClear();
+
+    terminals.add(terminal({ id: 'claude', path: agent.path }));
+    backend.emitTerminalPrompt({ id: 'claude', prompt: PromptState.PromptWorking });
+    fixture.componentRef.setInput('worktree', { ...agent, head: 'f'.repeat(40) });
+    await fixture.whenStable();
+
+    expect(backend.pointedElements).not.toHaveBeenCalled();
+
+    terminals.add(terminal({ id: 'dev', path: agent.path, command: 'npm run dev' }));
+    await vi.waitFor(() => expect(backend.pointedElements).toHaveBeenCalledWith(REPOSITORY.root, agent.path));
+  });
 
   it('blijft weg zolang er niets aan te wijzen is', async () => {
     backend.pointedElements.mockResolvedValue({ ...ready, can: false, why: 'start the app with Try this branch first' });
