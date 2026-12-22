@@ -109,6 +109,8 @@ a list of tests is a speed-up and not a replacement. The card shows how long the
 It works for Go, .NET, Maven, Gradle, pytest, Cargo, JavaScript and TypeScript (Angular, Vitest, Jest) and PHPUnit. The trial merge can be a fresh
 checkout without `node_modules` or `vendor`, so JavaScript and PHP install first (`npm ci`, `pnpm install`, `yarn install` or `composer install`). The full command
 usually installs again after that, so for those two the quick round only pays off when your full tests take much longer than an install.
+If your `test` script only calls other scripts, such as `npm run test:unit && npm run test:e2e`, the quick round runs the first of them that
+uses Vitest or Jest, with the files of the change.
 
 A failing quick round stops the branch, so it leaves out tests that could fail there for a reason outside the branch: a pytest file without tests,
 an abstract test class, or a Gradle module that is an Android app or has a folder of its own choosing. When so many tests belong to the change that the command
