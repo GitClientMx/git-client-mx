@@ -186,3 +186,23 @@ func TestPytestRequirement(t *testing.T) {
 		}
 	}
 }
+
+func TestKeepInstalledOnlyDropsACleanInstall(t *testing.T) {
+	t.Parallel()
+
+	empty, installed := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(installed, "node_modules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ command, dir, want string }{
+		{"npm ci && npm test", installed, "npm test"},
+		{"npm ci && npm test", empty, "npm ci && npm test"},
+		{"pnpm install && pnpm test", installed, "pnpm install && pnpm test"},
+		{"npm test", installed, "npm test"},
+		{"npm ci", installed, "npm ci"},
+	} {
+		if got := KeepInstalled(test.command, test.dir); got != test.want {
+			t.Errorf("KeepInstalled(%q) = %q, want %q", test.command, got, test.want)
+		}
+	}
+}
