@@ -124,6 +124,32 @@ describe('BuildStrip', () => {
     await vi.waitFor(() => expect(backend.agentRounds).toHaveBeenCalledWith(REPOSITORY.root, agent.path));
   });
 
+  it('houdt de gekozen ronde vast als de lijst van worktrees met nieuwe objecten terugkomt', async () => {
+    backend.agentRounds.mockResolvedValue([{ ...red, shot: true }, { ...green, shot: true }]);
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(BuildStrip);
+    const root = fixture.nativeElement as HTMLElement;
+    const pressed = (): (string | null)[] => [...root.querySelectorAll('.strip__round')].map((r) => r.getAttribute('aria-pressed'));
+
+    fixture.componentRef.setInput('worktree', agent);
+    await vi.waitFor(() => expect(root.querySelector('.strip__round')).not.toBeNull());
+    root.querySelectorAll<HTMLButtonElement>('.strip__round')[0].click();
+    await vi.waitFor(() => expect(pressed()).toEqual(['true', 'false']));
+    await fixture.whenStable();
+    backend.agentRounds.mockClear();
+    backend.roundTestsOn.mockClear();
+    backend.roundShot.mockClear();
+
+    fixture.componentRef.setInput('worktree', { ...agent, head: 'f'.repeat(40) });
+    await fixture.whenStable();
+
+    expect(pressed()).toEqual(['true', 'false']);
+    expect(backend.agentRounds).not.toHaveBeenCalled();
+    expect(backend.roundTestsOn).not.toHaveBeenCalled();
+    expect(backend.roundShot).not.toHaveBeenCalled();
+  });
+
   it('noemt de nieuw falende tests en opent de diff van de ronde', async () => {
     const against = { ...red, point: 'p'.repeat(40), failed: ['TestOld', 'TestDiscount'], newFailed: ['TestDiscount'], against: green.id };
 

@@ -15,6 +15,7 @@ const MINUTES_KEY = 'auto-fetch-minutes';
 const DEFAULT_MINUTES = 10;
 /** Zo lang na het openen van een repository komt de eerste keer ophalen. */
 const FIRST_DELAY_MS = 15_000;
+const NO_RISKS: readonly RiskyConfig[] = [];
 
 /**
  * Vanzelf ophalen: elke paar minuten een fetch op de achtergrond, zodat ↓n in de top bar klopt
@@ -45,8 +46,9 @@ export class AutoFetchStore {
   /**
    * De instellingen in de eigen config van de repository waarmee git een programma start (core.sshCommand,
    * credential.helper, ...) en die de gebruiker nog niet vertrouwt. Zolang er iets staat, haalt de app niet vanzelf op.
+   * Hoort bij de tab: Trust en een geweigerde fetch werken die bij, zodat een commit of een andere tab de melding niet terugzet.
    */
-  readonly untrusted = signal<readonly RiskyConfig[]>([]);
+  readonly untrusted = computed(() => this.repositories.repository()?.untrustedConfig ?? NO_RISKS);
 
   /** Een korte regel voor de statusbalk; leeg als er niets te melden is. */
   readonly status = computed(() => {
@@ -102,18 +104,12 @@ export class AutoFetchStore {
 
     effect(() => writeStored(MINUTES_KEY, String(this.minutes())));
 
+    // Alleen een andere repository of een andere keuze begint opnieuw te tellen, niet een commit.
     effect(() => {
-      const root = this.repositories.repository()?.root ?? null;
+      const root = this.repositories.root();
       const minutes = this.minutes();
 
       untracked(() => this.schedule(root, minutes));
-    });
-
-    // Wat de repository bij het openen meebracht; een fetch kan het later bijwerken.
-    effect(() => {
-      const risks = this.repositories.repository()?.untrustedConfig ?? [];
-
-      untracked(() => this.untrusted.set(risks));
     });
 
     // Met de hand ophalen of pullen telt ook.
@@ -137,9 +133,9 @@ export class AutoFetchStore {
   /** Haalt nu op de achtergrond op; niet als er al iets loopt. */
   async fetchNow(): Promise<void> {
 
-    const root = this.repositories.repository()?.root;
+    const root = this.repositories.root();
 
-    if (root === undefined || this.running || this.sync.busy()) {
+    if (root === null || this.running || this.sync.busy()) {
       return;
     }
 
@@ -149,13 +145,13 @@ export class AutoFetchStore {
       const result = await this.backend.fetchInBackground(root);
 
       // Intussen een andere tab actief: dit antwoord hoort bij de vorige repository.
-      if (root !== this.repositories.repository()?.root) {
+      if (root !== this.repositories.root()) {
         return;
       }
 
       // Niet vertrouwde config: niets opgehaald, en de statusbalk laat de knop Trust zien.
       if (result.untrusted) {
-        this.untrusted.set(await this.backend.configRisks(root));
+        this.repositories.updateUntrusted(root, await this.backend.configRisks(root));
 
         return;
       }
@@ -173,7 +169,7 @@ export class AutoFetchStore {
       const appError = toAppError(error);
 
       // Bezig met iets anders is geen mislukking: de volgende keer weer.
-      if (appError.code !== 'busy' && appError.code !== 'cancelled' && root === this.repositories.repository()?.root) {
+      if (appError.code !== 'busy' && appError.code !== 'cancelled' && root === this.repositories.root()) {
         this.error.set(appError);
       }
     } finally {
@@ -184,15 +180,15 @@ export class AutoFetchStore {
   /** Vertrouwt de instellingen van de repository en haalt meteen op. */
   async trust(): Promise<void> {
 
-    const root = this.repositories.repository()?.root;
+    const root = this.repositories.root();
 
-    if (root === undefined) {
+    if (root === null) {
       return;
     }
 
     try {
       await this.backend.trustConfig(root);
-      this.untrusted.set([]);
+      this.repositories.updateUntrusted(root, []);
       await this.fetchNow();
     } catch (error) {
       this.error.set(toAppError(error));

@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, Head, RecentRepository, Repository } from '../wails/backend';
+import { Backend, Head, RecentRepository, Repository, RiskyConfig } from '../wails/backend';
 import { ToastStore } from './toast-store';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
@@ -40,6 +40,11 @@ export class RepositoryStore {
   readonly tabs = this.tabsState.asReadonly();
   /** De actieve repository, of `null`. */
   readonly repository = computed(() => this.tabsState().find((tab) => tab.root === this.activeRoot()) ?? null);
+  /**
+   * De root van de actieve repository, of `null`. Lees deze in een effect dat alleen bij een andere repository opnieuw moet:
+   * `repository()` is na elke commit of andere HEAD een nieuw object.
+   */
+  readonly root = computed(() => this.repository()?.root ?? null);
   /** De titel van het venster zonder eigen paginatitel: de actieve repository, of alleen de naam van de app. */
   readonly title = computed(() => {
     const repository = this.repository();
@@ -198,6 +203,12 @@ export class RepositoryStore {
   updateHead(root: string, head: Head): void {
 
     this.tabsState.update((tabs) => tabs.map((tab) => (tab.root === root ? { ...tab, head } : tab)));
+  }
+
+  /** Werkt de niet vertrouwde config van de repository op `root` bij, bijvoorbeeld na Trust; ook als die tab niet actief is. */
+  updateUntrusted(root: string, risks: readonly RiskyConfig[]): void {
+
+    this.tabsState.update((tabs) => tabs.map((tab) => (tab.root === root ? { ...tab, untrustedConfig: [...risks] } : tab)));
   }
 
   /** Laadt de recente repositories (opnieuw). */

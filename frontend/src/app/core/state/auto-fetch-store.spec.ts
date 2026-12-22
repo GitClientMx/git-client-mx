@@ -45,6 +45,18 @@ describe('AutoFetchStore', () => {
     expect(backend.fetchInBackground).toHaveBeenCalledTimes(2);
   });
 
+  it('begint na een commit niet opnieuw te tellen', async () => {
+    await open();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(backend.fetchInBackground).toHaveBeenCalledTimes(1);
+
+    TestBed.inject(RepositoryStore).updateHead(REPOSITORY.root, { ...REPOSITORY.head, commit: 'f'.repeat(40) });
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    expect(backend.fetchInBackground).toHaveBeenCalledTimes(1);
+  });
+
   it('doet niets als het uit staat', async () => {
     const store = await open();
 
@@ -144,6 +156,17 @@ describe('AutoFetchStore', () => {
       expect(backend.fetchInBackground).toHaveBeenCalledWith(REPOSITORY.root);
       expect(store.untrusted()).toEqual([]);
       expect(store.status()).toMatch(/^Fetched at \d\d:\d\d$/);
+    });
+
+    it('een commit na vertrouwen brengt de melding niet terug', async () => {
+      backend.openRepository.mockResolvedValueOnce({ ...REPOSITORY, untrustedConfig: [risk] });
+      const store = await open();
+
+      await store.trust();
+      TestBed.inject(RepositoryStore).updateHead(REPOSITORY.root, { ...REPOSITORY.head, commit: 'f'.repeat(40) });
+      TestBed.tick();
+
+      expect(store.untrusted()).toEqual([]);
     });
 
     it('een fetch die de backend weigert, haalt de lijst op', async () => {
