@@ -95,7 +95,7 @@ func OpenPage(ctx context.Context, address string) (int, <-chan struct{}, error)
 	ctx, cancel := context.WithCancel(ctx)
 	profile := filepath.Join(dir, "profile")
 	args := []string{
-		"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--user-data-dir=" + profile,
+		"--no-first-run", "--no-default-browser-check", "--disable-extensions", noImplicitSignin, "--user-data-dir=" + profile,
 		"--remote-debugging-port=0", "--new-window", "--window-size=1280,860", address,
 	}
 	command := browserCommand(ctx, browser, args)
@@ -184,6 +184,10 @@ func debugPort(ctx context.Context, profile string) (int, error) {
 	}
 }
 
+// noImplicitSignin houdt een leeg profiel leeg: Edge meldt anders het Windows-account er vanzelf in aan en synchroniseert
+// het (gezien op 22 dec. 2026, ook met een nieuwe --user-data-dir). Chrome kent de naam niet en negeert hem.
+const noImplicitSignin = "--disable-features=msImplicitSignin"
+
 // tempProfile is een lege map voor een browser, met de functie die haar weer weghaalt.
 func tempProfile() (string, func(), error) {
 	dir, err := os.MkdirTemp("", "git-client-mx-shot-")
@@ -196,7 +200,10 @@ func tempProfile() (string, func(), error) {
 
 // headless is een onzichtbare browser met profile als profiel.
 func headless(ctx context.Context, browser, profile string, args ...string) *exec.Cmd {
-	args = append([]string{"--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--user-data-dir=" + profile}, args...)
+	args = append([]string{
+		"--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--disable-extensions", noImplicitSignin,
+		"--user-data-dir=" + profile,
+	}, args...)
 
 	return browserCommand(ctx, browser, args)
 }

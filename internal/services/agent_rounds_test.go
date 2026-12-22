@@ -130,6 +130,28 @@ func TestRoundRunsTheTouchedTestsAfterATurn(t *testing.T) {
 	}
 }
 
+func TestRoundWithoutAPromptOnlyCountsUncommittedWork(t *testing.T) {
+	t.Parallel()
+
+	r := newTurnEnv(t)
+	commitFiles(t, r.root, map[string]string{"go.mod": "module x\n", "pkg/a.go": "package pkg\n"})
+	one := r.create("one")
+
+	// Test now zonder dat de app een opdracht zag: niets veranderd is ook niets veranderd.
+	r.rounds.start(one, true)
+	rounds := r.roundsOf(one)
+	if len(rounds) != 1 || rounds[0].Point != "" || rounds[0].Changed {
+		t.Fatalf("rondes = %+v, want one round without a point and without a change", rounds)
+	}
+
+	r.writeIn(one, filepath.Join("pkg", "a.go"), "package pkg\n// beter\n")
+	r.rounds.start(one, true)
+	rounds = r.roundsOf(one)
+	if len(rounds) != 2 || !rounds[0].Changed {
+		t.Fatalf("rondes = %+v, want the uncommitted change in the newest round", rounds)
+	}
+}
+
 func TestRoundFallsBackToTheQueueTestCommand(t *testing.T) {
 	t.Parallel()
 

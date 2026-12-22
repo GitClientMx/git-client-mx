@@ -133,14 +133,17 @@ import { AgentDelivery } from '../../shared/ui/agent-delivery';
       list-style: none;
     }
 
+    /* Onder elkaar: de kaart staat in de smalle rechterkolom van het dossier, naast elkaar blijft er geen ruimte voor tekst. */
     .point__item {
       display: flex;
-      gap: var(--space-2);
-      align-items: flex-start;
+      flex-direction: column;
+      gap: var(--space-1);
+      align-items: stretch;
     }
 
     .point__image {
-      max-width: 160px;
+      align-self: flex-start;
+      max-width: 100%;
       max-height: 120px;
       border: 1px solid var(--color-border);
       object-fit: contain;
@@ -163,6 +166,7 @@ import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
     .point__sources {
       margin: 0;
+      overflow-wrap: anywhere;
       padding-left: var(--space-3);
       font-size: var(--font-size-sm);
     }
