@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { toAppError } from '../wails/app-error';
 import { Backend, BackendEvent, PromptState, Terminal, TerminalExit, TerminalPrompt } from '../wails/backend';
@@ -33,6 +33,14 @@ export class TerminalStore {
 
   /** De terminals, in de volgorde waarin ze begonnen. */
   readonly terminals = this.terminalsState.asReadonly();
+  /**
+   * Welke terminals met een setup- of startcommando er zijn en of ze draaien, als tekst. Voor wie opnieuw wil lezen als
+   * een startcommando begint of stopt: verandert niet als Claude Code in een andere terminal van werken naar wachten gaat.
+   */
+  readonly commands = computed(() => this.terminalsState()
+    .filter((terminal) => terminal.command !== '')
+    .map((terminal) => `${terminal.id}:${terminal.running}`)
+    .join('\n'));
   /** De terminal die het paneel toont. */
   readonly active = this.activeState.asReadonly();
   /** Of het paneel uitgeklapt is; ingeklapt staan alleen de tabs er. */

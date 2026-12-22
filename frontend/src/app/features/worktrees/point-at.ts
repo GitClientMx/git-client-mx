@@ -201,13 +201,17 @@ export class PointAt {
 
   private readonly root = computed(() => this.repositories.repository()?.root);
 
+  /** Het pad als tekst: alleen een ander pad leest opnieuw, niet een nieuw object voor dezelfde worktree. */
+  private readonly path = computed(() => this.worktree().path);
+
   constructor() {
 
-    // Een ander pad, of een startcommando dat begon of stopte: opnieuw lezen.
+    // Een ander pad, of een startcommando dat begon of stopte: opnieuw lezen. Niet bij elke poll van de worktrees
+    // (dan is worktree() een nieuw object) en niet als Claude Code in een terminal van werken naar wachten gaat.
     effect(() => {
-      const path = this.worktree().path;
+      const path = this.path();
 
-      this.terminals.terminals();
+      this.terminals.commands();
       untracked(() => void this.load(path));
     });
 

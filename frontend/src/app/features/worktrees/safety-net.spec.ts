@@ -62,6 +62,22 @@ describe('SafetyNetOfferCard', () => {
 
     expect(root.querySelector('.net')).toBeNull();
   });
+
+  it('blijft weg na Not now, ook na een commit', async () => {
+    const root = await render();
+
+    button(root, 'Not now')?.click();
+    await vi.waitFor(() => expect(root.querySelector('.net')).toBeNull());
+    backend.safetyNet.mockClear();
+
+    TestBed.inject(RepositoryStore).updateHead(REPOSITORY.root, { ...REPOSITORY.head, commit: 'f'.repeat(40) });
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+
+    expect(root.querySelector('.net')).toBeNull();
+    expect(backend.safetyNet).not.toHaveBeenCalled();
+  });
 });
 
 describe('SafetyNet', () => {
@@ -85,6 +101,25 @@ describe('SafetyNet', () => {
 
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('leest het testcommando niet opnieuw als de worktree alleen een nieuw object is', async () => {
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+
+    const fixture = TestBed.createComponent(SafetyNet);
+    const net = agentWorktree('net', { safetyNet: 'tests' });
+
+    fixture.componentRef.setInput('worktree', net);
+    await vi.waitFor(() => expect(backend.safetyNetCommand).toHaveBeenCalled());
+    await fixture.whenStable();
+    backend.safetyNetCommand.mockClear();
+
+    fixture.componentRef.setInput('worktree', { ...net });
+    await fixture.whenStable();
+    expect(backend.safetyNetCommand).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('worktree', { ...net, head: 'f'.repeat(40) });
+    await vi.waitFor(() => expect(backend.safetyNetCommand).toHaveBeenCalled());
+  });
 
   it('staat app-code toe op verzoek', async () => {
     const root = await render('tests');
