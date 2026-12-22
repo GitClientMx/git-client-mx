@@ -171,6 +171,10 @@ import { AgentDelivery } from '../../shared/ui/agent-delivery';
       font-size: var(--font-size-sm);
     }
 
+    .point__sources .point__muted {
+      margin-left: var(--space-1);
+    }
+
     .point__request {
       width: 100%;
       resize: vertical;

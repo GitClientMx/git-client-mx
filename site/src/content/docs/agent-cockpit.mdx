@@ -457,7 +457,8 @@ command, the output and, when the app of the worktree was running with its start
 
 Tick **Test after each turn** to let the app run the tests every time an agent you started with **Start in app**
 finishes a turn. It is off by default and holds for every worktree of the repository. **Test now** runs a round right
-away, also when it is off.
+away, also when it is off. A round runs in the worktree itself, so it leaves out a leading `npm ci` from the test command
+when `node_modules` is already there: that would pull the packages away from under the running app.
 
 - **Which tests.** The tests that touch the change, as **Run these** picks them in the merge dossier, in every language
   the app knows: Go, JavaScript, PHP, .NET, Maven, Gradle, pytest and Cargo. With none of those it runs the test

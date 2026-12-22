@@ -453,7 +453,7 @@ func (s *RoundService) prepare(ctx context.Context, root, worktree, main string)
 	round.Commits = s.commitsSince(ctx, worktree, round)
 	round.Changed = s.changedSince(ctx, worktree, round)
 
-	round.Command, round.Related = s.command(ctx, root, main, round.Snapshot)
+	round.Command, round.Related = s.command(ctx, root, worktree, main, round.Snapshot)
 	if round.Command == "" {
 		round.State = RoundNoTests
 		round.Problem = "No tests touch this change, and the repository has no test command (merge queue settings)."
@@ -550,8 +550,9 @@ func (s *RoundService) changedSince(ctx context.Context, worktree string, round 
 }
 
 // command kiest wat een ronde draait: de geraakte tests van de stand in snapshot tegenover de basis, en anders het
-// testcommando van de wachtrij. related zegt of het de geraakte tests zijn.
-func (s *RoundService) command(ctx context.Context, root, main, snapshot string) (command string, related bool) {
+// testcommando van de wachtrij. related zegt of het de geraakte tests zijn. Dat commando is voor een schone proef-worktree;
+// een ronde draait in de worktree zelf, naast Try en de agent, en laat node_modules dus staan.
+func (s *RoundService) command(ctx context.Context, root, worktree, main, snapshot string) (command string, related bool) {
 	if s.dossiers != nil {
 		if base, err := s.workspace.git.Head(ctx, root); err == nil && base.Commit != "" {
 			if mergeBase, err := s.workspace.git.MergeBase(ctx, root, base.Commit, snapshot); err == nil {
@@ -569,7 +570,7 @@ func (s *RoundService) command(ctx context.Context, root, main, snapshot string)
 		return "", false
 	}
 
-	return full, false
+	return toolchain.KeepInstalled(full, worktree), false
 }
 
 // test draait het commando van round in worktree, na een testronde van de wachtrij. changed bewaart de ronde als hij

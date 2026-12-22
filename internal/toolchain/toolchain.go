@@ -161,6 +161,23 @@ func node(files Files, _ bool) (Project, bool) {
 	return project, true
 }
 
+// cleanInstall is de stap van npm die node_modules eerst helemaal weghaalt; de andere package managers werken bij.
+const cleanInstall = "npm ci && "
+
+// KeepInstalled is command voor een map waar iemand in werkt: zonder npm ci vooraan als node_modules er al staat. Een
+// draaiende app en de agent gebruiken die map ook. In een schone map blijft command zoals het is.
+func KeepInstalled(command, dir string) string {
+	rest, found := strings.CutPrefix(strings.TrimSpace(command), cleanInstall)
+	if !found {
+		return command
+	}
+	if info, err := os.Stat(filepath.Join(dir, "node_modules")); err != nil || !info.IsDir() {
+		return command
+	}
+
+	return strings.TrimSpace(rest)
+}
+
 func golang(files Files, _ bool) (Project, bool) {
 	if !files.Names["go.mod"] {
 		return Project{}, false

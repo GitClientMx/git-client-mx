@@ -175,6 +175,29 @@ func TestRoundFallsBackToTheQueueTestCommand(t *testing.T) {
 	}
 }
 
+func TestRoundKeepsTheInstalledPackagesOfTheWorktree(t *testing.T) {
+	t.Parallel()
+
+	r := newTurnEnv(t)
+	one := r.create("one")
+	if err := r.tests.SetTestCommand(r.root, "npm ci && npm test"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.rounds.start(one, true)
+	if got := r.roundsOf(one); len(got) != 1 || got[0].Command != "npm ci && npm test" {
+		t.Fatalf("rondes = %+v, want an install in a worktree without packages", got)
+	}
+
+	if err := os.Mkdir(filepath.Join(one, "node_modules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r.rounds.start(one, true)
+	if got := r.roundsOf(one); len(got) != 2 || got[0].Command != "npm test" {
+		t.Fatalf("rondes = %+v, want the tests without npm ci", got)
+	}
+}
+
 func TestRoundOnlyAfterATurnWhenTheRepositoryAsksForIt(t *testing.T) {
 	t.Parallel()
 
