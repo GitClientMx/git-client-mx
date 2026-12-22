@@ -300,7 +300,11 @@ func (r hookReply) output(event string) map[string]any {
 	if r.Context != "" {
 		specific["additionalContext"] = r.Context
 	}
-	if r.Ask != "" && event == "PreToolUse" {
+	switch {
+	case r.Deny != "" && event == "PreToolUse":
+		specific["permissionDecision"] = "deny"
+		specific["permissionDecisionReason"] = r.Deny
+	case r.Ask != "" && event == "PreToolUse":
 		specific["permissionDecision"] = "ask"
 		specific["permissionDecisionReason"] = r.Ask
 	}

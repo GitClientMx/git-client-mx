@@ -33,6 +33,8 @@ export interface NewAgentChoice {
   cli: string;
   /** Het model van die agent; leeg is zijn standaard. */
   model: string;
+  /** Een testvangnet (119): de agent mag alleen tests veranderen. Alleen gezet als het zo is. */
+  safetyNet?: boolean;
 }
 
 /** De issue waar een agent vandaan komt: staat als kaartje bovenaan de dialoog. */
@@ -54,6 +56,8 @@ export interface NewAgentInitial {
   task: string;
   issue?: NewAgentIssue;
   failure?: NewAgentFailure;
+  /** De agent legt een testvangnet aan (119): hij mag alleen tests veranderen. */
+  safetyNet?: boolean;
 }
 
 /** De mislukte CI-job waar een agent vandaan komt: staat als kaartje bovenaan de dialoog. */
@@ -137,6 +141,15 @@ const STARTS: readonly StartOption[] = [
             @if (failed.url !== '') {
               <button type="button" class="quiet new-agent__open" (click)="openPage(failed.url)">Open job ↗</button>
             }
+          </div>
+        }
+
+        @if (safetyNet) {
+          <div class="new-agent__issue">
+            <span class="new-agent__state">Safety net</span>
+            <span class="new-agent__issue-title">
+              Only tests, test configuration and build manifests may change. The app refuses other edits until you allow app code in its dossier.
+            </span>
           </div>
         }
 
@@ -272,6 +285,7 @@ export class NewAgentDialog {
   protected readonly agentLabel = computed(() => this.model.agent().name);
   protected readonly issue = this.context.initial?.issue ?? null;
   protected readonly failure = this.context.initial?.failure ?? null;
+  protected readonly safetyNet = this.context.initial?.safetyNet ?? false;
 
   private readonly worktrees = inject(WorktreeStore);
   /** De naam die de gebruiker typte (of die uit een issue); `null` is de voorgestelde naam. */
@@ -354,6 +368,7 @@ export class NewAgentDialog {
       askFirst: this.asking(),
       cli: this.model.cli(),
       model: this.model.model(),
+      ...(this.safetyNet ? { safetyNet: true } : {}),
     });
   }
 }

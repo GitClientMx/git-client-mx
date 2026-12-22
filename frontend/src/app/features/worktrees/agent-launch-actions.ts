@@ -61,7 +61,7 @@ export class AgentLaunchActions {
     // Zonder commits maakt de backend zelf een lege eerste commit; een fout komt in actionError. Start
     // Claude Code meteen, dan meldt startAgents het maken en starten in één toast.
     const agent = { cli: choice.cli, model: choice.model };
-    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, agent, choice.start === 'none');
+    const paths = await this.store.createAgents(choice.name, choice.task, choice.attempts, base, agent, choice.start === 'none', choice.safetyNet === true);
 
     if (paths === null) {
       return false;

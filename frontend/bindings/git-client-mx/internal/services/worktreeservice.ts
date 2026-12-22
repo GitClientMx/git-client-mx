@@ -37,6 +37,13 @@ export function AgentCleanupFor(id: string): $CancellablePromise<$models.AgentCl
 }
 
 /**
+ * AllowAppCode laat de testvangnet-agent in de worktree op path ook app-code veranderen; daarna gelden de gewone grenzen.
+ */
+export function AllowAppCode(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(2897291973, root, path);
+}
+
+/**
  * Answer geeft de agent in de worktree op path het antwoord van de gebruiker op zijn vraag. Draait
  * die agent in een terminal van de app, dan dient de app het antwoord daar in, en meldt de app voor
  * hem dat hij verder werkt; anders, of als Claude Code het niet aannam, is er alleen de tekst, voor
@@ -235,6 +242,25 @@ export function Repair(root: string, moved: string): $CancellablePromise<void> {
 }
 
 /**
+ * SafetyNet zegt of de repository in root een testvangnet nodig heeft.
+ */
+export function SafetyNet(root: string): $CancellablePromise<$models.SafetyNetOffer> {
+    return $Call.ByID(2748802577, root).then(($result: any) => {
+        return $$createType13($result);
+    });
+}
+
+/**
+ * SafetyNetCommand is het testcommando dat de toolchain in de worktree op path herkent, nu er tests zijn: een voorstel voor
+ * de merge queue, zoals SuggestTestCommand dat voor de hoofdmap doet.
+ */
+export function SafetyNetCommand(root: string, path: string): $CancellablePromise<$models.TestSuggestion> {
+    return $Call.ByID(2660938430, root, path).then(($result: any) => {
+        return $$createType14($result);
+    });
+}
+
+/**
  * Screenshots fotografeert de hoofdwerkmap en de worktree op path, elk met het startcommando van de
  * repository. page is een pad op de site, zoals "/login"; leeg zijn de routes uit de instellingen, of
  * zonder routes het adres. Bij een desktopvenster (zie settings.WorktreeSetup.Window) telt page niet.
@@ -242,7 +268,7 @@ export function Repair(root: string, moved: string): $CancellablePromise<void> {
  */
 export function Screenshots(root: string, path: string, page: string): $CancellablePromise<$models.Shots> {
     return $Call.ByID(3814464205, root, path, page).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType15($result);
     });
 }
 
@@ -276,7 +302,7 @@ export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $Cancel
  */
 export function Setup(root: string): $CancellablePromise<settings$0.WorktreeSetup> {
     return $Call.ByID(1914933445, root).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType16($result);
     });
 }
 
@@ -365,7 +391,7 @@ export function WatchAppPage(root: string, path: string): $CancellablePromise<vo
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType18($result);
     });
 }
 
@@ -383,7 +409,9 @@ const $$createType9 = $Create.Array($$createType8);
 const $$createType10 = $models.WorktreeList.createFrom;
 const $$createType11 = $models.TaskPlan.createFrom;
 const $$createType12 = $models.Terminal.createFrom;
-const $$createType13 = $models.Shots.createFrom;
-const $$createType14 = settings$0.WorktreeSetup.createFrom;
-const $$createType15 = $models.FileEditors.createFrom;
-const $$createType16 = $Create.Array($$createType15);
+const $$createType13 = $models.SafetyNetOffer.createFrom;
+const $$createType14 = $models.TestSuggestion.createFrom;
+const $$createType15 = $models.Shots.createFrom;
+const $$createType16 = settings$0.WorktreeSetup.createFrom;
+const $$createType17 = $models.FileEditors.createFrom;
+const $$createType18 = $Create.Array($$createType17);

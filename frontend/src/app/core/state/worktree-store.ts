@@ -286,12 +286,16 @@ export class WorktreeStore {
     base = '',
     agent = { cli: '', model: '' },
     announce = true,
+    safetyNet = false,
   ): Promise<string[] | null> {
 
     let paths: string[] | null = null;
 
     await this.act(async (root) => {
-      paths = await this.backend.createAgents(root, { name, base, attempts, task, cli: agent.cli, model: agent.model });
+      // Een testvangnet (119) mag alleen tests veranderen; dat onthoudt de backend bij de branch.
+      const net = safetyNet ? { safetyNet } : {};
+
+      paths = await this.backend.createAgents(root, { name, base, attempts, task, cli: agent.cli, model: agent.model, ...net });
     });
 
     if (paths === null) {

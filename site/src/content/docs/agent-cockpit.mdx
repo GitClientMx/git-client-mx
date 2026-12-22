@@ -514,6 +514,26 @@ path twice, or a reason without a path, is pointed out at the card before anythi
 A boundary is a request and a warning, not a lock: it makes sure you *see* the change, it doesn't forbid
 it. The question covers the editing tools of Claude Code, not what an agent changes with a shell command.
 
+## A safety net for a repository without tests
+
+When you vibe code, the tests tell you whether a change still works. When the app finds a project in the root of the
+repository (.NET, Java, Go, Python, Rust, PHP or JavaScript/TypeScript) but not a single test file, the Worktrees view shows
+**No tests yet**. **Lay a safety net** opens **New agent** with a task for that kind of project:
+
+- a test runner: xUnit, JUnit 5, `go test`, pytest, `cargo test`, PHPUnit (or Pest) or Vitest,
+- tests for the logic, starting with the code that changes most often,
+- one smoke test, with Playwright only for a web app,
+- one command that runs everything, and a coverage report.
+
+The agent tests what the code does now and lists bugs it suspects instead of fixing them. That is why it may change only
+tests, test configuration and build manifests such as `package.json` or `go.mod`. Unlike a boundary, this is a lock: Claude
+Code's edits to other files are refused, and a file it changed anyway shows up as crossing a boundary, in the cockpit
+and when you merge. When a test really needs a change in the app, the agent says so and waits; **Allow app code** in its
+dossier lifts the lock for that worktree, and your own boundaries still apply.
+
+Once the tests are there, the dossier shows the test command it found. **Use for the merge queue** makes it the command
+the queue tests with.
+
 ## Agents hear about each other
 
 When an agent in a terminal inside the app starts editing a file that another worktree also changes, the
