@@ -54,6 +54,48 @@ func countingRunner(count *atomic.Int32) CommandRunner {
 	}
 }
 
+func TestDossierKnowsWhichRequestsAreOfTheAgentBelow(t *testing.T) {
+	t.Parallel()
+
+	var runs atomic.Int32
+	q, dossiers := newDossierEnv(t, countingRunner(&runs), nil)
+	ctx := context.Background()
+	reporter := NewAgentReporter(q.workspace, q.statuses)
+	one := q.create("one")
+	q.commitIn(one, "b.txt", "b\n")
+	if _, err := reporter.RecordIntent(ctx, one, "", "Lay a safety net", ""); err != nil {
+		t.Fatal(err)
+	}
+	two, err := q.service.Create(ctx, q.root, "two", "agent/one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.commitIn(two, "c.txt", "c\n")
+	if _, err := reporter.RecordIntent(ctx, two, "", "Add free shipping", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		path string
+		want map[string]bool
+	}{
+		{one, map[string]bool{"Lay a safety net": false}},
+		{two, map[string]bool{"Lay a safety net": true, "Add free shipping": false}},
+	} {
+		dossier, err := dossiers.Dossier(ctx, q.root, test.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]bool{}
+		for _, request := range dossier.Requests {
+			got[request.Request] = request.Inherited
+		}
+		if !reflect.DeepEqual(got, test.want) {
+			t.Errorf("inherited in %s = %v, want %v", dossier.Name, got, test.want)
+		}
+	}
+}
+
 func TestDossierCollectsRequestsStatusAndQueueResults(t *testing.T) {
 	t.Parallel()
 

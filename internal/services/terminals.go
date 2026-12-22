@@ -2,6 +2,7 @@ package services
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -438,6 +439,14 @@ func (s *TerminalService) adopt(info Terminal, pty PTY) (*terminal, Terminal) {
 	return t, info
 }
 
+// runsCommands zegt of hier commando's in een terminal kunnen draaien (EnableCommandTerminals).
+func (s *TerminalService) runsCommands() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.command != nil
+}
+
 // startCommand draait command in dir, in een nieuwe terminal met title als naam.
 func (s *TerminalService) startCommand(dir, title, command, url string, env []string) (Terminal, error) {
 	s.mu.Lock()
@@ -491,6 +500,32 @@ func (s *TerminalService) runningCommand(dir, title string) (Terminal, bool) {
 	}
 
 	return Terminal{}, false
+}
+
+// waitForCommand wacht tot de commandoterminal met title in dir klaar is, hoogstens limit. Het zegt of er een liep; de fout
+// is die van ctx. Hoe het commando afliep telt niet: dat staat in zijn terminal.
+func (s *TerminalService) waitForCommand(ctx context.Context, dir, title string, limit time.Duration) (bool, error) {
+	running, ok := s.runningCommand(dir, title)
+	if !ok {
+		return false, nil
+	}
+	s.mu.Lock()
+	t := s.find(running.ID)
+	s.mu.Unlock()
+	if t == nil {
+		return false, nil
+	}
+
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	select {
+	case <-t.exited:
+	case <-timer.C:
+	case <-ctx.Done():
+		return true, ctx.Err()
+	}
+
+	return true, nil
 }
 
 // pump stuurt de uitvoer van t naar de frontend, tot die op is (io.EOF na Close).

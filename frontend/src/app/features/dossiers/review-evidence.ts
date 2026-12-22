@@ -153,10 +153,13 @@ export function reviewEvidence(sources: ReviewSources): EvidenceItem[] {
   return items.sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]);
 }
 
-/** Wat de gebruiker vroeg: de eerste vraag uit de notities, en hoeveel er nog meer zijn. */
+/**
+ * Wat de gebruiker deze agent vroeg: de eerste vraag uit de notities, en hoeveel er nog meer zijn. Vragen van de agent waarop hij
+ * voortbouwt tellen niet mee.
+ */
 export function askedText(dossier: MergeDossier | null): string {
 
-  const requests = dossier?.requests ?? [];
+  const requests = (dossier?.requests ?? []).filter((request) => !request.inherited);
 
   if (requests.length === 0) {
     return '';

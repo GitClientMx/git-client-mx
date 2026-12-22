@@ -77,6 +77,51 @@ export class TerminalStore {
     this.show(terminal.id);
   }
 
+  /**
+   * Toont de setupcommando's die de backend in nieuwe worktrees begon. Hun uitvoer wacht al in de store, want die komt als event
+   * binnen. Wat al geslaagd is, hoeft niemand meer te zien. Geeft hun id's.
+   */
+  async showSetups(): Promise<string[]> {
+
+    let running: Terminal[];
+
+    try {
+      running = await this.backend.terminals();
+    } catch {
+      return [];
+    }
+
+    const known = new Set(this.terminalsState().map((t) => t.id));
+    const fresh = running.filter((t) => t.command !== '' && (t.running || t.exitCode !== 0) && !known.has(t.id) && !this.closed.has(t.id));
+
+    for (const terminal of fresh) {
+      this.add(terminal);
+    }
+
+    return fresh.map((t) => t.id);
+  }
+
+  /**
+   * Wacht tot het setupcommando in elk van de nieuwe worktrees op `paths` klaar is, voordat daar een agent begint. Een tab van een
+   * geslaagde setup gaat weer dicht; een mislukte blijft staan om te lezen, en houdt de agent niet tegen.
+   */
+  async finishSetups(root: string, paths: readonly string[]): Promise<void> {
+
+    const shown = await this.showSetups();
+
+    // Een fout komt terug bij het starten zelf, dat ook op het setupcommando wacht.
+    await Promise.allSettled(paths.map((path) => this.backend.waitForSetup(root, path)));
+
+    if (shown.length === 0) {
+      return;
+    }
+
+    const after = await this.backend.terminals().catch(() => []);
+    const done = after.filter((t) => shown.includes(t.id) && !t.running && t.exitCode === 0);
+
+    await Promise.all(done.map((t) => this.close(t.id)));
+  }
+
   /** Opent een gewone shell in de map van de repository `root`: nergens aan gebonden, zonder Claude Code. */
   async openShell(root: string): Promise<void> {
 

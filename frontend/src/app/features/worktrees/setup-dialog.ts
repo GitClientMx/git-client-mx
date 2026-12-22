@@ -39,6 +39,7 @@ interface SetupForm {
         Setup command
         <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm ci" [value]="form().command" (appInput)="set('command', $event)" />
       </label>
+      <p class="dialog__hint">Runs by itself in every new agent worktree; the agent starts when it is done.</p>
       <label class="field">
         Run command
         <input class="field__input mono" autocomplete="off" spellcheck="false" placeholder="npm start -- --port {{ port }}" [value]="form().run" (appInput)="set('run', $event)" />

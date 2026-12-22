@@ -121,6 +121,9 @@ export function Create(root: string, name: string, base: string): $CancellablePr
  * 
  * Alles of niets: bestaat een van de namen al, dan maakt het er geen; mislukt er halverwege een,
  * dan haalt het de eerdere weer weg (die zijn nieuw en leeg).
+ * 
+ * Staan ze er allemaal, dan begint in elk het setupcommando van de repository (prepareNew); een agent start pas als dat
+ * klaar is.
  */
 export function CreateAgents(root: string, request: $models.NewAgents): $CancellablePromise<string[]> {
     return $Call.ByID(2814436754, root, request).then(($result: any) => {
@@ -413,6 +416,14 @@ export function Try(root: string, path: string): $CancellablePromise<$models.Ter
     return $Call.ByID(3675984897, root, path).then(($result: any) => {
         return $$createType13($result);
     });
+}
+
+/**
+ * WaitForSetup wacht tot het setupcommando in de worktree op path klaar is, als het loopt. De frontend wacht hiermee voor hij
+ * een nieuwe agent start, zonder de rest van de weergave zo lang bezet te houden.
+ */
+export function WaitForSetup(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(931697705, root, path);
 }
 
 /**

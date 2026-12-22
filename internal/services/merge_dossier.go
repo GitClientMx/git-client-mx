@@ -99,6 +99,8 @@ type DossierRequest struct {
 	Approaches []string `json:"approaches"`
 	// Commits zijn de hashes van de commits met deze vraag.
 	Commits []string `json:"commits"`
+	// Inherited: de vraag hoort alleen bij commits van de agent-branch waarop deze voortbouwt, niet bij werk van deze agent.
+	Inherited bool `json:"inherited"`
 }
 
 // MergeMessageWriter laat Claude een merge-commitbericht schrijven uit een dossier; in de
@@ -235,6 +237,7 @@ func (s *DossierService) collect(ctx context.Context, root string, dossier *Merg
 		})
 		dossier.Requests = addRequests(dossier.Requests, commit.Hash, parseIntents(note))
 	}
+	s.markInherited(ctx, root, dossier)
 
 	stat, err := runner.RangeStat(ctx, root, dossier.BaseCommit, dossier.Head)
 	if err != nil {
@@ -249,6 +252,45 @@ func (s *DossierService) collect(ctx context.Context, root string, dossier *Merg
 	}
 
 	return nil
+}
+
+// markInherited zet Inherited bij de vragen van de agent-branch waarop deze voortbouwt. Zonder zo'n branch, of als die al weg
+// is, blijft alles van deze agent.
+func (s *DossierService) markInherited(ctx context.Context, root string, dossier *MergeDossier) {
+	if s.worktrees == nil || len(dossier.Requests) == 0 {
+		return
+	}
+	main, err := s.workspace.mainWorktree(ctx, root)
+	if err != nil {
+		return
+	}
+	parents, err := s.worktrees.parents.AgentParents(main)
+	if err != nil || parents[dossier.Branch] == "" {
+		return
+	}
+	tip, err := s.worktrees.baseCommit(ctx, root, parents[dossier.Branch])
+	if err != nil {
+		return
+	}
+	fork, err := s.workspace.git.MergeBase(ctx, root, tip, dossier.Head)
+	if err != nil || fork == "" {
+		return
+	}
+	below, err := s.workspace.git.RangeCommits(ctx, root, dossier.BaseCommit, fork)
+	if err != nil {
+		return
+	}
+
+	hashes := make(map[string]bool, len(below))
+	for _, commit := range below {
+		hashes[commit.Hash] = true
+	}
+	for i := range dossier.Requests {
+		request := &dossier.Requests[i]
+		own := slices.ContainsFunc(request.Commits, func(hash string) bool { return !hashes[hash] })
+		// Zonder commits is het de spec van deze branch zelf.
+		request.Inherited = len(request.Commits) > 0 && !own
+	}
 }
 
 // forQueue is het dossier van een item dat de wachtrij klaarzet, tussen zijn Base en Head. Wat niet

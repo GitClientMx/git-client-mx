@@ -7,6 +7,7 @@ import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
+import { TerminalStore } from './terminal-store';
 import { ToastStore } from './toast-store';
 import { UndoStore } from './undo-store';
 import { Watch } from './poller';
@@ -33,6 +34,7 @@ export class WorktreeStore {
 
   private readonly backend = inject(Backend);
   private readonly toasts = inject(ToastStore);
+  private readonly terminals = inject(TerminalStore);
   private readonly undo = inject(UndoStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly preferences = inject(DiffPreferences);
@@ -317,6 +319,9 @@ export class WorktreeStore {
       return created;
     }
 
+    // Hier start geen agent die op het setupcommando wacht; laat dan alleen zien dat het loopt.
+    void this.terminals.showSetups();
+
     if (attempts === 1) {
       this.toasts.success(`Created ${name} on agent/${name}.`);
     } else {
@@ -331,6 +336,7 @@ export class WorktreeStore {
    * eigen terminal, of met `inApp` in het terminalpaneel. Stopt bij de eerste fout. Met `created`
    * zijn de worktrees net stil gemaakt (createAgents zonder announce): de toast meldt dan ook dat,
    * want één melding is genoeg; start Claude Code niet, dan staat naast de fout dat ze er wel zijn.
+   * Loopt in een worktree het setupcommando nog, dan wacht de start daarop.
    *
    * @returns de terminals in de app die startten, ook als een latere niet startte.
    */
@@ -338,7 +344,17 @@ export class WorktreeStore {
 
     const started: Terminal[] = [];
     const names: string[] = [];
-    const ok = await this.act(async (root) => {
+    const root = this.root();
+
+    if (root === null || this.action.busy()) {
+      return started;
+    }
+
+    // Een setupcommando kan minuten duren, en intussen hoort de rest van de weergave gewoon te werken: dus nog niet busy. Daarna
+    // start de agent hoe dan ook, in de repository van toen, ook als de gebruiker intussen van tab wisselde of iets anders deed.
+    await this.terminals.finishSetups(root, worktrees.map((worktree) => worktree.path));
+
+    const { ok } = await this.action.run(async () => {
       for (const worktree of worktrees) {
         if (inApp) {
           started.push(await (task === '' ? this.backend.startAgentInApp(root, worktree.path) : this.backend.startTaskInApp(root, worktree.path, task)));
@@ -348,7 +364,7 @@ export class WorktreeStore {
 
         names.push(worktree.name);
       }
-    }, false);
+    });
 
     const where = inApp ? ', in the terminal panel' : '';
 

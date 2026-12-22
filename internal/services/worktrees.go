@@ -1062,7 +1062,7 @@ func (s *WorktreeService) StartTask(ctx context.Context, root, path, task string
 }
 
 func (s *WorktreeService) startAgent(ctx context.Context, root, path, task string) error {
-	wt, err := s.agentWorktree(ctx, root, path)
+	wt, err := s.readyWorktree(ctx, root, path)
 	if err != nil {
 		return err
 	}
@@ -1151,7 +1151,7 @@ func (s *WorktreeService) StartTaskInApp(ctx context.Context, root, path, task s
 }
 
 func (s *WorktreeService) startAgentInApp(ctx context.Context, root, path, task string) (Terminal, error) {
-	wt, err := s.agentWorktree(ctx, root, path)
+	wt, err := s.readyWorktree(ctx, root, path)
 	if err != nil {
 		return Terminal{}, err
 	}
@@ -1205,6 +1205,24 @@ func (s *WorktreeService) OpenInClaudeDesktop(ctx context.Context, root, path st
 	}
 
 	return nil
+}
+
+// readyWorktree is agentWorktree nadat het setupcommando er klaar is. Na het wachten kijkt het opnieuw: intussen kan er een
+// andere agent begonnen zijn, of de worktree weg zijn.
+func (s *WorktreeService) readyWorktree(ctx context.Context, root, path string) (git.Worktree, error) {
+	wt, err := s.agentWorktree(ctx, root, path)
+	if err != nil {
+		return git.Worktree{}, err
+	}
+	waited, err := s.waitForSetup(ctx, wt.Path)
+	if err != nil {
+		return git.Worktree{}, err
+	}
+	if waited {
+		return s.agentWorktree(ctx, root, path)
+	}
+
+	return wt, nil
 }
 
 // agentWorktree is de worktree op path, als daar een Claude Code bij kan: de map bestaat nog en

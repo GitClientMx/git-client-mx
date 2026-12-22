@@ -68,9 +68,15 @@ describe('review-evidence', () => {
     expect(askedText(mergeDossier('a'))).toBe('Add rate limiting to the login');
     expect(askedText(mergeDossier('a', { requests: [] }))).toBe('');
 
-    const two = mergeDossier('a', { requests: [{ request: 'One', approaches: [], commits: [] }, { request: 'Two', approaches: [], commits: [] }] });
+    const two = mergeDossier('a', { requests: [{ request: 'One', approaches: [], commits: [], inherited: false }, { request: 'Two', approaches: [], commits: [], inherited: false }] });
 
     expect(askedText(two)).toBe('One (and 1 later request)');
     expect(askedText(null)).toBe('');
+
+    // Op een andere agent gebouwd: diens vraag is niet wat je deze vroeg.
+    const below = { request: 'Lay a safety net', approaches: [], commits: ['a'], inherited: true };
+
+    expect(askedText(mergeDossier('a', { requests: [below] }))).toBe('');
+    expect(askedText(mergeDossier('a', { requests: [below, { request: 'Mine', approaches: [], commits: ['b'], inherited: false }] }))).toBe('Mine');
   });
 });

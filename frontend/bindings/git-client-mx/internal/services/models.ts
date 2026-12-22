@@ -5068,6 +5068,11 @@ export class DossierRequest {
      */
     "commits": string[];
 
+    /**
+     * Inherited: de vraag hoort alleen bij commits van de agent-branch waarop deze voortbouwt, niet bij werk van deze agent.
+     */
+    "inherited": boolean;
+
     /** Creates a new DossierRequest instance. */
     constructor($$source: Partial<DossierRequest> = {}) {
         if (!("request" in $$source)) {
@@ -5078,6 +5083,9 @@ export class DossierRequest {
         }
         if (!("commits" in $$source)) {
             this["commits"] = [];
+        }
+        if (!("inherited" in $$source)) {
+            this["inherited"] = false;
         }
 
         Object.assign(this, $$source);
