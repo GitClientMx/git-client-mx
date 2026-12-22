@@ -134,6 +134,8 @@ type terminal struct {
 	root string
 	// received is hoeveel bytes uitvoer er in totaal kwamen; de backlog is daar het eind van.
 	received int64
+	// cleared is received toen de gebruiker de fouten van het startcommando wiste (zie clearCommandOutput).
+	cleared int64
 	// paste: het programma zette bracketed paste aan (ESC[?2004h) en niet weer uit. pasteTail is
 	// het eind van het vorige stuk uitvoer, voor een escapecode die over twee stukken loopt.
 	paste     bool
