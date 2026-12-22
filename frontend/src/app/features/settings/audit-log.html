@@ -64,7 +64,7 @@
     @for (day of days(); track day.label) {
       <h3 class="audit-log__day">{{ day.label }}</h3>
       <ul class="audit">
-        @for (entry of day.entries; track $index) {
+        @for (entry of day.entries; track keyOf(entry)) {
           @let reason = why(entry);
           <li class="audit__row">
             <span class="audit__time mono" [title]="entry.at | date: 'd MMM yyyy HH:mm:ss'">{{ entry.at | date: 'HH:mm' }}</span>

@@ -225,10 +225,10 @@ export class ReviewDossier {
     // Een gesprek dat in de diff geschreven is, staat meteen als rij onder zijn regel.
     effect(() => {
       const saved = this.reviews.saved();
-      const root = this.repositories.repository()?.root;
+      const root = this.repositories.root();
       const agent = this.agent();
 
-      if (saved > 0 && root !== undefined && agent !== null) {
+      if (saved > 0 && root !== null && agent !== null) {
         untracked(() => void this.loadThreads(root, agent.branch));
       }
     });
@@ -440,7 +440,7 @@ export class ReviewDossier {
   private async loadThreads(root: string, branch: string): Promise<void> {
 
     try {
-      const [threads, statuses] = await Promise.all([this.backend.localReviewThreads(root, branch), this.backend.localReviewStatuses(root, branch)]);
+      const [threads, statuses] = await Promise.all([this.reviews.threads(root, branch), this.reviews.statuses(root, branch)]);
 
       this.threads.set(threads);
       this.statuses.set(statuses);

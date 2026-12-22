@@ -121,6 +121,27 @@ describe('WorkDossier', () => {
     await vi.waitFor(() => expect(text(root, 'app-evidence-card .heading')).toContain('Parked work touches 1 file you changed too'));
   });
 
+  it('vraagt de bestanden van de stashes niet opnieuw als de status alleen opnieuw binnenkomt', async () => {
+    backend.stashes.mockResolvedValue([stash({ message: 'half done' })]);
+    backend.stashFiles.mockResolvedValue([{ path: 'src/api/server.ts', origPath: '', change: ChangeKind.ChangeModified, untracked: false, lines: null }]);
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(text(root, 'app-evidence-card .heading')).toContain('Parked work touches 1 file you changed too'));
+    // Zoals Go: elke keer een nieuw object, met dezelfde inhoud.
+    const same = await backend.status(REPOSITORY.root);
+
+    backend.status.mockImplementation(() => Promise.resolve(structuredClone(same)));
+    backend.stashFiles.mockClear();
+    backend.status.mockClear();
+
+    await TestBed.inject(ChangesStore).refresh();
+    await vi.waitFor(() => expect(backend.status).toHaveBeenCalled());
+    TestBed.tick();
+
+    expect(backend.stashFiles).not.toHaveBeenCalled();
+  });
+
   it('stuurt tijdens een merge naar het conflict-dossier in plaats van een commit aan te bieden', async () => {
     backend.status.mockResolvedValue(status([file('src/api/server.ts', { staged: ChangeKind.ChangeModified })], HEAD, runningOperation()));
 

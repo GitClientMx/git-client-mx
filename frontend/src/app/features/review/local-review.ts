@@ -176,7 +176,7 @@ export class LocalReview {
   constructor() {
 
     effect(() => {
-      const root = this.repositories.repository()?.root;
+      const root = this.repositories.root();
       const branch = this.branch();
 
       untracked(() => void this.read(root, branch));
@@ -185,7 +185,7 @@ export class LocalReview {
     // Een gesprek dat elders (in de diff) is geschreven: de lijst leest opnieuw.
     effect(() => {
       const saved = this.reviews.saved();
-      const root = this.repositories.repository()?.root;
+      const root = this.repositories.root();
       const branch = this.branch();
 
       if (saved > 0) {
@@ -193,8 +193,13 @@ export class LocalReview {
       }
     });
 
-    // Een agent antwoordt met reply_to_comment en meldt daarna zijn status: dan staan de antwoorden er.
-    const stop = this.backend.on(BackendEvent.WorktreeStatus, () => void this.read(this.repositories.repository()?.root, this.branch()));
+    // De agent van deze branch antwoordt met reply_to_comment en meldt daarna zijn status: dan staan de antwoorden er.
+    // Een melding van een andere agent raakt deze gesprekken niet.
+    const stop = this.backend.on(BackendEvent.WorktreeStatus, (path) => {
+      if (path === this.path()) {
+        void this.read(this.repositories.root(), this.branch());
+      }
+    });
 
     inject(DestroyRef).onDestroy(stop);
   }
@@ -295,11 +300,11 @@ export class LocalReview {
   }
 
   /** Leest de gesprekken en hun stand. */
-  private async read(root: string | undefined, branch: string): Promise<void> {
+  private async read(root: string | null, branch: string): Promise<void> {
 
     this.error.set(null);
 
-    if (root === undefined || branch === '') {
+    if (root === null || branch === '') {
       this.threads.set([]);
       this.statuses.set(new Map());
 
@@ -307,8 +312,7 @@ export class LocalReview {
     }
 
     try {
-      const found = await this.backend.localReviewThreads(root, branch);
-      const states = await this.readStatuses(root, branch);
+      const [found, states] = await Promise.all([this.reviews.threads(root, branch), this.readStatuses(root, branch)]);
 
       if (branch === this.branch()) {
         this.threads.set(found);
@@ -326,7 +330,7 @@ export class LocalReview {
   private async readStatuses(root: string, branch: string): Promise<ReadonlyMap<string, LocalThreadStatus>> {
 
     try {
-      const found = await this.backend.localReviewStatuses(root, branch);
+      const found = await this.reviews.statuses(root, branch);
 
       return new Map(found.map((status) => [status.id, status]));
     } catch (error) {

@@ -73,6 +73,21 @@ describe('AuditLog', () => {
     root = fixture.nativeElement as HTMLElement;
   });
 
+  it('houdt een opengeklapte tekst bij zijn regel als er een nieuwe regel bovenaan komt', async () => {
+    const quoted = entry({ quote: 'git push --force', quoteLabel: 'Command' });
+
+    await show([quoted]);
+    const details = root.querySelector<HTMLDetailsElement>('.audit__quote') as HTMLDetailsElement;
+
+    details.open = true;
+    await show([entry({ at: new Date('2026-11-28T12:05:00Z'), tool: 'fetch', title: 'Fetch' }), { ...quoted }]);
+
+    const open = [...root.querySelectorAll<HTMLDetailsElement>('.audit__quote')].filter((item) => item.open);
+
+    expect(open).toHaveLength(1);
+    expect(open[0].closest('.audit__row')?.textContent).toContain('git push --force');
+  });
+
   it('toont ingeklapt wat de client schreef, en vindt het met het tekstfilter', async () => {
     await show([
       entry({ tool: 'comment_on_issue', title: 'Comment on issue #3', quoteLabel: 'Comment', quote: 'Fixed in abc.\nThanks!' }),

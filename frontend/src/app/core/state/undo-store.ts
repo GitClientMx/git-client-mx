@@ -7,6 +7,7 @@ import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
+import { onRepositorySwitch } from './on-repository-switch';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
 
@@ -111,7 +112,7 @@ export class UndoStore {
   /** Wat een actie zelf over haar aanbod zegt (zie `announce`), bij het id van haar item. */
   private readonly noteState = signal<{ readonly id: string; readonly message: string } | null>(null);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private known = new Set<string>();
   private primed = false;
   private readonly request = new Latest();
@@ -137,27 +138,18 @@ export class UndoStore {
 
   constructor() {
 
-    let lastRoot = untracked(this.root);
-
-    effect(() => {
-      const root = this.root();
-
-      untracked(() => {
-        if (root !== lastRoot) {
-          lastRoot = root;
-          this.reset();
-        }
-
-        void this.load();
-      });
-    });
+    // Een andere repository: wat van de vorige was, weg. Laden doet de status hieronder zodra die van de nieuwe er is;
+    // ook nog bij de wissel zelf laden en bij de lege status ertussen, liet de lijst drie keer ophalen.
+    onRepositorySwitch(this.root, () => this.reset());
 
     // Na elke actie ververst de status; weggooien raakt alleen de werkmap en geeft geen repository:changed.
     effect(() => {
-      this.changes.status();
-      untracked(() => void this.load());
+      if (this.changes.status() !== null) {
+        untracked(() => void this.load());
+      }
     });
 
+    // Een tag, een verwijderde branch of een andere actie die de status niet verandert, staat er toch.
     whenRepositoryChanged(this.root, () => this.load());
   }
 

@@ -146,6 +146,15 @@ export class AuditLog {
 
   protected readonly times = timesOf;
 
+  /**
+   * Een vaste sleutel per regel: een nieuwe regel komt bovenaan, en op de plek in de lijst zouden alle regels opnieuw getekend
+   * worden en zou een opengeklapte tekst naar de regel eronder springen.
+   */
+  protected keyOf(entry: AuditEntry): string {
+
+    return `${new Date(entry.at).getTime()}|${entry.client}|${entry.tool}|${entry.repository}|${entry.outcome}`;
+  }
+
   /** Wat er onder een regel staat: de fout, of bij een uitgezette groep welke dat was. */
   protected why(entry: AuditEntry): string {
 

@@ -187,12 +187,17 @@ export class WorkDossier {
     void this.changes.refresh();
     void this.loadKeptOut();
 
-    // Raakt een stash dezelfde bestanden, dan zegt het bewijs dat. Alleen opnieuw kijken als de stashes of de bestanden veranderen.
+    // Raakt een stash dezelfde bestanden, dan zegt het bewijs dat. Alleen opnieuw kijken als de stashes of de bestanden
+    // veranderen: overlapKey is tekst, dus een status die bij een poll als nieuw object terugkomt telt niet.
     effect(() => {
-      const hashes = this.stash.stashes().slice(0, MAX_STASHES).map((item) => item.hash);
-      const paths = (this.changes.status()?.files ?? []).map((file) => file.path).join('\n');
+      this.overlapKey();
 
-      untracked(() => void this.loadOverlap(hashes, paths));
+      untracked(() => {
+        const hashes = this.stash.stashes().slice(0, MAX_STASHES).map((item) => item.hash);
+        const paths = (this.changes.status()?.files ?? []).map((file) => file.path).join('\n');
+
+        void this.loadOverlap(hashes, paths);
+      });
     });
   }
 
@@ -261,6 +266,14 @@ export class WorkDossier {
       this.keptOut.set([]);
     }
   }
+
+  /** De stashes en de gewijzigde bestanden waar de overlap van afhangt, als tekst. */
+  private readonly overlapKey = computed(() => {
+    const hashes = this.stash.stashes().slice(0, MAX_STASHES).map((item) => item.hash).join('\n');
+    const paths = (this.changes.status()?.files ?? []).map((file) => file.path).join('\n');
+
+    return `${hashes}\u0000${paths}`;
+  });
 
   /** Het nieuwste verzoek wint: een antwoord dat te laat komt, wordt weggegooid. */
   private overlapRun = 0;

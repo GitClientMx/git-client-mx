@@ -35,6 +35,14 @@ describe('UndoStore', () => {
     await vi.waitFor(() => expect(store.offer()?.id).toBe('nieuw'));
   });
 
+  it('haalt de lijst bij het openen één keer op', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    TestBed.tick();
+
+    expect(backend.undoList).toHaveBeenCalledTimes(1);
+    expect(backend.redoList).toHaveBeenCalledTimes(1);
+  });
+
   it('biedt een nieuwe actie die al niet meer kan niet aan', async () => {
     backend.undoList.mockResolvedValue([item('nieuw', { blocked: 'head_moved' }), item('oud')]);
     await store.load();
