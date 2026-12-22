@@ -35,15 +35,16 @@ export class HealthStore {
 
   /** Wat er bij de actieve repository gevonden is, en nog niet weggeklikt; `null` als er niets is. */
   readonly finding = computed(() => {
-    const root = this.repositories.repository()?.root ?? null;
+    const root = this.repositories.root();
 
     return this.findings().find((finding) => finding.root === root) ?? null;
   });
 
   constructor() {
 
+    // Alleen een andere repository breekt af; een commit tijdens de controle laat hem doorlopen.
     effect(() => {
-      const root = this.repositories.repository()?.root ?? null;
+      const root = this.repositories.root();
 
       untracked(() => this.schedule(root));
     });

@@ -22,8 +22,9 @@ export class RemoteUrlStore {
 
   constructor() {
 
+    // Alleen een andere repository begint opnieuw; na een commit zou het adres anders even leeg knipperen.
     effect(() => {
-      const root = this.repositories.repository()?.root ?? null;
+      const root = this.repositories.root();
 
       untracked(() => {
         this.address.reset();
@@ -31,7 +32,7 @@ export class RemoteUrlStore {
       });
     });
 
-    whenRepositoryChanged(() => this.repositories.repository()?.root, (changed) => this.load(changed));
+    whenRepositoryChanged(() => this.repositories.root(), (changed) => this.load(changed));
   }
 
   private async load(root: string | null): Promise<void> {
