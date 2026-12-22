@@ -4,10 +4,10 @@ import { Poller } from '../../core/state/poller';
 import { RepositoryActivityStore } from '../../core/state/repository-activity-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { Backend, RunInfo, SyncOperation } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
+import { elapsedText, plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { Lookup } from '../lookup/lookup';
-import { STEP_COUNT, Segment, ciSummary, elapsedText, failedText, resultText, runningText, stepOf, stepSegments } from './sync-steps';
+import { STEP_COUNT, Segment, ciSummary, failedText, resultText, runningText, stepOf, stepSegments } from './sync-steps';
 
 /** Zo lang blijft de melding na een geslaagde synchronisatie staan. */
 export const RESULT_DURATION = 4000;

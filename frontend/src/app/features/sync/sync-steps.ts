@@ -1,6 +1,6 @@
 import { SyncResult } from '../../core/state/sync-store';
 import { PullOutcome, RunInfo, SyncOperation } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
+import { elapsedText, plural } from '../../shared/format';
 
 /**
  * De voortgang naast Push (canvas D38, B): bovenaan in woorden wat er gebeurt, eronder één streepje per stap. Tijdens een
@@ -83,14 +83,6 @@ export function failedText(operation: SyncOperation | null): string {
     default:
       return 'Failed';
   }
-}
-
-/** Hoe lang iets duurt: "42 s" of "1:12". */
-export function elapsedText(ms: number): string {
-
-  const seconds = Math.max(0, Math.round(ms / 1000));
-
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 /** Wat CI van een gevolgde push zegt: de tekst, de streepjes per workflow, en de workflow die faalde (voor zijn log). */

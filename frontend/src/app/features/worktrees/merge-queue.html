@@ -22,7 +22,7 @@
               <span class="card__title">
                 {{ verdict.title }}
                 @if (item.state === states.QueueTesting) {
-                  <span class="card__elapsed" title="How long this test round has been running">{{ elapsed(item) }}</span>
+                  <app-elapsed class="card__elapsed" title="How long this test round has been running" [since]="item.startedAt" />
                 }
                 @if (verdict.look > 0) {
                   <span class="card__look">· {{ lookText(verdict.look) }}</span>
