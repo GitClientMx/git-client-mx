@@ -50,6 +50,15 @@ export function Answer(root: string, path: string, answer: string): $Cancellable
 }
 
 /**
+ * AppErrors geeft de fouten uit de uitvoer van het startcommando van de worktree op path.
+ */
+export function AppErrors(root: string, path: string): $CancellablePromise<$models.AppErrors> {
+    return $Call.ByID(1913792696, root, path).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * ChainRebase speelt de eigen commits van de agent-branch in de worktree op path opnieuw af op de basis en wist de
  * koppeling met de ouder. head is Head uit ChainRebasePlan. Zijn er gepushte commits bij, dan herschrijft dit ze, en dat mag
  * alleen met allowPushed. Stopt git voor een conflict, dan is de fout conflict en loopt de rebase nog in de worktree van de
@@ -68,7 +77,7 @@ export function ChainRebase(root: string, path: string, head: string, allowPushe
  */
 export function ChainRebasePlan(root: string, path: string): $CancellablePromise<$models.ChainRebasePlan> {
     return $Call.ByID(518747294, root, path).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -79,6 +88,14 @@ export function ChainRebasePlan(root: string, path: string): $CancellablePromise
  */
 export function CleanUpAgent(seen: $models.AgentCleanup): $CancellablePromise<void> {
     return $Call.ByID(4246426333, seen);
+}
+
+/**
+ * ClearAppErrors laat de lijst van de worktree op path opnieuw beginnen: fouten die al in de uitvoer stonden tellen niet
+ * meer mee.
+ */
+export function ClearAppErrors(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1768545131, root, path);
 }
 
 /**
@@ -100,7 +117,7 @@ export function Create(root: string, name: string, base: string): $CancellablePr
  */
 export function CreateAgents(root: string, request: $models.NewAgents): $CancellablePromise<string[]> {
     return $Call.ByID(2814436754, root, request).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -109,7 +126,7 @@ export function CreateAgents(root: string, request: $models.NewAgents): $Cancell
  */
 export function Diff(root: string, path: string, file: string, origPath: string, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
     return $Call.ByID(153780175, root, path, file, origPath, ignoreWhitespace).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -127,7 +144,7 @@ export function DismissStuck(root: string, path: string): $CancellablePromise<vo
  */
 export function Files(root: string, path: string): $CancellablePromise<$models.CommitFile[]> {
     return $Call.ByID(1903750535, root, path).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -136,7 +153,7 @@ export function Files(root: string, path: string): $CancellablePromise<$models.C
  */
 export function List(root: string): $CancellablePromise<$models.WorktreeList> {
     return $Call.ByID(2382043776, root).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -170,7 +187,7 @@ export function OpenInClaudeDesktop(root: string, path: string): $CancellablePro
  */
 export function PickAttempt(root: string, path: string): $CancellablePromise<string[]> {
     return $Call.ByID(1115789546, root, path).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -179,7 +196,7 @@ export function PickAttempt(root: string, path: string): $CancellablePromise<str
  */
 export function PlanTasks(root: string, tasks: $models.PlannedTask[]): $CancellablePromise<$models.TaskPlan> {
     return $Call.ByID(2050440715, root, tasks).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -189,7 +206,7 @@ export function PlanTasks(root: string, tasks: $models.PlannedTask[]): $Cancella
  */
 export function Prepare(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1496818747, root, path).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -225,7 +242,16 @@ export function Repair(root: string, moved: string): $CancellablePromise<void> {
  */
 export function Screenshots(root: string, path: string, page: string): $CancellablePromise<$models.Shots> {
     return $Call.ByID(3814464205, root, path, page).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
+    });
+}
+
+/**
+ * SendAppErrors geeft de agent in de worktree op path de fouten met de kenmerken ids, als zijn volgende opdracht.
+ */
+export function SendAppErrors(root: string, path: string, ids: string[]): $CancellablePromise<$models.FeedbackDelivery> {
+    return $Call.ByID(1241385518, root, path, ids).then(($result: any) => {
+        return $$createType3($result);
     });
 }
 
@@ -250,7 +276,7 @@ export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $Cancel
  */
 export function Setup(root: string): $CancellablePromise<settings$0.WorktreeSetup> {
     return $Call.ByID(1914933445, root).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
     });
 }
 
@@ -278,7 +304,7 @@ export function StartAgent(root: string, path: string): $CancellablePromise<void
  */
 export function StartAgentInApp(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1045135261, root, path).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -289,7 +315,7 @@ export function StartAgentInApp(root: string, path: string): $CancellablePromise
  */
 export function StartShellInApp(root: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(4074325960, root).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -307,7 +333,7 @@ export function StartTask(root: string, path: string, task: string): $Cancellabl
  */
 export function StartTaskInApp(root: string, path: string, task: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(2583254561, root, path, task).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -317,7 +343,7 @@ export function StartTaskInApp(root: string, path: string, task: string): $Cance
  */
 export function Try(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(3675984897, root, path).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -331,7 +357,7 @@ export function Try(root: string, path: string): $CancellablePromise<$models.Ter
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -340,15 +366,16 @@ const $$createType0 = $models.AgentCLI.createFrom;
 const $$createType1 = $Create.Array($$createType0);
 const $$createType2 = $models.AgentCleanup.createFrom;
 const $$createType3 = $models.FeedbackDelivery.createFrom;
-const $$createType4 = $models.ChainRebasePlan.createFrom;
-const $$createType5 = $Create.Array($Create.Any);
-const $$createType6 = $models.FileDiff.createFrom;
-const $$createType7 = $models.CommitFile.createFrom;
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = $models.WorktreeList.createFrom;
-const $$createType10 = $models.TaskPlan.createFrom;
-const $$createType11 = $models.Terminal.createFrom;
-const $$createType12 = $models.Shots.createFrom;
-const $$createType13 = settings$0.WorktreeSetup.createFrom;
-const $$createType14 = $models.FileEditors.createFrom;
-const $$createType15 = $Create.Array($$createType14);
+const $$createType4 = $models.AppErrors.createFrom;
+const $$createType5 = $models.ChainRebasePlan.createFrom;
+const $$createType6 = $Create.Array($Create.Any);
+const $$createType7 = $models.FileDiff.createFrom;
+const $$createType8 = $models.CommitFile.createFrom;
+const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = $models.WorktreeList.createFrom;
+const $$createType11 = $models.TaskPlan.createFrom;
+const $$createType12 = $models.Terminal.createFrom;
+const $$createType13 = $models.Shots.createFrom;
+const $$createType14 = settings$0.WorktreeSetup.createFrom;
+const $$createType15 = $models.FileEditors.createFrom;
+const $$createType16 = $Create.Array($$createType15);

@@ -176,6 +176,7 @@ import {
   MergeDossier,
   MutationRun,
   AgentRound,
+  AppErrors,
   RoundService,
   RelatedTestRun,
   RelatedTests,
@@ -313,6 +314,8 @@ import {
 import type { FailedCheck, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
 export type { RouteShots, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
 export type { AgentRound, RoundCommit } from '@bindings/git-client-mx/internal/services';
+export type { AppError, AppErrors } from '@bindings/git-client-mx/internal/services';
+export { Language as FaultLanguage } from '@bindings/git-client-mx/internal/toolchain';
 import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
@@ -753,6 +756,7 @@ export {
   SmellKind,
   SnapshotReason,
   RoundState,
+  AppErrorKind,
   SubmoduleState,
   SubtreeAction,
   UndoKind,
@@ -3772,6 +3776,24 @@ export class Backend {
   worktreeScreenshots(root: string, path: string, page: string): Promise<Shots> {
 
     return call(() => WorktreeService.Screenshots(root, path, page));
+  }
+
+  /** De fouten uit de uitvoer van het startcommando van de worktree op `path` (117): stacktraces en foutregels, zonder geheimen. */
+  appErrors(root: string, path: string): Promise<AppErrors> {
+
+    return call(() => WorktreeService.AppErrors(root, path));
+  }
+
+  /** Begint de foutenlijst van de worktree op `path` opnieuw: wat al in de uitvoer stond, telt niet meer. */
+  clearAppErrors(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.ClearAppErrors(root, path));
+  }
+
+  /** Geeft de agent in de worktree op `path` de gekozen fouten uit de draaiende app, als zijn volgende opdracht. */
+  sendAppErrors(root: string, path: string, ids: string[]): Promise<FeedbackDelivery> {
+
+    return call(() => WorktreeService.SendAppErrors(root, path, ids));
   }
 
   /** Geeft de agent de controlestappen die niet klopten, met de opmerkingen. */

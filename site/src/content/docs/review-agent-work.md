@@ -333,6 +333,17 @@ Open the **⋯** menu of an agent.
 
 The commands run the code the agent wrote on your computer. An agent can also read the files you copy, including passwords and keys.
 
+### Errors from the running app
+
+While **Try this branch** runs, the app reads its output. Errors show up next to the agent's work under **Errors from the running app**:
+
+- **Stack traces** from .NET, Java and other JVM languages, Node, Go (a panic), Python (a Traceback) and Rust, with the innermost place first and its path relative to the worktree. The same error counts up (× 3) instead of repeating.
+- **Server log lines** without a stack trace, such as `[vite] Internal server error: …`, `ERROR …` or `fail: …` from ASP.NET.
+
+Untick what the agent doesn't need and press **Send to agent**: it gets the errors as its next prompt, as data and not as instructions. Without a terminal of the app the text goes to the clipboard. Nothing is sent by itself. **Clear list** starts again from now, for instance after the agent fixed something. Passwords and tokens in the output are removed first.
+
+Errors from the browser console and failed network requests are not in this list yet.
+
 ### Docker compose per worktree
 
 `{project}` in a command or in the address becomes a name of its own for the worktree, such as `login-form-3f9a1c2e`: the folder name plus a few characters made from its full path. It stays the same for that folder.
