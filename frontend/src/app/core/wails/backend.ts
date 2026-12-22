@@ -206,6 +206,7 @@ import {
   NoticeService,
   NewAgents,
   SafetyNetOffer,
+  SafetyNetSetup,
   PointedElements,
   AgentCLI,
   OperationService,
@@ -504,6 +505,7 @@ export type {
   MergeQueueList,
   NewAgents,
   SafetyNetOffer,
+  SafetyNetSetup,
   PointedElement,
   PointedElements,
   PointSource,
@@ -3730,8 +3732,8 @@ export class Backend {
     return call(() => WorktreeService.AllowAppCode(root, path));
   }
 
-  /** Het testcommando dat de toolchain in de worktree op `path` herkent: een voorstel voor de merge queue. */
-  safetyNetCommand(root: string, path: string): Promise<TestSuggestion> {
+  /** Het testcommando dat de toolchain in de worktree op `path` herkent, met de dekkingsrapporten: een voorstel voor de merge queue. */
+  safetyNetCommand(root: string, path: string): Promise<SafetyNetSetup> {
 
     return call(() => WorktreeService.SafetyNetCommand(root, path));
   }

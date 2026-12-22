@@ -10516,14 +10516,25 @@ export class MutationRun {
     "failing": number;
 
     /**
-     * TestFiles is hoeveel Go-testbestanden de branch toevoegde of veranderde.
+     * TestFiles is hoeveel testbestanden de branch toevoegde of veranderde.
      */
     "testFiles": number;
 
     /**
-     * OtherFiles is hoeveel veranderde code van andere talen niet gemuteerd kon worden.
+     * OtherFiles is hoeveel veranderde code in een taal zonder mutaties niet gemuteerd kon worden.
      */
     "otherFiles": number;
+
+    /**
+     * SafetyNet: een testvangnet-branch; de mutaties staan op app-regels die een test uitvoert, niet op de diff.
+     */
+    "safetyNet": boolean;
+
+    /**
+     * NoReport: bij een testvangnet schreven de tests geen leesbaar dekkingsrapport, dus kwamen de mutaties uit alle
+     * app-code.
+     */
+    "noReport": boolean;
 
     /**
      * Problem is waarom de check stopte zonder volledige uitslag; leeg anders.
@@ -10583,6 +10594,12 @@ export class MutationRun {
         }
         if (!("otherFiles" in $$source)) {
             this["otherFiles"] = 0;
+        }
+        if (!("safetyNet" in $$source)) {
+            this["safetyNet"] = false;
+        }
+        if (!("noReport" in $$source)) {
+            this["noReport"] = false;
         }
         if (!("problem" in $$source)) {
             this["problem"] = "";
@@ -12775,6 +12792,11 @@ export class QueueAdversary {
  */
 export class QueueCoverage {
     /**
+     * Whole: de tellers gaan over alle app-code die de rapporten kennen, niet over de veranderde regels (een testvangnet).
+     */
+    "whole": boolean;
+
+    /**
      * Commit is de proef-merge waarop getest is. Wijkt hij af van QueueItem.Merge, dan hoort de
      * uitslag niet bij wat er nu klaarstaat.
      */
@@ -12809,6 +12831,9 @@ export class QueueCoverage {
 
     /** Creates a new QueueCoverage instance. */
     constructor($$source: Partial<QueueCoverage> = {}) {
+        if (!("whole" in $$source)) {
+            this["whole"] = false;
+        }
         if (!("commit" in $$source)) {
             this["commit"] = "";
         }
@@ -12838,22 +12863,22 @@ export class QueueCoverage {
      * Creates a new QueueCoverage instance from a string or object.
      */
     static createFrom($$source: any = {}): QueueCoverage {
-        const $$createField1_0 = $$createType13;
         const $$createField2_0 = $$createType13;
-        const $$createField5_0 = $$createType183;
-        const $$createField6_0 = $$createType13;
+        const $$createField3_0 = $$createType13;
+        const $$createField6_0 = $$createType183;
+        const $$createField7_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("reports" in $$parsedSource) {
-            $$parsedSource["reports"] = $$createField1_0($$parsedSource["reports"]);
+            $$parsedSource["reports"] = $$createField2_0($$parsedSource["reports"]);
         }
         if ("problems" in $$parsedSource) {
-            $$parsedSource["problems"] = $$createField2_0($$parsedSource["problems"]);
+            $$parsedSource["problems"] = $$createField3_0($$parsedSource["problems"]);
         }
         if ("files" in $$parsedSource) {
-            $$parsedSource["files"] = $$createField5_0($$parsedSource["files"]);
+            $$parsedSource["files"] = $$createField6_0($$parsedSource["files"]);
         }
         if ("unmeasured" in $$parsedSource) {
-            $$parsedSource["unmeasured"] = $$createField6_0($$parsedSource["unmeasured"]);
+            $$parsedSource["unmeasured"] = $$createField7_0($$parsedSource["unmeasured"]);
         }
         return new QueueCoverage($$parsedSource as Partial<QueueCoverage>);
     }
@@ -16509,6 +16534,47 @@ export class SafetyNetOffer {
             $$parsedSource["ecosystems"] = $$createField1_0($$parsedSource["ecosystems"]);
         }
         return new SafetyNetOffer($$parsedSource as Partial<SafetyNetOffer>);
+    }
+}
+
+/**
+ * SafetyNetSetup is wat het merge-dossier van een testvangnet voorstelt voor de wachtrij: het testcommando, waar het vandaan
+ * komt, en de dekkingsrapporten die het schrijft.
+ */
+export class SafetyNetSetup {
+    "command": string;
+    "from": string[];
+    "reports": string[];
+
+    /** Creates a new SafetyNetSetup instance. */
+    constructor($$source: Partial<SafetyNetSetup> = {}) {
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("from" in $$source)) {
+            this["from"] = [];
+        }
+        if (!("reports" in $$source)) {
+            this["reports"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SafetyNetSetup instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SafetyNetSetup {
+        const $$createField1_0 = $$createType13;
+        const $$createField2_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("from" in $$parsedSource) {
+            $$parsedSource["from"] = $$createField1_0($$parsedSource["from"]);
+        }
+        if ("reports" in $$parsedSource) {
+            $$parsedSource["reports"] = $$createField2_0($$parsedSource["reports"]);
+        }
+        return new SafetyNetSetup($$parsedSource as Partial<SafetyNetSetup>);
     }
 }
 

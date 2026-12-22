@@ -924,7 +924,8 @@ func (q *MergeQueue) prepare(ctx, reviewCtx context.Context, main, root string, 
 		var test QueueTest
 		var coverage *coverageRun
 		if reports := q.coverageReports(main); len(reports) > 0 {
-			coverage = &coverageRun{reports: reports}
+			// Een testvangnet verandert alleen tests: daar telt de dekking van alle app-code (119).
+			coverage = &coverageRun{reports: reports, whole: q.workspace.safetyNetOf(ctx, root, item.Branch) != ""}
 		}
 		if test, err = q.runTests(ctx, main, root, merge, command, coverage); err == nil {
 			item.Test = &test

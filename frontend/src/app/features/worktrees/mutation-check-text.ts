@@ -9,7 +9,13 @@ export function mutationSummary(run: MutationRun): string {
   if (total === 0) {
 
     // Zonder plaatsen in de gewijzigde regels is er niets geprobeerd; dat is iets anders dan mutaties zonder oordeel.
-    return run.candidates === 0 ? 'Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change' : 'No mutation gave a verdict';
+    if (run.candidates > 0) {
+      return 'No mutation gave a verdict';
+    }
+
+    return run.safetyNet
+      ? 'Nothing to try: the app lines the tests run have no comparison, && or ||, number or true/false to change'
+      : 'Nothing to try: the changed lines have no comparison, && or ||, number, true/false or return to change';
   }
 
   return `${run.survived} of ${plural(total, 'mutation')} survived`;
@@ -63,16 +69,24 @@ export function mutationNotes(run: MutationRun): string[] {
     notes.push(`${plural(run.failing, 'mutation')} are in packages whose tests already fail, and are not counted.`);
   }
 
+  if (run.safetyNet) {
+    notes.push(run.noReport
+      ? 'Safety net: the tests wrote no coverage report that could be read, so the mutations come from all app code.'
+      : 'Safety net: the mutations are on app lines that the tests run, so a survivor is a line that runs but is not checked.');
+  }
+
   if (run.skipped > 0) {
-    notes.push(`Not tried because of the limit of ${run.max}: ${plural(run.skipped, 'more place')} in the changed lines.`);
+    const where = run.safetyNet ? 'in the app code' : 'in the changed lines';
+
+    notes.push(`Not tried because of the limit of ${run.max}: ${plural(run.skipped, 'more place')} ${where}.`);
   }
 
   if (run.otherFiles > 0) {
-    notes.push(`Only Go is checked: ${plural(run.otherFiles, 'changed file')} in other languages was not mutated.`);
+    notes.push(`${plural(run.otherFiles, 'changed file')} in a language the check cannot mutate.`);
   }
 
-  if (run.testFiles === 0 && run.phase === 'done') {
-    notes.push('This branch adds or changes no Go tests; the check shows whether the existing tests cover the changed lines.');
+  if (run.testFiles === 0 && run.phase === 'done' && !run.safetyNet) {
+    notes.push('This branch adds or changes no tests; the check shows whether the existing tests cover the changed lines.');
   }
 
   return notes;

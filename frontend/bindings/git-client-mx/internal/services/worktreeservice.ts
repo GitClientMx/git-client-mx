@@ -275,10 +275,11 @@ export function SafetyNet(root: string): $CancellablePromise<$models.SafetyNetOf
 }
 
 /**
- * SafetyNetCommand is het testcommando dat de toolchain in de worktree op path herkent, nu er tests zijn: een voorstel voor
- * de merge queue, zoals SuggestTestCommand dat voor de hoofdmap doet.
+ * SafetyNetCommand geeft het testcommando dat de worktree op path nu heeft, met de dekkingsrapporten die de opdracht van
+ * het testvangnet vroeg. Schrijft het gewone commando van één ecosysteem geen rapport (Go, Rust), dan komt het commando
+ * dat dat wel doet.
  */
-export function SafetyNetCommand(root: string, path: string): $CancellablePromise<$models.TestSuggestion> {
+export function SafetyNetCommand(root: string, path: string): $CancellablePromise<$models.SafetyNetSetup> {
     return $Call.ByID(2660938430, root, path).then(($result: any) => {
         return $$createType15($result);
     });
@@ -452,7 +453,7 @@ const $$createType11 = $models.TaskPlan.createFrom;
 const $$createType12 = $models.PointedElements.createFrom;
 const $$createType13 = $models.Terminal.createFrom;
 const $$createType14 = $models.SafetyNetOffer.createFrom;
-const $$createType15 = $models.TestSuggestion.createFrom;
+const $$createType15 = $models.SafetyNetSetup.createFrom;
 const $$createType16 = $models.Shots.createFrom;
 const $$createType17 = settings$0.WorktreeSetup.createFrom;
 const $$createType18 = $models.FileEditors.createFrom;

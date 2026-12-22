@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -137,36 +138,84 @@ func ecosystemName(e toolchain.Ecosystem) string {
 	return string(e)
 }
 
-// safetyNetRunner is per ecosysteem de gewone testrunner met zijn dekkingsrapport.
+// safetyNetRunner is per ecosysteem de gewone testrunner.
 func safetyNetRunner(e toolchain.Ecosystem) string {
 	switch e {
 	case toolchain.PHP:
-		return "PHPUnit (or Pest if the project already uses it) under tests/, with a Clover XML coverage report"
+		return "PHPUnit (or Pest if the project already uses it) under tests/"
 	case toolchain.Node:
-		return "Vitest, with *.test.ts or *.test.js files next to the code, and @vitest/coverage-v8 for coverage"
+		return "Vitest, with *.test.ts or *.test.js files next to the code"
 	case toolchain.Go:
-		return "go test, with table-driven *_test.go files next to the code, and go test -coverprofile=coverage.out ./... for coverage"
+		return "go test, with table-driven *_test.go files next to the code"
 	case toolchain.DotNet:
-		return "xUnit in a separate test project under tests/, added to the solution, with coverlet (XPlat Code Coverage) for coverage"
+		return "xUnit in a separate test project under tests/, added to the solution"
 	case toolchain.Maven:
-		return "JUnit 5 (junit-jupiter) in src/test/java, with JaCoCo for coverage"
+		return "JUnit 5 (junit-jupiter) in src/test/java"
 	case toolchain.Gradle:
-		return "JUnit 5 (useJUnitPlatform) in src/test, with JaCoCo for coverage"
+		return "JUnit 5 (useJUnitPlatform) in src/test"
 	case toolchain.Python:
-		return "pytest under tests/, with pytest-cov (--cov --cov-report=xml) for coverage"
+		return "pytest under tests/"
 	case toolchain.Rust:
-		return "cargo test, with unit tests in #[cfg(test)] modules and integration tests in tests/, and cargo llvm-cov for coverage if it is installed"
+		return "cargo test, with unit tests in #[cfg(test)] modules and integration tests in tests/"
 	}
 
-	return "the usual test runner of the project, with a coverage report"
+	return "the usual test runner of the project"
+}
+
+// netCoverage is per ecosysteem waar het dekkingsrapport komt, in een formaat dat de app leest (coverage_report.go), en
+// hoe de runner het schrijft. command is het testcommando dat het rapport schrijft, als het gewone dat niet doet; leeg
+// betekent dat de configuratie van de runner het regelt.
+type netCoverage struct {
+	report, how, command string
+}
+
+// lookCargoLlvmCov zoekt cargo-llvm-cov; een test zet een andere.
+var lookCargoLlvmCov = func() bool {
+	_, err := exec.LookPath("cargo-llvm-cov")
+
+	return err == nil
+}
+
+func safetyNetCoverage(e toolchain.Ecosystem) netCoverage {
+	switch e {
+	case toolchain.PHP:
+		return netCoverage{report: "coverage/clover.xml", how: "a <coverage> section in phpunit.xml with a Clover report at coverage/clover.xml (needs Xdebug or PCOV)"}
+	case toolchain.Node:
+		return netCoverage{report: "coverage/lcov.info", how: "coverage switched on in the runner configuration with the lcov reporter " +
+			"(Vitest: coverage.enabled with @vitest/coverage-v8; Jest: collectCoverage), so the normal test command writes it"}
+	case toolchain.Go:
+		return netCoverage{report: "coverage.out", how: "go test -coverprofile=coverage.out ./...", command: "go test -coverprofile=coverage.out ./..."}
+	case toolchain.DotNet:
+		return netCoverage{report: "coverage/lcov.info", how: "coverlet.msbuild in the test project with CollectCoverage, CoverletOutputFormat lcov " +
+			"and CoverletOutput set to coverage/lcov.info in the repository root"}
+	case toolchain.Maven:
+		return netCoverage{report: "target/site/jacoco/jacoco.xml", how: "the jacoco-maven-plugin with prepare-agent, and report bound to the test phase"}
+	case toolchain.Gradle:
+		return netCoverage{report: "build/reports/jacoco/test/jacocoTestReport.xml", how: "the jacoco plugin, with test finalizedBy jacocoTestReport and an XML report"}
+	case toolchain.Python:
+		return netCoverage{report: "coverage/lcov.info", how: "pytest-cov with --cov --cov-report=lcov:coverage/lcov.info in the addopts of pytest.ini or pyproject.toml"}
+	case toolchain.Rust:
+		c := netCoverage{report: "coverage/lcov.info", how: "cargo llvm-cov --lcov --output-path coverage/lcov.info (install it with cargo install cargo-llvm-cov)"}
+		if lookCargoLlvmCov() {
+			c.command = "cargo llvm-cov --lcov --output-path coverage/lcov.info"
+		}
+
+		return c
+	}
+
+	return netCoverage{}
 }
 
 // safetyNetTask is de opdracht voor de agent die het testvangnet aanlegt.
 func safetyNetTask(projects []toolchain.Project, web bool) string {
-	var names, runners []string
+	var names, runners, reports []string
 	for _, project := range projects {
-		names = append(names, ecosystemName(project.Ecosystem))
-		runners = append(runners, "   - "+ecosystemName(project.Ecosystem)+": "+safetyNetRunner(project.Ecosystem))
+		name := ecosystemName(project.Ecosystem)
+		names = append(names, name)
+		runners = append(runners, "   - "+name+": "+safetyNetRunner(project.Ecosystem))
+		if c := safetyNetCoverage(project.Ecosystem); c.report != "" {
+			reports = append(reports, "   - "+name+": "+c.report+", with "+c.how)
+		}
 	}
 
 	var b strings.Builder
@@ -187,7 +236,12 @@ func safetyNetTask(projects []toolchain.Project, web bool) string {
 		b.WriteString("3. Add one smoke test that starts the app or its main entry point and checks that it comes up.\n")
 	}
 	b.WriteString("4. Make the whole suite run with one command from the repository root, and give it in your final report as \"Test command: <command>\".\n")
-	b.WriteString("5. Let the runner write a coverage report and give its path in your final report.")
+	if len(reports) > 0 {
+		b.WriteString("5. Let that test command write a coverage report at this path, so the merge queue reads it:\n" + strings.Join(reports, "\n") + "\n")
+		b.WriteString("   Keep the report out of git (.gitignore).")
+	} else {
+		b.WriteString("5. Let the runner write a coverage report and give its path in your final report.")
+	}
 
 	return b.String()
 }
@@ -264,15 +318,38 @@ func (s *WorktreeService) AllowAppCode(ctx context.Context, root, path string) e
 	return nil
 }
 
-// SafetyNetCommand is het testcommando dat de toolchain in de worktree op path herkent, nu er tests zijn: een voorstel voor
-// de merge queue, zoals SuggestTestCommand dat voor de hoofdmap doet.
-func (s *WorktreeService) SafetyNetCommand(ctx context.Context, root, path string) (TestSuggestion, error) {
+// SafetyNetSetup is wat het merge-dossier van een testvangnet voorstelt voor de wachtrij: het testcommando, waar het vandaan
+// komt, en de dekkingsrapporten die het schrijft.
+type SafetyNetSetup struct {
+	Command string   `json:"command"`
+	From    []string `json:"from"`
+	Reports []string `json:"reports"`
+}
+
+// SafetyNetCommand geeft het testcommando dat de worktree op path nu heeft, met de dekkingsrapporten die de opdracht van
+// het testvangnet vroeg. Schrijft het gewone commando van één ecosysteem geen rapport (Go, Rust), dan komt het commando
+// dat dat wel doet.
+func (s *WorktreeService) SafetyNetCommand(ctx context.Context, root, path string) (SafetyNetSetup, error) {
 	wt, err := s.find(ctx, root, path)
 	if err != nil {
-		return TestSuggestion{}, err
+		return SafetyNetSetup{}, err
+	}
+	windows := runtime.GOOS == "windows"
+	suggestion := suggestTestCommand(wt.Path, windows)
+	setup := SafetyNetSetup{Command: suggestion.Command, From: suggestion.From, Reports: []string{}}
+	projects := toolchain.Detect(wt.Path, windows)
+	for _, project := range projects {
+		if c := safetyNetCoverage(project.Ecosystem); c.report != "" && !slices.Contains(setup.Reports, c.report) {
+			setup.Reports = append(setup.Reports, c.report)
+		}
+	}
+	if len(projects) == 1 && setup.Command != "" {
+		if c := safetyNetCoverage(projects[0].Ecosystem); c.command != "" {
+			setup.Command = c.command
+		}
 	}
 
-	return suggestTestCommand(wt.Path, runtime.GOOS == "windows"), nil
+	return setup, nil
 }
 
 // testDirs zijn mappen waarin alles bij de tests hoort.

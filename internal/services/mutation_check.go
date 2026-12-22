@@ -1,12 +1,15 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -15,6 +18,7 @@ import (
 	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/textutil"
+	"git-client-mx/internal/toolchain"
 )
 
 // Mutatiecheck op nieuwe tests (nice 69): draait de tests van een agent-branch opnieuw op een kopie
@@ -29,7 +33,10 @@ import (
 // onderdeel van de wachtrij, kost rekentijd en draait daarom alleen op verzoek, met een limiet.
 //
 // Alles gebeurt in een wegwerp-worktree onder de trials-map; de werkmap van de gebruiker en de branch
-// van de agent blijven onaangeroerd. Nu alleen voor Go.
+// van de agent blijven onaangeroerd. Go gaat met de AST en go test per pakket; JavaScript, TypeScript, C#, de
+// JVM-talen, PHP, Python en Rust gaan met tekstmutaties en het testcommando van de wachtrij (mutation_text.go,
+// mutation_runner.go). Bij een testvangnet (119) verandert de branch alleen tests: dan komen de mutaties op de
+// app-regels die de dekkingsrapporten als uitgevoerd noemen.
 
 // De uitkomsten van één mutatie.
 const (
@@ -112,10 +119,15 @@ type MutationRun struct {
 	TimedOut     int `json:"timedOut"`
 	Untested     int `json:"untested"`
 	Failing      int `json:"failing"`
-	// TestFiles is hoeveel Go-testbestanden de branch toevoegde of veranderde.
+	// TestFiles is hoeveel testbestanden de branch toevoegde of veranderde.
 	TestFiles int `json:"testFiles"`
-	// OtherFiles is hoeveel veranderde code van andere talen niet gemuteerd kon worden.
+	// OtherFiles is hoeveel veranderde code in een taal zonder mutaties niet gemuteerd kon worden.
 	OtherFiles int `json:"otherFiles"`
+	// SafetyNet: een testvangnet-branch; de mutaties staan op app-regels die een test uitvoert, niet op de diff.
+	SafetyNet bool `json:"safetyNet"`
+	// NoReport: bij een testvangnet schreven de tests geen leesbaar dekkingsrapport, dus kwamen de mutaties uit alle
+	// app-code.
+	NoReport bool `json:"noReport"`
 	// Problem is waarom de check stopte zonder volledige uitslag; leeg anders.
 	Problem    string `json:"problem"`
 	DurationMs int64  `json:"durationMs"`
@@ -280,6 +292,9 @@ func (s *MutationService) execute(ctx context.Context, root string, dossier Merg
 	}
 }
 
+// maxFallbackFiles is hoeveel bestanden een testvangnet zonder dekkingsrapport hoogstens doorzoekt.
+const maxFallbackFiles = 500
+
 // mutate zoekt de mutaties en draait ze in een wegwerp-worktree; het geeft een probleem, of leeg.
 func (s *MutationService) mutate(ctx context.Context, root string, dossier MergeDossier, r *mutationRun) string {
 	runner := s.workspace.git
@@ -292,55 +307,112 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 	for _, file := range files {
 		switch {
 		case file.Change == git.ChangeDeleted:
-		case isGoTest(file.Path):
+		case isGoTest(file.Path) || isTestFile(file.Path):
 			tests++
-		case isGo(file.Path):
-		case hasTestLanguage(file.Path) && !isTestFile(file.Path):
+		case isGo(file.Path) || textLanguage(file.Path) != "":
+		case hasTestLanguage(file.Path):
 			other++
 		}
 	}
-	// Zonder pathspec: de runner zet GIT_LITERAL_PATHSPECS=1, dus "*.go" zou niets vinden. De
-	// bestanden filtert branchChangedLines hieronder op naam.
-	diff, err := runner.Read(ctx, root, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--diff-filter=AM",
-		"--src-prefix=a/", "--dst-prefix=b/", dossier.BaseCommit+"..."+dossier.Head)
-	if err != nil {
-		return "Could not read the diff: " + toError(err).Error()
+	whole := s.workspace.safetyNetOf(ctx, root, dossier.Branch) != ""
+
+	var text *textRunner
+	defer func() { text.release() }()
+	var target map[string]map[int]bool
+	noReport := false
+	if whole {
+		if text, err = s.openText(ctx, root, dossier.Head); err != nil {
+			return "Could not prepare the tests: " + toError(err).Error()
+		}
+		coverage := &coverageRun{reports: s.netReports(ctx, root, text.lease.dir)}
+		text.baseline(ctx, coverage)
+		if ctx.Err() != nil {
+			return ""
+		}
+		covered, ok, err := s.queue.coveredLines(ctx, root, dossier.Head, coverage)
+		if err != nil {
+			return "Could not read the coverage: " + toError(err).Error()
+		}
+		target, noReport = covered, !ok
+		if noReport {
+			if target, err = s.fallbackFiles(ctx, root, dossier.Head); err != nil {
+				return "Could not list the app code: " + toError(err).Error()
+			}
+		}
+	} else {
+		// Zonder pathspec: de runner zet GIT_LITERAL_PATHSPECS=1, dus "*.go" zou niets vinden. De
+		// bestanden filtert de lus hieronder op naam.
+		diff, err := runner.Read(ctx, root, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--diff-filter=AM",
+			"--src-prefix=a/", "--dst-prefix=b/", dossier.BaseCommit+"..."+dossier.Head)
+		if err != nil {
+			return "Could not read the diff: " + toError(err).Error()
+		}
+		target = branchChangedLines(string(diff))
 	}
 
-	changed := branchChangedLines(string(diff))
-	names := make([]string, 0, len(changed))
-	for name := range changed {
-		if isGo(name) && !isGoTest(name) && !strings.HasPrefix(name, "vendor/") {
-			names = append(names, name)
+	var goNames, textNames []string
+	for name := range target {
+		switch {
+		case strings.HasPrefix(name, "vendor/") || strings.Contains(name, "node_modules/"):
+		case isGo(name) && !isGoTest(name):
+			goNames = append(goNames, name)
+		case textLanguage(name) != "" && isCoverable(name):
+			textNames = append(textNames, name)
 		}
 	}
-	sort.Strings(names)
+	sort.Strings(goNames)
+	sort.Strings(textNames)
 
-	dir, err := trialPath(s.queue.worktrees.trials)
-	if err == nil {
-		err = runner.AddDetachedWorktree(ctx, root, dir, dossier.Head)
+	if len(textNames) > 0 && text == nil {
+		if text, err = s.openText(ctx, root, dossier.Head); err != nil {
+			return "Could not prepare the tests: " + toError(err).Error()
+		}
 	}
-	if err != nil {
-		return "Could not prepare a temporary worktree: " + toError(err).Error()
+	// Go draait in de proef-worktree van de andere talen als die er is, anders in een eigen.
+	goDir := ""
+	if len(goNames) > 0 {
+		if text != nil && text.lease.dir != "" {
+			goDir = text.lease.dir
+		} else {
+			dir, err := trialPath(s.queue.worktrees.trials)
+			if err == nil {
+				err = runner.AddDetachedWorktree(ctx, root, dir, dossier.Head)
+			}
+			if err != nil {
+				return "Could not prepare a temporary worktree: " + toError(err).Error()
+			}
+			defer removeTrialWorktree(runner, root, dir)
+			goDir = dir
+		}
 	}
-	defer removeTrialWorktree(runner, root, dir)
 
+	linesOf := func(name string, src []byte) map[int]bool {
+		if noReport {
+			return allLines(bytes.Count(src, []byte("\n")) + 1)
+		}
+
+		return target[name]
+	}
 	var candidates []mutationSite
-	for _, name := range names {
-		full, err := joinReadable(dir, name)
-		if err != nil {
-			continue
+	for _, name := range goNames {
+		if src, ok := readSource(goDir, name); ok {
+			candidates = append(candidates, findMutationSites(name, src, linesOf(name, src))...)
 		}
-		src, err := os.ReadFile(full)
-		if err != nil {
-			continue
+	}
+	textDir := ""
+	if text != nil {
+		textDir = text.lease.dir
+	}
+	for _, name := range textNames {
+		if src, ok := readSource(textDir, name); ok {
+			candidates = append(candidates, findTextMutationSites(name, src, linesOf(name, src), textLanguage(name))...)
 		}
-		candidates = append(candidates, findMutationSites(name, src, changed[name])...)
 	}
 
 	planned := pickMutations(candidates, r.state.Max)
 	s.mu.Lock()
 	r.state.TestFiles, r.state.OtherFiles = tests, other
+	r.state.SafetyNet, r.state.NoReport = whole, noReport
 	r.state.Candidates, r.state.Planned = len(candidates), len(planned)
 	r.state.Skipped = len(candidates) - len(planned)
 	s.mu.Unlock()
@@ -351,7 +423,13 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 		if ctx.Err() != nil {
 			return ""
 		}
-		result := s.try(ctx, dir, site, baselines)
+		var result MutationResult
+		if isGo(site.File) {
+			result = s.try(ctx, goDir, site, baselines)
+		} else {
+			text.baseline(ctx, nil)
+			result = text.try(ctx, site)
+		}
 		if ctx.Err() != nil {
 			return ""
 		}
@@ -362,6 +440,55 @@ func (s *MutationService) mutate(ctx context.Context, root string, dossier Merge
 	}
 
 	return ""
+}
+
+// readSource leest name in de worktree dir; een symlink naar buiten of een fout geeft niets.
+func readSource(dir, name string) ([]byte, bool) {
+	if dir == "" {
+		return nil, false
+	}
+	full, err := joinReadable(dir, name)
+	if err != nil {
+		return nil, false
+	}
+	src, err := os.ReadFile(full)
+
+	return src, err == nil
+}
+
+// netReports zijn de dekkingsrapporten voor een testvangnet: die de gebruiker voor de wachtrij opgaf, en die de opdracht
+// van het testvangnet per ecosysteem vroeg.
+func (s *MutationService) netReports(ctx context.Context, root, dir string) []string {
+	var reports []string
+	if main, err := s.workspace.mainWorktree(ctx, root); err == nil {
+		reports = append(reports, s.queue.coverageReports(main)...)
+	}
+	if dir != "" {
+		for _, project := range toolchain.Detect(dir, runtime.GOOS == "windows") {
+			if c := safetyNetCoverage(project.Ecosystem); c.report != "" && !slices.Contains(reports, c.report) {
+				reports = append(reports, c.report)
+			}
+		}
+	}
+
+	return reports
+}
+
+// fallbackFiles is de app-code van commit als er geen dekkingsrapport is: elk bestand met alle regels (nil), hoogstens
+// maxFallbackFiles.
+func (s *MutationService) fallbackFiles(ctx context.Context, root, commit string) (map[string]map[int]bool, error) {
+	names, err := s.queue.trackedCoverable(ctx, root, commit)
+	if err != nil {
+		return nil, err
+	}
+	target := map[string]map[int]bool{}
+	for _, name := range names {
+		if (isGo(name) || textLanguage(name) != "") && len(target) < maxFallbackFiles {
+			target[name] = nil
+		}
+	}
+
+	return target, nil
 }
 
 // try draait de tests van het pakket van site met de operator omgedraaid. De eerste keer per pakket

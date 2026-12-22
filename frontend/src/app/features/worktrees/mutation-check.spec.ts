@@ -11,6 +11,8 @@ function state(patch: Partial<MutationRun> = {}): MutationRun {
   return {
     phase: 'done',
     running: false,
+    safetyNet: false,
+    noReport: false,
     worktree: PATH,
     branch: 'agent/one',
     max: 10,
@@ -62,10 +64,10 @@ describe('MutationCheckSection', () => {
     return Array.from(element.querySelectorAll('button')).find((b) => b.textContent?.includes(label));
   }
 
-  it('zegt dat alleen Go wordt gecontroleerd en dat een overlevende geen bewijs is', async () => {
+  it('noemt de talen en zegt dat een overlevende geen bewijs is', async () => {
     const element = await render();
 
-    expect(element.textContent).toContain('Only Go is checked');
+    expect(element.textContent).toContain('run the whole test command of the merge queue');
     expect(element.textContent).toContain('equivalent mutants');
     expect(backend.startMutationCheck).not.toHaveBeenCalled();
   });

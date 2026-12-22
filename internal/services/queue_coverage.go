@@ -45,6 +45,8 @@ type CoverageSettings interface {
 
 // QueueCoverage is de dekking van de regels die een proef-merge aan de basis toevoegt.
 type QueueCoverage struct {
+	// Whole: de tellers gaan over alle app-code die de rapporten kennen, niet over de veranderde regels (een testvangnet).
+	Whole bool `json:"whole"`
 	// Commit is de proef-merge waarop getest is. Wijkt hij af van QueueItem.Merge, dan hoort de
 	// uitslag niet bij wat er nu klaarstaat.
 	Commit string `json:"commit"`
@@ -159,6 +161,8 @@ func cleanCoverageReports(reports []string) ([]string, error) {
 // coverageRun vraagt runTests om na de run de rapporten uit de proef-map te lezen.
 type coverageRun struct {
 	reports []string
+	// whole: meet alle app-code van de proef-merge, niet alleen de regels die de branch veranderde (een testvangnet, 119).
+	whole bool
 	// Gevuld door runTests: de inhoud per rapport, waarom een rapport er niet is, en de mappen waarin
 	// het commando draaide.
 	content  map[string][]byte
@@ -262,31 +266,99 @@ func (q *MergeQueue) measureCoverage(ctx context.Context, root, base, merge stri
 	result := &QueueCoverage{Commit: merge, Reports: []string{}, Problems: []string{}, Files: []CoverageFile{}, Unmeasured: []string{}}
 	result.Problems = append(result.Problems, run.problems...)
 
-	runner := q.workspace.git
-	diff, err := runner.Read(ctx, root, "-c", "core.quotePath=false", "diff", "--unified=0", "--no-color", "--no-ext-diff",
-		"--find-renames", "--diff-filter=AMR", "--src-prefix=a/", "--dst-prefix=b/", base, merge)
-	if err != nil {
-		return nil, err
-	}
-	changed := branchChangedLines(string(diff))
-	names := []string{}
-	for name := range changed {
-		if isCoverable(name) {
-			names = append(names, name)
-		}
-	}
-	slices.Sort(names)
+	result.Whole = run.whole
 
-	sources := map[string][]string{}
-	for _, name := range names {
-		content, err := runner.BlobAt(ctx, root, merge+":"+name, maxCoverageSource)
-		if err == nil && content != nil {
-			sources[name] = strings.Split(string(content), "\n")
+	runner := q.workspace.git
+	var names []string
+	changed := map[string]map[int]bool{}
+	if run.whole {
+		tracked, err := q.trackedCoverable(ctx, root, merge)
+		if err != nil {
+			return nil, err
 		}
+		names = tracked
+	} else {
+		diff, err := runner.Read(ctx, root, "-c", "core.quotePath=false", "diff", "--unified=0", "--no-color", "--no-ext-diff",
+			"--find-renames", "--diff-filter=AMR", "--src-prefix=a/", "--dst-prefix=b/", base, merge)
+		if err != nil {
+			return nil, err
+		}
+		changed = branchChangedLines(string(diff))
+		for name := range changed {
+			if isCoverable(name) {
+				names = append(names, name)
+			}
+		}
+		slices.Sort(names)
+	}
+	sources := &coverageSources{q: q, root: root, merge: merge, lines: map[string][]string{}}
+	// Bij de diff zijn alle bronnen nodig; bij alle app-code alleen die van bestanden die een rapport noemt.
+	if !run.whole {
+		for _, name := range names {
+			sources.load(ctx, name)
+		}
+	}
+	spans, reports, problems := q.reportSpans(ctx, root, merge, run, names, sources)
+	result.Reports = append(result.Reports, reports...)
+	result.Problems = append(result.Problems, problems...)
+	if len(result.Reports) == 0 {
+		return result, nil
+	}
+
+	for _, name := range names {
+		list, ok := spans[name]
+		if !ok {
+			// Bij alle app-code zijn dat de bestanden die geen test laadt; de lijst blijft kort.
+			if !run.whole || len(result.Unmeasured) < maxCoverageFiles {
+				result.Unmeasured = append(result.Unmeasured, name)
+			}
+
+			continue
+		}
+		lines := changed[name]
+		if run.whole {
+			lines = allLines(len(sources.lines[name]))
+		}
+		measured, uncovered := uncoveredLines(sources.lines[name], lines, list)
+		result.Measured += measured
+		result.Uncovered += len(uncovered)
+		if len(uncovered) > 0 && len(result.Files) < maxCoverageFiles {
+			result.Files = append(result.Files, CoverageFile{Path: name, Lines: uncovered[:min(len(uncovered), maxCoverageLines)]})
+		}
+	}
+
+	return result, nil
+}
+
+// coverageSources leest de bronnen van merge, één keer per bestand.
+type coverageSources struct {
+	q           *MergeQueue
+	root, merge string
+	lines       map[string][]string
+}
+
+func (c *coverageSources) load(ctx context.Context, name string) {
+	if _, done := c.lines[name]; done {
+		return
+	}
+	c.lines[name] = nil
+	if content, err := c.q.workspace.git.BlobAt(ctx, c.root, c.merge+":"+name, maxCoverageSource); err == nil && content != nil {
+		c.lines[name] = strings.Split(string(content), "\n")
+	}
+}
+
+// reportSpans legt de gelezen rapporten van run op de bestanden in names, met de rapporten die bruikbaar waren en wat er
+// mis was. Een bestand telt pas als zijn bron in sources te lezen is.
+func (q *MergeQueue) reportSpans(ctx context.Context, root, merge string, run *coverageRun, names []string, sources *coverageSources) (
+	spans map[string][]coverageSpan, reports, problems []string,
+) {
+	listed := map[string]bool{}
+	for _, name := range names {
+		listed[name] = true
 	}
 	modules := q.goModuleNames(ctx, root, merge, names)
 
-	spans := map[string][]coverageSpan{}
+	spans = map[string][]coverageSpan{}
 	for _, report := range run.reports {
 		content, ok := run.content[report]
 		if !ok {
@@ -294,7 +366,7 @@ func (q *MergeQueue) measureCoverage(ctx context.Context, root, base, merge stri
 		}
 		data, err := parseCoverage(content)
 		if err != nil {
-			result.Problems = append(result.Problems, report+": "+err.Error())
+			problems = append(problems, report+": "+err.Error())
 
 			continue
 		}
@@ -304,42 +376,108 @@ func (q *MergeQueue) measureCoverage(ctx context.Context, root, base, merge stri
 			if data.format == coverageGo {
 				file = modules[name]
 			} else {
-				file = coverageFileName(name, report, run.roots, func(candidate string) bool { return sources[candidate] != nil })
+				file = coverageFileName(name, report, run.roots, func(candidate string) bool { return listed[candidate] })
+				if file == "" {
+					file = bySuffix(name, names)
+				}
 			}
-			if sources[file] != nil {
+			if file == "" {
+				continue
+			}
+			sources.load(ctx, file)
+			if sources.lines[file] != nil {
 				found[file] = append(found[file], list...)
 			}
 		}
-		if stale := staleCoverage(found, sources); stale != "" {
-			result.Problems = append(result.Problems, report+": does not match the tested commit ("+stale+" is shorter than the report says)")
+		if stale := staleCoverage(found, sources.lines); stale != "" {
+			problems = append(problems, report+": does not match the tested commit ("+stale+" is shorter than the report says)")
 
 			continue
 		}
-		result.Reports = append(result.Reports, report)
+		reports = append(reports, report)
 		for file, list := range found {
 			spans[file] = append(spans[file], list...)
 		}
 	}
-	if len(result.Reports) == 0 {
-		return result, nil
+
+	return spans, reports, problems
+}
+
+// coveredLines zijn per bestand de app-regels die volgens de rapporten van run een test uitvoerde, in alle app-code van
+// commit; ok is false als geen rapport te lezen was.
+func (q *MergeQueue) coveredLines(ctx context.Context, root, commit string, run *coverageRun) (map[string]map[int]bool, bool, error) {
+	names, err := q.trackedCoverable(ctx, root, commit)
+	if err != nil {
+		return nil, false, err
+	}
+	sources := &coverageSources{q: q, root: root, merge: commit, lines: map[string][]string{}}
+	spans, reports, _ := q.reportSpans(ctx, root, commit, run, names, sources)
+	covered := map[string]map[int]bool{}
+	for file, list := range spans {
+		source := sources.lines[file]
+		for _, span := range list {
+			for line := span.from; line <= span.to && line <= len(source); line++ {
+				if span.hit && isCodeLine(source[line-1]) {
+					if covered[file] == nil {
+						covered[file] = map[int]bool{}
+					}
+					covered[file][line] = true
+				}
+			}
+		}
 	}
 
-	for _, name := range names {
-		list, ok := spans[name]
-		if !ok {
-			result.Unmeasured = append(result.Unmeasured, name)
+	return covered, len(reports) > 0, nil
+}
 
-			continue
+// maxTrackedCoverable is hoeveel bestanden de dekking van alle app-code hoogstens bekijkt.
+const maxTrackedCoverable = 5000
+
+// trackedCoverable zijn de bestanden met code in merge die een dekkingsrapport kan noemen, gesorteerd.
+func (q *MergeQueue) trackedCoverable(ctx context.Context, root, merge string) ([]string, error) {
+	out, err := q.workspace.git.Read(ctx, root, "ls-tree", "-r", "-z", "--name-only", merge)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for name := range strings.SplitSeq(string(out), "\x00") {
+		if name != "" && isCoverable(name) && len(names) < maxTrackedCoverable {
+			names = append(names, name)
 		}
-		measured, uncovered := uncoveredLines(sources[name], changed[name], list)
-		result.Measured += measured
-		result.Uncovered += len(uncovered)
-		if len(uncovered) > 0 && len(result.Files) < maxCoverageFiles {
-			result.Files = append(result.Files, CoverageFile{Path: name, Lines: uncovered[:min(len(uncovered), maxCoverageLines)]})
+	}
+	slices.Sort(names)
+
+	return names, nil
+}
+
+// bySuffix is het enige bestand in names dat eindigt op het relatieve pad name, zoals com/shop/Cart.java voor
+// src/main/java/com/shop/Cart.java (JaCoCo) of src/cart.py bij een andere bronmap (Cobertura); anders leeg.
+func bySuffix(name string, names []string) string {
+	name = strings.TrimPrefix(strings.ReplaceAll(name, `\`, "/"), "./")
+	if name == "" || strings.HasPrefix(name, "/") || (len(name) > 1 && name[1] == ':') {
+		return ""
+	}
+	found := ""
+	for _, candidate := range names {
+		if candidate == name || strings.HasSuffix(candidate, "/"+name) {
+			if found != "" {
+				return ""
+			}
+			found = candidate
 		}
 	}
 
-	return result, nil
+	return found
+}
+
+// allLines zijn de regels 1 tot en met n.
+func allLines(n int) map[int]bool {
+	lines := make(map[int]bool, n)
+	for line := 1; line <= n; line++ {
+		lines[line] = true
+	}
+
+	return lines
 }
 
 // goModuleNames geeft per naam zoals een Go coverprofile die schrijft (module + pad) het bestand,
@@ -390,17 +528,19 @@ func (q *MergeQueue) goModuleNames(ctx context.Context, root, merge string, name
 	return result
 }
 
-// isCoverable zegt of een bestand code is waarvan Go of Vitest de dekking meet.
+// isCoverable zegt of een bestand app-code is waarvan een dekkingsrapport de regels kan noemen: Go, JavaScript en
+// TypeScript, .NET, de JVM-talen, PHP, Python en Rust, zonder tests en zonder code van anderen.
 func isCoverable(name string) bool {
-	if strings.HasPrefix(name, "vendor/") || strings.Contains(name, "node_modules/") {
+	if strings.HasPrefix(name, "vendor/") || strings.Contains(name, "node_modules/") || strings.HasSuffix(name, ".d.ts") {
 		return false
 	}
 	if isGo(name) {
 		return !isGoTest(name)
 	}
 	switch path.Ext(name) {
-	case ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte":
-		return !isTestFile(name) && !strings.HasSuffix(name, ".d.ts")
+	case ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte",
+		".cs", ".fs", ".vb", ".java", ".kt", ".scala", ".groovy", ".php", ".py", ".rs":
+		return !isTestFile(name) && !testSupport(name)
 	}
 
 	return false

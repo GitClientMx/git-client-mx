@@ -8,6 +8,7 @@ import { smellHeading, smellHint } from './merge-queue-text';
 function coverage(patch: Partial<QueueCoverage> = {}): QueueCoverage {
 
   return {
+    whole: false,
     commit: 'b'.repeat(40),
     reports: ['coverage.out'],
     problems: [],
