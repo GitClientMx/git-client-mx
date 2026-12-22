@@ -268,7 +268,7 @@ export class QueueSettingsActions {
   }
 
   /**
-   * Vraagt hoe vaak de wachtrij een fout (een falende test of een conflict) vanzelf aan de agent
+   * Vraagt hoe vaak de wachtrij een fout (een falende test, een conflict, of regels die geen test uitvoert) vanzelf aan de agent
    * doorgeeft, voordat de gebruiker het zelf overneemt. 0 zet het uit.
    */
   async editAutoFeedback(): Promise<void> {
@@ -280,8 +280,9 @@ export class QueueSettingsActions {
       value: String(current === 0 ? DEFAULT_AUTO_FEEDBACK : current),
       confirm: 'Save',
       hint: 'When the tests fail or the branch conflicts, the queue sends the agent what it found, in its terminal in this app, '
-        + 'and tests again when the agent reports done. After this many attempts it stops and leaves it to you. '
-        + 'Only for tests and conflicts, not for review findings or lowered checks. 0 turns it off.',
+        + 'and tests again when the agent reports done. When the tests pass but leave lines of the coverage report unrun, it sends those lines. '
+        + 'After this many attempts it stops and leaves it to you. '
+        + 'Not for review findings or lowered checks. 0 turns it off.',
     });
 
     if (result === null) {

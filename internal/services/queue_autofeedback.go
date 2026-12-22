@@ -64,11 +64,14 @@ func (q *MergeQueue) autoAttempts(main string) int {
 	return min(max(attempts, 0), MaxAutoFeedback)
 }
 
-// autoFeedbackPrompt is de opdracht die de wachtrij vanzelf geeft: alleen voor een conflict of
-// een falende test. De smells en de review niet: een review is niet stabiel genoeg om een agent
-// vanzelf mee op te sturen, en een smell vraagt eerst een oordeel van de gebruiker. Leeg als er
-// niets te herstellen is.
+// autoFeedbackPrompt is de opdracht die de wachtrij vanzelf geeft: voor een conflict, een falende
+// test, of (120) regels die geen test uitvoert bij een verder geslaagde proef. De smells en de review
+// niet: een review is niet stabiel genoeg om een agent vanzelf mee op te sturen, en een smell vraagt
+// eerst een oordeel van de gebruiker. Leeg als er niets te herstellen is.
 func autoFeedbackPrompt(item QueueItem, base, id string) string {
+	if coverageRoundDue(item) {
+		return coveragePrompt(item.Branch, base, id, *item.Coverage)
+	}
 	if item.State != QueueConflict && item.State != QueueFailed {
 		return ""
 	}

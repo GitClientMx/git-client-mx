@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"git-client-mx/internal/services"
@@ -23,8 +24,8 @@ func (t *Tools) queueTools() []tool {
 				Description: "After you reported done with report_status, the merge queue of Git Client MX tests your branch: a trial merge " +
 					"into the branch the app has open, the test command of the repository on it, and a review by Claude. Call this to see " +
 					"how your branch is doing there and, when something failed, what to fix: the failed test command with the end of its " +
-					"output, the files that conflict, places where your branch skips tests or silences checks, or the findings of the " +
-					"review. Pass the absolute path of your worktree. Changes nothing.",
+					"output, the files that conflict, places where your branch skips tests or silences checks, the findings of the " +
+					"review, or the lines that no test executes. Pass the absolute path of your worktree. Changes nothing.",
 				InputSchema: schema(map[string]any{
 					"worktree": stringProperty("Absolute path of the worktree you work in: your working directory"),
 				}, "worktree"),
@@ -39,7 +40,8 @@ func (t *Tools) queueTools() []tool {
 				Name: "wait_for_queue_event",
 				Description: "After you reported done with report_status, call this to wait for what happens to your branch in the merge queue, " +
 					"instead of asking the user to paste anything into your terminal. It returns when there is something for you to act on: " +
-					"the trial merge or the tests failed or conflict (with what to fix), the user merged your branch into the base branch " +
+					"the trial merge or the tests failed or conflict (with what to fix), lines that no test executes when the user lets the queue " +
+					"send them, the user merged your branch into the base branch " +
 					"(your work is finished), or merging it failed (with the reason). While your branch is still waiting, being tested or " +
 					"ready for the user to merge, it keeps waiting, up to timeout_seconds (default 300, at most 600); then call it again. " +
 					"When it reports a failure to fix: fix the cause, commit, call report_status with state done and call this again. Each " +
@@ -82,9 +84,11 @@ func (t *Tools) getQueueFeedback(ctx context.Context, c call) (any, error) {
 	case !feedback.Queued:
 		return fmt.Sprintf("Your branch is not in the merge queue of Git Client MX. When your work is committed, call report_status "+
 			"with state done: the queue then tests a trial merge of your branch into %s.", base), nil
-	case feedback.Feedback != "" && feedback.State == services.QueueReady:
+	case (feedback.Feedback != "" || feedback.Coverage != "") && feedback.State == services.QueueReady:
+		found := strings.TrimSpace(feedback.Feedback + "\n\n" + feedback.Coverage)
+
 		return fmt.Sprintf("Your branch %s passed the merge queue: the user can merge it into %s as it is. The queue did find "+
-			"something, below; fix it if you agree, otherwise leave it.\n\n%s", feedback.Branch, base, feedback.Feedback), nil
+			"something, below; fix it if you agree, otherwise leave it.\n\n%s", feedback.Branch, base, found), nil
 	case feedback.Feedback != "":
 		return feedback.Feedback, nil
 	case feedback.State == services.QueueWaiting:

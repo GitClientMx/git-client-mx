@@ -259,6 +259,8 @@ the file and line of each.
   code. Mutations that do not compile, time out, or lie in a package whose tests already fail are listed apart and
   not counted.
 - Your working folder and the agent's branch are not touched; everything happens in a temporary worktree.
+- **Ask the agent to catch these** sends the agent the surviving mutations, with file, line and what changed, and asks
+  it to make the tests fail on each one without changing the code (for a safety net: only tests).
 
 ### Try to break it
 

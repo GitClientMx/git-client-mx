@@ -3,6 +3,9 @@
   @if (own(run) && run.running) {
     <button checkAction type="button" class="button button--small" (click)="cancel()">Stop</button>
   } @else {
+    @if (own(run) && run.phase === 'done' && run.survived > 0) {
+      <button checkAction type="button" class="button button--small" [disabled]="sending()" (click)="send()">Ask the agent to catch these</button>
+    }
     <button checkAction type="button" class="button button--small" (click)="start()">Run the check</button>
   }
   <p class="mutation__line mutation__muted">

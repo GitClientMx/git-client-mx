@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
+import { AgentModelStore } from '../../core/state/agent-model-store';
 import { Latest } from '../../core/state/latest';
 import { Backend, BackendEvent, MutationRun } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mutation-check-text';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
 import { ChangedText } from '../../shared/ui/field-events';
 
 /**
@@ -26,10 +28,13 @@ export class MutationCheckSection {
   readonly path = input.required<string>();
 
   private readonly backend = inject(Backend);
+  private readonly agents = inject(AgentModelStore);
+  private readonly agentDelivery = inject(AgentDelivery);
 
   protected readonly state = signal<MutationRun | null>(null);
   protected readonly limit = signal(10);
   protected readonly problem = signal<string | null>(null);
+  protected readonly sending = signal(false);
   protected readonly summary = mutationSummary;
   protected readonly label = mutationLabel;
   protected readonly outcome = outcomeText;
@@ -114,6 +119,28 @@ export class MutationCheckSection {
       await this.refresh();
     } catch (error) {
       this.problem.set(describeCaught(error));
+    }
+  }
+
+  /** Geeft de agent de overlevende mutaties, om zijn tests sterker te maken (120). */
+  protected async send(): Promise<void> {
+
+    this.sending.set(true);
+    this.problem.set(null);
+
+    try {
+      const delivery = await this.backend.sendMutations(this.root(), this.path());
+      const name = this.agents.nameAt(this.path());
+
+      this.agentDelivery.deliver(delivery, {
+        sent: `Asked ${name} to make the tests catch these mutations.`,
+        what: 'the task',
+        copied: `Copied the task: paste it into the ${name} session of this branch.`,
+      });
+    } catch (error) {
+      this.problem.set(describeCaught(error));
+    } finally {
+      this.sending.set(false);
     }
   }
 

@@ -614,14 +614,26 @@ func (q *MergeQueue) SendCoverage(ctx context.Context, root, path string) (Feedb
 	if !ok {
 		return FeedbackDelivery{}, &Error{Code: CodeNotFound, Detail: path}
 	}
-	coverage := item.Coverage
-	if coverage == nil || coverage.Commit != item.Merge || len(coverage.Files) == 0 {
+	if !hasUncovered(item) {
 		return FeedbackDelivery{}, &Error{Code: CodeNoQueueFeedback, Detail: item.Branch}
 	}
 
 	return q.worktrees.agentTerminals().deliver(item.Path, "request", func(id string) string {
-		return coveragePrompt(item.Branch, list.Base, id, *coverage)
+		return coveragePrompt(item.Branch, list.Base, id, *item.Coverage)
 	}), nil
+}
+
+// hasUncovered zegt of de dekking van de laatste proef van item regels noemt die geen test uitvoert.
+func hasUncovered(item QueueItem) bool {
+	coverage := item.Coverage
+
+	return coverage != nil && coverage.Commit == item.Merge && len(coverage.Files) > 0
+}
+
+// coverageRoundDue zegt of de wachtrij item vanzelf een ronde voor zijn ongedekte regels geeft (120): alleen als de proef
+// verder in orde is. Een falende test gaat voor, en een rapport van een falende run kan onvolledig zijn.
+func coverageRoundDue(item QueueItem) bool {
+	return item.State == QueueReady && item.Test != nil && item.Test.Passed && hasUncovered(item)
 }
 
 // coveragePrompt is de opdracht: precies deze regels, en niets aan de lat veranderen.
@@ -632,7 +644,13 @@ func coveragePrompt(branch, base, id string, coverage QueueCoverage) string {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: no test executes %d of the lines your branch %s adds or changes.\n", header, coverage.Uncovered, branch)
+	if coverage.Whole {
+		// Een testvangnet (119) verandert alleen tests: het gaat om alle app-code, en die mag de agent niet aanpassen.
+		fmt.Fprintf(&b, "%s: no test executes %d of the %d app code lines in the coverage report of your branch %s.\n",
+			header, coverage.Uncovered, coverage.Measured, branch)
+	} else {
+		fmt.Fprintf(&b, "%s: no test executes %d of the lines your branch %s adds or changes.\n", header, coverage.Uncovered, branch)
+	}
 	fmt.Fprintf(&b, "The line numbers are those of the trial merge into %s that the merge queue tested.\n\n", base)
 	listed := 0
 	writeList(&b, coverage.Files, maxFeedbackFiles, func(file CoverageFile) string {
@@ -642,6 +660,9 @@ func coveragePrompt(branch, base, id string, coverage QueueCoverage) string {
 	})
 	if listed < coverage.Uncovered {
 		fmt.Fprintf(&b, "(%d more lines are not listed.)\n", coverage.Uncovered-listed)
+	}
+	if coverage.Whole {
+		b.WriteString("\nStart with the code that matters most; you do not have to reach every line. Do not change app code.")
 	}
 	b.WriteString("\nWrite tests that execute these lines and check what they do, not tests that only touch them. " +
 		"Do not exclude files from coverage or add ignore comments. If a line cannot reasonably be tested, say why. " +

@@ -18,7 +18,7 @@
     }
     @if (coverage.unmeasured.length > 0) {
       <p class="coverage__line coverage__muted">
-        Changed but in no report (nothing to measure, or the command does not cover it): <span class="mono selectable">{{ coverage.unmeasured.join(', ') }}</span>
+        {{ coverage.whole ? 'App code' : 'Changed but' }} in no report (nothing to measure, or the command does not cover it): <span class="mono selectable">{{ coverage.unmeasured.join(', ') }}</span>
       </p>
     }
   }
@@ -26,7 +26,12 @@
     <p class="coverage__line coverage__muted selectable">{{ text }}</p>
   }
   <p class="coverage__line coverage__muted">
-    New and changed lines of the trial merge, from the reports of the merge queue's test run. Line numbers are those of the trial merge. A hint, it does not block the merge.
+    @if (view.coverage?.whole) {
+      This safety net only adds tests, so this counts all app code in the reports of the merge queue's test run.
+    } @else {
+      New and changed lines of the trial merge, from the reports of the merge queue's test run.
+    }
+    Line numbers are those of the trial merge. A hint, it does not block the merge; when the queue sends errors to the agent automatically, it sends these lines too once the tests pass.
     @if (reports().length > 0) {
       Reports: <span class="mono">{{ reports().join(', ') }}</span>
       <button type="button" class="link" (click)="edit()">Change</button>
