@@ -48,6 +48,8 @@ var (
 	WorktreeStatusEvent = Define[WorktreePath](NameWorktreeStatus)
 	// AgentRoundChangedEvent: zie NameAgentRoundChanged.
 	AgentRoundChangedEvent = Define[WorktreePath](NameAgentRoundChanged)
+	// AppErrorChangedEvent: zie NameAppErrorChanged.
+	AppErrorChangedEvent = Define[WorktreePath](NameAppErrorChanged)
 	// TerminalOutputEvent: zie NameTerminalOutput.
 	TerminalOutputEvent = Define[TerminalOutput](NameTerminalOutput)
 	// TerminalExitedEvent: zie NameTerminalExited.

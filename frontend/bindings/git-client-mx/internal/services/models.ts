@@ -1357,6 +1357,16 @@ export enum AppErrorKind {
      * AppErrorLog: een foutregel zonder stacktrace in die uitvoer, zoals "[vite] Internal server error: …".
      */
     AppErrorLog = "log",
+
+    /**
+     * AppErrorConsole: een fout in de console van de pagina of het venster, zoals een onafgevangen exception (stap 2).
+     */
+    AppErrorConsole = "console",
+
+    /**
+     * AppErrorNetwork: een verzoek van de pagina dat mislukte of een status van 400 of hoger kreeg (stap 2).
+     */
+    AppErrorNetwork = "network",
 };
 
 /**
@@ -1371,9 +1381,25 @@ export class AppErrors {
     "running": boolean;
 
     /**
-     * Errors zijn de fouten sinds het begin of sinds Clear, in de volgorde van hun eerste keer.
+     * Errors zijn de fouten sinds het begin of sinds Clear: eerst die uit de uitvoer, dan die uit de pagina, elk in de
+     * volgorde van hun eerste keer.
      */
     "errors": AppError[];
+
+    /**
+     * Watching: de app kijkt mee met de console en het netwerk van het venster of de pagina.
+     */
+    "watching": boolean;
+
+    /**
+     * CanWatch: het startcommando heeft een adres op deze computer, dat WatchAppPage kan openen.
+     */
+    "canWatch": boolean;
+
+    /**
+     * WatchProblem is waarom het meekijken stopte of niet lukte; leeg zonder.
+     */
+    "watchProblem": string;
 
     /** Creates a new AppErrors instance. */
     constructor($$source: Partial<AppErrors> = {}) {
@@ -1388,6 +1414,15 @@ export class AppErrors {
         }
         if (!("errors" in $$source)) {
             this["errors"] = [];
+        }
+        if (!("watching" in $$source)) {
+            this["watching"] = false;
+        }
+        if (!("canWatch" in $$source)) {
+            this["canWatch"] = false;
+        }
+        if (!("watchProblem" in $$source)) {
+            this["watchProblem"] = "";
         }
 
         Object.assign(this, $$source);

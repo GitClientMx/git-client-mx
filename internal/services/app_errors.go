@@ -28,6 +28,10 @@ const (
 	AppErrorTrace AppErrorKind = "trace"
 	// AppErrorLog: een foutregel zonder stacktrace in die uitvoer, zoals "[vite] Internal server error: …".
 	AppErrorLog AppErrorKind = "log"
+	// AppErrorConsole: een fout in de console van de pagina of het venster, zoals een onafgevangen exception (stap 2).
+	AppErrorConsole AppErrorKind = "console"
+	// AppErrorNetwork: een verzoek van de pagina dat mislukte of een status van 400 of hoger kreeg (stap 2).
+	AppErrorNetwork AppErrorKind = "network"
 )
 
 const (
@@ -58,8 +62,15 @@ type AppErrors struct {
 	Terminal string `json:"terminal"`
 	Command  string `json:"command"`
 	Running  bool   `json:"running"`
-	// Errors zijn de fouten sinds het begin of sinds Clear, in de volgorde van hun eerste keer.
+	// Errors zijn de fouten sinds het begin of sinds Clear: eerst die uit de uitvoer, dan die uit de pagina, elk in de
+	// volgorde van hun eerste keer.
 	Errors []AppError `json:"errors"`
+	// Watching: de app kijkt mee met de console en het netwerk van het venster of de pagina.
+	Watching bool `json:"watching"`
+	// CanWatch: het startcommando heeft een adres op deze computer, dat WatchAppPage kan openen.
+	CanWatch bool `json:"canWatch"`
+	// WatchProblem is waarom het meekijken stopte of niet lukte; leeg zonder.
+	WatchProblem string `json:"watchProblem"`
 }
 
 // AppErrors geeft de fouten uit de uitvoer van het startcommando van de worktree op path.
@@ -75,6 +86,15 @@ func (s *WorktreeService) AppErrors(ctx context.Context, root, path string) (App
 	}
 	result.Terminal, result.Command, result.Running = info.ID, info.Command, info.Running
 	result.Errors = appErrorsIn(output, wt.Path)
+	browser, watching, problem := s.terminals.browserErrors(info.ID)
+	result.Errors = append(result.Errors, browser...)
+	if len(result.Errors) > maxAppErrors {
+		result.Errors = result.Errors[:maxAppErrors]
+	}
+	result.Watching, result.WatchProblem = watching, problem
+	s.mu.Lock()
+	result.CanWatch = info.Running && !watching && s.watchPage != nil && webAddress(info.URL)
+	s.mu.Unlock()
 
 	return result, nil
 }
@@ -272,6 +292,24 @@ func (s *TerminalService) clearCommandOutput(dir string) {
 	for _, t := range s.terminals {
 		if t.info.Command != "" && samePath(t.info.Path, dir) {
 			t.cleared = t.received
+			t.browser = nil
+			t.watchProblem = ""
 		}
 	}
+}
+
+// browserErrors geeft de fouten uit de pagina van de terminal id, of er iemand meekijkt en waarom dat stopte.
+func (s *TerminalService) browserErrors(id string) ([]AppError, bool, string) {
+	if s == nil {
+		return nil, false, ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	t := s.find(id)
+	if t == nil {
+		return nil, false, ""
+	}
+
+	return slices.Clone(t.browser), t.watched, t.watchProblem
 }

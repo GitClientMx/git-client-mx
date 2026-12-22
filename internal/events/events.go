@@ -50,6 +50,10 @@ const (
 	// is het pad van de worktree.
 	NameAgentRoundChanged = "agent-round:changed"
 
+	// NameAppErrorChanged meldt dat de pagina of het venster van het startcommando van een worktree nieuwe fouten gaf, of dat
+	// het meekijken begon of stopte (117); de data is het pad van de worktree.
+	NameAppErrorChanged = "app-error:changed"
+
 	// NameTerminalOutput meldt nieuwe uitvoer van een terminal in de app; de data is een TerminalOutput.
 	NameTerminalOutput = "terminal:output"
 

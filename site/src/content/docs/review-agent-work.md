@@ -342,7 +342,12 @@ While **Try this branch** runs, the app reads its output. Errors show up next to
 
 Untick what the agent doesn't need and press **Send to agent**: it gets the errors as its next prompt, as data and not as instructions. Without a terminal of the app the text goes to the clipboard. Nothing is sent by itself. **Clear list** starts again from now, for instance after the agent fixed something. Passwords and tokens in the output are removed first.
 
-Errors from the browser console and failed network requests are not in this list yet.
+The list also shows errors from the **browser console** and **failed network requests**:
+
+- **A desktop window** (Electron, Wails): when **The app is a desktop window** is on and the run command opens the debug port on `{port}`, the app watches the window from the moment Try starts, also after the app restarts.
+- **A web app**: it runs in your own browser, which the app cannot see. Press **Watch the page** to open the address of the run command in a hidden Edge or Chrome with an empty profile, without your cookies or logins. It keeps watching until the run command stops.
+
+**Console** errors are `console.error`, uncaught exceptions and errors of the browser itself, such as a blocked script. **Network** errors are requests that failed or got a status of 400 or higher. An address on your own computer becomes a path such as `/src/cart.ts:12`, without the part after `?`. The app turns on only these reports; it runs no code in the page.
 
 ### Docker compose per worktree
 

@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const AgentRoundChanged = "agent-round:changed";
 
 /**
+ * Name of the custom event "app-error:changed".
+ */
+export const AppErrorChanged = "app-error:changed";
+
+/**
  * Name of the custom event "askpass:request".
  */
 export const AskpassRequest = "askpass:request";

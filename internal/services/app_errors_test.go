@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"git-client-mx/internal/devtools"
 )
 
 func TestErrorLineRecognisesServerErrorsAndLeavesProseAlone(t *testing.T) {
@@ -133,5 +136,96 @@ func TestAppErrorsComeFromTheStartCommandSinceClear(t *testing.T) {
 	}
 	if delivery.Sent {
 		t.Error("without an agent terminal nothing is sent")
+	}
+}
+
+func TestBrowserErrorsBecomePathsWithoutQueries(t *testing.T) {
+	t.Parallel()
+
+	got := browserAppError(devtools.Event{Kind: devtools.Network, Message: "POST http://localhost:5174/api/cart?session=fake-placeholder → 500", Where: "http://localhost:5174/api/cart?session=fake-placeholder"})
+	if got.Kind != AppErrorNetwork || got.Message != "POST /api/cart → 500" || got.Where != "/api/cart" {
+		t.Errorf("network error = %+v", got)
+	}
+	got = browserAppError(devtools.Event{Kind: devtools.Console, Message: "Uncaught TypeError: x is undefined", Where: "http://wails.localhost/src/cart.ts:12"})
+	if got.Kind != AppErrorConsole || got.Where != "/src/cart.ts:12" {
+		t.Errorf("console error = %+v", got)
+	}
+	if elsewhere := browserAppError(devtools.Event{Kind: devtools.Network, Where: "https://cdn.example/lib.js"}); elsewhere.Where != "https://cdn.example/lib.js" {
+		t.Errorf("another server must stay = %q", elsewhere.Where)
+	}
+}
+
+func TestWatchAppPageFollowsTheAddressOfTryUntilItStops(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+
+	if err := w.service.WatchAppPage(ctx, w.root, one); err == nil {
+		t.Error("without a page watcher WatchAppPage must refuse")
+	}
+	opened := make(chan string, 1)
+	EnablePageWatch(w.service, func(ctx context.Context, address string, report func(devtools.Event)) error {
+		opened <- address
+		report(devtools.Event{Kind: devtools.Console, Message: "boom", Where: address + "src/main.ts:3"})
+		report(devtools.Event{Kind: devtools.Console, Message: "boom", Where: address + "src/main.ts:3"})
+		<-ctx.Done()
+
+		return ctx.Err()
+	})
+	if err := w.service.WatchAppPage(ctx, w.root, one); err == nil {
+		t.Error("without Try this branch WatchAppPage must refuse")
+	}
+
+	command := &terminal{info: Terminal{ID: "t9", Title: "one", Path: one, Running: true, Command: "npm run dev", URL: "http://localhost:5174/"}, exited: make(chan struct{})}
+	w.terminals.mu.Lock()
+	w.terminals.terminals = append(w.terminals.terminals, command)
+	w.terminals.mu.Unlock()
+
+	if got, err := w.service.AppErrors(ctx, w.root, one); err != nil || !got.CanWatch || got.Watching {
+		t.Fatalf("before watching = %+v, %v", got, err)
+	}
+	if err := w.service.WatchAppPage(ctx, w.root, one); err != nil {
+		t.Fatal(err)
+	}
+	if address := <-opened; address != "http://localhost:5174/" {
+		t.Errorf("opened %q", address)
+	}
+
+	var got AppErrors
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var err error
+		if got, err = w.service.AppErrors(ctx, w.root, one); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Errors) == 1 && got.Errors[0].Count == 2 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !got.Watching || got.CanWatch || len(got.Errors) != 1 || got.Errors[0].Where != "/src/main.ts:3" || got.Errors[0].Count != 2 {
+		t.Fatalf("while watching = %+v", got)
+	}
+
+	// Clear list begint opnieuw, het meekijken gaat door.
+	if err := w.service.ClearAppErrors(ctx, w.root, one); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.service.AppErrors(ctx, w.root, one); err != nil || len(got.Errors) != 0 || !got.Watching {
+		t.Fatalf("after Clear = %+v, %v", got, err)
+	}
+
+	// Stopt het startcommando, dan stopt het meekijken.
+	close(command.exited)
+	for time.Now().Before(deadline) {
+		if got, _ := w.service.AppErrors(ctx, w.root, one); !got.Watching {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got, err := w.service.AppErrors(ctx, w.root, one); err != nil || got.Watching || got.WatchProblem != "" {
+		t.Errorf("after the command stopped = %+v, %v", got, err)
 	}
 }

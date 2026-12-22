@@ -348,6 +348,14 @@ export function Try(root: string, path: string): $CancellablePromise<$models.Ter
 }
 
 /**
+ * WatchAppPage opent het adres van het startcommando van de worktree op path in een onzichtbare browser en volgt zijn
+ * console en netwerk, tot het startcommando stopt of Clear list. Volgt de app al mee, dan gebeurt er niets.
+ */
+export function WatchAppPage(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1847450013, root, path);
+}
+
+/**
  * WhoEdits zegt per bestand welke andere worktrees het veranderen, gezien vanuit de worktree van
  * een agent: ongecommit in hun werkmap, of in eigen commits die nog niet in de basis zitten. Zo kan
  * een agent uitwijken voordat hij een bestand aanpast waar een andere agent al in werkt.

@@ -5,7 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
-import { AppError, AppErrorKind, AppErrors, Backend, FaultLanguage, WorktreeInfo } from '../../core/wails/backend';
+import { AppError, AppErrorKind, AppErrors, Backend, BackendEvent, FaultLanguage, WorktreeInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
@@ -30,6 +30,14 @@ export function errorSource(error: AppError): string {
     return 'Server log';
   }
 
+  if (error.kind === AppErrorKind.AppErrorConsole) {
+    return 'Console';
+  }
+
+  if (error.kind === AppErrorKind.AppErrorNetwork) {
+    return 'Network';
+  }
+
   const language = LANGUAGES[error.language];
 
   return language === '' ? 'Stack trace' : `${language} stack trace`;
@@ -37,7 +45,8 @@ export function errorSource(error: AppError): string {
 
 /**
  * Fouten uit de draaiende app (ROADMAP 117): draait het startcommando van deze worktree ("Try this branch"), dan staan hier
- * de stacktraces en foutregels uit zijn uitvoer. De gebruiker kiest wat de agent krijgt; vanzelf gaat er niets heen.
+ * de stacktraces en foutregels uit zijn uitvoer, en de fouten uit de console en het netwerk van het venster (vanzelf) of van
+ * de pagina (na Watch the page). De gebruiker kiest wat de agent krijgt; vanzelf gaat er niets heen.
  */
 @Component({
   selector: 'app-running-errors',
@@ -49,8 +58,19 @@ export function errorSource(error: AppError): string {
             <h3 class="errors__title">Errors from the running app</h3>
             <span class="errors__hint mono" [title]="list.command">{{ list.command }}{{ list.running ? '' : ' (stopped)' }}</span>
           </header>
+          @if (list.watching) {
+            <p class="errors__muted">Watching the console and network of the app.</p>
+          } @else if (list.canWatch) {
+            <p class="errors__actions">
+              <button type="button" class="button button--small" [disabled]="busy()" (click)="watch()">Watch the page</button>
+              <span class="errors__muted">Opens the address in a hidden browser with an empty profile, to see console and network errors.</span>
+            </p>
+          }
+          @if (list.watchProblem) {
+            <p class="errors__muted" role="status">Watching stopped: {{ list.watchProblem }}</p>
+          }
           @if (list.errors.length === 0) {
-            <p class="errors__empty">No errors in its output{{ cleared() ? ' since you cleared the list' : '' }}.</p>
+            <p class="errors__empty">No errors yet{{ cleared() ? ' since you cleared the list' : '' }}.</p>
           } @else {
             <ul class="errors__list">
               @for (error of list.errors; track error.id) {
@@ -204,9 +224,16 @@ export class RunningErrors {
         this.later();
       }
     });
+    // Nieuwe fouten uit de console of het netwerk, of het meekijken begon of stopte.
+    const stopWatching = this.backend.on(BackendEvent.AppErrorChanged, (path) => {
+      if (path === this.worktree().path) {
+        void this.load(path);
+      }
+    });
 
     inject(DestroyRef).onDestroy(() => {
       stop();
+      stopWatching();
 
       if (this.timer !== null) {
         clearTimeout(this.timer);
@@ -248,6 +275,27 @@ export class RunningErrors {
         what: 'the errors',
         copied: `Copied the errors: paste them into the ${agent} session of this branch.`,
       });
+    } catch (error) {
+      this.toasts.error(toAppError(error).message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async watch(): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+    const { path } = this.worktree();
+
+    if (root === undefined) {
+      return;
+    }
+
+    this.busy.set(true);
+
+    try {
+      await this.backend.watchAppPage(root, path);
+      await this.load(path);
     } catch (error) {
       this.toasts.error(toAppError(error).message);
     } finally {
