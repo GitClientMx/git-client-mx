@@ -61,7 +61,7 @@ func (f *pointFakes) counts() (opened, picked int, last int) {
 
 // tryTerminal zet een draaiend startcommando van Try in de worktree op path.
 func (w *worktreeEnv) tryTerminal(path, address string) *terminal {
-	command := &terminal{info: Terminal{ID: "t9", Title: "one", Path: path, Running: true, Command: "npm run dev", URL: address}, exited: make(chan struct{})}
+	command := &terminal{info: Terminal{ID: "t9", Title: commandTitle(path, tryStep), Path: path, Running: true, Command: "npm run dev", URL: address}, exited: make(chan struct{})}
 	w.terminals.mu.Lock()
 	w.terminals.terminals = append(w.terminals.terminals, command)
 	w.terminals.mu.Unlock()

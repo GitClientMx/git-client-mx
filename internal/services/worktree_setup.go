@@ -59,6 +59,8 @@ func GiveSetupsTo(worktrees *WorktreeService, setups WorktreeSetups) {
 const (
 	// setupStep is de naam van het setupcommando in zijn terminal en in meldingen.
 	setupStep = "set up"
+	// tryStep is de naam van het startcommando (Try) in zijn terminal.
+	tryStep = "try"
 	// setupLimit is hoe lang het starten van een agent hoogstens op het setupcommando wacht.
 	setupLimit = 15 * time.Minute
 )
@@ -153,7 +155,7 @@ func (s *WorktreeService) waitForSetup(ctx context.Context, path string) (bool, 
 	return waited, nil
 }
 
-// commandTitle is de naam van de terminal waarin what (setupStep of "try") in de worktree op path draait.
+// commandTitle is de naam van de terminal waarin what (setupStep of tryStep) in de worktree op path draait.
 func commandTitle(path, what string) string {
 	return filepath.Base(path) + " · " + what
 }
@@ -161,7 +163,7 @@ func commandTitle(path, what string) string {
 // Try draait het startcommando in de worktree op path, in een terminal van de app. Loopt het daar
 // al, dan is het resultaat die terminal.
 func (s *WorktreeService) Try(ctx context.Context, root, path string) (Terminal, error) {
-	return s.runInWorktree(ctx, root, path, "try", func(setup settings.WorktreeSetup) string { return setup.Run })
+	return s.runInWorktree(ctx, root, path, tryStep, func(setup settings.WorktreeSetup) string { return setup.Run })
 }
 
 func (s *WorktreeService) runInWorktree(ctx context.Context, root, path, what string, command func(settings.WorktreeSetup) string) (Terminal, error) {
@@ -192,13 +194,13 @@ func (s *WorktreeService) runInWorktree(ctx context.Context, root, path, what st
 	}
 
 	line, url, port := fillPlaceholders(ctx, wt.Path, line, setup.URL)
-	if what != "try" {
+	if what != tryStep {
 		url = ""
 	}
 
 	terminal, err := s.terminals.startCommand(wt.Path, title, line, url, composeEnv(main, wt.Path, line))
 	// Een desktopvenster zet zijn DevTools-poort op {port} (zie WorktreeSetup.Window): dan kijkt de app mee (117).
-	if err == nil && what == "try" && setup.Window && port > 0 {
+	if err == nil && what == tryStep && setup.Window && port > 0 {
 		s.terminals.setDebugPort(terminal.ID, port)
 		s.terminals.watchBrowser(terminal.ID, func(ctx context.Context, report func(devtools.Event)) error {
 			devtools.Watch(ctx, port, report)
