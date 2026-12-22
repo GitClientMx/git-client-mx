@@ -20,6 +20,7 @@ import {
   worktreeList,
 } from '../../testing/fake-backend';
 import { lastErrorText, lastSuccessText, successToasts } from '../../testing/toasts';
+import { MergeQueue } from './merge-queue';
 import { distroChoices, durationText, findingsText, queueState, smellLabel, smellLocation, smellsText, testText, wslLabel } from './merge-queue-text';
 import { divergenceText, editingText, worktreeState } from './worktree-text';
 import { WorktreesPage } from './worktrees-page';
@@ -495,21 +496,36 @@ describe('WorktreesPage', () => {
     const startedAt = new Date(Date.now() - 72_000);
 
     backend.mergeQueue.mockResolvedValue(
-      mergeQueueList([queueItem('one', { state: QueueState.QueueTesting, startedAt }), queueItem('two', { state: QueueState.QueueWaiting })], 'task test'),
+      mergeQueueList(
+        [queueItem('one', { state: QueueState.QueueTesting, startedAt }), queueItem('two', { state: QueueState.QueueWaiting }), queueItem('three', { state: QueueState.QueueReady })],
+        'task test',
+      ),
     );
 
     const root = await render();
 
     await openBoard(root, 'Merge queue');
-    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two']));
+    await vi.waitFor(() => expect(texts(root, '.card__name')).toEqual(['one', 'two', 'three']));
+    expect(root.querySelectorAll('.check').length).toBeGreaterThan(0);
 
     // Alleen de testende kaart heeft een klok, en die loopt door zonder dat de rij verandert.
     expect(texts(root, '.card__elapsed')).toHaveLength(1);
     expect(texts(root, '.card__elapsed')[0]).toMatch(/^1:1\d$/);
 
     const first = texts(root, '.card__elapsed')[0];
+    // Alleen de klok tikt: de kaarten zelf (hun controles, foutregels en bevindingen) worden niet elke seconde opnieuw uitgerekend.
+    const checked = vi.spyOn(MergeQueue.prototype as unknown as { isOpen: () => boolean }, 'isOpen');
 
     await vi.waitFor(() => expect(texts(root, '.card__elapsed')[0]).not.toBe(first), { timeout: 3000 });
+
+    const second = texts(root, '.card__elapsed')[0];
+
+    await vi.waitFor(() => expect(texts(root, '.card__elapsed')[0]).not.toBe(second), { timeout: 3000 });
+
+    const calls = checked.mock.calls.length;
+
+    checked.mockRestore();
+    expect(calls).toBe(0);
   });
 
   it('laat Merge dicht op de kaart van een branch die op een voorganger is getest', async () => {

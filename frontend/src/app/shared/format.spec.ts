@@ -1,4 +1,4 @@
-import { formatSize, listText, plural, shortHash, formatSeconds, timeAgo, nearDay } from './format';
+import { elapsedText, formatSize, listText, plural, shortHash, formatSeconds, timeAgo, nearDay } from './format';
 
 describe('format', () => {
   it('telt met het juiste woord', () => {
@@ -36,6 +36,8 @@ describe('korte vormen', () => {
   it('schrijft seconden en hoe lang geleden', () => {
     expect(formatSeconds(42)).toBe('42 s');
     expect(formatSeconds(125)).toBe('2 min 5 s');
+    expect(elapsedText(42_000)).toBe('42 s');
+    expect(elapsedText(72_000)).toBe('1:12');
     expect(timeAgo(new Date(now.getTime() - 30_000), now)).toBe('just now');
     expect(timeAgo(new Date(now.getTime() - 3 * 86_400_000), now)).toBe('3 days ago');
   });

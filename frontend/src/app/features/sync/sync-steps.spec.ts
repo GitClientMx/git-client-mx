@@ -1,5 +1,5 @@
 import { RunInfo, SyncOperation } from '../../core/wails/backend';
-import { ciSummary, elapsedText, failedText, runningText, stepOf, stepSegments } from './sync-steps';
+import { ciSummary, failedText, runningText, stepOf, stepSegments } from './sync-steps';
 
 function run(name: string, state: string, started = '2026-12-06T12:00:00Z'): RunInfo {
 
@@ -32,8 +32,6 @@ describe('sync-steps', () => {
     expect(runningText(SyncOperation.SyncPush, '', 4)).toBe('Pushing 4 commits');
     expect(runningText(SyncOperation.SyncFetch, '', 0)).toBe('Fetching');
     expect(failedText(SyncOperation.SyncPush)).toBe('Push failed');
-    expect(elapsedText(42_000)).toBe('42 s');
-    expect(elapsedText(72_000)).toBe('1:12');
   });
 
   it('vat CI samen met één streepje per workflow', () => {

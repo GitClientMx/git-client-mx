@@ -19,6 +19,14 @@ export function formatSeconds(seconds: number): string {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
+/** Hoe lang iets duurt: "42 s" of "1:12". */
+export function elapsedText(ms: number): string {
+
+  const seconds = Math.max(0, Math.round(ms / 1000));
+
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 /** "Today" of "Yesterday" voor een dag van nu of gisteren, anders `null`: de aanroeper schrijft de datum op zijn manier. */
 export function nearDay(date: Date, now: Date): 'Today' | 'Yesterday' | null {
 
