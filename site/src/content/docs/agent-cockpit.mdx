@@ -523,7 +523,7 @@ repository (.NET, Java, Go, Python, Rust, PHP or JavaScript/TypeScript) but not 
 - a test runner: xUnit, JUnit 5, `go test`, pytest, `cargo test`, PHPUnit (or Pest) or Vitest,
 - tests for the logic, starting with the code that changes most often,
 - one smoke test, with Playwright only for a web app,
-- one command that runs everything, and a coverage report.
+- one command that runs everything, and a coverage report at a fixed path, such as `coverage/lcov.info` or `coverage.out`.
 
 The agent tests what the code does now and lists bugs it suspects instead of fixing them. That is why it may change only
 tests, test configuration and build manifests such as `package.json` or `go.mod`. Unlike a boundary, this is a lock: Claude
@@ -531,8 +531,9 @@ Code's edits to other files are refused, and a file it changed anyway shows up a
 and when you merge. When a test really needs a change in the app, the agent says so and waits; **Allow app code** in its
 dossier lifts the lock for that worktree, and your own boundaries still apply.
 
-Once the tests are there, the dossier shows the test command it found. **Use for the merge queue** makes it the command
-the queue tests with.
+Once the tests are there, the dossier shows the test command it found, with its coverage report. **Use for the merge queue**
+makes it the command the queue tests with and tells the queue to read the report. The merge dossier then shows how much of
+the app code the tests run, and **Check the tests** flips operators in that code to see whether a test notices.
 
 ## Agents hear about each other
 

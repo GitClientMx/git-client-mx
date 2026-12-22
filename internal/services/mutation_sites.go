@@ -150,6 +150,7 @@ var survivalWeight = map[string]float64{
 	mutationLogical:    2,
 	mutationReturn:     1.5,
 	mutationComparison: 1,
+	mutationBoolean:    1.5,
 }
 
 // addMutation voegt een plaats toe voor de tekst tussen twee posities.

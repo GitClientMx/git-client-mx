@@ -3,14 +3,17 @@ package services
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
+	"io"
 	"path"
 	"strconv"
 	"strings"
 )
 
 // Het lezen van dekkingsrapporten (dekking van de diff, nice 103): de coverprofile van Go, lcov en de
-// coverage-final.json van istanbul (ook wat de v8-provider van Vitest zo schrijft). Zuivere functies.
+// coverage-final.json van istanbul (ook wat de v8-provider van Vitest zo schrijft), en de XML van JaCoCo (Java),
+// Clover (PHPUnit) en Cobertura (coverlet, coverage.py). Zuivere functies.
 //
 // De paden in een rapport zijn onbetrouwbare invoer: de branch bepaalt wat het testcommando schrijft.
 // Daarom opent de app nooit een bestand dat een rapport noemt. Een pad wordt alleen als tekst
@@ -18,9 +21,12 @@ import (
 
 // De formaten die de app kent.
 const (
-	coverageGo       = "go"
-	coverageLcov     = "lcov"
-	coverageIstanbul = "istanbul"
+	coverageGo        = "go"
+	coverageLcov      = "lcov"
+	coverageIstanbul  = "istanbul"
+	coverageJaCoCo    = "jacoco"
+	coverageClover    = "clover"
+	coverageCobertura = "cobertura"
 )
 
 // coverageSpan is een stuk van een bestand dat het rapport kent, van de eerste tot en met de laatste
@@ -36,7 +42,7 @@ type coverageData struct {
 	files  map[string][]coverageSpan
 }
 
-var errUnknownCoverage = errors.New("not a Go cover profile, an lcov file or an istanbul coverage-final.json")
+var errUnknownCoverage = errors.New("not a Go cover profile, an lcov file, an istanbul coverage-final.json or JaCoCo, Clover or Cobertura XML")
 
 // parseCoverage herkent het formaat aan de inhoud en leest het.
 func parseCoverage(content []byte) (coverageData, error) {
@@ -49,6 +55,8 @@ func parseCoverage(content []byte) (coverageData, error) {
 		return parseIstanbul(trimmed)
 	case bytes.HasPrefix(trimmed, []byte("SF:")) || bytes.HasPrefix(trimmed, []byte("TN:")):
 		return parseLcov(string(trimmed))
+	case bytes.HasPrefix(trimmed, []byte("<")):
+		return parseCoverageXML(trimmed)
 	}
 
 	return coverageData{}, errUnknownCoverage
@@ -161,6 +169,87 @@ func parseIstanbul(content []byte) (coverageData, error) {
 	}
 
 	return data, nil
+}
+
+// parseCoverageXML leest JaCoCo (<report> met <package>, <sourcefile> en <line nr ci>), Clover (<coverage><project> met
+// <file path> en <line num count>) en Cobertura (<coverage> met <class filename> en <line number hits>). Het formaat volgt
+// uit het eerste element en de namen van de attributen. Een DOCTYPE wordt niet gevolgd: encoding/xml laadt niets van buiten.
+func parseCoverageXML(content []byte) (coverageData, error) {
+	decoder := xml.NewDecoder(bytes.NewReader(content))
+	data := coverageData{files: map[string][]coverageSpan{}}
+	pkg, file := "", ""
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return coverageData{}, errUnknownCoverage
+		}
+		element, ok := token.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		attrs := map[string]string{}
+		for _, attr := range element.Attr {
+			attrs[attr.Name.Local] = attr.Value
+		}
+		name := element.Name.Local
+		if data.format == "" {
+			switch name {
+			case "report":
+				data.format = coverageJaCoCo
+			case "coverage":
+				data.format = coverageCobertura
+			default:
+				return coverageData{}, errUnknownCoverage
+			}
+
+			continue
+		}
+		switch {
+		case data.format == coverageJaCoCo && name == "package":
+			pkg = attrs["name"]
+		case data.format == coverageJaCoCo && name == "sourcefile":
+			file = path.Join(pkg, attrs["name"])
+		case name == "project" && data.format == coverageCobertura:
+			// Een <coverage> met <project> erin is Clover.
+			data.format = coverageClover
+		case name == "file" && data.format == coverageClover:
+			file = attrs["path"]
+			if file == "" {
+				file = attrs["name"]
+			}
+		case name == "class" && data.format == coverageCobertura:
+			file = attrs["filename"]
+		case name == "line" && file != "":
+			at, count, ok := xmlLine(data.format, attrs)
+			if ok {
+				data.files[file] = append(data.files[file], coverageSpan{from: at, to: at, hit: count > 0})
+			}
+		}
+	}
+	if data.format == "" {
+		return coverageData{}, errUnknownCoverage
+	}
+
+	return data, nil
+}
+
+// xmlLine is het regelnummer en hoe vaak de regel liep, uit een <line> van format.
+func xmlLine(format string, attrs map[string]string) (at int, count float64, ok bool) {
+	number, hits := "number", "hits"
+	switch format {
+	case coverageJaCoCo:
+		// ci is het aantal uitgevoerde instructies op de regel.
+		number, hits = "nr", "ci"
+	case coverageClover:
+		number, hits = "num", "count"
+	}
+	at, errAt := strconv.Atoi(attrs[number])
+	count, errCount := strconv.ParseFloat(attrs[hits], 64)
+
+	return at, count, errAt == nil && errCount == nil && at > 0
 }
 
 // trialCopyMarker staat in elk pad van een kopie van de proef-merge in WSL (wslTrialCopies).

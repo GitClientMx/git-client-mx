@@ -467,6 +467,7 @@ export {
     RunInfo,
     SSHKeys,
     SafetyNetOffer,
+    SafetyNetSetup,
     SavedScopeCheck,
     ScheduleForecast,
     ScheduleLimits,

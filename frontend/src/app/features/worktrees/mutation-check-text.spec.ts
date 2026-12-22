@@ -6,6 +6,8 @@ function run(patch: Partial<MutationRun> = {}): MutationRun {
   return {
     phase: 'done',
     running: false,
+    safetyNet: false,
+    noReport: false,
     worktree: '/w/one',
     branch: 'agent/one',
     max: 10,
@@ -36,7 +38,8 @@ describe('mutation-check-text', () => {
   });
 
   it('zegt dat er niets te proberen was als de gewijzigde regels geen vergelijking hebben', () => {
-    expect(mutationSummary(run({ candidates: 0 }))).toBe('Nothing to try: the changed Go lines have no comparison, && or ||, number or return to change');
+    expect(mutationSummary(run({ candidates: 0 }))).toBe('Nothing to try: the changed lines have no comparison, && or ||, number, true/false or return to change');
+    expect(mutationSummary(run({ candidates: 0, safetyNet: true }))).toContain('the app lines the tests run');
   });
 
   it('beschrijft een mutatie met bestand, regel en operator', () => {
@@ -52,8 +55,16 @@ describe('mutation-check-text', () => {
     expect(notes).toEqual([
       '1 mutation did not compile and are not counted.',
       'Not tried because of the limit of 10: 2 more places in the changed lines.',
-      'Only Go is checked: 3 changed files in other languages was not mutated.',
-      'This branch adds or changes no Go tests; the check shows whether the existing tests cover the changed lines.',
+      '3 changed files in a language the check cannot mutate.',
+      'This branch adds or changes no tests; the check shows whether the existing tests cover the changed lines.',
     ]);
+  });
+
+  it('zegt bij een testvangnet waar de mutaties vandaan komen', () => {
+    expect(mutationNotes(run({ safetyNet: true, skipped: 4, testFiles: 0 }))).toEqual([
+      'Safety net: the mutations are on app lines that the tests run, so a survivor is a line that runs but is not checked.',
+      'Not tried because of the limit of 10: 4 more places in the app code.',
+    ]);
+    expect(mutationNotes(run({ safetyNet: true, noReport: true }))[0]).toContain('no coverage report');
   });
 });

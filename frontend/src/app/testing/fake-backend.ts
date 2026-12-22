@@ -1117,7 +1117,7 @@ export function createFakeBackend(): FakeBackend {
     sendChecks: () => vi.fn<Backend['sendChecks']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
     safetyNet: () => vi.fn<Backend['safetyNet']>().mockResolvedValue({ needed: false, ecosystems: [], task: '' }),
     allowAppCode: () => vi.fn<Backend['allowAppCode']>().mockResolvedValue(undefined),
-    safetyNetCommand: () => vi.fn<Backend['safetyNetCommand']>().mockResolvedValue({ command: '', from: [] }),
+    safetyNetCommand: () => vi.fn<Backend['safetyNetCommand']>().mockResolvedValue({ command: '', from: [], reports: [] }),
     appErrors: () => vi.fn<Backend['appErrors']>().mockResolvedValue({
       terminal: '', command: '', running: false, errors: [], watching: false, canWatch: false, watchProblem: '',
     }),

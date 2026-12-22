@@ -5,7 +5,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, SafetyNetOffer, TestSuggestion, WorktreeInfo } from '../../core/wails/backend';
+import { Backend, SafetyNetOffer, SafetyNetSetup, WorktreeInfo } from '../../core/wails/backend';
 import { AgentLaunchActions } from './agent-launch-actions';
 
 /** De stand van een testvangnet-worktree, zoals de backend hem geeft (WorktreeInfo.safetyNet). */
@@ -133,15 +133,23 @@ export class SafetyNetOfferCard {
         } @else {
           <p class="net__text"><b>Safety net.</b> You allowed this agent to change app code too; your boundaries still apply.</p>
         }
-        @if (suggestion()?.command; as command) {
-          <p class="net__text net__command">
-            Test command found: <code class="mono selectable">{{ command }}</code>
-            @if (command === queue.testCommand()) {
-              <span class="net__muted">(the merge queue uses it)</span>
-            } @else {
-              <button type="button" class="button button--small" [disabled]="busy()" (click)="useCommand(command)">Use for the merge queue</button>
-            }
-          </p>
+        @if (suggestion(); as setup) {
+          @if (setup.command) {
+            <p class="net__text net__command">
+              Test command found: <code class="mono selectable">{{ setup.command }}</code>
+              @if (setup.reports.length > 0) {
+                <span class="net__muted">· coverage report <code class="mono selectable">{{ setup.reports.join(', ') }}</code></span>
+              }
+              @if (inUse()) {
+                <span class="net__muted">(the merge queue uses it)</span>
+              } @else {
+                <button type="button" class="button button--small" [disabled]="busy()" (click)="useCommand(setup)">Use for the merge queue</button>
+              }
+            </p>
+            <p class="net__text net__muted">
+              The merge dossier then shows how much of the app code the tests run. Check the tests (under More checks…) flips operators in that code to see whether a test notices.
+            </p>
+          }
         }
       </section>
     }
@@ -186,8 +194,17 @@ export class SafetyNet {
   protected readonly queue = inject(MergeQueueStore);
 
   protected readonly onlyTests = computed(() => this.worktree().safetyNet === ONLY_TESTS);
-  protected readonly suggestion = signal<TestSuggestion | null>(null);
+  protected readonly suggestion = signal<SafetyNetSetup | null>(null);
+  /** De dekkingsrapporten die de merge queue nu leest. */
+  protected readonly reports = signal<readonly string[]>([]);
   protected readonly busy = signal(false);
+
+  /** Of de merge queue dit commando en zijn rapporten al gebruikt. */
+  protected readonly inUse = computed(() => {
+    const setup = this.suggestion();
+
+    return setup !== null && setup.command === this.queue.testCommand() && setup.reports.every((report) => this.reports().includes(report));
+  });
 
   constructor() {
 
@@ -222,14 +239,35 @@ export class SafetyNet {
     }
   }
 
-  protected async useCommand(command: string): Promise<void> {
+  protected async useCommand(setup: SafetyNetSetup): Promise<void> {
+
+    const root = this.repositories.repository()?.root;
+
+    if (root === undefined) {
+      return;
+    }
 
     this.busy.set(true);
 
     try {
-      if (await this.queue.setTestCommand(command)) {
-        this.toasts.success('The merge queue tests with this command now.');
+      if (!(await this.queue.setTestCommand(setup.command))) {
+        return;
       }
+
+      const missing = setup.reports.filter((report) => !this.reports().includes(report));
+
+      if (missing.length > 0) {
+        const reports = [...this.reports(), ...missing];
+
+        await this.backend.setCoverageReports(root, reports);
+        this.reports.set(reports);
+      }
+
+      this.toasts.success(setup.reports.length > 0
+        ? 'The merge queue tests with this command now and reads its coverage report.'
+        : 'The merge queue tests with this command now.');
+    } catch (error) {
+      this.toasts.error(toAppError(error).message);
     } finally {
       this.busy.set(false);
     }
@@ -244,11 +282,12 @@ export class SafetyNet {
     }
 
     try {
-      const suggestion = await this.backend.safetyNetCommand(root, path);
+      const [suggestion, reports] = await Promise.all([this.backend.safetyNetCommand(root, path), this.backend.coverageReports(root)]);
       const current = this.worktree();
 
       if (current.path === path && current.head === head) {
         this.suggestion.set(suggestion);
+        this.reports.set(reports);
       }
     } catch {
       // De worktree kan net weg zijn; dan blijft het voorstel weg.

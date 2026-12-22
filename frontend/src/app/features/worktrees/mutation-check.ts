@@ -8,8 +8,9 @@ import { mutationLabel, mutationNotes, mutationSummary, outcomeText } from './mu
 import { ChangedText } from '../../shared/ui/field-events';
 
 /**
- * De sectie "Check the tests" van het merge-dossier (nice 69): draait de Go-tests opnieuw met een
- * omgedraaide vergelijkingsoperator op de regels die de branch veranderde. Het is een hulp op
+ * De sectie "Check the tests" van het merge-dossier (nice 69): draait de tests opnieuw met een
+ * omgedraaide operator op de regels die de branch veranderde (Go per pakket, andere talen met het testcommando van de
+ * wachtrij), of bij een testvangnet (119) op de app-regels die de tests uitvoeren. Het is een hulp op
  * verzoek, geen poort: een overlevende mutatie bewijst niet altijd een slechte test.
  */
 @Component({
@@ -57,7 +58,7 @@ export class MutationCheckSection {
     const run = this.state();
 
     if (!this.own(run)) {
-      return 'not run · flips comparisons and sees if a test notices · Go only';
+      return 'not run · flips comparisons and sees if a test notices';
     }
 
     return run.running ? `trying ${run.results.length + 1} of ${run.planned}…` : mutationSummary(run);

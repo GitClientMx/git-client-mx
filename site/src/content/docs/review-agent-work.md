@@ -242,11 +242,17 @@ buttons: they take time, so they never run on their own.
 
 This is a small **mutation test**. The idea: if you break the code on purpose and no test notices, the tests do not
 really check that line. **Check the tests** (its button is **Run the check**) takes the lines the branch changed, changes one thing at a
-time in a temporary copy (a comparison flips: `<` becomes `>=`; `&&` becomes `||`; a number in a comparison moves by one; a `return` gives the zero value), and runs the Go tests of that package. A mutation that
+time in a temporary copy (a comparison flips: `<` becomes `>=`; `&&` becomes `||`; a number in a comparison moves by one; `true` becomes `false`; in Go a `return` gives the zero value), and runs the tests. A mutation that
 the tests catch is fine. One that *survived* is a place to look. The result reads *2 of 5 mutations survived*, with
 the file and line of each.
 
-- **Only Go.** Changed code in other languages is mentioned, not mutated. When there are more places than your limit, the ones most likely to go unnoticed are tried first (boundaries before comparisons).
+- **Languages.** Go runs the tests of the package. JavaScript, TypeScript, C#, Java, Kotlin, Scala, PHP, Python and Rust run the whole
+  test command of the merge queue for every mutation, so they take longer; the first run without a mutation sets the time limit. In those
+  languages an operator only counts when it has a space on both sides (`a < b`), and comments and strings are skipped, so generics and arrows
+  stay as they are. When there are more places than your limit, the ones most likely to go unnoticed are tried first (boundaries before comparisons).
+- **Safety net.** A safety net branch only adds tests, so there are no changed app lines. There the check runs the tests once to get the
+  coverage report and mutates the app lines the tests run: a survivor is a line that runs but that no test checks. Without a coverage
+  report it picks from all app code.
 - **Limits.** At most 10 mutations by default (you can set up to 50), 2 minutes per mutation, 20 minutes in total,
   one run at a time per repository. **Stop** cancels it.
 - **A survivor is a hint, not a verdict.** Some changes cannot be told apart by any test, and the line may be dead

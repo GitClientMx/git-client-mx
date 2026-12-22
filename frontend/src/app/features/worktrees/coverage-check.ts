@@ -42,7 +42,7 @@ export function coverageState(
 
   if (coverage === null) {
     if (reports.length === 0) {
-      return none('todo', 'not set up · which changed lines no test runs · Go and Vitest');
+      return none('todo', 'not set up · which changed lines no test runs');
     }
 
     return none('todo', 'no coverage report · the test run of the merge queue makes it');
@@ -52,15 +52,18 @@ export function coverageState(
     return none('warn', 'no coverage report');
   }
 
+  // Een testvangnet verandert alleen tests: daar gaat het over alle app-code.
+  const lines = coverage.whole ? 'app code line' : 'changed line';
+
   if (coverage.uncovered > 0) {
-    return { tone: 'warn', result: `no test runs ${coverage.uncovered} of ${plural(coverage.measured, 'changed line')}`, coverage };
+    return { tone: 'warn', result: `no test runs ${coverage.uncovered} of ${plural(coverage.measured, lines)}`, coverage };
   }
 
   if (coverage.measured === 0) {
-    return { tone: 'todo', result: 'no changed line is in the coverage report', coverage };
+    return { tone: 'todo', result: `no ${lines} is in the coverage report`, coverage };
   }
 
-  return { tone: 'ok', result: `tests run all ${plural(coverage.measured, 'measured changed line')}`, coverage };
+  return { tone: 'ok', result: `tests run all ${plural(coverage.measured, `measured ${lines}`)}`, coverage };
 }
 
 /**

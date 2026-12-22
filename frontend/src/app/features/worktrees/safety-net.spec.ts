@@ -69,7 +69,8 @@ describe('SafetyNet', () => {
 
   beforeEach(() => {
     backend = createFakeBackend();
-    backend.safetyNetCommand.mockResolvedValue({ command: 'go test ./...', from: ['go.mod'] });
+    backend.safetyNetCommand.mockResolvedValue({ command: 'go test -coverprofile=coverage.out ./...', from: ['go.mod'], reports: ['coverage.out'] });
+    backend.coverageReports.mockResolvedValue(['other/lcov.info']);
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeBackend(backend)] });
   });
 
@@ -94,15 +95,17 @@ describe('SafetyNet', () => {
     await vi.waitFor(() => expect(backend.allowAppCode).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('net').path));
   });
 
-  it('neemt het gevonden testcommando over in de merge queue', async () => {
+  it('neemt het gevonden testcommando en zijn dekkingsrapport over in de merge queue', async () => {
     const root = await render('allowed');
 
     expect(root.textContent).toContain('You allowed this agent to change app code');
-    await vi.waitFor(() => expect(root.textContent).toContain('go test ./...'));
+    await vi.waitFor(() => expect(root.textContent).toContain('go test -coverprofile=coverage.out ./...'));
+    expect(root.textContent).toContain('coverage.out');
     await vi.waitFor(() => expect(button(root, 'Use for the merge queue')).toBeDefined());
     button(root, 'Use for the merge queue')?.click();
 
-    await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go test ./...'));
+    await vi.waitFor(() => expect(backend.setTestCommand).toHaveBeenCalledWith(REPOSITORY.root, 'go test -coverprofile=coverage.out ./...'));
+    await vi.waitFor(() => expect(backend.setCoverageReports).toHaveBeenCalledWith(REPOSITORY.root, ['other/lcov.info', 'coverage.out']));
   });
 
   it('is er niet bij een gewone agent', async () => {
