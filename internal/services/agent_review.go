@@ -62,9 +62,15 @@ type WorktreeSecrets struct {
 	Partial bool
 }
 
-// ScanWorktreeSecrets zoekt geheimen in de worktree op path van de repository in root. Net als ScanBranch houdt het geen
+// ScanWorktreeSecrets zoekt geheimen in de worktree op path van de repository in root, of van een andere open repository als
+// path daar een worktree van is. Net als ScanBranch houdt het geen
 // rekening met wat de gebruiker in Changes afzette: dat is een keuze over zijn eigen index, niet over het werk van een agent.
 func ScanWorktreeSecrets(ctx context.Context, s *SecretService, root, path string) (WorktreeSecrets, error) {
+	// Een agent scant zijn eigen worktree, ook als de gebruiker net een andere repository bekijkt; record_intent en report_status
+	// vinden hem net zo in de open repositories.
+	if other, own := s.workspace.worktreeOf(ctx, path); other != "" && samePath(own, path) {
+		root = other
+	}
 	worktree, err := s.liveWorktreePath(ctx, root, path)
 	if err != nil {
 		return WorktreeSecrets{}, err

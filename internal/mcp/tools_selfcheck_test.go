@@ -279,6 +279,26 @@ func TestScanSecrets(t *testing.T) {
 		t.Fatalf("worktree = %+v", both)
 	}
 
+	// Bekijkt de gebruiker een andere repository, dan vindt de agent zijn worktree toch.
+	other := t.TempDir()
+	if _, err := git.NewRunner().Run(context.Background(), other, "init", "--quiet", "--initial-branch=main"); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := services.NewRepositoryService(r.workspace, settings.NewStore(filepath.Join(t.TempDir(), "s.json")), nil).Open(context.Background(), other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.app.mu.Lock()
+	active := r.app.state.Root
+	r.app.state.Root = opened.Root
+	r.app.mu.Unlock()
+	if elsewhere := scan(argsFor(t, worktree)); len(elsewhere.Findings) != 2 {
+		t.Errorf("worktree with another repository in view = %+v", elsewhere)
+	}
+	r.app.mu.Lock()
+	r.app.state.Root = active
+	r.app.mu.Unlock()
+
 	if text, failed := r.call("scan_secrets", argsFor(t, t.TempDir())); !failed {
 		t.Errorf("een map die geen worktree is lukte: %s", text)
 	}
