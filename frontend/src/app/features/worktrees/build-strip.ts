@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { AgentModelStore } from '../../core/state/agent-model-store';
 import { AgentRoundStore } from '../../core/state/agent-round-store';
@@ -12,12 +13,14 @@ import { AgentRound, Backend, RoundState, WorktreeInfo } from '../../core/wails/
 import { shortHash } from '../../shared/format';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
 import { confirm } from '../../shared/ui/confirm-dialog';
-import { brokenAt, numbered, NumberedRound, roundResult, roundTone, roundWork } from './build-strip-text';
+import { openCompare } from '../compare/compare-link';
+import { brokenAt, brokenText, numbered, NumberedRound, roundResult, roundTone, roundWork, shotBefore, testGroups } from './build-strip-text';
 
 /**
  * De build strip (ROADMAP 116) met de laatste groene stand (115): per beurt van de agent een ronde met zijn opdracht, wat hij
  * committe en hoe de tests daarna afliepen, met een schermfoto als de app van de worktree draaide. Is de laatste ronde rood,
- * dan staat bovenaan wat er brak, met de weg terug naar de laatste groene ronde.
+ * dan staat bovenaan wat er brak, met de weg terug naar de laatste groene ronde. Van de gekozen ronde staan de falende tests
+ * er tegenover de ronde ervoor, met zijn diff (in Compare) en de schermfoto's van voor en na.
  */
 @Component({
   selector: 'app-build-strip',
@@ -36,6 +39,7 @@ export class BuildStrip {
   private readonly repositories = inject(RepositoryStore);
   private readonly toasts = inject(ToastStore);
   private readonly dialog = inject(Dialog);
+  private readonly router = inject(Router);
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly agents = inject(AgentModelStore);
 
@@ -54,6 +58,8 @@ export class BuildStrip {
   private readonly chosen = signal<string | null>(null);
   /** De schermfoto van de gekozen ronde, als data-URL. */
   protected readonly shot = signal<string | null>(null);
+  /** De schermfoto van `earlier`, als data-URL; null als de foto's niet naast elkaar staan. */
+  protected readonly shotEarlier = signal<string | null>(null);
 
   protected readonly rounds = computed(() => numbered(this.store.rounds(this.worktree().path)));
   protected readonly broken = computed(() => brokenAt(this.store.rounds(this.worktree().path)));
@@ -63,6 +69,25 @@ export class BuildStrip {
     const id = this.chosen();
 
     return list.find(({ round }) => round.id === id) ?? list.at(-1) ?? null;
+  });
+
+  protected readonly brokenLine = computed(() => {
+    const broken = this.broken();
+
+    return broken === null ? '' : brokenText(broken.failed, this.rounds());
+  });
+
+  protected readonly groups = computed(() => {
+    const entry = this.selected();
+
+    return entry === null ? [] : testGroups(entry.round, this.rounds());
+  });
+
+  /** De ronde waarmee "Before and after" de gekozen ronde vergelijkt; null zonder twee schermfoto's. */
+  protected readonly earlier = computed(() => {
+    const entry = this.selected();
+
+    return entry === null || !entry.round.shot ? null : shotBefore(this.rounds(), entry.num);
   });
 
   constructor() {
@@ -88,6 +113,36 @@ export class BuildStrip {
   protected choose(round: AgentRound): void {
 
     this.chosen.set(round.id);
+  }
+
+  /** Wat de agent in deze ronde veranderde, gecommit of niet: de stand van vlak voor zijn opdracht tegenover die erna. */
+  protected showDiff(round: AgentRound): void {
+
+    void openCompare(this.router, round.point, round.snapshot, true);
+  }
+
+  /** Zet de schermfoto van de ronde ervoor naast die van de gekozen ronde, of haalt hem weg. */
+  protected async toggleEarlier(): Promise<void> {
+
+    const root = this.root();
+    const earlier = this.earlier();
+    const id = this.selected()?.round.id;
+
+    if (this.shotEarlier() !== null || root === null || earlier === null) {
+      this.shotEarlier.set(null);
+
+      return;
+    }
+
+    try {
+      const image = await this.backend.roundShot(root, this.worktree().path, earlier.round.id);
+
+      if (this.selected()?.round.id === id) {
+        this.shotEarlier.set(image);
+      }
+    } catch (error) {
+      this.toasts.error(toAppError(error).message);
+    }
   }
 
   protected async toggle(on: boolean): Promise<void> {
@@ -193,6 +248,7 @@ export class BuildStrip {
   private async loadShot(path: string, round: AgentRound | null): Promise<void> {
 
     this.shot.set(null);
+    this.shotEarlier.set(null);
 
     const root = this.root();
 

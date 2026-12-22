@@ -1048,6 +1048,22 @@ export class AgentRound {
     "output": string;
 
     /**
+     * Failed zijn de namen van de falende tests, zoals de testrunner ze noemt; leeg als de app de uitvoer niet kent.
+     * FailedCut zegt dat er meer waren.
+     */
+    "failed": string[];
+    "failedCut": boolean;
+
+    /**
+     * Against is het ID van de vorige ronde met een uitslag, waarmee de falende tests vergeleken zijn; leeg als dat niet
+     * kan. NewFailed faalden daar niet, en Fixed faalden daar wel en in deze groene ronde niet meer. Een test die daar niet
+     * faalde, kan ook niet gedraaid hebben. Rounds rekent ze uit (compareRounds).
+     */
+    "against": string;
+    "newFailed": string[];
+    "fixed": string[];
+
+    /**
      * Problem zegt waarom er niets draaide of de ronde stopte.
      */
     "problem": string;
@@ -1107,6 +1123,21 @@ export class AgentRound {
         if (!("output" in $$source)) {
             this["output"] = "";
         }
+        if (!("failed" in $$source)) {
+            this["failed"] = [];
+        }
+        if (!("failedCut" in $$source)) {
+            this["failedCut"] = false;
+        }
+        if (!("against" in $$source)) {
+            this["against"] = "";
+        }
+        if (!("newFailed" in $$source)) {
+            this["newFailed"] = [];
+        }
+        if (!("fixed" in $$source)) {
+            this["fixed"] = [];
+        }
         if (!("problem" in $$source)) {
             this["problem"] = "";
         }
@@ -1123,12 +1154,24 @@ export class AgentRound {
     static createFrom($$source: any = {}): AgentRound {
         const $$createField1_0 = $Create.DateFromTime;
         const $$createField6_0 = $$createType25;
+        const $$createField16_0 = $$createType13;
+        const $$createField19_0 = $$createType13;
+        const $$createField20_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("started" in $$parsedSource) {
             $$parsedSource["started"] = $$createField1_0($$parsedSource["started"]);
         }
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField6_0($$parsedSource["commits"]);
+        }
+        if ("failed" in $$parsedSource) {
+            $$parsedSource["failed"] = $$createField16_0($$parsedSource["failed"]);
+        }
+        if ("newFailed" in $$parsedSource) {
+            $$parsedSource["newFailed"] = $$createField19_0($$parsedSource["newFailed"]);
+        }
+        if ("fixed" in $$parsedSource) {
+            $$parsedSource["fixed"] = $$createField20_0($$parsedSource["fixed"]);
         }
         return new AgentRound($$parsedSource as Partial<AgentRound>);
     }
