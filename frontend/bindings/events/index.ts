@@ -99,6 +99,11 @@ export const MutationCheckChanged = "mutation-check:changed";
 export const NoteSuggested = "note:suggested";
 
 /**
+ * Name of the custom event "pointed-element:changed".
+ */
+export const PointedElementChanged = "pointed-element:changed";
+
+/**
  * Name of the custom event "question:show".
  */
 export const QuestionShow = "question:show";

@@ -50,6 +50,8 @@ var (
 	AgentRoundChangedEvent = Define[WorktreePath](NameAgentRoundChanged)
 	// AppErrorChangedEvent: zie NameAppErrorChanged.
 	AppErrorChangedEvent = Define[WorktreePath](NameAppErrorChanged)
+	// PointedElementChangedEvent: zie NamePointedElementChanged.
+	PointedElementChangedEvent = Define[WorktreePath](NamePointedElementChanged)
 	// TerminalOutputEvent: zie NameTerminalOutput.
 	TerminalOutputEvent = Define[TerminalOutput](NameTerminalOutput)
 	// TerminalExitedEvent: zie NameTerminalExited.

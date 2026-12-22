@@ -138,6 +138,8 @@ type Emitters = {
   /** Doet alsof een ronde van de agent in de worktree op `path` begon of een uitslag kreeg. */
   emitAgentRound(path: string): void;
   emitAppError(path: string): void;
+  /** Doet alsof de gebruiker een element aanwees in de draaiende app van de worktree op `path`. */
+  emitPointedElement(path: string): void;
   /** Doet alsof een agent een notitie voorstelde. */
   emitNoteSuggested(root: string): void;
   /** Doet alsof Claude Code in een terminal in de app `text` schrijft. */
@@ -1122,6 +1124,11 @@ export function createFakeBackend(): FakeBackend {
     clearAppErrors: () => vi.fn<Backend['clearAppErrors']>().mockResolvedValue(undefined),
     watchAppPage: () => vi.fn<Backend['watchAppPage']>().mockResolvedValue(undefined),
     sendAppErrors: () => vi.fn<Backend['sendAppErrors']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
+    pointedElements: () => vi.fn<Backend['pointedElements']>().mockResolvedValue({ can: false, why: '', pointing: false, problem: '', elements: [] }),
+    pointAt: () => vi.fn<Backend['pointAt']>().mockResolvedValue(undefined),
+    stopPointing: () => vi.fn<Backend['stopPointing']>().mockResolvedValue(undefined),
+    forgetPointed: () => vi.fn<Backend['forgetPointed']>().mockResolvedValue(undefined),
+    sendPointed: () => vi.fn<Backend['sendPointed']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
     worktreeSetup: () => vi.fn<Backend['worktreeSetup']>().mockResolvedValue({ files: [], command: '', run: '', url: '' }),
     worktreeScreenshots: () => vi.fn<Backend['worktreeScreenshots']>(),
     worktreeSetupFile: () => vi.fn<Backend['worktreeSetupFile']>().mockResolvedValue(''),
@@ -1835,6 +1842,10 @@ export function createFakeBackend(): FakeBackend {
     emitAppError(path: string): void {
 
       send(BackendEvent.AppErrorChanged, path);
+    },
+    emitPointedElement(path: string): void {
+
+      send(BackendEvent.PointedElementChanged, path);
     },
     emitTerminalPrompt(change: TerminalPrompt): void {
 

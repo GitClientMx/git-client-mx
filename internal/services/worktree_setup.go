@@ -141,6 +141,7 @@ func (s *WorktreeService) runInWorktree(ctx context.Context, root, path, what st
 	terminal, err := s.terminals.startCommand(wt.Path, title, line, url, composeEnv(main, wt.Path, line))
 	// Een desktopvenster zet zijn DevTools-poort op {port} (zie WorktreeSetup.Window): dan kijkt de app mee (117).
 	if err == nil && what == "try" && setup.Window && port > 0 {
+		s.terminals.setDebugPort(terminal.ID, port)
 		s.terminals.watchBrowser(terminal.ID, func(ctx context.Context, report func(devtools.Event)) error {
 			devtools.Watch(ctx, port, report)
 

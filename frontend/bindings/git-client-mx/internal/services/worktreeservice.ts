@@ -156,6 +156,13 @@ export function Files(root: string, path: string): $CancellablePromise<$models.C
 }
 
 /**
+ * ForgetPointed haalt het aangewezen element id weg uit de worktree op path, met zijn uitsnede.
+ */
+export function ForgetPointed(root: string, path: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2909039988, root, path, id);
+}
+
+/**
  * List geeft de werkmappen van de repository in root, vergeleken met de branch van root.
  */
 export function List(root: string): $CancellablePromise<$models.WorktreeList> {
@@ -208,12 +215,29 @@ export function PlanTasks(root: string, tasks: $models.PlannedTask[]): $Cancella
 }
 
 /**
+ * PointAt laat de gebruiker een element aanwijzen in de draaiende app van de worktree op path. Het wacht niet: de klik komt
+ * later, met pointed-element:changed. Wacht de app al op een klik, dan gebeurt er niets.
+ */
+export function PointAt(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(3292255467, root, path);
+}
+
+/**
+ * PointedElements geeft de stand van het aanwijzen in de worktree op path.
+ */
+export function PointedElements(root: string, path: string): $CancellablePromise<$models.PointedElements> {
+    return $Call.ByID(4241052230, root, path).then(($result: any) => {
+        return $$createType12($result);
+    });
+}
+
+/**
  * Prepare draait het setupcommando in de worktree op path, in een terminal van de app, nadat de
  * gekozen bestanden erin staan.
  */
 export function Prepare(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1496818747, root, path).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -246,7 +270,7 @@ export function Repair(root: string, moved: string): $CancellablePromise<void> {
  */
 export function SafetyNet(root: string): $CancellablePromise<$models.SafetyNetOffer> {
     return $Call.ByID(2748802577, root).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
     });
 }
 
@@ -256,7 +280,7 @@ export function SafetyNet(root: string): $CancellablePromise<$models.SafetyNetOf
  */
 export function SafetyNetCommand(root: string, path: string): $CancellablePromise<$models.TestSuggestion> {
     return $Call.ByID(2660938430, root, path).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
@@ -268,7 +292,7 @@ export function SafetyNetCommand(root: string, path: string): $CancellablePromis
  */
 export function Screenshots(root: string, path: string, page: string): $CancellablePromise<$models.Shots> {
     return $Call.ByID(3814464205, root, path, page).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -291,6 +315,16 @@ export function SendChecks(root: string, path: string, failed: $models.FailedChe
 }
 
 /**
+ * SendPointed geeft de agent in de worktree op path het aangewezen element id met wat de gebruiker erover vroeg, als zijn
+ * volgende opdracht.
+ */
+export function SendPointed(root: string, path: string, id: string, request: string): $CancellablePromise<$models.FeedbackDelivery> {
+    return $Call.ByID(461275401, root, path, id, request).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * SetSetup bewaart die instellingen voor de repository in root.
  */
 export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $CancellablePromise<void> {
@@ -302,7 +336,7 @@ export function SetSetup(root: string, setup: settings$0.WorktreeSetup): $Cancel
  */
 export function Setup(root: string): $CancellablePromise<settings$0.WorktreeSetup> {
     return $Call.ByID(1914933445, root).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -330,7 +364,7 @@ export function StartAgent(root: string, path: string): $CancellablePromise<void
  */
 export function StartAgentInApp(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(1045135261, root, path).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -341,7 +375,7 @@ export function StartAgentInApp(root: string, path: string): $CancellablePromise
  */
 export function StartShellInApp(root: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(4074325960, root).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -359,8 +393,15 @@ export function StartTask(root: string, path: string, task: string): $Cancellabl
  */
 export function StartTaskInApp(root: string, path: string, task: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(2583254561, root, path, task).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
+}
+
+/**
+ * StopPointing stopt het wachten op een klik in de worktree op path.
+ */
+export function StopPointing(root: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(2950194554, root, path);
 }
 
 /**
@@ -369,7 +410,7 @@ export function StartTaskInApp(root: string, path: string, task: string): $Cance
  */
 export function Try(root: string, path: string): $CancellablePromise<$models.Terminal> {
     return $Call.ByID(3675984897, root, path).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -391,7 +432,7 @@ export function WatchAppPage(root: string, path: string): $CancellablePromise<vo
  */
 export function WhoEdits(worktree: string, files: string[]): $CancellablePromise<$models.FileEditors[]> {
     return $Call.ByID(3661325717, worktree, files).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType19($result);
     });
 }
 
@@ -408,10 +449,11 @@ const $$createType8 = $models.CommitFile.createFrom;
 const $$createType9 = $Create.Array($$createType8);
 const $$createType10 = $models.WorktreeList.createFrom;
 const $$createType11 = $models.TaskPlan.createFrom;
-const $$createType12 = $models.Terminal.createFrom;
-const $$createType13 = $models.SafetyNetOffer.createFrom;
-const $$createType14 = $models.TestSuggestion.createFrom;
-const $$createType15 = $models.Shots.createFrom;
-const $$createType16 = settings$0.WorktreeSetup.createFrom;
-const $$createType17 = $models.FileEditors.createFrom;
-const $$createType18 = $Create.Array($$createType17);
+const $$createType12 = $models.PointedElements.createFrom;
+const $$createType13 = $models.Terminal.createFrom;
+const $$createType14 = $models.SafetyNetOffer.createFrom;
+const $$createType15 = $models.TestSuggestion.createFrom;
+const $$createType16 = $models.Shots.createFrom;
+const $$createType17 = settings$0.WorktreeSetup.createFrom;
+const $$createType18 = $models.FileEditors.createFrom;
+const $$createType19 = $Create.Array($$createType18);

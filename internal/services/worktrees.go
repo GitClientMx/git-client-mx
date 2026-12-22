@@ -259,6 +259,10 @@ type WorktreeService struct {
 	shots shots
 	// watchPage: zie EnablePageWatch; nil kan geen web-app volgen.
 	watchPage PageWatcher
+	// openPage en pick: zie EnablePointing; pick nil kan niets aanwijzen. points is het aanwijzen per worktree (118).
+	openPage PageOpener
+	pick     ElementPicker
+	points   map[string]*pointState
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en

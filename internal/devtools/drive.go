@@ -151,6 +151,9 @@ type message struct {
 type session struct {
 	connection *websocket.Conn
 	done       chan struct{}
+	// events krijgt de meldingen van de overlay (Pick); nil laat ze vallen. Alleen die: na DOM.enable komen er veel
+	// meldingen over de DOM, die het kanaal anders vullen.
+	events chan message
 
 	mu      sync.Mutex
 	next    int
@@ -170,6 +173,16 @@ func (s *session) read(ctx context.Context) {
 		}
 		if got.Method == "Fetch.requestPaused" {
 			s.paused(ctx, got.Params)
+
+			continue
+		}
+		if got.Method != "" {
+			if s.events != nil && strings.HasPrefix(got.Method, "Overlay.") {
+				select {
+				case s.events <- got:
+				default:
+				}
+			}
 
 			continue
 		}

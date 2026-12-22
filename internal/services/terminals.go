@@ -143,6 +143,9 @@ type terminal struct {
 	watchProblem string
 	// announcing: een melding app-error:changed staat klaar (zie browserError).
 	announcing bool
+	// debugPort is de DevTools-poort van het venster van het startcommando ({port}, 117); pagePort die van de zichtbare
+	// browser waarin de gebruiker een element aanwijst (118), 0 als die dicht is.
+	debugPort, pagePort int
 	// paste: het programma zette bracketed paste aan (ESC[?2004h) en niet weer uit. pasteTail is
 	// het eind van het vorige stuk uitvoer, voor een escapecode die over twee stukken loopt.
 	paste     bool
