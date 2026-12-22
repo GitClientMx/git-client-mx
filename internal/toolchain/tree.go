@@ -134,7 +134,7 @@ func (t *Tree) RunFresh(tests []string) string {
 			commands = append(commands, install)
 		}
 		command := t.ScriptCommand(dir, s.scripts[dir])
-		if kind := scriptKind(t.testScript(dir)); kind == "vitest" || kind == "jest" {
+		if _, script := t.testScript(dir); scriptKind(script) == "vitest" || scriptKind(script) == "jest" {
 			// Sluit de configuratie van de runner een bestand uit, dan is dat geen falende test.
 			command += " --passWithNoTests"
 		}
@@ -164,7 +164,9 @@ var (
 func (t *Tree) freshRuns(test string) bool {
 	if dir, rel, script := t.Script(test); script != "" {
 		// ng test kent alleen de bestanden onder de bronmap van een project.
-		return scriptKind(t.testScript(dir)) != "angular" || strings.HasPrefix(rel, "src/") || strings.HasPrefix(rel, "projects/")
+		_, runner := t.testScript(dir)
+
+		return scriptKind(runner) != "angular" || strings.HasPrefix(rel, "src/") || strings.HasPrefix(rel, "projects/")
 	}
 	if t.PHPUnit(test) {
 		return !abstractClass.Match(t.content(test))
@@ -313,7 +315,7 @@ func (t *Tree) Script(test string) (dir, rel, script string) {
 	if !ok {
 		return "", "", ""
 	}
-	script = t.testScript(dir)
+	_, script = t.testScript(dir)
 	rel = within(dir, test)
 	if scriptKind(script) == "" || !SafePath(dir) || !SafePath(rel) {
 		return "", "", ""
@@ -322,16 +324,31 @@ func (t *Tree) Script(test string) (dir, rel, script string) {
 	return dir, rel, script
 }
 
-// testScript is het `test`-script van het package.json in dir; leeg als het er niet is.
-func (t *Tree) testScript(dir string) string {
+// npmRun vindt de scripts die een script via `npm run <naam>` aanroept.
+var npmRun = regexp.MustCompile(`\bnpm run ([\w:.-]+)`)
+
+// testScript is het script van het package.json in dir dat de unit-tests draait, met zijn naam: het `test`-script, of als dat
+// alleen andere scripts aanroept (`npm run test:unit && npm run test:e2e`) het eerste daarvan met een runner die losse bestanden
+// kan draaien. Leeg als er geen `test`-script is.
+func (t *Tree) testScript(dir string) (name, script string) {
 	var manifest struct {
 		Scripts map[string]string `json:"scripts"`
 	}
 	if json.Unmarshal(t.content(path.Join(dir, "package.json")), &manifest) != nil {
-		return ""
+		return "", ""
 	}
 
-	return manifest.Scripts["test"]
+	test := manifest.Scripts["test"]
+	if scriptKind(test) != "" {
+		return "test", test
+	}
+	for _, match := range npmRun.FindAllStringSubmatch(test, -1) {
+		if called := manifest.Scripts[match[1]]; scriptKind(called) != "" {
+			return match[1], called
+		}
+	}
+
+	return "test", test
 }
 
 // scriptKind herkent de testrunner in het `test`-script van een package.json: "angular" (`ng test`), "vitest"
@@ -354,13 +371,15 @@ func scriptKind(script string) string {
 
 // ScriptCommand is de opdracht die files draait in de map dir met een package.json (zie Script).
 func (t *Tree) ScriptCommand(dir string, files []string) string {
-	return scriptCommand(dir, t.testScript(dir), files)
+	name, script := t.testScript(dir)
+
+	return scriptCommand(dir, name, script, files)
 }
 
-// scriptCommand draait het eigen `test`-script, met de bestanden erachter. `npm --prefix <map> test` draait in die map
+// scriptCommand draait het script name (meestal `test`), met de bestanden erachter. `npm --prefix <map> test` draait in die map
 // en blijft dus ook in een submap goed werken, in elke shell en zonder `cd`. Een script dat op de kijkstand staat
 // (`vitest`, `ng test`) krijgt het argument dat hem eenmalig laat draaien.
-func scriptCommand(dir, script string, files []string) string {
+func scriptCommand(dir, name, script string, files []string) string {
 	args := slices.Sorted(slices.Values(files))
 
 	switch scriptKind(script) {
@@ -376,7 +395,12 @@ func scriptCommand(dir, script string, files []string) string {
 		}
 	}
 
-	return inDir("npm", "--prefix", dir) + " test -- " + strings.Join(args, " ")
+	run := " test -- "
+	if name != "test" {
+		run = " run " + name + " -- "
+	}
+
+	return inDir("npm", "--prefix", dir) + run + strings.Join(args, " ")
 }
 
 // nodeInstall installeert de dependencies van de package in dir, met de package manager van de lockfile zoals node in

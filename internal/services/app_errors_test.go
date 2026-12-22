@@ -99,7 +99,17 @@ func TestAppErrorsComeFromTheStartCommandSinceClear(t *testing.T) {
 		t.Fatalf("AppErrors without a command = %+v, %v", got, err)
 	}
 
-	command := &terminal{info: Terminal{ID: "t9", Title: "one", Path: one, Running: true, Command: "npm run dev"}, exited: make(chan struct{})}
+	// Het setupcommando is niet de draaiende app.
+	setup := &terminal{info: Terminal{ID: "t8", Title: commandTitle(one, setupStep), Path: one, Running: true, Command: "npm ci"}, exited: make(chan struct{})}
+	w.terminals.mu.Lock()
+	w.terminals.terminals = append(w.terminals.terminals, setup)
+	setup.remember([]byte("ERROR in npm ci\n"))
+	w.terminals.mu.Unlock()
+	if got, err := w.service.AppErrors(ctx, w.root, one); err != nil || got.Terminal != "" {
+		t.Fatalf("AppErrors with only a setup command = %+v, %v", got, err)
+	}
+
+	command := &terminal{info: Terminal{ID: "t9", Title: commandTitle(one, tryStep), Path: one, Running: true, Command: "npm run dev"}, exited: make(chan struct{})}
 	w.terminals.mu.Lock()
 	w.terminals.terminals = append(w.terminals.terminals, command)
 	command.remember([]byte("ERROR first problem\n"))
@@ -178,7 +188,7 @@ func TestWatchAppPageFollowsTheAddressOfTryUntilItStops(t *testing.T) {
 		t.Error("without Try this branch WatchAppPage must refuse")
 	}
 
-	command := &terminal{info: Terminal{ID: "t9", Title: "one", Path: one, Running: true, Command: "npm run dev", URL: "http://localhost:5174/"}, exited: make(chan struct{})}
+	command := &terminal{info: Terminal{ID: "t9", Title: commandTitle(one, tryStep), Path: one, Running: true, Command: "npm run dev", URL: "http://localhost:5174/"}, exited: make(chan struct{})}
 	w.terminals.mu.Lock()
 	w.terminals.terminals = append(w.terminals.terminals, command)
 	w.terminals.mu.Unlock()

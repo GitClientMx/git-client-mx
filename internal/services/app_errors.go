@@ -255,6 +255,11 @@ func appErrorID(e AppError) string {
 	return hex.EncodeToString(sum[:6])
 }
 
+// isTry zegt of t de terminal van het startcommando is (Try). Een setupcommando zoals npm ci is niet de draaiende app.
+func isTry(t *terminal) bool {
+	return t.info.Command != "" && t.info.Title == commandTitle(t.info.Path, tryStep)
+}
+
 // commandOutput geeft de laatste terminal met een startcommando in dir en zijn uitvoer sinds clearCommandOutput, als
 // gewone tekst.
 func (s *TerminalService) commandOutput(dir string) (Terminal, string, bool) {
@@ -266,7 +271,7 @@ func (s *TerminalService) commandOutput(dir string) (Terminal, string, bool) {
 
 	var t *terminal
 	for _, candidate := range s.terminals {
-		if candidate.info.Command != "" && samePath(candidate.info.Path, dir) {
+		if isTry(candidate) && samePath(candidate.info.Path, dir) {
 			t = candidate
 		}
 	}
@@ -290,7 +295,7 @@ func (s *TerminalService) clearCommandOutput(dir string) {
 	defer s.mu.Unlock()
 
 	for _, t := range s.terminals {
-		if t.info.Command != "" && samePath(t.info.Path, dir) {
+		if isTry(t) && samePath(t.info.Path, dir) {
 			t.cleared = t.received
 			t.browser = nil
 			t.watchProblem = ""

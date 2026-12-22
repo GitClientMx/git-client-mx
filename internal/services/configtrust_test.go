@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // fakeTrust is een ConfigTrustStore in het geheugen.
@@ -103,8 +104,15 @@ func TestUntrustedFilterDoesNotRunOnStatusUntilTrusted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Git haalt een bestand alleen door het clean-filter als het er niet zeker van is dat het ongewijzigd is. Een nieuwe mtime
+	// dwingt dat af; anders hangt het af van de klok of status de index al ververste, en meet de test soms niets.
+	touched := time.Now()
 	status := func() {
 		t.Helper()
+		touched = touched.Add(time.Hour)
+		if err := os.Chtimes(filepath.Join(e.dir, "a.txt"), touched, touched); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := e.workspace.git.Read(ctx, repo.Root, "status", "--porcelain"); err != nil {
 			t.Fatal(err)
 		}

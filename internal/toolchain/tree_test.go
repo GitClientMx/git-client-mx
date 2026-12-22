@@ -87,9 +87,26 @@ func TestScriptKindAndCommand(t *testing.T) {
 		{"web", "vitest run", []string{"a.test.ts"}, "npm --prefix web test -- a.test.ts"},
 		{".", "jest", []string{"x/a.test.js"}, "npm test -- x/a.test.js"},
 	} {
-		if got := scriptCommand(c.dir, c.script, c.files); got != c.want {
+		if got := scriptCommand(c.dir, "test", c.script, c.files); got != c.want {
 			t.Errorf("scriptCommand(%q, %q) = %q, want %q", c.dir, c.script, got, c.want)
 		}
+	}
+}
+
+func TestATestScriptThatCallsOtherScriptsRunsItsUnitTests(t *testing.T) {
+	t.Parallel()
+
+	const manifest = `{"scripts": {"test": "npm run test:unit && npm run test:e2e", "test:unit": "vitest run", "test:e2e": "playwright test"}}`
+	tree := treeOf(map[string]string{"package-lock.json": "{}", "package.json": manifest, "src/cart.test.ts": ""})
+
+	if got, want := tree.RunFresh([]string{"src/cart.test.ts"}), "npm ci && npm run test:unit -- src/cart.test.ts --passWithNoTests"; got != want {
+		t.Errorf("RunFresh = %q, want %q", got, want)
+	}
+
+	// Roept het script alleen iets aan dat geen losse bestanden draait, dan is er niets te doen.
+	tree = treeOf(map[string]string{"package.json": `{"scripts": {"test": "npm run lint && npm run e2e", "lint": "eslint .", "e2e": "playwright test"}}`, "a.test.ts": ""})
+	if got := tree.RunFresh([]string{"a.test.ts"}); got != "" {
+		t.Errorf("RunFresh without a unit runner = %q, want nothing", got)
 	}
 }
 
