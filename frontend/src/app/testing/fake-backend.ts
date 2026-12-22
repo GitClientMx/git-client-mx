@@ -866,6 +866,7 @@ export function worktree(overrides: Partial<WorktreeInfo> = {}): WorktreeInfo {
     agent: false,
     cli: '',
     agentModel: '',
+    safetyNet: '',
     locked: false,
     lockReason: '',
     prunable: false,
@@ -1112,6 +1113,9 @@ export function createFakeBackend(): FakeBackend {
     pickAttempt: () => vi.fn<Backend['pickAttempt']>().mockResolvedValue([]),
     terminals: () => vi.fn<Backend['terminals']>().mockResolvedValue([]),
     sendChecks: () => vi.fn<Backend['sendChecks']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
+    safetyNet: () => vi.fn<Backend['safetyNet']>().mockResolvedValue({ needed: false, ecosystems: [], task: '' }),
+    allowAppCode: () => vi.fn<Backend['allowAppCode']>().mockResolvedValue(undefined),
+    safetyNetCommand: () => vi.fn<Backend['safetyNetCommand']>().mockResolvedValue({ command: '', from: [] }),
     appErrors: () => vi.fn<Backend['appErrors']>().mockResolvedValue({
       terminal: '', command: '', running: false, errors: [], watching: false, canWatch: false, watchProblem: '',
     }),

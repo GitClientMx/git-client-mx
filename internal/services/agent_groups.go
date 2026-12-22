@@ -114,6 +114,9 @@ type NewAgents struct {
 	// Model is een model van die agent: bij Claude Code de alias ("fable", "opus", "sonnet", "haiku"); leeg is de standaard
 	// van de agent. Elke poging bewaart agent en model bij zijn branch, ook voor een latere start.
 	Model string `json:"model"`
+	// SafetyNet: de agents leggen een testvangnet aan (119) en mogen alleen tests veranderen, tot de gebruiker app-code
+	// toestaat (AllowAppCode).
+	SafetyNet bool `json:"safetyNet"`
 }
 
 // CreateAgents maakt de agent-worktrees voor een opdracht, vanaf dezelfde basis. Met één poging
@@ -143,6 +146,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		s.workspace.saveSpecs(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.savePendingTasks(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.saveAgentModels(ctx, root, agent, []string{agentBranchPrefix + request.Name})
+		s.workspace.markSafetyNet(ctx, root, request.SafetyNet, []string{agentBranchPrefix + request.Name})
 
 		return []string{path}, nil
 	}
@@ -178,6 +182,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 	s.workspace.saveSpecs(ctx, root, task, group.Branches)
 	s.workspace.savePendingTasks(ctx, root, task, group.Branches)
 	s.workspace.saveAgentModels(ctx, root, agent, group.Branches)
+	s.workspace.markSafetyNet(ctx, root, request.SafetyNet, group.Branches)
 
 	return paths, nil
 }

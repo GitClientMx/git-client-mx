@@ -91,6 +91,7 @@
         <app-prompt-timeline [worktree]="w" />
       }
       @if (w.agent) {
+        <app-safety-net [worktree]="w" />
         <app-build-strip [worktree]="w" />
       }
 

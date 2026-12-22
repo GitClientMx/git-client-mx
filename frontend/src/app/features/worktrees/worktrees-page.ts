@@ -20,6 +20,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { NoteSuggestions } from '../settings/note-suggestions';
+import { SafetyNetOfferCard } from './safety-net';
 import { AttemptGroup } from './attempt-group';
 import { editBoundaries } from './boundaries-dialog';
 import { Lessons } from './lessons';
@@ -90,6 +91,7 @@ const LIST_WIDTH_KEY = 'worktrees-list-width';
   selector: 'app-worktrees-page',
   imports: [
     AttemptGroup,
+    SafetyNetOfferCard,
     CdkContextMenuTrigger,
     CdkMenu,
     CdkMenuItem,

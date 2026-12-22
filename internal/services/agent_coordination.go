@@ -61,6 +61,8 @@ type hookReply struct {
 	Context string
 	// Ask is de reden waarom de gebruiker deze actie eerst moet goedkeuren; leeg als dat niet nodig is.
 	Ask string
+	// Deny is de reden waarom deze actie niet mag (een testvangnet, 119); leeg als ze mag. Gaat voor Ask.
+	Deny string
 }
 
 // coordinator houdt bij welke agent welk bestand aanraakte en wat een agent nog moet horen. Alles is per terminal en alleen in
@@ -174,7 +176,11 @@ func (c *coordinator) respond(terminal Terminal, call hookCall) hookReply {
 		if file, err := worktreeFile(own, call.File); own != "" && err == nil {
 			switch call.Event {
 			case "PreToolUse":
-				reply.Ask = c.boundary(ctx, terminal, root, file)
+				if reason := c.safetyNet(ctx, root, own, file); reason != "" {
+					reply.Deny = reason
+				} else {
+					reply.Ask = c.boundary(ctx, terminal, root, file)
+				}
 				if fact := c.claim(ctx, terminal, root, own, file); fact != "" {
 					facts = append(facts, fact)
 				}
@@ -203,6 +209,27 @@ func (c *coordinator) respond(terminal Terminal, call hookCall) hookReply {
 	}
 
 	return reply
+}
+
+// safetyNet is de reden om een bewerking van file te weigeren: de worktree own legt een testvangnet aan, file hoort niet bij
+// de tests en de gebruiker stond app-code (nog) niet toe. Leeg als de bewerking mag.
+func (c *coordinator) safetyNet(ctx context.Context, root, own, file string) string {
+	if testSupport(file) {
+		return ""
+	}
+	worktrees, err := c.worktrees.workspace.git.Worktrees(ctx, root)
+	if err != nil {
+		return ""
+	}
+	for _, wt := range worktrees {
+		if samePath(wt.Path, own) && c.worktrees.workspace.safetyNetOf(ctx, root, wt.Branch) == SafetyNetTests {
+			return fmt.Sprintf("Git Client MX: this worktree lays a test safety net, so only tests, test configuration and build "+
+				"manifests may change, not %s. If a test truly needs this change, call report_status with state waiting, name the "+
+				"file and why, and wait: the user can allow app code for this worktree.", quotedName(file))
+		}
+	}
+
+	return ""
 }
 
 // boundary is de reden om de gebruiker te vragen of deze agent file mag veranderen; leeg buiten de grenzen, en als de gebruiker

@@ -72,6 +72,9 @@ type WorktreeInfo struct {
 	// agent-worktree start, zoals bij het aanmaken gekozen; leeg buiten een agent-worktree.
 	CLI        string `json:"cli"`
 	AgentModel string `json:"agentModel"`
+	// SafetyNet: de worktree legt een testvangnet aan (119): SafetyNetTests als alleen tests mogen veranderen,
+	// SafetyNetAllowed als de gebruiker ook app-code toestond; leeg bij elke andere worktree.
+	SafetyNet string `json:"safetyNet"`
 	// Locked: Claude Code zet dat aan zolang een agent erin werkt, en de app zolang de Claude Code
 	// loopt die hij er startte (StartAgent).
 	Locked     bool   `json:"locked"`
@@ -358,6 +361,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 		if info.Agent {
 			chosen := s.workspace.agentModelOf(ctx, root, wt.Branch)
 			info.CLI, info.AgentModel = chosen.CLI, chosen.Model
+			info.SafetyNet = s.workspace.safetyNetOf(ctx, root, wt.Branch)
 		}
 		if !wt.Prunable {
 			s.readWorkingTree(ctx, &info)
@@ -379,6 +383,7 @@ func (s *WorktreeService) List(ctx context.Context, root string) (WorktreeList, 
 	if len(worktrees) > 0 {
 		s.boundaries.rules(worktrees[0].Path).mark(list.Worktrees)
 	}
+	markSafetyNets(list.Worktrees)
 
 	if slices.ContainsFunc(list.Worktrees, func(info WorktreeInfo) bool { return info.Agent }) {
 		s.excludeAgentFolder(ctx, root)

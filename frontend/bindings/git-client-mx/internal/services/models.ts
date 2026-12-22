@@ -10643,6 +10643,12 @@ export class NewAgents {
      */
     "model": string;
 
+    /**
+     * SafetyNet: de agents leggen een testvangnet aan (119) en mogen alleen tests veranderen, tot de gebruiker app-code
+     * toestaat (AllowAppCode).
+     */
+    "safetyNet": boolean;
+
     /** Creates a new NewAgents instance. */
     constructor($$source: Partial<NewAgents> = {}) {
         if (!("name" in $$source)) {
@@ -10662,6 +10668,9 @@ export class NewAgents {
         }
         if (!("model" in $$source)) {
             this["model"] = "";
+        }
+        if (!("safetyNet" in $$source)) {
+            this["safetyNet"] = false;
         }
 
         Object.assign(this, $$source);
@@ -16302,6 +16311,53 @@ export class SSHKeys {
 }
 
 /**
+ * SafetyNetOffer zegt of de repository een testvangnet nodig heeft, met de opdracht voor de agent.
+ */
+export class SafetyNetOffer {
+    /**
+     * Needed: de toolchain herkent een project in de hoofdmap, en er is geen enkel testbestand.
+     */
+    "needed": boolean;
+
+    /**
+     * Ecosystems zijn de namen van de herkende ecosystemen, zoals "Go" of ".NET".
+     */
+    "ecosystems": string[];
+
+    /**
+     * Task is de opdracht voor de agent; de gebruiker kan hem nog aanpassen.
+     */
+    "task": string;
+
+    /** Creates a new SafetyNetOffer instance. */
+    constructor($$source: Partial<SafetyNetOffer> = {}) {
+        if (!("needed" in $$source)) {
+            this["needed"] = false;
+        }
+        if (!("ecosystems" in $$source)) {
+            this["ecosystems"] = [];
+        }
+        if (!("task" in $$source)) {
+            this["task"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SafetyNetOffer instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SafetyNetOffer {
+        const $$createField1_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("ecosystems" in $$parsedSource) {
+            $$parsedSource["ecosystems"] = $$createField1_0($$parsedSource["ecosystems"]);
+        }
+        return new SafetyNetOffer($$parsedSource as Partial<SafetyNetOffer>);
+    }
+}
+
+/**
  * SavedScopeCheck is een oordeel van Claude dat de app bewaarde, met de commit waarvoor het gold.
  */
 export class SavedScopeCheck {
@@ -21614,6 +21670,12 @@ export class WorktreeInfo {
     "agentModel": string;
 
     /**
+     * SafetyNet: de worktree legt een testvangnet aan (119): SafetyNetTests als alleen tests mogen veranderen,
+     * SafetyNetAllowed als de gebruiker ook app-code toestond; leeg bij elke andere worktree.
+     */
+    "safetyNet": string;
+
+    /**
      * Locked: Claude Code zet dat aan zolang een agent erin werkt, en de app zolang de Claude Code
      * loopt die hij er startte (StartAgent).
      */
@@ -21736,6 +21798,9 @@ export class WorktreeInfo {
         if (!("agentModel" in $$source)) {
             this["agentModel"] = "";
         }
+        if (!("safetyNet" in $$source)) {
+            this["safetyNet"] = "";
+        }
         if (!("locked" in $$source)) {
             this["locked"] = false;
         }
@@ -21810,42 +21875,42 @@ export class WorktreeInfo {
      * Creates a new WorktreeInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeInfo {
-        const $$createField16_0 = $Create.DateFromTime;
-        const $$createField18_0 = $Create.DateFromTime;
-        const $$createField21_0 = $$createType305;
-        const $$createField23_0 = $$createType13;
-        const $$createField24_0 = $$createType307;
+        const $$createField17_0 = $Create.DateFromTime;
+        const $$createField19_0 = $Create.DateFromTime;
+        const $$createField22_0 = $$createType305;
+        const $$createField24_0 = $$createType13;
         const $$createField25_0 = $$createType307;
-        const $$createField26_0 = $$createType21;
-        const $$createField27_0 = $$createType309;
-        const $$createField28_0 = $$createType311;
+        const $$createField26_0 = $$createType307;
+        const $$createField27_0 = $$createType21;
+        const $$createField28_0 = $$createType309;
+        const $$createField29_0 = $$createType311;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lastActivity" in $$parsedSource) {
-            $$parsedSource["lastActivity"] = $$createField16_0($$parsedSource["lastActivity"]);
+            $$parsedSource["lastActivity"] = $$createField17_0($$parsedSource["lastActivity"]);
         }
         if ("commitTime" in $$parsedSource) {
-            $$parsedSource["commitTime"] = $$createField18_0($$parsedSource["commitTime"]);
+            $$parsedSource["commitTime"] = $$createField19_0($$parsedSource["commitTime"]);
         }
         if ("stat" in $$parsedSource) {
-            $$parsedSource["stat"] = $$createField21_0($$parsedSource["stat"]);
+            $$parsedSource["stat"] = $$createField22_0($$parsedSource["stat"]);
         }
         if ("conflicts" in $$parsedSource) {
-            $$parsedSource["conflicts"] = $$createField23_0($$parsedSource["conflicts"]);
+            $$parsedSource["conflicts"] = $$createField24_0($$parsedSource["conflicts"]);
         }
         if ("overlaps" in $$parsedSource) {
-            $$parsedSource["overlaps"] = $$createField24_0($$parsedSource["overlaps"]);
+            $$parsedSource["overlaps"] = $$createField25_0($$parsedSource["overlaps"]);
         }
         if ("editing" in $$parsedSource) {
-            $$parsedSource["editing"] = $$createField25_0($$parsedSource["editing"]);
+            $$parsedSource["editing"] = $$createField26_0($$parsedSource["editing"]);
         }
         if ("status" in $$parsedSource) {
-            $$parsedSource["status"] = $$createField26_0($$parsedSource["status"]);
+            $$parsedSource["status"] = $$createField27_0($$parsedSource["status"]);
         }
         if ("stuck" in $$parsedSource) {
-            $$parsedSource["stuck"] = $$createField27_0($$parsedSource["stuck"]);
+            $$parsedSource["stuck"] = $$createField28_0($$parsedSource["stuck"]);
         }
         if ("boundaries" in $$parsedSource) {
-            $$parsedSource["boundaries"] = $$createField28_0($$parsedSource["boundaries"]);
+            $$parsedSource["boundaries"] = $$createField29_0($$parsedSource["boundaries"]);
         }
         return new WorktreeInfo($$parsedSource as Partial<WorktreeInfo>);
     }

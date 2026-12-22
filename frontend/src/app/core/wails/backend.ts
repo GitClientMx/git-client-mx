@@ -205,6 +205,7 @@ import {
   PatchSource,
   NoticeService,
   NewAgents,
+  SafetyNetOffer,
   AgentCLI,
   OperationService,
   PublishHost,
@@ -315,6 +316,8 @@ import type { FailedCheck, ShotMark, Shots } from '@bindings/git-client-mx/inter
 export type { RouteShots, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
 export type { AgentRound, RoundCommit } from '@bindings/git-client-mx/internal/services';
 export type { AppError, AppErrors } from '@bindings/git-client-mx/internal/services';
+/** Een nieuwe agent zoals de frontend hem vraagt: `safetyNet` alleen voor een testvangnet (119). */
+export type NewAgentsRequest = Omit<NewAgents, 'safetyNet'> & Partial<Pick<NewAgents, 'safetyNet'>>;
 export { Language as FaultLanguage } from '@bindings/git-client-mx/internal/toolchain';
 import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
@@ -499,6 +502,7 @@ export type {
   Rule,
   MergeQueueList,
   NewAgents,
+  SafetyNetOffer,
   AgentCLI,
   OperationState,
   FailedPick,
@@ -3705,9 +3709,27 @@ export class Backend {
    * Maakt de agent-worktrees voor een opdracht: één, of met meer pogingen `<name>-1` tot en met
    * `-N` als groep (Best-of-N). Alles of niets; geeft de paden op volgorde.
    */
-  createAgents(root: string, request: NewAgents): Promise<string[]> {
+  createAgents(root: string, request: NewAgentsRequest): Promise<string[]> {
 
-    return call(() => WorktreeService.CreateAgents(root, request));
+    return call(() => WorktreeService.CreateAgents(root, { safetyNet: false, ...request }));
+  }
+
+  /** Of de repository een testvangnet nodig heeft (119): een project, maar geen enkel testbestand; met de opdracht. */
+  safetyNet(root: string): Promise<SafetyNetOffer> {
+
+    return call(() => WorktreeService.SafetyNet(root));
+  }
+
+  /** Laat de testvangnet-agent in de worktree op `path` ook app-code veranderen. */
+  allowAppCode(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.AllowAppCode(root, path));
+  }
+
+  /** Het testcommando dat de toolchain in de worktree op `path` herkent: een voorstel voor de merge queue. */
+  safetyNetCommand(root: string, path: string): Promise<TestSuggestion> {
+
+    return call(() => WorktreeService.SafetyNetCommand(root, path));
   }
 
   /** De agents die de app kan starten (Claude Code eerst), met hun modellen en of hun programma op het PATH staat. */

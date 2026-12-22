@@ -463,6 +463,7 @@ export {
     Rule,
     RunInfo,
     SSHKeys,
+    SafetyNetOffer,
     SavedScopeCheck,
     ScheduleForecast,
     ScheduleLimits,
