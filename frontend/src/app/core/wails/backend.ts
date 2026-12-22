@@ -3790,6 +3790,12 @@ export class Backend {
     return call(() => WorktreeService.ClearAppErrors(root, path));
   }
 
+  /** Opent het adres van het startcommando van de worktree op `path` in een onzichtbare browser en volgt zijn console en netwerk. */
+  watchAppPage(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.WatchAppPage(root, path));
+  }
+
   /** Geeft de agent in de worktree op `path` de gekozen fouten uit de draaiende app, als zijn volgende opdracht. */
   sendAppErrors(root: string, path: string, ids: string[]): Promise<FeedbackDelivery> {
 

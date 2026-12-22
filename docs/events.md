@@ -86,6 +86,7 @@ Twee functies in de frontend luisteren zelf en geven het event door: `onTerminal
 | Event | Constante | Definitie | Data | Verstuurd in | In de frontend | Luisteraars in Angular |
 |---|---|---|---|---|---|---|
 | `agent-round:changed` | `events.NameAgentRoundChanged` | `events.AgentRoundChangedEvent` | `events.WorktreePath` | `RoundService.emit` (`internal/services/agent_rounds.go`) | `BackendEvent.AgentRoundChanged` | `core/state/agent-round-store.ts` |
+| `app-error:changed` | `events.NameAppErrorChanged` | `events.AppErrorChangedEvent` | `events.WorktreePath` | `TerminalService.announceAppErrors` (`internal/services/app_errors_browser.go`) | `BackendEvent.AppErrorChanged` | `features/worktrees/running-errors.ts` |
 | `askpass:request` | `events.NameAskpassRequest` | `events.AskpassRequestEvent` | `events.AskpassRequest` | `AskpassBroker.Prompt` (`internal/services/askpass.go`) | `BackendEvent.AskpassRequest` | `features/sync/askpass-dialog.ts` |
 | `assistant:event` | `events.NameAssistantEvent` | `assistant.FrontendEvent` | `assistant.Event` | `main` (`main.go`) | `BackendEvent.AssistantEvent` | `core/state/assistant-store.ts`<br>`features/assistant/approval-prompter.ts` |
 | `attention:open` | `events.NameAttentionOpen` | `events.AttentionOpenEvent` | `events.WorktreePath` | `main` (`main.go`) | `BackendEvent.AttentionOpen` | `app.ts` |

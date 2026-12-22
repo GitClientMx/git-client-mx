@@ -254,6 +254,8 @@ type WorktreeService struct {
 	setups WorktreeSetups
 	// shots: zie EnableScreenshots.
 	shots shots
+	// watchPage: zie EnablePageWatch; nil kan geen web-app volgen.
+	watchPage PageWatcher
 
 	mu sync.Mutex
 	// conflicts onthoudt MergeConflicts per paar commits: die uitkomst verandert nooit, en

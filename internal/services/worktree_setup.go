@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode"
 
+	"git-client-mx/internal/devtools"
 	"git-client-mx/internal/settings"
 )
 
@@ -132,24 +133,35 @@ func (s *WorktreeService) runInWorktree(ctx context.Context, root, path, what st
 		}
 	}
 
-	line, url := fillPlaceholders(ctx, wt.Path, line, setup.URL)
+	line, url, port := fillPlaceholders(ctx, wt.Path, line, setup.URL)
 	if what != "try" {
 		url = ""
 	}
 
-	return s.terminals.startCommand(wt.Path, title, line, url, composeEnv(main, wt.Path, line))
+	terminal, err := s.terminals.startCommand(wt.Path, title, line, url, composeEnv(main, wt.Path, line))
+	// Een desktopvenster zet zijn DevTools-poort op {port} (zie WorktreeSetup.Window): dan kijkt de app mee (117).
+	if err == nil && what == "try" && setup.Window && port > 0 {
+		s.terminals.watchBrowser(terminal.ID, func(ctx context.Context, report func(devtools.Event)) error {
+			devtools.Watch(ctx, port, report)
+
+			return nil
+		})
+	}
+
+	return terminal, err
 }
 
 // fillPlaceholders zet de poort en de projectnaam van de worktree op dir in het commando en het
-// adres. Een poort wordt alleen gezocht als er om gevraagd is.
-func fillPlaceholders(ctx context.Context, dir, line, url string) (string, string) {
+// adres. Een poort wordt alleen gezocht als er om gevraagd is; port is 0 zonder.
+func fillPlaceholders(ctx context.Context, dir, line, url string) (filled, address string, port int) {
 	values := []string{projectPlaceholder, composeProject(dir)}
 	if strings.Contains(line, portPlaceholder) || strings.Contains(url, portPlaceholder) {
-		values = append(values, portPlaceholder, strconv.Itoa(freePort(ctx, dir)))
+		port = freePort(ctx, dir)
+		values = append(values, portPlaceholder, strconv.Itoa(port))
 	}
 	replacer := strings.NewReplacer(values...)
 
-	return replacer.Replace(line), replacer.Replace(url)
+	return replacer.Replace(line), replacer.Replace(url), port
 }
 
 // copyIntoNew zet de gekozen bestanden in een nieuwe worktree. Een fout is hier niet fataal: de

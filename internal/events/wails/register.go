@@ -30,6 +30,7 @@ func init() {
 	application.RegisterEvent[assistant.Event](events.NameAssistantEvent)
 	application.RegisterEvent[events.WorktreePath](events.NameWorktreeStatus)
 	application.RegisterEvent[events.WorktreePath](events.NameAgentRoundChanged)
+	application.RegisterEvent[events.WorktreePath](events.NameAppErrorChanged)
 	application.RegisterEvent[events.TerminalOutput](events.NameTerminalOutput)
 	application.RegisterEvent[events.TerminalExit](events.NameTerminalExited)
 	application.RegisterEvent[services.TerminalPrompt](events.NameTerminalPrompt)

@@ -213,7 +213,7 @@ func (s *WorktreeService) shoot(ctx context.Context, options shots, main, dir st
 		return s.shootWindow(ctx, options, main, dir, setup, routes)
 	}
 
-	line, address := fillPlaceholders(ctx, dir, setup.Run, setup.URL)
+	line, address, _ := fillPlaceholders(ctx, dir, setup.Run, setup.URL)
 	settle := options.settleFor(setup)
 	takes := make([]func(context.Context) ([]byte, error), 0, len(routes))
 	for _, route := range routes {

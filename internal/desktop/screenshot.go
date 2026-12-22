@@ -57,13 +57,35 @@ func Screenshot(ctx context.Context, url string) ([]byte, error) {
 // ScreenshotSteps is Screenshot met stappen vooraf: de browser start met een lege pagina en een
 // DevTools-poort die hij zelf kiest, en devtools bestuurt hem. Ook hier een leeg profiel.
 func ScreenshotSteps(ctx context.Context, plan devtools.Plan) ([]byte, error) {
+	var image []byte
+	err := withBlankBrowser(ctx, func(ctx context.Context, port int) error {
+		var err error
+		image, err = devtools.DriveBlank(ctx, port, plan)
+
+		return err
+	})
+
+	return image, err
+}
+
+// WatchPage opent address in een onzichtbare Edge of Chrome met een leeg profiel en geeft de fouten uit de console en
+// het netwerk aan report, tot ctx stopt (117). Alleen een adres op deze computer.
+func WatchPage(ctx context.Context, address string, report func(devtools.Event)) error {
+	return withBlankBrowser(ctx, func(ctx context.Context, port int) error {
+		return devtools.WatchBlank(ctx, port, address, report)
+	})
+}
+
+// withBlankBrowser start een onzichtbare browser met een lege pagina en een DevTools-poort die hij zelf kiest, geeft die
+// poort aan use en stopt de browser daarna weer.
+func withBlankBrowser(ctx context.Context, use func(ctx context.Context, port int) error) error {
 	browser, err := findBrowser()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	dir, remove, err := tempProfile()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer remove()
 
@@ -73,23 +95,23 @@ func ScreenshotSteps(ctx context.Context, plan devtools.Plan) ([]byte, error) {
 	if err := command.Start(); err != nil {
 		cancel()
 
-		return nil, fmt.Errorf("%s: %w", filepath.Base(browser), err)
+		return fmt.Errorf("%s: %w", filepath.Base(browser), err)
 	}
 	// Eerst stoppen, dan wachten; de map gaat daarna weg.
 	defer func() {
 		cancel()
 		// Zelf gestopt, dus een fout is hier de verwachting.
 		if err := command.Wait(); err != nil {
-			slog.Debug("screenshot browser stopped", "error", err)
+			slog.Debug("headless browser stopped", "error", err)
 		}
 	}()
 
 	port, err := debugPort(ctx, profile)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", filepath.Base(browser), err)
+		return fmt.Errorf("%s: %w", filepath.Base(browser), err)
 	}
 
-	return devtools.DriveBlank(ctx, port, plan)
+	return use(ctx, port)
 }
 
 // debugPort wacht op het bestand waarin de browser zijn gekozen poort schrijft.

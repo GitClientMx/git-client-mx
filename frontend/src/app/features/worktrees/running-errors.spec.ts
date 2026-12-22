@@ -17,7 +17,8 @@ describe('RunningErrors', () => {
   const agent = agentWorktree('one');
   const trace = appError('a1', { kind: AppErrorKind.AppErrorTrace, language: FaultLanguage.LangNode, message: 'TypeError: boom', where: 'src/cart.js:12', count: 3 });
   const log = appError('b2', { message: '[vite] Internal server error: Failed to load' });
-  const found: AppErrors = { terminal: 't9', command: 'npm run dev', running: true, errors: [trace, log] };
+  const idle = { watching: false, canWatch: false, watchProblem: '' };
+  const found: AppErrors = { terminal: 't9', command: 'npm run dev', running: true, errors: [trace, log], ...idle };
 
   beforeEach(() => {
     backend = createFakeBackend();
@@ -49,6 +50,8 @@ describe('RunningErrors', () => {
     expect(errorSource(trace)).toBe('Node stack trace');
     expect(errorSource(log)).toBe('Server log');
     expect(errorSource(appError('c', { kind: AppErrorKind.AppErrorTrace }))).toBe('Stack trace');
+    expect(errorSource(appError('d', { kind: AppErrorKind.AppErrorConsole }))).toBe('Console');
+    expect(errorSource(appError('e', { kind: AppErrorKind.AppErrorNetwork }))).toBe('Network');
   });
 
   it('toont de fouten met hun plek en aantal', async () => {
@@ -63,7 +66,7 @@ describe('RunningErrors', () => {
   });
 
   it('is er niet zonder startcommando', async () => {
-    backend.appErrors.mockResolvedValue({ terminal: '', command: '', running: false, errors: [] });
+    backend.appErrors.mockResolvedValue({ terminal: '', command: '', running: false, errors: [], ...idle });
     await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
 
     const fixture = TestBed.createComponent(RunningErrors);
@@ -102,5 +105,34 @@ describe('RunningErrors', () => {
     backend.emitTerminalOutput('t9', 'ERROR new problem\n');
 
     await vi.waitFor(() => expect(backend.appErrors).toHaveBeenCalledWith(REPOSITORY.root, agent.path), { timeout: 3000 });
+  });
+
+  it('kijkt op verzoek mee met de pagina en leest opnieuw bij nieuwe fouten', async () => {
+    backend.appErrors.mockResolvedValue({ ...found, canWatch: true });
+    const root = await render();
+
+    backend.appErrors.mockResolvedValue({ ...found, watching: true });
+    button(root, 'Watch the page')?.click();
+
+    await vi.waitFor(() => expect(backend.watchAppPage).toHaveBeenCalledWith(REPOSITORY.root, agent.path));
+    await vi.waitFor(() => expect(root.textContent).toContain('Watching the console and network'));
+    expect(button(root, 'Watch the page')).toBeUndefined();
+
+    const network = appError('n1', { kind: AppErrorKind.AppErrorNetwork, message: 'POST /api/cart → 500', where: '/api/cart' });
+
+    backend.appErrors.mockResolvedValue({ ...found, errors: [trace, log, network], watching: true });
+    backend.emitAppError('/elders');
+    backend.emitAppError(agent.path);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.errors__item')).toHaveLength(3));
+    expect(root.textContent).toContain('Network');
+    expect(root.textContent).toContain('POST /api/cart → 500');
+  });
+
+  it('zegt waarom het meekijken stopte', async () => {
+    backend.appErrors.mockResolvedValue({ ...found, watchProblem: 'no window on the debug port' });
+    const root = await render();
+
+    expect(root.textContent).toContain('Watching stopped: no window on the debug port');
   });
 });

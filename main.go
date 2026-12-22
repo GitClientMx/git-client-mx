@@ -226,6 +226,8 @@ func main() {
 	// Schermbewijs voor en na (99): een onzichtbare Edge of Chrome fotografeert de gestarte app.
 	if !serverMode {
 		services.EnableScreenshots(worktrees, desktop.Screenshot, desktop.ScreenshotSteps)
+		// Fouten uit de console en het netwerk van een web-app (117): een onzichtbare browser opent het adres van Try.
+		services.EnablePageWatch(worktrees, desktop.WatchPage)
 	}
 	// De grenzen voor agents per repository, uit de instellingen: voor de cockpit en who_edits.
 	boundaries := services.NewBoundaryService(workspace, store, worktrees)

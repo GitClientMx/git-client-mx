@@ -136,6 +136,13 @@ type terminal struct {
 	received int64
 	// cleared is received toen de gebruiker de fouten van het startcommando wiste (zie clearCommandOutput).
 	cleared int64
+	// browser zijn de fouten uit de pagina of het venster van het startcommando (117), sinds clearCommandOutput.
+	browser []AppError
+	// watched: er kijkt iemand mee met die pagina (watchBrowser); watchProblem is waarom dat stopte of niet lukte.
+	watched      bool
+	watchProblem string
+	// announcing: een melding app-error:changed staat klaar (zie browserError).
+	announcing bool
 	// paste: het programma zette bracketed paste aan (ESC[?2004h) en niet weer uit. pasteTail is
 	// het eind van het vorige stuk uitvoer, voor een escapecode die over twee stukken loopt.
 	paste     bool

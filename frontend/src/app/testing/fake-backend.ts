@@ -137,6 +137,7 @@ type Emitters = {
   emitWorktreeStatus(path: string): void;
   /** Doet alsof een ronde van de agent in de worktree op `path` begon of een uitslag kreeg. */
   emitAgentRound(path: string): void;
+  emitAppError(path: string): void;
   /** Doet alsof een agent een notitie voorstelde. */
   emitNoteSuggested(root: string): void;
   /** Doet alsof Claude Code in een terminal in de app `text` schrijft. */
@@ -1111,8 +1112,11 @@ export function createFakeBackend(): FakeBackend {
     pickAttempt: () => vi.fn<Backend['pickAttempt']>().mockResolvedValue([]),
     terminals: () => vi.fn<Backend['terminals']>().mockResolvedValue([]),
     sendChecks: () => vi.fn<Backend['sendChecks']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
-    appErrors: () => vi.fn<Backend['appErrors']>().mockResolvedValue({ terminal: '', command: '', running: false, errors: [] }),
+    appErrors: () => vi.fn<Backend['appErrors']>().mockResolvedValue({
+      terminal: '', command: '', running: false, errors: [], watching: false, canWatch: false, watchProblem: '',
+    }),
     clearAppErrors: () => vi.fn<Backend['clearAppErrors']>().mockResolvedValue(undefined),
+    watchAppPage: () => vi.fn<Backend['watchAppPage']>().mockResolvedValue(undefined),
     sendAppErrors: () => vi.fn<Backend['sendAppErrors']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
     worktreeSetup: () => vi.fn<Backend['worktreeSetup']>().mockResolvedValue({ files: [], command: '', run: '', url: '' }),
     worktreeScreenshots: () => vi.fn<Backend['worktreeScreenshots']>(),
@@ -1823,6 +1827,10 @@ export function createFakeBackend(): FakeBackend {
     emitAgentRound(path: string): void {
 
       send(BackendEvent.AgentRoundChanged, path);
+    },
+    emitAppError(path: string): void {
+
+      send(BackendEvent.AppErrorChanged, path);
     },
     emitTerminalPrompt(change: TerminalPrompt): void {
 
