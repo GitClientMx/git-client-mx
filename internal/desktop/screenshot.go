@@ -76,6 +76,56 @@ func WatchPage(ctx context.Context, address string, report func(devtools.Event))
 	})
 }
 
+// OpenPage opent address in een zichtbare Edge of Chrome met een leeg profiel en een DevTools-poort die hij zelf kiest, om
+// er een element in aan te wijzen (118). Het geeft de poort en een kanaal dat sluit als de browser stopt: als de gebruiker
+// het venster sluit, of als ctx stopt. Alleen een web-adres op deze computer.
+func OpenPage(ctx context.Context, address string) (int, <-chan struct{}, error) {
+	if !strings.HasPrefix(address, "http://") && !strings.HasPrefix(address, "https://") {
+		return 0, nil, fmt.Errorf("only a web address can be opened, not %s", address)
+	}
+	browser, err := findBrowser()
+	if err != nil {
+		return 0, nil, err
+	}
+	dir, remove, err := tempProfile()
+	if err != nil {
+		return 0, nil, err
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	profile := filepath.Join(dir, "profile")
+	args := []string{
+		"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--user-data-dir=" + profile,
+		"--remote-debugging-port=0", "--new-window", "--window-size=1280,860", address,
+	}
+	command := browserCommand(ctx, browser, args)
+	if err := command.Start(); err != nil {
+		cancel()
+		remove()
+
+		return 0, nil, fmt.Errorf("%s: %w", filepath.Base(browser), err)
+	}
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		defer remove()
+		defer cancel()
+		// Gesloten door de gebruiker of door ctx: allebei gewoon.
+		if err := command.Wait(); err != nil {
+			slog.Debug("page browser stopped", "error", err)
+		}
+	}()
+
+	port, err := debugPort(ctx, profile)
+	if err != nil {
+		cancel()
+
+		return 0, nil, fmt.Errorf("%s: %w", filepath.Base(browser), err)
+	}
+
+	return port, closed, nil
+}
+
 // withBlankBrowser start een onzichtbare browser met een lege pagina en een DevTools-poort die hij zelf kiest, geeft die
 // poort aan use en stopt de browser daarna weer.
 func withBlankBrowser(ctx context.Context, use func(ctx context.Context, port int) error) error {
@@ -147,6 +197,12 @@ func tempProfile() (string, func(), error) {
 // headless is een onzichtbare browser met profile als profiel.
 func headless(ctx context.Context, browser, profile string, args ...string) *exec.Cmd {
 	args = append([]string{"--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--disable-extensions", "--user-data-dir=" + profile}, args...)
+
+	return browserCommand(ctx, browser, args)
+}
+
+// browserCommand start browser met args, zonder shell.
+func browserCommand(ctx context.Context, browser string, args []string) *exec.Cmd {
 	command := exec.CommandContext(ctx, browser, args...) //nolint:gosec // Een gevonden browser, zonder shell.
 	command.WaitDelay = 5 * time.Second
 

@@ -23,6 +23,7 @@ import { RequestStatus } from '../requests/request-status';
 import { boundaryChange, mergedBoundaryFiles } from './boundaries';
 import { CheckSteps } from './check-steps';
 import { confirmMergeDossier, dossierSummary } from './merge-dossier-dialog';
+import { PointAt } from './point-at';
 import { PromptTimeline } from './prompt-timeline';
 import { RunningErrors } from './running-errors';
 import { SafetyNet } from './safety-net';
@@ -58,8 +59,8 @@ const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
 @Component({
   selector: 'app-worktree-details',
   imports: [
-    BuildStrip, CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PromptTimeline, RequestStatus,
-    RouterLink, RunningErrors, SafetyNet, Screenshots,
+    BuildStrip, CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PointAt, PromptTimeline,
+    RequestStatus, RouterLink, RunningErrors, SafetyNet, Screenshots,
   ],
   templateUrl: './worktree-details.html',
   styleUrl: './worktree-details.scss',

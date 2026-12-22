@@ -206,6 +206,7 @@ import {
   NoticeService,
   NewAgents,
   SafetyNetOffer,
+  PointedElements,
   AgentCLI,
   OperationService,
   PublishHost,
@@ -503,6 +504,9 @@ export type {
   MergeQueueList,
   NewAgents,
   SafetyNetOffer,
+  PointedElement,
+  PointedElements,
+  PointSource,
   AgentCLI,
   OperationState,
   FailedPick,
@@ -3816,6 +3820,36 @@ export class Backend {
   watchAppPage(root: string, path: string): Promise<void> {
 
     return call(() => WorktreeService.WatchAppPage(root, path));
+  }
+
+  /** Of er in de draaiende app van de worktree op `path` iets aan te wijzen is, of de app op een klik wacht, en wat al aangewezen is. */
+  pointedElements(root: string, path: string): Promise<PointedElements> {
+
+    return call(() => WorktreeService.PointedElements(root, path));
+  }
+
+  /** Zet de aanwijsmodus aan in het venster van de app; de klik komt later met `BackendEvent.PointedElementChanged`. */
+  pointAt(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.PointAt(root, path));
+  }
+
+  /** Stopt het wachten op een klik in de worktree op `path`. */
+  stopPointing(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.StopPointing(root, path));
+  }
+
+  /** Haalt het aangewezen element `id` weg, met zijn uitsnede. */
+  forgetPointed(root: string, path: string, id: string): Promise<void> {
+
+    return call(() => WorktreeService.ForgetPointed(root, path, id));
+  }
+
+  /** Geeft de agent het aangewezen element `id` met wat er anders moet, als zijn volgende opdracht. */
+  sendPointed(root: string, path: string, id: string, request: string): Promise<FeedbackDelivery> {
+
+    return call(() => WorktreeService.SendPointed(root, path, id, request));
   }
 
   /** Geeft de agent in de worktree op `path` de gekozen fouten uit de draaiende app, als zijn volgende opdracht. */

@@ -28,6 +28,7 @@ import (
 	"git-client-mx/internal/chatlog"
 	"git-client-mx/internal/credstore"
 	"git-client-mx/internal/desktop"
+	"git-client-mx/internal/devtools"
 	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/mcp"
@@ -228,6 +229,7 @@ func main() {
 		services.EnableScreenshots(worktrees, desktop.Screenshot, desktop.ScreenshotSteps)
 		// Fouten uit de console en het netwerk van een web-app (117): een onzichtbare browser opent het adres van Try.
 		services.EnablePageWatch(worktrees, desktop.WatchPage)
+		services.EnablePointing(worktrees, desktop.OpenPage, devtools.Pick)
 	}
 	// De grenzen voor agents per repository, uit de instellingen: voor de cockpit en who_edits.
 	boundaries := services.NewBoundaryService(workspace, store, worktrees)

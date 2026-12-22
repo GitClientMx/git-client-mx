@@ -349,6 +349,17 @@ The list also shows errors from the **browser console** and **failed network req
 
 **Console** errors are `console.error`, uncaught exceptions and errors of the browser itself, such as a blocked script. **Network** errors are requests that failed or got a status of 400 or higher. An address on your own computer becomes a path such as `/src/cart.ts:12`, without the part after `?`. The app turns on only these reports; it runs no code in the page.
 
+### Point at the app
+
+Sometimes it is easier to show what should change than to describe it. While Try runs, press **Point at an element** under **Point at the app** in the dossier:
+
+- **A desktop window** (Electron, Wails v3) with its debug port on `{port}`: the app window itself goes into pointing mode.
+- **A web app**: the app opens the address of the run command in an Edge or Chrome window with an empty profile, without your cookies or logins. That window stays open until you close it or the run command stops, so you can point again on the same page.
+
+Move the mouse: the element under it lights up, as in the element picker of the browser's developer tools. Click to choose it. The dossier then shows a picture of the element, a CSS selector, its text, the components around it (such as `app-cart`) and the source files that most likely make it. The app finds those by looking for the component names, the id, the text and the classes in the files of the branch, leaving out tests and documentation.
+
+Write what should change and press **Send to agent**. The agent gets your request with the element, the path of its picture and the likely files, as its next prompt. Nothing is sent by itself. Native windows (WPF, WinForms, Swing) have no debug port and cannot be pointed at.
+
 ### Docker compose per worktree
 
 `{project}` in a command or in the address becomes a name of its own for the worktree, such as `login-form-3f9a1c2e`: the folder name plus a few characters made from its full path. It stays the same for that folder.
