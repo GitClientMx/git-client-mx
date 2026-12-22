@@ -50,6 +50,9 @@ const (
 	// SnapshotPrompt: vlak voordat een agent een opdracht kreeg (zie RecordPrompts). Anders dan de
 	// rest ook als er niets te bewaren is: elke opdracht heeft zo een punt om naar terug te spoelen.
 	SnapshotPrompt SnapshotReason = "prompt"
+	// SnapshotRound: na een beurt van een agent, vlak voordat de app de tests draait (zie RoundService). De stand die getest
+	// werd; is de ronde groen, dan is dit het punt voor Back to last green. Net als SnapshotPrompt altijd.
+	SnapshotRound SnapshotReason = "round"
 	// SnapshotBisectRepro: vlak voordat een script van de gebruiker draait in de bisect met een
 	// reproductie.
 	SnapshotBisectRepro SnapshotReason = "bisectRepro"
@@ -564,11 +567,12 @@ func (w *Workspace) saveSnapshot(ctx context.Context, worktree string, state sna
 
 // saveSnapshotNote is saveSnapshot met een notitie in het bericht: bij SnapshotPrompt de opdracht. Een
 // snapshot voor een opdracht wordt altijd gemaakt, ook zonder ongecommit werk of met dezelfde tree als
-// de vorige: de tijdlijn van de agent heeft dan toch een punt per opdracht.
+// de vorige: de tijdlijn van de agent heeft dan toch een punt per opdracht. Een snapshot na een beurt
+// (SnapshotRound) ook: elke ronde heeft zo de stand die getest werd.
 func (w *Workspace) saveSnapshotNote(ctx context.Context, worktree string, state snapshotState, reason SnapshotReason, note string) (string, error) {
 	runner := w.git
 
-	if reason != SnapshotPrompt {
+	if reason != SnapshotPrompt && reason != SnapshotRound {
 		headTree, err := w.commitTree(ctx, worktree, state.head.Commit)
 		if err != nil {
 			return "", err
@@ -686,6 +690,7 @@ var snapshotSubjects = map[SnapshotReason]string{
 	SnapshotRestore:        "Snapshot before restoring another snapshot",
 	SnapshotRemoveWorktree: "Snapshot before removing the worktree",
 	SnapshotPrompt:         "Snapshot before a prompt to the agent",
+	SnapshotRound:          "Snapshot after a turn of the agent, before its tests",
 	SnapshotBisectRepro:    "Snapshot before a bisect with a script",
 	SnapshotApply:          "Snapshot before applying a patch",
 	SnapshotHandover:       "Snapshot before a handover to another agent",

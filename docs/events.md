@@ -85,6 +85,7 @@ Twee functies in de frontend luisteren zelf en geven het event door: `onTerminal
 <!-- events:begin (gegenereerd door TestEventsTable in internal/events/wails; niet met de hand wijzigen) -->
 | Event | Constante | Definitie | Data | Verstuurd in | In de frontend | Luisteraars in Angular |
 |---|---|---|---|---|---|---|
+| `agent-round:changed` | `events.NameAgentRoundChanged` | `events.AgentRoundChangedEvent` | `events.WorktreePath` | `RoundService.emit` (`internal/services/agent_rounds.go`) | `BackendEvent.AgentRoundChanged` | `core/state/agent-round-store.ts` |
 | `askpass:request` | `events.NameAskpassRequest` | `events.AskpassRequestEvent` | `events.AskpassRequest` | `AskpassBroker.Prompt` (`internal/services/askpass.go`) | `BackendEvent.AskpassRequest` | `features/sync/askpass-dialog.ts` |
 | `assistant:event` | `events.NameAssistantEvent` | `assistant.FrontendEvent` | `assistant.Event` | `main` (`main.go`) | `BackendEvent.AssistantEvent` | `core/state/assistant-store.ts`<br>`features/assistant/approval-prompter.ts` |
 | `attention:open` | `events.NameAttentionOpen` | `events.AttentionOpenEvent` | `events.WorktreePath` | `main` (`main.go`) | `BackendEvent.AttentionOpen` | `app.ts` |
@@ -149,9 +150,9 @@ klopt.
 | `MergeQueue` | `landed` | `func(root, base string, item QueueItem)` | `onLanded` | `c.landed` in `CoordinateAgents` (`agent_coordination.go`)<br>een functie ter plekke in `ScheduleService.Watch` (`schedule.go`) | `MergeQueue.landItem` (`merge_queue.go`) |
 | `MergeQueue` | `rejected` | `func(path string)` | `onRejected` | een functie ter plekke in `ScheduleService.Watch` (`schedule.go`) | `MergeQueue.announceRejected` (`merge_queue.go`) |
 | `SemanticService` | `warned` | `func(SemanticWarning)` | `onWarning` | `a.Semantic` in `AgentAttention.WatchSemantic` (`agent_attention.go`) | `SemanticService.work` (`semantic_conflicts.go`) |
-| `TerminalService` | `promptObservers` | `func(terminal Terminal, state PromptState)` | `onPrompt` | `w.prompt` in `WatchStuckAgents` (`agent_stuck.go`)<br>een functie ter plekke in `AgentAttention.Watch` (`agent_attention.go`) | `TerminalService.setPrompt` (`terminals.go`) |
+| `TerminalService` | `promptObservers` | `func(terminal Terminal, state PromptState)` | `onPrompt` | `w.prompt` in `WatchStuckAgents` (`agent_stuck.go`)<br>een functie ter plekke in `AgentAttention.Watch` (`agent_attention.go`)<br>een functie ter plekke in `TestAfterTurns` (`agent_rounds.go`) | `TerminalService.setPrompt` (`terminals.go`) |
 | `TerminalService` | `sessionObservers` | `func(terminal Terminal, model string)` | `onSession` | een functie ter plekke in `EnableOrigins` (`provenance.go`) | `TerminalService.sessionStarted` (`terminals.go`) |
-| `TerminalService` | `submitObservers` | `func(terminal Terminal, prompt string)` | `onSubmit` | een functie ter plekke in `EnableOrigins` (`provenance.go`)<br>een functie ter plekke in `NewRoutineService` (`routines.go`)<br>een functie ter plekke in `RecordPrompts` (`prompt_snapshots.go`)<br>een functie ter plekke in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.promptSubmitted` (`terminals.go`) |
+| `TerminalService` | `submitObservers` | `func(terminal Terminal, prompt string)` | `onSubmit` | een functie ter plekke in `EnableOrigins` (`provenance.go`)<br>een functie ter plekke in `NewRoutineService` (`routines.go`)<br>een functie ter plekke in `RecordPrompts` (`prompt_snapshots.go`)<br>een functie ter plekke in `TestAfterTurns` (`agent_rounds.go`)<br>een functie ter plekke in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.promptSubmitted` (`terminals.go`) |
 | `TerminalService` | `toolObservers` | `func(terminal Terminal, call toolCall)` | `onTool` | `w.tool` in `WatchStuckAgents` (`agent_stuck.go`) | `TerminalService.toolUsed` (`terminals.go`) |
 <!-- listeners:end -->
 

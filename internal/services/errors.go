@@ -160,6 +160,8 @@ const (
 	// CodeRewindHeadMoved: de worktree heeft sinds de snapshot een andere HEAD (een commit, reset of
 	// checkout); terugspoelen zou de bestanden van twee stappen mengen. Zet de branch eerst terug met Reset.
 	CodeRewindHeadMoved = "rewind_head_moved"
+	// CodeGreenPublished: Back to last green zou de branch terugzetten over een commit die al op een remote staat (Detail).
+	CodeGreenPublished = "green_published"
 	// CodeSplitMismatch: de nieuwe commits leveren niet precies de oude boom op; de branch is niet verschoven.
 	CodeSplitMismatch = "split_mismatch"
 	// CodeForgeUnsupported: de forge achter de remote kan de app geen pull of merge request laten

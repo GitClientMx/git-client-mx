@@ -31,6 +31,7 @@ const REASONS: Record<SnapshotReason, string> = {
   [SnapshotReason.SnapshotRestore]: 'Before restoring a snapshot',
   [SnapshotReason.SnapshotRemoveWorktree]: 'Before removing the worktree',
   [SnapshotReason.SnapshotPrompt]: 'Before a prompt to the agent',
+  [SnapshotReason.SnapshotRound]: 'After a turn of the agent, before its tests',
   [SnapshotReason.SnapshotBisectRepro]: 'Before a bisect with a script',
   [SnapshotReason.SnapshotApply]: 'Before applying a patch',
   [SnapshotReason.SnapshotHandover]: 'Before a handover to another agent',
@@ -244,6 +245,23 @@ export class SnapshotStore {
       return restored.length === 0
         ? 'Nothing to rewind: the files are already as they were then.'
         : `Rewound ${restored.length} ${restored.length === 1 ? 'file' : 'files'}.`;
+    });
+  }
+
+  /**
+   * Terug naar de stand van een groene ronde (115) in de worktree op `worktree`; `hash` is de snapshot van die ronde. Commits van
+   * daarna gaan van de branch af als ze nog nergens gepusht zijn.
+   */
+  async backToGreen(worktree: string, hash: string): Promise<void> {
+
+    await this.act(async (root) => {
+      const restored = await this.backend.backToGreen(root, worktree, hash);
+
+      await Promise.all([this.changes.refresh(), this.reload()]);
+
+      return restored.length === 0
+        ? 'Back to the last green state: the files were already as they were then.'
+        : `Back to the last green state: ${restored.length} ${restored.length === 1 ? 'file' : 'files'} restored.`;
     });
   }
 

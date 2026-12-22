@@ -1,0 +1,192 @@
+// De build strip (116): een rij rondes met hun uitslag, en daaronder de gekozen ronde.
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  &__hint,
+  &__muted,
+  &__empty {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__empty {
+    margin: 0;
+  }
+
+  &__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  &__toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-sm);
+  }
+
+  &__broken {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-sm);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+  }
+
+  &__rounds {
+    display: flex;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0 0 var(--space-1);
+    overflow-x: auto;
+    list-style: none;
+  }
+
+  &__round {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px var(--space-1);
+    width: 180px;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-top: 3px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+
+    &--ok {
+      border-top-color: var(--color-success);
+    }
+
+    &--bad {
+      border-top-color: var(--color-danger);
+    }
+
+    &--busy {
+      border-top-color: var(--color-accent);
+    }
+
+    &--selected {
+      background: var(--color-bg-selected);
+    }
+  }
+
+  &__num {
+    grid-row: span 3;
+    font-weight: 600;
+  }
+
+  &__prompt,
+  &__meta,
+  &__result {
+    overflow: hidden;
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    color: var(--color-text-muted);
+  }
+
+  &__round--ok &__result {
+    color: var(--color-success);
+  }
+
+  &__round--bad &__result {
+    color: var(--color-danger);
+  }
+
+  &__detail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  &__facts {
+    display: flex;
+    flex: 1 1 320px;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  &__line,
+  &__commit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1);
+    margin: 0;
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__commit {
+    padding-left: var(--space-3);
+  }
+
+  &__line--ok {
+    color: var(--color-success);
+  }
+
+  &__line--bad {
+    color: var(--color-danger);
+  }
+
+  &__output pre {
+    max-height: 200px;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-2);
+    overflow: auto;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+    font-size: var(--font-size-sm);
+  }
+
+  &__shot {
+    flex: 0 1 280px;
+    max-width: 280px;
+    align-self: flex-start;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+}

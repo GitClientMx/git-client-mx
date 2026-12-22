@@ -373,3 +373,28 @@ func TestQuickRoundPerRepository(t *testing.T) {
 		t.Error("QuickRound na uitzetten hoort uit")
 	}
 }
+
+func TestRoundTestsPerRepository(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+	repo := filepath.Join(t.TempDir(), "Repo")
+
+	if on, err := store.RoundTests(repo); err != nil || on {
+		t.Fatalf("RoundTests zonder instelling = %v, %v; hoort uit", on, err)
+	}
+	if err := store.SetRoundTests(repo, true); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := NewStore(path).RoundTests(repo); !on {
+		t.Error("RoundTests na heropenen hoort aan")
+	}
+	if on, _ := store.RoundTests(filepath.Join(t.TempDir(), "Other")); on {
+		t.Error("een andere repository hoort uit te blijven")
+	}
+	if err := store.SetRoundTests(repo, false); err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := NewStore(path).RoundTests(repo); on {
+		t.Error("RoundTests na uitzetten hoort uit")
+	}
+}

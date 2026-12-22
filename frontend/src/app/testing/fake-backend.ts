@@ -135,6 +135,8 @@ type Emitters = {
   emitAssistantEvent(event: Partial<AssistantEventData> & Pick<AssistantEventData, 'conversation' | 'type'>): void;
   /** Doet alsof een agent via MCP zijn status meldt. */
   emitWorktreeStatus(path: string): void;
+  /** Doet alsof een ronde van de agent in de worktree op `path` begon of een uitslag kreeg. */
+  emitAgentRound(path: string): void;
   /** Doet alsof een agent een notitie voorstelde. */
   emitNoteSuggested(root: string): void;
   /** Doet alsof Claude Code in een terminal in de app `text` schrijft. */
@@ -1036,6 +1038,13 @@ export function createFakeBackend(): FakeBackend {
     moveTask: () => vi.fn<Backend['moveTask']>().mockResolvedValue(undefined),
     startQueuedTask: () => vi.fn<Backend['startQueuedTask']>().mockRejectedValue(new Error('startQueuedTask is not mocked')),
     rewindSnapshot: () => vi.fn<Backend['rewindSnapshot']>().mockResolvedValue([]),
+    backToGreen: () => vi.fn<Backend['backToGreen']>().mockResolvedValue([]),
+    agentRounds: () => vi.fn<Backend['agentRounds']>().mockResolvedValue([]),
+    roundShot: () => vi.fn<Backend['roundShot']>().mockResolvedValue(''),
+    roundTestsOn: () => vi.fn<Backend['roundTestsOn']>().mockResolvedValue(false),
+    setRoundTests: () => vi.fn<Backend['setRoundTests']>().mockResolvedValue(undefined),
+    testRound: () => vi.fn<Backend['testRound']>().mockResolvedValue(undefined),
+    sendRoundFailure: () => vi.fn<Backend['sendRoundFailure']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),
     sendCiFailure: () => vi.fn<Backend['sendCiFailure']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
     commitCiFailure: () => vi.fn<Backend['commitCiFailure']>().mockRejectedValue(new Error('commitCiFailure is not mocked')),
     sendQueueFeedback: () => vi.fn<Backend['sendQueueFeedback']>().mockResolvedValue({ sent: false, terminal: '', prompt: '' }),
@@ -1807,6 +1816,10 @@ export function createFakeBackend(): FakeBackend {
     emitWorktreeStatus(path: string): void {
 
       send(BackendEvent.WorktreeStatus, path);
+    },
+    emitAgentRound(path: string): void {
+
+      send(BackendEvent.AgentRoundChanged, path);
     },
     emitTerminalPrompt(change: TerminalPrompt): void {
 

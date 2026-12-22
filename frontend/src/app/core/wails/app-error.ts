@@ -91,6 +91,7 @@ export type ErrorCode =
   | 'no_ci_failure'
   | 'split_mismatch'
   | 'rewind_head_moved'
+  | 'green_published'
   | 'task_queue_full'
   | 'routine_blocked'
   | 'parent_not_merged'
@@ -237,6 +238,7 @@ const KNOWN_CODES: readonly ErrorCode[] = [
   'no_ci_failure',
   'split_mismatch',
   'rewind_head_moved',
+  'green_published',
   'task_queue_full',
   'routine_blocked',
   'parent_not_merged',

@@ -18,6 +18,7 @@ import type * as services$0 from "../../../../../git-client-mx/internal/services
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "agent-round:changed": events$0.WorktreePath;
             "askpass:request": events$0.AskpassRequest;
             "assistant:event": assistant$0.Event;
             "attention:open": events$0.WorktreePath;

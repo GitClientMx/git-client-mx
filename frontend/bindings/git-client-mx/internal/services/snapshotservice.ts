@@ -15,6 +15,19 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * BackToGreen is Rewind naar de stand van een groene ronde (115): hash is de snapshot die de app na de beurt maakte
+ * (SnapshotRound). Committe de agent sindsdien, dan gaat de branch eerst terug naar de commit van toen, met Reset
+ * mixed: de bestanden blijven daarbij staan, en Ongedaan maken zet de branch terug. Dat alleen als die commits nog
+ * op geen remote staan (green_published) en de commit van toen in de geschiedenis zit (rewind_head_moved): gepusht
+ * werk herschrijft de app niet.
+ */
+export function BackToGreen(root: string, worktree: string, hash: string): $CancellablePromise<string[]> {
+    return $Call.ByID(2026198538, root, worktree, hash).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Delete gooit één snapshot weg: hij staat daarna niet meer in de lijst en is niet meer terug te
  * zetten. De andere blijven. Dat kan niet ongedaan gemaakt worden; de commit en zijn bestanden
  * blijven in de objectdatabase tot git ze opruimt (gc). hash is een snapshot uit de lijst, van elke
@@ -30,7 +43,7 @@ export function Delete(root: string, hash: string): $CancellablePromise<void> {
  */
 export function List(root: string): $CancellablePromise<$models.Snapshot[]> {
     return $Call.ByID(1898439781, root).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -46,7 +59,7 @@ export function List(root: string): $CancellablePromise<$models.Snapshot[]> {
  */
 export function Restore(root: string, hash: string): $CancellablePromise<string[]> {
     return $Call.ByID(702767181, root, hash).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType0($result);
     });
 }
 
@@ -62,7 +75,7 @@ export function Restore(root: string, hash: string): $CancellablePromise<string[
  */
 export function Rewind(root: string, worktree: string, hash: string): $CancellablePromise<string[]> {
     return $Call.ByID(2166420066, root, worktree, hash).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType0($result);
     });
 }
 
@@ -92,7 +105,7 @@ export function Take(root: string): $CancellablePromise<boolean> {
 }
 
 // Private type creation functions
-const $$createType0 = $models.Snapshot.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $Create.Array($Create.Any);
+const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $models.Snapshot.createFrom;
+const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = $models.SnapshotSettings.createFrom;

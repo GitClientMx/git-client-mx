@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"git-client-mx/internal/git"
@@ -67,6 +68,20 @@ func (w *Workspace) takePromptSnapshot(ctx context.Context, worktree, prompt str
 // reset of checkout), dan weigert Rewind met rewind_head_moved. Geeft de paden die hij terugzette; leeg
 // als alles al zo was.
 func (s *SnapshotService) Rewind(ctx context.Context, root, worktree, hash string) ([]string, error) {
+	return s.rewind(ctx, root, worktree, hash, false)
+}
+
+// BackToGreen is Rewind naar de stand van een groene ronde (115): hash is de snapshot die de app na de beurt maakte
+// (SnapshotRound). Committe de agent sindsdien, dan gaat de branch eerst terug naar de commit van toen, met Reset
+// mixed: de bestanden blijven daarbij staan, en Ongedaan maken zet de branch terug. Dat alleen als die commits nog
+// op geen remote staan (green_published) en de commit van toen in de geschiedenis zit (rewind_head_moved): gepusht
+// werk herschrijft de app niet.
+func (s *SnapshotService) BackToGreen(ctx context.Context, root, worktree, hash string) ([]string, error) {
+	return s.rewind(ctx, root, worktree, hash, true)
+}
+
+// rewind doet Rewind; moveHead laat de branch eerst teruggaan als HEAD sindsdien verschoof (zie BackToGreen).
+func (s *SnapshotService) rewind(ctx context.Context, root, worktree, hash string, moveHead bool) ([]string, error) {
 	release, err := s.workspace.acquire(root)
 	if err != nil {
 		return nil, err
@@ -116,7 +131,15 @@ func (s *SnapshotService) Rewind(ctx context.Context, root, worktree, hash strin
 		return nil, toError(err)
 	}
 	if current.head.Commit != entry.Parent {
-		return nil, &Error{Code: CodeRewindHeadMoved, Detail: hash}
+		if !moveHead {
+			return nil, &Error{Code: CodeRewindHeadMoved, Detail: hash}
+		}
+		if err := s.moveHeadBack(ctx, worktree, current.head, entry.Parent); err != nil {
+			return nil, err
+		}
+		if current, err = s.workspace.snapshotState(ctx, worktree); err != nil {
+			return nil, toError(err)
+		}
 	}
 
 	snapshotTree, err := runner.TreeOf(ctx, root, entry.Hash)
@@ -144,4 +167,50 @@ func (s *SnapshotService) Rewind(ctx context.Context, root, worktree, hash strin
 	}
 
 	return s.applyRestore(ctx, worktree, entry, plan)
+}
+
+// moveHeadBack zet de branch van worktree van head terug naar commit, met Reset mixed (de bestanden blijven staan), en
+// legt dat vast in Ongedaan maken. Alleen als commit in de geschiedenis van head zit en wat erna kwam nog op geen remote
+// staat.
+func (s *SnapshotService) moveHeadBack(ctx context.Context, worktree string, head git.Head, commit string) error {
+	runner := s.workspace.git
+	if commit == "" || !git.ValidHash(commit) {
+		return &Error{Code: CodeRewindHeadMoved, Detail: commit}
+	}
+	if ancestor, err := runner.IsAncestor(ctx, worktree, commit, head.Commit); err != nil || !ancestor {
+		if err != nil {
+			return toError(err)
+		}
+
+		return &Error{Code: CodeRewindHeadMoved, Detail: commit}
+	}
+
+	out, err := runner.Read(ctx, worktree, "rev-list", commit+".."+head.Commit)
+	if err != nil {
+		return toError(err)
+	}
+	later := strings.Fields(string(out))
+	unpublished, err := runner.Unpublished(ctx, worktree, later)
+	if err != nil {
+		return toError(err)
+	}
+	for _, hash := range later {
+		if !unpublished[hash] {
+			return &Error{Code: CodeGreenPublished, Detail: hash}
+		}
+	}
+
+	if err := runner.Reset(ctx, worktree, git.ResetMixed, commit); err != nil {
+		return toError(err)
+	}
+	s.workspace.record(ctx, worktree, undoRecord{
+		Kind:   UndoReset,
+		Title:  "Back to last green: reset " + headLabel(head) + " to " + git.ShortHash(commit) + " (mixed)",
+		Branch: head.Branch,
+		Before: head.Commit,
+		After:  commit,
+		Mode:   string(ResetMixed),
+	})
+
+	return nil
 }

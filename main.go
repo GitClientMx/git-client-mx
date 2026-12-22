@@ -371,6 +371,11 @@ func main() {
 	handovers = services.NewHandoverService(workspace, worktrees, dossiers, services.NewSnapshotService(workspace, store))
 	// Op verzoek legt Claude de opdracht naast de diff (scope drift, 67).
 	dossiers.SetScopeChecker(helper)
+	// Na elke beurt van een agent de geraakte tests, met de uitslag per ronde (115, 116); per repository aan te zetten.
+	rounds := services.NewRoundService(workspace, queue, dossiers, store, notifier)
+	if !serverMode {
+		services.TestAfterTurns(rounds, terminals, desktop.Screenshot)
+	}
 	// En de hotspots onder de bestanden van de merge (75).
 	dossiers.SetHotspots(hotspots)
 	// Bisect met knoppen; automatisch met het testcommando van de wachtrij.
@@ -573,6 +578,7 @@ func main() {
 			// De mutatiecheck van het dossier (69): op verzoek, geen poort.
 			application.NewService(services.NewMutationService(workspace, dossiers, queue, notifier)),
 			application.NewService(dossiers),
+			application.NewService(rounds),
 			application.NewService(handovers),
 			application.NewService(forges),
 			application.NewService(services.NewGroupService(workspace, store, toolServices.Sync, notifier)),
