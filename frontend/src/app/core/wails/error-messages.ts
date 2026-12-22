@@ -107,6 +107,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   task_queue_full: 'The task queue is full (50 tasks). Start or remove one first.',
   routine_blocked: 'This routine cannot start right now.',
   rewind_head_moved: 'The branch has moved since then (a commit, reset or checkout). Rewinding only brings back files, not commits: reset the branch first, or pick a newer point.',
+  green_published: 'A commit made after that round is already on a remote. Going back would rewrite pushed work, so nothing was changed.',
   split_mismatch: 'The new commits did not add up to the old ones, so nothing was changed.',
   no_queue_feedback: 'The merge queue has nothing (left) for the agent to fix in this branch: it may be testing it again.',
   git_failed: 'Git returned an error.',

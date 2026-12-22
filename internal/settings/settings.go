@@ -122,6 +122,9 @@ type data struct {
 	// QuickRound is per repository (zie repositoryKey) of de merge-wachtrij eerst de Go-tests draait die bij de wijziging horen, vóór het
 	// volledige testcommando. Alleen de repositories die het aanzetten staan erin: standaard uit.
 	QuickRound map[string]bool `json:"quickRound,omitempty"`
+	// RoundTests is per repository (zie repositoryKey) of de app na elke beurt van een agent in een terminal de tests draait (115).
+	// Alleen de repositories die het aanzetten staan erin: standaard uit.
+	RoundTests map[string]bool `json:"roundTests,omitempty"`
 	// CoverageReports is per repository (zie repositoryKey) waar het testcommando van de merge-wachtrij zijn dekkingsrapporten schrijft,
 	// vanaf de wortel van de repository.
 	CoverageReports map[string][]string `json:"coverageReports,omitempty"`
@@ -512,6 +515,17 @@ func (s *Store) NightOnlyTests(repository string) (bool, error) {
 // SetNightOnlyTests bewaart die keuze; uit haalt hem weg.
 func (s *Store) SetNightOnlyTests(repository string, only bool) error {
 	return s.update(func(d *data) { setEntry(&d.NightOnlyTests, repositoryKey(repository), true, !only) })
+}
+
+// RoundTests is of de app na elke beurt van een agent in een worktree van de repository met hoofdwerkmap repository de
+// tests draait. Standaard uit.
+func (s *Store) RoundTests(repository string) (bool, error) {
+	return read(s, func(d data) bool { return d.RoundTests[repositoryKey(repository)] })
+}
+
+// SetRoundTests bewaart die keuze; uit haalt hem weg.
+func (s *Store) SetRoundTests(repository string, on bool) error {
+	return s.update(func(d *data) { setEntry(&d.RoundTests, repositoryKey(repository), true, !on) })
 }
 
 // SetSkipRetest bewaart die keuze; uit haalt hem weg.

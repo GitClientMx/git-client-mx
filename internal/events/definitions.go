@@ -46,6 +46,8 @@ var (
 	MCPActivityEvent = Define[LastCall](NameMCPActivity)
 	// WorktreeStatusEvent: zie NameWorktreeStatus.
 	WorktreeStatusEvent = Define[WorktreePath](NameWorktreeStatus)
+	// AgentRoundChangedEvent: zie NameAgentRoundChanged.
+	AgentRoundChangedEvent = Define[WorktreePath](NameAgentRoundChanged)
 	// TerminalOutputEvent: zie NameTerminalOutput.
 	TerminalOutputEvent = Define[TerminalOutput](NameTerminalOutput)
 	// TerminalExitedEvent: zie NameTerminalExited.

@@ -2,10 +2,12 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input } from '@angular/core';
 
+import { AgentRoundStore } from '../../core/state/agent-round-store';
 import { SnapshotStore } from '../../core/state/snapshot-store';
-import { Snapshot, SnapshotReason, WorktreeInfo } from '../../core/wails/backend';
+import { AgentRound, Snapshot, SnapshotReason, WorktreeInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
+import { roundAfter, roundResult, roundTone } from './build-strip-text';
 
 /** Zoveel punten toont de tijdlijn; de oudere staan nog in Lost & found. */
 const SHOWN = 8;
@@ -29,6 +31,13 @@ const SHOWN = 8;
               <span class="timeline__time">{{ point.time | date: 'HH:mm' }}</span>
               <span class="timeline__prompt selectable" [title]="point.prompt">{{ point.prompt || '(no text)' }}</span>
               <span class="timeline__files">{{ point.fileCount === 0 ? 'clean' : plural(point.fileCount, 'file') }}</span>
+              @if (after(point); as round) {
+                <span class="timeline__result" [class]="'timeline__result timeline__result--' + tone(round)" title="How the tests went after this prompt">
+                  {{ result(round) }}
+                </span>
+              } @else {
+                <span class="timeline__result"></span>
+              }
               <button
                 type="button"
                 class="button button--small"
@@ -68,7 +77,7 @@ const SHOWN = 8;
 
     .timeline__point {
       display: grid;
-      grid-template-columns: auto 1fr auto auto;
+      grid-template-columns: auto 1fr auto auto auto;
       align-items: center;
       gap: var(--space-2);
     }
@@ -78,6 +87,24 @@ const SHOWN = 8;
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
       white-space: nowrap;
+    }
+
+    .timeline__result {
+      font-size: var(--font-size-sm);
+      white-space: nowrap;
+    }
+
+    .timeline__result--ok {
+      color: var(--color-success);
+    }
+
+    .timeline__result--bad {
+      color: var(--color-danger);
+    }
+
+    .timeline__result--muted,
+    .timeline__result--busy {
+      color: var(--color-text-muted);
     }
 
     .timeline__prompt {
@@ -91,11 +118,14 @@ const SHOWN = 8;
 export class PromptTimeline implements OnInit {
 
   protected readonly store = inject(SnapshotStore);
+  private readonly rounds = inject(AgentRoundStore);
   private readonly dialog = inject(Dialog);
 
   readonly worktree = input.required<WorktreeInfo>();
 
   protected readonly plural = plural;
+  protected readonly result = roundResult;
+  protected readonly tone = roundTone;
 
   /** De snapshots van vóór een opdracht aan deze agent, de nieuwste eerst. */
   protected readonly points = computed(() =>
@@ -108,6 +138,13 @@ export class PromptTimeline implements OnInit {
   ngOnInit(): void {
 
     this.store.activate();
+    void this.rounds.load(this.worktree().path);
+  }
+
+  /** De ronde na de opdracht van `point` (115): hoe de tests daarna afliepen. */
+  protected after(point: Snapshot): AgentRound | null {
+
+    return roundAfter(this.rounds.rounds(this.worktree().path), point.hash);
   }
 
   protected async rewind(point: Snapshot): Promise<void> {

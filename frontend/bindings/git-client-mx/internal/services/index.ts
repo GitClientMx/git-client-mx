@@ -50,6 +50,7 @@ import * as RemoteService from "./remoteservice.js";
 import * as RepositoryService from "./repositoryservice.js";
 import * as ReproWriterService from "./reprowriterservice.js";
 import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
+import * as RoundService from "./roundservice.js";
 import * as RoutineService from "./routineservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
 import * as ScheduleOverviewService from "./scheduleoverviewservice.js";
@@ -125,6 +126,7 @@ export {
     RepositoryService,
     ReproWriterService,
     ReviewFeedbackService,
+    RoundService,
     RoutineService,
     SSHKeyService,
     ScheduleOverviewService,
@@ -168,6 +170,7 @@ export {
     AgentCLI,
     AgentCleanup,
     AgentNote,
+    AgentRound,
     AgentShare,
     AgentState,
     AgentStatus,
@@ -447,8 +450,10 @@ export {
     ReviewThreads,
     RiskLevel,
     RiskyConfig,
+    RoundCommit,
     RoundDiffResult,
     RoundSource,
+    RoundState,
     RouteShots,
     RoutineInfo,
     RoutineList,

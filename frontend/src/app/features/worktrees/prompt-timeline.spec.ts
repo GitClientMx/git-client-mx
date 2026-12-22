@@ -3,8 +3,9 @@ import { provideRouter } from '@angular/router';
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { SnapshotReason } from '../../core/wails/backend';
+import { RoundState, SnapshotReason } from '../../core/wails/backend';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
+import { agentRound } from '../../testing/fake-round';
 import { snapshot } from '../../testing/fake-snapshot';
 import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { PromptTimeline } from './prompt-timeline';
@@ -63,6 +64,19 @@ describe('PromptTimeline', () => {
     expect(prompts).toEqual(['Now make it blue', 'Add a footer']);
     expect(root.querySelectorAll('.timeline__files')[0].textContent).toContain('clean');
     expect(root.querySelectorAll('.timeline__files')[1].textContent).toContain('2 files');
+  });
+
+  it('zegt per opdracht hoe de tests daarna afliepen', async () => {
+    backend.agentRounds.mockResolvedValue([
+      agentRound('2', { point: second.hash, state: RoundState.RoundFailed, exitCode: 1 }),
+      agentRound('1', { point: first.hash }),
+    ]);
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.timeline__result--bad')).toHaveLength(1));
+    const results = Array.from(root.querySelectorAll('.timeline__result')).map((element) => element.textContent?.trim());
+
+    expect(results).toEqual(['tests failed (exit code 1)', 'touched tests passed']);
   });
 
   it('is er niet zonder opdrachten', async () => {

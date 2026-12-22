@@ -90,6 +90,9 @@
       @if (w.agent && timelineOpen()) {
         <app-prompt-timeline [worktree]="w" />
       }
+      @if (w.agent) {
+        <app-build-strip [worktree]="w" />
+      }
 
       @if (store.files(); as files) {
         <h2 class="files__title">

@@ -1,0 +1,213 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+
+import { AgentModelStore } from '../../core/state/agent-model-store';
+import { AgentRoundStore } from '../../core/state/agent-round-store';
+import { RepositoryStore } from '../../core/state/repository-store';
+import { SnapshotStore } from '../../core/state/snapshot-store';
+import { ToastStore } from '../../core/state/toast-store';
+import { toAppError } from '../../core/wails/app-error';
+import { AgentRound, Backend, RoundState, WorktreeInfo } from '../../core/wails/backend';
+import { shortHash } from '../../shared/format';
+import { AgentDelivery } from '../../shared/ui/agent-delivery';
+import { confirm } from '../../shared/ui/confirm-dialog';
+import { brokenAt, numbered, NumberedRound, roundResult, roundTone, roundWork } from './build-strip-text';
+
+/**
+ * De build strip (ROADMAP 116) met de laatste groene stand (115): per beurt van de agent een ronde met zijn opdracht, wat hij
+ * committe en hoe de tests daarna afliepen, met een schermfoto als de app van de worktree draaide. Is de laatste ronde rood,
+ * dan staat bovenaan wat er brak, met de weg terug naar de laatste groene ronde.
+ */
+@Component({
+  selector: 'app-build-strip',
+  imports: [DatePipe],
+  templateUrl: './build-strip.html',
+  styleUrl: './build-strip.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class BuildStrip {
+
+  readonly worktree = input.required<WorktreeInfo>();
+
+  private readonly backend = inject(Backend);
+  private readonly store = inject(AgentRoundStore);
+  private readonly snapshots = inject(SnapshotStore);
+  private readonly repositories = inject(RepositoryStore);
+  private readonly toasts = inject(ToastStore);
+  private readonly dialog = inject(Dialog);
+  private readonly agentDelivery = inject(AgentDelivery);
+  private readonly agents = inject(AgentModelStore);
+
+  protected readonly result = roundResult;
+  protected readonly tone = roundTone;
+  protected readonly work = roundWork;
+  protected readonly short = shortHash;
+  protected readonly running = RoundState.RoundRunning;
+  protected readonly failedState = RoundState.RoundFailed;
+  protected readonly passedState = RoundState.RoundPassed;
+
+  /** Of de app in deze repository na elke beurt test; null tot het bekend is. */
+  protected readonly enabled = signal<boolean | null>(null);
+  protected readonly busy = signal(false);
+  /** De gekozen ronde; null volgt de nieuwste. */
+  private readonly chosen = signal<string | null>(null);
+  /** De schermfoto van de gekozen ronde, als data-URL. */
+  protected readonly shot = signal<string | null>(null);
+
+  protected readonly rounds = computed(() => numbered(this.store.rounds(this.worktree().path)));
+  protected readonly broken = computed(() => brokenAt(this.store.rounds(this.worktree().path)));
+
+  protected readonly selected = computed<NumberedRound | null>(() => {
+    const list = this.rounds();
+    const id = this.chosen();
+
+    return list.find(({ round }) => round.id === id) ?? list.at(-1) ?? null;
+  });
+
+  constructor() {
+
+    effect(() => {
+      const path = this.worktree().path;
+
+      untracked(() => {
+        this.chosen.set(null);
+        void this.store.load(path);
+        void this.loadEnabled();
+      });
+    });
+
+    effect(() => {
+      const round = this.selected()?.round ?? null;
+      const path = this.worktree().path;
+
+      untracked(() => void this.loadShot(path, round));
+    });
+  }
+
+  protected choose(round: AgentRound): void {
+
+    this.chosen.set(round.id);
+  }
+
+  protected async toggle(on: boolean): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    try {
+      await this.backend.setRoundTests(root, on);
+      this.enabled.set(on);
+    } catch (error) {
+      this.toasts.error(toAppError(error).message);
+    }
+  }
+
+  protected async testNow(): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    try {
+      await this.backend.testRound(root, this.worktree().path);
+      this.chosen.set(null);
+    } catch (error) {
+      this.toasts.error(toAppError(error).message);
+    }
+  }
+
+  protected async sendFailure(round: AgentRound): Promise<void> {
+
+    const root = this.root();
+    const { path } = this.worktree();
+
+    if (root === null) {
+      return;
+    }
+
+    this.busy.set(true);
+
+    try {
+      const delivery = await this.backend.sendRoundFailure(root, path, round.id);
+      const agent = this.agents.nameAt(path);
+
+      this.agentDelivery.deliver(delivery, {
+        sent: `Sent the failing tests to ${agent}.`,
+        what: 'the failing tests',
+        copied: `Copied the failing tests: paste them into the ${agent} session of this branch.`,
+      });
+    } catch (error) {
+      this.toasts.error(toAppError(error).message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async backTo(entry: NumberedRound): Promise<void> {
+
+    const ok = await confirm(this.dialog, {
+      title: `Back to round ${entry.num}?`,
+      message:
+        (entry.round.prompt === '' ? '' : `"${entry.round.prompt}"\n\n`) +
+        'The files of this worktree go back to how they were when the tests of this round passed. ' +
+        'Commits the agent made after it come off the branch, but only if none of them is pushed. ' +
+        'Your current state is saved as a snapshot first, and Undo brings it back.\n\n' +
+        'Interrupt the agent first (Esc in its terminal): it may still be writing files.',
+      confirm: 'Go back',
+      danger: true,
+    });
+
+    if (ok) {
+      this.busy.set(true);
+      await this.snapshots.backToGreen(this.worktree().path, entry.round.snapshot);
+      this.busy.set(false);
+    }
+  }
+
+  private root(): string | null {
+
+    return this.repositories.repository()?.root ?? null;
+  }
+
+  private async loadEnabled(): Promise<void> {
+
+    const root = this.root();
+
+    if (root === null) {
+      return;
+    }
+
+    try {
+      this.enabled.set(await this.backend.roundTestsOn(root));
+    } catch {
+      this.enabled.set(false);
+    }
+  }
+
+  private async loadShot(path: string, round: AgentRound | null): Promise<void> {
+
+    this.shot.set(null);
+
+    const root = this.root();
+
+    if (root === null || round === null || !round.shot) {
+      return;
+    }
+
+    try {
+      const image = await this.backend.roundShot(root, path, round.id);
+
+      if (this.selected()?.round.id === round.id) {
+        this.shot.set(image);
+      }
+    } catch {
+      // Zonder foto blijft het vak leeg.
+    }
+  }
+}

@@ -175,6 +175,8 @@ import {
   SearchContext,
   MergeDossier,
   MutationRun,
+  AgentRound,
+  RoundService,
   RelatedTestRun,
   RelatedTests,
   SavedScopeCheck,
@@ -310,6 +312,7 @@ import {
 } from '@bindings/git-client-mx/internal/services';
 import type { FailedCheck, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
 export type { RouteShots, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
+export type { AgentRound, RoundCommit } from '@bindings/git-client-mx/internal/services';
 import { AgentBoundary, MCPActions, QueuedTask, TestEnvironment, WorktreeSetup } from '@bindings/git-client-mx/internal/settings';
 import { Key as SSHKey } from '@bindings/git-client-mx/internal/sshkeys';
 import { Release as UpdateRelease } from '@bindings/git-client-mx/internal/update';
@@ -749,6 +752,7 @@ export {
   ScopeReason,
   SmellKind,
   SnapshotReason,
+  RoundState,
   SubmoduleState,
   SubtreeAction,
   UndoKind,
@@ -1928,6 +1932,16 @@ export class Backend {
   restoreSnapshot(root: string, hash: string): Promise<string[]> {
 
     return call(() => SnapshotService.Restore(root, hash));
+  }
+
+  /**
+   * Terug naar de stand van een groene ronde (115): `hash` is de snapshot van die ronde. Committe de agent sindsdien, dan gaat de
+   * branch eerst terug (reset mixed, in Ongedaan maken), maar nooit over een commit die al op een remote staat (green_published).
+   * Geeft de paden die terugkwamen.
+   */
+  backToGreen(root: string, worktree: string, hash: string): Promise<string[]> {
+
+    return call(() => SnapshotService.BackToGreen(root, worktree, hash));
   }
 
   /** Gooit één snapshot weg; dat kan niet ongedaan gemaakt worden. */
@@ -3408,6 +3422,42 @@ export class Backend {
   handoverSnapshot(root: string, path: string): Promise<boolean> {
 
     return call(() => HandoverService.Snapshot(root, path));
+  }
+
+  /** De rondes van de agent in de worktree op `path`, de nieuwste eerst: opdracht, commits en testuitslag na zijn beurt (115, 116). */
+  agentRounds(root: string, path: string): Promise<AgentRound[]> {
+
+    return call(() => RoundService.Rounds(root, path));
+  }
+
+  /** De schermfoto van ronde `id` als data-URL. */
+  roundShot(root: string, path: string, id: string): Promise<string> {
+
+    return call(() => RoundService.RoundShot(root, path, id));
+  }
+
+  /** Of de app in de repository van `root` na elke beurt van een agent de tests draait. */
+  roundTestsOn(root: string): Promise<boolean> {
+
+    return call(() => RoundService.RoundTestsOn(root));
+  }
+
+  /** Zet testen na elke beurt van een agent aan of uit, voor de repository van `root`. */
+  setRoundTests(root: string, on: boolean): Promise<void> {
+
+    return call(() => RoundService.SetRoundTests(root, on));
+  }
+
+  /** Geeft de agent in de worktree op `path` de rode ronde `id`: commando, eind van de uitvoer en de laatste groene opdracht. */
+  sendRoundFailure(root: string, path: string, id: string): Promise<FeedbackDelivery> {
+
+    return call(() => RoundService.SendRoundFailure(root, path, id));
+  }
+
+  /** Draait nu een ronde voor de worktree op `path`, ook als testen na elke beurt uit staat. */
+  testRound(root: string, path: string): Promise<void> {
+
+    return call(() => RoundService.TestRound(root, path));
   }
 
   /** Laat Claude het merge-commitbericht schrijven uit het dossier van de worktree op `path`. */

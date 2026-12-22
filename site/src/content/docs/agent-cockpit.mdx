@@ -441,6 +441,38 @@ changed since then is undone, and what it added is removed. The app first saves 
   retention as the others (a week by default, see Settings).
 - Prompts typed in a Claude Code that you started yourself, outside the app, are not followed.
 
+When the app tests after each turn (see below), every prompt in this list also says how the tests went after it.
+
+## Test after each turn: the build strip
+
+When you vibe code you don't read every line, so you want to know after each turn whether it still works. Select an
+agent: the panel shows the **Build strip**, a row of rounds. A round is one turn of the agent: the prompt, the commits
+it made, and how the tests went afterwards. Green is passed, red is failed. Pick a round to see its commits, the test
+command, the output and, when the app of the worktree was running with its start command, a screenshot.
+
+Tick **Test after each turn** to let the app run the tests every time an agent you started with **Start in app**
+finishes a turn. It is off by default and holds for every worktree of the repository. **Test now** runs a round right
+away, also when it is off.
+
+- **Which tests.** The tests that touch the change, as **Run these** picks them in the merge dossier, in every language
+  the app knows: Go, JavaScript, PHP, .NET, Maven, Gradle, pytest and Cargo. With none of those it runs the test
+  command of the [merge queue](../merge-queue/). With neither there is nothing to run, and the round says so.
+- **Never next to the merge queue.** While the queue runs its tests, a round waits for it.
+- **A new prompt stops the round.** The files are changing again, so its result would say nothing.
+- Before the tests the app saves the state of the worktree as a snapshot. That is the point to go back to.
+
+When the last round is red, the strip says which round broke the tests and which round was the last green one:
+
+- **Send failures to agent** gives the agent the command and the end of the output, to fix it. Without a terminal of
+  the app it goes to the clipboard.
+- **Back to last green…** puts the files back as they were when those tests passed. When the agent committed since
+  then, those commits come off the branch first, but **only when none of them is pushed**: the app never rewrites
+  pushed work. The current state is saved as a snapshot first, and **Undo** brings back both the files and the branch.
+  Interrupt the agent first (Esc in its terminal).
+
+A passed round has **Back to this round…** for the same thing. The rounds are kept in the `.git` folder of the
+repository, the last 30 per worktree, and never go into a commit.
+
 ## When the CI on the forge fails
 
 The merge queue tests a branch on your machine. On a team repository the real CI runs on the forge, and it can fail
@@ -522,6 +554,12 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
 - **"The forge refused the login or does not allow this".** The token is expired, or it may not create
   requests. Make a new one with the rights listed under Forge tokens, and paste it again.
 - **"There is already an open request for this branch and base".** Open it on the forge instead.
+- **The build strip stays empty.** Rounds come after a turn of an agent that runs in a terminal of the app, and only
+  with **Test after each turn** on. Use **Test now** for a worktree whose agent runs elsewhere.
+- **A round says "no tests to run".** No tests touch the change and the merge queue has no test command. Set one under
+  the merge queue settings.
+- **"A commit made after that round is already on a remote".** Back to last green would rewrite pushed work, so
+  nothing changed. Make a new commit that fixes or reverts it instead.
 - **You removed an agent too soon.** Its branch and commits are in the reflog; see
   [Lost & found](../lost-and-found/).
 

@@ -46,6 +46,10 @@ const (
 	// NameWorktreeStatus meldt dat een agent zijn status doorgaf; de data is het pad van de worktree.
 	NameWorktreeStatus = "worktree:status"
 
+	// NameAgentRoundChanged meldt dat een ronde van een agent (de tests na zijn beurt, 115) begon of een uitslag kreeg; de data
+	// is het pad van de worktree.
+	NameAgentRoundChanged = "agent-round:changed"
+
 	// NameTerminalOutput meldt nieuwe uitvoer van een terminal in de app; de data is een TerminalOutput.
 	NameTerminalOutput = "terminal:output"
 
