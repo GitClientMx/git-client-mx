@@ -139,7 +139,7 @@ type QueueTest struct {
 	// settings.TestEnvironment.
 	WSL    bool   `json:"wsl"`
 	Distro string `json:"distro"`
-	// Quick zegt dat dit de snelle ronde was (queue_quick_round.go): alleen de Go-tests die bij de wijziging horen, vóór het volledige
+	// Quick zegt dat dit de snelle ronde was (queue_quick_round.go): alleen de tests die bij de wijziging horen, vóór het volledige
 	// testcommando. Faalde hij, dan is dit de uitslag van het item en liep de volledige ronde niet.
 	Quick bool `json:"quick"`
 }

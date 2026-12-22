@@ -101,14 +101,19 @@ test command of the queue, so pick a window in which the machine that runs it is
 
 A full test command can take minutes, and a branch that breaks the tests it touches does not need all of them to find out.
 In **Checks**, choose **Quick round first** to switch it **On** for this repository (it is off by default). The queue then runs, on the
-trial merge, the **Go tests that belong to the change** first, the same ones the dossier lists under *Tests that touch this
+trial merge, the **tests that belong to the change** first, the same ones the dossier lists under *Tests that touch this
 diff*, and only then your full test command. If the quick round fails, the card says **Quick round** and that the full tests did not run,
 and the failure goes back to the agent like any other failing test. If it passes, the full command runs as usual, and it stays the last gate:
 a list of tests is a speed-up and not a replacement. The card shows how long the quick round took.
 
-Only Go tests are in the quick round. It runs in a fresh checkout of the trial merge, which has no `node_modules` or `vendor`, so a JavaScript
-or PHP test would fail there for a reason that has nothing to do with the branch. Those tests are in the dossier list (**Run these**, in the agent's own
-worktree) and in the full test command. Without a full test command there is no quick round either.
+It works for Go, .NET, Maven, Gradle, pytest, Cargo, JavaScript and TypeScript (Angular, Vitest, Jest) and PHPUnit. The trial merge can be a fresh
+checkout without `node_modules` or `vendor`, so JavaScript and PHP install first (`npm ci`, `pnpm install`, `yarn install` or `composer install`). The full command
+usually installs again after that, so for those two the quick round only pays off when your full tests take much longer than an install.
+
+A failing quick round stops the branch, so it leaves out tests that could fail there for a reason outside the branch: a pytest file without tests,
+an abstract test class, or a Gradle module that is an Android app or has a folder of its own choosing. When so many tests belong to the change that the command
+gets too long for the shell, there is no quick round. All of those tests still run in the full test command. Without a full test command
+there is no quick round either.
 
 #### Sending automatically
 
@@ -321,8 +326,8 @@ still calls the old name. The queue only sees that when the second one lands. To
 `go build ./...`. Tests are off by default, because they make every pair slow; tick **Also run the tests of the
 merge queue after it** in the same dialog to run the test command of the queue behind the build command
 (`build && tests`, same five-minute limit). When no command is set yet, the field
-starts with a suggestion from the project files (`go build ./...` for a Go module, `cargo check`, or the build
-script of `package.json`); check it before you save.
+starts with a suggestion from the project files (`go build ./...` for a Go module, `cargo check`, `dotnet build`, `mvn compile`,
+`gradle assemble`, or the build script of `package.json`); check it before you save.
 
 With a command set, the app makes a trial merge of each pair of open agent branches in the background and
 runs the command on it in a temporary checkout. If the merge is clean but the command fails, both agents

@@ -129,7 +129,7 @@ func TestRelatedTestsWithoutGoModulesRunNothing(t *testing.T) {
 	assertCode(t, func() error { _, err := dossiers.RunRelatedTests(ctx, q.root, one); return err }(), CodeInvalidArgument)
 }
 
-func TestTestStemAndGoTestDir(t *testing.T) {
+func TestTestStem(t *testing.T) {
 	t.Parallel()
 
 	for test, want := range map[string]string{"a/lex_test.go": "lex", "x/lex.spec.ts": "lex", "x/lex.test.js": "lex", "t/LexTest.php": "Lex", "t/test_lex.py": "lex", "t/lex_test.py": "lex",
@@ -137,16 +137,6 @@ func TestTestStemAndGoTestDir(t *testing.T) {
 		if got := testStem(test); got != want {
 			t.Errorf("testStem(%s) = %q, want %q", test, got, want)
 		}
-	}
-
-	paths := map[string]bool{"go.mod": true}
-	for test, want := range map[string]string{"a_test.go": ".", "pkg/a_test.go": "./pkg", "my pkg/a_test.go": "", "-x/a_test.go": "", "web/a.spec.ts": ""} {
-		if got := goTestDir(test, paths); got != want {
-			t.Errorf("goTestDir(%s) = %q, want %q", test, got, want)
-		}
-	}
-	if got := goTestDir("pkg/a_test.go", map[string]bool{}); got != "" {
-		t.Errorf("zonder go.mod: %q", got)
 	}
 }
 
@@ -176,50 +166,6 @@ func TestTestsForFileLooksAtNamesNextToTheFile(t *testing.T) {
 
 	if _, err := dossiers.TestsForFile(ctx, q.root, "../buiten.go"); err == nil {
 		t.Error("een pad buiten de repository moet geweigerd worden")
-	}
-}
-
-func TestGoTestPackageFindsTheNearestModule(t *testing.T) {
-	t.Parallel()
-
-	paths := map[string]bool{"go.mod": true, "tools/go.mod": true, "tools/deep/go.mod": true, "my mod/go.mod": true}
-	for test, want := range map[string][2]string{
-		"a_test.go":                    {".", "."},
-		"pkg/a_test.go":                {".", "./pkg"},
-		"tools/a_test.go":              {"tools", "."},
-		"tools/cmd/a_test.go":          {"tools", "./cmd"},
-		"tools/cmd/x/a_test.go":        {"tools", "./cmd/x"},
-		"tools/deep/pkg/a_test.go":     {"tools/deep", "./pkg"},
-		"my mod/a_test.go":             {"", ""},
-		"tools/my pkg/a_test.go":       {"", ""},
-		"web/a.spec.ts":                {"", ""},
-		"tools/cmd/not_a_go_file_test": {"", ""},
-	} {
-		module, pkg := goTestPackage(test, paths)
-		if module != want[0] || pkg != want[1] {
-			t.Errorf("goTestPackage(%s) = %q, %q, want %q, %q", test, module, pkg, want[0], want[1])
-		}
-	}
-
-	// Zonder go.mod ergens boven de test is er geen module om in te draaien.
-	if module, pkg := goTestPackage("pkg/a_test.go", map[string]bool{"other/go.mod": true}); module != "" || pkg != "" {
-		t.Errorf("zonder go.mod: %q, %q", module, pkg)
-	}
-}
-
-func TestGoTestCommandGroupsPackagesPerModule(t *testing.T) {
-	t.Parallel()
-
-	if got := goTestCommand(nil); got != "" {
-		t.Errorf("leeg: %q", got)
-	}
-	if got := goTestCommand(map[string][]string{".": {"./b", "./a"}}); got != "go test ./a ./b" {
-		t.Errorf("root: %q", got)
-	}
-
-	got := goTestCommand(map[string][]string{"tools": {"./cmd", "."}, ".": {"./pkg"}, "api": {"./x"}})
-	if want := "go test ./pkg && go -C api test ./x && go -C tools test . ./cmd"; got != want {
-		t.Errorf("modules = %q, want %q", got, want)
 	}
 }
 
@@ -265,41 +211,6 @@ func TestRelatedTestsRunGoModulesInSubdirectories(t *testing.T) {
 	}
 	if len(commands) != 1 || commands[0] != want {
 		t.Errorf("commando's = %v", commands)
-	}
-}
-
-func TestScriptTestKindAndCommand(t *testing.T) {
-	t.Parallel()
-
-	for script, kind := range map[string]string{
-		"ng test":                      "angular",
-		"ng test --watch=false":        "angular",
-		"vitest":                       "vitest",
-		"vitest run":                   "vitest",
-		"jest --ci":                    "jest",
-		"echo no test && exit 1":       "",
-		"":                             "",
-		"node --test":                  "",
-		"cross-env CI=1 vitest run -c": "vitest",
-	} {
-		if got := scriptTestKind(script); got != kind {
-			t.Errorf("scriptTestKind(%q) = %q, want %q", script, got, kind)
-		}
-	}
-
-	for _, c := range []struct {
-		dir, script string
-		files       []string
-		want        string
-	}{
-		{".", "ng test", []string{"src/b.spec.ts", "src/a.spec.ts"}, "npm test -- --watch=false --include src/a.spec.ts --include src/b.spec.ts"},
-		{"web", "vitest", []string{"a.test.ts"}, "npm --prefix web test -- run a.test.ts"},
-		{"web", "vitest run", []string{"a.test.ts"}, "npm --prefix web test -- a.test.ts"},
-		{".", "jest", []string{"x/a.test.js"}, "npm test -- x/a.test.js"},
-	} {
-		if got := scriptTestCommand(c.dir, c.script, c.files); got != c.want {
-			t.Errorf("scriptTestCommand(%q, %q) = %q, want %q", c.dir, c.script, got, c.want)
-		}
 	}
 }
 

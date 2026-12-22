@@ -210,7 +210,7 @@
     <button type="button" class="menu__item" cdkMenuItem [disabled]="queue.busy()" (cdkMenuItemTriggered)="queueSettings.toggleQuickRound()">
       <app-icon [name]="queue.quickRound() ? 'check' : 'minus'" [size]="14" />
       <span class="checks__row"><span>Quick round first</span><span class="checks__value">{{ queue.quickRound() ? 'On' : 'Off' }}</span></span>
-      <span class="menu__hint">Run the Go tests that belong to the change before the full test command; a failure stops early</span>
+      <span class="menu__hint">Run the tests that belong to the change before the full test command; a failure stops early</span>
     </button>
     <button type="button" class="menu__item" cdkMenuItem [disabled]="semantic.busy()" (cdkMenuItemTriggered)="queueSettings.editBuildCommand()">
       <app-icon [name]="semantic.command() ? 'check' : 'minus'" [size]="14" />

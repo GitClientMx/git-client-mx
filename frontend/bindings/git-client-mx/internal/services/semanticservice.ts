@@ -66,8 +66,8 @@ export function Stop(root: string): $CancellablePromise<void> {
 
 /**
  * SuggestBuildCommand stelt een controlecommando voor uit de projectbestanden in de hoofdwerkmap
- * van de repository in root: go.mod geeft `go build ./...`, Cargo.toml `cargo check`, en
- * package.json het build-script, anders het typecheck-script. Leeg als niets past; er wordt niets
+ * van de repository in root: `go build ./...`, `cargo check`, `dotnet build`, Maven, Gradle, of het
+ * build-script van package.json (toolchain.BuildCommand). Leeg als niets past; er wordt niets
  * bewaard en niets gedraaid.
  */
 export function SuggestBuildCommand(root: string): $CancellablePromise<string> {

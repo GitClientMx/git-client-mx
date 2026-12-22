@@ -3,11 +3,9 @@ package services
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -89,9 +87,9 @@ type RelatedTests struct {
 	Command string `json:"command"`
 	// Unrunnable is hoeveel tests niet in Command zitten.
 	Unrunnable int `json:"unrunnable"`
-	// goCommand is het deel van Command met alleen de Go-tests: wat de snelle ronde van de wachtrij draait (queue_quick_round.go).
-	// Niet voor de frontend.
-	goCommand string
+	// freshCommand is Command voor een verse uitcheck, met de installatie die JavaScript en PHP nodig hebben: wat de snelle ronde
+	// van de wachtrij draait (queue_quick_round.go). Niet voor de frontend.
+	freshCommand string
 }
 
 // RelatedTestRun is de uitslag van "Run these".
@@ -187,15 +185,14 @@ func (s *DossierService) relatedTests(ctx context.Context, root string, dossier 
 		}
 	}
 
-	found := newTestFinder(tree)
-	found.read = func(file string) []byte {
+	found := newTestFinder(tree, func(file string) []byte {
 		out, err := runner.Read(ctx, root, "show", dossier.Head+":"+file)
 		if err != nil {
 			return nil
 		}
 
 		return out
-	}
+	})
 	for _, test := range changed {
 		found.add(test, TestReason{Kind: TestReasonChanged})
 	}
@@ -224,7 +221,7 @@ func (s *DossierService) relatedTests(ctx context.Context, root string, dossier 
 	return found.result(), nil
 }
 
-// quickCommand is de opdracht voor de snelle ronde van de wachtrij: de Go-tests die bij de wijziging van head tegenover base horen,
+// quickCommand is de opdracht voor de snelle ronde van de wachtrij: de tests die bij de wijziging van head tegenover base horen,
 // zoals RelatedTests ze kiest. Leeg als er geen zijn, of als er iets niet te lezen was: dan draait de wachtrij alleen de volledige
 // ronde.
 func (s *DossierService) quickCommand(ctx context.Context, root, base, head string) string {
@@ -237,7 +234,7 @@ func (s *DossierService) quickCommand(ctx context.Context, root, base, head stri
 		return ""
 	}
 
-	return related.goCommand
+	return related.freshCommand
 }
 
 // hasTestLanguage zegt of we de tests van dit bestand kunnen vinden: de talen van isTestFile.
@@ -250,44 +247,25 @@ func hasTestLanguage(file string) bool {
 	return false
 }
 
-// testFinder verzamelt de tests met hun redenen.
+// testFinder verzamelt de tests met hun redenen; tree weet hoe ze te draaien zijn.
 type testFinder struct {
-	paths map[string]bool
+	tree  *toolchain.Tree
 	tests map[string]*RelatedTest
 	order []string
-	// read geeft de inhoud van een bestand op de tip van de branch (voor package.json en composer.json); nil of
-	// een lege uitkomst betekent: niet te lezen.
-	read func(file string) []byte
-	// scripts en composers onthouden per map wat er in het package.json of composer.json staat.
-	scripts   map[string]string
-	composers map[string]bool
-	// projects zijn de ecosystemen in de root met hun testcommando, voor de talen die toolchain draait; pas gelezen als
-	// een test ze nodig heeft (loaded).
-	projects []toolchain.Project
-	loaded   bool
-	windows  bool
 }
 
-func newTestFinder(tree []string) *testFinder {
-	paths := make(map[string]bool, len(tree))
-	for _, p := range tree {
-		paths[p] = true
-	}
-
-	return &testFinder{
-		paths: paths, tests: map[string]*RelatedTest{}, scripts: map[string]string{}, composers: map[string]bool{},
-		windows: runtime.GOOS == "windows",
-	}
+// newTestFinder zoekt in de bestanden van tree. read geeft de inhoud van een bestand op de tip van de branch; nil, of een lege
+// uitkomst, betekent: niet te lezen.
+func newTestFinder(tree []string, read func(file string) []byte) *testFinder {
+	return &testFinder{tree: toolchain.NewTree(tree, read, runtime.GOOS == "windows"), tests: map[string]*RelatedTest{}}
 }
 
-func (f *testFinder) exists(test string) bool { return f.paths[test] }
+func (f *testFinder) exists(test string) bool { return f.tree.Has(test) }
 
 func (f *testFinder) add(test string, reason TestReason) {
 	entry, ok := f.tests[test]
 	if !ok {
-		_, pkg := goTestPackage(test, f.paths)
-		_, _, script := f.scriptTest(test)
-		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: pkg != "" || script != "" || f.phpTest(test) || f.project(test) >= 0}
+		entry = &RelatedTest{Path: test, Reasons: []TestReason{}, Runnable: isTestFile(test) && f.tree.Runs(test)}
 		f.tests[test] = entry
 		f.order = append(f.order, test)
 	}
@@ -328,59 +306,16 @@ func (f *testFinder) result() RelatedTests {
 	sort.SliceStable(list, func(i, j int) bool { return strength(list[i]) > strength(list[j]) })
 
 	result := RelatedTests{Tests: []RelatedTest{}}
-	// De pakketten per module: elke module krijgt zijn eigen `go test`, want go draait per module. De
-	// JavaScript-tests staan per package.json-map, de PHP-tests per bestand.
-	packages := map[string][]string{}
-	scripts := map[string][]string{}
-	byProject := map[int][]string{}
-	var php []string
+	var runnable []string
 	for _, test := range list {
-		if !test.Runnable {
+		if test.Runnable {
+			runnable = append(runnable, test.Path)
+		} else {
 			result.Unrunnable++
-
-			continue
-		}
-		if module, pkg := goTestPackage(test.Path, f.paths); pkg != "" {
-			if !slices.Contains(packages[module], pkg) {
-				packages[module] = append(packages[module], pkg)
-			}
-
-			continue
-		}
-		if dir, rel, script := f.scriptTest(test.Path); script != "" {
-			scripts[dir] = append(scripts[dir], rel)
-
-			continue
-		}
-		if f.phpTest(test.Path) {
-			php = append(php, test.Path)
-
-			continue
-		}
-		index := f.project(test.Path)
-		byProject[index] = append(byProject[index], test.Path)
-	}
-
-	commands := []string{}
-	if command := goTestCommand(packages); command != "" {
-		commands = append(commands, command)
-		result.goCommand = command
-	}
-	dirs := make([]string, 0, len(scripts))
-	for dir := range scripts {
-		dirs = append(dirs, dir)
-	}
-	sort.Strings(dirs)
-	for _, dir := range dirs {
-		commands = append(commands, scriptTestCommand(dir, f.scripts[dir], scripts[dir]))
-	}
-	commands = append(commands, phpTestCommands(php)...)
-	for index, project := range f.projects {
-		if command := project.RunTests(byProject[index]); command != "" {
-			commands = append(commands, command)
 		}
 	}
-	result.Command = strings.Join(commands, " && ")
+	result.Command = f.tree.RunTests(runnable)
+	result.freshCommand = f.tree.RunFresh(runnable)
 
 	if len(list) > MaxRelatedTests {
 		result.More = len(list) - MaxRelatedTests
@@ -391,251 +326,6 @@ func (f *testFinder) result() RelatedTests {
 	}
 
 	return result
-}
-
-// safeGoDir zijn de tekens die zonder aanhalingstekens veilig door elke shell gaan.
-var safeGoDir = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_./-]*$`)
-
-// goTestDir is het pakket van een Go-test als argument van `go test` ("./internal/x", of "." in de
-// root); leeg als dat niet betrouwbaar kan: geen Go-test, geen go.mod in de root (een module in een
-// submap heeft een andere werkmap nodig), of een pad met vreemde tekens.
-func goTestDir(test string, paths map[string]bool) string {
-	if !isGoTest(test) || !paths["go.mod"] {
-		return ""
-	}
-	dir := path.Dir(test)
-	if dir == "." {
-		return "."
-	}
-	if !safeGoDir.MatchString(dir) || strings.Contains(dir, "..") {
-		return ""
-	}
-
-	return "./" + dir
-}
-
-// goTestPackage zegt bij een Go-test in welke module hij zit en welk pakket dat is, als argument van
-// `go test`: module is de map van de dichtstbijzijnde go.mod ("." voor de root), pkg het pakket
-// daarin ("." of "./sub"). Beide zijn leeg als dat niet betrouwbaar kan: geen Go-test, geen go.mod
-// boven de test, of een pad met vreemde tekens.
-func goTestPackage(test string, paths map[string]bool) (module, pkg string) {
-	if !isGoTest(test) {
-		return "", ""
-	}
-
-	dir := path.Dir(test)
-	for module = dir; ; module = path.Dir(module) {
-		if paths[path.Join(module, "go.mod")] {
-			break
-		}
-		if module == "." {
-			return "", ""
-		}
-	}
-
-	// Het pakket is de map van de test, gezien vanuit de module.
-	rel := dir
-	if module != "." {
-		rel = strings.TrimPrefix(strings.TrimPrefix(dir, module), "/")
-	}
-	pkg = "."
-	if rel != "." && rel != "" {
-		pkg = "./" + rel
-	}
-	for _, part := range []string{module, pkg} {
-		if part != "." && (!safeGoDir.MatchString(strings.TrimPrefix(part, "./")) || strings.Contains(part, "..")) {
-			return "", ""
-		}
-	}
-
-	return module, pkg
-}
-
-// scriptTest zegt of een JavaScript- of TypeScript-test via `npm test` te draaien is: dir is de map van het
-// package.json erboven ("." voor de root), rel het pad van de test daarin, en script het `test`-script. Alle drie
-// zijn leeg als dat niet betrouwbaar kan: geen test in een script-taal, geen package.json erboven, geen
-// `test`-script dat we kennen (zie scriptTestKind), of een pad met vreemde tekens.
-func (f *testFinder) scriptTest(test string) (dir, rel, script string) {
-	if !isTestFile(test) || !isScript(test) {
-		return "", "", ""
-	}
-
-	for dir = path.Dir(test); ; dir = path.Dir(dir) {
-		if f.paths[path.Join(dir, "package.json")] {
-			break
-		}
-		if dir == "." {
-			return "", "", ""
-		}
-	}
-
-	script, ok := f.scripts[dir]
-	if !ok {
-		var manifest struct {
-			Scripts map[string]string `json:"scripts"`
-		}
-		if f.read != nil {
-			_ = json.Unmarshal(f.read(path.Join(dir, "package.json")), &manifest)
-		}
-		script = manifest.Scripts["test"]
-		f.scripts[dir] = script
-	}
-	if scriptTestKind(script) == "" {
-		return "", "", ""
-	}
-
-	rel = path.Clean(strings.TrimPrefix(strings.TrimPrefix(test, dir), "/"))
-	for _, part := range []string{dir, rel} {
-		if part != "." && (!safeGoDir.MatchString(part) || strings.Contains(part, "..")) {
-			return "", "", ""
-		}
-	}
-
-	return dir, rel, script
-}
-
-// scriptTestKind herkent de testrunner in het `test`-script van een package.json: "angular" (`ng test`), "vitest"
-// of "jest". Alles anders, ook een script dat alleen iets meldt, is leeg: dan weten we niet hoe één bestand
-// gedraaid wordt.
-func scriptTestKind(script string) string {
-	script = strings.TrimSpace(script)
-
-	switch {
-	case strings.HasPrefix(script, "ng test"):
-		return "angular"
-	case strings.Contains(script, "vitest"):
-		return "vitest"
-	case strings.Contains(script, "jest"):
-		return "jest"
-	}
-
-	return ""
-}
-
-// scriptTestCommand is de opdracht die de tests in één package.json-map draait: het eigen `test`-script, met de
-// bestanden erachter. `npm --prefix <map> test` draait in die map en blijft dus ook in een submap goed werken, in
-// elke shell en zonder `cd`. Een script dat op de kijkstand staat (`vitest`, `ng test`) krijgt het argument dat hem
-// eenmalig laat draaien.
-func scriptTestCommand(dir, script string, files []string) string {
-	sort.Strings(files)
-
-	prefix := "npm test --"
-	if dir != "." {
-		prefix = "npm --prefix " + dir + " test --"
-	}
-
-	switch scriptTestKind(script) {
-	case "angular":
-		args := []string{"--watch=false"}
-		for _, file := range files {
-			args = append(args, "--include", file)
-		}
-
-		return prefix + " " + strings.Join(args, " ")
-	case "vitest":
-		if !strings.Contains(script, "vitest run") && !strings.Contains(script, "--run") {
-			files = append([]string{"run"}, files...)
-		}
-	}
-
-	return prefix + " " + strings.Join(files, " ")
-}
-
-// phpTest zegt of een PHP-test met PHPUnit te draaien is: composer.json in de root vraagt phpunit/phpunit, en het
-// pad heeft geen vreemde tekens. Een composer.json in een submap telt niet mee: PHPUnit zoekt zijn configuratie
-// vanuit de werkmap, en een opdracht zonder `cd` kan die niet verzetten.
-func (f *testFinder) phpTest(test string) bool {
-	if !isTestFile(test) || path.Ext(test) != ".php" || !f.paths["composer.json"] || !safeGoDir.MatchString(test) || strings.Contains(test, "..") {
-		return false
-	}
-
-	have, ok := f.composers["."]
-	if !ok {
-		var manifest struct {
-			Require    map[string]string `json:"require"`
-			RequireDev map[string]string `json:"require-dev"`
-		}
-		if f.read != nil {
-			_ = json.Unmarshal(f.read("composer.json"), &manifest)
-		}
-		_, inRequire := manifest.Require["phpunit/phpunit"]
-		_, inDev := manifest.RequireDev["phpunit/phpunit"]
-		have = inRequire || inDev
-		f.composers["."] = have
-	}
-
-	return have
-}
-
-// phpTestCommands geeft per PHP-test een `php vendor/bin/phpunit <bestand>`: PHPUnit draait één pad per aanroep.
-// `php` en een pad met / werken ook in cmd.exe, waar `vendor/bin/phpunit` zelf een schakelaar zou lijken.
-func phpTestCommands(tests []string) []string {
-	sorted := slices.Clone(tests)
-	sort.Strings(sorted)
-
-	commands := make([]string, 0, len(sorted))
-	for _, test := range sorted {
-		commands = append(commands, "php vendor/bin/phpunit "+test)
-	}
-
-	return commands
-}
-
-// project is de index in f.projects van het ecosysteem dat test kan draaien, of -1. Go, JavaScript en PHP vallen hier
-// buiten: die kiest de finder zelf, per module of package.json.
-func (f *testFinder) project(test string) int {
-	if !isTestFile(test) || isGo(test) || isScript(test) || path.Ext(test) == ".php" {
-		return -1
-	}
-	if !f.loaded {
-		f.loaded = true
-		names := map[string]bool{}
-		for p := range f.paths {
-			if !strings.Contains(p, "/") {
-				names[p] = true
-			}
-		}
-		read := f.read
-		if read == nil {
-			read = func(string) []byte { return nil }
-		}
-		f.projects = toolchain.DetectFiles(toolchain.Files{Names: names, Read: read}, f.windows)
-	}
-
-	return slices.IndexFunc(f.projects, func(project toolchain.Project) bool { return project.Runs(test) })
-}
-
-// goTestCommand is de opdracht die de pakketten per module draait: de root-module met `go test`, elke
-// andere met `go -C <map> test`, zodat de opdracht in dezelfde werkmap draait (en in elke shell, ook
-// cmd.exe) zonder `cd`. De modules staan achter elkaar met &&: de eerste fout stopt de snelle ronde. Leeg
-// als er niets te draaien valt.
-func goTestCommand(packages map[string][]string) string {
-	modules := make([]string, 0, len(packages))
-	for module := range packages {
-		modules = append(modules, module)
-	}
-	// De root eerst, dan op naam: dezelfde lijst geeft altijd dezelfde opdracht.
-	sort.Slice(modules, func(i, j int) bool {
-		if (modules[i] == ".") != (modules[j] == ".") {
-			return modules[i] == "."
-		}
-
-		return modules[i] < modules[j]
-	})
-
-	commands := make([]string, 0, len(modules))
-	for _, module := range modules {
-		pkgs := slices.Clone(packages[module])
-		sort.Strings(pkgs)
-
-		prefix := "go test "
-		if module != "." {
-			prefix = "go -C " + module + " test "
-		}
-		commands = append(commands, prefix+strings.Join(pkgs, " "))
-	}
-
-	return strings.Join(commands, " && ")
 }
 
 // testStem is de stam van het bronbestand waar een testbestand bij hoort ("lex" voor lex_test.go,
@@ -804,7 +494,7 @@ func (s *DossierService) TestsForFile(ctx context.Context, root, file string) (R
 	}
 	tree := strings.Split(strings.TrimRight(string(listing), "\x00"), "\x00")
 
-	found := newTestFinder(tree)
+	found := newTestFinder(tree, nil)
 	switch {
 	case isTestFile(file):
 		found.add(file, TestReason{Kind: TestReasonChanged})

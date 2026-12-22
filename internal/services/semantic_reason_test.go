@@ -1,8 +1,6 @@
 package services
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -27,36 +25,6 @@ func TestSemanticReasonNamesWhatOneSideRemovedAndTheOtherUses(t *testing.T) {
 	}
 	for _, tc := range cases {
 		if got := semanticReason(a, b, tc.first, tc.other); got != tc.want {
-			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
-		}
-	}
-}
-
-func TestSuggestBuildCommandFromTheProjectFiles(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name  string
-		files map[string]string
-		want  string
-	}{
-		{"nothing", map[string]string{"README.md": "x"}, ""},
-		{"go", map[string]string{"go.mod": "module x\n"}, "go build ./..."},
-		{"go wins over a frontend", map[string]string{"go.mod": "module x\n", "package.json": `{"scripts":{"build":"x"}}`}, "go build ./..."},
-		{"rust", map[string]string{"Cargo.toml": "[package]\n"}, "cargo check"},
-		{"npm build", map[string]string{"package.json": `{"scripts":{"test":"x","build":"vite build"}}`}, "npm run build"},
-		{"npm typecheck", map[string]string{"package.json": `{"scripts":{"typecheck":"tsc"}}`}, "npm run typecheck"},
-		{"npm without scripts", map[string]string{"package.json": `{"name":"x"}`}, ""},
-		{"broken package.json", map[string]string{"package.json": `{`}, ""},
-	}
-	for _, tc := range cases {
-		dir := t.TempDir()
-		for name, content := range tc.files {
-			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if got := suggestBuildCommand(dir); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
 	}

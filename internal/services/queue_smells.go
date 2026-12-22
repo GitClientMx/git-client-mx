@@ -13,6 +13,7 @@ import (
 	"git-client-mx/internal/redact"
 	"git-client-mx/internal/secretscan"
 	"git-client-mx/internal/textutil"
+	"git-client-mx/internal/toolchain"
 )
 
 // SmellKind is het soort teken dat een agent de lat lager legde om zijn tests groen te krijgen.
@@ -488,7 +489,7 @@ func inDir(file, dir string) bool {
 }
 
 // scriptExts zijn JavaScript, TypeScript en de componenten die ze bevatten.
-var scriptExts = []string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte"}
+var scriptExts = toolchain.ScriptExtensions
 
 // braceExts zijn de talen met een catch met accolades.
 var braceExts = append([]string{".php", ".java", ".kt", ".cs", ".swift", ".dart", ".scala"}, scriptExts...)

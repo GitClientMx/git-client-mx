@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"git-client-mx/internal/git"
 	"git-client-mx/internal/redact"
+	"git-client-mx/internal/toolchain"
 )
 
 // Een tegenspeler-reviewer (docs/ONTWIKKELEN.md, 68): bij een agent-branch start de app een tweede
@@ -628,10 +630,7 @@ func goTestsOf(ctx context.Context, runner *git.Runner, run *adversaryRun, added
 	if err != nil {
 		return nil, nil
 	}
-	tree := map[string]bool{}
-	for _, name := range strings.Split(strings.TrimRight(string(listing), "\x00"), "\x00") {
-		tree[name] = true
-	}
+	tree := toolchain.NewTree(strings.Split(strings.TrimRight(string(listing), "\x00"), "\x00"), nil, runtime.GOOS == "windows")
 
 	for _, file := range added {
 		if !isGoTest(file.path) {
@@ -642,7 +641,8 @@ func goTestsOf(ctx context.Context, runner *git.Runner, run *adversaryRun, added
 				names = append(names, name)
 			}
 		}
-		if dir := goTestDir(file.path, tree); dir != "" && !slices.Contains(dirs, dir) {
+		// Alleen de module in de root: een module in een submap heeft een andere werkmap nodig.
+		if module, dir := tree.GoPackage(file.path); module == "." && !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}
 	}

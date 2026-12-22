@@ -4,14 +4,14 @@ import (
 	"context"
 )
 
-// De snelle ronde in de wachtrij (nice 76): staat hij aan voor de repository, dan draait de wachtrij op een proef-merge eerst de Go-tests
+// De snelle ronde in de wachtrij (nice 76): staat hij aan voor de repository, dan draait de wachtrij op een proef-merge eerst de tests
 // die bij de wijziging horen (dossier_related_tests.go), en daarna pas het volledige testcommando. Faalt de snelle ronde, dan faalt het
 // item meteen en start de volledige ronde niet: de agent hoort het sneller. Slaagt hij, dan draait de volledige ronde gewoon, en die
 // blijft de laatste poort: een lijst tests is een versnelling en geen vervanging.
 //
-// Alleen de Go-tests. De snelle ronde draait in een verse uitcheck van de proef-merge, zonder node_modules of vendor; een JS- of
-// PHP-test zou daar falen om iets buiten de branch, en dat houdt een item ten onrechte tegen. Die tests staan wel in de lijst van het
-// dossier ("Run these", in de worktree van de agent, waar de dependencies zijn) en in de volledige ronde.
+// Elke taal die "Run these" ook kan draaien. De proef-merge kan een verse uitcheck zijn, zonder node_modules of vendor: JavaScript en
+// PHP installeren daarom eerst (toolchain.Tree.RunFresh). Wat ook kan falen om iets buiten de branch, laat RunFresh weg; die tests
+// staan wel in de volledige ronde.
 //
 // Standaard uit, per repository, en alleen met een volledig testcommando: zonder dat is er niets om voor te komen.
 
@@ -52,7 +52,7 @@ func (q *MergeQueue) quickRoundOn(main string) bool {
 }
 
 // quickRound draait de snelle ronde voor item, dat een proef-merge heeft. Het geeft nil als er niets te draaien valt: de keuze staat
-// uit, er is geen dossier om de tests uit te zoeken, of er zijn geen Go-tests bij de wijziging. Een fout van buiten de branch (WSL
+// uit, er is geen dossier om de tests uit te zoeken, of er zijn geen tests bij de wijziging die hier te draaien zijn. Een fout van buiten de branch (WSL
 // ontbreekt) is ook nil: de volledige ronde meldt die zelf.
 func (q *MergeQueue) quickRound(ctx context.Context, main, root string, item QueueItem) *QueueTest {
 	if !q.quickRoundOn(main) || q.messages == nil {
