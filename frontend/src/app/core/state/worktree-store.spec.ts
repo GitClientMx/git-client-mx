@@ -33,6 +33,30 @@ describe('WorktreeStore', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('start een agent pas na het setupcommando, in de repository van toen, en blijft intussen bruikbaar', async () => {
+    let finish: () => void = () => undefined;
+
+    backend.waitForSetup.mockImplementation(() => new Promise((resolve) => {
+      finish = resolve;
+    }));
+    await open();
+
+    const one = agentWorktree('one');
+    const started = store.startAgents([one], 'Fix the parser', true);
+
+    await vi.waitFor(() => expect(backend.waitForSetup).toHaveBeenCalledWith(REPOSITORY.root, one.path));
+    expect(store.busy()).toBe(false);
+    expect(backend.startTaskInApp).not.toHaveBeenCalled();
+
+    // Intussen opent de gebruiker een andere repository.
+    backend.openRepository.mockResolvedValue({ ...REPOSITORY, root: 'C:\\other' });
+    await TestBed.inject(RepositoryStore).open('C:\\other');
+    finish();
+
+    expect(await started).toHaveLength(1);
+    expect(backend.startTaskInApp).toHaveBeenCalledExactlyOnceWith(REPOSITORY.root, one.path, 'Fix the parser');
+  });
+
   it('laadt de worktrees en kiest de eerste agent, met zijn eerste bestand', async () => {
     await open();
 

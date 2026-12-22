@@ -159,6 +159,9 @@ func attemptAgents(request NewAgents) ([]agentModel, error) {
 //
 // Alles of niets: bestaat een van de namen al, dan maakt het er geen; mislukt er halverwege een,
 // dan haalt het de eerdere weer weg (die zijn nieuw en leeg).
+//
+// Staan ze er allemaal, dan begint in elk het setupcommando van de repository (prepareNew); een agent start pas als dat
+// klaar is.
 func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request NewAgents) ([]string, error) {
 	if request.Attempts < 1 || request.Attempts > MaxAttempts {
 		return nil, invalidArgument(fmt.Sprintf("give 1 to %d attempts", MaxAttempts))
@@ -181,6 +184,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		s.workspace.savePendingTasks(ctx, root, task, []string{agentBranchPrefix + request.Name})
 		s.workspace.saveAgentModels(ctx, root, agents[0], []string{agentBranchPrefix + request.Name})
 		s.workspace.markSafetyNet(ctx, root, request.SafetyNet, []string{agentBranchPrefix + request.Name})
+		s.prepareNew(ctx, root, []string{path})
 
 		return []string{path}, nil
 	}
@@ -219,6 +223,7 @@ func (s *WorktreeService) CreateAgents(ctx context.Context, root string, request
 		s.workspace.saveAgentModels(ctx, root, agents[i], []string{branch})
 	}
 	s.workspace.markSafetyNet(ctx, root, request.SafetyNet, group.Branches)
+	s.prepareNew(ctx, root, paths)
 
 	return paths, nil
 }

@@ -151,6 +151,10 @@ func (t *Tools) launchAgents(ctx context.Context, root string, request services.
 		return nil, err
 	}
 
+	// Een agent start pas na het setupcommando, en dat kan langer duren dan de client wacht. Geeft die het op, dan start de agent
+	// toch, zoals de gebruiker toestond, in plaats van dat er een lege worktree achterblijft.
+	ctx = context.WithoutCancel(ctx)
+
 	var started []startedAgent
 	var failure error
 	for _, path := range paths {

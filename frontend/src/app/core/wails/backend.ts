@@ -3801,6 +3801,12 @@ export class Backend {
     return call(() => WorktreeService.Prepare(root, path));
   }
 
+  /** Wacht tot het setupcommando in de worktree op `path` klaar is, als het loopt. */
+  waitForSetup(root: string, path: string): Promise<void> {
+
+    return call(() => WorktreeService.WaitForSetup(root, path));
+  }
+
   /** Draait het startcommando in de worktree op `path`, in een terminal in de app. */
   tryWorktree(root: string, path: string): Promise<Terminal> {
 

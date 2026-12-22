@@ -178,6 +178,33 @@ describe('TerminalStore', () => {
     expect(view.text()).toBe('backlog of terminal-4');
   });
 
+  it('toont een lopende setup, wacht erop en sluit alleen de tab van een geslaagde', async () => {
+    const store = TestBed.inject(TerminalStore);
+    const one = terminal({ id: 'terminal-7', path: 'C:\\one', command: 'npm ci' });
+    const two = terminal({ id: 'terminal-8', path: 'C:\\two', command: 'npm ci' });
+    let finish: () => void = () => undefined;
+
+    await vi.waitFor(() => expect(backend.terminals).toHaveBeenCalled());
+    backend.terminals.mockResolvedValueOnce([one, two, terminal({ id: 'terminal-9', command: '' })]);
+    backend.terminals.mockResolvedValueOnce([{ ...one, running: false, exitCode: 0 }, { ...two, running: false, exitCode: 1 }]);
+    backend.waitForSetup.mockImplementation(() => new Promise((resolve) => {
+      finish = resolve;
+    }));
+    backend.waitForSetup.mockResolvedValueOnce(undefined);
+
+    const done = store.finishSetups('C:\\repo', ['C:\\one', 'C:\\two']);
+
+    await vi.waitFor(() => expect(backend.waitForSetup).toHaveBeenCalledTimes(2));
+    expect(store.terminals().map((t) => t.id)).toEqual(['terminal-7', 'terminal-8']);
+    expect(backend.closeTerminal).not.toHaveBeenCalled();
+
+    finish();
+    await done;
+
+    expect(backend.closeTerminal).toHaveBeenCalledExactlyOnceWith('terminal-7');
+    expect(store.terminals().map((t) => t.id)).toEqual(['terminal-8']);
+  });
+
   it('onthoudt de hoogte van het paneel', () => {
     const store = TestBed.inject(TerminalStore);
 

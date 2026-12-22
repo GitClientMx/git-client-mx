@@ -7,11 +7,13 @@ import (
 	"hash/fnv"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"git-client-mx/internal/devtools"
@@ -53,6 +55,13 @@ func GiveSetupsTo(worktrees *WorktreeService, setups WorktreeSetups) {
 
 	worktrees.setups = setups
 }
+
+const (
+	// setupStep is de naam van het setupcommando in zijn terminal en in meldingen.
+	setupStep = "set up"
+	// setupLimit is hoe lang het starten van een agent hoogstens op het setupcommando wacht.
+	setupLimit = 15 * time.Minute
+)
 
 // Setup is hoe een worktree van de repository in root klaargezet en geprobeerd wordt.
 func (s *WorktreeService) Setup(ctx context.Context, root string) (settings.WorktreeSetup, error) {
@@ -97,7 +106,56 @@ func (s *WorktreeService) SetupFile() string {
 // Prepare draait het setupcommando in de worktree op path, in een terminal van de app, nadat de
 // gekozen bestanden erin staan.
 func (s *WorktreeService) Prepare(ctx context.Context, root, path string) (Terminal, error) {
-	return s.runInWorktree(ctx, root, path, "set up", func(setup settings.WorktreeSetup) string { return setup.Command })
+	return s.runInWorktree(ctx, root, path, setupStep, func(setup settings.WorktreeSetup) string { return setup.Command })
+}
+
+// prepareNew start het setupcommando in elk van de nieuwe worktrees op paths, tegelijk en elk in een eigen terminal, als de
+// repository er een heeft. Het wacht niet: dat doet het starten van de agent (waitForSetup). Lukt het niet, dan werkt de
+// worktree toch, en kan de gebruiker of de agent het zelf doen.
+func (s *WorktreeService) prepareNew(ctx context.Context, root string, paths []string) {
+	if s.terminals == nil || !s.terminals.runsCommands() {
+		return
+	}
+	_, _, setup, err := s.setupOf(ctx, root)
+	if err != nil || setup.Command == "" {
+		return
+	}
+	for _, path := range paths {
+		if _, err := s.Prepare(ctx, root, path); err != nil {
+			slog.Warn("worktree setup", "path", path, "error", err)
+		}
+	}
+}
+
+// WaitForSetup wacht tot het setupcommando in de worktree op path klaar is, als het loopt. De frontend wacht hiermee voor hij
+// een nieuwe agent start, zonder de rest van de weergave zo lang bezet te houden.
+func (s *WorktreeService) WaitForSetup(ctx context.Context, root, path string) error {
+	wt, err := s.find(ctx, root, path)
+	if err != nil {
+		return err
+	}
+	_, err = s.waitForSetup(ctx, wt.Path)
+
+	return err
+}
+
+// waitForSetup is WaitForSetup voor een gevonden worktree, en zegt of er gewacht is. Een agent die begint terwijl npm ci nog
+// loopt, ziet halve packages en gaat zelf installeren. Duurt het langer dan setupLimit, dan begint de agent toch.
+func (s *WorktreeService) waitForSetup(ctx context.Context, path string) (bool, error) {
+	if s.terminals == nil {
+		return false, nil
+	}
+	waited, err := s.terminals.waitForCommand(ctx, path, commandTitle(path, setupStep), setupLimit)
+	if err != nil {
+		return waited, &Error{Code: CodeInternal, Detail: "stopped waiting for the setup command: " + err.Error()}
+	}
+
+	return waited, nil
+}
+
+// commandTitle is de naam van de terminal waarin what (setupStep of "try") in de worktree op path draait.
+func commandTitle(path, what string) string {
+	return filepath.Base(path) + " · " + what
 }
 
 // Try draait het startcommando in de worktree op path, in een terminal van de app. Loopt het daar
@@ -123,7 +181,7 @@ func (s *WorktreeService) runInWorktree(ctx context.Context, root, path, what st
 		return Terminal{}, &Error{Code: CodeUnsupported, Detail: "terminals are only possible in the desktop app"}
 	}
 
-	title := filepath.Base(wt.Path) + " · " + what
+	title := commandTitle(wt.Path, what)
 	if running, ok := s.terminals.runningCommand(wt.Path, title); ok {
 		return running, nil
 	}

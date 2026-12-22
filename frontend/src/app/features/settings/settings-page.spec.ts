@@ -3,8 +3,12 @@ import { TestBed } from '@angular/core/testing';
 
 import { AppError } from '../../core/wails/app-error';
 import { assistantStatus, createFakeBackend, endpointStatus, FakeBackend, provideFakeBackend } from '../../testing/fake-backend';
+import { allowHeavySpec } from '../../testing/heavy-spec';
 import { lastErrorText, lastSuccessText } from '../../testing/toasts';
 import { SettingsPage } from './settings-page';
+
+// De eerste test laadt de lazy chunks van alle tabbladen; op de server duurde die een keer langer dan 5 s.
+allowHeavySpec();
 
 describe('SettingsPage', () => {
   let backend: FakeBackend;
