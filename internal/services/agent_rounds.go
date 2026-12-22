@@ -532,10 +532,15 @@ func (s *RoundService) commitsSince(ctx context.Context, worktree string, round 
 
 // changedSince zegt of de stand na de beurt verschilt van die bij het punt van de opdracht. Zonder punt: ja.
 func (s *RoundService) changedSince(ctx context.Context, worktree string, round AgentRound) bool {
-	if round.Point == "" {
+	// Zonder punt (Test now zonder gezien opdracht) telt alleen ongecommit werk: de stand tegenover HEAD.
+	reference := round.Point
+	if reference == "" {
+		reference = round.Head
+	}
+	if reference == "" {
 		return true
 	}
-	before, err := s.workspace.git.TreeOf(ctx, worktree, round.Point)
+	before, err := s.workspace.git.TreeOf(ctx, worktree, reference)
 	if err != nil {
 		return true
 	}
