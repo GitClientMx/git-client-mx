@@ -466,8 +466,10 @@ export class SettingsPage {
   private async load(form = true): Promise<void> {
 
     try {
-      this.apply(await this.backend.mcpStatus(), form);
-      this.audit.set(await this.backend.mcpAuditLog());
+      const [status, audit] = await Promise.all([this.backend.mcpStatus(), this.backend.mcpAuditLog()]);
+
+      this.apply(status, form);
+      this.audit.set(audit);
     } catch (error) {
       this.loadError.set(toAppError(error));
     }
