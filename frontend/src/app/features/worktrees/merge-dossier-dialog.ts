@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { ActionState } from '../../core/state/action-state';
 import { AssistantStore } from '../../core/state/assistant-store';
-import { Backend, BoundaryFile, Hotspot, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
+import { Backend, BoundaryFile, Hotspot, MergeDossier, QueueFinding, QueueItem } from '../../core/wails/backend';
 import { describeCaught, errorText } from '../../core/wails/error-messages';
 import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
@@ -13,11 +13,11 @@ import { AdversarySection } from './adversary';
 import { BranchSecrets } from './branch-secrets';
 import { CoverageCheckSection } from './coverage-check';
 import { CheckTone, DossierCheck, DossierChecks } from './dossier-check';
-import { scopeReasonLabel, scopeText } from './dossier-scope-text';
 import { riskExplanation, riskLabel } from '../history/hotspot-sort';
 import { showStory } from '../history/story-dialog';
 import { MutationCheckSection } from './mutation-check';
 import { RelatedTestsSection } from './related-tests';
+import { ScopeCheckSection } from './scope-check';
 import { LocalReview } from '../review/local-review';
 import { ReadOrderList } from '../review/read-order';
 import { RoundDiff } from '../review/round-diff';
@@ -28,9 +28,6 @@ import { StateDot } from './state-dot';
 import { agentState } from './worktree-text';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
-
-/** Hoeveel bestanden één afwijzing uit het dossier hoogstens noemt; zoals `MaxScopeRejectionFiles` in Go. */
-const MAX_SCOPE_REJECTION = 20;
 
 /** Wat het paneel nodig heeft: welke worktree, waarin, en hoe er gemerged wordt. */
 export interface MergeDossierContext {
@@ -104,6 +101,7 @@ export function dossierSummary(dossier: MergeDossier): string {
     ReadOrderList,
     RelatedTestsSection,
     RoundDiff,
+    ScopeCheckSection,
     StateDot,
     InputText,
     ChangedChecked,
@@ -147,21 +145,10 @@ export class MergeDossierDialog {
    */
   protected readonly boundariesChecked = signal(false);
 
-  protected readonly scopeText = scopeText;
   protected readonly riskLabel = riskLabel;
   protected readonly riskExplanation = riskExplanation;
-  protected readonly scopeReasonLabel = scopeReasonLabel;
-  /** Zoveel bestanden buiten de opdracht staan er per stuk; de rest staat in het getal. */
+  /** Zoveel hotspots staan er per stuk; de rest staat in de tab Hotspots. */
   protected readonly shownScope = 10;
-  /** Het oordeel van Claude over de diff tegenover de opdracht (67), op verzoek. */
-  protected readonly scopeCheck = signal<ScopeCheck | null>(null);
-  protected readonly checkingScope = signal(false);
-  protected readonly scopeError = signal<string | null>(null);
-  /** Wanneer het getoonde oordeel bewaard is, en of het nog bij de huidige stand van de branch hoort; null als het net gevraagd is. */
-  protected readonly scopeSaved = signal<{ at: Date; current: boolean } | null>(null);
-  protected readonly notingRejection = signal(false);
-  protected readonly rejectionNoted = signal(false);
-
   protected readonly dossier = signal<MergeDossier | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -190,8 +177,6 @@ export class MergeDossierDialog {
     && (!this.needsBoundaryCheck() || this.boundariesChecked()));
   /** Claude om een bericht vragen kan bij een gewone merge; in de wachtrij deed die dat al. */
   protected readonly canSuggest = computed(() => !this.readOnly && !this.context.queued && this.dossier() !== null && this.assistant.heavyReady());
-  /** Zonder opdracht in het dossier valt er niets te vergelijken, dus dan ook geen knop. */
-  protected readonly canCheckScope = computed(() => (this.dossier()?.requests.length ?? 0) > 0 && this.assistant.heavyReady());
   /** Het verhaal van de branch vraagt Claude; zonder sleutel en bij een lege branch is er geen knop. */
   protected readonly canTellStory = computed(() => (this.dossier()?.commits.length ?? 0) > 0 && this.assistant.heavyReady());
   protected readonly sourceText = computed(() => (this.edited() ? 'Edited by you.' : SOURCES[this.source()]));
@@ -249,36 +234,6 @@ export class MergeDossierDialog {
     }
   }
 
-  protected scopeTone(dossier: MergeDossier): CheckTone {
-
-    const check = this.scopeCheck();
-
-    if (this.checkingScope()) {
-      return 'busy';
-    }
-
-    if (dossier.scope.outside.length > 0 || (check?.outside.length ?? 0) > 0) {
-      return 'warn';
-    }
-
-    return check === null ? 'todo' : 'claude';
-  }
-
-  protected scopeResult(dossier: MergeDossier): string {
-
-    const check = this.scopeCheck();
-
-    if (this.checkingScope()) {
-      return `${this.assistant.heavyLabel()} is comparing…`;
-    }
-
-    if (check !== null) {
-      return `AI: ${check.summary}`;
-    }
-
-    return dossier.scope.outside.length > 0 ? scopeText(dossier.scope.outside) : `${this.assistant.heavyLabel()} can lay the request next to the diff`;
-  }
-
   /** De wachtrij: een test die faalde of een fout van Claude is een probleem; smells en waarschuwingen om naar te kijken. */
   protected queueTone(item: QueueItem): CheckTone {
 
@@ -327,59 +282,6 @@ export class MergeDossierDialog {
     }
   }
 
-  /** De zin bij een bewaard oordeel: wanneer het is, en dat het over een eerdere stand gaat als de branch sindsdien veranderde. */
-  protected savedScopeText(saved: { at: Date; current: boolean }): string {
-
-    const when = new Date(saved.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-
-    return saved.current ? `Saved judgement from ${when}.` : `Saved judgement from ${when}, for an earlier state of this branch: compare again.`;
-  }
-
-  /** De bestanden die buiten de opdracht vallen volgens de vaste patronen of Claude, hoogstens zoveel als de leerlus per afwijzing aanneemt. */
-  protected outsideFiles(dossier: MergeDossier): string[] {
-
-    const files = new Set(dossier.scope.outside.map((file) => file.path));
-
-    for (const item of this.scopeCheck()?.outside ?? []) {
-      files.add(item.file);
-    }
-
-    return [...files].slice(0, MAX_SCOPE_REJECTION);
-  }
-
-  /** Noteert die bestanden als afwijzing in de leerlus: een bestand dat vaker buiten de opdracht valt, wordt een kandidaat-regel. */
-  protected async noteRejection(dossier: MergeDossier): Promise<void> {
-
-    this.notingRejection.set(true);
-    this.scopeError.set(null);
-
-    try {
-      await this.backend.noteScopeRejection(this.context.root, this.context.branch, this.outsideFiles(dossier), '');
-      this.rejectionNoted.set(true);
-    } catch (error) {
-      this.scopeError.set(describeCaught(error));
-    } finally {
-      this.notingRejection.set(false);
-    }
-  }
-
-  /** Laat Claude de opdracht naast de diff leggen: de opdracht en de diff gaan daarvoor naar Anthropic. */
-  protected async checkScope(): Promise<void> {
-
-    this.checkingScope.set(true);
-    this.scopeError.set(null);
-
-    try {
-      this.scopeCheck.set(await this.backend.checkDossierScope(this.context.root, this.context.path));
-      this.scopeSaved.set(null);
-      this.rejectionNoted.set(false);
-    } catch (error) {
-      this.scopeError.set(describeCaught(error));
-    } finally {
-      this.checkingScope.set(false);
-    }
-  }
-
   protected confirm(): void {
 
     if (this.canConfirm()) {
@@ -401,7 +303,6 @@ export class MergeDossierDialog {
 
       this.dossier.set(dossier);
       this.propose(dossier.message, trial ? (dossier.customMessage ? 'custom' : 'trial') : 'template');
-      await this.loadSavedScope(dossier);
     } catch (error) {
       this.loadError.set(describeCaught(error));
 
@@ -415,25 +316,6 @@ export class MergeDossierDialog {
 
     if (this.canSuggest()) {
       await this.suggest(false);
-    }
-  }
-
-  /** Een oordeel van Claude uit een eerdere sessie. Dat het niet te lezen is, hoort het dossier niet te breken. */
-  private async loadSavedScope(dossier: MergeDossier): Promise<void> {
-
-    if (dossier.requests.length === 0) {
-      return;
-    }
-
-    try {
-      const saved = await this.backend.savedDossierScope(this.context.root, this.context.path);
-
-      if (saved !== null) {
-        this.scopeCheck.set(saved.check);
-        this.scopeSaved.set({ at: saved.at, current: saved.current });
-      }
-    } catch {
-      // Zonder bewaard oordeel is de knop er nog.
     }
   }
 

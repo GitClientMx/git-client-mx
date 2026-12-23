@@ -237,7 +237,7 @@
               <span class="place__where">{{ place.where }}</span>
               <span class="place__state" [class]="'place__state place__state--' + place.tone">{{ place.state }}</span>
               @if (place.action) {
-                <button type="button" class="link" [disabled]="store.busy() || sync.busy()" (click)="place.run()">{{ place.action }}</button>
+                <button type="button" class="link" [disabled]="store.busy() || sync.busy()" (click)="act(place)">{{ place.action }}</button>
               }
             </div>
           }
@@ -273,7 +273,7 @@
           </span>
         </div>
         <div class="dossier__actions" role="group" [attr.aria-label]="'What you can do with ' + tag.name">
-          <button type="button" class="button button--small button--primary" (click)="details(tag)">Details…</button>
+          <button type="button" class="button button--small button--primary" (click)="tagActions.details(tag)">Details…</button>
           <button type="button" class="button button--small" (click)="navigation.showTree(tag.commit)">Browse files</button>
           <button type="button" class="button button--small" (click)="compareTag(tag)">Compare with {{ current() }}</button>
           <button type="button" class="button button--small dossier__more" [attr.aria-label]="'More for ' + tag.name" [cdkMenuTriggerFor]="tagMenu" [cdkMenuTriggerData]="{ $implicit: tag }">
@@ -433,7 +433,7 @@
 
 <ng-template #tagMenu let-tag>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="details(tag)">
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="tagActions.details(tag)">
       <app-icon name="tag" [size]="14" />
       <span>Details…</span>
       <span class="menu__hint">Message, tagger and signature</span>
@@ -468,7 +468,7 @@
       <span class="menu__hint">Its history in one file that you can clone</span>
     </button>
     @if (tag.signed === '') {
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="signTag(tag)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="tagActions.sign(tag)">
         <app-icon name="shield" [size]="14" />
         <span>Sign tag…</span>
         <span class="menu__hint">With your signing key; the tag stays on the same commit</span>
@@ -476,16 +476,16 @@
     }
     <div class="menu__separator" role="separator"></div>
     @for (remote of store.remotes(); track remote) {
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="pushTag(tag, remote)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="tagActions.push(tag, remote)">
         <app-icon name="push" [size]="14" />
         <span>Push to {{ remote }}</span>
       </button>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="deleteRemoteTag(tag, remote)">
+      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="tagActions.deleteOnRemote(tag, remote)">
         <app-icon name="trash" [size]="14" />
         <span>Delete on {{ remote }}…</span>
       </button>
     }
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="deleteTag(tag)">
+    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="tagActions.delete(tag)">
       <app-icon name="trash" [size]="14" />
       <span>Delete here…</span>
     </button>

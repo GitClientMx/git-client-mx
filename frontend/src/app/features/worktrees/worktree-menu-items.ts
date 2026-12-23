@@ -7,6 +7,7 @@ import { CopyText } from '../../shared/ui/copy-text';
 import { Icon } from '../../shared/ui/icon';
 import { AgentLaunchActions } from './agent-launch-actions';
 import { PullRequestActions } from './pull-request-actions';
+import { AttemptActions } from './attempt-actions';
 import { WorktreeActions } from './worktree-actions';
 
 /** Welk deel van het menu: alles, alleen een agent starten, of alles behalve dat. */
@@ -71,10 +72,10 @@ export type WorktreeMenuPart = 'all' | 'agent' | 'rest';
         </button>
       }
       @if (w.group) {
-        <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canPick(w)" (cdkMenuItemTriggered)="actions.pick(w)">
+        <button type="button" class="menu__item" cdkMenuItem [disabled]="!attempts.canPick(w)" (cdkMenuItemTriggered)="attempts.pick(w)">
           <app-icon name="check" [size]="14" />
           <span>Pick this attempt…</span>
-          @if (actions.pickHint(w); as hint) {
+          @if (attempts.pickHint(w); as hint) {
             <span class="menu__hint">{{ hint }}</span>
           }
         </button>
@@ -153,6 +154,7 @@ export class WorktreeMenuItems {
   readonly withoutMerge = input(false);
 
   protected readonly actions = inject(WorktreeActions);
+  protected readonly attempts = inject(AttemptActions);
   protected readonly pullRequests = inject(PullRequestActions);
   protected readonly agentLaunch = inject(AgentLaunchActions);
   protected readonly copyText = inject(CopyText);

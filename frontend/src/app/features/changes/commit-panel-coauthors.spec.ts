@@ -99,7 +99,7 @@ describe('CommitPanel: sjabloon en mede-auteurs', () => {
 
     addCoAuthor(root, 'Iemand zonder adres');
 
-    await vi.waitFor(() => expect(root.querySelector('.commit__suggest-error')?.textContent).toContain('Name <email@example.org>'));
+    await vi.waitFor(() => expect(root.querySelector('app-co-author-picker [role="alert"]')?.textContent).toContain('Name <email@example.org>'));
     expect(root.querySelectorAll('.coauthors__item').length).toBe(0);
   });
 

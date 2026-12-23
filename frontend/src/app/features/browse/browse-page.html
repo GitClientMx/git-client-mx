@@ -46,10 +46,10 @@
   <p class="message">This branch has no commits yet. Once it has, the files of the current commit show here.</p>
 } @else {
   <div class="bar" role="toolbar" aria-label="Navigation">
-    <button type="button" class="bar__button" title="Back (Alt+Left)" aria-label="Back" [disabled]="!canGoBack()" (click)="back()">
+    <button type="button" class="bar__button" title="Back (Alt+Left)" aria-label="Back" [disabled]="!trail.canGoBack()" (click)="back()">
       <app-icon name="chevron" class="bar__arrow bar__arrow--back" [size]="16" />
     </button>
-    <button type="button" class="bar__button" title="Forward (Alt+Right)" aria-label="Forward" [disabled]="!canGoForward()" (click)="forward()">
+    <button type="button" class="bar__button" title="Forward (Alt+Right)" aria-label="Forward" [disabled]="!trail.canGoForward()" (click)="forward()">
       <app-icon name="chevron" class="bar__arrow bar__arrow--forward" [size]="16" />
     </button>
     <button type="button" class="bar__button" title="Up one level (Backspace)" aria-label="Up" [disabled]="!canGoUp()" (click)="up()">
@@ -116,12 +116,12 @@
         } @else {
           <div class="list" tabindex="0" role="grid" aria-label="Files" [attr.aria-rowcount]="entries().length + 1">
             <div class="list__row list__row--head" role="row">
-              <span class="list__cell list__cell--name" role="columnheader" [attr.aria-sort]="ariaSort('name')">
-                <button type="button" class="list__sort" (click)="sortBy('name')">Name {{ sortMark('name') }}</button>
+              <span class="list__cell list__cell--name" role="columnheader" [attr.aria-sort]="ariaSort(sort(), 'name')">
+                <button type="button" class="list__sort" (click)="sortBy('name')">Name {{ sortMark(sort(), 'name') }}</button>
               </span>
               <span class="list__cell list__cell--heat" role="columnheader"><span class="visually-hidden">Hotspot</span></span>
-              <span class="list__cell list__cell--size" role="columnheader" [attr.aria-sort]="ariaSort('size')">
-                <button type="button" class="list__sort" (click)="sortBy('size')">Size {{ sortMark('size') }}</button>
+              <span class="list__cell list__cell--size" role="columnheader" [attr.aria-sort]="ariaSort(sort(), 'size')">
+                <button type="button" class="list__sort" (click)="sortBy('size')">Size {{ sortMark(sort(), 'size') }}</button>
               </span>
             </div>
 
@@ -176,7 +176,7 @@
             </div>
           </div>
         }
-        @if (draft()?.problem; as problem) {
+        @if (editing.draft()?.problem; as problem) {
           <!-- Alleen als opslaan niet lukte: dan moet de gebruiker iets weten of kiezen. -->
           <div class="editbar">
             <span class="editbar__text" role="status">
@@ -186,21 +186,21 @@
               }
             </span>
             @if (problem.stale) {
-              <button type="button" class="button button--small" (click)="reload()">Reload file</button>
+              <button type="button" class="button button--small" (click)="editing.reload()">Reload file</button>
             }
           </div>
-        } @else if (draft() !== null) {
+        } @else if (editing.draft() !== null) {
           <!-- Opslaan gaat vanzelf; alleen een schermlezer hoort dat het gebeurt. -->
-          <span class="visually-hidden save-status" role="status">{{ dirty() ? 'Saving…' : 'Saved' }}</span>
-        } @else if (readOnlyReason()) {
+          <span class="visually-hidden save-status" role="status">{{ editing.dirty() ? 'Saving…' : 'Saved' }}</span>
+        } @else if (editing.readOnlyReason()) {
           <div class="editbar">
-            <span class="editbar__text" role="status">Read-only. {{ readOnlyReason() }}</span>
+            <span class="editbar__text" role="status">Read-only. {{ editing.readOnlyReason() }}</span>
           </div>
         }
         @if (showsImage()) {
-          @if (image(); as picture) {
-            <app-browse-image [image]="picture" [path]="shown.path" [dimensions]="dimensions()" (measured)="onMeasured($event)" />
-          } @else if (imageError(); as failure) {
+          @if (picture.image(); as image) {
+            <app-browse-image [image]="image" [path]="shown.path" [dimensions]="picture.dimensions()" (measured)="picture.measured($event)" />
+          } @else if (picture.error(); as failure) {
             <app-error-banner [message]="describe(failure)" [detail]="failure.detail" [closable]="false" />
           } @else {
             <p class="message" role="status">Loading…</p>
@@ -210,14 +210,14 @@
         } @else if (shown.tooLarge) {
           <p class="message">This file is too large to show here.</p>
         } @else if (showsMarkdown()) {
-          <app-markdown-view class="preview" [text]="draft()?.text ?? shown.text" [loadImage]="markdownImages()" (follow)="followLink($event)" />
+          <app-markdown-view class="preview" [text]="editing.draft()?.text ?? shown.text" [loadImage]="picture.markdownImages()" (follow)="followLink($event)" />
         } @else {
           <app-code-viewer
-            [text]="draft()?.text ?? shown.text"
+            [text]="editing.draft()?.text ?? shown.text"
             [path]="shown.path"
             [found]="found()"
-            [editable]="draft() !== null"
-            (textChange)="changed($event)"
+            [editable]="editing.draft() !== null"
+            (textChange)="editing.changed($event)"
           />
         }
       }
@@ -230,7 +230,7 @@
         [opened]="file() !== null"
         [lines]="fileLines()"
         [textless]="file() !== null && !textual()"
-        [dimensions]="dimensions()"
+        [dimensions]="picture.dimensions()"
         [contents]="dossierContents()"
         (open)="openFromDossier($event)"
       />
@@ -241,33 +241,7 @@
 <!-- Het menu van een regel in de lijst of de boom: iets met de plek op schijf, dus in de werkmap, niet in de commit. -->
 <ng-template #itemMenu let-target>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openTerminal(target)">
-      <app-icon name="terminal" [size]="14" />
-      <span>Open terminal here</span>
-      <span class="menu__hint">In the terminal panel of the app</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="openTerminalWindow(target)">
-      <app-icon name="terminal" [size]="14" />
-      <span>Open terminal window here</span>
-      <span class="menu__hint">A real terminal window</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showInExplorer(target)">
-      <app-icon name="folder" [size]="14" />
-      <span>Show in Explorer</span>
-    </button>
-    <div class="menu__separator" role="separator"></div>
-    <button
-      type="button"
-      class="menu__item menu__item--danger"
-      cdkMenuItem
-      [disabled]="!canDelete(target)"
-      [attr.title]="canDelete(target) ? null : deleteHint(target)"
-      (cdkMenuItemTriggered)="deleteItem(target)"
-    >
-      <app-icon name="trash" [size]="14" />
-      <span>Delete…</span>
-      <span class="menu__hint">Moves it to the trash; Changes shows it as deleted</span>
-    </button>
+    <app-browse-item-menu [target]="target" [latest]="latest()" [beforeDelete]="leaveForDelete" />
   </div>
 </ng-template>
 

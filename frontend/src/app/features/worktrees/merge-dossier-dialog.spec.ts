@@ -207,8 +207,8 @@ describe('MergeDossierDialog', () => {
 
     await open();
 
-    expect(texts('.dossier__line--warning')).toEqual(['2 files outside the files the request names']);
-    expect(texts('.dossier__scope')).toEqual(['package-lock.jsonlockfile', 'docs/a.mdother folder']);
+    expect(texts('.scope__line--warning')).toEqual(['2 files outside the files the request names']);
+    expect(texts('.scope__file')).toEqual(['package-lock.jsonlockfile', 'docs/a.mdother folder']);
     expect(button('Compare with Claude')).toBeUndefined();
   });
 
@@ -260,7 +260,7 @@ describe('MergeDossierDialog', () => {
     await vi.waitFor(() => expect(panel()?.textContent).toContain('AI: One file is unrelated.'));
 
     expect(backend.checkDossierScope).toHaveBeenCalledWith(REPOSITORY.root, path);
-    expect(texts('.dossier__scope')).toEqual(['src/b.goUnrelated refactor.', 'src/a.goThe fix.']);
+    expect(texts('.scope__file')).toEqual(['src/b.goUnrelated refactor.', 'src/a.goThe fix.']);
     expect(button('Compare again')).toBeDefined();
   });
 

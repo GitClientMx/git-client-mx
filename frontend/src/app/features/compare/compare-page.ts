@@ -1,41 +1,33 @@
-import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { BranchStore } from '../../core/state/branch-store';
 import { FileNavigation } from '../../core/state/file-navigation';
-import { OperationStore } from '../../core/state/operation-store';
 import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { WorktreeStore } from '../../core/state/worktree-store';
-import { ChangeKind, CommitFile, CompareMode, Comparison, MergeOutlookKind, PatchSource } from '../../core/wails/backend';
+import { CommitFile, CompareMode, PatchSource } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
-import { DiffToolActions, diffSide } from '../../shared/diff/diff-tool-actions';
-import { DiffLines } from '../../shared/diff/diff-rows';
-import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
-import { StructureScope } from '../../shared/diff/structure';
+import { DiffPanel } from '../../shared/diff/diff-panel';
 import { fileBadge } from '../../shared/file-badge';
 import { FileItem, Files } from '../../shared/files/files';
-import { plural, shortHash } from '../../shared/format';
-import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { PluralPipe } from '../../shared/ui/plural-pipe';
 import { Splitter } from '../../shared/ui/splitter';
-import { confirmMerge } from '../branches/merge-dialog';
 import { CommitList } from '../history/commit-list';
 import { PatchActions, diffPatch } from '../patches/patch-actions';
 import { ReadOrderList, ReadSource } from '../review/read-order';
 import { ReviewComments } from '../review/review-comments';
 import { ReviewComposer } from '../review/review-composer';
+import { CompareDecision } from './compare-decision';
+import { CompareDiffMenus } from './compare-diff-menus';
 import { openCompare } from './compare-link';
 import { CompareSideKey, CompareStore } from './compare-store';
+import { Decision, Summary, decide, describe, shortRev } from './compare-text';
 import { ChangedText } from '../../shared/ui/field-events';
 import { storedFlag, storedNumber, storedSignal } from '../../shared/storage';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { CopyText } from '../../shared/ui/copy-text';
-import { showConflicts } from '../operation/show-conflicts';
 
 const COMMITS_HEIGHT_KEY = 'compare-commits-height';
 const COMMITS_OPEN_KEY = 'compare-commits-open';
@@ -57,24 +49,6 @@ interface RefOption {
   kind: 'branch' | 'remote branch' | 'tag';
 }
 
-/** De zin bovenaan: wat de vergelijking zegt, met daaronder de details en waar de twee splitsten. */
-interface Summary {
-  title: string;
-  detail: string;
-  /** De merge-base, als link naar Historie; `null` als er geen is of hij niets toevoegt. */
-  splitAt: string | null;
-  tone: 'plain' | 'muted' | 'warning' | 'danger';
-}
-
-/** De beslissing onderaan: wat er met To kan, gezien wat de vergelijking zegt. */
-interface Decision {
-  text: string;
-  /** Merge To into From…: als From een lokale branch is en To er iets aan toevoegt. */
-  merge: boolean;
-  /** Delete To…: als To een lokale branch is die helemaal in From zit en niet uitgecheckt is. */
-  remove: boolean;
-}
-
 /**
  * De weergave Compare (ROADMAP 28; canvas D8): wat er verschilt tussen twee revisies, From (A) en
  * To (B), elk een branch, remote branch, tag of commit.
@@ -90,7 +64,7 @@ interface Decision {
  */
 @Component({
   selector: 'app-compare-page',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, ReviewComposer, RouterLink, Splitter, ChangedText, ShortHashPipe],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, CommitList, CompareDecision, DiffPanel, Files, Icon, PluralPipe, ReadOrderList, ReviewComposer, Splitter, ChangedText, ShortHashPipe],
   providers: [CompareStore],
   templateUrl: './compare-page.html',
   styleUrl: './compare-page.scss',
@@ -105,13 +79,9 @@ export class ComparePage {
   protected readonly store = inject(CompareStore);
   protected readonly branches = inject(BranchStore);
   protected readonly navigation = inject(FileNavigation);
-  private readonly diffTool = inject(DiffToolActions);
   protected readonly copyText = inject(CopyText);
   protected readonly patches = inject(PatchActions);
   protected readonly reviews = inject(ReviewComments);
-  private readonly worktrees = inject(WorktreeStore);
-  private readonly operations = inject(OperationStore);
-  private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
   private readonly router = inject(Router);
   private readonly params = repositoryQueryParams();
@@ -158,19 +128,9 @@ export class ComparePage {
     (this.comparison() === null ? [] : this.store.files()).map((file) => ({ path: file.path, origPath: file.origPath, badge: fileBadge(file.change, file.origPath), lines: file.lines, source: file })),
   );
 
-  /**
-   * De branch waarvan de leesvolgorde en de vinkjes bewaard worden: B als dat een lokale branch is, net als bij
-   * het commentaar voor de agent. Anders is er geen weergave "Reading order".
-   */
-  protected readonly readBranch = computed(() => {
-    const rev = this.comparison()?.b.rev;
-
-    return rev !== undefined && this.isLocal(rev) ? rev : null;
-  });
-
   /** De weergave van de bestanden die nu kan: zonder lokale branch geen leesvolgorde. */
   protected readonly shownView = computed<FilesView>(() =>
-    this.filesView() === 'order' && (this.readBranch() === null || this.store.commit() !== null) ? 'list' : this.filesView(),
+    this.filesView() === 'order' && (this.commentBranch() === null || this.store.commit() !== null) ? 'list' : this.filesView(),
   );
 
   /** De bron van de leesvolgorde: dezelfde twee commits als de bestandenlijst. */
@@ -246,134 +206,21 @@ export class ComparePage {
       return null;
     }
 
-    const toLocal = this.isLocal(comparison.b.rev) && comparison.b.rev !== comparison.a.rev;
-
-    if (comparison.mergeBase === '') {
-      return { text: `${a} and ${b} have no history in common`, merge: false, remove: false };
-    }
-
-    if (comparison.onlyB === 0) {
-      return { text: `Nothing to merge: everything on ${b} is in ${a}`, merge: false, remove: toLocal && !this.isCurrent(comparison.b.rev) };
-    }
-
-    return { text: `${plural(comparison.onlyB, 'commit')} on ${b} ${comparison.onlyB === 1 ? "isn't" : "aren't"} in ${a} yet`, merge: this.isLocal(comparison.a.rev), remove: false };
+    return decide(comparison, a, b, { isLocal: (name) => this.isLocal(name), isCurrent: (name) => this.isCurrent(name) });
   });
 
-  protected readonly merging = signal(false);
-  private asking = false;
-
-  /** De structuurweergave kijkt naar dezelfde twee commits als de diff: from en B.hash van de vergelijking. */
-  protected readonly structureScope = computed<StructureScope | null>(() => {
-    const comparison = this.comparison();
-    const commit = this.store.commit();
-
-    if (commit !== null) {
-      return { kind: 'commit', hash: commit.hash };
-    }
-
-    return comparison === null ? null : { kind: 'range', from: comparison.from, to: comparison.b.hash };
-  });
-
-  /** Waar de diff over gaat, zoals git hem schrijft: `A...B` sinds de merge-base, `A..B` direct; of de gekozen commit. */
-  protected readonly diffLabel = computed(() => {
-    const comparison = this.comparison();
-    const commit = this.store.commit();
-    const { a, b } = this.names();
-
-    if (comparison === null) {
-      return '';
-    }
-
-    if (commit !== null) {
-      return shortHash(commit.hash);
-    }
-
-    return comparison.mode === CompareMode.CompareDirect ? `${a}..${b}` : `${a}...${b}`;
-  });
-
-  protected readonly canBlameFile = computed(() => {
-    const file = this.store.selectedFile();
-
-    return file !== null && file.change !== ChangeKind.ChangeDeleted;
-  });
-
-  /** De nieuwe kant van de diff: de gekozen commit, of B. */
-  private readonly newRev = computed(() => this.store.commit()?.hash ?? this.comparison()?.b.hash ?? '');
-
-  /** Onder ⋯ en in het contextmenu van de diff: historie van het bestand, en blame zoals het in B (of de commit) is. */
-  protected readonly diffMenu = computed<DiffMenuAction[][]>(() => {
-    const file = this.store.selectedFile();
-    const comparison = this.comparison();
-    const rev = this.newRev();
-    const commit = this.store.commit();
-    const oldRev = (commit === null ? comparison?.from : commit.parent) ?? '';
-
-    if (file === null || comparison === null) {
-      return [];
-    }
-
-    return [
-      [
-        { label: 'History', icon: 'history', run: () => void this.navigation.showHistory(file.path) },
-        { label: 'Blame', icon: 'blame', disabled: !this.canBlameFile(), run: () => void this.navigation.showBlame(file.path, rev) },
-      ],
-      this.diffTool.action({ old: diffSide(oldRev, oldRev === '' ? '' : file.origPath || file.path), new: diffSide(rev, file.path) }),
-    ];
-  });
-
-  /** "History of these lines": de oude kant staat in `from`, de nieuwe in B. */
-  protected readonly diffLineMenu = computed(() => {
-    const file = this.store.selectedFile();
-    const comparison = this.comparison();
-
-    if (file === null || comparison === null) {
-      return null;
-    }
-
-    const commit = this.store.commit();
-    const oldRev = commit === null ? comparison.from : commit.parent;
-    const sources: DiffSources = {
-      old: file.change === ChangeKind.ChangeAdded || oldRev === null ? null : { path: file.origPath || file.path, rev: oldRev },
-      new: this.canBlameFile() ? { path: file.path, rev: this.newRev() } : null,
-      fn: null,
-    };
-
-    sources.fn = sources.new ?? sources.old;
-
-    const branch = this.commentBranch();
-    const path = file.path;
-
-    return (lines: DiffLines): DiffMenuAction[] => [
-      ...lineHistoryActions(lines, sources, this.navigation),
-      ...(branch === null ? [] : this.reviews.actions(branch, path, this.store.diff(), lines)),
-    ];
-  });
-
-  /** Commentaar voor de agent kan als B een lokale branch is: dat is de branch van de agent. */
+  /**
+   * To als dat een lokale branch is: dat is de branch van een agent. Daarop kan commentaar voor de agent, en daarvan worden de
+   * leesvolgorde en de vinkjes bewaard; anders is er geen weergave "Reading order".
+   */
   protected readonly commentBranch = computed(() => {
     const rev = this.comparison()?.b.rev;
 
     return rev !== undefined && this.isLocal(rev) ? rev : null;
   });
 
-  /** De + en de toets C in de diff: een commentaar in wording, in de composer onder de diff. */
-  protected readonly diffComment = computed(() => {
-    const branch = this.commentBranch();
-    const path = this.store.selectedFile()?.path ?? null;
-    const diff = this.store.diff();
-
-    return branch === null || path === null ? null : (lines: DiffLines): void => this.reviews.start(branch, path, diff, lines);
-  });
-
-  /**
-   * De worktree van een agent als To diens branch is, met eigen commits: dan is er een review-dossier met leesvolgorde,
-   * commentaar en Send to agent, en wijst de onderbalk ernaar.
-   */
-  protected readonly reviewAgent = computed(() => {
-    const rev = this.comparison()?.b.rev;
-
-    return this.worktrees.worktrees().find((worktree) => !worktree.current && worktree.branch === rev && worktree.ahead > 0 && !worktree.contained) ?? null;
-  });
+  /** Het label, de structuurweergave en de menu's van de diff. */
+  protected readonly diffMenus = new CompareDiffMenus({ store: this.store, comparison: this.comparison, names: this.names, commentBranch: this.commentBranch });
 
   private readonly root = this.repositories.root;
 
@@ -507,72 +354,6 @@ export class ComparePage {
     }
   }
 
-  /**
-   * Merge To into From…: de dialoog van Branches, met de vooruitblik uit de vergelijking (niets in
-   * From wat To mist: een fast-forward). Pas na Merge naar From wisselen, als dat nog moet.
-   */
-  protected async merge(): Promise<void> {
-
-    const comparison = this.comparison();
-
-    if (comparison === null || this.asking || this.merging()) {
-      return;
-    }
-
-    const into = comparison.a.rev;
-    const from = comparison.b.rev;
-    const outlook = comparison.onlyA === 0 ? { kind: MergeOutlookKind.MergeFastForward, files: [] } : null;
-
-    this.asking = true;
-
-    let choice: Awaited<ReturnType<typeof confirmMerge>>;
-
-    try {
-      choice = await confirmMerge(this.dialog, shortRev(from), into, outlook);
-    } finally {
-      this.asking = false;
-    }
-
-    if (choice === null) {
-      return;
-    }
-
-    this.merging.set(true);
-
-    try {
-      if (this.isCurrent(into) || (await this.branches.switchTo(into))) {
-        await showConflicts(this.router, await this.operations.mergeAs(from, choice));
-      }
-    } finally {
-      this.merging.set(false);
-    }
-  }
-
-  /** Delete To…: alles erop zit al in From, dus er gaat niets verloren. */
-  protected async deleteTo(): Promise<void> {
-
-    const comparison = this.comparison();
-
-    if (comparison === null) {
-      return;
-    }
-
-    const name = comparison.b.rev;
-    const branch = this.branches.local().find((b) => b.name === name);
-    const remote = branch !== undefined && branch.upstream !== '' && !branch.upstreamGone ? ` ${branch.upstream} stays on the remote.` : '';
-    const ok = await confirm(this.dialog, {
-      title: `Delete ${name}?`,
-      message: `Everything on ${name} is in ${comparison.a.rev}, so no commits are lost.${remote}`,
-      confirm: 'Delete',
-      danger: true,
-    });
-
-    // Geforceerd: git kijkt of de branch in de huidige branch zit, en dat hoeft From niet te zijn.
-    if (ok && (await this.branches.delete(name, true)) === 'ok') {
-      void this.navigate(comparison.a.rev, '', this.mode());
-    }
-  }
-
   private isLocal(name: string): boolean {
 
     return this.branches.local().some((b) => b.name === name);
@@ -583,38 +364,14 @@ export class ComparePage {
     return this.branches.local().some((b) => b.name === name && b.current);
   }
 
+  /** To is weggegooid: alleen From blijft staan, en de weergave vraagt om een nieuwe To. */
+  protected afterDelete(): void {
+
+    void this.navigate(this.a(), '', this.mode());
+  }
+
   private navigate(a: string, b: string, mode: CompareMode): Promise<boolean> {
 
     return openCompare(this.router, a, b, mode === CompareMode.CompareDirect);
   }
-}
-
-/** De zin over een geladen vergelijking: wie wat heeft, en waar ze splitsten. */
-function describe(comparison: Comparison, a: string, b: string): Summary {
-
-  if (comparison.a.hash === comparison.b.hash) {
-    return { title: `${a} and ${b} are the same commit`, detail: `Both point to ${shortHash(comparison.a.hash)}; there is nothing to compare.`, splitAt: null, tone: 'plain' };
-  }
-
-  if (comparison.mergeBase === '') {
-    return { title: `${a} and ${b} share no history`, detail: 'There is no merge base, so the diff compares their files directly.', splitAt: null, tone: 'warning' };
-  }
-
-  const theirs = (count: number, who: string, other: string): string => `${who} has ${plural(count, 'commit')} ${other} doesn't`;
-
-  if (comparison.onlyB === 0) {
-    return { title: `${b} is already in ${a}`, detail: theirs(comparison.onlyA, a, b), splitAt: comparison.mergeBase, tone: 'plain' };
-  }
-
-  if (comparison.onlyA === 0) {
-    return { title: `${b} is ${plural(comparison.onlyB, 'commit')} ahead of ${a}`, detail: 'A merge would fast-forward', splitAt: comparison.mergeBase, tone: 'plain' };
-  }
-
-  return { title: theirs(comparison.onlyB, b, a), detail: theirs(comparison.onlyA, a, b), splitAt: comparison.mergeBase, tone: 'plain' };
-}
-
-/** Een volledige hash wordt een korte; een naam blijft zoals hij is. */
-function shortRev(rev: string): string {
-
-  return /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(rev) ? shortHash(rev) : rev;
 }

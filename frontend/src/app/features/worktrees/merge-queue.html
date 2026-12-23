@@ -147,7 +147,7 @@
                   class="button button--small button--primary"
                   [disabled]="queue.busy() || item.behind.length > 0"
                   [title]="item.behind.length > 0 ? behindText(item) : 'Adds the tested trial merge to the base'"
-                  (click)="actions.land(item)"
+                  (click)="queueItems.land(item)"
                 >
                   <app-icon name="merge" [size]="14" />
                   Merge into {{ queue.base() }}
@@ -160,7 +160,7 @@
                   [class.button--primary]="item.state !== states.QueueReady"
                   title="Tell the agent what to fix: in its terminal in this app, or copied for its own session"
                   [disabled]="queue.busy()"
-                  (click)="actions.sendToAgent(item)"
+                  (click)="queueItems.sendToAgent(item)"
                 >
                   <app-icon name="send" [size]="14" />
                   Send to agent
@@ -217,7 +217,7 @@
         cdkMenuItem
         title="The tests failed more than once: make a rule of it for CLAUDE.md"
         [disabled]="queue.busy()"
-        (cdkMenuItemTriggered)="actions.ruleFromFailures(item)"
+        (cdkMenuItemTriggered)="queueItems.ruleFromFailures(item)"
       >
         <span>Make a rule…</span>
       </button>
@@ -229,7 +229,7 @@
         cdkMenuItem
         title="Write down what the agent did wrong, and make a rule of it if you like"
         [disabled]="queue.busy()"
-        (cdkMenuItemTriggered)="actions.noteRound(item)"
+        (cdkMenuItemTriggered)="queueItems.noteRound(item)"
       >
         <span>Note…</span>
       </button>
@@ -240,7 +240,7 @@
       cdkMenuItem
       title="Take the branch out of the queue and note why"
       [disabled]="queue.busy()"
-      (cdkMenuItemTriggered)="actions.reject(item)"
+      (cdkMenuItemTriggered)="queueItems.reject(item)"
     >
       <span>Reject…</span>
     </button>

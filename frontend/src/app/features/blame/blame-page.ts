@@ -1,5 +1,4 @@
-import { Clipboard } from '@angular/cdk/clipboard';
-import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuItemCheckbox, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuTrigger } from '@angular/cdk/menu';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
@@ -16,8 +15,7 @@ import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { LineRange } from '../../shared/diff/diff-rows';
 import { MAX_COLORED_LINES } from '../../shared/diff/diff-syntax';
 import { functionLineAbove } from '../../shared/diff/function-line';
-import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
-import { plural, shortHash, timeAgo } from '../../shared/format';
+import { shortHash, timeAgo } from '../../shared/format';
 import { Token, canHighlight, highlightLines } from '../../shared/syntax/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { beforeContextMenus, linesAt, selectedTextAt } from '../../shared/ui/selection';
@@ -25,16 +23,15 @@ import { Splitter } from '../../shared/ui/splitter';
 import { ViewportSize } from '../../shared/ui/viewport-size';
 import { OriginMark } from '../history/origin-mark';
 import { BlameAside } from './blame-aside';
+import { BlameLineMenuItems } from './blame-line-menu-items';
+import { blameCounts, blameRows, parseRange, sameRange } from './blame-lines';
+import { BlameOptionsMenuItems } from './blame-options-menu-items';
 import { BlamePreferences } from './blame-preferences';
 import { BlameRow, ColorBy, commitColors } from './blame-summary';
 import { LineHistoryPanel } from './line-history-panel';
 import { InputText } from '../../shared/ui/field-events';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { baseName } from '../../shared/paths';
-import { CopyText } from '../../shared/ui/copy-text';
-
-/** De hash die git geeft voor regels die nog niet gecommit zijn. */
-const UNCOMMITTED = '0000000000000000000000000000000000000000';
 
 /** Hoogte van een regel in pixels; vast, voor virtual scroll. */
 const ROW_HEIGHT = 20;
@@ -50,13 +47,6 @@ const COLOR_OPTIONS: { value: ColorBy; label: string; title: string }[] = [
   { value: 'age', label: 'Age', title: 'Newer lines darker, older lines lighter' },
   { value: 'commit', label: 'Commit', title: 'One color per commit' },
   { value: 'author', label: 'Author', title: 'One color per author' },
-];
-
-/** De keuzes voor verplaatste regels, met hun uitleg. */
-const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
-  { value: BlameMoves.BlameMovesOff, label: "Don't follow", hint: 'A moved line belongs to the commit that moved it' },
-  { value: BlameMoves.BlameMovesFile, label: 'Within this file', hint: 'Lines moved or copied within the file keep their commit (-M)' },
-  { value: BlameMoves.BlameMovesFiles, label: 'From other files too', hint: 'Also lines from files changed in the same commit (-C)' },
 ];
 
 /**
@@ -87,10 +77,9 @@ const MOVES: { value: BlameMoves; label: string; hint: string }[] = [
     CdkContextMenuTrigger,
     CdkMenuTrigger,
     CdkMenu,
-    CdkMenuItem,
-    CdkMenuItemCheckbox,
-    CdkMenuItemRadio,
     BlameAside,
+    BlameLineMenuItems,
+    BlameOptionsMenuItems,
     OriginMark,
     Icon,
     Splitter,
@@ -114,16 +103,13 @@ export class BlamePage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly navigation = inject(FileNavigation);
-  protected readonly clipboard = inject(Clipboard);
-  protected readonly copyText = inject(CopyText);
   protected readonly preferences = inject(BlamePreferences);
-  protected readonly diffPreferences = inject(DiffPreferences);
+  private readonly diffPreferences = inject(DiffPreferences);
 
   private readonly params = repositoryQueryParams();
   private readonly viewport = viewChild(CdkVirtualScrollViewport);
 
   protected readonly rowHeight = ROW_HEIGHT;
-  protected readonly moves = MOVES;
   protected readonly colorOptions = COLOR_OPTIONS;
   protected readonly timeAgo = timeAgo;
   protected readonly path = computed(() => this.params().get('path') ?? '');
@@ -200,26 +186,7 @@ export class BlamePage {
     const parts = [before === '' ? where : `${where}, the version before ${shortHash(before)}`];
     const blame = this.blame();
 
-    if (blame !== null) {
-      // Eén keer door de regels: per commit opnieuw zoeken liep bij een groot bestand met veel commits kwadratisch.
-      const hashes = new Set(blame.lines.map((line) => line.commit));
-      const used = blame.commits.filter((commit) => hashes.has(commit.hash));
-      const authors = new Set(used.map((commit) => commit.authorName));
-      const uncommitted = blame.lines.filter((line) => line.commit === UNCOMMITTED).length;
-      const newest = Math.max(...used.map((commit) => new Date(commit.authorTime).getTime()));
-
-      parts.push(`${plural(blame.lines.length, 'line')} from ${plural(used.length, 'commit')} by ${plural(authors.size, 'author')}`);
-
-      if (uncommitted > 0) {
-        parts.push(`${uncommitted} not committed yet`);
-      }
-
-      if (used.length > 0) {
-        parts.push(`last changed ${timeAgo(new Date(newest))}`);
-      }
-    }
-
-    return parts.join(' · ');
+    return (blame === null ? parts : [...parts, ...blameCounts(blame)]).join(' · ');
   });
 
   /** De kleur van de streep per commit. */
@@ -261,41 +228,7 @@ export class BlamePage {
     return describeError(error);
   });
 
-  protected readonly rows = computed<BlameRow[]>(() => {
-    const blame = this.blame();
-
-    if (blame === null) {
-      return [];
-    }
-
-    const commits = new Map(blame.commits.map((commit) => [commit.hash, commit]));
-    let previous = '';
-    let odd = true;
-    let run = 0;
-
-    return blame.lines.map((line) => {
-      const first = line.commit !== previous;
-
-      if (first) {
-        odd = !odd;
-        previous = line.commit;
-        run = 0;
-      }
-
-      run++;
-
-      return {
-        line: line.line,
-        text: line.text,
-        commit: line.commit === UNCOMMITTED ? null : (commits.get(line.commit) ?? null),
-        origLine: line.origLine,
-        previousPath: line.previousPath || blame.path,
-        first,
-        second: run === 2,
-        odd,
-      };
-    });
-  });
+  protected readonly rows = computed(() => blameRows(this.blame()));
 
   /**
    * De kleur van de code per regel van het bestand (index = regelnummer - 1). Leeg als de schakelaar uit staat of de taal
@@ -402,7 +335,6 @@ export class BlamePage {
     return selection !== null && line >= selection.start && line <= selection.end;
   }
 
-  /** Of de regel van de gekozen commit is (en niet zelf gekozen): die zijn gemarkeerd. */
   /** De gekleurde stukken van een regel, of `null` als die gewone tekst is. */
   protected tokensOf(line: number): Token[] | null {
 
@@ -411,6 +343,7 @@ export class BlamePage {
     return tokens === undefined || tokens.length === 0 ? null : tokens;
   }
 
+  /** Of de regel van de gekozen commit is (en niet zelf gekozen): die zijn gemarkeerd. */
   protected isMarked(row: BlameRow): boolean {
 
     const hash = this.chosenCommit();
@@ -510,24 +443,6 @@ export class BlamePage {
     return commit.intent === '' ? title : `${title}\n\n${commit.intent}`;
   }
 
-  /** De eerste regel van de vraag, zonder "Request: ", voor in het menu. */
-  protected firstLine(intent: string): string {
-
-    const line = intent.split('\n')[0].replace(/^Request:\s*/, '');
-
-    return line.length > 80 ? `${line.slice(0, 79)}…` : line;
-  }
-
-  protected rangeLabel(range: LineRange): string {
-
-    return rangeLabel(range);
-  }
-
-  protected functionLabel(line: string): string {
-
-    return functionLabel(line);
-  }
-
   /** De geschiedenis van de gekozen regels in het paneel. */
   protected showLineHistory(): void {
 
@@ -555,11 +470,6 @@ export class BlamePage {
     if (row.commit?.previous) {
       void this.navigation.showBlame(row.previousPath, row.commit.previous, { line: row.origLine, before: row.commit.hash });
     }
-  }
-
-  protected setMoves(moves: BlameMoves): void {
-
-    this.preferences.moves.set(moves);
   }
 
   protected trackLine(_index: number, row: BlameRow): number {
@@ -596,24 +506,4 @@ export class BlamePage {
 
     await this.file.load(() => this.backend.blame(root, path, rev, options));
   }
-}
-
-/** "12-20" of "12" uit de URL; `null` als het geen geldige regels zijn. */
-function parseRange(text: string | null): LineRange | null {
-
-  const match = /^(\d+)(?:-(\d+))?$/.exec(text ?? '');
-
-  if (match === null) {
-    return null;
-  }
-
-  const start = Number(match[1]);
-  const end = Number(match[2] ?? match[1]);
-
-  return start < 1 || end < start ? null : { start, end };
-}
-
-function sameRange(a: LineRange | null, b: LineRange | null): boolean {
-
-  return a === b || (a !== null && b !== null && a.start === b.start && a.end === b.end);
 }

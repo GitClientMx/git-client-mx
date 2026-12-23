@@ -7,15 +7,15 @@ import { ChangesStore } from '../../core/state/changes-store';
 import { CommitStore } from '../../core/state/commit-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { Backend, CommitMessage, Finding, OperationKind, Review, Severity } from '../../core/wails/backend';
+import { Backend, CommitMessage, Finding, OperationKind, Review } from '../../core/wails/backend';
 import { describeError, errorText } from '../../core/wails/error-messages';
 import { isCloudProvider, providerName } from '../../shared/ai-providers';
-import { CoAuthorEntry, formatCoAuthor, mergeCoAuthors, parseCoAuthor } from '../../shared/co-authors';
+import { CoAuthorEntry } from '../../shared/co-authors';
 import { SUMMARY_HARD_LIMIT, SUMMARY_SOFT_LIMIT, composeMessage, splitMessage } from '../../shared/commit-message';
 import { DossierTone } from '../../shared/dossier/dossier-kind';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { plural, shortHash } from '../../shared/format';
-import { Icon, IconName } from '../../shared/ui/icon';
+import { Icon } from '../../shared/ui/icon';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { DictateButton } from '../../shared/ui/dictate-button';
 import { AskClaude } from '../assistant/ask-claude';
@@ -25,28 +25,15 @@ import { confirmAbsorb } from './absorb-dialog';
 import { chooseFixupTarget } from './fixup-dialog';
 import { SecretWarning } from './secret-warning';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
-import { RECENT_CO_AUTHORS_LIMIT, loadRecentCoAuthors, saveRecentCoAuthors } from './recent-co-authors';
+import { CoAuthorPicker } from './co-author-picker';
+import { CommitReview } from './commit-review';
+import { CoAuthorSuggestions } from './recent-co-authors';
 
 /** Waar de gestagede wijzigingen heen gaan: een nieuwe commit, de vorige (amend), of eerdere (absorb of fixup). */
 export type CommitInto = 'new' | 'last' | 'earlier';
 
 /** Hoe ze bij Earlier… naar eerdere commits gaan: elke regel naar zijn eigen commit, of alles naar één. */
 export type EarlierHow = 'absorb' | 'fixup';
-
-/** Een bevinding van Claude als bewijskaart. */
-interface FindingCard {
-  finding: Finding;
-  tone: DossierTone;
-  icon: IconName;
-  heading: string;
-}
-
-const FINDING_LOOK: Record<string, { tone: DossierTone; icon: IconName; label: string }> = {
-  [Severity.SeverityError]: { tone: 'danger', icon: 'stop', label: 'Error' },
-  [Severity.SeverityWarning]: { tone: 'warning', icon: 'eye', label: 'Warning' },
-  [Severity.SeverityInfo]: { tone: 'muted', icon: 'message', label: 'Tip' },
-};
-const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent: 2, success: 3, muted: 4 };
 
 /**
  * Het commitpaneel onder de bestandenlijst (docs/ONTWIKKELEN.md; canvas D6): één bericht, één
@@ -66,7 +53,7 @@ const TONE_ORDER: Record<DossierTone, number> = { danger: 0, warning: 1, accent:
  */
 @Component({
   selector: 'app-commit-panel',
-  imports: [ChangedChecked, CtrlEnter, AskClaude, DictateButton, EvidenceCard, IdentityFix, Icon, SecretWarning, InputText],
+  imports: [ChangedChecked, CoAuthorPicker, CommitReview, CtrlEnter, AskClaude, DictateButton, EvidenceCard, IdentityFix, Icon, SecretWarning, InputText],
   templateUrl: './commit-panel.html',
   styleUrl: './commit-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,17 +80,8 @@ export class CommitPanel {
   protected readonly description = signal('');
   /** De mede-auteurs van de commit die je maakt; ze komen als trailer Co-authored-by onder het bericht. */
   protected readonly coAuthors = signal<CoAuthorEntry[]>([]);
-  protected readonly coAuthorInput = signal('');
-  protected readonly coAuthorProblem = signal('');
-  private readonly recentCoAuthors = signal<CoAuthorEntry[]>(loadRecentCoAuthors());
-  private readonly historyAuthors = signal<CoAuthorEntry[]>([]);
-  /** Keuzes voor het veld: eerder gekozen eerst, dan wie recent committe; zonder wie al in de lijst staat. */
-  protected readonly coAuthorOptions = computed(() => {
-    const chosen = new Set(this.coAuthors().map((author) => author.email.toLowerCase()));
-
-    return mergeCoAuthors(this.recentCoAuthors(), this.historyAuthors()).filter((author) => !chosen.has(author.email.toLowerCase()));
-  });
-  protected readonly formatCoAuthor = formatCoAuthor;
+  private readonly coAuthorPicker = viewChild(CoAuthorPicker);
+  private readonly coAuthorSuggestions = inject(CoAuthorSuggestions);
   protected readonly into = signal<CommitInto>('new');
   protected readonly earlierHow = signal<EarlierHow>('absorb');
   /** Of het plan voor Earlier… of de controle bij Last commit loopt: blame over de recente commits duurt even. */
@@ -343,18 +321,6 @@ export class CommitPanel {
 
     return checked !== null && checked.key === this.stagedKey() && checked.root === (this.repositories.repository()?.root ?? null) ? checked : null;
   });
-  /** De bevindingen als kaarten, wat tegenhoudt eerst. */
-  protected readonly findings = computed<FindingCard[]>(() =>
-    (this.review()?.review.findings ?? [])
-      .map((finding) => {
-        const look = FINDING_LOOK[finding.severity] ?? FINDING_LOOK[Severity.SeverityInfo];
-        const place = finding.file === '' ? '' : `${finding.file}${finding.line > 0 ? `:${finding.line}` : ''}`;
-
-        return { finding, tone: look.tone, icon: look.icon, heading: place === '' ? look.label : `${look.label} in ${place}` };
-      })
-      .sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]),
-  );
-
   /**
    * Het voorgestelde bericht dat bij een merge is ingevuld, en voor welke merge. Een tweede keer
    * invullen zou getypte tekst overschrijven.
@@ -378,9 +344,7 @@ export class CommitPanel {
           this.prefilled = null;
           this.lastSubject.set('');
           this.lastOnRemote.set(null);
-          this.historyAuthors.set([]);
           this.reset();
-          void this.loadHistoryAuthors();
         }
       });
     });
@@ -465,72 +429,6 @@ export class CommitPanel {
   private isTemplate(): boolean {
 
     return this.fromTemplate !== null && composeMessage(this.summary(), this.description()) === this.fromTemplate;
-  }
-
-  /** Haalt de auteurs van de recente commits op voor de keuzelijst; een fout laat alleen de eerder gekozen over. */
-  private async loadHistoryAuthors(): Promise<void> {
-
-    const root = this.currentRoot;
-    const authors = await this.commits.coAuthorSuggestions();
-
-    if (root === this.currentRoot) {
-      this.historyAuthors.set(authors);
-    }
-  }
-
-  /** Zet wat in het veld staat in de lijst met mede-auteurs. */
-  protected addCoAuthor(): void {
-
-    const text = this.coAuthorInput().trim();
-
-    if (text === '') {
-      return;
-    }
-
-    const author = parseCoAuthor(text, this.coAuthorOptions());
-
-    if (author === null) {
-      this.coAuthorProblem.set('Use the form Name <email@example.org>, or pick someone from the list.');
-
-      return;
-    }
-
-    this.coAuthorProblem.set('');
-    this.coAuthorInput.set('');
-
-    if (!this.coAuthors().some((existing) => existing.email.toLowerCase() === author.email.toLowerCase())) {
-      this.coAuthors.update((list) => [...list, author]);
-    }
-  }
-
-  protected removeCoAuthor(author: CoAuthorEntry): void {
-
-    this.coAuthors.update((list) => list.filter((existing) => existing !== author));
-  }
-
-  protected onCoAuthorInput(value: string): void {
-
-    this.coAuthorInput.set(value);
-    this.coAuthorProblem.set('');
-  }
-
-  protected onCoAuthorKeydown(event: KeyboardEvent): void {
-
-    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
-      event.preventDefault();
-      this.addCoAuthor();
-    }
-  }
-
-  /** Onthoudt de mede-auteurs van een geslaagde commit voor de keuzelijst van de volgende. */
-  private rememberCoAuthors(): void {
-
-    const used = this.coAuthors();
-
-    if (used.length > 0) {
-      this.recentCoAuthors.set(mergeCoAuthors(used, this.recentCoAuthors()).slice(0, RECENT_CO_AUTHORS_LIMIT));
-      saveRecentCoAuthors(this.recentCoAuthors());
-    }
   }
 
   /** Kiest waar de wijzigingen heen gaan. Bij Last commit begint het bericht met dat van die commit, tenzij er al iets getypt is. */
@@ -728,7 +626,7 @@ export class CommitPanel {
     });
 
     if (ok && (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend(), true, this.coAuthors()))) {
-      this.rememberCoAuthors();
+      this.coAuthorSuggestions.remember(this.coAuthors());
       this.reset();
     }
   }
@@ -771,7 +669,7 @@ export class CommitPanel {
     }
 
     if (await this.commits.commit(composeMessage(this.summary(), this.description()), this.amend(), false, this.coAuthors())) {
-      this.rememberCoAuthors();
+      this.coAuthorSuggestions.remember(this.coAuthors());
       this.reset();
     }
   }
@@ -785,8 +683,7 @@ export class CommitPanel {
     this.checked.set(null);
     this.fromTemplate = null;
     this.coAuthors.set([]);
-    this.coAuthorInput.set('');
-    this.coAuthorProblem.set('');
+    this.coAuthorPicker()?.clear();
     void this.applyTemplate();
   }
 }

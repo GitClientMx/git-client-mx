@@ -1,0 +1,58 @@
+<!-- De menu-items bij een rechtsklik op regels in Blame; de pagina zet ze in een cdkMenu. -->
+<button type="button" class="menu__item" cdkMenuItem [disabled]="selectedText() === ''" (cdkMenuItemTriggered)="clipboard.copy(selectedText())">
+  <app-icon name="copy" [size]="14" />
+  <span>Copy</span>
+</button>
+@if (row().commit; as commit) {
+  <div class="menu__separator" role="separator"></div>
+  <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(commit.hash)">
+    <app-icon name="commit" [size]="14" />
+    <span>Show commit</span>
+    <span class="menu__hint">{{ commit.hash | shortHash }} · {{ commit.summary }}</span>
+  </button>
+  @if (commit.intent) {
+    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(commit.hash)">
+      <app-icon name="sparkles" [size]="14" />
+      <span>Why: {{ firstLine(commit.intent) }}</span>
+    </button>
+  }
+  <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(commit.hash, 'the commit hash')">
+    <app-icon name="copy" [size]="14" />
+    <span>Copy hash</span>
+  </button>
+  <button type="button" class="menu__item" cdkMenuItem [disabled]="!commit.previous" (cdkMenuItemTriggered)="before.emit(row())">
+    <app-icon name="blame" [size]="14" />
+    <span>Blame before this change</span>
+    <span class="menu__hint">
+      @if (commit.previous) {
+        Line {{ row().origLine }} at {{ commit.previous | shortHash }}{{ row().previousPath === path() ? '' : ' in ' + row().previousPath }}
+      } @else {
+        This commit added the file
+      }
+    </span>
+  </button>
+}
+<div class="menu__separator" role="separator"></div>
+@if (selection(); as selection) {
+  <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="lineHistory.emit()">
+    <app-icon name="history" [size]="14" />
+    <span>{{ selection.start === selection.end ? 'History of this line' : 'History of these lines' }}</span>
+    <span class="menu__hint">{{ rangeLabel(selection) }}</span>
+  </button>
+}
+@if (functionLine(); as fn) {
+  <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="functionHistory.emit(fn)">
+    <app-icon name="history" [size]="14" />
+    <span>History of this function</span>
+    <span class="menu__hint">{{ functionLabel(fn) }}</span>
+  </button>
+} @else {
+  <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="functionHistory.emit('')">
+    <app-icon name="history" [size]="14" />
+    <span>History of a function…</span>
+  </button>
+}
+<button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(path())">
+  <app-icon name="history" [size]="14" />
+  <span>File history</span>
+</button>

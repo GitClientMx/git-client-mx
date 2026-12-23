@@ -10,7 +10,7 @@ import { Icon } from '../../shared/ui/icon';
 import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf } from './queue-card';
 import { behindText, smellHint, smellVerdict, timingsText } from './merge-queue-text';
 import { QueueFindingLine, QueueSmellLine } from './queue-review-lines';
-import { WorktreeActions } from './worktree-actions';
+import { QueueItemActions } from './queue-item-actions';
 import { openPackageCheck } from './package-check-dialog';
 import { openVulnerabilityCheck } from './vulnerability-dialog';
 import { timeAgo } from '../../shared/format';
@@ -40,7 +40,7 @@ const CHECK_MARK = { ok: '✓', warn: '!', bad: '✕', idle: '–', claude: '✦
 export class MergeQueue {
 
   protected readonly queue = inject(MergeQueueStore);
-  protected readonly actions = inject(WorktreeActions);
+  protected readonly queueItems = inject(QueueItemActions);
   private readonly dialog = inject(Dialog);
   private readonly repositories = inject(RepositoryStore);
   protected readonly states = QueueState;

@@ -181,102 +181,21 @@
 
 <ng-template #lineMenu let-row>
   <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="selectedText() === ''" (cdkMenuItemTriggered)="clipboard.copy(selectedText())">
-      <app-icon name="copy" [size]="14" />
-      <span>Copy</span>
-    </button>
-    @if (row.commit; as commit) {
-      <div class="menu__separator" role="separator"></div>
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(commit.hash)">
-        <app-icon name="commit" [size]="14" />
-        <span>Show commit</span>
-        <span class="menu__hint">{{ commit.hash | shortHash }} · {{ commit.summary }}</span>
-      </button>
-      @if (commit.intent) {
-        <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showCommit(commit.hash)">
-          <app-icon name="sparkles" [size]="14" />
-          <span>Why: {{ firstLine(commit.intent) }}</span>
-        </button>
-      }
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(commit.hash, 'the commit hash')">
-        <app-icon name="copy" [size]="14" />
-        <span>Copy hash</span>
-      </button>
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="!commit.previous" (cdkMenuItemTriggered)="blameBefore(row)">
-        <app-icon name="blame" [size]="14" />
-        <span>Blame before this change</span>
-        <span class="menu__hint">
-          @if (commit.previous) {
-            Line {{ row.origLine }} at {{ commit.previous | shortHash }}{{ row.previousPath === path() ? '' : ' in ' + row.previousPath }}
-          } @else {
-            This commit added the file
-          }
-        </span>
-      </button>
-    }
-    <div class="menu__separator" role="separator"></div>
-    @if (selection(); as selection) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showLineHistory()">
-        <app-icon name="history" [size]="14" />
-        <span>{{ selection.start === selection.end ? 'History of this line' : 'History of these lines' }}</span>
-        <span class="menu__hint">{{ rangeLabel(selection) }}</span>
-      </button>
-    }
-    @if (functionLine(); as fn) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showFunctionHistory(fn)">
-        <app-icon name="history" [size]="14" />
-        <span>History of this function</span>
-        <span class="menu__hint">{{ functionLabel(fn) }}</span>
-      </button>
-    } @else {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="showFunctionHistory('')">
-        <app-icon name="history" [size]="14" />
-        <span>History of a function…</span>
-      </button>
-    }
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="navigation.showHistory(path())">
-      <app-icon name="history" [size]="14" />
-      <span>File history</span>
-    </button>
+    <app-blame-line-menu-items
+      [row]="row"
+      [path]="path()"
+      [selection]="selection()"
+      [functionLine]="functionLine()"
+      [selectedText]="selectedText()"
+      (lineHistory)="showLineHistory()"
+      (functionHistory)="showFunctionHistory($event)"
+      (before)="blameBefore($event)"
+    />
   </div>
 </ng-template>
 
 <ng-template #optionsMenu>
   <div class="menu" cdkMenu>
-    <span class="menu__heading">Moved lines</span>
-    @for (move of moves; track move.value) {
-      <!-- Het vinkje staat op de plek van het icoon; aria-checked verbergt het (src/styles/_menu.scss). -->
-      <button
-        type="button"
-        class="menu__item"
-        cdkMenuItemRadio
-        [cdkMenuItemChecked]="preferences.moves() === move.value"
-        (cdkMenuItemTriggered)="setMoves(move.value)"
-      >
-        <app-icon name="check" [size]="14" />
-        <span>{{ move.label }}</span>
-        <span class="menu__hint">{{ move.hint }}</span>
-      </button>
-    }
-    <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItemCheckbox [cdkMenuItemChecked]="diffPreferences.syntax()" (cdkMenuItemTriggered)="diffPreferences.toggleSyntax()">
-      <app-icon name="check" [size]="14" />
-      <span>Color the code</span>
-      <span class="menu__hint">Comments, strings, numbers and keywords; the same switch as in the diff</span>
-    </button>
-    @if (blame()?.ignoreRevsFile) {
-      <div class="menu__separator" role="separator"></div>
-      <button
-        type="button"
-        class="menu__item"
-        cdkMenuItemCheckbox
-        [cdkMenuItemChecked]="preferences.ignoreRevs()"
-        (cdkMenuItemTriggered)="preferences.toggleIgnoreRevs()"
-      >
-        <app-icon name="check" [size]="14" />
-        <span>Ignore listed commits</span>
-        <span class="menu__hint">Skip the commits in .git-blame-ignore-revs, such as formatting: their lines go to the commit before</span>
-      </button>
-    }
+    <app-blame-options-menu-items [ignoreRevsFile]="blame()?.ignoreRevsFile ?? false" />
   </div>
 </ng-template>

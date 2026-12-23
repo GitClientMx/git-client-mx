@@ -3,34 +3,34 @@ import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@an
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { ChangesStore } from '../../core/state/changes-store';
 import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
-import { sameValue } from '../../core/state/same-value';
 import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Resource } from '../../core/state/resource';
-import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
-import { Backend, BackendEvent, BrowseInfo, FileContent, ImageContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
+import { Backend, BackendEvent, BrowseInfo, FileContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { isImagePath } from '../../shared/diff/diff-preferences';
 import { linkTarget } from '../../shared/markdown/markdown-document';
-import { ImageLoader, MarkdownView } from '../../shared/markdown/markdown-view';
+import { MarkdownView } from '../../shared/markdown/markdown-view';
 import { formatSize, plural, shortHash, timeAgo } from '../../shared/format';
-import { confirm } from '../../shared/ui/confirm-dialog';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
 import { Splitter } from '../../shared/ui/splitter';
 import { CopyText } from '../../shared/ui/copy-text';
 import { showRepoTour } from '../history/repo-tour-dialog';
 import { BrowseDossier, DossierItem } from './browse-dossier';
-import { BrowseImage, ImageDimensions } from './browse-image';
+import { BrowseEditing } from './browse-editing';
+import { BrowseImage } from './browse-image';
+import { BrowseItemMenu, MenuTarget } from './browse-item-menu';
+import { BrowsePicture } from './browse-picture';
+import { hasText, isMarkdownPath, lineCount, linesContaining } from './browse-text';
+import { BrowseTrail } from './browse-trail';
 import { BrowseTree } from './browse-tree';
-import { Sort, SortKey, entryType, parentDir, sortEntries } from './entry-list';
-import { FileDraft, FileDrafts } from './file-drafts';
+import { Sort, SortKey, ariaSort, entryType, parentDir, sortEntries, sortMark, toggledSort } from './entry-list';
 import { Commands } from '../palette/commands';
 import { InputText } from '../../shared/ui/field-events';
 import { baseName } from '../../shared/paths';
@@ -48,18 +48,6 @@ interface Heat {
   why: string;
 }
 
-/** Waar het contextmenu over gaat: een regel van de lijst of de boom. `path` is leeg bij de root van de repository. */
-interface MenuTarget {
-  path: string;
-  kind: string;
-}
-
-/** Een plek in de commit: een map, of een bestand (dan is `path` gevuld). */
-interface Place {
-  dir: string;
-  path: string;
-}
-
 /**
  * De weergave Browse (ROADMAP 53, canvas D14). Boven een zin over welke commit je bekijkt, met de keuze van de commit; dan
  * Terug, Vooruit, Omhoog, het pad en zoeken in de map of het bestand. Rechts het gekozen bestand of de map als dossier, met
@@ -74,7 +62,7 @@ interface Place {
  */
 @Component({
   selector: 'app-browse-page',
-  imports: [BrowseDossier, BrowseImage, BrowseTree, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, MarkdownView, Splitter, InputText],
+  imports: [BrowseDossier, BrowseImage, BrowseItemMenu, BrowseTree, CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger, CodeViewer, ErrorBanner, Icon, MarkdownView, Splitter, InputText],
   templateUrl: './browse-page.html',
   styleUrl: './browse-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,10 +77,7 @@ export class BrowsePage {
   private readonly dialog = inject(Dialog);
   private readonly copier = inject(CopyText);
   private readonly hotspots = inject(HotspotStore);
-  private readonly drafts = inject(FileDrafts);
-  private readonly changes = inject(ChangesStore);
   private readonly toasts = inject(ToastStore);
-  private readonly terminals = inject(TerminalStore);
 
   private readonly params = repositoryQueryParams();
 
@@ -112,6 +97,8 @@ export class BrowsePage {
   /** Of de kop van de commit er is, of niet te halen was: pas dan is bekend of een afbeelding uit de werkmap komt. */
   private readonly infoSettled = signal(false);
   private readonly infoRequest = new Latest();
+  /** Of de commit de nieuwste is: dan staat ze op schijf, en is het open bestand te bewerken. */
+  protected readonly latest = computed(() => this.info()?.latest === true);
   /** Tekst om de map op te filteren, op naam. */
   protected readonly filter = signal('');
   /** Tekst om in het open bestand te vinden. */
@@ -120,6 +107,8 @@ export class BrowsePage {
   protected readonly describe = describeError;
   protected readonly formatSize = formatSize;
   protected readonly entryType = entryType;
+  protected readonly sortMark = sortMark;
+  protected readonly ariaSort = ariaSort;
   protected readonly timeAgo = timeAgo;
   protected readonly repositoryRoot = computed(() => this.repositories.repository()?.root ?? '');
   protected readonly repositoryName = computed(() => this.repositories.repository()?.name ?? '/');
@@ -144,71 +133,11 @@ export class BrowsePage {
   protected readonly view = signal<'preview' | 'source'>('preview');
   protected readonly showsImage = computed(() => this.isImage() && (!this.textual() || this.view() === 'preview'));
   protected readonly showsMarkdown = computed(() => this.isMarkdown() && this.textual() && this.view() === 'preview');
-  /**
-   * Haalt een afbeelding uit het open Markdown-bestand, op dezelfde manier als een afbeelding die je opent: uit de werkmap op
-   * de nieuwste commit, anders uit de commit. Van buiten de repository komt niets: de CSP laat dat ook niet toe, en een
-   * README laadt zo geen pixels die je volgen.
-   */
-  protected readonly markdownImages = computed<ImageLoader | null>(() => {
-    const file = this.file();
 
-    if (file === null || !this.isMarkdown()) {
-      return null;
-    }
-
-    const root = this.repositoryRoot();
-    const latest = this.info()?.latest === true && file.hash === this.rev();
-
-    return async (src) => {
-      const target = linkTarget(src, file.path);
-
-      if (target.kind !== 'repository' || target.directory || !isImagePath(target.path)) {
-        return null;
-      }
-
-      const committed = (): Promise<ImageContent> => this.backend.browseImage(root, file.hash, target.path);
-      const image = latest ? await this.backend.workingImage(root, target.path).catch(committed) : await committed();
-
-      return image.dataUrl === '' ? null : image.dataUrl;
-    };
-  });
-  /**
-   * Waar de afbeelding van het open bestand vandaan komt, of `waiting` zolang de kop van de commit onderweg is. Een nieuw
-   * object met dezelfde inhoud laadt niet opnieuw; zonder kop te laden haalde de afbeelding eerst die van de commit en meteen
-   * daarna die uit de werkmap.
-   */
-  private readonly imageSource = computed(
-    () => {
-      const file = this.file();
-
-      if (file === null || !isImagePath(file.path)) {
-        return null;
-      }
-
-      if (!this.infoSettled()) {
-        return 'waiting';
-      }
-
-      return { root: this.repositoryRoot(), key: imageKey(file), latest: this.info()?.latest === true && file.hash === this.rev() };
-    },
-    { equal: sameValue },
-  );
-  private readonly picture = new Resource<{ key: string; content: ImageContent } | null>(null, { clearOnError: true });
-  /** De afbeelding van het open bestand; null zolang die er niet is. */
-  protected readonly image = computed(() => {
-    const file = this.file();
-    const loaded = this.picture.value();
-
-    return file !== null && loaded?.key === imageKey(file) ? loaded.content : null;
-  });
-  protected readonly imageError = this.picture.error;
-  private readonly measurement = signal<{ key: string; size: ImageDimensions } | null>(null);
-  protected readonly dimensions = computed(() => {
-    const file = this.file();
-    const measurement = this.measurement();
-
-    return file !== null && this.image()?.dataUrl && measurement?.key === imageKey(file) ? measurement.size : null;
-  });
+  /** De afbeelding van het open bestand, en die in een Markdown-bestand. */
+  protected readonly picture: BrowsePicture;
+  /** Het bewerken van het open bestand op de nieuwste commit. */
+  protected readonly editing: BrowseEditing;
 
   /** De regels van de map, in de volgorde van de kolomkop waarop gesorteerd is. */
   protected readonly entries = computed(() => {
@@ -234,7 +163,7 @@ export class BrowsePage {
 
     if (file !== null) {
       // Bij een groot bestand kent File de grootte niet; de afbeelding wel.
-      return { name: baseName(file.path), path: file.path, kind: 'file', size: this.image()?.size ?? file.size };
+      return { name: baseName(file.path), path: file.path, kind: 'file', size: this.picture.image()?.size ?? file.size };
     }
 
     const chosen = this.selectedItem();
@@ -251,31 +180,6 @@ export class BrowsePage {
   /** Wat er in de open map staat, alleen als het dossier over die map gaat. */
   protected readonly dossierContents = computed(() => (this.file() === null && this.selectedItem() === null ? this.contents() : ''));
 
-  /** De bewerking van het open bestand; alleen op de nieuwste commit, want opslaan gaat naar de werkmap. */
-  protected readonly draft = computed<FileDraft | null>(() => {
-    const path = this.file()?.path;
-
-    return path === undefined || this.info()?.latest !== true ? null : this.drafts.get(this.repositoryRoot(), path);
-  });
-  protected readonly dirty = computed(() => {
-    const draft = this.draft();
-
-    return draft !== null && draft.text !== draft.saved;
-  });
-  /** Het pad om op schijf te volgen: een tekstbestand of afbeelding op de nieuwste commit; anders leeg. */
-  private readonly watched = computed(() => {
-    const file = this.file();
-
-    return file !== null && (this.isImage() || this.textual()) && this.info()?.latest === true ? file.path : '';
-  });
-  /** Waarom een bestand op de nieuwste commit toch niet te bewerken is. */
-  private readonly refusal = signal<{ path: string; why: string } | null>(null);
-  protected readonly readOnlyReason = computed(() => {
-    const refusal = this.refusal();
-
-    return refusal !== null && refusal.path === this.file()?.path && this.info()?.latest === true ? refusal.why : '';
-  });
-
   /** Hoeveel regels het open bestand heeft; null zonder tekst en bij een afbeelding. */
   protected readonly fileLines = computed(() => {
     const file = this.file();
@@ -284,41 +188,19 @@ export class BrowsePage {
       return null;
     }
 
-    // Het regeleinde achter de laatste regel begint geen nieuwe regel.
-    return file.text === '' ? 0 : file.text.replace(/\n$/, '').split('\n').length;
+    return lineCount(file.text);
   });
 
   /** De regels van het open bestand waarin de zoektekst staat. */
-  protected readonly found = computed<ReadonlySet<number>>(() => {
-    const needle = this.find().trim().toLowerCase();
-    const text = this.draft()?.text ?? this.file()?.text ?? '';
-
-    if (needle === '' || text === '') {
-      return new Set();
-    }
-
-    const hits = new Set<number>();
-
-    text.split('\n').forEach((line, index) => {
-      if (line.toLowerCase().includes(needle)) {
-        hits.add(index);
-      }
-    });
-
-    return hits;
-  });
+  protected readonly found = computed(() => linesContaining(this.editing.draft()?.text ?? this.file()?.text ?? '', this.find()));
 
   protected readonly matchCount = computed(() => (this.found().size === 1 ? '1 line' : `${this.found().size} lines`));
 
   /** De hotspots op pad, voor de chips in de lijst. */
   private readonly heatByPath = computed(() => new Map((this.hotspots.report()?.files ?? []).map((file) => [file.path, file])));
 
-  /** Waar Terug en Vooruit heen gaan: de plekken die je bezocht in deze commit, en waar je nu bent. */
-  private readonly trail = signal<{ places: Place[]; index: number }>({ places: [], index: -1 });
-  /** Van welke repository en commit het spoor is. */
-  private trailKey = '';
-  protected readonly canGoBack = computed(() => this.trail().index > 0);
-  protected readonly canGoForward = computed(() => this.trail().index < this.trail().places.length - 1);
+  /** Waar Terug en Vooruit heen gaan. */
+  protected readonly trail = new BrowseTrail();
   protected readonly canGoUp = computed(() => this.dir() !== '' || this.path() !== '');
 
   /** De kop: "abc1234", of een bestand erin. */
@@ -354,7 +236,7 @@ export class BrowsePage {
       // Twee werkmappen van dezelfde repository staan vaak op dezelfde commit: de map hoort er ook bij.
       const key = `${this.repositoryRoot()}\n${this.rev()}`;
 
-      untracked(() => this.visit(place, key));
+      untracked(() => this.trail.visit(place, key));
     });
 
     // Een andere repository, map of commit: er is niets meer gekozen, en het filter en de zoektekst vervallen.
@@ -379,59 +261,17 @@ export class BrowsePage {
       untracked(() => void this.loadInfo(root, rev));
     });
 
-    // Op de nieuwste commit is het bestand meteen te bewerken. Een nieuwe status (focus, opslaan elders, Ongedaan maken) leest
-    // het opnieuw van schijf, zolang er niets getypt is.
-    effect(() => {
-      const root = this.repositoryRoot();
-      const file = this.file();
-      const latest = this.info()?.latest === true;
-
-      this.changes.refreshed();
-
-      if (latest && file !== null && hasText(file)) {
-        untracked(() => void this.openDraft(root, file.path));
-      }
-    });
-
-    // Een afbeelding komt apart binnen: opnieuw bij een andere commit, en op de nieuwste commit bij een nieuwe status. Uit een
-    // oudere commit verandert ze niet, dus daar telt de status niet.
-    effect(() => {
-      const source = this.imageSource();
-
-      if (source === 'waiting') {
-        return;
-      }
-
-      if (source?.latest === true) {
-        this.changes.refreshed();
-      }
-
-      untracked(() => void this.loadImage());
-    });
-
-    // Terwijl het open staat, meldt de backend wat anderen eraan veranderen. Wie wegklikt, slaat meteen op.
-    effect((onCleanup) => {
-      const root = this.repositoryRoot();
-      const path = this.watched();
-
-      if (path === '') {
-        return;
-      }
-
-      // Zonder watch blijft het bestand bijgewerkt worden bij een nieuwe status, zoals na focus.
-      untracked(() => void this.backend.watchFile(root, path).catch((error: unknown) => console.warn('The file is not watched', error)));
-      onCleanup(() => {
-        void this.drafts.save(root, path);
-        void this.backend.unwatchFile(root, path);
-      });
-    });
+    // Na de effecten hierboven: bij een andere commit moet `loadInfo` de kop al leeg hebben gemaakt voor de afbeelding kijkt,
+    // anders haalt die nog de afbeelding bij de oude kop.
+    this.picture = new BrowsePicture({ root: this.repositoryRoot, rev: this.rev, file: this.file, latest: this.latest, settled: this.infoSettled });
+    this.editing = new BrowseEditing({ root: this.repositoryRoot, file: this.file, latest: this.latest });
 
     const stopListening = this.backend.on(BackendEvent.BrowseFileChanged, ({ root, path }) => {
-      if (root === this.repositoryRoot() && path === this.watched()) {
-        void this.loadImage();
+      if (root === this.repositoryRoot() && path === this.editing.watched()) {
+        void this.picture.load();
 
         if (this.textual()) {
-          void this.openDraft(root, path);
+          void this.editing.open(root, path);
         }
       }
     });
@@ -456,21 +296,12 @@ export class BrowsePage {
     return { label: high ? 'Hot' : 'Warm', high, why: hot.reasons.join(', ') };
   }
 
-  protected onMeasured(size: ImageDimensions): void {
-
-    const file = this.file();
-
-    if (file !== null) {
-      this.measurement.set({ key: imageKey(file), size });
-    }
-  }
-
   /** Terug naar de afbeelding van een SVG: eerst opslaan, zodat die laat zien wat er getypt is. */
   protected async showImage(): Promise<void> {
 
     this.view.set('preview');
-    await this.save();
-    await this.loadImage();
+    await this.editing.save();
+    await this.picture.load();
   }
 
   /**
@@ -535,110 +366,6 @@ export class BrowsePage {
     this.find.set(value);
   }
 
-  protected changed(text: string): void {
-
-    const path = this.file()?.path;
-
-    if (path !== undefined && this.draft() !== null) {
-      this.drafts.edit(this.repositoryRoot(), path, text);
-    }
-  }
-
-  /** Slaat meteen op, zonder op de pauze na het typen te wachten (Ctrl+S). */
-  protected async save(): Promise<void> {
-
-    const path = this.file()?.path;
-
-    if (path !== undefined && this.draft() !== null) {
-      await this.drafts.save(this.repositoryRoot(), path);
-    }
-  }
-
-  /** Gooit de getypte tekst weg en toont wat er nu op schijf staat. */
-  protected async reload(): Promise<void> {
-
-    const root = this.repositoryRoot();
-    const path = this.file()?.path;
-
-    if (path !== undefined) {
-      this.drafts.remove(root, path);
-      await this.openDraft(root, path);
-    }
-  }
-
-  /**
-   * Haalt de afbeelding van het open bestand: op de nieuwste commit uit de werkmap, anders uit de commit. Staat ze niet
-   * (meer) in de werkmap of volgt git haar niet, dan komt die van de commit.
-   */
-  private async loadImage(): Promise<void> {
-
-    const file = this.file();
-
-    if (file === null || !isImagePath(file.path)) {
-      this.picture.reset();
-
-      return;
-    }
-
-    const root = this.repositoryRoot();
-    const latest = this.info()?.latest === true && file.hash === this.rev();
-    const committed = (): Promise<ImageContent> => this.backend.browseImage(root, file.hash, file.path);
-
-    await this.picture.load(async () => ({
-      key: imageKey(file),
-      content: latest ? await this.backend.workingImage(root, file.path).catch(committed) : await committed(),
-    }));
-  }
-
-  /** Zet het bestand zoals het nu in de werkmap staat klaar om te bewerken; niet-opgeslagen tekst blijft staan. */
-  private async openDraft(root: string, path: string): Promise<void> {
-
-    const before = this.drafts.get(root, path)?.version;
-    // Intussen getypt of opgeslagen: wat er dan gelezen is, is niet meer van nu.
-    const overtaken = (): boolean => {
-      const draft = this.drafts.get(root, path);
-
-      return draft?.version !== before || (draft !== null && draft.text !== draft.saved);
-    };
-
-    if (overtaken()) {
-      return;
-    }
-
-    let why: string;
-
-    try {
-      const content = await this.backend.workingFile(root, path);
-
-      if (overtaken()) {
-        return;
-      }
-
-      if (content.binary) {
-        why = 'This file is not UTF-8 text, so it cannot be edited here.';
-      } else if (content.tooLarge) {
-        why = 'This file is too large to edit here.';
-      } else {
-        if (before !== content.version) {
-          this.drafts.set(root, path, { text: content.text, saved: content.text, version: content.version, problem: null });
-        }
-
-        this.refusal.set(null);
-
-        return;
-      }
-    } catch (error) {
-      if (overtaken()) {
-        return;
-      }
-
-      why = describeError(toAppError(error));
-    }
-
-    this.drafts.remove(root, path);
-    this.refusal.set({ path, why });
-  }
-
   /** Openen vanuit het dossier: een map in de lijst, een bestand in het midden; de hele repository is er al. */
   protected async openFromDossier(item: DossierItem): Promise<void> {
 
@@ -663,93 +390,15 @@ export class BrowsePage {
     this.copier.copy(this.rev(), 'the commit hash');
   }
 
-  /** Of het menu een regel kan verwijderen: alleen op de nieuwste commit, want alleen die staat op schijf; de root niet. */
-  protected canDelete(target: MenuTarget): boolean {
-
-    return this.info()?.latest === true && target.path !== '';
-  }
-
-  /** Waarom Delete niet kan, voor de title van de uitgeschakelde regel. */
-  protected deleteHint(target: MenuTarget): string {
-
-    return target.path === '' ? 'The repository itself cannot be deleted here' : 'Only the latest commit is on disk: go back to the latest to delete';
-  }
-
-  /** Opent een gewone shell in de map van de regel, in het terminalpaneel van de app. */
-  protected openTerminal(target: MenuTarget): void {
-
-    void this.terminals.openShellAt(this.repositoryRoot(), target.path);
-  }
-
-  /** Opent een terminalvenster buiten de app in de map van de regel. */
-  protected async openTerminalWindow(target: MenuTarget): Promise<void> {
-
-    await this.attempt(() => this.backend.openTerminalWindow(this.repositoryRoot(), target.path));
-  }
-
-  protected async showInExplorer(target: MenuTarget): Promise<void> {
-
-    await this.attempt(() => this.backend.showInExplorer(this.repositoryRoot(), target.path));
-  }
-
-  /**
-   * Zet de regel in de prullenbak, na een vraag. Git ziet het daarna als verwijderd bij Changes. Staat het open bestand (of de
-   * open map) erin, dan gaat de pagina eerst naar de map erboven: anders schrijft het opslaan van wat getypt is het bestand terug.
-   */
-  protected async deleteItem(target: MenuTarget): Promise<void> {
-
-    if (!this.canDelete(target)) {
-      return;
-    }
-
-    const name = baseName(target.path);
-    const folder = target.kind === 'directory' || target.kind === 'submodule';
-    const agreed = await confirm(this.dialog, {
-      title: folder ? 'Delete folder' : 'Delete file',
-      message: `Move ${name} to the trash?${folder ? ' Everything in it goes too.' : ''}
-Git shows it as deleted under Changes, where you decide what to do with it.`,
-      confirm: 'Delete',
-      danger: true,
-    });
-
-    if (!agreed) {
-      return;
-    }
-
-    const root = this.repositoryRoot();
+  /** Voor het verwijderen: staat het open bestand (of de open map) erin, dan eerst naar de map erboven. */
+  protected readonly leaveForDelete = async (target: MenuTarget): Promise<void> => {
     const here = this.path() === '' ? this.dir() : this.path();
 
     if (here === target.path || here.startsWith(`${target.path}/`)) {
-      await this.save();
-
-      if (this.path() !== '') {
-        this.drafts.remove(root, this.path());
-      }
-
+      await this.editing.close();
       await this.goTo(parentDir(target.path));
     }
-
-    const trashed = await this.attempt(() => this.backend.deleteWorkingPath(root, target.path));
-
-    if (trashed) {
-      this.toasts.success(`Moved ${name} to the trash. It shows as deleted in Changes.`);
-      void this.changes.refresh();
-    }
-  }
-
-  /** Voert een handeling uit; bij een fout komt er een melding en is het antwoord `false`. */
-  private async attempt(action: () => Promise<void>): Promise<boolean> {
-
-    try {
-      await action();
-
-      return true;
-    } catch (error) {
-      this.toasts.failure(error);
-
-      return false;
-    }
-  }
+  };
 
   protected tour(): void {
 
@@ -782,36 +431,10 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
     }
   }
 
-  /** Sorteert op een kolom; nogmaals dezelfde kolom draait de volgorde om, zoals in Verkenner. */
+  /** Sorteert op een kolom; nogmaals dezelfde kolom draait de volgorde om. */
   protected sortBy(key: SortKey): void {
 
-    this.sort.update((sort) => ({ key, descending: sort.key === key && !sort.descending }));
-  }
-
-  /** Het pijltje achter de kolomkop waarop gesorteerd is. */
-  protected sortMark(key: SortKey): string {
-
-    const sort = this.sort();
-
-    if (sort.key !== key) {
-
-      return '';
-    }
-
-    return sort.descending ? '▼' : '▲';
-  }
-
-  /** `aria-sort` van een kolomkop. */
-  protected ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
-
-    const sort = this.sort();
-
-    if (sort.key !== key) {
-
-      return 'none';
-    }
-
-    return sort.descending ? 'descending' : 'ascending';
+    this.sort.update((sort) => toggledSort(sort, key));
   }
 
   /** Toetsen in de lijst: pijlen kiezen, Enter opent, Backspace gaat omhoog, Alt+links en Alt+rechts Terug en Vooruit. */
@@ -822,7 +445,6 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
 
       return;
     }
-
 
     const entries = this.entries();
     const index = entries.findIndex((item) => item.path === this.selected());
@@ -875,12 +497,12 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
         return;
       }
 
-      const editing = this.draft() !== null;
+      const editing = this.editing.draft() !== null;
 
       if (editing && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
         event.preventDefault();
         event.stopPropagation();
-        void this.save();
+        void this.editing.save();
 
         return;
       }
@@ -920,42 +542,15 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
     inject(DestroyRef).onDestroy(() => host.removeEventListener('keydown', onKeydown, true));
   }
 
-  /** Zet een plek in het spoor, tenzij het de plek is waar het spoor al staat (na Terug of Vooruit); een andere repository of commit begint opnieuw. */
-  private visit(place: Place, key: string): void {
-
-    if (key !== this.trailKey) {
-      this.trailKey = key;
-      this.trail.set({ places: [place], index: 0 });
-
-      return;
-    }
-
-    this.trail.update(({ places, index }) => {
-      const here = places[index];
-
-      if (here !== undefined && here.dir === place.dir && here.path === place.path) {
-
-        return { places, index };
-      }
-
-      const kept = places.slice(0, index + 1);
-
-      return { places: [...kept, place], index: kept.length };
-    });
-  }
-
   /** Stapt in het spoor en gaat er heen; de nieuwe plek staat er dan al in, dus `visit` voegt niets toe. */
   private async step(delta: number): Promise<void> {
 
-    const { places, index } = this.trail();
-    const target = places[index + delta];
+    const target = this.trail.step(delta);
 
-    if (target === undefined) {
-
+    if (target === null) {
       return;
     }
 
-    this.trail.set({ places, index: index + delta });
     await this.go({ dir: target.dir === '' ? null : target.dir, path: target.path === '' ? null : target.path });
   }
 
@@ -1029,8 +624,6 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
       }
     }
   }
-
-  /** Of de URL nog dezelfde is als toen het laden begon; anders is het antwoord te laat. */
 }
 
 /** Wat de pagina toont: een map of een bestand, nooit allebei. */
@@ -1040,20 +633,3 @@ interface Shown {
 }
 
 const NOTHING_SHOWN: Shown = { listing: null, file: null };
-
-/** Een binair of te groot bestand heeft geen tekst; van de afbeeldingen is alleen een SVG tekst. */
-function hasText(file: FileContent): boolean {
-
-  return !file.binary && !file.tooLarge && (!isImagePath(file.path) || file.path.toLowerCase().endsWith('.svg'));
-}
-
-/** Of een pad een Markdown-bestand is, dat gerenderd te zien is. */
-function isMarkdownPath(path: string): boolean {
-
-  return /\.(md|markdown|mdown|mkd)$/i.test(path);
-}
-
-function imageKey(file: FileContent): string {
-
-  return `${file.hash}\n${file.path}`;
-}
