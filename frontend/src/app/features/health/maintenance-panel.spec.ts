@@ -162,6 +162,25 @@ describe('MaintenancePanel', () => {
     expect(text()).toContain('Optimised the repository.');
   });
 
+  it('stops Optimise on Stop, and says so without an error', async () => {
+    let fail: (error: AppError) => void = () => undefined;
+    const result = new Promise<void>((_resolve, reject) => {
+      fail = reject;
+    });
+    const cancel = vi.fn(() => fail(new AppError('cancelled', 'canceled')));
+
+    backend.optimise.mockReturnValue({ result, cancel });
+    await open();
+    await click(item('objects'), 'Optimise');
+    expect(text()).toContain('Optimising…');
+
+    await click(item('objects'), 'Stop');
+
+    expect(cancel).toHaveBeenCalled();
+    await vi.waitFor(() => expect(text()).toContain('Stopped optimising.'));
+    expect(text()).not.toContain('canceled');
+  });
+
   it('says a partial clone waits for the remote, and that this is not an error', async () => {
     backend.maintenanceStatus.mockResolvedValue(maintenanceStatus({ partial: true }));
     await open();

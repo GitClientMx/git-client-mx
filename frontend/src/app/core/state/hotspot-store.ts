@@ -1,8 +1,8 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { AppError, toAppError } from '../wails/app-error';
-import { Backend, DiffHotspots, HotspotReport, HotspotThresholds, Operation } from '../wails/backend';
-import { Latest } from './latest';
+import { AppError } from '../wails/app-error';
+import { Backend, DiffHotspots, HotspotReport, HotspotThresholds } from '../wails/backend';
+import { OperationRunner } from './operation-runner';
 import { RepositoryStore } from './repository-store';
 import { onRepositorySwitch } from './on-repository-switch';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
@@ -82,7 +82,7 @@ export class HotspotStore {
   private readonly repositories = inject(RepositoryStore);
 
   private readonly reportState = signal<HotspotReport | null>(null);
-  private readonly loadingState = signal(false);
+  private readonly counting = new OperationRunner();
   private readonly errorState = signal<AppError | null>(null);
   private readonly monthsState = signal<number>(DEFAULT_HOTSPOT_MONTHS);
   private readonly stored = readOptions();
@@ -91,11 +91,9 @@ export class HotspotStore {
   private readonly thresholdsState = signal<HotspotThresholds>(this.stored.thresholds);
 
   private readonly root = this.repositories.root;
-  private readonly request = new Latest();
-  private running: Operation<HotspotReport> | null = null;
 
   readonly report = this.reportState.asReadonly();
-  readonly loading = this.loadingState.asReadonly();
+  readonly loading = this.counting.running;
   readonly error = this.errorState.asReadonly();
   readonly months = this.monthsState.asReadonly();
   /** Telt de geschiedenis van een hernoemd bestand onder zijn nieuwe naam mee. */
@@ -112,14 +110,12 @@ export class HotspotStore {
     // Een andere repository: het oude rapport en een lopende telling vervallen. De eerste run van het
     // effect telt niet, anders breekt hij een telling af die al gestart is.
     onRepositorySwitch(this.root, () => this.reset());
-
-    inject(DestroyRef).onDestroy(() => this.running?.cancel());
   }
 
   /** Telt de hotspots als er nog geen rapport is voor deze repository en dit venster. */
   load(): void {
 
-    if (this.reportState() === null && !this.loadingState()) {
+    if (this.reportState() === null && !this.counting.running()) {
       void this.refresh();
     }
   }
@@ -134,37 +130,20 @@ export class HotspotStore {
       return;
     }
 
-    const isCurrent = this.request.next();
-
-    this.running?.cancel();
-    this.loadingState.set(true);
     this.errorState.set(null);
 
-    const operation = this.backend.hotspots(root, {
+    const result = await this.counting.run(() => this.backend.hotspots(root, {
       months: this.monthsState(),
       maxCommits: 0,
       followRenames: this.followRenamesState(),
       allBranches: this.allBranchesState(),
       thresholds: this.thresholdsState(),
-    });
+    }));
 
-    this.running = operation;
-
-    try {
-      const report = await operation.result;
-
-      if (isCurrent()) {
-        this.reportState.set(report);
-      }
-    } catch (error) {
-      if (isCurrent()) {
-        this.errorState.set(toAppError(error));
-      }
-    } finally {
-      if (isCurrent()) {
-        this.loadingState.set(false);
-        this.running = null;
-      }
+    if (result.ok) {
+      this.reportState.set(result.value);
+    } else if (result.error !== null) {
+      this.errorState.set(result.error);
     }
   }
 
@@ -225,10 +204,7 @@ export class HotspotStore {
   /** Stopt een lopende telling; het rapport van eerder blijft staan. */
   cancel(): void {
 
-    this.request.invalidate();
-    this.running?.cancel();
-    this.running = null;
-    this.loadingState.set(false);
+    this.counting.cancel();
   }
 
   /** Welke van `paths` hoog of middelhoog staan; leeg als dat niet te bepalen is (geen repository, of een fout). */

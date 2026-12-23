@@ -125,4 +125,19 @@ describe('AskDialog', () => {
     expect(root.querySelector('.dialog__error')).toBeNull();
     expect(document.querySelector('.ask')).not.toBeNull();
   });
+
+  it('stopt de vraag (en git) ook als de dialoog met Escape dichtgaat', async () => {
+    const cancel = vi.fn();
+
+    backend.askHistory.mockReturnValue({ result: new Promise<HistoryAnswer>(() => undefined), cancel });
+    const root = await open();
+
+    type(root, 'Why?');
+    await submit(root);
+    await vi.waitFor(() => expect(root.textContent).toContain('Reading the history…'));
+
+    TestBed.inject(Dialog).closeAll();
+
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
+  });
 });

@@ -2,7 +2,8 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 
 import { Poller } from './poller';
 import { healthSections } from '../../features/health/health-report';
-import { AutoHealth, Backend, Operation } from '../wails/backend';
+import { Backend } from '../wails/backend';
+import { OperationRunner } from './operation-runner';
 import { RepositoryStore } from './repository-store';
 
 /** Zo lang na het openen van een repository komt de controle; wie meteen wisselt of sluit, kost hij niets. */
@@ -31,7 +32,7 @@ export class HealthStore {
   /** De repositories die in deze sessie gecontroleerd zijn (of waar de controle mislukte). */
   private readonly checked = new Set<string>();
   private readonly timer = new Poller();
-  private running: Operation<AutoHealth> | null = null;
+  private readonly check = new OperationRunner();
 
   /** Wat er bij de actieve repository gevonden is, en nog niet weggeklikt; `null` als er niets is. */
   readonly finding = computed(() => {
@@ -71,46 +72,30 @@ export class HealthStore {
 
   private async run(root: string): Promise<void> {
 
-    const operation = this.backend.autoCheckHealth(root);
+    const result = await this.check.run(() => this.backend.autoCheckHealth(root));
 
-    this.running = operation;
-
-    try {
-      const auto = await operation.result;
-
+    // Afgebroken (gewisseld of gesloten) telt niet: de volgende keer opnieuw. Elke andere fout blijft
+    // stil, en de controle komt niet steeds terug.
+    if (result.ok || result.error !== null) {
       this.checked.add(root);
+    }
 
-      if (auto.skipped) {
-        return;
-      }
+    if (!result.ok || result.value.skipped) {
+      return;
+    }
 
-      const titles = healthSections(auto.report)
-        .filter((section) => section.tone === 'warning')
-        .map((section) => section.title);
+    const titles = healthSections(result.value.report)
+      .filter((section) => section.tone === 'warning')
+      .map((section) => section.title);
 
-      if (titles.length > 0) {
-        this.findings.update((list) => [...list.filter((finding) => finding.root !== root), { root, titles }]);
-      }
-    } catch {
-      // Afgebroken (gewisseld of gesloten) telt niet: de volgende keer opnieuw. Elke andere fout blijft
-      // stil, en de controle komt niet steeds terug.
-      if (this.running === operation) {
-        this.checked.add(root);
-      }
-    } finally {
-      if (this.running === operation) {
-        this.running = null;
-      }
+    if (titles.length > 0) {
+      this.findings.update((list) => [...list.filter((finding) => finding.root !== root), { root, titles }]);
     }
   }
 
   private stop(): void {
 
     this.timer.stop();
-
-    const running = this.running;
-
-    this.running = null;
-    running?.cancel();
+    this.check.cancel();
   }
 }
