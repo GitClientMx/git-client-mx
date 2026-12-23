@@ -1,0 +1,245 @@
+<!-- Het tabblad MCP endpoint van Settings (canvas D30); de stand staat in McpEndpoint, die de pagina met de tab Audit log deelt. -->
+<section class="card" aria-labelledby="mcp-title">
+  <h2 id="mcp-title" class="visually-hidden">Endpoint</h2>
+  <form class="endpoint" (submit)="endpoint.save($event)">
+    <label class="switch" title="Turn the endpoint on or off">
+      <input type="checkbox" role="switch" class="switch__input" [checked]="endpoint.enabled()" [disabled]="endpoint.busy() || endpoint.status() === null" (change)="endpoint.onEnabled($event)" />
+      <span class="switch__track" aria-hidden="true"></span>
+      <span class="visually-hidden">Enable endpoint</span>
+    </label>
+    <span class="endpoint__main">
+      <span class="endpoint__line">
+        <span class="pill state" [class]="'state--' + endpoint.state().tone" aria-live="polite"><span class="pill__dot" aria-hidden="true"></span>{{ endpoint.state().text }}</span>
+        <span class="endpoint__detail" [class.mono]="endpoint.state().tone === 'ok'">{{ endpoint.state().detail }}</span>
+      </span>
+      <span class="endpoint__hint">
+        Only on 127.0.0.1, with a token
+        @if (endpoint.status()?.lastCall; as last) {
+          · last call <span class="mono">{{ last.tool }}</span> by {{ last.client || 'an unnamed client' }},
+          {{ last.at | date: 'd MMM HH:mm:ss' }}{{ last.failed ? ' (failed)' : '' }}
+        }
+      </span>
+    </span>
+    <span class="endpoint__port">
+      <label class="endpoint__label">
+        Port
+        <input
+          class="endpoint__input mono"
+          type="text"
+          inputmode="numeric"
+          [value]="endpoint.port()"
+          [attr.aria-invalid]="!endpoint.portValid()"
+          [disabled]="endpoint.busy()"
+          (appInput)="endpoint.onPort($event)"
+        />
+      </label>
+      <button type="submit" class="button" [disabled]="endpoint.busy() || !endpoint.dirty() || !endpoint.portValid()">Save</button>
+    </span>
+    @if (!endpoint.portValid()) {
+      <span class="endpoint__invalid">Choose a port from 1024 to 65535.</span>
+    }
+  </form>
+  @if (endpoint.errorMessage(); as message) {
+    <p class="load-error" role="alert">{{ message }}</p>
+  }
+</section>
+
+<section class="card" aria-labelledby="clients-title">
+  <div class="caps">
+    <h2 id="clients-title" class="caps__title">Set up a client <span class="caps__hint">· the token goes only through the clipboard</span></h2>
+    @if (endpoint.status()?.canCopy) {
+      <button type="button" class="link" [disabled]="endpoint.busy()" (click)="endpoint.renew()">Renew token</button>
+    }
+  </div>
+  @if (endpoint.status()?.canCopy) {
+    <div class="clients">
+      <div class="client">
+        <span class="client__tile client__tile--code" aria-hidden="true"><app-icon name="terminal" [size]="15" /></span>
+        <span class="client__name">Claude Code</span>
+        <span class="client__what">One <span class="mono">claude mcp add</span> line for your terminal</span>
+        <button type="button" class="button client__copy" [disabled]="endpoint.busy()" (click)="endpoint.copy('claudeCode')"><app-icon name="copy" [size]="13" /> Copy command</button>
+      </div>
+      <div class="client">
+        <span class="client__tile client__tile--code" aria-hidden="true"><app-icon name="terminal" [size]="15" /></span>
+        <span class="client__name">Mistral Vibe</span>
+        <span class="client__what">One <span class="mono">vibe mcp add</span> line for your terminal</span>
+        <button type="button" class="button client__copy" [disabled]="endpoint.busy()" (click)="endpoint.copy('vibe')"><app-icon name="copy" [size]="13" /> Copy command</button>
+      </div>
+      <div class="client">
+        <span class="client__tile client__tile--code" aria-hidden="true"><app-icon name="terminal" [size]="15" /></span>
+        <span class="client__name">Gemini CLI</span>
+        <span class="client__what">One <span class="mono">gemini mcp add</span> line for your terminal</span>
+        <button type="button" class="button client__copy" [disabled]="endpoint.busy()" (click)="endpoint.copy('gemini')"><app-icon name="copy" [size]="13" /> Copy command</button>
+      </div>
+      <div class="client">
+        <span class="client__tile client__tile--code" aria-hidden="true"><app-icon name="terminal" [size]="15" /></span>
+        <span class="client__name">Codex</span>
+        <span class="client__what">A block for <span class="mono">~/.codex/config.toml</span></span>
+        <button type="button" class="button client__copy" [disabled]="endpoint.busy()" (click)="endpoint.copy('codex')"><app-icon name="copy" [size]="13" /> Copy configuration</button>
+      </div>
+      <div class="client">
+        <span class="client__tile client__tile--desktop" aria-hidden="true"><app-icon name="sparkles" [size]="15" /></span>
+        <span class="client__name">Claude Desktop</span>
+        <span class="client__what">A block for <span class="mono">claude_desktop_config.json</span></span>
+        <button type="button" class="button client__copy" [disabled]="endpoint.busy()" (click)="endpoint.copy('claudeDesktop')"><app-icon name="copy" [size]="13" /> Copy configuration</button>
+      </div>
+    </div>
+    <p class="card__hint">It is not kept in the clipboard history or synced to the cloud, and after a minute the app removes it again.</p>
+  } @else {
+    <p class="card__hint">In server mode, the configuration cannot be copied to the clipboard.</p>
+  }
+</section>
+
+<section class="card" aria-labelledby="actions-title">
+  <div class="caps">
+    <h2 id="actions-title" class="caps__title">
+      What a client may do <span class="caps__hint">· {{ endpoint.onCount() }} of {{ actions.length }} on · each one still waits for your yes</span>
+    </h2>
+    <button type="button" class="quiet" [disabled]="endpoint.busy() || endpoint.status() === null || endpoint.onCount() === 0" (click)="endpoint.setAll(false)">Read only</button>
+    <button type="button" class="button button--small" [disabled]="endpoint.busy() || endpoint.status() === null || endpoint.onCount() === actions.length" (click)="endpoint.setAll(true)">Allow all</button>
+  </div>
+  <div class="groups">
+    @for (group of actionGroups; track group.label) {
+      <div class="group" role="group" [attr.aria-label]="group.label">
+        <h3 class="group__title">{{ group.label }}</h3>
+        @for (key of group.keys; track key) {
+          @let action = actionOf(key);
+          @let use = endpoint.usageOf(key);
+          @if (action) {
+            <label class="act">
+              <span class="switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="switch__input"
+                  [checked]="endpoint.status()?.actions?.[key] ?? false"
+                  [disabled]="endpoint.busy() || endpoint.status() === null"
+                  (change)="endpoint.toggleAction(key, $event)"
+                />
+                <span class="switch__track" aria-hidden="true"></span>
+              </span>
+              <span class="act__label">{{ action.label }}</span>
+              <span class="act__use" [class.act__use--warn]="use.warn" title="Requests in the last 7 days, from the audit log">{{ use.text }}</span>
+              <span class="act__hint">{{ action.hint }}</span>
+            </label>
+          }
+        }
+      </div>
+    }
+  </div>
+  <p class="callout">
+    Everything a client asks, allowed or not, goes in the
+    <button type="button" class="link" (click)="openAudit.emit()">Audit log</button>.
+  </p>
+</section>
+
+<section class="card" aria-labelledby="reads-title">
+  <div class="caps">
+    <h2 id="reads-title" class="caps__title">
+      What a client may read <span class="caps__hint">· beyond the open repository · no yes needed</span>
+    </h2>
+  </div>
+  <label class="act">
+    <span class="switch">
+      <input
+        type="checkbox"
+        role="switch"
+        class="switch__input"
+        [checked]="endpoint.status()?.repositories ?? false"
+        [disabled]="endpoint.busy() || endpoint.status() === null"
+        (change)="endpoint.toggleRepositories($event)"
+      />
+      <span class="switch__track" aria-hidden="true"></span>
+    </span>
+    <span class="act__label">List your repositories on a forge</span>
+    <span class="act__use">list_repositories</span>
+    <span class="act__hint">
+      Your own repositories and those of your organizations, private ones included, with the addresses to clone. Read with the token you stored
+      in this app; the client never sees it.
+    </span>
+  </label>
+</section>
+
+<section class="card" aria-labelledby="approve-title">
+  <div class="caps">
+    <h2 id="approve-title" class="caps__title">
+      Who asks you first <span class="caps__hint">· choose per program where you say yes or no</span>
+    </h2>
+  </div>
+  <p class="card__hint">
+    A program such as Claude only changes something in your repository after you say yes. Choose for each program where you give that answer.
+  </p>
+  @if (endpoint.status()?.clients?.length) {
+    <div class="groups">
+      <div class="group" role="group" aria-label="Programs">
+        @for (client of endpoint.status()?.clients ?? []; track client.name) {
+          <div class="approve">
+            <span class="approve__name">
+              {{ clientLabel(client.name) }}
+              @if (clientLabel(client.name) !== client.name) {
+                <span class="approve__id mono">{{ client.name }}</span>
+              }
+            </span>
+            <select
+              class="approve__select"
+              [attr.aria-label]="'Who asks you first for ' + clientLabel(client.name)"
+              [disabled]="endpoint.busy()"
+              (change)="endpoint.chooseApproval(client.name, $event)"
+            >
+              <option value="app" [selected]="client.approval === 'app'">This app asks me</option>
+              <option value="ask" [selected]="client.approval === 'ask'" [disabled]="client.seen && !client.canAsk && client.approval !== 'ask'">
+                The program shows this app's question
+              </option>
+              <option value="trust" [selected]="client.approval === 'trust'">The program's own question is enough</option>
+            </select>
+            <span class="approve__hint" [class.approve__hint--warn]="client.approval === 'trust' && !client.usesOwnToken">{{ clientHint(client) }}</span>
+            @if (client.approval === 'trust') {
+              <span class="approve__token">
+                @for (option of configKinds(client.name); track option.kind) {
+                  <button type="button" class="button button--small" [disabled]="endpoint.busy() || !endpoint.status()?.canCopy" (click)="endpoint.copy(option.kind, client.name)">
+                    <app-icon name="copy" [size]="13" /> {{ option.label }}
+                  </button>
+                }
+              </span>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <p class="card__hint">No program has connected since this app started. Once one does, you can choose here who asks you first.</p>
+  }
+  <ul class="card__hint approve__choices">
+    <li><strong>This app asks me</strong>: a window of this app appears. Handy when you sit at this computer.</li>
+    <li>
+      <strong>The program shows this app's question</strong>: you answer in the program, for instance on your phone. Not every program can do this. If it cannot,
+      this app asks after all. Without an answer within five minutes, nothing happens.
+    </li>
+    <li>
+      <strong>The program's own question is enough</strong>: for a program that already asks you before every action, such as Claude Desktop. Only choose this if
+      that program really asks you: if it is set to approve everything by itself, nobody checks. Push, other things that cannot be undone and everything that
+      goes to the forge (issues, comments, pull requests) are always asked here.
+    </li>
+  </ul>
+  <p class="card__hint">
+    A program you trust gets a token of its own: copy its configuration here and give it to that program. Another program cannot borrow its name, because without
+    that token this app asks you anyway.
+  </p>
+</section>
+
+<section class="card" aria-labelledby="notes-title">
+  <div class="caps">
+    <h2 id="notes-title" class="caps__title">
+      Agent notes <span class="caps__hint">· a notebook agents of this repository share, inside .git, so never in a commit</span>
+    </h2>
+  </div>
+  <p class="card__hint">Notes are background for the next agent, not instructions; remove what is outdated or wrong.</p>
+  <app-agent-notes />
+</section>
+
+@if (endpoint.status(); as current) {
+  <details class="tools">
+    <summary>The {{ current.tools.length }} tools a client sees</summary>
+    <p class="tools__list mono">{{ current.tools.join(', ') }}</p>
+  </details>
+}
