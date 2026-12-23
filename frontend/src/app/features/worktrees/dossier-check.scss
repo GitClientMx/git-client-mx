@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Eén controle van het merge-dossier (canvas D20): een regel met teken, naam en uitkomst; de details eronder.
 :host {
   display: flex;
@@ -82,11 +84,10 @@
   }
 
   &__text {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__heading {

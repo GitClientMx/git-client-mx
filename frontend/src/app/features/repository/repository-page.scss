@@ -383,10 +383,9 @@
   }
 
   &__title {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__meta {

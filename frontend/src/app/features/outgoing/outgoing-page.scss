@@ -215,10 +215,9 @@
   }
 
   &__subject {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__meta {
@@ -311,10 +310,9 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__files {
@@ -360,15 +358,14 @@
   font-size: var(--font-size-sm);
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     padding: 0;
     border: 0;
     background: none;
     color: var(--color-accent);
     font-size: 12px;
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     cursor: pointer;
 
     &:hover {

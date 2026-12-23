@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De groepen van Changes (canvas D7); de groepen zelf staan in styles/_change-groups.scss, zodat een
 // pagina er eigen groepen bij kan zetten die er hetzelfde uitzien.
 :host {
@@ -19,13 +21,12 @@
   }
 
   &__summary {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__lists {

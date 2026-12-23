@@ -90,10 +90,9 @@
   }
 
   &__address {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__state {

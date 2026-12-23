@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 :host {
   display: flex;
   flex-direction: column;
@@ -19,14 +21,13 @@
   background: var(--color-bg);
 
   &__title {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
     margin: 0;
-    overflow: hidden;
     font-size: var(--font-size-md);
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__close {
@@ -98,10 +99,9 @@
   }
 
   &__subject {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   // Een agent gaf de vraag achter deze commit (record_intent).
@@ -121,10 +121,9 @@
   }
 
   &__author {
+    @extend %ellipsis;
+
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__date {

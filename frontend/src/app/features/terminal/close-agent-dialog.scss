@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Een agent stoppen (canvas D45): twee kaarten, houden of opruimen, met wat er meegaat in de opruimkaart.
 .close-agent {
   width: min(520px, calc(100vw - 32px));
@@ -95,10 +97,9 @@
     font-size: 11.5px;
 
     .mono {
-      overflow: hidden;
+      @extend %ellipsis;
+
       color: var(--color-text);
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
   }
 

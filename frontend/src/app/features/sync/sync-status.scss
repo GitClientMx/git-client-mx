@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De voortgang naast Push (canvas D38, B): even hoog, breed en rond als de knoppen ernaast, met bovenaan de tekst en eronder
 // één streepje per stap of per workflow.
 :host {
@@ -28,10 +30,9 @@
   }
 
   &__top {
+    @extend %ellipsis;
+
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     b {
       font-weight: 600;

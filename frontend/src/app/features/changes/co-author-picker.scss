@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 :host {
   display: contents;
 }
@@ -23,9 +25,7 @@
   }
 
   &__text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__remove {

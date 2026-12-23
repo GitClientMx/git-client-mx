@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De editor van een interactieve rebase: een lijst die zelf scrollt, zodat de waarschuwing, de
 // samenvatting en de knoppen eronder in beeld blijven. Een squash of fixup springt in onder de
 // commit waarin hij opgaat; een drop is doorgestreept.
@@ -73,11 +75,10 @@
   }
 
   &__subject {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__badge {

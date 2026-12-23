@@ -23,12 +23,11 @@
   }
 
   &__title {
+    @extend %ellipsis;
+
     margin: 0;
-    overflow: hidden;
     font-size: var(--font-size-lg);
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__sub {
@@ -131,10 +130,9 @@
   gap: var(--space-2);
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__risk {

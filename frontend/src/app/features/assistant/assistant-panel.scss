@@ -22,11 +22,10 @@
   }
 
   &__model {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__spacer {
@@ -157,11 +156,10 @@
   }
 
   &__usage {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__spacer {

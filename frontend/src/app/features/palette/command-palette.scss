@@ -172,9 +172,7 @@
 
   &__label,
   &__sub {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__label {

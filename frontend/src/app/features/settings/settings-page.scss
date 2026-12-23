@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Links een zijbalk met de tabbladen, rechts het open tabblad in één kolom. Alleen de kolom rechts scrolt, zodat de
 // zijbalk altijd in beeld blijft. In een smal venster schuift de zijbalk als een rij tabbladen boven de inhoud.
 :host {
@@ -101,10 +103,9 @@
   }
 
   &__text {
+    @extend %ellipsis;
+
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   // Naast Audit log: hoe vaak er deze week iets gevraagd werd dat uit stond.

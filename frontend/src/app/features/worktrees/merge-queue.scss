@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De merge-wachtrij (canvas D23): een rij kaarten, de eerste bovenaan. Elke kaart zegt eerst hoe het ging, met een
 // gekleurde rand en tegel; daaronder één regel per controle.
 .queue {
@@ -177,11 +179,10 @@
   }
 
   &__foot {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__timings {
@@ -276,9 +277,7 @@
   }
 
   &__outcome {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__aside {

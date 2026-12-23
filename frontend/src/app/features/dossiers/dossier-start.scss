@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Nieuw werk beginnen vanaf Dossiers (canvas D33): het vak voor een agent en je activiteit naast elkaar, even hoog; in een smal
 // venster onder elkaar.
 // Flex en geen grid: een takenpaneel over alle kolommen houdt bij auto-fit ook de lege kolommen open, en dan krimpen de twee
@@ -59,11 +61,10 @@ app-contribution-graph {
   }
 
   &__hint {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__body {
@@ -201,13 +202,12 @@ app-contribution-graph {
   }
 
   &__suggestion {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__button {

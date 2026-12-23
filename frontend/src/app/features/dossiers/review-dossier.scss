@@ -114,10 +114,9 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__stat {

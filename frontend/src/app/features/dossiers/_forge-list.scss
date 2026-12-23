@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Wat de lijsten van de forge op Dossiers delen (Open issues en Open pull requests): een kaart over de volle breedte met een
 // kop, een regel per ding en een voet. Mixins, omdat er BEM-onderdelen (&__) bij horen: die neemt @extend niet mee.
 
@@ -152,10 +154,9 @@
   }
 
   &__title {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__meta {

@@ -224,12 +224,11 @@
   }
 
   &__branch {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__date {

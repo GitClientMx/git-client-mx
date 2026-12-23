@@ -10,6 +10,13 @@
   text-transform: uppercase;
 }
 
+// Eén regel tekst die met … afbreekt als hij niet past; in een flex-rij heeft het element ook min-width: 0 nodig.
+%ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 // Een knop die eruitziet als een link, in de lettergrootte van de tekst eromheen.
 %link {
   padding: 0;

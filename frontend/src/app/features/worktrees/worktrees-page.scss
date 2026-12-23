@@ -202,17 +202,15 @@
 
 .worktree {
   &__name {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__line {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     &--muted {
       color: var(--color-text-muted);
@@ -228,17 +226,16 @@
 
 // Wat er verder speelt, hoogstens één; de rest in de title.
 .chip {
+  @extend %ellipsis;
+
   align-self: flex-start;
   max-width: 100%;
   margin-top: 3px;
-  overflow: hidden;
   padding: 0 7px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 
   @each $tone in accent, success, warning, danger {
     &--#{$tone} {
@@ -371,10 +368,9 @@
   }
 
   &__value {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }

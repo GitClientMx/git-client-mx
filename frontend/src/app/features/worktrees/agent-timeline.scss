@@ -188,9 +188,7 @@ $dot: 12px;
 
 .step {
   &__prompt {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__result {

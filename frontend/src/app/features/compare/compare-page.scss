@@ -90,11 +90,10 @@
   min-width: 0;
 
   &__title {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-size: 14px;
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__detail {
@@ -234,11 +233,10 @@
   }
 
   &__where {
+    @extend %ellipsis;
+
     max-width: 100%;
-    overflow: hidden;
     font-size: 11.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__body {

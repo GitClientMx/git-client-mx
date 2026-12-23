@@ -328,13 +328,12 @@
   }
 
   &__path {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-family: var(--font-mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     strong {
       color: var(--color-text);

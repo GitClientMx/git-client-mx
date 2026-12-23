@@ -135,11 +135,10 @@
   }
 
   &__name {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__row--capturing &__name {

@@ -1,4 +1,5 @@
 @use 'forge-list';
+@use '../../../styles/text';
 
 // De open pull requests op Dossiers, onder de open issues: dezelfde kaart, één regel per pull request. De kolommen: een teken,
 // de pull request, van wie een review gevraagd is, en Open. In een smal paneel valt de kolom met reviewers weg.
@@ -39,9 +40,7 @@
 
   &__meta,
   &__reviewers {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__reviewers--none {

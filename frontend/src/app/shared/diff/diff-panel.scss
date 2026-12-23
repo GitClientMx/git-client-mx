@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 :host {
   display: flex;
   flex-direction: column;
@@ -20,11 +22,10 @@
   }
 
   &__path {
+    @extend %ellipsis;
+
     flex: 0 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__dir {
@@ -44,16 +45,15 @@
   }
 
   &__label {
+    @extend %ellipsis;
+
     flex: none;
     max-width: 260px;
-    overflow: hidden;
     padding: 1px var(--space-2);
     border-radius: 999px;
     background: var(--color-bg-sunken);
     color: var(--color-text-muted);
     font-size: 11.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__spacer {

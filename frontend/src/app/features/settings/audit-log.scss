@@ -159,10 +159,9 @@
   &__time,
   &__client,
   &__repository {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__time,

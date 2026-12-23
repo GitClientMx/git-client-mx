@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De leesvolgorde van een agent-branch (nice 70), in de stijl van de secties van het dossier.
 :host {
   display: block;
@@ -97,9 +99,7 @@
 
   &__base,
   &__folder {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__base {

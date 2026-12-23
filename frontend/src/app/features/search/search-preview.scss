@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De gekozen treffer van Search in zijn bestand (canvas D18): de kop, wie de regel schreef, de regels eromheen, en wat
 // je ermee kunt.
 :host {
@@ -64,11 +66,10 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: 11.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__position {
@@ -92,10 +93,9 @@
   }
 
   &__who-text {
+    @extend %ellipsis;
+
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     &--muted {
       color: var(--color-text-muted);

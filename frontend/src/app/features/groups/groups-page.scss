@@ -59,10 +59,9 @@
   }
 
   &__name {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__count {
@@ -76,12 +75,11 @@
   }
 
   &__line {
+    @extend %ellipsis;
+
     grid-column: 1 / -1;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 
@@ -214,11 +212,10 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: 11.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__problem {

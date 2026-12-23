@@ -250,12 +250,11 @@
   }
 
   &__id {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: 11.5px;
     font-weight: 400;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__choices {

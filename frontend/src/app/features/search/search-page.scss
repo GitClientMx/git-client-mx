@@ -265,12 +265,11 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     font-weight: 400;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__count {
@@ -347,12 +346,11 @@
   }
 
   &__directory {
+    @extend %ellipsis;
+
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: 11.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__count {
@@ -423,11 +421,10 @@
   }
 
   &__text {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 
@@ -494,11 +491,10 @@
   }
 
   &__query {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__where {
