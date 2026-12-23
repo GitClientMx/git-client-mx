@@ -92,8 +92,15 @@ describe('BrowsePage', () => {
   function editable(): void {
 
     backend.browseInfo.mockResolvedValue({ latest: true, branch: 'main', behind: 0, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
-    backend.workingFile.mockResolvedValue({ path: FILE.path, text: 'op schijf\n', version: 'v1', binary: false, tooLarge: false });
-    backend.saveFile.mockResolvedValue({ path: FILE.path, text: '', version: 'v2', binary: false, tooLarge: false });
+    // Zoals Go: wat opgeslagen is, staat daarna op schijf, met de versie die saveFile teruggaf.
+    let disk = { path: FILE.path, text: 'op schijf\n', version: 'v1', binary: false, tooLarge: false };
+
+    backend.workingFile.mockImplementation(() => Promise.resolve(disk));
+    backend.saveFile.mockImplementation((_root, path, text) => {
+      disk = { ...disk, path, text, version: 'v2' };
+
+      return Promise.resolve({ path, text: '', version: 'v2', binary: false, tooLarge: false });
+    });
   }
 
   /** De balk boven de editor als opslaan niet lukte, en anders de stand voor een schermlezer. */

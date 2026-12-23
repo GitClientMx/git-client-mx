@@ -384,7 +384,7 @@ export class BrowsePage {
       const file = this.file();
       const latest = this.info()?.latest === true;
 
-      this.changes.status();
+      this.changes.refreshed();
 
       if (latest && file !== null && hasText(file)) {
         untracked(() => void this.openDraft(root, file.path));
@@ -401,7 +401,7 @@ export class BrowsePage {
       }
 
       if (source?.latest === true) {
-        this.changes.status();
+        this.changes.refreshed();
       }
 
       untracked(() => void this.loadImage());
