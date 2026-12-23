@@ -189,12 +189,20 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(1));
+    await vi.waitFor(() => expect(root.querySelectorAll('.files__row')).toHaveLength(1));
     expect(texts(root, 'app-evidence-card .heading')).toContain('Conflicts with main');
-    expect(root.querySelector('.files__count')?.textContent).toBe('1');
     expect(root.querySelector('.decision__text')?.textContent).toBe('Merging into main would conflict in 1 file');
-    expect(root.querySelector('.files__note')?.textContent).toContain('Plus 1 uncommitted file');
     expect(backend.worktreeDiff).toHaveBeenCalledWith(REPOSITORY.root, agentWorktree('one').path, 'src/a.txt', '', false);
+
+    // De volledige diff heeft de lijst ernaast, en gaat weer terug naar de tijdlijn.
+    expect(root.querySelector('nav.order')).toBeNull();
+    button(root, 'Open full diff')?.click();
+    await vi.waitFor(() => expect(root.querySelectorAll('nav.order .file')).toHaveLength(1));
+    expect(root.querySelector('.files__count')?.textContent).toBe('1');
+    expect(root.querySelector('.material__place')?.textContent).toBe('File 1 of 1');
+
+    button(root, 'Back to timeline')?.click();
+    await vi.waitFor(() => expect(root.querySelector('app-agent-timeline')).not.toBeNull());
   });
 
   it('toont in het dossier waarom een agent vast lijkt te zitten, en laat je dat wegklikken', async () => {
@@ -227,7 +235,7 @@ describe('WorktreesPage', () => {
 
     const root = await render();
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(1));
+    await vi.waitFor(() => expect(root.querySelectorAll('.files__row')).toHaveLength(1));
     await vi.waitFor(() => expect(root.textContent).toContain('2 commits · 2 files · +40 −3'));
 
     // De merge in main: de agent staat nog op dezelfde commit, alleen de basis schoof.
@@ -236,7 +244,7 @@ describe('WorktreesPage', () => {
     backend.mergeDossier.mockResolvedValue(mergeDossier('one', { commits: [], files: 0, insertions: 0, deletions: 0 }));
     backend.emitRepositoryChanged(REPOSITORY.root);
 
-    await vi.waitFor(() => expect(root.querySelectorAll('.file')).toHaveLength(0));
+    await vi.waitFor(() => expect(root.querySelectorAll('.files__row')).toHaveLength(0));
     await vi.waitFor(() => expect(root.textContent).toContain('0 commits · 0 files · +0 −0'));
     expect(root.querySelector('.decision__text')?.textContent).toBe('No commits of its own yet');
   });

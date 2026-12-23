@@ -42,93 +42,80 @@
     [subtitle]="subtitle()"
     [steps]="steps()"
     orderLabel="Files"
-    materialLabel="Changes"
+    [materialLabel]="fullDiff() ? 'Changes' : 'What happened'"
+    [showOrder]="fullDiff()"
   >
     @if (state(); as s) {
       <span dossierBadge class="badge" [class]="'badge badge--' + s.tone" [title]="s.title">{{ s.label }}</span>
     }
 
     <div dossierOrder class="order">
-      @if (w.stuck; as stuck) {
-        <div class="stuck" role="status">
-          <span class="stuck__text selectable"><strong>Looks stuck.</strong> {{ stuck.reason }}</span>
-          <button
-            type="button"
-            class="button button--small"
-            title="Hide this notice. The agent keeps running; if it gets stuck again you are told again."
-            [disabled]="store.busy()"
-            (click)="store.dismissStuck(w)"
-          >
-            Dismiss
-          </button>
-        </div>
-      }
-      @if (w.group) {
-        <p class="attempt-of">
-          Attempt {{ w.attempt }} of the task
-          <button type="button" class="link" title="Compare the attempts side by side" (click)="store.selectGroup(w.group)">{{ w.group }}</button>
-        </p>
-      }
-      @if (asked(); as text) {
-        <div class="asked">
-          <span class="caps">You asked</span>
-          <span class="asked__text selectable">{{ text }}</span>
-          <span class="asked__links">
-            <button type="button" class="link" title="Start a new agent with this task" (click)="useAsTemplate()">Use as template</button>
-            @if (w.agent) {
-              <button type="button" class="link link--muted" [attr.aria-expanded]="timelineOpen()" (click)="timelineOpen.set(!timelineOpen())">
-                {{ timelineOpen() ? 'Hide the prompts' : 'Before each prompt…' }}
-              </button>
-            }
-          </span>
-        </div>
-      } @else if (w.agent) {
-        <button type="button" class="link link--muted order__timeline-toggle" [attr.aria-expanded]="timelineOpen()" (click)="timelineOpen.set(!timelineOpen())">
-          {{ timelineOpen() ? 'Hide the prompts' : 'Before each prompt…' }}
-        </button>
-      }
-      @if (w.agent && timelineOpen()) {
-        <app-prompt-timeline [worktree]="w" />
-      }
-      @if (w.agent) {
-        <app-safety-net [worktree]="w" />
-        <app-build-strip [worktree]="w" />
-      }
-
-      @if (store.files(); as files) {
-        <h2 class="files__title">
-          <span class="caps">Files</span>
-          <span class="files__count">{{ files.length }}</span>
-          @if (files.length > 0) {
-            <span class="files__stat mono"><span class="tone--added">+{{ additions() }}</span> <span class="tone--deleted">−{{ deletions() }}</span></span>
+      @if (fullDiff()) {
+        @for (group of fileGroups(); track group.scope) {
+          @if (group.items.length > 0) {
+            <h2 class="files__title">
+              <span class="caps">{{ group.label }}</span>
+              <span class="files__count">{{ group.items.length }}</span>
+            </h2>
+            <app-files [label]="group.label" [items]="group.items" [selected]="store.selectedScope() === group.scope ? (store.selectedFile()?.path ?? null) : null" [menu]="fileMenu" (selectFile)="chooseByPath($event, group.scope)" />
           }
-        </h2>
-        @if (files.length === 0) {
-          <p class="files__note">No commits of its own yet.</p>
         }
-        <app-files label="Committed changes" [items]="items()" [selected]="store.selectedFile()?.path ?? null" [menu]="fileMenu" (selectFile)="chooseByPath($event)" />
-        @if (w.changed > 0) {
-          <p class="files__note">Plus {{ plural(w.changed, 'uncommitted file') }} in the worktree itself. Open it as a tab to see them.</p>
-        }
-      } @else if (filesErrorMessage(); as message) {
-        <p class="files__note files__note--error">{{ message }}</p>
-      } @else {
-        <p class="files__note">Loading…</p>
       }
     </div>
 
     <div dossierMaterial class="material">
-      <app-diff-panel
-        class="material__diff"
-        storageKey="worktree-diff-mode"
-        emptyMessage="This branch has no commits of its own yet."
-        [path]="store.selectedFile()?.path ?? null"
-        [origPath]="store.selectedFile()?.origPath ?? ''"
-        [label]="diffLabel()"
-        [diff]="store.diff()"
-        [loading]="store.diffLoading()"
-        [error]="store.diffError()"
-      />
+      @if (fullDiff()) {
+        <div class="material__bar">
+          <button type="button" class="button button--small" (click)="fullDiff.set(false)">
+            <app-icon name="arrow-left" [size]="14" />
+            Back to timeline
+          </button>
+          <span class="material__spacer"></span>
+          @if (place() >= 0) {
+            <span class="material__place">File {{ place() + 1 }} of {{ sequence().length }}</span>
+          }
+          <button type="button" class="button button--small" [disabled]="place() <= 0" (click)="step(-1)">Previous</button>
+          <button type="button" class="button button--small" [disabled]="place() >= sequence().length - 1" (click)="step(1)">Next file</button>
+        </div>
+        <app-diff-panel
+          class="material__diff"
+          storageKey="worktree-diff-mode"
+          emptyMessage="There are no changes to show."
+          [path]="store.selectedFile()?.path ?? null"
+          [origPath]="store.selectedFile()?.origPath ?? ''"
+          [label]="store.selectedScope() === 'uncommitted' ? 'Not committed' : diffLabel()"
+          [diff]="store.diff()"
+          [loading]="store.diffLoading()"
+          [error]="store.diffError()"
+        />
+      } @else {
+        <div class="story">
+          @if (w.stuck; as stuck) {
+            <div class="stuck" role="status">
+              <span class="stuck__text selectable"><strong>Looks stuck.</strong> {{ stuck.reason }}</span>
+              <button
+                type="button"
+                class="button button--small"
+                title="Hide this notice. The agent keeps running; if it gets stuck again you are told again."
+                [disabled]="store.busy()"
+                (click)="store.dismissStuck(w)"
+              >
+                Dismiss
+              </button>
+            </div>
+          }
+          @if (w.group) {
+            <p class="attempt-of">
+              Attempt {{ w.attempt }} of the task
+              <button type="button" class="link" title="Compare the attempts side by side" (click)="store.selectGroup(w.group)">{{ w.group }}</button>
+            </p>
+          }
+          @if (w.agent) {
+            <app-safety-net [worktree]="w" />
+          }
+          <app-agent-timeline [worktree]="w" [asked]="asked()" [dossier]="dossier()" (openDiff)="showFullDiff()" (useAsTemplate)="useAsTemplate()" />
+        </div>
+      }
     </div>
 
     <div dossierEvidence class="evidence">

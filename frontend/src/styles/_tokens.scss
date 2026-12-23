@@ -7,6 +7,9 @@ $light: (
   bg-sunken: #eceef1,
   bg-hover: #e6e8ec,
   bg-selected: #dce7fb,
+  // Een zijpaneel met kaarten erop, zoals het bewijs in een dossier: de kaart is in elk thema lichter dan het paneel.
+  panel: #eceef1,
+  card: #ffffff,
   border: #d9dce1,
   text: #1f2328,
   text-muted: #636b76,
@@ -41,6 +44,8 @@ $dark: (
   bg-sunken: #141517,
   bg-hover: #2a2c31,
   bg-selected: #233554,
+  panel: #101113,
+  card: #222429,
   border: #2f3136,
   text: #e3e5e8,
   text-muted: #959ba5,

@@ -16227,6 +16227,11 @@ export enum RoundState {
      * RoundStopped: de agent kreeg een nieuwe opdracht voordat de tests klaar waren, of het lukte niet om ze te starten.
      */
     RoundStopped = "stopped",
+
+    /**
+     * RoundNotStarted: het testcommando kon niet starten. Dat zegt niets over de wijziging; Problem zegt waarom.
+     */
+    RoundNotStarted = "notStarted",
 };
 
 /**

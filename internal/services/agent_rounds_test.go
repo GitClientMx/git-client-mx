@@ -519,3 +519,58 @@ func TestRoundNamesItsFailingTestsAndCanBeCompared(t *testing.T) {
 		t.Errorf("bestanden van de ronde = %q", files)
 	}
 }
+
+func TestRoundSaysWhenTheTestsCouldNotStart(t *testing.T) {
+	t.Parallel()
+
+	r := newTurnEnv(t)
+	r.rounds.cmd = true
+	one := r.create("one")
+	r.writeIn(one, "readme.txt", "geen code\n")
+
+	// Een Linux-commando in cmd.exe: niet eens proberen.
+	if err := r.tests.SetTestCommand(r.root, "SLOTS=2 bash test.sh"); err != nil {
+		t.Fatal(err)
+	}
+	r.rounds.start(one, true)
+	got := r.roundsOf(one)
+	if len(got) != 1 || got[0].State != RoundNotStarted || !strings.Contains(got[0].Problem, "cmd.exe") || len(r.commands) != 0 {
+		t.Fatalf("rondes = %+v, commando's %q, want not started and nothing run", got, r.commands)
+	}
+	if _, err := r.rounds.SendRoundFailure(context.Background(), r.root, one, got[0].ID); !isCode(err, CodeInvalidArgument) {
+		t.Errorf("SendRoundFailure = %v, want invalid argument: the agent cannot fix this", err)
+	}
+
+	// Een programma dat er niet is.
+	if err := r.tests.SetTestCommand(r.root, "bestaat-niet"); err != nil {
+		t.Fatal(err)
+	}
+	r.exit.Store(exitNotFoundCmd)
+	r.rounds.start(one, true)
+	if got = r.roundsOf(one); got[0].State != RoundNotStarted || got[0].Problem == "" {
+		t.Errorf("ronde = %+v, want not started", got[0])
+	}
+}
+
+func TestMarkNotStarted(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		cmd   bool
+		round AgentRound
+		want  RoundState
+	}{
+		"oude ronde met een Linux-commando": {true, AgentRound{State: RoundFailed, ExitCode: 1, Command: "A=1 B=2 bash test.sh"}, RoundNotStarted},
+		"hetzelfde commando in sh":          {false, AgentRound{State: RoundFailed, ExitCode: 1, Command: "A=1 B=2 bash test.sh"}, RoundFailed},
+		"= in een argument":                 {true, AgentRound{State: RoundFailed, ExitCode: 1, Command: "go test -count=1 ./..."}, RoundFailed},
+		"niet gevonden":                     {false, AgentRound{State: RoundFailed, ExitCode: exitNotFound, Command: "x"}, RoundNotStarted},
+		"wel falende tests":                 {false, AgentRound{State: RoundFailed, ExitCode: exitNotFound, Command: "x", Failed: []string{"TestA"}}, RoundFailed},
+		"groen":                             {true, AgentRound{State: RoundPassed, Command: "A=1 x"}, RoundPassed},
+	} {
+		s := &RoundService{cmd: test.cmd}
+		s.markNotStarted(&test.round)
+		if test.round.State != test.want {
+			t.Errorf("%s: %s, want %s", name, test.round.State, test.want)
+		}
+	}
+}

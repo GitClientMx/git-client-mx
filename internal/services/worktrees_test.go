@@ -421,6 +421,39 @@ func TestWorktreeFilesAndDiff(t *testing.T) {
 	assertCode(t, err, CodeInvalidArgument)
 }
 
+func TestWorktreeUncommittedFilesAndDiff(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	one := w.create("one")
+	w.commitIn(one, "b.txt", "b\n")
+
+	if files, err := w.service.Uncommitted(ctx, w.root, one); err != nil || files == nil || len(files) != 0 {
+		t.Fatalf("Uncommitted zonder wijzigingen = %+v, %v", files, err)
+	}
+
+	w.writeIn(one, "b.txt", "b\nc\n")
+	w.writeIn(one, "nieuw.txt", "een\ntwee")
+
+	files, err := w.service.Uncommitted(ctx, w.root, one)
+	want := []CommitFile{
+		{Path: "b.txt", Change: "modified", Lines: &LineCount{Added: 1}},
+		{Path: "nieuw.txt", Change: "added", Lines: &LineCount{Added: 2}},
+	}
+	if err != nil || !reflect.DeepEqual(files, want) {
+		t.Fatalf("Uncommitted = %+v, %v", files, err)
+	}
+	for _, file := range files {
+		if diff, err := w.service.UncommittedDiff(ctx, w.root, one, file.Path, "", false); err != nil || len(diff.Hunks) != 1 {
+			t.Errorf("UncommittedDiff(%s) = %+v, %v", file.Path, diff, err)
+		}
+	}
+
+	_, err = w.service.UncommittedDiff(ctx, w.root, one, "../buiten.txt", "", false)
+	assertCode(t, err, CodeInvalidArgument)
+}
+
 func TestWorktreeServiceRefusesUnknownPaths(t *testing.T) {
 	t.Parallel()
 

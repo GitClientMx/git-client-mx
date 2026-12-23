@@ -33,6 +33,13 @@
   white-space: pre-wrap;
 }
 
+// Een kaart op een paneel (--color-panel), zoals een stuk bewijs in een dossier.
+%card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+}
+
 // Voor schermlezers, niet te zien.
 %visually-hidden {
   position: absolute;

@@ -419,6 +419,25 @@ export function Try(root: string, path: string): $CancellablePromise<$models.Ter
 }
 
 /**
+ * Uncommitted geeft de bestanden in de worktree op path die nog niet gecommit zijn: werkmap tegenover HEAD, ook gestaged en
+ * niet-gevolgd. Zo is een agent te volgen voordat hij commit.
+ */
+export function Uncommitted(root: string, path: string): $CancellablePromise<$models.CommitFile[]> {
+    return $Call.ByID(3483900515, root, path).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
+ * UncommittedDiff geeft de diff van één bestand uit Uncommitted.
+ */
+export function UncommittedDiff(root: string, path: string, file: string, origPath: string, ignoreWhitespace: boolean): $CancellablePromise<$models.FileDiff> {
+    return $Call.ByID(2250657088, root, path, file, origPath, ignoreWhitespace).then(($result: any) => {
+        return $$createType7($result);
+    });
+}
+
+/**
  * WaitForSetup wacht tot het setupcommando in de worktree op path klaar is, als het loopt. De frontend wacht hiermee voor hij
  * een nieuwe agent start, zonder de rest van de weergave zo lang bezet te houden.
  */

@@ -163,7 +163,9 @@ export class SafetyNetOfferCard {
       align-items: center;
       gap: var(--space-2);
       padding: var(--space-2) var(--space-3);
-      border-bottom: 1px solid var(--color-border);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-card);
     }
 
     .net__text {

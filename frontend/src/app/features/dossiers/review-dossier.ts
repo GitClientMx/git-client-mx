@@ -245,7 +245,7 @@ export class ReviewDossier {
         const agent = this.agent();
 
         if (agent !== null) {
-          this.store.select(agent.path, this.store.selectedFile()?.path ?? null);
+          this.store.select(agent.path, this.store.selectedFile()?.path ?? null, true);
           void this.load(agent);
         }
       });

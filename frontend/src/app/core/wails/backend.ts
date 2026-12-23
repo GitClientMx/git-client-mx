@@ -3014,6 +3014,18 @@ export class Backend {
     return call(() => WorktreeService.Diff(root, path, file, origPath, ignoreWhitespace));
   }
 
+  /** De bestanden in een worktree die nog niet gecommit zijn, ook gestaged en niet-gevolgd. */
+  worktreeUncommitted(root: string, path: string): Promise<CommitFile[]> {
+
+    return call(() => WorktreeService.Uncommitted(root, path));
+  }
+
+  /** De diff van één bestand uit `worktreeUncommitted`. */
+  worktreeUncommittedDiff(root: string, path: string, file: string, origPath: string, ignoreWhitespace = false): Promise<FileDiff> {
+
+    return call(() => WorktreeService.UncommittedDiff(root, path, file, origPath, ignoreWhitespace));
+  }
+
   /** Maakt een agent-worktree `.claude/worktrees/<name>` op een nieuwe branch `agent/<name>`; geeft het pad. */
   createWorktree(root: string, name: string, base: string): Promise<string> {
 

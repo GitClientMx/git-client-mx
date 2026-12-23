@@ -809,6 +809,58 @@ func (s *WorktreeService) Diff(ctx context.Context, root, path, file, origPath s
 	return toFileDiff(diff), nil
 }
 
+// Uncommitted geeft de bestanden in de worktree op path die nog niet gecommit zijn: werkmap tegenover HEAD, ook gestaged en
+// niet-gevolgd. Zo is een agent te volgen voordat hij commit.
+func (s *WorktreeService) Uncommitted(ctx context.Context, root, path string) ([]CommitFile, error) {
+	wt, err := s.withHead(ctx, root, path)
+	if err != nil {
+		return nil, err
+	}
+
+	files, stats, err := s.workspace.git.UncommittedFiles(ctx, wt.Path)
+	if err != nil {
+		return nil, toError(err)
+	}
+
+	result := make([]CommitFile, 0, len(files))
+	for _, f := range files {
+		result = append(result, toCommitFile(f, stats))
+	}
+
+	return result, nil
+}
+
+// UncommittedDiff geeft de diff van één bestand uit Uncommitted.
+func (s *WorktreeService) UncommittedDiff(ctx context.Context, root, path, file, origPath string, ignoreWhitespace bool) (FileDiff, error) {
+	if err := validPathPair(file, origPath); err != nil {
+		return FileDiff{}, err
+	}
+	wt, err := s.withHead(ctx, root, path)
+	if err != nil {
+		return FileDiff{}, err
+	}
+
+	diff, err := s.workspace.git.UncommittedDiff(ctx, wt.Path, file, origPath, git.DiffOptions{IgnoreWhitespace: ignoreWhitespace})
+	if err != nil {
+		return FileDiff{}, toError(err)
+	}
+
+	return toFileDiff(diff), nil
+}
+
+// withHead zoekt de worktree op path, die een commit moet hebben.
+func (s *WorktreeService) withHead(ctx context.Context, root, path string) (git.Worktree, error) {
+	wt, err := s.find(ctx, root, path)
+	if err != nil {
+		return git.Worktree{}, err
+	}
+	if wt.Head == "" {
+		return git.Worktree{}, invalidArgument("no commits to compare")
+	}
+
+	return wt, nil
+}
+
 // withBase zoekt de worktree op path en de commit van de basis.
 func (s *WorktreeService) withBase(ctx context.Context, root, path string) (git.Worktree, string, error) {
 	wt, err := s.find(ctx, root, path)

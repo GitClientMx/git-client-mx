@@ -1077,7 +1077,13 @@ async function guideShots() {
   await page.getByRole('link', { name: 'Worktrees' }).click();
   await page.locator('.worktree__name', { hasText: 'rate-limit' }).click();
   await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
+  // Het ongecommitte testbestand staat vanzelf open; het plaatje toont de code zelf.
+  await page.getByRole('list', { name: 'Committed changes' }).getByRole('button', { name: 'src/api/rate-limit.ts' }).click();
   await page.getByText('export class RateLimiter').first().waitFor();
+
+  // De melding over regeleinden valt anders over de knoppen onderaan.
+  await page.locator('app-toast-viewport, .toast').getByRole('button', { name: 'Close' }).first().click({ timeout: 10_000 }).catch(() => undefined);
+
   await shot(page, 'cockpit');
 
   await page.getByRole('button', { name: 'New agent…' }).click();

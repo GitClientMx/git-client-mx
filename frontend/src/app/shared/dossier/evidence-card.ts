@@ -27,7 +27,7 @@ import { DossierTone } from './dossier-kind';
       padding: var(--space-3);
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
-      background: var(--color-bg);
+      background: var(--color-card);
     }
 
     .icon {

@@ -1,0 +1,124 @@
+@let round = entry().round;
+
+<div class="detail">
+  <div class="detail__facts">
+    @if (brokenLine()) {
+      <p class="detail__line detail__line--bad" role="status">
+        {{ brokenLine() }}
+        @if (green(); as last) {
+          Last green: <strong>round {{ last.num }}</strong>.
+        } @else {
+          No earlier round passed.
+        }
+      </p>
+    }
+    @if (round.problem) {
+      <p class="detail__line">{{ round.problem }}</p>
+    }
+    @for (group of groups(); track group.title) {
+      <div class="detail__tests">
+        <span class="caps">{{ group.title }}</span>
+        <ul>
+          @for (name of group.names; track name) {
+            <li class="mono selectable">{{ name }}</li>
+          }
+        </ul>
+      </div>
+    }
+    @if (round.failedCut) {
+      <p class="detail__line detail__line--muted">Only the first {{ round.failed.length }} failing tests are listed.</p>
+    }
+    @if (round.commits.length > 0) {
+      <div>
+        <span class="caps">Commits</span>
+        @for (commit of round.commits; track commit.hash) {
+          <p class="detail__commit"><span class="mono">{{ short(commit.hash) }}</span><span class="selectable">{{ commit.subject }}</span></p>
+        }
+      </div>
+    }
+    @if (round.command) {
+      <div>
+        <span class="caps">{{ round.related ? 'Touched tests' : 'Test command' }}</span>
+        <p class="detail__line">
+          <span class="mono selectable">{{ round.command }}</span>
+          @if (round.durationMs > 0) {
+            <span class="detail__time">in {{ (round.durationMs / 1000).toFixed(1) }} s</span>
+          }
+        </p>
+      </div>
+    }
+    @if (round.output) {
+      <details class="detail__output" [open]="round.state === failedState && round.failed.length === 0">
+        <summary>Output</summary>
+        <pre class="selectable">{{ round.output }}</pre>
+      </details>
+    }
+  </div>
+  @if (shotEarlier(); as image) {
+    <figure class="detail__shot">
+      <img [src]="image" alt="The app of this worktree after round {{ earlier()?.num }}" />
+      <figcaption>Before: round {{ earlier()?.num }}</figcaption>
+    </figure>
+  }
+  @if (shot(); as image) {
+    <figure class="detail__shot">
+      <img [src]="image" alt="The app of this worktree after round {{ entry().num }}" />
+      <figcaption>{{ shotEarlier() ? 'After: round ' + entry().num : 'Screenshot after this round' }}</figcaption>
+    </figure>
+  }
+</div>
+
+@if (files(); as list) {
+  @if (list.length > 0) {
+    <app-changed-files
+      label="Changed in this round"
+      [files]="list"
+      [open]="openFile()?.path ?? null"
+      [diff]="pane.diff()"
+      [loading]="pane.loading()"
+      [error]="pane.error()"
+      (toggleFile)="toggleFile($event)"
+    />
+    @if (moreFiles() > 0) {
+      <p class="detail__cut">And {{ plural(moreFiles(), 'more file') }}: open the round in Compare to see them.</p>
+    }
+  }
+}
+
+<div class="actions">
+  @if (round.state === failedState) {
+    <button type="button" class="button button--small button--primary" [disabled]="busy()" (click)="sendFailure(round)">
+      <app-icon name="send" [size]="14" />
+      Send failures to agent
+    </button>
+  }
+  @if (round.state === notStartedState && !round.related) {
+    <button type="button" class="button button--small" title="The merge queue uses this command too" (click)="queueSettings.editTestCommand()">Test command…</button>
+  }
+  @if (green(); as last) {
+    <button type="button" class="button button--small" [disabled]="busy()" (click)="backTo(last)">Back to last green…</button>
+  }
+  @if (round.state === passedState && round.snapshot) {
+    <button type="button" class="button button--small" [disabled]="busy()" title="Put the files back as they were when these tests passed" (click)="backTo(entry())">
+      Back to this round…
+    </button>
+  }
+  @if (round.point && round.snapshot && round.changed) {
+    <button type="button" class="button button--small" title="What the agent changed in this round, committed or not, in Compare" (click)="showDiff(round)">
+      Open in Compare
+    </button>
+  }
+  @if (earlier(); as before) {
+    <button
+      type="button"
+      class="button button--small"
+      title="Put the screenshot of round {{ before.num }} next to this one"
+      [attr.aria-pressed]="shotEarlier() !== null"
+      (click)="toggleEarlier()"
+    >
+      Before and after
+    </button>
+  }
+  <span class="actions__spacer"></span>
+  <ng-content />
+</div>

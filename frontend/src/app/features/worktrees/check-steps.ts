@@ -112,6 +112,10 @@ export class CheckVerdicts {
       display: flex;
       flex-direction: column;
       gap: var(--space-2);
+      padding: var(--space-3);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-card);
 
       &__title {
         margin: 0;

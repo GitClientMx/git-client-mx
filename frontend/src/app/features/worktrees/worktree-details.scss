@@ -51,10 +51,6 @@ app-dossier-layout {
   &:hover {
     text-decoration: underline;
   }
-
-  &--muted {
-    color: var(--color-text-muted);
-  }
 }
 
 .attempt-of {
@@ -69,11 +65,6 @@ app-dossier-layout {
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
-
-  &__timeline-toggle {
-    align-self: flex-start;
-    margin: 0 var(--space-2);
-  }
 }
 
 // De agent lijkt vast te zitten: een waarschuwing met de reden en de knop die haar wegklikt.
@@ -90,31 +81,6 @@ app-dossier-layout {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-}
-
-// Wat je vroeg: een citaat met een streep in de accentkleur.
-.asked {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px var(--space-3);
-  border-left: 3px solid var(--color-accent);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  background: var(--color-bg-subtle);
-
-  &__text {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 6;
-    white-space: pre-wrap;
-  }
-
-  &__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
   }
 }
 
@@ -137,22 +103,6 @@ app-dossier-layout {
     text-align: center;
   }
 
-  &__stat {
-    display: inline-flex;
-    gap: var(--space-1);
-    font-size: 12px;
-  }
-
-  &__note {
-    margin: 0;
-    padding: var(--space-1) var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-
-    &--error {
-      color: var(--color-danger);
-    }
-  }
 }
 
 .material {
@@ -165,12 +115,47 @@ app-dossier-layout {
     flex: 1;
     min-height: 320px;
   }
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  &__place {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+// De tijdlijn, met wat er over de hele worktree te zeggen is erboven.
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6) var(--space-4) var(--space-3);
+
+  > :empty {
+    display: none;
+  }
 }
 
 .evidence {
   display: flex;
   flex-direction: column;
   gap: 10px;
+
+  // Een onderdeel dat niets te melden heeft, houdt ook geen ruimte bezet.
+  > :empty {
+    display: none;
+  }
 
   &__title {
     margin: 0;

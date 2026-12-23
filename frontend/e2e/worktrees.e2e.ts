@@ -34,7 +34,7 @@ test('toont agent-worktrees met hun conflicten, en haalt er een weg met zijn bra
 
   // docs kiezen: zijn bestanden tegenover main, en dan weg, met zijn branch.
   await item('docs').click();
-  await expect(page.locator('app-worktree-details .files__count')).toHaveText('2');
+  await expect(page.getByRole('list', { name: 'Committed changes' }).getByRole('listitem')).toHaveCount(2);
 
   // Remove… staat onder ⋯ in de beslissing.
   await page.getByRole('button', { name: 'More actions' }).click();

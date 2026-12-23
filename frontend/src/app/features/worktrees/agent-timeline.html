@@ -1,0 +1,113 @@
+@let w = worktree();
+
+<header class="head">
+  <h2 class="head__title">What happened</h2>
+  @if (w.agent) {
+    <span class="head__summary">{{ summary() }}</span>
+    <label class="head__toggle" title="After each turn of an agent in a terminal of the app, run the tests that touch its change, or the test command of the merge queue. For every worktree of this repository.">
+      <input type="checkbox" [checked]="enabled() === true" [disabled]="enabled() === null" (change)="toggleTests($any($event.target).checked)" />
+      Test after each turn
+    </label>
+  }
+</header>
+
+<ol class="line" aria-label="Timeline, newest first">
+  <li class="line__item">
+    <span class="line__time">now</span>
+    <span class="line__dot line__dot--now" aria-hidden="true"></span>
+    <section class="entry now" aria-label="Now">
+      <div class="entry__head">
+        <span class="entry__text">
+          <h3 class="entry__title">{{ now().title }}</h3>
+          <span class="entry__sub">{{ now().sub }}</span>
+        </span>
+        @if (w.agent) {
+          <button type="button" class="button button--small" title="Run the tests on the current state of this worktree now" (click)="testNow()">Test now</button>
+        }
+        @if (hasFiles()) {
+          <button type="button" class="button button--small" title="All changes with the file list next to them" (click)="openDiff.emit()">
+            <app-icon name="eye" [size]="14" />
+            Open full diff
+          </button>
+        }
+      </div>
+      @if (filesErrorMessage(); as message) {
+        <p class="now__note now__note--error">{{ message }}</p>
+      }
+      @if (store.uncommitted(); as list) {
+        @if (list.length > 0) {
+          <app-changed-files label="Uncommitted changes" [files]="list" [open]="openIn('uncommitted')" [diff]="store.diff()" [loading]="store.diffLoading()" [error]="store.diffError()" (toggleFile)="toggleFile($event, 'uncommitted')" />
+        }
+      }
+      @if (store.files(); as list) {
+        @if (list.length > 0) {
+          <div class="now__group">
+            <span class="caps">Committed</span>
+            @for (commit of commits(); track commit.hash) {
+              <span class="now__commit"><span class="mono">{{ short(commit.hash) }}</span><span class="selectable">{{ commit.subject }}</span></span>
+            }
+            @if (moreCommits() > 0) {
+              <span class="entry__sub">and {{ moreCommits() }} more</span>
+            }
+          </div>
+          <app-changed-files label="Committed changes" [files]="list" [open]="openIn('committed')" [diff]="store.diff()" [loading]="store.diffLoading()" [error]="store.diffError()" (toggleFile)="toggleFile($event, 'committed')" />
+        }
+      }
+    </section>
+  </li>
+
+  @for (entry of shown(); track entry.id) {
+    @let isOpen = entry.id === openEntry()?.id;
+    <li class="line__item">
+      <time class="line__time" [attr.datetime]="entry.time.toISOString()" [title]="entry.time | date: 'd MMM y HH:mm'">{{ entry.time | date: (today(entry.time) ? 'HH:mm' : 'd MMM HH:mm') }}</time>
+      <span class="line__dot" [class]="'line__dot line__dot--' + entry.tone" aria-hidden="true"></span>
+      <section class="entry step" [attr.aria-label]="entry.name">
+        @if (entry.latest; as latest) {
+          <button type="button" class="entry__head entry__head--button" [attr.aria-expanded]="isOpen" (click)="toggleEntry(entry.id)">
+            <span class="entry__text">
+              <span class="entry__title step__prompt" [title]="entry.prompt">{{ entry.prompt || '(no prompt seen)' }}</span>
+              <span class="entry__sub">{{ entry.name }} · {{ entry.work }}</span>
+            </span>
+            <span class="step__result" [class]="'step__result step__result--' + entry.tone">{{ entry.result }}</span>
+            <app-icon class="step__chevron" [class.step__chevron--open]="isOpen" name="chevron" [size]="14" />
+          </button>
+          @if (isOpen) {
+            <app-round-detail [worktree]="w" [entry]="latest" [rounds]="rounds()" [broken]="broken()">
+              @if (entry.point; as point) {
+                <button type="button" class="button button--small" [disabled]="snapshots.busy()" [title]="rewindHint" (click)="rewind(point)">Rewind to before this prompt…</button>
+              }
+            </app-round-detail>
+          }
+        } @else if (entry.point; as point) {
+          <div class="entry__head">
+            <span class="entry__text">
+              <span class="entry__title step__prompt selectable" [title]="entry.prompt">{{ entry.prompt || '(no text)' }}</span>
+              <span class="entry__sub">{{ entry.work }}</span>
+            </span>
+            <button type="button" class="button button--small" [disabled]="snapshots.busy()" [title]="rewindHint" (click)="rewind(point)">Rewind to before this prompt…</button>
+          </div>
+        }
+      </section>
+    </li>
+  }
+
+  @if (older() > 0) {
+    <li class="line__item">
+      <span class="line__time"></span>
+      <span class="line__dot" aria-hidden="true"></span>
+      <button type="button" class="line__more" (click)="all.set(true)">Show {{ older() }} older</button>
+    </li>
+  }
+
+  @if (asked(); as text) {
+    <li class="line__item">
+      <span class="line__time">start</span>
+      <span class="line__dot" aria-hidden="true"></span>
+      <section class="entry asked" aria-label="You asked">
+        <span class="caps">You asked</span>
+        <p class="asked__text selectable">{{ text }}</p>
+        <button type="button" class="button button--small" title="Start a new agent with this task" (click)="useAsTemplate.emit()">Use as template</button>
+      </section>
+    </li>
+  }
+</ol>

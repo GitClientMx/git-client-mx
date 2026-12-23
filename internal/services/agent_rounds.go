@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -45,6 +46,8 @@ const (
 	RoundNoTests RoundState = "noTests"
 	// RoundStopped: de agent kreeg een nieuwe opdracht voordat de tests klaar waren, of het lukte niet om ze te starten.
 	RoundStopped RoundState = "stopped"
+	// RoundNotStarted: het testcommando kon niet starten. Dat zegt niets over de wijziging; Problem zegt waarom.
+	RoundNotStarted RoundState = "notStarted"
 )
 
 const (
@@ -131,6 +134,8 @@ type RoundService struct {
 	shoot ScreenshotFunc
 	poll  time.Duration
 	now   func() time.Time
+	// cmd zegt dat rondes in cmd.exe draaien (Windows), dat geen NAAM=waarde voor een commando kent.
+	cmd bool
 
 	mu sync.Mutex
 	// active zijn de rondes die nu lopen, op de sleutel van hun worktree; started telt ze, zodat een ronde alleen zichzelf
@@ -152,7 +157,7 @@ type activeRound struct {
 func NewRoundService(workspace *Workspace, queue *MergeQueue, dossiers *DossierService, settings RoundSettings, notifier Notifier) *RoundService {
 	return &RoundService{
 		workspace: workspace, queue: queue, dossiers: dossiers, settings: settings, notifier: notifierOrSilent(notifier),
-		poll: roundQueuePoll, now: time.Now, active: map[string]activeRound{},
+		poll: roundQueuePoll, now: time.Now, cmd: runtime.GOOS == "windows", active: map[string]activeRound{},
 	}
 }
 
@@ -215,10 +220,50 @@ func (s *RoundService) Rounds(ctx context.Context, root, path string) ([]AgentRo
 		if rounds[i].Commits == nil {
 			rounds[i].Commits = []RoundCommit{}
 		}
+		// Ook rondes van voor deze stand: die staan als gefaald in het bestand.
+		s.markNotStarted(&rounds[i])
 	}
 	compareRounds(rounds)
 
 	return rounds, nil
+}
+
+// unixAssignment is een commando dat begint met NAAM=waarde, zoals `CI=1 npm test`: dat begrijpt sh, en cmd.exe niet.
+var unixAssignment = regexp.MustCompile(`^\s*[A-Za-z_][A-Za-z0-9_]*=\S*\s+\S`)
+
+const (
+	// exitNotExecutable en exitNotFound zijn van sh, exitNotFoundCmd is van cmd.exe: het programma kon niet starten.
+	exitNotExecutable = 126
+	exitNotFound      = 127
+	exitNotFoundCmd   = 9009
+)
+
+// startProblem zegt waarom command hier niet kan starten; leeg als dat niet vooraf te zien is.
+func (s *RoundService) startProblem(command string) string {
+	if !s.cmd || !unixAssignment.MatchString(command) {
+		return ""
+	}
+
+	return "This test command is written for Linux: cmd.exe does not know NAME=value in front of a command. " +
+		"A round runs in the worktree itself, in cmd.exe, also when the merge queue tests in WSL."
+}
+
+// markNotStarted maakt van een gefaalde ronde waarvan het commando niet kon starten RoundNotStarted. Noemde de uitvoer falende
+// tests, dan draaiden ze wel.
+func (s *RoundService) markNotStarted(round *AgentRound) {
+	if round.State != RoundFailed || round.TimedOut || len(round.Failed) > 0 {
+		return
+	}
+	problem := s.startProblem(round.Command)
+	if problem == "" {
+		switch round.ExitCode {
+		case exitNotExecutable, exitNotFound, exitNotFoundCmd:
+			problem = "A program that the test command needs was not found, or could not run."
+		default:
+			return
+		}
+	}
+	round.State, round.Problem = RoundNotStarted, problem
 }
 
 // compareRounds vergelijkt de falende tests van elke ronde met die van de vorige ronde met een uitslag; rounds komt de
@@ -581,6 +626,11 @@ func (s *RoundService) test(ctx context.Context, worktree string, round *AgentRo
 
 		return
 	}
+	if problem := s.startProblem(round.Command); problem != "" {
+		round.State, round.Problem = RoundNotStarted, problem
+
+		return
+	}
 	for s.queue.testing() {
 		if !round.Waiting {
 			round.Waiting = true
@@ -613,18 +663,19 @@ func (s *RoundService) test(ctx context.Context, worktree string, round *AgentRo
 	case ctx.Err() != nil:
 		round.State = RoundStopped
 		round.Problem = "The agent got a new prompt before the tests were done."
-	case err == nil && code == 0:
+	case err != nil:
+		round.State = RoundNotStarted
+		round.Problem = "The test command could not start: " + err.Error()
+	case code == 0:
 		round.State = RoundPassed
 	default:
 		round.State = RoundFailed
-		if err != nil {
-			fmt.Fprintf(out, "\n%s\n", err)
-		}
 	}
 	round.Output = out.String()
 	// Een groene run kan een falende test noemen die bij een nieuwe poging slaagde.
 	if round.State == RoundFailed {
 		round.Failed, round.FailedCut = failed.Names()
+		s.markNotStarted(round)
 	}
 }
 

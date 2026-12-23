@@ -53,9 +53,11 @@ import { DossierStepper } from './dossier-stepper';
     </header>
 
     <div class="body">
-      <nav class="order" [attr.aria-label]="orderLabel()">
-        <ng-content select="[dossierOrder]" />
-      </nav>
+      @if (showOrder()) {
+        <nav class="order" [attr.aria-label]="orderLabel()">
+          <ng-content select="[dossierOrder]" />
+        </nav>
+      }
       <section class="material" [attr.aria-label]="materialLabel()">
         <ng-content select="[dossierMaterial]" />
       </section>
@@ -198,6 +200,7 @@ import { DossierStepper } from './dossier-stepper';
       min-width: 0;
       padding: var(--space-4);
       border-left: 1px solid var(--color-border);
+      background: var(--color-panel);
     }
 
     // Smal: de volgorde en het bewijs over de hele breedte, boven en onder het materiaal.
@@ -252,6 +255,8 @@ export class DossierLayout {
   /** Wat de volgorde is, voor schermlezers: "Reading order", "Conflicts", "Today". */
   readonly orderLabel = input('Order');
   readonly materialLabel = input('Material');
+  /** Zonder volgorde krijgt het materiaal die breedte erbij, zoals de tijdlijn van een agent. */
+  readonly showOrder = input(true);
 
   protected readonly look = computed(() => {
     const look = KIND_LOOK[this.kind()];

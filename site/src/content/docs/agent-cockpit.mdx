@@ -427,14 +427,28 @@ change, and secrets in them are left out.
 GitHub does not tell its resolved conversations apart in the interface the app uses, so there they all show as open. GitLab
 needs a token for this, also on a public project.
 
+## See what the agent did: the timeline
+
+Select a worktree and the middle of the screen shows **What happened**, with the newest on top:
+
+- **Now** is what lies in the worktree at this moment. First the files that are not committed yet, also while the agent is
+  still writing them, and below that what its commits changed compared with the base. The first file is open; click another file
+  to see its diff right below it, or click the open one to close it.
+- **Each turn** of the agent is a card below that: your prompt, the files it changed and, when the app tests after each turn,
+  how the tests went. Click a card to open it. When the last tests failed, that card is open from the start.
+- **You asked** at the bottom is the task it started with. **Use as template** starts a new agent with the same task.
+
+**Open full diff** gives the diff the whole width, with the list of files on its left and **Previous** and **Next file** to walk
+through them. **Back to timeline** brings you back.
+
 ## Go back to before a prompt
 
 An agent can go the wrong way after your third instruction. Claude Code has its own checkpoints, but you do not
 see them next to git. For an agent you started with **Start in app**, the app saves a [snapshot](../lost-and-found/) of
-its worktree **just before each prompt**, with the first line of the prompt as its label. Select the agent and the
-panel shows **Before each prompt**: the last eight prompts, with the time and how many files were changed at that point.
+its worktree **just before each prompt**, with the first line of the prompt as its label. Each of those prompts is a card in
+the timeline.
 
-Press **Rewind to here…** on a prompt to put the files of the worktree back as they were just before it. What the agent
+Press **Rewind to before this prompt…** on a card to put the files of the worktree back as they were just before it. What the agent
 changed since then is undone, and what it added is removed. The app first saves the current state as a snapshot, and
 **Undo** brings it back.
 
@@ -446,14 +460,13 @@ changed since then is undone, and what it added is removed. The app first saves 
   retention as the others (a week by default, see Settings).
 - Prompts typed in a Claude Code that you started yourself, outside the app, are not followed.
 
-When the app tests after each turn (see below), every prompt in this list also says how the tests went after it.
-
-## Test after each turn: the build strip
+## Test after each turn
 
 When you vibe code you don't read every line, so you want to know after each turn whether it still works. Select an
-agent: the panel shows the **Build strip**, a row of rounds. A round is one turn of the agent: the prompt, the commits
-it made, and how the tests went afterwards. Green is passed, red is failed. Pick a round to see its commits, the test
-command, the output and, when the app of the worktree was running with its start command, a screenshot.
+agent: its timeline shows the rounds. A round is one turn of the agent: the prompt, the commits
+it made, and how the tests went afterwards. Green is passed, red is failed, and orange means that the tests did not start. Open a
+round to see its files with their diff, its commits, the test command, the output and, when the app of the worktree was running
+with its start command, a screenshot. Rounds in a row with the same prompt and result, in which nothing changed, share one card.
 
 Tick **Test after each turn** to let the app run the tests every time an agent you started with **Start in app**
 finishes a turn. It is off by default and holds for every worktree of the repository. **Test now** runs a round right
@@ -463,11 +476,14 @@ when `node_modules` is already there: that would pull the packages away from und
 - **Which tests.** The tests that touch the change, as **Run these** picks them in the merge dossier, in every language
   the app knows: Go, JavaScript, PHP, .NET, Maven, Gradle, pytest and Cargo. With none of those it runs the test
   command of the [merge queue](../merge-queue/). With neither there is nothing to run, and the round says so.
+- **On Windows a round does not use WSL**, also when the merge queue does: it runs in the worktree itself, next to the packages
+  that the agent installed there. A test command that only works in Linux then gives **Tests did not start**, with the reason. That says
+  nothing about the work of the agent, and the merge queue can still run the command.
 - **Never next to the merge queue.** While the queue runs its tests, a round waits for it.
 - **A new prompt stops the round.** The files are changing again, so its result would say nothing.
 - Before the tests the app saves the state of the worktree as a snapshot. That is the point to go back to.
 
-When the last round is red, the strip says which round broke the tests and which round was the last green one:
+When the last round is red, its card says which round broke the tests and which round was the last green one:
 
 - **Which tests.** For Go, Vitest, Jest, Karma, PHPUnit, .NET, Maven, Gradle, pytest and Cargo the app reads the names of the failing
   tests from the output and compares them with the round before: *newly failing*, *already failing*, and after a green
@@ -482,7 +498,7 @@ When the last round is red, the strip says which round broke the tests and which
 
 Two buttons show what a round did:
 
-- **Show diff** opens [Compare](../compare/) with everything the agent changed in that round, committed or not. It is there
+- **Open in Compare** opens [Compare](../compare/) with everything the agent changed in that round, committed or not. It is there
   when the app saw the prompt of the round.
 - **Before and after** puts the screenshot of the round before next to this one, when both have one.
 
@@ -591,8 +607,10 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
 - **"The forge refused the login or does not allow this".** The token is expired, or it may not create
   requests. Make a new one with the rights listed under Forge tokens, and paste it again.
 - **"There is already an open request for this branch and base".** Open it on the forge instead.
-- **The build strip stays empty.** Rounds come after a turn of an agent that runs in a terminal of the app, and only
+- **There are no rounds in the timeline.** Rounds come after a turn of an agent that runs in a terminal of the app, and only
   with **Test after each turn** on. Use **Test now** for a worktree whose agent runs elsewhere.
+- **A round says "Tests did not start".** The test command could not run on this computer, for example because it is written for Linux. Open
+  the round to read why. **Test command…** changes the command, but the merge queue uses it too: when it works there, leave it.
 - **A round says "no tests to run".** No tests touch the change and the merge queue has no test command. Set one under
   the merge queue settings.
 - **"A commit made after that round is already on a remote".** Back to last green would rewrite pushed work, so

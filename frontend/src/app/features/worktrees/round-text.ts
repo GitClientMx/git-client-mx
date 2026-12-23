@@ -1,5 +1,8 @@
-import { AgentRound, RoundState } from '../../core/wails/backend';
+import { AgentRound, RoundState, Snapshot } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
+
+/** Zoveel stappen toont de tijdlijn meteen; de oudere komen na een klik. */
+export const SHOWN_ENTRIES = 8;
 
 /** Een ronde met zijn nummer: 1 is de oudste die de app nog weet. */
 export interface NumberedRound {
@@ -22,7 +25,15 @@ export function roundResult(round: AgentRound): string {
     case RoundState.RoundPassed:
       return round.related ? 'touched tests passed' : 'tests passed';
     case RoundState.RoundFailed:
-      return round.timedOut ? 'tests timed out' : `tests failed (exit code ${round.exitCode})`;
+      if (round.timedOut) {
+        return 'tests timed out';
+      }
+
+      return round.failed.length > 0
+        ? `${plural(round.failed.length, 'test')}${round.failedCut ? ' or more' : ''} failed`
+        : `tests failed (exit code ${round.exitCode})`;
+    case RoundState.RoundNotStarted:
+      return 'tests did not start';
     case RoundState.RoundNoTests:
       return 'no tests to run';
     default:
@@ -30,8 +41,8 @@ export function roundResult(round: AgentRound): string {
   }
 }
 
-/** De toon van een ronde, voor de kleur in de strip. */
-export function roundTone(round: AgentRound): 'ok' | 'bad' | 'busy' | 'muted' {
+/** De toon van een ronde, voor zijn kleur in de tijdlijn. */
+export function roundTone(round: AgentRound): 'ok' | 'bad' | 'warn' | 'busy' | 'muted' {
 
   switch (round.state) {
     case RoundState.RoundPassed:
@@ -40,6 +51,8 @@ export function roundTone(round: AgentRound): 'ok' | 'bad' | 'busy' | 'muted' {
       return 'bad';
     case RoundState.RoundRunning:
       return 'busy';
+    case RoundState.RoundNotStarted:
+      return 'warn';
     default:
       return 'muted';
   }
@@ -121,8 +134,92 @@ export function shotBefore(rounds: readonly NumberedRound[], num: number): Numbe
   return rounds.filter((entry) => entry.num < num && entry.round.shot).at(-1) ?? null;
 }
 
-/** De uitslag van de ronde na de opdracht met snapshot `point` (41), of null als die ronde er niet is. */
-export function roundAfter(rounds: readonly AgentRound[], point: string): AgentRound | null {
+/**
+ * Een stap in de tijdlijn van een agent: een ronde (of een paar gelijke achter elkaar), of een opdracht waar geen ronde bij hoort.
+ * `point` is de snapshot van vlak voor de opdracht, om naar terug te spoelen; null als die er niet (meer) is.
+ */
+export interface TimelineEntry {
+  id: string;
+  time: Date;
+  prompt: string;
+  /** De rondes, de oudste eerst; leeg bij alleen een opdracht. */
+  rounds: readonly NumberedRound[];
+  point: Snapshot | null;
+}
 
-  return rounds.find((round) => round.point === point) ?? null;
+/** Rondes waarin niets gebeurde en die hetzelfde afliepen, zeggen samen net zoveel als apart. */
+function alike(a: AgentRound, b: AgentRound): boolean {
+
+  const idle = (round: AgentRound): boolean => !round.changed && round.commits.length === 0 && !round.shot;
+
+  return idle(a) && idle(b) && a.prompt === b.prompt && a.state === b.state && a.exitCode === b.exitCode;
+}
+
+/** De stappen van de tijdlijn, de nieuwste eerst, uit de rondes en de snapshots van vlak voor elke opdracht. */
+export function timelineEntries(rounds: readonly NumberedRound[], points: readonly Snapshot[]): TimelineEntry[] {
+
+  const byHash = new Map(points.map((point) => [point.hash, point]));
+  const entries: TimelineEntry[] = [];
+
+  for (const entry of rounds) {
+    const { round } = entry;
+    const previous = entries.at(-1);
+    const last = previous?.rounds.at(-1);
+    const together = last !== undefined && alike(last.round, round);
+
+    if (together) {
+      entries.pop();
+    }
+
+    entries.push({
+      id: round.id,
+      time: new Date(round.started),
+      prompt: round.prompt,
+      rounds: together ? [...(previous?.rounds ?? []), entry] : [entry],
+      point: byHash.get(round.point) ?? null,
+    });
+  }
+
+  const tested = new Set(rounds.map(({ round }) => round.point));
+
+  for (const point of points) {
+    if (!tested.has(point.hash)) {
+      entries.push({ id: point.hash, time: new Date(point.time), prompt: point.prompt, rounds: [], point });
+    }
+  }
+
+  return entries.sort((a, b) => b.time.getTime() - a.time.getTime());
+}
+
+/** Hoe de rondes samen heten: "Round 3", of "Rounds 1 to 3". */
+export function roundsName(rounds: readonly NumberedRound[]): string {
+
+  const first = rounds.at(0)?.num ?? 0;
+  const last = rounds.at(-1)?.num ?? 0;
+
+  return first === last ? `Round ${last}` : `Rounds ${first} to ${last}`;
+}
+
+/** Hoe het er met de tests voor staat, naast de kop van de tijdlijn. */
+export function timelineSummary(rounds: readonly NumberedRound[]): string {
+
+  if (rounds.length === 0) {
+    return 'No rounds yet';
+  }
+
+  const count = plural(rounds.length, 'round');
+  const finished = rounds.filter(({ round }) => round.state === RoundState.RoundPassed || round.state === RoundState.RoundFailed);
+  const latest = finished.at(-1);
+
+  if (latest === undefined) {
+    return `${count}, none tested`;
+  }
+
+  if (latest.round.state === RoundState.RoundPassed) {
+    return `${count}, the tests passed in round ${latest.num}`;
+  }
+
+  const green = finished.filter(({ round }) => round.state === RoundState.RoundPassed).at(-1);
+
+  return green === undefined ? `${count}, none passed yet` : `${count}, last green is round ${green.num}`;
 }

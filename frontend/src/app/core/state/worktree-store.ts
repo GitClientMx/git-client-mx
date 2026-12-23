@@ -22,6 +22,15 @@ import { DiffLoader } from './diff-loader';
  */
 export const WORKTREE_POLL_MS = 5000;
 
+/** De twee lijsten met bestanden van een worktree: nog niet gecommit, of in de commits van zijn branch. */
+export type FileScope = 'uncommitted' | 'committed';
+
+/** Verandert als er in de werkmap iets verandert; de backend kijkt voor `lastActivity` naar de tijden van de bestanden. */
+function workKeyOf(worktree: WorktreeInfo): string {
+
+  return `${worktree.changed}\n${new Date(worktree.lastActivity).getTime()}`;
+}
+
 /**
  * De worktrees van de geopende repository voor de agent-cockpit: de lijst, vergeleken met de
  * branch van de tab, en van de gekozen worktree de bestanden en de diff tegenover die basis.
@@ -46,7 +55,9 @@ export class WorktreeStore {
   private readonly selectedGroupName = signal<string | null>(null);
   private readonly filesState = signal<CommitFile[] | null>(null);
   private readonly filesErrorState = signal<AppError | null>(null);
+  private readonly uncommittedState = signal<CommitFile[] | null>(null, { equal: sameValue });
   private readonly selectedFileState = signal<CommitFile | null>(null);
+  private readonly selectedScopeState = signal<FileScope>('committed');
   private readonly pane = new DiffLoader();
   private readonly action = ActionState.toasting(this.toasts);
 
@@ -60,6 +71,12 @@ export class WorktreeStore {
    * commit staan, maar schuift de basis eroverheen.
    */
   private filesKey: string | null = null;
+  /** Waarvoor het ongecommitte werk geladen is: hoeveel bestanden, en wanneer er het laatst een veranderde. */
+  private workKey: string | null = null;
+  /** De bestanden uit de commits moeten nog (opnieuw) opgehaald worden. */
+  private filesStale = false;
+  /** Alleen bestanden uit commits openen; zie `select`. */
+  private committedOnly = false;
   private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** De worktrees; de hoofdwerkmap eerst. */
@@ -81,9 +98,14 @@ export class WorktreeStore {
   readonly groups = computed(() => this.listState()?.groups ?? []);
   /** De gekozen groep pogingen: rechts staat dan de vergelijking, in plaats van één worktree. */
   readonly selectedGroup = computed(() => this.groups().find((group) => group.name === this.selectedGroupName()) ?? null);
+  /** Wat de commits van de gekozen worktree veranderden; `null` tot het geladen is. */
   readonly files = this.filesState.asReadonly();
+  /** Wat er in de gekozen worktree nog niet gecommit is; `null` tot het geladen is. */
+  readonly uncommitted = this.uncommittedState.asReadonly();
   readonly filesError = this.filesErrorState.asReadonly();
   readonly selectedFile = this.selectedFileState.asReadonly();
+  /** Uit welke lijst het gekozen bestand komt: hetzelfde pad kan in allebei staan. */
+  readonly selectedScope = this.selectedScopeState.asReadonly();
   readonly diff = this.pane.diff;
   readonly diffLoading = this.pane.loading;
   readonly diffError = this.pane.error;
@@ -99,7 +121,7 @@ export class WorktreeStore {
         const file = this.selectedFileState();
 
         if (file !== null) {
-          this.selectFile(file);
+          this.selectFile(file, this.selectedScopeState());
         }
       });
     });
@@ -166,51 +188,33 @@ export class WorktreeStore {
   }
 
   /**
-   * Kiest een worktree en laadt wat zijn branch veranderde. Het bestand `keepFile` blijft gekozen
-   * als het er nog bij hoort; anders wordt het het eerste.
+   * Kiest een worktree en laadt wat er veranderde: ongecommit en in de commits van zijn branch. Het bestand `keepFile` staat dan
+   * open, of anders het eerste. Met `committedOnly` gaat er nooit een ongecommit bestand open: een review gaat over de commits.
    */
-  select(path: string | null, keepFile: string | null = null): void {
+  select(path: string | null, keepFile: string | null = null, committedOnly = false): void {
 
     if (path !== null) {
       this.selectedGroupName.set(null);
     }
 
-    const root = this.root();
-    const isCurrent = this.detailRequest.next();
     const worktree = this.worktrees().find((item) => item.path === path) ?? null;
 
     this.selectedPath.set(path);
     this.filesState.set(null);
+    this.uncommittedState.set(null);
     this.filesErrorState.set(null);
-    this.selectedFileState.set(null);
-    this.pane.clear();
-    this.filesKey = worktree === null ? null : this.filesKeyOf(worktree);
+    this.committedOnly = committedOnly;
+    this.closeFile();
 
-    // De worktree van deze tab is de basis zelf; zonder commits valt er niets te vergelijken.
-    if (root === null || worktree === null || worktree.current || worktree.head === '') {
-      this.filesState.set(worktree === null ? null : []);
+    if (worktree === null) {
+      this.detailRequest.invalidate();
+      this.filesKey = null;
+      this.workKey = null;
 
       return;
     }
 
-    this.backend.worktreeFiles(root, worktree.path).then(
-      (files) => {
-        if (isCurrent()) {
-          this.filesState.set(files);
-
-          const file = files.find((item) => item.path === keepFile) ?? files.at(0);
-
-          if (file !== undefined) {
-            this.selectFile(file);
-          }
-        }
-      },
-      (error: unknown) => {
-        if (isCurrent()) {
-          this.filesErrorState.set(toAppError(error));
-        }
-      },
-    );
+    void this.loadFiles(worktree, true, keepFile);
   }
 
   /** Kiest een groep pogingen: rechts komt de vergelijking, en geen worktree is meer gekozen. */
@@ -234,13 +238,14 @@ export class WorktreeStore {
     return worktree.group === '' ? null : (this.groups().find((group) => group.name === worktree.group) ?? null);
   }
 
-  /** Kiest een bestand van de gekozen worktree en laadt de diff. */
-  selectFile(file: CommitFile): void {
+  /** Kiest een bestand van de gekozen worktree en laadt de diff; `scope` zegt uit welke van de twee lijsten het komt. */
+  selectFile(file: CommitFile, scope: FileScope = 'committed'): void {
 
     const root = this.root();
     const path = this.selectedPath();
 
     this.selectedFileState.set(file);
+    this.selectedScopeState.set(scope);
 
     if (root === null || path === null) {
       this.pane.clear();
@@ -248,7 +253,21 @@ export class WorktreeStore {
       return;
     }
 
-    void this.pane.load(async () => ({ diff: await this.backend.worktreeDiff(root, path, file.path, file.origPath, this.preferences.ignoreWhitespace()), images: null }));
+    const ignoreWhitespace = this.preferences.ignoreWhitespace();
+
+    void this.pane.load(async () => ({
+      diff: await (scope === 'uncommitted'
+        ? this.backend.worktreeUncommittedDiff(root, path, file.path, file.origPath, ignoreWhitespace)
+        : this.backend.worktreeDiff(root, path, file.path, file.origPath, ignoreWhitespace)),
+      images: null,
+    }));
+  }
+
+  /** Geen bestand meer gekozen: de diff gaat dicht. */
+  closeFile(): void {
+
+    this.selectedFileState.set(null);
+    this.pane.clear();
   }
 
   /**
@@ -592,8 +611,103 @@ export class WorktreeStore {
       return;
     }
 
-    if (this.filesKeyOf(current) !== this.filesKey) {
-      this.select(current.path, this.selectedFileState()?.path ?? null);
+    const committed = this.filesKeyOf(current) !== this.filesKey;
+
+    if (committed || workKeyOf(current) !== this.workKey) {
+      void this.loadFiles(current, committed);
+    }
+  }
+
+  /**
+   * Haalt de bestanden van de gekozen worktree op: het ongecommitte werk, en met `committed` ook wat zijn commits veranderden.
+   * Wat er al staat, blijft staan tot het nieuwe er is: terwijl een agent werkt, loopt dit elke paar seconden.
+   */
+  private async loadFiles(worktree: WorktreeInfo, committed: boolean, keepFile: string | null = null): Promise<void> {
+
+    const root = this.root();
+    const isCurrent = this.detailRequest.next();
+    const first = this.uncommittedState() === null;
+
+    // Blijft staan tot het gelukt is: deze keer kan een vorige vervangen die de commits nog aan het ophalen was.
+    this.filesStale ||= committed;
+
+    this.filesKey = this.filesKeyOf(worktree);
+    this.workKey = workKeyOf(worktree);
+
+    // De worktree van deze tab is de basis zelf; zonder commits valt er niets te vergelijken.
+    if (root === null || worktree.current || worktree.head === '') {
+      this.filesState.set([]);
+      this.uncommittedState.set([]);
+
+      return;
+    }
+
+    try {
+      const [files, uncommitted] = await Promise.all([
+        this.filesStale ? this.backend.worktreeFiles(root, worktree.path) : null,
+        worktree.changed > 0 ? this.backend.worktreeUncommitted(root, worktree.path) : [],
+      ]);
+
+      if (!isCurrent()) {
+        return;
+      }
+
+      if (files !== null) {
+        this.filesState.set(files);
+        this.filesStale = false;
+      }
+
+      this.uncommittedState.set(uncommitted);
+      this.filesErrorState.set(null);
+      this.keepFile(files !== null, first ? { path: keepFile } : null);
+    } catch (error) {
+      if (isCurrent()) {
+        this.filesErrorState.set(toAppError(error));
+        // Bij de volgende keer kijken opnieuw proberen.
+        this.filesKey = null;
+      }
+    }
+  }
+
+  /**
+   * Het open bestand blijft open met zijn nieuwe diff, ook als het intussen gecommit is. `first` is er alleen de eerste keer na het
+   * kiezen van een worktree: dan gaat dat bestand open, of anders het eerste. `reloaded` zegt of de lijst uit de commits nieuw is.
+   */
+  private keepFile(reloaded: boolean, first: { path: string | null } | null): void {
+
+    const uncommitted = this.committedOnly ? [] : (this.uncommittedState() ?? []);
+    const committed = this.filesState() ?? [];
+    const open = this.selectedFileState();
+    const scope = this.selectedScopeState();
+    const path = open?.path ?? first?.path ?? null;
+
+    if (open !== null && scope === 'committed' && !reloaded) {
+      return;
+    }
+
+    const lists: { scope: FileScope; files: CommitFile[] }[] = [{ scope: 'uncommitted', files: uncommitted }, { scope: 'committed', files: committed }];
+
+    // Bij een open bestand gaat de lijst waar het uit kwam voor.
+    if (open !== null && scope === 'committed') {
+      lists.reverse();
+    }
+
+    for (const list of lists) {
+      const file = list.files.find((item) => item.path === path);
+
+      if (file !== undefined) {
+        this.selectFile(file, list.scope);
+
+        return;
+      }
+    }
+
+    const start = first === null ? undefined : lists.find((list) => list.files.length > 0);
+
+    if (start === undefined) {
+      this.closeFile();
+    } else {
+      this.selectFile(start.files[0], start.scope);
     }
   }
 

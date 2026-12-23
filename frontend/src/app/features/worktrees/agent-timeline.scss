@@ -1,0 +1,244 @@
+@use '../../../styles/text';
+
+// De tijdlijn van een agent: links de tijd, dan de lijn met een stip per stap, en rechts de kaarten.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.caps {
+  @extend %caps;
+}
+
+$time-width: 48px;
+$dot: 12px;
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-left: calc(#{$time-width + $dot} + var(--space-3) * 2);
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__summary {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
+    font-size: var(--font-size-sm);
+  }
+}
+
+.line {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: grid;
+    position: relative;
+    grid-template-columns: $time-width $dot minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    padding-bottom: var(--space-3);
+
+    // De lijn loopt van stip naar stip, dus niet voorbij de laatste.
+    &:not(:last-child)::before {
+      position: absolute;
+      top: 24px;
+      bottom: -14px;
+      left: calc(#{$time-width + $dot * 0.5 - 1px} + var(--space-3));
+      width: 2px;
+      background: var(--color-border);
+      content: '';
+    }
+  }
+
+  &__time {
+    padding-top: 12px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    text-align: right;
+  }
+
+  &__dot {
+    position: relative;
+    width: $dot;
+    height: $dot;
+    margin-top: 14px;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+
+    &--now,
+    &--busy {
+      background: var(--color-accent);
+    }
+
+    &--ok {
+      background: var(--color-success);
+    }
+
+    &--bad {
+      background: var(--color-danger);
+    }
+
+    &--warn {
+      background: var(--color-warning);
+    }
+  }
+
+  &__more {
+    @extend %link;
+
+    justify-self: start;
+    padding: 10px 0;
+  }
+}
+
+.entry {
+  @extend %card;
+
+  min-width: 0;
+  overflow: hidden;
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px var(--space-4);
+
+    &--button {
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover {
+        background: var(--color-bg-hover);
+      }
+
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  &__sub {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+}
+
+.now {
+  &__group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__commit {
+    display: flex;
+    gap: var(--space-2);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__note {
+    margin: 0;
+    padding: 0 var(--space-4) var(--space-3);
+    font-size: var(--font-size-sm);
+
+    &--error {
+      color: var(--color-danger);
+    }
+  }
+}
+
+.step {
+  &__prompt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__result {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+
+    &--ok {
+      color: var(--color-success);
+    }
+
+    &--bad {
+      color: var(--color-danger);
+    }
+
+    &--warn {
+      color: var(--color-warning);
+    }
+
+    &--busy {
+      color: var(--color-accent);
+    }
+  }
+
+  &__chevron {
+    display: flex;
+    color: var(--color-text-muted);
+    transform: rotate(-90deg);
+
+    &--open {
+      transform: none;
+    }
+  }
+}
+
+.asked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+
+  &__text {
+    max-width: 80ch;
+    max-height: 240px;
+    margin: 0;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}

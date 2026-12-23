@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { agentWorktree, createFakeBackend, FakeBackend, provideFakeBackend, REPOSITORY, worktree, worktreeList } from '../../testing/fake-backend';
 import { lastErrorToast, lastSuccessText, messageOf, successToasts } from '../../testing/toasts';
 import { AppError } from '../wails/app-error';
-import { ChangeKind, CommitFile } from '../wails/backend';
+import { ChangeKind, CommitFile, WorktreeInfo } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { WORKTREE_POLL_MS, WorktreeStore } from './worktree-store';
 
@@ -153,6 +153,53 @@ describe('WorktreeStore', () => {
     await vi.waitFor(() => expect(backend.worktreeFiles).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(store.files()).toEqual([]));
     expect(store.selectedFile()).toBeNull();
+  });
+
+  it('opent eerst een ongecommit bestand, en volgt het als de agent verder schrijft of commit', async () => {
+    const path = agentWorktree('one').path;
+    const at = (changed: number, minute: number, head = 'c'): WorktreeInfo =>
+      agentWorktree('one', { changed, head: head.repeat(40), lastActivity: new Date(`2026-11-18T09:0${minute}:00Z`) });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), at(1, 1)]));
+    backend.worktreeUncommitted.mockResolvedValue([FILES[1]]);
+    await open();
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[1]));
+    expect(store.selectedScope()).toBe('uncommitted');
+    expect(backend.worktreeUncommittedDiff).toHaveBeenCalledExactlyOnceWith(REPOSITORY.root, path, FILES[1].path, FILES[1].origPath, false);
+
+    // De agent schrijft verder: alleen het ongecommitte werk komt opnieuw, met de diff.
+    backend.worktreeFiles.mockClear();
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), at(1, 2)]));
+    await store.load();
+    await vi.waitFor(() => expect(backend.worktreeUncommittedDiff).toHaveBeenCalledTimes(2));
+    expect(backend.worktreeFiles).not.toHaveBeenCalled();
+
+    // Hij commit: hetzelfde bestand staat nu open uit de commits.
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), at(0, 3, 'd')]));
+    await store.load();
+    await vi.waitFor(() => expect(store.selectedScope()).toBe('committed'));
+    expect(store.selectedFile()).toEqual(FILES[1]);
+  });
+
+  it('laat een gesloten bestand dicht, en opent voor een review alleen gecommit werk', async () => {
+    const one = agentWorktree('one', { changed: 1 });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+    backend.worktreeUncommitted.mockResolvedValue([FILES[1]]);
+    await open();
+    await vi.waitFor(() => expect(store.selectedFile()).not.toBeNull());
+
+    store.closeFile();
+    backend.worktreeUncommitted.mockClear();
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), { ...one, changed: 2 }]));
+    await store.load();
+    await vi.waitFor(() => expect(backend.worktreeUncommitted).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(store.selectedFile()).toBeNull();
+
+    store.select(one.path, null, true);
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(FILES[0]));
+    expect(store.selectedScope()).toBe('committed');
   });
 
   it('meldt not_merged als de worktree weg is maar de branch nog commits heeft', async () => {

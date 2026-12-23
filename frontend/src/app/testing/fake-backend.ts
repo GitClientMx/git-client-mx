@@ -1088,6 +1088,8 @@ export function createFakeBackend(): FakeBackend {
     worktrees: () => vi.fn<Backend['worktrees']>(() => Promise.resolve(worktreeList())),
     worktreeFiles: () => vi.fn<Backend['worktreeFiles']>().mockResolvedValue([]),
     worktreeDiff: () => vi.fn<Backend['worktreeDiff']>().mockResolvedValue(EMPTY_DIFF),
+    worktreeUncommitted: () => vi.fn<Backend['worktreeUncommitted']>().mockResolvedValue([]),
+    worktreeUncommittedDiff: () => vi.fn<Backend['worktreeUncommittedDiff']>().mockResolvedValue(EMPTY_DIFF),
     createWorktree: () => vi.fn<Backend['createWorktree']>((_root, name) => Promise.resolve(`${REPOSITORY.root}\\.claude\\worktrees\\${name}`)),
     removeWorktree: () => vi.fn<Backend['removeWorktree']>().mockResolvedValue(undefined),
     pruneWorktrees: () => vi.fn<Backend['pruneWorktrees']>().mockResolvedValue(undefined),
