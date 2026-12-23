@@ -1,3 +1,6 @@
+import { TestBed } from '@angular/core/testing';
+
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { AppError } from '../wails/app-error';
 import { FileDiff } from '../wails/backend';
 import { DiffLoader, LoadedDiff } from './diff-loader';
@@ -13,9 +16,18 @@ function loaded(diff: FileDiff): LoadedDiff {
 
 describe('DiffLoader', () => {
 
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  function create(replacing?: (next: FileDiff | null) => void): DiffLoader {
+
+    return TestBed.runInInjectionContext(() => new DiffLoader(replacing));
+  }
+
   it('laat bij twee vragen na elkaar alleen het antwoord op de laatste tellen', async () => {
 
-    const loader = new DiffLoader();
+    const loader = create();
     let answer: (value: LoadedDiff) => void = () => undefined;
     const slow = loader.load(() => new Promise((resolve) => (answer = resolve)));
 
@@ -30,7 +42,7 @@ describe('DiffLoader', () => {
   it('wist de diff bij een fout, en alles bij clear', async () => {
 
     const seen: (FileDiff | null)[] = [];
-    const loader = new DiffLoader((next) => seen.push(next));
+    const loader = create((next) => seen.push(next));
 
     await loader.load(() => Promise.resolve(loaded(NEW)));
     await loader.load(() => Promise.reject(new AppError('unknown', 'nee')));
@@ -41,5 +53,40 @@ describe('DiffLoader', () => {
 
     loader.clear();
     expect(loader.error()).toBeNull();
+  });
+
+  it('haalt de getoonde diff opnieuw op als witruimte negeren aan of uit gaat, en alleen dan', async () => {
+
+    const preferences = TestBed.inject(DiffPreferences);
+    const loader = create();
+    const task = vi.fn((ignoreWhitespace: boolean) => Promise.resolve(loaded(ignoreWhitespace ? NEW : OLD)));
+
+    await loader.load(task);
+    TestBed.tick();
+
+    // Het effect liep pas na load(): dat is geen andere keuze, dus niet nog eens.
+    expect(task.mock.calls).toEqual([[false]]);
+
+    preferences.toggleWhitespace();
+    TestBed.tick();
+
+    await vi.waitFor(() => expect(loader.diff()).toBe(NEW));
+    expect(task.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('haalt na clear niets meer op als witruimte omgaat', async () => {
+
+    const preferences = TestBed.inject(DiffPreferences);
+    const loader = create();
+    const task = vi.fn(() => Promise.resolve(loaded(NEW)));
+
+    TestBed.tick();
+    await loader.load(task);
+    loader.clear();
+    preferences.toggleWhitespace();
+    TestBed.tick();
+
+    expect(task).toHaveBeenCalledTimes(1);
+    expect(loader.diff()).toBeNull();
   });
 });

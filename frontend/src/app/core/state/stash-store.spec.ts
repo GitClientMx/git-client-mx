@@ -9,6 +9,7 @@ import { RepositoryStore } from './repository-store';
 import { StashStore, stashTitle } from './stash-store';
 import { allowHeavySpec } from '../../testing/heavy-spec';
 import { lastErrorText, lastSuccessText } from '../../testing/toasts';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 
 // Zwaar: de eerste test laadt lazy chunks en rendert veel in jsdom; zie testing/heavy-spec.ts.
 allowHeavySpec();
@@ -36,6 +37,16 @@ describe('StashStore', () => {
 
     store.selectFile(STASH_FILES[1]);
     expect(backend.stashDiff).toHaveBeenLastCalledWith(REPOSITORY.root, 'c'.repeat(40), 'nieuw.txt', '', true, false);
+  });
+
+  it('haalt de diff van het gekozen bestand opnieuw op als witruimte negeren aan gaat', async () => {
+    await vi.waitFor(() => expect(store.selectedFile()).toEqual(STASH_FILES[0]));
+    backend.stashDiff.mockClear();
+
+    TestBed.inject(DiffPreferences).toggleWhitespace();
+    TestBed.tick();
+
+    expect(backend.stashDiff).toHaveBeenCalledExactlyOnceWith(REPOSITORY.root, 'c'.repeat(40), 'a.txt', '', false, true);
   });
 
   it('laat bij twee vragen voor hetzelfde bestand het oudste antwoord niet winnen', async () => {

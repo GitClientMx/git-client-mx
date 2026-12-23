@@ -1,6 +1,5 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { folderName } from '../../shared/paths';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, Snapshot, SnapshotReason } from '../wails/backend';
@@ -11,7 +10,7 @@ import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
 import { onRepositorySwitch } from './on-repository-switch';
-import { DiffLoader, withImages } from './diff-loader';
+import { commitFileDiff, FilePane } from './file-pane';
 
 /** Hoe lang de backend snapshots bewaart (SnapshotDays in internal/services/snapshots.go). */
 export const SNAPSHOT_DAYS = 7;
@@ -68,7 +67,6 @@ export class SnapshotStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
-  private readonly preferences = inject(DiffPreferences);
   private readonly toasts = inject(ToastStore);
   private readonly action = ActionState.toasting(this.toasts);
 
@@ -79,8 +77,12 @@ export class SnapshotStore {
   private readonly selectedHashState = signal<string | null>(null);
   private readonly detailsState = signal<CommitDetails | null>(null);
   private readonly detailsErrorState = signal<AppError | null>(null);
-  private readonly selectedFileState = signal<CommitFile | null>(null);
-  private readonly pane = new DiffLoader();
+  private readonly pane = new FilePane<CommitFile>((file) => {
+    const root = this.root();
+    const hash = this.detailsState()?.hash ?? null;
+
+    return root === null || hash === null ? null : commitFileDiff(this.backend, root, hash, file);
+  });
 
   private readonly root = this.repositories.root;
   private readonly listRequest = new Latest();
@@ -92,7 +94,7 @@ export class SnapshotStore {
   readonly onlyCurrent = this.onlyCurrentState.asReadonly();
   readonly details = this.detailsState.asReadonly();
   readonly detailsError = this.detailsErrorState.asReadonly();
-  readonly selectedFile = this.selectedFileState.asReadonly();
+  readonly selectedFile = this.pane.file;
   readonly diff = this.pane.diff;
   readonly images = this.pane.images;
   readonly diffLoading = this.pane.loading;
@@ -114,11 +116,6 @@ export class SnapshotStore {
   });
 
   constructor() {
-
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => void this.loadDiff());
-    });
 
     // Bij een andere repository opnieuw beginnen; de eerste keer is het dezelfde.
     onRepositorySwitch(this.root, () => this.reset());
@@ -197,8 +194,7 @@ export class SnapshotStore {
   /** Kiest een bestand van de gekozen snapshot en laadt de diff ervan. */
   selectFile(file: CommitFile | null): void {
 
-    this.selectedFileState.set(file);
-    void this.loadDiff();
+    this.pane.select(file);
   }
 
   /** Maakt nu een snapshot van de werkmap. */
@@ -320,25 +316,6 @@ export class SnapshotStore {
         this.detailsErrorState.set(toAppError(error));
       }
     }
-  }
-
-  private async loadDiff(): Promise<void> {
-
-    const root = this.root();
-    const hash = this.detailsState()?.hash ?? null;
-    const file = this.selectedFileState();
-
-    if (root === null || hash === null || file === null) {
-      this.pane.clear();
-
-      return;
-    }
-
-    await this.pane.load(async () => {
-      const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath, this.preferences.ignoreWhitespace());
-
-      return withImages(diff, file.path, () => this.backend.commitImages(root, hash, file.path, file.origPath));
-    });
   }
 
   private reset(): void {

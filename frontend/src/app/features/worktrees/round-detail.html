@@ -76,7 +76,7 @@
     <app-changed-files
       label="Changed in this round"
       [files]="list"
-      [open]="openFile()?.path ?? null"
+      [open]="pane.file()?.path ?? null"
       [diff]="pane.diff()"
       [loading]="pane.loading()"
       [error]="pane.error()"

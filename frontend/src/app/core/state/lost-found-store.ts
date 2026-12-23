@@ -1,13 +1,12 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, Reflog, ReflogEntry } from '../wails/backend';
-import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { RepositoryStore } from './repository-store';
 import { whenRepositoryChanged } from './when-repository-changed';
 import { onRepositorySwitch } from './on-repository-switch';
-import { DiffLoader, withImages } from './diff-loader';
+import { commitFileDiff, FilePane } from './file-pane';
 
 /** Hoeveel dagen de backend terugkijkt (ReflogDays in internal/services/reflog.go). */
 export const REFLOG_DAYS = 30;
@@ -60,7 +59,6 @@ export class LostFoundStore {
 
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
-  private readonly preferences = inject(DiffPreferences);
 
   private readonly reflogState = signal<Reflog | null>(null);
   private readonly loadingState = signal(false);
@@ -70,8 +68,12 @@ export class LostFoundStore {
   private readonly selectedKeyState = signal<string | null>(null);
   private readonly detailsState = signal<CommitDetails | null>(null);
   private readonly detailsErrorState = signal<AppError | null>(null);
-  private readonly selectedFileState = signal<CommitFile | null>(null);
-  private readonly pane = new DiffLoader();
+  private readonly pane = new FilePane<CommitFile>((file) => {
+    const root = this.root();
+    const hash = this.detailsState()?.hash ?? null;
+
+    return root === null || hash === null ? null : commitFileDiff(this.backend, root, hash, file);
+  });
 
   private readonly root = this.repositories.root;
   private readonly listRequest = new Latest();
@@ -83,7 +85,7 @@ export class LostFoundStore {
   readonly onlyLost = this.onlyLostState.asReadonly();
   readonly details = this.detailsState.asReadonly();
   readonly detailsError = this.detailsErrorState.asReadonly();
-  readonly selectedFile = this.selectedFileState.asReadonly();
+  readonly selectedFile = this.pane.file;
   readonly diff = this.pane.diff;
   readonly images = this.pane.images;
   readonly diffLoading = this.pane.loading;
@@ -121,11 +123,6 @@ export class LostFoundStore {
   });
 
   constructor() {
-
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => void this.loadDiff());
-    });
 
     // Bij een andere repository opnieuw beginnen; de eerste keer is het dezelfde.
     onRepositorySwitch(this.root, () => this.reset());
@@ -209,8 +206,7 @@ export class LostFoundStore {
   /** Kiest een bestand in de commit van de gekozen regel en laadt de diff ervan. */
   selectFile(file: CommitFile | null): void {
 
-    this.selectedFileState.set(file);
-    void this.loadDiff();
+    this.pane.select(file);
   }
 
   private async loadDetails(hash: string | null): Promise<void> {
@@ -238,25 +234,6 @@ export class LostFoundStore {
         this.detailsErrorState.set(toAppError(error));
       }
     }
-  }
-
-  private async loadDiff(): Promise<void> {
-
-    const root = this.root();
-    const hash = this.detailsState()?.hash ?? null;
-    const file = this.selectedFileState();
-
-    if (root === null || hash === null || file === null) {
-      this.pane.clear();
-
-      return;
-    }
-
-    await this.pane.load(async () => {
-      const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath, this.preferences.ignoreWhitespace());
-
-      return withImages(diff, file.path, () => this.backend.commitImages(root, hash, file.path, file.origPath));
-    });
   }
 
   private reset(): void {
