@@ -2,6 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { Resource } from '../../core/state/resource';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, BackendEvent, ForgeRepository, Operation, SyncOperation, SyncProgress } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
@@ -394,10 +395,12 @@ export class CloneDialog {
   /** Het kiezen uit de repositories bij een forge. */
   protected readonly picking = signal(false);
   protected readonly host = signal('github.com');
-  protected readonly repositories = signal<ForgeRepository[] | null>(null);
+  /** De repositories van de gebruiker bij de host; alleen het antwoord op de laatste vraag telt. */
+  private readonly list = new Resource<ForgeRepository[] | null>(null, { clearOnError: true });
+  protected readonly repositories = this.list.value;
   protected readonly filter = signal('');
-  protected readonly loadingList = signal(false);
-  private readonly listError = signal<AppError | null>(null);
+  protected readonly loadingList = this.list.loading;
+  private readonly listError = this.list.error;
   protected readonly listProblem = computed(() => {
     const error = this.listError();
 
@@ -478,17 +481,10 @@ export class CloneDialog {
 
   protected async loadList(): Promise<void> {
 
-    this.loadingList.set(true);
-    this.listError.set(null);
-    this.repositories.set(null);
+    const host = this.host().trim();
 
-    try {
-      this.repositories.set(await this.backend.forgeRepositories(this.host().trim()));
-    } catch (error) {
-      this.listError.set(toAppError(error));
-    } finally {
-      this.loadingList.set(false);
-    }
+    this.list.reset();
+    await this.list.load(() => this.backend.forgeRepositories(host));
   }
 
   /** Kiest een repository: het adres komt in het veld, de naam van de map volgt. */
