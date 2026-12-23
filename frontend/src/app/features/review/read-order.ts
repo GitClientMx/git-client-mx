@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 
 import { AssistantStore } from '../../core/state/assistant-store';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { ActionState } from '../../core/state/action-state';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, ReadEntry, ReadOrder } from '../../core/wails/backend';
 import { describeCaught } from '../../core/wails/error-messages';
@@ -56,7 +57,8 @@ export class ReadOrderList {
   protected readonly onlyUnread = signal(false);
   /** De zin van Claude per bestand; een hulp naast de diff, nooit een oordeel. */
   protected readonly reasons = signal<ReadonlyMap<string, string>>(new Map());
-  protected readonly asking = signal(false);
+  private readonly why = ActionState.toasting(this.toasts);
+  protected readonly asking = this.why.busy;
   /** De knop "alles gelezen" vraagt eerst een tweede klik: het vinkje is de enige controle die de gebruiker heeft. */
   protected readonly confirmingAll = signal(false);
   protected readonly canAsk = computed(() => this.assistant.heavyReady() && (this.order()?.entries.length ?? 0) > 0);
@@ -117,22 +119,14 @@ export class ReadOrderList {
     const source = this.source();
     const [from, to, mergeBase] = source.kind === 'range' ? [source.base, source.head, true] : [source.from, source.to, false];
 
-    this.asking.set(true);
+    const result = await this.why.run(() => this.sending.run({
+      root,
+      preview: () => this.backend.previewFileReasons(root, this.branch(), from, to, mergeBase),
+      send: (id, excluded) => this.backend.sendFileReasons(root, id, excluded),
+    }));
 
-    try {
-      const answer = await this.sending.run({
-        root,
-        preview: () => this.backend.previewFileReasons(root, this.branch(), from, to, mergeBase),
-        send: (id, excluded) => this.backend.sendFileReasons(root, id, excluded),
-      });
-
-      if (answer !== null) {
-        this.reasons.set(new Map(answer.reasons.map((item) => [item.file, item.why])));
-      }
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.asking.set(false);
+    if (result.ok && result.value !== null) {
+      this.reasons.set(new Map(result.value.reasons.map((item) => [item.file, item.why])));
     }
   }
   /** Markeert alle ongelezen bestanden als gelezen, na een tweede klik. */
