@@ -20,7 +20,7 @@ export class ForgeUserStore {
   /** De gebruikersnaam op de forge; leeg als die niet bekend is. */
   readonly user = this.userState.asReadonly();
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   /** Of de forge kan zeggen wie de gebruiker is: alleen met een token. */
   private readonly knowsUser = computed(() => this.store.activity().supported && this.store.activity().hasToken);
   /** De laatste poging om de gebruiker op te halen mislukte: de volgende verversing probeert het opnieuw. */

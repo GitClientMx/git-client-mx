@@ -90,7 +90,7 @@ export class HotspotStore {
   private readonly allBranchesState = signal(this.stored.allBranches);
   private readonly thresholdsState = signal<HotspotThresholds>(this.stored.thresholds);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly request = new Latest();
   private running: Operation<HotspotReport> | null = null;
 

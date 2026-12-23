@@ -61,7 +61,7 @@ export class WorktreeStore {
   private readonly pane = new DiffLoader();
   private readonly action = ActionState.toasting(this.toasts);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly request = new Latest();
   private readonly detailRequest = new Latest();
   private loading = false;

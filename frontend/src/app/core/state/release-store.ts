@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { Backend, ReleasePageInfo, ReleasePlan, ReleaseRequest, ReleaseResult } from '../wails/backend';
 import { ActionState } from './action-state';
@@ -43,7 +43,7 @@ export class ReleaseStore {
 
   private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly watchState = signal<ReleaseWatch | null>(null);
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly timer = new Poller();
   /** Verhoogd bij elke nieuwe release en bij een andere repository: een oud antwoord telt dan niet. */
   private generation = 0;

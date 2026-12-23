@@ -28,7 +28,7 @@ export class CommitStore {
   private readonly suggestingState = signal(false);
   private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly reviewingState = signal(false);
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly signoffChanges = signal(0);
 
   /** Of commits in de geopende repository een Signed-off-by-regel krijgen. */

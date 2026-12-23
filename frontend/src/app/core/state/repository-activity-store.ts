@@ -71,7 +71,7 @@ export class RepositoryActivityStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly followedState = signal<FollowedPush | null>(null);
   private readonly finishedState = signal(false);
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   readonly activity = this.activityState.asReadonly();
   readonly loading = this.loadingState.asReadonly();

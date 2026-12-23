@@ -24,7 +24,7 @@ export class SemanticStore {
 
   private readonly report = new Resource<SemanticReport | null>(null, { equal: sameValue });
   private readonly action = ActionState.toasting(inject(ToastStore));
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** Het controlecommando van deze repository; leeg betekent dat de controle uit staat. */

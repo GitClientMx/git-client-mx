@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { Backend, BackendEvent, RemovedRoutine, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -19,7 +19,7 @@ export class RoutineStore {
 
   private readonly routines = new Resource<RoutineList | null>(null);
   private readonly busyState = signal(false);
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De routines en hun grens; `null` zolang ze niet zijn opgehaald. */
   readonly list = this.routines.value;

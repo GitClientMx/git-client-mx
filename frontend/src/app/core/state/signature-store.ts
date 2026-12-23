@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { Poller } from './poller';
 import { Backend, Signature } from '../wails/backend';
@@ -24,7 +24,7 @@ export class SignatureStore {
   private readonly repositories = inject(RepositoryStore);
 
   private readonly known = signal<Partial<Record<string, Signature | null>>>({});
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** Per commit-hash de handtekening, of `null` voor een commit zonder. */
   readonly signatures = this.known.asReadonly();

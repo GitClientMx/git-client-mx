@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 
 import { HistoryStore } from '../../core/state/history-store';
 import { Latest } from '../../core/state/latest';
@@ -42,7 +42,7 @@ export class ShallowNotice {
   private readonly backend = inject(Backend);
   private readonly history = inject(HistoryStore);
   private readonly repositories = inject(RepositoryStore);
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly request = new Latest();
 
   protected readonly sync = inject(SyncStore);

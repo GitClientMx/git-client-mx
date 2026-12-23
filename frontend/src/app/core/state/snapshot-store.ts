@@ -82,7 +82,7 @@ export class SnapshotStore {
   private readonly selectedFileState = signal<CommitFile | null>(null);
   private readonly pane = new DiffLoader();
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly listRequest = new Latest();
   private readonly detailsRequest = new Latest();
   private activated = false;

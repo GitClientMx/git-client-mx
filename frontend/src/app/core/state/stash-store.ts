@@ -63,7 +63,7 @@ export class StashStore {
   private readonly retryState = signal<Retry | null>(null);
   private readonly pendingState = signal<PendingStash | null>(null);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly request = new Latest();
   private readonly detailRequest = new Latest();
 

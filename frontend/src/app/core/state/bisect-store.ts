@@ -38,7 +38,7 @@ export class BisectStore {
   private readonly savedLog = signal(false);
   private readonly action = new ActionState();
   private readonly request = new Latest();
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** Of er een bisect loopt. */
   readonly active = computed(() => this.operations.operation()?.kind === OperationKind.OperationBisect);

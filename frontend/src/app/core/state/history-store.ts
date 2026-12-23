@@ -51,7 +51,7 @@ export class HistoryStore {
   private readonly pane = new DiffLoader();
   private readonly preferences = inject(DiffPreferences);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** Verhoogd bij elke nieuwe start; antwoorden van een eerdere start worden genegeerd. */
   private generation = 0;

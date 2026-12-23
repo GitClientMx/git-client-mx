@@ -24,7 +24,7 @@ export class IssueStore {
   private readonly request = new Latest();
   private readonly cache = new Map<number, Promise<IssueDetails | null>>();
   private readonly trackerCache = new Map<string, Promise<IssueDetails | null>>();
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De ingestelde trackers, in de volgorde van de gebruiker. */
   readonly trackers = this.trackersState.asReadonly();

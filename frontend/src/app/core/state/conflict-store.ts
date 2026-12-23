@@ -45,7 +45,7 @@ export class ConflictStore {
   private readonly request = new Latest();
   private readonly rememberRequest = new Latest();
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   /** Het pad van het gekozen bestand met een conflict, of `null`. */
   private readonly path = computed(() => {
     const selection = this.changes.selection();

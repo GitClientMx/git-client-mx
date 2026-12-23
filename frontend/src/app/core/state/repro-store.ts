@@ -22,7 +22,7 @@ export class ReproStore {
   private readonly loaded = signal<BisectRepro | null>(null);
   private readonly action = new ActionState();
   private readonly request = new Latest();
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De zoektocht die loopt of het laatst liep; `null` als er geen is. */
   readonly repro = this.loaded.asReadonly();

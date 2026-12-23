@@ -374,7 +374,7 @@ export class ComparePage {
     return this.worktrees.worktrees().find((worktree) => !worktree.current && worktree.branch === rev && worktree.ahead > 0 && !worktree.contained) ?? null;
   });
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /**
    * De commit waar elke branch, remote branch en tag nu op staat, volgens de lijst van Branches. Een naam

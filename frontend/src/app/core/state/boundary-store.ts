@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { AgentBoundary, Backend } from '../wails/backend';
@@ -23,7 +23,7 @@ export class BoundaryStore {
 
   private readonly list = new Resource<AgentBoundary[]>([], { clearOnError: true });
   private readonly busyState = signal(false);
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De grenzen, in de volgorde van de gebruiker. */
   readonly boundaries = this.list.value;
