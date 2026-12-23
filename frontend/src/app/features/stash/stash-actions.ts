@@ -6,6 +6,7 @@ import { Stash } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { showConflicts } from '../operation/show-conflicts';
 
 /**
  * Zet een stash terug; met `pop` wordt hij daarna weggegooid. Bij een conflict gaat de app naar
@@ -14,9 +15,7 @@ import { prompt } from '../../shared/ui/prompt-dialog';
  */
 export async function applyStash(store: StashStore, router: Router, stash: Stash, pop: boolean): Promise<void> {
 
-  if ((await store.apply(stash, pop)) === 'conflict') {
-    await router.navigateByUrl('/changes');
-  }
+  await showConflicts(router, await store.apply(stash, pop));
 }
 
 /** Gooit een stash weg na een vraag; `files` is het aantal bestanden erin, `null` als dat nog laadt. */

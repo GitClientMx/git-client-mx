@@ -363,6 +363,23 @@ describe('ComparePage', () => {
     expect([...root.querySelectorAll('.decision button')].map((b) => b.textContent?.trim())).toEqual(['Open in History', 'Merge into main…']);
   });
 
+  it('gaat na een merge die op een conflict stopt naar Changes', async () => {
+    backend.merge.mockRejectedValueOnce(new AppError('conflict', ''));
+    const root = await render();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    await vi.waitFor(() => expect(button(root, 'Merge into main…')).toBeDefined());
+    button(root, 'Merge into main…').click();
+
+    const overlay = (): ParentNode => document.querySelector('.cdk-overlay-container') ?? document;
+
+    await vi.waitFor(() => expect(overlay().querySelector('[role="dialog"]')?.textContent).toContain('Merge'));
+    button(overlay(), 'Merge').click();
+
+    await vi.waitFor(() => expect(backend.merge).toHaveBeenCalled());
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/changes'));
+  });
+
   it('wijst naar het review-dossier als To de branch van een agent is', async () => {
     const path = `${REPOSITORY.root}\\.claude\\worktrees\\feature`;
 

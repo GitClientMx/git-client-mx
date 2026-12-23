@@ -35,6 +35,7 @@ import { ChangedText } from '../../shared/ui/field-events';
 import { storedFlag, storedNumber, storedSignal } from '../../shared/storage';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { CopyText } from '../../shared/ui/copy-text';
+import { showConflicts } from '../operation/show-conflicts';
 
 const COMMITS_HEIGHT_KEY = 'compare-commits-height';
 const COMMITS_OPEN_KEY = 'compare-commits-open';
@@ -540,7 +541,7 @@ export class ComparePage {
 
     try {
       if (this.isCurrent(into) || (await this.branches.switchTo(into))) {
-        await this.operations.mergeAs(from, choice);
+        await showConflicts(this.router, await this.operations.mergeAs(from, choice));
       }
     } finally {
       this.merging.set(false);

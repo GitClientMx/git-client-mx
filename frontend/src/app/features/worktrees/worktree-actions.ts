@@ -26,6 +26,7 @@ import { retestText } from './queue-card';
 import { listText, plural } from '../../shared/format';
 import { QueueSettingsActions } from './queue-settings-actions';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
+import { showConflicts } from '../operation/show-conflicts';
 
 /**
  * Wat er met een worktree kan in de cockpit, met de vragen eromheen: mergen in de basis (altijd
@@ -464,11 +465,7 @@ export class WorktreeActions {
       return;
     }
 
-    const outcome = await this.operations.mergeWithMessage(worktree.branch, choice.message);
-
-    if (outcome === 'conflict') {
-      await this.router.navigateByUrl('/changes');
-    }
+    await showConflicts(this.router, await this.operations.mergeWithMessage(worktree.branch, choice.message));
 
     await this.store.load(true);
   }
