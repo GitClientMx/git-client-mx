@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 
 import { Icon } from '../../shared/ui/icon';
 
+import { ActionState } from '../../core/state/action-state';
 import { ChangesStore } from '../../core/state/changes-store';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -42,7 +43,9 @@ export class SecretWarning {
   protected readonly findings = signal<SecretFinding[]>([]);
   protected readonly dismissed = signal(0);
   protected readonly searched = signal<HistoryResult | null>(null);
-  protected readonly busy = signal(false);
+  /** Een vondst negeren of de genegeerde terugzetten; een fout wordt een toast. */
+  private readonly action = ActionState.toasting(this.toasts);
+  protected readonly busy = this.action.busy;
   protected readonly short = SHORT_HASH;
 
   /**
@@ -127,16 +130,10 @@ export class SecretWarning {
       return;
     }
 
-    this.busy.set(true);
-
-    try {
+    await this.action.run(async () => {
       await action(root);
       await this.scan(root, true);
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   /** Scant de gestagede diff. Een scan die mislukt, laat geen waarschuwing zien: ze is een hulp en geen voorwaarde. */
