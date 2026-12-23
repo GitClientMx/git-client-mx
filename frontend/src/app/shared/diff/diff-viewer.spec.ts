@@ -1,6 +1,7 @@
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { FileDiff, LineKind } from '../../core/wails/backend';
 import { TWO_HUNKS } from '../../testing/diff-fixture';
@@ -238,6 +239,24 @@ describe('DiffViewer', () => {
     fixture.componentInstance.mode.set('split');
     await fixture.whenStable();
     await vi.waitFor(() => expect(root.querySelectorAll('.diff__cell .diff__word').length).toBe(2));
+  });
+
+  it('snijdt de stukken van een regel niet opnieuw als het wiel draait', async () => {
+    const fixture = TestBed.createComponent(WordHost);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.componentInstance.mode.set('split');
+    await vi.waitFor(() => expect(root.querySelectorAll('.diff__cell .diff__word').length).toBe(2));
+    await fixture.whenStable();
+
+    const viewer = fixture.debugElement.query(By.directive(DiffViewer)).componentInstance as unknown as { segments: () => Map<string, unknown> };
+    const looked = vi.spyOn(viewer.segments(), 'get');
+
+    root.querySelector('cdk-virtual-scroll-viewport')?.dispatchEvent(new WheelEvent('wheel', { deltaX: 40 }));
+    await fixture.whenStable();
+
+    expect(root.querySelectorAll('.diff__cell .diff__word').length).toBe(2);
+    expect(looked).not.toHaveBeenCalled();
   });
 
   it('kleurt de code en houdt woordverschil en gedempte verplaatsing zichtbaar, en laat zich uitzetten', async () => {
