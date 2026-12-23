@@ -858,15 +858,45 @@ async function open(repository, { theme = 'light', width = 1400, height = 860 } 
   await page.reload();
   await page.getByRole('navigation', { name: 'Views' }).waitFor();
 
-  // De demo staat op Windows met CRLF; de melding over regeleinden hoort niet in elk plaatje.
-  const dismiss = page.locator('app-health-notice').getByRole('button', { name: 'Dismiss' });
+  // De demo staat op Windows met CRLF; de melding over regeleinden komt kort na het openen rechtsonder en valt over knoppen.
+  // Hier wegklikken: later, met een menu open, sluit dat ook het menu.
+  await closeHealthToast(page);
 
-  if (await dismiss.first().waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
-
-    await dismiss.first().click();
-  }
+  // Komt hij toch nog, dan klikt Playwright hem weg zodra hij een actie in de weg zit; shot() haalt hem van het plaatje.
+  await page.addLocatorHandler(healthToast(page), async (toast) => {
+    // Sluit het script de pagina terwijl de handler loopt, dan valt er niets meer weg te klikken.
+    await closeToast(toast).catch((error) => {
+      if (!page.isClosed()) {
+        throw error;
+      }
+    });
+  });
 
   return page;
+}
+
+/** Wacht even op de melding van Repository health en legt hem weg als hij komt. */
+async function closeHealthToast(page) {
+
+  if (await healthToast(page).waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+    await closeToast(healthToast(page));
+  }
+}
+
+/** De melding van Repository health rechtsonder. */
+function healthToast(page) {
+
+  return page.locator('app-toast-item', { hasText: 'Repository health found something to look at' });
+}
+
+/**
+ * Het kruisje legt de melding weg; Repository health vergeet hem dan voor deze repository. Een gewone klik zou zelf de
+ * handler van open() wekken, die de melding al weghaalt, waarna de klik vergeefs op het kruisje wacht.
+ */
+async function closeToast(toast) {
+
+  await toast.locator('.toast__close').dispatchEvent('click');
+  await toast.waitFor({ state: 'detached' });
 }
 
 /** Het startscherm: een pagina zonder open repository, met de lijst van recente repositories. */
@@ -903,10 +933,45 @@ async function shot(page, name, clip) {
 
   // Een diff of paneel dat nog laadt hoort niet op een plaatje: wacht tot geen "Loading…" meer zichtbaar is. Blijft er een staan,
   // dan faalt het schot hier in plaats van een halve pagina vast te leggen.
-  await page.getByText(/^Loading/).first().waitFor({ state: 'hidden', timeout: 15_000 });
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: join(output, `${name}.png`), clip: clip === undefined ? undefined : await clip() });
+  // Alleen een zichtbare: de eerste in de DOM kan al verborgen zijn terwijl een andere nog laadt. Een diff begint soms pas
+  // na een korte pauze te laden; daarom na de rust nog eens kijken, tot er niets meer laadt.
+  const loading = page.getByText(/^Loading/).filter({ visible: true });
+  const until = Date.now() + 15_000;
+
+  do {
+    await loading.first().waitFor({ state: 'hidden', timeout: Math.max(until - Date.now(), 1) });
+    await page.waitForTimeout(700);
+  } while (await loading.count() > 0);
+
+  for (const toast of await healthToast(page).all()) {
+    await closeToast(toast);
+  }
+
+  const image = await page.screenshot({ clip: clip === undefined ? undefined : await clip() });
+
+  await writeLocked(join(output, `${name}.png`), image);
   console.log(`${guide ? 'site/src/assets/screenshots' : 'docs/screenshots'}/${name}.png`);
+}
+
+/**
+ * Schrijft een bestand en probeert het even opnieuw als Windows het vasthoudt: een virusscanner of de indexer opent een
+ * net geschreven plaatje soms een moment, en dan geeft openen UNKNOWN, EBUSY of EPERM.
+ */
+async function writeLocked(path, data) {
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      writeFileSync(path, data);
+
+      return;
+    } catch (error) {
+      if (attempt >= 10 || !['UNKNOWN', 'EBUSY', 'EPERM'].includes(error.code)) {
+        throw error;
+      }
+
+      await sleep(300);
+    }
+  }
 }
 
 /** Een weergave die geen vaste tab is, opent uit het menu van Look up; een geopende tab klik je direct. */
@@ -1081,13 +1146,10 @@ async function guideShots() {
   await page.getByRole('list', { name: 'Committed changes' }).getByRole('button', { name: 'src/api/rate-limit.ts' }).click();
   await page.getByText('export class RateLimiter').first().waitFor();
 
-  // De melding over regeleinden valt anders over de knoppen onderaan.
-  await page.locator('app-toast-viewport, .toast').getByRole('button', { name: 'Close' }).first().click({ timeout: 10_000 }).catch(() => undefined);
-
   await shot(page, 'cockpit');
 
   await page.getByRole('button', { name: 'New agent…' }).click();
-  await page.getByLabel('Name').fill('request-logging');
+  await page.getByLabel('Branch').fill('request-logging');
   await page.getByPlaceholder(/What should Claude Code do/).fill('Log every request with its station and how long it took.');
   await shot(page, 'new-agent');
   await page.keyboard.press('Escape');
@@ -1116,6 +1178,10 @@ async function guideShots() {
   await page.getByText(/^Loading/).first().waitFor({ state: 'detached' });
   await queueLoaded;
   await page.waitForTimeout(500);
+
+  // Het herladen brengt de melding over regeleinden terug. Wegklikken terwijl het menu hieronder open is, sluit dat menu.
+  await closeHealthToast(page);
+
   await page.locator('button[title^="What the merge queue checks"]').click();
   await shot(page, 'wsl-checks-menu');
   await page.getByRole('menuitem', { name: /^Tests/ }).click();
@@ -1126,13 +1192,6 @@ async function guideShots() {
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Scheduled/ }).click();
   await page.getByText('Fix newly failing tests').first().waitFor();
-
-  // Het herladen brengt de melding over regeleinden terug; die hoort niet op dit plaatje.
-  const healthNotice = page.locator('app-health-notice').getByRole('button', { name: 'Dismiss' });
-
-  if (await healthNotice.count() > 0) {
-    await healthNotice.first().click();
-  }
 
   await shot(page, 'scheduled');
   await page.context().close();
@@ -1533,10 +1592,17 @@ async function fakeWsl(page) {
     if (methodID === 1217662704) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(['Ubuntu-24.04', 'Debian']) });
     } else if (methodID === 1340236541) {
-      const response = await route.fetch();
-      const list = await response.json();
+      try {
+        const response = await route.fetch();
+        const list = await response.json();
 
-      await route.fulfill({ response, json: { ...list, wslSupported: true } });
+        await route.fulfill({ response, json: { ...list, wslSupported: true } });
+      } catch (error) {
+        // De pagina sloot terwijl de lijst nog onderweg was.
+        if (!page.isClosed()) {
+          throw error;
+        }
+      }
     } else {
       await route.fallback();
     }
