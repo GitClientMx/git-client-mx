@@ -332,40 +332,6 @@
   }
 }
 
-// De controle van Claude voordat hij gedraaid heeft: één rustige regel met een knop.
-.check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-
-  &__icon {
-    display: flex;
-    flex: 0 0 28px;
-    align-items: center;
-    justify-content: center;
-    height: 28px;
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
-  }
-
-  &__text {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  &__title {
-    font-weight: 600;
-  }
-
-  &__hint {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
-}
-
 .is-warning {
   color: var(--color-warning);
 }
@@ -380,72 +346,10 @@
   }
 }
 
-// Mede-auteurs: de gekozen mensen als labels, en daaronder het veld om er een toe te voegen.
+// Onder de mede-auteurs (CoAuthorPicker): Signed-off-by.
 .commit__signoff {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--font-size-sm);
-}
-
-.coauthors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  &__item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    max-width: 100%;
-    padding: 2px 4px 2px var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
-    font-size: var(--font-size-sm);
-  }
-
-  &__text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__remove {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-muted);
-    cursor: pointer;
-
-    &:hover {
-      color: var(--color-text);
-    }
-  }
-
-  &__add {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  &__input {
-    flex: 1;
-    min-width: 0;
-    height: 28px;
-    padding: 0 var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    user-select: text;
-  }
 }
