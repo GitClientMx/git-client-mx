@@ -8,8 +8,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { BlameTarget, FileNavigation, blameParams } from '../../core/state/file-navigation';
 import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
+import { Resource } from '../../core/state/resource';
 import { PartialWait } from '../../shared/ui/partial-wait';
-import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, Blame, BlameCommit, BlameMoves, BlameOptions } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
@@ -142,9 +142,11 @@ export class BlamePage {
     return Number.isInteger(line) && line > 0 ? line : (this.historyLines()?.start ?? null);
   });
 
-  protected readonly blame = signal<Blame | null>(null);
-  protected readonly error = signal<AppError | null>(null);
-  protected readonly loading = signal(false);
+  /** Alleen het antwoord op de laatste vraag telt: een trager antwoord over een vorig bestand blijft liggen. */
+  private readonly file = new Resource<Blame | null>(null);
+  protected readonly blame = this.file.value;
+  protected readonly error = this.file.error;
+  protected readonly loading = this.file.loading;
   /** De geselecteerde tekst waarop de rechtsklik viel, voor Kopiëren in het menu. */
   protected readonly selectedText = signal('');
   /**
@@ -580,29 +582,19 @@ export class BlamePage {
     const shown = `${root}\n${path}\n${rev}`;
 
     if (shown !== this.shown) {
-      this.blame.set(null);
+      this.file.reset();
       this.shown = shown;
     }
 
-    this.error.set(null);
+    this.file.clearError();
 
     if (root === undefined || path === '') {
+      this.file.invalidate();
+
       return;
     }
 
-    this.loading.set(true);
-
-    try {
-      const blame = await this.backend.blame(root, path, rev, options);
-
-      if (path === this.path() && rev === this.rev() && options === this.options()) {
-        this.blame.set(blame);
-      }
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.loading.set(false);
-    }
+    await this.file.load(() => this.backend.blame(root, path, rev, options));
   }
 }
 

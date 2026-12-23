@@ -488,6 +488,30 @@ describe('BrowsePage', () => {
 
   });
 
+  it('laat een bestand dat te laat mislukt liggen als er intussen een ander gevraagd is', async () => {
+    let fail: (error: unknown) => void = () => undefined;
+    let answer: (file: FileContent) => void = () => undefined;
+
+    backend.browseFile.mockImplementation((_root, _rev, path) =>
+      path === 'traag.go'
+        ? new Promise<FileContent>((_resolve, reject) => (fail = reject))
+        : new Promise<FileContent>((resolve) => (answer = resolve)),
+    );
+    await show(`?rev=${HASH}&path=traag.go`);
+    await vi.waitFor(() => expect(backend.browseFile).toHaveBeenCalledWith(REPOSITORY.root, HASH, 'traag.go'));
+
+    const root = await show(`?rev=${HASH}&path=src%2Fmain.go`);
+
+    await vi.waitFor(() => expect(backend.browseFile).toHaveBeenCalledWith(REPOSITORY.root, HASH, FILE.path));
+    // Het vorige bestand faalt terwijl het nieuwe nog laadt: dat zegt niets over wat er nu gevraagd is.
+    fail(new AppError('not_found', 'traag.go'));
+    await harness.fixture.whenStable();
+    expect(root.querySelector('app-error-banner')).toBeNull();
+
+    answer(FILE);
+    await opened();
+  });
+
   it('opent zonder commit in de URL op de commit van HEAD, zoals de tab Browse files doet', async () => {
     const root = await show('');
 

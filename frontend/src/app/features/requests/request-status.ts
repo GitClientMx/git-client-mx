@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { RepositoryStore } from '../../core/state/repository-store';
+import { Resource } from '../../core/state/resource';
 import { ToastStore } from '../../core/state/toast-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, RequestAbilities, RequestInfo } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
@@ -59,11 +59,13 @@ export class RequestStatus {
   /** Wat de laatste handeling op de forge opleverde, en of het mislukte. */
   protected readonly acting = signal(false);
 
-  protected readonly info = signal<RequestInfo | null>(null);
+  /** De stand van het verzoek; alleen het antwoord voor de laatst gevraagde branch telt. */
+  private readonly status = new Resource<RequestInfo | null>(null, { clearOnError: true });
+  protected readonly info = this.status.value;
   /** Wat de forge via de app toelaat: bepaalt welke knoppen er zijn. */
   protected readonly abilities = signal<RequestAbilities | null>(null);
-  protected readonly loading = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  protected readonly loading = this.status.loading;
+  protected readonly error = this.status.error;
   protected readonly describe = describeError;
   protected readonly plural = plural;
 
@@ -167,31 +169,15 @@ export class RequestStatus {
 
   private async load(root: string | undefined, branch: string): Promise<void> {
 
-    this.error.set(null);
+    this.status.clearError();
 
     if (root === undefined || branch === '') {
-      this.info.set(null);
+      this.status.reset();
 
       return;
     }
 
-    this.loading.set(true);
-
-    try {
-      const info = await this.backend.pullRequestStatus(root, branch);
-
-      if (branch === this.branch()) {
-        this.info.set(info);
-      }
-
-    } catch (error) {
-      if (branch === this.branch()) {
-        this.info.set(null);
-        this.error.set(toAppError(error));
-      }
-    } finally {
-      this.loading.set(false);
-    }
+    await this.status.load(() => this.backend.pullRequestStatus(root, branch));
 
     // Wat de forge toelaat is er zonder verzoek naar de forge; zonder lukt het lezen van de stand toch.
     const abilities = await this.backend.requestAbilities(root).catch(() => null);
