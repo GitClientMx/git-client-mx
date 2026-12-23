@@ -39,7 +39,8 @@ export class ConflictStore {
   private readonly intentsState = signal<ConflictIntents | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
-  private readonly suggestingState = signal(false);
+  /** Claude om een oplossing vragen; een fout wordt een toast. */
+  private readonly suggestion = new ActionState((error) => this.suggestFailed(error));
   private readonly drafts = new Map<string, Draft>();
   private readonly rememberState = signal(false);
   private readonly request = new Latest();
@@ -65,7 +66,7 @@ export class ConflictStore {
   readonly actionError = this.action.error;
   readonly busy = this.action.busy;
   /** Of Claude een voorstel aan het maken is. */
-  readonly suggesting = this.suggestingState.asReadonly();
+  readonly suggesting = this.suggestion.busy;
 
   /** De tekst om de editor mee te beginnen: het bewaarde concept, of de samenvoeging van git. */
   readonly initialText = computed(() => {
@@ -195,32 +196,27 @@ export class ConflictStore {
     const root = this.root();
     const file = this.fileState();
 
-    if (root === null || file === null || this.suggestingState()) {
+    if (root === null || file === null || this.suggesting()) {
       return null;
     }
 
-    this.suggestingState.set(true);
+    // Vraagt de repository om bevestiging vooraf (nice 72), dan toont `gate` eerst wat er naar Claude gaat.
+    const result = await this.suggestion.run(() => sendGated(this.backend, root, gate, {
+      preview: () => this.backend.previewResolution(root, file.path, text, file.oursLabel, file.theirsLabel),
+      send: (id, excluded) => this.backend.sendResolution(root, id, excluded),
+      direct: () => this.backend.suggestResolution(root, file.path, text, file.oursLabel, file.theirsLabel),
+    }));
 
-    try {
-      // Vraagt de repository om bevestiging vooraf (nice 72), dan toont `gate` eerst wat er naar Claude gaat.
-      return await sendGated(this.backend, root, gate, {
-        preview: () => this.backend.previewResolution(root, file.path, text, file.oursLabel, file.theirsLabel),
-        send: (id, excluded) => this.backend.sendResolution(root, id, excluded),
-        direct: () => this.backend.suggestResolution(root, file.path, text, file.oursLabel, file.theirsLabel),
-      });
-    } catch (error) {
-      const appError = toAppError(error);
+    return result.ok ? result.value : null;
+  }
 
-      // Een probleem van Claude zelf (geen sleutel, te veel tekst) zegt de assistent in eigen woorden.
-      if (appError.code === 'assistant_problem') {
-        this.toasts.error(describeProblem(appError.detail.split(':')[0]));
-      } else {
-        this.toasts.failure(appError);
-      }
+  private suggestFailed(error: AppError): void {
 
-      return null;
-    } finally {
-      this.suggestingState.set(false);
+    // Een probleem van Claude zelf (geen sleutel, te veel tekst) zegt de assistent in eigen woorden.
+    if (error.code === 'assistant_problem') {
+      this.toasts.error(describeProblem(error.detail.split(':')[0]));
+    } else {
+      this.toasts.failure(error);
     }
   }
 

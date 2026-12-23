@@ -1,6 +1,7 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 
 import { Backend, BackendEvent, RemovedRoutine, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
+import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 import { RepositoryResource } from './repository-resource';
 import { ToastStore } from './toast-store';
@@ -14,17 +15,17 @@ import { ToastStore } from './toast-store';
 export class RoutineStore {
 
   private readonly backend = inject(Backend);
-  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
   private readonly root = this.repositories.root;
   private readonly routines = new RepositoryResource<RoutineList | null>(this.root, (root) => this.backend.routines(root), null);
-  private readonly busyState = signal(false);
+  /** Starten of wijzigen; een fout wordt een toast, daarna laadt de lijst opnieuw. */
+  private readonly action = ActionState.toasting(inject(ToastStore));
 
   /** De routines en hun grens; `null` zolang ze niet zijn opgehaald. */
   readonly list = this.routines.value;
   /** Er loopt een wijziging. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   /** Waarom de lijst niet laadde; een routine starten of wijzigen die mislukt, komt als toast. */
   readonly error = this.routines.error;
 
@@ -47,22 +48,13 @@ export class RoutineStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.busy()) {
       return null;
     }
 
-    this.busyState.set(true);
+    const result = await this.action.run(() => this.backend.runRoutine(root, routine.id), { after: () => this.load() });
 
-    try {
-      return await this.backend.runRoutine(root, routine.id);
-    } catch (error) {
-      this.toasts.failure(error);
-
-      return null;
-    } finally {
-      this.busyState.set(false);
-      await this.load();
-    }
+    return result.ok ? result.value : null;
   }
 
   /** Past de titel en de opdracht van een routine aan. */
@@ -140,23 +132,12 @@ export class RoutineStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.busy()) {
       return false;
     }
 
-    this.busyState.set(true);
+    const result = await this.action.run(() => action(root), { after: () => this.load() });
 
-    try {
-      await action(root);
-
-      return true;
-    } catch (error) {
-      this.toasts.failure(error);
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await this.load();
-    }
+    return result.ok;
   }
 }
