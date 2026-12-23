@@ -3,7 +3,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angul
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { listKeys } from '../../shared/ui/keys';
+import { ListCursor } from '../../shared/ui/list-cursor';
 import { ChangesStore } from '../../core/state/changes-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
@@ -62,7 +62,6 @@ export class RepositoryMenu {
   protected readonly positions = POSITIONS;
   protected readonly open = signal(false);
   protected readonly filter = signal('');
-  protected readonly active = signal(0);
 
   /** Alles sluiten wacht tot een synchronisatie of bewerking in de actieve repository klaar is. */
   protected readonly locked = computed(() => this.sync.busy() || this.operations.busy());
@@ -78,7 +77,9 @@ export class RepositoryMenu {
 
     return [...clone, ...this.recent().map((repository): Choice => ({ kind: 'recent', repository }))];
   });
-  protected readonly chosen = computed(() => this.choices()[this.active()] ?? null);
+  /** De regel onder de cursor; een nieuwe zoekopdracht begint weer bovenaan. */
+  protected readonly cursor = new ListCursor(this.choices, (index) => `repository-option-${index}`, this.filter);
+  protected readonly chosen = this.cursor.current;
 
   /** De kaart bovenaan: de open repository en hoe hij erbij staat. */
   protected readonly card = computed(() => {
@@ -114,7 +115,7 @@ export class RepositoryMenu {
     }
 
     this.filter.set('');
-    this.active.set(0);
+    this.cursor.reset();
     void this.repositories.loadRecent();
     this.open.set(true);
   }
@@ -132,30 +133,18 @@ export class RepositoryMenu {
   protected onInput(value: string): void {
 
     this.filter.set(value);
-    this.active.set(0);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
 
-    listKeys(event, {
-      count: this.choices().length,
-      active: this.active(),
-      move: (index) => this.moveTo(index),
-      enter: () => {
-        const choice = this.chosen();
-
+    this.cursor.keydown(event, {
+      enter: (choice) => {
         if (choice !== null) {
           void this.choose(choice);
         }
       },
       escape: () => this.close(),
     });
-  }
-
-  private moveTo(index: number): void {
-
-    this.active.set(index);
-    document.getElementById(this.optionId(index))?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected async choose(choice: Choice): Promise<void> {
@@ -229,9 +218,4 @@ export class RepositoryMenu {
 
   protected readonly letterOf = letterOf;
   protected readonly toneOf = toneOf;
-
-  protected optionId(index: number): string {
-
-    return `repository-option-${index}`;
-  }
 }

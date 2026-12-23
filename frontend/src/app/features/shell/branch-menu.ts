@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { Router, RouterLink } from '@angular/router';
 
 import { Poller } from '../../core/state/poller';
-import { listKeys } from '../../shared/ui/keys';
+import { ListCursor } from '../../shared/ui/list-cursor';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { OperationStore } from '../../core/state/operation-store';
@@ -69,7 +69,6 @@ export class BranchMenu {
   protected readonly positions = POSITIONS;
   protected readonly open = signal(false);
   protected readonly filter = signal('');
-  protected readonly active = signal(0);
   protected readonly showMerged = signal(false);
   /** Wat er met je wijzigingen gebeurt bij de gekozen branch; `null` zolang dat niet bekend is. */
   protected readonly outlook = signal<{ ref: string; result: SwitchOutlook } | null>(null);
@@ -106,7 +105,9 @@ export class BranchMenu {
 
     return [...this.groups().flatMap((group) => group.choices), ...(create === null ? [] : [create])];
   });
-  protected readonly chosen = computed(() => this.choices()[this.active()] ?? null);
+  /** De regel onder de cursor; een nieuwe zoekopdracht begint weer bovenaan. */
+  protected readonly cursor = new ListCursor(this.choices, (index) => `branch-option-${index}`, this.filter);
+  protected readonly chosen = this.cursor.current;
   /** Hoeveel branches er zijn naast de huidige, voor "3 of 14" bij het zoekveld. */
   protected readonly total = computed(() => this.rows().filter((row) => !row.current).length);
   /** De plek van elke keuze in `choices`, zodat een regel zijn index niet door de hele lijst heen hoeft te zoeken. */
@@ -228,7 +229,7 @@ export class BranchMenu {
     }
 
     this.filter.set('');
-    this.active.set(0);
+    this.cursor.reset();
     this.showMerged.set(false);
     this.outlook.set(null);
     this.store.dismissActionError();
@@ -251,17 +252,13 @@ export class BranchMenu {
   protected onInput(value: string): void {
 
     this.filter.set(value);
-    this.active.set(0);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
 
-    listKeys(event, {
-      count: this.choices().length,
-      active: this.active(),
-      move: (index) => this.moveTo(index),
-      enter: () => {
-        const choice = event.ctrlKey || event.metaKey ? this.create() : this.chosen();
+    this.cursor.keydown(event, {
+      enter: (chosen) => {
+        const choice = event.ctrlKey || event.metaKey ? this.create() : chosen;
 
         if (choice !== null) {
           void this.choose(choice);
@@ -269,13 +266,6 @@ export class BranchMenu {
       },
       escape: () => this.close(),
     });
-  }
-
-  /** Kiest de regel met de pijltjes, en houdt hem in beeld als de lijst langer is dan het paneel. */
-  private moveTo(index: number): void {
-
-    this.active.set(index);
-    document.getElementById(this.optionId(index))?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected indexOf(choice: BranchChoice): number {
@@ -380,10 +370,5 @@ export class BranchMenu {
   protected comesAlong(count: number): string {
 
     return count === 1 ? 'Your changed file comes along' : `Your ${count} changed files come along`;
-  }
-
-  protected optionId(index: number): string {
-
-    return `branch-option-${index}`;
   }
 }

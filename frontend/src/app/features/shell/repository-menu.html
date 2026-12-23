@@ -54,7 +54,7 @@
         aria-autocomplete="list"
         aria-controls="repository-options"
         [attr.aria-expanded]="true"
-        [attr.aria-activedescendant]="choices().length > 0 ? optionId(active()) : null"
+        [attr.aria-activedescendant]="cursor.activeId()"
         [value]="filter()"
         (appInput)="onInput($event)"
         (keydown)="onKeydown($event)"
@@ -68,14 +68,14 @@
           <li
             class="option option--repo"
             role="option"
-            [id]="optionId(index)"
-            [class.is-active]="index === active()"
-            [attr.aria-selected]="index === active()"
+            [id]="cursor.optionId(index)"
+            [class.is-active]="index === cursor.index()"
+            [attr.aria-selected]="index === cursor.index()"
             [attr.aria-label]="'Clone ' + choice.name"
             tabindex="-1"
             (click)="choose(choice)"
             (keydown.enter)="choose(choice)"
-            (mouseenter)="active.set(index)"
+            (mouseenter)="cursor.set(index)"
           >
             <span class="tile tile--clone" aria-hidden="true"><app-icon name="pull" [size]="14" /></span>
             <span class="option__text">
@@ -91,15 +91,15 @@
           <li
             class="option option--repo"
             role="option"
-            [id]="optionId(index)"
-            [class.is-active]="index === active()"
-            [attr.aria-selected]="index === active()"
+            [id]="cursor.optionId(index)"
+            [class.is-active]="index === cursor.index()"
+            [attr.aria-selected]="index === cursor.index()"
             [attr.aria-label]="choice.repository.name"
             [title]="choice.repository.path"
             tabindex="-1"
             (click)="choose(choice)"
             (keydown.enter)="choose(choice)"
-            (mouseenter)="active.set(index)"
+            (mouseenter)="cursor.set(index)"
           >
             <span class="tile" [class]="'tile tile--' + toneOf(choice.repository.name)" aria-hidden="true">{{ letterOf(choice.repository.name) }}</span>
             <span class="option__text">

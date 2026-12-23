@@ -48,7 +48,7 @@
         aria-autocomplete="list"
         aria-controls="branch-options"
         [attr.aria-expanded]="true"
-        [attr.aria-activedescendant]="choices().length > 0 ? optionId(active()) : null"
+        [attr.aria-activedescendant]="cursor.activeId()"
         [value]="filter()"
         (appInput)="onInput($event)"
         (keydown)="onKeydown($event)"
@@ -69,14 +69,14 @@
               <li
                 class="option"
                 role="option"
-                [id]="optionId(index)"
-                [class.is-active]="index === active()"
-                [attr.aria-selected]="index === active()"
+                [id]="cursor.optionId(index)"
+                [class.is-active]="index === cursor.index()"
+                [attr.aria-selected]="index === cursor.index()"
                 [attr.aria-label]="ariaLabel(choice)"
                 tabindex="-1"
                 (click)="choose(choice)"
                 (keydown.enter)="choose(choice)"
-                (mouseenter)="active.set(index)"
+                (mouseenter)="cursor.set(index)"
               >
                 <span class="option__dot" [class]="'option__dot option__dot--' + (choice.kind === 'worktree' ? 'agent' : group.id)" aria-hidden="true"></span>
                 <span class="option__text">
@@ -110,14 +110,14 @@
         <li
           class="option option--create"
           role="option"
-          [id]="optionId(index)"
-          [class.is-active]="index === active()"
-          [attr.aria-selected]="index === active()"
+          [id]="cursor.optionId(index)"
+          [class.is-active]="index === cursor.index()"
+          [attr.aria-selected]="index === cursor.index()"
           [attr.aria-label]="ariaLabel(fresh)"
           tabindex="-1"
           (click)="choose(fresh)"
           (keydown.enter)="choose(fresh)"
-          (mouseenter)="active.set(index)"
+          (mouseenter)="cursor.set(index)"
         >
           <span class="option__plus" aria-hidden="true">+</span>
           <span class="option__text">

@@ -1,8 +1,8 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { Overlay } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 
-import { listKeys } from '../../shared/ui/keys';
+import { ListCursor } from '../../shared/ui/list-cursor';
 import { Highlight } from '../../shared/ui/highlight';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { Command, CommandSection, Commands, filterCommands, sectionOf } from './commands';
@@ -78,13 +78,11 @@ export class CommandPalette {
 
   private readonly commands = inject(Commands);
   private readonly ref = inject<DialogRef<Command | null>>(DialogRef);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly input = viewChild.required<ElementRef<HTMLInputElement>>('input');
 
   protected readonly scopes = SCOPES;
   protected readonly query = signal('');
   protected readonly scope = signal<PaletteScope>('all');
-  protected readonly active = signal(0);
 
   /** De treffers per soort, voor de aantallen in de wissel. */
   private readonly matches = computed(() => filterCommands(this.commands.list(), this.query()));
@@ -146,19 +144,13 @@ export class CommandPalette {
 
   /** Alle regels achter elkaar, in de volgorde van de pijltjes. */
   protected readonly flat = computed(() => this.groups().flatMap((entry) => entry.items.map((item) => item.command)));
-  protected readonly current = computed(() => this.flat()[this.active()] ?? null);
-  protected readonly activeId = computed(() => (this.flat().length > 0 ? `palette-${this.active()}` : null));
+  /** De regel onder de cursor; een nieuwe zoekopdracht of soort begint weer bovenaan. */
+  protected readonly cursor = new ListCursor(this.flat, (index) => `palette-${index}`, () => [this.query(), this.scope()]);
+  protected readonly current = this.cursor.current;
 
   constructor() {
 
     this.commands.prepare();
-
-    // Een nieuwe zoekopdracht of soort begint weer bovenaan.
-    effect(() => {
-      this.query();
-      this.scope();
-      untracked(() => this.active.set(0));
-    });
   }
 
   protected onInput(value: string): void {
@@ -184,13 +176,8 @@ export class CommandPalette {
     }
 
     // Geen escape: die sluit de dialoog zelf.
-    listKeys(event, {
-      count: this.flat().length,
-      active: this.active(),
-      move: (index) => this.move(index),
-      enter: () => {
-        const command = this.current();
-
+    this.cursor.keydown(event, {
+      enter: (command) => {
         if (command !== null) {
           this.run(command);
         }
@@ -216,13 +203,6 @@ export class CommandPalette {
   protected keysOf(command: Command): string[] {
 
     return command.shortcut?.split('+') ?? [];
-  }
-
-  protected move(index: number): void {
-
-    this.active.set(index);
-    this.host.nativeElement.querySelector(`#palette-${index}`)?.scrollIntoView?.({ block: 'nearest' });
-    this.input().nativeElement.focus();
   }
 }
 
