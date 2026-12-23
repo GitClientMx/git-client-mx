@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De pull-downs van de top bar (canvas D22): het branch- en het repository-paneel. Een zoekveld, een kaart met wat er
 // nu open is, regels met een tegel of stip, wat de gekozen regel doet, en knoppen onderaan.
 .branch-panel,
@@ -112,12 +114,9 @@
 }
 
 .caps {
+  @extend %caps;
+
   padding: 10px var(--space-3) 4px;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   &__hint {
     font-weight: 500;

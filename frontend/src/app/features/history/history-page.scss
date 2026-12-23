@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Historie (canvas D12): één balk boven de gekozen weergave, met Commits of Hotspots, welke commits,
 // het zoekveld met Filters, en rechts Ask Claude en Explore.
 :host {
@@ -219,12 +221,9 @@
   }
 
   &__caps {
+    @extend %caps;
+
     margin: 0 0 2px;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__caps-hint {

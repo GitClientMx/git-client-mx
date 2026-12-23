@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het bord Rules in Worktrees: een kop met één zin, links de regels in CLAUDE.md en rechts de notities zonder regel.
 // Alleen de twee kolommen scrollen.
 :host {
@@ -102,16 +104,13 @@
 }
 
 .caps {
+  @extend %caps;
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   &__count {
     margin-left: auto;

@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 @use 'dossier';
 
 // Het conflict-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
@@ -14,14 +16,11 @@
   min-height: 0;
 
   &__group {
+    @extend %caps;
+
     display: flex;
     justify-content: space-between;
     margin: var(--space-2) var(--space-2) 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__count {
@@ -62,11 +61,7 @@
   background: var(--color-bg-subtle);
 
   &__label {
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    @extend %caps;
   }
 
   &__side {

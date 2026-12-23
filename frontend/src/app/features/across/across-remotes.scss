@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Across repositories → Remotes (canvas D35): een balk met het totaal en het filter op host, de tabel, en onderaan wat je met
 // de selectie kunt.
 :host {
@@ -50,16 +52,13 @@
   }
 
   &__head {
+    @extend %caps;
+
     position: sticky;
     top: 0;
     height: 34px;
     border-bottom: 1px solid var(--color-border);
     background: var(--color-bg-subtle);
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__row {

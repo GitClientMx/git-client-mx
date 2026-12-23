@@ -32,14 +32,11 @@
   gap: var(--space-2);
 
   &__title {
+    @extend %caps;
+
     flex: 1;
     min-width: 0;
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__hint {

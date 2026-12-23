@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Git flow opzetten (canvas D27): een kop, het beeld van hoe werk beweegt, de branches en voorvoegsels als velden, en een voet.
 .gitflow {
   display: flex;
@@ -122,14 +124,11 @@
 }
 
 .caps {
+  @extend %caps;
+
   display: flex;
   align-items: center;
   margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   &__title {
     flex: 1;

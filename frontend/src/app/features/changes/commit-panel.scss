@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het commitpaneel (docs/ONTWIKKELEN.md; canvas D6): vlakken onder elkaar met een lijn ertussen,
 // elk met een klein label in hoofdletters. Onderaan de zin en de knop op een iets andere achtergrond.
 :host {
@@ -47,11 +49,7 @@
   }
 
   &__label {
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    @extend %caps;
   }
 
   &__count {

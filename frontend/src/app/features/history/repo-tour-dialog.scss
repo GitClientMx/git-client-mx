@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Repository tour (canvas D29): een kop met één zin en het venster, twee kolommen (links de mappen als balken, rechts drie
 // kaarten), en een voet met wanneer hij gemaakt is.
 .tour {
@@ -116,15 +118,12 @@
 }
 
 .caps {
+  @extend %caps;
+
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   &__hint {
     font-weight: 500;

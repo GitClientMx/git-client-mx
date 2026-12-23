@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het merge-dossier (canvas D20): een kop met één zin en de tellers, links de controles als lijst (één regel per controle,
 // één tegelijk open), rechts wat er landt, en onderaan het bericht en de beslissing. Alleen de twee kolommen scrollen.
 .dossier {
@@ -130,13 +132,10 @@
   }
 
   &__caps {
+    @extend %caps;
+
     margin: 0;
     padding: var(--space-2) var(--space-3) 6px;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__list {

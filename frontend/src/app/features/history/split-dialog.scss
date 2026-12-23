@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Split into commits (canvas D42): links de nieuwe commits, elk met een eigen kleur (--commit), rechts de wijzigingen in de
 // kleur van hun commit.
 .split {
@@ -69,12 +71,9 @@
   }
 
   &__caps {
+    @extend %caps;
+
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__caps-hint {

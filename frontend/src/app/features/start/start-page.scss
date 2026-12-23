@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het startscherm (canvas D25): één kolom in het midden, met het veld, de drie wegen naar binnen en de recente lijst.
 :host {
   display: block;
@@ -187,13 +189,10 @@
   }
 
   &__title {
+    @extend %caps;
+
     flex: 1;
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__hint {

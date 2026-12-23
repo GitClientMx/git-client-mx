@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De command palette (canvas D21): het veld met de wissel van soorten, groepen met een kopje, regels met een tegeltje,
 // de naam en één zin, en onderaan wat de gekozen regel doet.
 .palette {
@@ -77,13 +79,10 @@
   }
 
   &__caps {
+    @extend %caps;
+
     margin: 0;
     padding: 10px var(--space-4) 4px;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__note {
