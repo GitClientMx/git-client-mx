@@ -5,7 +5,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, TemplateRef, computed, inject, input, output } from '@angular/core';
 
 import { FileBadge } from '../file-badge';
-import { TreeNode, buildTree, itemsIn, splitPath } from '../paths';
+import { TreeNode, buildTree, splitPath } from '../paths';
 import { Icon } from '../ui/icon';
 
 /** Als lijst of als mappenboom. */
@@ -41,6 +41,52 @@ export const MAX_RENDERED = 2000;
 
 /** Hoeveel staafjes er bij een bestand staan voor erbij en eraf. */
 const BARS = 5;
+
+type Bar = 'added' | 'deleted' | 'none';
+
+/** Wat een regel van een bestand toont, eenmaal uitgerekend. */
+interface FileFacts {
+  name: string;
+  dir: string;
+  bars: Bar[];
+}
+
+/** De staafjes voor erbij (groen) en eraf (rood), of leeg als de getallen niet bekend zijn. */
+function barsOf(lines: FileItem['lines']): Bar[] {
+
+  if (lines === undefined || lines === null) {
+    return [];
+  }
+
+  const total = lines.added + lines.deleted;
+  const added = total === 0 ? 0 : Math.round((lines.added / total) * BARS);
+
+  return Array.from({ length: BARS }, (_, i) => (total === 0 ? 'none' : i < added ? 'added' : 'deleted'));
+}
+
+function factsOf(item: FileItem<unknown>): FileFacts {
+
+  return { ...splitPath(item.path), bars: barsOf(item.lines) };
+}
+
+/** Elke map in de boom met de paden van alle bestanden erin, in één keer van onder naar boven verzameld. */
+function foldersOf<T>(nodes: readonly TreeNode<FileItem<T>>[], into = new Map<TreeNode<FileItem<T>>, FolderItem>()): string[] {
+
+  const paths: string[] = [];
+
+  for (const node of nodes) {
+    if (node.item !== null) {
+      paths.push(node.item.path);
+    } else {
+      const inside = foldersOf(node.children, into);
+
+      into.set(node, { key: node.key, paths: inside });
+      paths.push(...inside);
+    }
+  }
+
+  return paths;
+}
 
 /**
  * De bestandenlijst van de app (docs/ONTWIKKELEN.md, canvas D7 en D9): één component voor Changes,
@@ -97,6 +143,18 @@ export class Files<T = unknown> {
     return tree.length === 1 && tree[0].item === null && tree[0].children.some((child) => child.item === null) ? tree[0] : null;
   });
   protected readonly nodes = computed(() => this.prefix()?.children ?? this.tree());
+  /**
+   * Naam, map en staafjes per bestand, en de inhoud per map: eenmaal per lijst uitgerekend. Een klik of pijltoets tekent de rijen
+   * opnieuw; zonder dit werd daarbij elk pad opnieuw gesplitst en elke map opnieuw tot op de bodem doorzocht.
+   */
+  private readonly facts = computed(() => new Map(this.rendered().map((item) => [item, factsOf(item)])));
+  private readonly folders = computed(() => {
+    const folders = new Map<TreeNode<FileItem<T>>, FolderItem>();
+
+    foldersOf(this.tree(), folders);
+
+    return folders;
+  });
   protected readonly value = computed(() => {
     const selected = this.selected();
 
@@ -138,38 +196,13 @@ export class Files<T = unknown> {
   /** De map voor het menu van een map: zijn pad en de paden van alle bestanden erin. */
   protected folder(node: TreeNode<FileItem<T>>): FolderItem {
 
-    return { key: node.key, paths: itemsIn(node).map((item) => item.path) };
+    return this.folders().get(node) ?? { key: node.key, paths: [] };
   }
 
-  /** Hoeveel bestanden er in een map staan, ook in submappen. */
-  protected countIn(node: TreeNode<FileItem<T>>): number {
+  /** Naam, map en staafjes van een bestand. */
+  protected factsOf(item: FileItem<T>): FileFacts {
 
-    return itemsIn(node).length;
-  }
-
-  protected name(item: FileItem<T>): string {
-
-    return splitPath(item.path).name;
-  }
-
-  protected dir(item: FileItem<T>): string {
-
-    return splitPath(item.path).dir;
-  }
-
-  /** De staafjes voor erbij (groen) en eraf (rood), of leeg als de getallen niet bekend zijn. */
-  protected bars(item: FileItem<T>): ('added' | 'deleted' | 'none')[] {
-
-    const lines = item.lines;
-
-    if (lines === undefined || lines === null) {
-      return [];
-    }
-
-    const total = lines.added + lines.deleted;
-    const added = total === 0 ? 0 : Math.round((lines.added / total) * BARS);
-
-    return Array.from({ length: BARS }, (_, i) => (total === 0 ? 'none' : i < added ? 'added' : 'deleted'));
+    return this.facts().get(item) ?? factsOf(item);
   }
 
   protected onToggle(event: Event, item: FileItem<T>): void {
