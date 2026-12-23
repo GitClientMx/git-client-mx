@@ -68,3 +68,29 @@ export function parentDir(path: string): string {
 
   return path.split('/').filter((part) => part !== '').slice(0, -1).join('/');
 }
+
+/** Sorteren op een kolom; nogmaals dezelfde kolom draait de volgorde om, zoals in Verkenner. */
+export function toggledSort(sort: Sort, key: SortKey): Sort {
+
+  return { key, descending: sort.key === key && !sort.descending };
+}
+
+/** Het pijltje achter de kolomkop waarop gesorteerd is; leeg bij de andere koppen. */
+export function sortMark(sort: Sort, key: SortKey): string {
+
+  if (sort.key !== key) {
+    return '';
+  }
+
+  return sort.descending ? '▼' : '▲';
+}
+
+/** `aria-sort` van een kolomkop. */
+export function ariaSort(sort: Sort, key: SortKey): 'ascending' | 'descending' | 'none' {
+
+  if (sort.key !== key) {
+    return 'none';
+  }
+
+  return sort.descending ? 'descending' : 'ascending';
+}
