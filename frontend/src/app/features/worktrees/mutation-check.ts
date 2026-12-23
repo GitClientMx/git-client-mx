@@ -125,23 +125,15 @@ export class MutationCheckSection {
   /** Geeft de agent de overlevende mutaties, om zijn tests sterker te maken (120). */
   protected async send(): Promise<void> {
 
-    this.sending.set(true);
+    const name = this.agents.nameAt(this.path());
+
     this.problem.set(null);
 
-    try {
-      const delivery = await this.backend.sendMutations(this.root(), this.path());
-      const name = this.agents.nameAt(this.path());
-
-      this.agentDelivery.deliver(delivery, {
-        sent: `Asked ${name} to make the tests catch these mutations.`,
-        what: 'the task',
-        copied: `Copied the task: paste it into the ${name} session of this branch.`,
-      });
-    } catch (error) {
-      this.problem.set(describeCaught(error));
-    } finally {
-      this.sending.set(false);
-    }
+    await this.agentDelivery.send(() => this.backend.sendMutations(this.root(), this.path()), {
+      sent: `Asked ${name} to make the tests catch these mutations.`,
+      what: 'the task',
+      copied: `Copied the task: paste it into the ${name} session of this branch.`,
+    }, { busy: this.sending, onError: (error) => this.problem.set(describeCaught(error)) });
   }
 
   private async refresh(): Promise<void> {

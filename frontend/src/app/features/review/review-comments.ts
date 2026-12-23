@@ -144,22 +144,19 @@ export class ReviewComments {
       return false;
     }
 
-    try {
-      const delivery = await this.backend.sendLocalReview(root, path, [...ids]);
+    const outcome = await this.agentDelivery.send(() => this.backend.sendLocalReview(root, path, [...ids]), {
+      sent: `Sent ${plural(ids.length, 'comment')} to Claude Code.`,
+      what: 'the task',
+      copied: `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`,
+    });
 
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent ${plural(ids.length, 'comment')} to Claude Code.`,
-        what: 'the task',
-        copied: `Copied the task for ${plural(ids.length, 'comment')}: paste it into the Claude Code session of this branch.`,
-      });
-      this.changed();
-
-      return true;
-    } catch (error) {
-      this.toasts.failure(error);
-
+    if (outcome === 'failed') {
       return false;
     }
+
+    this.changed();
+
+    return true;
   }
 
   /** Zegt de lijsten en de rijen in de diff dat de gesprekken veranderden. */

@@ -132,22 +132,13 @@ export class CoverageCheckSection {
   /** Geeft de agent de opdracht tests voor precies deze regels te schrijven. */
   protected async send(): Promise<void> {
 
-    this.sending.set(true);
     this.problem.set(null);
 
-    try {
-      const delivery = await this.backend.sendCoverage(this.root(), this.path());
-
-      this.agentDelivery.deliver(delivery, {
-        sent: `Asked ${this.agents.nameAt(this.path())} to write tests for these lines.`,
-        what: 'the task',
-        copied: `Copied the task: paste it into the ${this.agents.nameAt(this.path())} session of this branch.`,
-      });
-    } catch (error) {
-      this.problem.set(describeCaught(error));
-    } finally {
-      this.sending.set(false);
-    }
+    await this.agentDelivery.send(() => this.backend.sendCoverage(this.root(), this.path()), {
+      sent: `Asked ${this.agents.nameAt(this.path())} to write tests for these lines.`,
+      what: 'the task',
+      copied: `Copied the task: paste it into the ${this.agents.nameAt(this.path())} session of this branch.`,
+    }, { busy: this.sending, onError: (error) => this.problem.set(describeCaught(error)) });
   }
 
   private async read(): Promise<void> {

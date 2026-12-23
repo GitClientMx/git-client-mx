@@ -2,8 +2,6 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { AgentModelStore } from '../../core/state/agent-model-store';
-import { ToastStore } from '../../core/state/toast-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, RouteShots, ShotMark, Shots } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
@@ -297,7 +295,6 @@ export class ScreenshotsDialog {
   private readonly agents = inject(AgentModelStore);
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly reviews = inject(ReviewComments);
-  private readonly toasts = inject(ToastStore);
 
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   protected readonly shots = this.data.shots;
@@ -432,25 +429,23 @@ export class ScreenshotsDialog {
     const picture = side === 'Before' ? route.before.image : route.after.image;
     const mark = area === null ? WHOLE : { x: area.x, y: area.y, width: area.width, height: area.height };
 
-    this.sending.set(true);
-
-    try {
+    const outcome = await this.agentDelivery.send(async () => {
       const thread = await this.backend.addScreenshotComment(root, path, route.page, side.toLowerCase(), picture, mark, this.body());
-      const delivery = await this.backend.sendLocalReview(root, path, [thread.id]);
 
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent the comment to ${this.agents.nameAt(path)}.`,
-        what: 'the task',
-        copied: `Copied the task for your comment: paste it into the ${this.agents.nameAt(path)} session of this branch.`,
-      });
-      this.reviews.saved.update((count) => count + 1);
-      this.body.set('');
-      this.selection.set(null);
-    } catch (error) {
-      this.toasts.failure(toAppError(error));
-    } finally {
-      this.sending.set(false);
+      return this.backend.sendLocalReview(root, path, [thread.id]);
+    }, {
+      sent: `Sent the comment to ${this.agents.nameAt(path)}.`,
+      what: 'the task',
+      copied: `Copied the task for your comment: paste it into the ${this.agents.nameAt(path)} session of this branch.`,
+    }, { busy: this.sending });
+
+    if (outcome === 'failed') {
+      return;
     }
+
+    this.reviews.saved.update((count) => count + 1);
+    this.body.set('');
+    this.selection.set(null);
   }
 
   /** De plek van de muis in pixels van de foto, binnen haar randen. */

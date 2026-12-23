@@ -286,21 +286,11 @@ export class RequestComments {
       return;
     }
 
-    this.sending.set(true);
-
-    try {
-      const delivery = await this.backend.sendReviewComments(root, this.path(), ids);
-
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent ${plural(ids.length, 'conversation')} to Claude Code.`,
-        what: 'the task',
-        copied: `Copied the task for ${plural(ids.length, 'conversation')}: paste it into the Claude Code session of this branch.`,
-      });
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.sending.set(false);
-    }
+    await this.agentDelivery.send(() => this.backend.sendReviewComments(root, this.path(), ids), {
+      sent: `Sent ${plural(ids.length, 'conversation')} to Claude Code.`,
+      what: 'the task',
+      copied: `Copied the task for ${plural(ids.length, 'conversation')}: paste it into the Claude Code session of this branch.`,
+    }, { busy: this.sending });
   }
 
   private async read(root: string | undefined, branch: string): Promise<void> {

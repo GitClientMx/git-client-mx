@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, WritableSignal, inject } from '@angular/core';
 
 import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
@@ -15,6 +15,17 @@ export interface DeliveryTexts {
   copied: string;
   /** Er is wel een terminal, maar Claude nam het niet aan; zonder tekst geldt `copied`. */
   refused?: string;
+}
+
+/** Hoe het afleveren afliep: in de terminal van de agent, op het klembord, of mislukt (de fout is al gemeld). */
+export type Delivered = 'sent' | 'copied' | 'failed';
+
+/** Wat `send` nog meer doet. */
+export interface SendOptions {
+  /** Staat aan zolang Go de opdracht maakt en aflevert, voor een knop die dan uit staat. */
+  busy?: WritableSignal<boolean>;
+  /** Waar een fout heen gaat; zonder dit wordt het een toast (zie `ToastStore.failure`). */
+  onError?: (error: unknown) => void;
 }
 
 /**
@@ -42,5 +53,32 @@ export class AgentDelivery {
     }
 
     return delivery.sent;
+  }
+
+  /**
+   * Laat Go een opdracht voor een agent maken en afleveren (`task`), en zegt de gebruiker waar hij heen ging; zie `deliver`.
+   * Een fout wordt gemeld en geeft `failed`.
+   *
+   * ```ts
+   * const outcome = await this.agentDelivery.send(() => this.backend.sendChecks(root, path, failed), texts, { busy: this.sending });
+   * ```
+   */
+  async send(task: () => Promise<FeedbackDelivery>, texts: DeliveryTexts, options: SendOptions = {}): Promise<Delivered> {
+
+    options.busy?.set(true);
+
+    try {
+      return this.deliver(await task(), texts) ? 'sent' : 'copied';
+    } catch (error) {
+      if (options.onError === undefined) {
+        this.toasts.failure(error);
+      } else {
+        options.onError(error);
+      }
+
+      return 'failed';
+    } finally {
+      options.busy?.set(false);
+    }
   }
 }

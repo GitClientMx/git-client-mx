@@ -270,22 +270,13 @@ export class RunningErrors {
       return;
     }
 
-    this.busy.set(true);
+    const agent = this.agents.nameAt(path);
 
-    try {
-      const delivery = await this.backend.sendAppErrors(root, path, ids);
-      const agent = this.agents.nameAt(path);
-
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent ${plural(ids.length, 'error')} to ${agent}.`,
-        what: 'the errors',
-        copied: `Copied the errors: paste them into the ${agent} session of this branch.`,
-      });
-    } catch (error) {
-      this.toasts.error(toAppError(error).message);
-    } finally {
-      this.busy.set(false);
-    }
+    await this.agentDelivery.send(() => this.backend.sendAppErrors(root, path, ids), {
+      sent: `Sent ${plural(ids.length, 'error')} to ${agent}.`,
+      what: 'the errors',
+      copied: `Copied the errors: paste them into the ${agent} session of this branch.`,
+    }, { busy: this.busy });
   }
 
   protected async watch(): Promise<void> {
