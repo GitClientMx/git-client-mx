@@ -14,12 +14,12 @@ import { InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
 import { agentFormState } from '../worktrees/agent-form-state';
-import { MAX_ATTEMPTS } from '../worktrees/agent-rules';
 import { askFirstTask, canAskFirst } from '../worktrees/ask-first';
 import { issueAgentName, issueTask } from '../worktrees/issue-task';
 import { AgentStart } from '../worktrees/new-agent-dialog';
 import { assigneeText, detailsFromItem } from './dossier-issues-text';
 import { askSpec } from './spec-dialog';
+import { LaunchOptions } from './launch-options';
 
 /**
  * Een agent starten op een issue, in de rij van die issue op Dossiers (canvas D48). De titel en de beschrijving worden de
@@ -28,7 +28,7 @@ import { askSpec } from './spec-dialog';
  */
 @Component({
   selector: 'app-issue-launch',
-  imports: [CtrlEnter, Icon, InputText],
+  imports: [CtrlEnter, Icon, InputText, LaunchOptions],
   templateUrl: './issue-launch.html',
   styleUrl: './issue-launch.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,7 +44,7 @@ export class IssueLaunch {
   private readonly repositories = inject(RepositoryStore);
   private readonly injector = inject(Injector);
   protected readonly askFirst = inject(AskFirstStore);
-  protected readonly model = inject(AgentModelStore);
+  private readonly model = inject(AgentModelStore);
 
   readonly issue = input.required<IssueItem>();
   /** De gebruiker van de forge, voor "you" bij wie de issue heeft. */
@@ -54,7 +54,6 @@ export class IssueLaunch {
 
   private readonly taskField = viewChild<ElementRef<HTMLTextAreaElement>>('taskField');
 
-  protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
   protected readonly task = signal('');
   /** De beschrijving wordt nog gelezen. */
   protected readonly reading = signal(true);
@@ -97,21 +96,6 @@ export class IssueLaunch {
     this.task.set(issueTask(details ?? detailsFromItem(issue)).replace(/\n{3,}/g, '\n\n'));
     this.reading.set(false);
     afterNextRender(() => this.taskField()?.nativeElement.focus(), { injector: this.injector });
-  }
-
-  protected setStart(event: Event): void {
-
-    this.start.set((event.target as HTMLSelectElement).value as AgentStart);
-  }
-
-  protected setCli(event: Event): void {
-
-    this.model.setCli((event.target as HTMLSelectElement).value);
-  }
-
-  protected setModel(event: Event): void {
-
-    this.model.set((event.target as HTMLSelectElement).value);
   }
 
   protected async startAgent(event?: Event): Promise<void> {

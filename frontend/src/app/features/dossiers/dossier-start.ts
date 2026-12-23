@@ -13,9 +13,7 @@ import { InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
 import { AgentLaunchActions } from '../worktrees/agent-launch-actions';
 import { agentFormState } from '../worktrees/agent-form-state';
-import { MAX_ATTEMPTS } from '../worktrees/agent-rules';
 import { askFirstTask, canAskFirst, tooLongToAsk } from '../worktrees/ask-first';
-import { AgentStart } from '../worktrees/new-agent-dialog';
 import { TaskDraft } from '../worktrees/task-draft';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { ContributionGraph } from './contribution-graph';
@@ -26,6 +24,7 @@ import { TaskPlanner } from './task-planner';
 import { TaskWaves } from './task-waves';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { AssistantStore } from '../../core/state/assistant-store';
+import { LaunchOptions } from './launch-options';
 
 /** Wat er in het vak gezet wordt. */
 export interface StartDraft {
@@ -40,7 +39,7 @@ export interface StartDraft {
  */
 @Component({
   selector: 'app-dossier-start',
-  imports: [ContributionGraph, CtrlEnter, Icon, InputText, TaskDraft, TaskWaves],
+  imports: [ContributionGraph, CtrlEnter, Icon, InputText, LaunchOptions, TaskDraft, TaskWaves],
   templateUrl: './dossier-start.html',
   styleUrl: './dossier-start.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,7 +60,6 @@ export class DossierStart {
 
   private readonly taskField = viewChild<ElementRef<HTMLTextAreaElement>>('taskField');
 
-  protected readonly counts = Array.from({ length: MAX_ATTEMPTS }, (_, index) => index + 1);
   private readonly drafts = inject(StartDraftStore);
   protected readonly root = computed(() => this.repositories.repository()?.root ?? '');
   private readonly draft = computed(() => this.drafts.of(this.root()));
@@ -95,7 +93,7 @@ export class DossierStart {
   }
 
   protected readonly askFirst = inject(AskFirstStore);
-  protected readonly model = inject(AgentModelStore);
+  private readonly model = inject(AgentModelStore);
   protected readonly canAsk = computed(() => canAskFirst(this.task(), this.start()));
   protected readonly tooLong = computed(() => tooLongToAsk(this.task()));
   /** Aangevinkt én zinvol: een uitgeschakeld vinkje telt niet. */
@@ -128,21 +126,6 @@ export class DossierStart {
       field?.scrollIntoView?.({ block: 'center' });
       field?.focus();
     }, { injector: this.injector });
-  }
-
-  protected setStart(event: Event): void {
-
-    this.start.set((event.target as HTMLSelectElement).value as AgentStart);
-  }
-
-  protected setCli(event: Event): void {
-
-    this.model.setCli((event.target as HTMLSelectElement).value);
-  }
-
-  protected setModel(event: Event): void {
-
-    this.model.set((event.target as HTMLSelectElement).value);
   }
 
   /** Maakt de agent(s) en start Claude Code, zoals New agent; daarna is het vak weer leeg. */

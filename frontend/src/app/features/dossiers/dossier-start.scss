@@ -154,33 +154,6 @@ app-contribution-graph {
     min-width: 0;
   }
 
-  // De pogingen: de schakelaar is 2 + 24 + 2 = 28 hoog.
-  &__attempts .view-switch__option {
-    width: 28px;
-  }
-
-  &__unit {
-    margin-left: -6px;
-    color: var(--color-text-muted);
-    font-size: 12px;
-  }
-
-  &__select {
-    width: 168px;
-    height: 28px;
-    padding: 0 8px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    font-size: 12.5px;
-
-    &--model {
-      width: 128px;
-    }
-  }
-
   &__name {
     display: flex;
     align-items: center;
