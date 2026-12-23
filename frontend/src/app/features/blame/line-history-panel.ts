@@ -5,24 +5,22 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { OperationRunner } from '../../core/state/operation-runner';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { Backend, LineCommit, LineHistory, LineHistoryQuery, LineKind } from '../../core/wails/backend';
+import { Backend, LineCommit, LineHistory, LineHistoryQuery } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { LineRange } from '../../shared/diff/diff-rows';
 import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
 import { Icon } from '../../shared/ui/icon';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { Elapsed } from '../../shared/ui/elapsed';
+import { DiffExcerpt, ExcerptRow } from '../../shared/diff/diff-excerpt';
 
 /** Zoveel regels diff toont het paneel per commit: de commit die een grote functie toevoegde, kan lang zijn. */
 const MAX_DIFF_LINES = 400;
 
-/** Een rij van het stuk diff bij een commit. */
-type DiffRow = { type: 'hunk'; header: string } | { type: 'line'; kind: LineKind; old: number; new: number; content: string };
-
 /** Een commit zoals het paneel hem toont. */
 interface ShownCommit {
   commit: LineCommit;
-  rows: DiffRow[];
+  rows: ExcerptRow[];
   /** Zoveel regels diff staan er niet bij, boven MAX_DIFF_LINES. */
   hidden: number;
   /** Bij een hernoeming in deze commit: "oud → nieuw"; anders leeg. */
@@ -41,7 +39,7 @@ interface ShownCommit {
  */
 @Component({
   selector: 'app-line-history-panel',
-  imports: [DatePipe, Elapsed, Icon, ShortHashPipe],
+  imports: [DatePipe, DiffExcerpt, Elapsed, Icon, ShortHashPipe],
   templateUrl: './line-history-panel.html',
   styleUrl: './line-history-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -169,30 +167,6 @@ export class LineHistoryPanel {
     }
   }
 
-  protected marker(kind: LineKind): string {
-
-    switch (kind) {
-      case LineKind.LineAdded:
-        return '+';
-      case LineKind.LineDeleted:
-        return '-';
-      default:
-        return ' ';
-    }
-  }
-
-  protected kindClass(kind: LineKind): string {
-
-    switch (kind) {
-      case LineKind.LineAdded:
-        return 'is-added';
-      case LineKind.LineDeleted:
-        return 'is-deleted';
-      default:
-        return '';
-    }
-  }
-
   private async pollFound(root: string | undefined): Promise<void> {
 
     if (root === undefined) {
@@ -242,7 +216,7 @@ function sameQuery(a: LineHistoryQuery | null, b: LineHistoryQuery | null): bool
 /** De rijen van een commit: per hunk de kop en de regels, tot MAX_DIFF_LINES. */
 function shown(commit: LineCommit): ShownCommit {
 
-  const rows: DiffRow[] = [];
+  const rows: ExcerptRow[] = [];
   let hidden = 0;
 
   for (const hunk of commit.diff.hunks) {
@@ -257,7 +231,7 @@ function shown(commit: LineCommit): ShownCommit {
       if (rows.length >= MAX_DIFF_LINES) {
         hidden++;
       } else {
-        rows.push({ type: 'line', kind: line.kind, old: line.oldNumber, new: line.newNumber, content: line.content });
+        rows.push({ type: 'line', kind: line.kind, oldNumber: line.oldNumber, newNumber: line.newNumber, content: line.content });
       }
     }
   }

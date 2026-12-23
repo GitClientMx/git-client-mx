@@ -209,13 +209,7 @@
                       @if (unit.hunk < 0) {
                         <p class="split__whole">{{ file.change }}: this file goes into one commit as a whole.</p>
                       } @else if (unit.preview) {
-                        <div class="split__code">
-                          @for (line of previews.get(unit.key) ?? []; track $index) {
-                            <div class="split__line" [class.split__line--added]="line.kind === 'added'" [class.split__line--removed]="line.kind === 'removed'">
-                              {{ line.text }}
-                            </div>
-                          }
-                        </div>
+                        <app-diff-excerpt class="split__code" [rows]="previews.get(unit.key) ?? []" [numbers]="false" />
                       }
                     </div>
                   </div>

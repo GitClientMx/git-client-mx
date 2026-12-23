@@ -81,23 +81,7 @@
           @if (item.commit.diff.tooLarge) {
             <p class="commit__renamed">This diff is too large to show.</p>
           } @else {
-            <div class="diff mono selectable">
-              @for (row of item.rows; track $index) {
-                @if (row.type === 'hunk') {
-                  <div class="diff__hunk">{{ row.header }}</div>
-                } @else {
-                  <div class="diff__line" [class]="kindClass(row.kind)">
-                    <span class="diff__number">{{ row.old || '' }}</span>
-                    <span class="diff__number">{{ row.new || '' }}</span>
-                    <span class="diff__marker">{{ marker(row.kind) }}</span>
-                    <span class="diff__content">{{ row.content }}</span>
-                  </div>
-                }
-              }
-              @if (item.hidden > 0) {
-                <div class="diff__hunk">… {{ item.hidden }} more lines</div>
-              }
-            </div>
+            <app-diff-excerpt class="diff mono selectable" [rows]="item.rows" [more]="item.hidden" />
           }
         </li>
       }

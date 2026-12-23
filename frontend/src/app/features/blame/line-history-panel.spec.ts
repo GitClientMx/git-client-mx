@@ -103,8 +103,8 @@ describe('LineHistoryPanel', () => {
     expect(first.querySelector('.commit__subject')?.textContent?.trim()).toBe('Sneller laden');
     expect(first.querySelector('.commit__intent')).not.toBeNull();
     expect(first.querySelector('.commit__renamed')?.textContent).toBe('Renamed: oud.go → nieuw.go');
-    expect([...first.querySelectorAll('.diff__line')].map((line) => line.className.includes('is-added'))).toEqual([false, false, true]);
-    expect(first.querySelector('.diff__line.is-deleted .diff__content')?.textContent).toBe('\treturn 1');
+    expect([...first.querySelectorAll('.excerpt__line')].map((line) => line.className.includes('is-added'))).toEqual([false, false, true]);
+    expect(first.querySelector('.excerpt__line.is-deleted .excerpt__content')?.textContent).toBe('\treturn 1');
     // Dezelfde regels als gevraagd: geen opmerking over HEAD.
     expect(root.querySelector('.note')).toBeNull();
   });
