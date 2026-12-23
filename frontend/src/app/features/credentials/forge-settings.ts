@@ -8,23 +8,13 @@ import { Backend, ForgeAccount } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { ChangedText, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
+import { FORGE_KIND_NAMES } from '../../shared/forges';
 
 /** De keuzes voor de forge van een host. Leeg is: de app herkent hem zelf. */
 const KINDS: { value: string; label: string }[] = [
   { value: '', label: 'Automatic' },
-  { value: 'github', label: 'GitHub' },
-  { value: 'gitlab', label: 'GitLab' },
-  { value: 'forgejo', label: 'Forgejo or Gitea' },
+  ...['github', 'gitlab', 'forgejo'].map((kind) => ({ value: kind, label: FORGE_KIND_NAMES[kind] })),
 ];
-
-const KIND_NAMES: Record<string, string> = {
-  github: 'GitHub',
-  gitlab: 'GitLab',
-  forgejo: 'Forgejo or Gitea',
-  bitbucket: 'Bitbucket',
-  azure: 'Azure DevOps',
-  none: 'Not a forge the app knows',
-};
 
 /**
  * Bij Instellingen, onder de logins: per forge-host een eigen token en, als de app de forge niet
@@ -205,7 +195,7 @@ export class ForgeSettings {
 
   protected kindName(account: ForgeAccount): string {
 
-    return KIND_NAMES[account.kind] ?? 'Not recognised yet';
+    return FORGE_KIND_NAMES[account.kind] ?? 'Not recognised yet';
   }
 
   /** Wat de keuze toont: de forge van de host; "none" en niet herkend staan op Automatic. */
