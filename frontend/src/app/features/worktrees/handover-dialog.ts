@@ -11,6 +11,7 @@ import { openDialog } from '../../shared/ui/open-dialog';
 import { agentNameError, taskError, MAX_TASK } from './agent-rules';
 import { InputText } from '../../shared/ui/field-events';
 import { AssistantStore } from '../../core/state/assistant-store';
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 
 /** Wat de dialoog nodig heeft: de agent die overdraagt. */
 export interface HandoverContext {
@@ -180,7 +181,8 @@ export class HandoverDialog implements OnInit {
   protected readonly loadError = signal<string | null>(null);
   protected readonly truncated = signal(false);
   protected readonly edited = signal(false);
-  protected readonly copied = signal(false);
+  private readonly copiedFlag = new CopiedFlag();
+  protected readonly copied = this.copiedFlag.key;
   private readonly summary = new ActionState();
   protected readonly summarizing = this.summary.busy;
   protected readonly summaryError = errorText(this.summary.error);
@@ -220,7 +222,7 @@ export class HandoverDialog implements OnInit {
   protected edit(value: string): void {
 
     this.edited.set(true);
-    this.copied.set(false);
+    this.copiedFlag.clear();
     this.note.set(value);
   }
 
@@ -247,13 +249,17 @@ export class HandoverDialog implements OnInit {
 
       this.note.update((note) => withSummary(note, text));
       this.edited.set(true);
-      this.copied.set(false);
+      this.copiedFlag.clear();
     }
   }
 
   protected copy(): void {
 
-    this.copied.set(this.clipboard.copy(this.note().trim()));
+    if (this.clipboard.copy(this.note().trim())) {
+
+      this.copiedFlag.show(true);
+
+    }
   }
 
   protected start(event: Event): void {

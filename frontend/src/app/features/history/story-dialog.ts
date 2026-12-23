@@ -13,6 +13,7 @@ import { previewedRun } from '../assistant/previewed-run';
 import { storyText } from './story-text';
 import { shortHash } from '../../shared/format';
 import { AssistantStore } from '../../core/state/assistant-store';
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 
 /** Waar het verhaal over gaat: een bestand (`path`, op `rev`) of een branch (`base..rev`). */
 export interface StoryRequest {
@@ -113,7 +114,8 @@ export class StoryDialog {
   protected readonly error = signal<AppError | null>(null);
   private readonly sending = previewedRun();
   protected readonly running = this.sending.running;
-  protected readonly copied = signal(false);
+  private readonly copiedFlag = new CopiedFlag();
+  protected readonly copied = this.copiedFlag.key;
   /** De fout in woorden; bij een verhaal zonder geldige bron zegt hij dat het verhaal wegviel, niet dat je anders moet vragen. */
   protected describe(failure: AppError): string {
 
@@ -137,7 +139,7 @@ export class StoryDialog {
 
     this.story.set(null);
     this.error.set(null);
-    this.copied.set(false);
+    this.copiedFlag.clear();
 
     try {
       this.story.set(
@@ -159,7 +161,9 @@ export class StoryDialog {
     const story = this.story();
 
     if (story !== null) {
-      this.copied.set(this.clipboard.copy(storyText(story)));
+      if (this.clipboard.copy(storyText(story))) {
+        this.copiedFlag.show(true);
+      }
     }
   }
 

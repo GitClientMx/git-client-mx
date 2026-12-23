@@ -15,6 +15,7 @@ import {
 
 import { TOAST_CLOSE_MS, Toast, ToastStore } from '../../core/state/toast-store';
 import { Icon } from './icon';
+import { CopiedFlag } from './copied-flag';
 
 /**
  * Eén melding (canvas D51): een kaart in de toon van zijn soort, met waar hij vandaan komt klein boven de titel, het kruisje
@@ -298,11 +299,16 @@ class ToastItem {
 
   /** Of wat git zei open staat. */
   protected readonly open = signal(false);
-  protected readonly copied = signal(false);
+  private readonly copiedFlag = new CopiedFlag();
+  protected readonly copied = this.copiedFlag.key;
 
   protected copy(): void {
 
-    this.copied.set(this.clipboard.copy(this.toast().detail));
+    if (this.clipboard.copy(this.toast().detail)) {
+
+      this.copiedFlag.show(true);
+
+    }
   }
 
   private remaining: number | null = null;

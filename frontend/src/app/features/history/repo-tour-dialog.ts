@@ -18,6 +18,7 @@ import { dirLabel, madeText, mapLine, recency, share, tourSentence, windowLabel 
 import { baseName } from '../../shared/paths';
 import { toggled } from '../../shared/toggled';
 import { AssistantStore } from '../../core/state/assistant-store';
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 
 /** Hoeveel paren "Changes together" laat zien voordat de rest achter "N more pairs" zit. */
 const PAIR_LIMIT = 5;
@@ -57,10 +58,12 @@ export class RepoTourDialog {
   protected readonly coChange = signal<ReadonlyMap<string, TourCoFile[]>>(new Map());
   /** Een voorstel of samenvatting is bezig (naast de telling van de kaart zelf). */
   protected readonly busy = signal(false);
-  protected readonly copiedDiff = signal(false);
+  private readonly copiedDiffFlag = new CopiedFlag();
+  protected readonly copiedDiff = this.copiedDiffFlag.key;
   protected readonly error = signal<AppError | null>(null);
   protected readonly loading = signal(false);
-  protected readonly copied = signal(false);
+  private readonly copiedFlag = new CopiedFlag();
+  protected readonly copied = this.copiedFlag.key;
   protected readonly selectedMonths = signal(12);
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
   protected readonly monthChoices = HOTSPOT_MONTHS;
@@ -124,7 +127,7 @@ export class RepoTourDialog {
 
     this.current?.cancel();
     this.error.set(null);
-    this.copied.set(false);
+    this.copiedFlag.clear();
     this.proposal.set(null);
     this.coChange.set(new Map());
     this.loading.set(true);
@@ -207,7 +210,9 @@ export class RepoTourDialog {
     const tour = this.tour();
 
     if (tour !== null) {
-      this.copied.set(this.clipboard.copy(tour.markdown));
+      if (this.clipboard.copy(tour.markdown)) {
+        this.copiedFlag.show(true);
+      }
     }
   }
 
@@ -222,7 +227,7 @@ export class RepoTourDialog {
     }
 
     this.error.set(null);
-    this.copiedDiff.set(false);
+    this.copiedDiffFlag.clear();
     this.busy.set(true);
 
     const operation = this.backend.proposeTourMap(root, { months: this.selectedMonths(), maxCommits: 0 });
@@ -242,7 +247,9 @@ export class RepoTourDialog {
     const proposal = this.proposal();
 
     if (proposal !== null) {
-      this.copiedDiff.set(this.clipboard.copy(proposal.diff));
+      if (this.clipboard.copy(proposal.diff)) {
+        this.copiedDiffFlag.show(true);
+      }
     }
   }
 
