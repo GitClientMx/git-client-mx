@@ -1,8 +1,8 @@
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 import { Backend, BackendEvent, RemovedRoutine, RoutineInfo, RoutineList, RoutineSchedule, StartedTask } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
-import { Resource } from './resource';
+import { RepositoryResource } from './repository-resource';
 import { ToastStore } from './toast-store';
 
 /**
@@ -17,9 +17,9 @@ export class RoutineStore {
   private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly routines = new Resource<RoutineList | null>(null);
-  private readonly busyState = signal(false);
   private readonly root = this.repositories.root;
+  private readonly routines = new RepositoryResource<RoutineList | null>(this.root, (root) => this.backend.routines(root), null);
+  private readonly busyState = signal(false);
 
   /** De routines en hun grens; `null` zolang ze niet zijn opgehaald. */
   readonly list = this.routines.value;
@@ -30,14 +30,6 @@ export class RoutineStore {
 
   constructor() {
 
-    effect(() => {
-      this.root();
-      untracked(() => {
-        this.routines.reset();
-        void this.load();
-      });
-    });
-
     // Een agent meldt zijn status: een routine die klaar meldde zonder commit is dan niet meer bezig, en de backend ruimt hem pas op bij het ophalen.
     const stopStatus = this.backend.on(BackendEvent.WorktreeStatus, () => void this.load());
 
@@ -45,13 +37,9 @@ export class RoutineStore {
   }
 
   /** Haalt de routines opnieuw op. */
-  async load(): Promise<void> {
+  load(): Promise<void> {
 
-    const root = this.root();
-
-    if (root !== null) {
-      await this.routines.load(() => this.backend.routines(root));
-    }
+    return this.routines.reload();
   }
 
   /** Maakt de worktree voor een routine. `null` als het niet lukte; de reden staat dan in een toast. */
