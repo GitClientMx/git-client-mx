@@ -25,7 +25,7 @@ import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history'
 import { StructureScope } from '../../shared/diff/structure';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
-import { prompt } from '../../shared/ui/prompt-dialog';
+import { askNewBranch } from '../branches/ask-new-branch';
 import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
 import { askBisectStart } from '../bisect/bisect-start';
@@ -59,6 +59,7 @@ import { shortHash, plural } from '../../shared/format';
 import { Elapsed } from '../../shared/ui/elapsed';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { AssistantStore } from '../../core/state/assistant-store';
+import { showConflicts } from '../operation/show-conflicts';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -603,15 +604,10 @@ export class HistoryPage {
 
   protected async createBranch(commit: MenuCommit): Promise<void> {
 
-    const answer = await prompt(this.dialog, {
-      title: `Create branch at ${shortHash(commit.hash)}`,
-      label: 'Name',
-      confirm: 'Create',
-      checkbox: { label: 'Switch to the new branch', value: true },
-    });
+    const answer = await askNewBranch(this.dialog, { title: `Create branch at ${shortHash(commit.hash)}` });
 
     if (answer !== null) {
-      await this.branches.create(answer.value.trim(), commit.hash, answer.checked);
+      await this.branches.create(answer.name, commit.hash, answer.switchTo);
     }
   }
 
@@ -678,11 +674,9 @@ export class HistoryPage {
   }
 
   /** Bij conflicten naar Wijzigingen, waar ze op te lossen zijn. */
-  private async afterPick(outcome: OperationOutcome): Promise<void> {
+  private afterPick(outcome: OperationOutcome): Promise<void> {
 
-    if (outcome === 'conflict') {
-      await this.router.navigateByUrl('/changes');
-    }
+    return showConflicts(this.router, outcome);
   }
 
   protected async checkout(commit: MenuCommit): Promise<void> {
@@ -724,8 +718,8 @@ export class HistoryPage {
     const { askRebase } = await import('../rebase/rebase-editor');
     const request = await askRebase(this.dialog, plan);
 
-    if (request !== null && (await this.operations.interactiveRebase(request)) === 'conflict') {
-      await this.router.navigateByUrl('/changes');
+    if (request !== null) {
+      await showConflicts(this.router, await this.operations.interactiveRebase(request));
     }
   }
 

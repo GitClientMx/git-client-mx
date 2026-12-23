@@ -16,7 +16,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { headLabel } from '../../shared/head-label';
 import { Icon } from '../../shared/ui/icon';
-import { prompt } from '../../shared/ui/prompt-dialog';
+import { askNewBranch } from '../branches/ask-new-branch';
 import { AskClaude } from '../assistant/ask-claude';
 import { branchRows } from '../branches/branch-rows';
 import { StashRetry } from '../stash/stash-retry';
@@ -315,17 +315,13 @@ export class BranchMenu {
 
     this.close();
 
-    const result = await prompt(this.dialog, {
-      title: 'New branch',
-      label: 'Name',
+    const answer = await askNewBranch(this.dialog, {
       value: this.create()?.name ?? '',
-      confirm: 'Create',
       hint: 'From the current commit. For example feature/login. No spaces.',
-      checkbox: { label: 'Switch to the new branch right away', value: true },
     });
 
-    if (result !== null) {
-      await this.store.create(result.value, '', result.checked);
+    if (answer !== null) {
+      await this.store.create(answer.name, '', answer.switchTo);
     }
   }
 
