@@ -189,6 +189,34 @@ describe('BlamePage', () => {
     await vi.waitFor(() => expect((fixture.nativeElement as HTMLElement).querySelector('.message--error')?.textContent).toContain('binary file'));
   });
 
+  it('laat een te laat antwoord over een vorig bestand liggen, ook als dat mislukte', async () => {
+    const { AppError } = await import('../../core/wails/app-error');
+    let fail: (error: unknown) => void = () => undefined;
+    let answer: (blame: Blame) => void = () => undefined;
+
+    backend.blame
+      .mockImplementationOnce(() => new Promise<Blame>((_resolve, reject) => (fail = reject)))
+      .mockImplementationOnce(() => new Promise<Blame>((resolve) => (answer = resolve)));
+    await TestBed.inject(RepositoryStore).open(REPOSITORY.root);
+    await TestBed.inject(Router).navigateByUrl('/blame?path=traag.png');
+
+    const fixture = TestBed.createComponent(BlamePage);
+    const root = fixture.nativeElement as HTMLElement;
+
+    fixture.autoDetectChanges();
+    await vi.waitFor(() => expect(backend.blame).toHaveBeenCalledTimes(1));
+    await TestBed.inject(Router).navigateByUrl('/blame?path=src%2Fa.txt');
+    await vi.waitFor(() => expect(backend.blame).toHaveBeenCalledTimes(2));
+
+    // Het plaatje faalt terwijl het nieuwe bestand nog laadt: dat zegt niets over wat er nu gevraagd is.
+    fail(new AppError('unsupported', 'binary'));
+    await fixture.whenStable();
+    expect(root.querySelector('.message--error')).toBeNull();
+
+    answer(BLAME);
+    await vi.waitFor(() => expect(root.querySelectorAll('.row').length).toBe(4));
+  });
+
   it('opent met een rechtsklik op een regel een menu met de commit en de historie', async () => {
     const root = await render();
     const copy = vi.spyOn(TestBed.inject(Clipboard), 'copy').mockReturnValue(true);
