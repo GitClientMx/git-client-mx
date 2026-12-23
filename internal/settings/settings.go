@@ -125,6 +125,9 @@ type data struct {
 	// RoundTests is per repository (zie repositoryKey) of de app na elke beurt van een agent in een terminal de tests draait (115).
 	// Alleen de repositories die het aanzetten staan erin: standaard uit.
 	RoundTests map[string]bool `json:"roundTests,omitempty"`
+	// RoundCommands is per repository (zie repositoryKey) het eigen testcommando voor die rondes, met waar het draait. Ontbreekt de
+	// repository, dan draait een ronde de geraakte tests of het testcommando van de merge-wachtrij.
+	RoundCommands map[string]RoundCommand `json:"roundCommands,omitempty"`
 	// CoverageReports is per repository (zie repositoryKey) waar het testcommando van de merge-wachtrij zijn dekkingsrapporten schrijft,
 	// vanaf de wortel van de repository.
 	CoverageReports map[string][]string `json:"coverageReports,omitempty"`
@@ -526,6 +529,28 @@ func (s *Store) RoundTests(repository string) (bool, error) {
 // SetRoundTests bewaart die keuze; uit haalt hem weg.
 func (s *Store) SetRoundTests(repository string, on bool) error {
 	return s.update(func(d *data) { setEntry(&d.RoundTests, repositoryKey(repository), true, !on) })
+}
+
+// RoundCommand is het eigen testcommando voor de rondes van agents (115) in een repository, en waar het draait. De nulwaarde
+// is geen eigen commando.
+type RoundCommand struct {
+	Command string `json:"command"`
+	// WSL laat het commando in WSL draaien, in de worktree zelf; standaard op deze computer, in de shell van de app. Nooit
+	// vanzelf zoals de merge-wachtrij: een ronde deelt node_modules met de agent.
+	WSL bool `json:"wsl"`
+	// Distro is de WSL-distributie; leeg is de standaarddistributie.
+	Distro string `json:"distro"`
+}
+
+// RoundCommand is het eigen testcommando voor de rondes in de repository met hoofdwerkmap repository; de nulwaarde als er
+// geen is.
+func (s *Store) RoundCommand(repository string) (RoundCommand, error) {
+	return read(s, func(d data) RoundCommand { return d.RoundCommands[repositoryKey(repository)] })
+}
+
+// SetRoundCommand bewaart het eigen testcommando voor de rondes; een leeg commando haalt het weg, met zijn omgeving.
+func (s *Store) SetRoundCommand(repository string, command RoundCommand) error {
+	return s.update(func(d *data) { setEntry(&d.RoundCommands, repositoryKey(repository), command, command.Command == "") })
 }
 
 // SetSkipRetest bewaart die keuze; uit haalt hem weg.

@@ -1036,6 +1036,13 @@ export class AgentRound {
      */
     "command": string;
     "related": boolean;
+
+    /**
+     * WSL zegt dat het commando in WSL draaide, in Distro (leeg: de standaarddistributie); alleen met een eigen testcommando
+     * voor rondes dat daar zo voor gekozen is.
+     */
+    "wsl": boolean;
+    "distro": string;
     "state": RoundState;
 
     /**
@@ -1105,6 +1112,12 @@ export class AgentRound {
         if (!("related" in $$source)) {
             this["related"] = false;
         }
+        if (!("wsl" in $$source)) {
+            this["wsl"] = false;
+        }
+        if (!("distro" in $$source)) {
+            this["distro"] = "";
+        }
         if (!("state" in $$source)) {
             this["state"] = RoundState.$zero;
         }
@@ -1154,9 +1167,9 @@ export class AgentRound {
     static createFrom($$source: any = {}): AgentRound {
         const $$createField1_0 = $Create.DateFromTime;
         const $$createField6_0 = $$createType25;
-        const $$createField16_0 = $$createType13;
-        const $$createField19_0 = $$createType13;
-        const $$createField20_0 = $$createType13;
+        const $$createField18_0 = $$createType13;
+        const $$createField21_0 = $$createType13;
+        const $$createField22_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("started" in $$parsedSource) {
             $$parsedSource["started"] = $$createField1_0($$parsedSource["started"]);
@@ -1165,13 +1178,13 @@ export class AgentRound {
             $$parsedSource["commits"] = $$createField6_0($$parsedSource["commits"]);
         }
         if ("failed" in $$parsedSource) {
-            $$parsedSource["failed"] = $$createField16_0($$parsedSource["failed"]);
+            $$parsedSource["failed"] = $$createField18_0($$parsedSource["failed"]);
         }
         if ("newFailed" in $$parsedSource) {
-            $$parsedSource["newFailed"] = $$createField19_0($$parsedSource["newFailed"]);
+            $$parsedSource["newFailed"] = $$createField21_0($$parsedSource["newFailed"]);
         }
         if ("fixed" in $$parsedSource) {
-            $$parsedSource["fixed"] = $$createField20_0($$parsedSource["fixed"]);
+            $$parsedSource["fixed"] = $$createField22_0($$parsedSource["fixed"]);
         }
         return new AgentRound($$parsedSource as Partial<AgentRound>);
     }
@@ -16233,6 +16246,66 @@ export enum RoundState {
      */
     RoundNotStarted = "notStarted",
 };
+
+/**
+ * RoundTestSetup is het eigen testcommando voor de rondes van een repository, met wat er zonder draait, voor de dialoog.
+ */
+export class RoundTestSetup {
+    /**
+     * Command is het eigen commando; leeg is geen: dan de geraakte tests, en anders QueueCommand.
+     */
+    "command": string;
+
+    /**
+     * WSL en Distro zeggen waar het eigen commando draait; standaard op deze computer.
+     */
+    "wsl": boolean;
+    "distro": string;
+
+    /**
+     * QueueCommand is het testcommando van de merge-wachtrij; leeg als er geen is. QueueWSL zegt dat de wachtrij in WSL test:
+     * een ronde zonder eigen commando draait het toch in de shell van de app.
+     */
+    "queueCommand": string;
+    "queueWSL": boolean;
+
+    /**
+     * WSLSupported zegt of de app hier in WSL kan testen (de desktop-app op Windows).
+     */
+    "wslSupported": boolean;
+
+    /** Creates a new RoundTestSetup instance. */
+    constructor($$source: Partial<RoundTestSetup> = {}) {
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+        if (!("wsl" in $$source)) {
+            this["wsl"] = false;
+        }
+        if (!("distro" in $$source)) {
+            this["distro"] = "";
+        }
+        if (!("queueCommand" in $$source)) {
+            this["queueCommand"] = "";
+        }
+        if (!("queueWSL" in $$source)) {
+            this["queueWSL"] = false;
+        }
+        if (!("wslSupported" in $$source)) {
+            this["wslSupported"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RoundTestSetup instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RoundTestSetup {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RoundTestSetup($$parsedSource as Partial<RoundTestSetup>);
+    }
+}
 
 /**
  * RouteShots is het voor en na van één route. Page is leeg voor het adres uit de instellingen; Steps

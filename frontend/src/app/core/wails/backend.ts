@@ -178,6 +178,7 @@ import {
   AgentRound,
   AppErrors,
   RoundService,
+  RoundTestSetup,
   RelatedTestRun,
   RelatedTests,
   SavedScopeCheck,
@@ -316,7 +317,7 @@ import {
 } from '@bindings/git-client-mx/internal/services';
 import type { FailedCheck, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
 export type { RouteShots, ShotMark, Shots } from '@bindings/git-client-mx/internal/services';
-export type { AgentRound, RoundCommit } from '@bindings/git-client-mx/internal/services';
+export type { AgentRound, RoundCommit, RoundTestSetup } from '@bindings/git-client-mx/internal/services';
 export type { AppError, AppErrors } from '@bindings/git-client-mx/internal/services';
 /** Een nieuwe agent zoals de frontend hem vraagt: `safetyNet` alleen voor een testvangnet (119). */
 export type NewAgentsRequest = Omit<NewAgents, 'safetyNet' | 'agents'> & Partial<Pick<NewAgents, 'safetyNet' | 'agents'>>;
@@ -3473,6 +3474,18 @@ export class Backend {
   setRoundTests(root: string, on: boolean): Promise<void> {
 
     return call(() => RoundService.SetRoundTests(root, on));
+  }
+
+  /** Het eigen testcommando voor de rondes in de repository van `root`, met wat er zonder draait. */
+  roundTestCommand(root: string): Promise<RoundTestSetup> {
+
+    return call(() => RoundService.RoundTestCommand(root));
+  }
+
+  /** Bewaart het eigen testcommando voor de rondes, en of het in WSL draait (in `distro`; leeg is de standaard). Leeg haalt het weg. */
+  setRoundTestCommand(root: string, command: string, wsl: boolean, distro: string): Promise<void> {
+
+    return call(() => RoundService.SetRoundTestCommand(root, command, wsl, distro));
   }
 
   /** Geeft de agent in de worktree op `path` de rode ronde `id`: commando, eind van de uitvoer en de laatste groene opdracht. */

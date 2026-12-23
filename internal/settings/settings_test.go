@@ -398,3 +398,30 @@ func TestRoundTestsPerRepository(t *testing.T) {
 		t.Error("RoundTests na uitzetten hoort uit")
 	}
 }
+
+func TestRoundCommandPerRepository(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := NewStore(path)
+	repo := filepath.Join(t.TempDir(), "Repo")
+
+	if command, err := store.RoundCommand(repo); err != nil || command != (RoundCommand{}) {
+		t.Fatalf("RoundCommand zonder instelling = %+v, %v; hoort leeg", command, err)
+	}
+	want := RoundCommand{Command: "CI=1 npm test", WSL: true, Distro: "Ubuntu-24.04"}
+	if err := store.SetRoundCommand(repo, want); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := NewStore(path).RoundCommand(repo); got != want {
+		t.Errorf("RoundCommand na heropenen = %+v, wil %+v", got, want)
+	}
+	if got, _ := store.RoundCommand(filepath.Join(t.TempDir(), "Other")); got != (RoundCommand{}) {
+		t.Errorf("een andere repository hoort geen commando te hebben, kreeg %+v", got)
+	}
+	// Leegmaken haalt ook de omgeving weg: zonder eigen commando is er niets om in WSL te draaien.
+	if err := store.SetRoundCommand(repo, RoundCommand{WSL: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := NewStore(path).RoundCommand(repo); got != (RoundCommand{}) {
+		t.Errorf("RoundCommand na leegmaken = %+v; hoort leeg", got)
+	}
+}

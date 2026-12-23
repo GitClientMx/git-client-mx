@@ -14,6 +14,8 @@ export function agentRound(id: string, overrides: Partial<AgentRound> = {}): Age
     changed: true,
     command: 'go test ./pkg',
     related: true,
+    wsl: false,
+    distro: '',
     state: RoundState.RoundPassed,
     waiting: false,
     exitCode: 0,

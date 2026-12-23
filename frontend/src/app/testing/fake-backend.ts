@@ -1047,6 +1047,8 @@ export function createFakeBackend(): FakeBackend {
     agentRounds: () => vi.fn<Backend['agentRounds']>().mockResolvedValue([]),
     roundShot: () => vi.fn<Backend['roundShot']>().mockResolvedValue(''),
     roundTestsOn: () => vi.fn<Backend['roundTestsOn']>().mockResolvedValue(false),
+    roundTestCommand: () => vi.fn<Backend['roundTestCommand']>().mockResolvedValue({ command: '', wsl: false, distro: '', queueCommand: '', queueWSL: false, wslSupported: false }),
+    setRoundTestCommand: () => vi.fn<Backend['setRoundTestCommand']>().mockResolvedValue(undefined),
     setRoundTests: () => vi.fn<Backend['setRoundTests']>().mockResolvedValue(undefined),
     testRound: () => vi.fn<Backend['testRound']>().mockResolvedValue(undefined),
     sendRoundFailure: () => vi.fn<Backend['sendRoundFailure']>().mockResolvedValue({ prompt: '', terminal: '', sent: false }),

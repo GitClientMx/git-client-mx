@@ -137,6 +137,22 @@ describe('AgentTimeline', () => {
     head(steps(root)[0]).click();
     await vi.waitFor(() => expect(steps(root)[0].textContent).toContain('npx was not found.'));
     expect(button(root, 'Send failures')).toBeUndefined();
+
+    // De knop daar kiest het commando voor rondes, niet dat van de merge-wachtrij.
+    button(steps(root)[0], 'Test command')?.click();
+    await vi.waitFor(() => expect(document.querySelector('.prompt')?.textContent).toContain('Test command for rounds'));
+    expect(backend.roundTestCommand).toHaveBeenCalledWith(REPOSITORY.root);
+    expect(backend.setTestCommand).not.toHaveBeenCalled();
+  });
+
+  it('opent het testcommando voor rondes vanuit de kop', async () => {
+    backend.roundTestCommand.mockResolvedValue({ command: 'npm test', wsl: false, distro: '', queueCommand: 'make check', queueWSL: false, wslSupported: false });
+    const root = await render();
+
+    button(root.querySelector('.head') as HTMLElement, 'Test command')?.click();
+
+    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>('app-prompt-dialog .field__input')?.value).toBe('npm test'));
+    expect(document.querySelector('.prompt')?.textContent).toContain('"make check"');
   });
 
   it('toont het ongecommitte werk met de diff van het eerste bestand open', async () => {

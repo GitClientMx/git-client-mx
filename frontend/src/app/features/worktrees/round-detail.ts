@@ -17,7 +17,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { openCompare } from '../compare/compare-link';
 import { ChangedFiles } from './changed-files';
-import { QueueSettingsActions } from './queue-settings-actions';
+import { RoundTestCommandActions } from './round-test-command';
 import { Broken, brokenText, NumberedRound, shotBefore, testGroups } from './round-text';
 
 /**
@@ -49,7 +49,7 @@ export class RoundDetail {
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly agents = inject(AgentModelStore);
   private readonly preferences = inject(DiffPreferences);
-  protected readonly queueSettings = inject(QueueSettingsActions);
+  private readonly roundCommand = inject(RoundTestCommandActions);
 
   protected readonly plural = plural;
   protected readonly short = shortHash;
@@ -193,6 +193,16 @@ export class RoundDetail {
       this.busy.set(true);
       await this.snapshots.backToGreen(this.worktree().path, entry.round.snapshot);
       this.busy.set(false);
+    }
+  }
+
+  /** Opent de dialoog voor het testcommando van de rondes: het commando van de merge-wachtrij blijft zo onaangeroerd. */
+  protected async editCommand(): Promise<void> {
+
+    const root = this.root();
+
+    if (root !== null) {
+      await this.roundCommand.edit(root);
     }
   }
 

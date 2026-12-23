@@ -18,12 +18,14 @@ import (
 
 	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/settings"
 	"git-client-mx/internal/toolchain"
 )
 
 // Laatste groene stand en de build strip (roadmap 115 en 116). Na elke beurt van een agent in een terminal van de app (de
 // Stop-hook) legt de app de stand van zijn worktree vast als snapshot (SnapshotRound) en draait de tests die bij de
-// wijziging horen ("Run these" van 76, in elke taal die de toolchain kent), of anders het testcommando van de wachtrij.
+// wijziging horen ("Run these" van 76, in elke taal die de toolchain kent), of anders het testcommando van de wachtrij. Heeft de
+// repository een eigen testcommando voor rondes (RoundTestSetup), dan gaat dat voor allebei, op deze computer of in WSL.
 // Elke ronde krijgt zo een uitslag, en een groene ronde is een punt om naar terug te gaan (SnapshotService.BackToGreen).
 // Draait het startcommando van de worktree, dan komt er een schermfoto bij. Alles staat onder <.git>/git-client-mx/rounds
 // en komt nooit in de repository.
@@ -88,9 +90,13 @@ type AgentRound struct {
 	// Changed zegt of er sinds het punt van de opdracht iets veranderde, gecommit of niet.
 	Changed bool `json:"changed"`
 	// Command is wat er draaide; Related zegt of dat alleen de geraakte tests waren.
-	Command string     `json:"command"`
-	Related bool       `json:"related"`
-	State   RoundState `json:"state"`
+	Command string `json:"command"`
+	Related bool   `json:"related"`
+	// WSL zegt dat het commando in WSL draaide, in Distro (leeg: de standaarddistributie); alleen met een eigen testcommando
+	// voor rondes dat daar zo voor gekozen is.
+	WSL    bool       `json:"wsl"`
+	Distro string     `json:"distro"`
+	State  RoundState `json:"state"`
 	// Waiting zegt dat de ronde wacht tot de merge-wachtrij klaar is met testen.
 	Waiting    bool   `json:"waiting"`
 	ExitCode   int    `json:"exitCode"`
@@ -113,10 +119,28 @@ type AgentRound struct {
 	Shot bool `json:"shot"`
 }
 
-// RoundSettings bewaart per repository of de app na elke beurt test; in de desktop-app de instellingen.
+// RoundSettings bewaart per repository of de app na elke beurt test, en met welk eigen commando; in de desktop-app de
+// instellingen.
 type RoundSettings interface {
 	RoundTests(repository string) (bool, error)
 	SetRoundTests(repository string, on bool) error
+	RoundCommand(repository string) (settings.RoundCommand, error)
+	SetRoundCommand(repository string, command settings.RoundCommand) error
+}
+
+// RoundTestSetup is het eigen testcommando voor de rondes van een repository, met wat er zonder draait, voor de dialoog.
+type RoundTestSetup struct {
+	// Command is het eigen commando; leeg is geen: dan de geraakte tests, en anders QueueCommand.
+	Command string `json:"command"`
+	// WSL en Distro zeggen waar het eigen commando draait; standaard op deze computer.
+	WSL    bool   `json:"wsl"`
+	Distro string `json:"distro"`
+	// QueueCommand is het testcommando van de merge-wachtrij; leeg als er geen is. QueueWSL zegt dat de wachtrij in WSL test:
+	// een ronde zonder eigen commando draait het toch in de shell van de app.
+	QueueCommand string `json:"queueCommand"`
+	QueueWSL     bool   `json:"queueWSL"`
+	// WSLSupported zegt of de app hier in WSL kan testen (de desktop-app op Windows).
+	WSLSupported bool `json:"wslSupported"`
 }
 
 // RoundService houdt de rondes van de agents bij.
@@ -202,6 +226,73 @@ func (s *RoundService) SetRoundTests(ctx context.Context, root string, on bool) 
 	return nil
 }
 
+// RoundTestCommand geeft het eigen testcommando voor de rondes in de repository van root, en wat er zonder draait.
+func (s *RoundService) RoundTestCommand(ctx context.Context, root string) (RoundTestSetup, error) {
+	main, err := s.workspace.mainWorktree(ctx, root)
+	if err != nil {
+		return RoundTestSetup{}, err
+	}
+	own := s.ownCommand(main)
+	setup := RoundTestSetup{Command: own.Command, WSL: own.WSL, Distro: own.Distro}
+	if s.queue != nil {
+		setup.WSLSupported = s.queue.wsl != nil
+		if setup.QueueCommand, err = s.queue.testCommand(main); err != nil {
+			return RoundTestSetup{}, &Error{Code: CodeInternal, Detail: err.Error()}
+		}
+		if environment, err := s.queue.testEnvironment(main); err == nil {
+			setup.QueueWSL = environment.WSL
+		}
+	}
+
+	return setup, nil
+}
+
+// SetRoundTestCommand bewaart het eigen testcommando voor de rondes in de repository van root, en of het in WSL draait (in
+// distro; leeg is de standaarddistributie). Een leeg commando haalt het weg: dan weer de geraakte tests of het commando van
+// de wachtrij. Dezelfde grens als dat commando (validTestCommand). Een ronde die al loopt, houdt zijn commando.
+func (s *RoundService) SetRoundTestCommand(ctx context.Context, root, command string, wsl bool, distro string) error {
+	command, distro = strings.TrimSpace(command), strings.TrimSpace(distro)
+	if err := validTestCommand(command); err != nil {
+		return err
+	}
+	if !wsl || command == "" {
+		wsl, distro = false, ""
+	}
+	if distro != "" && (len(distro) > maxDistroName || !distroName.MatchString(distro)) {
+		return invalidArgument("not a WSL distribution name: " + literalLine(distro, maxDistroName))
+	}
+	main, err := s.workspace.mainWorktree(ctx, root)
+	if err != nil {
+		return err
+	}
+	if s.settings == nil {
+		return &Error{Code: CodeUnsupported, Detail: "a test command for rounds is only possible in the desktop app"}
+	}
+	if wsl && (s.queue == nil || s.queue.wsl == nil) {
+		return &Error{Code: CodeUnsupported, Detail: errWSLUnsupported.Error()}
+	}
+	if err := s.settings.SetRoundCommand(main, settings.RoundCommand{Command: command, WSL: wsl, Distro: distro}); err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return nil
+}
+
+// ownCommand is het eigen testcommando voor de rondes in de repository met hoofdwerkmap main; de nulwaarde als er geen is.
+func (s *RoundService) ownCommand(main string) settings.RoundCommand {
+	if s.settings == nil {
+		return settings.RoundCommand{}
+	}
+	own, err := s.settings.RoundCommand(main)
+	if err != nil {
+		slog.Warn("round command", "repository", main, "error", err)
+
+		return settings.RoundCommand{}
+	}
+
+	return own
+}
+
 // Rounds geeft de rondes van de worktree op path in de repository van root, de nieuwste eerst.
 func (s *RoundService) Rounds(ctx context.Context, root, path string) ([]AgentRound, error) {
 	file, err := s.roundsFile(ctx, root, path)
@@ -238,14 +329,16 @@ const (
 	exitNotFoundCmd   = 9009
 )
 
-// startProblem zegt waarom command hier niet kan starten; leeg als dat niet vooraf te zien is.
-func (s *RoundService) startProblem(command string) string {
-	if !s.cmd || !unixAssignment.MatchString(command) {
+// startProblem zegt waarom command hier niet kan starten; leeg als dat niet vooraf te zien is. wsl zegt dat het in WSL draait:
+// daar is NAAM=waarde gewoon sh.
+func (s *RoundService) startProblem(command string, wsl bool) string {
+	if wsl || !s.cmd || !unixAssignment.MatchString(command) {
 		return ""
 	}
 
 	return "This test command is written for Linux: cmd.exe does not know NAME=value in front of a command. " +
-		"A round runs in the worktree itself, in cmd.exe, also when the merge queue tests in WSL."
+		"A round runs in the worktree itself, in cmd.exe, also when the merge queue tests in WSL. " +
+		"Set a test command for rounds that works here, or let it run in WSL."
 }
 
 // markNotStarted maakt van een gefaalde ronde waarvan het commando niet kon starten RoundNotStarted. Noemde de uitvoer falende
@@ -254,7 +347,7 @@ func (s *RoundService) markNotStarted(round *AgentRound) {
 	if round.State != RoundFailed || round.TimedOut || len(round.Failed) > 0 {
 		return
 	}
-	problem := s.startProblem(round.Command)
+	problem := s.startProblem(round.Command, round.WSL)
 	if problem == "" {
 		switch round.ExitCode {
 		case exitNotExecutable, exitNotFound, exitNotFoundCmd:
@@ -498,10 +591,15 @@ func (s *RoundService) prepare(ctx context.Context, root, worktree, main string)
 	round.Commits = s.commitsSince(ctx, worktree, round)
 	round.Changed = s.changedSince(ctx, worktree, round)
 
-	round.Command, round.Related = s.command(ctx, root, worktree, main, round.Snapshot)
+	if own := s.ownCommand(main); own.Command != "" {
+		// Het eigen commando gaat voor alles; ook daarin blijft node_modules van de agent staan.
+		round.Command, round.WSL, round.Distro = toolchain.KeepInstalled(own.Command, worktree), own.WSL, own.Distro
+	} else {
+		round.Command, round.Related = s.command(ctx, root, worktree, main, round.Snapshot)
+	}
 	if round.Command == "" {
 		round.State = RoundNoTests
-		round.Problem = "No tests touch this change, and the repository has no test command (merge queue settings)."
+		round.Problem = "No tests touch this change, and the repository has no test command (merge queue settings) and none for rounds."
 	}
 
 	return round
@@ -596,7 +694,8 @@ func (s *RoundService) changedSince(ctx context.Context, worktree string, round 
 
 // command kiest wat een ronde draait: de geraakte tests van de stand in snapshot tegenover de basis, en anders het
 // testcommando van de wachtrij. related zegt of het de geraakte tests zijn. Dat commando is voor een schone proef-worktree;
-// een ronde draait in de worktree zelf, naast Try en de agent, en laat node_modules dus staan.
+// een ronde draait in de worktree zelf, naast Try en de agent, en laat node_modules dus staan. Het draait altijd in de shell
+// van de app, ook als de wachtrij in WSL test: een npm ci onder Linux zou de Windows-pakketten van de agent vernielen.
 func (s *RoundService) command(ctx context.Context, root, worktree, main, snapshot string) (command string, related bool) {
 	if s.dossiers != nil {
 		if base, err := s.workspace.git.Head(ctx, root); err == nil && base.Commit != "" {
@@ -626,10 +725,23 @@ func (s *RoundService) test(ctx context.Context, worktree string, round *AgentRo
 
 		return
 	}
-	if problem := s.startProblem(round.Command); problem != "" {
+	if problem := s.startProblem(round.Command, round.WSL); problem != "" {
 		round.State, round.Problem = RoundNotStarted, problem
 
 		return
+	}
+	run := s.queue.run
+	if round.WSL {
+		if err := s.queue.wslReady(ctx, round.Distro); err != nil {
+			round.State, round.Problem = RoundNotStarted, "The test command for rounds cannot run in WSL: "+err.Error()
+
+			return
+		}
+		environment := settings.TestEnvironment{WSL: true, Distro: round.Distro}
+		// In de worktree zelf (wslScript), niet in een kopie: wat de tests schrijven, hoort bij de agent.
+		run = func(ctx context.Context, dir, command string, out io.Writer) (int, error) {
+			return s.queue.runIn(ctx, environment, dir, command, out)
+		}
 	}
 	for s.queue.testing() {
 		if !round.Waiting {
@@ -652,7 +764,7 @@ func (s *RoundService) test(ctx context.Context, worktree string, round *AgentRo
 
 	start := time.Now()
 	failed := &toolchain.FailedTests{}
-	code, err := s.queue.run(testCtx, worktree, round.Command, io.MultiWriter(out, failed))
+	code, err := run(testCtx, worktree, round.Command, io.MultiWriter(out, failed))
 	round.DurationMs = time.Since(start).Milliseconds()
 	round.ExitCode = code
 	round.TimedOut = errors.Is(testCtx.Err(), context.DeadlineExceeded)
