@@ -6,7 +6,7 @@
 #   scripts/agent-test.sh [--all] [--base <ref>] [--shallow] [--dry-run] [--local]
 #
 #   (zonder opties)  de tests die de wijzigingen sinds de merge-base met main raken (scripts/test-changed.sh): Go-pakketten en frontendspecs
-#   --all            alles, zoals de merge queue het doet (ook golangci-lint); doe dit vóór je klaarmeldt
+#   --all            alles, zoals de merge queue het doet (ook golangci-lint); dat doet de queue, gebruik het alleen met een dringende reden
 #   --base <ref>     in plaats van main
 #   --shallow        alleen direct geraakte Go-pakketten (sneller, minder zeker)
 #   --dry-run        laat het plan zien en draai niets
