@@ -100,6 +100,22 @@ describe('BranchMenu', () => {
     await vi.waitFor(() => expect(backend.checkoutRemote).toHaveBeenCalledWith(ROOT, 'origin/release'));
   });
 
+  it('loopt met de pijltjes door de lijst, en begint bij een nieuwe zoekopdracht weer bovenaan', async () => {
+    await openPanel();
+    document.querySelector<HTMLButtonElement>('.fold__show')?.click();
+    await vi.waitFor(() => expect(options()).toHaveLength(2));
+
+    const active = (): string | null => document.querySelector('[role="option"].is-active')?.getAttribute('aria-label') ?? null;
+
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await vi.waitFor(() => expect(active()).toBe('origin/release, remote branch'));
+    expect(search().getAttribute('aria-activedescendant')).toBe('branch-option-1');
+
+    type('e');
+    await vi.waitFor(() => expect(active()).toBe('feature'));
+    expect(search().getAttribute('aria-activedescendant')).toBe('branch-option-0');
+  });
+
   it('maakt de getypte branch met Ctrl+Enter als hij nog niet bestaat', async () => {
     await openPanel();
 
