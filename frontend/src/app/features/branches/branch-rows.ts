@@ -1,5 +1,5 @@
 import { BranchInfo } from '../../core/wails/backend';
-import { plural } from '../../shared/format';
+import { listText, plural, shortHash } from '../../shared/format';
 
 /**
  * Branches (canvas D17): één regel per branch, waar hij ook staat (hier en op elke remote), in groepen naar wat hij
@@ -177,4 +177,128 @@ export function summary(rows: readonly BranchRow[], current: string): string {
 function time(branch: BranchInfo): number {
 
   return new Date(branch.commitTime).getTime();
+}
+
+/** Rechts in de rij: bij een gemergede branch "merged", bij een branch met eigen werk hoeveel commits. */
+export function rowState(row: BranchRow, current: string): string {
+
+  switch (groupOf(row)) {
+    case 'progress':
+      return row.sameChange ? `already in ${current} (same change)` : `${plural(row.ahead, 'commit')} ahead`;
+    case 'merged':
+      return 'merged';
+    default:
+      return '';
+  }
+}
+
+/** De regel onder de naam in het dossier. */
+export function rowSubtitle(row: BranchRow, current: string): string {
+
+  const local = row.local;
+
+  switch (groupOf(row)) {
+    case 'current':
+      if (local === null || local.upstream === '') {
+        return 'Checked out · not on a remote yet';
+      }
+
+      return local.ahead > 0 ? `Checked out · ${plural(local.ahead, 'commit')} not on ${local.upstream} yet` : `Checked out · even with ${local.upstream}`;
+    case 'progress':
+      return row.sameChange
+        ? `${plural(row.ahead, 'commit')} under other hashes: the same change is already in ${current}`
+        : `${plural(row.ahead, 'commit')} not in ${current}`;
+    default:
+      return `Merged into ${current}: everything in it is already in ${current}`;
+  }
+}
+
+/** Wat de kaart in het dossier over de branch zegt, ten opzichte van de huidige. */
+export function rowStory(row: BranchRow, current: string): string {
+
+  switch (groupOf(row)) {
+    case 'current': {
+      const behind = row.remotes.filter((place) => place.branch.baseBehind > 0);
+
+      return behind.length === 0
+        ? 'Every remote it is on has the same commits.'
+        : `${listText(behind.map((place) => `${place.where} misses ${plural(place.branch.baseBehind, 'commit')}`))}.`;
+    }
+    case 'progress': {
+      if (row.sameChange) {
+        return `Every commit it has that ${current} misses was applied to ${current} under another hash (a cherry-pick or a rebase), `
+          + `so the work is already in ${current}. A squash merge would not show up here.`;
+      }
+
+      const behind = Math.max(...[row.local, ...row.remotes.map((place) => place.branch)].map((branch) => branch?.baseBehind ?? 0));
+
+      return `${plural(row.ahead, 'commit')} are not in ${current} yet${behind > 0 ? `; ${current} has ${plural(behind, 'commit')} it does not have` : ''}.`;
+    }
+    default:
+      return `Its newest commit, ${shortHash(row.newest.commit)}, is in ${current}. Deleting the branch loses no work: every commit stays in ${current}.`;
+  }
+}
+
+/** "on origin and codeberg", "here and on origin": waar Delete de branch weghaalt. */
+export function deleteWhere(row: BranchRow): string {
+
+  const places = [...(row.local !== null ? ['here'] : []), ...row.remotes.map((place) => place.where)];
+
+  return row.local === null ? `on ${listText(places)}` : places.length === 1 ? 'here' : `here and on ${listText(places.slice(1))}`;
+}
+
+/** Wat er op een plek te doen is: uitchecken, overschakelen, de upstream pushen of naar een andere remote pushen. */
+export type PlaceAct = { kind: 'none' } | { kind: 'checkout'; branch: BranchInfo } | { kind: 'switch'; branch: BranchInfo } | { kind: 'push' } | { kind: 'push-to'; remote: string };
+
+/** Een plek in "Where it lives": hier of een remote, hoe hij erbij staat, en wat je er kunt doen. */
+export interface PlaceLine {
+  where: string;
+  state: string;
+  tone: 'muted' | 'plain' | 'push';
+  /** Het opschrift van de knop; leeg zonder knop. */
+  action: string;
+  act: PlaceAct;
+}
+
+/** Waar de branch staat: hier en op elke remote (in de volgorde van `remotes`), met wat je er kunt doen. */
+export function placeLines(row: BranchRow, remotes: readonly string[]): PlaceLine[] {
+
+  const local = row.local;
+  const none: PlaceAct = { kind: 'none' };
+  const lines: PlaceLine[] = [];
+
+  if (local === null) {
+    const there = row.remotes.at(0);
+
+    lines.push({ where: 'here', state: 'not here', tone: 'muted', action: there ? 'Check out' : '', act: there ? { kind: 'checkout', branch: there.branch } : none });
+  } else {
+    lines.push(
+      local.current
+        ? { where: 'here', state: `checked out, ${shortHash(local.commit)}`, tone: 'plain', action: '', act: none }
+        : { where: 'here', state: shortHash(local.commit), tone: 'plain', action: 'Switch', act: { kind: 'switch', branch: local } },
+    );
+  }
+
+  for (const remote of remotes) {
+    const place = row.remotes.find((item) => item.where === remote);
+    const upstream = local !== null && local.upstream === `${remote}/${row.name}`;
+
+    if (place === undefined) {
+      lines.push({ where: remote, state: 'not there', tone: 'muted', action: row.current ? 'Push here too' : '', act: { kind: 'push-to', remote } });
+    } else if (row.current && place.branch.baseBehind > 0) {
+      lines.push({
+        where: remote,
+        state: `${plural(place.branch.baseBehind, 'commit')} behind${upstream ? ' (tracked)' : ''}`,
+        tone: 'push',
+        action: upstream ? 'Push' : 'Push here too',
+        act: upstream ? { kind: 'push' } : { kind: 'push-to', remote },
+      });
+    } else if (local !== null && place.branch.commit === local.commit) {
+      lines.push({ where: remote, state: `the same commit${upstream ? ' (tracked)' : ''}`, tone: 'plain', action: '', act: none });
+    } else {
+      lines.push({ where: remote, state: shortHash(place.branch.commit), tone: 'plain', action: '', act: none });
+    }
+  }
+
+  return lines;
 }

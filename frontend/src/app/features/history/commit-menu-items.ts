@@ -18,11 +18,11 @@ import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { askBisectStart } from '../bisect/bisect-start';
 import { askNewBranch } from '../branches/ask-new-branch';
 import { IntegrateActions } from '../branches/integrate-actions';
+import { TagActions } from '../branches/tag-actions';
 import { openCompare } from '../compare/compare-link';
 import { showConflicts } from '../operation/show-conflicts';
 import { PatchActions, commitPatch } from '../patches/patch-actions';
 import { BackportOptions, askBackport } from './backport-dialog';
-import { askCreateTag } from './create-tag-dialog';
 import { MergeParentContext, askMergeParent } from './merge-parent-dialog';
 import { askReset } from './reset-dialog';
 
@@ -53,6 +53,7 @@ export class CommitMenuItems {
   private readonly operations = inject(OperationStore);
   private readonly changes = inject(ChangesStore);
   private readonly integrate = inject(IntegrateActions);
+  private readonly tags = inject(TagActions);
   private readonly navigation = inject(FileNavigation);
   private readonly preview = inject(PreviewStore);
   private readonly dialog = inject(Dialog);
@@ -132,11 +133,7 @@ export class CommitMenuItems {
 
   protected async createTag(commit: MenuCommit): Promise<void> {
 
-    const answer = await askCreateTag(this.dialog, { commit: shortHash(commit.hash) });
-
-    if (answer !== null) {
-      await this.branches.createTag({ name: answer.name, hash: commit.hash, message: answer.message, sign: answer.sign });
-    }
+    await this.tags.create(commit.hash);
   }
 
   protected async cherryPick(commit: MenuCommit): Promise<void> {

@@ -1,5 +1,5 @@
 import { BranchInfo } from '../../core/wails/backend';
-import { branchRows, chips, groupOf, summary } from './branch-rows';
+import { branchRows, chips, deleteWhere, groupOf, placeLines, rowState, summary } from './branch-rows';
 
 function branch(name: string, extra: Partial<BranchInfo> = {}): BranchInfo {
 
@@ -70,5 +70,29 @@ describe('branch-rows', () => {
       '1 branch with work not in main · 1 merged into main and can go · origin is 11 commits behind main, codeberg 15',
     );
     expect(summary(branchRows(list.slice(0, 3), ['origin', 'codeberg']), 'main')).toBe('main is the only branch with work of its own · origin is 11 commits behind main, codeberg 15');
+  });
+
+  it('zegt waar de branch staat en welke knop er bij elke plek hoort', () => {
+    const rows = branchRows(list, ['origin', 'codeberg']);
+    const line = (place: ReturnType<typeof placeLines>[number]): string => `${place.where}: ${place.state} [${place.action}] ${place.act.kind}`;
+
+    expect(placeLines(rows[0], ['origin', 'codeberg']).map(line)).toEqual([
+      'here: checked out, aaaaaaa [] none',
+      'origin: 11 commits behind (tracked) [Push] push',
+      'codeberg: 15 commits behind [Push here too] push-to',
+    ]);
+    expect(placeLines(rows[1], ['origin', 'codeberg']).map(line)).toEqual([
+      'here: not here [Check out] checkout',
+      'origin: ddddddd [] none',
+      'codeberg: not there [] push-to',
+    ]);
+  });
+
+  it('zegt per rij hoe hij ervoor staat en waar Delete hem weghaalt', () => {
+    const rows = branchRows(list, ['origin', 'codeberg']);
+
+    expect(rows.map((row) => rowState(row, 'main'))).toEqual(['', '3 commits ahead', 'merged']);
+    expect(deleteWhere(rows[1])).toBe('on origin');
+    expect(deleteWhere(rows[2])).toBe('here and on origin');
   });
 });
