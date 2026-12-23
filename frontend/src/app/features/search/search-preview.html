@@ -39,7 +39,7 @@
       @for (line of context.lines; track line.line) {
         <div class="code__line" [class.code__line--current]="line.line === match.line">
           <span class="code__number mono">{{ line.line }}</span>
-          <code class="code__text">@for (part of parts(line.text); track $index) {@if (part.hit) {<mark class="hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</code>
+          <code class="code__text"><app-highlight [text]="line.text" [find]="store.pattern()" /></code>
         </div>
       }
     } @else if (store.contextError(); as error) {

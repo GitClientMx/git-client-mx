@@ -3,6 +3,7 @@ import { Overlay } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 
 import { listKeys } from '../../shared/ui/keys';
+import { Highlight } from '../../shared/ui/highlight';
 import { Icon, IconName } from '../../shared/ui/icon';
 import { Command, CommandSection, Commands, filterCommands, sectionOf } from './commands';
 import { InputText } from '../../shared/ui/field-events';
@@ -22,7 +23,7 @@ interface PaletteGroup {
   id: string;
   title: string;
   note: string;
-  items: { command: Command; index: number }[];
+  items: { command: Command; index: number; icon: IconName }[];
 }
 
 /** Het icoon in het tegeltje van een commando: naar wat het is. */
@@ -54,6 +55,12 @@ const ICONS: [string, IconName][] = [
   ['now.', 'inbox'],
 ];
 
+/** Het icoon van een commando: het eerste in ICONS dat bij zijn id past. */
+function iconOf(command: Command): IconName {
+
+  return ICONS.find(([prefix]) => command.id === prefix || (prefix.endsWith('.') && command.id.startsWith(prefix)))?.[1] ?? 'command';
+}
+
 /**
  * De command palette (Ctrl+K, canvas D21). Leeg toont hij wat nu van je vraagt, de weergaven en wat
  * je het laatst koos; typen groepeert de treffers per soort, met de geraakte letters opgelicht. Elke regel zegt wat hij
@@ -62,7 +69,7 @@ const ICONS: [string, IconName][] = [
  */
 @Component({
   selector: 'app-command-palette',
-  imports: [Icon, InputText],
+  imports: [Highlight, Icon, InputText],
   templateUrl: './command-palette.html',
   styleUrl: './command-palette.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,13 +104,16 @@ export class CommandPalette {
   /** Wat niet past, met een uitweg: commando's die erop lijken, en zoeken in de bestanden of in History. */
   protected readonly fallbacks = computed(() => (this.matches().length === 0 ? this.commands.fallbacks(this.query()) : []));
 
+  /** De getypte woorden, in kleine letters, om in de namen op te lichten; hetzelfde array zolang de vraag gelijk blijft. */
+  protected readonly words = computed(() => this.query().toLowerCase().split(/\s+/).filter((word) => word !== ''));
+
   protected readonly groups = computed<PaletteGroup[]>(() => {
     let index = 0;
     const group = (id: string, title: string, note: string, commands: readonly Command[]): PaletteGroup => ({
       id,
       title,
       note,
-      items: commands.map((command) => ({ command, index: index++ })),
+      items: commands.map((command) => ({ command, index: index++, icon: iconOf(command) })),
     });
 
     if (this.start()) {
@@ -196,11 +206,6 @@ export class CommandPalette {
     }
   }
 
-  protected iconOf(command: Command): IconName {
-
-    return ICONS.find(([prefix]) => command.id === prefix || (prefix.endsWith('.') && command.id.startsWith(prefix)))?.[1] ?? 'command';
-  }
-
   /** De regel onder de naam: waarom het niet kan, of wat het doet. */
   protected subOf(command: Command): string {
 
@@ -211,36 +216,6 @@ export class CommandPalette {
   protected keysOf(command: Command): string[] {
 
     return command.shortcut?.split('+') ?? [];
-  }
-
-  /** De naam in stukken, met wat de getypte woorden raakten apart om op te lichten. */
-  protected parts(label: string): { text: string; hit: boolean }[] {
-
-    const words = this.query().toLowerCase().split(/\s+/).filter((word) => word !== '');
-    const lower = label.toLowerCase();
-    const marked = new Array<boolean>(label.length).fill(false);
-
-    for (const word of words) {
-      const at = lower.indexOf(word);
-
-      if (at >= 0) {
-        marked.fill(true, at, at + word.length);
-      }
-    }
-
-    const parts: { text: string; hit: boolean }[] = [];
-
-    for (let i = 0; i < label.length; i++) {
-      const last = parts.at(-1);
-
-      if (last !== undefined && last.hit === marked[i]) {
-        last.text += label[i];
-      } else {
-        parts.push({ text: label[i], hit: marked[i] });
-      }
-    }
-
-    return parts;
   }
 
   protected move(index: number): void {

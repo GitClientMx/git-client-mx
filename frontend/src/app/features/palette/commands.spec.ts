@@ -312,7 +312,7 @@ describe('Commands', () => {
 
       type(input, 'feat');
       await vi.waitFor(() => expect(texts('.palette__caps')).toEqual(['Branches · 1']));
-      expect(texts('.palette__hit')).toEqual(['feat']);
+      expect(texts('.palette__label mark')).toEqual(['feat']);
       expect(texts('.palette__scope')).toEqual(['All 1', 'Commands 0', 'Branches 1', 'Repositories 0']);
 
       type(input, 'f');

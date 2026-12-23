@@ -2,6 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { CopiedFlag } from '../../shared/ui/copied-flag';
+import { Highlight } from '../../shared/ui/highlight';
 import { EditorPreference } from '../../core/state/editor-preference';
 import { FileNavigation } from '../../core/state/file-navigation';
 import { FileSearchStore, MatchRef, kindOf } from '../../core/state/file-search-store';
@@ -9,7 +10,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
-import { TextPart, fileBadge, highlightParts, initials, splitFile } from './search-text';
+import { fileBadge, initials, splitFile } from './search-text';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { timeAgo } from '../../shared/format';
 
@@ -19,7 +20,7 @@ import { timeAgo } from '../../shared/format';
  */
 @Component({
   selector: 'app-search-preview',
-  imports: [ShortHashPipe],
+  imports: [Highlight, ShortHashPipe],
   templateUrl: './search-preview.html',
   styleUrl: './search-preview.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,11 +59,6 @@ export class SearchPreview {
 
     return last === null || last === undefined ? null : { ...last, ago: timeAgo(new Date(last.when)), initials: initials(last.author) };
   });
-
-  protected parts(text: string): TextPart[] {
-
-    return highlightParts(text, this.store.pattern());
-  }
 
   async openInBlame(): Promise<void> {
 
