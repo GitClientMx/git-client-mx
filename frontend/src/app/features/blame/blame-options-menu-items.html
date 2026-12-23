@@ -1,0 +1,36 @@
+<!-- De keuzes onder Options in Blame; de pagina zet ze in een cdkMenu. -->
+<span class="menu__heading">Moved lines</span>
+@for (move of moves; track move.value) {
+  <!-- Het vinkje staat op de plek van het icoon; aria-checked verbergt het (src/styles/_menu.scss). -->
+  <button
+    type="button"
+    class="menu__item"
+    cdkMenuItemRadio
+    [cdkMenuItemChecked]="preferences.moves() === move.value"
+    (cdkMenuItemTriggered)="preferences.moves.set(move.value)"
+  >
+    <app-icon name="check" [size]="14" />
+    <span>{{ move.label }}</span>
+    <span class="menu__hint">{{ move.hint }}</span>
+  </button>
+}
+<div class="menu__separator" role="separator"></div>
+<button type="button" class="menu__item" cdkMenuItemCheckbox [cdkMenuItemChecked]="diffPreferences.syntax()" (cdkMenuItemTriggered)="diffPreferences.toggleSyntax()">
+  <app-icon name="check" [size]="14" />
+  <span>Color the code</span>
+  <span class="menu__hint">Comments, strings, numbers and keywords; the same switch as in the diff</span>
+</button>
+@if (ignoreRevsFile()) {
+  <div class="menu__separator" role="separator"></div>
+  <button
+    type="button"
+    class="menu__item"
+    cdkMenuItemCheckbox
+    [cdkMenuItemChecked]="preferences.ignoreRevs()"
+    (cdkMenuItemTriggered)="preferences.toggleIgnoreRevs()"
+  >
+    <app-icon name="check" [size]="14" />
+    <span>Ignore listed commits</span>
+    <span class="menu__hint">Skip the commits in .git-blame-ignore-revs, such as formatting: their lines go to the commit before</span>
+  </button>
+}
