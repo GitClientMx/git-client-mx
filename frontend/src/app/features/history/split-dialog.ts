@@ -39,6 +39,15 @@ const COLOURS = [
   'var(--graph-3, #57606a)',
 ];
 
+/** De regels van een voorproefje, elk met zijn soort voor de kleur. */
+function previewLines(preview: string): { kind: 'added' | 'removed' | 'context'; text: string }[] {
+
+  return preview
+    .split('\n')
+    .filter((line, index, lines) => line !== '' || index < lines.length - 1)
+    .map((text) => ({ kind: text.startsWith('+') ? 'added' : text.startsWith('-') ? 'removed' : 'context', text }));
+}
+
 /**
  * Verdeelt de commits van een commit tot HEAD opnieuw over nieuwe commits (ROADMAP 40): per hunk, of
  * per bestand voor wat niet te delen is (nieuw, verwijderd, hernoemd, binair). Alles begint in de
@@ -78,6 +87,15 @@ export class SplitDialog {
   protected readonly active = signal(0);
   /** Alle wijzigingen, of alleen die van één commit. */
   protected readonly view = signal<'all' | number>('all');
+  /** De wijzigingen per bestand die in beeld zijn: alle, of die van de commit in het filter. Elk keuzemenu tekent de dialoog opnieuw. */
+  protected readonly visible = computed(() => {
+    const view = this.view();
+    const assignment = this.assignment();
+
+    return new Map(this.files.map((file) => [file.path, view === 'all' ? file.units : file.units.filter((unit) => assignment[unit.key] === view)]));
+  });
+  /** De regels van elk voorproefje, elk met zijn soort voor de kleur; het plan verandert niet, dus eenmaal geknipt. */
+  protected readonly previews = new Map(this.files.flatMap((file) => file.units).map((unit) => [unit.key, previewLines(unit.preview)]));
   /** De bestanden die dichtgeklapt zijn, op pad. */
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
   /** De verdeling van vóór het voorstel van Claude, voor Undo suggestion; `null` zonder voorstel. */
@@ -197,23 +215,6 @@ export class SplitDialog {
   protected empty(index: number): boolean {
 
     return this.touched() && this.stats()[index]?.changes === 0;
-  }
-
-  /** De wijzigingen van een bestand die in beeld zijn: alle, of die van de commit in het filter. */
-  protected visibleUnits(file: UnitFile): UnitFile['units'] {
-
-    const view = this.view();
-
-    return view === 'all' ? file.units : file.units.filter((unit) => this.assignment()[unit.key] === view);
-  }
-
-  /** De regels van een voorproefje, elk met zijn soort voor de kleur. */
-  protected previewLines(preview: string): { kind: 'added' | 'removed' | 'context'; text: string }[] {
-
-    return preview
-      .split('\n')
-      .filter((line, index, lines) => line !== '' || index < lines.length - 1)
-      .map((text) => ({ kind: text.startsWith('+') ? 'added' : text.startsWith('-') ? 'removed' : 'context', text }));
   }
 
   protected choose(index: number): void {

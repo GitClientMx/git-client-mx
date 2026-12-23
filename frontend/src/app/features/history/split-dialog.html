@@ -139,7 +139,7 @@
 
       <ul class="split__files">
         @for (file of files; track file.path) {
-          @let units = visibleUnits(file);
+          @let units = visible().get(file.path) ?? [];
           @if (units.length > 0) {
             <li class="split__file">
               <div class="split__file-head">
@@ -210,7 +210,7 @@
                         <p class="split__whole">{{ file.change }}: this file goes into one commit as a whole.</p>
                       } @else if (unit.preview) {
                         <div class="split__code">
-                          @for (line of previewLines(unit.preview); track $index) {
+                          @for (line of previews.get(unit.key) ?? []; track $index) {
                             <div class="split__line" [class.split__line--added]="line.kind === 'added'" [class.split__line--removed]="line.kind === 'removed'">
                               {{ line.text }}
                             </div>

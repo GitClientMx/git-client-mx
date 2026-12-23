@@ -96,7 +96,8 @@
             }
           </h2>
           <ul class="rows">
-            @for (row of group.rows; track row.name) {
+            @for (entry of group.rows; track entry.row.name) {
+              @let row = entry.row;
               <li
                 class="row"
                 [class.row--selected]="selected()?.name === row.name"
@@ -112,7 +113,7 @@
                     }
                   </span>
                   <span class="row__where">
-                    @for (chip of chipsOf(row); track chip.text) {
+                    @for (chip of entry.chips; track chip.text) {
                       <span class="where" [class]="'where where--' + chip.tone" [title]="chip.title">{{ chip.text }}</span>
                     }
                   </span>
@@ -120,7 +121,7 @@
                     <span class="row__subject" [title]="row.newest.subject">{{ row.newest.subject }}</span>
                     <span class="row__when">{{ timeAgo(row.newest.commitTime) }}</span>
                   </span>
-                  <span class="row__state">{{ stateOf(row) }}</span>
+                  <span class="row__state">{{ entry.state }}</span>
                 </button>
               </li>
             } @empty {
