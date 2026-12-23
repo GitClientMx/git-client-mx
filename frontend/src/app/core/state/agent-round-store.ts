@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 import { AgentRound, Backend, BackendEvent } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
@@ -20,7 +20,18 @@ export class AgentRoundStore {
   private readonly repositories = inject(RepositoryStore);
 
   private readonly byFolder = signal<ReadonlyMap<string, readonly AgentRound[]>>(new Map());
-  private stopListening: (() => void) | null = null;
+
+  constructor() {
+
+    // Alleen voor worktrees waarvan de rondes al eens geladen zijn: die worden bijgehouden.
+    const stopListening = this.backend.on(BackendEvent.AgentRoundChanged, (path) => {
+      if (this.byFolder().has(folderKey(path))) {
+        void this.load(path);
+      }
+    });
+
+    inject(DestroyRef).onDestroy(stopListening);
+  }
 
   /** De rondes van de worktree op `path`, de nieuwste eerst; leeg tot ze geladen zijn. */
   rounds(path: string): readonly AgentRound[] {
@@ -30,8 +41,6 @@ export class AgentRoundStore {
 
   /** Laadt de rondes van de worktree op `path`, en houdt ze voortaan bij. */
   async load(path: string): Promise<void> {
-
-    this.listen();
 
     const root = this.repositories.repository()?.root;
 
@@ -46,18 +55,5 @@ export class AgentRoundStore {
     } catch {
       // Zonder rondes blijft de strip leeg; de worktree kan net weg zijn.
     }
-  }
-
-  private listen(): void {
-
-    if (this.stopListening !== null) {
-      return;
-    }
-
-    this.stopListening = this.backend.on(BackendEvent.AgentRoundChanged, (path) => {
-      if (this.byFolder().has(folderKey(path))) {
-        void this.load(path);
-      }
-    });
   }
 }

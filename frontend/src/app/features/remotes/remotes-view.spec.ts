@@ -88,6 +88,19 @@ describe('RemotesView', () => {
     expect(origin.textContent).toContain('tracked by main');
   });
 
+  it('haalt de hosts met een token opnieuw bij een andere repository', async () => {
+    const root = await render();
+
+    await vi.waitFor(() => expect(root.textContent).toContain('✓ token'));
+    backend.forgeAccounts.mockResolvedValue([]);
+    backend.openRepository.mockImplementation((path) => Promise.resolve({ ...REPOSITORY, root: path, name: 'ander' }));
+    await TestBed.inject(RepositoryStore).open('/elders');
+
+    await vi.waitFor(() => expect(backend.forgeAccounts).toHaveBeenLastCalledWith('/elders'));
+    await vi.waitFor(() => expect(root.querySelectorAll('.card')).toHaveLength(2));
+    await vi.waitFor(() => expect(root.textContent).not.toContain('✓ token'));
+  });
+
   it('wijzigt de gekozen remote: SSH, een eigen push-adres en een nieuwe naam', async () => {
     backend.setRemoteUrl.mockResolvedValue([GITHUB, { ...ORIGIN, url: 'git@codeberg.org:me/app.git' }]);
     backend.setRemotePushUrl.mockResolvedValue([GITHUB, { ...ORIGIN, url: 'git@codeberg.org:me/app.git', pushUrl: 'git@codeberg.org:me/fork.git', default: false }]);

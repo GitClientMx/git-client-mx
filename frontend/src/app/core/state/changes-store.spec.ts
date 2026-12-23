@@ -46,6 +46,28 @@ describe('ChangesStore', () => {
     expect(store.conflicted().map((f) => f.path)).toEqual(['conflict.txt']);
   });
 
+  it('houdt bij een gelijke status hetzelfde object, maar telt de verversing wel', async () => {
+    const same = status([file('a.txt', { unstaged: ChangeKind.ChangeModified })]);
+
+    // Go geeft bij elke aanroep een nieuw object, ook als er niets veranderde.
+    backend.status.mockImplementation(() => Promise.resolve(structuredClone(same)));
+    await open();
+
+    const first = store.status();
+    const counted = store.refreshed();
+
+    await store.refresh();
+
+    expect(store.status()).toBe(first);
+    expect(store.refreshed()).toBe(counted + 1);
+
+    backend.status.mockResolvedValue(status([file('b.txt', { unstaged: ChangeKind.ChangeModified })]));
+    await store.refresh();
+
+    expect(store.status()).not.toBe(first);
+    expect(store.unstaged().map((f) => f.path)).toEqual(['b.txt']);
+  });
+
   it('kiest het eerste bestand en laadt de juiste diff', async () => {
     backend.status.mockResolvedValue(status([file('nieuw.txt', { unstaged: ChangeKind.ChangeUntracked })]));
 

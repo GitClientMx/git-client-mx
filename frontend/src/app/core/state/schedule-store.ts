@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { Backend, BackendEvent, ScheduleForecast, ScheduleLimits, ScheduleOverview } from '../wails/backend';
 import { ToastStore } from './toast-store';
 import { RepositoryStore } from './repository-store';
+import { Poller } from './poller';
 import { Resource } from './resource';
 
 const DEFAULT_START = 23;
@@ -57,17 +58,19 @@ export class ScheduleStore {
     return `${hour(window?.start ?? DEFAULT_START)} to ${hour(window?.end ?? DEFAULT_END)}`;
   });
 
+  private readonly poller = new Poller();
+
   constructor() {
 
     const stop = this.backend.on(BackendEvent.ScheduleStarted, () => void this.load());
     // Een agent meldt zijn status: de backend zette dan bij zijn run wat ervan werd (ScheduleRecord.outcome).
     const stopStatus = this.backend.on(BackendEvent.WorktreeStatus, () => void this.load());
-    const timer = setInterval(() => void this.load(), REFRESH_MS);
 
+    // Rust bij een verborgen venster, zoals elke Poller.
+    this.poller.every(REFRESH_MS, () => this.load());
     inject(DestroyRef).onDestroy(() => {
       stop();
       stopStatus();
-      clearInterval(timer);
     });
 
     // Alleen bij een andere repository, niet na elke commit.

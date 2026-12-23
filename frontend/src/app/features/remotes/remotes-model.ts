@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { BranchStore } from '../../core/state/branch-store';
+import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SyncStore } from '../../core/state/sync-store';
 import { whenRepositoryChanged } from '../../core/state/when-repository-changed';
@@ -44,6 +45,7 @@ export class RemotesModel {
   private readonly errorState = signal<string | null>(null);
   private readonly busyState = signal(false);
   private activated = false;
+  private readonly tokensRequest = new Latest();
 
   readonly remotes = this.listState.asReadonly();
   readonly loaded = this.loadedState.asReadonly();
@@ -83,6 +85,12 @@ export class RemotesModel {
         this.loadedState.set(false);
         this.errorState.set(null);
         void this.load(root);
+
+        // De hosts met een token horen bij de repository: een andere kan andere forges hebben.
+        if (this.activated) {
+          this.tokenHosts.set(new Set());
+          void this.loadTokens(root);
+        }
       });
     });
 
@@ -96,7 +104,7 @@ export class RemotesModel {
 
     if (!this.activated) {
       this.activated = true;
-      void this.loadTokens();
+      void this.loadTokens(this.root());
     }
   }
 
@@ -275,9 +283,9 @@ export class RemotesModel {
     }
   }
 
-  private async loadTokens(): Promise<void> {
+  private async loadTokens(root: string | null): Promise<void> {
 
-    const root = this.root();
+    const isCurrent = this.tokensRequest.next();
 
     if (root === null) {
       return;
@@ -285,6 +293,10 @@ export class RemotesModel {
 
     try {
       const accounts = await this.backend.forgeAccounts(root);
+
+      if (!isCurrent()) {
+        return;
+      }
 
       this.tokenHosts.set(new Set(accounts.filter((account) => account.hasToken).map((account) => account.host.toLowerCase())));
     } catch {

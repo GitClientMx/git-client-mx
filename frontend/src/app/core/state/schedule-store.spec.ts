@@ -34,4 +34,17 @@ describe('ScheduleStore', () => {
     expect(backend.scheduleOverview).not.toHaveBeenCalled();
     expect(backend.scheduleLimits).not.toHaveBeenCalled();
   });
+
+  it('zet geen timer terwijl het venster verborgen is', async () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const interval = vi.spyOn(window, 'setInterval');
+
+    try {
+      await open();
+
+      expect(interval).not.toHaveBeenCalledWith(expect.any(Function), 60_000);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
 });

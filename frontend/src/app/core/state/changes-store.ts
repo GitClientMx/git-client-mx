@@ -6,6 +6,7 @@ import { Backend, ChangeKind, ConflictKind, DiffArea, FileDiff, IgnoreReason, Ig
 import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { ActionState } from './action-state';
+import { sameValue } from './same-value';
 import { whenRepositoryChanged } from './when-repository-changed';
 import { DiffLoader, withImages } from './diff-loader';
 
@@ -35,7 +36,9 @@ export class ChangesStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly statusState = signal<Status | null>(null);
+  // Gelijk aan de vorige status is dezelfde: alles wat eruit rekent (tellers, groepen, de kop) blijft dan staan.
+  private readonly statusState = signal<Status | null>(null, { equal: sameValue });
+  private readonly refreshCount = signal(0);
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
   private readonly selectionState = signal<Selection | null>(null);
@@ -60,6 +63,11 @@ export class ChangesStore {
 
   /** De laatst opgehaalde status, of `null` zolang er geen is. */
   readonly status = this.statusState.asReadonly();
+  /**
+   * Telt elke opgehaalde status, ook een die gelijk is aan de vorige. Voor wie na elke verversing (focus, een actie) opnieuw
+   * moet lezen wat de status niet laat zien, zoals de inhoud van een bestand dat al gewijzigd was.
+   */
+  readonly refreshed = this.refreshCount.asReadonly();
   /** Waarom de status niet opgehaald kon worden. */
   readonly error = this.errorState.asReadonly();
   /** Waarom de laatste actie (stagen, weggooien, ...) mislukte. */
@@ -382,6 +390,7 @@ export class ChangesStore {
     }
 
     this.statusState.set(status);
+    this.refreshCount.update((count) => count + 1);
     this.errorState.set(null);
     this.updateHead(root, status.head);
     this.reconcileSelection();

@@ -57,8 +57,8 @@ export class SecretWarning {
       const root = this.repositories.repository()?.root ?? null;
       const staged = this.changes.staged();
 
-      // De status verandert bij elke verversing; ook een nieuwe inhoud van hetzelfde bestand levert dan een nieuwe scan.
-      this.changes.status();
+      // Na elke verversing: ook een nieuwe inhoud van een bestand dat al gewijzigd was, levert een nieuwe scan.
+      this.changes.refreshed();
       untracked(() => void this.scan(root, staged.length > 0));
     });
   }

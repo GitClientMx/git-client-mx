@@ -102,7 +102,10 @@
 
   @if (assistant.open()) {
     <div class="workspace__splitter splitter" appSplitter [after]="true" [(size)]="assistant.width" [min]="300" [max]="760" aria-label="Width of the AI assistance panel"></div>
-    <app-assistant-panel class="workspace__assistant" [style.width.px]="assistant.width()" />
+    <!-- Het paneel (met Markdown en de gesprekscode) laadt pas als het voor het eerst opengaat. -->
+    @defer {
+      <app-assistant-panel class="workspace__assistant" [style.width.px]="assistant.width()" />
+    }
   }
 </div>
 

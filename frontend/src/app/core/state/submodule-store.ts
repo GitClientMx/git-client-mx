@@ -77,9 +77,9 @@ export class SubmoduleStore {
       });
     });
 
-    // Na elke nieuwe status, en dus ook na het openen.
+    // Na elke verversing van de status, en dus ook na het openen.
     effect(() => {
-      this.changes.status();
+      this.changes.refreshed();
       const root = this.root();
 
       untracked(() => void this.load(root));
