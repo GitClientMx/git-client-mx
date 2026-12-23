@@ -11,9 +11,9 @@
     <button
       type="button"
       class="button button--small"
-      [disabled]="!actions.canQueueAll(g)"
+      [disabled]="!attemptActions.canQueueAll(g)"
       title="Test every attempt with commits: a trial merge with the test command and a review, one at a time. Nothing is merged."
-      (click)="actions.queueAll(g)"
+      (click)="attemptActions.queueAll(g)"
     >
       <app-icon name="list" [size]="14" />
       Test all in the merge queue
@@ -90,9 +90,9 @@
               <button
                 type="button"
                 class="button button--small button--primary"
-                [disabled]="!actions.canPick(w)"
-                [title]="actions.pickHint(w) || 'Keep this attempt: it goes into the merge queue and the others are removed'"
-                (click)="actions.pick(w)"
+                [disabled]="!attemptActions.canPick(w)"
+                [title]="attemptActions.pickHint(w) || 'Keep this attempt: it goes into the merge queue and the others are removed'"
+                (click)="attemptActions.pick(w)"
               >
                 Pick this one
               </button>
@@ -100,7 +100,7 @@
                 <button type="button" class="button button--small" (click)="actions.queueMerge(w)">Add to merge queue</button>
               }
             </span>
-            @if (actions.pickHint(w); as hint) {
+            @if (attemptActions.pickHint(w); as hint) {
               <span class="attempt__hint">{{ hint }}</span>
             }
           </td>

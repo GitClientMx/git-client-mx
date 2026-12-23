@@ -127,9 +127,9 @@
       <span class="decision__text">{{ openText() }}</span>
       <span class="decision__spacer"></span>
       @if (item(); as queued) {
-        <button type="button" class="button decision__quiet decision__quiet--danger" (click)="actions.reject(queued)">Reject…</button>
+        <button type="button" class="button decision__quiet decision__quiet--danger" (click)="queueItems.reject(queued)">Reject…</button>
         @if (canSendBack()) {
-          <button type="button" class="button" title="The agent gets what the merge queue found, to fix it" (click)="actions.sendToAgent(queued)">
+          <button type="button" class="button" title="The agent gets what the merge queue found, to fix it" (click)="queueItems.sendToAgent(queued)">
             <app-icon name="send" [size]="14" />
             Send back to {{ w.name }}
           </button>

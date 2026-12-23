@@ -12,6 +12,7 @@ import { Icon } from '../../shared/ui/icon';
 import { RoundOutput } from '../review/round-diff';
 import { AttemptSource, compareRows, decisionAdvice, decisionSteps, isReady } from './attempt-compare';
 import { attemptDuration, firstLine } from './attempt-text';
+import { AttemptActions } from './attempt-actions';
 import { WorktreeActions } from './worktree-actions';
 import { WorktreeStateLabel } from './worktree-state';
 import { ChangedText } from '../../shared/ui/field-events';
@@ -38,6 +39,7 @@ export class AttemptGroup {
   protected readonly store = inject(WorktreeStore);
   protected readonly queue = inject(MergeQueueStore);
   protected readonly actions = inject(WorktreeActions);
+  protected readonly attemptActions = inject(AttemptActions);
   protected readonly copyText = inject(CopyText);
   private readonly backend = inject(Backend);
   private readonly agentModels = inject(AgentModelStore);

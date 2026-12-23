@@ -28,6 +28,8 @@ import { RunningErrors } from './running-errors';
 import { SafetyNet } from './safety-net';
 import { semanticTitle } from './semantic-text';
 import { Screenshots } from './screenshots';
+import { AttemptActions } from './attempt-actions';
+import { QueueItemActions } from './queue-item-actions';
 import { WorktreeActions } from './worktree-actions';
 import { rowLook } from './worktree-sections';
 import { worktreeState } from './worktree-text';
@@ -69,6 +71,8 @@ export class WorktreeDetails {
 
   protected readonly store = inject(WorktreeStore);
   protected readonly actions = inject(WorktreeActions);
+  protected readonly attempts = inject(AttemptActions);
+  protected readonly queueItems = inject(QueueItemActions);
   protected readonly queueSettings = inject(QueueSettingsActions);
   private readonly agentLaunch = inject(AgentLaunchActions);
   protected readonly navigation = inject(FileNavigation);

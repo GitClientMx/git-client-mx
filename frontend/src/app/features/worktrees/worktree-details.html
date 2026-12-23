@@ -209,9 +209,9 @@
           <button
             type="button"
             class="button button--primary"
-            [disabled]="!actions.canPick(w)"
-            [title]="actions.pickHint(w) || 'Keep this attempt: it goes into the merge queue, and the other attempts are removed'"
-            (click)="actions.pick(w)"
+            [disabled]="!attempts.canPick(w)"
+            [title]="attempts.pickHint(w) || 'Keep this attempt: it goes into the merge queue, and the other attempts are removed'"
+            (click)="attempts.pick(w)"
           >
             <app-icon name="check" [size]="14" />
             Pick this one…
@@ -219,7 +219,7 @@
         }
         @case ('land') {
           @if (item(); as queued) {
-            <button type="button" class="button button--primary" [disabled]="queued.behind.length > 0" [title]="queued.behind.length > 0 ? 'Tested on top of ' + queued.behind.join(' and ') + ': it can land after that has landed' : 'Adds the tested trial merge to the base'" (click)="actions.land(queued)">
+            <button type="button" class="button button--primary" [disabled]="queued.behind.length > 0" [title]="queued.behind.length > 0 ? 'Tested on top of ' + queued.behind.join(' and ') + ': it can land after that has landed' : 'Adds the tested trial merge to the base'" (click)="queueItems.land(queued)">
               <app-icon name="merge" [size]="14" />
               Land in {{ base() }}…
             </button>
@@ -227,7 +227,7 @@
         }
         @case ('send') {
           @if (item(); as queued) {
-            <button type="button" class="button button--primary" title="The agent gets what the merge queue found, to fix it" (click)="actions.sendToAgent(queued)">
+            <button type="button" class="button button--primary" title="The agent gets what the merge queue found, to fix it" (click)="queueItems.sendToAgent(queued)">
               <app-icon name="send" [size]="14" />
               Send back to {{ w.name }}
             </button>

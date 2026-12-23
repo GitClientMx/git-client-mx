@@ -25,6 +25,7 @@ import { RoundDiff } from '../review/round-diff';
 import { readSections, readStat } from '../review/read-order-text';
 import { mergedBoundaryFiles } from '../worktrees/boundaries';
 import { confirmMergeDossier, dossierSummary } from '../worktrees/merge-dossier-dialog';
+import { QueueItemActions } from '../worktrees/queue-item-actions';
 import { WorktreeActions } from '../worktrees/worktree-actions';
 import { askedText, reviewEvidence, reviewSteps, ReviewSources } from './review-evidence';
 import { THREAD_NOTE, reviewNotes } from './review-notes';
@@ -50,6 +51,7 @@ export class ReviewDossier {
 
   protected readonly store = inject(WorktreeStore);
   protected readonly actions = inject(WorktreeActions);
+  protected readonly queueItems = inject(QueueItemActions);
   private readonly queue = inject(MergeQueueStore);
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
@@ -361,7 +363,7 @@ export class ReviewDossier {
   /** Land: de geteste proef-merge in de basis. */
   protected async land(item: QueueItem): Promise<void> {
 
-    await this.actions.land(item);
+    await this.queueItems.land(item);
     await this.leaveWhenDone();
   }
 
