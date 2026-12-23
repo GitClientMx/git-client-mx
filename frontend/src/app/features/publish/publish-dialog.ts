@@ -1,6 +1,7 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, ForgeRepository, LinkResult, PublishHost, PublishInput, PublishOwner, PublishResult, StarterTemplate } from '../../core/wails/backend';
 import { describeForgeAction } from '../../core/wails/error-messages';
@@ -328,9 +329,10 @@ export class PublishDialog {
   protected readonly repositories = signal<ForgeRepository[]>([]);
   protected readonly repository = signal('');
   protected readonly linked = signal<LinkResult | null>(null);
-  protected readonly pushing = signal(false);
+  private readonly push = new ActionState();
+  protected readonly pushing = this.push.busy;
   protected readonly pushed = signal(false);
-  protected readonly pushError = signal<AppError | null>(null);
+  protected readonly pushError = this.push.error;
 
   protected readonly busy = signal(false);
   protected readonly error = signal<AppError | null>(null);
@@ -488,16 +490,10 @@ export class PublishDialog {
   /** Pusht de huidige branch naar de lege forge-repository, met upstream (de gewone push zet die als hij er nog geen heeft). */
   protected async pushLinked(): Promise<void> {
 
-    this.pushing.set(true);
-    this.pushError.set(null);
+    const result = await this.push.run(() => this.backend.push(this.context.root).result);
 
-    try {
-      await this.backend.push(this.context.root).result;
+    if (result.ok) {
       this.pushed.set(true);
-    } catch (error) {
-      this.pushError.set(toAppError(error));
-    } finally {
-      this.pushing.set(false);
     }
   }
 
