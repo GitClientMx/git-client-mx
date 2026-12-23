@@ -1,4 +1,6 @@
 @use '../../../styles/text';
+@use '../../../styles/chips';
+@use '../../../styles/tint';
 
 // Search (canvas D18): één balk met het veld, In en het bereik, met daaronder de knoppen per map en soort. Links de
 // treffers per bestand, rechts de gekozen treffer in zijn bestand met wat je ermee kunt.
@@ -100,8 +102,7 @@
 
   &[aria-pressed='true'] {
     border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 
   &--static {
@@ -178,19 +179,13 @@
 }
 
 .chip {
-  display: inline-flex;
-  align-items: center;
+  @extend %filter-chip;
+
   gap: 6px;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
   background: var(--color-bg);
-  color: var(--color-text-muted);
-  font: inherit;
   font-size: var(--font-size-sm);
-  white-space: nowrap;
-  cursor: pointer;
 
   b {
     color: var(--color-text);
@@ -207,8 +202,7 @@
 
   &[aria-pressed='true'] {
     border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
 
     b {
       color: var(--color-accent);
@@ -329,8 +323,7 @@
 
     &[data-kind='.ts'],
     &[data-kind='.js'] {
-      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent, 14%);
     }
 
     &[data-kind='.go'] {

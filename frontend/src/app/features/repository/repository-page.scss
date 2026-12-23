@@ -1,4 +1,6 @@
 @use '../../../styles/text';
+@use '../../../styles/chips';
+@use '../../../styles/tint';
 
 // Repository (canvas D19): een kop met één zin, CI per branch, links de lijsten met een wissel, rechts het gekozen ding.
 // Een mislukte run valt op met het teken én het woord, niet met kleur alleen (docs/ONTWIKKELEN.md).
@@ -88,8 +90,7 @@
   justify-content: center;
   height: 28px;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-  color: var(--color-warning);
+  @include tint.tint(warning, 14%);
 
   app-icon[data-icon] {
     color: inherit;
@@ -97,25 +98,18 @@
 }
 
 .chip {
-  display: inline-flex;
-  align-items: center;
+  @extend %filter-chip;
+
   gap: 4px;
   height: 22px;
   padding: 0 9px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
   background: var(--color-bg-subtle);
-  color: var(--color-text-muted);
-  font: inherit;
   font-size: 11.5px;
   font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
 
   &--ok {
     border-color: transparent;
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
     cursor: default;
   }
 
@@ -127,8 +121,7 @@
 
   &[aria-pressed='true'] {
     border-color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-    color: var(--color-danger);
+    @include tint.tint(danger);
   }
 }
 
@@ -424,18 +417,15 @@
   font-weight: 600;
 
   &--passed {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 
   &--failed {
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-    color: var(--color-danger);
+    @include tint.tint(danger, 14%);
   }
 
   &--running {
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent, 14%);
   }
 }
 

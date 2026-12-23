@@ -1,0 +1,14 @@
+// Placeholders voor chips: een component kiest ze met @extend (@use '…/styles/chips') en zet zijn eigen maat, kleuren
+// en toestanden erna. Geen globale class, want elke chip wijkt in hoogte of kleur af.
+
+// Een ronde knop die een filter aan- of uitzet, met aria-pressed; de vorm en de rustige kleur die alle filterchips delen.
+%filter-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
