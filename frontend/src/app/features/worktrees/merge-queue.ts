@@ -8,7 +8,8 @@ import { QueueFinding, QueueItem, QueueSmell, QueueState, SmellKind } from '../.
 import { Elapsed } from '../../shared/ui/elapsed';
 import { Icon } from '../../shared/ui/icon';
 import { checksOf, failureLines, isFailureLine, lookText, QueueCheck, verdictOf } from './queue-card';
-import { behindText, smellHint, smellLabel, smellLocation, smellVerdict, timingsText, verdictText } from './merge-queue-text';
+import { behindText, smellHint, smellVerdict, timingsText } from './merge-queue-text';
+import { QueueFindingLine, QueueSmellLine } from './queue-review-lines';
 import { WorktreeActions } from './worktree-actions';
 import { openPackageCheck } from './package-check-dialog';
 import { openVulnerabilityCheck } from './vulnerability-dialog';
@@ -31,7 +32,7 @@ const CHECK_MARK = { ok: '✓', warn: '!', bad: '✕', idle: '–', claude: '✦
  */
 @Component({
   selector: 'app-merge-queue',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, Elapsed, Icon],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, Elapsed, Icon, QueueFindingLine, QueueSmellLine],
   templateUrl: './merge-queue.html',
   styleUrl: './merge-queue.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,10 +45,7 @@ export class MergeQueue {
   private readonly repositories = inject(RepositoryStore);
   protected readonly states = QueueState;
   protected readonly smellHint = smellHint;
-  protected readonly smellLabel = smellLabel;
-  protected readonly smellLocation = smellLocation;
   protected readonly smellVerdict = smellVerdict;
-  protected readonly verdictText = verdictText;
   protected readonly lookText = lookText;
   protected readonly behindText = behindText;
   protected readonly isFailureLine = isFailureLine;

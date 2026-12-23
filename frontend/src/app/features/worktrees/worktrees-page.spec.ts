@@ -467,7 +467,7 @@ describe('WorktreesPage', () => {
     expect(texts(ready, '.check__name')).toEqual(['Trial merge', 'Tests', 'Lowered the bar?', 'AI review']);
     expect(texts(ready, '.check--tests .check__outcome')).toEqual(['Passed in 1 min 12 s · task test']);
     expect(texts(ready, '.check--review .check__outcome')).toEqual(['Adds a retry. · 1 warning']);
-    expect(texts(ready, '.card__finding')).toEqual(['sync.go:12 Leftover debug print.']);
+    expect(texts(ready, 'app-queue-finding .finding')).toEqual(['sync.go:12 Leftover debug print.']);
     expect(ready.querySelector('.detail--smells')).toBeNull();
     expect(texts(failed, '.check--tests .check__outcome')).toEqual(['Failed after 5 s (exit code 1) · task test']);
     expect(button(failed, 'Merge into main')).toBeUndefined();
@@ -693,7 +693,7 @@ describe('WorktreesPage', () => {
     const one = agentWorktree('one', { ahead: 1 });
     const smell = (kind: SmellKind, file: string, line: number, pattern: string, text: string): QueueSmell => ({ kind, file, line, pattern, text });
     // Per smell zijn onderdelen: soort, plek, patroon en regel. Angular haalt de witruimte ertussen weg.
-    const smellParts = (card: HTMLElement): string[] => [...card.querySelectorAll('.card__smell')]
+    const smellParts = (card: HTMLElement): string[] => [...card.querySelectorAll('app-queue-smell .smell')]
       .map((line) => [...line.children].map((part) => part.textContent?.trim()).join(' | '));
 
     backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
@@ -736,10 +736,10 @@ describe('WorktreesPage', () => {
 
     // De rest op verzoek, en weer terug.
     button(card, 'Show all 7')?.click();
-    await vi.waitFor(() => expect(card.querySelectorAll('.card__smell').length).toBe(7));
+    await vi.waitFor(() => expect(card.querySelectorAll('app-queue-smell .smell').length).toBe(7));
     expect(smellParts(card).slice(5)).toEqual(['Loosened config | phpstan.neon:2 | level 8 → 5 | level: 5', 'Changed lint config | .golangci.yml | +0 −1']);
     button(card, 'Show fewer')?.click();
-    await vi.waitFor(() => expect(card.querySelectorAll('.card__smell').length).toBe(5));
+    await vi.waitFor(() => expect(card.querySelectorAll('app-queue-smell .smell').length).toBe(5));
 
     // Ze houden de merge niet tegen: de kaart is klaar, en het dossier noemt ze bovenaan.
     expect(texts(card, '.card__title')).toEqual(['Ready to merge · 1 thing to look at']);

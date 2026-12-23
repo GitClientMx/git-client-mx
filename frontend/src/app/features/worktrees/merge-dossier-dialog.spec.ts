@@ -153,7 +153,7 @@ describe('MergeDossierDialog', () => {
 
     expect(panel()?.textContent).toContain('Tests passed in 1 min 12 s');
     expect(panel()?.textContent).toContain('AI review: Adds a retry. (1 warning)');
-    expect(texts('.dossier__finding')).toEqual(['sync.go:12 Leftover debug print.']);
+    expect(texts('app-queue-finding .finding')).toEqual(['sync.go:12 Leftover debug print.']);
     expect(field()?.value).toBe("Merge branch 'agent/one': tested");
     expect(texts('.dossier__source')).toEqual(['The message of the tested trial merge.']);
     // In de wachtrij schreef Claude al bij de proef-merge.
@@ -174,8 +174,8 @@ describe('MergeDossierDialog', () => {
     await open({ queued: true });
 
     expect(texts('.dossier__line--warning')).toEqual(['Lowered the bar? 11 skipped tests, 1 removed test file']);
-    expect(texts('.dossier__smell:not(.dossier__muted)')).toHaveLength(10);
-    expect(texts('.dossier__smell')[0]).toBe('Skipped testsrc/app.spec.ts:1it.skip');
+    expect(texts('app-queue-smell .smell')).toHaveLength(10);
+    expect(texts('app-queue-smell .smell')[0]).toBe('Skipped testsrc/app.spec.ts:1it.skip');
     expect(texts('.dossier__smell.dossier__muted')).toEqual(['… and 2 more on the card']);
   });
 
@@ -193,8 +193,8 @@ describe('MergeDossierDialog', () => {
     await open({ queued: true });
 
     // Alleen het eerste teken kreeg een oordeel; het tweede blijft zonder.
-    expect(texts('.dossier__smell-verdict')).toEqual(['AI review: a real concern. The skip hides a failing assertion.']);
-    expect(document.querySelector('.dossier__smell-verdict--warranted')).not.toBeNull();
+    expect(texts('app-queue-smell .verdict')).toEqual(['AI review: a real concern. The skip hides a failing assertion.']);
+    expect(document.querySelector('app-queue-smell .verdict--warranted')).not.toBeNull();
   });
 
   it('waarschuwt voor bestanden buiten de genoemde bestanden, zonder Claude', async () => {
