@@ -1,6 +1,6 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
 
-import { readStored, writeStored } from '../../shared/storage';
+import { storedText } from '../../shared/storage';
 
 const KEY = 'editor-command';
 
@@ -11,10 +11,5 @@ const KEY = 'editor-command';
 @Injectable({ providedIn: 'root' })
 export class EditorPreference {
 
-  readonly command = signal(readStored(KEY) ?? '');
-
-  constructor() {
-
-    effect(() => writeStored(KEY, this.command()));
-  }
+  readonly command = storedText(KEY);
 }

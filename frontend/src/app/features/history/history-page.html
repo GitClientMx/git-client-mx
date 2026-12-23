@@ -199,7 +199,8 @@
       </span>
       @if (store.searching()) {
         <!-- Buiten de live region: anders leest een schermlezer elke seconde voor. -->
-        <span class="toolbar__elapsed" aria-hidden="true">{{ elapsed() }}</span>
+        <!-- Alleen deze tijd tikt, niet de hele weergave met zijn lijst. -->
+        <span class="toolbar__elapsed" aria-hidden="true">@if (store.loadingSince(); as since) {<app-elapsed [since]="since" long />}</span>
         @if (progress(); as text) {
           <span class="toolbar__elapsed toolbar__progress" aria-hidden="true" title="Git reports no progress itself; this is how many commits were searched so far">{{ text }}</span>
         }

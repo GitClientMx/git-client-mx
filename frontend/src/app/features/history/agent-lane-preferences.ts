@@ -1,5 +1,5 @@
-import { Injectable, effect, signal } from '@angular/core';
-import { readStored, writeStored } from '../../shared/storage';
+import { Injectable } from '@angular/core';
+import { storedFlag, storedText } from '../../shared/storage';
 
 const LANES_KEY = 'history-agent-lanes';
 const ONLY_KEY = 'history-only-agents';
@@ -12,18 +12,11 @@ const CHAIN_KEY = 'history-agent-chain';
 @Injectable({ providedIn: 'root' })
 export class AgentLanePreferences {
 
-  readonly lanes = signal(readStored(LANES_KEY) !== 'false');
-  readonly only = signal(readStored(ONLY_KEY) === 'true');
+  readonly lanes = storedFlag(LANES_KEY, true);
+  readonly only = storedFlag(ONLY_KEY, false);
 
   /** De wortel van de keten waarop gefilterd wordt; leeg: alle commits. */
-  readonly chain = signal(readStored(CHAIN_KEY) ?? '');
-
-  constructor() {
-
-    effect(() => writeStored(LANES_KEY, String(this.lanes())));
-    effect(() => writeStored(ONLY_KEY, String(this.only())));
-    effect(() => writeStored(CHAIN_KEY, this.chain()));
-  }
+  readonly chain = storedText(CHAIN_KEY);
 
   toggleLanes(): void {
 

@@ -21,7 +21,7 @@ export class ForgeStore {
   private readonly supportState = signal<PullRequestSupport | null>(null);
   private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly request = new Latest();
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** Wat de forge kan; `null` zolang het niet bekend is. */
   readonly support = this.supportState.asReadonly();

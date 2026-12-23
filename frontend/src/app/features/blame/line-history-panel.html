@@ -26,7 +26,7 @@
 
 @if (loading()) {
   <div class="message" role="status">
-    <p>Following the lines through the history… <span class="message__elapsed">{{ elapsed() }}</span></p>
+    <p>Following the lines through the history… <span class="message__elapsed">@if (since(); as started) {<app-elapsed [since]="started" long />}</span></p>
     @if (found() > 0) {
       <p class="message__detail message__found">Found {{ found() === 1 ? '1 commit' : found() + ' commits' }} so far. Git can't tell how many more there are.</p>
     } @else {

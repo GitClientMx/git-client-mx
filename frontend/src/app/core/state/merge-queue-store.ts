@@ -30,7 +30,7 @@ export class MergeQueueStore {
 
   private readonly list = new Resource<MergeQueueList | null>(null, { equal: sameValue });
   private readonly action = ActionState.toasting(inject(ToastStore));
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** De branches in de rij, in volgorde. */

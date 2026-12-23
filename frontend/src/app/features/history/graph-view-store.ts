@@ -40,7 +40,7 @@ export class GraphViewStore {
   private readonly branches = inject(BranchStore);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De volledige namen van de verborgen branches; de bewaarde keuze laadt HistoryStore voor de eerste lading. */
   readonly hidden = computed(() => this.history.query().hiddenRefs);

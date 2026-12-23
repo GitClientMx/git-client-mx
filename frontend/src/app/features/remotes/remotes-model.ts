@@ -38,7 +38,7 @@ export class RemotesModel {
   private readonly sync = inject(SyncStore);
   private readonly dialog = inject(Dialog);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private readonly tokenHosts = signal<ReadonlySet<string>>(new Set());
   private readonly listState = signal<Remote[]>([]);
   private readonly loadedState = signal(false);

@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { Backend, CIState, CiStatuses } from '../wails/backend';
 import { Poller } from './poller';
@@ -26,7 +26,7 @@ export class CiStore {
   private readonly repositories = inject(RepositoryStore);
 
   private readonly statusesState = signal<CiStatuses>({});
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De laatst bekende status per commit-hash; een commit zonder status staat er niet in. */
   readonly statuses = this.statusesState.asReadonly();

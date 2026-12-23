@@ -36,7 +36,7 @@ export class OperationStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly failedPickState = signal<FailedPick | null>(null);
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De lopende bewerking, of `null` als er niets loopt. */
   readonly operation = computed<OperationState | null>(() => {

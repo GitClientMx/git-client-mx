@@ -30,7 +30,7 @@ export class LessonStore {
 
   private readonly list = new Resource<LessonList | null>(null);
   private readonly action = ActionState.toasting(this.toasts);
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De notities zonder regel, de nieuwste eerst. */
   readonly events = computed<LessonEvent[]>(() => this.list.value()?.notes ?? []);

@@ -56,7 +56,7 @@ export class ChangesStore {
   private anchor: string | null = null;
 
   /** De root van de geopende repository; verandert niet als alleen HEAD verandert. */
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   private pending: Promise<void> | null = null;
   private again = false;

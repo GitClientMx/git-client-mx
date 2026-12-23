@@ -10,7 +10,7 @@ import { LineRange } from '../../shared/diff/diff-rows';
 import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
 import { Icon } from '../../shared/ui/icon';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
-import { formatSeconds } from '../../shared/format';
+import { Elapsed } from '../../shared/ui/elapsed';
 
 /** Zoveel regels diff toont het paneel per commit: de commit die een grote functie toevoegde, kan lang zijn. */
 const MAX_DIFF_LINES = 400;
@@ -40,7 +40,7 @@ interface ShownCommit {
  */
 @Component({
   selector: 'app-line-history-panel',
-  imports: [DatePipe, Icon, ShortHashPipe],
+  imports: [DatePipe, Elapsed, Icon, ShortHashPipe],
   templateUrl: './line-history-panel.html',
   styleUrl: './line-history-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,16 +67,10 @@ export class LineHistoryPanel {
   protected readonly loading = signal(false);
   /** De gebruiker brak het zoeken af. */
   protected readonly stopped = signal(false);
-  /** Hoe lang het zoeken al duurt, zoals "8 s" of "2 min 5 s"; git geeft geen voortgang, dus dit is alles wat er te zeggen is. */
-  protected readonly elapsed = computed(() => {
-    const since = this.since();
-
-    return since === null ? '' : formatSeconds(Math.max(0, Math.floor((this.now() - since) / 1000)));
-  });
   /** Hoeveel commits git tot nu toe vond; git geeft geen totaal, dus alleen deze teller. */
   protected readonly found = signal(0);
-  private readonly since = signal<number | null>(null);
-  private readonly now = signal(Date.now());
+  /** Sinds wanneer het zoeken loopt; git geeft geen voortgang, dus de duur is alles wat er te zeggen is. */
+  protected readonly since = signal<number | null>(null);
   /** Telt op bij Opnieuw, zodat dezelfde vraag nog eens loopt. */
   private readonly attempt = signal(0);
   private running: Operation<LineHistory> | null = null;
@@ -141,17 +135,12 @@ export class LineHistoryPanel {
       untracked(() => void this.load(root, query));
     });
 
-    // De klok loopt alleen tijdens het zoeken, en met elke tik vragen we hoeveel commits er al zijn.
+    // Tijdens het zoeken vragen we elke seconde hoeveel commits er al zijn; de duur tikt in <app-elapsed>.
     effect((onCleanup) => {
       if (this.loading()) {
         const root = untracked(() => this.repositories.repository()?.root);
 
-        this.now.set(Date.now());
-
-        const timer = setInterval(() => {
-          this.now.set(Date.now());
-          void this.pollFound(root);
-        }, 1000);
+        const timer = setInterval(() => void this.pollFound(root), 1000);
 
         onCleanup(() => clearInterval(timer));
       }

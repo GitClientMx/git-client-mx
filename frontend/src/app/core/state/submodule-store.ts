@@ -33,7 +33,7 @@ export class SubmoduleStore {
   private readonly syncAction = ActionState.toasting(inject(ToastStore));
   private readonly removeAction = ActionState.toasting(inject(ToastStore));
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
 
   /** De submodules op het eerste niveau, op pad. */
   readonly list = this.listState.asReadonly();

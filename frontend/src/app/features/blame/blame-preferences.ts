@@ -1,8 +1,8 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
 
 import { BlameMoves } from '../../core/wails/backend';
 import { ColorBy } from './blame-summary';
-import { readStored, writeStored } from '../../shared/storage';
+import { storedFlag, storedNumber, storedSignal } from '../../shared/storage';
 
 const IGNORE_REVS_KEY = 'blame-ignore-revs';
 const MOVES_KEY = 'blame-moves';
@@ -20,18 +20,10 @@ const HISTORY_WIDTH = 420;
 @Injectable({ providedIn: 'root' })
 export class BlamePreferences {
 
-  readonly ignoreRevs = signal(readStored(IGNORE_REVS_KEY) !== 'false');
-  readonly moves = signal(readMoves());
-  readonly historyWidth = signal(Number(readStored(HISTORY_WIDTH_KEY)) || HISTORY_WIDTH);
-  readonly colorBy = signal(readColorBy());
-
-  constructor() {
-
-    effect(() => writeStored(IGNORE_REVS_KEY, String(this.ignoreRevs())));
-    effect(() => writeStored(MOVES_KEY, this.moves()));
-    effect(() => writeStored(HISTORY_WIDTH_KEY, String(this.historyWidth())));
-    effect(() => writeStored(COLOR_BY_KEY, this.colorBy()));
-  }
+  readonly ignoreRevs = storedFlag(IGNORE_REVS_KEY, true);
+  readonly moves = storedSignal(MOVES_KEY, readMoves);
+  readonly historyWidth = storedNumber(HISTORY_WIDTH_KEY, HISTORY_WIDTH);
+  readonly colorBy = storedSignal(COLOR_BY_KEY, readColorBy);
 
   toggleIgnoreRevs(): void {
 
@@ -39,16 +31,12 @@ export class BlamePreferences {
   }
 }
 
-function readColorBy(): ColorBy {
-
-  const stored = readStored(COLOR_BY_KEY);
+function readColorBy(stored: string | null): ColorBy {
 
   return stored === 'commit' || stored === 'author' ? stored : 'age';
 }
 
-function readMoves(): BlameMoves {
-
-  const stored = readStored(MOVES_KEY);
+function readMoves(stored: string | null): BlameMoves {
 
   return stored === BlameMoves.BlameMovesFile || stored === BlameMoves.BlameMovesFiles ? stored : BlameMoves.BlameMovesOff;
 }

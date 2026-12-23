@@ -51,7 +51,7 @@ export class DossierIssues {
   protected readonly launching = signal<number | null>(null);
 
   protected readonly activity = this.store.activity;
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   protected readonly host = computed(() => this.activity().host || 'the forge');
   /** De sectie staat er alleen bij een forge met issues, of als de forge de app niet binnenlaat (dan met hoe het wel kan). */
   protected readonly shown = computed(() => this.store.loaded() && !this.activity().noIssues && (this.activity().supported || this.activity().reason === 'no-access'));

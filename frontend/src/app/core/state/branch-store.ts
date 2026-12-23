@@ -33,7 +33,7 @@ export class BranchStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly action = new ActionState();
 
-  private readonly root = computed(() => this.repositories.repository()?.root ?? null);
+  private readonly root = this.repositories.root;
   private activated = false;
   private readonly request = new Latest();
 
