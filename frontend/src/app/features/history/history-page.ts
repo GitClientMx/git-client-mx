@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { BisectStore } from '../../core/state/bisect-store';
@@ -54,7 +54,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
 import { Dismiss } from '../../shared/ui/dismiss';
-import { readStored, writeStored } from '../../shared/storage';
+import { storedNumber } from '../../shared/storage';
 import { shortHash, plural } from '../../shared/format';
 import { Elapsed } from '../../shared/ui/elapsed';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
@@ -168,8 +168,8 @@ export class HistoryPage {
   private hovered: number | null = null;
 
   /** De hoogte van de lijst die de gebruiker koos; past die niet, dan geldt shownListHeight. */
-  protected readonly listHeight = signal(Number(readStored(LIST_HEIGHT_KEY)) || 360);
-  protected readonly detailsWidth = signal(Number(readStored(DETAILS_WIDTH_KEY)) || 380);
+  protected readonly listHeight = storedNumber(LIST_HEIGHT_KEY, 360);
+  protected readonly detailsWidth = storedNumber(DETAILS_WIDTH_KEY, 380);
   protected readonly minListHeight = MIN_LIST_HEIGHT;
   protected readonly minDetailsHeight = MIN_DETAILS_HEIGHT;
 
@@ -372,8 +372,6 @@ export class HistoryPage {
     this.store.activate();
     this.preview.watch();
 
-    effect(() => writeStored(LIST_HEIGHT_KEY, String(this.listHeight())));
-    effect(() => writeStored(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
 
     this.destroyRef.onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
     afterNextRender(() => this.observeHeight());

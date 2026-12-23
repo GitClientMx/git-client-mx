@@ -6,7 +6,7 @@ import { ChangesStore } from './changes-store';
 import { Poller } from './poller';
 import { RepositoryStore } from './repository-store';
 import { SyncStore } from './sync-store';
-import { writeStored, readStored } from '../../shared/storage';
+import { storedSignal } from '../../shared/storage';
 
 /** De keuzes voor vanzelf ophalen, in minuten; 0 is uit. */
 export const AUTO_FETCH_CHOICES = [0, 5, 10, 15, 30] as const;
@@ -36,7 +36,7 @@ export class AutoFetchStore {
   private running = false;
 
   /** Om de hoeveel minuten; 0 is uit. Onthouden per machine. */
-  readonly minutes = signal(readMinutes());
+  readonly minutes = storedSignal(MINUTES_KEY, readMinutes);
   /** Wanneer er voor het laatst opgehaald is, vanzelf of met de hand. */
   readonly lastFetch = signal<Date | null>(null);
   /** Waarom de laatste keer vanzelf ophalen mislukte. */
@@ -101,8 +101,6 @@ export class AutoFetchStore {
   });
 
   constructor() {
-
-    effect(() => writeStored(MINUTES_KEY, String(this.minutes())));
 
     // Alleen een andere repository of een andere keuze begint opnieuw te tellen, niet een commit.
     effect(() => {
@@ -222,9 +220,8 @@ export class AutoFetchStore {
   }
 }
 
-function readMinutes(): number {
+function readMinutes(stored: string | null): number {
 
-  const stored = readStored(MINUTES_KEY);
   const minutes = stored === null ? DEFAULT_MINUTES : Number(stored);
 
   return (AUTO_FETCH_CHOICES as readonly number[]).includes(minutes) ? minutes : DEFAULT_MINUTES;

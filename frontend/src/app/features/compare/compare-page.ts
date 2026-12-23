@@ -32,7 +32,7 @@ import { ReviewComposer } from '../review/review-composer';
 import { openCompare } from './compare-link';
 import { CompareSideKey, CompareStore } from './compare-store';
 import { ChangedText } from '../../shared/ui/field-events';
-import { readStored, writeStored } from '../../shared/storage';
+import { storedFlag, storedNumber, storedSignal } from '../../shared/storage';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { CopyText } from '../../shared/ui/copy-text';
 
@@ -133,11 +133,11 @@ export class ComparePage {
   /** Of er twee kanten gekozen zijn; anders vraagt de weergave erom. */
   protected readonly ready = computed(() => this.a() !== '' && this.b() !== '');
 
-  protected readonly commitsHeight = signal(Number(readStored(COMMITS_HEIGHT_KEY)) || 220);
+  protected readonly commitsHeight = storedNumber(COMMITS_HEIGHT_KEY, 220);
   /** Of de commits open staan; dicht krijgen de bestanden de hele hoogte. */
-  protected readonly commitsOpen = signal(readStored(COMMITS_OPEN_KEY) !== 'false');
-  protected readonly filesWidth = signal(Number(readStored(FILES_WIDTH_KEY)) || 340);
-  protected readonly filesView = signal<FilesView>(storedView(readStored(FILES_VIEW_KEY)));
+  protected readonly commitsOpen = storedFlag(COMMITS_OPEN_KEY, true);
+  protected readonly filesWidth = storedNumber(FILES_WIDTH_KEY, 340);
+  protected readonly filesView = storedSignal(FILES_VIEW_KEY, storedView);
 
   /** De branches, remote branches en tags voor de keuzelijst van From en To. */
   protected readonly refOptions = computed<RefOption[]>(() => [
@@ -401,11 +401,6 @@ export class ComparePage {
 
     // Weg uit Compare: een half geschreven commentaar hoort niet bij de volgende pagina.
     inject(DestroyRef).onDestroy(() => this.reviews.close());
-
-    effect(() => writeStored(COMMITS_HEIGHT_KEY, String(this.commitsHeight())));
-    effect(() => writeStored(COMMITS_OPEN_KEY, String(this.commitsOpen())));
-    effect(() => writeStored(FILES_WIDTH_KEY, String(this.filesWidth())));
-    effect(() => writeStored(FILES_VIEW_KEY, this.filesView()));
 
     // Een andere URL of repository: opnieuw vergelijken.
     effect(() => {

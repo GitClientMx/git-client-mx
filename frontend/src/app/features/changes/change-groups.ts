@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { Area, ChangesStore } from '../../core/state/changes-store';
 import { StashStore } from '../../core/state/stash-store';
@@ -13,7 +13,7 @@ import { stashChanges, stashFiles } from '../stash/stash-dialog';
 import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
 import { FileList, FileView } from './file-list';
 import { askIgnore } from './ignore-dialog';
-import { readStored, writeStored } from '../../shared/storage';
+import { storedSignal } from '../../shared/storage';
 
 const VIEW_KEY = 'changes-view';
 
@@ -48,7 +48,7 @@ export class ChangeGroups {
   private readonly dialog = inject(Dialog);
 
   /** List of Tree; dezelfde keuze in Changes en in het dossier. */
-  protected readonly view = signal<FileView>(readStored(VIEW_KEY) === 'tree' ? 'tree' : 'list');
+  protected readonly view = storedSignal<FileView>(VIEW_KEY, (stored) => (stored === 'tree' ? 'tree' : 'list'));
 
   protected readonly hasChanges = computed(() => (this.store.status()?.files.length ?? 0) > 0);
 
@@ -66,11 +66,6 @@ export class ChangeGroups {
 
   /** Opbergen kan met wijzigingen en zonder conflicten: git kan een conflict niet opbergen. */
   protected readonly canStash = computed(() => this.hasChanges() && this.store.conflicted().length === 0 && !this.stash.busy());
-
-  constructor() {
-
-    effect(() => writeStored(VIEW_KEY, this.view()));
-  }
 
   /** Bergt de lokale wijzigingen op, na een vraag om een omschrijving. */
   protected stashChanges(): void {

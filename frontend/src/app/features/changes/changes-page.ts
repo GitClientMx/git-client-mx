@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 
 import { ChangesStore, LineAction } from '../../core/state/changes-store';
 import { FileNavigation } from '../../core/state/file-navigation';
@@ -33,7 +33,7 @@ import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
 import { SubmoduleList } from '../submodules/submodule-list';
 import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
 import { stashLines } from '../stash/stash-dialog';
-import { readStored, writeStored } from '../../shared/storage';
+import { storedNumber } from '../../shared/storage';
 
 const LIST_WIDTH_KEY = 'changes-list-width';
 
@@ -78,7 +78,7 @@ export class ChangesPage {
   private readonly repositories = inject(RepositoryStore);
   private readonly stash = inject(StashStore);
 
-  protected readonly listWidth = signal(Number(readStored(LIST_WIDTH_KEY)) || 340);
+  protected readonly listWidth = storedNumber(LIST_WIDTH_KEY, 340);
 
   /** De repository gebruikt Git LFS en git-lfs is er: dan zijn er locks, en toont de pagina ze. */
   protected readonly lfsLocksAvailable = this.submodules.lfsAvailable;
@@ -245,8 +245,6 @@ export class ChangesPage {
   });
 
   constructor() {
-
-    effect(() => writeStored(LIST_WIDTH_KEY, String(this.listWidth())));
 
     // De sloten vragen git-lfs en een server: pas als de repository LFS gebruikt, en met de root erbij,
     // zodat de sloten van een andere repository nooit blijven staan.

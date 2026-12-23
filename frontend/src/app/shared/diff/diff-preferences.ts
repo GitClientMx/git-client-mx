@@ -1,5 +1,5 @@
-import { Injectable, effect, signal } from '@angular/core';
-import { readStored, writeStored } from '../storage';
+import { Injectable } from '@angular/core';
+import { storedFlag, storedSignal } from '../storage';
 
 const IGNORE_WHITESPACE_KEY = 'diff-ignore-whitespace';
 const SPLIT_RATIO_KEY = 'diff-split-ratio';
@@ -27,21 +27,13 @@ export function isImagePath(path: string): boolean {
 export class DiffPreferences {
 
   /** Verschillen in witruimte weglaten; regels stagen kan dan niet. */
-  readonly ignoreWhitespace = signal(readStored(IGNORE_WHITESPACE_KEY) === 'true');
+  readonly ignoreWhitespace = storedFlag(IGNORE_WHITESPACE_KEY, false);
   /** De structuurweergave: een samenvatting boven de diff en verplaatste blokken gedempt. Uit is de gewone diff. */
-  readonly structure = signal(readStored(STRUCTURE_KEY) === 'true');
+  readonly structure = storedFlag(STRUCTURE_KEY, false);
   /** Kleur voor code in de diff en in Blame (commentaar, tekst, getallen, sleutelwoorden). Standaard aan. */
-  readonly syntax = signal(readStored(SYNTAX_KEY) !== 'false');
+  readonly syntax = storedFlag(SYNTAX_KEY, true);
   /** Naast elkaar: hoe breed de oude kant is, als deel van de hele breedte. */
-  readonly splitRatio = signal(readSplitRatio());
-
-  constructor() {
-
-    effect(() => writeStored(SYNTAX_KEY, String(this.syntax())));
-    effect(() => writeStored(IGNORE_WHITESPACE_KEY, String(this.ignoreWhitespace())));
-    effect(() => writeStored(STRUCTURE_KEY, String(this.structure())));
-    effect(() => writeStored(SPLIT_RATIO_KEY, String(this.splitRatio())));
-  }
+  readonly splitRatio = storedSignal(SPLIT_RATIO_KEY, readSplitRatio);
 
   /** Zet de verhouding, binnen de grenzen; half om half als hij niet te lezen is. */
   setSplitRatio(ratio: number): void {
@@ -65,9 +57,7 @@ export class DiffPreferences {
   }
 }
 
-function readSplitRatio(): number {
-
-  const stored = readStored(SPLIT_RATIO_KEY);
+function readSplitRatio(stored: string | null): number {
 
   return stored === null ? 0.5 : clampRatio(Number(stored));
 }
