@@ -721,8 +721,13 @@ describe('BrowsePage', () => {
     await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
     contextMenu(root, 'README.md');
     (await menuItem('Delete…')).click();
-    await vi.waitFor(() => expect(document.querySelector('#confirm-title')).not.toBeNull());
-    Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Cancel')?.click();
+    const cancel = await vi.waitFor(() => {
+      const found = Array.from(document.querySelectorAll<HTMLButtonElement>('.confirm button')).find((b) => b.textContent?.trim() === 'Cancel');
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+    cancel.click();
     await vi.waitFor(() => expect(document.querySelector('#confirm-title')).toBeNull());
 
     expect(backend.deleteWorkingPath).not.toHaveBeenCalled();

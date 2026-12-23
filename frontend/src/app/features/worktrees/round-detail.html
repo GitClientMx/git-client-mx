@@ -96,18 +96,26 @@
     </button>
   }
   @if (round.state === notStartedState && !round.related) {
-    <button type="button" class="button button--small" title="A test command for rounds only; the merge queue keeps its own" (click)="editCommand()">Test command…</button>
+    <button type="button" class="button button--small" title="A test command for rounds only; the merge queue keeps its own" (click)="editCommand()">
+      <app-icon name="settings" [size]="14" />
+      Test command…
+    </button>
   }
   @if (green(); as last) {
-    <button type="button" class="button button--small" [disabled]="busy()" (click)="backTo(last)">Back to last green…</button>
+    <button type="button" class="button button--small" [disabled]="busy()" (click)="backTo(last)">
+      <app-icon name="undo" [size]="14" />
+      Back to last green…
+    </button>
   }
   @if (round.state === passedState && round.snapshot) {
     <button type="button" class="button button--small" [disabled]="busy()" title="Put the files back as they were when these tests passed" (click)="backTo(entry())">
+      <app-icon name="undo" [size]="14" />
       Back to this round…
     </button>
   }
   @if (round.point && round.snapshot && round.changed) {
     <button type="button" class="button button--small" title="What the agent changed in this round, committed or not, in Compare" (click)="showDiff(round)">
+      <app-icon name="compare" [size]="14" />
       Open in Compare
     </button>
   }
@@ -119,6 +127,7 @@
       [attr.aria-pressed]="shotEarlier() !== null"
       (click)="toggleEarlier()"
     >
+      <app-icon name="split" [size]="14" />
       Before and after
     </button>
   }

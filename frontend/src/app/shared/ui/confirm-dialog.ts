@@ -8,6 +8,8 @@ export interface ConfirmOptions {
   message: string;
   /** Tekst van de knop die bevestigt, zoals "Discard". */
   confirm: string;
+  /** Tekst van de knop die annuleert; standaard "Cancel". */
+  cancel?: string;
   /** Rood maken: de actie is niet zomaar terug te draaien. */
   danger?: boolean;
   /**
@@ -34,7 +36,7 @@ export interface ConfirmOptions {
         </label>
       }
       <div class="dialog__actions">
-        <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">Cancel</button>
+        <button type="button" class="button" cdkFocusInitial (click)="ref.close(false)">{{ options.cancel ?? 'Cancel' }}</button>
         <button type="button" class="button button--primary" [class.button--danger]="options.danger" (click)="ref.close(true)">{{ options.confirm }}</button>
       </div>
     </div>
