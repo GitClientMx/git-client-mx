@@ -3,10 +3,11 @@ import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { ChangesStore } from '../../core/state/changes-store';
 import { EditorPreference } from '../../core/state/editor-preference';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError } from '../../core/wails/app-error';
-import { FileContent, ImageContent, RiskLevel, TreeListing } from '../../core/wails/backend';
+import { BrowseInfo, FileContent, ImageContent, RiskLevel, TreeListing } from '../../core/wails/backend';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
 import { createFakeBackend, FakeBackend, operation, provideFakeBackend, REPOSITORY } from '../../testing/fake-backend';
 import { hotspot, hotspotReport } from '../../testing/fake-hotspots';
@@ -889,6 +890,40 @@ describe('BrowsePage', () => {
 
     await vi.waitFor(() => expect(lfs.textContent).toContain('Use Pull LFS files in Changes'));
     expect(shownImage(lfs)).toBeNull();
+  });
+
+  it('haalt een afbeelding één keer: wacht op de kop, en laadt uit een oudere commit niet opnieuw bij een nieuwe status', async () => {
+    const waiting: ((info: BrowseInfo) => void)[] = [];
+
+    backend.browseInfo.mockImplementation(() => new Promise<BrowseInfo>((resolve) => waiting.push(resolve)));
+    opening('logo.png');
+    backend.workingImage.mockResolvedValue(picture('ZWVu'));
+    const root = await show(`?rev=${HASH}&path=logo.png`);
+
+    await vi.waitFor(() => expect(backend.browseFile).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(backend.browseImage).not.toHaveBeenCalled();
+    expect(backend.workingImage).not.toHaveBeenCalled();
+
+    waiting.forEach((answer) =>
+      answer({ latest: true, branch: 'main', behind: 0, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 }),
+    );
+    await vi.waitFor(() => expect(shownImage(root)?.src).toContain('ZWVu'));
+    expect(backend.workingImage).toHaveBeenCalledTimes(1);
+    expect(backend.browseImage).not.toHaveBeenCalled();
+
+    // Een oudere commit: na het laden doet een nieuwe status niets meer.
+    older();
+    backend.browseImage.mockResolvedValue(picture('dHdlZQ=='));
+    await show(`?rev=${'b'.repeat(40)}&path=logo.png`);
+    await vi.waitFor(() => expect(backend.browseImage).toHaveBeenCalledTimes(1));
+    // Go geeft bij elke status een nieuw object; de nep-backend standaard steeds hetzelfde.
+    const status = await backend.status(REPOSITORY.root);
+
+    backend.status.mockImplementation(() => Promise.resolve(structuredClone(status)));
+    await TestBed.inject(ChangesStore).refresh();
+    await harness.fixture.whenStable();
+    expect(backend.browseImage).toHaveBeenCalledTimes(1);
   });
 
   it('laadt de afbeelding opnieuw bij een andere commit', async () => {

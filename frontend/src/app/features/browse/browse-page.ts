@@ -6,6 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ChangesStore } from '../../core/state/changes-store';
 import { HotspotStore } from '../../core/state/hotspot-store';
 import { Latest } from '../../core/state/latest';
+import { sameValue } from '../../core/state/same-value';
 import { repositoryQueryParams } from '../../core/state/repository-query-params';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Resource } from '../../core/state/resource';
@@ -106,6 +107,8 @@ export class BrowsePage {
   protected readonly error = signal<AppError | null>(null);
   /** Waar de commit staat ten opzichte van HEAD, voor de kop. */
   protected readonly info = signal<BrowseInfo | null>(null);
+  /** Of de kop van de commit er is, of niet te halen was: pas dan is bekend of een afbeelding uit de werkmap komt. */
+  private readonly infoSettled = signal(false);
   private readonly infoRequest = new Latest();
   /** Tekst om de map op te filteren, op naam. */
   protected readonly filter = signal('');
@@ -167,6 +170,27 @@ export class BrowsePage {
       return image.dataUrl === '' ? null : image.dataUrl;
     };
   });
+  /**
+   * Waar de afbeelding van het open bestand vandaan komt, of `waiting` zolang de kop van de commit onderweg is. Een nieuw
+   * object met dezelfde inhoud laadt niet opnieuw; zonder kop te laden haalde de afbeelding eerst die van de commit en meteen
+   * daarna die uit de werkmap.
+   */
+  private readonly imageSource = computed(
+    () => {
+      const file = this.file();
+
+      if (file === null || !isImagePath(file.path)) {
+        return null;
+      }
+
+      if (!this.infoSettled()) {
+        return 'waiting';
+      }
+
+      return { root: this.repositoryRoot(), key: imageKey(file), latest: this.info()?.latest === true && file.hash === this.rev() };
+    },
+    { equal: sameValue },
+  );
   private readonly picture = new Resource<{ key: string; content: ImageContent } | null>(null, { clearOnError: true });
   /** De afbeelding van het open bestand; null zolang die er niet is. */
   protected readonly image = computed(() => {
@@ -367,12 +391,18 @@ export class BrowsePage {
       }
     });
 
-    // Een afbeelding komt apart binnen: opnieuw bij een andere commit, en op de nieuwste commit bij een nieuwe status.
+    // Een afbeelding komt apart binnen: opnieuw bij een andere commit, en op de nieuwste commit bij een nieuwe status. Uit een
+    // oudere commit verandert ze niet, dus daar telt de status niet.
     effect(() => {
-      this.repositoryRoot();
-      this.file();
-      this.info();
-      this.changes.status();
+      const source = this.imageSource();
+
+      if (source === 'waiting') {
+        return;
+      }
+
+      if (source?.latest === true) {
+        this.changes.status();
+      }
 
       untracked(() => void this.loadImage());
     });
@@ -999,8 +1029,12 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
     this.info.set(null);
 
     if (root === undefined || rev === '') {
+      this.infoSettled.set(true);
+
       return;
     }
+
+    this.infoSettled.set(false);
 
     try {
       const info = await this.backend.browseInfo(root, rev, '');
@@ -1010,6 +1044,10 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
       }
     } catch {
       // Zonder de kop is de rest nog bruikbaar; de kop zegt dan alleen de hash.
+    } finally {
+      if (isCurrent()) {
+        this.infoSettled.set(true);
+      }
     }
   }
 
