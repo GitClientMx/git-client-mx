@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { CtrlEnter } from '../../shared/ui/ctrl-enter';
 import { AssistantStore } from '../../core/state/assistant-store';
+import { ActionState } from '../../core/state/action-state';
 import { sendGated } from '../../core/state/prompt-gate';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { ScheduleStore } from '../../core/state/schedule-store';
 import { Backend } from '../../core/wails/backend';
-import { describeCaught } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { sentGate } from '../assistant/sent-dialog';
 import { MAX_ATTEMPTS, MAX_TASK, taskError } from './agent-rules';
@@ -152,8 +153,9 @@ export class TaskDialog {
       && (this.when() !== 'at' || this.time() !== ''),
   );
 
-  protected readonly suggesting = signal(false);
-  protected readonly suggestError = signal<string | null>(null);
+  private readonly suggestion = new ActionState();
+  protected readonly suggesting = this.suggestion.busy;
+  protected readonly suggestError = errorText(this.suggestion.error);
   /** Wat het model tot nu toe schreef, als het lokale model streamt. */
   protected readonly writing = computed(() => {
     const streamed = this.assistant.streamed();
@@ -172,24 +174,16 @@ export class TaskDialog {
       return;
     }
 
-    this.suggesting.set(true);
-    this.suggestError.set(null);
     this.assistant.clearStreamed();
 
-    try {
-      const label = await sendGated(this.backend, root, sentGate(this.dialog), {
-        preview: () => this.backend.previewTaskLabel(root, task),
-        send: (id, excluded) => this.backend.sendTaskLabel(root, id, excluded),
-        direct: () => this.backend.suggestTaskLabel(root, task),
-      });
+    const result = await this.suggestion.run(() => sendGated(this.backend, root, sentGate(this.dialog), {
+      preview: () => this.backend.previewTaskLabel(root, task),
+      send: (id, excluded) => this.backend.sendTaskLabel(root, id, excluded),
+      direct: () => this.backend.suggestTaskLabel(root, task),
+    }));
 
-      if (label !== null) {
-        this.title.set(label.label);
-      }
-    } catch (error) {
-      this.suggestError.set(describeCaught(error));
-    } finally {
-      this.suggesting.set(false);
+    if (result.ok && result.value !== null) {
+      this.title.set(result.value.label);
     }
   }
 

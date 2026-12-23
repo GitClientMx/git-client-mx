@@ -1,9 +1,10 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AssistantStore } from '../../core/state/assistant-store';
 import { Backend, BoundaryFile, Hotspot, MergeDossier, QueueFinding, QueueItem, ScopeCheck } from '../../core/wails/backend';
-import { describeCaught } from '../../core/wails/error-messages';
+import { describeCaught, errorText } from '../../core/wails/error-messages';
 import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
@@ -169,8 +170,9 @@ export class MergeDossierDialog {
   /** Of de gebruiker het bericht openklapte om het te lezen of te veranderen. */
   protected readonly editing = signal(false);
   /** Of Claude een bericht schrijft, en waarom dat niet lukte. */
-  protected readonly writing = signal(false);
-  protected readonly writeError = signal<string | null>(null);
+  private readonly write = new ActionState();
+  protected readonly writing = this.write.busy;
+  protected readonly writeError = errorText(this.write.error);
   /** Het bericht zoals het voorgesteld is, of in de proef-merge zit. */
   private readonly proposed = signal('');
   private readonly source = signal<MessageSource>('template');
@@ -317,20 +319,11 @@ export class MergeDossierDialog {
   /** Laat Claude het bericht schrijven. `replace`: ook als de gebruiker het al aanpaste. */
   protected async suggest(replace: boolean): Promise<void> {
 
-    this.writing.set(true);
-    this.writeError.set(null);
+    const result = await this.write.run(() => this.backend.suggestMergeMessage(this.context.root, this.context.path));
 
-    try {
-      const message = await this.backend.suggestMergeMessage(this.context.root, this.context.path);
-
-      // Wat de gebruiker intussen zelf schreef, gaat voor, tenzij hij er zelf om vroeg.
-      if (replace || !this.edited()) {
-        this.propose(message, 'claude');
-      }
-    } catch (error) {
-      this.writeError.set(describeCaught(error));
-    } finally {
-      this.writing.set(false);
+    // Wat de gebruiker intussen zelf schreef, gaat voor, tenzij hij er zelf om vroeg.
+    if (result.ok && (replace || !this.edited())) {
+      this.propose(result.value, 'claude');
     }
   }
 

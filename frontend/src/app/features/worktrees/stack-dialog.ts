@@ -1,8 +1,9 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { StackOutcome, StackPlan } from '../../core/wails/backend';
-import { describeCaught } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { stackBlocker, stackButtonText, stackIntro, stackResultText, stackStepText } from './stack-text';
 
@@ -56,8 +57,8 @@ export interface StackDialogData {
         @if (blocker !== '') {
           <p class="stack__blocker" role="status">{{ blocker }}</p>
         }
-        @if (failure() !== '') {
-          <p class="stack__blocker" role="alert">{{ failure() }}</p>
+        @if (failure(); as message) {
+          <p class="stack__blocker" role="alert">{{ message }}</p>
         }
         @if (working()) {
           <p class="stack__progress" role="status">Working from the bottom up… this can take a moment, because each branch is pushed first.</p>
@@ -111,8 +112,9 @@ export class StackDialog {
   protected readonly blocker = stackBlocker(this.data.plan);
   protected readonly button = stackButtonText(this.data.plan);
 
-  protected readonly working = signal(false);
-  protected readonly failure = signal('');
+  private readonly action = new ActionState();
+  protected readonly working = this.action.busy;
+  protected readonly failure = errorText(this.action.error);
   protected readonly outcome = signal<StackOutcome | null>(null);
 
   protected stepText(step: StackPlan['steps'][number]): string {
@@ -127,15 +129,10 @@ export class StackDialog {
 
   protected async start(): Promise<void> {
 
-    this.working.set(true);
-    this.failure.set('');
+    const result = await this.action.run(() => this.data.run());
 
-    try {
-      this.outcome.set(await this.data.run());
-    } catch (error) {
-      this.failure.set(describeCaught(error));
-    } finally {
-      this.working.set(false);
+    if (result.ok) {
+      this.outcome.set(result.value);
     }
   }
 }

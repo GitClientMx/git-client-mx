@@ -2,9 +2,10 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { sendGated } from '../../core/state/prompt-gate';
 import { Backend, Handover } from '../../core/wails/backend';
-import { describeCaught } from '../../core/wails/error-messages';
+import { describeCaught, errorText } from '../../core/wails/error-messages';
 import { sentGate } from '../assistant/sent-dialog';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { agentNameError, taskError, MAX_TASK } from './agent-rules';
@@ -180,8 +181,9 @@ export class HandoverDialog implements OnInit {
   protected readonly truncated = signal(false);
   protected readonly edited = signal(false);
   protected readonly copied = signal(false);
-  protected readonly summarizing = signal(false);
-  protected readonly summaryError = signal<string | null>(null);
+  private readonly summary = new ActionState();
+  protected readonly summarizing = this.summary.busy;
+  protected readonly summaryError = errorText(this.summary.error);
   protected readonly target = signal<HandoverTarget>(this.context.locked ? 'new' : 'same');
   protected readonly name = signal(`${this.context.name}-next`.slice(0, 60));
 
@@ -234,25 +236,18 @@ export class HandoverDialog implements OnInit {
 
     const { root, path } = this.context;
 
-    this.summaryError.set(null);
-    this.summarizing.set(true);
+    const result = await this.summary.run(() => sendGated(this.backend, root, sentGate(this.dialog), {
+      preview: () => this.backend.previewHandoverSummary(root, path),
+      send: (id, excluded) => this.backend.sendHandoverSummary(root, id, excluded),
+      direct: () => this.backend.summarizeHandover(root, path),
+    }));
 
-    try {
-      const summary = await sendGated(this.backend, root, sentGate(this.dialog), {
-        preview: () => this.backend.previewHandoverSummary(root, path),
-        send: (id, excluded) => this.backend.sendHandoverSummary(root, id, excluded),
-        direct: () => this.backend.summarizeHandover(root, path),
-      });
+    if (result.ok && result.value !== null) {
+      const { text } = result.value;
 
-      if (summary !== null) {
-        this.note.update((note) => withSummary(note, summary.text));
-        this.edited.set(true);
-        this.copied.set(false);
-      }
-    } catch (error) {
-      this.summaryError.set(describeCaught(error));
-    } finally {
-      this.summarizing.set(false);
+      this.note.update((note) => withSummary(note, text));
+      this.edited.set(true);
+      this.copied.set(false);
     }
   }
 

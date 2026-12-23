@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { AgentModelStore } from '../../core/state/agent-model-store';
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
 import { Backend, RoundDiffResult, WorktreeGroup, WorktreeInfo } from '../../core/wails/backend';
-import { describeCaught } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { plural, timeAgo } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
 import { RoundOutput } from '../review/round-diff';
@@ -69,10 +70,11 @@ export class AttemptGroup {
   protected readonly left = signal('');
   protected readonly right = signal('');
   protected readonly comparison = signal<RoundDiffResult | null>(null);
-  protected readonly comparing = signal(false);
+  private readonly compareAction = new ActionState();
+  protected readonly comparing = this.compareAction.busy;
   /** De namen van de poging links en rechts zoals ze vergeleken zijn; de keuze kan daarna al veranderd zijn. */
   protected readonly compared = signal<[string, string]>(['', '']);
-  protected readonly compareError = signal<string | null>(null);
+  protected readonly compareError = errorText(this.compareAction.error);
   protected readonly canCompare = computed(() => {
     const [one, two] = [this.pick(this.left()), this.pick(this.right())];
 
@@ -89,17 +91,12 @@ export class AttemptGroup {
       return;
     }
 
-    this.comparing.set(true);
-    this.compareError.set(null);
+    const result = await this.compareAction.run(() => this.backend.compareTips(root, one.head, two.head));
 
-    try {
-      this.comparison.set(await this.backend.compareTips(root, one.head, two.head));
+    this.comparison.set(result.ok ? result.value : null);
+
+    if (result.ok) {
       this.compared.set([one.name, two.name]);
-    } catch (error) {
-      this.comparison.set(null);
-      this.compareError.set(describeCaught(error));
-    } finally {
-      this.comparing.set(false);
     }
   }
 
