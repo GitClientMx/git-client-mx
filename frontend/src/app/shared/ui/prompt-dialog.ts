@@ -1,6 +1,7 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { describeCaught } from '../../core/wails/error-messages';
+import { ActionState } from '../../core/state/action-state';
+import { errorText } from '../../core/wails/error-messages';
 import { openDialog } from './open-dialog';
 import { ChangedChecked, ChangedText, InputText } from './field-events';
 
@@ -139,8 +140,9 @@ export class PromptDialog {
   protected readonly value = signal(this.options.value ?? '');
   protected readonly checked = signal(this.options.checkbox?.value ?? false);
   protected readonly selected = signal(this.options.select?.value ?? '');
-  protected readonly suggesting = signal(false);
-  protected readonly suggestError = signal<string | null>(null);
+  private readonly suggestion = new ActionState();
+  protected readonly suggesting = this.suggestion.busy;
+  protected readonly suggestError = errorText(this.suggestion.error);
   protected readonly canSubmit = computed(() => this.options.optional === true || this.value().trim() !== '');
 
   /**
@@ -154,19 +156,10 @@ export class PromptDialog {
 
   protected async suggestValue(suggest: NonNullable<PromptOptions['suggest']>): Promise<void> {
 
-    this.suggesting.set(true);
-    this.suggestError.set(null);
+    const result = await this.suggestion.run(() => suggest.run());
 
-    try {
-      const text = await suggest.run();
-
-      if (text !== null && text !== '') {
-        this.value.set(text);
-      }
-    } catch (error) {
-      this.suggestError.set(describeCaught(error));
-    } finally {
-      this.suggesting.set(false);
+    if (result.ok && result.value !== null && result.value !== '') {
+      this.value.set(result.value);
     }
   }
 
