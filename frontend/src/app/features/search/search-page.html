@@ -186,7 +186,7 @@
                           (dblclick)="openMatch(match)"
                         >
                           <span class="match__line mono">{{ match.line }}</span>
-                          <code class="match__text">@for (part of parts(match.text); track $index) {@if (part.hit) {<mark class="match__hit">{{ part.text }}</mark>} @else {{{ part.text }}}}</code>
+                          <code class="match__text"><app-highlight [text]="match.text.trim()" [find]="store.pattern()" /></code>
                         </button>
                       </li>
                     }

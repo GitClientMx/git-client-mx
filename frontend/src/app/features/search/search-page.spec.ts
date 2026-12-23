@@ -158,7 +158,7 @@ describe('SearchPage', () => {
     expect(texts(root, '.file__name')).toEqual(['README.md', 'main.go', 'x.go']);
     expect(texts(root, '.file__count')).toEqual(['5 matches', '1 match', '1 match']);
     expect(texts(root, '.match__line')).toEqual(['3', '9', '12', '12', '7']);
-    expect(texts(root, '.match__hit').slice(0, 2)).toEqual(['Hello', 'Hello']);
+    expect(texts(root, '.match__text mark').slice(0, 2)).toEqual(['Hello', 'Hello']);
     expect(texts(root, '.group__title')[1]).toContain('ander');
 
     // De vierde regel van README.md komt na "and 2 more"; de vijfde gaf git niet (de grens), dus dan zoekt het alleen dat bestand.

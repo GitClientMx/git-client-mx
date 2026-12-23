@@ -116,6 +116,16 @@ export class DiffViewer {
   private readonly segments = computed(() => lineSegments(this.diff()));
   /** De kleur van de code per regel; leeg als de schakelaar uit staat, de taal onbekend is of de diff te groot is. */
   private readonly tokens = computed(() => (this.preferences.syntax() ? diffTokens(this.diff()) : new Map<string, Token[]>()));
+  /**
+   * De stukken per regel die al getekend zijn, leeg bij een andere diff, kleur of woordmarkering. Een wieltik, een scroll of een
+   * klik tekent de zichtbare rijen opnieuw; zonder dit werden hun stukken daarbij telkens opnieuw gesneden.
+   */
+  private readonly pieces = computed(() => {
+    this.tokens();
+    this.segments();
+
+    return new Map<string, Piece[] | null>();
+  });
 
   private readonly viewport = viewChild.required<CdkVirtualScrollViewport, ElementRef<HTMLElement>>(CdkVirtualScrollViewport, { read: ElementRef });
   private readonly scroller = viewChild.required(CdkVirtualScrollViewport);
@@ -352,8 +362,15 @@ export class DiffViewer {
   protected piecesOf(hunk: number, line: number, content: string): Piece[] | null {
 
     const key = lineKey(hunk, line);
+    const known = this.pieces();
+    let pieces = known.get(key);
 
-    return mergePieces(content, this.tokens().get(key), this.segments().get(key) ?? null);
+    if (pieces === undefined) {
+      pieces = mergePieces(content, this.tokens().get(key), this.segments().get(key) ?? null);
+      known.set(key, pieces);
+    }
+
+    return pieces;
   }
 
   protected pieceClass(piece: Piece): string {

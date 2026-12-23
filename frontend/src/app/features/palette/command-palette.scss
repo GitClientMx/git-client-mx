@@ -188,12 +188,6 @@
     font-size: var(--font-size-sm);
   }
 
-  &__hit {
-    border-radius: 2px;
-    background: color-mix(in srgb, #f5c518 55%, transparent);
-    color: inherit;
-  }
-
   &__keys {
     display: flex;
     align-items: center;

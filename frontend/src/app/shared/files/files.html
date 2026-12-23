@@ -1,20 +1,19 @@
 <ng-template #row let-item>
+  @let facts = factsOf(item);
   <span class="file__badge" [class]="'file__badge tone--' + item.badge.tone" [title]="item.badge.title">{{ item.badge.letter }}</span>
-  <span class="file__name" [class.file__name--deleted]="item.badge.tone === 'deleted'">{{ name(item) }}</span>
+  <span class="file__name" [class.file__name--deleted]="item.badge.tone === 'deleted'">{{ facts.name }}</span>
   @if (item.tag) {
     <span class="file__tag" [title]="item.tagTitle ?? ''">{{ item.tag }}</span>
   }
-  @if (view() === 'list' && dir(item)) {
-    <span class="file__dir">{{ dir(item) }}</span>
+  @if (view() === 'list' && facts.dir) {
+    <span class="file__dir">{{ facts.dir }}</span>
   }
-  @if (bars(item); as bars) {
-    @if (bars.length > 0) {
-      <span class="file__bars" [title]="'+' + item.lines.added + ' −' + item.lines.deleted" aria-hidden="true">
-        @for (bar of bars; track $index) {
-          <span class="file__bar" [class]="'file__bar file__bar--' + bar"></span>
-        }
-      </span>
-    }
+  @if (facts.bars.length > 0) {
+    <span class="file__bars" [title]="'+' + item.lines.added + ' −' + item.lines.deleted" aria-hidden="true">
+      @for (bar of facts.bars; track $index) {
+        <span class="file__bar" [class]="'file__bar file__bar--' + bar"></span>
+      }
+    </span>
   }
   @if (canToggle()) {
     <span class="file__actions">
@@ -105,7 +104,7 @@
           <span class="folder__label" [title]="node.key">
             <app-icon class="folder__chevron" [class.folder__chevron--closed]="!folderItem.expanded()" name="chevron" [size]="12" />
             <span class="folder__name">{{ node.label }}</span>
-            <span class="folder__count">{{ countIn(node) }}</span>
+            <span class="folder__count">{{ folder(node).paths.length }}</span>
           </span>
           <ul role="group" class="folder__children">
             <ng-template ngTreeItemGroup #group="ngTreeItemGroup" [ownedBy]="folderItem">

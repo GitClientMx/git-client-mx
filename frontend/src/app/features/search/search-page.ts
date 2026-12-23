@@ -8,9 +8,10 @@ import { FileMatch } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/error-banner';
+import { Highlight } from '../../shared/ui/highlight';
 import { Icon } from '../../shared/ui/icon';
 import { SearchPreview } from './search-preview';
-import { TextPart, fileBadge, highlightParts, splitFile } from './search-text';
+import { fileBadge, splitFile } from './search-text';
 import { InputText } from '../../shared/ui/field-events';
 
 /** Een uitweg als er niets gevonden is: wat de zoekopdracht beperkte, en de knop die het verruimt. */
@@ -26,7 +27,7 @@ interface Widening {
  */
 @Component({
   selector: 'app-search-page',
-  imports: [ErrorBanner, Icon, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, SearchPreview, InputText],
+  imports: [ErrorBanner, Highlight, Icon, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, SearchPreview, InputText],
   templateUrl: './search-page.html',
   styleUrl: './search-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -202,11 +203,6 @@ export class SearchPage {
     const selected = this.store.selected();
 
     return selected !== null && selected.repository === match.repository && selected.path === match.path && selected.line === match.line;
-  }
-
-  protected parts(text: string): TextPart[] {
-
-    return highlightParts(text.trim(), this.store.pattern());
   }
 
   /** Hoeveel regels een bestand nog niet toont. */

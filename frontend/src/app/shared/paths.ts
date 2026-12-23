@@ -60,17 +60,21 @@ export interface TreeNode<T> {
 export function buildTree<T>(items: readonly T[], pathOf: (item: T) => string): TreeNode<T>[] {
 
   const root: TreeNode<T> = { key: '', label: '', item: null, children: [] };
+  // Elke map op zijn pad: een lijst met duizenden bestanden in één map zocht anders per bestand alle broers door.
+  const folders = new Map<string, TreeNode<T>>();
 
   for (const item of items) {
     const parts = pathOf(item).split('/');
     let node = root;
+    let key = '';
 
     for (let i = 0; i < parts.length - 1; i++) {
-      const key = parts.slice(0, i + 1).join('/');
-      let child = node.children.find((c) => c.item === null && c.key === key);
+      key = i === 0 ? parts[0] : `${key}/${parts[i]}`;
+      let child = folders.get(key);
 
       if (child === undefined) {
         child = { key, label: parts[i], item: null, children: [] };
+        folders.set(key, child);
         node.children.push(child);
       }
 
@@ -81,12 +85,6 @@ export function buildTree<T>(items: readonly T[], pathOf: (item: T) => string): 
   }
 
   return root.children.map(compact).sort(byKindAndName);
-}
-
-/** De bestanden in een map van de boom, ook die in submappen. */
-export function itemsIn<T>(node: TreeNode<T>): T[] {
-
-  return node.item === null ? node.children.flatMap((child) => itemsIn(child)) : [node.item];
 }
 
 function compact<T>(node: TreeNode<T>): TreeNode<T> {

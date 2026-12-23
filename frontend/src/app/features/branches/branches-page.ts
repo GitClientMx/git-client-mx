@@ -44,7 +44,14 @@ interface Group {
   title: string;
   hint: string;
   empty: string;
-  rows: BranchRow[];
+  rows: GroupRow[];
+}
+
+/** Een regel in een groep, met wat hij toont al uitgerekend: een klik of filterletter tekent de lijst opnieuw. */
+interface GroupRow {
+  row: BranchRow;
+  chips: Chip[];
+  state: string;
 }
 
 /** Een plek in "Where it lives": hier of een remote, hoe hij erbij staat, en wat je er kunt doen. */
@@ -98,7 +105,8 @@ export class BranchesPage {
   protected readonly groups = computed<Group[]>(() => {
     const rows = this.rows().filter((row) => this.matches(row.name));
     const current = this.current();
-    const of = (id: BranchGroup): BranchRow[] => rows.filter((row) => groupOf(row) === id);
+    const of = (id: BranchGroup): GroupRow[] =>
+      rows.filter((row) => groupOf(row) === id).map((row) => ({ row, chips: chips(row), state: this.stateOf(row, current) }));
 
     return [
       { id: 'current', title: 'Current', hint: '', empty: 'No branch is checked out.', rows: of('current') },
@@ -175,17 +183,12 @@ export class BranchesPage {
     });
   }
 
-  protected chipsOf(row: BranchRow): Chip[] {
-
-    return chips(row);
-  }
-
   /** Rechts in de rij: bij een gemergede branch "merged", bij een branch met eigen werk hoeveel commits. */
-  protected stateOf(row: BranchRow): string {
+  private stateOf(row: BranchRow, current: string): string {
 
     switch (groupOf(row)) {
       case 'progress':
-        return row.sameChange ? `already in ${this.current()} (same change)` : `${plural(row.ahead, 'commit')} ahead`;
+        return row.sameChange ? `already in ${current} (same change)` : `${plural(row.ahead, 'commit')} ahead`;
       case 'merged':
         return 'merged';
       default:

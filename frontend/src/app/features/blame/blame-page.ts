@@ -199,7 +199,9 @@ export class BlamePage {
     const blame = this.blame();
 
     if (blame !== null) {
-      const used = blame.commits.filter((commit) => blame.lines.some((line) => line.commit === commit.hash));
+      // Eén keer door de regels: per commit opnieuw zoeken liep bij een groot bestand met veel commits kwadratisch.
+      const hashes = new Set(blame.lines.map((line) => line.commit));
+      const used = blame.commits.filter((commit) => hashes.has(commit.hash));
       const authors = new Set(used.map((commit) => commit.authorName));
       const uncommitted = blame.lines.filter((line) => line.commit === UNCOMMITTED).length;
       const newest = Math.max(...used.map((commit) => new Date(commit.authorTime).getTime()));
