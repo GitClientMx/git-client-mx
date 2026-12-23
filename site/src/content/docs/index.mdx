@@ -19,6 +19,17 @@ hero:
 import { Card, CardGrid } from '@astrojs/starlight/components';
 import changes from '../../assets/screenshots/changes.png';
 import { Image } from 'astro:assets';
+import EuropeanFlag from '../../components/EuropeanFlag.astro';
+import Providers from '../../components/Providers.astro';
+
+<div class="made-in-europe">
+  <EuropeanFlag height={48} />
+
+  **Made in Europe, and proud of it.** Built and released in Europe. The source and the downloads
+  live on [Codeberg](https://codeberg.org/MartijnSchimmel/git-client-mx), a non-profit in Berlin, and
+  you can use Mistral AI from Paris for AI assistance.
+
+</div>
 
 **Free. It costs nothing.** No paid tier, no trial period, no account to create. The source is open
 under the [MIT license](https://codeberg.org/MartijnSchimmel/git-client-mx/src/branch/main/LICENSE).
@@ -44,10 +55,17 @@ the app tells you when there is a newer version.
   as they do in the terminal. Don't like it? Uninstall it; your repositories are still plain git.
 - **Private by design.** [No telemetry](./logins-and-privacy/), no usage statistics, and the app
   stores no passwords.
-- **Your forge, your choice.** GitHub, GitLab, Azure DevOps, Bitbucket Cloud, Forgejo, Gitea and Codeberg.
+- **Your forge, your choice.** Seven forges and four AI providers, [listed below](#works-with).
 
-The app is free. The optional panel [AI assistance](./claude-in-the-app/) uses your own Anthropic API key,
-which Anthropic bills to you, or a key of Mistral, Gemini or OpenAI. Everyday git works without it.
+## Works with
+
+The app recognises your forge from the remote URL and shows its pull requests, issues and CI runs.
+The optional panel [AI assistance](./claude-in-the-app/) uses your own API key, which the provider
+bills to you. Everyday git works without it.
+
+<Providers />
+
+The flag marks a provider based in Europe.
 
 ## What you get
 

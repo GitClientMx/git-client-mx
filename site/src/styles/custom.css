@@ -3,3 +3,19 @@
   border: 1px solid var(--sl-color-gray-5);
   border-radius: 0.5rem;
 }
+
+/* Beginpagina: de Europese vlag naast de zin waar we trots op zijn. */
+.made-in-europe {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-left: 4px solid #ffcc00;
+  border-radius: 0.5rem;
+  background: var(--sl-color-gray-6);
+}
+
+.made-in-europe > p {
+  margin: 0;
+}
