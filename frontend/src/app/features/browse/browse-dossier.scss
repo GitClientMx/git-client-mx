@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Het gekozen bestand of de gekozen map rechts in Browse files (canvas D14): de kop, de knoppen, en kaarten.
 :host {
@@ -63,8 +64,7 @@
   }
 
   &--file {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 }
 

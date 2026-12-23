@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Het gekozen ding van Repository (canvas D19) als dossier: een kop, kaartjes, en onderaan de knoppen met één hoofdknop.
 :host {
@@ -56,8 +57,7 @@
 
   &--issue,
   &--passed {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 
   // Een issue: een open rondje met een punt, zoals op de forges.
@@ -72,13 +72,11 @@
 
   &--request,
   &--running {
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent, 14%);
   }
 
   &--failed {
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-    color: var(--color-danger);
+    @include tint.tint(danger, 14%);
   }
 }
 

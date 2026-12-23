@@ -1,3 +1,5 @@
+@use '../../../styles/tint';
+
 // Wat de kaarten van het tabblad AI assistance delen: de pil, de rode stille knop en de velden met een label links.
 .pill {
   display: inline-flex;
@@ -19,8 +21,7 @@
   }
 
   &--ok {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 }
 

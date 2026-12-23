@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Repository tour (canvas D29): een kop met één zin en het venster, twee kolommen (links de mappen als balken, rechts drie
 // kaarten), en een voet met wanneer hij gemaakt is.
@@ -24,8 +25,7 @@
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 
   &__headline {

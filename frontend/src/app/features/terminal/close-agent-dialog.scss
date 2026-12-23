@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Een agent stoppen (canvas D45): twee kaarten, houden of opruimen, met wat er meegaat in de opruimkaart.
 .close-agent {
@@ -49,8 +50,7 @@
     font-weight: 500;
 
     &--running {
-      background: color-mix(in srgb, var(--color-success) 14%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success, 14%);
 
       &::before {
         width: 6px;
@@ -203,13 +203,11 @@
     font-weight: 600;
 
     &--warning {
-      background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 16%);
     }
 
     &--danger {
-      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger);
     }
 
     &--muted {

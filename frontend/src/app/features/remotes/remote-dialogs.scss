@@ -1,3 +1,5 @@
+@use '../../../styles/tint';
+
 // Add remote en Remove (canvas D35): een kop met tegel, titel en ondertitel, de inhoud, en een voet met de knoppen.
 .sheet {
   gap: 0;
@@ -22,12 +24,10 @@
     width: 32px;
     height: 32px;
     border-radius: 9px;
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
 
     &--danger {
-      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger);
     }
 
     app-icon[data-icon] {
@@ -146,8 +146,7 @@
 }
 
 .sheet__tile--ok {
-  background: color-mix(in srgb, var(--color-success) 14%, transparent);
-  color: var(--color-success);
+  @include tint.tint(success, 14%);
 }
 
 .sheet__switch {

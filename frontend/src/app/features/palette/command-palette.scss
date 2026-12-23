@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // De command palette (canvas D21): het veld met de wissel van soorten, groepen met een kopje, regels met een tegeltje,
 // de naam en één zin, en onderaan wat de gekozen regel doet.
@@ -144,13 +145,11 @@
     }
 
     &--view {
-      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent, 14%);
     }
 
     &--sync {
-      background: color-mix(in srgb, var(--color-success) 14%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success, 14%);
     }
 
     &--agent {
@@ -159,8 +158,7 @@
     }
 
     &--repository {
-      background: color-mix(in srgb, var(--color-warning) 15%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 15%);
     }
   }
 

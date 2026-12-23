@@ -1,6 +1,7 @@
 @use '../../../styles/text';
 
 @use 'dossier';
+@use '../../../styles/tint';
 
 // Het question-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
 :host {
@@ -79,8 +80,7 @@
     justify-content: center;
     height: 32px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 
   &__body {

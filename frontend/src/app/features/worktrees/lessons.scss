@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Het bord Rules in Worktrees: een kop met één zin, links de regels in CLAUDE.md en rechts de notities zonder regel.
 // Alleen de twee kolommen scrollen.
@@ -203,18 +204,15 @@
     font-weight: 500;
 
     &--rejected {
-      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger);
     }
 
     &--correction {
-      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 14%);
     }
 
     &--comment {
-      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent);
     }
 
     &--scope {

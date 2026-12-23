@@ -1,3 +1,5 @@
+@use '../../../styles/tint';
+
 // Het branch-paneel (canvas D22); het gedeelde staat in panel.scss.
 .branch-panel {
   &__list {
@@ -94,8 +96,7 @@
   vertical-align: 1px;
 
   &--local {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 
   &--agent {

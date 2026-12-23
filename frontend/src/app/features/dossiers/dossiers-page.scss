@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // De werkbak: links wat op je wacht, rechts Look up. In een smal venster komt Look up eronder.
 :host {
@@ -144,12 +145,7 @@
   height: 36px;
   border-radius: var(--radius-md);
 
-  @each $tone in accent, success, warning, danger {
-    &--#{$tone} {
-      background: color-mix(in srgb, var(--color-#{$tone}) 12%, transparent);
-      color: var(--color-#{$tone});
-    }
-  }
+  @include tint.tinted-tones;
 
   &--muted {
     background: var(--color-bg-sunken);

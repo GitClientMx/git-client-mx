@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Historie (canvas D12): één balk boven de gekozen weergave, met Commits of Hotspots, welke commits,
 // het zoekveld met Filters, en rechts Ask Claude en Explore.
@@ -123,8 +124,7 @@
 
     &--on,
     &--on:hover {
-      background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent, 10%);
     }
   }
 }
@@ -169,8 +169,7 @@
     font-weight: 500;
 
     &--on {
-      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent);
     }
   }
 
@@ -338,8 +337,7 @@
   height: 24px;
   padding: 0 4px 0 9px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  color: var(--color-accent);
+  @include tint.tint(accent, 10%);
   font-size: var(--font-size-sm);
   white-space: nowrap;
 

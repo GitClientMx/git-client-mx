@@ -1,3 +1,5 @@
+@use '../../../styles/tint';
+
 // Het venster onder het aantal op Push (canvas D16).
 :host {
   position: absolute;
@@ -91,18 +93,15 @@
   font-weight: 600;
 
   &--ok {
-    background: color-mix(in srgb, var(--color-success) 12%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success);
   }
 
   &--warn {
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 14%);
   }
 
   &--danger {
-    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-    color: var(--color-danger);
+    @include tint.tint(danger);
   }
 }
 
