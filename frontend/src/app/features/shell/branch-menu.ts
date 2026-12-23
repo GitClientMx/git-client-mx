@@ -109,6 +109,8 @@ export class BranchMenu {
   protected readonly chosen = computed(() => this.choices()[this.active()] ?? null);
   /** Hoeveel branches er zijn naast de huidige, voor "3 of 14" bij het zoekveld. */
   protected readonly total = computed(() => this.rows().filter((row) => !row.current).length);
+  /** De plek van elke keuze in `choices`, zodat een regel zijn index niet door de hele lijst heen hoeft te zoeken. */
+  private readonly indexes = computed(() => new Map<BranchChoice, number>(this.choices().map((choice, index) => [choice, index])));
   protected readonly found = computed(() => this.groups().reduce((count, group) => count + group.choices.length, 0));
   protected readonly errorMessage = errorText(this.store.actionError);
 
@@ -278,7 +280,7 @@ export class BranchMenu {
 
   protected indexOf(choice: BranchChoice): number {
 
-    return this.choices().indexOf(choice);
+    return this.indexes().get(choice) ?? -1;
   }
 
   /** Voert een regel uit: wisselen, uitchecken, de worktree openen of de branch maken. Lukt het niet, dan blijft het paneel open met de melding. */
