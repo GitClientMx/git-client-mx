@@ -12,7 +12,7 @@ import { RepositoryStore } from '../../core/state/repository-store';
 import { Resource } from '../../core/state/resource';
 import { TerminalStore } from '../../core/state/terminal-store';
 import { ToastStore } from '../../core/state/toast-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
+import { toAppError } from '../../core/wails/app-error';
 import { Backend, BackendEvent, BrowseInfo, FileContent, ImageContent, RiskLevel, TreeItem, TreeListing } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { CodeViewer } from '../../shared/code-viewer/code-viewer';
@@ -101,10 +101,12 @@ export class BrowsePage {
   protected readonly dir = computed(() => this.params().get('dir') ?? '');
   protected readonly path = computed(() => this.params().get('path') ?? '');
 
-  protected readonly listing = signal<TreeListing | null>(null);
-  protected readonly file = signal<FileContent | null>(null);
-  protected readonly loading = signal(false);
-  protected readonly error = signal<AppError | null>(null);
+  /** De map of het bestand in beeld; alleen het antwoord op de laatste keuze telt. */
+  private readonly shown = new Resource<Shown>(NOTHING_SHOWN, { clearOnError: true });
+  protected readonly listing = computed(() => this.shown.value().listing);
+  protected readonly file = computed(() => this.shown.value().file);
+  protected readonly loading = this.shown.loading;
+  protected readonly error = this.shown.error;
   /** Waar de commit staat ten opzichte van HEAD, voor de kop. */
   protected readonly info = signal<BrowseInfo | null>(null);
   /** Of de kop van de commit er is, of niet te halen was: pas dan is bekend of een afbeelding uit de werkmap komt. */
@@ -986,40 +988,17 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
 
   private async load(root: string | undefined, rev: string, dir: string, path: string): Promise<void> {
 
-    this.error.set(null);
+    this.shown.clearError();
 
     if (root === undefined || rev === '') {
-      this.listing.set(null);
-      this.file.set(null);
+      this.shown.reset();
 
       return;
     }
 
-    this.loading.set(true);
-
-    try {
-      if (path === '') {
-        const listing = await this.backend.browseTree(root, rev, dir);
-
-        if (this.matches(rev, dir, path)) {
-          this.listing.set(listing);
-          this.file.set(null);
-        }
-      } else {
-        const file = await this.backend.browseFile(root, rev, path);
-
-        if (this.matches(rev, dir, path)) {
-          this.file.set(file);
-          this.listing.set(null);
-        }
-      }
-    } catch (error) {
-      this.error.set(toAppError(error));
-      this.listing.set(null);
-      this.file.set(null);
-    } finally {
-      this.loading.set(false);
-    }
+    await this.shown.load(async () =>
+      path === '' ? { listing: await this.backend.browseTree(root, rev, dir), file: null } : { listing: null, file: await this.backend.browseFile(root, rev, path) },
+    );
   }
 
   private async loadInfo(root: string | undefined, rev: string): Promise<void> {
@@ -1052,11 +1031,15 @@ Git shows it as deleted under Changes, where you decide what to do with it.`,
   }
 
   /** Of de URL nog dezelfde is als toen het laden begon; anders is het antwoord te laat. */
-  private matches(rev: string, dir: string, path: string): boolean {
-
-    return rev === this.rev() && dir === this.dir() && path === this.path();
-  }
 }
+
+/** Wat de pagina toont: een map of een bestand, nooit allebei. */
+interface Shown {
+  listing: TreeListing | null;
+  file: FileContent | null;
+}
+
+const NOTHING_SHOWN: Shown = { listing: null, file: null };
 
 /** Een binair of te groot bestand heeft geen tekst; van de afbeeldingen is alleen een SVG tekst. */
 function hasText(file: FileContent): boolean {
