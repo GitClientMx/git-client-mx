@@ -85,7 +85,7 @@ describe('AgentTimeline', () => {
 
   function confirmButton(): HTMLButtonElement | undefined {
 
-    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].find((b) => b.textContent?.trim() === 'Rewind');
+    return [...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].find((b) => b.textContent?.trim() === 'Yes');
   }
 
   it('toont de rondes, de nieuwste eerst, met de rode ronde open', async () => {
@@ -188,7 +188,7 @@ describe('AgentTimeline', () => {
     onlyPrompts();
     const root = await render();
 
-    button(steps(root)[1], 'Rewind to before')?.click();
+    button(steps(root)[1], 'Rewind')?.click();
     await vi.waitFor(() => expect(document.querySelector('.cdk-dialog-container')?.textContent).toContain('Rewind to before this prompt?'));
     expect(document.querySelector('.cdk-dialog-container')?.textContent).toContain('Add a footer');
     expect(backend.rewindSnapshot).not.toHaveBeenCalled();
@@ -200,12 +200,29 @@ describe('AgentTimeline', () => {
     await vi.waitFor(() => expect(lastSuccessText()).toContain('Nothing to rewind'));
   });
 
+  it('spoelt niet terug bij No', async () => {
+    onlyPrompts();
+    const root = await render();
+
+    button(steps(root)[1], 'Rewind')?.click();
+    const no = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLButtonElement>('.cdk-dialog-container button')].find((b) => b.textContent?.trim() === 'No');
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+    no.click();
+
+    await vi.waitFor(() => expect(document.querySelector('.cdk-dialog-container')).toBeNull());
+    expect(backend.rewindSnapshot).not.toHaveBeenCalled();
+  });
+
   it('zegt in gewone woorden waarom terugspoelen niet kan', async () => {
     onlyPrompts();
     backend.rewindSnapshot.mockRejectedValue(new AppError('rewind_head_moved', ''));
     const root = await render();
 
-    button(steps(root)[0], 'Rewind to before')?.click();
+    button(steps(root)[0], 'Rewind')?.click();
     await vi.waitFor(() => expect(confirmButton()).toBeDefined());
     confirmButton()?.click();
 

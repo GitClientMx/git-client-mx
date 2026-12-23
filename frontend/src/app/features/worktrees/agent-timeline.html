@@ -8,7 +8,10 @@
       <input type="checkbox" [checked]="enabled() === true" [disabled]="enabled() === null" (change)="toggleTests($any($event.target).checked)" />
       Test after each turn
     </label>
-    <button type="button" class="button button--small" title="Choose the test command for rounds in this repository, and where it runs" (click)="editCommand()">Test command…</button>
+    <button type="button" class="button button--small" title="Choose the test command for rounds in this repository, and where it runs" (click)="editCommand()">
+      <app-icon name="settings" [size]="14" />
+      Test command…
+    </button>
   }
 </header>
 
@@ -23,7 +26,10 @@
           <span class="entry__sub">{{ now().sub }}</span>
         </span>
         @if (w.agent) {
-          <button type="button" class="button button--small" title="Run the tests on the current state of this worktree now" (click)="testNow()">Test now</button>
+          <button type="button" class="button button--small" title="Run the tests on the current state of this worktree now" (click)="testNow()">
+            <app-icon name="play" [size]="14" />
+            Test now
+          </button>
         }
         @if (hasFiles()) {
           <button type="button" class="button button--small" title="All changes with the file list next to them" (click)="openDiff.emit()">
@@ -75,7 +81,10 @@
           @if (isOpen) {
             <app-round-detail [worktree]="w" [entry]="latest" [rounds]="rounds()" [broken]="broken()">
               @if (entry.point; as point) {
-                <button type="button" class="button button--small" [disabled]="snapshots.busy()" [title]="rewindHint" (click)="rewind(point)">Rewind to before this prompt…</button>
+                <button type="button" class="button button--small" [disabled]="snapshots.busy()" [title]="rewindHint" (click)="rewind(point)">
+                  <app-icon name="history" [size]="14" />
+                  Rewind…
+                </button>
               }
             </app-round-detail>
           }
@@ -85,7 +94,10 @@
               <span class="entry__title step__prompt selectable" [title]="entry.prompt">{{ entry.prompt || '(no text)' }}</span>
               <span class="entry__sub">{{ entry.work }}</span>
             </span>
-            <button type="button" class="button button--small" [disabled]="snapshots.busy()" [title]="rewindHint" (click)="rewind(point)">Rewind to before this prompt…</button>
+            <button type="button" class="button button--small" [disabled]="snapshots.busy()" [title]="rewindHint" (click)="rewind(point)">
+              <app-icon name="history" [size]="14" />
+              Rewind…
+            </button>
           </div>
         }
       </section>

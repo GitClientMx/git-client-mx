@@ -251,7 +251,8 @@ export class AgentTimeline {
         'The files of this worktree go back to how they were just before it: what the agent changed since then is undone, and what it added is removed. ' +
         'Commits stay as they are. Your current state is saved as a snapshot first, and Undo brings it back.\n\n' +
         'Interrupt the agent first (Esc in its terminal): it may still be writing files.',
-      confirm: 'Rewind',
+      confirm: 'Yes',
+      cancel: 'No',
       danger: true,
     });
 

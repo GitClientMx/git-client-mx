@@ -141,8 +141,13 @@ describe('GroupsPage', () => {
     const root = await render();
 
     (await fromMore(root, 'Delete…')).click();
-    await vi.waitFor(() => expect(document.querySelector('#confirm-title')).not.toBeNull());
-    [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((candidate) => candidate.textContent?.trim() === 'Cancel')?.click();
+    const cancel = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((candidate) => candidate.textContent?.trim() === 'Cancel');
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+    cancel.click();
 
     await vi.waitFor(() => expect(document.querySelector('#confirm-title')).toBeNull());
     expect(backend.deleteGroup).not.toHaveBeenCalled();
