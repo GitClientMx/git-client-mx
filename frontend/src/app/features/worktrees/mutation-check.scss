@@ -1,21 +1,16 @@
+@use 'dossier-section';
+
 // De sectie "Check the tests" (69), in de stijl van de andere secties van het dossier.
 :host {
   display: contents;
 }
 
 .mutation {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  @extend %section;
 
   &__line,
   &__result {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: var(--font-size-sm);
-    overflow-wrap: anywhere;
+    @extend %section-line;
   }
 
   &__result {
@@ -35,12 +30,13 @@
   }
 
   &__muted {
-    color: var(--color-text-muted);
+    @extend %section-muted;
   }
 
   &__snippet {
+    @extend %section-muted;
+
     flex-basis: 100%;
-    color: var(--color-text-muted);
   }
 
   &__limit {
@@ -48,7 +44,6 @@
   }
 
   &__problem {
-    color: var(--color-danger);
-    font-size: var(--font-size-sm);
+    @extend %section-problem;
   }
 }

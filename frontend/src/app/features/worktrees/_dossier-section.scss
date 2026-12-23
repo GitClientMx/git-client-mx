@@ -1,0 +1,42 @@
+// Wat de secties van het merge-dossier delen (adversary, related-tests, mutation-check, scope-check): een regel tekst met
+// iconen en knoppen, een gedempte regel, een fout en een blok uitvoer. Placeholders: een sectie kiest ze met
+// @use 'dossier-section' en @extend, en zet zijn eigen kleuren en inspringing erna.
+
+// Een sectie: zijn host doet niet mee aan de opmaak, de regels staan onder elkaar.
+%section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+// Een regel: tekst, iconen en kleine knoppen naast elkaar, die afbreekt waar het moet.
+%section-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+%section-muted {
+  color: var(--color-text-muted);
+}
+
+// Wat er misging, in de sectie zelf.
+%section-problem {
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+// Uitvoer of code: hoogstens een paar regels, daarna schuiven.
+%section-output {
+  max-height: 200px;
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-sunken);
+  font-size: var(--font-size-sm);
+  overflow: auto;
+  white-space: pre-wrap;
+}
