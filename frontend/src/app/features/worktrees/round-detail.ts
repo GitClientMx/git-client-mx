@@ -155,22 +155,13 @@ export class RoundDetail {
       return;
     }
 
-    this.busy.set(true);
+    const agent = this.agents.nameAt(path);
 
-    try {
-      const delivery = await this.backend.sendRoundFailure(root, path, round.id);
-      const agent = this.agents.nameAt(path);
-
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent the failing tests to ${agent}.`,
-        what: 'the failing tests',
-        copied: `Copied the failing tests: paste them into the ${agent} session of this branch.`,
-      });
-    } catch (error) {
-      this.toasts.error(toAppError(error).message);
-    } finally {
-      this.busy.set(false);
-    }
+    await this.agentDelivery.send(() => this.backend.sendRoundFailure(root, path, round.id), {
+      sent: `Sent the failing tests to ${agent}.`,
+      what: 'the failing tests',
+      copied: `Copied the failing tests: paste them into the ${agent} session of this branch.`,
+    }, { busy: this.busy });
   }
 
   protected async backTo(entry: NumberedRound): Promise<void> {

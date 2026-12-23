@@ -7,7 +7,6 @@ import { ConflictStore } from '../../core/state/conflict-store';
 import { OperationStore } from '../../core/state/operation-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { ToastStore } from '../../core/state/toast-store';
 import { Backend, OperationKind } from '../../core/wails/backend';
 import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
@@ -45,7 +44,6 @@ export class ConflictDossier {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
-  private readonly toasts = inject(ToastStore);
 
   /** De agent in de worktree van deze tab, of `null` als de conflicten niet in een agent-worktree zitten. */
   protected readonly agent = computed(() => {
@@ -126,22 +124,12 @@ export class ConflictDossier {
       return;
     }
 
-    this.handingBack.set(true);
-
-    try {
-      const delivery = await this.backend.handBackConflict(root);
-
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent the conflict to Claude Code in ${agent.name}.`,
-        what: `the request for ${agent.name}`,
-        copied: `Copied the request for ${agent.name}: paste it into its Claude Code session.`,
-        refused: `Claude Code in ${agent.name} did not take the request; it is on the clipboard.`,
-      });
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.handingBack.set(false);
-    }
+    await this.agentDelivery.send(() => this.backend.handBackConflict(root), {
+      sent: `Sent the conflict to Claude Code in ${agent.name}.`,
+      what: `the request for ${agent.name}`,
+      copied: `Copied the request for ${agent.name}: paste it into its Claude Code session.`,
+      refused: `Claude Code in ${agent.name} did not take the request; it is on the clipboard.`,
+    }, { busy: this.handingBack });
   }
 
   protected choose(path: string): void {

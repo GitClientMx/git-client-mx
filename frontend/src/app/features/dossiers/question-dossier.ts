@@ -161,22 +161,18 @@ export class QuestionDossier {
       return;
     }
 
-    this.sending.set(true);
+    const copied = `Copied your answer: paste it into the Claude Code session of ${agent.name}.`;
+
     this.error.set(null);
 
-    try {
-      const delivery = await this.backend.answerAgent(root, agent.path, this.answer());
+    const outcome = await this.agentDelivery.send(() => this.backend.answerAgent(root, agent.path, this.answer()), { what: 'your answer', copied }, {
+      busy: this.sending,
+      onError: (error) => this.error.set(describeCaught(error)),
+    });
 
-      const copied = `Copied your answer: paste it into the Claude Code session of ${agent.name}.`;
-
-      if (this.agentDelivery.deliver(delivery, { what: 'your answer', copied })) {
-        await this.worktrees.load(true);
-        await this.router.navigateByUrl('/dossiers');
-      }
-    } catch (error) {
-      this.error.set(describeCaught(error));
-    } finally {
-      this.sending.set(false);
+    if (outcome === 'sent') {
+      await this.worktrees.load(true);
+      await this.router.navigateByUrl('/dossiers');
     }
   }
 

@@ -317,13 +317,7 @@ export class WorktreeActions {
       return;
     }
 
-    const delivery = await this.toasts.attempt(() => this.backend.sendCiFailure(root, worktree.path));
-
-    if (delivery === null) {
-      return;
-    }
-
-    this.agentDelivery.deliver(delivery, {
+    await this.agentDelivery.send(() => this.backend.sendCiFailure(root, worktree.path), {
       sent: `Sent the failed CI job of ${worktree.branch} to ${this.agentName(worktree)} in ${worktree.name}.`,
       what: `the failed CI job of ${worktree.branch}`,
       copied: `Copied the failed CI job of ${worktree.branch}: paste it into the ${this.agentName(worktree)} session of ${worktree.name}.`,

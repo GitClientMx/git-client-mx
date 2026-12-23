@@ -2,8 +2,6 @@ import { ChangeDetectionStrategy, Component, Injectable, computed, inject, input
 
 import { AgentModelStore } from '../../core/state/agent-model-store';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { ToastStore } from '../../core/state/toast-store';
-import { toAppError } from '../../core/wails/app-error';
 import { AgentState, Backend, WorktreeInfo } from '../../core/wails/backend';
 import { plural } from '../../shared/format';
 import { Icon } from '../../shared/ui/icon';
@@ -149,7 +147,6 @@ export class CheckSteps {
   private readonly backend = inject(Backend);
   private readonly agents = inject(AgentModelStore);
   private readonly repositories = inject(RepositoryStore);
-  private readonly toasts = inject(ToastStore);
 
   readonly worktree = input.required<WorktreeInfo>();
 
@@ -194,25 +191,19 @@ export class CheckSteps {
       return;
     }
 
-    this.sending.set(true);
+    const outcome = await this.agentDelivery.send(() => this.backend.sendChecks(root, path, failed), {
+      sent: `Sent ${plural(failed.length, 'step')} to ${this.agents.nameAt(path)}.`,
+      what: 'the task',
+      copied: `Copied the failed checks: paste them into the ${this.agents.nameAt(path)} session of this branch.`,
+    }, { busy: this.sending });
 
-    try {
-      const delivery = await this.backend.sendChecks(root, path, failed);
+    if (outcome === 'failed') {
+      return;
+    }
 
-      this.agentDelivery.deliver(delivery, {
-        sent: `Sent ${plural(failed.length, 'step')} to ${this.agents.nameAt(path)}.`,
-        what: 'the task',
-        copied: `Copied the failed checks: paste them into the ${this.agents.nameAt(path)} session of this branch.`,
-      });
-
-      // Na een reparatie moet de stap opnieuw geprobeerd worden.
-      for (const { step } of failed) {
-        this.verdicts.set(path, step, null);
-      }
-    } catch (error) {
-      this.toasts.failure(toAppError(error));
-    } finally {
-      this.sending.set(false);
+    // Na een reparatie moet de stap opnieuw geprobeerd worden.
+    for (const { step } of failed) {
+      this.verdicts.set(path, step, null);
     }
   }
 }
