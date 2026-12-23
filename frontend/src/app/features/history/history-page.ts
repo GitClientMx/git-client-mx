@@ -55,7 +55,8 @@ import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
 import { Dismiss } from '../../shared/ui/dismiss';
 import { readStored, writeStored } from '../../shared/storage';
-import { shortHash, formatSeconds, plural } from '../../shared/format';
+import { shortHash, plural } from '../../shared/format';
+import { Elapsed } from '../../shared/ui/elapsed';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { AssistantStore } from '../../core/state/assistant-store';
 
@@ -109,6 +110,7 @@ interface MenuCommit {
 @Component({
   selector: 'app-history-page',
   imports: [
+    Elapsed,
     Dismiss,
     AgentLaneToggles,
     GraphDropMenu,
@@ -310,14 +312,6 @@ export class HistoryPage {
       : 'Commits where this text was added or removed (git log -S). Not case-sensitive.',
   );
 
-  /** Nu, elke seconde bijgewerkt zolang er in de wijzigingen gezocht wordt. */
-  private readonly now = signal(Date.now());
-  /** Hoe lang het zoeken al duurt, zoals "8 s" of "2 min 5 s". */
-  protected readonly elapsed = computed(() => {
-    const since = this.store.loadingSince();
-
-    return since === null ? '' : formatSeconds(Math.max(0, Math.floor((this.now() - since) / 1000)));
-  });
 
   /** Hoe ver het zoeken is, zoals "1,500 of 20,000 commits checked"; leeg zolang dat niet bekend is. */
   protected readonly progress = computed(() => {
@@ -380,17 +374,6 @@ export class HistoryPage {
 
     effect(() => writeStored(LIST_HEIGHT_KEY, String(this.listHeight())));
     effect(() => writeStored(DETAILS_WIDTH_KEY, String(this.detailsWidth())));
-
-    // De klok loopt alleen tijdens het zoeken.
-    effect((onCleanup) => {
-      if (this.store.searching()) {
-        this.now.set(Date.now());
-
-        const timer = setInterval(() => this.now.set(Date.now()), 1000);
-
-        onCleanup(() => clearInterval(timer));
-      }
-    });
 
     this.destroyRef.onDestroy(() => this.timers.forEach((timer) => clearTimeout(timer)));
     afterNextRender(() => this.observeHeight());
