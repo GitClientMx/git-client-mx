@@ -5,6 +5,7 @@ import { Backend, BackendEvent, RepositoryActivity, RunInfo } from '../wails/bac
 import { CiProgress, progressOfRun } from './ci-progress';
 import { sameFolder } from './command-log-store';
 import { Poller } from './poller';
+import { SingleFlight } from './single-flight';
 import { RepositoryStore } from './repository-store';
 import { onRepositorySwitch } from './on-repository-switch';
 import { writeStored, writeStoredJson, readStoredJson } from '../../shared/storage';
@@ -108,9 +109,8 @@ export class RepositoryActivityStore {
   /** De forge meldt niets als er niets verandert; deze timer laat de store dan zelf een gevolgde push opgeven. */
   private readonly deadlineTimer = new Poller();
   private readonly resultTimer = new Poller();
-  private asking = false;
-  /** Er kwam een melding terwijl de vorige vraag nog liep. */
-  private again = false;
+  /** Eén vraag tegelijk; een melding die tijdens een vraag komt, laat hem daarna nog een keer vragen. */
+  private readonly flight = new SingleFlight(() => this.askOnce());
   /** Verhoogd bij een andere repository; een antwoord voor een eerdere telt dan niet. */
   private generation = 0;
 
@@ -197,7 +197,12 @@ export class RepositoryActivityStore {
   }
 
   /** Vraagt het antwoord nu op. Een melding die tijdens een vraag komt, laat hem daarna nog een keer vragen. */
-  async refresh(): Promise<void> {
+  refresh(): Promise<void> {
+
+    return this.flight.run();
+  }
+
+  private async askOnce(): Promise<void> {
 
     const root = this.root();
 
@@ -205,15 +210,8 @@ export class RepositoryActivityStore {
       return;
     }
 
-    if (this.asking) {
-      this.again = true;
-
-      return;
-    }
-
     const generation = this.generation;
 
-    this.asking = true;
     this.loadingState.set(true);
 
     try {
@@ -231,20 +229,12 @@ export class RepositoryActivityStore {
       }
     } finally {
       if (generation === this.generation) {
-        this.asking = false;
         this.loadingState.set(false);
       }
     }
 
-    if (generation !== this.generation) {
-      return;
-    }
-
-    this.checkFollowed();
-
-    if (this.again) {
-      this.again = false;
-      void this.refresh();
+    if (generation === this.generation) {
+      this.checkFollowed();
     }
   }
 
@@ -370,8 +360,7 @@ export class RepositoryActivityStore {
     this.stopBackend();
     this.followedState.set(null);
     this.finishedState.set(false);
-    this.asking = false;
-    this.again = false;
+    this.flight.reset();
     this.loadingState.set(false);
     this.loadedState.set(false);
     this.errorState.set(null);

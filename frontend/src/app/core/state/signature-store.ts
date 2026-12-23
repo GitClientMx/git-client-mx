@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { Poller } from './poller';
+import { SingleFlight } from './single-flight';
 import { Backend, Signature } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
 import { onRepositorySwitch } from './on-repository-switch';
@@ -34,8 +35,8 @@ export class SignatureStore {
   /** Commits die de details nodig hebben, ook als ze niet in beeld zijn. */
   private extra = new Set<string>();
   private readonly timer = new Poller();
-  private asking = false;
-  private again = false;
+  /** Eén vraag tegelijk; komt er een nieuwe terwijl de vorige loopt, dan volgt er daarna nog één. */
+  private readonly flight = new SingleFlight(() => this.askOnce());
   /** Verhoogd bij een andere repository of andere instellingen; een ouder antwoord telt dan niet. */
   private generation = 0;
 
@@ -72,16 +73,10 @@ export class SignatureStore {
 
   private schedule(delay: number): void {
 
-    this.timer.once(delay, () => this.ask());
+    this.timer.once(delay, () => this.flight.run());
   }
 
-  private async ask(): Promise<void> {
-
-    if (this.asking) {
-      this.again = true;
-
-      return;
-    }
+  private async askOnce(): Promise<void> {
 
     const root = this.root();
     const known = this.known();
@@ -93,8 +88,6 @@ export class SignatureStore {
     if (root === null || hashes.length === 0) {
       return;
     }
-
-    this.asking = true;
 
     try {
       const answer = await this.backend.signatures(root, hashes);
@@ -110,15 +103,6 @@ export class SignatureStore {
       }
     } catch {
       // Stil: zonder uitslag toont Historie niets.
-    } finally {
-      if (generation === this.generation) {
-        this.asking = false;
-      }
-    }
-
-    if (generation === this.generation && this.again) {
-      this.again = false;
-      this.schedule(0);
     }
   }
 
@@ -132,8 +116,7 @@ export class SignatureStore {
     }
 
     this.extra.clear();
-    this.asking = false;
-    this.again = false;
+    this.flight.reset();
     this.known.set({});
   }
 }
