@@ -1,5 +1,6 @@
 import { BranchInfo, Remote } from '../../core/wails/backend';
 import { listText, plural } from '../../shared/format';
+import { forgeByHost } from '../../shared/forges';
 
 /**
  * Wat de weergave Remotes (canvas D35) over een remote zegt: welke forge en welk project achter het adres zitten, hoe het adres
@@ -36,15 +37,6 @@ export interface RemoteFacts {
   onlyHere: string[];
 }
 
-const FORGES: readonly (readonly [string, string, string])[] = [
-  ['github', 'GitHub', 'gh'],
-  ['gitlab', 'GitLab', 'gl'],
-  ['bitbucket', 'Bitbucket', 'bb'],
-  ['codeberg', 'Codeberg', 'cb'],
-  ['forgejo', 'Forgejo', 'fj'],
-  ['gitea', 'Gitea', 'fj'],
-];
-
 /** Leest een adres: https://host/eigenaar/project.git, ssh://git@host:22/eigenaar/project.git of git@host:eigenaar/project.git. */
 export function parseAddress(url: string): RemoteAddress {
 
@@ -76,11 +68,10 @@ function projectOf(path: string): string {
 /** De forge bij een host; een host die de app niet kent, heet naar zichzelf. */
 export function forgeOf(host: string): Forge {
 
-  const lower = host.toLowerCase();
-  const known = FORGES.find(([needle]) => lower.includes(needle));
+  const known = forgeByHost(host);
 
-  if (known !== undefined) {
-    return { name: known[1], letter: known[1].charAt(0), tone: known[2] };
+  if (known !== null) {
+    return { name: known.name, letter: known.name.charAt(0), tone: known.tone };
   }
 
   return { name: host === '' ? 'this computer' : host, letter: (host.charAt(0) || '·').toUpperCase(), tone: 'other' };

@@ -8,23 +8,14 @@ import { Backend, ForgeAccount } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { ChangedText, InputText } from '../../shared/ui/field-events';
 import { Icon } from '../../shared/ui/icon';
+import { FORGE_KIND_NAMES } from '../../shared/forges';
+import { SecretInput } from '../../shared/ui/secret-input';
 
 /** De keuzes voor de forge van een host. Leeg is: de app herkent hem zelf. */
 const KINDS: { value: string; label: string }[] = [
   { value: '', label: 'Automatic' },
-  { value: 'github', label: 'GitHub' },
-  { value: 'gitlab', label: 'GitLab' },
-  { value: 'forgejo', label: 'Forgejo or Gitea' },
+  ...['github', 'gitlab', 'forgejo'].map((kind) => ({ value: kind, label: FORGE_KIND_NAMES[kind] })),
 ];
-
-const KIND_NAMES: Record<string, string> = {
-  github: 'GitHub',
-  gitlab: 'GitLab',
-  forgejo: 'Forgejo or Gitea',
-  bitbucket: 'Bitbucket',
-  azure: 'Azure DevOps',
-  none: 'Not a forge the app knows',
-};
 
 /**
  * Bij Instellingen, onder de logins: per forge-host een eigen token en, als de app de forge niet
@@ -33,7 +24,7 @@ const KIND_NAMES: Record<string, string> = {
  */
 @Component({
   selector: 'app-forge-settings',
-  imports: [InputText, ChangedText, Icon],
+  imports: [InputText, ChangedText, Icon, SecretInput],
   template: `
     <p class="hint">
       The app asks the forge behind a remote for CI status, pull requests and more. For an HTTPS remote it uses the login git already has. Add a
@@ -82,10 +73,8 @@ const KIND_NAMES: Record<string, string> = {
               </select>
               <div class="forge__token">
                 <input
-                  type="password"
+                  appSecret
                   class="field__input forge__input"
-                  autocomplete="off"
-                  spellcheck="false"
                   [placeholder]="account.kind === 'bitbucket' ? 'email:API token' : 'Paste a token'"
                   [attr.aria-label]="'Token for ' + account.host"
                   [value]="draft(account.host)"
@@ -138,11 +127,9 @@ const KIND_NAMES: Record<string, string> = {
       <label class="field">
         Token (optional)
         <input
+          appSecret
           id="forge-new-token"
-          type="password"
           class="field__input"
-          autocomplete="off"
-          spellcheck="false"
           [value]="newToken()"
           (appInput)="newToken.set($event)"
         />
@@ -205,7 +192,7 @@ export class ForgeSettings {
 
   protected kindName(account: ForgeAccount): string {
 
-    return KIND_NAMES[account.kind] ?? 'Not recognised yet';
+    return FORGE_KIND_NAMES[account.kind] ?? 'Not recognised yet';
   }
 
   /** Wat de keuze toont: de forge van de host; "none" en niet herkend staan op Automatic. */

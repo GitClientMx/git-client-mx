@@ -8,6 +8,7 @@ import { describeError, describeErrorDetailed } from '../../core/wails/error-mes
 import { openDialog } from '../../shared/ui/open-dialog';
 import { ActionState } from '../../core/state/action-state';
 import { InputText } from '../../shared/ui/field-events';
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 
 /** Wat de dialoog voor een nieuwe sleutel nodig heeft. */
 export interface SshKeyDialogData {
@@ -137,7 +138,8 @@ export class SshKeyDialog {
   protected readonly busy = this.action.busy;
   protected readonly error = this.action.error;
   protected readonly created = signal<SSHKey | null>(null);
-  protected readonly copied = signal(false);
+  private readonly copiedFlag = new CopiedFlag();
+  protected readonly copied = this.copiedFlag.key;
 
   protected readonly nameValid = computed(() => validKeyName(this.name().trim()));
   protected readonly taken = computed(() => this.data.existing.includes(this.name().trim()));
@@ -170,7 +172,11 @@ export class SshKeyDialog {
 
   protected copy(key: SSHKey): void {
 
-    this.copied.set(this.clipboard.copy(key.publicKey));
+    if (this.clipboard.copy(key.publicKey)) {
+
+      this.copiedFlag.show(true);
+
+    }
   }
 }
 

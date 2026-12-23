@@ -24,6 +24,7 @@ import { DossierKind } from '../../shared/dossier/dossier-kind';
 import { plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { askNewBranch } from '../branches/ask-new-branch';
 import { openCompare } from '../compare/compare-link';
 import { openTimeline } from '../undo/timeline-dialog';
 import { lockFileWithPrompt } from '../submodules/lfs-lock-dialog';
@@ -539,15 +540,10 @@ export class Commands {
 
   private async createBranch(): Promise<void> {
 
-    const answer = await prompt(this.dialog, {
-      title: 'New branch',
-      label: 'Name',
-      confirm: 'Create',
-      checkbox: { label: 'Switch to the new branch right away', value: true },
-    });
+    const answer = await askNewBranch(this.dialog);
 
     if (answer !== null) {
-      await this.branches.create(answer.value.trim(), '', answer.checked);
+      await this.branches.create(answer.name, '', answer.switchTo);
     }
   }
 

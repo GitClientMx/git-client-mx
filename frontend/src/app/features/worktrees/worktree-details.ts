@@ -33,8 +33,8 @@ import { rowLook } from './worktree-sections';
 import { worktreeState } from './worktree-text';
 import { CopyText } from '../../shared/ui/copy-text';
 import { QueueSettingsActions } from './queue-settings-actions';
-import { PullRequestActions } from './pull-request-actions';
 import { AgentLaunchActions } from './agent-launch-actions';
+import { WorktreeMenuItems } from './worktree-menu-items';
 
 /** Wat de wachtrij doet, kort, voor de zin in de beslissing. */
 const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
@@ -58,7 +58,7 @@ const QUEUE_TEXT: Partial<Record<QueueState, string>> = {
 @Component({
   selector: 'app-worktree-details',
   imports: [
-    AgentTimeline, CdkMenu, CdkMenuItem, CdkMenuTrigger, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PointAt,
+    AgentTimeline, CdkMenu, CdkMenuItem, CdkMenuTrigger, WorktreeMenuItems, CheckSteps, DiffPanel, DossierLayout, EvidenceCard, Files, Icon, PointAt,
     RequestStatus, RouterLink, RunningErrors, SafetyNet, Screenshots,
   ],
   templateUrl: './worktree-details.html',
@@ -70,8 +70,7 @@ export class WorktreeDetails {
   protected readonly store = inject(WorktreeStore);
   protected readonly actions = inject(WorktreeActions);
   protected readonly queueSettings = inject(QueueSettingsActions);
-  protected readonly pullRequests = inject(PullRequestActions);
-  protected readonly agentLaunch = inject(AgentLaunchActions);
+  private readonly agentLaunch = inject(AgentLaunchActions);
   protected readonly navigation = inject(FileNavigation);
   protected readonly copyText = inject(CopyText);
   protected readonly semantic = inject(SemanticStore);

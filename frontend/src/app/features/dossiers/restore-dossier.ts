@@ -16,7 +16,7 @@ import { DossierLayout } from '../../shared/dossier/dossier-layout';
 import { EvidenceCard } from '../../shared/dossier/evidence-card';
 import { fileBadge } from '../../shared/file-badge';
 import { Icon } from '../../shared/ui/icon';
-import { prompt } from '../../shared/ui/prompt-dialog';
+import { askNewBranch } from '../branches/ask-new-branch';
 import { buildTimeline, fileEvidence, groupByDay, Moment, restoreEvidence, restoreSteps, searchMoments } from './restore-timeline';
 import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
@@ -243,17 +243,17 @@ export class RestoreDossier {
   private async restoreAsBranch(entry: ReflogEntry): Promise<void> {
 
     const short = shortHash(entry.hash);
-    const answer = await prompt(this.dialog, {
+    const answer = await askNewBranch(this.dialog, {
       title: `Restore ${short} as a branch`,
       label: 'Branch name',
       value: `restored-${short}`,
       confirm: 'Create branch',
-      checkbox: { label: 'Switch to the new branch', value: false },
+      switchTo: false,
       hint: 'The commit is then on a branch again, and git no longer cleans it up.',
     });
 
     if (answer !== null) {
-      await this.branches.create(answer.value.trim(), entry.hash, answer.checked);
+      await this.branches.create(answer.name, entry.hash, answer.switchTo);
     }
   }
 

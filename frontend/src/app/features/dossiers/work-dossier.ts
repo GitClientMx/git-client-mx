@@ -28,6 +28,7 @@ import { askPullRequest } from '../worktrees/pull-request-dialog';
 import { requestText } from '../worktrees/pull-request-text';
 import { notInBase, openRequest, requestLabel, StashOverlap, stashOverlap, unpushed, workCounts, workEvidence, workSteps } from './work-evidence';
 import { proposeGroups, WorkGroup } from './work-groups';
+import { showConflicts } from '../operation/show-conflicts';
 
 /** Zoveel van de nieuwste stashes worden op overlap met de wijzigingen gecontroleerd. */
 const MAX_STASHES = 5;
@@ -411,7 +412,7 @@ export class WorkDossier {
 
     try {
       if (await this.branches.switchTo(base)) {
-        await this.operations.mergeAs(branch, choice);
+        await showConflicts(this.router, await this.operations.mergeAs(branch, choice));
       }
     } finally {
       this.merging.set(false);

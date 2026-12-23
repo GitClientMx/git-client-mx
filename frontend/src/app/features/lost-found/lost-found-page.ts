@@ -13,7 +13,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { DiffPanel } from '../../shared/diff/diff-panel';
 import { ErrorBanner } from '../../shared/ui/error-banner';
 import { Icon } from '../../shared/ui/icon';
-import { prompt } from '../../shared/ui/prompt-dialog';
+import { askNewBranch } from '../branches/ask-new-branch';
 import { Splitter } from '../../shared/ui/splitter';
 import { CopyText } from '../../shared/ui/copy-text';
 import { AskClaude } from '../assistant/ask-claude';
@@ -164,17 +164,17 @@ export class LostFoundPage {
   protected async restore(entry: ReflogEntry): Promise<void> {
 
     const short = shortHash(entry.hash);
-    const answer = await prompt(this.dialog, {
+    const answer = await askNewBranch(this.dialog, {
       title: `Restore ${short} as a branch`,
       label: 'Branch name',
       value: `restored-${short}`,
       confirm: 'Create branch',
-      checkbox: { label: 'Switch to the new branch', value: false },
+      switchTo: false,
       hint: entry.lost ? 'The commit is then on a branch again, and git no longer cleans it up.' : undefined,
     });
 
     if (answer !== null) {
-      await this.branches.create(answer.value.trim(), entry.hash, answer.checked);
+      await this.branches.create(answer.name, entry.hash, answer.switchTo);
     }
   }
 

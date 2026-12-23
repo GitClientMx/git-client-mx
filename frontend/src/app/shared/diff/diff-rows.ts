@@ -36,6 +36,32 @@ export interface DiffNote {
   badge: string;
 }
 
+/** Het teken voor een regel: + erbij, - eraf, een spatie voor context. */
+export function lineMarker(kind: LineKind): string {
+
+  switch (kind) {
+    case LineKind.LineAdded:
+      return '+';
+    case LineKind.LineDeleted:
+      return '-';
+    default:
+      return ' ';
+  }
+}
+
+/** De klasse voor de achtergrond van een regel: `is-added`, `is-deleted` of niets. */
+export function lineKindClass(kind: LineKind | undefined): string {
+
+  switch (kind) {
+    case LineKind.LineAdded:
+      return 'is-added';
+    case LineKind.LineDeleted:
+      return 'is-deleted';
+    default:
+      return '';
+  }
+}
+
 /** De sleutel van een regel in een selectie: "hunk:regel". */
 export function lineKey(hunk: number, line: number): string {
 

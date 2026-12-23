@@ -8,6 +8,7 @@ import { PreviewStore } from '../../core/state/preview-store';
 import { PreviewKind } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { confirmMerge } from './merge-dialog';
+import { showConflicts } from '../operation/show-conflicts';
 
 /**
  * Een branch of tag mergen in de huidige branch, de huidige branch rebasen, en een commit cherry-picken: de acties
@@ -66,10 +67,8 @@ export class IntegrateActions {
   }
 
   /** Bij conflicten naar Wijzigingen: daar staan ze, met de balk om verder te gaan. */
-  private async afterOperation(outcome: OperationOutcome): Promise<void> {
+  private afterOperation(outcome: OperationOutcome): Promise<void> {
 
-    if (outcome === 'conflict') {
-      await this.router.navigateByUrl('/changes');
-    }
+    return showConflicts(this.router, outcome);
   }
 }

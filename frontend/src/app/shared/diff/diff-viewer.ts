@@ -7,7 +7,7 @@ import { IconName } from '../ui/icon';
 import { Splitter } from '../ui/splitter';
 import { ViewportSize } from '../ui/viewport-size';
 import { DiffPreferences } from './diff-preferences';
-import { DiffNote, DiffRow, lineKey, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
+import { DiffNote, DiffRow, lineKey, lineKindClass, lineMarker, longestLine, longestSides, splitRows, unifiedRows } from './diff-rows';
 import { numberOf, withNotes } from './diff-notes';
 import { MovedSets } from './structure';
 import { Piece, diffTokens, mergePieces } from './diff-syntax';
@@ -293,29 +293,8 @@ export class DiffViewer {
     return kind === LineKind.LineAdded || kind === LineKind.LineDeleted;
   }
 
-  protected kindClass(kind: LineKind | undefined): string {
-
-    switch (kind) {
-      case LineKind.LineAdded:
-        return 'is-added';
-      case LineKind.LineDeleted:
-        return 'is-deleted';
-      default:
-        return '';
-    }
-  }
-
-  protected marker(kind: LineKind): string {
-
-    switch (kind) {
-      case LineKind.LineAdded:
-        return '+';
-      case LineKind.LineDeleted:
-        return '-';
-      default:
-        return ' ';
-    }
-  }
+  protected readonly kindClass = lineKindClass;
+  protected readonly marker = lineMarker;
 
   protected onClick(event: MouseEvent): void {
 

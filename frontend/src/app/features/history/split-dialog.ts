@@ -3,8 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { RepositoryStore } from '../../core/state/repository-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, SplitPlan, SplitRequest, SplitSuggestion } from '../../core/wails/backend';
+import { Backend, LineKind, SplitPlan, SplitRequest, SplitSuggestion } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
+import { DiffExcerpt, ExcerptRow } from '../../shared/diff/diff-excerpt';
 import { plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { previewedRun } from '../assistant/previewed-run';
@@ -39,13 +40,19 @@ const COLOURS = [
   'var(--graph-3, #57606a)',
 ];
 
-/** De regels van een voorproefje, elk met zijn soort voor de kleur. */
-function previewLines(preview: string): { kind: 'added' | 'removed' | 'context'; text: string }[] {
+/** De regels van een voorproefje als stuk diff: het teken vooraan zegt de soort, de rest is de regel. */
+function previewLines(preview: string): ExcerptRow[] {
 
   return preview
     .split('\n')
     .filter((line, index, lines) => line !== '' || index < lines.length - 1)
-    .map((text) => ({ kind: text.startsWith('+') ? 'added' : text.startsWith('-') ? 'removed' : 'context', text }));
+    .map((text) => ({
+      type: 'line',
+      kind: text.startsWith('+') ? LineKind.LineAdded : text.startsWith('-') ? LineKind.LineDeleted : LineKind.LineContext,
+      oldNumber: 0,
+      newNumber: 0,
+      content: text.slice(1),
+    }));
 }
 
 /**
@@ -66,7 +73,7 @@ function previewLines(preview: string): { kind: 'added' | 'removed' | 'context';
  */
 @Component({
   selector: 'app-split-dialog',
-  imports: [InputText, ChangedText, ChangedChecked, Icon, ShortHashPipe],
+  imports: [InputText, ChangedText, ChangedChecked, DiffExcerpt, Icon, ShortHashPipe],
   templateUrl: './split-dialog.html',
   styleUrl: './split-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

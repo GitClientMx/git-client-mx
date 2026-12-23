@@ -33,41 +33,7 @@
     <div class="compose__rows">
       <span id="start-attempts" class="compose__label">Run</span>
       <span class="compose__run">
-        <span class="view-switch compose__attempts" role="radiogroup" aria-labelledby="start-attempts">
-          @for (count of counts; track count) {
-            <button type="button" role="radio" class="view-switch__option view-switch__option--text" [attr.aria-checked]="attempts() === count" (click)="attempts.set(count)">
-              {{ count }}
-            </button>
-          }
-        </span>
-        <span class="compose__unit">{{ attempts() === 1 ? 'attempt' : 'attempts' }}</span>
-        <select class="compose__select" aria-label="Where the agent runs" [value]="start()" (change)="setStart($event)">
-          <option value="app" [selected]="start() === 'app'">In the app</option>
-          <option value="terminal" [selected]="start() === 'terminal'">In a terminal window</option>
-          <option value="none" [selected]="start() === 'none'">Do not start it</option>
-        </select>
-        <select
-          class="compose__select"
-          aria-label="Agent"
-          title="The program that works in the worktree"
-          [value]="model.cli()"
-          (change)="setCli($event)"
-        >
-          @for (agent of model.agents(); track agent.id) {
-            <option [value]="agent.id" [selected]="model.cli() === agent.id">{{ agent.name }}{{ agent.installed ? '' : ' (not installed)' }}</option>
-          }
-        </select>
-        <select
-          class="compose__select compose__select--model"
-          [attr.aria-label]="'Model for ' + model.agent().name"
-          title="The model the agent runs on; Default leaves the choice to the agent"
-          [value]="model.model()"
-          (change)="setModel($event)"
-        >
-          @for (option of model.models(); track option.value) {
-            <option [value]="option.value" [selected]="model.model() === option.value">{{ option.value === '' ? 'Default model' : option.title }}</option>
-          }
-        </select>
+        <app-launch-options labelledBy="start-attempts" [(attempts)]="attempts" [(start)]="start" />
       </span>
 
       <label for="start-name" class="compose__label">Branch</label>

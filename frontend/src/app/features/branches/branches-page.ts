@@ -18,6 +18,7 @@ import { errorText } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { prompt } from '../../shared/ui/prompt-dialog';
+import { askNewBranch } from './ask-new-branch';
 import { askCleanup } from './cleanup-dialog';
 import { GitFlowActions } from './gitflow-actions';
 import { FlowBranch, flowBranchOf } from './gitflow-text';
@@ -449,17 +450,14 @@ export class BranchesPage {
   /** Een nieuwe branch vanaf HEAD, of vanaf een branch of tag als die is meegegeven. */
   protected async create(from?: BranchInfo | TagInfo): Promise<void> {
 
-    const result = await prompt(this.dialog, {
+    const answer = await askNewBranch(this.dialog, {
       title: from === undefined ? 'New branch' : `New branch from ${from.name}`,
-      label: 'Name',
-      confirm: 'Create',
       hint: 'For example feature/login. No spaces.',
-      checkbox: { label: 'Switch to the new branch', value: true },
       suggest: { label: 'Suggest a name from my changes', run: () => this.store.suggestName(sentGate(this.dialog)) },
     });
 
-    if (result !== null) {
-      await this.store.create(result.value, from === undefined ? '' : startPoint(from), result.checked);
+    if (answer !== null) {
+      await this.store.create(answer.name, from === undefined ? '' : startPoint(from), answer.switchTo);
     }
   }
 

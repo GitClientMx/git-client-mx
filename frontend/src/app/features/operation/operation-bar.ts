@@ -12,6 +12,7 @@ import { ErrorBanner } from '../../shared/ui/error-banner';
 import { AskClaude } from '../assistant/ask-claude';
 import { BisectBar } from '../bisect/bisect-bar';
 import { plural, shortHash } from '../../shared/format';
+import { showConflicts } from './show-conflicts';
 
 /** Wat er bij een soort bewerking in de balk staat; ook de kop van het conflict-dossier. */
 export interface OperationTexts {
@@ -92,10 +93,8 @@ export class OperationBar {
 
   protected async continue(): Promise<void> {
 
-    if ((await this.store.continue()) === 'conflict') {
-      // Bij een rebase kan de volgende commit weer conflicten geven.
-      await this.router.navigateByUrl('/changes');
-    }
+    // Bij een rebase kan de volgende commit weer conflicten geven.
+    await showConflicts(this.router, await this.store.continue());
   }
 
   protected async skip(): Promise<void> {
@@ -113,8 +112,8 @@ export class OperationBar {
       danger: true,
     });
 
-    if (ok && (await this.store.skip()) === 'conflict') {
-      await this.router.navigateByUrl('/changes');
+    if (ok) {
+      await showConflicts(this.router, await this.store.skip());
     }
   }
 

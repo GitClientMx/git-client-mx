@@ -8,6 +8,7 @@ import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 
 /**
  * Het diagnosepakket (ROADMAP 60): de versie van de app en van git, het besturingssysteem, de instellingen (alleen
@@ -59,7 +60,8 @@ export class DiagnosticsDialog {
 
   protected readonly text = signal<string | null>(null);
   protected readonly error = signal<AppError | null>(null);
-  protected readonly copied = signal(false);
+  private readonly copiedFlag = new CopiedFlag();
+  protected readonly copied = this.copiedFlag.key;
   protected readonly describe = describeError;
 
   constructor() {
@@ -72,7 +74,7 @@ export class DiagnosticsDialog {
     const text = this.text();
 
     if (text !== null && this.clipboard.copy(text)) {
-      this.copied.set(true);
+      this.copiedFlag.show(true);
     }
   }
 

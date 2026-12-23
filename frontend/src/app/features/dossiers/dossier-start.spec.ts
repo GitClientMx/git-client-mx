@@ -55,7 +55,7 @@ describe('DossierStart', () => {
     type(task, 'Fix the crash on an empty repository');
     await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.compose__name-input')?.value).toBe(`task-${day}`));
 
-    const runs = root.querySelector<HTMLSelectElement>('.compose__select') as HTMLSelectElement;
+    const runs = root.querySelector<HTMLSelectElement>('.options__select') as HTMLSelectElement;
 
     runs.value = 'none';
     runs.dispatchEvent(new Event('change'));
@@ -73,7 +73,7 @@ describe('DossierStart', () => {
     localStorage.setItem('agent-model', 'haiku');
 
     const root = await render();
-    const model = root.querySelector<HTMLSelectElement>('.compose__select--model') as HTMLSelectElement;
+    const model = root.querySelector<HTMLSelectElement>('.options__select--model') as HTMLSelectElement;
 
     expect(model.value).toBe('haiku');
 

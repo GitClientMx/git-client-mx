@@ -7,6 +7,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { ChangedChecked, ChangedText, InputText } from '../../shared/ui/field-events';
+import { SecretInput } from '../../shared/ui/secret-input';
 
 /** Een regel in de dialoog. `id` houdt de velden op hun plek als er een regel weggaat. */
 interface Row {
@@ -43,7 +44,7 @@ const CONNECTIONS = [
  */
 @Component({
   selector: 'app-issue-trackers-dialog',
-  imports: [Icon, InputText, ChangedText, ChangedChecked],
+  imports: [Icon, InputText, ChangedText, ChangedChecked, SecretInput],
   template: `
     <form class="dialog dialog--wide trackers" (submit)="save($event)">
       <h2 id="trackers-title" class="dialog__title">Issue trackers</h2>
@@ -112,10 +113,8 @@ const CONNECTIONS = [
               />
             }
             <input
+              appSecret
               class="field__input"
-              type="password"
-              autocomplete="off"
-              spellcheck="false"
               [placeholder]="row.hasKey ? 'Saved: type to replace' : tokenHint(row.kind)"
               [attr.aria-label]="'Key ' + (index + 1)"
               [value]="row.key"

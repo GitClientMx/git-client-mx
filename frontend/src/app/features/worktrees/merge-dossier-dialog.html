@@ -211,16 +211,7 @@
                   {{ smellHeading(item.smells) }} {{ smellsText(item.smells) }}
                 </p>
                 @for (smell of item.smells.slice(0, shownSmells); track $index) {
-                  <p class="dossier__smell">
-                    <span class="dossier__smell-kind">{{ smellLabel(smell) }}</span>
-                    <span class="mono selectable">{{ smellLocation(smell) }}</span>
-                    @if (smell.pattern) {
-                      <code class="dossier__smell-pattern">{{ smell.pattern }}</code>
-                    }
-                  </p>
-                  @if (smellVerdict(item, $index); as verdict) {
-                    <p class="dossier__smell-verdict" [class.dossier__smell-verdict--warranted]="verdict.warranted">{{ verdictText(verdict) }}</p>
-                  }
+                  <app-queue-smell [smell]="smell" [verdict]="smellVerdict(item, $index)" layout="wrap" />
                 }
                 @if (item.smells.length > shownSmells) {
                   <p class="dossier__smell dossier__muted">… and {{ item.smells.length - shownSmells }} more on the card</p>
@@ -247,12 +238,7 @@
                   }
                 </p>
                 @for (finding of findings(item); track $index) {
-                  <p class="dossier__finding" [class]="'dossier__finding--' + finding.severity">
-                    @if (finding.file) {
-                      <span class="mono">{{ finding.file }}{{ finding.line > 0 ? ':' + finding.line : '' }}</span>
-                    }
-                    {{ finding.message }}
-                  </p>
+                  <app-queue-finding [finding]="finding" />
                 }
               }
             </app-dossier-check>

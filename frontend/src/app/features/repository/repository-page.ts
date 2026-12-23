@@ -19,6 +19,7 @@ import { CommitRuns, RunState, fixedBy, greenSince, groupRuns, lanesOf, shortTim
 import { readStored, writeStored } from '../../shared/storage';
 import { shortHash } from '../../shared/format';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
+import { forgeByHost } from '../../shared/forges';
 
 /** Welke lijsten links staan. */
 export type RepositoryView = 'everything' | 'issues' | 'requests' | 'runs';
@@ -250,15 +251,7 @@ function countText(count: number, one: string, many: string, none: string): stri
 
 function forgeName(host: string): string {
 
-  const lower = host.toLowerCase();
-
-  for (const [needle, name] of [['github', 'GitHub'], ['gitlab', 'GitLab'], ['bitbucket', 'Bitbucket'], ['codeberg', 'Codeberg'], ['forgejo', 'Forgejo'], ['gitea', 'Gitea']]) {
-    if (lower.includes(needle)) {
-      return name;
-    }
-  }
-
-  return 'the forge';
+  return forgeByHost(host)?.name ?? 'the forge';
 }
 
 /** De pagina van de vorige keer; Activity als er niets bewaard is. */

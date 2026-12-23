@@ -34,11 +34,10 @@ import { WorktreeActions } from './worktree-actions';
 import { WorktreeDetails } from './worktree-details';
 import { RowLook, SECTION_ORDER, SECTION_TITLE, SECTION_TONE, SectionKey, groupLine, groupSection, rowLook, sectionOf } from './worktree-sections';
 import { readStored, writeStored } from '../../shared/storage';
-import { CopyText } from '../../shared/ui/copy-text';
 import { QueueSettingsActions } from './queue-settings-actions';
 import { TaskActions } from './task-actions';
-import { PullRequestActions } from './pull-request-actions';
 import { AgentLaunchActions } from './agent-launch-actions';
+import { WorktreeMenuItems } from './worktree-menu-items';
 
 /** Een bord rond de agents, rechts in plaats van een worktree. */
 export type BoardKey = 'queue' | 'tasks' | 'routines' | 'scheduled' | 'lessons';
@@ -91,6 +90,7 @@ const LIST_WIDTH_KEY = 'worktrees-list-width';
   selector: 'app-worktrees-page',
   imports: [
     AttemptGroup,
+    WorktreeMenuItems,
     SafetyNetOfferCard,
     CdkContextMenuTrigger,
     CdkMenu,
@@ -125,10 +125,8 @@ export class WorktreesPage {
   protected readonly actions = inject(WorktreeActions);
   protected readonly queueSettings = inject(QueueSettingsActions);
   protected readonly taskActions = inject(TaskActions);
-  protected readonly pullRequests = inject(PullRequestActions);
   protected readonly agentLaunch = inject(AgentLaunchActions);
   protected readonly operations = inject(OperationStore);
-  protected readonly copyText = inject(CopyText);
   protected readonly boundaries = inject(BoundaryStore);
   private readonly dialog = inject(Dialog);
 

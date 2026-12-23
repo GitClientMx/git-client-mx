@@ -189,6 +189,19 @@ describe('SplitDialog', () => {
     expect((await result)?.commits.map((commit) => commit.units.map((unit) => `${unit.path}:${unit.hunk}`))).toEqual([['c.txt:-1'], ['a.txt:0', 'a.txt:1']]);
   });
 
+  it('toont per hunk een voorproefje met het teken los van de regel en de kleur van de soort', async () => {
+    void askSplit(TestBed.inject(Dialog), plan());
+
+    await vi.waitFor(() => expect(dialog().querySelector('app-diff-excerpt')).not.toBeNull());
+    const first = dialog().querySelector('app-diff-excerpt')!;
+    const lines = [...first.querySelectorAll('.excerpt__line')];
+
+    expect(lines.map((line) => line.querySelector('.excerpt__marker')?.textContent)).toEqual(['-', '+']);
+    expect(lines.map((line) => line.querySelector('.excerpt__content')?.textContent)).toEqual(['een', 'EEN']);
+    expect(lines.map((line) => line.className.includes('is-deleted') ? 'deleted' : line.className.includes('is-added') ? 'added' : '')).toEqual(['deleted', 'added']);
+    expect(first.querySelector('.excerpt__number')).toBeNull();
+  });
+
   it('toont waarom een voorstel geweigerd is en laat de dialoog zoals hij was', async () => {
     backend.previewSplit.mockRejectedValue(new AppError('assistant_invalid_split', ''));
     void askSplit(TestBed.inject(Dialog), plan());

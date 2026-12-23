@@ -21,7 +21,8 @@ import { RelatedTestsSection } from './related-tests';
 import { LocalReview } from '../review/local-review';
 import { ReadOrderList } from '../review/read-order';
 import { RoundDiff } from '../review/round-diff';
-import { findingsText, reviewRunning, smellHeading, smellHint, smellLabel, smellLocation, smellsText, smellVerdict, testText, timingsText, verdictText } from './merge-queue-text';
+import { findingsText, reviewRunning, smellHeading, smellHint, smellsText, smellVerdict, testText, timingsText } from './merge-queue-text';
+import { QueueFindingLine, QueueSmellLine } from './queue-review-lines';
 import { retestText } from './queue-card';
 import { StateDot } from './state-dot';
 import { agentState } from './worktree-text';
@@ -91,6 +92,8 @@ export function dossierSummary(dossier: MergeDossier): string {
   selector: 'app-merge-dossier-dialog',
   imports: [
     AdversarySection,
+    QueueFindingLine,
+    QueueSmellLine,
     BranchSecrets,
     CoverageCheckSection,
     DossierCheck,
@@ -132,10 +135,7 @@ export class MergeDossierDialog {
   protected readonly smellsText = smellsText;
   protected readonly smellHeading = smellHeading;
   protected readonly smellHint = smellHint;
-  protected readonly smellLabel = smellLabel;
-  protected readonly smellLocation = smellLocation;
   protected readonly smellVerdict = smellVerdict;
-  protected readonly verdictText = verdictText;
   /** Zoveel smells staan er per stuk in het dossier; de rest staat op de kaart. */
   protected readonly shownSmells = 10;
   /** Zoveel bestanden binnen een grens staan er per stuk; de rest staat in de cockpit. */

@@ -115,7 +115,7 @@ describe('DossierIssues', () => {
     expect(backend.issueDetails).toHaveBeenCalledWith(REPOSITORY.root, 9);
     expect(root.querySelector<HTMLInputElement>('.launch__name-input')?.value).toBe('issue-9');
 
-    const where = root.querySelector<HTMLSelectElement>('.launch__select') as HTMLSelectElement;
+    const where = root.querySelector<HTMLSelectElement>('.options__select') as HTMLSelectElement;
 
     where.value = 'none';
     where.dispatchEvent(new Event('change'));

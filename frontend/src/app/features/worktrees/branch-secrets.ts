@@ -6,6 +6,7 @@ import { Backend, SecretFinding, SecretHistory, SecretScan } from '../../core/wa
 import { describeCaught } from '../../core/wails/error-messages';
 import { CheckTone, DossierCheck } from './dossier-check';
 import { INSTALL_FILTER_REPO, REPLACE_TEXT_COMMAND, removeFileCommand, secretPlace } from './branch-secrets-text';
+import { CopiedFlag } from '../../shared/ui/copied-flag';
 
 /** Waar een vondst in de historie voorkomt: voor welke vondst, en de commits. */
 interface HistoryResult {
@@ -42,7 +43,8 @@ export class BranchSecrets {
   protected readonly searched = signal<HistoryResult | null>(null);
   protected readonly scanning = signal(false);
   protected readonly problem = signal<string | null>(null);
-  protected readonly copied = signal<string | null>(null);
+  private readonly copiedFlag = new CopiedFlag<string>();
+  protected readonly copied = this.copiedFlag.key;
   protected readonly short = SHORT_HASH;
   protected readonly place = secretPlace;
   protected readonly removeFile = removeFileCommand;
@@ -118,7 +120,7 @@ export class BranchSecrets {
   protected copy(command: string): void {
 
     if (this.clipboard.copy(command)) {
-      this.copied.set(command);
+      this.copiedFlag.show(command);
     } else {
       this.toasts.error('Could not copy the command to the clipboard.');
     }

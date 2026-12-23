@@ -252,111 +252,12 @@
 
 <!-- Continue in <agent>: de manieren om verder te werken. -->
 <ng-template #claudeMenu>
-  <div class="menu" cdkMenu>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.start(worktree())">
-      <app-icon name="terminal" [size]="14" />
-      <span>Start {{ actions.agentName(worktree()) }}</span>
-      <span class="menu__hint">In a terminal of its own</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.startInApp(worktree())">
-      <app-icon name="terminal" [size]="14" />
-      <span>Start in app</span>
-      <span class="menu__hint">In the terminal panel; it stops when the app closes</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canStart(worktree())" (cdkMenuItemTriggered)="actions.openInDesktop(worktree())">
-      <app-icon name="sparkles" [size]="14" />
-      <span>Open in Claude Desktop</span>
-      <span class="menu__hint">The app does not lock the worktree while it runs</span>
-    </button>
-  </div>
+  <div class="menu" cdkMenu><app-worktree-menu-items [worktree]="worktree()" part="agent" /></div>
 </ng-template>
 
 <!-- ⋯: alles wat niet de hoofdactie is. -->
 <ng-template #moreMenu>
-  @let m = worktree();
-  <div class="menu" cdkMenu>
-    @if (primary() !== 'merge' && !m.contained) {
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canMerge(m)" (cdkMenuItemTriggered)="actions.merge(m)">
-        <app-icon name="merge" [size]="14" />
-        <span>Merge into {{ base() }}…</span>
-      </button>
-    }
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canQueue(m)" (cdkMenuItemTriggered)="actions.queueMerge(m)">
-      <app-icon name="list" [size]="14" />
-      <span>Add to merge queue</span>
-    </button>
-    @if (pullRequests.canPullRequest(m)) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pullRequests.createPullRequest(m)">
-        <app-icon name="merge" [size]="14" />
-        <span>Create {{ pullRequests.requestName() }}…</span>
-        <span class="menu__hint">Push the branch and ask the forge for review</span>
-      </button>
-    }
-    @if (pullRequests.canStack(m)) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="pullRequests.openStack(m)">
-        <app-icon name="merge" [size]="14" />
-        <span>Open stacked {{ pullRequests.requestName() }}s…</span>
-        <span class="menu__hint">One per branch of the chain, each on top of its parent</span>
-      </button>
-    }
-    @if (actions.canFixCi(m)) {
-      <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="actions.fixCi(m)">
-        <app-icon name="sparkles" [size]="14" />
-        <span>Fix CI failure</span>
-        <span class="menu__hint">Give the agent the log of the failed job</span>
-      </button>
-    }
-    <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy() || m.prunable" (cdkMenuItemTriggered)="actions.runCommand(m, 'try')">
-      <app-icon name="terminal" [size]="14" />
-      <span>Try this branch</span>
-      <span class="menu__hint">Run it from this worktree, in the terminal panel</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy() || m.prunable" (cdkMenuItemTriggered)="actions.runCommand(m, 'prepare')">
-      <app-icon name="terminal" [size]="14" />
-      <span>Set up worktree</span>
-      <span class="menu__hint">Copy the files and run the setup command</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="actions.editSetup()">
-      <app-icon name="list" [size]="14" />
-      <span>Setup and run commands…</span>
-    </button>
-    <div class="menu__separator" role="separator"></div>
-    @if (m.agent && m.branch) {
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="agentLaunch.newAgent(m)">
-        <app-icon name="hat" [size]="14" />
-        <span>New agent on top…</span>
-        <span class="menu__hint">Builds on this branch before it is merged</span>
-      </button>
-    }
-    @if (m.agent) {
-      <button type="button" class="menu__item" cdkMenuItem [disabled]="store.busy()" (cdkMenuItemTriggered)="agentLaunch.handOver(m)">
-        <app-icon name="send" [size]="14" />
-        <span>Hand over…</span>
-        <span class="menu__hint">What is known, for a new agent or a terminal</span>
-      </button>
-    }
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canOpen(m)" (cdkMenuItemTriggered)="actions.openTab(m)">
-      <app-icon name="repository" [size]="14" />
-      <span>Open as tab</span>
-    </button>
-    <button type="button" class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="copyText.copy(m.path, 'the path')">
-      <app-icon name="copy" [size]="14" />
-      <span>Copy path</span>
-    </button>
-    <div class="menu__separator" role="separator"></div>
-    <button type="button" class="menu__item" cdkMenuItem [disabled]="!actions.canRemove(m) || m.prunable" (cdkMenuItemTriggered)="actions.move(m)">
-      <app-icon name="worktree" [size]="14" />
-      <span>Move…</span>
-    </button>
-    <button type="button" class="menu__item menu__item--danger" cdkMenuItem [disabled]="!actions.canRemove(m)" (cdkMenuItemTriggered)="actions.remove(m)">
-      <app-icon name="trash" [size]="14" />
-      <span>Remove…</span>
-      @if (actions.removeHint(m); as hint) {
-        <span class="menu__hint">{{ hint }}</span>
-      }
-    </button>
-  </div>
+  <div class="menu" cdkMenu><app-worktree-menu-items [worktree]="worktree()" part="rest" [withoutMerge]="primary() === 'merge'" /></div>
 </ng-template>
 
 <!-- Een rechtsklik kiest het bestand eerst. -->
