@@ -2,8 +2,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { Poller } from './poller';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, FileMatch, FileSearch, Operation, SearchContext } from '../wails/backend';
+import { Backend, FileMatch, FileSearch, SearchContext } from '../wails/backend';
 import { Latest } from './latest';
+import { OperationRunner } from './operation-runner';
 import { RepositoryStore } from './repository-store';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
 import { baseName, folderName } from '../../shared/paths';
@@ -79,7 +80,7 @@ export class FileSearchStore {
   private readonly resultState = signal<FileSearch | null>(null);
   private readonly searchedState = signal('');
   private readonly patternState = signal<RegExp | null>(null);
-  private readonly runningState = signal(false);
+  private readonly search = new OperationRunner();
   private readonly errorState = signal<AppError | null>(null);
   private readonly filterState = signal<string | null>(null);
   private readonly expandedState = signal<ReadonlySet<string>>(new Set());
@@ -89,7 +90,6 @@ export class FileSearchStore {
   private readonly contextErrorState = signal<AppError | null>(null);
   private readonly recentState = signal<RecentSearch[]>(readRecent());
   private readonly context = new Latest();
-  private current: Operation<FileSearch> | null = null;
   private readonly timer = new Poller();
 
   /** De laatste uitslag, of `null` zolang er niet gezocht is. */
@@ -98,7 +98,7 @@ export class FileSearchStore {
   readonly searched = this.searchedState.asReadonly();
   /** Hoe de treffers in de tekst oplichten: zoals er gezocht is, niet zoals het veld nu staat. `null` als dat niet kan. */
   readonly pattern = this.patternState.asReadonly();
-  readonly running = this.runningState.asReadonly();
+  readonly running = this.search.running;
   readonly error = this.errorState.asReadonly();
   /** De gekozen map of soort bestand (`folder:docs/`, `kind:.md`), of `null` voor alles. */
   readonly filter = this.filterState.asReadonly();
@@ -214,15 +214,13 @@ export class FileSearchStore {
     }
 
     if (query.trim() === '') {
-      this.current?.cancel();
+      this.search.cancel();
       this.resultState.set(null);
       this.errorState.set(null);
       this.select(null);
 
       return;
     }
-
-    this.current?.cancel();
 
     const options = {
       query,
@@ -232,42 +230,29 @@ export class FileSearchStore {
       paths: splitPaths(this.paths()),
       all: this.allRepositories(),
     };
-    const running = this.backend.searchFiles(root, options);
 
-    this.current = running;
-    this.runningState.set(true);
     this.errorState.set(null);
 
-    try {
-      const result = await running.result;
+    const found = await this.search.run(() => this.backend.searchFiles(root, options));
 
-      if (this.current === running) {
-        const previous = this.selectedState();
+    if (found.ok) {
+      const result = found.value;
+      const previous = this.selectedState();
 
-        this.resultState.set(result);
-        this.searchedState.set(query);
-        this.patternState.set(highlightPattern(query, options.regex, options.caseSensitive, options.wholeWord));
-        this.filterState.set(null);
-        this.expandedState.set(new Set());
-        this.collapsedState.set(new Set());
+      this.resultState.set(result);
+      this.searchedState.set(query);
+      this.patternState.set(highlightPattern(query, options.regex, options.caseSensitive, options.wholeWord));
+      this.filterState.set(null);
+      this.expandedState.set(new Set());
+      this.collapsedState.set(new Set());
 
-        // Dezelfde treffer blijft gekozen als hij er nog is; anders de eerste.
-        const keep = previous === null ? undefined : result.matches.find((match) => sameMatch(match, previous));
+      // Dezelfde treffer blijft gekozen als hij er nog is; anders de eerste.
+      const keep = previous === null ? undefined : result.matches.find((match) => sameMatch(match, previous));
 
-        this.select(keep ?? result.matches.at(0) ?? null);
-      }
-    } catch (error) {
-      const appError = toAppError(error);
-
-      // Annuleren (ook door een nieuwe zoekopdracht) is geen fout om te tonen.
-      if (this.current === running && appError.code !== 'cancelled') {
-        this.errorState.set(appError);
-      }
-    } finally {
-      if (this.current === running) {
-        this.current = null;
-        this.runningState.set(false);
-      }
+      this.select(keep ?? result.matches.at(0) ?? null);
+    } else if (found.error !== null) {
+      // Annuleren (ook door een nieuwe zoekopdracht) is geen fout om te tonen; dat geeft error null.
+      this.errorState.set(found.error);
     }
   }
 
@@ -275,7 +260,7 @@ export class FileSearchStore {
   cancel(): void {
 
     this.clearTimer();
-    this.current?.cancel();
+    this.search.cancel();
   }
 
   /** Kiest een treffer, en laadt de regels eromheen. */

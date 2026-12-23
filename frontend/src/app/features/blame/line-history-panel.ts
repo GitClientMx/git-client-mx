@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
+import { OperationRunner } from '../../core/state/operation-runner';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, LineCommit, LineHistory, LineHistoryQuery, LineKind, Operation } from '../../core/wails/backend';
+import { AppError } from '../../core/wails/app-error';
+import { Backend, LineCommit, LineHistory, LineHistoryQuery, LineKind } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { LineRange } from '../../shared/diff/diff-rows';
 import { functionLabel, rangeLabel } from '../../shared/diff/line-history';
@@ -64,7 +65,8 @@ export class LineHistoryPanel {
 
   protected readonly result = signal<LineHistory | null>(null);
   protected readonly error = signal<AppError | null>(null);
-  protected readonly loading = signal(false);
+  private readonly search = new OperationRunner();
+  protected readonly loading = this.search.running;
   /** De gebruiker brak het zoeken af. */
   protected readonly stopped = signal(false);
   /** Hoeveel commits git tot nu toe vond; git geeft geen totaal, dus alleen deze teller. */
@@ -73,7 +75,6 @@ export class LineHistoryPanel {
   protected readonly since = signal<number | null>(null);
   /** Telt op bij Opnieuw, zodat dezelfde vraag nog eens loopt. */
   private readonly attempt = signal(0);
-  private running: Operation<LineHistory> | null = null;
 
   /** Wat er aan de backend gevraagd wordt; `null` als er niets te vragen is. */
   private readonly query = computed<LineHistoryQuery | null>(
@@ -145,19 +146,13 @@ export class LineHistoryPanel {
         onCleanup(() => clearInterval(timer));
       }
     });
-
-    inject(DestroyRef).onDestroy(() => this.running?.cancel());
   }
 
   /** Breekt het zoeken af; wat er daarna nog terugkomt, telt niet meer. */
   protected cancel(): void {
 
-    const running = this.running;
-
-    this.running = null;
-    this.loading.set(false);
+    this.search.cancel();
     this.stopped.set(true);
-    running?.cancel();
   }
 
   protected retry(): void {
@@ -217,39 +212,24 @@ export class LineHistoryPanel {
 
   private async load(root: string | undefined, query: LineHistoryQuery | null): Promise<void> {
 
-    this.running?.cancel();
-    this.running = null;
+    this.search.cancel();
     this.result.set(null);
     this.error.set(null);
     this.stopped.set(false);
-    this.loading.set(false);
     this.found.set(0);
 
     if (root === undefined || query === null) {
       return;
     }
 
-    const running = this.backend.lineHistory(root, query);
-
-    this.running = running;
-    this.loading.set(true);
     this.since.set(Date.now());
 
-    try {
-      const result = await running.result;
+    const result = await this.search.run(() => this.backend.lineHistory(root, query));
 
-      if (this.running === running) {
-        this.result.set(result);
-      }
-    } catch (error) {
-      if (this.running === running) {
-        this.error.set(toAppError(error));
-      }
-    } finally {
-      if (this.running === running) {
-        this.running = null;
-        this.loading.set(false);
-      }
+    if (result.ok) {
+      this.result.set(result.value);
+    } else if (result.error !== null) {
+      this.error.set(result.error);
     }
   }
 }

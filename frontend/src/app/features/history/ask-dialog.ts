@@ -3,9 +3,10 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { FileNavigation } from '../../core/state/file-navigation';
+import { OperationRunner } from '../../core/state/operation-runner';
 import { RepositoryStore } from '../../core/state/repository-store';
-import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, HistoryAnswer, HistorySource, Operation } from '../../core/wails/backend';
+import { AppError } from '../../core/wails/app-error';
+import { Backend, HistoryAnswer, HistorySource } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { InputText } from '../../shared/ui/field-events';
@@ -136,10 +137,9 @@ export class AskDialog {
   protected readonly question = signal('');
   protected readonly answer = signal<HistoryAnswer | null>(null);
   protected readonly error = signal<AppError | null>(null);
-  protected readonly running = signal(false);
+  private readonly asking = new OperationRunner();
+  protected readonly running = this.asking.running;
   protected readonly describe = describeError;
-
-  private current: Operation<HistoryAnswer> | null = null;
 
   /** Stelt de vraag. Een lopende vraag gaat eerst weg; het antwoord van de vorige vraag blijft niet staan. */
   protected async ask(event: Event): Promise<void> {
@@ -153,39 +153,23 @@ export class AskDialog {
       return;
     }
 
-    const operation = this.backend.askHistory(root, question);
-
-    this.current = operation;
     this.answer.set(null);
     this.error.set(null);
-    this.running.set(true);
 
-    try {
-      const answer = await operation.result;
+    const result = await this.asking.run(() => this.backend.askHistory(root, question));
 
-      if (this.current === operation) {
-        this.answer.set(answer);
-      }
-    } catch (error) {
-      const failure = toAppError(error);
-
-      // Annuleren is geen fout om te tonen.
-      if (this.current === operation && failure.code !== 'cancelled') {
-        this.error.set(failure);
-      }
-    } finally {
-      if (this.current === operation) {
-        this.current = null;
-        this.running.set(false);
-      }
+    if (result.ok) {
+      this.answer.set(result.value);
+    } else {
+      this.error.set(result.error);
     }
   }
 
   /** Tijdens het zoeken stopt dit de vraag (en git); anders sluit het de dialoog. */
   protected close(): void {
 
-    if (this.current !== null) {
-      this.current.cancel();
+    if (this.running()) {
+      this.asking.cancel();
 
       return;
     }

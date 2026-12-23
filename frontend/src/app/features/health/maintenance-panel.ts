@@ -1,9 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 
+import { OperationRunner } from '../../core/state/operation-runner';
 import { UndoStore } from '../../core/state/undo-store';
 import { AppError, toAppError } from '../../core/wails/app-error';
-import { Backend, MaintenanceStatus, Operation } from '../../core/wails/backend';
+import { Backend, MaintenanceStatus } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { formatSize, plural } from '../../shared/format';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -45,7 +46,8 @@ export class MaintenancePanel implements OnInit {
   protected readonly manyLoose = MANY_LOOSE;
   protected readonly status = signal<MaintenanceStatus | null>(null);
   protected readonly busy = signal(false);
-  protected readonly optimising = signal(false);
+  private readonly optimiser = new OperationRunner();
+  protected readonly optimising = this.optimiser.running;
   protected readonly error = signal<AppError | null>(null);
   protected readonly loadError = signal<AppError | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -54,13 +56,6 @@ export class MaintenancePanel implements OnInit {
 
     return error === null ? null : describeError(error);
   });
-
-  private running: Operation<void> | null = null;
-
-  constructor() {
-
-    inject(DestroyRef).onDestroy(() => this.running?.cancel());
-  }
 
   /** Pas hier zijn de inputs er: in de constructor is `root` nog niet gezet. */
   ngOnInit(): void {
@@ -163,21 +158,20 @@ export class MaintenancePanel implements OnInit {
 
   protected async optimise(): Promise<void> {
 
-    this.optimising.set(true);
     this.busy.set(true);
     this.notice.set(null);
     this.error.set(null);
-    this.running = this.backend.optimise(this.root());
 
-    try {
-      await this.running.result;
+    const result = await this.optimiser.run(() => this.backend.optimise(this.root()));
+
+    this.busy.set(false);
+
+    if (result.ok) {
       this.notice.set('Optimised the repository.');
-    } catch (error) {
-      this.error.set(toAppError(error));
-    } finally {
-      this.running = null;
-      this.optimising.set(false);
-      this.busy.set(false);
+    } else if (result.error === null) {
+      this.notice.set('Stopped optimising.');
+    } else {
+      this.error.set(result.error);
     }
 
     await this.refresh();
@@ -185,7 +179,7 @@ export class MaintenancePanel implements OnInit {
 
   protected stopOptimise(): void {
 
-    this.running?.cancel();
+    this.optimiser.cancel();
   }
 
   /** Opent het dialoog van de sparse checkout, en leest daarna de status opnieuw. */
