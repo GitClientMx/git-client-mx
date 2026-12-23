@@ -1,3 +1,5 @@
+@use '../../../styles/tint';
+
 // De pogingen van één opdracht, rond de keuze die je maakt: de kop, een kaart met wat je moet
 // beslissen, één tabel met een kolom per poging, en ingeklapt de opdracht en de range-diff.
 :host {
@@ -104,8 +106,7 @@
     white-space: nowrap;
 
     &--done {
-      background: color-mix(in srgb, var(--color-success) 12%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success);
 
       &::before {
         content: '✓ ';
@@ -113,8 +114,7 @@
     }
 
     &--busy {
-      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent);
 
       &::before {
         content: '◐ ';

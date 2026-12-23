@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De activiteit als raster van vakjes, zoals op een forge: een kolom per week, maandag bovenaan, hoe donkerder hoe meer.
 :host {
   display: flex;
@@ -15,12 +17,9 @@
   background: var(--color-bg);
 
   &__title {
+    @extend %caps;
+
     margin: 0 0 10px;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__hint {

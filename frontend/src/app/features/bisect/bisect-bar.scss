@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Zoals de operatiebalk: de waarschuwingskleur zolang er gezocht wordt, de gevarenkleur zodra de
 // eerste foute commit gevonden is.
 .bisect {
@@ -23,9 +25,7 @@
 
   &__title,
   &__detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__detail,
@@ -94,10 +94,9 @@
   }
 
   &__subject {
+    @extend %ellipsis;
+
     flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__meta {

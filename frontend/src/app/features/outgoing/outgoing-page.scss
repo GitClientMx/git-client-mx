@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Outgoing (canvas D16): een kop met één zin, en drie kolommen: de commits, waar het landt, en of het veilig is.
 :host {
   display: flex;
@@ -56,8 +59,7 @@
   }
 
   &--push {
-    background: color-mix(in srgb, var(--color-success) 12%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success);
   }
 }
 
@@ -88,14 +90,11 @@
 }
 
 .caps {
+  @extend %caps;
+
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   app-icon[data-icon] {
     color: inherit;
@@ -216,10 +215,9 @@
   }
 
   &__subject {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__meta {
@@ -312,10 +310,9 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__files {
@@ -361,15 +358,14 @@
   font-size: var(--font-size-sm);
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     padding: 0;
     border: 0;
     background: none;
     color: var(--color-accent);
     font-size: 12px;
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     cursor: pointer;
 
     &:hover {
@@ -429,19 +425,16 @@
   }
 
   &--ok .check__mark {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 
   &--warn .check__mark {
-    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 16%);
   }
 
   &--danger {
     .check__mark {
-      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger, 14%);
     }
 
     .check__title {

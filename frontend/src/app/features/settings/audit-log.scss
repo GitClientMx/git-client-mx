@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Het auditlog als eigen tabblad (canvas D30): de totalen als filter, wat tegen een uitgezette groep aanliep, de filters, en het log per dag.
 :host {
   display: block;
@@ -124,12 +127,9 @@
   }
 
   &__day {
+    @extend %caps;
+
     margin: var(--space-4) 0 var(--space-1);
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 }
 
@@ -160,10 +160,9 @@
   &__time,
   &__client,
   &__repository {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__time,
@@ -229,19 +228,16 @@
     white-space: nowrap;
 
     &--done {
-      background: color-mix(in srgb, var(--color-success) 14%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success, 14%);
     }
 
     &--failed,
     &--refused {
-      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger);
     }
 
     &--noAnswer {
-      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 14%);
     }
   }
 }

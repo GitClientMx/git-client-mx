@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Boundaries for agents (canvas D44): een kaart per grens, met het pad bovenaan en de reden voluit eronder.
 .boundaries {
   width: min(680px, calc(100vw - 32px));
@@ -19,8 +22,7 @@
     width: 34px;
     height: 34px;
     border-radius: 9px;
-    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 16%);
   }
 
   &__intro {
@@ -80,12 +82,9 @@
   }
 
   &__caps {
+    @extend %caps;
+
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__caps-hint {
@@ -329,13 +328,12 @@
   }
 
   &__path {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-family: var(--font-mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     strong {
       color: var(--color-text);

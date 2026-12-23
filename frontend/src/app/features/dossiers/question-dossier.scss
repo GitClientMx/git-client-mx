@@ -1,4 +1,7 @@
+@use '../../../styles/text';
+
 @use 'dossier';
+@use '../../../styles/tint';
 
 // Het question-dossier vult de vlakken van DossierLayout; de vlakken zelf staan daar.
 :host {
@@ -14,12 +17,9 @@
   min-height: 0;
 
   &__group {
+    @extend %caps;
+
     margin: var(--space-2) var(--space-2) 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__commits {
@@ -80,8 +80,7 @@
     justify-content: center;
     height: 32px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 
   &__body {

@@ -1,6 +1,7 @@
 // Saved work: links de snapshots per dag, rechts de bestanden en diff van de gekozen snapshot,
 // onderaan de beslissing met Restore these files.
 @use 'layout';
+@use '../../../styles/text';
 
 :host {
   display: flex;
@@ -17,10 +18,9 @@
 
   &__meta,
   &__files {
+    @extend %ellipsis;
+
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__worktree--other {

@@ -1,3 +1,5 @@
+@use '../../../styles/tint';
+
 // Het repository-paneel (canvas D22); het gedeelde staat in panel.scss.
 .repo-panel {
   &__list {
@@ -60,8 +62,7 @@
   }
 
   &--clone {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 }
 

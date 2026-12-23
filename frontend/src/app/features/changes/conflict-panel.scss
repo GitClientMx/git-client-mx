@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Het conflictpaneel (canvas D41): kop met pad, zin, teller en Mark resolved; wie wat deed; dan de merge-editor of keuzekaarten.
 :host {
   display: flex;
@@ -26,12 +29,11 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     margin: 0;
     font-size: 13px;
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__folder {
@@ -63,8 +65,7 @@
     white-space: nowrap;
 
     &--open {
-      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger);
     }
 
     &--claude {
@@ -73,8 +74,7 @@
     }
 
     &--done {
-      background: color-mix(in srgb, var(--color-success) 14%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success, 14%);
     }
   }
 
@@ -118,11 +118,10 @@
 
   &__side-name,
   &__intent {
+    @extend %ellipsis;
+
     margin: 0;
-    overflow: hidden;
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__role {

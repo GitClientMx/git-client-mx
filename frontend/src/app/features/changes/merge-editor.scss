@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De merge-editor (canvas D41): links de conflicten in dit bestand, rechts het resultaat met een kaart per conflict.
 :host {
   display: grid;
@@ -18,13 +20,10 @@
   }
 
   &__rail-title {
+    @extend %caps;
+
     margin: 0 0 var(--space-1);
     padding: 0 var(--space-2);
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__item {

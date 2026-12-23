@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Het bord Rules in Worktrees: een kop met één zin, links de regels in CLAUDE.md en rechts de notities zonder regel.
 // Alleen de twee kolommen scrollen.
 :host {
@@ -102,16 +105,13 @@
 }
 
 .caps {
+  @extend %caps;
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   &__count {
     margin-left: auto;
@@ -204,18 +204,15 @@
     font-weight: 500;
 
     &--rejected {
-      background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger);
     }
 
     &--correction {
-      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 14%);
     }
 
     &--comment {
-      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent);
     }
 
     &--scope {
@@ -225,12 +222,11 @@
   }
 
   &__branch {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
     color: var(--color-text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__date {

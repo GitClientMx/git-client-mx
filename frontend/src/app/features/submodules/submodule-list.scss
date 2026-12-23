@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 :host {
   display: block;
 }
@@ -33,11 +35,10 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__state {

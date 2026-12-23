@@ -2,6 +2,7 @@
 // het filter, links de stappen per dag en rechts de commit van de gekozen stap, onderaan de
 // beslissing (zie _layout.scss). Saved work is een eigen component.
 @use 'layout';
+@use '../../../styles/tint';
 
 :host {
   display: flex;
@@ -51,8 +52,7 @@
 
     // Een verloren commit vraagt aandacht: het woord "lost" staat erbij, de kleur is de toon.
     &--lost {
-      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 14%);
     }
   }
 }
@@ -97,8 +97,7 @@
     gap: var(--space-1);
     padding: 0 var(--space-2);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 14%);
     font-size: var(--font-size-sm);
     font-weight: 600;
     line-height: 18px;

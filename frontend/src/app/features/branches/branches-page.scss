@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Branches (canvas D17): een kop met één zin en Branches of Tags, links één regel per branch in groepen, rechts de
 // gekozen branch of tag als dossier.
@@ -97,18 +98,15 @@
 
   &--current,
   &--accent {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 
   &--progress {
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 14%);
   }
 
   &--merged {
-    background: color-mix(in srgb, var(--color-success) 12%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success);
   }
 }
 
@@ -146,11 +144,7 @@
   }
 
   &__title {
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    @extend %caps;
 
     &--current {
       color: var(--color-accent);
@@ -176,18 +170,15 @@
     text-align: center;
 
     &--current {
-      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent);
     }
 
     &--progress {
-      background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 14%);
     }
 
     &--merged {
-      background: color-mix(in srgb, var(--color-success) 12%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success);
     }
   }
 
@@ -265,10 +256,9 @@
   }
 
   &__label {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__signature {
@@ -289,9 +279,7 @@
   }
 
   &__subject {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__when {
@@ -325,19 +313,16 @@
   }
 
   &--local {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 
   &--push,
   &--pull {
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 14%);
   }
 
   &--gone {
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-    color: var(--color-danger);
+    @include tint.tint(danger, 10%);
   }
 }
 
@@ -409,12 +394,11 @@
   }
 
   &__title {
+    @extend %ellipsis;
+
     margin: 0;
-    overflow: hidden;
     font-size: 14.5px;
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__sub {

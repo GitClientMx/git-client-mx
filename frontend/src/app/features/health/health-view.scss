@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Repository health (canvas D37): het oordeel in één zin, links de controles (wat opgelost moet worden eerst en open),
 // rechts snelheid en onderhoud.
@@ -23,8 +24,7 @@
     width: 36px;
     height: 36px;
     border-radius: 9px;
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
     font-size: 16px;
     font-weight: 700;
 
@@ -33,8 +33,7 @@
     }
 
     &--warning {
-      background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 16%);
     }
   }
 
@@ -139,12 +138,9 @@
 }
 
 .caps {
+  @extend %caps;
+
   margin: 0 0 2px;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   i {
     font-style: normal;
@@ -195,8 +191,7 @@
     height: 22px;
     padding: 0 8px;
     border-radius: 5px;
-    background: color-mix(in srgb, var(--color-success) 12%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success);
     font-weight: 500;
   }
 
@@ -220,8 +215,7 @@
     &--warning {
       padding: 0 7px;
       border-radius: 5px;
-      background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 16%);
       font-size: 11.5px;
     }
   }

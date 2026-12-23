@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // De nieuwe agent (canvas D24, opnieuw in D50): een kop met tegel, één zin en een kruisje, de issue als kaartje, de opdracht
 // met zijn hulpmiddelen op het vak, dan vier regels op één kolom labels (Branch, Run, Start in, Model); onderaan een voet met
 // wat er gemaakt wordt en de knoppen. Alleen het midden scrollt.
@@ -87,8 +90,7 @@
     height: 20px;
     padding: 0 7px;
     border-radius: 5px;
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
     font-size: 11px;
     font-weight: 600;
 
@@ -98,15 +100,12 @@
     }
 
     &--failed {
-      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger, 14%);
     }
   }
 
   &__issue-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
 
     b {
       font-weight: 600;

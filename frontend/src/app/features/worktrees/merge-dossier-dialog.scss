@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Het merge-dossier (canvas D20): een kop met één zin en de tellers, links de controles als lijst (één regel per controle,
 // één tegelijk open), rechts wat er landt, en onderaan het bericht en de beslissing. Alleen de twee kolommen scrollen.
 .dossier {
@@ -24,13 +27,11 @@
     justify-content: center;
     height: 32px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent, 14%);
     font-weight: 700;
 
     &--danger {
-      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger, 14%);
     }
 
     app-icon[data-icon] {
@@ -90,23 +91,19 @@
     white-space: nowrap;
 
     &--bad {
-      background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger, 14%);
     }
 
     &--warn {
-      background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 16%);
     }
 
     &--ok {
-      background: color-mix(in srgb, var(--color-success) 14%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success, 14%);
     }
 
     &--busy {
-      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent, 14%);
     }
   }
 
@@ -130,13 +127,10 @@
   }
 
   &__caps {
+    @extend %caps;
+
     margin: 0;
     padding: var(--space-2) var(--space-3) 6px;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__list {

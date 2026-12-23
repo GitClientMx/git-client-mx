@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Waarschuwingskleur zolang er conflicten zijn, de accentkleur zodra alles opgelost is.
 .operation {
   display: flex;
@@ -21,11 +23,10 @@
   }
 
   &__detail {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__state {

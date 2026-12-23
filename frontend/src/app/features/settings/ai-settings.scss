@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Het tabblad AI assistance: links de aanbieders en wie wat doet, rechts wat de AI mag voorstellen.
 :host {
   display: flex;
@@ -77,13 +79,10 @@
   }
 
   &__title {
+    @extend %caps;
+
     flex: 1;
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__count {
@@ -119,12 +118,11 @@
   }
 
   &__hint {
+    @extend %ellipsis;
+
     grid-column: 1;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &:hover &__hint,

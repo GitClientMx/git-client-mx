@@ -2,6 +2,7 @@
 // midden de map of het bestand, rechts het gekozen bestand of de map als dossier.
 @use '../../../styles/file-list';
 @use '../../../styles/text';
+@use '../../../styles/tint';
 :host {
   --dossier-width: 400px;
 
@@ -72,8 +73,7 @@
   }
 
   &--old {
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 14%);
   }
 }
 
@@ -284,14 +284,12 @@
   height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-  color: var(--color-warning);
+  @include tint.tint(warning, 14%);
   font-size: 10.5px;
   font-weight: 600;
 
   &--high {
-    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-    color: var(--color-danger);
+    @include tint.tint(danger);
   }
 }
 

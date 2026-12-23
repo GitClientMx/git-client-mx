@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Het commitpaneel (docs/ONTWIKKELEN.md; canvas D6): vlakken onder elkaar met een lijn ertussen,
 // elk met een klein label in hoofdletters. Onderaan de zin en de knop op een iets andere achtergrond.
 :host {
@@ -47,11 +50,7 @@
   }
 
   &__label {
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    @extend %caps;
   }
 
   &__count {
@@ -111,8 +110,7 @@
     margin-right: 2px;
     border: 0;
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
     cursor: pointer;
 
     app-icon[data-icon] {

@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Het startscherm (canvas D25): één kolom in het midden, met het veld, de drie wegen naar binnen en de recente lijst.
 :host {
   display: block;
@@ -97,8 +100,7 @@
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--color-warning) 22%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 22%);
     font-weight: 700;
   }
 
@@ -155,13 +157,11 @@
     color: var(--color-text);
 
     &--open {
-      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent, 14%);
     }
 
     &--clone {
-      background: color-mix(in srgb, var(--color-success) 14%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success, 14%);
     }
   }
 
@@ -187,13 +187,10 @@
   }
 
   &__title {
+    @extend %caps;
+
     flex: 1;
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__hint {
@@ -268,11 +265,10 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: 11.5px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__when {
@@ -355,8 +351,7 @@
   }
 
   &--clone {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 }
 
@@ -424,9 +419,8 @@
   }
 
   &__path {
-    overflow: hidden;
+    @extend %ellipsis;
+
     opacity: 0.8;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }

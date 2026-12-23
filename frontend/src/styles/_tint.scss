@@ -1,0 +1,20 @@
+// Een getinte achtergrond met de kleur zelf als tekst, voor chips, labels en statussen. Mixins en geen globale classes:
+// een component kiest ze met @use '…/styles/tint' en @include, en de regels komen op die plek.
+
+// De kleuren waaruit een toon kiest; --color-<toon> bestaat voor elk ervan.
+$tones: accent, success, warning, danger;
+
+// Een tint van één toon: `$amount` van de kleur in de achtergrond, de kleur zelf als tekst.
+@mixin tint($tone, $amount: 12%) {
+  background: color-mix(in srgb, var(--color-#{$tone}) $amount, transparent);
+  color: var(--color-#{$tone});
+}
+
+// De modifiers --accent, --success, --warning en --danger van een blok, elk met zijn tint.
+@mixin tinted-tones($amount: 12%) {
+  @each $tone in $tones {
+    &--#{$tone} {
+      @include tint($tone, $amount);
+    }
+  }
+}

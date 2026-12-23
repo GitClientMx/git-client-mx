@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // Remotes (canvas D35): links de kaarten op een zachte achtergrond, rechts de gekozen remote om te wijzigen.
 :host {
   display: grid;
@@ -123,12 +125,11 @@
   }
 
   &__address {
+    @extend %ellipsis;
+
     grid-column: 2;
-    overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__facts {
@@ -189,12 +190,9 @@
 }
 
 .caps {
+  @extend %caps;
+
   margin: 0 0 8px;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   i {
     color: var(--color-text-muted);

@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Eén controle van het merge-dossier (canvas D20): een regel met teken, naam en uitkomst; de details eronder.
 :host {
   display: flex;
@@ -56,23 +59,19 @@
     font-weight: 700;
 
     &--ok {
-      background: color-mix(in srgb, var(--color-success) 15%, transparent);
-      color: var(--color-success);
+      @include tint.tint(success, 15%);
     }
 
     &--warn {
-      background: color-mix(in srgb, var(--color-warning) 18%, transparent);
-      color: var(--color-warning);
+      @include tint.tint(warning, 18%);
     }
 
     &--bad {
-      background: color-mix(in srgb, var(--color-danger) 15%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger, 15%);
     }
 
     &--busy {
-      background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-      color: var(--color-accent);
+      @include tint.tint(accent, 14%);
     }
 
     &--claude {
@@ -82,11 +81,10 @@
   }
 
   &__text {
+    @extend %ellipsis;
+
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__heading {

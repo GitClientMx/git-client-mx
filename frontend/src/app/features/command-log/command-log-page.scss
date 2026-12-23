@@ -1,4 +1,5 @@
 @use '../../../styles/text';
+@use '../../../styles/tint';
 
 // Command log (canvas D13): een kop met één zin en de keuzes, links de momenten, rechts het
 // gekozen commando als klein dossier. Wat iets veranderde valt op; reads zijn grijs en ingeklapt.
@@ -102,13 +103,11 @@
   }
 
   &--change {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent);
   }
 
   &--failed {
-    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-    color: var(--color-danger);
+    @include tint.tint(danger);
   }
 
   &--model {
@@ -409,8 +408,7 @@
     white-space: pre-wrap;
 
     &--failed {
-      background: color-mix(in srgb, var(--color-danger) 7%, transparent);
-      color: var(--color-danger);
+      @include tint.tint(danger, 7%);
     }
 
     &--sent {

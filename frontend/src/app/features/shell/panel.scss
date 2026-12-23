@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // De pull-downs van de top bar (canvas D22): het branch- en het repository-paneel. Een zoekveld, een kaart met wat er
 // nu open is, regels met een tegel of stip, wat de gekozen regel doet, en knoppen onderaan.
 .branch-panel,
@@ -84,8 +87,7 @@
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
     font-weight: 700;
   }
 
@@ -96,28 +98,23 @@
   }
 
   &__name {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__sub {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 
 .caps {
+  @extend %caps;
+
   padding: 10px var(--space-3) 4px;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   &__hint {
     font-weight: 500;
@@ -148,9 +145,7 @@
 
   &__title,
   &__sub {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__sub {

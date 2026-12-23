@@ -1,3 +1,5 @@
+@use '../../../styles/text';
+
 // De knoppen en uitklappanelen van de top bar: het repository- en het branch-menu. De panelen
 // staan in panel.scss.
 :host {
@@ -44,11 +46,10 @@
   }
 
   &__value {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 600;
     line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     &--empty {
       color: var(--color-text-muted);

@@ -1,4 +1,6 @@
 @use 'forge-list';
+@use '../../../styles/text';
+@use '../../../styles/tint';
 
 // De open issues op Dossiers (canvas D48): een kaart over de volle breedte, één regel per issue. De kolommen: een stip, de issue,
 // bij wie hij ligt, de reacties en wat een agent ermee doet. In een smal paneel vallen Assigned en Talk weg.
@@ -31,9 +33,7 @@
 
   &__who,
   &__idle {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @extend %ellipsis;
   }
 
   &__talk,
@@ -91,8 +91,7 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 5px;
-  background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-  color: var(--color-warning);
+  @include tint.tint(warning, 16%);
   font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;

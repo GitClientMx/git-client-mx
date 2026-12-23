@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Git flow opzetten (canvas D27): een kop, het beeld van hoe werk beweegt, de branches en voorvoegsels als velden, en een voet.
 .gitflow {
   display: flex;
@@ -23,8 +26,7 @@
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent, 14%);
   }
 
   &__headline {
@@ -101,13 +103,11 @@
   font-weight: 500;
 
   &--main {
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+    @include tint.tint(success, 14%);
   }
 
   &--dev {
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    color: var(--color-accent);
+    @include tint.tint(accent, 14%);
   }
 
   &--work {
@@ -116,20 +116,16 @@
   }
 
   &--rel {
-    background: color-mix(in srgb, var(--color-warning) 16%, transparent);
-    color: var(--color-warning);
+    @include tint.tint(warning, 16%);
   }
 }
 
 .caps {
+  @extend %caps;
+
   display: flex;
   align-items: center;
   margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 
   &__title {
     flex: 1;

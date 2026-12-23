@@ -1,3 +1,6 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
 // Worktrees (canvas D10, D11): bovenaan één zin en wat je hier begint; links de worktrees op wat ze
 // van je vragen en de borden rond de agents; rechts de gekozen worktree als dossier, of een bord.
 :host {
@@ -53,12 +56,7 @@
     color: inherit;
   }
 
-  @each $tone in accent, success, warning, danger {
-    &--#{$tone} {
-      background: color-mix(in srgb, var(--color-#{$tone}) 12%, transparent);
-      color: var(--color-#{$tone});
-    }
-  }
+  @include tint.tinted-tones;
 
   &--muted {
     background: var(--color-bg-sunken);
@@ -200,17 +198,15 @@
 
 .worktree {
   &__name {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &__line {
-    overflow: hidden;
+    @extend %ellipsis;
+
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
 
     &--muted {
       color: var(--color-text-muted);
@@ -226,24 +222,18 @@
 
 // Wat er verder speelt, hoogstens één; de rest in de title.
 .chip {
+  @extend %ellipsis;
+
   align-self: flex-start;
   max-width: 100%;
   margin-top: 3px;
-  overflow: hidden;
   padding: 0 7px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 
-  @each $tone in accent, success, warning, danger {
-    &--#{$tone} {
-      background: color-mix(in srgb, var(--color-#{$tone}) 12%, transparent);
-      color: var(--color-#{$tone});
-    }
-  }
+  @include tint.tinted-tones;
 
   &--muted {
     background: var(--color-bg-sunken);
@@ -262,13 +252,10 @@
   background: var(--color-bg-subtle);
 
   &__title {
+    @extend %caps;
+
     margin: 0;
     padding: 0 6px var(--space-1);
-    color: var(--color-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   &__item {
@@ -372,10 +359,9 @@
   }
 
   &__value {
-    overflow: hidden;
+    @extend %ellipsis;
+
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }

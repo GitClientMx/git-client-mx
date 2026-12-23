@@ -1,3 +1,5 @@
+@use '../../../styles/tint';
+
 // De kop, de meldingen en de lege staten van de pagina's Repository groups en Across repositories: ze zien er hetzelfde uit
 // als de tab Repository. Elke pagina haalt dit binnen met @use; de regels gelden dan voor die component.
 .head {
@@ -41,8 +43,7 @@
   justify-content: center;
   height: 28px;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  color: var(--color-accent);
+  @include tint.tint(accent, 14%);
 
   app-icon[data-icon] {
     color: inherit;
