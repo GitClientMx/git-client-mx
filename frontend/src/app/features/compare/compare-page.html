@@ -177,7 +177,7 @@
             <button type="button" role="radio" class="view-switch__option" title="Tree" aria-label="Tree" [attr.aria-checked]="shownView() === 'tree'" (click)="filesView.set('tree')">
               <app-icon name="tree" [size]="14" />
             </button>
-            @if (readBranch() !== null && store.commit() === null) {
+            @if (commentBranch() !== null && store.commit() === null) {
               <button
                 type="button"
                 role="radio"
@@ -204,7 +204,7 @@
         }
 
         <div class="files__body">
-          @if (shownView() === 'order' && readBranch(); as branch) {
+          @if (shownView() === 'order' && commentBranch(); as branch) {
             @if (readSource(); as source) {
               <app-read-order [branch]="branch" [source]="source" [openable]="true" [selected]="store.selectedFile()?.path ?? null" (openFile)="chooseFile($event)" />
             }
@@ -237,18 +237,18 @@
       <app-diff-panel
         class="diff"
         storageKey="compare-diff-mode"
-        [structureScope]="structureScope()"
+        [structureScope]="diffMenus.structureScope()"
         emptyMessage="Select a file to see its changes."
         [path]="store.selectedFile()?.path ?? null"
         [origPath]="store.selectedFile()?.origPath ?? ''"
-        [label]="diffLabel()"
+        [label]="diffMenus.label()"
         [diff]="store.diff()"
         [images]="store.images()"
         [loading]="store.diffLoading()"
         [error]="store.diffError()"
-        [menuActions]="diffMenu()"
-        [lineMenu]="diffLineMenu()"
-        [comment]="diffComment()"
+        [menuActions]="diffMenus.menu()"
+        [lineMenu]="diffMenus.lineMenu()"
+        [comment]="diffMenus.comment()"
       ></app-diff-panel>
       @if (commentBranch(); as branch) {
         <app-review-composer [branch]="branch" />
@@ -257,25 +257,7 @@
   </div>
 
   @if (decision(); as d) {
-    <footer class="decision">
-      <span class="decision__text">{{ d.text }}</span>
-      <span class="decision__spacer"></span>
-      @if (reviewAgent(); as agent) {
-        <a class="button" routerLink="/dossiers/review" [queryParams]="{ worktree: agent.path }" title="Read the files in order, comment on lines and send the comments to the agent">
-          <app-icon name="check" [size]="14" />
-          Review {{ agent.name }}
-        </a>
-      }
-      <button type="button" class="button" title="Show the commits of To in History" (click)="navigation.showCommit(c.b.hash)">Open in History</button>
-      @if (d.remove) {
-        <button type="button" class="button decision__delete" (click)="deleteTo()">Delete {{ names().b }}…</button>
-      }
-      @if (d.merge) {
-        <button type="button" class="button button--primary" [disabled]="merging()" (click)="merge()">
-          {{ merging() ? 'Merging…' : 'Merge into ' + names().a + '…' }}
-        </button>
-      }
-    </footer>
+    <app-compare-decision [comparison]="c" [decision]="d" [names]="names()" (deleted)="afterDelete()" />
   }
 } @else {
   <div class="placeholder">
