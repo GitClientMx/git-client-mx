@@ -1,10 +1,8 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
 
 import { BisectStore } from '../../core/state/bisect-store';
-import { IntegrateActions } from '../branches/integrate-actions';
 import { BranchStore } from '../../core/state/branch-store';
 import { ChangesStore } from '../../core/state/changes-store';
 import { CiStore } from '../../core/state/ci-store';
@@ -15,22 +13,18 @@ import { FileNavigation } from '../../core/state/file-navigation';
 import { HistoryStore } from '../../core/state/history-store';
 import { PreviewStore } from '../../core/state/preview-store';
 import { describePreview } from './preview-text';
-import { OperationOutcome, OperationStore } from '../../core/state/operation-store';
-import { BisectVerdict, ChangeKind, HistoryQuery, PreviewKind, RefKind } from '../../core/wails/backend';
+import { OperationStore } from '../../core/state/operation-store';
+import { ChangeKind, HistoryQuery, PreviewKind, RefKind } from '../../core/wails/backend';
 import { errorText } from '../../core/wails/error-messages';
 import { DiffMenuAction, DiffPanel } from '../../shared/diff/diff-panel';
 import { DiffToolActions, diffSide } from '../../shared/diff/diff-tool-actions';
 import { DiffLines } from '../../shared/diff/diff-rows';
 import { DiffSources, lineHistoryActions } from '../../shared/diff/line-history';
 import { StructureScope } from '../../shared/diff/structure';
-import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
-import { askNewBranch } from '../branches/ask-new-branch';
 import { Splitter } from '../../shared/ui/splitter';
 import { AskClaude } from '../assistant/ask-claude';
-import { askBisectStart } from '../bisect/bisect-start';
-import { PatchActions, commitPatch } from '../patches/patch-actions';
-import { olderFirst, openCompare } from '../compare/compare-link';
+import { olderFirst } from '../compare/compare-link';
 import { FailedPickActions } from '../operation/failed-pick-actions';
 import { StashRetry } from '../stash/stash-retry';
 import { CommitDetailsView } from './commit-details';
@@ -38,28 +32,23 @@ import { GraphDropMenu } from './graph-drop-menu';
 import { GraphDropActions } from './graph-drop-actions';
 import { DropAction, GraphDrop } from './graph-drop';
 import { CommitList } from './commit-list';
+import { CommitMenuItems, MenuCommit } from './commit-menu-items';
 import { HotspotsTab } from './hotspots-tab';
 import { confirmMergeDossier } from '../worktrees/merge-dossier-dialog';
 import { AgentLanePreferences } from './agent-lane-preferences';
 import { AgentLaneStore } from './agent-lane-store';
 import { AgentLaneToggles } from './agent-lane-toggles';
 import { GraphViewStore, branchRef } from './graph-view-store';
-import { askBackport, backportRange } from './backport-dialog';
+import { backportRange } from './backport-dialog';
 import { showRepoTour } from './repo-tour-dialog';
-import { askCreateTag } from './create-tag-dialog';
-import { MergeParentContext, askMergeParent } from './merge-parent-dialog';
-import { askReset } from './reset-dialog';
 import { ShallowNotice } from './shallow-notice';
 import { ErrorBanner } from '../../shared/ui/error-banner';
-import { CopyText } from '../../shared/ui/copy-text';
 import { InputText } from '../../shared/ui/field-events';
 import { Dismiss } from '../../shared/ui/dismiss';
 import { storedNumber } from '../../shared/storage';
 import { shortHash, plural } from '../../shared/format';
 import { Elapsed } from '../../shared/ui/elapsed';
-import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
 import { AssistantStore } from '../../core/state/assistant-store';
-import { showConflicts } from '../operation/show-conflicts';
 
 const LIST_HEIGHT_KEY = 'history-list-height';
 const DETAILS_WIDTH_KEY = 'history-details-width';
@@ -95,13 +84,6 @@ interface FilterChip {
   mono: boolean;
 }
 
-/** Een commit waar het menu over gaat: uit de lijst of de details. */
-interface MenuCommit {
-  hash: string;
-  parents: string[];
-  subject: string;
-}
-
 /**
  * De weergave Historie: boven de commits met graph, onder de gekozen commit met zijn bestanden en
  * de diff van het gekozen bestand. Op een commit (rechtsklik, of Acties bij de details): een
@@ -122,6 +104,7 @@ interface MenuCommit {
     CdkMenuItem,
     CdkMenuTrigger,
     CommitList,
+    CommitMenuItems,
     CommitDetailsView,
     DiffPanel,
     Icon,
@@ -130,7 +113,6 @@ interface MenuCommit {
     StashRetry,
     FailedPickActions,
     InputText,
-    ShortHashPipe,
   ],
   templateUrl: './history-page.html',
   styleUrl: './history-page.scss',
@@ -154,15 +136,11 @@ export class HistoryPage {
   protected readonly agentLanes = inject(AgentLaneStore);
   protected readonly graphView = inject(GraphViewStore);
   private readonly lanePreferences = inject(AgentLanePreferences);
-  protected readonly verdicts = BisectVerdict;
   private readonly changes = inject(ChangesStore);
   private readonly dialog = inject(Dialog);
-  private readonly router = inject(Router);
-  private readonly copier = inject(CopyText);
   protected readonly navigation = inject(FileNavigation);
   private readonly diffTool = inject(DiffToolActions);
   private readonly dropActions = inject(GraphDropActions);
-  private readonly integrate = inject(IntegrateActions);
   protected readonly preview = inject(PreviewStore);
   protected readonly describePreview = describePreview;
   /** De voorvertoning die bij het aanwijzen van een menuregel hoort. */
@@ -209,8 +187,6 @@ export class HistoryPage {
   });
 
   protected readonly diffLabel = computed(() => shortHash(this.store.selected() ?? ''));
-  /** Voor het commit-menu: in een event-binding mag geen pipe. */
-  protected readonly short = shortHash;
 
   /** Blame op deze commit kan niet voor een bestand dat de commit verwijderde. */
   protected readonly canBlameFile = computed(() => {
@@ -300,8 +276,6 @@ export class HistoryPage {
   /** De branch die een actie verandert: de huidige, of HEAD als die los staat. */
   protected readonly branchLabel = computed(() => this.head()?.branch || 'HEAD');
   protected readonly actionsBusy = computed(() => this.branches.busy() || this.operations.busy() || this.operations.operation() !== null);
-  /** Tijdens een bisect kan elke commit een oordeel krijgen, behalve terwijl het testcommando loopt. */
-  protected readonly bisectBusy = computed(() => this.bisect.busy() || this.bisect.running());
   /** De fout van de laatste actie uit het menu. */
   protected readonly actionError = computed(() => this.branches.actionError() ?? this.operations.error() ?? this.bisect.error());
   protected readonly actionErrorMessage = errorText(this.actionError);
@@ -411,14 +385,6 @@ export class HistoryPage {
     this.dropped.set(null);
   }
 
-  /** Aanwijzen van Cherry-pick in het menu van een commit: er is geen vraag vooraf, dus hier komt de voorvertoning. */
-  protected hoverPick(commit: MenuCommit): void {
-
-    if (!this.isMerge(commit) && !this.isHead(commit) && !this.actionsBusy()) {
-      this.hover(`Cherry-pick ${shortHash(commit.hash)} onto ${this.branchLabel()}`, PreviewKind.PreviewCherryPick, commit.hash);
-    }
-  }
-
   /**
    * Aanwijzen van een keuze in het menu na een sleep. Alleen als de branch die verandert al uitgecheckt is: de
    * voorvertoning gaat uit van HEAD.
@@ -512,12 +478,6 @@ export class HistoryPage {
     }
   }
 
-  /** Browse files op deze commit: de mappen en bestanden zoals ze toen waren. */
-  protected browse(hash: string): void {
-
-    void this.navigation.showTree(hash);
-  }
-
   protected tour(): void {
 
     void showRepoTour(this.dialog);
@@ -572,27 +532,9 @@ export class HistoryPage {
     }
   }
 
-  /** Compare met de twee gekozen commits, of met deze commit en de huidige branch. */
-  protected async compare(commit: MenuCommit): Promise<void> {
-
-    const pair = this.comparePair();
-
-    await (pair === null ? openCompare(this.router, commit.hash, this.branchLabel()) : openCompare(this.router, pair.a, pair.b));
-  }
-
   protected loadMore(): void {
 
     void this.store.loadMore();
-  }
-
-  protected isMerge(commit: MenuCommit): boolean {
-
-    return commit.parents.length > 1;
-  }
-
-  protected isHead(commit: MenuCommit): boolean {
-
-    return commit.hash === this.head()?.commit;
   }
 
   protected dismissActionError(): void {
@@ -600,174 +542,5 @@ export class HistoryPage {
     this.branches.dismissActionError();
     this.operations.dismissError();
     this.bisect.dismissError();
-  }
-
-  protected async createBranch(commit: MenuCommit): Promise<void> {
-
-    const answer = await askNewBranch(this.dialog, { title: `Create branch at ${shortHash(commit.hash)}` });
-
-    if (answer !== null) {
-      await this.branches.create(answer.name, commit.hash, answer.switchTo);
-    }
-  }
-
-  protected async createTag(commit: MenuCommit): Promise<void> {
-
-    const answer = await askCreateTag(this.dialog, { commit: shortHash(commit.hash) });
-
-    if (answer !== null) {
-      await this.branches.createTag({ name: answer.name, hash: commit.hash, message: answer.message, sign: answer.sign });
-    }
-  }
-
-  protected async cherryPick(commit: MenuCommit): Promise<void> {
-
-    if (!this.isMerge(commit)) {
-      await this.integrate.cherryPick(commit.hash);
-
-      return;
-    }
-
-    const mainline = await this.chooseParent(commit, {
-      title: `Cherry-pick merge ${shortHash(commit.hash)}?`,
-      message: `A merge has more than one side. The new commit on ${this.branchLabel()} holds what the merge changed compared with the parent you choose.`,
-      confirm: 'Cherry-pick',
-    });
-
-    if (mainline !== null) {
-      await this.afterPick(await this.operations.cherryPickMerge(commit.hash, mainline));
-    }
-  }
-
-  protected async backport(commit: MenuCommit): Promise<void> {
-
-    await askBackport(this.dialog, this.backportSelection() ?? { commits: [{ hash: commit.hash, subject: commit.subject }] });
-  }
-
-  protected async revert(commit: MenuCommit): Promise<void> {
-
-    if (!this.isMerge(commit)) {
-      await this.afterPick(await this.operations.revert(commit.hash));
-
-      return;
-    }
-
-    const mainline = await this.chooseParent(commit, {
-      title: `Revert merge ${shortHash(commit.hash)}?`,
-      message:
-        'The new commit takes out what the merge changed compared with the parent you choose. Git still counts the merged commits as merged: ' +
-        'merging that branch again will not bring them back, revert this revert for that.',
-      confirm: 'Revert',
-    });
-
-    if (mainline !== null) {
-      await this.afterPick(await this.operations.revertMerge(commit.hash, mainline));
-    }
-  }
-
-  /** Haalt de ouders van een merge-commit op en vraagt tegenover welke; `null` bij annuleren of een fout. */
-  private async chooseParent(commit: MenuCommit, context: Omit<MergeParentContext, 'parents'>): Promise<number | null> {
-
-    const parents = await this.operations.mergeParents(commit.hash);
-
-    return parents === null ? null : askMergeParent(this.dialog, { ...context, parents });
-  }
-
-  /** Bij conflicten naar Wijzigingen, waar ze op te lossen zijn. */
-  private afterPick(outcome: OperationOutcome): Promise<void> {
-
-    return showConflicts(this.router, outcome);
-  }
-
-  protected async checkout(commit: MenuCommit): Promise<void> {
-
-    const ok = await confirm(this.dialog, {
-      title: `Check out ${shortHash(commit.hash)}?`,
-      message: 'HEAD will be detached, not on a branch. To keep working here, create a branch at this commit.',
-      confirm: 'Check out',
-    });
-
-    if (ok) {
-      await this.branches.checkoutCommit(commit.hash);
-    }
-  }
-
-  protected async reset(commit: MenuCommit): Promise<void> {
-
-    const shown = this.preview.show(`Reset ${this.branchLabel()} to ${shortHash(commit.hash)}`, { kind: PreviewKind.PreviewReset, ref: commit.hash });
-    const options = { branch: this.branchLabel(), commit: `${shortHash(commit.hash)} "${commit.subject}"` };
-    const mode = await askReset(this.dialog, options, this.preview.dialogPosition());
-
-    this.preview.clear(shown);
-
-    if (mode !== null) {
-      await this.branches.resetTo(commit.hash, mode);
-    }
-  }
-
-  /** Opent de editor met de commits van deze commit tot HEAD, en start daarna de rebase. */
-  protected async interactiveRebase(commit: MenuCommit): Promise<void> {
-
-    const plan = await this.operations.rebasePlan(commit.hash);
-
-    if (plan === null) {
-      return;
-    }
-
-    // Pas hier geladen: de editor (met slepen van de CDK) hoeft niet in de eerste bundel.
-    const { askRebase } = await import('../rebase/rebase-editor');
-    const request = await askRebase(this.dialog, plan);
-
-    if (request !== null) {
-      await showConflicts(this.router, await this.operations.interactiveRebase(request));
-    }
-  }
-
-  /**
-   * Verdeelt de commits van deze commit tot HEAD opnieuw over nieuwe commits. De dialoog laadt pas
-   * hier, net als de editor van de rebase.
-   */
-  protected async split(commit: MenuCommit): Promise<void> {
-
-    const plan = await this.operations.splitPlan(commit.hash);
-
-    if (plan === null) {
-      return;
-    }
-
-    const { askSplit } = await import('./split-dialog');
-    const request = await askSplit(this.dialog, plan);
-
-    if (request !== null) {
-      await this.operations.splitCommits(request);
-    }
-  }
-
-  /** Begint een bisect met deze commit als fout of goed; de dialoog vraagt naar de andere kant. */
-  protected async startBisect(commit: MenuCommit, verdict: BisectVerdict.BisectBad | BisectVerdict.BisectGood): Promise<void> {
-
-    // Een goede commit begint meestal een zoektocht naar wat er sindsdien op de branch misging.
-    const suggestion = verdict === BisectVerdict.BisectGood ? (this.head()?.branch ?? '') : '';
-    const choice = await askBisectStart(this.dialog, verdict, commit, suggestion);
-
-    if (choice !== null) {
-      await this.bisect.start(verdict, commit.hash, choice.other);
-    }
-  }
-
-  /** Zoekt met een script de eerste foute commit; deze commit is de goede kant. De dialoog laadt pas hier. */
-  protected async findWithScript(commit: MenuCommit): Promise<void> {
-
-    const { findWithScript } = await import('../bisect/repro-dialog');
-
-    await findWithScript(this.dialog, commit.hash);
-  }
-
-  protected readonly patches = inject(PatchActions);
-  protected readonly commitPatch = commitPatch;
-
-  protected copyHash(commit: MenuCommit): void {
-
-    this.copier.copy(commit.hash, 'the commit hash');
   }
 }
