@@ -6,6 +6,7 @@ import { Backend, Operation } from '../../core/wails/backend';
 import { describeErrorDetailed } from '../../core/wails/error-messages';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { InputText } from '../../shared/ui/field-events';
+import { SecretInput } from '../../shared/ui/secret-input';
 
 /** Wat de dialoog voor een login nodig heeft. */
 export interface LoginDialogData {
@@ -21,7 +22,7 @@ export interface LoginDialogData {
  */
 @Component({
   selector: 'app-login-dialog',
-  imports: [InputText],
+  imports: [InputText, SecretInput],
   template: `
     <form class="dialog" (submit)="submit($event)">
       <h2 id="login-title" class="dialog__title">Add login</h2>
@@ -45,7 +46,7 @@ export interface LoginDialogData {
       </label>
       <label class="field">
         <span>Password or token <span class="field__optional">(optional)</span></span>
-        <input class="field__input" type="password" autocomplete="off" [value]="secret()" [disabled]="busy()" (appInput)="secret.set($event)" />
+        <input appSecret class="field__input" [value]="secret()" [disabled]="busy()" (appInput)="secret.set($event)" />
       </label>
 
       <p class="dialog__hint">

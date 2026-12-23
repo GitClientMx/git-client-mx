@@ -8,6 +8,7 @@ import { Backend } from '../../core/wails/backend';
 import { describeError } from '../../core/wails/error-messages';
 import { confirm } from '../../shared/ui/confirm-dialog';
 import { ChangedChecked, InputText } from '../../shared/ui/field-events';
+import { SecretInput } from '../../shared/ui/secret-input';
 
 /** Het eindpunt van Ollama; ook de standaard van de backend (assistant.DefaultLocalEndpoint). */
 export const DEFAULT_LOCAL_ENDPOINT = 'http://127.0.0.1:11434';
@@ -60,7 +61,7 @@ const USE_NAMES: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-ai-providers',
-  imports: [InputText, ChangedChecked],
+  imports: [InputText, ChangedChecked, SecretInput],
   template: `
     <div class="card__head">
       <h2 class="card__title" id="providers-title">Providers</h2>
@@ -114,10 +115,8 @@ const USE_NAMES: Readonly<Record<string, string>> = {
                     } @else {
                       <form class="fields__row" (submit)="saveClaudeKey($event)">
                         <input
+                          appSecret
                           class="fields__input mono"
-                          type="password"
-                          autocomplete="off"
-                          spellcheck="false"
                           placeholder="sk-ant-…"
                           aria-labelledby="claude-key-label"
                           [value]="keys()['claude'] ?? ''"
@@ -155,11 +154,9 @@ const USE_NAMES: Readonly<Record<string, string>> = {
                     <label class="fields__label" for="local-key">Key <span class="fields__optional">(optional)</span></label>
                     <div class="fields__row">
                       <input
+                        appSecret
                         id="local-key"
                         class="fields__input mono"
-                        type="password"
-                        autocomplete="off"
-                        spellcheck="false"
                         placeholder="{{ localHasKey() ? 'A key is saved' : 'Only if the server asks for one' }}"
                         [value]="keys()['local'] ?? ''"
                         [disabled]="busy()"
@@ -198,10 +195,8 @@ const USE_NAMES: Readonly<Record<string, string>> = {
                     <label class="fields__label" [for]="'key-' + row.id">API key</label>
                     <div class="fields__row">
                       <input
+                        appSecret
                         class="fields__input mono"
-                        type="password"
-                        autocomplete="off"
-                        spellcheck="false"
                         [id]="'key-' + row.id"
                         [placeholder]="row.connected ? 'A key is saved' : 'Paste the API key'"
                         [value]="keys()[row.id] ?? ''"
