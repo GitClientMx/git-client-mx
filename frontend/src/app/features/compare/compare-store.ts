@@ -1,10 +1,9 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../../core/wails/app-error';
 import { Backend, CommitFile, CompareMode, Comparison, LogEntry } from '../../core/wails/backend';
-import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from '../../core/state/latest';
-import { DiffLoader, withImages } from '../../core/state/diff-loader';
+import { commitFileDiff, compareFileDiff, FilePane } from '../../core/state/file-pane';
 
 /** Hoeveel commits er per keer bij komen als een lijst naar het einde scrolt. */
 export const COMPARE_PAGE_SIZE = 200;
@@ -52,7 +51,6 @@ export interface CompareRequest {
 export class CompareStore {
 
   private readonly backend = inject(Backend);
-  private readonly preferences = inject(DiffPreferences);
 
   private readonly requestState = signal<CompareRequest | null>(null);
   private readonly comparisonState = signal<Comparison | null>(null);
@@ -60,10 +58,22 @@ export class CompareStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly cancelledState = signal(false);
   private readonly commitsState = signal<Record<CompareSideKey, CommitsState>>({ onlyB: NO_COMMITS, onlyA: NO_COMMITS });
-  private readonly selectedFileState = signal<CommitFile | null>(null);
   private readonly commitState = signal<FocusedCommit | null>(null);
   private readonly commitLoadingState = signal(false);
-  private readonly pane = new DiffLoader();
+  /** Met een gekozen commit de diff van die commit, net als in Historie; anders die van de hele vergelijking. */
+  private readonly pane = new FilePane<CommitFile>((file) => {
+    const request = this.requestState();
+    const comparison = this.comparisonState();
+    const commit = this.commitState();
+
+    if (request === null || comparison === null) {
+      return null;
+    }
+
+    return commit === null
+      ? compareFileDiff(this.backend, request.root, comparison.from, comparison.b.hash, file)
+      : commitFileDiff(this.backend, request.root, commit.hash, file);
+  });
 
   /** De vergelijking die nu laadt, om hem af te breken; `null` als er niets laadt. */
   private inflight: AbortController | null = null;
@@ -78,7 +88,7 @@ export class CompareStore {
   readonly error = this.errorState.asReadonly();
   /** Of de vergelijking met `cancel()` is afgebroken; Refresh begint opnieuw. */
   readonly cancelled = this.cancelledState.asReadonly();
-  readonly selectedFile = this.selectedFileState.asReadonly();
+  readonly selectedFile = this.pane.file;
   /** De commit waarvan alleen de bestanden getoond worden, of `null` voor de hele vergelijking. */
   readonly commit = this.commitState.asReadonly();
   readonly commitLoading = this.commitLoadingState.asReadonly();
@@ -93,15 +103,6 @@ export class CompareStore {
   readonly onlyB = computed(() => this.commitsState().onlyB.entries);
   readonly onlyA = computed(() => this.commitsState().onlyA.entries);
 
-  constructor() {
-
-    // Witruimte negeren aan of uit: de diff opnieuw.
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => void this.loadDiff());
-    });
-  }
-
   /**
    * Vergelijkt A en B. Hetzelfde verzoek nog eens doet niets, tenzij `force`: dan opnieuw, en blijft
    * het gekozen bestand staan als het er nog is (na Refresh).
@@ -114,7 +115,7 @@ export class CompareStore {
       // Dezelfde vergelijking met een ander bestand in de URL: alleen dat bestand kiezen.
       const wanted = request.file === undefined ? undefined : this.files().find((file) => file.path === request.file);
 
-      if (wanted !== undefined && wanted.path !== this.selectedFileState()?.path) {
+      if (wanted !== undefined && wanted.path !== this.pane.file()?.path) {
         this.selectFile(wanted);
       }
 
@@ -125,7 +126,7 @@ export class CompareStore {
 
     const controller = new AbortController();
     const isCurrent = this.compareRequest.next();
-    const keep = force ? this.selectedFileState()?.path : request.file;
+    const keep = force ? this.pane.file()?.path : request.file;
 
     this.inflight = controller;
     this.requestState.set(request);
@@ -302,8 +303,7 @@ export class CompareStore {
   /** Kiest een bestand van de vergelijking en laadt de diff ervan. */
   selectFile(file: CommitFile | null): void {
 
-    this.selectedFileState.set(file);
-    void this.loadDiff();
+    this.pane.select(file);
   }
 
   private patchCommits(side: CompareSideKey, change: Partial<CommitsState>): void {
@@ -316,36 +316,6 @@ export class CompareStore {
     this.comparisonState.set(null);
     this.commitsState.set({ onlyB: NO_COMMITS, onlyA: NO_COMMITS });
     this.selectFile(null);
-  }
-
-  private async loadDiff(): Promise<void> {
-
-    const request = this.requestState();
-    const comparison = this.comparisonState();
-    const file = this.selectedFileState();
-
-    if (request === null || comparison === null || file === null) {
-      this.pane.clear();
-
-      return;
-    }
-
-    const { root } = request;
-    const { from } = comparison;
-    const to = comparison.b.hash;
-    const commit = this.commitState();
-    const ignoreWhitespace = this.preferences.ignoreWhitespace();
-
-    await this.pane.load(async () => {
-      // Met een gekozen commit de diff van die commit, net als in Historie.
-      const diff = commit === null
-        ? await this.backend.compareDiff(root, from, to, file.path, file.origPath, ignoreWhitespace)
-        : await this.backend.commitDiff(root, commit.hash, file.path, file.origPath, ignoreWhitespace);
-
-      return withImages(diff, file.path, () => commit === null
-        ? this.backend.compareImages(root, from, to, file.path, file.origPath)
-        : this.backend.commitImages(root, commit.hash, file.path, file.origPath));
-    });
   }
 }
 

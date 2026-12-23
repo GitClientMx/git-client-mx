@@ -3,14 +3,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Router } from '@angular/router';
 
 import { AgentModelStore } from '../../core/state/agent-model-store';
-import { DiffLoader } from '../../core/state/diff-loader';
+import { FilePane } from '../../core/state/file-pane';
 import { Latest } from '../../core/state/latest';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SnapshotStore } from '../../core/state/snapshot-store';
 import { ToastStore } from '../../core/state/toast-store';
 import { toAppError } from '../../core/wails/app-error';
 import { AgentRound, Backend, CommitFile, CompareMode, RoundState, WorktreeInfo } from '../../core/wails/backend';
-import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { plural, shortHash } from '../../shared/format';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -48,7 +47,6 @@ export class RoundDetail {
   private readonly router = inject(Router);
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly agents = inject(AgentModelStore);
-  private readonly preferences = inject(DiffPreferences);
   private readonly roundCommand = inject(RoundTestCommandActions);
 
   protected readonly plural = plural;
@@ -66,8 +64,15 @@ export class RoundDetail {
   /** Wat de agent in deze ronde veranderde; null tot het bekend is, of als de app de opdracht niet zag. */
   protected readonly files = signal<readonly CommitFile[] | null>(null);
   protected readonly moreFiles = signal(0);
-  protected readonly openFile = signal<CommitFile | null>(null);
-  protected readonly pane = new DiffLoader();
+  /** De diff van een bestand tussen de stand van vlak voor de opdracht en die erna. */
+  protected readonly pane = new FilePane<CommitFile>((file) => {
+    const root = this.root();
+    const { point, snapshot } = this.entry().round;
+
+    return root === null
+      ? null
+      : async (ignoreWhitespace) => ({ diff: await this.backend.compareDiff(root, point, snapshot, file.path, file.origPath, ignoreWhitespace), images: null });
+  });
 
   protected readonly groups = computed(() => testGroups(this.entry().round, this.rounds()));
   /** Wat er brak, als dit de ronde is waar het op vastzit. */
@@ -103,19 +108,12 @@ export class RoundDetail {
 
       untracked(() => void this.loadFiles(range));
     });
-
-    // Witruimte negeren aan of uit: de diff opnieuw.
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => this.loadDiff());
-    });
   }
 
   /** Opent of sluit de diff van een bestand uit deze ronde. */
   protected toggleFile(file: CommitFile): void {
 
-    this.openFile.set(this.openFile()?.path === file.path ? null : file);
-    this.loadDiff();
+    this.pane.select(this.pane.file()?.path === file.path ? null : file);
   }
 
   /** Wat de agent in deze ronde veranderde, gecommit of niet: de stand van vlak voor zijn opdracht tegenover die erna. */
@@ -218,8 +216,7 @@ export class RoundDetail {
 
     this.files.set(null);
     this.moreFiles.set(0);
-    this.openFile.set(null);
-    this.pane.clear();
+    this.pane.select(null);
 
     if (root === null || range === null) {
       return;
@@ -237,24 +234,6 @@ export class RoundDetail {
     } catch {
       // De snapshots kunnen opgeruimd zijn; dan blijft de lijst weg.
     }
-  }
-
-  private loadDiff(): void {
-
-    const root = this.root();
-    const file = this.openFile();
-    const { point, snapshot } = this.entry().round;
-
-    if (root === null || file === null) {
-      this.pane.clear();
-
-      return;
-    }
-
-    void this.pane.load(async () => ({
-      diff: await this.backend.compareDiff(root, point, snapshot, file.path, file.origPath, this.preferences.ignoreWhitespace()),
-      images: null,
-    }));
   }
 
   private async loadShot(path: string, id: string | null): Promise<void> {

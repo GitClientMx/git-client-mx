@@ -123,12 +123,6 @@ export class ChangesStore {
 
   constructor() {
 
-    // Witruimte negeren aan of uit: de diff opnieuw.
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => void this.loadDiff());
-    });
-
     effect(() => {
       const root = this.root();
 
@@ -446,10 +440,10 @@ export class ChangesStore {
       return;
     }
 
-    await this.pane.load(async () => {
+    await this.pane.load(async (ignoreWhitespace) => {
       const origPath = selection.area === 'staged' ? file.origPath : '';
       const area = diffArea(file, selection.area);
-      const diff = await this.backend.diff(root, file.path, origPath, area, this.preferences.ignoreWhitespace());
+      const diff = await this.backend.diff(root, file.path, origPath, area, ignoreWhitespace);
 
       return withImages(diff, file.path, () => this.backend.images(root, file.path, origPath, area));
     });

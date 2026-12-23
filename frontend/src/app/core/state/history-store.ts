@@ -1,14 +1,13 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CommitDetails, CommitFile, HistoryQuery, LogEntry, LogPage, SearchProgress } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
-import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { whenRepositoryChanged } from './when-repository-changed';
 import { onRepositorySwitch } from './on-repository-switch';
 import { readStored, writeStored } from '../../shared/storage';
-import { DiffLoader, withImages } from './diff-loader';
+import { commitFileDiff, FilePane } from './file-pane';
 
 /** Hoeveel commits er per keer geladen worden. */
 export const PAGE_SIZE = 300;
@@ -47,9 +46,12 @@ export class HistoryStore {
   private readonly detailsState = signal<CommitDetails | null>(null);
   private readonly matchesState = signal<readonly string[]>([]);
   private readonly detailsErrorState = signal<AppError | null>(null);
-  private readonly selectedFileState = signal<CommitFile | null>(null);
-  private readonly pane = new DiffLoader();
-  private readonly preferences = inject(DiffPreferences);
+  private readonly pane = new FilePane<CommitFile>((file) => {
+    const root = this.root();
+    const hash = this.selectedState();
+
+    return root === null || hash === null ? null : commitFileDiff(this.backend, root, hash, file);
+  });
 
   private readonly root = this.repositories.root;
 
@@ -85,7 +87,7 @@ export class HistoryStore {
   /** De paden van de bestanden in de gekozen commit met een treffer voor de zoekopdracht in de inhoud. */
   readonly matches = this.matchesState.asReadonly();
   readonly detailsError = this.detailsErrorState.asReadonly();
-  readonly selectedFile = this.selectedFileState.asReadonly();
+  readonly selectedFile = this.pane.file;
   readonly diff = this.pane.diff;
   /** Bij een gewijzigde afbeelding: voor en na. */
   readonly images = this.pane.images;
@@ -107,12 +109,6 @@ export class HistoryStore {
 
     // Zonder dit tikt de voortgang van een lopende zoekopdracht door nadat de app is opgeruimd.
     inject(DestroyRef).onDestroy(() => this.stopProgress());
-
-    // Witruimte negeren aan of uit: de diff opnieuw.
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => void this.loadDiff());
-    });
 
     // Alleen bij een andere repository opnieuw beginnen. De eerste keer dat dit effect draait,
     // is de root nog dezelfde als bij het maken van de store; een reset zou dan het laden afbreken
@@ -296,8 +292,7 @@ export class HistoryStore {
   /** Kiest een bestand in de gekozen commit en laadt de diff ervan. */
   selectFile(file: CommitFile | null): void {
 
-    this.selectedFileState.set(file);
-    void this.loadDiff();
+    this.pane.select(file);
   }
 
   /**
@@ -492,25 +487,6 @@ export class HistoryStore {
     if (root === null) {
       this.queryState.update((query) => ({ ...query, text: '', author: '', path: '', content: '' }));
     }
-  }
-
-  private async loadDiff(): Promise<void> {
-
-    const root = this.root();
-    const hash = this.selectedState();
-    const file = this.selectedFileState();
-
-    if (root === null || hash === null || file === null) {
-      this.pane.clear();
-
-      return;
-    }
-
-    await this.pane.load(async () => {
-      const diff = await this.backend.commitDiff(root, hash, file.path, file.origPath, this.preferences.ignoreWhitespace());
-
-      return withImages(diff, file.path, () => this.backend.commitImages(root, hash, file.path, file.origPath));
-    });
   }
 }
 

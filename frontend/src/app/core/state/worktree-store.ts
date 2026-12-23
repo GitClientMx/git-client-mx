@@ -1,9 +1,8 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { AgentChoice, Backend, BackendEvent, CommitFile, Terminal, WorktreeGroup, WorktreeInfo, WorktreeList, WorktreeSetup } from '../wails/backend';
 import { listText } from '../../shared/format';
-import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { RepositoryStore } from './repository-store';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
@@ -46,7 +45,6 @@ export class WorktreeStore {
   private readonly terminals = inject(TerminalStore);
   private readonly undo = inject(UndoStore);
   private readonly repositories = inject(RepositoryStore);
-  private readonly preferences = inject(DiffPreferences);
 
   private readonly listState = signal<WorktreeList | null>(null, { equal: sameValue });
   private readonly loadedAtState = signal(new Date());
@@ -113,18 +111,6 @@ export class WorktreeStore {
   readonly busy = this.action.busy;
 
   constructor() {
-
-    // Witruimte negeren aan of uit: de diff opnieuw.
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => {
-        const file = this.selectedFileState();
-
-        if (file !== null) {
-          this.selectFile(file, this.selectedScopeState());
-        }
-      });
-    });
 
     onRepositorySwitch(this.root, () => {
       this.reset();
@@ -253,9 +239,7 @@ export class WorktreeStore {
       return;
     }
 
-    const ignoreWhitespace = this.preferences.ignoreWhitespace();
-
-    void this.pane.load(async () => ({
+    void this.pane.load(async (ignoreWhitespace) => ({
       diff: await (scope === 'uncommitted'
         ? this.backend.worktreeUncommittedDiff(root, path, file.path, file.origPath, ignoreWhitespace)
         : this.backend.worktreeDiff(root, path, file.path, file.origPath, ignoreWhitespace)),

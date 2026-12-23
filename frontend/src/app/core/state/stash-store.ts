@@ -1,16 +1,15 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, LineSelection, OperationKind, Stash, StashFile } from '../wails/backend';
 import { ChangesStore } from './changes-store';
 import { RepositoryStore } from './repository-store';
-import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { Latest } from './latest';
 import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { whenRepositoryChanged } from './when-repository-changed';
 import { onRepositorySwitch } from './on-repository-switch';
-import { DiffLoader } from './diff-loader';
+import { FilePane } from './file-pane';
 
 /** Hoe een actie afliep die na het opbergen opnieuw geprobeerd wordt. */
 export type RetryOutcome = 'done' | 'conflict' | 'failed';
@@ -50,15 +49,20 @@ export class StashStore {
   private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
-  private readonly preferences = inject(DiffPreferences);
 
   private readonly listState = signal<Stash[] | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly selectedHash = signal<string | null>(null);
   private readonly filesState = signal<StashFile[] | null>(null);
   private readonly filesErrorState = signal<AppError | null>(null);
-  private readonly selectedFileState = signal<StashFile | null>(null);
-  private readonly pane = new DiffLoader();
+  private readonly pane = new FilePane<StashFile>((file) => {
+    const root = this.root();
+    const hash = this.selectedHash();
+
+    return root === null || hash === null
+      ? null
+      : async (ignoreWhitespace) => ({ diff: await this.backend.stashDiff(root, hash, file.path, file.origPath, file.untracked, ignoreWhitespace), images: null });
+  });
   private readonly action = new ActionState();
   private readonly retryState = signal<Retry | null>(null);
   private readonly pendingState = signal<PendingStash | null>(null);
@@ -74,7 +78,7 @@ export class StashStore {
   readonly selected = computed(() => this.stashes().find((stash) => stash.hash === this.selectedHash()) ?? null);
   readonly files = this.filesState.asReadonly();
   readonly filesError = this.filesErrorState.asReadonly();
-  readonly selectedFile = this.selectedFileState.asReadonly();
+  readonly selectedFile = this.pane.file;
   readonly diff = this.pane.diff;
   readonly diffLoading = this.pane.loading;
   readonly diffError = this.pane.error;
@@ -89,18 +93,6 @@ export class StashStore {
   readonly operationRunning = computed(() => (this.changes.status()?.operation.kind ?? OperationKind.OperationNone) !== OperationKind.OperationNone);
 
   constructor() {
-
-    // Witruimte negeren aan of uit: de diff opnieuw.
-    effect(() => {
-      this.preferences.ignoreWhitespace();
-      untracked(() => {
-        const file = this.selectedFileState();
-
-        if (file !== null) {
-          this.selectFile(file);
-        }
-      });
-    });
 
     onRepositorySwitch(this.root, () => {
       this.reset();
@@ -156,8 +148,7 @@ export class StashStore {
     this.selectedHash.set(hash);
     this.filesState.set(null);
     this.filesErrorState.set(null);
-    this.selectedFileState.set(null);
-    this.pane.clear();
+    this.pane.select(null);
 
     if (root === null || hash === null) {
       return;
@@ -184,18 +175,7 @@ export class StashStore {
   /** Kiest een bestand in de gekozen stash en laadt de diff. */
   selectFile(file: StashFile): void {
 
-    const root = this.root();
-    const hash = this.selectedHash();
-
-    this.selectedFileState.set(file);
-
-    if (root === null || hash === null) {
-      this.pane.clear();
-
-      return;
-    }
-
-    void this.pane.load(async () => ({ diff: await this.backend.stashDiff(root, hash, file.path, file.origPath, file.untracked, this.preferences.ignoreWhitespace()), images: null }));
+    this.pane.select(file);
   }
 
   /** Bergt de lokale wijzigingen op; met untracked ook de niet-gevolgde bestanden. */

@@ -6,6 +6,7 @@ import { ChangeKind, RefKind } from '../wails/backend';
 import { HistoryStore, PAGE_SIZE } from './history-store';
 import { RepositoryStore } from './repository-store';
 import { allowHeavySpec } from '../../testing/heavy-spec';
+import { DiffPreferences } from '../../shared/diff/diff-preferences';
 
 const ROOT = REPOSITORY.root;
 /** De zoekopdracht van een repository zonder filters, met alle branches. */
@@ -123,6 +124,19 @@ describe('HistoryStore', () => {
     expect(store.details()?.hash).toBe('a');
     expect(store.selectedFile()?.path).toBe('src/x.ts');
     await vi.waitFor(() => expect(backend.commitDiff).toHaveBeenCalledWith(ROOT, 'a', 'src/x.ts', '', false));
+  });
+
+  it('haalt de diff van het gekozen bestand opnieuw op als witruimte negeren aan gaat', async () => {
+    backend.commitDetails.mockResolvedValue(details('a', [{ path: 'src/x.ts', origPath: '', change: ChangeKind.ChangeAdded, lines: null }]));
+    await activate();
+    await store.select('a');
+    await vi.waitFor(() => expect(backend.commitDiff).toHaveBeenCalledTimes(1));
+
+    TestBed.inject(DiffPreferences).toggleWhitespace();
+    TestBed.tick();
+
+    await vi.waitFor(() => expect(backend.commitDiff).toHaveBeenLastCalledWith(ROOT, 'a', 'src/x.ts', '', true));
+    expect(backend.commitDiff).toHaveBeenCalledTimes(2);
   });
 
   it('bewaart de fout als de log niet geladen kan worden', async () => {
