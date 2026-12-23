@@ -5,13 +5,11 @@ import { Backend, BackendEvent, FeedbackDelivery, MergeQueueList, QueueItem, Tes
 import { ActionState } from './action-state';
 import { LessonStore } from './lesson-store';
 import { RepositoryStore } from './repository-store';
-import { Resource } from './resource';
+import { RepositoryResource } from './repository-resource';
 import { Watch } from './poller';
 import { sameValue } from './same-value';
 import { ToastStore } from './toast-store';
 import { WORKTREE_POLL_MS } from './worktree-store';
-import { whenRepositoryChanged } from './when-repository-changed';
-import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De merge-wachtrij van de cockpit (`MergeQueue` in Go): agent-branches die één voor één een
@@ -28,9 +26,14 @@ export class MergeQueueStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly lessons = inject(LessonStore);
 
-  private readonly list = new Resource<MergeQueueList | null>(null, { equal: sameValue });
-  private readonly action = ActionState.toasting(inject(ToastStore));
   private readonly root = this.repositories.root;
+  private readonly action = ActionState.toasting(inject(ToastStore));
+  // Ook na een commit op de basis, want dan begint de rij opnieuw.
+  private readonly list = new RepositoryResource<MergeQueueList | null>(this.root, (root) => this.backend.mergeQueue(root), null, {
+    equal: sameValue,
+    reloadOnChange: true,
+    onSwitch: () => this.action.reset(),
+  });
   private readonly watching = new Watch(WORKTREE_POLL_MS, () => this.load());
 
   /** De branches in de rij, in volgorde. */
@@ -62,15 +65,8 @@ export class MergeQueueStore {
 
   constructor() {
 
-    onRepositorySwitch(this.root, () => {
-      this.list.reset();
-      this.action.reset();
-      void this.load();
-    }, { whenOpen: () => void this.load() });
-
-    // Elke verandering in Go; ook een commit op de basis, want dan begint de rij opnieuw.
+    // Elke verandering in Go.
     const stopQueue = this.backend.on(BackendEvent.MergeQueueChanged, () => void this.load());
-    whenRepositoryChanged(this.root, () => this.load());
 
     inject(DestroyRef).onDestroy(stopQueue);
   }
@@ -87,13 +83,9 @@ export class MergeQueueStore {
     return this.watching.start();
   }
 
-  async load(): Promise<void> {
+  load(): Promise<void> {
 
-    const root = this.root();
-
-    if (root !== null) {
-      await this.list.load(() => this.backend.mergeQueue(root));
-    }
+    return this.list.reload();
   }
 
   /** Zet de worktree achteraan in de rij. */

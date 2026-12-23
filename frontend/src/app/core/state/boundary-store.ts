@@ -3,9 +3,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { AppError, toAppError } from '../wails/app-error';
 import { AgentBoundary, Backend } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
-import { Resource } from './resource';
+import { RepositoryResource } from './repository-resource';
 import { WorktreeStore } from './worktree-store';
-import { onRepositorySwitch } from './on-repository-switch';
 
 /**
  * De grenzen voor agents van de repository in de tab (`BoundaryService` in Go): paden waar een
@@ -21,33 +20,19 @@ export class BoundaryStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly worktrees = inject(WorktreeStore);
 
-  private readonly list = new Resource<AgentBoundary[]>([], { clearOnError: true });
-  private readonly busyState = signal(false);
   private readonly root = this.repositories.root;
+  // Zonder grenzen werkt de cockpit gewoon; de knop zegt dan "No boundaries".
+  private readonly list = new RepositoryResource<AgentBoundary[]>(this.root, (root) => this.backend.agentBoundaries(root), [], { clearOnError: true });
+  private readonly busyState = signal(false);
 
   /** De grenzen, in de volgorde van de gebruiker. */
   readonly boundaries = this.list.value;
   /** Of er net bewaard wordt. */
   readonly busy = this.busyState.asReadonly();
 
-  constructor() {
+  load(): Promise<void> {
 
-    onRepositorySwitch(this.root, () => {
-      this.list.reset();
-      void this.load();
-    }, { whenOpen: () => void this.load() });
-  }
-
-  async load(): Promise<void> {
-
-    const root = this.root();
-
-    if (root === null) {
-      return;
-    }
-
-    // Zonder grenzen werkt de cockpit gewoon; de knop zegt dan "No boundaries".
-    await this.list.load(() => this.backend.agentBoundaries(root));
+    return this.list.reload();
   }
 
   /**

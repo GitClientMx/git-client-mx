@@ -1,8 +1,8 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { Backend, QueuedTask, StartedTask, TaskInput } from '../wails/backend';
 import { RepositoryStore } from './repository-store';
-import { Resource } from './resource';
+import { RepositoryResource } from './repository-resource';
 import { ToastStore } from './toast-store';
 
 /**
@@ -17,9 +17,9 @@ export class TaskQueueStore {
   private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly queue = new Resource<QueuedTask[]>([]);
-  private readonly busyState = signal(false);
   private readonly root = this.repositories.root;
+  private readonly queue = new RepositoryResource<QueuedTask[]>(this.root, (root) => this.backend.taskQueue(root), []);
+  private readonly busyState = signal(false);
 
   /** De taken, de eerstvolgende eerst. */
   readonly tasks = this.queue.value;
@@ -28,25 +28,10 @@ export class TaskQueueStore {
   /** Waarom de rij niet laadde; een taak starten of wijzigen die mislukt, komt als toast. */
   readonly error = this.queue.error;
 
-  constructor() {
-
-    effect(() => {
-      this.root();
-      untracked(() => {
-        this.queue.reset();
-        void this.load();
-      });
-    });
-  }
-
   /** Haalt de rij opnieuw op. */
-  async load(): Promise<void> {
+  load(): Promise<void> {
 
-    const root = this.root();
-
-    if (root !== null) {
-      await this.queue.load(() => this.backend.taskQueue(root));
-    }
+    return this.queue.reload();
   }
 
   /** Zet een taak onderaan de rij. Geeft of het lukte. */

@@ -7,8 +7,7 @@ import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
 import { ToastStore } from './toast-store';
-import { onRepositorySwitch } from './on-repository-switch';
-import { Resource } from './resource';
+import { RepositoryResource } from './repository-resource';
 
 /** Het bericht van de commit die een regel in CLAUDE.md zet. */
 export const RULES_COMMIT_MESSAGE = 'Add rules from rejected agent work to CLAUDE.md';
@@ -28,9 +27,12 @@ export class LessonStore {
   private readonly changes = inject(ChangesStore);
   private readonly toasts = inject(ToastStore);
 
-  private readonly list = new Resource<LessonList | null>(null);
-  private readonly action = ActionState.toasting(this.toasts);
   private readonly root = this.repositories.root;
+  private readonly action = ActionState.toasting(this.toasts);
+  // Bijzaak: een fout wordt niet getoond.
+  private readonly list = new RepositoryResource<LessonList | null>(this.root, (root) => this.backend.lessons(root), null, {
+    onSwitch: () => this.action.reset(),
+  });
 
   /** De notities zonder regel, de nieuwste eerst. */
   readonly events = computed<LessonEvent[]>(() => this.list.value()?.notes ?? []);
@@ -41,12 +43,6 @@ export class LessonStore {
 
   constructor() {
 
-    onRepositorySwitch(this.root, () => {
-      this.list.reset();
-      this.action.reset();
-      void this.load();
-    }, { whenOpen: () => void this.load() });
-
     // Een afwijzing haalt de branch uit de rij en meldt dat; dan is er ook een notitie bij.
     const stop = this.backend.on(BackendEvent.MergeQueueChanged, () => void this.load());
 
@@ -54,16 +50,9 @@ export class LessonStore {
   }
 
   /** Leest opnieuw; een fout laat de oude lijst staan. */
-  async load(): Promise<void> {
+  load(): Promise<void> {
 
-    const root = this.root();
-
-    if (root === null) {
-      return;
-    }
-
-    // Bijzaak: een fout wordt niet getoond.
-    await this.list.load(() => this.backend.lessons(root));
+    return this.list.reload();
   }
 
   /** Haalt één notitie weg. */

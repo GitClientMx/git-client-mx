@@ -2,10 +2,12 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { IssueLinkConfig } from '../../shared/issue-links';
 import { AppError, toAppError } from '../wails/app-error';
-import { Backend, IssueDetails, IssueTracker } from '../wails/backend';
-import { Latest } from './latest';
+import { Backend, IssueDetails, IssueLinks, IssueTracker } from '../wails/backend';
+import { RepositoryResource } from './repository-resource';
 import { RepositoryStore } from './repository-store';
-import { onRepositorySwitch } from './on-repository-switch';
+
+/** Geen forge en geen trackers: zo begint elke repository. */
+const NO_LINKS: IssueLinks = { forgeUrl: '', trackers: [] };
 
 /**
  * De links van issues voor de repository in de tab (`IssueService` in Go): het sjabloon van de forge voor `#123` en de
@@ -18,52 +20,27 @@ export class IssueStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly forgeUrlState = signal('');
-  private readonly trackersState = signal<IssueTracker[]>([]);
   private readonly busyState = signal(false);
-  private readonly request = new Latest();
   private readonly cache = new Map<number, Promise<IssueDetails | null>>();
   private readonly trackerCache = new Map<string, Promise<IssueDetails | null>>();
   private readonly root = this.repositories.root;
-
-  /** De ingestelde trackers, in de volgorde van de gebruiker. */
-  readonly trackers = this.trackersState.asReadonly();
-  readonly busy = this.busyState.asReadonly();
-  /** Wat `linkIssues` nodig heeft. */
-  readonly config = computed<IssueLinkConfig>(() => ({ forgeUrl: this.forgeUrlState(), trackers: this.trackersState() }));
-
-  constructor() {
-
-    onRepositorySwitch(this.root, () => {
-      this.request.invalidate();
+  // Zonder links blijft de tekst gewone tekst; een fout laat de vorige staan.
+  private readonly links = new RepositoryResource<IssueLinks>(this.root, (root) => this.backend.issueLinks(root), NO_LINKS, {
+    onSwitch: () => {
       this.cache.clear();
       this.trackerCache.clear();
-      this.forgeUrlState.set('');
-      this.trackersState.set([]);
-      void this.load();
-    }, { whenOpen: () => void this.load() });
-  }
+    },
+  });
 
-  async load(): Promise<void> {
+  /** De ingestelde trackers, in de volgorde van de gebruiker. */
+  readonly trackers = computed(() => this.links.value().trackers);
+  readonly busy = this.busyState.asReadonly();
+  /** Wat `linkIssues` nodig heeft. */
+  readonly config = computed<IssueLinkConfig>(() => ({ forgeUrl: this.links.value().forgeUrl, trackers: this.trackers() }));
 
-    const root = this.root();
+  load(): Promise<void> {
 
-    if (root === null) {
-      return;
-    }
-
-    const isCurrent = this.request.next();
-
-    try {
-      const links = await this.backend.issueLinks(root);
-
-      if (isCurrent()) {
-        this.forgeUrlState.set(links.forgeUrl);
-        this.trackersState.set(links.trackers);
-      }
-    } catch {
-      // Zonder links blijft de tekst gewone tekst.
-    }
+    return this.links.reload();
   }
 
   /**
@@ -135,7 +112,7 @@ export class IssueStore {
 
     const prefix = key.split('-')[0].toUpperCase();
 
-    return this.trackersState().some((tracker) => tracker.prefix.toUpperCase() === prefix && tracker.kind !== '');
+    return this.trackers().some((tracker) => tracker.prefix.toUpperCase() === prefix && tracker.kind !== '');
   }
 
   /** Vergeet wat de app van issue `number` wist, bijvoorbeeld nadat hij gesloten is: de volgende vraag gaat naar de forge. */
@@ -154,10 +131,13 @@ export class IssueStore {
     }
 
     this.busyState.set(true);
-    this.request.invalidate();
+    // Een load die nog loopt, zou de bewaarde trackers overschrijven.
+    this.links.invalidate();
 
     try {
-      this.trackersState.set(await this.backend.saveIssueTrackers(root, trackers));
+      const saved = await this.backend.saveIssueTrackers(root, trackers);
+
+      this.links.set({ ...this.links.value(), trackers: saved });
       // Een andere sleutel of koppeling geeft andere antwoorden.
       this.trackerCache.clear();
     } catch (error) {
