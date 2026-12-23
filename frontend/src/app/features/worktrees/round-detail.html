@@ -41,6 +41,9 @@
         <span class="caps">{{ round.related ? 'Touched tests' : 'Test command' }}</span>
         <p class="detail__line">
           <span class="mono selectable">{{ round.command }}</span>
+          @if (round.wsl) {
+            <span class="detail__time">in WSL{{ round.distro ? ' (' + round.distro + ')' : '' }}</span>
+          }
           @if (round.durationMs > 0) {
             <span class="detail__time">in {{ (round.durationMs / 1000).toFixed(1) }} s</span>
           }
@@ -93,7 +96,7 @@
     </button>
   }
   @if (round.state === notStartedState && !round.related) {
-    <button type="button" class="button button--small" title="The merge queue uses this command too" (click)="queueSettings.editTestCommand()">Test command…</button>
+    <button type="button" class="button button--small" title="A test command for rounds only; the merge queue keeps its own" (click)="editCommand()">Test command…</button>
   }
   @if (green(); as last) {
     <button type="button" class="button button--small" [disabled]="busy()" (click)="backTo(last)">Back to last green…</button>

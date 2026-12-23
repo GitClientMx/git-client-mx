@@ -12,12 +12,38 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"git-client-mx/internal/settings"
 )
 
-// fakeRoundSettings onthoudt per repository of testen na elke beurt aan staat.
+// fakeRoundSettings onthoudt per repository of testen na elke beurt aan staat, en het eigen commando voor rondes.
 type fakeRoundSettings struct {
-	mu sync.Mutex
-	on map[string]bool
+	mu       sync.Mutex
+	on       map[string]bool
+	commands map[string]settings.RoundCommand
+}
+
+func (f *fakeRoundSettings) RoundCommand(repository string) (settings.RoundCommand, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.commands[pathKey(repository)], nil
+}
+
+func (f *fakeRoundSettings) SetRoundCommand(repository string, command settings.RoundCommand) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.commands == nil {
+		f.commands = map[string]settings.RoundCommand{}
+	}
+	if command.Command == "" {
+		delete(f.commands, pathKey(repository))
+	} else {
+		f.commands[pathKey(repository)] = command
+	}
+
+	return nil
 }
 
 func (f *fakeRoundSettings) RoundTests(repository string) (bool, error) {

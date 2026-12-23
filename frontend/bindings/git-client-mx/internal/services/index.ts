@@ -461,6 +461,7 @@ export {
     RoundDiffResult,
     RoundSource,
     RoundState,
+    RoundTestSetup,
     RouteShots,
     RoutineInfo,
     RoutineList,

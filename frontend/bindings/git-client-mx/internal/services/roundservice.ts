@@ -22,6 +22,15 @@ export function RoundShot(root: string, path: string, id: string): $CancellableP
 }
 
 /**
+ * RoundTestCommand geeft het eigen testcommando voor de rondes in de repository van root, en wat er zonder draait.
+ */
+export function RoundTestCommand(root: string): $CancellablePromise<$models.RoundTestSetup> {
+    return $Call.ByID(357577972, root).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * RoundTestsOn zegt of de app in de repository van root na elke beurt van een agent test.
  */
 export function RoundTestsOn(root: string): $CancellablePromise<boolean> {
@@ -33,7 +42,7 @@ export function RoundTestsOn(root: string): $CancellablePromise<boolean> {
  */
 export function Rounds(root: string, path: string): $CancellablePromise<$models.AgentRound[]> {
     return $Call.ByID(2901254912, root, path).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -43,8 +52,17 @@ export function Rounds(root: string, path: string): $CancellablePromise<$models.
  */
 export function SendRoundFailure(root: string, path: string, id: string): $CancellablePromise<$models.FeedbackDelivery> {
     return $Call.ByID(1849510529, root, path, id).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
+}
+
+/**
+ * SetRoundTestCommand bewaart het eigen testcommando voor de rondes in de repository van root, en of het in WSL draait (in
+ * distro; leeg is de standaarddistributie). Een leeg commando haalt het weg: dan weer de geraakte tests of het commando van
+ * de wachtrij. Dezelfde grens als dat commando (validTestCommand). Een ronde die al loopt, houdt zijn commando.
+ */
+export function SetRoundTestCommand(root: string, command: string, wsl: boolean, distro: string): $CancellablePromise<void> {
+    return $Call.ByID(342281670, root, command, wsl, distro);
 }
 
 /**
@@ -62,6 +80,7 @@ export function TestRound(root: string, path: string): $CancellablePromise<void>
 }
 
 // Private type creation functions
-const $$createType0 = $models.AgentRound.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $models.FeedbackDelivery.createFrom;
+const $$createType0 = $models.RoundTestSetup.createFrom;
+const $$createType1 = $models.AgentRound.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = $models.FeedbackDelivery.createFrom;

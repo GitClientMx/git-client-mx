@@ -15,6 +15,7 @@ import { confirm } from '../../shared/ui/confirm-dialog';
 import { Icon } from '../../shared/ui/icon';
 import { ChangedFiles } from './changed-files';
 import { RoundDetail } from './round-detail';
+import { RoundTestCommandActions } from './round-test-command';
 import { brokenAt, numbered, roundResult, roundsName, roundTone, roundWork, SHOWN_ENTRIES, timelineEntries, timelineSummary } from './round-text';
 
 /** De regels erbij en eraf van een paar bestanden samen. */
@@ -63,6 +64,7 @@ export class AgentTimeline {
   private readonly repositories = inject(RepositoryStore);
   private readonly toasts = inject(ToastStore);
   private readonly dialog = inject(Dialog);
+  private readonly roundCommand = inject(RoundTestCommandActions);
 
   protected readonly short = shortHash;
   protected readonly rewindHint = 'Put the files of this worktree back as they were before this prompt. Commits stay.';
@@ -212,6 +214,16 @@ export class AgentTimeline {
       this.enabled.set(on);
     } catch (error) {
       this.toasts.error(toAppError(error).message);
+    }
+  }
+
+  /** Opent de dialoog voor het testcommando van de rondes in deze repository. */
+  protected async editCommand(): Promise<void> {
+
+    const root = this.root();
+
+    if (root !== null) {
+      await this.roundCommand.edit(root);
     }
   }
 

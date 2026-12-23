@@ -476,9 +476,16 @@ when `node_modules` is already there: that would pull the packages away from und
 - **Which tests.** The tests that touch the change, as **Run these** picks them in the merge dossier, in every language
   the app knows: Go, JavaScript, PHP, .NET, Maven, Gradle, pytest and Cargo. With none of those it runs the test
   command of the [merge queue](../merge-queue/). With neither there is nothing to run, and the round says so.
-- **On Windows a round does not use WSL**, also when the merge queue does: it runs in the worktree itself, next to the packages
-  that the agent installed there. A test command that only works in Linux then gives **Tests did not start**, with the reason. That says
-  nothing about the work of the agent, and the merge queue can still run the command.
+- **A test command of its own.** **Test command…** next to **Test after each turn** sets a command for the rounds of this
+  repository only. When it is set, a round runs it instead of the touched tests and instead of the command of the merge queue,
+  which stays as it is. The dialog shows what runs without it. Leave it empty to go back to that. It is stored in the app, not
+  in the repository.
+- **On this computer or in WSL.** A round runs on this computer by default, in cmd.exe on Windows, also when the merge queue
+  tests in WSL: it runs in the worktree itself, next to the packages that the agent installed there, and an `npm ci` under
+  Linux would replace those Windows packages. When WSL is installed, the dialog of the command for rounds offers **Run in WSL**
+  with a distribution; the command then runs on Linux in the worktree itself, so `NAME=value` in front of it works. A test
+  command that only works in Linux, run on this computer, gives **Tests did not start**, with the reason. That says nothing about
+  the work of the agent.
 - **Never next to the merge queue.** While the queue runs its tests, a round waits for it.
 - **A new prompt stops the round.** The files are changing again, so its result would say nothing.
 - Before the tests the app saves the state of the worktree as a snapshot. That is the point to go back to.
@@ -610,7 +617,8 @@ as locked while it works in it, and the cockpit reads that as *Running*. The cla
 - **There are no rounds in the timeline.** Rounds come after a turn of an agent that runs in a terminal of the app, and only
   with **Test after each turn** on. Use **Test now** for a worktree whose agent runs elsewhere.
 - **A round says "Tests did not start".** The test command could not run on this computer, for example because it is written for Linux. Open
-  the round to read why. **Test command…** changes the command, but the merge queue uses it too: when it works there, leave it.
+  the round to read why. **Test command…** there sets a test command for rounds: one that works on this computer, or the same
+  command with **Run in WSL**. The test command of the merge queue does not change, so leave that one when it works there.
 - **A round says "no tests to run".** No tests touch the change and the merge queue has no test command. Set one under
   the merge queue settings.
 - **"A commit made after that round is already on a remote".** Back to last green would rewrite pushed work, so
