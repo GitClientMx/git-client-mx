@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { AgentModelStore } from '../../core/state/agent-model-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { TerminalStore } from '../../core/state/terminal-store';
+import { ActionState } from '../../core/state/action-state';
 import { ToastStore } from '../../core/state/toast-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, BackendEvent, PointedElement, PointedElements, WorktreeInfo } from '../../core/wails/backend';
 import { AgentDelivery } from '../../shared/ui/agent-delivery';
 
@@ -192,12 +192,13 @@ export class PointAt {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
   private readonly terminals = inject(TerminalStore);
-  private readonly toasts = inject(ToastStore);
   private readonly agentDelivery = inject(AgentDelivery);
   private readonly agents = inject(AgentModelStore);
 
   protected readonly state = signal<PointedElements | null>(null);
-  protected readonly busy = signal(false);
+  /** Wijzen, versturen of weghalen; een fout wordt een toast. */
+  private readonly acting = ActionState.toasting(inject(ToastStore));
+  protected readonly busy = this.acting.busy;
   /** Wat de gebruiker per element schreef. */
   protected readonly requests = signal<Readonly<Record<string, string>>>({});
 
@@ -275,17 +276,7 @@ export class PointAt {
       return;
     }
 
-    this.busy.set(true);
-
-    try {
-      await action(root, path);
-    } catch (error) {
-      this.toasts.error(toAppError(error).message);
-    } finally {
-      this.busy.set(false);
-    }
-
-    await this.load(path);
+    await this.acting.run(() => action(root, path), { after: () => this.load(path) });
   }
 
   private async load(path: string): Promise<void> {

@@ -1,8 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 
 import { IssueLinkConfig } from '../../shared/issue-links';
-import { AppError, toAppError } from '../wails/app-error';
+import { AppError } from '../wails/app-error';
 import { Backend, IssueDetails, IssueLinks, IssueTracker } from '../wails/backend';
+import { ActionState } from './action-state';
 import { RepositoryResource } from './repository-resource';
 import { RepositoryStore } from './repository-store';
 
@@ -20,7 +21,8 @@ export class IssueStore {
   private readonly backend = inject(Backend);
   private readonly repositories = inject(RepositoryStore);
 
-  private readonly busyState = signal(false);
+  /** Bewaren; de fout gaat terug naar de dialoog, die er zelf iets mee doet. */
+  private readonly action = new ActionState();
   private readonly cache = new Map<number, Promise<IssueDetails | null>>();
   private readonly trackerCache = new Map<string, Promise<IssueDetails | null>>();
   private readonly root = this.repositories.root;
@@ -34,7 +36,7 @@ export class IssueStore {
 
   /** De ingestelde trackers, in de volgorde van de gebruiker. */
   readonly trackers = computed(() => this.links.value().trackers);
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   /** Wat `linkIssues` nodig heeft. */
   readonly config = computed<IssueLinkConfig>(() => ({ forgeUrl: this.links.value().forgeUrl, trackers: this.trackers() }));
 
@@ -126,25 +128,22 @@ export class IssueStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.busy()) {
       return null;
     }
 
-    this.busyState.set(true);
     // Een load die nog loopt, zou de bewaarde trackers overschrijven.
     this.links.invalidate();
 
-    try {
-      const saved = await this.backend.saveIssueTrackers(root, trackers);
+    const result = await this.action.run(() => this.backend.saveIssueTrackers(root, trackers), { report: () => false });
 
-      this.links.set({ ...this.links.value(), trackers: saved });
-      // Een andere sleutel of koppeling geeft andere antwoorden.
-      this.trackerCache.clear();
-    } catch (error) {
-      return toAppError(error);
-    } finally {
-      this.busyState.set(false);
+    if (!result.ok) {
+      return result.error;
     }
+
+    this.links.set({ ...this.links.value(), trackers: result.value });
+    // Een andere sleutel of koppeling geeft andere antwoorden.
+    this.trackerCache.clear();
 
     return null;
   }

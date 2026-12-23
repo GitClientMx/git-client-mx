@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { Backend, RoundDiffResult, RoundSource } from '../../core/wails/backend';
-import { describeCaught } from '../../core/wails/error-messages';
+import { errorText } from '../../core/wails/error-messages';
 import { plural } from '../../shared/format';
 import { ChangedText } from '../../shared/ui/field-events';
 import { ShortHashPipe } from '../../shared/ui/short-hash-pipe';
@@ -223,8 +224,9 @@ export class RoundDiff {
   readonly rounds = input<readonly string[]>([]);
 
   protected readonly result = signal<RoundDiffResult | null>(null);
-  protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(null);
+  private readonly action = new ActionState();
+  protected readonly loading = this.action.busy;
+  protected readonly error = errorText(this.action.error);
   /** De gekozen tip uit rounds, of leeg voor de vorige ronde. */
   protected readonly against = signal('');
   protected readonly fromReview = RoundSource.RoundFromReview;
@@ -268,18 +270,9 @@ export class RoundDiff {
       return;
     }
 
-    this.loading.set(true);
-    this.error.set(null);
+    const tip = this.against();
+    const result = await this.action.run(() => (tip === '' ? this.backend.roundDiff(root, this.path()) : this.backend.roundDiffAgainst(root, this.path(), tip)));
 
-    try {
-      const tip = this.against();
-
-      this.result.set(tip === '' ? await this.backend.roundDiff(root, this.path()) : await this.backend.roundDiffAgainst(root, this.path(), tip));
-    } catch (error) {
-      this.result.set(null);
-      this.error.set(describeCaught(error));
-    } finally {
-      this.loading.set(false);
-    }
+    this.result.set(result.ok ? result.value : null);
   }
 }

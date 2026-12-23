@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 
+import { ActionState } from '../../core/state/action-state';
 import { ToastStore } from '../../core/state/toast-store';
 import { Backend, TranscriptStatus } from '../../core/wails/backend';
 import { confirm } from '../../shared/ui/confirm-dialog';
@@ -48,7 +49,8 @@ export class TranscriptSettings implements OnInit {
   private readonly dialog = inject(Dialog);
 
   protected readonly status = signal<TranscriptStatus | null>(null);
-  protected readonly busy = signal(false);
+  private readonly action = ActionState.toasting(this.toasts);
+  protected readonly busy = this.action.busy;
 
   ngOnInit(): void {
 
@@ -78,14 +80,10 @@ export class TranscriptSettings implements OnInit {
 
   private async apply(action: () => Promise<TranscriptStatus>): Promise<void> {
 
-    this.busy.set(true);
+    const result = await this.action.run(action);
 
-    try {
-      this.status.set(await action());
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.busy.set(false);
+    if (result.ok) {
+      this.status.set(result.value);
     }
   }
 }

@@ -1,7 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
-import { AppError, toAppError } from '../wails/app-error';
+import { AppError } from '../wails/app-error';
 import { AgentBoundary, Backend } from '../wails/backend';
+import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 import { RepositoryResource } from './repository-resource';
 import { WorktreeStore } from './worktree-store';
@@ -23,12 +24,13 @@ export class BoundaryStore {
   private readonly root = this.repositories.root;
   // Zonder grenzen werkt de cockpit gewoon; de knop zegt dan "No boundaries".
   private readonly list = new RepositoryResource<AgentBoundary[]>(this.root, (root) => this.backend.agentBoundaries(root), [], { clearOnError: true });
-  private readonly busyState = signal(false);
+  /** Bewaren; de fout gaat terug naar de dialoog, die er zelf iets mee doet. */
+  private readonly action = new ActionState();
 
   /** De grenzen, in de volgorde van de gebruiker. */
   readonly boundaries = this.list.value;
   /** Of er net bewaard wordt. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
 
   load(): Promise<void> {
 
@@ -46,20 +48,19 @@ export class BoundaryStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.busy()) {
       return null;
     }
 
-    this.busyState.set(true);
     this.list.invalidate();
 
-    try {
-      this.list.set(await this.backend.saveAgentBoundaries(root, boundaries));
-    } catch (error) {
-      return toAppError(error);
-    } finally {
-      this.busyState.set(false);
+    const result = await this.action.run(() => this.backend.saveAgentBoundaries(root, boundaries), { report: () => false });
+
+    if (!result.ok) {
+      return result.error;
     }
+
+    this.list.set(result.value);
 
     void this.worktrees.load(true);
 

@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Poller } from './poller';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, UpdateRelease, UpdateStatus } from '../wails/backend';
+import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { readStored, writeStored } from '../../shared/storage';
 
@@ -30,7 +31,8 @@ export class UpdateStore {
 
   private readonly statusState = signal<UpdateStatus | null>(null);
   private readonly releaseState = signal<UpdateRelease | null>(null);
-  private readonly checkingState = signal(false);
+  /** Zoeken naar een release; een fout wordt alleen bij de knop een toast. */
+  private readonly checker = ActionState.toasting(this.toasts);
   private readonly checkedState = signal(false);
   private readonly installingState = signal(false);
   private readonly errorState = signal<AppError | null>(null);
@@ -43,7 +45,7 @@ export class UpdateStore {
   /** De nieuwere release die het laatst gevonden is, of `null`. */
   readonly release = this.releaseState.asReadonly();
   /** Of de app nu zoekt. */
-  readonly checking = this.checkingState.asReadonly();
+  readonly checking = this.checker.busy;
   /** Of er sinds het starten met succes gezocht is, ook als er niets was. */
   readonly checked = this.checkedState.asReadonly();
   /** Of de installer nu opgehaald wordt; daarna sluit de app. */
@@ -98,25 +100,19 @@ export class UpdateStore {
    */
   async check(manual = false): Promise<void> {
 
-    if (this.checkingState()) {
+    if (this.checking()) {
       return;
     }
-
-    this.checkingState.set(true);
 
     if (manual) {
       this.dismiss(null);
     }
 
-    try {
-      this.releaseState.set(await this.backend.checkForUpdate());
+    const result = await this.checker.run(() => this.backend.checkForUpdate(), { report: () => manual });
+
+    if (result.ok) {
+      this.releaseState.set(result.value);
       this.checkedState.set(true);
-    } catch (error) {
-      if (manual) {
-        this.toasts.failure(error);
-      }
-    } finally {
-      this.checkingState.set(false);
     }
   }
 

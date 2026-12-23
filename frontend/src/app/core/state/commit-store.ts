@@ -3,6 +3,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { readStored, writeStored } from '../../shared/storage';
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, CoAuthor, CommitMessage, Head, PromptPreview, Review } from '../wails/backend';
+import { ActionState } from './action-state';
 import { ChangesStore } from './changes-store';
 import { SentGate, sendGated } from './prompt-gate';
 import { RepositoryStore } from './repository-store';
@@ -23,8 +24,8 @@ export class CommitStore {
   private readonly repositories = inject(RepositoryStore);
   private readonly changes = inject(ChangesStore);
 
-  private readonly committingState = signal(false);
-  private readonly errorState = signal<AppError | null>(null);
+  /** De commit zelf; een fout blijft staan boven het commitveld. */
+  private readonly committer = new ActionState();
   private readonly suggestingState = signal(false);
   private readonly suggestErrorState = signal<AppError | null>(null);
   private readonly reviewingState = signal(false);
@@ -41,9 +42,9 @@ export class CommitStore {
   });
 
   /** Of er nu een commit gemaakt wordt; hooks kunnen even duren. */
-  readonly committing = this.committingState.asReadonly();
+  readonly committing = this.committer.busy;
   /** Waarom de laatste commit mislukte. */
-  readonly error = this.errorState.asReadonly();
+  readonly error = this.committer.error;
   /** Of Claude een bericht aan het bedenken is. */
   readonly suggesting = this.suggestingState.asReadonly();
   /** Waarom het laatste voorstel of de laatste review niet lukte. */
@@ -57,7 +58,7 @@ export class CommitStore {
     effect(() => {
       this.root();
       untracked(() => {
-        this.errorState.set(null);
+        this.committer.clear();
         this.suggestErrorState.set(null);
       });
     });
@@ -84,28 +85,20 @@ export class CommitStore {
       return false;
     }
 
-    this.committingState.set(true);
-    this.errorState.set(null);
+    const result = await this.committer.run(
+      async () => {
+        // De HEAD hoort bij de repository waarin gecommit werd, ook als de gebruiker intussen van tab wisselde.
+        this.repositories.updateHead(root, await this.send(root, message, amend, skipHooks, coAuthors));
+      },
+      {
+        // Een fout uit een andere tab zegt hier niets.
+        report: () => this.isOpen(root),
+        // Een andere tab heeft zijn eigen verversing; de status van die tab hoeft hier niet mee.
+        after: () => (this.isOpen(root) ? this.changes.refresh() : undefined),
+      },
+    );
 
-    try {
-      // De HEAD hoort bij de repository waarin gecommit werd, ook als de gebruiker intussen van tab wisselde.
-      this.repositories.updateHead(root, await this.send(root, message, amend, skipHooks, coAuthors));
-
-      return true;
-    } catch (error) {
-      if (this.isOpen(root)) {
-        this.errorState.set(toAppError(error));
-      }
-
-      return false;
-    } finally {
-      this.committingState.set(false);
-
-      // Een andere tab heeft zijn eigen verversing; de status van die tab hoeft hier niet mee.
-      if (this.isOpen(root)) {
-        await this.changes.refresh();
-      }
-    }
+    return result.ok;
   }
 
   /** Zet Signed-off-by aan of uit voor de geopende repository; de keuze blijft bewaard. */
@@ -328,6 +321,6 @@ export class CommitStore {
   /** Verbergt de fout van de laatste commit. */
   dismissError(): void {
 
-    this.errorState.set(null);
+    this.committer.clear();
   }
 }

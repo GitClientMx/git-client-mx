@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { MergeQueueStore } from '../../core/state/merge-queue-store';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { sameValue } from '../../core/state/same-value';
+import { ActionState } from '../../core/state/action-state';
 import { ToastStore } from '../../core/state/toast-store';
 import { WorktreeStore } from '../../core/state/worktree-store';
-import { toAppError } from '../../core/wails/app-error';
 import { Backend, SafetyNetOffer, SafetyNetSetup, WorktreeInfo } from '../../core/wails/backend';
 import { AgentLaunchActions } from './agent-launch-actions';
 
@@ -207,7 +207,9 @@ export class SafetyNet {
   protected readonly suggestion = signal<SafetyNetSetup | null>(null);
   /** De dekkingsrapporten die de merge queue nu leest. */
   protected readonly reports = signal<readonly string[]>([]);
-  protected readonly busy = signal(false);
+  /** Code toestaan of het commando kiezen; een fout wordt een toast. */
+  private readonly action = ActionState.toasting(this.toasts);
+  protected readonly busy = this.action.busy;
 
   /** Of de merge queue dit commando en zijn rapporten al gebruikt. */
   protected readonly inUse = computed(() => {
@@ -236,17 +238,11 @@ export class SafetyNet {
       return;
     }
 
-    this.busy.set(true);
-
-    try {
+    await this.action.run(async () => {
       await this.backend.allowAppCode(root, this.worktree().path);
       this.toasts.success(`${this.worktree().name} may change app code now.`);
       await this.worktrees.load(true);
-    } catch (error) {
-      this.toasts.error(toAppError(error).message);
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   protected async useCommand(setup: SafetyNetSetup): Promise<void> {
@@ -257,9 +253,7 @@ export class SafetyNet {
       return;
     }
 
-    this.busy.set(true);
-
-    try {
+    await this.action.run(async () => {
       if (!(await this.queue.setTestCommand(setup.command))) {
         return;
       }
@@ -276,11 +270,7 @@ export class SafetyNet {
       this.toasts.success(setup.reports.length > 0
         ? 'The merge queue tests with this command now and reads its coverage report.'
         : 'The merge queue tests with this command now.');
-    } catch (error) {
-      this.toasts.error(toAppError(error).message);
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   private async load(path: string, head: string): Promise<void> {

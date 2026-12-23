@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { Backend, CIState, CiStatuses } from '../wails/backend';
 import { Poller } from './poller';
+import { SingleFlight } from './single-flight';
 import { RepositoryStore } from './repository-store';
 import { onRepositorySwitch } from './on-repository-switch';
 
@@ -34,9 +35,8 @@ export class CiStore {
   /** De commits die nu in beeld zijn. */
   private visible: string[] = [];
   private readonly timer = new Poller();
-  private asking = false;
-  /** Er kwam een nieuwe vraag terwijl de vorige nog liep. */
-  private again = false;
+  /** Eén vraag tegelijk; komt er een nieuwe terwijl de vorige loopt, dan volgt er daarna nog één. */
+  private readonly flight = new SingleFlight(() => this.askOnce());
   /** Verhoogd bij een andere repository; een antwoord voor een eerdere telt dan niet. */
   private generation = 0;
 
@@ -80,11 +80,17 @@ export class CiStore {
 
   private async ask(): Promise<void> {
 
-    if (this.asking) {
-      this.again = true;
+    const generation = this.generation;
 
-      return;
+    await this.flight.run();
+
+    // Loopt er nog CI op een commit in beeld, dan straks opnieuw vragen.
+    if (generation === this.generation && this.visible.some((hash) => this.statusesState()[hash] === CIState.CIRunning)) {
+      this.schedule(CI_POLL_INTERVAL);
     }
+  }
+
+  private async askOnce(): Promise<void> {
 
     const root = this.root();
     const hashes = this.visible;
@@ -94,8 +100,6 @@ export class CiStore {
       return;
     }
 
-    this.asking = true;
-
     try {
       const answer = await this.backend.ciStatuses(root, hashes);
 
@@ -104,21 +108,6 @@ export class CiStore {
       }
     } catch {
       // Stil: zonder status toont de lijst niets, en een foutbalk zou alleen storen.
-    } finally {
-      if (generation === this.generation) {
-        this.asking = false;
-      }
-    }
-
-    if (generation !== this.generation) {
-      return;
-    }
-
-    if (this.again) {
-      this.again = false;
-      this.schedule(0);
-    } else if (this.visible.some((hash) => this.statusesState()[hash] === CIState.CIRunning)) {
-      this.schedule(CI_POLL_INTERVAL);
     }
   }
 
@@ -152,8 +141,7 @@ export class CiStore {
     this.generation++;
     this.timer.stop();
     this.visible = [];
-    this.asking = false;
-    this.again = false;
+    this.flight.reset();
     this.statusesState.set({});
   }
 }

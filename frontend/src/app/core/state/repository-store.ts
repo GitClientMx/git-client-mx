@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AppError, toAppError } from '../wails/app-error';
 import { Backend, Head, RecentRepository, Repository, RiskyConfig } from '../wails/backend';
+import { ActionState } from './action-state';
 import { ToastStore } from './toast-store';
 import { readStoredJson, writeStoredJson } from '../../shared/storage';
 
@@ -31,7 +32,8 @@ export class RepositoryStore {
 
   private readonly tabsState = signal<Repository[]>([]);
   private readonly activeRoot = signal<string | null>(null);
-  private readonly openingState = signal(false);
+  /** Een werkmap openen; een fout wordt een toast. */
+  private readonly opener = ActionState.toasting(this.toasts);
   private readonly recentState = signal<RecentRepository[]>([]);
   /** Tabs die bij het herstellen niet opengingen, maar misschien later wel (USB, VPN): ze blijven bewaard. */
   private unreachable: string[] = [];
@@ -52,7 +54,7 @@ export class RepositoryStore {
     return repository === null ? APP_TITLE : `${repository.name} — ${APP_TITLE}`;
   });
   /** Of er nu een repository geopend wordt. */
-  readonly opening = this.openingState.asReadonly();
+  readonly opening = this.opener.busy;
   /** Of er een repository open is. */
   readonly isOpen = computed(() => this.repository() !== null);
   /** De recente repositories, de laatst geopende eerst. */
@@ -79,25 +81,19 @@ export class RepositoryStore {
    */
   async open(path: string): Promise<boolean> {
 
-    this.openingState.set(true);
+    const result = await this.opener.run(
+      async () => {
+        const repository = await this.backend.openRepository(path);
 
-    try {
-      const repository = await this.backend.openRepository(path);
+        this.tabsState.update((tabs) =>
+          tabs.some((tab) => tab.root === repository.root) ? tabs.map((tab) => (tab.root === repository.root ? repository : tab)) : [...tabs, repository],
+        );
+        await this.activate(repository.root);
+      },
+      { after: () => void this.loadRecent() },
+    );
 
-      this.tabsState.update((tabs) =>
-        tabs.some((tab) => tab.root === repository.root) ? tabs.map((tab) => (tab.root === repository.root ? repository : tab)) : [...tabs, repository],
-      );
-      await this.activate(repository.root);
-
-      return true;
-    } catch (error) {
-      this.toasts.failure(error);
-
-      return false;
-    } finally {
-      this.openingState.set(false);
-      void this.loadRecent();
-    }
+    return result.ok;
   }
 
   /** Maakt een open tab actief. */

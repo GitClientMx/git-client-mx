@@ -7,6 +7,7 @@ import { RepositoryStore } from './repository-store';
 import { DiffPreferences } from '../../shared/diff/diff-preferences';
 import { ActionState } from './action-state';
 import { sameValue } from './same-value';
+import { SingleFlight } from './single-flight';
 import { whenRepositoryChanged } from './when-repository-changed';
 import { DiffLoader, withImages } from './diff-loader';
 
@@ -58,8 +59,8 @@ export class ChangesStore {
   /** De root van de geopende repository; verandert niet als alleen HEAD verandert. */
   private readonly root = this.repositories.root;
 
-  private pending: Promise<void> | null = null;
-  private again = false;
+  /** Eén keer de status tegelijk; wat tijdens het ophalen vraagt, krijgt daarna nog één ronde. */
+  private readonly flight = new SingleFlight(() => this.loadStatus());
 
   /** De laatst opgehaalde status, of `null` zolang er geen is. */
   readonly status = this.statusState.asReadonly();
@@ -147,17 +148,7 @@ export class ChangesStore {
    */
   refresh(): Promise<void> {
 
-    if (this.pending !== null) {
-      this.again = true;
-
-      return this.pending;
-    }
-
-    this.pending = this.refreshUntilQuiet().finally(() => {
-      this.pending = null;
-    });
-
-    return this.pending;
+    return this.flight.run();
   }
 
   /** Toont de diff van een bestand. */
@@ -348,14 +339,6 @@ export class ChangesStore {
     if (root !== null) {
       void this.refresh();
     }
-  }
-
-  private async refreshUntilQuiet(): Promise<void> {
-
-    do {
-      this.again = false;
-      await this.loadStatus();
-    } while (this.again);
   }
 
   private async loadStatus(): Promise<void> {

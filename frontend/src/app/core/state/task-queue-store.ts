@@ -1,6 +1,7 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
 import { Backend, QueuedTask, StartedTask, TaskInput } from '../wails/backend';
+import { ActionState } from './action-state';
 import { RepositoryStore } from './repository-store';
 import { RepositoryResource } from './repository-resource';
 import { ToastStore } from './toast-store';
@@ -14,17 +15,17 @@ import { ToastStore } from './toast-store';
 export class TaskQueueStore {
 
   private readonly backend = inject(Backend);
-  private readonly toasts = inject(ToastStore);
   private readonly repositories = inject(RepositoryStore);
 
   private readonly root = this.repositories.root;
   private readonly queue = new RepositoryResource<QueuedTask[]>(this.root, (root) => this.backend.taskQueue(root), []);
-  private readonly busyState = signal(false);
+  /** Starten of wijzigen; een fout wordt een toast, daarna laadt de lijst opnieuw. */
+  private readonly action = ActionState.toasting(inject(ToastStore));
 
   /** De taken, de eerstvolgende eerst. */
   readonly tasks = this.queue.value;
   /** Er loopt een wijziging van de rij. */
-  readonly busy = this.busyState.asReadonly();
+  readonly busy = this.action.busy;
   /** Waarom de rij niet laadde; een taak starten of wijzigen die mislukt, komt als toast. */
   readonly error = this.queue.error;
 
@@ -66,22 +67,13 @@ export class TaskQueueStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.busy()) {
       return null;
     }
 
-    this.busyState.set(true);
+    const result = await this.action.run(() => this.backend.startQueuedTask(root, task.id), { after: () => this.load() });
 
-    try {
-      return await this.backend.startQueuedTask(root, task.id);
-    } catch (error) {
-      this.toasts.failure(error);
-
-      return null;
-    } finally {
-      this.busyState.set(false);
-      await this.load();
-    }
+    return result.ok ? result.value : null;
   }
 
   /** Sluit de melding dat de rij niet laadde. */
@@ -94,23 +86,12 @@ export class TaskQueueStore {
 
     const root = this.root();
 
-    if (root === null || this.busyState()) {
+    if (root === null || this.busy()) {
       return false;
     }
 
-    this.busyState.set(true);
+    const result = await this.action.run(() => action(root), { after: () => this.load() });
 
-    try {
-      await action(root);
-
-      return true;
-    } catch (error) {
-      this.toasts.failure(error);
-
-      return false;
-    } finally {
-      this.busyState.set(false);
-      await this.load();
-    }
+    return result.ok;
   }
 }

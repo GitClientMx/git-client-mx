@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { ActionState } from '../../core/state/action-state';
 import { BranchStore } from '../../core/state/branch-store';
 import { LostFoundStore } from '../../core/state/lost-found-store';
 import { SnapshotStore } from '../../core/state/snapshot-store';
@@ -66,7 +67,8 @@ export class RestoreDossier {
   protected readonly chosenId = signal<string | null>(null);
   /** De zoekopdracht boven de tijdlijn: woorden uit een bestandsnaam of een bericht. */
   protected readonly query = signal('');
-  protected readonly fileBusy = signal(false);
+  private readonly fileAction = ActionState.toasting(this.toasts);
+  protected readonly fileBusy = this.fileAction.busy;
   /** De tests naast het gekozen bestand; `null` zolang ze laden of als er geen bestand gekozen is. */
   private readonly tests = signal<RelatedTests | null>(null);
 
@@ -147,20 +149,18 @@ export class RestoreDossier {
       return;
     }
 
-    this.fileBusy.set(true);
+    const result = await this.fileAction.run(() => this.backend.browseFile(root, source.hash, source.path));
 
-    try {
-      const content = await this.backend.browseFile(root, source.hash, source.path);
+    if (!result.ok) {
+      return;
+    }
 
-      if (content.binary || content.tooLarge) {
-        this.toasts.error(`${source.name} is ${content.binary ? 'a binary file' : 'too large'}, so its text cannot be copied. Restore it instead.`);
-      } else {
-        this.copyText.copy(content.text, source.name, `Copied the old ${source.name} to the clipboard.`);
-      }
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.fileBusy.set(false);
+    const content = result.value;
+
+    if (content.binary || content.tooLarge) {
+      this.toasts.error(`${source.name} is ${content.binary ? 'a binary file' : 'too large'}, so its text cannot be copied. Restore it instead.`);
+    } else {
+      this.copyText.copy(content.text, source.name, `Copied the old ${source.name} to the clipboard.`);
     }
   }
 
@@ -177,16 +177,11 @@ export class RestoreDossier {
       return;
     }
 
-    this.fileBusy.set(true);
+    const result = await this.fileAction.run(() => this.backend.restoreFile(root, source.hash, source.path));
 
-    try {
-      await this.backend.restoreFile(root, source.hash, source.path);
+    if (result.ok) {
       this.toasts.success(`Restored ${source.name}. The version from before is kept: Undo brings it back.`);
       void this.undo.load();
-    } catch (error) {
-      this.toasts.failure(error);
-    } finally {
-      this.fileBusy.set(false);
     }
   }
 
