@@ -20,10 +20,11 @@ is an ordinary git merge.
 
 The **cockpit** is the **Worktrees** view (`Ctrl+5`). On the left it lists your main folder and every agent, in
 sections: **Needs you** first (a conflict, a failed check, a question), then **Ready**, **Working** and **Other**
-(your own folder). Click one, and on the right you get its **dossier**: what it did, which files it changed, the diff,
-and the one decision that is yours.
+(your own folder). Click one, and you get its **dossier**: in the middle one timeline of what it did, with the files it
+changed and their diff; on the right, on grey, the cards with what to know before you merge; and at the bottom the one
+decision that is yours.
 
-![The Worktrees view with the agents in sections on the left, and for the selected agent rate-limit its steps, the files and diff, what to check before merging, and the Merge into main button](../../assets/screenshots/cockpit.png)
+![The Worktrees view with the agents in sections on the left, and for the selected agent rate-limit its steps, a timeline with the changed files and their diff, the cards under Before you merge, and the Merge into main button](../../assets/screenshots/cockpit.png)
 
 For each agent, the list shows:
 
@@ -121,10 +122,13 @@ The agent then appears in the list. Select it, and the bar at the bottom of its 
 
 | Button | What it does |
 |---|---|
-| **Merge into main…** | The main button. Merges the agent's commits into your branch, with a merge commit. It changes with the state: **Pick this one…** for one of several attempts, **Land in main…** once the merge queue has tested it, **Send back to &lt;agent&gt;** when the queue found a problem |
+| **Merge into main…** | The main button. Merges the agent's commits into your branch, with a merge commit. It changes with the state: **Pick this one…** for one of several attempts, **Land in main…** once the merge queue has tested it, **Send back to &lt;agent&gt;** when the queue found a problem, and **Remove worktree…** when its work is already in your branch |
 | **Review** | Opens the [review dossier](../dossiers/#review-an-agent): the files in reading order, a **+** per line to comment, and **Send to agent**. Only when the agent has commits of its own |
 | **Continue in Claude Code** | Menu: **Start Claude Code** (terminal), **Start in app**, or **Open in Claude Desktop**. For an agent made with another program, the button and the menu carry its name, such as **Continue in Mistral Vibe** |
-| **⋯** (More actions) | **Add to merge queue** (tests and reviews its work before it lands; see [the merge queue](../merge-queue/)), **Create pull request…** (see [below](#review-on-the-forge-instead-of-merging-here)), **Open stacked pull requests…** (for an agent that builds on another; see [Stacked pull requests](../stacked-pull-requests/)), **Fix CI failure**, **New agent on top…**, **Hand over…** (a note from what the app knows about this agent, for a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent)), **Open as tab** (the worktree as its own tab, with Changes, History and the rest), **Copy path** and **Remove…** |
+| **⋯** (More actions) | **Merge into main…** (when that is not the main button), **Add to merge queue** (tests and reviews its work before it lands; see [the merge queue](../merge-queue/)), **Create pull request…** (see [below](#review-on-the-forge-instead-of-merging-here)), **Open stacked pull requests…** (for an agent that builds on another; see [Stacked pull requests](../stacked-pull-requests/)), **Pick this attempt…** (one of several attempts), **Fix CI failure**; then **Try this branch**, **Set up worktree** and **Setup and run commands…**; then **New agent on top…**, **Hand over…** (a note from what the app knows about this agent, for a new agent; see [Hand over to a new agent](../learn-from-agents/#hand-over-to-a-new-agent)), **Open as tab** (the worktree as its own tab, with Changes, History and the rest) and **Copy path**; and last **Move…** and **Remove…** |
+
+Right-click an agent in the list for the same actions in one menu: the ones of **Continue in Claude Code** on top, then
+everything of **⋯**, with **Merge into main…** among them. The names and the explanations are the same in both places.
 
 If the agent's commits add nothing to the files of your branch (their content is already in it), the app does not make an empty merge commit,
 neither with **Merge into…** nor in the merge queue. It shows the worktree as already merged and offers to clean it up.
