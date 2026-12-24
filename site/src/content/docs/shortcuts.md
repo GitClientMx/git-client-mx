@@ -144,10 +144,11 @@ From left to right:
 2. The repository menu (`Ctrl+O`): the open repository with a button to close it, the recent ones, and **Open folder**, **Clone** and **New**; with more than one tab, **Close all N tabs**. Paste an address in its field to clone it. Once a repository is open, the branch menu (`Ctrl+B`, see [Branches and sync](../branches-and-sync/#where-to-find-them)) and the sync buttons.
 3. **Commands** (`Ctrl+K`): opens the command palette.
 4. **Undo**, with a repository open: a menu of the last actions you can take back, newest first, up to twelve. An action that can no longer be undone is greyed out with the reason. See [Lost & found](../lost-and-found/) for the other safety nets.
-5. **AI assistance** (*AI assistance: help when you get stuck*): opens or closes the panel AI assistance. It is highlighted while the panel is open.
-6. **Theme**: each click switches to the next theme.
-7. **Settings**: opens the Settings page.
-8. **New agent** (hat and glasses icon), with a repository open: goes to the Worktrees view and opens the **New agent** dialog, the same as the **New agent…** button there. See [The agent cockpit](../agent-cockpit/).
+5. **Open on the forge** (arrow-out-of-a-box icon), with a repository whose remote is on a forge: opens the page of the project in your browser, on GitHub, GitLab, Codeberg, Forgejo or wherever the remote lives. Its tooltip names the project and the forge, such as *Open team/repo on Codeberg in the browser*. It uses the upstream of the current branch, otherwise origin: the same address as in the status bar. Without a remote, or with a folder as remote, the button is not there.
+6. **AI assistance** (*AI assistance: help when you get stuck*): opens or closes the panel AI assistance. It is highlighted while the panel is open.
+7. **Theme**: each click switches to the next theme.
+8. **Settings**: opens the Settings page.
+9. **New agent** (hat and glasses icon), with a repository open: goes to the Worktrees view and opens the **New agent** dialog, the same as the **New agent…** button there. See [The agent cockpit](../agent-cockpit/).
 
 ## Light, dark or system
 
