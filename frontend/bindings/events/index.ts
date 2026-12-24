@@ -114,6 +114,11 @@ export const QuestionShow = "question:show";
 export const RepositoryChanged = "repository:changed";
 
 /**
+ * Name of the custom event "scaffold:progress".
+ */
+export const ScaffoldProgress = "scaffold:progress";
+
+/**
  * Name of the custom event "schedule:started".
  */
 export const ScheduleStarted = "schedule:started";

@@ -116,4 +116,8 @@ const (
 	// NameSettingsQuarantined meldt dat het instellingenbestand kapot was en opzijgezet is; de weergave haalt de
 	// waarschuwing op met SettingsWarningService.Take. De data is leeg, zodat er maar één weg is om de tekst te krijgen.
 	NameSettingsQuarantined = "settings:quarantined"
+
+	// NameScaffoldProgress meldt voortgang van de wizard New project terwijl hij een project maakt: een stap begon, schreef
+	// uitvoer of eindigde. De data is een ScaffoldProgress.
+	NameScaffoldProgress = "scaffold:progress"
 )

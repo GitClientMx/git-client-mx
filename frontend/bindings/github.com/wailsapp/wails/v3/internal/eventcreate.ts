@@ -27,11 +27,12 @@ function configure() {
         "mcp:activity": $$createType6,
         "mcp:confirm": $$createType7,
         "mcp:show": $$createType8,
-        "schedule:started": $$createType9,
-        "sync:progress": $$createType10,
-        "terminal:exited": $$createType11,
-        "terminal:output": $$createType12,
-        "terminal:prompt": $$createType13,
+        "scaffold:progress": $$createType9,
+        "schedule:started": $$createType10,
+        "sync:progress": $$createType11,
+        "terminal:exited": $$createType12,
+        "terminal:output": $$createType13,
+        "terminal:prompt": $$createType14,
     }));
 }
 
@@ -45,10 +46,11 @@ const $$createType5 = events$0.GroupFetchProgress.createFrom;
 const $$createType6 = events$0.LastCall.createFrom;
 const $$createType7 = events$0.ConfirmRequest.createFrom;
 const $$createType8 = events$0.ShowRequest.createFrom;
-const $$createType9 = services$0.ScheduleRecord.createFrom;
-const $$createType10 = events$0.SyncProgress.createFrom;
-const $$createType11 = events$0.TerminalExit.createFrom;
-const $$createType12 = events$0.TerminalOutput.createFrom;
-const $$createType13 = services$0.TerminalPrompt.createFrom;
+const $$createType9 = events$0.ScaffoldProgress.createFrom;
+const $$createType10 = services$0.ScheduleRecord.createFrom;
+const $$createType11 = events$0.SyncProgress.createFrom;
+const $$createType12 = events$0.TerminalExit.createFrom;
+const $$createType13 = events$0.TerminalOutput.createFrom;
+const $$createType14 = services$0.TerminalPrompt.createFrom;
 
 configure();

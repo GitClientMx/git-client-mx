@@ -300,6 +300,80 @@ export type MainPath = string;
 export type Root = string;
 
 /**
+ * ScaffoldProgress is één melding van de wizard New project: de data van NameScaffoldProgress.
+ */
+export class ScaffoldProgress {
+    /**
+     * Dest is de map van het nieuwe project; zo weet de weergave bij welk project de melding hoort.
+     */
+    "dest": string;
+
+    /**
+     * Step is de index van de stap in ProjectPlan.Steps.
+     */
+    "step": number;
+    "state": ScaffoldState;
+
+    /**
+     * Output is een stuk van wat het commando schreef (bij ScaffoldOutput); Detail zegt kort hoe een stap afliep.
+     */
+    "output": string;
+    "detail": string;
+
+    /** Creates a new ScaffoldProgress instance. */
+    constructor($$source: Partial<ScaffoldProgress> = {}) {
+        if (!("dest" in $$source)) {
+            this["dest"] = "";
+        }
+        if (!("step" in $$source)) {
+            this["step"] = 0;
+        }
+        if (!("state" in $$source)) {
+            this["state"] = ScaffoldState.$zero;
+        }
+        if (!("output" in $$source)) {
+            this["output"] = "";
+        }
+        if (!("detail" in $$source)) {
+            this["detail"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ScaffoldProgress instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ScaffoldProgress {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ScaffoldProgress($$parsedSource as Partial<ScaffoldProgress>);
+    }
+}
+
+/**
+ * ScaffoldState is wat er met een stap van de wizard New project gebeurt.
+ */
+export enum ScaffoldState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * De toestanden van een stap. Alle waarden staan in dit blok, zodat hun volgorde in de bindings vast ligt.
+     */
+    ScaffoldRunning = "running",
+
+    /**
+     * ScaffoldOutput: de stap schreef uitvoer; die staat in Output.
+     */
+    ScaffoldOutput = "output",
+    ScaffoldDone = "done",
+    ScaffoldFailed = "failed",
+    ScaffoldSkipped = "skipped",
+};
+
+/**
  * ShowRequest laat de app iets tonen: een bestand bij Wijzigingen, of een commit bij Historie. De data van NameMCPShow.
  */
 export class ShowRequest {

@@ -279,6 +279,12 @@ import {
   PullRequestSupport,
   StarterFiles,
   StarterTemplates,
+  ScaffoldService,
+  ProjectRequest,
+  ProjectPlan,
+  ProjectResult,
+  ProjectCatalog,
+  ToolStatus,
   RequestInfo,
   RepositoryActivity,
   ReviewThreads,
@@ -599,6 +605,13 @@ export type {
   StarterFiles,
   StarterTemplate,
   StarterTemplates,
+  ProjectRequest,
+  ProjectPlan,
+  ProjectStep,
+  ProjectEntry,
+  ProjectResult,
+  ProjectCatalog,
+  ToolStatus,
   RequestInfo,
   RepositoryActivity,
   RunInfo,
@@ -669,6 +682,10 @@ export type Approval = 'app' | 'ask' | 'trust';
 export type McpConfigKind = 'claudeCode' | 'claudeDesktop' | 'vibe' | 'gemini' | 'codex';
 export type { AskpassRequest, ConfirmRequest, GroupFetchProgress, LastCall, ShowRequest, SyncProgress, TerminalExit } from '@bindings/git-client-mx/internal/events';
 export { SyncOperation } from '@bindings/git-client-mx/internal/events';
+export type { ScaffoldProgress } from '@bindings/git-client-mx/internal/events';
+export { ScaffoldState } from '@bindings/git-client-mx/internal/events';
+export type { Choice as RecipeChoice, Extra as ProjectExtra, Forge as ProjectForge, Recipe, Tool as ProjectTool } from '@bindings/git-client-mx/internal/scaffold';
+export { Goal as ProjectGoal } from '@bindings/git-client-mx/internal/scaffold';
 export type {
   AgentBoundary,
   LessonEvent,
@@ -1140,6 +1157,33 @@ export class Backend {
   defaultBranch(): Promise<string> {
 
     return call(() => CloneService.DefaultBranch());
+  }
+
+  /** De recepten, programma's, extra's en forges van de wizard New project. */
+  projectCatalog(): Promise<ProjectCatalog> {
+
+    return call(() => ScaffoldService.Catalog());
+  }
+
+  /** Kijkt welke programma's op deze computer staan; `fresh` vraagt het opnieuw in plaats van de uitkomst van zonet te geven. */
+  checkTools(ids: string[], fresh: boolean): Promise<ToolStatus[]> {
+
+    return call(() => ScaffoldService.CheckTools(ids, fresh));
+  }
+
+  /** Het plan voor een nieuw project: de stappen met hun commando's en de boom. Er gebeurt nog niets. */
+  planProject(request: ProjectRequest): Promise<ProjectPlan> {
+
+    return call(() => ScaffoldService.PlanProject(request));
+  }
+
+  /**
+   * Maakt een nieuw project zoals `planProject` het liet zien; de voortgang komt als `BackendEvent.ScaffoldProgress`. Annuleren
+   * stopt de lopende stap en haalt de map weg.
+   */
+  createProject(request: ProjectRequest): Operation<ProjectResult> {
+
+    return operation(() => ScaffoldService.CreateProject(request));
   }
 
   /** Controleert met git fsck of alle objecten er zijn en kloppen; kan minuten duren. */

@@ -130,6 +130,7 @@
       <button type="button" class="button button--small" title="Open a repository from a folder" (click)="chooseFolder()"><app-icon name="folder" [size]="14" /> Open folder</button>
       <button type="button" class="button button--small" title="Clone a repository from an address" (click)="clone()"><app-icon name="pull" [size]="14" /> Clone</button>
       <button type="button" class="button button--small" title="Start a new repository" (click)="create()"><app-icon name="plus" [size]="14" /> New</button>
+      <button type="button" class="button button--small" title="Start a project with the wizard: a generator, tests, CI and a first commit" (click)="project()"><app-icon name="sparkles" [size]="14" /> Project</button>
       @if (repositories.tabs().length > 1) {
         <span class="foot__spacer"></span>
         <button

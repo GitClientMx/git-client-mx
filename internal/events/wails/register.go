@@ -48,4 +48,5 @@ func init() {
 	application.RegisterEvent[events.FileChanged](events.NameBrowseFileChanged)
 	application.RegisterEvent[events.Root](events.NameNoteSuggested)
 	application.RegisterEvent[application.Void](events.NameSettingsQuarantined)
+	application.RegisterEvent[events.ScaffoldProgress](events.NameScaffoldProgress)
 }

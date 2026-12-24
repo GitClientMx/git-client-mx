@@ -58,6 +58,7 @@ const KNOWN_CODES = [
   'destination_exists',
   'already_repository',
   'invalid_folder_name',
+  'generator_failed',
   'health_stale',
   'unsafe_url',
   'lfs_missing',

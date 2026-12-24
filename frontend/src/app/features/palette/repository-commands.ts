@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RepositoryStore } from '../../core/state/repository-store';
 import { SubmoduleStore } from '../../core/state/submodule-store';
 import { cloneAndOpen } from '../start/clone-dialog';
+import { createProjectAndOpen } from '../start/new-project-wizard';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { addSubmoduleWithDialog } from '../submodules/add-submodule-dialog';
 import { openLfsPatterns } from '../submodules/lfs-patterns-dialog';
@@ -86,6 +87,10 @@ export class RepositoryCommands {
       this.command('repository.open', 'Open repository…', 'Repository', () => this.openRepository()),
       this.command('repository.clone', 'Clone repository…', 'Repository', () => this.openNew(cloneAndOpen)),
       this.command('repository.new', 'New repository…', 'Repository', () => this.openNew(createAndOpen)),
+      {
+        ...this.command('repository.project', 'New project…', 'Repository', () => this.openNew(createProjectAndOpen)),
+        detail: 'A wizard: the generator of your stack, tests, CI and a first commit',
+      },
       {
         ...this.command('repository.groups', 'Repository groups…', 'Repository', () => this.router.navigateByUrl('/groups')),
         detail: 'Open several repositories as tabs, fetch them together',
