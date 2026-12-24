@@ -12,6 +12,7 @@ import (
 
 	"git-client-mx/internal/events"
 	"git-client-mx/internal/git"
+	"git-client-mx/internal/scaffold"
 )
 
 // scriptedRunner speelt de generators na: per begin van een commando wat het in de map doet en met welke exitcode het
@@ -344,4 +345,110 @@ func TestCheckTools(t *testing.T) {
 
 	_, err = scaffolds.CheckTools(context.Background(), []string{"rm -rf /"}, false)
 	assertCode(t, err, CodeInvalidArgument)
+}
+
+func TestCreateProjectWritesTheFilesFirstWhenTheGeneratorReadsThem(t *testing.T) {
+	scaffolds, runner, _, parent := newScaffold(t, map[string]func(context.Context, string, io.Writer) int{
+		"npm install": func(_ context.Context, dir string, _ io.Writer) int {
+			// npm install --save-dev vult de package.json van de app aan; zonder package.json maakt het een eigen.
+			if _, err := os.Stat(filepath.Join(dir, "package.json")); err != nil {
+				return 1
+			}
+
+			return 0
+		},
+	})
+
+	request := ProjectRequest{Recipe: "node", Parent: parent, Name: "shop", Extras: []string{"readme"}}
+	plan, err := scaffolds.PlanProject(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Steps[0].Kind != StepFiles || plan.Steps[1].Kind != StepGenerate {
+		t.Errorf("steps = %+v", plan.Steps)
+	}
+
+	result, err := scaffolds.CreateProject(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Warnings) != 0 {
+		t.Errorf("warnings = %q", result.Warnings)
+	}
+	if got := runner.commands(); len(got) == 0 || !strings.HasPrefix(got[0], "npm install --save-dev") {
+		t.Errorf("commands = %q", got)
+	}
+	if got := runInOut(t, result.Dest, "log", "--format=%s"); strings.TrimSpace(got) != "Start a Node.js with TypeScript project" {
+		t.Errorf("log = %q", got)
+	}
+}
+
+func TestCreateProjectCommitsTheWrapperAsExecutable(t *testing.T) {
+	scaffolds, _, _, parent := newScaffold(t, map[string]func(context.Context, string, io.Writer) int{
+		"gradle init": func(_ context.Context, dir string, _ io.Writer) int {
+			// Zoals op Windows: het script heeft geen uitvoerbit in de werkmap.
+			writeIn(t, dir, "gradlew", "#!/bin/sh\n")
+
+			return 0
+		},
+	})
+
+	result, err := scaffolds.CreateProject(context.Background(), ProjectRequest{Recipe: "gradle-app", Parent: parent, Name: "tool"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := runInOut(t, result.Dest, "ls-files", "--stage", "gradlew"); !strings.HasPrefix(got, "100755 ") {
+		t.Errorf("gradlew in the first commit: %q", got)
+	}
+}
+
+func TestCommitMessageArticle(t *testing.T) {
+	for id, want := range map[string]string{
+		"angular": "Start an Angular project", "webapi": "Start an ASP.NET Core Web API project", "vite": "Start a Vite project",
+		"wpf": "Start a WPF project", "template": "Start the project from a template",
+	} {
+		recipe, _ := scaffold.RecipeByID(id)
+		if got := commitMessage(recipe); got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+}
+
+func TestPlanProjectShowsTheSolutionFormatOfTheSDK(t *testing.T) {
+	var version string
+	scaffolds, _, _, parent := newScaffold(t, map[string]func(context.Context, string, io.Writer) int{
+		"dotnet --version": func(_ context.Context, _ string, out io.Writer) int {
+			_, _ = io.WriteString(out, version+"\n")
+
+			return 0
+		},
+	})
+	solution := func() string {
+		t.Helper()
+		plan, err := scaffolds.PlanProject(context.Background(), ProjectRequest{Recipe: "console", Parent: parent, Name: "Shop"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range plan.Tree {
+			if strings.HasPrefix(entry.Path, "Shop.sln") {
+				return entry.Path
+			}
+		}
+
+		return ""
+	}
+
+	if got := solution(); got != "Shop.slnx" {
+		t.Errorf("without a known SDK: %q", got)
+	}
+	// Tot .NET SDK 10 maakt dotnet new sln een .sln.
+	for _, c := range []struct{ version, want string }{{"8.0.416", "Shop.sln"}, {"10.0.405", "Shop.slnx"}} {
+		version = c.version
+		if _, err := scaffolds.CheckTools(context.Background(), []string{"dotnet"}, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := solution(); got != c.want {
+			t.Errorf("SDK %s: %q, want %q", c.version, got, c.want)
+		}
+	}
 }

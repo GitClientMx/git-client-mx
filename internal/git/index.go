@@ -28,6 +28,13 @@ func (r *Runner) Stage(ctx context.Context, root string, paths []string) error {
 	return r.withPaths(ctx, root, paths, "add", "--all")
 }
 
+// StageExecutable zet paths in de index als uitvoerbaar bestand (git add --chmod=+x). Op Windows,
+// waar git init core.fileMode=false zet, komt een nieuw script anders als 100644 in de commit, en
+// weigert Linux het daarna (./gradlew: Permission denied).
+func (r *Runner) StageExecutable(ctx context.Context, root string, paths []string) error {
+	return r.withPaths(ctx, root, paths, "add", "--chmod=+x")
+}
+
 // withoutVanished laat de paden weg die niet in de werkmap staan en ook niet in de index. Een
 // gevolgd bestand dat uit de werkmap verdween, blijft: dat is een verwijdering om te stagen.
 func (r *Runner) withoutVanished(ctx context.Context, root string, paths []string) ([]string, error) {

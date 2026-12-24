@@ -74,8 +74,8 @@ var recipes = []Recipe{
 		Tests: "node --test (with tsx)", Lint: "tsc --noEmit", LowercaseName: true, Container: true,
 		Preview:  []string{"package.json", "tsconfig.json", "src/index.ts", "src/index.test.ts"},
 		generate: func(Params) []string { return []string{"npm install --save-dev typescript tsx @types/node"} },
-		files:    nodeFiles,
-		build:    fixed("npm run build"), test: fixed("npm test"), setup: "npm install",
+		files:    nodeFiles, filesFirst: true,
+		build: fixed("npm run build"), test: fixed("npm test"), setup: "npm install",
 		ci:        ciScript{Image: "node:22", Install: "npm ci", Build: "npm run build", Test: "npm test"},
 		container: dockerNode,
 	},
@@ -117,9 +117,10 @@ var recipes = []Recipe{
 				" -d javaVersion=" + p.Choice + " -d groupId=com.example -d artifactId=" + p.Package + " -d name=" + p.Package +
 				" -d packageName=com.example." + p.Module + " -d baseDir=" + p.Package + " | tar -xzf - --strip-components=1"}
 		},
-		test:      func(p Params) string { return wrapper(p, "mvnw", "mvnw.cmd") + " -B verify" },
-		ci:        ciScript{Image: "eclipse-temurin:21", Test: "./mvnw -B verify"},
-		container: dockerSpring,
+		test:        func(p Params) string { return wrapper(p, "mvnw", "mvnw.cmd") + " -B verify" },
+		executables: []string{"mvnw"},
+		ci:          ciScript{Image: "eclipse-temurin:21", Test: "./mvnw -B verify"},
+		container:   dockerSpring,
 	},
 	dotnetRecipe("webapi", "ASP.NET Core Web API", "An HTTP API with controllers.", []Goal{GoalAPI, GoalWeb}, "webapi --use-controllers", true, ""),
 	{
@@ -171,7 +172,7 @@ var recipes = []Recipe{
 		generate: func(p Params) []string {
 			return []string{"python -m venv .venv", venvPython(p) + ` -m pip install -e ".[dev]"`}
 		},
-		files: venvFiles,
+		files: venvFiles, filesFirst: true,
 		test:  func(p Params) string { return venvPython(p) + " -m pytest" },
 		setup: `python -m venv .venv && .venv/bin/python -m pip install -e ".[dev]"`,
 		ci:    ciScript{Image: "python:3.13", Install: `pip install -e ".[dev]"`, Test: "pytest"},
@@ -195,13 +196,22 @@ var recipes = []Recipe{
 const TemplateRecipe = "template"
 
 // dotnetRecipe is een oplossing met het project in src/ en een xUnit-project in tests/. reference zegt of de tests naar
-// het project verwijzen; bij WPF kan dat niet, omdat dat project alleen op Windows bouwt. ciFlag gaat mee met bouwen en
-// testen in CI.
-func dotnetRecipe(id, name, summary string, goals []Goal, template string, reference bool, ciFlag string) Recipe {
+// het project verwijzen; bij WPF kan dat niet, omdat dat project alleen op Windows bouwt. linuxFlag gaat mee met bouwen
+// en testen buiten Windows: in CI en in de rooktest op Linux of macOS.
+func dotnetRecipe(id, name, summary string, goals []Goal, template string, reference bool, linuxFlag string) Recipe {
 	ci := ciScript{Image: "mcr.microsoft.com/dotnet/sdk:10.0", Build: "dotnet build", Test: "dotnet test"}
-	if ciFlag != "" {
-		ci.Build += " " + ciFlag
-		ci.Test += " " + ciFlag
+	if linuxFlag != "" {
+		ci.Build += " " + linuxFlag
+		ci.Test += " " + linuxFlag
+	}
+	command := func(verb string) func(Params) string {
+		return func(p Params) string {
+			if p.Windows || linuxFlag == "" {
+				return "dotnet " + verb
+			}
+
+			return "dotnet " + verb + " " + linuxFlag
+		}
 	}
 
 	recipe := Recipe{
@@ -214,14 +224,17 @@ func dotnetRecipe(id, name, summary string, goals []Goal, template string, refer
 				"dotnet new sln -n " + p.Name,
 				"dotnet new " + template + " -n " + p.Name + " -o " + src + " -f " + p.Choice,
 				"dotnet new xunit -n " + p.Name + ".Tests -o " + tests + " -f " + p.Choice,
+				"dotnet sln add " + src + " " + tests,
 			}
+			// De verwijzing pas na sln add: sinds SDK 10 voegt sln add ook de projecten toe waarnaar een project
+			// verwijst, en SDK 11 weigert dan het project dat in dezelfde opdracht al toegevoegd is.
 			if reference {
 				commands = append(commands, "dotnet add "+tests+" reference "+src)
 			}
 
-			return append(commands, "dotnet sln add "+src+" "+tests)
+			return commands
 		},
-		build: fixed("dotnet build"), test: fixed("dotnet test"), ci: ci,
+		build: command("build"), test: command("test"), ci: ci,
 	}
 	if id == "webapi" {
 		recipe.Container, recipe.container = true, dockerDotNet
@@ -247,8 +260,9 @@ func gradleRecipe(id, name, summary string, goals []Goal, kind string) Recipe {
 			return []string{"gradle init --type " + kind + " --dsl kotlin --test-framework junit-jupiter --project-name " + p.Package +
 				" --package " + p.Module + " --java-version " + p.Choice + split + " --use-defaults --no-daemon"}
 		},
-		build: func(p Params) string { return wrapper(p, "gradlew", "gradlew.bat") + " build" },
-		ci:    ciScript{Image: "eclipse-temurin:21", Build: "./gradlew build"},
+		build:       func(p Params) string { return wrapper(p, "gradlew", "gradlew.bat") + " build" },
+		executables: []string{"gradlew"},
+		ci:          ciScript{Image: "eclipse-temurin:21", Build: "./gradlew build"},
 	}
 }
 
@@ -260,7 +274,8 @@ func venvPython(p Params) string {
 	return ".venv/bin/python"
 }
 
-// expand vult de plaatshouders in een pad of tekst in.
+// expand vult de plaatshouders in een pad of tekst in. <version> is de gekozen versie van Java of .NET (21, 10.0).
 func expand(text string, p Params) string {
-	return strings.NewReplacer("<Name>", p.Name, "<package>", p.Package, "<module>", p.Module).Replace(text)
+	return strings.NewReplacer("<Name>", p.Name, "<package>", p.Package, "<module>", p.Module,
+		"<version>", strings.TrimPrefix(p.Choice, "net")).Replace(text)
 }
