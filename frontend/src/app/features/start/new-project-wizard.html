@@ -1,0 +1,357 @@
+<div class="dialog wizard">
+  <header class="wizard__head">
+    <h2 id="new-project-title" class="dialog__title">New project</h2>
+    <span class="dialog__hint">Step {{ step() + 1 }} of {{ steps.length }}</span>
+  </header>
+
+  <div class="wizard__body">
+    <nav class="wizard__steps" aria-label="Wizard steps">
+      @for (label of steps; track label; let index = $index) {
+        <button
+          type="button"
+          class="wizard__step"
+          [class.wizard__step--current]="index === step()"
+          [class.wizard__step--done]="index < step()"
+          [attr.aria-current]="index === step() ? 'step' : null"
+          [disabled]="index >= step() || creating() || result() !== null"
+          (click)="go(index)"
+        >
+          <span class="wizard__dot" aria-hidden="true">
+            @if (index < step()) {
+              <app-icon name="check" [size]="12" />
+            } @else {
+              {{ index + 1 }}
+            }
+          </span>
+          {{ label }}
+        </button>
+      }
+    </nav>
+
+    <main class="wizard__main">
+      @if (problem(loadError()); as text) {
+        <p class="dialog__error" role="alert">{{ text }}</p>
+      }
+
+      @switch (step()) {
+        @case (0) {
+          <h3 class="wizard__question">What are you making?</h3>
+          <div class="wizard__cards" role="group" aria-label="Goal">
+            @for (card of goals; track card.id) {
+              <button type="button" class="wizard__card" [class.wizard__card--on]="goal() === card.id" [attr.aria-pressed]="goal() === card.id" (click)="pickGoal(card.id)">
+                <b>{{ card.label }}</b>
+                <span class="dialog__hint">{{ card.hint }}</span>
+              </button>
+            }
+          </div>
+          <div class="field">
+            <label for="new-project-description">Or describe it in your own words</label>
+            <div class="wizard__row">
+              <input
+                id="new-project-description"
+                class="field__input wizard__grow"
+                autocomplete="off"
+                placeholder="A desktop tool in C# that keeps track of invoices"
+                [value]="description()"
+                (appInput)="description.set($event)"
+              />
+              <button type="button" class="button" [disabled]="description().trim() === '' || catalog() === null" (click)="suggest()">Suggest a stack</button>
+            </div>
+            <p class="dialog__hint" role="status">
+              {{ suggestion() ?? 'The app reads words like "desktop", "API", "Python" or "C#" in the text; nothing is sent anywhere.' }}
+            </p>
+          </div>
+        }
+
+        @case (1) {
+          <h3 class="wizard__question">How do you want to build it?</h3>
+          <p class="dialog__hint">Each recipe runs the official generator of its ecosystem, then adds a first test where the generator has none.</p>
+          <div class="wizard__recipes" role="radiogroup" aria-label="Stack">
+            @for (item of recipes(); track item.id) {
+              <button type="button" role="radio" class="wizard__recipe" [class.wizard__card--on]="item.id === recipeId()" [attr.aria-checked]="item.id === recipeId()" (click)="recipeId.set(item.id)">
+                <span class="wizard__recipe-name">
+                  <b>{{ item.name }}</b>
+                  <span class="wizard__lang">{{ item.language }}</span>
+                </span>
+                <span class="dialog__hint">{{ item.summary }}</span>
+              </button>
+            }
+          </div>
+          @if (needsSource()) {
+            <div class="field">
+              <label for="new-project-source">Template repository</label>
+              <input
+                id="new-project-source"
+                class="field__input mono"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="https://codeberg.org/team/service-template.git"
+                [value]="source()"
+                [attr.aria-invalid]="sourceError() !== null"
+                (appInput)="source.set($event)"
+              />
+              @if (sourceError(); as error) {
+                <p class="dialog__error">{{ error }}</p>
+              } @else {
+                <p class="dialog__hint">The app clones it without its history, so the project starts with a first commit of its own.</p>
+              }
+              @if (templates().length > 0) {
+                <div class="wizard__templates" role="group" aria-label="Templates you used before">
+                  @for (item of templates(); track item) {
+                    <button type="button" class="button button--small mono" (click)="source.set(item)">{{ item }}</button>
+                  }
+                </div>
+              }
+            </div>
+          }
+          @if (recipe(); as chosen) {
+            <section class="wizard__tools" aria-label="Tools on this computer">
+              <div class="wizard__row wizard__row--between">
+                <b>Needs on this computer</b>
+                <button type="button" class="button button--small" [disabled]="checkingTools()" (click)="checkTools(true)">
+                  {{ checkingTools() ? 'Checking…' : 'Check again' }}
+                </button>
+              </div>
+              <ul class="wizard__tool-list">
+                @for (id of chosen.tools; track id) {
+                  @let status = tools()[$index];
+                  <li class="wizard__tool">
+                    @if (checkingTools() || status === undefined) {
+                      <span class="dialog__hint">{{ toolName(id) }}: checking…</span>
+                    } @else if (status.found) {
+                      <span class="wizard__ok"><app-icon name="check" [size]="12" /> {{ toolName(id) }}</span>
+                      <span class="dialog__hint mono">{{ status.version }}</span>
+                    } @else {
+                      <span class="dialog__error">{{ toolName(id) }} was not found.</span>
+                      <span class="dialog__hint">Install: <span class="mono selectable">{{ toolInstall(id) }}</span></span>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        }
+
+        @case (2) {
+          <h3 class="wizard__question">What should be in place from day one?</h3>
+          @if (recipe(); as chosen) {
+            <div class="wizard__grid">
+              @if (chosen.choices.length > 0) {
+                <label class="field">
+                  {{ chosen.choiceLabel }}
+                  <select class="field__input" (appChange)="choice.set($event)">
+                    @for (option of chosen.choices; track option.id) {
+                      <option [value]="option.id" [selected]="choice() === option.id">{{ option.label }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              <div class="field">
+                <span>Tests</span>
+                <span class="dialog__hint">{{ chosen.tests }}</span>
+              </div>
+              <div class="field">
+                <span>Lint and format</span>
+                <span class="dialog__hint">{{ chosen.lint }}</span>
+              </div>
+            </div>
+          }
+
+          <div class="wizard__extras">
+            <label class="dialog__option">
+              <input type="checkbox" [checked]="gitignore()" (change)="gitignore.set(!gitignore())" />
+              <span><b>.gitignore</b> <span class="dialog__hint">for the ecosystem, unless the generator makes one</span></span>
+            </label>
+            @for (extra of availableExtras(); track extra.id) {
+              <label class="dialog__option">
+                <input type="checkbox" [checked]="isExtraOn(extra.id)" (change)="toggleExtra(extra.id)" />
+                <span><b>{{ extra.label }}</b> <span class="dialog__hint">{{ extra.description }}</span></span>
+              </label>
+            }
+          </div>
+
+          @if (isExtraOn('ci')) {
+            <label class="field">
+              CI for
+              <select class="field__input" (appChange)="forge.set($event)">
+                @for (item of catalog()?.forges ?? []; track item.id) {
+                  <option [value]="item.id" [selected]="forge() === item.id">{{ item.name }}</option>
+                }
+              </select>
+            </label>
+          }
+
+          <label class="field">
+            License
+            <select class="field__input" (appChange)="license.set($event)">
+              <option value="" [selected]="license() === ''">None</option>
+              @for (template of starter().licenses; track template.id) {
+                <option [value]="template.id" [selected]="license() === template.id">{{ template.name }}</option>
+              }
+            </select>
+          </label>
+          @if (needsHolder()) {
+            <div class="wizard__row">
+              <label class="field wizard__grow">
+                Copyright holder
+                <input class="field__input" autocomplete="off" [value]="holder()" (appInput)="customHolder.set($event)" />
+              </label>
+              <label class="field wizard__year">
+                Year
+                <input class="field__input" inputmode="numeric" autocomplete="off" [value]="year()" (appInput)="year.set($event)" />
+              </label>
+            </div>
+            @if (holderError(); as error) {
+              <p class="dialog__error">{{ error }}</p>
+            }
+          }
+        }
+
+        @case (3) {
+          <h3 class="wizard__question">Where does it go?</h3>
+          <div class="field">
+            <label for="new-project-location">Location</label>
+            <div class="wizard__row">
+              <input id="new-project-location" class="field__input wizard__grow mono" autocomplete="off" spellcheck="false" [value]="parent()" (appInput)="parent.set($event)" />
+              <button type="button" class="button" (click)="choose()">Choose…</button>
+            </div>
+          </div>
+          <div class="wizard__grid">
+            <label class="field">
+              Name
+              <input
+                class="field__input"
+                autocomplete="off"
+                spellcheck="false"
+                cdkFocusInitial
+                [value]="name()"
+                [attr.aria-invalid]="nameError() !== null"
+                [attr.aria-describedby]="nameError() !== null ? 'new-project-name-error' : null"
+                (appInput)="name.set($event)"
+              />
+            </label>
+            <label class="field">
+              First branch
+              <input class="field__input" autocomplete="off" spellcheck="false" [value]="branch()" (appInput)="customBranch.set($event)" />
+            </label>
+          </div>
+          @if (nameError(); as error) {
+            <p id="new-project-name-error" class="dialog__error">{{ error }}</p>
+          } @else if (problem(planError()); as text) {
+            <p class="dialog__error" role="alert">{{ text }} {{ planError()?.detail }}</p>
+          } @else if (target(); as path) {
+            <p class="dialog__hint">
+              The project goes in <span class="mono selectable">{{ path }}</span>
+              @if (recipe()?.createsFolder) {
+                ; the generator makes that folder itself, so it must not exist yet.
+              } @else {
+                ; the app makes that folder, or uses it if it is empty.
+              }
+            </p>
+          }
+          <label class="dialog__option">
+            <input type="checkbox" [checked]="publish()" (change)="publish.set(!publish())" />
+            <span><b>Publish to a forge when done</b> <span class="dialog__hint">opens Publish with the new project, as for any repository</span></span>
+          </label>
+        }
+
+        @case (4) {
+          <h3 class="wizard__question">This is what will run</h3>
+          @if (plan(); as current) {
+            <p class="dialog__hint">In this order. Nothing has run yet.</p>
+            <ol class="wizard__commands">
+              @for (item of current.steps; track $index) {
+                <li class="wizard__command">
+                  <b>{{ item.title }}</b>
+                  <span class="mono selectable">{{ item.command }}</span>
+                </li>
+              }
+            </ol>
+          } @else if (problem(planError()); as text) {
+            <p class="dialog__error" role="alert">{{ text }} {{ planError()?.detail }}</p>
+          }
+          @if (missingTools().length > 0) {
+            <p class="dialog__error" role="alert">Install what is missing first (see Stack), then check again.</p>
+          }
+        }
+
+        @case (5) {
+          <h3 class="wizard__question">
+            @if (creating()) {
+              Creating {{ name() }}…
+            } @else if (result() !== null) {
+              {{ name() }} is ready
+            } @else {
+              {{ name() }} was not created
+            }
+          </h3>
+          <ol class="wizard__commands" aria-live="polite">
+            @for (item of plan()?.steps ?? []; track $index) {
+              @let run = runs()[$index];
+              <li class="wizard__command wizard__run" [attr.data-state]="run?.state">
+                <span class="wizard__row wizard__row--between">
+                  <b>{{ item.title }}</b>
+                  <span class="dialog__hint">{{ runLabel(run) }}</span>
+                </span>
+                @if (run?.detail) {
+                  <span class="dialog__hint">{{ run?.detail }}</span>
+                }
+              </li>
+            }
+          </ol>
+          @if (log() !== '') {
+            <pre class="wizard__log mono selectable">{{ log() }}</pre>
+          }
+          @if (result(); as done) {
+            @for (warning of done.warnings; track warning) {
+              <p class="wizard__warning" role="status">{{ warning }}</p>
+            }
+          }
+          @if (cancelled()) {
+            <p class="dialog__hint" role="status">Canceled. The app removed the folder it had made.</p>
+          }
+          @if (problem(createError()); as text) {
+            <div role="alert">
+              <p class="dialog__error">{{ text }}</p>
+              @if (createError()?.detail; as detail) {
+                <pre class="wizard__log mono selectable">{{ detail }}</pre>
+              }
+            </div>
+          }
+        }
+      }
+    </main>
+
+    <aside class="wizard__preview" aria-label="What you get">
+      <h3 class="wizard__preview-title">What you get</h3>
+      <p class="wizard__legend dialog__hint">
+        <span class="wizard__swatch" aria-hidden="true"></span> generator
+        <span class="wizard__swatch wizard__swatch--app" aria-hidden="true"></span> added by the app
+      </p>
+      <ul class="wizard__tree mono" aria-label="Files">
+        @for (entry of tree(); track entry.path) {
+          <li class="wizard__entry" [class.wizard__entry--app]="entry.app">{{ entry.path }}</li>
+        }
+      </ul>
+    </aside>
+  </div>
+
+  <div class="dialog__actions">
+    @if (result() !== null) {
+      <button type="button" class="button button--primary" (click)="finish()">{{ publish() ? 'Open and publish' : 'Open repository' }}</button>
+    } @else if (step() === 5 && !creating()) {
+      <button type="button" class="button" (click)="ref.close(null)">Close</button>
+      <button type="button" class="button button--primary" (click)="retry()">Back to review</button>
+    } @else {
+      <button type="button" class="button" (click)="cancel()">{{ creating() ? 'Cancel creating' : 'Cancel' }}</button>
+      @if (step() < 5) {
+        <button type="button" class="button" [disabled]="step() === 0" (click)="back()">Back</button>
+      }
+      @if (step() < 4) {
+        <button type="button" class="button button--primary" [disabled]="!canNext()" (click)="next()">Next</button>
+      } @else if (step() === 4) {
+        <button type="button" class="button button--primary" [disabled]="!canCreate()" (click)="create()">Create</button>
+      }
+    }
+  </div>
+</div>

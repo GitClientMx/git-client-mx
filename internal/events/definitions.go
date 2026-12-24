@@ -68,6 +68,9 @@ var (
 	TrayActionEvent = Define[TrayActionID](NameTrayAction)
 	// LaunchOpenEvent: zie NameLaunchOpen. Zonder data: het pad gaat nooit door het event.
 	LaunchOpenEvent = DefineSignal(NameLaunchOpen)
+
+	// ScaffoldProgressEvent: zie NameScaffoldProgress.
+	ScaffoldProgressEvent = Define[ScaffoldProgress](NameScaffoldProgress)
 	// BisectReproChangedEvent: zie NameBisectReproChanged.
 	BisectReproChangedEvent = Define[Root](NameBisectReproChanged)
 	// MutationCheckChangedEvent: zie NameMutationCheckChanged.

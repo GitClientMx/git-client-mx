@@ -1,0 +1,320 @@
+@use '../../../styles/text';
+@use '../../../styles/tint';
+
+// De wizard is breder dan een gewone dialoog: stappen links, de vraag in het midden, de boom rechts.
+$wizard-width: 980px;
+$steps-width: 150px;
+$preview-width: 240px;
+$body-height: 520px;
+
+.wizard {
+  width: $wizard-width;
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  &__body {
+    display: flex;
+    gap: var(--space-4);
+    min-height: 0;
+    height: $body-height;
+    max-height: calc(100vh - 180px);
+  }
+
+  &__steps {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: $steps-width;
+  }
+
+  &__step {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    text-align: left;
+
+    &--current {
+      background: var(--color-bg-subtle);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+
+    &--done {
+      color: var(--color-text);
+      cursor: pointer;
+
+      &:hover {
+        background: var(--color-bg-hover);
+      }
+    }
+  }
+
+  &__dot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--color-bg-subtle);
+    font-size: var(--font-size-sm);
+  }
+
+  &__step--current &__dot {
+    background: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  &__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    overflow-y: auto;
+    padding-right: var(--space-1);
+  }
+
+  &__question {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  &__card,
+  &__recipe {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+  }
+
+  &__card--on {
+    border-color: var(--color-accent);
+    background: var(--color-bg-subtle);
+  }
+
+  &__recipes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  &__recipe-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__lang {
+    @include tint.tint(accent);
+
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-sm);
+  }
+
+  &__tools {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+
+  &__tool-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__tool {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  &__ok {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-success);
+  }
+
+  &__row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+
+    &--between {
+      align-items: center;
+      justify-content: space-between;
+    }
+  }
+
+  &__templates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  &__grow {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__year {
+    width: 96px;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  &__extras {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  &__commands {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__command {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    overflow-wrap: anywhere;
+  }
+
+  &__run {
+    &[data-state='done'] {
+      border-color: var(--color-success);
+    }
+
+    &[data-state='running'] {
+      border-color: var(--color-accent);
+    }
+
+    &[data-state='failed'] {
+      border-color: var(--color-danger);
+    }
+  }
+
+  &__log {
+    @extend %detail-output;
+
+    max-height: 200px;
+    margin: 0;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-sunken);
+  }
+
+  &__warning {
+    @include tint.tint(warning);
+
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+  }
+
+  &__preview {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: $preview-width;
+    overflow-y: auto;
+    padding-left: var(--space-3);
+    border-left: 1px solid var(--color-border);
+  }
+
+  &__preview-title {
+    @extend %caps;
+  }
+
+  &__legend {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  &__swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+
+    &--app {
+      margin-left: var(--space-2);
+      background: var(--color-success);
+    }
+  }
+
+  &__tree {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    font-size: var(--font-size-sm);
+    list-style: none;
+  }
+
+  &__entry {
+    overflow-wrap: anywhere;
+
+    &::before {
+      content: '· ';
+      color: var(--color-text-muted);
+    }
+
+    &--app::before {
+      color: var(--color-success);
+    }
+  }
+}

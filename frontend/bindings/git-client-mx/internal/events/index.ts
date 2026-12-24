@@ -8,6 +8,8 @@ export {
     ForgeChanged,
     GroupFetchProgress,
     LastCall,
+    ScaffoldProgress,
+    ScaffoldState,
     ShowRequest,
     SyncOperation,
     SyncProgress,

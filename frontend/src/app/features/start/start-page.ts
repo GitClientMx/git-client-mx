@@ -10,6 +10,7 @@ import { describeError } from '../../core/wails/error-messages';
 import { Icon } from '../../shared/ui/icon';
 import { cloneSource, letterOf, looksLikeAddress, toneOf } from '../shell/repository-choices';
 import { cloneAndOpen } from './clone-dialog';
+import { createProjectAndOpen } from './new-project-wizard';
 import { createAndOpen } from './new-repository-dialog';
 import { missingText, recentList, whenText } from './start-recent';
 import { START_VIEW } from '../../core/start-view';
@@ -124,6 +125,13 @@ export class StartPage {
   protected async create(): Promise<void> {
 
     if (await createAndOpen(this.dialog, this.repository)) {
+      await this.router.navigateByUrl(START_VIEW);
+    }
+  }
+
+  protected async project(): Promise<void> {
+
+    if (await createProjectAndOpen(this.dialog, this.repository)) {
       await this.router.navigateByUrl(START_VIEW);
     }
   }

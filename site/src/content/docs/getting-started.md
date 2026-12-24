@@ -101,6 +101,9 @@ next to `git init` and not committed, and a `.gitignore` or `LICENSE` that is al
 **Copyright holder** (your git name is filled in) and the **Year**; the other three licenses are the official text as published.
 The `.gitignore` templates were written for this app and are free to use.
 
+Want more than an empty repository, such as a .NET API, a Python package or a Wails app with a README, CI and tests? Use
+[New project](../new-project/) instead.
+
 ### Remotes
 
 A remote is a copy of the repository on a server: you fetch from it and push to it. Adding, changing, removing and

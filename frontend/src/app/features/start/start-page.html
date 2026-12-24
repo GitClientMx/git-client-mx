@@ -48,6 +48,11 @@
       <b class="way__title">New</b>
       <span class="way__text">An empty repository in a new folder</span>
     </button>
+    <button type="button" class="way" [disabled]="!ready()" (click)="project()">
+      <span class="way__icon" aria-hidden="true"><app-icon name="sparkles" [size]="15" /></span>
+      <b class="way__title">New project</b>
+      <span class="way__text">A wizard: your stack, tests, CI and a first commit</span>
+    </button>
   </div>
 
   <div class="recent">

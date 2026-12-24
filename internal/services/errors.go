@@ -103,6 +103,9 @@ const (
 	// CodeAlreadyRepository: in de map staat al een repository; open hem in plaats van init.
 	CodeAlreadyRepository = "already_repository"
 	CodeInvalidFolderName = "invalid_folder_name"
+	// CodeGeneratorFailed: de generator van een nieuw project (ng new, dotnet new, ...) eindigde met een fout. Detail is
+	// het einde van zijn uitvoer.
+	CodeGeneratorFailed = "generator_failed"
 )
 
 // Foutcodes van de cockpit voor worktrees en agents (WorktreeService).

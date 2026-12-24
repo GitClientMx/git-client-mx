@@ -530,6 +530,7 @@ func main() {
 			application.NewService(services.NewSystemService(runner)),
 			application.NewService(repositories),
 			application.NewService(services.NewCloneService(runner, notifier)),
+			application.NewService(services.NewScaffoldService(runner, runShell, notifier)),
 			application.NewService(toolServices.Changes),
 			application.NewService(toolServices.Commits),
 			application.NewService(toolServices.History),

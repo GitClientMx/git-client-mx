@@ -122,3 +122,28 @@ type LastCall struct {
 	Client string    `json:"client"`
 	Failed bool      `json:"failed"`
 }
+
+// ScaffoldState is wat er met een stap van de wizard New project gebeurt.
+type ScaffoldState string
+
+// De toestanden van een stap. Alle waarden staan in dit blok, zodat hun volgorde in de bindings vast ligt.
+const (
+	ScaffoldRunning ScaffoldState = "running"
+	// ScaffoldOutput: de stap schreef uitvoer; die staat in Output.
+	ScaffoldOutput  ScaffoldState = "output"
+	ScaffoldDone    ScaffoldState = "done"
+	ScaffoldFailed  ScaffoldState = "failed"
+	ScaffoldSkipped ScaffoldState = "skipped"
+)
+
+// ScaffoldProgress is één melding van de wizard New project: de data van NameScaffoldProgress.
+type ScaffoldProgress struct {
+	// Dest is de map van het nieuwe project; zo weet de weergave bij welk project de melding hoort.
+	Dest string `json:"dest"`
+	// Step is de index van de stap in ProjectPlan.Steps.
+	Step  int           `json:"step"`
+	State ScaffoldState `json:"state"`
+	// Output is een stuk van wat het commando schreef (bij ScaffoldOutput); Detail zegt kort hoe een stap afliep.
+	Output string `json:"output"`
+	Detail string `json:"detail"`
+}

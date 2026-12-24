@@ -189,7 +189,11 @@ func (s *CloneService) InitWith(ctx context.Context, parent, name, branch string
 // DefaultBranch geeft de eerste branch voor een nieuwe repository: init.defaultBranch uit de
 // globale of systeemconfig, of anders main.
 func (s *CloneService) DefaultBranch(ctx context.Context) (string, error) {
-	branch, err := s.git.GlobalConfig(ctx, "init.defaultBranch")
+	return defaultBranch(ctx, s.git)
+}
+
+func defaultBranch(ctx context.Context, runner *git.Runner) (string, error) {
+	branch, err := runner.GlobalConfig(ctx, "init.defaultBranch")
 	if err != nil {
 		return "", toError(err)
 	}

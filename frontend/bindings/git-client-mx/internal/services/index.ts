@@ -53,6 +53,7 @@ import * as ReviewFeedbackService from "./reviewfeedbackservice.js";
 import * as RoundService from "./roundservice.js";
 import * as RoutineService from "./routineservice.js";
 import * as SSHKeyService from "./sshkeyservice.js";
+import * as ScaffoldService from "./scaffoldservice.js";
 import * as ScheduleOverviewService from "./scheduleoverviewservice.js";
 import * as ScheduleSettingsService from "./schedulesettingsservice.js";
 import * as SearchService from "./searchservice.js";
@@ -129,6 +130,7 @@ export {
     RoundService,
     RoutineService,
     SSHKeyService,
+    ScaffoldService,
     ScheduleOverviewService,
     ScheduleSettingsService,
     SearchService,
@@ -387,6 +389,13 @@ export {
     PreviewOutcome,
     PreviewRequest,
     PreviewState,
+    ProjectCatalog,
+    ProjectEntry,
+    ProjectPlan,
+    ProjectRequest,
+    ProjectResult,
+    ProjectStep,
+    ProjectStepKind,
     PromptState,
     PublishHost,
     PublishInput,
@@ -553,6 +562,7 @@ export {
     TerminalPrompt,
     TestReason,
     TestSuggestion,
+    ToolStatus,
     Tour,
     TourCoFile,
     TourDir,

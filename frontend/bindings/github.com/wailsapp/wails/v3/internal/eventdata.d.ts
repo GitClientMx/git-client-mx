@@ -39,6 +39,7 @@ declare module "@wailsio/runtime" {
             "pointed-element:changed": events$0.WorktreePath;
             "question:show": events$0.WorktreePath;
             "repository:changed": events$0.Root;
+            "scaffold:progress": events$0.ScaffoldProgress;
             "schedule:started": services$0.ScheduleRecord;
             "semantic-conflicts:changed": events$0.MainPath;
             "settings:quarantined": void;

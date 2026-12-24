@@ -306,6 +306,15 @@ De bindings geven JavaScript in het venster feitelijk toegang tot git op de schi
 
 **Vanzelf ophalen** (`SyncService.FetchInBackground`) haalt elke remote apart op (zonder `skipFetchAll`). Een onbereikbare remote is geen fout maar komt in `BackgroundFetch.Offline`: een thuisserver die 's nachts uit staat, geeft zo geen foutmelding.
 
+## New project (wizard)
+
+`internal/scaffold` bevat de recepten (`recipes.go`), de bestanden die de app zelf schrijft (`files.go`) en `MakePlan` (`plan.go`): het plan is een lijst shell-commando's plus bestanden, zonder dat er iets draait. `ScaffoldService` (`internal/services/scaffold.go`) controleert de aanvraag, toont het plan (`PlanProject`) en voert het uit (`CreateProject`): generator, bestanden, `git init`, rooktest (build && test), eerste commit. Elke stap stuurt `scaffold:progress`; een falende generator of annuleren haalt de map weg, een falende rooktest of commit wordt een waarschuwing.
+
+- **Geen eigen codesjablonen**: een recept roept de officiële generator aan (`dotnet new`, `ng new`, `uv init`, `gradle init`, start.spring.io …). Alleen waar geen generator is (Go, Node met TypeScript, FastAPI) schrijft de app een paar bestanden.
+- **Wat in een commando komt** is gecontroleerd: de naam met `CheckName` (alleen `[A-Za-z0-9._-]`), de keuze uit de vaste lijst van het recept, het adres van een sjabloon met `CheckSource` (https, ssh of git@, zonder `::`, spaties of shell-tekens). Er komt nooit vrije tekst van de gebruiker in een shell-regel.
+- **Een recept toevoegen**: een `Recipe` in `recipes.go` met `generate` (of `files`), `build`, `test` en `ci`; zijn tools in `Tools` met een `Probe` die met exitcode 0 eindigt. `TestRecipesAreComplete` eist een rooktest, CI-stappen en een voorbeeldboom. Laat de generator draaien met `CI=true` en zonder vragen: de app geeft geen invoer.
+- `CreatesFolder`: de generator maakt zelf de map (Wails), dus het commando draait in de bovenliggende map en de doelmap mag nog niet bestaan.
+
 ## Repository health
 
 `HealthService`, `features/health` (lazy). Controleert de inhoud van de repository op elk platform: een Linux-gebruiker met `aux.txt` breekt het voor Windows-collega's.

@@ -81,6 +81,7 @@ import {
   StashFile,
   Status,
   SyncProgress,
+  ScaffoldProgress,
   Terminal,
   TerminalExit,
   TerminalPrompt,
@@ -92,6 +93,7 @@ import {
   WorktreeList,
 } from '../core/wails/backend';
 import { noBisect } from './bisect-fixture';
+import { PROJECT_CATALOG, projectPlan } from './fake-project';
 import { healthReport, maintenanceStatus, sparseTree } from './fake-health';
 import { diffHotspots, hotspotReport } from './fake-hotspots';
 import { tour, tourMapStatus, tourProposal } from './fake-tour';
@@ -121,6 +123,8 @@ type Emitters = {
   emitGroupFetch(progress: GroupFetchProgress): void;
   /** Doet alsof de Go-kant `sync:progress` meldt. */
   emitSyncProgress(progress: SyncProgress): void;
+  /** Doet alsof de wizard New project voortgang meldt. */
+  emitScaffoldProgress(progress: ScaffoldProgress): void;
   /** Doet alsof git via askpass iets vraagt. */
   emitAskpassRequest(request: AskpassRequest): void;
   /** Doet alsof een MCP-client om bevestiging vraagt. */
@@ -1434,6 +1438,10 @@ export function createFakeBackend(): FakeBackend {
     cloneRepository: () => vi.fn<Backend['cloneRepository']>((_url, parent, name) => operation(`${parent}\\${name}`)),
     initRepository: () => vi.fn<Backend['initRepository']>((parent, name) => Promise.resolve(`${parent}\\${name}`)),
     defaultBranch: () => vi.fn<Backend['defaultBranch']>().mockResolvedValue('main'),
+    projectCatalog: () => vi.fn<Backend['projectCatalog']>().mockResolvedValue(PROJECT_CATALOG),
+    checkTools: () => vi.fn<Backend['checkTools']>((ids) => Promise.resolve(ids.map((id) => ({ id, found: true, version: `${id} 1.0` })))),
+    planProject: () => vi.fn<Backend['planProject']>((request) => Promise.resolve(projectPlan(request))),
+    createProject: () => vi.fn<Backend['createProject']>((request) => operation({ dest: `${request.parent}\\${request.name}`, warnings: [], kept: [] })),
     starterTemplates: () => vi.fn<Backend['starterTemplates']>().mockResolvedValue({
       gitignores: [{ id: 'Go', name: 'Go' }, { id: 'Node', name: 'Node' }],
       licenses: [{ id: 'MIT', name: 'MIT' }, { id: 'GPL-3.0', name: 'GPL 3.0' }],
@@ -1879,6 +1887,10 @@ export function createFakeBackend(): FakeBackend {
     emitSyncProgress(progress: SyncProgress): void {
 
       send(BackendEvent.SyncProgress, progress);
+    },
+    emitScaffoldProgress(progress: ScaffoldProgress): void {
+
+      send(BackendEvent.ScaffoldProgress, progress);
     },
     emitAskpassRequest(request: AskpassRequest): void {
 

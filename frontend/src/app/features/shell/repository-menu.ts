@@ -16,6 +16,7 @@ import { plural } from '../../shared/format';
 import { headLabel } from '../../shared/head-label';
 import { Icon } from '../../shared/ui/icon';
 import { cloneAndOpen } from '../start/clone-dialog';
+import { createProjectAndOpen } from '../start/new-project-wizard';
 import { createAndOpen } from '../start/new-repository-dialog';
 import { cloneSource, letterOf, looksLikeAddress, menuRecent, toneOf } from './repository-choices';
 import { TopBarMenus, whenAsked } from './top-bar-menus';
@@ -179,6 +180,11 @@ export class RepositoryMenu {
   protected create(): Promise<void> {
 
     return this.openNew(createAndOpen);
+  }
+
+  protected project(): Promise<void> {
+
+    return this.openNew(createProjectAndOpen);
   }
 
   /** Kloont of maakt een repository met `create`, en gaat daarna naar de werkbak in zijn tab. */
