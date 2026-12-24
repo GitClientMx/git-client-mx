@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -258,7 +259,8 @@ func (s *ScaffoldService) PlanProject(ctx context.Context, request ProjectReques
 		}
 	}
 	for _, path := range prep.recipe.Preview {
-		add(strings.NewReplacer("<Name>", prep.params.Name, "<module>", prep.params.Module).Replace(path), false)
+		path = strings.NewReplacer("<Name>", prep.params.Name, "<module>", prep.params.Module).Replace(path)
+		add(s.solutionFile(path), false)
 	}
 	for _, name := range sortedNames(prep.starter) {
 		add(name, true)
@@ -310,15 +312,22 @@ func (s *ScaffoldService) prepare(ctx context.Context, request ProjectRequest) (
 
 	parent := filepath.Clean(request.Parent)
 	prep := prepared{recipe: recipe, params: params, plan: plan, dest: dest, parent: parent, branch: branch, starter: starter}
+	var generate []ProjectStep
 	for i, command := range plan.Commands {
 		dir := dest
 		if i == 0 && recipe.CreatesFolder {
 			dir = parent
 		}
-		prep.steps = append(prep.steps, ProjectStep{Kind: StepGenerate, Title: "Run " + firstWord(command), Command: command, Dir: dir})
+		generate = append(generate, ProjectStep{Kind: StepGenerate, Title: "Run " + firstWord(command), Command: command, Dir: dir})
 	}
+	var files []ProjectStep
 	if names := fileNames(prep); len(names) > 0 {
-		prep.steps = append(prep.steps, ProjectStep{Kind: StepFiles, Title: "Add the files of the app", Command: strings.Join(names, "  "), Dir: dest})
+		files = append(files, ProjectStep{Kind: StepFiles, Title: "Add the files of the app", Command: strings.Join(names, "  "), Dir: dest})
+	}
+	if recipe.FilesFirst() {
+		prep.steps = slices.Concat(files, generate)
+	} else {
+		prep.steps = slices.Concat(generate, files)
 	}
 	prep.steps = append(prep.steps, ProjectStep{Kind: StepGitInit, Title: "Start the repository", Command: "git init -b " + branch, Dir: dest})
 	if plan.Smoke != "" {
@@ -341,12 +350,37 @@ func gitignoreFor(recipe scaffold.Recipe, wanted bool) string {
 	}[recipe.Family]
 }
 
+// solutionFile past de oplossing in de voorbeeldboom aan de .NET SDK aan: voor versie 10 maakt dotnet new sln een .sln
+// in plaats van een .slnx. Zonder bekende versie blijft het .slnx, wat de SDK van winget en CI maakt.
+func (s *ScaffoldService) solutionFile(path string) string {
+	if !strings.HasSuffix(path, ".slnx") {
+		return path
+	}
+	s.mu.Lock()
+	cached, ok := s.tools["dotnet"]
+	s.mu.Unlock()
+	if !ok || !cached.status.Found {
+		return path
+	}
+	major, _, _ := strings.Cut(cached.status.Version, ".")
+	if n, err := strconv.Atoi(major); err == nil && n < 10 {
+		return strings.TrimSuffix(path, "x")
+	}
+
+	return path
+}
+
 func commitMessage(recipe scaffold.Recipe) string {
 	if recipe.NeedsSource {
 		return "Start the project from a template"
 	}
 
-	return "Start a " + recipe.Name + " project"
+	article := "a"
+	if strings.ContainsRune("AEIOU", rune(recipe.Name[0])) {
+		article = "an"
+	}
+
+	return "Start " + article + " " + recipe.Name + " project"
 }
 
 func firstWord(command string) string {
@@ -541,6 +575,9 @@ func (s *ScaffoldService) runStep(ctx context.Context, prep prepared, index int,
 
 func (s *ScaffoldService) commitAll(ctx context.Context, prep prepared) error {
 	if err := s.git.Stage(ctx, prep.dest, []string{"."}); err != nil {
+		return err
+	}
+	if err := s.git.StageExecutable(ctx, prep.dest, prep.recipe.Executables()); err != nil {
 		return err
 	}
 

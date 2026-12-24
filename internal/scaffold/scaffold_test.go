@@ -144,8 +144,8 @@ func TestDotNetCommands(t *testing.T) {
 		"dotnet new sln -n Shop",
 		"dotnet new webapi --use-controllers -n Shop -o src/Shop -f net9.0",
 		"dotnet new xunit -n Shop.Tests -o tests/Shop.Tests -f net9.0",
-		"dotnet add tests/Shop.Tests reference src/Shop",
 		"dotnet sln add src/Shop tests/Shop.Tests",
+		"dotnet add tests/Shop.Tests reference src/Shop",
 	}
 	if got := recipe.Commands(p); !slices.Equal(got, want) {
 		t.Errorf("commands =\n%q\nwant\n%q", got, want)
@@ -155,6 +155,64 @@ func TestDotNetCommands(t *testing.T) {
 	for _, command := range wpf.Commands(p) {
 		if strings.Contains(command, "reference") {
 			t.Errorf("WPF tests cannot reference the Windows-only project: %q", command)
+		}
+	}
+}
+
+func TestWPFBuildsOutsideWindowsWithWindowsTargeting(t *testing.T) {
+	wpf, _ := RecipeByID("wpf")
+	windows, _ := NewParams(wpf, "Shop", "", true)
+	linux, _ := NewParams(wpf, "Shop", "", false)
+
+	if got := wpf.Smoke(windows); got != "dotnet build && dotnet test" {
+		t.Errorf("windows smoke = %q", got)
+	}
+	// Zonder de vlag weigert de SDK op Linux en macOS een project voor Windows (NETSDK1100).
+	if got := wpf.Smoke(linux); got != "dotnet build -p:EnableWindowsTargeting=true && dotnet test -p:EnableWindowsTargeting=true" {
+		t.Errorf("linux smoke = %q", got)
+	}
+
+	console, _ := RecipeByID("console")
+	if got := console.Smoke(linux); got != "dotnet build && dotnet test" {
+		t.Errorf("console smoke = %q", got)
+	}
+}
+
+func TestDockerfileUsesTheChosenVersion(t *testing.T) {
+	// Een app voor .NET 8 draait niet op de runtime van .NET 10, en javac 21 bouwt geen code voor Java 25.
+	for _, c := range []struct{ recipe, choice, want string }{
+		{"webapi", "net8.0", "FROM mcr.microsoft.com/dotnet/aspnet:8.0\n"},
+		{"webapi", "net10.0", "FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build\n"},
+		{"spring", "25", "FROM eclipse-temurin:25-jre\n"},
+	} {
+		recipe, _ := RecipeByID(c.recipe)
+		p, _ := NewParams(recipe, "shop", c.choice, false)
+		plan, err := MakePlan(recipe, p, []string{ExtraDocker}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if docker := plan.Files[len(plan.Files)-2]; docker.Path != "Dockerfile" || !strings.Contains(docker.Content, c.want) {
+			t.Errorf("%s %s: %s = %q", c.recipe, c.choice, docker.Path, docker.Content)
+		}
+	}
+}
+
+func TestWrappersAreExecutable(t *testing.T) {
+	for id, want := range map[string]string{"spring": "mvnw", "gradle-app": "gradlew", "gradle-lib": "gradlew"} {
+		recipe, _ := RecipeByID(id)
+		if !slices.Equal(recipe.Executables(), []string{want}) {
+			t.Errorf("%s: executables = %q", id, recipe.Executables())
+		}
+	}
+}
+
+func TestFilesFirst(t *testing.T) {
+	// pip install -e leest pyproject.toml van de app, en npm install --save-dev schrijft in package.json van de app:
+	// die bestanden moeten er al staan. De rest vervangt bestanden van de generator, dus erna.
+	for _, recipe := range Recipes() {
+		want := recipe.ID == "venv" || recipe.ID == "node"
+		if recipe.FilesFirst() != want {
+			t.Errorf("%s: FilesFirst = %v", recipe.ID, recipe.FilesFirst())
 		}
 	}
 }

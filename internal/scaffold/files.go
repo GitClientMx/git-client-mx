@@ -282,23 +282,23 @@ COPY package.json ./
 CMD ["node", "dist/main.js"]
 `
 
-const dockerDotNet = `FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+const dockerDotNet = `FROM mcr.microsoft.com/dotnet/sdk:<version> AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish src/<Name> -c Release -o /out
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:<version>
 WORKDIR /app
 COPY --from=build /out .
 ENTRYPOINT ["dotnet", "<Name>.dll"]
 `
 
-const dockerSpring = `FROM eclipse-temurin:21 AS build
+const dockerSpring = `FROM eclipse-temurin:<version> AS build
 WORKDIR /src
 COPY . .
 RUN ./mvnw -B -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:<version>-jre
 COPY --from=build /src/target/*.jar /app.jar
 ENTRYPOINT ["java", "-jar", "/app.jar"]
 `

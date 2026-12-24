@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -69,6 +70,29 @@ func TestStageSkipsFilesThatVanished(t *testing.T) {
 	// Alleen verdwenen paden: niets te doen, en geen fout.
 	if err := r.Stage(context.Background(), dir, []string{"ook-weg.txt"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestStageExecutable(t *testing.T) {
+	t.Parallel()
+
+	dir := newRepo(t)
+	// Zoals op Windows: het bestandssysteem zegt niets over de uitvoerbit.
+	if _, err := NewRunner().Run(context.Background(), dir, "config", "core.fileMode", "false"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "gradlew", "#!/bin/sh\n")
+	r := NewRunner()
+
+	if err := r.StageExecutable(context.Background(), dir, []string{"gradlew"}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := r.Run(context.Background(), dir, "ls-files", "--stage", "gradlew")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(out), "100755 ") {
+		t.Errorf("ls-files = %q", out)
 	}
 }
 

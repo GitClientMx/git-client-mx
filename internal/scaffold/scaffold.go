@@ -102,12 +102,17 @@ type Recipe struct {
 	// OnlyExtras zijn de extra's die bij dit recept passen; leeg is alle (een Dockerfile alleen met Container).
 	OnlyExtras []string `json:"onlyExtras"`
 
-	generate  func(p Params) []string
-	files     func(p Params) map[string]string
-	build     func(p Params) string
-	test      func(p Params) string
-	ci        ciScript
-	container string
+	generate func(p Params) []string
+	files    func(p Params) map[string]string
+	// filesFirst zegt dat de bestanden van de app er al moeten staan voordat de generator draait: de generator leest
+	// ze (pip install -e leest pyproject.toml) of vult ze aan (npm install --save-dev schrijft in package.json).
+	filesFirst bool
+	// executables zijn scripts van de generator die in de commit uitvoerbaar moeten zijn (./gradlew, ./mvnw).
+	executables []string
+	build       func(p Params) string
+	test        func(p Params) string
+	ci          ciScript
+	container   string
 	// setup is wat een ontwikkelaar na het klonen eerst draait, voor README en AGENTS.md; leeg als er niets nodig is.
 	setup string
 }
@@ -263,6 +268,16 @@ func (r Recipe) Files(p Params) map[string]string {
 	}
 
 	return r.files(p)
+}
+
+// FilesFirst zegt of de app zijn bestanden schrijft voordat de generator draait, in plaats van erna.
+func (r Recipe) FilesFirst() bool {
+	return r.filesFirst
+}
+
+// Executables zijn de scripts die in de eerste commit uitvoerbaar moeten zijn, ook als het project op Windows ontstaat.
+func (r Recipe) Executables() []string {
+	return r.executables
 }
 
 // Build is het commando dat het project bouwt, op deze computer; leeg als er niets te bouwen is.
