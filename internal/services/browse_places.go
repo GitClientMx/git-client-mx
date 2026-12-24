@@ -12,8 +12,9 @@ import (
 	"git-client-mx/internal/desktop"
 )
 
-// Wat je met een bestand of map van de werkmap kunt doen in Browse files (het contextmenu): naar de prullenbak, tonen in
-// Verkenner en een terminal openen. Alleen de werkmap: een bestand in een oudere commit bestaat niet op schijf.
+// Wat je met een bestand of map van de werkmap kunt doen in Browse files (het contextmenu): een nieuw bestand aanmaken,
+// naar de prullenbak, tonen in Verkenner en een terminal openen. Alleen de werkmap: een bestand in een oudere commit
+// bestaat niet op schijf.
 
 // Places zijn de dingen die alleen de desktop-app kan; elk veld dat nil is, geeft "unsupported" (de servermodus).
 type Places struct {
@@ -62,6 +63,64 @@ func (s *BrowseService) Delete(_ context.Context, root, path string) error {
 	}
 
 	return nil
+}
+
+// CreateFile maakt een leeg bestand name in de map dir van de werkmap van root ("" is de root); name mag een relatief
+// pad zijn, zoals "sub/x.txt". Het pad moet binnen de root blijven (ook na symlinks in de mappen erboven) en niet in
+// .git liggen; een pad dat al bestaat wordt niet overschreven. Git ziet het daarna als nieuw bestand bij Changes;
+// stagen en committen doet de gebruiker zelf.
+func (s *BrowseService) CreateFile(_ context.Context, root, dir, name string) error {
+	if err := s.workspace.require(root); err != nil {
+		return err
+	}
+	if dir != "" {
+		if err := validPath(dir); err != nil {
+			return err
+		}
+	}
+	if err := validPath(name); err != nil {
+		return err
+	}
+
+	rel := name
+	if dir != "" {
+		rel = dir + "/" + name
+	}
+	if err := plainWorkPath(rel, runtime.GOOS == "windows"); err != nil {
+		return err
+	}
+
+	file := filepath.Join(root, filepath.FromSlash(rel))
+	parent := filepath.Dir(file)
+	info, err := os.Stat(parent)
+	if errors.Is(err, os.ErrNotExist) {
+		return &Error{Code: CodeNotFound, Detail: rel}
+	}
+	if err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+	if !info.IsDir() {
+		return &Error{Code: CodeNotFound, Detail: rel}
+	}
+	// De map erboven moet na het volgen van symlinks binnen de root liggen: anders schrijf je buiten het project.
+	if !withinRoot(root, parent) {
+		return invalidArgument("invalid path: " + rel)
+	}
+	if isGitDir(root, file) {
+		return errGitFolder()
+	}
+	if _, err := os.Lstat(file); err == nil {
+		return invalidArgument("already exists: " + rel)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	created, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	if err != nil {
+		return &Error{Code: CodeInternal, Detail: err.Error()}
+	}
+
+	return created.Close()
 }
 
 // ShowInExplorer toont path ("" is de root) in Verkenner: een map wordt geopend, een bestand komt gemarkeerd in zijn map.

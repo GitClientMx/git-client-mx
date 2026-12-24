@@ -1396,6 +1396,7 @@ export function createFakeBackend(): FakeBackend {
     openInEditor: () => vi.fn<Backend['openInEditor']>().mockResolvedValue(undefined),
     openWorkingFile: () => vi.fn<Backend['openWorkingFile']>().mockResolvedValue(undefined),
     deleteWorkingPath: () => vi.fn<Backend['deleteWorkingPath']>().mockResolvedValue(undefined),
+    createFile: () => vi.fn<Backend['createFile']>().mockResolvedValue(undefined),
     showInExplorer: () => vi.fn<Backend['showInExplorer']>().mockResolvedValue(undefined),
     openTerminalWindow: () => vi.fn<Backend['openTerminalWindow']>().mockResolvedValue(undefined),
     openTerminalInApp: () => vi.fn<Backend['openTerminalInApp']>((root) => Promise.resolve(terminal({ path: root, title: 'Terminal', shell: true }))),

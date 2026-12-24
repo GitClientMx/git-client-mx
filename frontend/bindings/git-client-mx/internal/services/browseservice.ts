@@ -15,6 +15,16 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * CreateFile maakt een leeg bestand name in de map dir van de werkmap van root ("" is de root); name mag een relatief
+ * pad zijn, zoals "sub/x.txt". Het pad moet binnen de root blijven (ook na symlinks in de mappen erboven) en niet in
+ * .git liggen; een pad dat al bestaat wordt niet overschreven. Git ziet het daarna als nieuw bestand bij Changes;
+ * stagen en committen doet de gebruiker zelf.
+ */
+export function CreateFile(root: string, dir: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(2265049593, root, dir, name);
+}
+
+/**
  * Delete verwijdert het bestand of de map path uit de werkmap van root, naar de prullenbak. Git ziet het daarna als
  * wijziging (verwijderd) bij Changes; stagen en committen doet de gebruiker zelf. Een pad in .git, of de root zelf, is niet
  * te verwijderen.

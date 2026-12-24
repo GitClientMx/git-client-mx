@@ -798,6 +798,85 @@ describe('BrowsePage', () => {
     document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
   });
 
+  it('maakt een nieuw bestand via het contextmenu, in de map van de regel', async () => {
+    latest();
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+
+    contextMenu(root, 'src');
+    (await menuItem('New file…')).click();
+    await vi.waitFor(() => expect(document.querySelector('#prompt-input')).not.toBeNull());
+    const input = document.querySelector<HTMLInputElement>('#prompt-input');
+
+    if (input !== null) {
+      input.value = 'nieuw.txt';
+      input.dispatchEvent(new Event('input'));
+    }
+
+    await vi.waitFor(() => {
+      const create = Array.from(document.querySelectorAll<HTMLButtonElement>('.prompt button')).find((b) => b.textContent?.trim() === 'Create');
+      expect(create?.disabled).toBe(false);
+
+      return create as HTMLButtonElement;
+    }).then((create) => create.click());
+    await vi.waitFor(() => expect(backend.createFile).toHaveBeenCalledWith(REPOSITORY.root, 'src', 'nieuw.txt'));
+    await vi.waitFor(() => expect(lastSuccessText()).toContain('Created nieuw.txt'));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+
+    // Bij een bestand in de map ervan, niet in de root.
+    contextMenu(root, 'README.md');
+    (await menuItem('New file…')).click();
+    await vi.waitFor(() => expect(document.querySelector('#prompt-input')).not.toBeNull());
+    const sibling = document.querySelector<HTMLInputElement>('#prompt-input');
+
+    if (sibling !== null) {
+      sibling.value = 'notes.txt';
+      sibling.dispatchEvent(new Event('input'));
+    }
+
+    await vi.waitFor(() => {
+      const create = Array.from(document.querySelectorAll<HTMLButtonElement>('.prompt button')).find((b) => b.textContent?.trim() === 'Create');
+      expect(create?.disabled).toBe(false);
+
+      return create as HTMLButtonElement;
+    }).then((create) => create.click());
+    await vi.waitFor(() => expect(backend.createFile).toHaveBeenCalledWith(REPOSITORY.root, '', 'notes.txt'));
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('maakt niets als je de naam annuleert', async () => {
+    latest();
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+
+    contextMenu(root, 'src');
+    (await menuItem('New file…')).click();
+    const cancel = await vi.waitFor(() => {
+      const found = Array.from(document.querySelectorAll<HTMLButtonElement>('.prompt button')).find((b) => b.textContent?.trim() === 'Cancel');
+      expect(found).toBeDefined();
+
+      return found as HTMLButtonElement;
+    });
+    cancel.click();
+    await vi.waitFor(() => expect(document.querySelector('#prompt-input')).toBeNull());
+    expect(backend.createFile).not.toHaveBeenCalled();
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
+  it('biedt New file niet aan op een oudere commit', async () => {
+    backend.browseInfo.mockResolvedValue({ latest: false, branch: 'main', behind: 2, commit: { hash: HASH, subject: 's', when: new Date() }, commits: [], total: 0, since: 0, added: 0, deleted: 0 });
+    const root = await show(`?rev=${HASH}`);
+
+    await vi.waitFor(() => expect(root.querySelectorAll('.entry').length).toBe(2));
+    await vi.waitFor(() => expect(root.querySelector('.head__summary')?.textContent).toContain('As they were in'));
+
+    contextMenu(root, 'src');
+    expect((await menuItem('New file…')).disabled).toBe(true);
+    document.querySelectorAll('.cdk-overlay-container').forEach((container) => (container.innerHTML = ''));
+  });
+
   it('toont een png als afbeelding, met de afmetingen en 1:1 op verzoek', async () => {
     older();
     opening('art/logo.png');
