@@ -1820,6 +1820,15 @@ export class Backend {
     return call(() => BrowseService.Delete(root, path));
   }
 
+  /**
+   * Maakt een leeg bestand `name` in de map `dir` van de werkmap (`''` is de root); `name` mag een relatief pad zijn.
+   * Het pad moet binnen de projectmap blijven en mag niet al bestaan. Git ziet het daarna als nieuw bestand bij Changes.
+   */
+  createFile(root: string, dir: string, name: string): Promise<void> {
+
+    return call(() => BrowseService.CreateFile(root, dir, name));
+  }
+
   /** Toont `path` in Verkenner (`''` is de root): een map wordt geopend, een bestand komt gemarkeerd in zijn map. */
   showInExplorer(root: string, path: string): Promise<void> {
 

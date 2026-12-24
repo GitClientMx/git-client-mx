@@ -164,3 +164,80 @@ func TestWindowsAliasOfAName(t *testing.T) {
 		}
 	}
 }
+
+func TestBrowseCreateFileMakesAnEmptyFileInTheWorkingTree(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+	if err := os.MkdirAll(filepath.Join(e.root, "map"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	service := NewBrowseService(e.workspace, nil)
+	ctx := context.Background()
+
+	if err := service.CreateFile(ctx, e.root, "", "nieuw.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.CreateFile(ctx, e.root, "map", "b.txt"); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, file := range []string{"nieuw.txt", filepath.Join("map", "b.txt")} {
+		content, err := os.ReadFile(filepath.Join(e.root, file))
+		if err != nil {
+			t.Errorf("%s was not created: %v", file, err)
+		} else if len(content) != 0 {
+			t.Errorf("%s = %q, want an empty file", file, content)
+		}
+	}
+
+	status, err := NewChangesService(e.workspace, nil).Status(ctx, e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(status.Files) != 2 {
+		t.Errorf("status after creating = %+v, want the 2 new files as changes", status.Files)
+	}
+}
+
+func TestBrowseCreateFileRefusesWhatIsOutsideTheProject(t *testing.T) {
+	t.Parallel()
+
+	e := openRepo(t)
+	e.commit("a.txt", "een\n")
+	if err := os.MkdirAll(filepath.Join(e.root, "map"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	service := NewBrowseService(e.workspace, nil)
+	ctx := context.Background()
+
+	assertCode(t, service.CreateFile(ctx, e.root, "", ""), CodeInvalidArgument)
+	assertCode(t, service.CreateFile(ctx, e.root, "", ".git/x"), CodeInvalidArgument)
+	assertCode(t, service.CreateFile(ctx, e.root, ".git", "x"), CodeInvalidArgument)
+	assertCode(t, service.CreateFile(ctx, e.root, "", "../buiten"), CodeInvalidArgument)
+	assertCode(t, service.CreateFile(ctx, e.root, "..", "buiten"), CodeInvalidArgument)
+	assertCode(t, service.CreateFile(ctx, e.root, "", "map/../buiten"), CodeInvalidArgument)
+	// Een pad dat al bestaat wordt niet overschreven.
+	assertCode(t, service.CreateFile(ctx, e.root, "", "a.txt"), CodeInvalidArgument)
+	assertCode(t, service.CreateFile(ctx, e.root, "map", "../a.txt"), CodeInvalidArgument)
+	// De map erboven moet bestaan en een map zijn.
+	assertCode(t, service.CreateFile(ctx, e.root, "weg", "x.txt"), CodeNotFound)
+	assertCode(t, service.CreateFile(ctx, e.root, "a.txt", "x.txt"), CodeNotFound)
+
+	// Een symlink in de werkmap die buiten het project wijst, is geen omweg.
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(e.root, "link")); err != nil {
+		t.Skip("symlinks are not available:", err)
+	}
+	assertCode(t, service.CreateFile(ctx, e.root, "link", "x.txt"), CodeInvalidArgument)
+	if _, err := os.Stat(filepath.Join(outside, "x.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("x.txt must not be created outside the project: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(e.root, "a.txt")); err != nil {
+		t.Errorf("a.txt must still be there: %v", err)
+	}
+}
