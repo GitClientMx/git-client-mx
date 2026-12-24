@@ -145,6 +145,28 @@ describe('App', () => {
     expect(backend.remoteUrl).toHaveBeenCalledWith(REPOSITORY.root);
   });
 
+  it('opent de projectpagina op de forge met de knop in de top bar', async () => {
+    backend.remoteUrl.mockResolvedValue('git@codeberg.org:team/repo.git');
+
+    const root = await renderOpen();
+    const button = await vi.waitFor(() => {
+      const found = root.querySelector<HTMLButtonElement>('.topbar button[aria-label="Open team/repo on Codeberg"]');
+
+      expect(found).not.toBeNull();
+
+      return found;
+    });
+
+    button?.click();
+    await vi.waitFor(() => expect(backend.openUrl).toHaveBeenCalledWith('https://codeberg.org/team/repo'));
+  });
+
+  it('toont geen knop voor de projectpagina zonder remote', async () => {
+    const root = await renderOpen();
+
+    expect(root.querySelector('.topbar button[aria-label^="Open "]')).toBeNull();
+  });
+
   it('toont geen adres in de statusbalk zonder remote', async () => {
     const root = await renderOpen();
 

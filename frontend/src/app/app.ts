@@ -44,6 +44,7 @@ import { SyncBar } from './features/sync/sync-bar';
 import { SyncError } from './features/sync/sync-error';
 import { TerminalPanel } from './features/terminal/terminal-panel';
 import { openUpdateDialog } from './features/update/update-dialog';
+import { forgeOf, parseAddress, webAddress } from './features/remotes/remote-text';
 import { confirm } from './shared/ui/confirm-dialog';
 import { Icon, IconName } from './shared/ui/icon';
 import { Splitter } from './shared/ui/splitter';
@@ -93,6 +94,23 @@ export class App {
   // Vanaf het begin: de controle bij het openen van een repository.
   protected readonly health = inject(HealthStore);
   protected readonly remoteUrl = inject(RemoteUrlStore);
+  /**
+   * De webpagina van het project op zijn forge (GitHub, GitLab, Codeberg…), voor de knop in de top bar: van de upstream van
+   * de huidige branch, anders origin. `null` zonder remote of bij een map als remote.
+   */
+  protected readonly projectPage = computed(() => {
+
+    const remote = this.remoteUrl.url();
+    const url = webAddress(remote);
+
+    if (url === null) {
+      return null;
+    }
+
+    const address = parseAddress(remote);
+
+    return { url, label: `Open ${address.project} on ${forgeOf(address.host).name}` };
+  });
   protected readonly updates = inject(UpdateStore);
   // Vanaf het begin: de uitvoer van een nieuwe terminal komt al voor de terminal zelf.
   protected readonly terminals = inject(TerminalStore);
@@ -324,6 +342,12 @@ export class App {
   }
 
   /** Opent de handleiding in de browser van de gebruiker. */
+  /** Opent de projectpagina in de browser; een adres dat niet opent is geen reden voor een foutbalk. */
+  protected openProjectPage(url: string): void {
+
+    void this.backend.openUrl(url).catch(() => undefined);
+  }
+
   protected openGuide(): void {
 
     void this.backend.openUrl(GUIDE_URL);

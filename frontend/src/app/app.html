@@ -24,6 +24,11 @@
     <button type="button" class="topbar__icon" title="Terminal: a plain shell in this repository, without an AI" aria-label="Terminal" (click)="openShell()">
       <app-icon name="terminal" />
     </button>
+    @if (projectPage(); as page) {
+      <button type="button" class="topbar__icon" [title]="page.label + ' in the browser'" [attr.aria-label]="page.label" (click)="openProjectPage(page.url)">
+        <app-icon name="external" />
+      </button>
+    }
   }
   <button
     type="button"
