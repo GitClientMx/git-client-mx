@@ -221,11 +221,12 @@ func NewParams(recipe Recipe, name, choice string, windows bool) (Params, error)
 	if problem := CheckName(recipe, name); problem != "" {
 		return Params{}, fmt.Errorf("%w: %s", ErrInvalid, problem)
 	}
-	if len(recipe.Choices) == 0 {
+	switch {
+	case len(recipe.Choices) == 0:
 		choice = ""
-	} else if choice == "" {
+	case choice == "":
 		choice = recipe.Choices[0].ID
-	} else if !slices.ContainsFunc(recipe.Choices, func(c Choice) bool { return c.ID == choice }) {
+	case !slices.ContainsFunc(recipe.Choices, func(c Choice) bool { return c.ID == choice }):
 		return Params{}, fmt.Errorf("%w: %s has no variant %q", ErrInvalid, recipe.Name, choice)
 	}
 

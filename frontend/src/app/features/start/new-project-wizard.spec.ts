@@ -75,7 +75,8 @@ describe('NewProjectWizard', () => {
     await click('API or service');
     await click('Next');
     await click('FastAPI');
-    await vi.waitFor(() => expect(text()).toContain('uv 1.0'));
+    await vi.waitFor(() => expect(backend.checkTools).toHaveBeenCalledWith(['uv'], false));
+    await settle();
     await click('Next');
     await click('Next');
     await type('.wizard__grid input', name);
@@ -224,19 +225,22 @@ describe('NewProjectWizard', () => {
     await click('Next');
     await click('Create');
     await vi.waitFor(() => expect(button('Open and publish')).toBeDefined());
-    await click('Open and publish');
+    // Niet op opened wachten: createProjectAndOpen eindigt pas als de Publish-dialoog weer dicht is.
+    button('Open and publish')?.click();
 
-    await vi.waitFor(() => expect(document.querySelector('.cdk-overlay-container')?.textContent).toContain('Publish'));
+    await vi.waitFor(() => expect(document.getElementById('publish-title')).not.toBeNull());
+    expect(backend.openRepository).toHaveBeenCalledWith('C:\\code\\orders');
     void opened;
   });
 
   it('begint met een sjabloon-repository en onthoudt die', async () => {
-    localStorage.clear();
+    localStorage.removeItem('gitmx.projectTemplates');
 
     await open();
 
     await click('Something else');
     await click('Next');
+    await vi.waitFor(() => expect(button('From a template repository')).toBeDefined());
     await click('From a template repository');
 
     expect(button('Next')?.disabled).toBe(true);

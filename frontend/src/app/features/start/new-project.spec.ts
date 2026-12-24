@@ -11,7 +11,7 @@ describe('new-project', () => {
   it('stelt een doel en een recept voor uit een omschrijving', () => {
     expect(suggestFromText(PROJECT_CATALOG, 'a REST API in Python')).toEqual({ goal: ProjectGoal.GoalAPI, recipe: 'fastapi' });
     expect(suggestFromText(PROJECT_CATALOG, 'a desktop app')).toEqual({ goal: ProjectGoal.GoalDesktop, recipe: 'wails' });
-    expect(suggestFromText(PROJECT_CATALOG, 'something with golang')).toEqual({ goal: ProjectGoal.GoalDesktop, recipe: 'wails' });
+    expect(suggestFromText(PROJECT_CATALOG, 'something with golang')).toEqual({ goal: ProjectGoal.GoalCLI, recipe: 'go' });
     expect(suggestFromText(PROJECT_CATALOG, 'een gedicht')).toEqual({ goal: null, recipe: null });
   });
 

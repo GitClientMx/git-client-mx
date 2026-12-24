@@ -85,6 +85,7 @@ and the [Repository tab](../repository-tab/).
 | --- | --- |
 | Clone | With submodules, partial or shallow; deepen a shallow clone later; pick from your forge repositories |
 | New repository | First branch, `.gitignore` templates and licenses |
+| [New project](../new-project/) | A wizard: goal, stack (Go, .NET, Java, Node.js, Python, PHP or your own template), generator, README, CI per forge, AGENTS.md, smoke test and first commit |
 | Branches | Create, switch, rename, delete, orphan branch, quick switcher |
 | Clean-up | Delete merged branches and branches whose remote is gone, locally and on the remote |
 | Merge | Predicts conflicts first; squash, no fast-forward, prefer one side |
