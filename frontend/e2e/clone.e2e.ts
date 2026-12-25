@@ -53,7 +53,7 @@ test('maakt een nieuwe repository met een eigen eerste branch', async ({ page })
   const parent = dirname(createRepository('buur').path);
 
   await page.goto('/');
-  await page.getByRole('button', { name: /^New\b/ }).click();
+  await page.getByRole('button', { name: /^New An empty repository/ }).click();
 
   const dialog = page.getByRole('dialog', { name: 'New repository' });
 
